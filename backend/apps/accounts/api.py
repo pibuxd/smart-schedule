@@ -11,6 +11,7 @@ from ninja import Field, Router, Schema
 from ninja.errors import HttpError
 from ninja.responses import Status
 
+from apps.accounts import deletion
 from apps.accounts.login import request_login_code, verify_login_code
 from apps.accounts.models import normalize_bank_account
 from apps.billing.services import subscription_state
@@ -167,3 +168,58 @@ def update_me(request, payload: MeIn):
     if changed:
         user.save(update_fields=changed)
     return build_me(user)
+
+
+class AccountHeirOut(Schema):
+    user_id: UUID
+    name: str
+
+
+class AccountHandoverOut(Schema):
+    company_id: UUID
+    company_name: str
+    # Managers of the company who can take it over; empty = the account cannot be deleted yet.
+    candidates: list[AccountHeirOut]
+
+
+class AccountDeletionOut(Schema):
+    # Companies only I own where someone else works: one of their managers must take each over.
+    handovers: list[AccountHandoverOut]
+    # I have shifts in saved schedules: they stay, shown as "Osoba usunięta".
+    keeps_history: bool
+
+
+class NewOwnerIn(Schema):
+    company_id: UUID
+    user_id: UUID
+
+
+class DeleteAccountIn(Schema):
+    new_owners: list[NewOwnerIn] = Field(default_factory=list, max_length=100)
+
+
+@router.get("/me/account-deletion", response={200: AccountDeletionOut})
+def account_deletion(request):
+    """What deleting my account needs and keeps (shown before "Usuń konto")."""
+    found = deletion.check(request.user)
+    return AccountDeletionOut(
+        handovers=[
+            AccountHandoverOut(
+                company_id=h.company.pk,
+                company_name=h.company.name,
+                candidates=[
+                    AccountHeirOut(user_id=u.pk, name=u.full_name or "Kierownik bez nazwiska") for u in h.candidates
+                ],
+            )
+            for h in found.handovers
+        ],
+        keeps_history=found.keeps_history,
+    )
+
+
+@router.post("/me/delete-account", response={204: None, 400: ErrorOut, 409: ErrorOut})
+def delete_account(request, payload: DeleteAccountIn):
+    """Delete my account for good and log out (docs/spec.md, "Usuwanie konta")."""
+    deletion.delete_account(request.user, {str(o.company_id): str(o.user_id) for o in payload.new_owners})
+    django_logout(request)
+    return Status(204, None)

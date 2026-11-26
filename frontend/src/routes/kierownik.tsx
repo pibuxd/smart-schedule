@@ -3,6 +3,7 @@ import { createFileRoute, Link, Navigate, Outlet } from '@tanstack/react-router'
 import { ErrorState, Loading } from '../components/ui/status'
 import { Wordmark } from '../components/Wordmark'
 import { cn } from '../lib/cn'
+import { MyDataButton } from '../features/auth/MyData'
 import { ProfileNameForm } from '../features/auth/ProfileNameForm'
 import { useSession } from '../features/auth/session'
 import { SignOutFailed } from '../features/auth/SignOutButton'
@@ -92,6 +93,7 @@ function ManagerLayout() {
                   Mój grafik
                 </Link>
               )}
+              <MyDataButton me={me} className={cn(MENU_LINK, 'cursor-pointer')} />
               <button type="button" onClick={signOut.run} className={cn(MENU_LINK, 'cursor-pointer')}>
                 Wyloguj
               </button>

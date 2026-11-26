@@ -10,9 +10,13 @@ import { Sheet } from '../../components/ui/sheet'
 import { InlineError } from '../../components/ui/status'
 import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
 import { tidyBankAccount } from './bank-account'
+import { DeleteAccount } from './DeleteAccount'
 import { prettyPhone } from './phone'
 
-/** "Twoje dane" at the top of the employee's screens: name and the bank account number for pay (optional). */
+/**
+ * "Twoje dane" at the top of every screen after login: name, the bank account number for pay (optional) and
+ * "Usuń konto".
+ */
 export function MyDataButton({ me, className }: { me: MeOut; className?: string }) {
   const [open, setOpen] = useState(false)
   return (
@@ -34,6 +38,9 @@ export function MyDataForm({ me, onDone }: { me: MeOut; onDone: () => void }) {
   const [account, setAccount] = useState(me.bank_account ?? '')
   const save = useUpdateMe()
   const queryClient = useQueryClient()
+  const [deleting, setDeleting] = useState(false)
+
+  if (deleting) return <DeleteAccount onCancel={() => setDeleting(false)} />
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault()
@@ -71,6 +78,9 @@ export function MyDataForm({ me, onDone }: { me: MeOut; onDone: () => void }) {
       {save.isError && <InlineError>{errorMessage(save.error, NETWORK_PROBLEM)}</InlineError>}
       <Button type="submit" wide disabled={save.isPending || !first.trim() || !last.trim()}>
         Zapisz dane
+      </Button>
+      <Button variant="quiet" size="normal" className="justify-self-start text-cannot" onClick={() => setDeleting(true)}>
+        Usuń konto
       </Button>
     </form>
   )

@@ -5,6 +5,9 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './accountDeletionOut';
+export * from './accountHandoverOut';
+export * from './accountHeirOut';
 export * from './agreedRuleOut';
 export * from './arrangedOut';
 export * from './askAvailabilityIn';
@@ -42,6 +45,7 @@ export * from './dayIn';
 export * from './dayInState';
 export * from './daysOut';
 export * from './dayStaffingIn';
+export * from './deleteAccountIn';
 export * from './dismissAllNotificationsParams';
 export * from './dropCheckOut';
 export * from './employeeFitParams';
@@ -136,6 +140,7 @@ export * from './myScheduleParams';
 export * from './myShiftOut';
 export * from './myShiftOutOfferStatus';
 export * from './namedOut';
+export * from './newOwnerIn';
 export * from './notificationOut';
 export * from './notificationOutLink';
 export * from './notificationsOut';
