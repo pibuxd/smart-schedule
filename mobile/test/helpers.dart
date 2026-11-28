@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:grafikomat/api/client.dart';
 import 'package:grafikomat/app.dart';
 import 'package:grafikomat/features/schedule/schedule_data.dart';
+import 'package:grafikomat/native/phone.dart';
 import 'package:grafikomat/session/prefs.dart';
 
 /// One answer of the fake server.
@@ -113,13 +114,133 @@ Map<String, Object?> scheduleJson({
   'preparing': ?preparing,
 };
 
+/// The app's native side in tests: push and the SMS code behave as the test sets them, and what the app asked
+/// for is in [calls].
+class FakePhone implements PhoneBridge {
+  FakePhone({
+    this.available = false,
+    this.permission = PushPermission.granted,
+    this.answer = PushPermission.granted,
+    this.token = 'phone-token',
+  });
+
+  /// The build has push at all.
+  bool available;
+  PushPermission permission;
+
+  /// What the person answers when the system asks.
+  PushPermission answer;
+
+  /// The token the system gives on `registerForPush`.
+  String? token;
+  final List<String> calls = [];
+  final _tokens = StreamController<String>.broadcast();
+  final _failures = StreamController<void>.broadcast();
+  final _taps = StreamController<PushTap>.broadcast();
+  final _received = StreamController<void>.broadcast();
+  final _waitingTaps = <PushTap>[];
+  bool _listening = false;
+  Completer<String?>? _sms;
+
+  /// The person taps a notification; before the app listens it waits, like the tap that starts the app.
+  void tap(Map<String, String> data, {String? id}) {
+    final tap = PushTap(id: id, data: data);
+    if (_listening) {
+      _taps.add(tap);
+    } else {
+      _waitingTaps.add(tap);
+    }
+  }
+
+  /// A notification comes while the app is open.
+  void receive() => _received.add(null);
+
+  /// The system hands over a new token.
+  void newToken(String token) => _tokens.add(token);
+
+  /// An SMS with [code] came and the person let the app read it.
+  void smsArrives(String code) => _sms?.complete(code);
+
+  bool get waitingForSms => _sms != null && !_sms!.isCompleted;
+
+  @override
+  Future<void> listen() async {
+    calls.add('listen');
+    _listening = true;
+    for (final tap in _waitingTaps) {
+      _taps.add(tap);
+    }
+    _waitingTaps.clear();
+  }
+
+  @override
+  Future<bool> pushAvailable() async => available;
+
+  @override
+  Future<PushPermission> pushPermission() async => permission;
+
+  @override
+  Future<PushPermission> askPushPermission() async {
+    calls.add('askPushPermission');
+    if (permission == PushPermission.notAsked) permission = answer;
+    return permission;
+  }
+
+  @override
+  Future<void> registerForPush() async {
+    calls.add('registerForPush');
+    final token = this.token;
+    if (token != null) scheduleMicrotask(() => _tokens.add(token));
+  }
+
+  @override
+  Future<void> unregisterFromPush() async => calls.add('unregisterFromPush');
+
+  @override
+  Future<void> clearDelivered() async => calls.add('clearDelivered');
+
+  @override
+  Future<void> openNotificationSettings() async => calls.add('openNotificationSettings');
+
+  @override
+  Stream<String> get pushTokens => _tokens.stream;
+
+  @override
+  Stream<void> get pushTokenFailures => _failures.stream;
+
+  @override
+  Stream<PushTap> get pushTaps => _taps.stream;
+
+  @override
+  Stream<void> get pushReceived => _received.stream;
+
+  @override
+  Future<String?> waitForSmsCode() {
+    calls.add('waitForSmsCode');
+    final previous = _sms;
+    if (previous != null && !previous.isCompleted) previous.complete(null); // a newer wait takes over
+    final sms = Completer<String?>();
+    _sms = sms;
+    return sms.future;
+  }
+
+  @override
+  Future<void> stopSmsCode() async {
+    calls.add('stopSmsCode');
+    final sms = _sms;
+    if (sms != null && !sms.isCompleted) sms.complete(null);
+  }
+}
+
 /// The whole app with its router, talking to [server]; [stored] is what secure storage holds at start, [clock] the
-/// time the screens go by.
+/// time the screens go by, [phone] the native side on [platform].
 Future<ProviderContainer> pumpApp(
   WidgetTester tester,
   FakeServer server, {
   Map<String, String>? stored,
   DateTime Function()? clock,
+  FakePhone? phone,
+  String? platform = 'android',
 }) async {
   server
     ..byDefault('GET /api/me/schedule', (_) => Reply(200, scheduleJson()))
@@ -128,7 +249,10 @@ Future<ProviderContainer> pumpApp(
       'GET /api/me/availability',
       (_) => const Reply(200, {'period': null, 'days': [], 'submitted_at': null, 'assistant_reads': true}),
     )
-    ..byDefault('GET /api/me/requests', (_) => const Reply(200, []));
+    ..byDefault('GET /api/me/requests', (_) => const Reply(200, []))
+    ..byDefault('GET /api/me/notifications', (_) => const Reply(200, {'notifications': [], 'unread': 0}))
+    ..byDefault('POST /api/me/notifications/read', (_) => const Reply(204))
+    ..byDefault('POST /api/me/push-devices', (_) => const Reply(204));
   final prefs = await Prefs.load(MemoryStore(stored));
   final container = ProviderContainer(
     overrides: [
@@ -136,6 +260,8 @@ Future<ProviderContainer> pumpApp(
       apiOriginProvider.overrideWithValue('https://grafikomat.test'),
       httpAdapterProvider.overrideWithValue(server),
       if (clock != null) clockProvider.overrideWithValue(clock),
+      phoneBridgeProvider.overrideWithValue(phone ?? FakePhone()),
+      phonePlatformProvider.overrideWithValue(platform),
     ],
     retry: (_, _) => null,
   );

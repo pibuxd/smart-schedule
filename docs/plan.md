@@ -1928,6 +1928,35 @@ Założenia etapu 4 („Twoje prośby” i asystent, `lib/features/requests/`):
   większym tekście w telefonie podpisy rosną (Material najwyżej 1,3 raza), ale tylko tak, żeby najdłuższy nadal mieścił
   się w zakładce i nie łamał się w środku słowa (`tabLabelScaler`).
 
+Założenia etapu 5 (powiadomienia, push i kod z SMS-a; `lib/features/notifications/`, `lib/native/`):
+
+- „Powiadomienia” jak `NotificationsScreen` na stronie (te same słowa, „Nowe”, „Usuń powiadomienie”, „Usuń
+  wszystkie”, stany pusty i błędu); testy przeniesione z `NotificationsScreen.test.tsx`, `PhonePushSwitch.test.tsx`,
+  `push-register.test.ts`, `push.test.ts` i `sms-code.test.ts` (`test/notifications/`, `test/native/`). Dzwonek na
+  zakładce ma liczbę nowych (kolor akcentu, „9+”). Lista pyta serwer co minutę, po pushu przy otwartej aplikacji i po
+  powrocie do aplikacji. Serwer dostaje „przeczytane” dopiero, gdy zakładka jest na ekranie, a aplikacja otwarta.
+- Linki kierownika („Otwórz „Oddane zmiany””, „Otwórz „Godziny””) przychodzą w etapie 6. Do tego czasu te
+  powiadomienia nie mają linku, a dotknięty push o nich otwiera „Powiadomienia”.
+- Push bez wtyczek Fluttera: własny kanał `pl.grafikomat.app/phone` (`lib/native/phone.dart`) do kodu Kotlin
+  (`MainActivity.kt`, `PushMessagingService.kt`) i Swift (`AppDelegate.swift`, `SceneDelegate.swift`). iPhone bierze
+  token APNs wprost (bez Firebase, jak aplikacja z Capacitora); Android używa Firebase Cloud Messaging
+  (`google-services.json` tylko na komputerze, który buduje; bez niego aplikacja działa bez pushy). Firebase nie
+  łączy się sam (`firebase_messaging_auto_init_enabled=false`): token powstaje dopiero po zalogowaniu i zgodzie.
+- Zasady jak `push.ts`: pytanie o zgodę raz, po zalogowaniu; rejestracja dla sesji i tokenu liczy się dopiero po
+  odpowiedzi serwera; ponowienie po 30 s, potem coraz rzadziej (najwyżej co 15 min); „Wyloguj” odpina telefon;
+  „Na tym telefonie” jest zapamiętane dla osoby na tym telefonie (`grafikomat.push-off.<id>` w bezpiecznym
+  schowku). Gdy telefon blokuje powiadomienia, pod wyłączonym przełącznikiem jest przycisk „Otwórz ustawienia
+  telefonu” (strona go nie ma, bo nie umie otworzyć ustawień).
+- Push przy otwartej aplikacji też pokazuje się jako powiadomienie (na obu telefonach), a ekrany wczytują dane od
+  nowa. Dotknięcie otwiera trasę z `push_path` w firmie powiadomienia (jeśli osoba nadal w niej jest) i zamyka to,
+  co było otwarte nad zakładkami (rozmowę, arkusz). Dotknięcie, które uruchomiło aplikację, czeka, aż aplikacja
+  zacznie słuchać; to samo dotknięcie przekazane dwa razy otwiera się raz.
+- Kod z SMS-a na Androidzie: SMS User Consent jak `GrafikomatPlugin.java` (czekanie zaczyna się przed
+  „request-code”, także przy „Wyślij kod jeszcze raz”). iPhone podpowiada kod nad klawiaturą sam.
+- Kod Kotlin sprawdza CI, budując aplikację na Androida (zadanie `mobile-android`, `flutter build apk --debug`, bez
+  pliku Firebase; z plikiem sprawdzone ręcznie). Kodu Swift nie da się zbudować bez Maca: sprawdzenie w Xcode i na
+  prawdziwym iPhonie jest na liście w [mobile.md](mobile.md).
+
 ## 50. Więcej rodzajów próśb pracownika (27.11.2026)
 
 Piotr (27.11.2026): lista 20 próśb, których asystent nie umiał zamienić na nic, co generator liczy, i „obsłuż te

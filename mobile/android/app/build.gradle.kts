@@ -4,6 +4,12 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Push needs the Firebase file of the project (docs/mobile.md, never committed). A build without it has no push:
+// the app checks `FirebaseApp` before registering and hides the switch on "Powiadomienia".
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 android {
     namespace = "pl.grafikomat.app"
     compileSdk = flutter.compileSdkVersion
@@ -46,4 +52,12 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    // Push notifications (MainActivity.kt, PushMessagingService.kt).
+    implementation("com.google.firebase:firebase-messaging:26.0.2")
+    // The login code from an SMS the person lets the app read (SMS User Consent API), never SMS permissions.
+    implementation("com.google.android.gms:play-services-auth-api-phone:18.3.1")
+    implementation("androidx.core:core-ktx:1.17.0")
 }

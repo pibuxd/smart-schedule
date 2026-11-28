@@ -83,6 +83,7 @@ cd mobile
 flutter pub get
 flutter run --dart-define-from-file=config/local.json     # phone or simulator
 dart format --set-exit-if-changed lib test && flutter analyze && flutter test
+flutter build apk --debug --dart-define-from-file=config/example.json   # compiles the Kotlin side (needs Android SDK)
 ```
 
 Capacitor apps (`docs/mobile.md`; needs `frontend/.env.native.local` with `VITE_API_ORIGIN=https://…`):
@@ -293,7 +294,8 @@ so everything merged to `main` goes live by itself). The server uses `.env` made
   Schedule arranging calls no API: the summary counts it as runs and solver minutes from `GenerationRun`.
 - Tests: `backend/tests/` (pytest + pytest-django, real Postgres), frontend tests next to components (`*.test.tsx`, Vitest),
   app tests in `mobile/test/` (`flutter test`; `FakeServer` and `pumpApp` from `test/helpers.dart` answer the app's requests;
-  screens read the time from `clockProvider`, set with `pumpApp(clock:)`).
+  screens read the time from `clockProvider`, set with `pumpApp(clock:)`; the phone's native side is `FakePhone`,
+  `pumpApp(phone:, platform:)`).
 - Native app layout (`mobile/lib`): `api/` (client, session header interceptor, errors; `client.dart` is the only place
   that knows the session header), `session/` (who is logged in, chosen company), `router.dart` (`sessionRedirect`),
   `ui/` (theme with the web's tokens, status views, `Fold` = `<Section collapsible>`, `showAppSheet`), `shared/`
@@ -301,3 +303,10 @@ so everything merged to `main` goes live by itself). The server uses `.env` made
   and error states. Manager screens beyond the quick tasks send the person to the website. The employee's chat is a
   page of its own over the tabs (`features/requests/employee_chat.dart`, `openEmployeeChat`), opened by the last tab
   and by "Twoje prośby"; it follows the month of "Kiedy mogę" while that tab is open (`EmployeeChatMemory.screen`).
+  Push and the Android SMS code (`lib/native/`): `phone.dart` (`PhoneBridge`) is the only Dart side of the channel
+  `pl.grafikomat.app/phone` to `android/.../MainActivity.kt` + `PushMessagingService.kt` and
+  `ios/Runner/AppDelegate.swift` (`PhoneChannel`) + `SceneDelegate.swift`; no Flutter push plugins, no Firebase on
+  iOS. `push.dart` (`PushService`) ports `src/native/push.ts` (register per session + token, retry, "Na tym
+  telefonie" per person), `sms_code.dart` ports `sms-code.ts`. `features/notifications/push_events.dart` wraps the
+  app: registers after login, a tap opens its `push_path` route in its company (unknown routes open
+  "Powiadomienia"), a push while open re-reads the screens. CI job `mobile-android` builds the APK.

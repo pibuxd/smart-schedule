@@ -9,6 +9,7 @@ import '../../ui/status.dart';
 import '../../ui/theme.dart';
 import '../auth/profile_name_form.dart';
 import '../availability/availability_data.dart';
+import '../notifications/notifications_data.dart';
 import '../requests/employee_chat.dart';
 
 /// The employee's tabs at the bottom (thumb reach): "Mój grafik", "Kiedy mogę", "Powiadomienia", and the assistant's
@@ -28,12 +29,28 @@ class EmployeeShell extends ConsumerWidget {
   /// "Kiedy mogę": while it is open, the chat talks about the month on screen.
   static const availabilityTab = 1;
 
+  /// "Powiadomienia", with the number of new ones on its bell.
+  static const notificationsTab = 2;
+
+  /// The number of unseen notifications on the bell, in the accent colour (no red), "9+" above nine.
+  static Widget _withBadge(Widget icon, int count) {
+    if (count == 0) return icon;
+    final shown = count > 9 ? '9+' : '$count';
+    return Badge(
+      label: Text(shown, semanticsLabel: 'nowe: $shown'),
+      backgroundColor: AppColors.accent,
+      textColor: AppColors.accentInk,
+      child: icon,
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(sessionProvider);
     final company = session is SessionReady ? session.company : null;
     final chat = company != null && !company.readOnly;
     final assistantReads = !chat || assistantReadsOf(ref.watch(myAvailabilityProvider(company.id)));
+    final unread = company == null ? 0 : ref.watch(notificationsProvider(company.id)).value?.unread ?? 0;
     return Scaffold(
       body: shell,
       bottomNavigationBar: LayoutBuilder(
@@ -53,8 +70,12 @@ class EmployeeShell extends ConsumerWidget {
                 shell.goBranch(index, initialLocation: index == shell.currentIndex);
               },
               destinations: [
-                for (final tab in tabs)
-                  NavigationDestination(icon: Icon(tab.icon), selectedIcon: Icon(tab.selected), label: tab.label),
+                for (final (index, tab) in tabs.indexed)
+                  NavigationDestination(
+                    icon: _withBadge(Icon(tab.icon), index == notificationsTab ? unread : 0),
+                    selectedIcon: _withBadge(Icon(tab.selected), index == notificationsTab ? unread : 0),
+                    label: tab.label,
+                  ),
                 if (chat)
                   NavigationDestination(
                     icon: const Icon(Icons.chat_bubble_outline),

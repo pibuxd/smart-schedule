@@ -32,6 +32,25 @@ dart run swagger_parser                         # po zmianie API: klient z ../fr
 - Identyfikator `pl.grafikomat.app` jest już w projektach Xcode i Gradle; podpisywanie, ikony i numer wersji
   dochodzą w etapie 7 (do tego czasu wersja `release` na Androidzie podpisuje się kluczem debug).
 
+### Push i kod z SMS-a we Flutterze
+
+Serwer wysyła push tak samo jak do aplikacji z Capacitora (te same klucze APNs i Firebase, opis niżej w
+„Powiadomienia push”). Po stronie aplikacji:
+
+- Android: `google-services.json` z tego samego projektu Firebase (aplikacja `pl.grafikomat.app`) kopiuje się do
+  `mobile/android/app/` (git-ignored, tylko na komputerze, który buduje). Bez niego aplikacja buduje się i działa,
+  ale nie prosi o zgodę na powiadomienia i nie rejestruje telefonu. Kanał powiadomień „Grafik i zmiany” (`grafik`)
+  tworzy aplikacja; serwer wysyła na niego (`ANDROID_CHANNEL`). Kod: `MainActivity.kt` (kanał
+  `pl.grafikomat.app/phone`, zgoda, token, dotknięcia, kod z SMS-a) i `PushMessagingService.kt`.
+- iOS: uprawnienie `aps-environment` jest w `ios/Runner/Runner.entitlements`; w Xcode target Runner → Signing &
+  Capabilities sprawdź, że jest **Push Notifications**. Bez Firebase: aplikacja wysyła serwerowi token APNs. Kod:
+  `AppDelegate.swift` (`PhoneChannel`) i `SceneDelegate.swift` (dotknięcie, które uruchomiło aplikację).
+- Na prawdziwych telefonach sprawdź to samo co w „Co sprawdzić na prawdziwych telefonach” niżej, a do tego
+  przełącznik „Na tym telefonie” (wyłączony: push nie przychodzi, także po ponownym zalogowaniu), zablokowane
+  powiadomienia w ustawieniach telefonu („Otwórz ustawienia telefonu”, po powrocie przełącznik działa) i push przy
+  otwartej aplikacji (pokazuje się, a dzwonek na zakładce rośnie). Kod Swift nie był jeszcze budowany (w chmurze
+  nie ma Xcode): pierwsza kompilacja na Macu może wymagać drobnych poprawek.
+
 ## Aplikacja z Capacitora (`frontend/ios`, `frontend/android`)
 
 Wszystko poniżej dotyczy aplikacji z Capacitora, dopóki nowa jej nie zastąpi.
@@ -57,7 +76,7 @@ Google Play.
 |---|---|
 | Klucz APNs `AuthKey_XXXX.p8` | serwer: `./secrets/` obok `docker-compose.yml` (git-ignored) i menedżer haseł |
 | Plik konta usługi Firebase (JSON) | serwer: `./secrets/` i menedżer haseł |
-| `google-services.json` (Firebase, Android) | `frontend/android/app/google-services.json` tylko na komputerze, który buduje (git-ignored) |
+| `google-services.json` (Firebase, Android) | `frontend/android/app/` i `mobile/android/app/` tylko na komputerze, który buduje (git-ignored) |
 | Klucz przesyłania Androida (`.jks`) i hasła | menedżer haseł + `frontend/android/keystore.properties` (git-ignored) albo zmienne środowiska |
 | Certyfikaty i profile Apple | pęk kluczy Maca (Xcode zarządza nimi sam) |
 | Adres serwera dla aplikacji | `frontend/.env.native.local` (git-ignored) |

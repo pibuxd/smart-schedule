@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- lib/ui/theme.dart (frontend/src/styles/tokens.css): the accent colour of the notification icon -->
+    <color name="grafikomat_accent">#1E44B8</color>
+</resources>

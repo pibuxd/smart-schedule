@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grafikomat/api/client.dart';
 import 'package:grafikomat/session/prefs.dart';
@@ -185,5 +187,92 @@ void main() {
     await settle(tester);
     expect(find.text('Zaloguj się'), findsOneWidget);
     expect(container.read(prefsProvider).get(Prefs.sessionKey), isNull);
+  });
+
+  testWidgets('"Wyloguj" lets the phone go, so its notifications stop', (tester) async {
+    var loggedIn = true;
+    final phone = FakePhone(available: true);
+    final server = FakeServer()
+      ..on('GET /api/me', (_) => loggedIn ? Reply(200, meJson()) : const Reply(401))
+      ..on('POST /api/auth/logout', (_) {
+        loggedIn = false;
+        return const Reply(204, null, {'X-Grafikomat-Session': ''});
+      });
+    await pumpApp(tester, server, stored: {Prefs.sessionKey: 'k'}, phone: phone);
+    expect(server.sent('POST /api/me/push-devices').single.body, {'platform': 'android', 'token': 'phone-token'});
+
+    await tester.tap(find.byTooltip('Twoje dane'));
+    await settle(tester);
+    await tester.tap(find.text('Wyloguj'));
+    await settle(tester);
+    expect(phone.calls, containsAllInOrder(['clearDelivered', 'unregisterFromPush']));
+  });
+
+  group('the code from the SMS', () {
+    FakeServer login(FutureOr<Reply> Function() requestCode) {
+      var loggedIn = false;
+      return FakeServer()
+        ..on('GET /api/me', (_) => loggedIn ? Reply(200, meJson()) : const Reply(401))
+        ..on('POST /api/auth/request-code', (_) => requestCode())
+        ..on('POST /api/auth/verify-code', (_) {
+          loggedIn = true;
+          return Reply(200, meJson(), {'X-Grafikomat-Session': 'fresh'});
+        });
+    }
+
+    const sent = Reply(200, {'phone': '+48511200002', 'expires_in_s': 600, 'resend_after_s': 60});
+
+    Future<void> askForCode(WidgetTester tester) async {
+      await tester.enterText(find.byType(TextField), '511 200 002');
+      await tester.tap(find.text('Wyślij kod SMS'));
+      await settle(tester);
+    }
+
+    testWidgets('is filled in on Android, also when the SMS came before the code step opened', (tester) async {
+      final answer = Completer<Reply>();
+      final phone = FakePhone();
+      final server = login(() => answer.future);
+      await pumpApp(tester, server, phone: phone);
+      await askForCode(tester);
+      expect(phone.waitingForSms, isTrue);
+
+      phone.smsArrives('123456'); // the SMS is faster than the server's answer
+      answer.complete(sent);
+      await settle(tester);
+      expect(server.sent('POST /api/auth/verify-code').single.body, {'phone': '+48511200002', 'code': '123456'});
+      expect(find.text('Mój grafik'), findsWidgets);
+    });
+
+    testWidgets('is waited for again after "Wyślij kod jeszcze raz"', (tester) async {
+      final phone = FakePhone();
+      final server = login(() => const Reply(200, {'phone': '+48511200002', 'expires_in_s': 600, 'resend_after_s': 0}));
+      await pumpApp(tester, server, phone: phone);
+      await askForCode(tester);
+      await tester.tap(find.text('Wyślij kod jeszcze raz'));
+      await settle(tester);
+      expect(phone.calls.where((call) => call == 'waitForSmsCode'), hasLength(2));
+
+      phone.smsArrives('654321');
+      await settle(tester);
+      expect(server.sent('POST /api/auth/verify-code').single.body, {'phone': '+48511200002', 'code': '654321'});
+    });
+
+    testWidgets('is not waited for when no code was sent', (tester) async {
+      final phone = FakePhone();
+      final server = login(() => const Reply(429, {'detail': 'Za dużo prób. Spróbuj za godzinę.'}));
+      await pumpApp(tester, server, phone: phone);
+      await askForCode(tester);
+      expect(find.text('Za dużo prób. Spróbuj za godzinę.'), findsOneWidget);
+      expect(phone.calls, contains('stopSmsCode'));
+      expect(phone.waitingForSms, isFalse);
+    });
+
+    testWidgets('is left to the keyboard on an iPhone', (tester) async {
+      final phone = FakePhone();
+      await pumpApp(tester, login(() => sent), phone: phone, platform: 'ios');
+      await askForCode(tester);
+      expect(find.text('Wpisz kod z SMS-a'), findsOneWidget);
+      expect(phone.calls, isNot(contains('waitForSmsCode')));
+    });
   });
 }
