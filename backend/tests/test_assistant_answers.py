@@ -169,7 +169,9 @@ class TestTools:
         api_month = f"{shop['period'].start:%Y-%m}"
         box = tools.manager_toolbox(shop["manager"], shop["company"].pk, shop["location"].pk)
         text, error = box.run("hours_report", {"month": api_month, "employee_name": "Kasia"})
-        assert error and text == ("Błąd: nieznany parametr employee_name. To narzędzie przyjmuje: month, person.")
+        assert error and text == (
+            "Błąd: nieznany parametr employee_name. To narzędzie przyjmuje: month, person, position."
+        )
         assert box.run("hours_report", {"person": "Kasia"}) == ("Błąd: brakuje parametru month.", True)
         assert box.run("hours_report", {"month": 11}) == ("Błąd: parametr month musi być typu string.", True)
         assert box.run("hours_report", ["2026-11"])[1]
@@ -192,7 +194,7 @@ class TestTools:
         narrowed = tools.narrowed(tool, json.loads(json.dumps(body)), {"date_from": "2026-12-10", "person": "anna"})
         assert {s["date"] for s in narrowed["shifts"]} == {f"2026-12-{n}" for n in range(11, 31, 2)}
         text = tools.fit(body, limit=400)
-        assert len(text) < 600 and "Wynik przycięty" in text
+        assert len(text) <= 400 and "Wynik przycięty" in text
         assert tools.clean({"phone": "+48 500", "name": "A", "x": None, "y": []}) == {"name": "A"}
         # Since 23.11.2026 the assistant works out earnings: pay, hourly rates and supplements reach it (Piotr).
         month = {"month": "2026-12", "hours": 8, "pay": 251.2, "supplements_pay": 12, "unpriced_hours": 0}
@@ -200,6 +202,151 @@ class TestTools:
         assert tools.clean(months) == months
         settings = {"positions": [{"name": "Kasa", "rates": [{"hourly_rate": 35}]}], "supplements": [{"value": 6}]}
         assert tools.clean(settings) == settings
+
+    # ------------------------------------------------------------- big locations (28.11.2026, docs/plan.md 51)
+
+    def test_a_cut_result_says_how_much_is_shown_and_how_to_narrow(self):
+        """A day of a 150-person hotel showed 25 of 51 shifts with a note that did not say so."""
+        tool = next(t for t in tools.MANAGER_TOOLS if t.name == "schedule_version")
+        body = {
+            "shifts": [{"date": f"2026-12-{n:02d}", "employee_name": f"Osoba {n}"} for n in range(1, 31)],
+            "employees": [{"name": "Osoba 1", "hours": 8}],
+        }
+        original = json.loads(json.dumps(body))
+        text = tools.fit(body, limit=800, hint=tools.narrowing_hint(tool, {"date_from": "2026-12-01"}))
+        head, note = text.split("\n")
+        shown = json.loads(head)
+        assert len(text) <= 800 and 1 < len(shown["shifts"]) < 30
+        assert shown["shifts"] == original["shifts"][: len(shown["shifts"])]  # from the start, still JSON
+        assert shown["employees"] == original["employees"]  # only the biggest list is cut
+        assert note == (
+            f"[Wynik przycięty: pokazano {len(shown['shifts'])} z 30 pozycji (shifts). Zawęź zapytanie osobą "
+            "(person), stanowiskiem (position), zmianą (shift_type).]"
+        )
+        every = {"date_from": "2026-12-01", "person": "x", "position": "x", "shift_type": "x"}
+        assert tools.narrowing_hint(tool, every).startswith("Powiedz, że widzisz tylko część danych")
+        assert tools.MAX_RESULT_CHARS == 120_000
+
+    def test_results_drop_false_fields_and_ids_next_to_their_names(self):
+        shift = {
+            "id": "s1",
+            "date": "2026-12-01",
+            "position_id": "p1",
+            "position_name": "Kasa",
+            "shift_type_id": "t1",
+            "shift_type_name": "Ranna",
+            "employee_id": "e1",
+            "employee_name": "Ewa Lis",
+            "location_id": "l1",
+            "pinned": False,
+            "past": True,
+            "hours": 0,
+            "assignment_id": "a1",
+            "version_id": "v1",
+            "version_name": "1",
+        }
+        assert tools.clean(shift) == {
+            "id": "s1",
+            "date": "2026-12-01",
+            "position_name": "Kasa",
+            "shift_type_name": "Ranna",
+            "employee_name": "Ewa Lis",
+            "location_id": "l1",  # no name next to it
+            "past": True,
+            "hours": 0,
+            "version_id": "v1",  # the model passes it to other tools
+            "version_name": "1",
+            "weekday": "wtorek",
+        }
+
+    def test_positions_and_shifts_narrow_in_polish_forms_and_side_lists_follow(self):
+        tool = next(t for t in tools.MANAGER_TOOLS if t.name == "schedule_version")
+
+        def shift(day, position, kind, name):
+            return {"date": day, "position_name": position, "shift_type_name": kind, "employee_name": name}
+
+        body = {
+            "shifts": [
+                shift("2026-12-01", "Pokojowa", "Nocna", "Anna Nowak"),
+                shift("2026-12-02", "Pokojowa", "Nocna", "Anna Nowak"),
+                shift("2026-12-01", "Kucharz", "Ranna", "Jan Lis"),
+                shift("2026-12-01", "Pokojowa", "Ranna", "Ewa Kot"),
+            ],
+            "employees": [{"name": "Anna Nowak", "hours": 16}, {"name": "Jan Lis"}, {"name": "Ewa Kot"}],
+            "unmet_requests": [{"employee_name": "Jan Lis", "text": "Chętnie w piątki."}],
+        }
+
+        def narrowed(**arguments):
+            return tools.narrowed(tool, json.loads(json.dumps(body)), arguments)
+
+        night = narrowed(position="pokojowe", shift_type="nocne")
+        assert [s["date"] for s in night["shifts"]] == ["2026-12-01", "2026-12-02"]
+        # "Who had the most nights" needs no counting: the people of the shown shifts, with how many they have.
+        assert night["employees"] == [{"name": "Anna Nowak", "hours": 16, "listed_shifts": 2}]
+        assert night["unmet_requests"] == []
+        day = narrowed(date_from="2026-12-01", date_to="2026-12-01")
+        assert [e["name"] for e in day["employees"]] == ["Anna Nowak", "Jan Lis", "Ewa Kot"]
+        assert len(day["unmet_requests"]) == 1
+        # The person alone narrows the people by name, as before, even someone without shifts.
+        assert narrowed(person="ewa")["employees"] == [{"name": "Ewa Kot"}]
+        assert narrowed(position="kucharze")["employees"] == [{"name": "Jan Lis", "listed_shifts": 1}]
+        # A name the result does not have is an error with the names, never an empty "nobody".
+        assert tools.narrowing_error(tool, body, {"position": "kierowca"}) == (
+            "Błąd: nie ma tu stanowiska „kierowca”. Stanowiska: Kucharz, Pokojowa."
+        )
+        assert tools.narrowing_error(tool, body, {"shift_type": "Dzienna"}) == (
+            "Błąd: nie ma tu zmiany „Dzienna”. Zmiany: Nocna, Ranna."
+        )
+        assert tools.narrowing_error(tool, body, {"position": "Pokojowe", "shift_type": "ranne"}) is None
+
+    def test_people_come_with_position_names_and_the_most_hours_first(self, shop):
+        published = ScheduleVersion.objects.create(period=shop["period"], number=1, status="published")
+        day = shop["period"].start
+        add_shift(shop, published, shop["employee"], day)
+        add_shift(shop, published, shop["kasia"], day + timedelta(days=1))
+        add_shift(shop, published, shop["kasia"], day + timedelta(days=2))
+        cook = Position.objects.create(location=shop["location"], name="Kucharz")
+        shop["kasia"].positions.add(cook)
+        box = tools.manager_toolbox(shop["manager"], shop["company"].pk, shop["location"].pk)
+
+        text, error = box.run("hours_report", {"month": f"{day:%Y-%m}", "person": None, "position": None})
+        rows = json.loads(text)["rows"]
+        assert not error and [(r["name"], r["total"]) for r in rows] == [("Kasia", 16.0), ("Anna", 8.0)]
+        assert rows[0]["positions"] == ["Kucharz", shop["position"].name] and "employee_id" not in rows[0]
+
+        text, error = box.run("location_employees", {"person": None, "position": "kucharze"})
+        [kasia] = json.loads(text)
+        assert not error and kasia["first_name"] == "Kasia" and "position_ids" not in kasia
+        assert sorted(kasia["positions"]) == sorted(["Kucharz", shop["position"].name])
+
+        text, error = box.run(
+            "schedule_version",
+            {
+                "version_id": str(published.pk),
+                "date_from": day.isoformat(),
+                "date_to": day.isoformat(),
+                "person": None,
+                "position": None,
+                "shift_type": None,
+            },
+        )
+        version = json.loads(text)
+        assert [s["employee_name"] for s in version["shifts"]] == ["Anna"]
+        assert [(e["name"], e["listed_shifts"]) for e in version["employees"]] == [("Anna", 1)]
+        assert version["employees"][0]["positions"] == [shop["position"].name] and "id" not in version["employees"][0]
+
+        text, error = box.run("location_employees", {"person": None, "position": "kierowca"})
+        assert error and text.startswith("Błąd: nie ma tu stanowiska „kierowca”.")
+
+    def test_availability_counts_the_days_someone_cannot_and_prefers(self):
+        body = {
+            "employees": [
+                {"name": "Ewa", "days": [{"date": "2026-12-24", "state": "cannot"}, {"date": "2026-12-25"}]},
+                {"name": "Jan", "days": [{"date": "2026-12-24", "state": "prefer"}]},
+            ]
+        }
+        tools._count_days(body)
+        assert [(e["cannot_days"], e["prefer_days"]) for e in body["employees"]] == [(1, 0), (0, 1)]
 
 
 # ----------------------------------------------------------------- the conversation with the model
@@ -288,6 +435,26 @@ class TestConversation:
         assert sent[0]["output_config"]["format"]["type"] == "json_schema"
         [line] = [r.getMessage() for r in caplog.records if r.getMessage().startswith("assistant EmployeeReply")]
         assert "2 calls, tools my_schedule, 20 output tokens, effort low" in line
+
+    def test_an_answer_cut_by_the_token_limit_gets_one_round_for_a_short_answer(self, settings, monkeypatch):
+        settings.ANTHROPIC_API_KEY = "test-key"
+        sent = []
+        final = question("Najwięcej ma Anna.").model_dump()
+        fake_client(
+            monkeypatch,
+            [
+                ([{"type": "text", "text": "{"}], "max_tokens"),
+                ([{"type": "text", "text": json.dumps(final)}], "end_turn"),
+            ],
+            sent,
+        )
+        assert llm.read_request("Kto ma najwięcej?", "Dzisiaj: …", StubBox()).answer == "Najwięcej ma Anna."
+        assert len(sent) == 2 and "tool_choice" not in sent[0] and sent[1]["tool_choice"] == {"type": "none"}
+        assert sent[1]["messages"][-1]["content"].endswith(llm.SHORT_ANSWER_NOTE)
+        fake_client(monkeypatch, [([{"type": "text", "text": "{"}], "max_tokens")], sent := [])
+        with pytest.raises(llm.AssistantError, match="stopped: max_tokens"):
+            llm.read_request("Kto ma najwięcej?", "Dzisiaj: …", StubBox())
+        assert len(sent) == 2  # one more round, not more
 
     @pytest.mark.parametrize("value", ["", "fast"])
     def test_an_empty_or_unknown_effort_leaves_the_model_default(self, settings, value, caplog):

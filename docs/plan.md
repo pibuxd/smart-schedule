@@ -1994,3 +1994,51 @@ problemu są czytane 7 dni przed okresem (`EXTERNAL_MARGIN`), więc przy „co t
 sprzed tego marginesu liczą się jako wolne (pierwsze okno może być łagodniejsze); „co drugi weekend” ma pełne dane.
 Polecenie kierownika `wolne_dni` nie ma godzin (godziny „nie mogę” zaznacza pracownik w swoim kalendarzu).
 
+
+## 51. Asystent w dużych lokalach (28.11.2026)
+
+Test z 26–28.11.2026 (hotel 150 osób, restauracja 90, bistro 50; raport `testy-asystenta/duze-lokale-2026-11-28.md`
+w plikach projektu): odpowiedzi pracowników dobre, a kierownik w 12 z 18 pytań dostał wynik narzędzia przycięty do
+40 000 znaków i odpowiadał z wycinka (jeden dzień grafiku: 25 z 51 zmian, raport godzin: tylko imiona na „A”), albo
+obchodził cięcie dziesiątkami zapytań. Piotr (28.11.2026) zatwierdził wszystkie poprawki i zdecydował, że asystent
+zawsze posługuje się pełnym imieniem i nazwiskiem.
+
+Wyniki narzędzi (`apps/assistant/tools.py`):
+
+- `MAX_RESULT_CHARS` 120 000 (ok. 45 tys. tokenów; model przyjmuje milion, runda drożeje o ok. 0,002 $).
+- Zwięźlej (`clean`): bez pól `false` (prompt: brak pola tak/nie = nie), bez `<x>_id` obok `<x>_name` (zostają
+  `version_id`, `period_id`, `shift_id`, które model podaje narzędziom), bez `assignment_id`. W grafiku bez `id`
+  osób i bez `wish: neutral`. Zmiana grafiku ma ok. 200 znaków zamiast 530: tydzień hotelu (332 zmiany i 150 osób)
+  mieści się w całości.
+- Nazwy stanowisk zamiast id (`Toolbox._prepared`): `positions` przy osobach w grafiku, w `location_employees`
+  i w `hours_report` (z bazy, stanowiska osoby we wszystkich lokalach firmy). Raport godzin od największej liczby
+  godzin, więc „kto ma najwięcej” nie zależy od cięcia.
+- Nowe zawężenia `position` i `shift_type` (`Narrow.position`, `Narrow.shift_type`): grafik, zmiany do oddania,
+  opublikowane zmiany, a stanowisko także dyspozycje, pracownicy i godziny. Nazwę porównuje się bez wielkości liter
+  i z polską odmianą („kucharze”, „pokojowe”, „nocne”; wspólny początek bez ostatniej litery). Nazwa, której nie ma
+  w wyniku, to błąd narzędzia z listą nazw, nie pusta lista.
+- Listy poboczne (`Follow`): po zawężeniu grafiku datami, stanowiskiem albo zmianą `employees` i `unmet_requests`
+  mają tylko osoby z pokazanych zmian, a `listed_shifts` mówi, ile z nich ma każda osoba („kto miał najwięcej
+  nocek” bez liczenia). Przy samym `person` lista osób zawęża się jak dotąd imieniem.
+- Dyspozycje: przy osobie `cannot_days` i `prefer_days` (po zawężeniu datami: w tych dniach).
+- Cięcie (`fit`): największa lista (według długości tekstu) traci pozycje od końca, aż wynik się zmieści, a notka
+  mówi „pokazano N z M pozycji (lista)” i radzi tylko zawężenia, których jeszcze nie użyto; bez nich każe
+  powiedzieć, że to część danych.
+
+Model (`llm.py`): gdy odpowiedź utnie limit tokenów (`finish_reason` `length`, u Claude `max_tokens`), model dostaje
+jedną rundę na krótką odpowiedź (`SHORT_ANSWER_NOTE`, tylko `final_answer`) zamiast błędu. `MAX_TOKENS` zostaje
+8000.
+
+Osoby (`readings.labels`): etykieta to „Imię Nazwisko”, samo imię przy braku nazwiska, numer „(2)” tylko przy takim
+samym imieniu i nazwisku. `readings.find_person` przyjmuje etykietę albo nazwę, która pasuje do jednej osoby (każde
+słowo to słowo etykiety albo jego pierwsza litera: „Anna”, „Kowalska”, „Anna K.”); kilka pasujących osób to pytanie
+(`readings.candidates`). Pytanie aplikacji o imienników wymienia do 10 osób (`MAX_NAMESAKES`), przy większej liczbie
+prosi o imię i nazwisko; nieznane imię („Tomek”) daje listę osób o podobnym początku imienia.
+
+Polecenia kierownika: decyzje o zgłoszeniach godzin mają własny limit `MAX_HOURS_DECISIONS` = 50 (reszta zmian
+w poleceniu nadal `MAX_ACTIONS` = 12), a kontekst wymienia do 50 czekających zgłoszeń.
+
+Pytanie modelu (`services.model_question`): od pierwszego „<” to resztka zepsutego wywołania i odpada. U pracownika
+pytanie musi mieć znak zapytania albo co najmniej trzy słowa (samo „Tomek” nie jest pytaniem); inaczej aplikacja
+zadaje swoje pytanie (imiennicy, nieznana osoba, …) albo ogólne `UNCLEAR_QUESTION`, a odpowiedź modelu, która szła
+z tym pytaniem, odpada.

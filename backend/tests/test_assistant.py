@@ -855,9 +855,65 @@ class TestCommands:
 # ----------------------------------------------------------------- small pieces
 
 
-def test_labels_send_first_names_and_tell_namesakes_apart():
-    people = [("1", "Anna", "Kowalska"), ("2", "Anna", "Nowak"), ("3", "Ewa", "Lis"), ("4", "Anna", "Kot")]
-    assert readings.labels(people) == {"Anna K.": "4", "Anna K. (2)": "1", "Anna N.": "2", "Ewa": "3"}
+def test_labels_are_full_names_and_tell_namesakes_apart():
+    """Piotr, 28.11.2026: always the whole name. With initials the model could not tell "Anna K." from
+    "Anna K. (2)" in a hotel of 150 people."""
+    people = [
+        ("1", "Anna", "Kowalska"),
+        ("2", "Anna", "Nowak"),
+        ("3", "Ewa", ""),
+        ("4", "Anna", "Kot"),
+        ("5", "anna", "kowalska"),
+    ]
+    assert readings.labels(people) == {
+        "Anna Kot": "4",
+        "Anna Kowalska": "1",
+        "anna kowalska (2)": "5",
+        "Anna Nowak": "2",
+        "Ewa": "3",
+    }
+
+
+def test_a_name_finds_the_one_person_it_can_mean():
+    people = readings.labels(
+        [("1", "Anna", "Kowalska"), ("2", "Anna", "Kamińska"), ("3", "Tomasz", "Nowak"), ("4", "Ewa", "Lis-Nowak")]
+    )
+    found = {
+        name: readings.find_person(name, people)
+        for name in (
+            "Anna Kowalska",
+            "anna kowalska",
+            "Kowalska",
+            "Kowalska Anna",
+            "Anna Kow.",
+            "Tomasz",
+            "Tomasz N.",
+            "Nowak",
+            "Lis",
+            "Anna",
+            "Anna K.",
+            "Tomek",
+            "Jan",
+            "",
+        )
+    }
+    assert found == {
+        "Anna Kowalska": "1",
+        "anna kowalska": "1",
+        "Kowalska": "1",
+        "Kowalska Anna": "1",
+        "Anna Kow.": None,  # not a word of the name, nor its first letter
+        "Tomasz": "3",
+        "Tomasz N.": "3",
+        "Nowak": None,  # Tomasz Nowak or Ewa Lis-Nowak
+        "Lis": "4",
+        "Anna": None,  # two people: the app asks
+        "Anna K.": None,
+        "Tomek": None,  # nicknames are the model's job
+        "Jan": None,
+        "": None,
+    }
+    assert readings.candidates("Anna K.", people) == ["Anna Kamińska", "Anna Kowalska"]
 
 
 def test_past_dates_make_an_instruction_inactive():

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import logging
+from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
@@ -24,12 +25,16 @@ from django.urls import Resolver404, resolve
 
 logger = logging.getLogger(__name__)
 
-# One tool result goes back to the model in full up to this size; larger ones are cut with a note.
-MAX_RESULT_CHARS = 40_000
+# One tool result goes back to the model in full up to this size (about 45 thousand tokens; the model takes a million);
+# larger ones are cut with a note that says how much is missing. 40 000 was too little: in a hotel of 150 people one
+# day of the schedule came back cut and the model answered from half of it (docs/plan.md section 51).
+MAX_RESULT_CHARS = 120_000
 # Never sent to the model: phone and bank account numbers (personal data) and fields that only drive the screens.
 # Pay, rates and supplements are sent since 23.11.2026 (Piotr: the assistant works out earnings; personal-data rules
 # come later, docs/plan.md section 35).
-DROPPED_KEYS = frozenset({"phone", "phone_e164", "bank_account", "revision", "headers", "link"})
+DROPPED_KEYS = frozenset({"phone", "phone_e164", "bank_account", "revision", "headers", "link", "assignment_id"})
+# `<x>_id` next to `<x>_name` is dropped (the model reads the name), except the ids it passes to other tools.
+KEPT_IDS = ("version_id", "period_id", "shift_id")
 
 NULLABLE_DATE = {"anyOf": [{"type": "string"}, {"type": "null"}], "description": "YYYY-MM-DD albo null"}
 NULLABLE_ID = {"anyOf": [{"type": "string"}, {"type": "null"}], "description": "Identyfikator (UUID) albo null"}
@@ -39,11 +44,27 @@ ID = {"type": "string", "description": "Identyfikator (UUID) z kontekstu albo z 
 @dataclass(frozen=True)
 class Narrow:
     """How a long list in a result can be narrowed: `path` to the list ("" = the result itself, "a[].b" = list b of
-    each item of list a) and the field holding the date or the person's name (dotted for nested objects)."""
+    each item of list a) and the fields holding the date, the person's name, the position and the shift's name
+    (dotted for nested objects; a position field may hold a list of names)."""
 
     path: str
     date: str | None = None
     person: tuple[str, ...] = ()
+    position: tuple[str, ...] = ()
+    shift_type: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class Follow:
+    """A side list that follows the main list when that is narrowed by date, position or shift: `path` keeps only
+    the people (`field`) left in `source` (their `source_field`), and `count`, when set, says how many items of
+    `source` each one has. Without it a day of a big schedule came with the hours of all 150 people."""
+
+    path: str
+    field: str
+    source: str
+    source_field: str
+    count: str = ""
 
 
 @dataclass(frozen=True)
@@ -54,6 +75,7 @@ class ApiTool:
     params: dict[str, dict] = field(default_factory=dict)  # what the model chooses (JSON schema of each value)
     fixed: dict[str, str] = field(default_factory=dict)  # filled by the server: name -> key in `Toolbox.ids`
     narrow: tuple[Narrow, ...] = ()
+    follow: tuple[Follow, ...] = ()
 
     def schema(self) -> dict:
         properties = dict(self.params)
@@ -64,6 +86,16 @@ class ApiTool:
             properties["person"] = {
                 "anyOf": [{"type": "string"}, {"type": "null"}],
                 "description": "Tylko pozycje osoby, której imię lub nazwisko zawiera ten tekst.",
+            }
+        if any(n.position for n in self.narrow):
+            properties["position"] = {
+                "anyOf": [{"type": "string"}, {"type": "null"}],
+                "description": "Tylko pozycje tego stanowiska (nazwa jak na liście stanowisk, np. Kucharz).",
+            }
+        if any(n.shift_type for n in self.narrow):
+            properties["shift_type"] = {
+                "anyOf": [{"type": "string"}, {"type": "null"}],
+                "description": "Tylko zmiany o tej nazwie (np. Nocna).",
             }
         # Not `strict`: the API allows at most 16 union-typed parameters across all strict schemas of a request,
         # and the answer schema (`output_config.format`) already uses most of them. `argument_error` checks each
@@ -156,9 +188,26 @@ MANAGER_TOOLS = (
         "schedule_version",
         "/api/versions/{version_id}",
         "Jedna wersja grafiku (zakładka „Grafik”): zmiany z osobami (employee_name null = bez obsady), godziny "
-        "osób, trzy oceny, zasady i ich złamania, niespełnione prośby. Długi: zawęź datami lub osobą.",
+        "osób w okresie (employees), trzy oceny, zasady i ich złamania, niespełnione prośby. Długi: zawęź datami, "
+        "osobą, stanowiskiem albo zmianą. Po zawężeniu datami, stanowiskiem albo zmianą employees i unmet_requests "
+        "mają tylko osoby z pokazanych zmian, a listed_shifts mówi, ile z tych zmian ma każda (wszystkie osoby lokalu: "
+        "location_employees).",
         params={"version_id": ID},
-        narrow=(Narrow("shifts", date="date", person=("employee_name",)), Narrow("employees", person=("name",))),
+        narrow=(
+            Narrow(
+                "shifts",
+                date="date",
+                person=("employee_name",),
+                position=("position_name",),
+                shift_type=("shift_type_name",),
+            ),
+            Narrow("employees", person=("name",)),
+            Narrow("unmet_requests", person=("employee_name",)),
+        ),
+        follow=(
+            Follow("employees", "name", "shifts", "employee_name", count="listed_shifts"),
+            Follow("unmet_requests", "employee_name", "shifts", "employee_name"),
+        ),
     ),
     ApiTool(
         "explain_shift",
@@ -170,9 +219,13 @@ MANAGER_TOOLS = (
         "availability_grid",
         "/api/periods/{period_id}/availability",
         "Zakładka „Dyspozycje”: kto co zaznaczył w okresie (cannot = nie może, prefer = chętnie, brak = może), "
-        "kto wysłał dyspozycje przyciskiem „Wyślij kierownikowi” (submitted_at) i zmiany po terminie.",
+        "kto wysłał dyspozycje przyciskiem „Wyślij kierownikowi” (submitted_at) i zmiany po terminie. Przy osobie "
+        "liczba dni cannot_days i prefer_days (po zawężeniu datami: tylko w tych dniach).",
         params={"period_id": ID},
-        narrow=(Narrow("employees[].days", date="date"), Narrow("employees", person=("name",))),
+        narrow=(
+            Narrow("employees[].days", date="date"),
+            Narrow("employees", person=("name",), position=("positions",)),
+        ),
     ),
     ApiTool(
         "period_requests",
@@ -184,9 +237,9 @@ MANAGER_TOOLS = (
     ApiTool(
         "location_employees",
         "/api/locations/{location_id}/employees",
-        "Zakładka „Pracownicy”: osoby lokalu, stanowiska, stopień doświadczenia, maksimum i cel godzin.",
+        "Zakładka „Pracownicy”: osoby lokalu, stanowiska (positions), stopień doświadczenia, maksimum i cel godzin.",
         fixed={"location_id": "location_id"},
-        narrow=(Narrow("", person=("first_name", "last_name")),),
+        narrow=(Narrow("", person=("first_name", "last_name"), position=("positions",)),),
     ),
     ApiTool(
         "location_invitations",
@@ -234,17 +287,26 @@ MANAGER_TOOLS = (
         "/api/reports/hours",
         "Ekran „Godziny”: godziny z opublikowanych grafików w miesiącu na osobę i lokal (zatwierdzone inne godziny "
         "liczą się zamiast grafiku; longer = nadgodziny, shorter = krótsze zmiany, w godzinach) i wypłata brutto "
-        "(pay, z tego dodatki supplements_pay; unpriced_hours = godziny bez stawki).",
+        "(pay, z tego dodatki supplements_pay; unpriced_hours = godziny bez stawki). Osoby od największej liczby "
+        "godzin (total), ze stanowiskami (positions).",
         params={"month": {"type": "string", "description": "RRRR-MM"}},
         fixed=_company(),
-        narrow=(Narrow("rows", person=("name",)),),
+        narrow=(Narrow("rows", person=("name",), position=("positions",)),),
     ),
     ApiTool(
         "manager_offers",
         "/api/manager/offers",
         "Ekran „Oddane zmiany”: kto oddaje zmianę, kto chce ją wziąć, co czeka na decyzję.",
         fixed=_company(),
-        narrow=(Narrow("offers", date="shift.date", person=("offered_by_name",)),),
+        narrow=(
+            Narrow(
+                "offers",
+                date="shift.date",
+                person=("offered_by_name",),
+                position=("shift.position_name",),
+                shift_type=("shift.shift_type_name",),
+            ),
+        ),
     ),
     ApiTool(
         "manager_hours_changes",
@@ -263,7 +325,15 @@ MANAGER_TOOLS = (
         "Opublikowane zmiany lokalu (dwa tygodnie wstecz, dwa miesiące naprzód) z osobami, godzinami naprawdę "
         "(worked) i czekającym zgłoszeniem innych godzin (hours_report).",
         fixed={"location_id": "location_id"},
-        narrow=(Narrow("", date="shift.date", person=("employee_name",)),),
+        narrow=(
+            Narrow(
+                "",
+                date="shift.date",
+                person=("employee_name",),
+                position=("shift.position_name",),
+                shift_type=("shift.shift_type_name",),
+            ),
+        ),
     ),
     ApiTool(
         "subscription",
@@ -339,8 +409,61 @@ class Toolbox:
         if status != 200:
             detail = body.get("detail") if isinstance(body, dict) else None
             return f"Błąd {status}: {detail or 'nie udało się odczytać danych'}", True
+        body = self._prepared(tool, body)
+        problem = narrowing_error(tool, body, arguments)
+        if problem:
+            return problem, True
         body = narrowed(tool, body, arguments)
-        return fit(clean(body)), False
+        if tool.name == "availability_grid":
+            _count_days(body)
+        return fit(clean(body), hint=narrowing_hint(tool, arguments)), False
+
+    def _prepared(self, tool: ApiTool, body: Any) -> Any:
+        """Position names instead of ids where people are listed (to read and to narrow by), and the hours report
+        from the most hours down, so "who has the most hours" never depends on a cut."""
+        if tool.name == "schedule_version" and isinstance(body, dict):
+            # A week of a 150-person hotel fits whole only without what the model never reads: the people's ids
+            # and "neutral" wishes (no mark = "mogę", as the prompt says).
+            names = {p.get("id"): p.get("name") for p in body.get("positions") or [] if isinstance(p, dict)}
+            for person in body.get("employees") or []:
+                if isinstance(person, dict):
+                    person.pop("id", None)
+                    person["positions"] = [names[pid] for pid in person.pop("position_ids", None) or [] if pid in names]
+            for shift in body.get("shifts") or []:
+                if isinstance(shift, dict) and shift.get("wish") == "neutral":
+                    del shift["wish"]
+        elif tool.name == "location_employees" and isinstance(body, list):
+            names = self._position_names()
+            for person in body:
+                if not isinstance(person, dict):
+                    continue
+                person["positions"] = [names[pid] for pid in person.pop("position_ids", None) or [] if pid in names]
+                for entry in person.get("position_experience") or []:
+                    if isinstance(entry, dict) and entry.get("position_id") in names:
+                        entry["position_name"] = names[entry["position_id"]]
+        elif tool.name == "hours_report" and isinstance(body, dict) and isinstance(body.get("rows"), list):
+            rows = [row for row in body["rows"] if isinstance(row, dict)]
+            held = self._positions_of([row.get("employee_id") for row in rows])
+            for row in rows:
+                row["positions"] = held.get(row.pop("employee_id", None), [])
+            body["rows"] = sorted(rows, key=lambda row: (-(row.get("total") or 0), str(row.get("name") or "")))
+        return body
+
+    def _position_names(self) -> dict[str, str]:
+        from apps.staffing.models import Position
+
+        rows = Position.objects.for_company(self.ids["company_id"]).values_list("pk", "name")
+        return {str(pk): name for pk, name in rows}
+
+    def _positions_of(self, profile_ids: list[Any]) -> dict[str, list[str]]:
+        """Profile id -> names of the person's live positions (in all locations of the company)."""
+        from apps.staffing.models import EmployeeProfile
+
+        ids = [str(pid) for pid in profile_ids if pid]
+        profiles = (
+            EmployeeProfile.objects.for_company(self.ids["company_id"]).filter(pk__in=ids).prefetch_related("positions")
+        )
+        return {str(p.pk): sorted({pos.name for pos in p.positions.all() if pos.removed_at is None}) for p in profiles}
 
     def _get(self, tool: ApiTool, arguments: dict) -> tuple[int, Any]:
         values = {name: self.ids[key] for name, key in tool.fixed.items()}
@@ -384,15 +507,16 @@ WEEKDAYS = ("poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota"
 
 
 def clean(value: Any) -> Any:
-    """Without personal and screen-only fields, empty values and nulls: shorter for the model, same meaning.
-    Every `date` gets its Polish weekday next to it, so the model never works out "sobota 21.11" by itself."""
+    """Without personal and screen-only fields, empty values, nulls, `false` and ids the model never needs next to
+    their names: shorter for the model, same meaning (the prompt says a missing yes/no field means no). Every `date`
+    gets its Polish weekday next to it, so the model never works out "sobota 21.11" by itself."""
     if isinstance(value, dict):
         result = {}
         for key, item in value.items():
-            if key in DROPPED_KEYS:
+            if key in DROPPED_KEYS or _named_id(key, value):
                 continue
             item = clean(item)
-            if item is None or item == [] or item == {} or item == "":
+            if item is None or item is False or item == [] or item == {} or item == "":
                 continue
             result[key] = item
         weekday = _weekday(result.get("date"))
@@ -402,6 +526,13 @@ def clean(value: Any) -> Any:
     if isinstance(value, list):
         return [clean(item) for item in value]
     return value
+
+
+def _named_id(key: str, siblings: dict) -> bool:
+    """`position_id` next to `position_name` (the model reads the name), but never an id it passes to a tool."""
+    if not key.endswith("_id") or key.endswith(KEPT_IDS):
+        return False
+    return bool(siblings.get(key.removesuffix("_id") + "_name"))
 
 
 def _field(item: Any, dotted: str) -> Any:
@@ -441,10 +572,67 @@ def _weekday(value: Any) -> str | None:
     return WEEKDAYS[day.weekday()] if day else None
 
 
+def _matches(wanted: str, value: Any) -> bool:
+    """A position or shift name as the model wrote it, in any Polish form ("kucharze", "pokojowe", "nocne"), against
+    a name from the data (or a list of names)."""
+    if isinstance(value, list):
+        return any(_matches(wanted, item) for item in value)
+    name = str(value or "").strip().casefold()
+    if not name or not wanted:
+        return False
+    if wanted in name or name in wanted:
+        return True
+    same = next((i for i, (a, b) in enumerate(zip(wanted, name, strict=False)) if a != b), min(len(wanted), len(name)))
+    return same >= max(4, min(len(wanted), len(name)) - 1)
+
+
+NAMED = (("position", "stanowiska", "Stanowiska"), ("shift_type", "zmiany", "Zmiany"))
+
+
+def narrowing_error(tool: ApiTool, body: Any, arguments: dict) -> str | None:
+    """A position or shift the result does not have at all: an error that lists the names, so the model corrects
+    the call instead of reading an empty list as "nobody"."""
+    for param, of, title in NAMED:
+        wanted = str(arguments.get(param) or "").strip().casefold()
+        if not wanted:
+            continue
+        names: set[str] = set()
+        for rule in tool.narrow:
+            for dotted in getattr(rule, param):
+                for container, key in _lists(body, rule.path):
+                    items = body if container is None else container[key]
+                    for item in items if isinstance(items, list) else []:
+                        value = _field(item, dotted)
+                        names.update(str(v) for v in (value if isinstance(value, list) else [value]) if v)
+        if names and not any(_matches(wanted, name) for name in names):
+            return f"Błąd: nie ma tu {of} „{arguments[param]}”. {title}: {', '.join(sorted(names))}."
+    return None
+
+
+def narrowing_hint(tool: ApiTool, arguments: dict) -> str:
+    """What the model can still narrow by, for the note on a cut result."""
+    properties = tool.schema()["input_schema"]["properties"]
+    unused = [
+        words
+        for names, words in (
+            (("date_from", "date_to"), "datami (date_from, date_to)"),
+            (("person",), "osobą (person)"),
+            (("position",), "stanowiskiem (position)"),
+            (("shift_type",), "zmianą (shift_type)"),
+        )
+        if names[0] in properties and not any(arguments.get(name) for name in names)
+    ]
+    if not unused:
+        return "Powiedz, że widzisz tylko część danych, albo zapytaj o krótszy czas."
+    return f"Zawęź zapytanie {', '.join(unused)}."
+
+
 def narrowed(tool: ApiTool, body: Any, arguments: dict) -> Any:
     start, end = _parse_day(arguments.get("date_from")), _parse_day(arguments.get("date_to"))
     person = str(arguments.get("person") or "").strip().lower()
-    if not (start or end or person):
+    position = str(arguments.get("position") or "").strip().casefold()
+    shift_type = str(arguments.get("shift_type") or "").strip().casefold()
+    if not (start or end or person or position or shift_type):
         return body
 
     def keep(item, rule: Narrow) -> bool:
@@ -456,7 +644,11 @@ def narrowed(tool: ApiTool, body: Any, arguments: dict) -> Any:
             words = " ".join(str(_field(item, f) or "") for f in rule.person).lower()
             if person not in words:
                 return False
-        return True
+        return all(
+            any(_matches(wanted, _field(item, f)) for f in fields)
+            for wanted, fields in ((position, rule.position), (shift_type, rule.shift_type))
+            if wanted and fields
+        )
 
     for rule in tool.narrow:
         for container, key in _lists(body, rule.path):
@@ -465,56 +657,104 @@ def narrowed(tool: ApiTool, body: Any, arguments: dict) -> Any:
                     body = [item for item in body if keep(item, rule)]
             else:
                 container[key] = [item for item in container[key] if keep(item, rule)]
+    if start or end or position or shift_type:
+        for follow in tool.follow:
+            _follow(body, follow)
     return body
 
 
-def fit(body: Any, limit: int = MAX_RESULT_CHARS) -> str:
-    """JSON text no longer than `limit`: the longest lists are cut in half until it fits, with a note."""
-    text = json.dumps(body, ensure_ascii=False, separators=(",", ":"))
+def _follow(body: Any, follow: Follow) -> None:
+    if not isinstance(body, dict) or not isinstance(body.get(follow.path), list):
+        return
+    source = body.get(follow.source)
+    if not isinstance(source, list):
+        return
+    counts = Counter(item.get(follow.source_field) for item in source if isinstance(item, dict))
+    kept = []
+    for item in body[follow.path]:
+        name = item.get(follow.field) if isinstance(item, dict) else None
+        if name and counts.get(name):
+            if follow.count:
+                item[follow.count] = counts[name]
+            kept.append(item)
+    body[follow.path] = kept
+
+
+def _count_days(body: Any) -> None:
+    """Days of "nie mogę" and "chętnie" of each person in the availability grid (after narrowing by dates), so
+    "who cannot most often" needs no counting by the model."""
+    for person in body.get("employees") or [] if isinstance(body, dict) else []:
+        if isinstance(person, dict) and isinstance(person.get("days"), list):
+            states = Counter(day.get("state") for day in person["days"] if isinstance(day, dict))
+            person["cannot_days"], person["prefer_days"] = states["cannot"], states["prefer"]
+
+
+# Room left for the note that follows a cut result.
+NOTE_ROOM = 400
+
+
+def _dump(value: Any) -> str:
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+
+
+def fit(body: Any, limit: int = MAX_RESULT_CHARS, hint: str = "Zawęź zapytanie.") -> str:
+    """JSON text no longer than `limit`. Too long: the biggest list loses items from its end until the text fits,
+    and a note says how many of how many items are shown and how to narrow the query."""
+    text = _dump(body)
     if len(text) <= limit:
         return text
-    cut = False
+    totals: dict[tuple[int, Any], tuple[str, int]] = {}  # (container, key) -> (list name, items before the cut)
+    shown: dict[tuple[int, Any], int] = {}
     for _ in range(40):
-        longest = _longest_list(body)
-        if longest is None:
+        biggest = _biggest_list(body)
+        if biggest is None:
             break
-        container, key = longest
+        container, key = biggest
         items = body if container is None else container[key]
-        half = items[: max(1, len(items) // 2)]
+        place = (id(container), key)
+        totals.setdefault(place, (key or "wynik", len(items)))
+        overflow = len(text) - limit + NOTE_ROOM
+        keep, removed = len(items), 0
+        while keep > 1 and removed < overflow:
+            keep -= 1
+            removed += len(_dump(items[keep])) + 1
         if container is None:
-            body = half
+            body = items[:keep]
         else:
-            container[key] = half
-        cut = True
-        text = json.dumps(body, ensure_ascii=False, separators=(",", ":"))
-        if len(text) <= limit:
+            container[key] = items[:keep]
+        shown[place] = keep
+        text = _dump(body)
+        if len(text) + NOTE_ROOM <= limit:
             break
-    text = text[:limit]
-    if cut:
-        text += "\n[Wynik przycięty: część pozycji pominięto. Zawęź zapytanie (date_from, date_to, person).]"
-    return text
+    text = text[: limit - NOTE_ROOM]
+    parts = [f"{shown[place]} z {total} pozycji ({name})" for place, (name, total) in totals.items()]
+    return text + f"\n[Wynik przycięty: pokazano {', '.join(parts) or 'część'}. {hint}]"
 
 
-def _longest_list(body: Any):
-    best, best_len = None, 1
+def _biggest_list(body: Any):
+    """(container, key) of the list with the longest JSON text that still has two items or more (None, None for
+    the result itself)."""
+    best, best_size = None, 0
 
     def walk(value, container, key):
-        nonlocal best, best_len
+        nonlocal best, best_size
         if isinstance(value, list):
-            if len(value) > best_len:
-                best, best_len = (container, key), len(value)
+            if len(value) > 1:
+                size = len(_dump(value))
+                if size > best_size:
+                    best, best_size = (container, key), size
             for item in value:
-                _walk_children(item)
+                children(item)
         elif isinstance(value, dict):
-            _walk_children(value)
+            children(value)
 
-    def _walk_children(value):
+    def children(value):
         if isinstance(value, dict):
             for k, v in value.items():
                 walk(v, value, k)
         elif isinstance(value, list):
             for item in value:
-                _walk_children(item)
+                children(item)
 
     walk(body, None, None)
     return best

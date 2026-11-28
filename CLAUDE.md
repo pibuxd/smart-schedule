@@ -254,8 +254,11 @@ so everything merged to `main` goes live by itself). The server uses `.env` made
   against the location's data and builds action descriptions itself), an employee's message becomes preferences. Beyond
   that it answers anything about Grafikomat and the location, reading data only through `apps/assistant/tools.py`:
   existing `GET /api/...` endpoints run as the person who wrote (same permissions as the app, phones stripped). Never
-  give it write tools; it says where in the app to do things. Off-topic messages get application-owned copy; mixed
-  messages are answered and their preferences saved. When unsure (day, person, shift, how much) the employee's
+  give it write tools; it says where in the app to do things. Results are compact (`tools.clean` drops `false` fields
+  and `<x>_id` next to `<x>_name`), narrow by date, person, position and shift (`Narrow`; side lists `Follow` the
+  shifts) and are cut only past `MAX_RESULT_CHARS` with a "pokazano N z M" note (docs/plan.md 51). People reach the
+  model by full name (`readings.labels`, Piotr 28.11.2026); `readings.find_person` takes any name that fits one person.
+  Off-topic messages get application-owned copy; mixed messages are answered and their preferences saved. When unsure (day, person, shift, how much) the employee's
   assistant asks one question (`EmployeeReply.question`, or the app's own about a namesake, an unknown person or
   shift, or a reading below `ASSISTANT_MIN_CONFIDENCE`; saved as `TextRequest.question` on an `answered` row, nothing
   saved); it waits while it is among the last `MAX_CONVERSATION` messages, a later message names it by number

@@ -71,13 +71,18 @@ STILL_UNSURE_REPLY = "Nadal nie wiem na pewno, o co chodzi, więc tego nie zapis
 WEEKDAY_NAMES = ("poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela")
 WEEKDAY_SHORT = ("pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz.")
 MAX_ACTIONS = 12  # changes one command may propose
+# Decisions on waiting reports of other hours in one command: "zatwierdź wszystkie" in a big location is more than
+# MAX_ACTIONS (17 in the 28.11.2026 test), and each is checked like the "Godziny" screen checks it.
+MAX_HOURS_DECISIONS = 50
+# Namesakes the app lists in its own question; more than that and it asks for the full name.
+MAX_NAMESAKES = 10
 
 
 # --------------------------------------------------------------------------------------------- what is sent
 
 
 def _people(location: Location, exclude_id=None) -> dict[str, str]:
-    """label -> employee id for the active people of a location (first names; see `readings.labels`)."""
+    """label -> employee id for the active people of a location (full names; see `readings.labels`)."""
     profiles = (
         EmployeeProfile.objects.for_company(location.company_id)
         .filter(works_in_q(location), is_active=True)
@@ -412,23 +417,59 @@ def confirmed(answered: TextRequest | None, text: str) -> bool:
     return bool(words & YES_STARTERS) and words <= YES_WORDS
 
 
+UNCLEAR_QUESTION = "Nie wiem na pewno, o co chodzi. Napisz dokładniej: kogo, kiedy albo której zmiany to dotyczy?"
+
+
+def model_question(text: str | None, strict: bool = True) -> str:
+    """The model's question as a person will read it, or "". Anything from the first "<" on is the tail of a broken
+    call ("…?</question></answer>", 28.11.2026), never part of the question. `strict` (the employee's chat, where a
+    question stops the saving): a question mark or a sentence of three words or more; a bare "Tomek" is neither."""
+    text = (text or "").split("<", 1)[0].strip()[:300]
+    if strict and "?" not in text and len(re.findall(r"\w+", text)) < 3:
+        return ""
+    return text
+
+
 def _namesake_question(reply: llm.EmployeeReply, people: dict[str, str]) -> str:
-    """A question the app asks by itself when a preference names a first name that several co-workers share
-    ("Ania" with Ania K. and Ania M. on the list): never guess which one."""
+    """A question the app asks by itself when a preference names someone several co-workers may be ("Anna" or
+    "Anna K." with Anna Kamińska and Anna Kowalska on the list): never guess which one."""
     for preference in reply.preferences:
-        wanted = (preference.person or "").strip().casefold()
-        if not wanted or any(label.casefold() == wanted for label in people):
+        wanted = (preference.person or "").strip()
+        if not wanted or readings.find_person(wanted, people) is not None:
             continue
-        namesakes = [label for label in people if label.split(" ", 1)[0].casefold() == wanted]
+        namesakes = readings.candidates(wanted, people)
         if len(namesakes) > 1:
-            return f"O którą osobę chodzi: {_or_words(namesakes)}?"
+            return _which_person(namesakes)
     return ""
 
 
-def _or_words(names: list[str]) -> str:
-    """ "Ranna, Popołudniowa czy Nocna" (at most six names)."""
-    names = names[:6]
+def _which_person(names: list[str]) -> str:
+    if len(names) > MAX_NAMESAKES:
+        return "O którą osobę chodzi? Pasuje tu wiele osób, więc napisz imię i nazwisko."
+    return f"O którą osobę chodzi: {_or_words(names, MAX_NAMESAKES)}?"
+
+
+def _unknown_person(name: str, people: dict[str, str]) -> str:
+    """The manager's plan names someone the app cannot pick: nobody, or several people."""
+    namesakes = readings.candidates(name, people)
+    if len(namesakes) > MAX_NAMESAKES:
+        return f"„{name}” może oznaczać wiele osób. Napisz imię i nazwisko."
+    if len(namesakes) > 1:
+        listed = f"{', '.join(namesakes[:-1])} i {namesakes[-1]}"
+        return f"„{name}” może oznaczać kilka osób: {listed}. Napisz imię i nazwisko."
+    return f"Nie znalazłem w tym lokalu osoby „{name}”."
+
+
+def _or_words(names: list[str], limit: int = 6) -> str:
+    """ "Ranna, Popołudniowa czy Nocna" (at most `limit` names)."""
+    names = names[:limit]
     return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} czy {names[-1]}"
+
+
+def _similar_people(name: str, people: dict[str, str]) -> list[str]:
+    """Co-workers whose first name starts like the name written ("Tomek" -> every Tomasz)."""
+    first = name.split()[0].casefold() if name.split() else ""
+    return [label for label in people if len(first) >= 2 and label.casefold()[:2] == first[:2]]
 
 
 def _unknown_name_question(reply: llm.EmployeeReply, people: dict[str, str], shift_types: dict[str, str]) -> str:
@@ -438,15 +479,14 @@ def _unknown_name_question(reply: llm.EmployeeReply, people: dict[str, str], shi
         if preference.type in ("unikaj_osoby", "preferuj_osobe"):
             name = (preference.person or "").strip()[:40]
             if not name:
-                return "O którą osobę chodzi? Napisz jej imię tak, jak jest w grafiku."
-            if readings._lookup(name, people) is None:
-                first = name.split()[0].casefold()
-                similar = [label for label in people if len(first) >= 2 and label.casefold()[:2] == first[:2]]
-                if 1 < len(similar) <= 4:
-                    return f"O którą osobę chodzi: {_or_words(similar)}?"
+                return "O którą osobę chodzi? Napisz jej imię i nazwisko tak, jak są w grafiku."
+            if readings.find_person(name, people) is None:
+                similar = readings.candidates(name, people) or _similar_people(name, people)
+                if len(similar) > 1:
+                    return _which_person(similar)
                 if len(similar) == 1:
                     return f"Czy chodzi o tę osobę: {similar[0]}? Odpisz „tak” albo napisz, o kogo."
-                return f"Nie ma w lokalu osoby „{name}”. O kogo chodzi? Napisz imię tak, jak jest w grafiku."
+                return f"Nie ma w lokalu osoby „{name}”. O kogo chodzi? Napisz imię i nazwisko tak, jak są w grafiku."
         for shift, typed in (
             ((preference.shift_type or "").strip()[:40], preference.type in readings.SHIFT_TYPED),
             (preference.next_shift_type.strip()[:40], preference.type == "po_zmianie"),
@@ -532,9 +572,14 @@ def _checked_reply(
     answered = asked[number - 1] if asked and isinstance(number, int) and 1 <= number <= len(asked) else None
     answering = answered is not None
     can_ask = len(exchange(answered)) < MAX_QUESTIONS
-    question = (reply.question or "").strip()
+    question = model_question(reply.question)
+    # The model was unsure but wrote no question to ask ("Tomek", or the tail of a broken call): its answer went
+    # with that question ("Jasne, zapiszę…" while nothing is saved), so the app asks instead.
+    unclear = bool((reply.question or "").strip()) and not question
+    if unclear:
+        answer = ""
     why = ""
-    if not question and can_ask:
+    if not question and (can_ask or unclear):
         # The app asks by itself when the reading names a person or a shift it cannot tell or find.
         question = _namesake_question(reply, people) or _unknown_name_question(reply, people, shift_types)
         why = "osoba lub zmiana" if question else ""
@@ -547,6 +592,8 @@ def _checked_reply(
         if not question:
             question = _hours_meaning_question(reply)
             why = "około czy co najmniej" if question else ""
+        if not question and unclear:
+            question, why = UNCLEAR_QUESTION, "niejasne pytanie"
     if question and can_ask:
         # Nothing of this message is saved until the person answers (not even the parts the model was sure of).
         outcome = _asking(question, answer, raw, why)
@@ -1318,7 +1365,7 @@ def _published_hint(location: Location) -> str:
 
 # ------------------------------------------------------------------------- other hours (the manager's chat)
 
-MAX_LISTED_REPORTS = 20
+MAX_LISTED_REPORTS = MAX_HOURS_DECISIONS
 HOURS_NOTE = (
     "Zmiany godzin zapiszę od razu po zatwierdzeniu, także w opublikowanym grafiku. Pracownik dostanie "
     "powiadomienie, a godziny policzą się w zestawieniu."
@@ -1384,7 +1431,7 @@ def _checked_manager_hours(
     names = {pid: label for label, pid in people.items()}
     decided: dict[str, dict[str, Any]] = {}
     decision_lines: dict[str, str] = {}
-    for decision in answer.hours_decisions[:MAX_ACTIONS]:
+    for decision in answer.hours_decisions[:MAX_HOURS_DECISIONS]:
         if not 1 <= decision.report <= len(reports):
             result.refuse("Nie znalazłem zgłoszenia godzin o tym numerze. Czekające zgłoszenia są w „Godzinach”.")
             continue
@@ -1407,9 +1454,9 @@ def _checked_manager_hours(
     changed: dict[str, dict[str, Any]] = {}
     change_lines: dict[str, str] = {}
     for item in answer.hours_changes[:MAX_ACTIONS]:
-        employee = readings._lookup(item.person, people)
+        employee = readings.find_person(item.person, people)
         if employee is None:
-            result.refuse(f"Nie znalazłem w tym lokalu osoby „{item.person}”.")
+            result.refuse(_unknown_person(item.person, people))
             continue
         name = names[employee]
         day = readings._parse_date(item.date)
@@ -1535,14 +1582,13 @@ def check_plan(
     notes: list[str] = []
     already: list[str] = []
     rejected = False
-    if any(
+    if len(answer.hours_decisions) > MAX_HOURS_DECISIONS or any(
         len(items) > MAX_ACTIONS
         for items in (
             answer.rule_changes,
             answer.new_instructions,
             answer.remove_instructions,
             answer.hours_changes,
-            answer.hours_decisions,
         )
     ):
         notes.append("Polecenie ma za dużo zmian. Podziel je na mniejsze części.")
@@ -1631,9 +1677,9 @@ def check_plan(
             rejected = True
     new_instructions = []
     for new in answer.new_instructions[:MAX_ACTIONS]:
-        employee = readings._lookup(new.person, people)
+        employee = readings.find_person(new.person, people)
         if employee is None:
-            notes.append(f"Nie znalazłem w tym lokalu osoby „{new.person}”.")
+            notes.append(_unknown_person(new.person, people))
             rejected = True
             continue
         others = {label: pid for label, pid in people.items() if pid != employee}
@@ -1780,7 +1826,8 @@ def check_plan(
             rejected = True
         else:
             lines.append(line)
-    if answer.question and (
+    question = model_question(answer.question, strict=False)
+    if question and (
         rule_changes or new_instructions or removed or hours_changes or hours_decisions or arrange or invites
     ):
         rejected = True  # a clarification must not leave a partial plan available for acceptance
@@ -1840,16 +1887,16 @@ def check_plan(
         reply = BLOCKED_REPLY
     elif changes:
         reply = reply or CHANGES_REPLY
-    elif not reply and not answer.question:
+    elif not reply and not question:
         reply = "Nic się nie zmieniło." if already else NO_CHANGES_REPLY
     return {
         "scope": "rules",
         "topic": answer.topic,
         "relative_append": True,
         "blocked": rejected,
-        "informational": bool(answer.reply.strip()) and not (rejected or changes or answer.question),
+        "informational": bool(answer.reply.strip()) and not (rejected or changes or question),
         "reply": reply or None,
-        "question": (answer.question or "").strip()[:300] or None,
+        "question": question or None,
         "rule_changes": rule_changes,
         "new_instructions": new_instructions,
         "remove_instructions": removed,
