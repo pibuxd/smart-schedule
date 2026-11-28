@@ -1366,6 +1366,9 @@ def _published_hint(location: Location) -> str:
 # ------------------------------------------------------------------------- other hours (the manager's chat)
 
 MAX_LISTED_REPORTS = MAX_HOURS_DECISIONS
+# From this many decisions on reports the plan starts with a line that sums them up, so a long list that changes
+# pay is not accepted unread (Prelint on #96).
+HOURS_SUMMARY_FROM = 5
 HOURS_NOTE = (
     "Zmiany godzin zapiszę od razu po zatwierdzeniu, także w opublikowanym grafiku. Pracownik dostanie "
     "powiadomienie, a godziny policzą się w zestawieniu."
@@ -1431,6 +1434,7 @@ def _checked_manager_hours(
     names = {pid: label for label, pid in people.items()}
     decided: dict[str, dict[str, Any]] = {}
     decision_lines: dict[str, str] = {}
+    minutes: dict[str, int] = {}  # report -> minutes more (+) or less (-) than the schedule
     for decision in answer.hours_decisions[:MAX_HOURS_DECISIONS]:
         if not 1 <= decision.report <= len(reports):
             result.refuse("Nie znalazłem zgłoszenia godzin o tym numerze. Czekające zgłoszenia są w „Godzinach”.")
@@ -1449,6 +1453,7 @@ def _checked_manager_hours(
         decided[key] = {"change_id": key, "approve": decision.approve, "assignment_id": str(assignment.pk)}
         verb = "Zatwierdzę" if decision.approve else "Odrzucę"
         decision_lines[key] = f"{verb} zgłoszenie: {_report_words(change, assignment)}."
+        minutes[key] = int(worktime.payload(change, assignment.shift).get("difference") or 0)
 
     decided_shifts = {d["assignment_id"] for d in decided.values()}
     changed: dict[str, dict[str, Any]] = {}
@@ -1542,8 +1547,28 @@ def _checked_manager_hours(
         change_lines[key] = line
     result.decisions = [{"change_id": d["change_id"], "approve": d["approve"]} for d in decided.values()]
     result.changes = list(changed.values())
-    result.lines = [*decision_lines.values(), *change_lines.values()]
+    summary = [_hours_summary(decided, minutes)] if len(decided) >= HOURS_SUMMARY_FROM else []
+    result.lines = [*summary, *decision_lines.values(), *change_lines.values()]
     return result
+
+
+def _hours_summary(decided: dict[str, dict[str, Any]], minutes: dict[str, int]) -> str:
+    """'Razem: zatwierdzę 14 zgłoszeń (nadgodziny +14 h, krócej o 2 h) i odrzucę 2 zgłoszenia.'"""
+    from apps.notifications.services import length_words
+
+    def reports(count: int) -> str:
+        return readings._plural(count, "zgłoszenie", "zgłoszenia", "zgłoszeń")
+
+    approved = [minutes[key] for key, d in decided.items() if d["approve"]]
+    rejected = len(decided) - len(approved)
+    parts = []
+    if approved:
+        more, less = sum(m for m in approved if m > 0), -sum(m for m in approved if m < 0)
+        detail = [f"nadgodziny +{length_words(more)}"] * bool(more) + [f"krócej o {length_words(less)}"] * bool(less)
+        parts.append(f"zatwierdzę {reports(len(approved))}" + (f" ({', '.join(detail)})" if detail else ""))
+    if rejected:
+        parts.append(f"odrzucę {reports(rejected)}")
+    return f"Razem: {' i '.join(parts)}."
 
 
 def check_plan(

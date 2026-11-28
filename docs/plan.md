@@ -2036,7 +2036,9 @@ słowo to słowo etykiety albo jego pierwsza litera: „Anna”, „Kowalska”,
 prosi o imię i nazwisko; nieznane imię („Tomek”) daje listę osób o podobnym początku imienia.
 
 Polecenia kierownika: decyzje o zgłoszeniach godzin mają własny limit `MAX_HOURS_DECISIONS` = 50 (reszta zmian
-w poleceniu nadal `MAX_ACTIONS` = 12), a kontekst wymienia do 50 czekających zgłoszeń.
+w poleceniu nadal `MAX_ACTIONS` = 12), a kontekst wymienia do 50 czekających zgłoszeń. Od 5 decyzji plan zaczyna
+się linią z sumą („Razem: zatwierdzę 14 zgłoszeń (nadgodziny +14 h) i odrzucę 2 zgłoszenia.”), żeby długiej listy,
+która zmienia wypłaty, nie zatwierdzać bez czytania (Prelint na #96).
 
 Pytanie modelu (`services.model_question`): od pierwszego „<” to resztka zepsutego wywołania i odpada. U pracownika
 pytanie musi mieć znak zapytania albo co najmniej trzy słowa (samo „Tomek” nie jest pytaniem); inaczej aplikacja

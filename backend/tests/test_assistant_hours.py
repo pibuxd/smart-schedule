@@ -459,7 +459,9 @@ class TestManagerChat:
 
         body, seen = ask(api, b, monkeypatch, manager_plan(hours_decisions=everything), text="Zatwierdź wszystkie.")
 
-        assert "14. " in seen["context"] and len(body["lines"]) == 14 and body["can_apply"]
+        assert "14. " in seen["context"] and len(body["lines"]) == 15 and body["can_apply"]
+        # A long list that changes pay starts with its sum, so it is not accepted unread (Prelint on #96).
+        assert body["lines"][0] == "Razem: zatwierdzę 14 zgłoszeń (nadgodziny +14 h)."
         assert api.post(f"/api/assistant-commands/{body['id']}/apply").status_code == 200
         assert set(HoursChange.objects.values_list("status", flat=True)) == {"approved"}
         too_many = [llm.HoursDecision(report=1, approve=True)] * (services.MAX_HOURS_DECISIONS + 1)
