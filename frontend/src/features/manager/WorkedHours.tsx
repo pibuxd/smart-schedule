@@ -33,6 +33,9 @@ const REASON_MAX = 300
 
 const range = (start: string, end: string) => `${shortTime(start)}–${shortTime(end)}`
 
+/** The person's reason as the end of a sentence: no second full stop after their own. */
+const withStop = (text: string) => (/[.!?…]$/.test(text.trim()) ? text.trim() : `${text.trim()}.`)
+
 // ----------------------------------------------------------------------------------------------- reports
 
 /** "Zgłoszone godziny": overtime and shorter shifts waiting for a decision, and what was decided lately. */
@@ -197,8 +200,8 @@ export function WorkedHoursForm({ target, onDone }: { target: HoursTarget; onDon
       {target.report && (
         <p className="m-0 rounded-md bg-paper p-3">
           {target.name} zgłasza {range(target.report.start_time, target.report.end_time)} (
-          {differenceText(target.report.difference_minutes)}){target.report.reason && `. Powód: ${target.report.reason}`}.
-          Twoje godziny zastąpią to zgłoszenie, a te same godziny je zatwierdzą.
+          {differenceText(target.report.difference_minutes)})
+          {target.report.reason ? `. Powód: ${withStop(target.report.reason)}` : '.'} Twoje godziny zastąpią to zgłoszenie, a te same godziny je zatwierdzą.
         </p>
       )}
       <div className="grid grid-cols-2 gap-3">

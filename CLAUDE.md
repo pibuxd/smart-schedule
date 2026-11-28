@@ -300,7 +300,12 @@ so everything merged to `main` goes live by itself). The server uses `.env` made
   that knows the session header), `session/` (who is logged in, chosen company), `router.dart` (`sessionRedirect`),
   `ui/` (theme with the web's tokens, status views, `Fold` = `<Section collapsible>`, `showAppSheet`), `shared/`
   (logic ported from the web with the same test cases), `features/<area>/` screens. Same Polish copy and plain-language rules as the web; every screen has empty, loading
-  and error states. Manager screens beyond the quick tasks send the person to the website. The employee's chat is a
+  and error states. Managers get their own tabs under `/kierownik` (`features/manager/`: `ManagerShell` with "Oddane
+  zmiany", "Godziny", "Powiadomienia" and the assistant's page `manager_chat.dart`; data in `manager_data.dart`,
+  `refreshManager` after a decision; `TabScreen(manager: true)`). Any other `/kierownik/...` route (a push about
+  "Grafik", "Dyspozycje") goes to "Na stronie" (`website_screen.dart`, `websiteRoute`/`websitePath` in `router.dart`),
+  whose `WebsiteButton` opens the same website path in the phone's browser through `PhoneBridge.openWebsite`; never
+  "Dostęp" (Apple 3.1.1). Tests: `test/manager/manager_helpers.dart` (`managerServer`, `startManager`). The employee's chat is a
   page of its own over the tabs (`features/requests/employee_chat.dart`, `openEmployeeChat`), opened by the last tab
   and by "Twoje prośby"; it follows the month of "Kiedy mogę" while that tab is open (`EmployeeChatMemory.screen`).
   Push and the Android SMS code (`lib/native/`): `phone.dart` (`PhoneBridge`) is the only Dart side of the channel

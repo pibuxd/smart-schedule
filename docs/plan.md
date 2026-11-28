@@ -1935,8 +1935,7 @@ Założenia etapu 5 (powiadomienia, push i kod z SMS-a; `lib/features/notificati
   `push-register.test.ts`, `push.test.ts` i `sms-code.test.ts` (`test/notifications/`, `test/native/`). Dzwonek na
   zakładce ma liczbę nowych (kolor akcentu, „9+”). Lista pyta serwer co minutę, po pushu przy otwartej aplikacji i po
   powrocie do aplikacji. Serwer dostaje „przeczytane” dopiero, gdy zakładka jest na ekranie, a aplikacja otwarta.
-- Linki kierownika („Otwórz „Oddane zmiany””, „Otwórz „Godziny””) przychodzą w etapie 6. Do tego czasu te
-  powiadomienia nie mają linku, a dotknięty push o nich otwiera „Powiadomienia”.
+- Linki kierownika („Otwórz „Oddane zmiany””, „Otwórz „Godziny””) doszły w etapie 6 (niżej).
 - Push bez wtyczek Fluttera: własny kanał `pl.grafikomat.app/phone` (`lib/native/phone.dart`) do kodu Kotlin
   (`MainActivity.kt`, `PushMessagingService.kt`) i Swift (`AppDelegate.swift`, `SceneDelegate.swift`). iPhone bierze
   token APNs wprost (bez Firebase, jak aplikacja z Capacitora); Android używa Firebase Cloud Messaging
@@ -1956,6 +1955,41 @@ Założenia etapu 5 (powiadomienia, push i kod z SMS-a; `lib/features/notificati
 - Kod Kotlin sprawdza CI, budując aplikację na Androida (zadanie `mobile-android`, `flutter build apk --debug`, bez
   pliku Firebase; z plikiem sprawdzone ręcznie). Kodu Swift nie da się zbudować bez Maca: sprawdzenie w Xcode i na
   prawdziwym iPhonie jest na liście w [mobile.md](mobile.md).
+
+Założenia etapu 6 (kierownik z telefonu, `lib/features/manager/`):
+
+- Kierownik (właściciel albo kierownik w wybranej firmie) ma własne zakładki pod `/kierownik`: „Oddane zmiany”,
+  „Godziny”, „Powiadomienia” i „Asystent” (rozmowa nad zakładkami; bez niej, gdy firma nie ma dostępu). Po
+  zalogowaniu aplikacja otwiera „Oddane zmiany”; bez zapamiętanego wyboru firmy bierze pierwszą, którą osoba
+  prowadzi. Liczby na zakładkach: ile czeka na decyzję i ile jest nowych powiadomień (kolor akcentu, „9+”). Listy
+  pytają serwer co minutę, po pushu przy otwartej aplikacji i po powrocie do aplikacji.
+- Kierownik, który też pracuje na zmianach (`works_shifts`), ma u góry „Mój grafik” (zakładki pracownika), a ekrany
+  pracownika mają wtedy przycisk „Przejdź do panelu kierownika” (jak menu strony). Pracownik nie otwiera tras
+  `/kierownik` (wraca do „Mojego grafiku”).
+- „Oddane zmiany” i „Godziny” jak `OffersScreen` i `HoursScreen` na stronie, te same słowa i zasady (testy
+  przeniesione z `OffersScreen.test.tsx` i `HoursScreen.test.tsx`): decyzje o chętnych i zgłoszonych godzinach,
+  „Wybierz osobę sam” (także wbrew zasadom: „Wpisz mimo to”), „Zakończ oddawanie”, „Zmień obsadę sam” (inna osoba
+  albo zamiana dwóch osób w opublikowanym grafiku, także po fakcie), „Zmień godziny sam” (miesiąc po miesiącu).
+  Godziny miesiąca to karty osób zamiast tabeli. Wybór osoby, zamiana i godziny otwierają się w arkuszu od dołu.
+  Pliku CSV do wypłat aplikacja nie zapisuje: przycisk otwiera „Godziny” na stronie.
+- Asystent kierownika jak `AssistantPanel` i `AssistantDrawer` (testy z `Assistant.test.tsx` i
+  `AssistantDrawer.test.tsx`): osobny ekran nad zakładkami jak u pracownika. Przy kilku lokalach najpierw „O którym
+  lokalu rozmawiamy?”, potem „Lokal: X” i „Zmień lokal”; ostatni lokal i niewysłana wiadomość każdego lokalu zostają
+  do wylogowania. Aplikacja nie wysyła plików (listę osób do zaproszenia wysyła się ze strony), ale pokazuje je w
+  historii. Zdania po zatwierdzeniu mówią, że ustalenia, zaproszenia i szkic grafiku są na stronie; po ułożeniu
+  grafiku jest „Zobacz szkic na stronie”.
+- Reszta panelu (grafik, dyspozycje, lokale, ludzie, zasady, stawki, zaproszenia) zostaje na stronie. Trasa
+  kierownika, której aplikacja nie ma (dotknięty push z `/kierownik/lokal/<id>/dyspozycje` albo
+  `/kierownik/lokal/<id>/grafik?okres=`), otwiera ekran „Na stronie” (`/kierownik/na-stronie?adres=`): nazwa ekranu
+  i lokalu oraz „Otwórz na stronie”, który otwiera ten sam adres strony w przeglądarce telefonu, z linią „Zaloguj się
+  tam tym samym numerem telefonu.” (przeglądarka nie dzieli logowania z aplikacją). Przeglądarkę otwiera nowa metoda
+  kanału `openWebsite` (tylko `http` i `https`; bez wtyczki `url_launcher`); gdy żadna nie przyjmie adresu, aplikacja
+  podaje adres do wpisania. Otwiera tylko ścieżki panelu (`/kierownik…`), nigdy „Dostęp” (kody; wytyczna Apple
+  3.1.1), a inny adres zamienia na początek panelu. W „Twoich danych” kierownik ma „Otwórz panel na stronie”.
+- Przy wstrzymanym dostępie zakładki kierownika mówią tylko „Grafiki możesz teraz tylko oglądać.” i nie mają
+  przycisków decyzji (bez słowa o kodach, jak w etapie 1).
+- Linki powiadomień kierownika prowadzą do jego zakładek. Dotknięty push z nieznaną trasą spoza panelu otwiera
+  „Powiadomienia” kierownika albo pracownika.
 
 ## 50. Więcej rodzajów próśb pracownika (27.11.2026)
 

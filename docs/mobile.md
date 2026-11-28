@@ -50,6 +50,10 @@ Serwer wysyła push tak samo jak do aplikacji z Capacitora (te same klucze APNs 
   powiadomienia w ustawieniach telefonu („Otwórz ustawienia telefonu”, po powrocie przełącznik działa) i push przy
   otwartej aplikacji (pokazuje się, a dzwonek na zakładce rośnie). Kod Swift nie był jeszcze budowany (w chmurze
   nie ma Xcode): pierwsza kompilacja na Macu może wymagać drobnych poprawek.
+- Kierownik (etap 6): dotknięty push o „Dyspozycjach” albo „Grafiku” otwiera „Na stronie”, a „Otwórz na stronie”
+  otwiera ten sam ekran w przeglądarce telefonu (`openWebsite` w `MainActivity.kt` i `AppDelegate.swift`, bez
+  wtyczki). Sprawdź na obu telefonach, że przeglądarka się otwiera, a po zalogowaniu tam numerem pokazuje właściwy
+  ekran.
 
 ## Aplikacja z Capacitora (`frontend/ios`, `frontend/android`)
 
