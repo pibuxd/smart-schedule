@@ -67,6 +67,19 @@ class Prefs {
 
   String? get(String key) => _values[key];
 
+  /// A value not read at start (a person's choice on this phone): read once, then kept like the others.
+  Future<String?> read(String key) async {
+    if (_values.containsKey(key)) return _values[key];
+    String? value;
+    try {
+      value = await _store.read(key);
+    } catch (_) {
+      value = null;
+    }
+    // A write while the read was on its way wins.
+    return _values.putIfAbsent(key, () => value);
+  }
+
   void set(String key, String? value) {
     if (_values[key] == value) return;
     _values[key] = value;

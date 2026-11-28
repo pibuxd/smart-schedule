@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../api/client.dart';
 import '../../api/errors.dart';
 import '../../api/generated/exports.dart';
+import '../../native/sms_code.dart';
 import '../../session/session.dart';
 import '../../shared/phone.dart';
 import '../../ui/status.dart';
@@ -106,6 +107,8 @@ class _PhoneStepState extends ConsumerState<_PhoneStep> {
     });
     if (problem != null) return;
     setState(() => _pending = true);
+    // Android: the SMS may come before the server answers, so the wait for it starts first.
+    final sms = ref.read(smsCodeProvider)..start();
     try {
       final sent = await ref
           .read(apiProvider)
@@ -115,6 +118,7 @@ class _PhoneStepState extends ConsumerState<_PhoneStep> {
           );
       if (mounted) widget.onSent(sent);
     } catch (error) {
+      sms.stop();
       if (mounted) setState(() => _requestError = errorMessage(error, networkProblem));
     } finally {
       if (mounted) setState(() => _pending = false);
@@ -176,6 +180,7 @@ class _CodeStepState extends ConsumerState<_CodeStep> {
   bool _resending = false;
   String? _verifyError;
   String? _resendError;
+  late final void Function() _stopSms;
 
   @override
   void initState() {
@@ -184,10 +189,15 @@ class _CodeStepState extends ConsumerState<_CodeStep> {
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (_left > 0) setState(() => _left -= 1);
     });
+    // Android: the code from the SMS the person lets the app read fills the boxes (and is checked at once).
+    _stopSms = ref.read(smsCodeProvider).listen((code) {
+      if (mounted && !_checking) _code.text = code;
+    });
   }
 
   @override
   void dispose() {
+    _stopSms();
     _timer?.cancel();
     _code.dispose();
     super.dispose();
@@ -225,6 +235,8 @@ class _CodeStepState extends ConsumerState<_CodeStep> {
       _resending = true;
       _resendError = null;
     });
+    // A new wait: the new SMS comes after it began (an earlier code that comes late is caught too).
+    ref.read(smsCodeProvider).start();
     try {
       final sent = await ref
           .read(apiProvider)

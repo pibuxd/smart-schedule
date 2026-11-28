@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'api/client.dart';
 import 'api/config.dart';
+import 'features/notifications/push_events.dart';
 import 'router.dart';
 import 'ui/status.dart';
 import 'ui/theme.dart';
@@ -31,14 +32,16 @@ class GrafikomatApp extends ConsumerWidget {
         ),
       );
     }
-    return MaterialApp.router(
-      title: 'Grafikomat',
-      theme: appTheme(),
-      locale: _polish.first,
-      supportedLocales: _polish,
-      localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      debugShowCheckedModeBanner: false,
-      routerConfig: ref.watch(routerProvider),
+    return PushEvents(
+      child: MaterialApp.router(
+        title: 'Grafikomat',
+        theme: appTheme(),
+        locale: _polish.first,
+        supportedLocales: _polish,
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        debugShowCheckedModeBanner: false,
+        routerConfig: ref.watch(routerProvider),
+      ),
     );
   }
 }

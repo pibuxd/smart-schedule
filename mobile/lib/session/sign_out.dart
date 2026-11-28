@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../api/client.dart';
 import '../api/errors.dart';
+import '../native/push.dart';
 import 'prefs.dart';
 import 'session.dart';
 
@@ -17,6 +20,7 @@ Future<bool> signOut(WidgetRef ref) async {
     if (errorStatus(error) != 401) return false;
   }
   ref.read(prefsProvider).set(Prefs.sessionKey, null);
+  unawaited(ref.read(pushProvider).disable());
   ref.invalidate(meProvider);
   return true;
 }
