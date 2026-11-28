@@ -14,7 +14,7 @@ import 'profile_name_form.dart';
 import 'sign_out_button.dart';
 
 /// "Twoje dane", opened from the person icon at the top of every tab: name, the bank account number for pay
-/// (optional), the company the screens show (when there are several) and "Wyloguj".
+/// (optional), the company the screens show (when there are several), "Wyloguj" and "Usuń konto".
 class MyDataScreen extends ConsumerWidget {
   const MyDataScreen({super.key});
 
@@ -56,6 +56,12 @@ class MyDataScreen extends ConsumerWidget {
             ],
             const SizedBox(height: 28),
             const SignOutButton(wide: true),
+            const SizedBox(height: 12),
+            TextButton(
+              onPressed: () => context.push('/twoje-dane/usun-konto'),
+              style: TextButton.styleFrom(foregroundColor: AppColors.cannot),
+              child: const Text('Usuń konto'),
+            ),
           ],
         ),
         _ => const Center(child: LoadingView('Otwieram Twoje dane…')),

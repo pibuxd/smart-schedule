@@ -2041,6 +2041,9 @@ Spec: „Usuwanie konta (decyzja Piotra z 26.11.2026)”. Wymaga go Apple (wytyc
   „Osoba usunięta”, wybór kierownika dla każdej firmy, „Usuń konto na zawsze” / „Nie usuwaj”. Po usunięciu wyłącza
   push, czyści pamięć zapytań i otwiera logowanie. „Twoje dane” są teraz także w menu kierownika i na ekranie
   zaproszeń (każdy zalogowany może usunąć konto).
+- Aplikacja Flutter (to ona trafi do sklepów): „Twoje dane” → „Usuń konto” otwiera `/twoje-dane/usun-konto`
+  (`mobile/lib/features/auth/delete_account_screen.dart`) z tym samym tekstem i wyborem kierownika; po usunięciu
+  `forgetSessionHere` (jak po wylogowaniu: klucz znika, push wyłączony, logowanie).
 
 Założenia: kierownik firmy po usunięciu konta przestaje nią zarządzać, a jego profil pracownika (gdy miał zmiany)
 zostaje ukryty jak u pracownika. Firma, w której nikt poza osobą nie został, zostaje bez ludzi (jak dziś po usunięciu
