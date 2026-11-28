@@ -2021,6 +2021,9 @@ Wyniki narzędzi (`apps/assistant/tools.py`):
   mają tylko osoby z pokazanych zmian, a `listed_shifts` mówi, ile z nich ma każda osoba („kto miał najwięcej
   nocek” bez liczenia). Przy samym `person` lista osób zawęża się jak dotąd imieniem.
 - Dyspozycje: przy osobie `cannot_days` i `prefer_days` (po zawężeniu datami: w tych dniach).
+- Zmiany bez obsady: w grafiku mają `unstaffed` (puste `employee_name` znika w `clean`) i wszystkie są też
+  w `unstaffed_shifts` (data, godziny, zmiana, stanowisko, `id` do `explain_shift`), którego cięcie listy zmian nie
+  rusza. Bez tego powtórka testu nie znalazła jedynej dziury miesiąca.
 - Cięcie (`fit`): największa lista (według długości tekstu) traci pozycje od końca, aż wynik się zmieści, a notka
   mówi „pokazano N z M pozycji (lista)” i radzi tylko zawężenia, których jeszcze nie użyto; bez nich każe
   powiedzieć, że to część danych.
@@ -2038,7 +2041,13 @@ prosi o imię i nazwisko; nieznane imię („Tomek”) daje listę osób o podob
 Polecenia kierownika: decyzje o zgłoszeniach godzin mają własny limit `MAX_HOURS_DECISIONS` = 50 (reszta zmian
 w poleceniu nadal `MAX_ACTIONS` = 12), a kontekst wymienia do 50 czekających zgłoszeń. Od 5 decyzji plan zaczyna
 się linią z sumą („Razem: zatwierdzę 14 zgłoszeń (nadgodziny +14 h) i odrzucę 2 zgłoszenia.”), żeby długiej listy,
-która zmienia wypłaty, nie zatwierdzać bez czytania (Prelint na #96).
+która zmienia wypłaty, nie zatwierdzać bez czytania (Prelint na #96). Numery zgłoszeń dotyczą tylko lokalu czatu,
+a narzędzie „Godziny” pokazuje całą firmę: prompt każe zgłoszenia innych lokali odesłać do ich czatu, a numer spoza
+listy daje jedną uwagę z nazwą lokalu (powtórka: „zatwierdź wszystkie” wzięło też 5 zgłoszeń restauracji).
+
+Powtórka testu na żywo po poprawkach (28.11.2026, raport `testy-asystenta/duze-lokale-po-poprawkach-2026-11-28.md`):
+koszt 30 wiadomości z 0,36 $ do 0,17 $, u kierownika mediana 8 s zamiast 24 s, bez błędów, cięcie tylko
+przy całym miesiącu grafiku bez zawężenia (1 z 18 pytań zamiast 12).
 
 Pytanie modelu (`services.model_question`): od pierwszego „<” to resztka zepsutego wywołania i odpada. U pracownika
 pytanie musi mieć znak zapytania albo co najmniej trzy słowa (samo „Tomek” nie jest pytaniem); inaczej aplikacja

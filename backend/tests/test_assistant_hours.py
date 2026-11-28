@@ -363,7 +363,7 @@ class TestManagerChat:
                     set_hours("Zenon", b["today"], end="12:00"),
                     set_hours("Pracownik", b["today"], "06:00", "07:00:00"),
                 ],
-                hours_decisions=[llm.HoursDecision(report=3, approve=True)],
+                hours_decisions=[llm.HoursDecision(report=3, approve=True), llm.HoursDecision(report=4, approve=True)],
             ),
         )
         assert blocked["reply"] == services.BLOCKED_REPLY and blocked["lines"] == [] and not blocked["can_apply"]
@@ -371,7 +371,9 @@ class TestManagerChat:
         assert f"Ewa Nowak nie ma zmiany w {day_words(tomorrow)} w opublikowanym grafiku tego lokalu." in notes
         assert "Nie znalazłem w tym lokalu osoby „Zenon”." in notes
         assert "Godziny osoby Pracownik: nie rozumiem dnia albo godzin." in notes
-        assert "Nie znalazłem zgłoszenia godzin o tym numerze." in notes
+        # Reports of another location (or made-up numbers) get one note that says where to decide them.
+        assert notes.count("Nie znalazłem zgłoszenia godzin o tym numerze wśród zgłoszeń lokalu") == 1
+        assert "Zgłoszenia innych lokali zatwierdzisz w czacie tamtego lokalu albo w „Godzinach”." in notes
 
     def test_overlapping_hours_are_refused_before_the_manager_accepts(self, api, bakery, with_key, monkeypatch):
         b = bakery

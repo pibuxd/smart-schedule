@@ -305,6 +305,7 @@ class TestTools:
         add_shift(shop, published, shop["employee"], day)
         add_shift(shop, published, shop["kasia"], day + timedelta(days=1))
         add_shift(shop, published, shop["kasia"], day + timedelta(days=2))
+        hole = add_shift(shop, published, None, day)
         cook = Position.objects.create(location=shop["location"], name="Kucharz")
         shop["kasia"].positions.add(cook)
         box = tools.manager_toolbox(shop["manager"], shop["company"].pk, shop["location"].pk)
@@ -331,7 +332,20 @@ class TestTools:
             },
         )
         version = json.loads(text)
-        assert [s["employee_name"] for s in version["shifts"]] == ["Anna"]
+        assert [s.get("employee_name") for s in version["shifts"]] == ["Anna", None]
+        # A hole keeps a mark of its own (an empty name is dropped) and stays on a list no cut of shifts reaches.
+        assert [s.get("unstaffed") for s in version["shifts"]] == [None, True]
+        assert version["unstaffed_shifts"] == [
+            {
+                "id": str(hole.pk),
+                "date": day.isoformat(),
+                "start_time": version["shifts"][1]["start_time"],
+                "end_time": version["shifts"][1]["end_time"],
+                "shift_type_name": shop["shift_type"].name,
+                "position_name": shop["position"].name,
+                "weekday": version["shifts"][1]["weekday"],
+            }
+        ]
         assert [(e["name"], e["listed_shifts"]) for e in version["employees"]] == [("Anna", 1)]
         assert version["employees"][0]["positions"] == [shop["position"].name] and "id" not in version["employees"][0]
 

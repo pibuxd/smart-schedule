@@ -1129,7 +1129,7 @@ def command_context(
         lines.append(f"{number}. {instruction_text(row, names, shift_names)}")
     if not instructions:
         lines.append("(brak)")
-    lines += ["", "Zgłoszenia innych godzin czekające na decyzję (numery do hours_decisions):"]
+    lines += ["", "Zgłoszenia innych godzin czekające na decyzję w tym lokalu (numery do hours_decisions):"]
     for number, (change, assignment) in enumerate(reports or [], start=1):
         reason = f" Powód: {change.reason}." if change.reason else ""
         lines.append(f"{number}. {_report_words(change, assignment)}.{reason}")
@@ -1417,7 +1417,8 @@ class _ManagerHours:
         self.rejected = False
 
     def refuse(self, note: str) -> None:
-        self.notes.append(note)
+        if note not in self.notes:
+            self.notes.append(note)
         self.rejected = True
 
 
@@ -1437,7 +1438,11 @@ def _checked_manager_hours(
     minutes: dict[str, int] = {}  # report -> minutes more (+) or less (-) than the schedule
     for decision in answer.hours_decisions[:MAX_HOURS_DECISIONS]:
         if not 1 <= decision.report <= len(reports):
-            result.refuse("Nie znalazłem zgłoszenia godzin o tym numerze. Czekające zgłoszenia są w „Godzinach”.")
+            # Most often a report of another location: the tool lists the whole company (28.11 retest).
+            result.refuse(
+                f"Nie znalazłem zgłoszenia godzin o tym numerze wśród zgłoszeń lokalu {location.name}. Zgłoszenia "
+                "innych lokali zatwierdzisz w czacie tamtego lokalu albo w „Godzinach”."
+            )
             continue
         change, assignment = reports[decision.report - 1]
         key = str(change.pk)

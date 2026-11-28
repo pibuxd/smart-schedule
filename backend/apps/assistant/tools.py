@@ -35,6 +35,8 @@ MAX_RESULT_CHARS = 120_000
 DROPPED_KEYS = frozenset({"phone", "phone_e164", "bank_account", "revision", "headers", "link", "assignment_id"})
 # `<x>_id` next to `<x>_name` is dropped (the model reads the name), except the ids it passes to other tools.
 KEPT_IDS = ("version_id", "period_id", "shift_id")
+# What `unstaffed_shifts` says about each hole of a schedule version (`id` goes to explain_shift).
+UNSTAFFED_KEYS = ("id", "date", "start_time", "end_time", "shift_type_name", "position_name")
 
 NULLABLE_DATE = {"anyOf": [{"type": "string"}, {"type": "null"}], "description": "YYYY-MM-DD albo null"}
 NULLABLE_ID = {"anyOf": [{"type": "string"}, {"type": "null"}], "description": "Identyfikator (UUID) albo null"}
@@ -187,8 +189,9 @@ MANAGER_TOOLS = (
     ApiTool(
         "schedule_version",
         "/api/versions/{version_id}",
-        "Jedna wersja grafiku (zakładka „Grafik”): zmiany z osobami (employee_name null = bez obsady), godziny "
-        "osób w okresie (employees), trzy oceny, zasady i ich złamania, niespełnione prośby. Długi: zawęź datami, "
+        "Jedna wersja grafiku (zakładka „Grafik”): zmiany z osobami, godziny osób w okresie (employees), trzy "
+        "oceny, zasady i ich złamania, niespełnione prośby. Zmiany bez obsady mają unstaffed i są wszystkie w "
+        "unstaffed_shifts, także gdy lista zmian jest przycięta (dlaczego nikt: explain_shift). Długi: zawęź datami, "
         "osobą, stanowiskiem albo zmianą. Po zawężeniu datami, stanowiskiem albo zmianą employees i unmet_requests "
         "mają tylko osoby z pokazanych zmian, a listed_shifts mówi, ile z tych zmian ma każda (wszystkie osoby lokalu: "
         "location_employees).",
@@ -201,6 +204,7 @@ MANAGER_TOOLS = (
                 position=("position_name",),
                 shift_type=("shift_type_name",),
             ),
+            Narrow("unstaffed_shifts", date="date", position=("position_name",), shift_type=("shift_type_name",)),
             Narrow("employees", person=("name",)),
             Narrow("unmet_requests", person=("employee_name",)),
         ),
@@ -429,9 +433,18 @@ class Toolbox:
                 if isinstance(person, dict):
                     person.pop("id", None)
                     person["positions"] = [names[pid] for pid in person.pop("position_ids", None) or [] if pid in names]
+            unstaffed = []
             for shift in body.get("shifts") or []:
-                if isinstance(shift, dict) and shift.get("wish") == "neutral":
+                if not isinstance(shift, dict):
+                    continue
+                if shift.get("wish") == "neutral":
                     del shift["wish"]
+                if not shift.get("employee_id") and not shift.get("employee_name"):
+                    # An empty name is dropped by `clean`, so a hole needs a mark of its own, and a list that a cut
+                    # of `shifts` never reaches (the 28.11 retest could not find the one hole of a month).
+                    shift["unstaffed"] = True
+                    unstaffed.append({key: shift.get(key) for key in UNSTAFFED_KEYS})
+            body["unstaffed_shifts"] = unstaffed
         elif tool.name == "location_employees" and isinstance(body, list):
             names = self._position_names()
             for person in body:
