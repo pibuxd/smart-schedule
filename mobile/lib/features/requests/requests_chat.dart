@@ -7,6 +7,7 @@ import '../../api/generated/exports.dart';
 import '../../ui/sheet.dart';
 import '../../ui/status.dart';
 import '../../ui/theme.dart';
+import '../schedule/schedule_data.dart';
 import 'chat_parts.dart';
 import 'request_status.dart';
 import 'request_words.dart';
@@ -183,6 +184,8 @@ class _RequestsChatState extends ConsumerState<RequestsChat> {
     final list = (all ?? const <MyRequestOut>[]).where((request) => !isCarried(request)).toList();
     // A question the assistant still remembers waits for an answer: the next message may be it.
     final asking = list.any((request) => request.canAnswer);
+    // The list is asked for again while a fresh message is being read, so this is read anew after `readingTime` too.
+    final now = ref.read(clockProvider)();
 
     final Widget feed;
     if (all == null) {
@@ -241,6 +244,8 @@ class _RequestsChatState extends ConsumerState<RequestsChat> {
                 busy: _updating,
                 marking: _marking,
                 only: widget.only,
+                late: now.difference(request.createdAt) >= readingTime,
+                onCheck: () => ref.invalidate(myRequestsProvider(_key)),
                 actions: RequestActions(
                   rewrite: (text) => _update(request, RequestChangeIn(text: text)),
                   toManager: () => _update(request, const RequestChangeIn(understood: false)),

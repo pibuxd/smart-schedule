@@ -84,6 +84,10 @@ flutter pub get
 flutter run --dart-define-from-file=config/local.json     # phone or simulator
 dart format --set-exit-if-changed lib test && flutter analyze && flutter test
 flutter build apk --debug --dart-define-from-file=config/example.json   # compiles the Kotlin side (needs Android SDK)
+flutter build appbundle --release --dart-define-from-file=config/local.json  # Google Play (key.properties + google-services.json)
+flutter build ipa --release --dart-define-from-file=config/local.json        # App Store, macOS only
+node tool/app_icons.mjs                                   # icons and launch screens from the Wordmark mark
+# version: `version:` in pubspec.yaml (x.y.z+build; the build number grows with every store upload)
 ```
 
 Capacitor apps (`docs/mobile.md`; needs `frontend/.env.native.local` with `VITE_API_ORIGIN=https://…`):
@@ -93,7 +97,7 @@ cd frontend
 npm run build:native                                      # vite build --mode native + cap sync
 cd android && ANDROID_HOME=… ./gradlew assembleDebug      # or bundleRelease (signing from keystore.properties)
 npx cap open ios                                          # Xcode, macOS only
-npm run app:version -- 1.0.1 2                            # store version + build number for both apps
+npm run app:version -- 1.0.1 2                            # store version + build number of the Capacitor apps
 npm run app:icons                                         # icons and launch screens from the Wordmark mark
 ```
 

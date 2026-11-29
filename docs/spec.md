@@ -80,6 +80,9 @@ za „stronę w ramce”, wytyczna 4.2). Wybrał Flutter i zakres pierwszej wers
 - Do czasu, aż nowa aplikacja będzie gotowa do sklepów, w repozytorium zostaje aplikacja z Capacitora; potem znika,
   a nowa aplikacja przejmuje jej identyfikator (`pl.grafikomat.app`), powiadomienia push i miejsce w sklepach.
 - Wszystko poniżej (logowanie, sesja, push, wyłączanie powiadomień, „Wyloguj”) obowiązuje też nową aplikację.
+- Pierwsza wersja jest na iPhone'a i telefony z Androidem, bez osobnej wersji na iPada (na iPadzie działa w okienku
+  telefonu; 29.11.2026, do potwierdzenia przez Piotra). Ikona i ekran startowy to znak Grafikomatu ze strony na
+  kolorze papieru.
 
 - Aplikacje to ta sama aplikacja React co strona, spakowana w aplikacji (Capacitor 8), z tymi samymi ekranami. Adres
   serwera jest wpisany przy budowaniu aplikacji i zawsze ma HTTPS.
@@ -571,7 +574,7 @@ Po przeglądzie czatu: limit pamięci (od 20.11.2026: 10 ostatnich zakończonych
 Zastępuje opis zakładki „Asystent” i rozmowy wbudowanej w kalendarz z sekcji wyżej; zakres asystenta, pamięć, wygasanie propozycji i przypisanie ustaleń do okresu zostają bez zmian.
 
 - Czat asystenta wysuwa się z prawej krawędzi ekranu. Od 22.11.2026 otwiera go przycisk „Asystent” widoczny na każdym ekranie po zalogowaniu (sekcja niżej); pracownik może też użyć „Napisz do asystenta” (bez asystenta: „Napisz prośbę”) w okienku „Twoje prośby” pod kalendarzem. Panel nie zasłania pracy: strona pod nim działa dalej, zamyka go „Zamknij” albo Esc. Na telefonie zajmuje cały ekran.
-- Gdy asystent pracuje nad odpowiedzią, w czacie (pracownika i kierownika) jest napis „Myślę…” z małym robotem (Piotr, 22.11.2026: nie „Przygotowuję odpowiedź”); w okienku „Twoje prośby” „Asystent myśli…”.
+- Gdy asystent pracuje nad odpowiedzią, w czacie (pracownika i kierownika) jest napis „Myślę…” z małym robotem (Piotr, 22.11.2026: nie „Przygotowuję odpowiedź”); w okienku „Twoje prośby” „Asystent myśli…”. Gdy odpowiedzi wciąż nie ma (u pracownika po minucie, u kierownika po półtorej, z plikiem po trzech), czat mówi „Odpowiedź zajmuje więcej czasu niż zwykle.” i daje „Sprawdź odpowiedź” (u pracownika od 29.11.2026).
 - Kierownik: zasada lub polecenie trafia do okienka „Ustalenia z asystentem” dopiero po zatwierdzeniu propozycji w rozmowie. Okienko jest w zakładce „Ustalenia” (dawniej „Asystent”), przy dyspozycjach okresu i na ekranie zasad. Kierownik edytuje w nim ustalenia: zmienia kolejność poleceń o osobach, usuwa polecenie, przywraca zasadzie obecne ustawienie lokalu, usuwanie i przywracanie wymagają potwierdzenia, a „Zmień” otwiera czat z gotowym początkiem wiadomości (nic nie wysyła się samo, zmiana wymaga zatwierdzenia nowej propozycji). Po publikacji grafiku okresu ustalenia są tylko do odczytu.
 - Pracownik: w okienku „Twoje prośby” są tylko prośby, które się liczą: zrozumiane przez asystenta (trafiają do generatora) albo zostawione kierownikowi do przeczytania. Pracownik może w nim poprawić treść prośby (asystent czyta ją ponownie) albo ją usunąć. Odpowiedzi informacyjne, prośby odrzucone i zastąpione zostają tylko w historii rozmowy. Prośby na stałe z wcześniejszych miesięcy też tam są, z „Zakończ” zamiast poprawiania i usuwania (sekcja „Prośby na stałe”). Wyjątek od 22.11.2026: wiadomość, o którą asystent dopytał i na którą pracownik jeszcze nie odpowiedział, okienko pokazuje osobno jako niezapisaną (sekcja „Asystent pracownika dopytuje”), żeby nie przepadła po cichu.
 

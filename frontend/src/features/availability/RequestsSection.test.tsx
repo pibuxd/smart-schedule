@@ -116,7 +116,16 @@ describe("RequestsSection", () => {
   });
 
   it("shows a reading robot while the assistant reads a message", async () => {
-    mockApi(() => [200, [request({ status: "new", summary: null })]]);
+    mockApi(() => [
+      200,
+      [
+        request({
+          status: "new",
+          summary: null,
+          created_at: new Date().toISOString(),
+        }),
+      ],
+    ]);
     renderSection(
       <RequestsSection companyId="c1" periodId="p1" editable assistantReads />,
     );
@@ -125,6 +134,38 @@ describe("RequestsSection", () => {
       await screen.findByText("Myślę…")
     ).closest("[role=status]") as HTMLElement;
     expect(within(reading).getByTestId("reading-robot")).toBeInTheDocument();
+  });
+
+  it("says when the answer takes longer than usual and looks again on request", async () => {
+    let read = false;
+    mockApi(() => [
+      200,
+      [
+        read
+          ? request()
+          : request({
+              status: "new",
+              summary: null,
+              created_at: new Date(Date.now() - 61_000).toISOString(),
+            }),
+      ],
+    ]);
+    renderSection(
+      <RequestsSection companyId="c1" periodId="p1" editable assistantReads />,
+    );
+    await openChat();
+    expect(
+      await screen.findByText("Odpowiedź zajmuje więcej czasu niż zwykle."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Myślę…")).toBeNull();
+    read = true;
+    fireEvent.click(screen.getByRole("button", { name: "Sprawdź odpowiedź" }));
+    expect(
+      await screen.findAllByText("Wolne w piątki, jeśli się da."),
+    ).not.toHaveLength(0);
+    expect(
+      screen.queryByText("Odpowiedź zajmuje więcej czasu niż zwykle."),
+    ).toBeNull();
   });
 
   it("offers to mark the days the person cannot work and shows calendar notes", async () => {

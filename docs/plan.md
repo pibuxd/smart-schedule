@@ -1991,6 +1991,36 @@ Założenia etapu 6 (kierownik z telefonu, `lib/features/manager/`):
 - Linki powiadomień kierownika prowadzą do jego zakładek. Dotknięty push z nieznaną trasą spoza panelu otwiera
   „Powiadomienia” kierownika albo pracownika.
 
+Założenia etapu 7 (do sklepów):
+
+- Ikony i ekrany startowe ze znaku `Wordmark.tsx` na kolorze papieru (`mobile/tool/app_icons.mjs`, jak
+  `frontend/scripts/app-icons.mjs`): Android zwykła, okrągła i adaptacyjna (warstwa ze znakiem na `grafikomat_paper`),
+  znak na ekranie startowym do Androida 11, kolor papieru na ekranie startowym Androida 12+, iOS jedna ikona 1024 px
+  bez kanału alfa i znak na `LaunchScreen.storyboard`. Aplikacja ma tylko jasny wygląd, więc ekran startowy też
+  (wzór Fluttera miał czarny przy ciemnym motywie telefonu).
+- Podpis Androida jak w aplikacji z Capacitora: `mobile/android/key.properties` (git-ignored) albo zmienne
+  `GRAFIKOMAT_KEYSTORE_*`/`GRAFIKOMAT_KEY_*`; bez nich `release` podpisuje się kluczem debug. Wersja `release` bez
+  `google-services.json` przerywa budowanie (uwaga z przeglądu PR #95: bez niego nie byłoby pushy), chyba że
+  `GRAFIKOMAT_WITHOUT_PUSH=1`. Podpis iOS robi Xcode (Team i „Automatically manage signing”).
+- Wersja `1.0.0+2` w `pubspec.yaml`: numer kompilacji 2, bo aplikacja z Capacitora miała 1, a sklep nie przyjmie
+  drugi raz tego samego numeru dla `pl.grafikomat.app`.
+- Tylko iPhone (`TARGETED_DEVICE_FAMILY = 1`, bez orientacji iPada w `Info.plist`): propozycja na karcie decyzji,
+  dopóki Piotr nie wybierze inaczej. iPad wymagałby zrzutów 13" i sprawdzenia układu.
+- `ios/Runner/PrivacyInfo.xcprivacy` z tymi samymi danymi co w aplikacji z Capacitora; kod aplikacji nie używa API,
+  które wymagają podania powodu (Flutter i `flutter_secure_storage` mają własne opisy).
+- Aplikacja z Capacitora zostaje do czasu zbudowania nowej na Macu i sprawdzenia na telefonach; usuwa ją osobny PR
+  (propozycja na karcie decyzji).
+- Przed pilotażem (z przeglądów etapów 3 i 4): po minucie „Myślę…” czat pracownika mówi „Odpowiedź zajmuje więcej
+  czasu niż zwykle.” i daje „Sprawdź odpowiedź”, jak czat kierownika (aplikacja i strona). Dni kalendarza, które się
+  nie zapisały, aplikacja wysyła sama po powrocie do niej; po zamknięciu aplikacji przepadają (telefon nie pozwala
+  zapytać przy zamykaniu, jak robi to strona), ale status „Nie zapisano” widać od razu. „Zapisuję…” trwa bez sieci najwyżej 15 s (`connectTimeout`), przy zawieszonym
+  połączeniu 60 s (`receiveTimeout`); zapisu nie ponawiamy bez pytania. Napisy na dolnym pasku zostają jak są: rosną z
+  tekstem telefonu, dopóki mieści się „Powiadomienia”, a przytrzymanie zakładki pokazuje jej nazwę w pełnym rozmiarze
+  (jak pasek kart w iOS).
+- Poza tym etapem, bo wymagają decyzji Piotra i zmian na serwerze: usuwanie konta w aplikacji (Apple 5.1.1(v),
+  Google Play), zgoda na asystenta przed pierwszą wiadomością (Apple 5.1.2(i)), link do polityki prywatności w
+  aplikacji i konto dla recenzentów (PR #94).
+
 ## 50. Więcej rodzajów próśb pracownika (27.11.2026)
 
 Piotr (27.11.2026): lista 20 próśb, których asystent nie umiał zamienić na nic, co generator liczy, i „obsłuż te
