@@ -98,7 +98,8 @@ Z kluczem:
 
 Gdy asystent jest włączony, ekran „Coś jeszcze?” mówi pracownikowi, że prośbę czyta też asystent AI.
 Do zewnętrznego modelu (przez OpenRouter tylko do dostawców, którzy nie zapisują zapytań) trafia treść prośby lub
-polecenia, daty okresu, nazwy zmian, stanowisk i zasad oraz imiona osób z jednego lokalu, bez numerów telefonów.
+polecenia, daty okresu, nazwy zmian, stanowisk i zasad oraz imiona i nazwiska osób z jednego lokalu, bez numerów
+telefonów.
 Żeby odpowiedzieć na pytanie, asystent czyta też to, co ta osoba widzi w aplikacji (grafik, godziny, dyspozycje).
 
 Co asystent nie umiał zamienić na ustawienia (prośby bez interpretacji, polecenia z pytaniem, uwagą albo

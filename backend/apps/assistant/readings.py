@@ -94,21 +94,51 @@ HOURS_PERIODS = ("day", "week", "period")
 
 
 def labels(people: Iterable[tuple[str, str, str]]) -> dict[str, str]:
-    """(id, first name, last name) -> label -> id. Only what is needed to tell people apart leaves the app:
-    the first name, with the first letter of the surname (then a number) when two people share it."""
+    """(id, first name, last name) -> label -> id. Full names (Piotr, 28.11.2026: with only an initial the model could
+    not tell "Anna K." from "Anna K. (2)" in a big location), the first name alone for someone without a surname, and
+    a number only when two people have the same whole name."""
     people = [(pid, first.strip() or "Bez imienia", last.strip()) for pid, first, last in people]
-    counts: dict[str, int] = {}
-    for _, first, _ in people:
-        counts[first.casefold()] = counts.get(first.casefold(), 0) + 1
     result: dict[str, str] = {}
+    taken: set[str] = set()
     for pid, first, last in sorted(people, key=lambda p: (p[1].casefold(), p[2].casefold(), p[0])):
-        label = first if counts[first.casefold()] == 1 or not last else f"{first} {last[0]}."
+        label = f"{first} {last}" if last else first
         base, number = label, 2
-        while label in result:
+        while label.casefold() in taken:
             label = f"{base} ({number})"
             number += 1
+        taken.add(label.casefold())
         result[label] = pid
     return result
+
+
+def _name_words(name: str) -> list[str]:
+    return [word for word in re.split(r"[\s.\-]+", re.sub(r"\(\d+\)", " ", name).casefold()) if word]
+
+
+def candidates(name: str | None, people: Mapping[str, str]) -> list[str]:
+    """Labels of everyone a name may mean: each word written is a word of the label, or the first letter of one
+    ("Anna", "Kowalska", "Anna K.", "Kowalska Anna")."""
+    words = _name_words(name or "")
+    if not words:
+        return []
+    found = []
+    for label in people:
+        parts = _name_words(label)
+        if all(any(part == word or (len(word) == 1 and part.startswith(word)) for part in parts) for word in words):
+            found.append(label)
+    return found
+
+
+def find_person(name: str | None, people: Mapping[str, str]) -> str | None:
+    """The id of the person a name means: the label itself, else the only person it may mean; None for nobody or
+    for several people (then the app asks which one)."""
+    if not name:
+        return None
+    exact = _lookup(name, people)
+    if exact is not None:
+        return exact
+    found = {people[label] for label in candidates(name, people)}
+    return found.pop() if len(found) == 1 else None
 
 
 def _lookup(name: str | None, by_label: Mapping[str, str]) -> str | None:
@@ -231,7 +261,7 @@ def clean(
     week = sorted({int(w) - 1 for w in weekdays if isinstance(w, int) and 1 <= w <= 7})
     data: dict[str, Any] = {"type": type, "dates": [d.isoformat() for d in days], "weekdays": week}
     if type in ("unikaj_osoby", "preferuj_osobe"):
-        subject = _lookup(person, people)
+        subject = find_person(person, people)
         if subject is None:
             return None
         data["subject_employee"] = subject
