@@ -133,7 +133,8 @@ class TabScreen extends ConsumerWidget {
     // One column, not a lazy list: a tapped notification scrolls to a row far down, which must already exist.
     final list = SingleChildScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: EdgeInsets.fromLTRB(side, 8, side, 32),
+      // The last row clears the system's gesture bar where no tab bar or panel below takes it.
+      padding: EdgeInsets.fromLTRB(side, 8, side, 32 + (bottom == null ? MediaQuery.paddingOf(context).bottom : 0)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -215,7 +216,10 @@ class TabScreen extends ConsumerWidget {
             // The panel's content pads like a phone's column.
             child: MediaQuery(
               data: MediaQuery.of(context).copyWith(size: Size(sidePanelWidth, size.height)),
-              child: SingleChildScrollView(padding: const EdgeInsets.only(top: 8, bottom: 16), child: this.side),
+              child: SingleChildScrollView(
+                padding: EdgeInsets.only(top: 8, bottom: 16 + MediaQuery.paddingOf(context).bottom),
+                child: this.side,
+              ),
             ),
           ),
         ],

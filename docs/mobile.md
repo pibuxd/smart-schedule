@@ -41,8 +41,9 @@ dart run swagger_parser                         # po zmianie API: klient z ../fr
     system nie pozwala, Android obraca `adb` (`user_rotation` liczone od naturalnej orientacji z `wm size`), a iOS
     menu aplikacji Simulator (Xcode do 26, terminal potrzebuje dostępu w „Dostępności”). Xcode 27 nie ma już
     aplikacji Simulator (jest DeviceHub), więc skrypt prosi o obrót ręczny (Cmd+strzałka) i czeka 30 s.
-  - Zimny emulator czasem zrywa połączenie, zanim przegląd ruszy („Service connection disposed”): skrypt próbuje
-    wtedy jeszcze raz, sam.
+  - Zimny emulator czasem zrywa połączenie, zanim przegląd ruszy („Service connection disposed”), a symulator
+    potrafi stanąć na ekranie startowym: bez pierwszego zrzutu po 10 min (`--start-timeout`, w sekundach) skrypt
+    przerywa `flutter test` i próbuje jeszcze raz, sam.
 - Mac, który tylko testuje (doświadczenia z 29.11.2026):
   - Python serwera: `backend/.python-version` (3.13), bo `uv` wybrałby najnowszego Pythona, dla którego OR-Tools
     nie ma jeszcze paczki.

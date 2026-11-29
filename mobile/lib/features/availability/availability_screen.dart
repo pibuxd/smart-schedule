@@ -766,7 +766,12 @@ class StateBar extends StatelessWidget {
         border: place == StateBarPlace.bottom ? const Border(top: BorderSide(color: AppColors.line)) : null,
       ),
       padding: switch (place) {
-        StateBarPlace.bottom => columnPadding(context, top: compact ? 6 : 8, bottom: compact ? 6 : 10),
+        // Above the system's gesture bar where no tab bar takes it (a tablet: the tabs are at the left edge).
+        StateBarPlace.bottom => columnPadding(
+          context,
+          top: compact ? 6 : 8,
+          bottom: (compact ? 6 : 10) + MediaQuery.paddingOf(context).bottom,
+        ),
         StateBarPlace.side => const EdgeInsets.symmetric(horizontal: gutter, vertical: 8),
         StateBarPlace.inline => EdgeInsets.zero,
       },

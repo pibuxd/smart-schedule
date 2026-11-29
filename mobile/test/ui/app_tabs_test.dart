@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grafikomat/ui/app_tabs.dart';
+import 'package:grafikomat/ui/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
@@ -35,5 +36,31 @@ void main() {
   ) async {
     // "Oddane" and "zmiany" are 72 px each at 12 px; the bar's tab leaves 84 px, so 84/72 of the size.
     expect((await scalerFor(tester, 2, ['Oddane zmiany'], railWidth)).scale(12), closeTo(14, 0.01));
+  });
+
+  testWidgets('the bottom bar is as tall under a status bar as without one', (tester) async {
+    tester.view.physicalSize = const Size(1179, 2556);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    Future<double> barHeight({required double top}) async {
+      tester.view.padding = FakeViewPadding(top: top * 3, bottom: 34 * 3);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: appTheme(),
+          home: AppTabs(
+            tabs: const [
+              (label: 'Mój grafik', icon: Icon(Icons.home), selectedIcon: Icon(Icons.home)),
+              (label: 'Prośby', icon: Icon(Icons.chat), selectedIcon: Icon(Icons.chat)),
+            ],
+            selected: 0,
+            onSelected: (_) {},
+            body: const SizedBox.expand(),
+          ),
+        ),
+      );
+      return tester.getSize(find.byType(NavigationBar)).height;
+    }
+
+    expect(await barHeight(top: 59), await barHeight(top: 0));
   });
 }

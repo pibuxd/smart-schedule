@@ -51,8 +51,12 @@ void main() {
       ),
     );
 
-    // Upright first: a Pixel Tablet starts lying down.
-    if (_rotate) await _turn(tester, landscape: false);
+    // Upright first: a Pixel Tablet starts lying down. The app stays upright after the shots lying down (an iPhone
+    // simulator turned on its side would otherwise turn the app back), until the tour ends.
+    if (_rotate) {
+      addTearDown(() => SystemChrome.setPreferredOrientations([]));
+      await _turn(tester, landscape: false);
+    }
     await _until(tester, find.text('Wyślij kod SMS'));
     await _shot(tester, '0-logowanie');
     await tester.enterText(find.byType(TextField), _phone);
@@ -108,7 +112,6 @@ Future<bool> _turn(WidgetTester tester, {required bool landscape}) async {
     final helper = await _helperCall('rotate?to=${landscape ? 'landscape' : 'portrait'}');
     if (helper == 'ok' || helper == 'manual') done = await turned(helper == 'manual' ? _manualTurn.toDouble() : 6);
   }
-  if (!landscape) await SystemChrome.setPreferredOrientations([]);
   if (!done) debugPrint('Ekran się nie obrócił; dalej bez zrzutów w poziomie.');
   return done;
 }

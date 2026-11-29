@@ -43,6 +43,12 @@ def parse_args():
     )
     parser.add_argument("--rotate", action="store_true", help="also take the first two tabs lying down")
     parser.add_argument("--ask-push", action="store_true", help="let the system ask about notifications")
+    parser.add_argument(
+        "--start-timeout",
+        type=int,
+        default=600,
+        help="seconds for the build and the first screenshot; past them the run is stopped and tried once more",
+    )
     parser.add_argument("--port", type=int, default=8098)
     parser.add_argument("--out", type=Path, default=MOBILE / "build" / "tour")
     parser.add_argument("--tag", help="file name prefix (default: platform + who)")
@@ -185,12 +191,12 @@ def main():
         f"--dart-define=TOUR_MANUAL_TURN={MANUAL_TURN}",
     ]
     try:
-        returncode, output = run_flutter(command)
-        # A cold emulator sometimes drops the connection before the tour starts ("Service connection disposed"):
-        # once more, then the error stands.
+        returncode, output = run_flutter(command, tour, args.start_timeout)
+        # A cold emulator sometimes drops the connection before the tour starts ("Service connection disposed"),
+        # and a simulator may stay on the launch screen: once more, then the error stands.
         if returncode != 0 and (tour.shots == 0 or "Service connection disposed" in output):
             print("Przegląd nie ruszył; próbuję jeszcze raz.", flush=True)
-            returncode, output = run_flutter(command)
+            returncode, output = run_flutter(command, tour, args.start_timeout)
     finally:
         server.shutdown()
         if tour.platform == "android" and args.rotate:
@@ -198,10 +204,28 @@ def main():
     sys.exit(returncode)
 
 
-def run_flutter(command):
-    """Runs `flutter test` with its output on screen as it comes, and returns the output too."""
+def run_flutter(command, tour, start_timeout):
+    """Runs `flutter test` with its output on screen as it comes, and returns the output too. Stopped when no
+    screenshot came within `start_timeout` seconds (a tour that hangs before it starts)."""
     lines = []
+    shots_before = tour.shots
     with subprocess.Popen(command, cwd=MOBILE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) as run:
+
+        def watch():
+            end = time.monotonic() + start_timeout
+            while run.poll() is None and time.monotonic() < end:
+                if tour.shots > shots_before:
+                    return
+                time.sleep(1)
+            if run.poll() is None and tour.shots == shots_before:
+                print(f"Brak pierwszego zrzutu po {start_timeout} s; przerywam.", flush=True)
+                run.terminate()
+                try:
+                    run.wait(timeout=20)
+                except subprocess.TimeoutExpired:
+                    run.kill()
+
+        threading.Thread(target=watch, daemon=True).start()
         for line in run.stdout:
             sys.stdout.write(line)
             sys.stdout.flush()

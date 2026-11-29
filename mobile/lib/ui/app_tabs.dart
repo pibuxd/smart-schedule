@@ -38,8 +38,10 @@ class AppTabs extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8),
             child: LayoutBuilder(
+              // The bar's own MediaQuery (inside the Scaffold, without the status bar's padding at the top): the
+              // outer one would make the bar's SafeArea add that padding above the icons.
               builder: (context, box) => MediaQuery(
-                data: media.copyWith(
+                data: MediaQuery.of(context).copyWith(
                   textScaler: tabLabelScaler(context, labels, box.maxWidth.isFinite ? box.maxWidth / tabs.length : 0),
                 ),
                 child: NavigationBar(
