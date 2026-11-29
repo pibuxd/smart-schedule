@@ -306,16 +306,15 @@ lokalizacji, aparatu. Dane aplikacji nie trafiają do kopii zapasowej Androida (
 1. Karta sklepu: nazwa, krótki i pełny opis po polsku, zrzuty ekranu (iPhone z Dynamic Island 1206×2622 albo
    1179×2556, najlepiej też 1320×2868; iPad 13" 2064×2752; Android telefon), ikona 512 px dla Google Play
    (`mobile/store/google-play-icon-512.png`), kategoria Business / Biznes, kontakt.
-2. Adres polityki prywatności (oba sklepy) i, dla Google Play, adres strony z prośbą o usunięcie konta.
+2. Adres polityki prywatności (oba sklepy) i, dla Google Play, adres strony o usuwaniu konta. Konto usuwa się
+   w aplikacji i na stronie: „Twoje dane” → „Usuń konto” (docs/spec.md, „Usuwanie konta”). Na stronie podanej
+   Google Play wystarczy opis tych kroków i adres strony z logowaniem; najprościej jako część polityki prywatności.
 3. Dane logowania dla recenzentów (patrz niżej), kwestionariusz treści (IARC w Google Play), grupa docelowa 18+.
 4. iOS: App Store Connect → wybór kompilacji z TestFlight → Submit for Review. Android: z testów do Produkcji
    (najlepiej stopniowo, np. 20%).
 
 ## Zanim aplikacje trafią do sklepów (otwarte)
 
-- **Usuwanie konta w aplikacji.** Apple (wytyczna 5.1.1(v)) wymaga, by konto założone w aplikacji dało się w niej
-  usunąć; Google Play wymaga strony z prośbą o usunięcie. Grafikomat jeszcze tego nie ma. Trzeba zdecydować, co
-  zostaje w historii grafików po usunięciu osoby (dziś usunięcie z lokalu ukrywa osobę, a historia zostaje).
 - **Polityka prywatności** pod stałym adresem (oba sklepy jej wymagają), z linkiem także w aplikacji.
 - **Zgoda na asystenta.** Apple (wytyczna 5.1.2(i)) wymaga wyraźnej zgody w aplikacji, zanim dane osoby trafią do
   zewnętrznego modelu AI (OpenRouter), i łatwego jej cofnięcia. Aplikacja Flutter jeszcze o nią nie pyta.

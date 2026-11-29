@@ -97,8 +97,9 @@ def test_a_name_two_people_share_is_asked_about_even_if_the_model_guessed(api, t
     )
     api.login(shop["worker"])
     first = write(api, shop, "Nie mogę z Anią.")
-    assert first.status == "answered" and first.question == "O którą osobę chodzi: Ania K. czy Ania M.?"
-    assert "Ania K." in model.seen[0][1] and "Ania M." in model.seen[0][1]  # the model sees both
+    assert first.status == "answered" and first.question == "O którą osobę chodzi: Ania Kowalska czy Ania Mazur?"
+    # The model sees both, with full names (Piotr, 28.11.2026).
+    assert "Ania Kowalska" in model.seen[0][1] and "Ania Mazur" in model.seen[0][1]
     assert build_problem([shop["period"]]).problem.requests == ()
 
     second = write(api, shop, "Ania Mazur.")
@@ -172,14 +173,14 @@ def test_an_answer_naming_a_namesake_again_is_asked_about_again(api, two_anias, 
     shop = two_anias
     Model(
         monkeypatch,
-        asking("O którą osobę chodzi: Ania K. czy Ania M.?"),
+        asking("O którą osobę chodzi: Ania Kowalska czy Ania Mazur?"),
         answering(reading(type="unikaj_osoby", person="Ania", weekdays=[])),
-        answering(reading(type="unikaj_osoby", person="Ania M.", weekdays=[])),
+        answering(reading(type="unikaj_osoby", person="Ania Mazur", weekdays=[])),
     )
     api.login(shop["worker"])
     write(api, shop, "Nie mogę z Anią.")
     second = write(api, shop, "Z Anią.")
-    assert second.status == "answered" and second.question == "O którą osobę chodzi: Ania K. czy Ania M.?"
+    assert second.status == "answered" and second.question == "O którą osobę chodzi: Ania Kowalska czy Ania Mazur?"
     third = write(api, shop, "Z Mazur.")
     assert third.status == "interpreted" and third.interpretation["subject_employee"] == str(shop["ania_m"].pk)
 
@@ -259,7 +260,7 @@ def test_the_question_can_go_to_the_manager_instead_and_is_reset_when_rewritten(
     [
         (
             {"type": "unikaj_osoby", "person": "Zenon", "weekdays": []},
-            "Nie ma w lokalu osoby „Zenon”. O kogo chodzi? Napisz imię tak, jak jest w grafiku.",
+            "Nie ma w lokalu osoby „Zenon”. O kogo chodzi? Napisz imię i nazwisko tak, jak są w grafiku.",
         ),
         (
             {"type": "unikaj_osoby", "person": "Kaśka", "weekdays": []},
@@ -267,7 +268,7 @@ def test_the_question_can_go_to_the_manager_instead_and_is_reset_when_rewritten(
         ),
         (
             {"type": "preferuj_osobe", "person": None, "weekdays": []},
-            "O którą osobę chodzi? Napisz jej imię tak, jak jest w grafiku.",
+            "O którą osobę chodzi? Napisz jej imię i nazwisko tak, jak są w grafiku.",
         ),
         (
             {"type": "typ_zmiany", "shift_type": "Nocna", "weekdays": []},
@@ -292,7 +293,7 @@ def test_similar_names_are_offered_when_the_model_wrote_a_nickname(api, two_ania
     Model(monkeypatch, reading(type="unikaj_osoby", person="Anka", weekdays=[]))
     api.login(shop["worker"])
     row = write(api, shop, "Nie mogę z Anką.")
-    assert row.question == "O którą osobę chodzi: Ania K., Ania M. czy Anna?"
+    assert row.question == "O którą osobę chodzi: Ania Kowalska, Ania Mazur czy Anna Nowak?"
 
 
 def test_a_doubtful_reading_is_confirmed_before_it_is_saved(api, shop, with_key, monkeypatch):
@@ -376,3 +377,50 @@ def test_hours_to_work_without_about_or_at_least_are_asked_about(api, shop, with
     third = write(api, shop, "Chcę wyrobić około 30 godzin w tygodniu.")
     assert third.status == "interpreted" and not third.question
     assert third.interpretation["summary"] == "Około 30 godz. w każdym tygodniu."
+
+
+# ----------------------------------------------------------------- big locations (28.11.2026)
+
+
+def test_a_question_that_is_no_question_is_replaced_by_the_apps_own(api, two_anias, with_key, monkeypatch):
+    """Live test, 28.11.2026: the model's question was the bare word "Tomek" and its answer "Jasne, zapiszę…",
+    while nothing was saved. Now the app asks which person, and the model's answer goes."""
+    shop = two_anias
+    Model(monkeypatch, asking("Ania", answer="Jasne, zapiszę to.", type="unikaj_osoby", person="Ania", weekdays=[]))
+    api.login(shop["worker"])
+    row = write(api, shop, "Nie chcę pracować z Anią.")
+    assert row.status == "answered" and row.question == "O którą osobę chodzi: Ania Kowalska czy Ania Mazur?"
+    assert row.reply == "" and row.interpretation is None
+
+
+def test_a_question_with_no_better_one_is_asked_plainly(api, shop, with_key, monkeypatch):
+    Model(monkeypatch, asking("Kasia", answer="Zapiszę.", type="wolne_dni", weekdays=[5]))
+    api.login(shop["worker"])
+    row = write(api, shop, "Bez soboty, Kasia wie.")
+    assert row.question == services.UNCLEAR_QUESTION and row.reply == ""
+    assert row.assistant_answer["why"] == "niejasne pytanie"
+
+
+def test_the_tail_of_a_broken_call_is_cut_off_the_question():
+    broken = "Której Anny dotyczy wolne 24 grudnia?</question></answer></parameter name='"
+    assert services.model_question(broken) == "Której Anny dotyczy wolne 24 grudnia?"
+    assert services.model_question(broken, strict=False) == "Której Anny dotyczy wolne 24 grudnia?"
+    assert services.model_question("Tomek") == "" and services.model_question("Tomek", strict=False) == "Tomek"
+    assert services.model_question("Ile godzin?") == "Ile godzin?"
+    assert services.model_question("Podaj liczbę godzin w tygodniu.") == "Podaj liczbę godzin w tygodniu."
+
+
+def test_many_namesakes_are_listed_up_to_ten_then_the_full_name_is_asked_for(api, shop, with_key, monkeypatch):
+    """Eight Aleksandras in the test hotel: the old question stopped after six names."""
+    for n in range(8):
+        add_worker(shop, "Aleksandra", f"Nazwisko{n}")
+    Model(monkeypatch, reading(type="unikaj_osoby", person="Aleksandra", weekdays=[]))
+    api.login(shop["worker"])
+    row = write(api, shop, "Nie z Aleksandrą.")
+    assert row.question.startswith("O którą osobę chodzi: Aleksandra Nazwisko0, ")
+    assert row.question.endswith(" czy Aleksandra Nazwisko7?")
+    for n in range(8, 11):
+        add_worker(shop, "Aleksandra", f"Nazwisko{n}")
+    Model(monkeypatch, reading(type="unikaj_osoby", person="Aleksandra", weekdays=[]))
+    row = write(api, shop, "Nie z Olą.")
+    assert row.question == "O którą osobę chodzi? Pasuje tu wiele osób, więc napisz imię i nazwisko."

@@ -15,6 +15,7 @@ import { EmptyState, ErrorState, InlineError, Loading } from '../../components/u
 import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
 import { prettyPhone } from './phone'
 import { ProfileNameForm } from './ProfileNameForm'
+import { MyDataButton } from './MyData'
 import { SignOutButton } from './SignOutButton'
 
 const ROLE_WORDS: Record<MyInvitationOut['role'], string> = {
@@ -35,7 +36,13 @@ export function InvitationsScreen({ me }: { me: MeOut }) {
     <main className="mx-auto grid max-w-(--column) gap-5 px-4 pt-4 pb-10">
       <div className="flex min-w-0 items-center justify-between gap-3 text-base text-ink-muted">
         <span className="min-w-0 truncate">{name || phone}</span>
-        <SignOutButton />
+        <span className="flex shrink-0 items-center">
+          <MyDataButton
+            me={me}
+            className="inline-flex min-h-(--touch) cursor-pointer items-center gap-1.5 rounded-sm px-2 font-semibold text-accent underline underline-offset-4 hover:bg-accent-soft"
+          />
+          <SignOutButton />
+        </span>
       </div>
       {!name && me.companies.length > 0 && <ProfileNameForm me={me} />}
       <h1 className="m-0 text-xl font-extrabold">Zaproszenia do pracy</h1>

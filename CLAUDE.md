@@ -216,6 +216,10 @@ so everything merged to `main` goes live by itself). The server uses `.env` made
   (always with `is_active=False`; set by `apps/staffing/removal.py`, a removed plain employee gets 404 from `tenant_context`;
   a person with several locations only leaves the one they are removed from, `removal.leave_location`)
   and `Position.removed_at` (read live positions with `removed_at__isnull=True`). Locations with history are archived.
+- Deleting one's own account ("Twoje dane" → "Usuń konto"): only `apps/accounts/deletion.py`. A person with shifts in
+  saved schedules stays as "Osoba usunięta" (`User.deleted_at`, phone `~<id>` so the number is free, no name or bank
+  account, hidden profiles); anyone else is deleted. A sole owner of a company with other people hands it to a manager
+  first. Admin accounts are deleted only in the admin.
 - Schedules are arranged only when the manager asks (after the availability deadline or once everyone has answered);
   never add jobs that generate schedules on a timer or by themselves.
 - To see "Mój grafik" on demo data: publish from "Grafik" in the manager panel, or `generate_schedule --period <id> --publish`.
@@ -260,8 +264,12 @@ so everything merged to `main` goes live by itself). The server uses `.env` made
   against the location's data and builds action descriptions itself), an employee's message becomes preferences. Beyond
   that it answers anything about Grafikomat and the location, reading data only through `apps/assistant/tools.py`:
   existing `GET /api/...` endpoints run as the person who wrote (same permissions as the app, phones stripped). Never
-  give it write tools; it says where in the app to do things. Off-topic messages get application-owned copy; mixed
-  messages are answered and their preferences saved. When unsure (day, person, shift, how much) the employee's
+  give it write tools; it says where in the app to do things. Results are compact (`tools.clean` drops `false` fields
+  and `<x>_id` next to `<x>_name`), narrow by date, person, position and shift (`Narrow`; side lists `Follow` the
+  shifts; holes are `unstaffed` and listed whole in `unstaffed_shifts`) and are cut only past `MAX_RESULT_CHARS` with a
+  "pokazano N z M" note (docs/plan.md 51). People reach the
+  model by full name (`readings.labels`, Piotr 28.11.2026); `readings.find_person` takes any name that fits one person.
+  Off-topic messages get application-owned copy; mixed messages are answered and their preferences saved. When unsure (day, person, shift, how much) the employee's
   assistant asks one question (`EmployeeReply.question`, or the app's own about a namesake, an unknown person or
   shift, or a reading below `ASSISTANT_MIN_CONFIDENCE`; saved as `TextRequest.question` on an `answered` row, nothing
   saved); it waits while it is among the last `MAX_CONVERSATION` messages, a later message names it by number
