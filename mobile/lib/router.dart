@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'features/auth/invitations_screen.dart';
 import 'features/availability/availability_screen.dart';
 import 'features/auth/login_screen.dart';
+import 'features/auth/delete_account_screen.dart';
 import 'features/auth/my_data_screen.dart';
 import 'features/employee/employee_shell.dart';
 import 'features/manager/hours_screen.dart';
@@ -35,7 +36,7 @@ String? sessionRedirect(Session session, Uri uri) {
         return isManager ? managerHome : '/grafik';
       }
       // Someone without a company has only the invitations and their own data.
-      if (company == null && path != '/zaproszenia' && path != '/twoje-dane') return '/zaproszenia';
+      if (company == null && path != '/zaproszenia' && !path.startsWith('/twoje-dane')) return '/zaproszenia';
       // The manager's screens are for the company's managers; anyone else has their own schedule.
       if (isManagerPath(path) && !isManager) return '/grafik';
       return null;
@@ -87,7 +88,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/', builder: (context, state) => const StartScreen()),
       GoRoute(path: '/logowanie', builder: (context, state) => const LoginScreen()),
       GoRoute(path: '/zaproszenia', builder: (context, state) => const InvitationsScreen()),
-      GoRoute(path: '/twoje-dane', builder: (context, state) => const MyDataScreen()),
+      GoRoute(
+        path: '/twoje-dane',
+        builder: (context, state) => const MyDataScreen(),
+        routes: [GoRoute(path: 'usun-konto', builder: (context, state) => const DeleteAccountScreen())],
+      ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => EmployeeShell(shell: shell),
         branches: [

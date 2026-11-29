@@ -231,6 +231,90 @@ void main() {
     expect(phone.calls, containsAllInOrder(['clearDelivered', 'unregisterFromPush']));
   });
 
+  Future<void> openDeletion(WidgetTester tester) async {
+    await tester.tap(find.byTooltip('Twoje dane'));
+    await settle(tester);
+    await tester.ensureVisible(find.text('Usuń konto'));
+    await settle(tester);
+    await tester.tap(find.text('Usuń konto'));
+    await settle(tester);
+  }
+
+  testWidgets('"Usuń konto" lets an owner pick who takes the company over, then opens the login screen', (
+    tester,
+  ) async {
+    var loggedIn = true;
+    final server = FakeServer()
+      ..on('GET /api/me', (_) => loggedIn ? Reply(200, meJson()) : const Reply(401))
+      ..on(
+        'GET /api/me/account-deletion',
+        (_) => const Reply(200, {
+          'keeps_history': true,
+          'handovers': [
+            {
+              'company_id': 'c1',
+              'company_name': 'Piekarnia Pod Lipą',
+              'candidates': [
+                {'user_id': 'u2', 'name': 'Ewa Zastępczyni'},
+              ],
+            },
+          ],
+        }),
+      )
+      ..on('POST /api/me/delete-account', (_) {
+        loggedIn = false;
+        return const Reply(204, null, {'X-Grafikomat-Session': ''});
+      });
+    final container = await pumpApp(tester, server, stored: {Prefs.sessionKey: 'k'});
+    await openDeletion(tester);
+
+    expect(find.text('Usunąć konto na zawsze?'), findsOneWidget);
+    expect(find.textContaining('„Osoba usunięta”'), findsOneWidget);
+    final confirm = find.widgetWithText(FilledButton, 'Usuń konto na zawsze');
+    expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+
+    await tester.tap(find.text('Ewa Zastępczyni'));
+    await settle(tester);
+    await tester.tap(confirm);
+    await settle(tester);
+
+    expect(server.sent('POST /api/me/delete-account').single.body, {
+      'new_owners': [
+        {'company_id': 'c1', 'user_id': 'u2'},
+      ],
+    });
+    expect(find.text('Zaloguj się'), findsOneWidget);
+    expect(container.read(prefsProvider).get(Prefs.sessionKey), isNull);
+  });
+
+  testWidgets('"Usuń konto" says why the only manager cannot delete it yet, and "Nie usuwaj" goes back', (
+    tester,
+  ) async {
+    final server = FakeServer()
+      ..on('GET /api/me', (_) => Reply(200, meJson()))
+      ..on(
+        'GET /api/me/account-deletion',
+        (_) => const Reply(200, {
+          'keeps_history': false,
+          'handovers': [
+            {'company_id': 'c1', 'company_name': 'Piekarnia Pod Lipą', 'candidates': []},
+          ],
+        }),
+      );
+    await pumpApp(tester, server, stored: {Prefs.sessionKey: 'k'});
+    await openDeletion(tester);
+
+    expect(find.textContaining('W firmie „Piekarnia Pod Lipą” nie ma innego kierownika.'), findsOneWidget);
+    expect(find.textContaining('Osoba usunięta'), findsNothing);
+    final confirm = find.widgetWithText(FilledButton, 'Usuń konto na zawsze');
+    expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+
+    await tester.tap(find.text('Nie usuwaj'));
+    await settle(tester);
+    expect(find.text('Zapisz dane'), findsOneWidget);
+    expect(server.sent('POST /api/me/delete-account'), isEmpty);
+  });
+
   group('the code from the SMS', () {
     FakeServer login(FutureOr<Reply> Function() requestCode) {
       var loggedIn = false;

@@ -255,6 +255,85 @@
         ]
       }
     },
+    "/api/me/account-deletion": {
+      "get": {
+        "operationId": "account_deletion",
+        "summary": "Account Deletion",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountDeletionOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "What deleting my account needs and keeps (shown before \"Usuń konto\").",
+        "tags": [
+          "auth"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/me/delete-account": {
+      "post": {
+        "operationId": "delete_account",
+        "summary": "Delete Account",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Delete my account for good and log out (docs/spec.md, \"Usuwanie konta\").",
+        "tags": [
+          "auth"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteAccountIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
     "/api/companies": {
       "post": {
         "operationId": "create_company",
@@ -10087,6 +10166,107 @@
           }
         },
         "title": "MeIn",
+        "type": "object"
+      },
+      "AccountDeletionOut": {
+        "properties": {
+          "handovers": {
+            "items": {
+              "$ref": "#/components/schemas/AccountHandoverOut"
+            },
+            "title": "Handovers",
+            "type": "array"
+          },
+          "keeps_history": {
+            "title": "Keeps History",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "handovers",
+          "keeps_history"
+        ],
+        "title": "AccountDeletionOut",
+        "type": "object"
+      },
+      "AccountHandoverOut": {
+        "properties": {
+          "company_id": {
+            "format": "uuid",
+            "title": "Company Id",
+            "type": "string"
+          },
+          "company_name": {
+            "title": "Company Name",
+            "type": "string"
+          },
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/AccountHeirOut"
+            },
+            "title": "Candidates",
+            "type": "array"
+          }
+        },
+        "required": [
+          "company_id",
+          "company_name",
+          "candidates"
+        ],
+        "title": "AccountHandoverOut",
+        "type": "object"
+      },
+      "AccountHeirOut": {
+        "properties": {
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "name"
+        ],
+        "title": "AccountHeirOut",
+        "type": "object"
+      },
+      "DeleteAccountIn": {
+        "properties": {
+          "new_owners": {
+            "items": {
+              "$ref": "#/components/schemas/NewOwnerIn"
+            },
+            "maxItems": 100,
+            "title": "New Owners",
+            "type": "array"
+          }
+        },
+        "title": "DeleteAccountIn",
+        "type": "object"
+      },
+      "NewOwnerIn": {
+        "properties": {
+          "company_id": {
+            "format": "uuid",
+            "title": "Company Id",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "company_id",
+          "user_id"
+        ],
+        "title": "NewOwnerIn",
         "type": "object"
       },
       "CompanyOut": {

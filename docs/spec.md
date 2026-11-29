@@ -55,6 +55,24 @@ albo odrzucić). Te same rodzaje może wydać kierownik jako polecenie o osobie.
   równy podział zmian ustawia kierownik zasadami „Równy podział zamknięć” i „Równy podział weekendów”, więc taka prośba nie
   jest liczona przez generator; asystent mówi, że przekazuje ją kierownikowi).
 
+## Usuwanie konta (decyzja Piotra z 26.11.2026)
+
+Apple wymaga, żeby konto założone w aplikacji dało się w niej usunąć (wytyczna 5.1.1(v)), a Google Play chce takiej
+możliwości dla aplikacji z kontami. Piotr (26.11.2026) wybrał usuwanie konta w aplikacji na takich zasadach:
+
+- Każdy usuwa swoje konto sam: „Twoje dane” → „Usuń konto” → drugie potwierdzenie. Dotyczy pracownika, kierownika
+  i właściciela, na stronie i w aplikacjach. Usunięcie nie da się cofnąć, a telefon zostaje wylogowany.
+- Znika to, co mówi, kim jest osoba: imię i nazwisko, numer telefonu, numer konta do wypłaty, powiadomienia,
+  telefony zapisane do pushy, jej prośby i wiadomości do asystenta, dyspozycje i oddawane zmiany.
+- Zmiany w zapisanych grafikach, godziny i ich historia zostają, żeby rozliczenia firmy się zgadzały. Przy nich
+  zamiast nazwiska jest „Osoba usunięta”. Kto nie miał żadnej zmiany w zapisanym grafiku, znika całkiem.
+- Ten sam numer może później założyć nowe konto albo dostać zaproszenie; zaczyna wtedy od zera.
+- Właściciel firmy, w której pracuje ktoś jeszcze, przekazuje ją przy usuwaniu jednemu z kierowników tej firmy
+  (wybiera go na ekranie usuwania). Gdy w takiej firmie nie ma innego kierownika, konta nie da się usunąć, dopóki
+  właściciel kogoś nie zaprosi jako kierownika. Firma bez nikogo innego zostaje bez ludzi (dane zostają u nas
+  do usunięcia przez administratora).
+- Konto administratora (panel admina) usuwa się tylko w panelu admina.
+
 ## Aplikacje na iPhone'a i Androida (prośba Piotra z 26.11.2026)
 
 Piotr (26.11.2026): aplikacje iOS i Android przez Capacitor, z frontendem spakowanym w aplikacji, korzystające

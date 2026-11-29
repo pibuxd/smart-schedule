@@ -215,6 +215,10 @@ so everything merged to `main` goes live by itself). The server uses `.env` made
   (always with `is_active=False`; set by `apps/staffing/removal.py`, a removed plain employee gets 404 from `tenant_context`;
   a person with several locations only leaves the one they are removed from, `removal.leave_location`)
   and `Position.removed_at` (read live positions with `removed_at__isnull=True`). Locations with history are archived.
+- Deleting one's own account ("Twoje dane" → "Usuń konto"): only `apps/accounts/deletion.py`. A person with shifts in
+  saved schedules stays as "Osoba usunięta" (`User.deleted_at`, phone `~<id>` so the number is free, no name or bank
+  account, hidden profiles); anyone else is deleted. A sole owner of a company with other people hands it to a manager
+  first. Admin accounts are deleted only in the admin.
 - Schedules are arranged only when the manager asks (after the availability deadline or once everyone has answered);
   never add jobs that generate schedules on a timer or by themselves.
 - To see "Mój grafik" on demo data: publish from "Grafik" in the manager panel, or `generate_schedule --period <id> --publish`.

@@ -19,8 +19,13 @@ Future<bool> signOut(WidgetRef ref) async {
   } catch (error) {
     if (errorStatus(error) != 401) return false;
   }
+  forgetSessionHere(ref);
+  return true;
+}
+
+/// After the server ended the session (logout, a deleted account): forget the key, stop push, open the login.
+void forgetSessionHere(WidgetRef ref) {
   ref.read(prefsProvider).set(Prefs.sessionKey, null);
   unawaited(ref.read(pushProvider).disable());
   ref.invalidate(meProvider);
-  return true;
 }

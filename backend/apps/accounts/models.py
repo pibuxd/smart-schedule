@@ -116,6 +116,8 @@ class User(UUIDModel, AbstractBaseUser, PermissionsMixin):
     is_staff = models.BooleanField("dostęp do panelu admina", default=False)
     is_active = models.BooleanField("aktywne", default=True)
     date_joined = models.DateTimeField("utworzone", default=timezone.now)
+    # The person deleted the account (`apps/accounts/deletion.py`); the row stays only for schedule history.
+    deleted_at = models.DateTimeField("usunięte", null=True, blank=True)
 
     objects = UserManager()
 

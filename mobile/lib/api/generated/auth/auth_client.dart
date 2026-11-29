@@ -4,6 +4,8 @@ import 'dart:convert' as convert;
 
 import 'package:dio/dio.dart' show Dio, Options, ResponseType, CancelToken;
 
+import 'models/account_deletion_out.dart' as models show AccountDeletionOut;
+import 'models/delete_account_in.dart' as models show DeleteAccountIn;
 import 'models/me_in.dart' as models show MeIn;
 import 'models/me_out.dart' as models show MeOut;
 import 'models/request_code_in.dart' as models show RequestCodeIn;
@@ -150,5 +152,71 @@ class AuthClient {
       cancelToken: cancelToken,
     );
     return models.MeOut.fromJson(response.data as Map<String, Object?>);
+  }
+
+  /// Account Deletion
+  ///
+  /// What deleting my account needs and keeps (shown before "Usuń konto").
+  Future<models.AccountDeletionOut> accountDeletion({
+    Map<String, Object?> extra = const {
+      "openapi.security": [
+        {"SessionAuth": []},
+      ],
+      "openapi.securitySchemes": {
+        "SessionAuth": {"type": "apiKey", "name": "sessionid", "in": "cookie"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "GET",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/me/account-deletion",
+      options: _options,
+      cancelToken: cancelToken,
+    );
+    return models.AccountDeletionOut.fromJson(response.data as Map<String, Object?>);
+  }
+
+  /// Delete Account
+  ///
+  /// Delete my account for good and log out (docs/spec.md, "Usuwanie konta").
+  Future<void> deleteAccount({
+    Map<String, Object?> extra = const {
+      "openapi.security": [
+        {"SessionAuth": []},
+      ],
+      "openapi.securitySchemes": {
+        "SessionAuth": {"type": "apiKey", "name": "sessionid", "in": "cookie"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required models.DeleteAccountIn body,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "POST",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      contentType: "application/json",
+      headers: {
+        for (final entry in (options?.headers ?? const <String, Object?>{}).entries)
+          if (entry.key.toLowerCase() != 'content-type') entry.key: entry.value,
+        'Accept': "application/json",
+      },
+      validateStatus: (status) => status != null && (status == 204),
+    );
+    await _transport.request<dynamic>(
+      "/api/me/delete-account",
+      options: _options,
+      data: convert.jsonEncode(body),
+      cancelToken: cancelToken,
+    );
   }
 }
