@@ -10,11 +10,13 @@ import '../../shared/bank_account.dart';
 import '../../shared/phone.dart';
 import '../../ui/status.dart';
 import '../../ui/theme.dart';
+import '../manager/website_screen.dart';
 import 'profile_name_form.dart';
 import 'sign_out_button.dart';
 
 /// "Twoje dane", opened from the person icon at the top of every tab: name, the bank account number for pay
-/// (optional), the company the screens show (when there are several) and "Wyloguj".
+/// (optional), the company the screens show (when there are several), the website's manager panel (for a manager)
+/// and "Wyloguj".
 class MyDataScreen extends ConsumerWidget {
   const MyDataScreen({super.key});
 
@@ -24,7 +26,7 @@ class MyDataScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Twoje dane')),
       body: switch (session) {
-        SessionReady(:final me, :final company) => ListView(
+        SessionReady(:final me, :final company, :final isManager) => ListView(
           padding: const EdgeInsets.fromLTRB(gutter, 8, gutter, 32),
           children: [
             _MyDataForm(me: me),
@@ -46,6 +48,20 @@ class MyDataScreen extends ConsumerWidget {
                   ],
                 ),
               ),
+            ],
+            if (isManager) ...[
+              const SizedBox(height: 28),
+              Semantics(
+                header: true,
+                child: Text('Panel kierownika na stronie', style: Theme.of(context).textTheme.titleMedium),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Grafik, dyspozycje, lokale, ludzi i zasady zmienisz na stronie Grafikomatu.',
+                style: TextStyle(color: AppColors.inkMuted),
+              ),
+              const SizedBox(height: 8),
+              const WebsiteButton(path: '/kierownik', label: 'Otwórz panel na stronie'),
             ],
             if (me.pendingInvitations > 0) ...[
               const SizedBox(height: 28),

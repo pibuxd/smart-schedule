@@ -104,6 +104,7 @@ class MainActivity : FlutterActivity() {
                 openNotificationSettings()
                 result.success(null)
             }
+            "openWebsite" -> result.success(openWebsite(call.arguments as? String))
             "waitForSmsCode" -> waitForSmsCode(result)
             "stopSmsCode" -> {
                 finishSms(null, "Wpisano kod.")
@@ -207,6 +208,18 @@ class MainActivity : FlutterActivity() {
             startActivity(intent)
         } catch (_: ActivityNotFoundException) {
             // A phone without that screen: the sentence on "Powiadomienia" still says what to do.
+        }
+    }
+
+    /** A page of Grafikomat's website in the phone's browser (the manager's screens the app does not have). */
+    private fun openWebsite(address: String?): Boolean {
+        val uri = address?.let(Uri::parse) ?: return false
+        if (uri.scheme != "https" && uri.scheme != "http") return false
+        return try {
+            startActivity(Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE))
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
         }
     }
 

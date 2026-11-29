@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../router.dart';
 import '../../session/session.dart';
 import '../../ui/status.dart';
 import '../../ui/theme.dart';
@@ -91,15 +92,26 @@ class EmployeeShell extends ConsumerWidget {
 }
 
 /// One tab's screen: its title with "Twoje dane" at the top right, then the notes every tab shows (the name to
-/// fill in, a new invitation) and the tab's content. Pull down to refresh. [bottom] stays at the foot of the screen
-/// above the tabs while the content scrolls.
+/// fill in, a new invitation, the way to the manager's tabs) and the tab's content. Pull down to refresh. [bottom]
+/// stays at the foot of the screen above the tabs while the content scrolls.
+///
+/// On the manager's tabs ([manager]) the way back to the person's own schedule is "Mój grafik" at the top (only for
+/// a manager who works shifts, like the website's menu), and a company without access says it can only be looked at.
 class TabScreen extends ConsumerWidget {
-  const TabScreen({super.key, required this.title, required this.children, this.onRefresh, this.bottom});
+  const TabScreen({
+    super.key,
+    required this.title,
+    required this.children,
+    this.onRefresh,
+    this.bottom,
+    this.manager = false,
+  });
 
   final String title;
   final List<Widget> children;
   final Future<void> Function()? onRefresh;
   final Widget? bottom;
+  final bool manager;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -128,6 +140,14 @@ class TabScreen extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (session.me.firstName.isEmpty) ...[ProfileNameForm(me: session.me), const SizedBox(height: 16)],
+          if (manager && company != null && company.readOnly) ...[
+            const Notice('Grafiki możesz teraz tylko oglądać.'),
+            const SizedBox(height: 16),
+          ],
+          if (!manager && session.isManager) ...[
+            OutlinedButton(onPressed: () => context.go(managerHome), child: const Text('Przejdź do panelu kierownika')),
+            const SizedBox(height: 16),
+          ],
           if (session.me.pendingInvitations > 0) ...[
             OutlinedButton(
               onPressed: () => context.push('/zaproszenia'),
@@ -152,6 +172,8 @@ class TabScreen extends ConsumerWidget {
         ],
       ),
       actions: [
+        if (manager && company != null && company.worksShifts)
+          TextButton(onPressed: () => context.go('/grafik'), child: const Text('Mój grafik')),
         IconButton(
           tooltip: 'Twoje dane',
           icon: const Icon(Icons.account_circle_outlined),

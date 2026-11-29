@@ -364,7 +364,7 @@ void main() {
       expect(location(container), '/kiedy-moge?miesiac=2027-01');
     });
 
-    testWidgets('about a screen the app does not have opens the notification on "Powiadomienia"', (tester) async {
+    testWidgets('about a screen the app does not know opens the notification on "Powiadomienia"', (tester) async {
       final phone = FakePhone(available: true);
       final container = await start(
         tester,
@@ -372,10 +372,24 @@ void main() {
         at: '/grafik',
         phone: phone,
       );
-      phone.tap({'path': '/kierownik/oddane-zmiany?oferta=6a1e', 'company_id': 'c1'});
+      // A screen of a newer server.
+      phone.tap({'path': '/nowy-ekran?oferta=6a1e', 'company_id': 'c1'});
       await settle(tester);
       expect(location(container), '/powiadomienia');
       expect(find.textContaining('Ola Kos oddaje zmianę'), findsOneWidget);
+    });
+
+    testWidgets('about the manager\'s screens takes an employee to their own schedule', (tester) async {
+      final phone = FakePhone(available: true);
+      final container = await start(
+        tester,
+        server(list: () => [offered]),
+        at: '/powiadomienia',
+        phone: phone,
+      );
+      phone.tap({'path': '/kierownik/oddane-zmiany?oferta=6a1e', 'company_id': 'c1'});
+      await settle(tester);
+      expect(location(container), '/grafik');
     });
 
     testWidgets('that leads outside the app opens nothing', (tester) async {

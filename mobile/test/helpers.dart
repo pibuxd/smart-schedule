@@ -202,6 +202,15 @@ class FakePhone implements PhoneBridge {
   @override
   Future<void> openNotificationSettings() async => calls.add('openNotificationSettings');
 
+  /// A browser takes the website's address.
+  bool browser = true;
+
+  @override
+  Future<bool> openWebsite(String url) async {
+    calls.add('openWebsite $url');
+    return browser;
+  }
+
   @override
   Stream<String> get pushTokens => _tokens.stream;
 

@@ -50,7 +50,8 @@ class SessionReady extends Session {
   const SessionReady(this.me, this.company);
   final MeOut me;
 
-  /// The chosen company, else the first one; null for someone who has not accepted an invitation yet.
+  /// The chosen company, else the first one the person manages, else the first one; null for someone who has not
+  /// accepted an invitation yet.
   final MyCompanyOut? company;
 
   bool get isManager => company != null && isManagerRole(company!.role);
@@ -72,7 +73,11 @@ final sessionProvider = Provider<Session>((ref) {
     for (final c in data.companies) {
       if (c.id == chosen) company = c;
     }
-    company ??= data.companies.isEmpty ? null : data.companies.first;
+    // Nothing chosen on this phone yet: a company the person manages comes first, as the website opens the manager's
+    // panel then.
+    company ??=
+        data.companies.where((c) => isManagerRole(c.role)).firstOrNull ??
+        (data.companies.isEmpty ? null : data.companies.first);
     return SessionReady(data, company);
   }
   if (me.hasError) return SessionError(me.error!);
