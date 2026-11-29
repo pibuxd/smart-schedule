@@ -41,6 +41,8 @@ class RequestStatus extends StatelessWidget {
     required this.marking,
     required this.only,
     required this.actions,
+    this.late = false,
+    this.onCheck,
   });
 
   final MyRequestOut request;
@@ -54,6 +56,10 @@ class RequestStatus extends StatelessWidget {
   /// "w grudniu": the month (or days of the period) of this chat, for "Tylko w grudniu".
   final String only;
   final RequestActions actions;
+
+  /// Still unread a minute after it was sent: the app stopped asking (`readingTime`) and offers to look again.
+  final bool late;
+  final VoidCallback? onCheck;
 
   @override
   Widget build(BuildContext context) {
@@ -117,7 +123,16 @@ class RequestStatus extends StatelessWidget {
         if (editable) _WrongChoice(request: request, busy: busy, actions: actions),
       ]);
     }
-    if (status == MyRequestOutStatus.new2) return const ChatTyping();
+    if (status == MyRequestOutStatus.new2) {
+      if (!late) return const ChatTyping();
+      return column([
+        const Text('Odpowiedź zajmuje więcej czasu niż zwykle.'),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: OutlinedButton(onPressed: onCheck, child: const Text('Sprawdź odpowiedź')),
+        ),
+      ]);
+    }
     return column([
       ?reply,
       const Text('Kierownik przeczyta tę prośbę sam. Generator nie użyje jej automatycznie.', style: _small),
