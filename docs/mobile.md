@@ -29,6 +29,13 @@ dart run swagger_parser                         # po zmianie API: klient z ../fr
 - Podgląd ekranów bez telefonu (np. zrzuty w chmurze): `flutter build web --profile
   --dart-define=API_ORIGIN=http://localhost:8000`, katalog `build/web` serwowany lokalnie, a serwer Django
   z `NATIVE_APP_ORIGINS=http://localhost:<port>`. Ten podgląd nie jest publikowany.
+- Przegląd ekranów na symulatorze iPhone'a/iPada albo emulatorze Androida (Mac z Xcode lub Android SDK; w chmurze
+  się nie da): serwer z danymi demo na `:8080` (`docker compose up -d`, potem `seed_demo --reset` i
+  `generate_schedule --company … --publish`), a w `mobile/` `python3 tool/tour.py --device <UDID albo
+  emulator-5554>` (`--manager` dla kierownika, `--rotate` także w poziomie). Skrypt uruchamia
+  `integration_test/tour_test.dart` w prawdziwej aplikacji: loguje się kodem z logu serwera, przechodzi po
+  zakładkach i robi zrzut całego ekranu na każdym kroku (`build/tour/`). Pytanie systemu o powiadomienia jest
+  pomijane, bo zasłoniłoby zrzuty (`--ask-push`, żeby je zobaczyć).
 - Identyfikator `pl.grafikomat.app` jest ten sam co w aplikacji z Capacitora, więc nowa aplikacja zajmuje w obu
   sklepach jej miejsce (ta sama karta, te same instalacje, aktualizacja zamiast drugiej aplikacji).
 

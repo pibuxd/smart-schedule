@@ -87,6 +87,7 @@ flutter build apk --debug --dart-define-from-file=config/example.json   # compil
 flutter build appbundle --release --dart-define-from-file=config/local.json  # Google Play (key.properties + google-services.json)
 flutter build ipa --release --dart-define-from-file=config/local.json        # App Store, macOS only
 node tool/app_icons.mjs                                   # icons and launch screens from the Wordmark mark
+python3 tool/tour.py --device <simulator UDID|emulator-5554> [--manager] [--rotate]  # screenshots of the main screens (server with seed_demo on :8080)
 # version: `version:` in pubspec.yaml (x.y.z+build; the build number grows with every store upload)
 ```
 
