@@ -68,6 +68,12 @@ ArrangeName = Literal["no", "again", "different"]
 # Rounds of tool calls before the model must answer with what it has.
 MAX_TOOL_ROUNDS = 6
 MAX_TOKENS = 8000
+# When thinking uses up MAX_TOKENS (counting through a long list), the model gets one more round for a short answer
+# instead of the manager getting an error (big locations test, 28.11.2026).
+SHORT_ANSWER_NOTE = (
+    "Twoja odpowiedź była za długa i została ucięta. Nie licz już dalej: odpowiedz od razu krótko tym, co już "
+    "wiesz, i napisz, czego nie udało się sprawdzić."
+)
 # output_config.effort levels. Thinking is always on in the default model and every tool round is a full call, so
 # the level multiplies: at the model's default (medium) an answer with two or three rounds took about 40 s.
 EFFORT_LEVELS = ("low", "medium", "high", "xhigh", "max")
@@ -619,9 +625,11 @@ odpowiedzi i podaj to, co widzisz; nie powtarzaj w zamian innych danych.
 Daty podawaj jak w Polsce (np. sob. 21.11), godziny jak 6:00–14:00. Godziny porównuj dokładnie: zmiana 8:00–12:00
 i godziny 9:00–11:00 pokrywają się przez 2 godziny, więc ta zmiana koliduje z nimi, ale się w nich nie mieści;
 pół zmiany to nie cała zmiana. Wartości cannot/neutral/prefer to „nie mogę”,
-„mogę”, „chętnie”. Wyniki narzędzi pomijają puste pola: zmiana bez employee_name to zmiana bez obsady, a dzień bez
-zaznaczenia w dyspozycjach to „mogę”. Dzień tygodnia bierz z pola weekday przy dacie albo z linii „Dzisiaj”, nie
-licz go sam. Godziny zmian bierz z start_time/end_time (czas lokalu).
+„mogę”, „chętnie”. Wyniki narzędzi pomijają puste pola i pola tak/nie równe false (brak pola = nie): zmiana bez
+obsady ma unstaffed, a dzień bez zaznaczenia w dyspozycjach to „mogę”. Wynik z dopiskiem „Wynik
+przycięty” jest niepełny: zawęź zapytanie albo powiedz, że widzisz tylko część danych. Dzień tygodnia bierz
+z pola weekday przy dacie albo z linii „Dzisiaj”, nie licz go sam. Godziny zmian bierz z start_time/end_time (czas
+lokalu).
 topic=app dla wszystkiego, co ma związek z pracą i jej organizacją, grafikiem, lokalem lub aplikacją, także dla
 pytań ogólnych, które pomagają zaplanować pracę: święta i dni wolne w Polsce (lista świąt jest w kontekście; nie
 licz ich sam), podstawowe zasady prawa pracy w Polsce (odpoczynek między zmianami i w tygodniu, przerwy, urlop,
@@ -662,6 +670,9 @@ Typy preferencji (jedna preferencja = jedna sprawa; najwyżej 3 w wiadomości):
   shift_type ustaw closing=true; gdy nie ma żadnej, nie zgaduj, tylko zapytaj). same_day=true, gdy chodzi o dni,
   nie o wspólne zmiany: „nie w te same dni co Marek” = unikaj_osoby (żadna zmiana tego samego dnia), „chcę mieć
   wolne razem z mężem” (mąż pracuje tutaj) = preferuj_osobe (te same dni pracy i te same dni wolne).
+  Lista współpracowników ma imiona i nazwiska: w person pisz osobę dokładnie tak jak na liście. Gdy imię albo
+  zdrobnienie (Tomek = Tomasz, Kuba = Jakub) pasuje do kilku osób, nie zgaduj i niczego nie zapisuj, tylko zapytaj
+  w question, o którą chodzi, z ich imionami i nazwiskami.
 - typ_zmiany: chce tylko danej zmiany z listy (avoid_shift_type=false) albo nie chce jej (true); daty lub dni
   tygodnia zawężają, kiedy to obowiązuje.
 - stanowisko: gdy ma kilka stanowisk (lista „Twoje stanowiska”), nie chce pracować na jednym z nich
@@ -799,6 +810,8 @@ Jedna wiadomość może zawierać pytanie i polecenie: odpowiedz i przygotuj pla
    Gdy kierownik podaje godziny osoby, dodaj hours_changes także wtedy, gdy historia sugeruje, że tak już jest:
    aplikacja sama porówna je z obecnymi godzinami i powie, jeśli nic się nie zmienia.
    Numery zgłoszeń są tylko dla hours_decisions: kierownik ich nie widzi, więc w reply pisz osobę i dzień.
+   Lista ma tylko zgłoszenia tego lokalu. Zgłoszeń innych lokali (narzędzie pokazuje całą firmę) nie dodawaj do
+   hours_decisions: napisz w reply, że zatwierdzi je w czacie tamtego lokalu albo w „Godzinach”.
    Gdy osoba nie ma tego dnia zmiany w opublikowanym grafiku, nie dodawaj hours_changes: godziny zmienia się
    tylko na zmianie z grafiku. Powiedz, że najpierw trzeba ją dopisać („Grafik” → „Popraw grafik”, potem
    „Opublikuj”) albo, gdy wzięła cudzą zmianę, wpisać ją tam („Oddane zmiany” → „Zmień obsadę sam”).
@@ -878,8 +891,8 @@ Historia tego kierownika służy doprecyzowaniom; tylko przyjęte polecenia na b
 Przy korekcie przyjętego polecenia usuń jego numer i dodaj pełną poprawioną wersję w jednym planie. Dla dopisania
 na końcu zwróć place=null.
 Rozpoznawaj polskie formy odmienione imion, nazwisk i nazwy lokalu; w planie używaj nazw z list. Lista osób ma
-imiona, przy powtórzeniach także inicjały. Gdy jednej osoby brakuje albo imię pasuje do kilku osób, zapytaj tylko
-o nią i zostaw listy zmian puste.
+imiona i nazwiska: w planie pisz osobę dokładnie tak jak na liście. Gdy jednej osoby brakuje albo imię lub
+zdrobnienie pasuje do kilku osób, zapytaj tylko o nią (podaj ich imiona i nazwiska) i zostaw listy zmian puste.
 Ważność wyraża się wyłącznie miejscem na liście: wyżej znaczy ważniej, a każda rzecz ma inne miejsce. Nie ma
 poziomu „bardzo ważne”. Gdy kierownik mówi, że coś jest ważne, wybierz miejsce względem tego, co już jest na liście,
 i napisz, co przez to spadnie niżej. Gdy mówi, że wszystko jest najważniejsze, ułóż kolejność według tego, co
@@ -951,7 +964,7 @@ def _converse_anthropic[T: BaseModel](
     tools = toolbox.definitions() if toolbox else []
     messages: list = [{"role": "user", "content": content}]
     usage.backend, usage.model = "anthropic", settings.ANTHROPIC_MODEL
-    started, used = time.monotonic(), []
+    started, used, short = time.monotonic(), [], False
     for round_ in range(MAX_TOOL_ROUNDS + 1):
         request: dict = {
             "model": settings.ANTHROPIC_MODEL,
@@ -963,7 +976,7 @@ def _converse_anthropic[T: BaseModel](
         }
         if tools:
             request["tools"] = tools
-            if round_ == MAX_TOOL_ROUNDS:
+            if round_ == MAX_TOOL_ROUNDS or short:
                 request["tool_choice"] = {"type": "none"}  # enough reading: answer with what you have
         try:
             response = client.messages.create(**request)
@@ -994,6 +1007,15 @@ def _converse_anthropic[T: BaseModel](
                 text, is_error = toolbox.run(block.name, block.input if isinstance(block.input, dict) else {})
                 results.append({"type": "tool_result", "tool_use_id": block.id, "content": text, "is_error": is_error})
             messages.append({"role": "user", "content": results})
+            continue
+        if response.stop_reason == "max_tokens" and not short and round_ < MAX_TOOL_ROUNDS:
+            logger.info("assistant %s: answer cut at %d tokens, asking for a short one", output.__name__, max_tokens)
+            short = True
+            last = messages[-1]
+            if isinstance(last["content"], str):
+                last["content"] = f"{last['content']}\n\n{SHORT_ANSWER_NOTE}"
+            else:
+                last["content"] = [*last["content"], {"type": "text", "text": SHORT_ANSWER_NOTE}]
             continue
         # One line per answer, so slow answers can be traced on the server: time, calls, tools, output tokens.
         logger.info(
@@ -1138,7 +1160,7 @@ def _converse_openrouter[T: BaseModel](
     options = openrouter_options()
     messages: list[dict] = [{"role": "system", "content": system + ANSWER_RULE}, {"role": "user", "content": content}]
     usage.backend, usage.model, usage.cost = "openrouter", model, Decimal(0)
-    started, used, providers = time.monotonic(), [], []
+    started, used, providers, short = time.monotonic(), [], [], False
 
     def done(result: T, calls: int) -> T:
         # One line per answer, so slow or costly answers can be traced on the server.
@@ -1163,8 +1185,9 @@ def _converse_openrouter[T: BaseModel](
                 model=model,
                 messages=messages,
                 tools=tools,
-                # Every round ends in a tool call: a read, or the answer. After the last round only the answer.
-                tool_choice={"type": "function", "function": {"name": ANSWER_TOOL}} if last else "required",
+                # Every round ends in a tool call: a read, or the answer. After the last round (or a cut answer)
+                # only the answer.
+                tool_choice={"type": "function", "function": {"name": ANSWER_TOOL}} if last or short else "required",
                 max_tokens=max_tokens,
                 extra_body=options,
             )
@@ -1190,6 +1213,11 @@ def _converse_openrouter[T: BaseModel](
             logger.error("assistant call failed: %s", extra.get("error"))
             raise AssistantError("provider error")
         choice = response.choices[0]
+        if choice.finish_reason == "length" and not short and not last:
+            logger.info("assistant %s: answer cut at %d tokens, asking for a short one", output.__name__, max_tokens)
+            short = True
+            messages.append({"role": "user", "content": SHORT_ANSWER_NOTE})
+            continue
         if choice.finish_reason in ("length", "content_filter", "error"):
             raise AssistantError(f"stopped: {choice.finish_reason}")
         message = choice.message

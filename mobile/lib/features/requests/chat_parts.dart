@@ -208,7 +208,9 @@ class ChatComposer extends StatelessWidget {
     required this.placeholder,
     this.disabled = false,
     this.sending = false,
+    this.waiting = false,
     this.footer,
+    this.focusNode,
   });
 
   final TextEditingController controller;
@@ -218,7 +220,11 @@ class ChatComposer extends StatelessWidget {
   final String placeholder;
   final bool disabled;
   final bool sending;
+
+  /// An answer to the last message is still coming: the field can be written in, but nothing sent yet.
+  final bool waiting;
   final String? footer;
+  final FocusNode? focusNode;
 
   @override
   Widget build(BuildContext context) {
@@ -226,7 +232,7 @@ class ChatComposer extends StatelessWidget {
       listenable: controller,
       builder: (context, _) {
         final text = controller.text;
-        final canSend = text.trim().isNotEmpty && !disabled && !sending;
+        final canSend = text.trim().isNotEmpty && !disabled && !sending && !waiting;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -236,6 +242,7 @@ class ChatComposer extends StatelessWidget {
                 Expanded(
                   child: TextField(
                     controller: controller,
+                    focusNode: focusNode,
                     enabled: !disabled && !sending,
                     minLines: 1,
                     maxLines: 6,

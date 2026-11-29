@@ -16,9 +16,12 @@ import 'notifications_data.dart';
 import 'phone_push_switch.dart';
 
 /// "Powiadomienia" (the website's `NotificationsScreen`): newest first, the switch for this phone on top. Opening
-/// the tab marks them as seen; new ones stay highlighted until the next refresh.
+/// the tab marks them as seen; new ones stay highlighted until the next refresh. The manager has the same list on
+/// their own tabs ([forManager], `/kierownik/powiadomienia`).
 class NotificationsTab extends ConsumerWidget {
-  const NotificationsTab({super.key});
+  const NotificationsTab({super.key, this.forManager = false});
+
+  final bool forManager;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -26,19 +29,19 @@ class NotificationsTab extends ConsumerWidget {
     final company = session is SessionReady ? session.company : null;
     return TabScreen(
       title: 'Powiadomienia',
+      manager: forManager,
       onRefresh: company == null ? null : () => ref.refresh(notificationsProvider(company.id).future),
       children: [
         if (company != null) ...[
           const PhonePushSwitch(),
-          NotificationsList(companyId: company.id, forManager: session is SessionReady && session.isManager),
+          NotificationsList(companyId: company.id, forManager: forManager),
         ],
       ],
     );
   }
 }
 
-/// Where a notification's link goes. The manager's screens ("Oddane zmiany", "Godziny") come to the app in a
-/// later stage; until then their notifications have no link here.
+/// Where a notification's link goes.
 ({String to, String label})? notificationLink(NotificationOut notification) {
   final link = notification.link;
   if (link is! NotificationOutLinkKnown) return null;
@@ -49,7 +52,9 @@ class NotificationsTab extends ConsumerWidget {
       to: notification.month == null ? '/kiedy-moge' : '/kiedy-moge?miesiac=${notification.month}',
       label: 'Zaznacz, kiedy możesz',
     ),
-    _ => null,
+    NotificationOutLinkValue.offers => (to: '/kierownik/oddane-zmiany', label: 'Otwórz „Oddane zmiany”'),
+    NotificationOutLinkValue.hours => (to: '/kierownik/godziny', label: 'Otwórz „Godziny”'),
+    NotificationOutLinkValue.none => null,
   };
 }
 

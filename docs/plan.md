@@ -1935,8 +1935,7 @@ Założenia etapu 5 (powiadomienia, push i kod z SMS-a; `lib/features/notificati
   `push-register.test.ts`, `push.test.ts` i `sms-code.test.ts` (`test/notifications/`, `test/native/`). Dzwonek na
   zakładce ma liczbę nowych (kolor akcentu, „9+”). Lista pyta serwer co minutę, po pushu przy otwartej aplikacji i po
   powrocie do aplikacji. Serwer dostaje „przeczytane” dopiero, gdy zakładka jest na ekranie, a aplikacja otwarta.
-- Linki kierownika („Otwórz „Oddane zmiany””, „Otwórz „Godziny””) przychodzą w etapie 6. Do tego czasu te
-  powiadomienia nie mają linku, a dotknięty push o nich otwiera „Powiadomienia”.
+- Linki kierownika („Otwórz „Oddane zmiany””, „Otwórz „Godziny””) doszły w etapie 6 (niżej).
 - Push bez wtyczek Fluttera: własny kanał `pl.grafikomat.app/phone` (`lib/native/phone.dart`) do kodu Kotlin
   (`MainActivity.kt`, `PushMessagingService.kt`) i Swift (`AppDelegate.swift`, `SceneDelegate.swift`). iPhone bierze
   token APNs wprost (bez Firebase, jak aplikacja z Capacitora); Android używa Firebase Cloud Messaging
@@ -1956,6 +1955,76 @@ Założenia etapu 5 (powiadomienia, push i kod z SMS-a; `lib/features/notificati
 - Kod Kotlin sprawdza CI, budując aplikację na Androida (zadanie `mobile-android`, `flutter build apk --debug`, bez
   pliku Firebase; z plikiem sprawdzone ręcznie). Kodu Swift nie da się zbudować bez Maca: sprawdzenie w Xcode i na
   prawdziwym iPhonie jest na liście w [mobile.md](mobile.md).
+
+Założenia etapu 6 (kierownik z telefonu, `lib/features/manager/`):
+
+- Kierownik (właściciel albo kierownik w wybranej firmie) ma własne zakładki pod `/kierownik`: „Oddane zmiany”,
+  „Godziny”, „Powiadomienia” i „Asystent” (rozmowa nad zakładkami; bez niej, gdy firma nie ma dostępu). Po
+  zalogowaniu aplikacja otwiera „Oddane zmiany”; bez zapamiętanego wyboru firmy bierze pierwszą, którą osoba
+  prowadzi. Liczby na zakładkach: ile czeka na decyzję i ile jest nowych powiadomień (kolor akcentu, „9+”). Listy
+  pytają serwer co minutę, po pushu przy otwartej aplikacji i po powrocie do aplikacji.
+- Kierownik, który też pracuje na zmianach (`works_shifts`), ma u góry „Mój grafik” (zakładki pracownika), a ekrany
+  pracownika mają wtedy przycisk „Przejdź do panelu kierownika” (jak menu strony). Pracownik nie otwiera tras
+  `/kierownik` (wraca do „Mojego grafiku”).
+- „Oddane zmiany” i „Godziny” jak `OffersScreen` i `HoursScreen` na stronie, te same słowa i zasady (testy
+  przeniesione z `OffersScreen.test.tsx` i `HoursScreen.test.tsx`): decyzje o chętnych i zgłoszonych godzinach,
+  „Wybierz osobę sam” (także wbrew zasadom: „Wpisz mimo to”), „Zakończ oddawanie”, „Zmień obsadę sam” (inna osoba
+  albo zamiana dwóch osób w opublikowanym grafiku, także po fakcie), „Zmień godziny sam” (miesiąc po miesiącu).
+  Godziny miesiąca to karty osób zamiast tabeli. Wybór osoby, zamiana i godziny otwierają się w arkuszu od dołu.
+  Pliku CSV do wypłat aplikacja nie zapisuje: przycisk otwiera „Godziny” na stronie.
+- Asystent kierownika jak `AssistantPanel` i `AssistantDrawer` (testy z `Assistant.test.tsx` i
+  `AssistantDrawer.test.tsx`): osobny ekran nad zakładkami jak u pracownika. Przy kilku lokalach najpierw „O którym
+  lokalu rozmawiamy?”, potem „Lokal: X” i „Zmień lokal”; ostatni lokal i niewysłana wiadomość każdego lokalu zostają
+  do wylogowania. Aplikacja nie wysyła plików (listę osób do zaproszenia wysyła się ze strony), ale pokazuje je w
+  historii. Zdania po zatwierdzeniu mówią, że ustalenia, zaproszenia i szkic grafiku są na stronie; po ułożeniu
+  grafiku jest „Zobacz szkic na stronie”.
+- Reszta panelu (grafik, dyspozycje, lokale, ludzie, zasady, stawki, zaproszenia) zostaje na stronie. Trasa
+  kierownika, której aplikacja nie ma (dotknięty push z `/kierownik/lokal/<id>/dyspozycje` albo
+  `/kierownik/lokal/<id>/grafik?okres=`), otwiera ekran „Na stronie” (`/kierownik/na-stronie?adres=`): nazwa ekranu
+  i lokalu oraz „Otwórz na stronie”, który otwiera ten sam adres strony w przeglądarce telefonu, z linią „Zaloguj się
+  tam tym samym numerem telefonu.” (przeglądarka nie dzieli logowania z aplikacją). Przeglądarkę otwiera nowa metoda
+  kanału `openWebsite` (tylko `http` i `https`; bez wtyczki `url_launcher`); gdy żadna nie przyjmie adresu, aplikacja
+  podaje adres do wpisania. Otwiera tylko ścieżki panelu (`/kierownik…`), nigdy „Dostęp” (kody; wytyczna Apple
+  3.1.1), a inny adres zamienia na początek panelu. W „Twoich danych” kierownik ma „Otwórz panel na stronie”.
+- Przy wstrzymanym dostępie zakładki kierownika mówią tylko „Grafiki możesz teraz tylko oglądać.” i nie mają
+  przycisków decyzji (bez słowa o kodach, jak w etapie 1).
+- Linki powiadomień kierownika prowadzą do jego zakładek. Dotknięty push z nieznaną trasą spoza panelu otwiera
+  „Powiadomienia” kierownika albo pracownika.
+
+Założenia etapu 7 (do sklepów):
+
+- Ikony i ekrany startowe ze znaku `Wordmark.tsx` na kolorze papieru (`mobile/tool/app_icons.mjs`, jak
+  `frontend/scripts/app-icons.mjs`): Android zwykła, okrągła i adaptacyjna (warstwa ze znakiem na `grafikomat_paper`),
+  znak na ekranie startowym do Androida 11, kolor papieru na ekranie startowym Androida 12+, iOS jedna ikona 1024 px
+  bez kanału alfa i znak na `LaunchScreen.storyboard`. Aplikacja ma tylko jasny wygląd, więc ekran startowy też
+  (wzór Fluttera miał czarny przy ciemnym motywie telefonu).
+- Podpis Androida jak w aplikacji z Capacitora: `mobile/android/key.properties` (git-ignored) albo zmienne
+  `GRAFIKOMAT_KEYSTORE_*`/`GRAFIKOMAT_KEY_*`; bez nich `release` podpisuje się kluczem debug. Wersja `release` bez
+  `google-services.json` przerywa budowanie (uwaga z przeglądu PR #95: bez niego nie byłoby pushy), chyba że
+  `GRAFIKOMAT_WITHOUT_PUSH=1`. Podpis iOS robi Xcode (Team i „Automatically manage signing”).
+- Wersja `1.0.0+2` w `pubspec.yaml`: numer kompilacji 2, bo aplikacja z Capacitora miała 1, a sklep nie przyjmie
+  drugi raz tego samego numeru dla `pl.grafikomat.app`.
+- iPad (Piotr, 29.11.2026, po scaleniu etapu 7, które wyszło jako „tylko iPhone”): `TARGETED_DEVICE_FAMILY = "1,2"`,
+  wszystkie cztery orientacje iPada w `Info.plist` (bez tego iPad nie pozwala na podzielony ekran). Treść każdego
+  ekranu ma najwyżej szerokość kolumny strony (`column` = 560 px, `--column`, razem z marginesami 16 px): listy i
+  czaty przewijają się na całym ekranie, a `columnPadding` / `sideGutter` z `lib/ui/theme.dart` dają im boczne
+  marginesy. Paski (górny, zakładki) zostają na całą szerokość, arkusze od dołu mają swoje 640 px z Materiala.
+  Zakładki zostają na dole (bez bocznego paska na tablecie). Ten sam układ dostaje telefon na boku i tablet z
+  Androidem. Zrzuty do App Store: iPad 13" (2064×2752) z prawdziwego iPada albo symulatora.
+- `ios/Runner/PrivacyInfo.xcprivacy` z tymi samymi danymi co w aplikacji z Capacitora; kod aplikacji nie używa API,
+  które wymagają podania powodu (Flutter i `flutter_secure_storage` mają własne opisy).
+- Aplikacja z Capacitora zostaje do czasu zbudowania nowej na Macu i sprawdzenia na telefonach; usuwa ją osobny PR
+  (propozycja na karcie decyzji).
+- Przed pilotażem (z przeglądów etapów 3 i 4): po minucie „Myślę…” czat pracownika mówi „Odpowiedź zajmuje więcej
+  czasu niż zwykle.” i daje „Sprawdź odpowiedź”, jak czat kierownika (aplikacja i strona). Dni kalendarza, które się
+  nie zapisały, aplikacja wysyła sama po powrocie do niej; po zamknięciu aplikacji przepadają (telefon nie pozwala
+  zapytać przy zamykaniu, jak robi to strona), ale status „Nie zapisano” widać od razu. „Zapisuję…” trwa bez sieci najwyżej 15 s (`connectTimeout`), przy zawieszonym
+  połączeniu 60 s (`receiveTimeout`); zapisu nie ponawiamy bez pytania. Napisy na dolnym pasku zostają jak są: rosną z
+  tekstem telefonu, dopóki mieści się „Powiadomienia”, a przytrzymanie zakładki pokazuje jej nazwę w pełnym rozmiarze
+  (jak pasek kart w iOS).
+- Poza tym etapem, bo wymagają decyzji Piotra i zmian na serwerze: usuwanie konta w aplikacji (Apple 5.1.1(v),
+  Google Play), zgoda na asystenta przed pierwszą wiadomością (Apple 5.1.2(i)), link do polityki prywatności w
+  aplikacji i konto dla recenzentów (PR #94).
 
 ## 50. Więcej rodzajów próśb pracownika (27.11.2026)
 
@@ -2023,7 +2092,67 @@ problemu są czytane 7 dni przed okresem (`EXTERNAL_MARGIN`), więc przy „co t
 sprzed tego marginesu liczą się jako wolne (pierwsze okno może być łagodniejsze); „co drugi weekend” ma pełne dane.
 Polecenie kierownika `wolne_dni` nie ma godzin (godziny „nie mogę” zaznacza pracownik w swoim kalendarzu).
 
-## 51. Usuwanie konta (26.11.2026)
+
+## 51. Asystent w dużych lokalach (28.11.2026)
+
+Test z 26–28.11.2026 (hotel 150 osób, restauracja 90, bistro 50; raport `testy-asystenta/duze-lokale-2026-11-28.md`
+w plikach projektu): odpowiedzi pracowników dobre, a kierownik w 12 z 18 pytań dostał wynik narzędzia przycięty do
+40 000 znaków i odpowiadał z wycinka (jeden dzień grafiku: 25 z 51 zmian, raport godzin: tylko imiona na „A”), albo
+obchodził cięcie dziesiątkami zapytań. Piotr (28.11.2026) zatwierdził wszystkie poprawki i zdecydował, że asystent
+zawsze posługuje się pełnym imieniem i nazwiskiem.
+
+Wyniki narzędzi (`apps/assistant/tools.py`):
+
+- `MAX_RESULT_CHARS` 120 000 (ok. 45 tys. tokenów; model przyjmuje milion, runda drożeje o ok. 0,002 $).
+- Zwięźlej (`clean`): bez pól `false` (prompt: brak pola tak/nie = nie), bez `<x>_id` obok `<x>_name` (zostają
+  `version_id`, `period_id`, `shift_id`, które model podaje narzędziom), bez `assignment_id`. W grafiku bez `id`
+  osób i bez `wish: neutral`. Zmiana grafiku ma ok. 200 znaków zamiast 530: tydzień hotelu (332 zmiany i 150 osób)
+  mieści się w całości.
+- Nazwy stanowisk zamiast id (`Toolbox._prepared`): `positions` przy osobach w grafiku, w `location_employees`
+  i w `hours_report` (z bazy, stanowiska osoby we wszystkich lokalach firmy). Raport godzin od największej liczby
+  godzin, więc „kto ma najwięcej” nie zależy od cięcia.
+- Nowe zawężenia `position` i `shift_type` (`Narrow.position`, `Narrow.shift_type`): grafik, zmiany do oddania,
+  opublikowane zmiany, a stanowisko także dyspozycje, pracownicy i godziny. Nazwę porównuje się bez wielkości liter
+  i z polską odmianą („kucharze”, „pokojowe”, „nocne”; wspólny początek bez ostatniej litery). Nazwa, której nie ma
+  w wyniku, to błąd narzędzia z listą nazw, nie pusta lista.
+- Listy poboczne (`Follow`): po zawężeniu grafiku datami, stanowiskiem albo zmianą `employees` i `unmet_requests`
+  mają tylko osoby z pokazanych zmian, a `listed_shifts` mówi, ile z nich ma każda osoba („kto miał najwięcej
+  nocek” bez liczenia). Przy samym `person` lista osób zawęża się jak dotąd imieniem.
+- Dyspozycje: przy osobie `cannot_days` i `prefer_days` (po zawężeniu datami: w tych dniach).
+- Zmiany bez obsady: w grafiku mają `unstaffed` (puste `employee_name` znika w `clean`) i wszystkie są też
+  w `unstaffed_shifts` (data, godziny, zmiana, stanowisko, `id` do `explain_shift`), którego cięcie listy zmian nie
+  rusza. Bez tego powtórka testu nie znalazła jedynej dziury miesiąca.
+- Cięcie (`fit`): największa lista (według długości tekstu) traci pozycje od końca, aż wynik się zmieści, a notka
+  mówi „pokazano N z M pozycji (lista)” i radzi tylko zawężenia, których jeszcze nie użyto; bez nich każe
+  powiedzieć, że to część danych.
+
+Model (`llm.py`): gdy odpowiedź utnie limit tokenów (`finish_reason` `length`, u Claude `max_tokens`), model dostaje
+jedną rundę na krótką odpowiedź (`SHORT_ANSWER_NOTE`, tylko `final_answer`) zamiast błędu. `MAX_TOKENS` zostaje
+8000.
+
+Osoby (`readings.labels`): etykieta to „Imię Nazwisko”, samo imię przy braku nazwiska, numer „(2)” tylko przy takim
+samym imieniu i nazwisku. `readings.find_person` przyjmuje etykietę albo nazwę, która pasuje do jednej osoby (każde
+słowo to słowo etykiety albo jego pierwsza litera: „Anna”, „Kowalska”, „Anna K.”); kilka pasujących osób to pytanie
+(`readings.candidates`). Pytanie aplikacji o imienników wymienia do 10 osób (`MAX_NAMESAKES`), przy większej liczbie
+prosi o imię i nazwisko; nieznane imię („Tomek”) daje listę osób o podobnym początku imienia.
+
+Polecenia kierownika: decyzje o zgłoszeniach godzin mają własny limit `MAX_HOURS_DECISIONS` = 50 (reszta zmian
+w poleceniu nadal `MAX_ACTIONS` = 12), a kontekst wymienia do 50 czekających zgłoszeń. Od 5 decyzji plan zaczyna
+się linią z sumą („Razem: zatwierdzę 14 zgłoszeń (nadgodziny +14 h) i odrzucę 2 zgłoszenia.”), żeby długiej listy,
+która zmienia wypłaty, nie zatwierdzać bez czytania (Prelint na #96). Numery zgłoszeń dotyczą tylko lokalu czatu,
+a narzędzie „Godziny” pokazuje całą firmę: prompt każe zgłoszenia innych lokali odesłać do ich czatu, a numer spoza
+listy daje jedną uwagę z nazwą lokalu (powtórka: „zatwierdź wszystkie” wzięło też 5 zgłoszeń restauracji).
+
+Powtórka testu na żywo po poprawkach (28.11.2026, raport `testy-asystenta/duze-lokale-po-poprawkach-2026-11-28.md`):
+koszt 30 wiadomości z 0,36 $ do 0,17 $, u kierownika mediana 8 s zamiast 24 s, bez błędów, cięcie tylko
+przy całym miesiącu grafiku bez zawężenia (1 z 18 pytań zamiast 12).
+
+Pytanie modelu (`services.model_question`): od pierwszego „<” to resztka zepsutego wywołania i odpada. U pracownika
+pytanie musi mieć znak zapytania albo co najmniej trzy słowa (samo „Tomek” nie jest pytaniem); inaczej aplikacja
+zadaje swoje pytanie (imiennicy, nieznana osoba, …) albo ogólne `UNCLEAR_QUESTION`, a odpowiedź modelu, która szła
+z tym pytaniem, odpada.
+
+## 52. Usuwanie konta (26.11.2026)
 
 Spec: „Usuwanie konta (decyzja Piotra z 26.11.2026)”. Wymaga go Apple (wytyczna 5.1.1(v)) i Google Play.
 

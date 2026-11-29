@@ -29,8 +29,47 @@ dart run swagger_parser                         # po zmianie API: klient z ../fr
 - Podgląd ekranów bez telefonu (np. zrzuty w chmurze): `flutter build web --profile
   --dart-define=API_ORIGIN=http://localhost:8000`, katalog `build/web` serwowany lokalnie, a serwer Django
   z `NATIVE_APP_ORIGINS=http://localhost:<port>`. Ten podgląd nie jest publikowany.
-- Identyfikator `pl.grafikomat.app` jest już w projektach Xcode i Gradle; podpisywanie, ikony i numer wersji
-  dochodzą w etapie 7 (do tego czasu wersja `release` na Androidzie podpisuje się kluczem debug).
+- Identyfikator `pl.grafikomat.app` jest ten sam co w aplikacji z Capacitora, więc nowa aplikacja zajmuje w obu
+  sklepach jej miejsce (ta sama karta, te same instalacje, aktualizacja zamiast drugiej aplikacji).
+
+### Wersja do sklepów (Flutter)
+
+```bash
+cd mobile
+# Android: podpisany pakiet dla Google Play (potrzebuje google-services.json i klucza przesyłania, niżej)
+flutter build appbundle --release --dart-define-from-file=config/local.json
+#   → build/app/outputs/bundle/release/app-release.aab
+# iOS (Mac): archiwum do App Store Connect, albo Product → Archive w Xcode (open ios/Runner.xcworkspace)
+flutter build ipa --release --dart-define-from-file=config/local.json
+```
+
+- **Numer wersji**: `version:` w `mobile/pubspec.yaml`, np. `1.0.1+3` = wersja w sklepie 1.0.1, numer kompilacji 3
+  (Android `versionName`/`versionCode`, iOS `CFBundleShortVersionString`/`CFBundleVersion`). Numer kompilacji
+  musi rosnąć przy każdym wysłaniu do TestFlight albo Google Play; jednorazowo można go podać przy budowaniu
+  (`--build-name 1.0.1 --build-number 3`). Pierwsza wersja to `1.0.0+2`: 2, bo aplikacja z Capacitora miała
+  numer 1, a sklep nie przyjmie kompilacji o tym samym numerze.
+- **Ikony i ekrany startowe** powstają ze znaku z `Wordmark.tsx`: `node tool/app_icons.mjs` w `mobile/`
+  (potrzebuje globalnie zainstalowanego Playwrighta). Wynik jest w repozytorium: ikony Androida (zwykła, okrągła
+  i warstwa ikony adaptacyjnej na tle koloru papieru), znak na ekranie startowym (Android do 11 i iOS; Android 12+
+  pokazuje ikonę na kolorze papieru sam), ikona iOS 1024 px bez kanału alfa (Xcode robi z niej resztę rozmiarów)
+  i `mobile/store/google-play-icon-512.png` do karty w Google Play. Aplikacja ma tylko jasny wygląd, także ekran
+  startowy.
+- **Android, podpis**: klucz przesyłania jak niżej w „Podpisywanie” (jeśli aplikacja z Capacitora była już
+  wysłana do Google Play, ten sam klucz). Dane w `mobile/android/key.properties` (git-ignored; `storeFile` pełną
+  ścieżką, `storePassword`, `keyAlias`, `keyPassword`) albo w tych samych zmiennych `GRAFIKOMAT_KEYSTORE_FILE`,
+  `GRAFIKOMAT_KEYSTORE_PASSWORD`, `GRAFIKOMAT_KEY_ALIAS`, `GRAFIKOMAT_KEY_PASSWORD`. Bez nich wersja `release`
+  podpisuje się kluczem debug (wystarczy do `flutter run --release` na telefonie, Google Play jej nie przyjmie).
+- **Android, push**: wersja `release` przerywa budowanie, gdy brakuje `mobile/android/app/google-services.json`,
+  bo bez niego aplikacja w sklepie nigdy nie dostałaby powiadomienia. Wersję bez pushy (np. do sprawdzenia
+  ekranów) buduje się świadomie: `GRAFIKOMAT_WITHOUT_PUSH=1 flutter build apk --release …`.
+- **iOS, podpis**: Xcode → target Runner → Signing & Capabilities → Team = konto Apple Developer, „Automatically
+  manage signing”, i sprawdź **Push Notifications**. Xcode sam podpisuje archiwum do App Store wersją
+  produkcyjną APNs. Wysyłka (Distribute App → App Store Connect) to decyzja Piotra.
+- **iPhone i iPad** (Piotr, 29.11.2026): `TARGETED_DEVICE_FAMILY = "1,2"`, na iPadzie wszystkie orientacje i
+  podzielony ekran. Treść ekranów stoi w kolumnie 560 px na środku (`columnPadding` w `lib/ui/theme.dart`). App
+  Store wymaga wtedy zrzutów iPada 13" (2064×2752): zrób je w symulatorze „iPad Pro 13-inch” (Cmd+S) albo na iPadzie.
+- **Opis prywatności dla Apple**: `ios/Runner/PrivacyInfo.xcprivacy` (te same dane co w „Prywatność” niżej).
+  Flutter i `flutter_secure_storage` mają własne; kod aplikacji nie używa API, które wymagają podania powodu.
 
 ### Push i kod z SMS-a we Flutterze
 
@@ -50,10 +89,17 @@ Serwer wysyła push tak samo jak do aplikacji z Capacitora (te same klucze APNs 
   powiadomienia w ustawieniach telefonu („Otwórz ustawienia telefonu”, po powrocie przełącznik działa) i push przy
   otwartej aplikacji (pokazuje się, a dzwonek na zakładce rośnie). Kod Swift nie był jeszcze budowany (w chmurze
   nie ma Xcode): pierwsza kompilacja na Macu może wymagać drobnych poprawek.
+- Kierownik (etap 6): dotknięty push o „Dyspozycjach” albo „Grafiku” otwiera „Na stronie”, a „Otwórz na stronie”
+  otwiera ten sam ekran w przeglądarce telefonu (`openWebsite` w `MainActivity.kt` i `AppDelegate.swift`, bez
+  wtyczki). Sprawdź na obu telefonach, że przeglądarka się otwiera, a po zalogowaniu tam numerem pokazuje właściwy
+  ekran.
 
 ## Aplikacja z Capacitora (`frontend/ios`, `frontend/android`)
 
-Wszystko poniżej dotyczy aplikacji z Capacitora, dopóki nowa jej nie zastąpi.
+Wszystko poniżej dotyczy aplikacji z Capacitora, dopóki nowa jej nie zastąpi (poza „Powiadomienia push”,
+„Podpisywanie”, „Testy przed sklepem”, „Prywatność” i „Publikacja”, które dotyczą obu). Aplikacja z Capacitora
+zostaje w repozytorium, dopóki aplikacja Flutter nie zostanie zbudowana na Macu i sprawdzona na prawdziwym iPhonie i
+Androidzie; potem usuwa ją osobny PR.
 
 **Wysłanie wersji do sklepów to decyzja Piotra.** Nic w repozytorium nie wysyła niczego do App Store Connect ani do
 Google Play.
@@ -88,7 +134,7 @@ zrób kopię w dwóch miejscach (Play App Signing pozwala go wymienić, ale tylk
 ## Budowanie
 
 Wymagania: Node 22 i `npm install` w `frontend`. Android: JDK 21 i Android SDK 36 (Android Studio albo
-`cmdline-tools`). iOS: Mac z Xcode 16 lub nowszym.
+`cmdline-tools`). iOS: Mac z Xcode 26 (od 28.04.2026 App Store przyjmuje tylko kompilacje z Xcode 26).
 
 ```bash
 cd frontend
@@ -216,6 +262,12 @@ tylko kluczem przesyłania.
   `SceneDelegate`), i tylko raz.
 - „Pobierz CSV” w „Godzinach” otwiera „Udostępnij”; plik otwarty w Excelu ma poprawne polskie litery.
 - Wycięcie ekranu (notch), pasek stanu i dolny pasek nawigacji nie zasłaniają przycisków.
+- iPad: obrót ekranu, podzielony ekran z inną aplikacją (Split View, Slide Over) i klawiatura zewnętrzna; treść w
+  kolumnie na środku, nic nie ucieka za krawędź.
+- Ikona na ekranie głównym (Android: w kilku kształtach launchera, także okrągła) i ekran startowy: kolor papieru
+  ze znakiem, bez białego ani czarnego błysku, także przy ciemnym motywie telefonu.
+- „Kiedy mogę” bez zasięgu: dzień zaznaczony w trybie samolotowym pokazuje „Nie zapisano”; po wyłączeniu trybu
+  samolotowego i powrocie do aplikacji zapisuje się sam.
 
 ## Prywatność
 
@@ -244,8 +296,9 @@ lokalizacji, aparatu. Dane aplikacji nie trafiają do kopii zapasowej Androida (
 
 ## Publikacja
 
-1. Karta sklepu: nazwa, krótki i pełny opis po polsku, zrzuty ekranu (iPhone 6,9" i 6,5", Android telefon), ikona
-   512 px dla Google Play (`frontend/store/google-play-icon-512.png`), kategoria Business / Biznes, kontakt.
+1. Karta sklepu: nazwa, krótki i pełny opis po polsku, zrzuty ekranu (iPhone z Dynamic Island 1206×2622 albo
+   1179×2556, najlepiej też 1320×2868; iPad 13" 2064×2752; Android telefon), ikona 512 px dla Google Play
+   (`mobile/store/google-play-icon-512.png`), kategoria Business / Biznes, kontakt.
 2. Adres polityki prywatności (oba sklepy) i, dla Google Play, adres strony o usuwaniu konta. Konto usuwa się
    w aplikacji i na stronie: „Twoje dane” → „Usuń konto” (docs/spec.md, „Usuwanie konta”). Na stronie podanej
    Google Play wystarczy opis tych kroków i adres strony z logowaniem; najprościej jako część polityki prywatności.
@@ -255,7 +308,9 @@ lokalizacji, aparatu. Dane aplikacji nie trafiają do kopii zapasowej Androida (
 
 ## Zanim aplikacje trafią do sklepów (otwarte)
 
-- **Polityka prywatności** pod stałym adresem (oba sklepy jej wymagają).
+- **Polityka prywatności** pod stałym adresem (oba sklepy jej wymagają), z linkiem także w aplikacji.
+- **Zgoda na asystenta.** Apple (wytyczna 5.1.2(i)) wymaga wyraźnej zgody w aplikacji, zanim dane osoby trafią do
+  zewnętrznego modelu AI (OpenRouter), i łatwego jej cofnięcia. Aplikacja Flutter jeszcze o nią nie pyta.
 - **Konto dla recenzentów.** Logowanie jest tylko kodem SMS, a recenzent Apple/Google go nie dostanie. Potrzebny numer
   demonstracyjny ze stałym kodem (wyłącznie dla jednego konta z danymi przykładowymi) albo inny sposób; decyzja
   Piotra.

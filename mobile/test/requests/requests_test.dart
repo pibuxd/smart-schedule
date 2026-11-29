@@ -184,6 +184,26 @@ void main() {
       expect(find.text('Zapisane w Twoich prośbach'), findsOneWidget);
     });
 
+    testWidgets('says when the answer takes longer than usual and looks again on request', (tester) async {
+      var read = false;
+      final sent = today.subtract(const Duration(seconds: 61)).toUtc().toIso8601String();
+      final api = server(
+        assistantReads: true,
+        rows: () => [
+          read ? request({'created_at': sent}) : request({'status': 'new', 'summary': null, 'created_at': sent}),
+        ],
+      );
+      await open(tester, api);
+      await openChat(tester);
+      expect(find.text('Odpowiedź zajmuje więcej czasu niż zwykle.'), findsOneWidget);
+      expect(find.text('Myślę…'), findsNothing);
+
+      read = true;
+      await tap(tester, find.text('Sprawdź odpowiedź'));
+      expect(find.text('Odpowiedź zajmuje więcej czasu niż zwykle.'), findsNothing);
+      expect(rich('Tak to zrozumieliśmy'), findsOneWidget);
+    });
+
     testWidgets('offers to mark the days the person cannot work and shows calendar notes', (tester) async {
       final api = server(
         assistantReads: true,

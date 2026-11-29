@@ -111,6 +111,15 @@ final class PhoneChannel: NSObject {
     case "openNotificationSettings":
       openSettings()
       result(nil)
+    case "openWebsite":
+      // A page of Grafikomat's website in Safari (the manager's screens the app does not have).
+      guard let address = call.arguments as? String, let url = URL(string: address),
+        url.scheme == "https" || url.scheme == "http"
+      else {
+        result(false)
+        return
+      }
+      UIApplication.shared.open(url) { opened in result(opened) }
     case "waitForSmsCode", "stopSmsCode":
       result(nil)
     default:

@@ -242,10 +242,24 @@ class _EditorState extends ConsumerState<_Editor> {
   Set<String> _unpublished = {};
   List<String> _dates = [];
 
+  // Marks that did not save are sent again when the person comes back to the app (often with a signal again).
+  late final AppLifecycleListener _lifecycle;
+
   @override
   void initState() {
     super.initState();
     _load(widget.initial);
+    _lifecycle = AppLifecycleListener(onResume: _resendFailed);
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  void _resendFailed() {
+    if (_status == _SaveStatus.failed && _pending == 0 && _failed.isNotEmpty) _send(Map.of(_failed));
   }
 
   @override
@@ -736,7 +750,7 @@ class StateBar extends StatelessWidget {
         color: AppColors.paper,
         border: Border(top: BorderSide(color: AppColors.line)),
       ),
-      padding: EdgeInsets.fromLTRB(gutter, compact ? 6 : 8, gutter, compact ? 6 : 10),
+      padding: columnPadding(context, top: compact ? 6 : 8, bottom: compact ? 6 : 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,

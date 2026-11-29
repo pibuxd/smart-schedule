@@ -51,6 +51,9 @@ abstract class PhoneBridge {
   /// The phone's settings page for Grafikomat's notifications.
   Future<void> openNotificationSettings();
 
+  /// A page of Grafikomat's website in the phone's browser; false when no browser took it.
+  Future<bool> openWebsite(String url);
+
   Stream<String> get pushTokens;
 
   /// The system could not give a token (no network on the first start, no Google Play services).
@@ -143,6 +146,15 @@ class ChannelBridge implements PhoneBridge {
   Future<void> openNotificationSettings() => _call<void>('openNotificationSettings');
 
   @override
+  Future<bool> openWebsite(String url) async {
+    try {
+      return await _channel.invokeMethod<bool>('openWebsite', url) ?? false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  @override
   Stream<String> get pushTokens => _tokens.stream;
 
   @override
@@ -194,6 +206,9 @@ class NoPhone implements PhoneBridge {
 
   @override
   Future<void> openNotificationSettings() async {}
+
+  @override
+  Future<bool> openWebsite(String url) async => false;
 
   @override
   Stream<String> get pushTokens => const Stream.empty();

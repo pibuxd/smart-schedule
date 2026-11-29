@@ -84,6 +84,10 @@ flutter pub get
 flutter run --dart-define-from-file=config/local.json     # phone or simulator
 dart format --set-exit-if-changed lib test && flutter analyze && flutter test
 flutter build apk --debug --dart-define-from-file=config/example.json   # compiles the Kotlin side (needs Android SDK)
+flutter build appbundle --release --dart-define-from-file=config/local.json  # Google Play (key.properties + google-services.json)
+flutter build ipa --release --dart-define-from-file=config/local.json        # App Store, macOS only
+node tool/app_icons.mjs                                   # icons and launch screens from the Wordmark mark
+# version: `version:` in pubspec.yaml (x.y.z+build; the build number grows with every store upload)
 ```
 
 Capacitor apps (`docs/mobile.md`; needs `frontend/.env.native.local` with `VITE_API_ORIGIN=https://…`):
@@ -93,7 +97,7 @@ cd frontend
 npm run build:native                                      # vite build --mode native + cap sync
 cd android && ANDROID_HOME=… ./gradlew assembleDebug      # or bundleRelease (signing from keystore.properties)
 npx cap open ios                                          # Xcode, macOS only
-npm run app:version -- 1.0.1 2                            # store version + build number for both apps
+npm run app:version -- 1.0.1 2                            # store version + build number of the Capacitor apps
 npm run app:icons                                         # icons and launch screens from the Wordmark mark
 ```
 
@@ -259,8 +263,12 @@ so everything merged to `main` goes live by itself). The server uses `.env` made
   against the location's data and builds action descriptions itself), an employee's message becomes preferences. Beyond
   that it answers anything about Grafikomat and the location, reading data only through `apps/assistant/tools.py`:
   existing `GET /api/...` endpoints run as the person who wrote (same permissions as the app, phones stripped). Never
-  give it write tools; it says where in the app to do things. Off-topic messages get application-owned copy; mixed
-  messages are answered and their preferences saved. When unsure (day, person, shift, how much) the employee's
+  give it write tools; it says where in the app to do things. Results are compact (`tools.clean` drops `false` fields
+  and `<x>_id` next to `<x>_name`), narrow by date, person, position and shift (`Narrow`; side lists `Follow` the
+  shifts; holes are `unstaffed` and listed whole in `unstaffed_shifts`) and are cut only past `MAX_RESULT_CHARS` with a
+  "pokazano N z M" note (docs/plan.md 51). People reach the
+  model by full name (`readings.labels`, Piotr 28.11.2026); `readings.find_person` takes any name that fits one person.
+  Off-topic messages get application-owned copy; mixed messages are answered and their preferences saved. When unsure (day, person, shift, how much) the employee's
   assistant asks one question (`EmployeeReply.question`, or the app's own about a namesake, an unknown person or
   shift, or a reading below `ASSISTANT_MIN_CONFIDENCE`; saved as `TextRequest.question` on an `answered` row, nothing
   saved); it waits while it is among the last `MAX_CONVERSATION` messages, a later message names it by number
@@ -302,9 +310,15 @@ so everything merged to `main` goes live by itself). The server uses `.env` made
   `pumpApp(phone:, platform:)`).
 - Native app layout (`mobile/lib`): `api/` (client, session header interceptor, errors; `client.dart` is the only place
   that knows the session header), `session/` (who is logged in, chosen company), `router.dart` (`sessionRedirect`),
-  `ui/` (theme with the web's tokens, status views, `Fold` = `<Section collapsible>`, `showAppSheet`), `shared/`
+  `ui/` (theme with the web's tokens, status views, `Fold` = `<Section collapsible>`, `showAppSheet`; a screen's
+  content pads with `columnPadding(context, …)` so it stays within the web's 560 px column on an iPad), `shared/`
   (logic ported from the web with the same test cases), `features/<area>/` screens. Same Polish copy and plain-language rules as the web; every screen has empty, loading
-  and error states. Manager screens beyond the quick tasks send the person to the website. The employee's chat is a
+  and error states. Managers get their own tabs under `/kierownik` (`features/manager/`: `ManagerShell` with "Oddane
+  zmiany", "Godziny", "Powiadomienia" and the assistant's page `manager_chat.dart`; data in `manager_data.dart`,
+  `refreshManager` after a decision; `TabScreen(manager: true)`). Any other `/kierownik/...` route (a push about
+  "Grafik", "Dyspozycje") goes to "Na stronie" (`website_screen.dart`, `websiteRoute`/`websitePath` in `router.dart`),
+  whose `WebsiteButton` opens the same website path in the phone's browser through `PhoneBridge.openWebsite`; never
+  "Dostęp" (Apple 3.1.1). Tests: `test/manager/manager_helpers.dart` (`managerServer`, `startManager`). The employee's chat is a
   page of its own over the tabs (`features/requests/employee_chat.dart`, `openEmployeeChat`), opened by the last tab
   and by "Twoje prośby"; it follows the month of "Kiedy mogę" while that tab is open (`EmployeeChatMemory.screen`).
   Push and the Android SMS code (`lib/native/`): `phone.dart` (`PhoneBridge`) is the only Dart side of the channel

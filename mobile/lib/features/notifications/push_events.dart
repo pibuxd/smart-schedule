@@ -7,6 +7,7 @@ import '../../native/push.dart';
 import '../../router.dart';
 import '../../session/session.dart';
 import '../availability/availability_data.dart';
+import '../manager/manager_data.dart';
 import '../schedule/schedule_data.dart';
 import 'notifications_data.dart';
 
@@ -35,6 +36,9 @@ class _PushEventsState extends ConsumerState<PushEvents> {
         // Notifications may have been allowed in the phone's settings meanwhile.
         unawaited(push.registerIfAllowed());
         ref.invalidate(notificationsProvider);
+        // Decisions that came in meanwhile, for the manager's badges.
+        ref.invalidate(managerOffersProvider);
+        ref.invalidate(managerHoursProvider);
       },
     );
     ref.listenManual<Session>(sessionProvider, (_, session) {
@@ -58,10 +62,18 @@ class _PushEventsState extends ConsumerState<PushEvents> {
     final router = ref.read(routerProvider);
     // What was opened over the tabs (the chat, a sheet) closes, so the notification's screen is the one on top.
     router.routerDelegate.navigatorKey.currentState?.popUntil((route) => route.settings is Page);
-    // A screen the app does not have (the manager's "Oddane zmiany" and "Godziny" until they come to the app):
-    // the notification itself, on "Powiadomienia".
-    final known = !router.configuration.findMatch(Uri.parse(target.path)).isError;
-    router.go(known ? target.path : '/powiadomienia');
+    final path = target.path;
+    final known = !router.configuration.findMatch(Uri.parse(path)).isError;
+    if (known) {
+      router.go(path);
+    } else if (isManagerPath(Uri.parse(path).path)) {
+      // A manager's screen of the website ("Grafik", "Dyspozycje"): "Na stronie" opens it in the browser.
+      router.go(websiteRoute(path));
+    } else {
+      // A screen the app does not know (a newer server): the notification itself, on "Powiadomienia".
+      final now = ref.read(sessionProvider);
+      router.go(now is SessionReady && now.isManager ? '/kierownik/powiadomienia' : '/powiadomienia');
+    }
   }
 
   void _refresh() {
@@ -69,6 +81,8 @@ class _PushEventsState extends ConsumerState<PushEvents> {
     ref.invalidate(myScheduleProvider);
     ref.invalidate(availableOffersProvider);
     ref.invalidate(myAvailabilityProvider);
+    ref.invalidate(managerOffersProvider);
+    ref.invalidate(managerHoursProvider);
   }
 
   @override

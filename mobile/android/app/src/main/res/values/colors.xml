@@ -2,4 +2,6 @@
 <resources>
     <!-- lib/ui/theme.dart (frontend/src/styles/tokens.css): the accent colour of the notification icon -->
     <color name="grafikomat_accent">#1E44B8</color>
+    <!-- The paper colour behind the app icon (Android 8+) and on the launch screen (tool/app_icons.mjs) -->
+    <color name="grafikomat_paper">#F3F5F1</color>
 </resources>
