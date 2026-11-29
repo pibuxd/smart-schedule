@@ -302,7 +302,8 @@ so everything merged to `main` goes live by itself). The server uses `.env` made
   `pumpApp(phone:, platform:)`).
 - Native app layout (`mobile/lib`): `api/` (client, session header interceptor, errors; `client.dart` is the only place
   that knows the session header), `session/` (who is logged in, chosen company), `router.dart` (`sessionRedirect`),
-  `ui/` (theme with the web's tokens, status views, `Fold` = `<Section collapsible>`, `showAppSheet`), `shared/`
+  `ui/` (theme with the web's tokens, status views, `Fold` = `<Section collapsible>`, `showAppSheet`; a screen's
+  content pads with `columnPadding(context, …)` so it stays within the web's 560 px column on an iPad), `shared/`
   (logic ported from the web with the same test cases), `features/<area>/` screens. Same Polish copy and plain-language rules as the web; every screen has empty, loading
   and error states. Managers get their own tabs under `/kierownik` (`features/manager/`: `ManagerShell` with "Oddane
   zmiany", "Godziny", "Powiadomienia" and the assistant's page `manager_chat.dart`; data in `manager_data.dart`,

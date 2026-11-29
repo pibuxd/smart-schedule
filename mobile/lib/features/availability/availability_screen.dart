@@ -750,7 +750,7 @@ class StateBar extends StatelessWidget {
         color: AppColors.paper,
         border: Border(top: BorderSide(color: AppColors.line)),
       ),
-      padding: EdgeInsets.fromLTRB(gutter, compact ? 6 : 8, gutter, compact ? 6 : 10),
+      padding: columnPadding(context, top: compact ? 6 : 8, bottom: compact ? 6 : 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,

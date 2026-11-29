@@ -2004,8 +2004,13 @@ Założenia etapu 7 (do sklepów):
   `GRAFIKOMAT_WITHOUT_PUSH=1`. Podpis iOS robi Xcode (Team i „Automatically manage signing”).
 - Wersja `1.0.0+2` w `pubspec.yaml`: numer kompilacji 2, bo aplikacja z Capacitora miała 1, a sklep nie przyjmie
   drugi raz tego samego numeru dla `pl.grafikomat.app`.
-- Tylko iPhone (`TARGETED_DEVICE_FAMILY = 1`, bez orientacji iPada w `Info.plist`): propozycja na karcie decyzji,
-  dopóki Piotr nie wybierze inaczej. iPad wymagałby zrzutów 13" i sprawdzenia układu.
+- iPad (Piotr, 29.11.2026, po scaleniu etapu 7, które wyszło jako „tylko iPhone”): `TARGETED_DEVICE_FAMILY = "1,2"`,
+  wszystkie cztery orientacje iPada w `Info.plist` (bez tego iPad nie pozwala na podzielony ekran). Treść każdego
+  ekranu ma najwyżej szerokość kolumny strony (`column` = 560 px, `--column`, razem z marginesami 16 px): listy i
+  czaty przewijają się na całym ekranie, a `columnPadding` / `sideGutter` z `lib/ui/theme.dart` dają im boczne
+  marginesy. Paski (górny, zakładki) zostają na całą szerokość, arkusze od dołu mają swoje 640 px z Materiala.
+  Zakładki zostają na dole (bez bocznego paska na tablecie). Ten sam układ dostaje telefon na boku i tablet z
+  Androidem. Zrzuty do App Store: iPad 13" (2064×2752) z prawdziwego iPada albo symulatora.
 - `ios/Runner/PrivacyInfo.xcprivacy` z tymi samymi danymi co w aplikacji z Capacitora; kod aplikacji nie używa API,
   które wymagają podania powodu (Flutter i `flutter_secure_storage` mają własne opisy).
 - Aplikacja z Capacitora zostaje do czasu zbudowania nowej na Macu i sprawdzenia na telefonach; usuwa ją osobny PR

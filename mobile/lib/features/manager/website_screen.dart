@@ -53,7 +53,7 @@ class WebsiteScreen extends ConsumerWidget {
         title: const Text('Na stronie'),
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(gutter, 8, gutter, 32),
+        padding: columnPadding(context, top: 8, bottom: 32),
         children: [
           Semantics(header: true, child: Text(websiteTitle(path), style: Theme.of(context).textTheme.titleLarge)),
           if (location != null) ...[

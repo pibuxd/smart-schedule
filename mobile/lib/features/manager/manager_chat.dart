@@ -161,7 +161,7 @@ class _ManagerChatPageState extends ConsumerState<ManagerChatPage> {
                 border: Border(bottom: BorderSide(color: AppColors.grid)),
               ),
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(gutter, 0, 4, 0),
+                padding: EdgeInsets.fromLTRB(sideGutter(context), 0, sideGutter(context) - gutter + 4, 0),
                 child: Row(
                   children: [
                     Expanded(
@@ -196,7 +196,7 @@ class _ManagerChatPageState extends ConsumerState<ManagerChatPage> {
       );
     } else if (overview.hasError && live == null) {
       body = Padding(
-        padding: const EdgeInsets.all(gutter),
+        padding: columnPadding(context, top: gutter, bottom: gutter),
         child: ErrorView(
           errorMessage(overview.error, 'Nie udało się wczytać lokali. Sprawdź internet i spróbuj jeszcze raz.'),
           onRetry: () => ref.invalidate(managerOverviewProvider(company.id)),
@@ -205,16 +205,16 @@ class _ManagerChatPageState extends ConsumerState<ManagerChatPage> {
     } else if (live == null) {
       body = const LoadingView('Wczytuję lokale…');
     } else if (live.isEmpty) {
-      body = const Padding(
-        padding: EdgeInsets.all(gutter),
-        child: EmptyView(
+      body = Padding(
+        padding: columnPadding(context, top: gutter, bottom: gutter),
+        child: const EmptyView(
           title: 'Nie masz jeszcze lokalu',
           children: [Text('Asystent pomaga w grafiku lokalu. Dodaj lokal na stronie, na ekranie „Lokale”.')],
         ),
       );
     } else {
       body = ListView(
-        padding: const EdgeInsets.all(gutter),
+        padding: columnPadding(context, top: gutter, bottom: gutter),
         children: [
           Semantics(
             header: true,
@@ -343,7 +343,7 @@ class _ManagerAssistantChatState extends ConsumerState<ManagerAssistantChat> {
     final Widget feed;
     if (rows == null) {
       feed = Padding(
-        padding: const EdgeInsets.all(gutter),
+        padding: columnPadding(context, top: gutter, bottom: gutter),
         child: history.hasError
             ? ErrorView(
                 errorMessage(history.error, 'Nie udało się wczytać rozmowy.'),
@@ -353,7 +353,7 @@ class _ManagerAssistantChatState extends ConsumerState<ManagerAssistantChat> {
       );
     } else if (rows.isEmpty && _sending == null) {
       feed = ListView(
-        padding: const EdgeInsets.all(gutter),
+        padding: columnPadding(context, top: gutter, bottom: gutter),
         children: [
           Semantics(header: true, child: Text('W czym mogę pomóc?', style: Theme.of(context).textTheme.titleMedium)),
           const SizedBox(height: 8),
@@ -423,7 +423,7 @@ class _ManagerAssistantChatState extends ConsumerState<ManagerAssistantChat> {
         child: ListView.separated(
           controller: _feed,
           reverse: true,
-          padding: const EdgeInsets.all(gutter),
+          padding: columnPadding(context, top: gutter, bottom: gutter),
           itemCount: items.length,
           separatorBuilder: (context, _) => const SizedBox(height: 20),
           itemBuilder: (context, index) => items[items.length - 1 - index],
@@ -442,7 +442,7 @@ class _ManagerAssistantChatState extends ConsumerState<ManagerAssistantChat> {
           child: SafeArea(
             top: false,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(gutter, 12, gutter, 4),
+              padding: columnPadding(context, top: 12, bottom: 4),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [

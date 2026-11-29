@@ -117,7 +117,7 @@ class EmployeeChatPage extends ConsumerWidget {
             )
           : availability.hasError
           ? Padding(
-              padding: const EdgeInsets.all(gutter),
+              padding: columnPadding(context, top: gutter, bottom: gutter),
               child: ErrorView(
                 'Nie udało się otworzyć rozmowy. Sprawdź internet i spróbuj jeszcze raz.',
                 onRetry: () => ref.invalidate(myAvailabilityProvider(company.id)),

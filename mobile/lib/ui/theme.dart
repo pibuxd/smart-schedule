@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -33,6 +35,20 @@ const double touchMain = 48;
 
 /// Side margin of every screen.
 const double gutter = 16;
+
+/// The widest a screen's content gets, gutters included: the website's `--column` (560 px). On an iPad or a phone on
+/// its side the content keeps a phone's line length in the middle, while the bars, the background and scrolling use
+/// the whole screen.
+const double column = 560;
+
+/// Side margin that keeps a screen's content within [column]: the [gutter] on a phone, more on a wide screen.
+double sideGutter(BuildContext context) => math.max(gutter, (MediaQuery.sizeOf(context).width - column) / 2 + gutter);
+
+/// Padding of a screen's content (a scrolling list, a chat's composer): [sideGutter] at the sides.
+EdgeInsets columnPadding(BuildContext context, {double top = 0, double bottom = 0}) {
+  final side = sideGutter(context);
+  return EdgeInsets.fromLTRB(side, top, side, bottom);
+}
 
 abstract final class AppRadius {
   static const sm = 8.0;

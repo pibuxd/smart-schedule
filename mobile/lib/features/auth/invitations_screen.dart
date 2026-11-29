@@ -35,7 +35,7 @@ class InvitationsScreen extends ConsumerWidget {
       body: RefreshIndicator.adaptive(
         onRefresh: () => ref.refresh(myInvitationsProvider.future),
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(gutter, 8, gutter, 32),
+          padding: columnPadding(context, top: 8, bottom: 32),
           children: [
             if (session.name.isEmpty && me.companies.isNotEmpty) ...[
               ProfileNameForm(me: me),

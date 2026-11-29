@@ -43,7 +43,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) => SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(gutter, 24, gutter, 32),
+            padding: columnPadding(context, top: 24, bottom: 32),
             child: ConstrainedBox(
               constraints: BoxConstraints(minHeight: constraints.maxHeight - 56),
               child: IntrinsicHeight(

@@ -17,7 +17,7 @@ class StartScreen extends ConsumerWidget {
     return Scaffold(
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(gutter),
+          padding: columnPadding(context, top: gutter, bottom: gutter),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

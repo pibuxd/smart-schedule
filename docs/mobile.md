@@ -65,9 +65,9 @@ flutter build ipa --release --dart-define-from-file=config/local.json
 - **iOS, podpis**: Xcode → target Runner → Signing & Capabilities → Team = konto Apple Developer, „Automatically
   manage signing”, i sprawdź **Push Notifications**. Xcode sam podpisuje archiwum do App Store wersją
   produkcyjną APNs. Wysyłka (Distribute App → App Store Connect) to decyzja Piotra.
-- **Tylko iPhone** (decyzja z etapu 7): `TARGETED_DEVICE_FAMILY = 1`, więc App Store nie wymaga zrzutów z iPada,
-  a na iPadzie aplikacja działa w okienku telefonu. Żeby dodać iPada: `1,2` w trzech miejscach projektu, układ na
-  dużym ekranie i zrzuty iPada 13".
+- **iPhone i iPad** (Piotr, 29.11.2026): `TARGETED_DEVICE_FAMILY = "1,2"`, na iPadzie wszystkie orientacje i
+  podzielony ekran. Treść ekranów stoi w kolumnie 560 px na środku (`columnPadding` w `lib/ui/theme.dart`). App
+  Store wymaga wtedy zrzutów iPada 13" (2064×2752): zrób je w symulatorze „iPad Pro 13-inch” (Cmd+S) albo na iPadzie.
 - **Opis prywatności dla Apple**: `ios/Runner/PrivacyInfo.xcprivacy` (te same dane co w „Prywatność” niżej).
   Flutter i `flutter_secure_storage` mają własne; kod aplikacji nie używa API, które wymagają podania powodu.
 
@@ -262,6 +262,8 @@ tylko kluczem przesyłania.
   `SceneDelegate`), i tylko raz.
 - „Pobierz CSV” w „Godzinach” otwiera „Udostępnij”; plik otwarty w Excelu ma poprawne polskie litery.
 - Wycięcie ekranu (notch), pasek stanu i dolny pasek nawigacji nie zasłaniają przycisków.
+- iPad: obrót ekranu, podzielony ekran z inną aplikacją (Split View, Slide Over) i klawiatura zewnętrzna; treść w
+  kolumnie na środku, nic nie ucieka za krawędź.
 - Ikona na ekranie głównym (Android: w kilku kształtach launchera, także okrągła) i ekran startowy: kolor papieru
   ze znakiem, bez białego ani czarnego błysku, także przy ciemnym motywie telefonu.
 - „Kiedy mogę” bez zasięgu: dzień zaznaczony w trybie samolotowym pokazuje „Nie zapisano”; po wyłączeniu trybu
@@ -295,7 +297,7 @@ lokalizacji, aparatu. Dane aplikacji nie trafiają do kopii zapasowej Androida (
 ## Publikacja
 
 1. Karta sklepu: nazwa, krótki i pełny opis po polsku, zrzuty ekranu (iPhone z Dynamic Island 1206×2622 albo
-   1179×2556, najlepiej też 1320×2868; Android telefon), ikona 512 px dla Google Play
+   1179×2556, najlepiej też 1320×2868; iPad 13" 2064×2752; Android telefon), ikona 512 px dla Google Play
    (`mobile/store/google-play-icon-512.png`), kategoria Business / Biznes, kontakt.
 2. Adres polityki prywatności (oba sklepy) i, dla Google Play, adres strony z prośbą o usunięcie konta.
 3. Dane logowania dla recenzentów (patrz niżej), kwestionariusz treści (IARC w Google Play), grupa docelowa 18+.
