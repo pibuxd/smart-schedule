@@ -121,7 +121,7 @@ class TabScreen extends ConsumerWidget {
         appBar: AppBar(title: Text(title)),
         body: switch (session) {
           SessionError() => Padding(
-            padding: const EdgeInsets.all(gutter),
+            padding: columnPadding(context, top: gutter, bottom: gutter),
             child: ErrorView(
               'Nie udało się otworzyć Grafikomatu. Sprawdź internet i spróbuj jeszcze raz.',
               onRetry: () => ref.invalidate(meProvider),
@@ -135,7 +135,7 @@ class TabScreen extends ConsumerWidget {
     // One column, not a lazy list: a tapped notification scrolls to a row far down, which must already exist.
     final list = SingleChildScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(gutter, 8, gutter, 32),
+      padding: columnPadding(context, top: 8, bottom: 32),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

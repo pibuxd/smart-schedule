@@ -80,8 +80,9 @@ za „stronę w ramce”, wytyczna 4.2). Wybrał Flutter i zakres pierwszej wers
 - Do czasu, aż nowa aplikacja będzie gotowa do sklepów, w repozytorium zostaje aplikacja z Capacitora; potem znika,
   a nowa aplikacja przejmuje jej identyfikator (`pl.grafikomat.app`), powiadomienia push i miejsce w sklepach.
 - Wszystko poniżej (logowanie, sesja, push, wyłączanie powiadomień, „Wyloguj”) obowiązuje też nową aplikację.
-- Pierwsza wersja jest na iPhone'a i telefony z Androidem, bez osobnej wersji na iPada (na iPadzie działa w okienku
-  telefonu; 29.11.2026, do potwierdzenia przez Piotra). Ikona i ekran startowy to znak Grafikomatu ze strony na
+- Aplikacja jest na iPhone'a, iPada i Androida (Piotr, 29.11.2026: „iPhone i iPad”). Na iPadzie i tablecie wypełnia
+  ekran: paski na całej szerokości, a treść w kolumnie szerokości strony (560 px) na środku, w pionie i w poziomie;
+  działa też obok innej aplikacji na podzielonym ekranie. Ikona i ekran startowy to znak Grafikomatu ze strony na
   kolorze papieru.
 
 - Aplikacje to ta sama aplikacja React co strona, spakowana w aplikacji (Capacitor 8), z tymi samymi ekranami. Adres

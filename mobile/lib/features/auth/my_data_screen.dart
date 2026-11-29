@@ -27,7 +27,7 @@ class MyDataScreen extends ConsumerWidget {
       appBar: AppBar(title: const Text('Twoje dane')),
       body: switch (session) {
         SessionReady(:final me, :final company, :final isManager) => ListView(
-          padding: const EdgeInsets.fromLTRB(gutter, 8, gutter, 32),
+          padding: columnPadding(context, top: 8, bottom: 32),
           children: [
             _MyDataForm(me: me),
             if (me.companies.length > 1) ...[

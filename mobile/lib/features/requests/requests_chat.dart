@@ -190,7 +190,7 @@ class _RequestsChatState extends ConsumerState<RequestsChat> {
     final Widget feed;
     if (all == null) {
       feed = Padding(
-        padding: const EdgeInsets.all(gutter),
+        padding: columnPadding(context, top: gutter, bottom: gutter),
         child: requests.hasError
             ? ErrorView(
                 errorMessage(requests.error, 'Nie udało się wczytać rozmowy. Sprawdź internet i spróbuj jeszcze raz.'),
@@ -200,7 +200,7 @@ class _RequestsChatState extends ConsumerState<RequestsChat> {
       );
     } else if (list.isEmpty) {
       feed = ListView(
-        padding: const EdgeInsets.all(gutter),
+        padding: columnPadding(context, top: gutter, bottom: gutter),
         children: [
           Semantics(
             header: true,
@@ -227,7 +227,7 @@ class _RequestsChatState extends ConsumerState<RequestsChat> {
         child: ListView.separated(
           controller: _feed,
           reverse: true,
-          padding: const EdgeInsets.all(gutter),
+          padding: columnPadding(context, top: gutter, bottom: gutter),
           itemCount: list.length,
           separatorBuilder: (context, _) => const SizedBox(height: 24),
           itemBuilder: (context, index) {
@@ -279,7 +279,7 @@ class _RequestsChatState extends ConsumerState<RequestsChat> {
           child: SafeArea(
             top: false,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(gutter, 12, gutter, 8),
+              padding: columnPadding(context, top: 12, bottom: 8),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [

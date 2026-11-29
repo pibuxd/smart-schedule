@@ -159,6 +159,29 @@ void main() {
     expect(find.text('Zapisane'), findsOneWidget);
   });
 
+  testWidgets('keeps a phone\'s line length in the middle of an iPad, standing and lying', (tester) async {
+    addTearDown(tester.view.reset);
+    Future<(double, double)> nameField(Size size, double ratio) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = ratio;
+      await settle(tester);
+      final rect = tester.getRect(find.widgetWithText(TextField, 'Imię'));
+      return (rect.left, rect.width);
+    }
+
+    await pumpApp(
+      tester,
+      FakeServer()..on('GET /api/me', (_) => Reply(200, meJson())),
+      stored: {Prefs.sessionKey: 'k'},
+    );
+    await tester.tap(find.byTooltip('Twoje dane'));
+    await settle(tester);
+    // A phone keeps the usual margin; an iPad 13" (1032 × 1376 points) the website's 560 px column.
+    expect(await nameField(const Size(1170, 2532), 3), (16, 358));
+    expect(await nameField(const Size(2064, 2752), 2), (252, 528));
+    expect(await nameField(const Size(2752, 2064), 2), (424, 528));
+  });
+
   testWidgets('"Wyloguj" that does not reach the server keeps the person logged in and says so', (tester) async {
     final server = FakeServer()
       ..on('GET /api/me', (_) => Reply(200, meJson()))
