@@ -50,6 +50,7 @@ class WebsiteScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         leading: BackButton(onPressed: () => context.canPop() ? context.pop() : context.go(managerHome)),
+        titleSpacing: columnTitleSpacing(context, back: true),
         title: const Text('Na stronie'),
       ),
       body: ListView(

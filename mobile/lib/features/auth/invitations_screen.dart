@@ -31,7 +31,11 @@ class InvitationsScreen extends ConsumerWidget {
     final invitations = ref.watch(myInvitationsProvider);
     final phone = prettyPhone(me.phone);
     return Scaffold(
-      appBar: AppBar(title: const Text('Zaproszenia do pracy'), actions: const [SignOutButton()]),
+      appBar: AppBar(
+        titleSpacing: columnTitleSpacing(context, back: Navigator.canPop(context)),
+        title: const Text('Zaproszenia do pracy'),
+        actions: const [SignOutButton()],
+      ),
       body: RefreshIndicator.adaptive(
         onRefresh: () => ref.refresh(myInvitationsProvider.future),
         child: ListView(

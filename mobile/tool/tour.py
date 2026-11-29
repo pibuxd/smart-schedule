@@ -26,6 +26,7 @@ MOBILE = Path(__file__).resolve().parent.parent
 REPO = MOBILE.parent
 EMPLOYEE_PHONE = "600100001"  # seed_demo: the bakery's first employee
 MANAGER_PHONE = "500100100"  # seed_demo: the bakery's manager
+MANUAL_TURN = 30  # seconds the tour waits for a simulator turned by hand
 
 
 def parse_args():
@@ -55,6 +56,7 @@ class Tour:
         self.phone = re.sub(r"\D", "", args.phone or (MANAGER_PHONE if args.manager else EMPLOYEE_PHONE))
         self.tag = args.tag or f"{self.platform}-{'kierownik' if args.manager else 'pracownik'}"
         self.codes_before = 0
+        self.shots = 0
         args.out.mkdir(parents=True, exist_ok=True)
 
     def codes(self):
@@ -82,28 +84,45 @@ class Tour:
                 ["adb", "-s", self.args.device, "exec-out", "screencap", "-p"], check=True, capture_output=True
             ).stdout
             path.write_bytes(image)
+        self.shots += 1
         print(f"  zrzut: {path}", flush=True)
         return "ok"
 
     def rotate(self, to):
+        """Only when the app could not turn itself (the tour asks it first with SystemChrome)."""
         if not self.args.rotate:
             return None
         if self.platform == "android":
-            adb = ["adb", "-s", self.args.device, "shell", "settings", "put", "system"]
-            subprocess.run([*adb, "accelerometer_rotation", "0"], check=True)
-            subprocess.run([*adb, "user_rotation", "1" if to == "landscape" else "0"], check=True)
+            adb = ["adb", "-s", self.args.device, "shell"]
+            subprocess.run([*adb, "settings", "put", "system", "accelerometer_rotation", "0"], check=True)
+            # Rotation 0 is the device's natural way: upright for a phone, lying down for a Pixel Tablet.
+            turn = (to == "landscape") != self.natural_landscape()
+            subprocess.run([*adb, "settings", "put", "system", "user_rotation", "1" if turn else "0"], check=True)
             return "ok"
-        # The Simulator has no command for it, only its menu (needs Accessibility access for this terminal).
+        # The Simulator app (Xcode up to 26) turns from its menu, with Accessibility access for this terminal.
+        # Xcode 27 has no Simulator app (DeviceHub), so the person turns it: the tour waits for that.
         item = "Rotate Left" if to == "landscape" else "Rotate Right"
         script = (
             'tell application "System Events" to tell process "Simulator" to '
             f'click menu item "{item}" of menu "Device" of menu bar 1'
         )
         done = subprocess.run(["osascript", "-e", script], capture_output=True, text=True)
-        if done.returncode != 0:
-            print(f"  bez obracania: {done.stderr.strip()}", flush=True)
-            return None
-        return "ok"
+        if done.returncode == 0:
+            return "ok"
+        way = "poziomo (Cmd+strzałka w lewo)" if to == "landscape" else "pionowo (Cmd+strzałka w prawo)"
+        print(f"  Obróć symulator {way}; czekam do {MANUAL_TURN} s.", flush=True)
+        return "manual"
+
+    def natural_landscape(self):
+        """`wm size` gives the screen in its natural way: wider than tall on a Pixel Tablet."""
+        out = subprocess.run(
+            ["adb", "-s", self.args.device, "shell", "wm", "size"], check=True, capture_output=True, text=True
+        ).stdout
+        sizes = re.findall(r"(\d+)x(\d+)", out)
+        if not sizes:
+            return False
+        width, height = map(int, sizes[0])  # "Physical size", before any "Override size"
+        return width > height
 
     def answer(self, path, query):
         match path:
@@ -162,14 +181,32 @@ def main():
         f"--dart-define=TOUR_PHONE={tour.phone}",
         f"--dart-define=TOUR_MANAGER={'true' if args.manager else 'false'}",
         f"--dart-define=TOUR_ASK_PUSH={'true' if args.ask_push else 'false'}",
+        f"--dart-define=TOUR_ROTATE={'true' if args.rotate else 'false'}",
+        f"--dart-define=TOUR_MANUAL_TURN={MANUAL_TURN}",
     ]
     try:
-        result = subprocess.run(command, cwd=MOBILE)
+        returncode, output = run_flutter(command)
+        # A cold emulator sometimes drops the connection before the tour starts ("Service connection disposed"):
+        # once more, then the error stands.
+        if returncode != 0 and (tour.shots == 0 or "Service connection disposed" in output):
+            print("Przegląd nie ruszył; próbuję jeszcze raz.", flush=True)
+            returncode, output = run_flutter(command)
     finally:
         server.shutdown()
         if tour.platform == "android" and args.rotate:
-            tour.rotate("portrait")
-    sys.exit(result.returncode)
+            subprocess.run(["adb", "-s", args.device, "shell", "settings", "put", "system", "user_rotation", "0"])
+    sys.exit(returncode)
+
+
+def run_flutter(command):
+    """Runs `flutter test` with its output on screen as it comes, and returns the output too."""
+    lines = []
+    with subprocess.Popen(command, cwd=MOBILE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) as run:
+        for line in run.stdout:
+            sys.stdout.write(line)
+            sys.stdout.flush()
+            lines.append(line)
+    return run.returncode, "".join(lines)
 
 
 if __name__ == "__main__":

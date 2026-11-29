@@ -453,18 +453,21 @@ class _EditorState extends ConsumerState<_Editor> {
     const gap = SizedBox(height: 16);
     const autosave = Text('Wszystko zapisuje się samo. Dni, których nie ruszysz, zostają jako „Mogę”.', style: muted);
 
+    final place = stateBarPlace(context);
+    Widget stateBar() => StateBar(
+      place: place,
+      tool: _hoursTool ? null : _tool,
+      onChanged: (state) => setState(() {
+        _tool = state;
+        _hoursTool = false;
+      }),
+    );
+
     return TabScreen(
       title: _title,
       onRefresh: _refresh,
-      bottom: editable
-          ? StateBar(
-              tool: _hoursTool ? null : _tool,
-              onChanged: (state) => setState(() {
-                _tool = state;
-                _hoursTool = false;
-              }),
-            )
-          : null,
+      bottom: editable && place == StateBarPlace.bottom ? stateBar() : null,
+      side: editable && place == StateBarPlace.side ? stateBar() : null,
       children: [
         widget.pager(busy: _status == _SaveStatus.saving, leave: _status == _SaveStatus.failed ? _leaveUnsaved : null),
         gap,
@@ -502,6 +505,7 @@ class _EditorState extends ConsumerState<_Editor> {
           OutlinedButton(onPressed: () => _send(Map.of(_failed)), child: const Text('Zapisz jeszcze raz')),
         ],
         gap,
+        if (editable && place == StateBarPlace.inline) ...[stateBar(), const SizedBox(height: 12)],
         AvailabilityCalendar(
           start: initial.start,
           end: initial.end,
@@ -732,25 +736,40 @@ class _Sent extends StatelessWidget {
   }
 }
 
-/// What a tap marks. It stays at the bottom of the screen while the calendar scrolls, so the chosen state is always
-/// in sight. A short screen gets a lower bar (icon beside the word, no line above).
+/// Where "Nie mogę / Mogę / Chętnie" goes: at the bottom of the screen while the calendar scrolls, so the chosen state
+/// is always in sight; beside the column on a wide screen (it would cover the last weeks there); in the list right
+/// above the calendar on a phone on its side, where a fixed bar would leave no room for the calendar.
+enum StateBarPlace { bottom, side, inline }
+
+StateBarPlace stateBarPlace(BuildContext context) => hasRoomBeside(context)
+    ? StateBarPlace.side
+    : isLowScreen(context)
+    ? StateBarPlace.inline
+    : StateBarPlace.bottom;
+
+/// What a tap marks ([StateBarPlace]). A short screen gets a lower bar (icon beside the word, no words above).
 class StateBar extends StatelessWidget {
-  const StateBar({super.key, required this.tool, required this.onChanged});
+  const StateBar({super.key, required this.tool, required this.onChanged, this.place = StateBarPlace.bottom});
 
   /// Null while "Godziny dnia" is on.
   final AvailabilityState? tool;
   final ValueChanged<AvailabilityState> onChanged;
+  final StateBarPlace place;
 
   @override
   Widget build(BuildContext context) {
-    final compact = MediaQuery.sizeOf(context).height < 800;
+    final compact = MediaQuery.sizeOf(context).height < 800 && place != StateBarPlace.side;
     final hours = tool == null;
     return Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppColors.paper,
-        border: Border(top: BorderSide(color: AppColors.line)),
+        border: place == StateBarPlace.bottom ? const Border(top: BorderSide(color: AppColors.line)) : null,
       ),
-      padding: columnPadding(context, top: compact ? 6 : 8, bottom: compact ? 6 : 10),
+      padding: switch (place) {
+        StateBarPlace.bottom => columnPadding(context, top: compact ? 6 : 8, bottom: compact ? 6 : 10),
+        StateBarPlace.side => const EdgeInsets.symmetric(horizontal: gutter, vertical: 8),
+        StateBarPlace.inline => EdgeInsets.zero,
+      },
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,

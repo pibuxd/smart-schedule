@@ -2008,9 +2008,20 @@ Założenia etapu 7 (do sklepów):
   wszystkie cztery orientacje iPada w `Info.plist` (bez tego iPad nie pozwala na podzielony ekran). Treść każdego
   ekranu ma najwyżej szerokość kolumny strony (`column` = 560 px, `--column`, razem z marginesami 16 px): listy i
   czaty przewijają się na całym ekranie, a `columnPadding` / `sideGutter` z `lib/ui/theme.dart` dają im boczne
-  marginesy. Paski (górny, zakładki) zostają na całą szerokość, arkusze od dołu mają swoje 640 px z Materiala.
-  Zakładki zostają na dole (bez bocznego paska na tablecie). Ten sam układ dostaje telefon na boku i tablet z
-  Androidem. Zrzuty do App Store: iPad 13" (2064×2752) z prawdziwego iPada albo symulatora.
+  marginesy. Górny pasek zostaje na całą szerokość, ale tytuł stoi nad kolumną (`titleSpacing`,
+  `columnTitleSpacing`); arkusze od dołu mają swoje 640 px z Materiala. Ten sam układ dostaje telefon na boku i
+  tablet z Androidem. Zrzuty do App Store: iPad 13" (2064×2752) z prawdziwego iPada albo symulatora.
+- Poprawki z testów na Macu (29.11.2026): od szerokości 600 px (tablet, telefon na boku) zakładki są paskiem przy
+  lewej krawędzi (`lib/ui/app_tabs.dart`, `AppTabs`: `NavigationRail` 96 px, etykiety w dwóch wierszach, a treść
+  dostaje resztę szerokości jako swój ekran, więc kolumna centruje się obok paska). Niski ekran (`isLowScreen`,
+  poniżej 500 px wysokości) ma pasek tytułu 44 px z nazwą firmy w tym samym wierszu. W „Kiedy mogę” panel stanów
+  (`StateBarPlace`) jest na dole na telefonie w pionie, w liście nad kalendarzem na niskim ekranie, a obok kolumny
+  (`TabScreen.side`, 300 px), gdy jest na to miejsce (`hasRoomBeside`, tablet w poziomie). Etykiety dolnego paska
+  mają po 8 px od krawędzi i mogą zmaleć do 85%, zanim słowo by się złamało. Pole czatu ma wysokość wiersza stałą
+  (`forceStrutHeight`), żeby na iPhonie nie było wyższe od przycisku obok. Przełącznik push: włączony tylko przy
+  zgodzie systemu, a gdy telefon nie odpowiedział (`PushSwitch.unanswered`, np. iPad zaraz po otwarciu), ekran
+  pyta jeszcze 4 razy (po 1, 2, 4 i 8 s) zamiast chować przełącznik; na tablecie (krótszy bok od 600 px) „Na tym
+  urządzeniu”.
 - `ios/Runner/PrivacyInfo.xcprivacy` z tymi samymi danymi co w aplikacji z Capacitora; kod aplikacji nie używa API,
   które wymagają podania powodu (Flutter i `flutter_secure_storage` mają własne opisy).
 - Aplikacja z Capacitora zostaje do czasu zbudowania nowej na Macu i sprawdzenia na telefonach; usuwa ją osobny PR

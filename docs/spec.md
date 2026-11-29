@@ -99,8 +99,11 @@ za „stronę w ramce”, wytyczna 4.2). Wybrał Flutter i zakres pierwszej wers
   a nowa aplikacja przejmuje jej identyfikator (`pl.grafikomat.app`), powiadomienia push i miejsce w sklepach.
 - Wszystko poniżej (logowanie, sesja, push, wyłączanie powiadomień, „Wyloguj”) obowiązuje też nową aplikację.
 - Aplikacja jest na iPhone'a, iPada i Androida (Piotr, 29.11.2026: „iPhone i iPad”). Na iPadzie i tablecie wypełnia
-  ekran: paski na całej szerokości, a treść w kolumnie szerokości strony (560 px) na środku, w pionie i w poziomie;
-  działa też obok innej aplikacji na podzielonym ekranie. Ikona i ekran startowy to znak Grafikomatu ze strony na
+  ekran: treść w kolumnie szerokości strony (560 px) na środku, w pionie i w poziomie, tytuł ekranu nad kolumną;
+  działa też obok innej aplikacji na podzielonym ekranie. Na szerokim ekranie (tablet, telefon na boku) zakładki są
+  paskiem przy lewej krawędzi zamiast na dole, a na niskim (telefon na boku) górny pasek jest niższy i panel „Nie
+  mogę / Mogę / Chętnie” w „Kiedy mogę” przewija się razem z kalendarzem; na tablecie w poziomie stoi obok
+  kalendarza (poprawki z testów na Macu, Piotr 29.11.2026). Ikona i ekran startowy to znak Grafikomatu ze strony na
   kolorze papieru.
 
 - Aplikacje to ta sama aplikacja React co strona, spakowana w aplikacji (Capacitor 8), z tymi samymi ekranami. Adres
@@ -124,9 +127,11 @@ za „stronę w ramce”, wytyczna 4.2). Wybrał Flutter i zakres pierwszej wers
   push na ten telefon (nie tylko go ukrywa), a lista powiadomień w aplikacji działa jak dotąd. Włączony z powrotem:
   telefon znowu dostaje push. Wybór dotyczy tego telefonu i tej osoby: zostaje po wylogowaniu i ponownym zalogowaniu
   tej osoby na tym telefonie, inne telefony tej osoby dalej dostają push, a ktoś inny zalogowany na tym telefonie
-  ma swój wybór (domyślnie włączone). Gdy telefon nie pozwala Grafikomatowi na powiadomienia, przełącznik jest
-  wyłączony i nieaktywny, a pod nim jest „Zezwól na powiadomienia w ustawieniach telefonu.”; po powrocie z ustawień
-  telefon rejestruje się sam. Wyłączenie bez internetu się nie udaje: przełącznik zostaje włączony z komunikatem.
+  ma swój wybór (domyślnie włączone). Przełącznik jest włączony tylko wtedy, gdy system pozwolił na powiadomienia:
+  ktoś, kto jeszcze nie odpowiedział na pytanie systemu, widzi go wyłączonego, a włączenie zadaje to pytanie. Gdy
+  telefon nie pozwala Grafikomatowi na powiadomienia, przełącznik jest wyłączony i nieaktywny, a pod nim jest
+  „Zezwól na powiadomienia w ustawieniach telefonu.”; po powrocie z ustawień telefon rejestruje się sam. Na iPadzie
+  i tablecie przełącznik nazywa się „Na tym urządzeniu” (i „…w ustawieniach urządzenia”). Wyłączenie bez internetu się nie udaje: przełącznik zostaje włączony z komunikatem.
   Na stronie WWW przełącznika nie ma.
 - „Wyloguj”, które nie dotarło do serwera (brak internetu, błąd serwera), nie wylogowuje, w aplikacji i na stronie
   WWW: ekran mówi, że sesja trwa dalej, i daje „Wyloguj jeszcze raz”. Wcześniej strona pokazywała wtedy logowanie,

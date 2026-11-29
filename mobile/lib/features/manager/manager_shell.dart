@@ -3,8 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../session/session.dart';
+import '../../ui/app_tabs.dart';
 import '../../ui/theme.dart';
-import '../employee/employee_shell.dart';
 import '../notifications/notifications_data.dart';
 import 'manager_chat.dart';
 import 'manager_data.dart';
@@ -53,36 +53,23 @@ class ManagerShell extends ConsumerWidget {
           ];
     Widget icon(int index, IconData data) =>
         _withBadge(Icon(data), badges[index], index == notificationsTab ? 'nowe' : 'czeka');
-    return Scaffold(
+    return AppTabs(
+      selected: shell.currentIndex,
+      onSelected: (index) {
+        if (index == tabs.length) {
+          openManagerChat(context);
+          return;
+        }
+        // Tapping the open tab again goes back to its first screen.
+        shell.goBranch(index, initialLocation: index == shell.currentIndex);
+      },
+      tabs: [
+        for (final (index, tab) in tabs.indexed)
+          (label: tab.label, icon: icon(index, tab.icon), selectedIcon: icon(index, tab.selected)),
+        if (chat)
+          (label: 'Asystent', icon: const Icon(Icons.chat_bubble_outline), selectedIcon: const Icon(Icons.chat_bubble)),
+      ],
       body: shell,
-      bottomNavigationBar: LayoutBuilder(
-        builder: (context, box) {
-          final labels = [for (final tab in tabs) tab.label, if (chat) 'Asystent'];
-          return MediaQuery(
-            data: MediaQuery.of(context).copyWith(textScaler: tabLabelScaler(context, labels, box.maxWidth)),
-            child: NavigationBar(
-              selectedIndex: shell.currentIndex,
-              onDestinationSelected: (index) {
-                if (index == tabs.length) {
-                  openManagerChat(context);
-                  return;
-                }
-                // Tapping the open tab again goes back to its first screen.
-                shell.goBranch(index, initialLocation: index == shell.currentIndex);
-              },
-              destinations: [
-                for (final (index, tab) in tabs.indexed)
-                  NavigationDestination(
-                    icon: icon(index, tab.icon),
-                    selectedIcon: icon(index, tab.selected),
-                    label: tab.label,
-                  ),
-                if (chat) const NavigationDestination(icon: Icon(Icons.chat_bubble_outline), label: 'Asystent'),
-              ],
-            ),
-          );
-        },
-      ),
     );
   }
 }

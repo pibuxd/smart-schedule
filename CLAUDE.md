@@ -135,7 +135,7 @@ so everything merged to `main` goes live by itself). The server uses `.env` made
   `NATIVE_APP_ORIGINS`, and a day of use moves the session's end. `src/api/http.ts` (`send`) is the only place that
   knows; the web keeps cookies + CSRF. Push: `services.notify` queues `notifications.send_push` (`push.queue`) when a
   recipient has a `PushDevice`; phones register after login (`POST /me/push-devices`, tied to the session) and
-  logout unpins them (`push.forget_session`); the "Na tym telefonie" switch on "Powiadomienia" unpins one phone
+  logout unpins them (`push.forget_session`); the "Na tym telefonie" switch ("Na tym urządzeniu" on a tablet; on only with the system's consent) on "Powiadomienia" unpins one phone
   (`DELETE /me/push-devices`) and the app keeps that choice per person (`push.ts` `setPush`). Write notifications
   only through `notify`, give each kind a route in `services.push_path` (what a tap opens: `?dzien=`, `?oferta=`,
   `?okres=`, read by the route files) and put the ids it needs in the payload. Native code: `GrafikomatPlugin.java`
@@ -312,7 +312,9 @@ so everything merged to `main` goes live by itself). The server uses `.env` made
 - Native app layout (`mobile/lib`): `api/` (client, session header interceptor, errors; `client.dart` is the only place
   that knows the session header), `session/` (who is logged in, chosen company), `router.dart` (`sessionRedirect`),
   `ui/` (theme with the web's tokens, status views, `Fold` = `<Section collapsible>`, `showAppSheet`; a screen's
-  content pads with `columnPadding(context, …)` so it stays within the web's 560 px column on an iPad), `shared/`
+  content pads with `columnPadding(context, …)` so it stays within the web's 560 px column on an iPad; shells put
+  their tabs in `ui/app_tabs.dart` `AppTabs`, a bar at the bottom below 600 px width, a rail at the left edge
+  from there; AppBars align the title with the column through `columnTitleSpacing`), `shared/`
   (logic ported from the web with the same test cases), `features/<area>/` screens. Same Polish copy and plain-language rules as the web; every screen has empty, loading
   and error states. Managers get their own tabs under `/kierownik` (`features/manager/`: `ManagerShell` with "Oddane
   zmiany", "Godziny", "Powiadomienia" and the assistant's page `manager_chat.dart`; data in `manager_data.dart`,

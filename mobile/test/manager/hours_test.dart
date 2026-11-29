@@ -288,7 +288,7 @@ void main() {
     await show(tester, server);
     await tapOn(tester, find.byTooltip('Następny miesiąc'));
     expect(find.text('W tym miesiącu nie ma opublikowanych zmian'), findsOneWidget);
-    await tapOn(tester, find.text('Pokaż ostatni miesiąc z godzinami: Listopad 2026'));
+    await tapOn(tester, find.text('Pokaż godziny za listopad 2026'));
     expect(find.text('Listopad 2026'), findsOneWidget);
     expect(find.text('Anna Wróbel'), findsWidgets);
   });

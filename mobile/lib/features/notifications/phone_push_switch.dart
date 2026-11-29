@@ -8,8 +8,9 @@ import '../../session/session.dart';
 import '../../ui/status.dart';
 import '../../ui/theme.dart';
 
-/// "Na tym telefonie" on "Powiadomienia" (the website's `PhonePushSwitch`): turns push notifications off (and on
-/// again) for the logged-in person on this phone. Off means the server stops sending them (`DELETE
+/// "Na tym telefonie" ("Na tym urządzeniu" on a tablet) on "Powiadomienia" (the website's `PhonePushSwitch`): turns
+/// push notifications off (and on again) for the logged-in person on this phone. Off until the system allowed them;
+/// turning it on then asks the system. Off means the server stops sending them (`DELETE
 /// /me/push-devices`); the list in the app stays as it is. Hidden in a build without push.
 class PhonePushSwitch extends ConsumerStatefulWidget {
   const PhonePushSwitch({super.key});
@@ -34,16 +35,28 @@ class _PhonePushSwitchState extends ConsumerState<PhonePushSwitch> {
 
   @override
   void dispose() {
+    _retry?.cancel();
     _lifecycle.dispose();
     super.dispose();
   }
 
-  void _read() {
+  /// How long to wait before asking the phone again when it did not answer: a few times, a little longer each time.
+  static const retries = [Duration(seconds: 1), Duration(seconds: 2), Duration(seconds: 4), Duration(seconds: 8)];
+  Timer? _retry;
+
+  void _read({int attempt = 0}) {
+    _retry?.cancel();
     final person = _person;
     if (person == null) return;
     unawaited(
       ref.read(pushProvider).pushSwitch(person).then((state) {
-        if (mounted && _person == person) setState(() => _state = state);
+        if (!mounted || _person != person) return;
+        if (state.unanswered) {
+          // Keep what the switch showed, and ask again.
+          if (attempt < retries.length) _retry = Timer(retries[attempt], () => _read(attempt: attempt + 1));
+          return;
+        }
+        setState(() => _state = state);
       }),
     );
   }
@@ -76,6 +89,9 @@ class _PhonePushSwitchState extends ConsumerState<PhonePushSwitch> {
     }
     final state = _state;
     if (person == null || state == null || !state.available) return const SizedBox.shrink();
+    // An iPad (or another tablet) is not a phone.
+    final tablet = MediaQuery.sizeOf(context).shortestSide >= tabletFrom;
+    final device = tablet ? 'urządzeniu' : 'telefonie';
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: Column(
@@ -90,7 +106,7 @@ class _PhonePushSwitchState extends ConsumerState<PhonePushSwitch> {
             ),
             clipBehavior: Clip.antiAlias,
             child: SwitchListTile.adaptive(
-              title: const Text('Na tym telefonie', style: TextStyle(fontWeight: FontWeight.w600)),
+              title: Text('Na tym $device', style: const TextStyle(fontWeight: FontWeight.w600)),
               value: state.on,
               onChanged: _busy || state.blocked ? null : (on) => unawaited(_turn(on)),
               activeTrackColor: AppColors.accent,
@@ -100,16 +116,16 @@ class _PhonePushSwitchState extends ConsumerState<PhonePushSwitch> {
           ),
           if (state.blocked) ...[
             const SizedBox(height: 8),
-            const Text(
-              'Zezwól na powiadomienia w ustawieniach telefonu.',
-              style: TextStyle(fontSize: 14, color: AppColors.inkMuted),
+            Text(
+              'Zezwól na powiadomienia w ustawieniach ${tablet ? 'urządzenia' : 'telefonu'}.',
+              style: const TextStyle(fontSize: 14, color: AppColors.inkMuted),
             ),
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton(
                 onPressed: () => unawaited(ref.read(pushProvider).bridge.openNotificationSettings()),
                 style: TextButton.styleFrom(padding: EdgeInsets.zero),
-                child: const Text('Otwórz ustawienia telefonu'),
+                child: Text('Otwórz ustawienia ${tablet ? 'urządzenia' : 'telefonu'}'),
               ),
             ),
           ],

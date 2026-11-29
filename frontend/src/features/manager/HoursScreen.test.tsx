@@ -240,6 +240,18 @@ describe('HoursScreen: other hours', () => {
     )
   })
 
+  it('offers the month with hours in plain words, also a month ahead', async () => {
+    mockApi((_method, path) => {
+      if (path === '/api/manager/hours-changes') return [200, { pending: [], recent: [], waiting: 0 }]
+      if (path === '/api/reports/hours') return [200, { ...report([]), latest_month: '2026-12' }]
+      if (path === '/api/manager/overview') return [200, { locations: [{ id: 'l1', name: 'Rynek' }] }]
+      if (path === '/api/locations/l1/handover-shifts') return [200, []]
+      return [404, { detail: 'Nie ma.' }]
+    })
+    show()
+    expect(await screen.findByRole('button', { name: 'Pokaż godziny za grudzień 2026' })).toBeInTheDocument()
+  })
+
   it('cannot decide in read-only mode', async () => {
     api()
     show(true)

@@ -52,20 +52,29 @@ PushTarget? pushTarget(Map<String, String> data) {
 /// not allow Grafikomat's notifications (refused when asked, or switched off there), so the switch cannot turn them
 /// on.
 class PushSwitch {
-  const PushSwitch.unavailable() : available = false, on = false, blocked = false;
+  const PushSwitch.unavailable() : available = false, on = false, blocked = false, unanswered = false;
 
-  const PushSwitch({required this.on, required this.blocked}) : available = true;
+  /// The phone did not answer this time (its native side not ready yet, as on an iPad just opened): ask again soon
+  /// rather than hide the switch for good.
+  const PushSwitch.unanswered() : available = false, on = false, blocked = false, unanswered = true;
+
+  const PushSwitch({required this.on, required this.blocked}) : available = true, unanswered = false;
 
   final bool available;
   final bool on;
   final bool blocked;
+  final bool unanswered;
 
   @override
   bool operator ==(Object other) =>
-      other is PushSwitch && other.available == available && other.on == on && other.blocked == blocked;
+      other is PushSwitch &&
+      other.available == available &&
+      other.on == on &&
+      other.blocked == blocked &&
+      other.unanswered == unanswered;
 
   @override
-  int get hashCode => Object.hash(available, on, blocked);
+  int get hashCode => Object.hash(available, on, blocked, unanswered);
 }
 
 typedef _Pair = ({String session, String token});
@@ -240,10 +249,14 @@ class PushService {
     try {
       if (!await bridge.pushAvailable()) return const PushSwitch.unavailable();
       await _loadChoice(person);
-      final blocked = await bridge.pushPermission() == PushPermission.denied;
-      return PushSwitch(on: !_off && !blocked, blocked: blocked);
+      final permission = await bridge.pushPermission();
+      // On only once the system allowed it: not yet asked (or not answered yet) is off, and turning it on asks.
+      return PushSwitch(
+        on: !_off && permission == PushPermission.granted,
+        blocked: permission == PushPermission.denied,
+      );
     } catch (_) {
-      return const PushSwitch.unavailable();
+      return const PushSwitch.unanswered();
     }
   }
 

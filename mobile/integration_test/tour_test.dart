@@ -4,6 +4,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grafikomat/api/client.dart';
@@ -25,6 +26,11 @@ const _manager = bool.fromEnvironment('TOUR_MANAGER');
 /// answers "no" for the system unless asked to show it.
 const _askPush = bool.fromEnvironment('TOUR_ASK_PUSH');
 
+/// Also take the first two tabs lying down. The app turns itself (SystemChrome); when the system does not let it,
+/// `tool/tour.py` turns the device, or asks the person to and the tour waits [_manualTurn] seconds.
+const _rotate = bool.fromEnvironment('TOUR_ROTATE');
+const _manualTurn = int.fromEnvironment('TOUR_MANUAL_TURN', defaultValue: 30);
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -45,6 +51,8 @@ void main() {
       ),
     );
 
+    // Upright first: a Pixel Tablet starts lying down.
+    if (_rotate) await _turn(tester, landscape: false);
     await _until(tester, find.text('Wyślij kod SMS'));
     await _shot(tester, '0-logowanie');
     await tester.enterText(find.byType(TextField), _phone);
@@ -63,13 +71,12 @@ void main() {
       await _shot(tester, '${index + 1}-${_fileName(tab)}');
     }
 
-    if (await _helperCall('rotate?to=landscape') == 'ok') {
+    if (_rotate && await _turn(tester, landscape: true)) {
       for (final (index, tab) in tabs.take(2).indexed) {
         await tester.tap(_tab(tab));
         await _shot(tester, 'poziom-${index + 1}-${_fileName(tab)}');
       }
-      await _helperCall('rotate?to=portrait');
-      await _wait(tester, 2);
+      await _turn(tester, landscape: false);
     }
 
     final chat = [_tab('Asystent'), _tab('Prośby')].firstWhere((tab) => tab.evaluate().isNotEmpty);
@@ -78,7 +85,38 @@ void main() {
   }, timeout: const Timeout(Duration(minutes: 5)));
 }
 
-Finder _tab(String label) => find.descendant(of: find.byType(NavigationBar), matching: find.text(label));
+bool _lyingDown(WidgetTester tester) => tester.view.physicalSize.width > tester.view.physicalSize.height;
+
+/// Turns the screen and waits until it has turned: the app asks the system first, then `tool/tour.py` (adb, the
+/// Simulator's menu, or the person). False when it did not turn.
+Future<bool> _turn(WidgetTester tester, {required bool landscape}) async {
+  Future<bool> turned(double seconds) async {
+    final end = DateTime.now().add(Duration(milliseconds: (seconds * 1000).round()));
+    while (_lyingDown(tester) != landscape) {
+      if (DateTime.now().isAfter(end)) return false;
+      await _wait(tester, 0.2);
+    }
+    await _wait(tester, 1);
+    return true;
+  }
+
+  await SystemChrome.setPreferredOrientations(
+    landscape ? [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight] : [DeviceOrientation.portraitUp],
+  );
+  var done = await turned(4);
+  if (!done) {
+    final helper = await _helperCall('rotate?to=${landscape ? 'landscape' : 'portrait'}');
+    if (helper == 'ok' || helper == 'manual') done = await turned(helper == 'manual' ? _manualTurn.toDouble() : 6);
+  }
+  if (!landscape) await SystemChrome.setPreferredOrientations([]);
+  if (!done) debugPrint('Ekran się nie obrócił; dalej bez zrzutów w poziomie.');
+  return done;
+}
+
+Finder _tab(String label) => find.descendant(
+  of: find.byWidgetPredicate((w) => w is NavigationBar || w is NavigationRail),
+  matching: find.text(label),
+);
 
 String _fileName(String label) =>
     label.toLowerCase().replaceAll('ó', 'o').replaceAll('ę', 'e').replaceAll('ą', 'a').replaceAll(' ', '-');
