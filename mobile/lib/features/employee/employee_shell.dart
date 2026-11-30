@@ -160,27 +160,38 @@ class TabScreen extends ConsumerWidget {
     );
     const companyStyle = TextStyle(fontSize: 14, fontWeight: FontWeight.w400, color: AppColors.inkMuted);
     final companyName = company != null && session.me.companies.length > 1 ? company.name : null;
+    // A wide screen: the title starts where the column does. The toolbar takes its title spacing off both sides of
+    // the title (and centres it on an iPhone or iPad), so a wide spacing would leave the title too little room
+    // ("Oddane z…" on an iPad lying down): the title gets the column's edge as its own indent instead.
+    final wide = side > gutter;
+    final titleWidget = low
+        ? Text.rich(
+            TextSpan(
+              text: title,
+              children: [if (companyName != null) TextSpan(text: '  $companyName', style: companyStyle)],
+            ),
+            style: const TextStyle(fontSize: 18),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          )
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title),
+              if (companyName != null) Text(companyName, style: companyStyle),
+            ],
+          );
     final appBar = AppBar(
       toolbarHeight: low ? 44 : null,
-      titleSpacing: side,
+      centerTitle: wide ? false : null,
+      titleSpacing: wide ? 0 : side,
       actionsPadding: EdgeInsetsDirectional.only(end: side - gutter),
-      title: low
-          ? Text.rich(
-              TextSpan(
-                text: title,
-                children: [if (companyName != null) TextSpan(text: '  $companyName', style: companyStyle)],
-              ),
-              style: const TextStyle(fontSize: 18),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+      title: wide
+          ? Padding(
+              padding: EdgeInsetsDirectional.only(start: side),
+              child: titleWidget,
             )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title),
-                if (companyName != null) Text(companyName, style: companyStyle),
-              ],
-            ),
+          : titleWidget,
       actions: [
         if (manager && company != null && company.worksShifts)
           TextButton(onPressed: () => context.go('/grafik'), child: const Text('Mój grafik')),

@@ -1,6 +1,9 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grafikomat/router.dart';
 import 'package:grafikomat/session/session.dart';
+import 'package:grafikomat/ui/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../helpers.dart';
@@ -23,6 +26,23 @@ void main() {
       final container = await startManager(tester, managerServer(), at: '/');
       expect(location(container), managerHome);
       expect(find.text('Nikt nie oddaje teraz zmian'), findsOneWidget);
+    });
+
+    testWidgets('sees the whole page title over the column on an iPad lying down', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      await startManager(tester, managerServer(), at: '/');
+      tester.view.physicalSize = const Size(2752, 2064);
+      tester.view.devicePixelRatio = 2;
+      await settle(tester);
+      final title = find.descendant(of: find.byType(AppBar), matching: find.text('Oddane zmiany'));
+      final paragraph = tester.renderObject<RenderParagraph>(title);
+      expect(paragraph.getMaxIntrinsicWidth(double.infinity), lessThanOrEqualTo(paragraph.size.width + 0.5));
+      // It starts where the column does, in the space right of the tabs at the left edge.
+      final bar = tester.getRect(find.byType(AppBar));
+      expect(tester.getTopLeft(title).dx, closeTo(bar.left + (bar.width - column) / 2 + gutter, 0.5));
+      expect(find.text('Nikt nie oddaje teraz zmian'), findsOneWidget);
+      debugDefaultTargetPlatformOverride = null;
     });
 
     testWidgets('starts in the company they manage', (tester) async {
