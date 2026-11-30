@@ -13,7 +13,7 @@ test('the privacy policy names who runs Grafikomat, the AI service and how to de
   expect(screen.getByText(new RegExp(OPERATOR.address))).toBeInTheDocument()
   expect(screen.getAllByRole('link', { name: OPERATOR.email })[0]).toHaveAttribute('href', `mailto:${OPERATOR.email}`)
   // Apple 5.1.2(i): who gets the messages to the assistant, and that phone numbers never go there.
-  expect(screen.getByText(/OpenRouter, Inc\. \(USA\)/)).toBeInTheDocument()
+  expect(screen.getByText(/przez OpenRouter, Inc\. do dostawcy modelu/)).toBeInTheDocument()
   expect(screen.getByText('Model nigdy nie dostaje numerów telefonów ani numerów kont.')).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Usuwanie konta' })).toHaveAttribute('href', '/usuwanie-konta')
 })

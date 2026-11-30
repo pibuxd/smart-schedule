@@ -40,12 +40,14 @@ kompilacje i formularze.
   publiczna strona `/usuwanie-konta`, obie bez logowania. Administratorem danych konta jest Piotr Bublik (dane do
   publikacji podał Piotr 30.11.2026); za dane w firmie odpowiada pracodawca, a Grafikomat je przetwarza na jego
   zlecenie. Polityka wymienia odbiorców danych: serwer, bramkę SMS, Apple i Google (push), OpenRouter i dostawców
-  modelu, zapasowo Anthropic. Link „Polityka prywatności” jest na ekranie logowania i w „Twoje dane”, na stronie i w
+  modelu, zapasowo Anthropic, bez podawania kraju (Piotr, 1.12.2026: „nie wiadomo czy USA”): tylko że dane mogą
+  trafić poza Europejski Obszar Gospodarczy na podstawie standardowych klauzul umownych albo decyzji o odpowiednim
+  stopniu ochrony. Ekran zgody w aplikacji też nie podaje kraju. Link „Polityka prywatności” jest na ekranie logowania i w „Twoje dane”, na stronie i w
   aplikacji (aplikacja otwiera stronę w przeglądarce telefonu). Przed publikacją dla wszystkich tekst czyta prawnik.
 - **Zgoda na asystenta w aplikacji** (Apple, wytyczna 5.1.2(i)): zanim pierwsza wiadomość trafi do modelu,
   aplikacja w miejscu czatu pokazuje „Zgoda na asystenta AI”: co dostaje model (wiadomość i kilka poprzednich z
   rozmowy; u pracownika jego grafik, godziny, wypłata, dyspozycje, prośby, powiadomienia i imiona osób z jego lokali;
-  u kierownika dane jego lokali), że nigdy numery telefonów ani kont, i że idzie przez OpenRouter (USA) do dostawcy,
+  u kierownika dane jego lokali), że nigdy numery telefonów ani kont, i że idzie przez OpenRouter do dostawcy,
   który nie zapisuje treści. Przyciski „Zgadzam się” i „Nie teraz” (zamyka czat) i link do polityki. Zgoda dotyczy
   tej osoby na tym telefonie, jak wybór pushy, i wycofuje się ją w „Twoje dane” → „Wycofaj zgodę na asystenta”.
   Gdy asystent nie czyta wiadomości (wyłączony na serwerze), aplikacja nie pyta, bo nic nie idzie do modelu. To

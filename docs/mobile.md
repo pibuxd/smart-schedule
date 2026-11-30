@@ -377,7 +377,7 @@ podmiot przetwarzający, nie trzecia strona w rozumieniu Data safety. Odpowiedzi
 ekranu logowania, z „Twoje dane” i ze zgody na asystenta (`lib/features/auth/privacy_link.dart`).
 
 **Zgoda na asystenta** (Apple 5.1.2(i), od 30.11.2026): zanim pierwsza wiadomość trafi do modelu, aplikacja pokazuje
-w miejscu czatu, kto dostaje jakie dane (OpenRouter w USA, dostawca modelu bez zapisywania treści, nigdy numery
+w miejscu czatu, kto dostaje jakie dane (OpenRouter, dostawca modelu bez zapisywania treści, nigdy numery
 telefonów i kont), z „Zgadzam się”, „Nie teraz” i linkiem do polityki. Zgoda jest zapisana na telefonie dla tej
 osoby (jak wybór pushy) i wycofuje się ją w „Twoje dane” → „Wycofaj zgodę na asystenta”
 (`lib/features/requests/ai_consent.dart`). Gdy asystent nie czyta wiadomości (wyłączony na serwerze), aplikacja nie

@@ -90,9 +90,9 @@ export function PrivacyPolicy() {
           </li>
           <li>Model nigdy nie dostaje numerów telefonów ani numerów kont.</li>
           <li>
-            Wiadomości idą przez OpenRouter, Inc. (USA) do dostawcy modelu, którego wybieramy. Dopuszczamy tylko
+            Wiadomości idą przez OpenRouter, Inc. do dostawcy modelu, którego wybieramy. Dopuszczamy tylko
             dostawców, którzy nie zapisują treści zapytań i nie uczą na nich modeli. Zapasowo możemy używać modelu
-            Claude firmy Anthropic, PBC (USA).
+            Claude firmy Anthropic, PBC.
           </li>
           <li>
             Aplikacja na telefon pyta o zgodę przed pierwszą wiadomością do asystenta. Zgodę wycofasz w „Twoje dane”.
@@ -116,9 +116,9 @@ export function PrivacyPolicy() {
           <li>OpenRouter i dostawcy modeli AI (wyżej, „Asystent AI”).</li>
         </LegalList>
         <p className="m-0">
-          Część z tych firm działa w USA. Przekazujemy im dane na podstawie standardowych klauzul umownych Komisji
-          Europejskiej albo decyzji o odpowiednim stopniu ochrony (EU-US Data Privacy Framework). Dane dostaje też
-          Twój pracodawca: to on prowadzi grafik.
+          Część z tych firm może przetwarzać dane także poza Europejskim Obszarem Gospodarczym. Wtedy przekazujemy je
+          na podstawie standardowych klauzul umownych Komisji Europejskiej albo decyzji o odpowiednim stopniu ochrony.
+          Dane dostaje też Twój pracodawca: to on prowadzi grafik.
         </p>
       </LegalSection>
 

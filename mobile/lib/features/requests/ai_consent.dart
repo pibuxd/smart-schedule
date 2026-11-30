@@ -107,7 +107,7 @@ class AiConsentView extends StatelessWidget {
               const Text('Nigdy nie dostaje numerów telefonów ani numerów kont.', style: line),
               const SizedBox(height: 12),
               const Text(
-                'Wiadomości idą przez OpenRouter (USA) do dostawcy modelu, który nie zapisuje ich treści i nie uczy '
+                'Wiadomości idą przez OpenRouter do dostawcy modelu, który nie zapisuje ich treści i nie uczy '
                 'na nich modelu.',
                 style: line,
               ),
