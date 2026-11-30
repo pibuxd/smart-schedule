@@ -457,7 +457,8 @@ class TestMySchedule:
         mine = [today - timedelta(days=1), tomorrow, today + timedelta(days=2)]
         expected = sum(8 for d in mine if d.strftime("%Y-%m") in months)  # past days count, drafts do not
         assert sum(m["hours"] for m in body["months"]) == expected
-        assert body["months"][0]["month"] == today.strftime("%Y-%m")
+        # The list starts with the month of my shift yesterday (another month than today's on the 1st).
+        assert body["months"][0]["month"] == (today - timedelta(days=1)).strftime("%Y-%m")
         # The list goes on to the end of the published period, so free days at the end are shown too.
         assert body["published_until"] == str(today + timedelta(days=20))
 
