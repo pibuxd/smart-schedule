@@ -79,11 +79,16 @@ FakeServer server({
 }
 
 /// "Kiedy mogę" on a phone-sized screen (the bar of states at the bottom shows its line of help there).
-Future<ProviderContainer> open(WidgetTester tester, FakeServer server, {String link = '/kiedy-moge'}) async {
+Future<ProviderContainer> open(
+  WidgetTester tester,
+  FakeServer server, {
+  String link = '/kiedy-moge',
+  DateTime? now,
+}) async {
   tester.view.physicalSize = const Size(1170, 2532);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
-  final container = await pumpApp(tester, server, stored: {Prefs.sessionKey: 'k'}, clock: () => today);
+  final container = await pumpApp(tester, server, stored: {Prefs.sessionKey: 'k'}, clock: () => now ?? today);
   container.read(routerProvider).go(link);
   await settle(tester);
   return container;
@@ -205,6 +210,31 @@ void main() {
     expect(day('wtorek 1 grudnia: mogę, nie da się zmienić'), findsOneWidget);
     expect(api.sent('PUT /api/me/calendar'), isEmpty);
     expect(rich('Na szare dni grafik jest już opublikowany'), findsOneWidget);
+  });
+
+  testWidgets('starts at the first day of the asked period when the days before it are arranged', (tester) async {
+    // Piotr, 30.11.2026: the calendar shows from the moment availability is collected for, else from today.
+    final first = [for (var d = 1; d <= 14; d++) '2026-12-${'$d'.padLeft(2, '0')}'];
+    await open(tester, server(asked: {...period, 'start': '2026-12-15'}, locked: first));
+    expect(find.text('Grudzień 2026'), findsOneWidget);
+    expect(day('niedziela 13 grudnia: mogę, nie da się zmienić'), findsNothing);
+    expect(day('wtorek 1 grudnia: mogę, nie da się zmienić'), findsNothing);
+    // The week of 15 December starts on Monday the 14th, already arranged.
+    expect(day('poniedziałek 14 grudnia: mogę, nie da się zmienić'), findsOneWidget);
+    expect(day('wtorek 15 grudnia: mogę'), findsOneWidget);
+  });
+
+  testWidgets("starts at today's week when nothing is asked for", (tester) async {
+    final past = [for (var d = 1; d <= 9; d++) '2026-12-0$d'];
+    await open(
+      tester,
+      server(asked: null, locked: past, days: []),
+      now: DateTime(2026, 12, 10),
+    );
+    expect(find.text('Grudzień 2026'), findsOneWidget);
+    expect(day('niedziela 6 grudnia: mogę, nie da się zmienić'), findsNothing);
+    expect(day('poniedziałek 7 grudnia: mogę, nie da się zmienić'), findsOneWidget);
+    expect(day('czwartek 10 grudnia: mogę'), findsOneWidget);
   });
 
   testWidgets('says when the locked days are still being arranged, not published', (tester) async {

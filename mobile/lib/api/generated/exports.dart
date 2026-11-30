@@ -131,6 +131,7 @@ export 'scheduling/models/change_in.dart';
 export 'scheduling/models/changes_in.dart';
 export 'scheduling/models/check_out.dart';
 export 'scheduling/models/clash_out.dart';
+export 'scheduling/models/coworker_out.dart';
 export 'scheduling/models/days_out.dart';
 export 'scheduling/models/drop_check_out.dart';
 export 'scheduling/models/generate_in.dart';

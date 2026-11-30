@@ -3,6 +3,7 @@ from datetime import date
 
 import pytest
 from django.core.management import CommandError, call_command
+from django.utils import timezone
 
 from apps.availability.models import AvailabilityDay, AvailabilitySubmission, TextRequest
 from apps.core.demo_data import BAKERY_COMPANY_ID, CAFE_COMPANY_ID, create_demo_data
@@ -70,7 +71,8 @@ def test_cafe_is_a_separate_company(demo):
 
 
 def test_data_is_deterministic(db):
-    create_demo_data(today=date(2026, 11, 12))
+    # The same day as the command's below (its period is next month, so a fixed date failed from December 2026 on).
+    create_demo_data(today=timezone.localdate())
     first = sorted(TextRequest.objects.values_list("text", flat=True))
     call_command("seed_demo", "--reset")
     assert sorted(TextRequest.objects.values_list("text", flat=True)) == first

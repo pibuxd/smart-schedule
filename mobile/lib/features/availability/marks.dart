@@ -128,8 +128,10 @@ Map<AvailabilityState, int> countStates(Marks marks, Iterable<String> dates) {
   return counts;
 }
 
-/// Monday-first weeks covering the period; `null` = a day outside the period.
-List<List<String?>> calendarWeeks(String start, String end) {
+/// Monday-first weeks covering the period; `null` = a day outside the period. Weeks that end before [from] are left
+/// out (see [firstShownDay]).
+List<List<String?>> calendarWeeks(String start, String end, {String? from}) {
+  final shownFrom = from ?? start;
   final first = parseDate(start);
   final last = parseDate(end);
   final weeks = <List<String?>>[];
@@ -140,7 +142,26 @@ List<List<String?>> calendarWeeks(String start, String end) {
       week.add(!day.isBefore(first) && !day.isAfter(last) ? toIsoDate(day) : null);
       day = addDays(day, 1);
     }
-    weeks.add(week);
+    if (week.any((date) => date != null && date.compareTo(shownFrom) >= 0)) weeks.add(week);
   }
   return weeks;
+}
+
+/// Where the month's calendar starts (Piotr, 30.11.2026: from the first day the manager collects availability for,
+/// else from today): the week of the first day that can still be marked, so weeks that have passed or whose schedule
+/// is already arranged do not fill the screen. A month with nothing left to mark starts at today's week when today is
+/// in it, else it shows whole. The website's `firstShownDay`.
+String firstShownDay(String start, String end, Set<String> locked, String today) {
+  for (var day = parseDate(start); !day.isAfter(parseDate(end)); day = addDays(day, 1)) {
+    final date = toIsoDate(day);
+    if (!locked.contains(date)) return date;
+  }
+  return today.compareTo(start) >= 0 && today.compareTo(end) <= 0 ? today : start;
+}
+
+/// The first day the calendar shows: the Monday of [from]'s week, or the month's first day.
+String firstGridDay(String start, String from) {
+  final day = parseDate(from);
+  final monday = toIsoDate(addDays(day, -weekdayIndex(day)));
+  return monday.compareTo(start) < 0 ? start : monday;
 }

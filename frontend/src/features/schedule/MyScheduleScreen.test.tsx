@@ -62,6 +62,46 @@ describe('MyScheduleScreen', () => {
     expect(screen.queryByText(/Wypłata to godziny razy stawka/)).not.toBeInTheDocument()
   })
 
+  it('opens "Z Tobą" to everyone on the shift with their position and hours', async () => {
+    // Piotr, 30.11.2026: "chcę funkcję, żeby móc zobaczyć wszystkie osoby".
+    const names = ['Anna Wróbel', 'Ewa Bąk', 'Jan Kos', 'Marek Zając', 'Zofia Adamska']
+    const people = names.map((name, i) => ({
+      name,
+      position_name: i === 0 ? 'Piekarz' : 'Sprzedawca',
+      start_time: i === 0 ? '04:00' : '06:00',
+      end_time: i === 0 ? '12:00' : '14:00',
+    }))
+    const later = { ...shift, id: 'a2', date: '2026-11-16', start_at: '2026-11-16T06:00:00+01:00' }
+    schedule([{ ...shift, coworkers: names, coworker_shifts: people }, { ...later, coworkers: names, coworker_shifts: people }])
+    renderScreen(<MyScheduleScreen companyId="c1" today={new Date(2026, 10, 12)} />)
+    const next = await screen.findByRole('article', { name: 'Najbliższa zmiana' })
+    const summary = within(next).getByText('Z Tobą: Anna Wróbel, Ewa Bąk, Jan Kos i 2 inne osoby')
+    const fold = summary.closest('details')!
+    expect(fold).not.toHaveAttribute('open')
+    fireEvent.click(summary)
+    expect(fold).toHaveAttribute('open')
+    const list = within(fold).getByRole('list', { name: 'Na zmianie z Tobą' })
+    expect(within(list).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'Anna Wróbel · Piekarz, 4:00–12:00',
+      'Ewa Bąk · Sprzedawca, 6:00–14:00',
+      'Jan Kos · Sprzedawca, 6:00–14:00',
+      'Marek Zając · Sprzedawca, 6:00–14:00',
+      'Zofia Adamska · Sprzedawca, 6:00–14:00',
+    ])
+    // The days after it name two people and open the same way.
+    const upcoming = screen.getByRole('region', { name: 'Kolejne dni' })
+    expect(within(upcoming).getByText('Z Tobą: Anna Wróbel, Ewa Bąk i 3 inne osoby').closest('details')).not.toBeNull()
+  })
+
+  it('gives "Oddaj tę zmianę" a frame, not an underline', async () => {
+    // Piotr, 30.11.2026: underlined text looked unprofessional on the card.
+    schedule([shift])
+    renderScreen(<MyScheduleScreen companyId="c1" today={new Date(2026, 10, 12)} />)
+    const give = await screen.findByRole('button', { name: 'Oddaj tę zmianę' })
+    expect(give.className).toMatch(/\bborder-accent\b/)
+    expect(give.className).not.toMatch(/(^|\s)underline(\s|$)/)
+  })
+
   it('outlines the shift of a tapped notification and opens the shift to take it is about', async () => {
     schedule([shift, { ...shift, id: 'a2', date: '2026-11-16', start_at: '2026-11-16T06:00:00+01:00' }], [offer])
     renderScreen(<MyScheduleScreen companyId="c1" today={new Date(2026, 10, 12)} focusDay="2026-11-13" focusOffer="o1" />)

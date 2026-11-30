@@ -445,10 +445,14 @@ class _EditorState extends ConsumerState<_Editor> {
     final open = _dates.where((date) => !_locked.contains(date)).toList();
     final counts = countStates(_marks, open);
     final todayIso = toIsoDate(ref.read(clockProvider)());
-    final arranged = _dates.any(
+    // The calendar starts at the first day that can still be marked (the requested period, or today).
+    final from = firstShownDay(initial.start, initial.end, _locked, todayIso);
+    final gridFrom = firstGridDay(initial.start, from);
+    final shown = _dates.where((date) => date.compareTo(gridFrom) >= 0).toList();
+    final arranged = shown.any(
       (date) => _locked.contains(date) && date.compareTo(todayIso) >= 0 && !_unpublished.contains(date),
     );
-    final preparing = _dates.any(_unpublished.contains);
+    final preparing = shown.any(_unpublished.contains);
     const muted = TextStyle(fontSize: 14, color: AppColors.inkMuted);
     const gap = SizedBox(height: 16);
     const autosave = Text('Wszystko zapisuje się samo. Dni, których nie ruszysz, zostają jako „Mogę”.', style: muted);
@@ -512,12 +516,13 @@ class _EditorState extends ConsumerState<_Editor> {
         AvailabilityCalendar(
           start: initial.start,
           end: initial.end,
+          from: from,
           marks: _marks,
           disabled: !editable,
           locked: _locked,
           onTapDay: _tapDay,
         ),
-        _DaysWithHours(marks: _marks, dates: _dates, locked: _locked, editable: editable, onOpen: _openDay),
+        _DaysWithHours(marks: _marks, dates: shown, locked: _locked, editable: editable, onOpen: _openDay),
         if (open.isNotEmpty) ...[
           gap,
           Semantics(

@@ -11,7 +11,7 @@ from apps.availability.api import previous_month_day
 from apps.availability.models import AvailabilityDay, AvailabilityPattern, AvailabilitySubmission, TextRequest
 from apps.pay.models import PositionRate
 from apps.scheduling.models import Assignment, SchedulePeriod, ScheduleVersion, Shift
-from apps.staffing.models import EmployeeProfile
+from apps.staffing.models import EmployeeProfile, Position
 from apps.tenancy.models import Membership
 from tests.conftest import next_phone
 
@@ -451,15 +451,52 @@ class TestMySchedule:
         assert shifts[0]["hourly_rate"] == 30.5 and shifts[0]["pay"] == 244.0
         assert shifts[0]["start_time"] == "06:00" and shifts[0]["end_time"] == "14:00"
         assert shifts[0]["coworkers"] == ["Anna Wróbel"]
+        # "Z Tobą" opens to everyone with their position and hours (Piotr, 30.11.2026).
+        assert shifts[0]["coworker_shifts"] == [
+            {"name": "Anna Wróbel", "position_name": "Sprzedawca", "start_time": "10:00", "end_time": "18:00"}
+        ]
+        assert shifts[1]["coworker_shifts"] == []
         assert shifts[0]["position_name"] == "Sprzedawca" and shifts[0]["shift_type_name"] == "Ranna"
         assert shifts[1]["hours"] == 8 and shifts[1]["end_time"] == "06:00" and shifts[1]["away"] is False
         months = {m["month"] for m in body["months"]}
         mine = [today - timedelta(days=1), tomorrow, today + timedelta(days=2)]
         expected = sum(8 for d in mine if d.strftime("%Y-%m") in months)  # past days count, drafts do not
         assert sum(m["hours"] for m in body["months"]) == expected
-        assert body["months"][0]["month"] == today.strftime("%Y-%m")
+        # Today's month is always there; on the 1st, yesterday's past shift adds the previous month before it.
+        assert today.strftime("%Y-%m") in months
         # The list goes on to the end of the published period, so free days at the end are shown too.
         assert body["published_until"] == str(today + timedelta(days=20))
+
+    def test_everyone_on_my_shift_with_position_and_hours(self, api, shop):
+        """ "Z Tobą" names three people; the list under it has everyone, earliest start first (Piotr, 30.11.2026)."""
+        today = timezone.localdate()
+        location, position, shift_type = shop["location"], shop["position"], shop["shift_type"]
+        baker = Position.objects.create(location=location, name="Piekarz")
+        period = SchedulePeriod.objects.create(location=location, start=today, end=today + timedelta(days=7))
+        version = ScheduleVersion.objects.create(period=period, number=1, status=ScheduleVersion.Status.PUBLISHED)
+        tomorrow = today + timedelta(days=1)
+        _shift(version, location, position, shift_type, tomorrow, time(6), time(14), shop["employee"], "me")
+        people = [
+            ("Zofia", "Adamska", baker, 4, 12),
+            ("Adam", "Nowak", position, 10, 18),
+            ("Ewa", "Bąk", position, 6, 14),
+        ]
+        for i, (first, last, where, start, end) in enumerate(people):
+            profile = EmployeeProfile.objects.create(
+                membership=Membership.objects.create(company=shop["company"], user=_user(first, last)),
+                home_location=location,
+            )
+            _shift(version, location, where, shift_type, tomorrow, time(start), time(end), profile, f"p{i}")
+        _shift(version, location, position, shift_type, tomorrow, time(14), time(22), None, "after")
+
+        api.login(shop["worker"])
+        shift = api.get(path("/api/me/schedule", shop["company"])).json()["shifts"][0]
+        assert shift["coworkers"] == ["Adam Nowak", "Ewa Bąk", "Zofia Adamska"]
+        assert [(c["name"], c["position_name"], c["start_time"], c["end_time"]) for c in shift["coworker_shifts"]] == [
+            ("Zofia Adamska", "Piekarz", "04:00", "12:00"),
+            ("Ewa Bąk", "Sprzedawca", "06:00", "14:00"),
+            ("Adam Nowak", "Sprzedawca", "10:00", "18:00"),
+        ]
 
     def test_a_schedule_arranged_but_not_published_is_named(self, api, shop):
         """ "Kiedy mogę" locks the days of an arranged schedule while "Mój grafik" shows only published ones: both

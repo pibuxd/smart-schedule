@@ -25,6 +25,7 @@ import {
   weekdayGenitive,
 } from '../../lib/dates'
 import { AvailabilityCalendar } from './AvailabilityCalendar'
+import { firstGridDay, firstShownDay } from './calendar-weeks'
 import { DayHoursSheet } from './DayHoursSheet'
 import {
   type AvailabilityState,
@@ -239,11 +240,13 @@ function AvailabilityEditor({
   readOnly,
   assistantReads,
   initial,
+  today: now,
 }: {
   companyId: string
   readOnly: boolean
   assistantReads: boolean
   initial: MyCalendarOut
+  today: Date
 }) {
   const period = initial.period
   const [submittedAt, setSubmittedAt] = useState(initial.submitted_at)
@@ -335,9 +338,12 @@ function AvailabilityEditor({
 
   const open = dates.filter((date) => !locked.has(date))
   const counts = countStates(marks, open)
-  const today = toIsoDate(new Date())
-  const arranged = dates.some((date) => locked.has(date) && date >= today && !unpublished.has(date))
-  const preparing = dates.some((date) => unpublished.has(date))
+  const today = toIsoDate(now)
+  // The calendar starts at the first day that can still be marked (the requested period, or today).
+  const from = firstShownDay(initial.start, initial.end, locked, today)
+  const shown = dates.filter((date) => date >= firstGridDay(initial.start, from))
+  const arranged = shown.some((date) => locked.has(date) && date >= today && !unpublished.has(date))
+  const preparing = shown.some((date) => unpublished.has(date))
 
   return (
     <div className="grid gap-4">
@@ -388,6 +394,7 @@ function AvailabilityEditor({
       <AvailabilityCalendar
         start={initial.start}
         end={initial.end}
+        from={from}
         marks={marks}
         disabled={!editable}
         locked={locked}
@@ -396,7 +403,7 @@ function AvailabilityEditor({
         onOpenDay={tool === 'hours' ? setOpenDay : undefined}
       />
 
-      <DaysWithHours marks={marks} dates={dates} locked={locked} editable={editable} onOpen={setOpenDay} />
+      <DaysWithHours marks={marks} dates={shown} locked={locked} editable={editable} onOpen={setOpenDay} />
 
       {open.length > 0 && (
         <p className="m-0 flex flex-wrap gap-x-3.5 gap-y-1 text-sm text-ink-muted" aria-live="polite">

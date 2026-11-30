@@ -15,6 +15,7 @@ import { StateIcon } from './StateIcon'
 export function AvailabilityCalendar({
   start,
   end,
+  from = start,
   marks,
   disabled,
   locked,
@@ -24,6 +25,8 @@ export function AvailabilityCalendar({
 }: {
   start: string
   end: string
+  /** The grid starts at this day's week: earlier weeks of the month are not shown. */
+  from?: string
   marks: Marks
   disabled: boolean
   /** Days that cannot be changed (past days, days with an arranged schedule): dimmed, taps do nothing. */
@@ -77,7 +80,7 @@ export function AvailabilityCalendar({
           </div>
         ))}
       </div>
-      {calendarWeeks(start, end).map((week) => (
+      {calendarWeeks(start, end, from).map((week) => (
         <div role="row" key={week.find(Boolean) ?? ''} className="contents">
           {week.map((date, i) => {
             const off = disabled || (locked?.has(date ?? '') ?? false)

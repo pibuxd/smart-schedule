@@ -157,6 +157,35 @@ describe('AvailabilityScreen', () => {
     expect(screen.getByText(/Na szare dni grafik jest już opublikowany/)).toBeInTheDocument()
   })
 
+  it('starts at the first day of the asked period when the days before it are arranged', async () => {
+    // Piotr, 30.11.2026: the calendar shows from the moment availability is collected for, else from today.
+    const first = Array.from({ length: 14 }, (_, i) => `2026-12-${String(i + 1).padStart(2, '0')}`)
+    api({ period: { ...period, start: '2026-12-15' }, locked: first })
+    show()
+    expect(await screen.findByRole('heading', { name: 'Grudzień 2026' })).toBeInTheDocument()
+    await screen.findByText('Wybierz, a potem zaznacz dni:')
+    expect(screen.queryByRole('button', { name: /^niedziela 13 grudnia/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^wtorek 1 grudnia/ })).not.toBeInTheDocument()
+    // The week of 15 December starts on Monday the 14th, already arranged.
+    expect(screen.getByRole('button', { name: 'poniedziałek 14 grudnia: mogę, nie da się zmienić' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'wtorek 15 grudnia: mogę' })).toBeInTheDocument()
+  })
+
+  it("starts at today's week when nothing is asked for", async () => {
+    const past = Array.from({ length: 9 }, (_, i) => `2026-12-0${i + 1}`)
+    api({ period: null, locked: past, days: [] })
+    renderScreen(
+      <EmployeeChatProvider companyId="c1" readOnly={false}>
+        <AvailabilityScreen companyId="c1" readOnly={false} today={new Date(2026, 11, 10)} />
+      </EmployeeChatProvider>,
+    )
+    expect(await screen.findByRole('heading', { name: 'Grudzień 2026' })).toBeInTheDocument()
+    await screen.findByText('Wybierz, a potem zaznacz dni:')
+    expect(screen.queryByRole('button', { name: /^niedziela 6 grudnia/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'poniedziałek 7 grudnia: mogę, nie da się zmienić' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'czwartek 10 grudnia: mogę' })).toBeInTheDocument()
+  })
+
   it('says when the locked days are still being arranged, not published', async () => {
     // Piotr, 23.11.2026: "Kiedy mogę" said December was arranged while "Mój grafik" showed nothing of it.
     api({ locked: ['2026-12-01', '2026-12-02'], unpublished: ['2026-12-01', '2026-12-02'] })
