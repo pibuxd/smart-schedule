@@ -1,0 +1,174 @@
+"""The store reviewers' demo company (docs/mobile.md, "Konto dla recenzentów"; docs/plan.md section 53).
+
+Apple App Review and Google Play need an account that logs in without a one-time code (`REVIEW_LOGIN_PHONE` with the
+fixed `REVIEW_LOGIN_CODE`, `apps/accounts/login.py`). That account sees sample data only, never real people (Prelint on
+PR #94): one bakery of its own with made-up people, a published schedule for this month, the next month collecting
+availability, a given-away shift waiting for the manager and one nobody has taken yet. The reviewer is a manager who
+also works shifts, so both sides of the app are there to try ("Mój grafik", "Kiedy mogę", the assistant, "Oddane
+zmiany", "Godziny").
+
+`manage.py review_account --reset` builds it again with today's dates; run it before every submission, and after a
+review that deleted the account ("Usuń konto" frees the number, so the next login would find no account).
+"""
+
+from __future__ import annotations
+
+import random
+import uuid
+from dataclasses import dataclass, field
+from datetime import timedelta
+from decimal import Decimal
+
+from django.db import transaction
+from django.utils import timezone
+
+from apps.accounts.models import LoginCode, User, normalize_phone
+from apps.billing.models import Subscription
+from apps.core import test_data as td
+from apps.notifications.models import Notification
+from apps.pay.models import PositionRate
+from apps.rules.defaults import add_good_practice_rules
+from apps.scheduling.models import SchedulePeriod
+from apps.staffing.models import EmployeeProfile
+from apps.tenancy.models import Company, Membership, Role
+
+REVIEW_COMPANY = uuid.UUID("7e570000-0000-4000-8000-0000000000e0")
+COMPANY_NAME = "Piekarnia Przykładowa"
+LOCATION_NAME = "Piekarnia Przykładowa – Rynek"
+LOCATION_ADDRESS = "Rynek 1, 30-001 Kraków"
+REVIEWER_NAME = ("Alicja", "Nowicka")
+ACCESS_DAYS = 365
+SOLVER_SECONDS = 20
+
+# Made-up people. Their numbers are Słupsk landlines with an empty exchange ("59 000 …"): no phone gets an SMS meant
+# for them, and nobody logs in as them.
+PEOPLE = [
+    td.Person("p1", "Anna", "Wiśniewska", ["Sprzedawca"], td.E),
+    td.Person("p2", "Marta", "Kowalczyk", ["Sprzedawca"], td.S),
+    td.Person("p3", "Katarzyna", "Lis", ["Sprzedawca"], td.S),
+    td.Person("p4", "Julia", "Mazur", ["Sprzedawca"], td.B),
+    td.Person("p5", "Tomasz", "Wójcik", ["Sprzedawca"], td.S),
+    td.Person("p6", "Zofia", "Krawczyk", ["Sprzedawca"], td.S),
+    td.Person("p7", "Stanisław", "Nowak", ["Piekarz"], td.E),
+    td.Person("p8", "Marek", "Zając", ["Piekarz"], td.S),
+    td.Person("p9", "Paweł", "Jabłoński", ["Piekarz"], td.S),
+    td.Person("p10", "Ewa", "Majewska", ["Piekarz", "Sprzedawca"], td.S),
+]
+PHONES = {p.key: f"+485900000{i:02d}" for i, p in enumerate(PEOPLE, start=1)}
+RATES = {"Sprzedawca": Decimal("31.50"), "Piekarz": Decimal("34.00")}
+
+
+@dataclass
+class Built:
+    reviewer: User
+    published: SchedulePeriod
+    next: SchedulePeriod
+    lines: list[str] = field(default_factory=list)
+
+
+def exists() -> bool:
+    return Company.objects.filter(pk=REVIEW_COMPANY).exists()
+
+
+def delete(phone: str | None) -> bool:
+    """Remove the demo company, its made-up people and the reviewer's account (with its login codes)."""
+    found = exists()
+    user_ids = set(Membership.objects.filter(company_id=REVIEW_COMPANY).values_list("user_id", flat=True))
+    Company.objects.filter(pk=REVIEW_COMPANY).delete()
+    sample = User.objects.filter(phone_e164__in=PHONES.values())
+    User.objects.filter(id__in=user_ids, memberships__isnull=True).delete()
+    sample.filter(memberships__isnull=True).delete()
+    if phone:
+        User.objects.filter(phone_e164=phone, memberships__isnull=True, is_staff=False).delete()
+        LoginCode.objects.filter(phone_e164=phone).delete()
+    return found
+
+
+def conflicts(phone: str) -> list[str]:
+    """Numbers the demo needs that belong to someone outside it (the reviewer's number in a real company would let
+    reviewers into that company)."""
+    others = Membership.objects.exclude(company_id=REVIEW_COMPANY).filter(
+        user__phone_e164__in=[phone, *PHONES.values()]
+    )
+    return sorted(set(others.values_list("user__phone_e164", flat=True)))
+
+
+@transaction.atomic
+def create_base(phone: str, today=None) -> Built:
+    """Everything but the arranged schedule (`build` arranges and publishes it)."""
+    today = today or timezone.localdate()
+    rng = random.Random(1712)  # noqa: S311 - sample data, not security
+    periods = td.Periods.around(today)
+    phone = normalize_phone(phone, mobile=False)
+
+    company = Company.objects.create(id=REVIEW_COMPANY, name=COMPANY_NAME)
+    Subscription.objects.create(company=company, ends_at=timezone.now() + timedelta(days=ACCESS_DAYS))
+    location, positions, _ = td._simple_location(
+        company,
+        LOCATION_NAME,
+        LOCATION_ADDRESS,
+        positions=["Sprzedawca", "Piekarz"],
+        shifts=[("Ranna", 6, 14, False), ("Popołudniowa", 14, 21, True), ("Nocna", 22, 6, False)],
+        staffing=lambda d: [
+            ("Ranna", "Sprzedawca", 2, 1),
+            ("Popołudniowa", "Sprzedawca", 2 if d >= 4 else 1, 0),
+            ("Nocna", "Piekarz", 2, 1),
+        ],
+    )
+    add_good_practice_rules(location)
+    for name, rate in RATES.items():
+        PositionRate.objects.create(position=positions[name], hourly_rate=rate)
+
+    first, last = REVIEWER_NAME
+    reviewer = User.objects.filter(phone_e164=phone).first()
+    if reviewer is None:
+        reviewer = User.objects.create_user(phone, first_name=first, last_name=last)
+    membership = Membership.objects.create(company=company, user=reviewer, role=Role.MANAGER)
+    membership.locations.add(location)
+    own = EmployeeProfile.objects.create(membership=membership, home_location=location, experience=td.S)
+    own.positions.set([positions["Sprzedawca"]])
+
+    profiles = td._staff(company, location, PEOPLE, PHONES)
+    published = SchedulePeriod.objects.create(location=location, start=periods.published[0], end=periods.published[1])
+    td._availability(rng, profiles, PEOPLE, published, submitted_only=False)
+
+    asked = timezone.now() - timedelta(days=1)
+    nxt = SchedulePeriod.objects.create(
+        location=location, start=periods.next[0], end=periods.next[1], availability_requested_at=asked
+    )
+    # Some people have answered for next month already; the reviewer has not, so "Kiedy mogę" is theirs to try.
+    answered = [p for p in PEOPLE if int(p.key[1:]) % 3]
+    td._availability(rng, profiles, answered, nxt, submitted_only=True)
+    td._ask(company, nxt, [*profiles.values(), own], read_by=set(), profiles=profiles)
+    return Built(reviewer, published, nxt)
+
+
+def build(phone: str, *, seconds: float = SOLVER_SECONDS, today=None) -> Built:
+    """The whole demo company: base data, this month arranged and published, given-away shifts."""
+    built = create_base(phone, today)
+    built.lines.append(td.generate(built.published, publish_it=True, user=built.reviewer, seconds=seconds))
+    built.lines += _offers(built)
+    # Notifications about the publishing and the offers are for real people; the demo starts with a quiet bell
+    # except the request for next month's availability.
+    Notification.objects.filter(company_id=REVIEW_COMPANY).exclude(kind="availability_requested").update(
+        read_at=timezone.now()
+    )
+    return built
+
+
+@transaction.atomic
+def _offers(built: Built) -> list[str]:
+    """A seller's shift someone took, waiting for the manager (the reviewer), and one nobody has taken yet."""
+    profiles = {
+        p.membership.user.phone_e164: p
+        for p in EmployeeProfile.objects.filter(company_id=REVIEW_COMPANY).select_related("membership__user")
+    }
+    sellers = [profiles[PHONES[k]] for k in ("p1", "p2", "p3", "p4", "p5", "p6")]
+    soon = timezone.now() + timedelta(days=2)
+    lines = []
+    waiting = td._offer(sellers[1], soon, "Sprzedawca")
+    claim = waiting and td._claim(waiting, [s for s in sellers if s != sellers[1]])
+    lines.append("oddana zmiana czeka na kierownika" if claim else "oddana zmiana bez chętnych")
+    if td._offer(sellers[4], soon + timedelta(days=3), "Sprzedawca"):
+        lines.append("druga oddana zmiana czeka na chętnych")
+    return lines
