@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grafikomat/api/client.dart';
 import 'package:grafikomat/session/prefs.dart';
+import 'package:grafikomat/ui/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'helpers.dart';
@@ -43,6 +44,20 @@ void main() {
     expect(find.text('Mój grafik'), findsWidgets);
     expect(find.text('Kiedy mogę'), findsOneWidget);
     expect(find.text('Powiadomienia'), findsOneWidget);
+  });
+
+  testWidgets('the number field has one even frame, in the accent while typing', (tester) async {
+    await pumpApp(tester, FakeServer()..on('GET /api/me', (_) => const Reply(401, {'detail': 'Zaloguj się.'})));
+    BoxDecoration frame() => tester
+        .widgetList<Container>(find.byType(Container))
+        .map((c) => c.foregroundDecoration)
+        .whereType<BoxDecoration>()
+        .single;
+    // Drawn over the grey country part, so the frame is the same all round.
+    expect((frame().border! as Border).left.color, AppColors.ink);
+    await tester.tap(find.byType(TextField));
+    await settle(tester);
+    expect((frame().border! as Border).left.color, AppColors.accent);
   });
 
   testWidgets('a wrong code says what the server said', (tester) async {

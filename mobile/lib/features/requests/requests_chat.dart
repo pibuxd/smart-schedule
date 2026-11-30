@@ -289,7 +289,7 @@ class _RequestsChatState extends ConsumerState<RequestsChat> {
                       controller: _text,
                       onSend: _send,
                       label: assistantReads ? 'Twoja wiadomość' : 'Twoja prośba',
-                      sendLabel: assistantReads ? 'Wyślij' : 'Wyślij prośbę',
+                      sendLabel: 'Wyślij',
                       placeholder: asking
                           ? 'Odpowiedz asystentowi…'
                           : assistantReads

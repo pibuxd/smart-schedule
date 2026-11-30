@@ -1290,7 +1290,7 @@ export function RequestsChat({
             text={text}
             onChange={onTextChange}
             label={assistantReads ? "Twoja wiadomość" : "Twoja prośba"}
-            sendLabel={assistantReads ? "Wyślij" : "Wyślij prośbę"}
+            sendLabel="Wyślij"
             enterSends={false}
             placeholder={
               asking

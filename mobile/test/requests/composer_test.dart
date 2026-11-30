@@ -22,7 +22,7 @@ void main() {
                 controller: TextEditingController(),
                 onSend: () {},
                 label: 'Twoja prośba',
-                sendLabel: 'Wyślij prośbę',
+                sendLabel: 'Wyślij',
                 placeholder: 'Opisz swoją prośbę…',
               ),
             ),

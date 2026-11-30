@@ -29,18 +29,32 @@ class PhoneInput extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final country = phoneCountry(region);
-    final border = error != null ? AppColors.cannot : AppColors.ink;
+    final focus = focusNode;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
-          constraints: const BoxConstraints(minHeight: touchMain),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            border: Border.all(color: border, width: 2),
-            borderRadius: BorderRadius.circular(AppRadius.md),
-          ),
-          clipBehavior: Clip.antiAlias,
+        ListenableBuilder(
+          listenable: focus ?? const AlwaysStoppedAnimation(0),
+          builder: (context, child) {
+            // As on the website: the accent while typing, red with an error.
+            final border = error != null
+                ? AppColors.cannot
+                : (focus?.hasFocus ?? false)
+                ? AppColors.accent
+                : AppColors.ink;
+            final shape = BorderRadius.circular(AppRadius.md);
+            return Container(
+              constraints: const BoxConstraints(minHeight: touchMain),
+              decoration: BoxDecoration(color: AppColors.surface, borderRadius: shape),
+              // The border over the content, so the grey country part does not cover it on the left.
+              foregroundDecoration: BoxDecoration(
+                border: Border.all(color: border, width: 2),
+                borderRadius: shape,
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: child,
+            );
+          },
           child: IntrinsicHeight(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
