@@ -2240,3 +2240,29 @@ Zakres: spec.md, „Test zamknięty w Google Play i bramka SMS”. Instrukcja dl
 4. **Założenia.** Kierownicy testerów mają rolę `manager`, nie `owner` (nie zapraszają kierowników ani nie zakładają
    lokali). Firma testerów nie ma właściciela; dostęp przedłuża `tester_location --days`. Bez zmian w API ani
    w aplikacjach: ekran logowania pokazuje `detail` z 404/400 jak dotąd.
+
+## 54. Wydanie w sklepach (30.11.2026)
+
+Zakres: spec.md, „Wydanie w sklepach”. Instrukcja dla Piotra: docs/mobile.md, „Prywatność” i „Publikacja”.
+
+1. **Strony prawne (frontend).** `src/features/legal/`: `LegalPage` (kolumna do czytania ze znakiem i datą),
+   `PrivacyPolicy` (`/prywatnosc`), `AccountDeletionInfo` (`/usuwanie-konta`), `operator.ts` (administrator i data
+   polityki, jedno miejsce do zmiany). Trasy `src/routes/prywatnosc.tsx` i `usuwanie-konta.tsx` nie leżą pod
+   `_pracownik` ani `kierownik`, więc działają bez logowania; Caddy podaje je przez `try_files` jak każdą ścieżkę SPA. Linki z
+   `LoginScreen` i `MyData`. Test `legal.test.tsx`.
+2. **Zgoda na asystenta (Flutter).** `lib/features/requests/ai_consent.dart`: `aiConsentProvider` (rodzina po id
+   osoby) czyta i zapisuje `grafikomat.ai-consent.<id>` w `Prefs` (bezpieczny schowek; wartość = chwila zgody w UTC),
+   `AiConsentGate` stoi przed `RequestsChat` w `EmployeeChatPage` (gdy `assistantReads`) i przed
+   `ManagerAssistantChat` w `ManagerChatPage` (gdy `assistantEnabled` lokalu; zanim to przyjdzie, liczy się jako
+   włączony). „Nie teraz” zamyka stronę czatu. Wycofanie w `MyDataScreen` (sekcja widoczna tylko po zgodzie).
+   Serwer się nie zmienia: bez zgody aplikacja po prostu nie wysyła wiadomości. Testy: `pumpApp(aiConsent:)`
+   (domyślnie zgoda dana, żeby stare testy czatu działały), `requests_test.dart`, `manager_chat_test.dart`,
+   `auth_screens_test.dart`.
+3. **Link do polityki (Flutter).** `lib/features/auth/privacy_link.dart` (`PrivacyLink`): `apiOrigin` +
+   `/prywatnosc` przez `PhoneBridge.openWebsite`; bez przeglądarki podaje adres do wpisania. Na ekranie logowania, w
+   „Twoje dane” i pod zgodą.
+4. **Karta sklepu.** `mobile/store/listing.md` (teksty między znacznikami `<!-- pole -->`),
+   `mobile/tool/store_lengths.py` sprawdza limity znaków, `mobile/tool/store_graphic.mjs` rysuje grafikę promocyjną
+   Google Play 1024×500 (JPEG, bez kanału alfa) z nazwy i podtytułu karty, kroju aplikacji i znaku Wordmark.
+5. **Założenia.** Zgoda tylko w aplikacji na telefon (wymóg Apple), nie na stronie. Adres wsparcia App Store to
+   sekcja kontaktowa polityki (`/prywatnosc#kto`), bez osobnej strony pomocy. Na start sklepy tylko w Polsce.

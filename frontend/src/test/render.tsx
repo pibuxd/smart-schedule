@@ -33,6 +33,8 @@ export function renderScreen(ui: ReactNode) {
     '/powiadomienia',
     '/kierownik/dostep',
     '/rejestracja',
+    '/prywatnosc',
+    '/usuwanie-konta',
   ].map((path) =>
     createRoute({ getParentRoute: () => root, path, component: () => null }),
   )

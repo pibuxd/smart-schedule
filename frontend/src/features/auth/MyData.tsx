@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
+import { Link } from '@tanstack/react-router'
 import { UserRound } from 'lucide-react'
 import { useState } from 'react'
 
@@ -79,6 +80,9 @@ export function MyDataForm({ me, onDone }: { me: MeOut; onDone: () => void }) {
       <Button type="submit" wide disabled={save.isPending || !first.trim() || !last.trim()}>
         Zapisz dane
       </Button>
+      <Link to="/prywatnosc" className="justify-self-start text-sm text-ink-muted underline underline-offset-4">
+        Polityka prywatności
+      </Link>
       <Button variant="quiet" size="normal" className="justify-self-start text-cannot" onClick={() => setDeleting(true)}>
         Usuń konto
       </Button>

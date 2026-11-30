@@ -8,6 +8,7 @@ import '../../ui/status.dart';
 import '../../ui/theme.dart';
 import '../availability/availability_data.dart';
 import '../schedule/schedule_data.dart';
+import 'ai_consent.dart';
 import 'request_words.dart';
 import 'requests_chat.dart';
 import 'requests_data.dart';
@@ -66,7 +67,7 @@ class EmployeeChatPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(sessionProvider);
     final company = session is SessionReady ? session.company : null;
-    if (company == null) return Scaffold(appBar: AppBar());
+    if (company == null || session is! SessionReady) return Scaffold(appBar: AppBar());
     final availability = ref.watch(myAvailabilityProvider(company.id));
     final data = availability.value;
     final assistantReads = assistantReadsOf(availability);
@@ -107,14 +108,21 @@ class EmployeeChatPage extends ConsumerWidget {
         ],
       ),
       body: scope != null
-          ? RequestsChat(
-              key: ValueKey(scope.key),
-              companyId: company.id,
-              scope: scope,
-              assistantReads: assistantReads,
-              only: onlyWords(scope, period),
-              draft: memory.draft(scope),
-              readOnly: company.readOnly,
+          // Before the first message to the model, the person agrees to it (Apple 5.1.2(i)); messages the assistant
+          // does not read go to the manager only.
+          ? AiConsentGate(
+              person: session.me.id,
+              manager: false,
+              needed: assistantReads,
+              child: RequestsChat(
+                key: ValueKey(scope.key),
+                companyId: company.id,
+                scope: scope,
+                assistantReads: assistantReads,
+                only: onlyWords(scope, period),
+                draft: memory.draft(scope),
+                readOnly: company.readOnly,
+              ),
             )
           : availability.hasError
           ? Padding(

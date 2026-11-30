@@ -12,6 +12,7 @@ import '../../ui/fold.dart';
 import '../../ui/sheet.dart';
 import '../../ui/status.dart';
 import '../../ui/theme.dart';
+import '../requests/ai_consent.dart';
 import '../requests/chat_parts.dart';
 import '../schedule/schedule_data.dart';
 import 'manager_data.dart';
@@ -141,8 +142,9 @@ class _ManagerChatPageState extends ConsumerState<ManagerChatPage> {
 
   @override
   Widget build(BuildContext context) {
-    final company = managedCompany(ref.watch(sessionProvider));
-    if (company == null) return Scaffold(appBar: AppBar(title: const Text('Asystent')));
+    final session = ref.watch(sessionProvider);
+    final company = managedCompany(session);
+    if (company == null || session is! SessionReady) return Scaffold(appBar: AppBar(title: const Text('Asystent')));
     final memory = ref.watch(managerChatMemoryProvider);
     final overview = ref.watch(managerOverviewProvider(company.id));
     final live = overview.value?.locations;
@@ -185,11 +187,18 @@ class _ManagerChatPageState extends ConsumerState<ManagerChatPage> {
               ),
             ),
           Expanded(
-            child: ManagerAssistantChat(
-              key: ValueKey(current.id),
-              locationId: current.id,
-              draft: memory.draft(current.id),
-              readOnly: company.readOnly,
+            // Before the first message to the model, the manager agrees to it (Apple 5.1.2(i)); a location whose
+            // assistant is off sends nothing.
+            child: AiConsentGate(
+              person: session.me.id,
+              manager: true,
+              needed: ref.watch(locationInstructionsProvider(current.id)).value?.assistantEnabled ?? true,
+              child: ManagerAssistantChat(
+                key: ValueKey(current.id),
+                locationId: current.id,
+                draft: memory.draft(current.id),
+                readOnly: company.readOnly,
+              ),
             ),
           ),
         ],

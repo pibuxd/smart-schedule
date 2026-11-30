@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:grafikomat/api/client.dart';
+import 'package:grafikomat/features/requests/ai_consent.dart';
 import 'package:grafikomat/features/requests/chat_parts.dart';
 import 'package:grafikomat/router.dart';
 import 'package:grafikomat/session/prefs.dart';
@@ -81,11 +83,23 @@ FakeServer server({
 }
 
 /// "Kiedy mogę" on a phone-sized screen, scrolled to "Twoje prośby".
-Future<ProviderContainer> open(WidgetTester tester, FakeServer server) async {
+Future<ProviderContainer> open(
+  WidgetTester tester,
+  FakeServer server, {
+  bool aiConsent = true,
+  FakePhone? phone,
+}) async {
   tester.view.physicalSize = const Size(1170, 2532);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
-  final container = await pumpApp(tester, server, stored: {Prefs.sessionKey: 'k'}, clock: () => today);
+  final container = await pumpApp(
+    tester,
+    server,
+    stored: {Prefs.sessionKey: 'k'},
+    clock: () => today,
+    aiConsent: aiConsent,
+    phone: phone,
+  );
   container.read(routerProvider).go('/kiedy-moge');
   await settle(tester);
   await tester.ensureVisible(find.text('Twoje prośby'));
@@ -125,6 +139,51 @@ Future<void> back(WidgetTester tester) => tap(tester, find.byType(BackButton));
 Object? body(FakeServer server, String route) => server.sent(route).single.body;
 
 void main() {
+  group('consent to the assistant', () {
+    testWidgets('is asked before the first message, names who gets what, and is remembered', (tester) async {
+      final api = server(rows: () => [], assistantReads: true);
+      final phone = FakePhone();
+      final container = await open(tester, api, aiConsent: false, phone: phone);
+      await openChat(tester);
+      expect(find.text('Zgoda na asystenta AI'), findsOneWidget);
+      expect(find.textContaining('Twój grafik, godziny, wypłatę'), findsOneWidget);
+      expect(find.text('Nigdy nie dostaje numerów telefonów ani numerów kont.'), findsOneWidget);
+      expect(find.textContaining('przez OpenRouter (USA)'), findsOneWidget);
+      expect(find.byType(ChatComposer), findsNothing);
+      await tester.scrollUntilVisible(find.text('Polityka prywatności'), 200, scrollable: find.byType(Scrollable).last);
+      await tap(tester, find.text('Polityka prywatności'));
+      expect(phone.calls, contains('openWebsite https://grafikomat.test/prywatnosc'));
+
+      await tap(tester, find.text('Zgadzam się'));
+      expect(find.byType(ChatComposer), findsOneWidget);
+      expect(container.read(prefsProvider).get(AiConsent.key('u1')), today.toUtc().toIso8601String());
+
+      await back(tester);
+      await openChat(tester);
+      expect(find.text('Zgoda na asystenta AI'), findsNothing);
+      expect(find.byType(ChatComposer), findsOneWidget);
+      expect(api.sent('POST /api/me/requests'), isEmpty);
+    });
+
+    testWidgets('"Nie teraz" closes the chat and sends nothing', (tester) async {
+      final api = server(rows: () => [], assistantReads: true);
+      final container = await open(tester, api, aiConsent: false);
+      await openChat(tester);
+      await tap(tester, find.text('Nie teraz'));
+      expect(find.text('Zgoda na asystenta AI'), findsNothing);
+      expect(find.text('Twoje prośby'), findsOneWidget);
+      expect(container.read(prefsProvider).get(AiConsent.key('u1')), isNull);
+      expect(api.sent('POST /api/me/requests'), isEmpty);
+    });
+
+    testWidgets('is not asked when only the manager reads the requests', (tester) async {
+      await open(tester, server(rows: () => []), aiConsent: false);
+      await openChat(tester);
+      expect(find.text('Zgoda na asystenta AI'), findsNothing);
+      expect(find.byType(ChatComposer), findsOneWidget);
+    });
+  });
+
   group('the chat', () {
     testWidgets('shows how the request was understood and lets the person say it is wrong', (tester) async {
       var rows = <Object?>[request()];
