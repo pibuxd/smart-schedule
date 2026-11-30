@@ -86,6 +86,15 @@ flutter build ipa --release --dart-define-from-file=config/local.json
   ścieżką, `storePassword`, `keyAlias`, `keyPassword`) albo w tych samych zmiennych `GRAFIKOMAT_KEYSTORE_FILE`,
   `GRAFIKOMAT_KEYSTORE_PASSWORD`, `GRAFIKOMAT_KEY_ALIAS`, `GRAFIKOMAT_KEY_PASSWORD`. Bez nich wersja `release`
   podpisuje się kluczem debug (wystarczy do `flutter run --release` na telefonie, Google Play jej nie przyjmie).
+  Klucz przesyłania Grafikomatu (30.11.2026) leży na Macu Piotra w `~/grafikomat-keys/grafikomat-upload.jks` (alias
+  `upload`, hasło w pęku kluczy macOS, usługa `grafikomat-upload-keystore`), a `key.properties` wskazuje na niego.
+  Odcisk SHA-256 certyfikatu: `30:46:D5:B9:22:77:BC:80:DF:64:95:53:23:DE:DD:7C:CD:6F:63:B7:FB:97:9D:FA:84:08:CE:0D:62:B4:AC:FE`
+  (Konsola Play pokaże go po pierwszym przesłaniu). Kopia pliku i hasła w menedżerze haseł: bez nich klucz
+  przesyłania resetuje się przez pomoc Google Play.
+- **Android na Macu**: Flutter potrzebuje JDK 21 (`JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home`).
+  Bez `cmdline-tools` w Android SDK `flutter build appbundle` kończy się „failed to strip debug symbols”, choć
+  pakiet jest gotowy i dobry; raz `brew install --cask android-commandlinetools` (albo SDK Manager w Android Studio)
+  i `flutter doctor --android-licenses`.
 - **Android, push**: wersja `release` przerywa budowanie, gdy brakuje `mobile/android/app/google-services.json`,
   bo bez niego aplikacja w sklepie nigdy nie dostałaby powiadomienia. Wersję bez pushy (np. do sprawdzenia
   ekranów) buduje się świadomie: `GRAFIKOMAT_WITHOUT_PUSH=1 flutter build apk --release …`.
