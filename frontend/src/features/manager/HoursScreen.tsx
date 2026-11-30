@@ -6,7 +6,7 @@ import { getHoursReportCsvUrl, useHoursReport } from '../../api/generated/report
 import { Button } from '../../components/ui/button'
 import { EmptyState, ErrorState, InlineError, Loading } from '../../components/ui/status'
 import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
-import { monthName, shiftMonth } from '../../lib/dates'
+import { monthInText, monthName, shiftMonth } from '../../lib/dates'
 import { moneyText } from '../../lib/money'
 import { shareFile } from '../../native/download'
 import { isNativeApp } from '../../native/platform'
@@ -108,7 +108,7 @@ function HoursTable({
         {latest && (
           <div>
             <Button variant="secondary" size="normal" onClick={() => onShowMonth(latest)}>
-              Pokaż ostatni miesiąc z godzinami: {monthName(latest)}
+              Pokaż godziny za {monthInText(latest)}
             </Button>
           </div>
         )}

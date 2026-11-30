@@ -44,6 +44,25 @@ const double column = 560;
 /// Side margin that keeps a screen's content within [column]: the [gutter] on a phone, more on a wide screen.
 double sideGutter(BuildContext context) => math.max(gutter, (MediaQuery.sizeOf(context).width - column) / 2 + gutter);
 
+/// Space before a page's title, so it starts where the content's column does (an iPad, a phone on its side). With a
+/// back arrow ([back], 56 wide) before it, on a phone it keeps the usual space after the arrow.
+double columnTitleSpacing(BuildContext context, {required bool back}) {
+  final side = sideGutter(context);
+  return back ? math.max(gutter, side - 56) : side;
+}
+
+/// A phone on its side: so little height that bars get lower and fixed panels scroll with the content.
+bool isLowScreen(BuildContext context) => MediaQuery.sizeOf(context).height < 500;
+
+/// A screen wide enough for a panel beside the column (an iPad or a tablet on its side, the tabs at the left).
+bool hasRoomBeside(BuildContext context) => MediaQuery.sizeOf(context).width >= column + 2 * sidePanelWidth;
+
+/// Width of a panel beside the column ([hasRoomBeside]).
+const double sidePanelWidth = 300;
+
+/// A screen whose shorter side is at least this wide is a tablet's (an iPad), not a phone's.
+const double tabletFrom = 600;
+
 /// Padding of a screen's content (a scrolling list, a chat's composer): [sideGutter] at the sides.
 EdgeInsets columnPadding(BuildContext context, {double top = 0, double bottom = 0}) {
   final side = sideGutter(context);
@@ -55,6 +74,12 @@ abstract final class AppRadius {
   static const md = 10.0;
   static const lg = 14.0;
 }
+
+/// The website's typeface (`--font-sans` in `tokens.css`; Piotr 12.11.2026, and for the app 30.11.2026): made to be
+/// easy to read, with I, l and 1 told apart. Bundled in `assets/fonts` (SIL Open Font License, `OFL.txt`), so the app
+/// looks the same on an iPhone and on Android. Every style the theme sets names it: a style without a family would
+/// fall back to the phone's own font.
+const appFont = 'AtkinsonHyperlegibleNext';
 
 ThemeData appTheme() {
   const scheme = ColorScheme(
@@ -81,7 +106,7 @@ ThemeData appTheme() {
     outline: AppColors.line,
     outlineVariant: AppColors.grid,
   );
-  final base = ThemeData(colorScheme: scheme, useMaterial3: true);
+  final base = ThemeData(colorScheme: scheme, useMaterial3: true, fontFamily: appFont);
   final text = base.textTheme
       .apply(bodyColor: AppColors.ink, displayColor: AppColors.ink)
       .copyWith(
@@ -105,13 +130,13 @@ ThemeData appTheme() {
       elevation: 0,
       scrolledUnderElevation: 1,
       systemOverlayStyle: SystemUiOverlayStyle.dark,
-      titleTextStyle: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: AppColors.ink),
+      titleTextStyle: TextStyle(fontFamily: appFont, fontSize: 21, fontWeight: FontWeight.w800, color: AppColors.ink),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         minimumSize: buttonSize,
         shape: shape,
-        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+        textStyle: const TextStyle(fontFamily: appFont, fontSize: 16, fontWeight: FontWeight.w600),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
@@ -121,7 +146,7 @@ ThemeData appTheme() {
         foregroundColor: AppColors.accent,
         backgroundColor: AppColors.surface,
         side: const BorderSide(color: AppColors.accent, width: 2),
-        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+        textStyle: const TextStyle(fontFamily: appFont, fontSize: 16, fontWeight: FontWeight.w600),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
@@ -129,7 +154,12 @@ ThemeData appTheme() {
         minimumSize: const Size(48, touch),
         shape: shape,
         foregroundColor: AppColors.accent,
-        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, decoration: TextDecoration.underline),
+        textStyle: const TextStyle(
+          fontFamily: appFont,
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+          decoration: TextDecoration.underline,
+        ),
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
@@ -148,7 +178,7 @@ ThemeData appTheme() {
         borderRadius: BorderRadius.circular(AppRadius.sm),
         borderSide: const BorderSide(color: AppColors.accent, width: 2),
       ),
-      hintStyle: const TextStyle(color: AppColors.inkMuted),
+      hintStyle: const TextStyle(fontFamily: appFont, color: AppColors.inkMuted),
       helperMaxLines: 3,
       errorMaxLines: 3,
     ),
@@ -157,6 +187,7 @@ ThemeData appTheme() {
       indicatorColor: AppColors.accentSoft,
       labelTextStyle: WidgetStateProperty.resolveWith(
         (states) => TextStyle(
+          fontFamily: appFont,
           fontSize: 12,
           fontWeight: FontWeight.w600,
           color: states.contains(WidgetState.selected) ? AppColors.accent : AppColors.inkMuted,

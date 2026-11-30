@@ -24,7 +24,10 @@ class MyDataScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(sessionProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Twoje dane')),
+      appBar: AppBar(
+        titleSpacing: columnTitleSpacing(context, back: Navigator.canPop(context)),
+        title: const Text('Twoje dane'),
+      ),
       body: switch (session) {
         SessionReady(:final me, :final company, :final isManager) => ListView(
           padding: columnPadding(context, top: 8, bottom: 32),

@@ -118,7 +118,7 @@ class _HoursList extends StatelessWidget {
               // The words wrap on a phone: room above and below them.
               style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10)),
               onPressed: () => onShowMonth(latest),
-              child: Text('Pokaż ostatni miesiąc z godzinami: ${monthName(latest)}'),
+              child: Text('Pokaż godziny za ${monthInText(latest)}'),
             ),
         ],
       );

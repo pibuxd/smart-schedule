@@ -65,8 +65,9 @@ describe('AvailabilityScreen', () => {
   it('is open for marking ahead when the manager has not asked yet', async () => {
     const calls = api({ period: null, days: [] })
     show()
-    expect(await screen.findByText(/Zaznacz, kiedy możesz pracować w kolejnych miesiącach/)).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Listopad 2026' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Listopad 2026' })).toBeInTheDocument()
+    // No note: marking days needs no explanation.
+    expect(screen.queryByText(/Zaznacz, kiedy możesz pracować/)).not.toBeInTheDocument()
     expect(await screen.findByText('Wybierz, a potem zaznacz dni:')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Wyślij kierownikowi/ })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Następny miesiąc' }))
@@ -82,7 +83,7 @@ describe('AvailabilityScreen', () => {
     const box = await screen.findByLabelText('Twoja prośba')
     expect(screen.getByText(/Prośba dotyczy tego miesiąca/)).toBeInTheDocument()
     fireEvent.change(box, { target: { value: 'W grudniu bez nocek.' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Wyślij prośbę' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Wyślij' }))
     await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url === '/api/me/requests')).toBe(true))
     expect(calls.find((c) => c.method === 'POST' && c.url === '/api/me/requests')?.body).toEqual({
       company_id: 'c1',

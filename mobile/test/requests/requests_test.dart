@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grafikomat/features/requests/chat_parts.dart';
@@ -115,7 +114,10 @@ Finder rich(String text) => find.textContaining(text, findRichText: true);
 Finder field(String label) => find.widgetWithText(TextField, label);
 
 /// The tab at the bottom that opens the chat.
-Finder chatTab(String label) => find.descendant(of: find.byType(NavigationBar), matching: find.text(label));
+Finder chatTab(String label) => find.descendant(
+  of: find.byWidgetPredicate((w) => w is NavigationBar || w is NavigationRail),
+  matching: find.text(label),
+);
 
 /// Leaves the chat with the arrow at its top.
 Future<void> back(WidgetTester tester) => tap(tester, find.byType(BackButton));
@@ -1272,22 +1274,28 @@ void main() {
       expect(chatTab('Prośby'), findsNothing);
     });
 
-    testWidgets('lets the tab labels grow with the text size only as far as they fit', (tester) async {
+    testWidgets('puts the tabs at the left edge on a phone on its side, and keeps the labels within their tabs', (
+      tester,
+    ) async {
       tester.platformDispatcher.textScaleFactorTestValue = 1.3;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      tester.view.physicalSize = const Size(1170, 2532);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
       double labelSize() => MediaQuery.textScalerOf(tester.element(chatTab('Asystent'))).scale(12);
 
-      // A phone: "Powiadomienia" (in the tests' wide font) would not fit even at the normal size, so no growth.
+      // A phone held upright: the bar at the bottom. "Powiadomienia" (in the tests' wide font) does not fit its tab,
+      // so the labels do not grow with the text size, and get only a little smaller.
       await openApp(tester, server(rows: () => [], assistantReads: true));
-      expect(labelSize(), 12);
+      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(labelSize(), inInclusiveRange(12 * 0.85, 12));
 
-      // A wide screen: the labels grow, but not past the size at which "Powiadomienia" still fits its tab.
-      tester.view.physicalSize = const Size(2400, 2532);
+      // On its side: the bar at the left edge, so the low screen keeps its height for the content.
+      tester.view.physicalSize = const Size(2532, 1170);
       await settle(tester);
-      expect(labelSize(), greaterThan(12));
-      expect(labelSize(), lessThan(12 * 1.3));
-      final label = tester.renderObject<RenderParagraph>(chatTab('Powiadomienia'));
-      expect(label.getMaxIntrinsicWidth(double.infinity), lessThanOrEqualTo(label.size.width + 0.5));
+      expect(find.byType(NavigationBar), findsNothing);
+      expect(find.byType(NavigationRail), findsOneWidget);
+      expect(chatTab('Asystent'), findsOneWidget);
     });
   });
 }

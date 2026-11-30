@@ -250,12 +250,29 @@ class ChatComposer extends StatelessWidget {
                     keyboardType: TextInputType.multiline,
                     textInputAction: TextInputAction.newline,
                     textCapitalization: TextCapitalization.sentences,
-                    decoration: InputDecoration(labelText: label, hintText: placeholder, counterText: ''),
+                    // Every line as tall as the theme's, whatever font draws a letter (the iPhone's system font drew
+                    // the field taller than the button beside it).
+                    strutStyle: const StrutStyle(fontSize: 16, height: 1.45, forceStrutHeight: true),
+                    textAlignVertical: TextAlignVertical.center,
+                    decoration: InputDecoration(
+                      labelText: label,
+                      hintText: placeholder,
+                      // A long hint is cut on a narrow phone rather than make the empty field taller.
+                      hintMaxLines: 1,
+                      counterText: '',
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                      constraints: const BoxConstraints(minHeight: touchMain),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 8),
                 FilledButton.icon(
                   onPressed: canSend ? onSend : null,
+                  // Less room around the words, so the field keeps most of a phone's width.
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(48, touchMain),
+                    padding: const EdgeInsetsDirectional.fromSTEB(12, 0, 16, 0),
+                  ),
                   icon: const Icon(Icons.arrow_upward, size: 18),
                   label: Text(sending ? 'Wysyłam…' : sendLabel),
                 ),

@@ -19,8 +19,13 @@ export const WEEKDAY_HEADERS = WEEKDAYS_SHORT
 
 /** "2026-12" -> "Grudzień 2026" */
 export function monthName(month: string): string {
-  const name = MONTHS_NOMINATIVE[Number(month.slice(5, 7)) - 1]
-  return `${name.charAt(0).toUpperCase()}${name.slice(1)} ${month.slice(0, 4)}`
+  const name = monthInText(month)
+  return `${name.charAt(0).toUpperCase()}${name.slice(1)}`
+}
+
+/** "2026-12" -> "grudzień 2026", inside a sentence ("Pokaż godziny za grudzień 2026") */
+export function monthInText(month: string): string {
+  return `${MONTHS_NOMINATIVE[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`
 }
 
 /** "2026-12" moved by whole months: ("2026-12", 1) -> "2027-01". */

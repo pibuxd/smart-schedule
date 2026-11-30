@@ -130,7 +130,8 @@ void main() {
   testWidgets('is open for marking ahead when the manager has not asked yet', (tester) async {
     final api = server(asked: null, days: []);
     await open(tester, api);
-    expect(rich('Zaznacz, kiedy możesz pracować w kolejnych miesiącach'), findsOneWidget);
+    // No note: marking days needs no explanation.
+    expect(rich('Zaznacz, kiedy możesz pracować'), findsNothing);
     expect(find.text('Listopad 2026'), findsOneWidget);
     expect(find.text('Wybierz, a potem zaznacz dni:'), findsOneWidget);
     expect(find.text('Wyślij kierownikowi'), findsNothing);
@@ -184,7 +185,7 @@ void main() {
   testWidgets('opens on the period the manager asked about and shows the deadline', (tester) async {
     await open(tester, server());
     expect(find.text('Grudzień 2026'), findsOneWidget);
-    expect(rich('Zaznacz, kiedy możesz pracować w grudniu. Masz czas do wtorku 24 listopada'), findsOneWidget);
+    expect(rich('Zaznacz, kiedy możesz pracować w grudniu, do wtorku 24 listopada.'), findsOneWidget);
     expect(find.text('Wyślij kierownikowi'), findsOneWidget);
   });
 

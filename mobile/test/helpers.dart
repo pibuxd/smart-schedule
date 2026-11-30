@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grafikomat/api/client.dart';
@@ -176,8 +176,17 @@ class FakePhone implements PhoneBridge {
   @override
   Future<bool> pushAvailable() async => available;
 
+  /// The next this many questions about the permission fail, as on an iPad whose native side is not ready yet.
+  int unanswered = 0;
+
   @override
-  Future<PushPermission> pushPermission() async => permission;
+  Future<PushPermission> pushPermission() async {
+    if (unanswered > 0) {
+      unanswered--;
+      throw PlatformException(code: 'not-ready');
+    }
+    return permission;
+  }
 
   @override
   Future<PushPermission> askPushPermission() async {

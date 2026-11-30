@@ -29,6 +29,33 @@ dart run swagger_parser                         # po zmianie API: klient z ../fr
 - Podgląd ekranów bez telefonu (np. zrzuty w chmurze): `flutter build web --profile
   --dart-define=API_ORIGIN=http://localhost:8000`, katalog `build/web` serwowany lokalnie, a serwer Django
   z `NATIVE_APP_ORIGINS=http://localhost:<port>`. Ten podgląd nie jest publikowany.
+- Przegląd ekranów na symulatorze iPhone'a/iPada albo emulatorze Androida (Mac z Xcode lub Android SDK; w chmurze
+  się nie da): serwer z danymi demo na `:8080` (`docker compose up -d`, potem `seed_demo --reset` i
+  `generate_schedule --company … --publish`), a w `mobile/` `python3 tool/tour.py --device <UDID albo
+  emulator-5554>` (`--manager` dla kierownika, `--rotate` także w poziomie). Skrypt uruchamia
+  `integration_test/tour_test.dart` w prawdziwej aplikacji: loguje się kodem z logu serwera, przechodzi po
+  zakładkach i robi zrzut całego ekranu na każdym kroku (`build/tour/`). Pytanie systemu o powiadomienia jest
+  pomijane, bo zasłoniłoby zrzuty (`--ask-push`, żeby je zobaczyć). Serwer bez Dockera (`runserver` na `:8000`):
+  `--server http://localhost:8000 --log-cmd "cat runserver.log"`.
+  - `--rotate`: aplikacja sama prosi system o obrót (najpierw pionowo, bo Pixel Tablet startuje w poziomie). Gdy
+    system nie pozwala, Android obraca `adb` (`user_rotation` liczone od naturalnej orientacji z `wm size`), a iOS
+    menu aplikacji Simulator (Xcode do 26, terminal potrzebuje dostępu w „Dostępności”). Xcode 27 nie ma już
+    aplikacji Simulator (jest DeviceHub), więc skrypt prosi o obrót ręczny (Cmd+strzałka) i czeka 30 s. iPad
+    nigdy nie obraca się sam (aplikacja działa na podzielonym ekranie, więc iPadOS pomija jej prośbę), więc przy
+    przeglądzie iPada w poziomie ktoś musi być przy symulatorze.
+  - Zimny emulator czasem zrywa połączenie, zanim przegląd ruszy („Service connection disposed”), a symulator
+    potrafi stanąć na ekranie startowym: bez pierwszego zrzutu po 10 min (`--start-timeout`, w sekundach) skrypt
+    przerywa `flutter test` i próbuje jeszcze raz, sam.
+- Mac, który tylko testuje (doświadczenia z 29.11.2026):
+  - Python serwera: `backend/.python-version` (3.13), bo `uv` wybrałby najnowszego Pythona, dla którego OR-Tools
+    nie ma jeszcze paczki.
+  - Android SDK z Homebrew: `avdmanager` nie widzi SDK. Pomaga
+    `export AVDMANAGER_OPTS="-Dcom.android.sdkmanager.toolsdir=$ANDROID_HOME/cmdline-tools/latest"` przed
+    `avdmanager create avd …`.
+  - Symulator iOS: najpierw `df -h ~` (runtime iOS to ok. 8 GB), potem Xcode → Settings → Components i tylko ta
+    jedna wersja iOS. `xcodebuild -downloadPlatform iOS` pobiera drugi, niepotrzebny runtime i może zapełnić dysk;
+    zbędny usuniesz przez `xcrun simctl runtime list` i `xcrun simctl runtime delete <id>`.
+  - Mało miejsca: jeden emulator naraz, a po testach usuń `mobile/build/app` i `mobile/build/ios`.
 - Identyfikator `pl.grafikomat.app` jest ten sam co w aplikacji z Capacitora, więc nowa aplikacja zajmuje w obu
   sklepach jej miejsce (ta sama karta, te same instalacje, aktualizacja zamiast drugiej aplikacji).
 

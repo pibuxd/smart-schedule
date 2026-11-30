@@ -60,7 +60,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
   Widget build(BuildContext context) {
     final check = ref.watch(accountDeletionProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Usuń konto')),
+      appBar: AppBar(titleSpacing: columnTitleSpacing(context, back: true), title: const Text('Usuń konto')),
       body: switch (check) {
         AsyncData(:final value) => _body(context, value),
         AsyncError() => Padding(

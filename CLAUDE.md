@@ -28,6 +28,8 @@ Scope and requirements: `docs/spec.md`. Technical plan, data model, endpoints, s
   `swagger_parser`, `flutter_secure_storage`. Material comes from the `material_ui` package
   (`package:material_ui/material_ui.dart`), not `package:flutter/material.dart`. Server address from
   `--dart-define-from-file=config/local.json` (`API_ORIGIN`). It replaces the Capacitor apps once store-ready.
+  Typeface: the website's Atkinson Hyperlegible Next, bundled as static weights in `mobile/assets/fonts` (OFL);
+  every `TextStyle` the theme sets names `appFont` (`lib/ui/theme.dart`), or it falls back to the phone's font.
 - Old iOS and Android apps (`docs/mobile.md`): Capacitor 8 in `frontend/ios` and `frontend/android` carries the same SPA
   (built with `--mode native`, API at `VITE_API_ORIGIN` over HTTPS); they stay until the Flutter app ships.
   Push: APNs over HTTP/2 (`httpx2`, token signed with `pyjwt`) and FCM HTTP v1, sent only by the worker; key files only
@@ -87,6 +89,7 @@ flutter build apk --debug --dart-define-from-file=config/example.json   # compil
 flutter build appbundle --release --dart-define-from-file=config/local.json  # Google Play (key.properties + google-services.json)
 flutter build ipa --release --dart-define-from-file=config/local.json        # App Store, macOS only
 node tool/app_icons.mjs                                   # icons and launch screens from the Wordmark mark
+python3 tool/tour.py --device <simulator UDID|emulator-5554> [--manager] [--rotate]  # screenshots of the main screens (server with seed_demo on :8080)
 # version: `version:` in pubspec.yaml (x.y.z+build; the build number grows with every store upload)
 ```
 
@@ -134,7 +137,7 @@ so everything merged to `main` goes live by itself). The server uses `.env` made
   `NATIVE_APP_ORIGINS`, and a day of use moves the session's end. `src/api/http.ts` (`send`) is the only place that
   knows; the web keeps cookies + CSRF. Push: `services.notify` queues `notifications.send_push` (`push.queue`) when a
   recipient has a `PushDevice`; phones register after login (`POST /me/push-devices`, tied to the session) and
-  logout unpins them (`push.forget_session`); the "Na tym telefonie" switch on "Powiadomienia" unpins one phone
+  logout unpins them (`push.forget_session`); the "Na tym telefonie" switch ("Na tym urządzeniu" on a tablet; on only with the system's consent) on "Powiadomienia" unpins one phone
   (`DELETE /me/push-devices`) and the app keeps that choice per person (`push.ts` `setPush`). Write notifications
   only through `notify`, give each kind a route in `services.push_path` (what a tap opens: `?dzien=`, `?oferta=`,
   `?okres=`, read by the route files) and put the ids it needs in the payload. Native code: `GrafikomatPlugin.java`
@@ -311,7 +314,9 @@ so everything merged to `main` goes live by itself). The server uses `.env` made
 - Native app layout (`mobile/lib`): `api/` (client, session header interceptor, errors; `client.dart` is the only place
   that knows the session header), `session/` (who is logged in, chosen company), `router.dart` (`sessionRedirect`),
   `ui/` (theme with the web's tokens, status views, `Fold` = `<Section collapsible>`, `showAppSheet`; a screen's
-  content pads with `columnPadding(context, …)` so it stays within the web's 560 px column on an iPad), `shared/`
+  content pads with `columnPadding(context, …)` so it stays within the web's 560 px column on an iPad; shells put
+  their tabs in `ui/app_tabs.dart` `AppTabs`, a bar at the bottom below 600 px width, a rail at the left edge
+  from there; AppBars align the title with the column through `columnTitleSpacing`), `shared/`
   (logic ported from the web with the same test cases), `features/<area>/` screens. Same Polish copy and plain-language rules as the web; every screen has empty, loading
   and error states. Managers get their own tabs under `/kierownik` (`features/manager/`: `ManagerShell` with "Oddane
   zmiany", "Godziny", "Powiadomienia" and the assistant's page `manager_chat.dart`; data in `manager_data.dart`,

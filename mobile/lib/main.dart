@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -10,6 +12,12 @@ import 'session/prefs.dart';
 /// opens logged in.
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // The bundled typeface's licence, with the other licences of the app.
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks([
+      'Atkinson Hyperlegible Next',
+    ], await rootBundle.loadString('assets/fonts/OFL.txt'));
+  });
   final prefs = await Prefs.load(const SecureStore());
   runApp(
     ProviderScope(overrides: [prefsProvider.overrideWithValue(prefs)], retry: retryDelay, child: const GrafikomatApp()),

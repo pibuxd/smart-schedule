@@ -304,6 +304,45 @@ void main() {
       expect(phone.calls, contains('openNotificationSettings'));
     });
 
+    testWidgets('is off until the system allowed the notifications, and turning it on asks', (tester) async {
+      // A new person who left the system's question at login without an answer.
+      final phone = FakePhone(available: true, permission: PushPermission.notAsked, answer: PushPermission.notAsked);
+      final api = server(list: () => [])..on('POST /api/me/push-devices', (_) => const Reply(201, {}));
+      await start(tester, api, phone: phone);
+      expect(switchedOn(tester), isFalse);
+      expect(tester.widget<SwitchListTile>(pushSwitch).onChanged, isNotNull);
+
+      phone.answer = PushPermission.granted;
+      await tester.tap(pushSwitch);
+      await settle(tester);
+      expect(phone.calls, contains('askPushPermission'));
+      expect(switchedOn(tester), isTrue);
+    });
+
+    testWidgets('asks the phone again when it did not answer at first', (tester) async {
+      final phone = FakePhone(available: true)..unanswered = 2;
+      await start(tester, server(list: () => []), phone: phone);
+      expect(find.text('Na tym telefonie'), findsNothing);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 2));
+      await settle(tester);
+      expect(find.text('Na tym telefonie'), findsOneWidget);
+      expect(switchedOn(tester), isTrue);
+    });
+
+    testWidgets('says "Na tym urządzeniu" on a tablet', (tester) async {
+      await start(
+        tester,
+        server(list: () => []),
+        phone: FakePhone(available: true, permission: PushPermission.denied),
+      );
+      tester.view.physicalSize = const Size(2048, 2732);
+      tester.view.devicePixelRatio = 2;
+      await settle(tester);
+      expect(find.text('Na tym urządzeniu'), findsOneWidget);
+      expect(find.text('Zezwól na powiadomienia w ustawieniach urządzenia.'), findsOneWidget);
+    });
+
     testWidgets('is not there in a build without push', (tester) async {
       await start(tester, server(list: () => []), phone: FakePhone());
       expect(find.text('Nie masz powiadomień'), findsOneWidget);

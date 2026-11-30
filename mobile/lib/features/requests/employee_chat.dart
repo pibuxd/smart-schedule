@@ -85,6 +85,7 @@ class EmployeeChatPage extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
+        titleSpacing: columnTitleSpacing(context, back: true),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

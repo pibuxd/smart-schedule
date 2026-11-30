@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../router.dart';
 import '../../session/session.dart';
+import '../../ui/app_tabs.dart';
 import '../../ui/status.dart';
 import '../../ui/theme.dart';
 import '../auth/profile_name_form.dart';
@@ -13,7 +14,7 @@ import '../availability/availability_data.dart';
 import '../notifications/notifications_data.dart';
 import '../requests/employee_chat.dart';
 
-/// The employee's tabs at the bottom (thumb reach): "Mój grafik", "Kiedy mogę", "Powiadomienia", and the assistant's
+/// The employee's tabs (`AppTabs`: at the bottom of a phone, at the left edge of a wide screen): "Mój grafik", "Kiedy mogę", "Powiadomienia", and the assistant's
 /// chat as the last one. Each tab keeps its own place when the person switches between them; the chat opens over them
 /// as a page of its own. While the company's access has expired there is no chat.
 class EmployeeShell extends ConsumerWidget {
@@ -52,48 +53,38 @@ class EmployeeShell extends ConsumerWidget {
     final chat = company != null && !company.readOnly;
     final assistantReads = !chat || assistantReadsOf(ref.watch(myAvailabilityProvider(company.id)));
     final unread = company == null ? 0 : ref.watch(notificationsProvider(company.id)).value?.unread ?? 0;
-    return Scaffold(
+    final chatLabel = assistantReads ? 'Asystent' : 'Prośby';
+    return AppTabs(
+      selected: shell.currentIndex,
+      onSelected: (index) {
+        if (index == tabs.length) {
+          final screen = ref.read(employeeChatMemoryProvider).screen;
+          openEmployeeChat(context, ref, screen: shell.currentIndex == availabilityTab ? screen : null);
+          return;
+        }
+        // Tapping the open tab again goes back to its first screen.
+        shell.goBranch(index, initialLocation: index == shell.currentIndex);
+      },
+      tabs: [
+        for (final (index, tab) in tabs.indexed)
+          (
+            label: tab.label,
+            icon: _withBadge(Icon(tab.icon), index == notificationsTab ? unread : 0),
+            selectedIcon: _withBadge(Icon(tab.selected), index == notificationsTab ? unread : 0),
+          ),
+        if (chat)
+          (label: chatLabel, icon: const Icon(Icons.chat_bubble_outline), selectedIcon: const Icon(Icons.chat_bubble)),
+      ],
       body: shell,
-      bottomNavigationBar: LayoutBuilder(
-        builder: (context, box) {
-          final labels = [for (final tab in tabs) tab.label, if (chat) assistantReads ? 'Asystent' : 'Prośby'];
-          return MediaQuery(
-            data: MediaQuery.of(context).copyWith(textScaler: tabLabelScaler(context, labels, box.maxWidth)),
-            child: NavigationBar(
-              selectedIndex: shell.currentIndex,
-              onDestinationSelected: (index) {
-                if (index == tabs.length) {
-                  final screen = ref.read(employeeChatMemoryProvider).screen;
-                  openEmployeeChat(context, ref, screen: shell.currentIndex == availabilityTab ? screen : null);
-                  return;
-                }
-                // Tapping the open tab again goes back to its first screen.
-                shell.goBranch(index, initialLocation: index == shell.currentIndex);
-              },
-              destinations: [
-                for (final (index, tab) in tabs.indexed)
-                  NavigationDestination(
-                    icon: _withBadge(Icon(tab.icon), index == notificationsTab ? unread : 0),
-                    selectedIcon: _withBadge(Icon(tab.selected), index == notificationsTab ? unread : 0),
-                    label: tab.label,
-                  ),
-                if (chat)
-                  NavigationDestination(
-                    icon: const Icon(Icons.chat_bubble_outline),
-                    label: assistantReads ? 'Asystent' : 'Prośby',
-                  ),
-              ],
-            ),
-          );
-        },
-      ),
     );
   }
 }
 
 /// One tab's screen: its title with "Twoje dane" at the top right, then the notes every tab shows (the name to
 /// fill in, a new invitation, the way to the manager's tabs) and the tab's content. Pull down to refresh. [bottom]
-/// stays at the foot of the screen above the tabs while the content scrolls.
+/// stays at the foot of the screen above the tabs while the content scrolls; [side] stays beside the column on a
+/// wide screen. The title lines up with the content's column, also on an iPad. A low screen (a phone on its side)
+/// gets a lower bar with the company's name beside the title.
 ///
 /// On the manager's tabs ([manager]) the way back to the person's own schedule is "Mój grafik" at the top (only for
 /// a manager who works shifts, like the website's menu), and a company without access says it can only be looked at.
@@ -104,6 +95,7 @@ class TabScreen extends ConsumerWidget {
     required this.children,
     this.onRefresh,
     this.bottom,
+    this.side,
     this.manager = false,
   });
 
@@ -111,6 +103,7 @@ class TabScreen extends ConsumerWidget {
   final List<Widget> children;
   final Future<void> Function()? onRefresh;
   final Widget? bottom;
+  final Widget? side;
   final bool manager;
 
   @override
@@ -132,10 +125,16 @@ class TabScreen extends ConsumerWidget {
       );
     }
     final company = session.company;
+    final low = isLowScreen(context);
+    // With a panel beside it, the column is centred in the space left of the panel, and so is the title.
+    final size = MediaQuery.sizeOf(context);
+    final contentWidth = this.side == null ? size.width : size.width - sidePanelWidth - 1;
+    final side = math.max(gutter, (contentWidth - column) / 2 + gutter);
     // One column, not a lazy list: a tapped notification scrolls to a row far down, which must already exist.
     final list = SingleChildScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: columnPadding(context, top: 8, bottom: 32),
+      // The last row clears the system's gesture bar where no tab bar or panel below takes it.
+      padding: EdgeInsets.fromLTRB(side, 8, side, 32 + (bottom == null ? MediaQuery.paddingOf(context).bottom : 0)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -159,18 +158,40 @@ class TabScreen extends ConsumerWidget {
         ],
       ),
     );
-    final appBar = AppBar(
-      title: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title),
-          if (company != null && session.me.companies.length > 1)
-            Text(
-              company.name,
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w400, color: AppColors.inkMuted),
+    const companyStyle = TextStyle(fontSize: 14, fontWeight: FontWeight.w400, color: AppColors.inkMuted);
+    final companyName = company != null && session.me.companies.length > 1 ? company.name : null;
+    // A wide screen: the title starts where the column does. The toolbar takes its title spacing off both sides of
+    // the title (and centres it on an iPhone or iPad), so a wide spacing would leave the title too little room
+    // ("Oddane z…" on an iPad lying down): the title gets the column's edge as its own indent instead.
+    final wide = side > gutter;
+    final titleWidget = low
+        ? Text.rich(
+            TextSpan(
+              text: title,
+              children: [if (companyName != null) TextSpan(text: '  $companyName', style: companyStyle)],
             ),
-        ],
-      ),
+            style: const TextStyle(fontSize: 18),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          )
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title),
+              if (companyName != null) Text(companyName, style: companyStyle),
+            ],
+          );
+    final appBar = AppBar(
+      toolbarHeight: low ? 44 : null,
+      centerTitle: wide ? false : null,
+      titleSpacing: wide ? 0 : side,
+      actionsPadding: EdgeInsetsDirectional.only(end: side - gutter),
+      title: wide
+          ? Padding(
+              padding: EdgeInsetsDirectional.only(start: side),
+              child: titleWidget,
+            )
+          : titleWidget,
       actions: [
         if (manager && company != null && company.worksShifts)
           TextButton(onPressed: () => context.go('/grafik'), child: const Text('Mój grafik')),
@@ -181,40 +202,40 @@ class TabScreen extends ConsumerWidget {
         ),
       ],
     );
-    final body = onRefresh == null ? list : RefreshIndicator.adaptive(onRefresh: onRefresh!, child: list);
-    return Scaffold(
-      appBar: appBar,
-      body: bottom == null
-          ? body
-          : Column(
-              children: [
-                Expanded(child: body),
-                bottom!,
-              ],
+    final refreshing = onRefresh == null ? list : RefreshIndicator.adaptive(onRefresh: onRefresh!, child: list);
+    Widget body = bottom == null
+        ? refreshing
+        : Column(
+            children: [
+              Expanded(child: refreshing),
+              bottom!,
+            ],
+          );
+    if (this.side != null) {
+      body = Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: MediaQuery(
+              data: MediaQuery.of(context).copyWith(size: Size(contentWidth, size.height)),
+              child: body,
             ),
-    );
+          ),
+          const VerticalDivider(width: 1, thickness: 1),
+          SizedBox(
+            width: sidePanelWidth,
+            // The panel's content pads like a phone's column.
+            child: MediaQuery(
+              data: MediaQuery.of(context).copyWith(size: Size(sidePanelWidth, size.height)),
+              child: SingleChildScrollView(
+                padding: EdgeInsets.only(top: 8, bottom: 16 + MediaQuery.paddingOf(context).bottom),
+                child: this.side,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+    return Scaffold(appBar: appBar, body: body);
   }
-}
-
-/// The tab labels grow with the phone's text size, but only as far as the longest one ("Powiadomienia") still fits
-/// its tab, so no label breaks in the middle of a word on a narrow phone. Never below the normal size.
-TextScaler tabLabelScaler(BuildContext context, List<String> labels, double width) {
-  final scaler = MediaQuery.textScalerOf(context);
-  if (labels.isEmpty || !width.isFinite) return scaler;
-  final style =
-      Theme.of(context).navigationBarTheme.labelTextStyle?.resolve({WidgetState.selected}) ??
-      const TextStyle(fontSize: 12);
-  var widest = 0.0;
-  for (final label in labels) {
-    final painter = TextPainter(
-      text: TextSpan(text: label, style: style),
-      textDirection: TextDirection.ltr,
-      maxLines: 1,
-    )..layout();
-    widest = math.max(widest, painter.width);
-    painter.dispose();
-  }
-  // Each tab gets an equal share of the bar; a little room stays at its edges.
-  final room = width / labels.length - 8;
-  return scaler.clamp(maxScaleFactor: widest == 0 ? double.infinity : math.max(1.0, room / widest));
 }
