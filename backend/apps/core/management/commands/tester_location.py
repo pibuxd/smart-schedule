@@ -4,13 +4,12 @@
     python manage.py tester_location                               # how many places are taken
     python manage.py tester_location --days 60                     # access for 60 more days from today
 
-Run it again after setting REVIEW_LOGIN_PHONE: the reviewers' account becomes a manager of the location.
+The store reviewers' account has its own demo company instead (`review_account`).
 """
 
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
-from apps.accounts.login import review_phone
 from apps.tenancy import testers
 
 
@@ -46,7 +45,3 @@ class Command(BaseCommand):
         if str(location.pk) != settings.TESTERS_LOCATION_ID:
             self.stdout.write(self.style.WARNING("Nowe numery dołączą dopiero po dopisaniu do .env i restarcie api:"))
             self.stdout.write(f"TESTERS_LOCATION_ID={location.pk}")
-        if setup.reviewer is not None:
-            self.stdout.write(
-                f"Konto recenzenta (kierownik tego lokalu): {review_phone()}, kod {settings.REVIEW_LOGIN_CODE}."
-            )

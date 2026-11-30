@@ -57,3 +57,47 @@ it('leaves a saved number alone when only the name changes', async () => {
   fireEvent.click(within(sheet).getByRole('button', { name: 'Zapisz dane' }))
   await waitFor(() => expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ first_name: 'Aleksandra', last_name: 'Nowak' }))
 })
+
+it('deletes the account after an owner picks who takes the company over', async () => {
+  const check = {
+    keeps_history: true,
+    handovers: [
+      { company_id: 'c1', company_name: 'Piekarnia Kłos', candidates: [{ user_id: 'u2', name: 'Ewa Zastępczyni' }] },
+    ],
+  }
+  const calls = mockApi((method, path) => {
+    if (path === '/api/me/account-deletion') return [200, check]
+    if (method === 'POST' && path === '/api/me/delete-account') return [204, null]
+    return [404, { detail: 'Nie ma.' }]
+  })
+  renderScreen(<MyDataButton me={me} />)
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Twoje dane' }))
+  const sheet = await screen.findByRole('dialog', { name: 'Twoje dane' })
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Usuń konto' }))
+  expect(await within(sheet).findByText('Usunąć konto na zawsze?')).toBeInTheDocument()
+  expect(within(sheet).getByText(/zostaną u kierownika jako „Osoba usunięta”/)).toBeInTheDocument()
+  const confirm = within(sheet).getByRole('button', { name: 'Usuń konto na zawsze' })
+  expect(confirm).toBeDisabled()
+
+  fireEvent.click(within(sheet).getByLabelText('Ewa Zastępczyni'))
+  fireEvent.click(confirm)
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ new_owners: [{ company_id: 'c1', user_id: 'u2' }] })
+})
+
+it('says why the only manager of a company cannot delete the account yet, and lets them change their mind', async () => {
+  const check = { keeps_history: false, handovers: [{ company_id: 'c1', company_name: 'Piekarnia Kłos', candidates: [] }] }
+  mockApi((_method, path) => (path === '/api/me/account-deletion' ? [200, check] : [404, { detail: 'Nie ma.' }]))
+  renderScreen(<MyDataButton me={me} />)
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Twoje dane' }))
+  const sheet = await screen.findByRole('dialog', { name: 'Twoje dane' })
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Usuń konto' }))
+  expect(await within(sheet).findByRole('alert')).toHaveTextContent('W firmie „Piekarnia Kłos” nie ma innego kierownika.')
+  expect(within(sheet).getByRole('button', { name: 'Usuń konto na zawsze' })).toBeDisabled()
+  expect(within(sheet).queryByText(/Osoba usunięta/)).not.toBeInTheDocument()
+
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Nie usuwaj' }))
+  expect(await within(sheet).findByLabelText('Numer konta do wypłaty')).toBeInTheDocument()
+})

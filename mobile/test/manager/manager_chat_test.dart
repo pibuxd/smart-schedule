@@ -1,0 +1,414 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:grafikomat/features/requests/chat_parts.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../helpers.dart';
+import 'manager_helpers.dart';
+
+// The website's `Assistant.test.tsx` and `AssistantDrawer.test.tsx`, case by case. The app sends no files (the
+// website does), so the file cases are not here.
+
+final now = DateTime(2026, 11, 21, 12);
+
+String at(Duration from) => now.add(from).toIso8601String();
+
+Map<String, Object?> command([Map<String, Object?> over = const {}]) => {
+  'id': 'cmd1',
+  'text': 'Ania i Kasia nie razem',
+  'file_name': null,
+  'status': 'ready',
+  'reply': 'Proponuję osobne zmiany.',
+  'question': null,
+  'lines': ['Ania i Kasia: osobno, nie na tej samej zmianie.'],
+  'effects': [],
+  'notes': [],
+  'can_apply': true,
+  'informational': false,
+  'created_at': at(const Duration(minutes: -5)),
+  'expires_at': at(const Duration(days: 1)),
+  'rule_set_id': 'set1',
+  'period_label': 'Grudzień 2026',
+  'consumed_at': null,
+  'has_hours': false,
+  'hours_only': false,
+  'has_invites': false,
+  'outside_agreements': false,
+  'changes_agreements': true,
+  'arranges': false,
+  'run_id': null,
+  ...over,
+};
+
+Map<String, Object?> instructions({bool enabled = true, bool closed = false}) => {
+  'assistant_enabled': enabled,
+  'items': [],
+  'rule_set_id': 'set1',
+  'period_id': 'p1',
+  'period_label': 'Grudzień 2026',
+  'period_requested': true,
+  'consumed_at': null,
+  'closed': closed,
+  'rules': [],
+};
+
+/// The assistant of location l1 (and of [locations]), keeping what was sent and decided like the server.
+FakeServer chatApi({
+  List<Map<String, Object?>> history = const [],
+  List<Map<String, Object?>>? locations,
+  bool enabled = true,
+  bool closed = false,
+  bool readOnly = false,
+}) {
+  var rows = [...history];
+  final server = managerServer(readOnly: readOnly)
+    ..on('GET /api/manager/overview', (_) => Reply(200, overview(locations)));
+  for (final location in locations ?? [place('l1', 'Rynek')]) {
+    final id = location['id'];
+    server
+      ..on('GET /api/locations/$id/instructions', (_) => Reply(200, instructions(enabled: enabled, closed: closed)))
+      ..on('GET /api/locations/$id/assistant-commands', (_) => Reply(200, rows))
+      ..on('POST /api/locations/$id/assistant-commands', (sent) {
+        final row = command({
+          'id': 'cmd${rows.length + 1}',
+          'text': (sent.body! as Map)['text'],
+          'created_at': at(Duration.zero),
+        });
+        rows = [...rows, row];
+        return Reply(201, row);
+      });
+  }
+  for (final decision in ['apply', 'dismiss']) {
+    for (final row in [
+      ...history,
+      for (var i = 1; i < 4; i++) command({'id': 'cmd$i'}),
+    ]) {
+      server.byDefault('POST /api/assistant-commands/${row['id']}/$decision', (_) {
+        rows = [
+          for (final old in rows)
+            old['id'] == row['id']
+                ? {...old, 'status': decision == 'apply' ? 'applied' : 'dismissed', 'can_apply': false}
+                : old,
+        ];
+        return Reply(200, rows.firstWhere((old) => old['id'] == row['id']));
+      });
+    }
+  }
+  return server;
+}
+
+Future<void> openChat(WidgetTester tester, FakeServer server, {FakePhone? phone}) async {
+  await startManager(tester, server, now: now, phone: phone);
+  await tapOn(tester, find.text('Asystent'));
+}
+
+Finder get field => find.widgetWithText(TextField, 'Twoja wiadomość');
+
+String fieldText(WidgetTester tester) => tester.widget<TextField>(field).controller!.text;
+
+Iterable<Sent> posts(FakeServer server) =>
+    server.requests.where((r) => r.method == 'POST' && !r.path.startsWith('/api/me/'));
+
+ButtonStyleButton buttonWith(WidgetTester tester, String text) => tester.widget<ButtonStyleButton>(
+  find.ancestor(of: find.text(text), matching: find.bySubtype<ButtonStyleButton>()).first,
+);
+
+void main() {
+  group('Assistant chat', () {
+    testWidgets('keeps the message and the proposal after approving, and approves only on the button', (tester) async {
+      final server = chatApi();
+      await openChat(tester, server);
+      await tester.enterText(field, 'Ania i Kasia nie razem');
+      await tapOn(tester, find.text('Wyślij'));
+      expect(server.sent('POST /api/locations/l1/assistant-commands').single.body, {'text': 'Ania i Kasia nie razem'});
+      expect(find.text('Ania i Kasia: osobno, nie na tej samej zmianie.'), findsOneWidget);
+      expect(server.sent('POST /api/assistant-commands/cmd1/apply'), isEmpty);
+      expect(fieldText(tester), isEmpty);
+
+      await tapOn(tester, find.text('Zatwierdź zmiany'));
+      expect(server.sent('POST /api/assistant-commands/cmd1/apply'), hasLength(1));
+      expect(find.textContaining('Zapisane w ustaleniach'), findsOneWidget);
+      expect(find.text('Ania i Kasia nie razem'), findsOneWidget);
+      expect(find.text('Ania i Kasia: osobno, nie na tej samej zmianie.'), findsOneWidget);
+      expect(find.text('Zatwierdź zmiany'), findsNothing);
+    });
+
+    testWidgets('loads earlier answers and keeps the conversation after reopening', (tester) async {
+      final server = chatApi(
+        history: [
+          command({
+            'can_apply': false,
+            'informational': true,
+            'lines': [],
+            'reply': 'Odpoczynek między zmianami określa minimalną przerwę.',
+          }),
+        ],
+      );
+      await openChat(tester, server);
+      expect(find.text('Odpoczynek między zmianami określa minimalną przerwę.'), findsOneWidget);
+      await tester.enterText(field, 'A Kasia?');
+      await tapOn(tester, find.text('Wyślij'));
+      expect(find.text('A Kasia?'), findsOneWidget);
+
+      await tester.tap(find.byType(BackButton));
+      await settle(tester);
+      await tapOn(tester, find.text('Asystent'));
+      expect(find.text('A Kasia?'), findsOneWidget);
+      expect(find.text('Odpoczynek między zmianami określa minimalną przerwę.'), findsOneWidget);
+    });
+
+    testWidgets('puts a starter in the field without sending it', (tester) async {
+      final server = chatApi();
+      await openChat(tester, server);
+      expect(find.text('W czym mogę pomóc?'), findsOneWidget);
+      await tapOn(tester, find.text('Ustal odpoczynek'));
+      expect(fieldText(tester), 'Ustaw co najmniej 11 godzin odpoczynku między zmianami.');
+      expect(posts(server), isEmpty);
+    });
+
+    testWidgets('keeps the message after a failed send', (tester) async {
+      final server = chatApi()..on('POST /api/locations/l1/assistant-commands', (_) => const Reply(500, {}));
+      await openChat(tester, server);
+      await tester.enterText(field, 'Moja ważna wiadomość');
+      await tapOn(tester, find.text('Wyślij'));
+      expect(find.textContaining('Tekst pozostał w polu wiadomości'), findsOneWidget);
+      expect(fieldText(tester), 'Moja ważna wiadomość');
+    });
+
+    testWidgets('keeps the message of each location apart while the app is open', (tester) async {
+      final server = chatApi(locations: [place('l1', 'Rynek'), place('l2', 'Dworzec')]);
+      await openChat(tester, server);
+      await tapOn(tester, find.text('Rynek'));
+      await tester.enterText(field, 'O Rynku');
+      await tapOn(tester, find.text('Zmień lokal'));
+      await tapOn(tester, find.text('Dworzec'));
+      expect(fieldText(tester), isEmpty);
+      await tapOn(tester, find.text('Zmień lokal'));
+      await tapOn(tester, find.text('Rynek'));
+      expect(fieldText(tester), 'O Rynku');
+    });
+
+    testWidgets('keeps informational replies without approval buttons', (tester) async {
+      await openChat(
+        tester,
+        chatApi(
+          history: [
+            command({
+              'reply': 'Odpoczynek między zmianami określa minimalną przerwę.',
+              'lines': [],
+              'can_apply': false,
+            }),
+          ],
+        ),
+      );
+      expect(find.text('Odpoczynek między zmianami określa minimalną przerwę.'), findsOneWidget);
+      expect(find.text('Zatwierdź zmiany'), findsNothing);
+      expect(find.text('Odrzuć'), findsNothing);
+    });
+
+    testWidgets('keeps rejected plans in the conversation', (tester) async {
+      final server = chatApi(history: [command()]);
+      await openChat(tester, server);
+      await tapOn(tester, find.text('Odrzuć'));
+      expect(server.sent('POST /api/assistant-commands/cmd1/dismiss'), hasLength(1));
+      expect(find.textContaining('Propozycja odrzucona'), findsOneWidget);
+      expect(find.text('Ania i Kasia: osobno, nie na tej samej zmianie.'), findsOneWidget);
+    });
+
+    testWidgets('lets nothing be sent or approved once the period is closed', (tester) async {
+      final server = chatApi(history: [command()], closed: true);
+      await openChat(tester, server);
+      expect(buttonWith(tester, 'Zatwierdź zmiany').onPressed, isNull);
+      expect(buttonWith(tester, 'Odrzuć').onPressed, isNull);
+      expect(tester.widget<TextField>(field).enabled, isFalse);
+      expect(find.textContaining('wykorzystano w opublikowanym grafiku'), findsOneWidget);
+      expect(posts(server), isEmpty);
+    });
+
+    testWidgets('keeps the conversation readable when the assistant is off', (tester) async {
+      await openChat(tester, chatApi(history: [command()], enabled: false));
+      expect(find.textContaining('Asystent jest wyłączony'), findsOneWidget);
+      expect(tester.widget<TextField>(field).enabled, isFalse);
+      expect(find.text('Ania i Kasia nie razem'), findsOneWidget);
+    });
+
+    testWidgets('says it is thinking while a fresh message waits for an answer', (tester) async {
+      await openChat(
+        tester,
+        chatApi(
+          history: [
+            command({'status': 'queued', 'created_at': at(const Duration(seconds: -10))}),
+          ],
+        ),
+      );
+      expect(find.descendant(of: find.byType(ChatTyping), matching: find.text('Myślę…')), findsOneWidget);
+      // Nothing is sent while the answer is coming.
+      await tester.enterText(field, 'Jeszcze jedno');
+      await settle(tester);
+      expect(buttonWith(tester, 'Wyślij').onPressed, isNull);
+    });
+
+    testWidgets('offers to ask for a late answer again without sending the message again', (tester) async {
+      final server = chatApi(
+        history: [
+          command({'status': 'queued', 'created_at': at(const Duration(seconds: -100))}),
+        ],
+      );
+      await openChat(tester, server);
+      final asked = server.sent('GET /api/locations/l1/assistant-commands').length;
+      await tapOn(tester, find.text('Sprawdź odpowiedź'));
+      expect(posts(server), isEmpty);
+      expect(server.sent('GET /api/locations/l1/assistant-commands').length, greaterThan(asked));
+    });
+
+    testWidgets('lets an expired proposal be written again without sending it', (tester) async {
+      final server = chatApi(
+        history: [
+          command({'expires_at': at(const Duration(seconds: -1)), 'can_apply': false}),
+        ],
+      );
+      await openChat(tester, server);
+      expect(find.text('Wygasła'), findsOneWidget);
+      await tapOn(tester, find.text('Przygotuj ponownie'));
+      expect(fieldText(tester), 'Ania i Kasia nie razem');
+      expect(find.text('Zatwierdź zmiany'), findsNothing);
+      expect(posts(server), isEmpty);
+    });
+
+    testWidgets('marks only the last ten messages of the period as remembered', (tester) async {
+      await openChat(
+        tester,
+        chatApi(
+          history: [
+            command({'id': 'other', 'rule_set_id': 'older-set', 'created_at': at(const Duration(days: -12))}),
+            // Older than a day: still remembered when among the last ten.
+            for (var i = 0; i < 11; i++)
+              command({'id': 'recent-$i', 'created_at': at(Duration(days: i - 11)), 'reply': null, 'lines': []}),
+          ],
+        ),
+      );
+      // The list starts at the newest message; the oldest are above it.
+      await tester.dragUntilVisible(
+        find.text('Starsze wiadomości. Asystent ich nie pamięta.'),
+        find.byType(ListView),
+        const Offset(0, 300),
+      );
+      await settle(tester);
+      expect(find.text('Starsze wiadomości. Asystent ich nie pamięta.'), findsOneWidget);
+      // The period is said once, above the first message, not above every one.
+      expect(find.text('Grudzień 2026', skipOffstage: false), findsOneWidget);
+    });
+
+    testWidgets('names a proposal of a published period without approving it', (tester) async {
+      await openChat(
+        tester,
+        chatApi(
+          history: [
+            command({'consumed_at': at(const Duration(hours: -1)), 'can_apply': false}),
+          ],
+        ),
+      );
+      expect(find.text('Okres zamknięty'), findsOneWidget);
+      expect(find.text('Zatwierdź zmiany'), findsNothing);
+    });
+
+    testWidgets('keeps a plan of hours open after publishing and says where the hours are', (tester) async {
+      final server = chatApi(
+        history: [
+          command({
+            'text': 'Ewa wyszła dziś o 12',
+            'lines': ['Zmienię godziny: Ewa Nowak, sob. 21.11, 06:00–12:00 zamiast 06:00–14:00 (krócej o 2 h).'],
+            'consumed_at': at(const Duration(hours: -1)),
+            'has_hours': true,
+            'hours_only': true,
+            'outside_agreements': true,
+            'changes_agreements': false,
+          }),
+        ],
+      );
+      await openChat(tester, server);
+      expect(find.text('Do zatwierdzenia'), findsOneWidget);
+      expect(find.text('Okres zamknięty'), findsNothing);
+      await tapOn(tester, find.text('Zatwierdź zmiany'));
+      expect(find.text('Zapisane. Godziny liczą się od razu, zobaczysz je w „Godzinach”.'), findsOneWidget);
+      expect(server.sent('POST /api/assistant-commands/cmd1/apply'), hasLength(1));
+    });
+
+    testWidgets('follows the arranging an approved plan started and opens the draft on the website', (tester) async {
+      var status = 'running';
+      final phone = FakePhone();
+      final plan = command({
+        'text': 'Ten grafik mi nie pasuje, ułóż inny',
+        'lines': ['Po zatwierdzeniu ułożę nowy grafik na okres 01.12–31.12.2026, wyraźnie inny niż obecny.'],
+        'changes_agreements': false,
+        'arranges': true,
+      });
+      final server = chatApi(history: [plan])
+        ..on(
+          'POST /api/assistant-commands/cmd1/apply',
+          (_) => Reply(200, {...plan, 'status': 'applied', 'can_apply': false, 'run_id': 'r1'}),
+        )
+        ..on('GET /api/generation-runs/r1', (_) {
+          final run = {
+            'id': 'r1',
+            'status': status,
+            'different': true,
+            'solver_status': '',
+            'period_ids': ['p1'],
+            'created_at': at(Duration.zero),
+            'started_at': null,
+            'finished_at': null,
+            'time_ms': null,
+            'error': '',
+            'versions': [],
+          };
+          status = 'succeeded';
+          return Reply(200, run);
+        });
+      await openChat(tester, server, phone: phone);
+      await tapOn(tester, find.text('Zatwierdź zmiany'));
+      expect(find.text('Układam grafik…'), findsOneWidget);
+      expect(find.textContaining('Zapisane'), findsNothing);
+      await tester.pump(const Duration(seconds: 2));
+      await settle(tester);
+      expect(find.text('Grafik ułożony.'), findsOneWidget);
+      await tapOn(tester, find.text('Zobacz szkic na stronie'));
+      expect(phone.calls, contains('openWebsite https://grafikomat.test/kierownik/lokal/l1/grafik'));
+    });
+  });
+
+  group('Assistant tab', () {
+    testWidgets('opens the chat of the only location at once', (tester) async {
+      final server = chatApi();
+      await openChat(tester, server);
+      expect(field, findsOneWidget);
+      expect(server.sent('GET /api/locations/l1/assistant-commands'), isNotEmpty);
+      expect(find.textContaining('Lokal:', findRichText: true), findsNothing);
+    });
+
+    testWidgets('asks which location first when there are several, and lets the manager switch', (tester) async {
+      final server = chatApi(locations: [place('l1', 'Rynek'), place('l2', 'Dworzec')]);
+      await openChat(tester, server);
+      expect(find.text('O którym lokalu rozmawiamy?'), findsOneWidget);
+      expect(server.requests.where((r) => r.path.endsWith('/assistant-commands')), isEmpty);
+
+      await tapOn(tester, find.text('Dworzec'));
+      expect(find.text('Lokal: Dworzec', findRichText: true), findsOneWidget);
+      expect(server.sent('GET /api/locations/l2/assistant-commands'), isNotEmpty);
+      await tapOn(tester, find.text('Zmień lokal'));
+      expect(find.text('Rynek'), findsOneWidget);
+
+      // The chat remembers the last location while the app is open.
+      await tapOn(tester, find.text('Dworzec'));
+      await tester.tap(find.byType(BackButton));
+      await settle(tester);
+      await tapOn(tester, find.text('Asystent'));
+      expect(find.text('Lokal: Dworzec', findRichText: true), findsOneWidget);
+    });
+
+    testWidgets('is not there while the company has no access', (tester) async {
+      await startManager(tester, chatApi(readOnly: true), now: now);
+      expect(find.text('Oddane zmiany'), findsWidgets);
+      expect(find.text('Asystent'), findsNothing);
+    });
+  });
+}

@@ -82,6 +82,7 @@ function api({
   rows = [row()],
   pay = null as number | null,
   month = '2026-11',
+  shifts = [handoverShift()],
 } = {}) {
   return mockApi((method, path) => {
     if (path === '/api/manager/hours-changes') return [200, { pending, recent, waiting: pending.length }]
@@ -91,7 +92,7 @@ function api({
       return [200, { assignment_id: 'as1', planned_start_time: '06:00', planned_end_time: '14:00', worked: null }]
     if (path === '/api/reports/hours') return [200, report(rows, pay, month)]
     if (path === '/api/manager/overview') return [200, { locations: [{ id: 'l1', name: 'Rynek' }] }]
-    if (path === '/api/locations/l1/handover-shifts') return [200, [handoverShift()]]
+    if (path === '/api/locations/l1/handover-shifts') return [200, shifts]
     return [404, { detail: 'Nie ma.' }]
   })
 }
@@ -202,6 +203,29 @@ describe('HoursScreen: other hours', () => {
     )
   })
 
+  it("says the person's report in the sheet with one full stop after their reason", async () => {
+    api({
+      pending: [],
+      shifts: [
+        handoverShift({
+          hours_report: {
+            id: 'h1',
+            start_time: '06:00',
+            end_time: '15:30',
+            hours: 9.5,
+            difference_minutes: 90,
+            reason: 'Inwentaryzacja.',
+          },
+        }),
+      ],
+    })
+    show()
+    fireEvent.click(await screen.findByText('Zmień godziny sam'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Zmień godziny: Anna Wróbel' }))
+    const sheet = await screen.findByRole('dialog')
+    expect(sheet).toHaveTextContent('Powód: Inwentaryzacja. Twoje godziny zastąpią to zgłoszenie')
+  })
+
   it('reaches older shifts month by month', async () => {
     const calls = api({ pending: [] })
     show()
@@ -214,6 +238,18 @@ describe('HoursScreen: other hours', () => {
     await waitFor(() =>
       expect(calls.some((c) => c.url === `/api/locations/l1/handover-shifts?month=${month}`)).toBe(true),
     )
+  })
+
+  it('offers the month with hours in plain words, also a month ahead', async () => {
+    mockApi((_method, path) => {
+      if (path === '/api/manager/hours-changes') return [200, { pending: [], recent: [], waiting: 0 }]
+      if (path === '/api/reports/hours') return [200, { ...report([]), latest_month: '2026-12' }]
+      if (path === '/api/manager/overview') return [200, { locations: [{ id: 'l1', name: 'Rynek' }] }]
+      if (path === '/api/locations/l1/handover-shifts') return [200, []]
+      return [404, { detail: 'Nie ma.' }]
+    })
+    show()
+    expect(await screen.findByRole('button', { name: 'Pokaż godziny za grudzień 2026' })).toBeInTheDocument()
   })
 
   it('cannot decide in read-only mode', async () => {

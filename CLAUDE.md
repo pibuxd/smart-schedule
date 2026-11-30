@@ -28,6 +28,8 @@ Scope and requirements: `docs/spec.md`. Technical plan, data model, endpoints, s
   `swagger_parser`, `flutter_secure_storage`. Material comes from the `material_ui` package
   (`package:material_ui/material_ui.dart`), not `package:flutter/material.dart`. Server address from
   `--dart-define-from-file=config/local.json` (`API_ORIGIN`). It replaces the Capacitor apps once store-ready.
+  Typeface: the website's Atkinson Hyperlegible Next, bundled as static weights in `mobile/assets/fonts` (OFL);
+  every `TextStyle` the theme sets names `appFont` (`lib/ui/theme.dart`), or it falls back to the phone's font.
 - Old iOS and Android apps (`docs/mobile.md`): Capacitor 8 in `frontend/ios` and `frontend/android` carries the same SPA
   (built with `--mode native`, API at `VITE_API_ORIGIN` over HTTPS); they stay until the Flutter app ships.
   Push: APNs over HTTP/2 (`httpx2`, token signed with `pyjwt`) and FCM HTTP v1, sent only by the worker; key files only
@@ -62,6 +64,7 @@ uv run python manage.py assistant_misses --days 30 > misses.csv   # what the ass
 uv run python manage.py assistant_costs --month 2026-11 --by person > costs.csv   # what the assistant cost (also --by location|company)
 uv run python manage.py generate_schedule --company 6a1e0000-0000-4000-8000-000000000001  # try the generator now
 uv run python manage.py tester_location [--name "…"] [--days 90]   # the store testers' location: create it or see places
+uv run python manage.py review_account [--reset|--delete]  # the store reviewers' demo company (REVIEW_LOGIN_* set)
 uv run pytest                                             # tests (need Postgres)
 DJANGO_DEBUG=1 uv run pytest tests/engine                 # engine tests only, no database needed
 uv run ruff check . && uv run ruff format --check .       # lint
@@ -84,6 +87,12 @@ cd mobile
 flutter pub get
 flutter run --dart-define-from-file=config/local.json     # phone or simulator
 dart format --set-exit-if-changed lib test && flutter analyze && flutter test
+flutter build apk --debug --dart-define-from-file=config/example.json   # compiles the Kotlin side (needs Android SDK)
+flutter build appbundle --release --dart-define-from-file=config/local.json  # Google Play (key.properties + google-services.json)
+flutter build ipa --release --dart-define-from-file=config/local.json        # App Store, macOS only
+node tool/app_icons.mjs                                   # icons and launch screens from the Wordmark mark
+python3 tool/tour.py --device <simulator UDID|emulator-5554> [--manager] [--rotate]  # screenshots of the main screens (server with seed_demo on :8080)
+# version: `version:` in pubspec.yaml (x.y.z+build; the build number grows with every store upload)
 ```
 
 Capacitor apps (`docs/mobile.md`; needs `frontend/.env.native.local` with `VITE_API_ORIGIN=https://…`):
@@ -93,7 +102,7 @@ cd frontend
 npm run build:native                                      # vite build --mode native + cap sync
 cd android && ANDROID_HOME=… ./gradlew assembleDebug      # or bundleRelease (signing from keystore.properties)
 npx cap open ios                                          # Xcode, macOS only
-npm run app:version -- 1.0.1 2                            # store version + build number for both apps
+npm run app:version -- 1.0.1 2                            # store version + build number of the Capacitor apps
 npm run app:icons                                         # icons and launch screens from the Wordmark mark
 ```
 
@@ -130,7 +139,7 @@ so everything merged to `main` goes live by itself). The server uses `.env` made
   `NATIVE_APP_ORIGINS`, and a day of use moves the session's end. `src/api/http.ts` (`send`) is the only place that
   knows; the web keeps cookies + CSRF. Push: `services.notify` queues `notifications.send_push` (`push.queue`) when a
   recipient has a `PushDevice`; phones register after login (`POST /me/push-devices`, tied to the session) and
-  logout unpins them (`push.forget_session`); the "Na tym telefonie" switch on "Powiadomienia" unpins one phone
+  logout unpins them (`push.forget_session`); the "Na tym telefonie" switch ("Na tym urządzeniu" on a tablet; on only with the system's consent) on "Powiadomienia" unpins one phone
   (`DELETE /me/push-devices`) and the app keeps that choice per person (`push.ts` `setPush`). Write notifications
   only through `notify`, give each kind a route in `services.push_path` (what a tap opens: `?dzien=`, `?oferta=`,
   `?okres=`, read by the route files) and put the ids it needs in the payload. Native code: `GrafikomatPlugin.java`
@@ -138,9 +147,11 @@ so everything merged to `main` goes live by itself). The server uses `.env` made
 - Login codes: `apps/accounts/login.py`; SMS goes through `settings.SMS_BACKEND` (console by default, on the server
   the szybkisms.pl gateway `sms.SzybkiSmsSender` with `SZYBKISMS_TOKEN`; tests use the `sms_outbox` fixture). Rate
   limits need the client IP: `apps.core.http.client_ip` + `DJANGO_NUM_PROXIES`. Store test (Piotr, 28.11.2026,
-  plan.md 51): while `TESTERS_LOCATION_ID` is set, a new +48 number on the plain login screen gets a code
+  plan.md 53): while `TESTERS_LOCATION_ID` is set, a new +48 number on the plain login screen gets a code
   (`LoginCode.for_testers`) and its first login joins that location as a manager or an employee drawn from the free
-  places (`apps/tenancy/testers.py`, 3 + 15); `REVIEW_LOGIN_PHONE` logs in with the fixed `REVIEW_LOGIN_CODE`, no SMS.
+  places (`apps/tenancy/testers.py`, 3 + 15); `REVIEW_LOGIN_PHONE` logs in with the fixed `REVIEW_LOGIN_CODE`, no SMS,
+  and sees only its demo company (`apps/core/review_data.py`, `review_account --reset` before every store submission).
+  Texts through the gateway lose their Polish marks (`sms.plain`).
 - Inviting many people (`apps/tenancy/people_list.py` reads a pasted list or a CSV/XLSX/PDF file without a model;
   `invitations.check_people` / `invite_people` decide; `Invitation.positions` are given on acceptance). The manager's
   assistant reads a file too (`assistant-commands/file`, `AssistantCommand.attachment`, text dropped once read) and
@@ -215,6 +226,10 @@ so everything merged to `main` goes live by itself). The server uses `.env` made
   (always with `is_active=False`; set by `apps/staffing/removal.py`, a removed plain employee gets 404 from `tenant_context`;
   a person with several locations only leaves the one they are removed from, `removal.leave_location`)
   and `Position.removed_at` (read live positions with `removed_at__isnull=True`). Locations with history are archived.
+- Deleting one's own account ("Twoje dane" → "Usuń konto"): only `apps/accounts/deletion.py`. A person with shifts in
+  saved schedules stays as "Osoba usunięta" (`User.deleted_at`, phone `~<id>` so the number is free, no name or bank
+  account, hidden profiles); anyone else is deleted. A sole owner of a company with other people hands it to a manager
+  first. Admin accounts are deleted only in the admin.
 - Schedules are arranged only when the manager asks (after the availability deadline or once everyone has answered);
   never add jobs that generate schedules on a timer or by themselves.
 - To see "Mój grafik" on demo data: publish from "Grafik" in the manager panel, or `generate_schedule --period <id> --publish`.
@@ -259,8 +274,12 @@ so everything merged to `main` goes live by itself). The server uses `.env` made
   against the location's data and builds action descriptions itself), an employee's message becomes preferences. Beyond
   that it answers anything about Grafikomat and the location, reading data only through `apps/assistant/tools.py`:
   existing `GET /api/...` endpoints run as the person who wrote (same permissions as the app, phones stripped). Never
-  give it write tools; it says where in the app to do things. Off-topic messages get application-owned copy; mixed
-  messages are answered and their preferences saved. When unsure (day, person, shift, how much) the employee's
+  give it write tools; it says where in the app to do things. Results are compact (`tools.clean` drops `false` fields
+  and `<x>_id` next to `<x>_name`), narrow by date, person, position and shift (`Narrow`; side lists `Follow` the
+  shifts; holes are `unstaffed` and listed whole in `unstaffed_shifts`) and are cut only past `MAX_RESULT_CHARS` with a
+  "pokazano N z M" note (docs/plan.md 51). People reach the
+  model by full name (`readings.labels`, Piotr 28.11.2026); `readings.find_person` takes any name that fits one person.
+  Off-topic messages get application-owned copy; mixed messages are answered and their preferences saved. When unsure (day, person, shift, how much) the employee's
   assistant asks one question (`EmployeeReply.question`, or the app's own about a namesake, an unknown person or
   shift, or a reading below `ASSISTANT_MIN_CONFIDENCE`; saved as `TextRequest.question` on an `answered` row, nothing
   saved); it waits while it is among the last `MAX_CONVERSATION` messages, a later message names it by number
@@ -298,11 +317,27 @@ so everything merged to `main` goes live by itself). The server uses `.env` made
   Schedule arranging calls no API: the summary counts it as runs and solver minutes from `GenerationRun`.
 - Tests: `backend/tests/` (pytest + pytest-django, real Postgres), frontend tests next to components (`*.test.tsx`, Vitest),
   app tests in `mobile/test/` (`flutter test`; `FakeServer` and `pumpApp` from `test/helpers.dart` answer the app's requests;
-  screens read the time from `clockProvider`, set with `pumpApp(clock:)`).
+  screens read the time from `clockProvider`, set with `pumpApp(clock:)`; the phone's native side is `FakePhone`,
+  `pumpApp(phone:, platform:)`).
 - Native app layout (`mobile/lib`): `api/` (client, session header interceptor, errors; `client.dart` is the only place
   that knows the session header), `session/` (who is logged in, chosen company), `router.dart` (`sessionRedirect`),
-  `ui/` (theme with the web's tokens, status views, `Fold` = `<Section collapsible>`, `showAppSheet`), `shared/`
+  `ui/` (theme with the web's tokens, status views, `Fold` = `<Section collapsible>`, `showAppSheet`; a screen's
+  content pads with `columnPadding(context, …)` so it stays within the web's 560 px column on an iPad; shells put
+  their tabs in `ui/app_tabs.dart` `AppTabs`, a bar at the bottom below 600 px width, a rail at the left edge
+  from there; AppBars align the title with the column through `columnTitleSpacing`), `shared/`
   (logic ported from the web with the same test cases), `features/<area>/` screens. Same Polish copy and plain-language rules as the web; every screen has empty, loading
-  and error states. Manager screens beyond the quick tasks send the person to the website. The employee's chat is a
+  and error states. Managers get their own tabs under `/kierownik` (`features/manager/`: `ManagerShell` with "Oddane
+  zmiany", "Godziny", "Powiadomienia" and the assistant's page `manager_chat.dart`; data in `manager_data.dart`,
+  `refreshManager` after a decision; `TabScreen(manager: true)`). Any other `/kierownik/...` route (a push about
+  "Grafik", "Dyspozycje") goes to "Na stronie" (`website_screen.dart`, `websiteRoute`/`websitePath` in `router.dart`),
+  whose `WebsiteButton` opens the same website path in the phone's browser through `PhoneBridge.openWebsite`; never
+  "Dostęp" (Apple 3.1.1). Tests: `test/manager/manager_helpers.dart` (`managerServer`, `startManager`). The employee's chat is a
   page of its own over the tabs (`features/requests/employee_chat.dart`, `openEmployeeChat`), opened by the last tab
   and by "Twoje prośby"; it follows the month of "Kiedy mogę" while that tab is open (`EmployeeChatMemory.screen`).
+  Push and the Android SMS code (`lib/native/`): `phone.dart` (`PhoneBridge`) is the only Dart side of the channel
+  `pl.grafikomat.app/phone` to `android/.../MainActivity.kt` + `PushMessagingService.kt` and
+  `ios/Runner/AppDelegate.swift` (`PhoneChannel`) + `SceneDelegate.swift`; no Flutter push plugins, no Firebase on
+  iOS. `push.dart` (`PushService`) ports `src/native/push.ts` (register per session + token, retry, "Na tym
+  telefonie" per person), `sms_code.dart` ports `sms-code.ts`. `features/notifications/push_events.dart` wraps the
+  app: registers after login, a tap opens its `push_path` route in its company (unknown routes open
+  "Powiadomienia"), a push while open re-reads the screens. CI job `mobile-android` builds the APK.

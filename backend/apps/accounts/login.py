@@ -6,7 +6,7 @@ Rules (docs/spec.md, "Logowanie i zaproszenia"):
 - the code lives 5 minutes and allows 5 wrong tries; only its hash is stored;
 - a few codes per phone number per hour and a limit per IP address.
 
-Two switches for the store test (Piotr, 28.11.2026; docs/plan.md section 51): while the closed test is on
+Two switches for the store test (Piotr, 28.11.2026; docs/plan.md section 53): while the closed test is on
 (`apps/tenancy/testers.py`) a new Polish number may log in and joins the test location, and the store reviewers' number
 (`REVIEW_LOGIN_PHONE`) logs in with a fixed code (`REVIEW_LOGIN_CODE`) that is never sent.
 """

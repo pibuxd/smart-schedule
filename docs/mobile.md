@@ -29,12 +29,104 @@ dart run swagger_parser                         # po zmianie API: klient z ../fr
 - Podgląd ekranów bez telefonu (np. zrzuty w chmurze): `flutter build web --profile
   --dart-define=API_ORIGIN=http://localhost:8000`, katalog `build/web` serwowany lokalnie, a serwer Django
   z `NATIVE_APP_ORIGINS=http://localhost:<port>`. Ten podgląd nie jest publikowany.
-- Identyfikator `pl.grafikomat.app` jest już w projektach Xcode i Gradle; podpisywanie, ikony i numer wersji
-  dochodzą w etapie 7 (do tego czasu wersja `release` na Androidzie podpisuje się kluczem debug).
+- Przegląd ekranów na symulatorze iPhone'a/iPada albo emulatorze Androida (Mac z Xcode lub Android SDK; w chmurze
+  się nie da): serwer z danymi demo na `:8080` (`docker compose up -d`, potem `seed_demo --reset` i
+  `generate_schedule --company … --publish`), a w `mobile/` `python3 tool/tour.py --device <UDID albo
+  emulator-5554>` (`--manager` dla kierownika, `--rotate` także w poziomie). Skrypt uruchamia
+  `integration_test/tour_test.dart` w prawdziwej aplikacji: loguje się kodem z logu serwera, przechodzi po
+  zakładkach i robi zrzut całego ekranu na każdym kroku (`build/tour/`). Pytanie systemu o powiadomienia jest
+  pomijane, bo zasłoniłoby zrzuty (`--ask-push`, żeby je zobaczyć). Serwer bez Dockera (`runserver` na `:8000`):
+  `--server http://localhost:8000 --log-cmd "cat runserver.log"`.
+  - `--rotate`: aplikacja sama prosi system o obrót (najpierw pionowo, bo Pixel Tablet startuje w poziomie). Gdy
+    system nie pozwala, Android obraca `adb` (`user_rotation` liczone od naturalnej orientacji z `wm size`), a iOS
+    menu aplikacji Simulator (Xcode do 26, terminal potrzebuje dostępu w „Dostępności”). Xcode 27 nie ma już
+    aplikacji Simulator (jest DeviceHub), więc skrypt prosi o obrót ręczny (Cmd+strzałka) i czeka 30 s. iPad
+    nigdy nie obraca się sam (aplikacja działa na podzielonym ekranie, więc iPadOS pomija jej prośbę), więc przy
+    przeglądzie iPada w poziomie ktoś musi być przy symulatorze.
+  - Zimny emulator czasem zrywa połączenie, zanim przegląd ruszy („Service connection disposed”), a symulator
+    potrafi stanąć na ekranie startowym: bez pierwszego zrzutu po 10 min (`--start-timeout`, w sekundach) skrypt
+    przerywa `flutter test` i próbuje jeszcze raz, sam.
+- Mac, który tylko testuje (doświadczenia z 29.11.2026):
+  - Python serwera: `backend/.python-version` (3.13), bo `uv` wybrałby najnowszego Pythona, dla którego OR-Tools
+    nie ma jeszcze paczki.
+  - Android SDK z Homebrew: `avdmanager` nie widzi SDK. Pomaga
+    `export AVDMANAGER_OPTS="-Dcom.android.sdkmanager.toolsdir=$ANDROID_HOME/cmdline-tools/latest"` przed
+    `avdmanager create avd …`.
+  - Symulator iOS: najpierw `df -h ~` (runtime iOS to ok. 8 GB), potem Xcode → Settings → Components i tylko ta
+    jedna wersja iOS. `xcodebuild -downloadPlatform iOS` pobiera drugi, niepotrzebny runtime i może zapełnić dysk;
+    zbędny usuniesz przez `xcrun simctl runtime list` i `xcrun simctl runtime delete <id>`.
+  - Mało miejsca: jeden emulator naraz, a po testach usuń `mobile/build/app` i `mobile/build/ios`.
+- Identyfikator `pl.grafikomat.app` jest ten sam co w aplikacji z Capacitora, więc nowa aplikacja zajmuje w obu
+  sklepach jej miejsce (ta sama karta, te same instalacje, aktualizacja zamiast drugiej aplikacji).
+
+### Wersja do sklepów (Flutter)
+
+```bash
+cd mobile
+# Android: podpisany pakiet dla Google Play (potrzebuje google-services.json i klucza przesyłania, niżej)
+flutter build appbundle --release --dart-define-from-file=config/local.json
+#   → build/app/outputs/bundle/release/app-release.aab
+# iOS (Mac): archiwum do App Store Connect, albo Product → Archive w Xcode (open ios/Runner.xcworkspace)
+flutter build ipa --release --dart-define-from-file=config/local.json
+```
+
+- **Numer wersji**: `version:` w `mobile/pubspec.yaml`, np. `1.0.1+3` = wersja w sklepie 1.0.1, numer kompilacji 3
+  (Android `versionName`/`versionCode`, iOS `CFBundleShortVersionString`/`CFBundleVersion`). Numer kompilacji
+  musi rosnąć przy każdym wysłaniu do TestFlight albo Google Play; jednorazowo można go podać przy budowaniu
+  (`--build-name 1.0.1 --build-number 3`). Pierwsza wersja to `1.0.0+2`: 2, bo aplikacja z Capacitora miała
+  numer 1, a sklep nie przyjmie kompilacji o tym samym numerze.
+- **Ikony i ekrany startowe** powstają ze znaku z `Wordmark.tsx`: `node tool/app_icons.mjs` w `mobile/`
+  (potrzebuje globalnie zainstalowanego Playwrighta). Wynik jest w repozytorium: ikony Androida (zwykła, okrągła
+  i warstwa ikony adaptacyjnej na tle koloru papieru), znak na ekranie startowym (Android do 11 i iOS; Android 12+
+  pokazuje ikonę na kolorze papieru sam), ikona iOS 1024 px bez kanału alfa (Xcode robi z niej resztę rozmiarów)
+  i `mobile/store/google-play-icon-512.png` do karty w Google Play. Aplikacja ma tylko jasny wygląd, także ekran
+  startowy.
+- **Android, podpis**: klucz przesyłania jak niżej w „Podpisywanie” (jeśli aplikacja z Capacitora była już
+  wysłana do Google Play, ten sam klucz). Dane w `mobile/android/key.properties` (git-ignored; `storeFile` pełną
+  ścieżką, `storePassword`, `keyAlias`, `keyPassword`) albo w tych samych zmiennych `GRAFIKOMAT_KEYSTORE_FILE`,
+  `GRAFIKOMAT_KEYSTORE_PASSWORD`, `GRAFIKOMAT_KEY_ALIAS`, `GRAFIKOMAT_KEY_PASSWORD`. Bez nich wersja `release`
+  podpisuje się kluczem debug (wystarczy do `flutter run --release` na telefonie, Google Play jej nie przyjmie).
+- **Android, push**: wersja `release` przerywa budowanie, gdy brakuje `mobile/android/app/google-services.json`,
+  bo bez niego aplikacja w sklepie nigdy nie dostałaby powiadomienia. Wersję bez pushy (np. do sprawdzenia
+  ekranów) buduje się świadomie: `GRAFIKOMAT_WITHOUT_PUSH=1 flutter build apk --release …`.
+- **iOS, podpis**: Xcode → target Runner → Signing & Capabilities → Team = konto Apple Developer, „Automatically
+  manage signing”, i sprawdź **Push Notifications**. Xcode sam podpisuje archiwum do App Store wersją
+  produkcyjną APNs. Wysyłka (Distribute App → App Store Connect) to decyzja Piotra.
+- **iPhone i iPad** (Piotr, 29.11.2026): `TARGETED_DEVICE_FAMILY = "1,2"`, na iPadzie wszystkie orientacje i
+  podzielony ekran. Treść ekranów stoi w kolumnie 560 px na środku (`columnPadding` w `lib/ui/theme.dart`). App
+  Store wymaga wtedy zrzutów iPada 13" (2064×2752): zrób je w symulatorze „iPad Pro 13-inch” (Cmd+S) albo na iPadzie.
+- **Opis prywatności dla Apple**: `ios/Runner/PrivacyInfo.xcprivacy` (te same dane co w „Prywatność” niżej).
+  Flutter i `flutter_secure_storage` mają własne; kod aplikacji nie używa API, które wymagają podania powodu.
+
+### Push i kod z SMS-a we Flutterze
+
+Serwer wysyła push tak samo jak do aplikacji z Capacitora (te same klucze APNs i Firebase, opis niżej w
+„Powiadomienia push”). Po stronie aplikacji:
+
+- Android: `google-services.json` z tego samego projektu Firebase (aplikacja `pl.grafikomat.app`) kopiuje się do
+  `mobile/android/app/` (git-ignored, tylko na komputerze, który buduje). Bez niego aplikacja buduje się i działa,
+  ale nie prosi o zgodę na powiadomienia i nie rejestruje telefonu. Kanał powiadomień „Grafik i zmiany” (`grafik`)
+  tworzy aplikacja; serwer wysyła na niego (`ANDROID_CHANNEL`). Kod: `MainActivity.kt` (kanał
+  `pl.grafikomat.app/phone`, zgoda, token, dotknięcia, kod z SMS-a) i `PushMessagingService.kt`.
+- iOS: uprawnienie `aps-environment` jest w `ios/Runner/Runner.entitlements`; w Xcode target Runner → Signing &
+  Capabilities sprawdź, że jest **Push Notifications**. Bez Firebase: aplikacja wysyła serwerowi token APNs. Kod:
+  `AppDelegate.swift` (`PhoneChannel`) i `SceneDelegate.swift` (dotknięcie, które uruchomiło aplikację).
+- Na prawdziwych telefonach sprawdź to samo co w „Co sprawdzić na prawdziwych telefonach” niżej, a do tego
+  przełącznik „Na tym telefonie” (wyłączony: push nie przychodzi, także po ponownym zalogowaniu), zablokowane
+  powiadomienia w ustawieniach telefonu („Otwórz ustawienia telefonu”, po powrocie przełącznik działa) i push przy
+  otwartej aplikacji (pokazuje się, a dzwonek na zakładce rośnie). Kod Swift nie był jeszcze budowany (w chmurze
+  nie ma Xcode): pierwsza kompilacja na Macu może wymagać drobnych poprawek.
+- Kierownik (etap 6): dotknięty push o „Dyspozycjach” albo „Grafiku” otwiera „Na stronie”, a „Otwórz na stronie”
+  otwiera ten sam ekran w przeglądarce telefonu (`openWebsite` w `MainActivity.kt` i `AppDelegate.swift`, bez
+  wtyczki). Sprawdź na obu telefonach, że przeglądarka się otwiera, a po zalogowaniu tam numerem pokazuje właściwy
+  ekran.
 
 ## Aplikacja z Capacitora (`frontend/ios`, `frontend/android`)
 
-Wszystko poniżej dotyczy aplikacji z Capacitora, dopóki nowa jej nie zastąpi.
+Wszystko poniżej dotyczy aplikacji z Capacitora, dopóki nowa jej nie zastąpi (poza „Powiadomienia push”,
+„Podpisywanie”, „Testy przed sklepem”, „Prywatność” i „Publikacja”, które dotyczą obu). Aplikacja z Capacitora
+zostaje w repozytorium, dopóki aplikacja Flutter nie zostanie zbudowana na Macu i sprawdzona na prawdziwym iPhonie i
+Androidzie; potem usuwa ją osobny PR.
 
 **Wysłanie wersji do sklepów to decyzja Piotra.** Nic w repozytorium nie wysyła niczego do App Store Connect ani do
 Google Play.
@@ -57,7 +149,7 @@ Google Play.
 |---|---|
 | Klucz APNs `AuthKey_XXXX.p8` | serwer: `./secrets/` obok `docker-compose.yml` (git-ignored) i menedżer haseł |
 | Plik konta usługi Firebase (JSON) | serwer: `./secrets/` i menedżer haseł |
-| `google-services.json` (Firebase, Android) | `frontend/android/app/google-services.json` tylko na komputerze, który buduje (git-ignored) |
+| `google-services.json` (Firebase, Android) | `frontend/android/app/` i `mobile/android/app/` tylko na komputerze, który buduje (git-ignored) |
 | Klucz przesyłania Androida (`.jks`) i hasła | menedżer haseł + `frontend/android/keystore.properties` (git-ignored) albo zmienne środowiska |
 | Certyfikaty i profile Apple | pęk kluczy Maca (Xcode zarządza nimi sam) |
 | Adres serwera dla aplikacji | `frontend/.env.native.local` (git-ignored) |
@@ -69,7 +161,7 @@ zrób kopię w dwóch miejscach (Play App Signing pozwala go wymienić, ale tylk
 ## Budowanie
 
 Wymagania: Node 22 i `npm install` w `frontend`. Android: JDK 21 i Android SDK 36 (Android Studio albo
-`cmdline-tools`). iOS: Mac z Xcode 16 lub nowszym.
+`cmdline-tools`). iOS: Mac z Xcode 26 (od 28.04.2026 App Store przyjmuje tylko kompilacje z Xcode 26).
 
 ```bash
 cd frontend
@@ -196,19 +288,35 @@ i 15 pracowników (`apps/tenancy/testers.py`). Potem nowy numer słyszy, że mie
 1. Bramka SMS: w panelu szybkisms.pl włącz REST API i wygeneruj token. W `.env` serwera:
    `SMS_BACKEND=apps.accounts.sms.SzybkiSmsSender`, `SZYBKISMS_TOKEN=…`, opcjonalnie `SZYBKISMS_SENDER=…` (nazwa
    nadawcy zatwierdzona w panelu; puste = domyślna konta). `SZYBKISMS_SANDBOX=1` sprawdza połączenie bez wysyłania.
-2. Konto recenzenta (Google i Apple wymagają logowania bez kodu jednorazowego): w `.env` `REVIEW_LOGIN_PHONE` (numer,
-   który nie dostaje SMS-ów od Grafikomatu, najlepiej Twój zapasowy) i `REVIEW_LOGIN_CODE` (6 cyfr). Ten numer
-   loguje się zawsze tym kodem, bez SMS-a; reszta zasad (5 prób, ważność 5 minut, limity) bez zmian.
+2. Konto recenzenta: niżej, „Konto dla recenzentów”. Recenzent nie jest w lokalu testerów i ich nie widzi.
 3. `docker compose exec api python manage.py tester_location --name "Nazwa lokalu"` tworzy pustą firmę z lokalem
-   (dostęp na 90 dni, zasady dobrej praktyki, bez stanowisk, zmian i ludzi), dodaje konto recenzenta jako
-   kierownika i wypisuje linię `TESTERS_LOCATION_ID=…`. Dopisz ją do `.env` i uruchom `deploy/update.sh` (albo
-   `docker compose up -d`), żeby kontenery ją przeczytały.
+   (dostęp na 90 dni, zasady dobrej praktyki, bez stanowisk, zmian i ludzi) i wypisuje linię
+   `TESTERS_LOCATION_ID=…`. Dopisz ją do `.env` i uruchom `deploy/update.sh` (albo `docker compose up -d`), żeby
+   kontenery ją przeczytały.
 4. To samo polecenie bez `--name` pokazuje, ile miejsc zajęto; `--days 60` daje dostęp na 60 dni od dziś.
    Kierownika lub pracownika, który odpadł, usuwa się w aplikacji jak każdego (zwalnia miejsce).
-5. W Konsoli Play → Treść aplikacji → Dane logowania: numer i kod recenzenta po angielsku, np. „Phone: <numer>,
-   tap »Wyślij kod«, then enter <kod>. The account is a manager of the test location.”
+5. **Przed pierwszym testerem**: strona `/sms-logs` na serwerze wyłączona (pokazuje kody każdemu), a zgodnie z
+   [plan.md](plan.md) (sekcja 19, punkt 3) wdrażanie tylko na Twoje polecenie zamiast automatu z `main` i kopia bazy
+   poza serwerem. Popsute logowanie w środku testu przerywa 14 dni, których wymaga Google.
 6. **Przed publikacją dla wszystkich** usuń `TESTERS_LOCATION_ID` z `.env` (każde polecenie `manage.py` ostrzega
-   `accounts.W003`, dopóki jest ustawione). Konto recenzenta zostaje na kolejne przeglądy.
+   `accounts.W003`, dopóki jest ustawione). Testerzy zostają w swojej firmie testowej z tym, co w niej zrobili; kto
+   chce, usuwa konto w „Twoje dane” → „Usuń konto”, a firmę testerów usuniesz w panelu admina.
+
+#### Konto dla recenzentów
+
+Apple i Google sprawdzają aplikację na koncie, które podajesz w formularzu, i nie dostaną SMS-a. Dlatego jeden numer
+loguje się stałym kodem bez SMS-a i widzi tylko firmę przykładową „Piekarnia Przykładowa” (wymyśleni ludzie, grafik
+na ten miesiąc, dyspozycje na następny, oddana zmiana do decyzji; `apps/core/review_data.py`).
+
+1. W `.env` serwera `REVIEW_LOGIN_PHONE` (numer, który nie pracuje w żadnej firmie w Grafikomacie, np. Twój zapasowy;
+   SMS-ów i tak nie dostaje) i `REVIEW_LOGIN_CODE` (6 cyfr), potem `deploy/update.sh`.
+2. `docker compose exec api python manage.py review_account` tworzy firmę przykładową i konto (Alicja Nowicka,
+   kierowniczka, która też pracuje na zmianach) i wypisuje gotowy tekst do formularzy po angielsku.
+3. App Store Connect → aplikacja → App Review Information → Sign-in required: numer i kod (pole „User name” = numer,
+   „Password” = kod) i tekst z punktu 2 w „Notes”. Konsola Play → Treść aplikacji → Dostęp do aplikacji: to samo.
+4. **Przed każdym wysłaniem do sklepu** `review_account --reset`: buduje firmę od nowa z bieżącymi datami (grafik na
+   bieżący miesiąc). Także wtedy, gdy recenzent usunął konto (to częsty punkt przeglądu Apple): numer jest wtedy
+   wolny i bez `--reset` logowanie odpowie „Nie znamy tego numeru”. `--delete` usuwa firmę i konto.
 
 ### Co sprawdzić na prawdziwych telefonach
 
@@ -225,6 +333,12 @@ i 15 pracowników (`apps/tenancy/testers.py`). Potem nowy numer słyszy, że mie
   `SceneDelegate`), i tylko raz.
 - „Pobierz CSV” w „Godzinach” otwiera „Udostępnij”; plik otwarty w Excelu ma poprawne polskie litery.
 - Wycięcie ekranu (notch), pasek stanu i dolny pasek nawigacji nie zasłaniają przycisków.
+- iPad: obrót ekranu, podzielony ekran z inną aplikacją (Split View, Slide Over) i klawiatura zewnętrzna; treść w
+  kolumnie na środku, nic nie ucieka za krawędź.
+- Ikona na ekranie głównym (Android: w kilku kształtach launchera, także okrągła) i ekran startowy: kolor papieru
+  ze znakiem, bez białego ani czarnego błysku, także przy ciemnym motywie telefonu.
+- „Kiedy mogę” bez zasięgu: dzień zaznaczony w trybie samolotowym pokazuje „Nie zapisano”; po wyłączeniu trybu
+  samolotowego i powrocie do aplikacji zapisuje się sam.
 
 ## Prywatność
 
@@ -253,20 +367,22 @@ lokalizacji, aparatu. Dane aplikacji nie trafiają do kopii zapasowej Androida (
 
 ## Publikacja
 
-1. Karta sklepu: nazwa, krótki i pełny opis po polsku, zrzuty ekranu (iPhone 6,9" i 6,5", Android telefon), ikona
-   512 px dla Google Play (`frontend/store/google-play-icon-512.png`), kategoria Business / Biznes, kontakt.
-2. Adres polityki prywatności (oba sklepy) i, dla Google Play, adres strony z prośbą o usunięcie konta.
+1. Karta sklepu: nazwa, krótki i pełny opis po polsku, zrzuty ekranu (iPhone z Dynamic Island 1206×2622 albo
+   1179×2556, najlepiej też 1320×2868; iPad 13" 2064×2752; Android telefon), ikona 512 px dla Google Play
+   (`mobile/store/google-play-icon-512.png`), kategoria Business / Biznes, kontakt.
+2. Adres polityki prywatności (oba sklepy) i, dla Google Play, adres strony o usuwaniu konta. Konto usuwa się
+   w aplikacji i na stronie: „Twoje dane” → „Usuń konto” (docs/spec.md, „Usuwanie konta”). Na stronie podanej
+   Google Play wystarczy opis tych kroków i adres strony z logowaniem; najprościej jako część polityki prywatności.
 3. Dane logowania dla recenzentów (patrz niżej), kwestionariusz treści (IARC w Google Play), grupa docelowa 18+.
 4. iOS: App Store Connect → wybór kompilacji z TestFlight → Submit for Review. Android: z testów do Produkcji
    (najlepiej stopniowo, np. 20%).
 
 ## Zanim aplikacje trafią do sklepów (otwarte)
 
-- **Usuwanie konta w aplikacji.** Apple (wytyczna 5.1.1(v)) wymaga, by konto założone w aplikacji dało się w niej
-  usunąć; Google Play wymaga strony z prośbą o usunięcie. Grafikomat jeszcze tego nie ma. Trzeba zdecydować, co
-  zostaje w historii grafików po usunięciu osoby (dziś usunięcie z lokalu ukrywa osobę, a historia zostaje).
-- **Polityka prywatności** pod stałym adresem (oba sklepy jej wymagają).
-- **Konto dla recenzentów** i **bramka SMS** są od 28.11.2026 (`REVIEW_LOGIN_*`, `SzybkiSmsSender`, sekcja „Lokal
+- **Polityka prywatności** pod stałym adresem (oba sklepy jej wymagają), z linkiem także w aplikacji.
+- **Zgoda na asystenta.** Apple (wytyczna 5.1.2(i)) wymaga wyraźnej zgody w aplikacji, zanim dane osoby trafią do
+  zewnętrznego modelu AI (OpenRouter), i łatwego jej cofnięcia. Aplikacja Flutter jeszcze o nią nie pyta.
+- **Konto dla recenzentów** i **bramka SMS** są od 30.11.2026 (`REVIEW_LOGIN_*`, `SzybkiSmsSender`, sekcja „Lokal
   testerów”); trzeba je tylko ustawić w `.env` serwera. Dla podpowiedzi kodu na Androidzie SMS musi przyjść od
   nadawcy spoza kontaktów (tak działa każda bramka). Strona `/sms-logs` na serwerze (spoza repozytorium) pokazuje
   kody każdemu: wyłącz ją, zanim aplikację dostanie ktoś obcy.

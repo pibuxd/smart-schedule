@@ -31,11 +31,15 @@ class InvitationsScreen extends ConsumerWidget {
     final invitations = ref.watch(myInvitationsProvider);
     final phone = prettyPhone(me.phone);
     return Scaffold(
-      appBar: AppBar(title: const Text('Zaproszenia do pracy'), actions: const [SignOutButton()]),
+      appBar: AppBar(
+        titleSpacing: columnTitleSpacing(context, back: Navigator.canPop(context)),
+        title: const Text('Zaproszenia do pracy'),
+        actions: const [SignOutButton()],
+      ),
       body: RefreshIndicator.adaptive(
         onRefresh: () => ref.refresh(myInvitationsProvider.future),
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(gutter, 8, gutter, 32),
+          padding: columnPadding(context, top: 8, bottom: 32),
           children: [
             if (session.name.isEmpty && me.companies.isNotEmpty) ...[
               ProfileNameForm(me: me),

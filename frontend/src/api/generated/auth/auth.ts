@@ -24,6 +24,8 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AccountDeletionOut,
+  DeleteAccountIn,
   ErrorOut,
   MeIn,
   MeOut,
@@ -611,4 +613,242 @@ export const useUpdateMe = <TError = ErrorOut,
         TContext
       > => {
       return useMutation(getUpdateMeMutationOptions(options), queryClient);
+    }
+    export type accountDeletionResponse200 = {
+  data: AccountDeletionOut
+  status: 200
+}
+
+export type accountDeletionResponseSuccess = (accountDeletionResponse200) & {
+  headers: Headers;
+};
+;
+
+export type accountDeletionResponse = (accountDeletionResponseSuccess)
+
+export const getAccountDeletionUrl = () => {
+
+
+
+
+  return `/api/me/account-deletion`
+}
+
+/**
+ * What deleting my account needs and keeps (shown before "Usuń konto").
+ * @summary Account Deletion
+ */
+export const accountDeletion = async ( options?: Parameters<typeof apiFetch>[1]): Promise<accountDeletionResponse> => {
+
+  return apiFetch<accountDeletionResponse>(getAccountDeletionUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getAccountDeletionQueryKey = () => {
+    return [
+    `/api/me/account-deletion`
+    ] as const;
+    }
+
+
+export const getAccountDeletionQueryOptions = <TData = Awaited<ReturnType<typeof accountDeletion>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof accountDeletion>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAccountDeletionQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof accountDeletion>>> = ({ signal }) => accountDeletion({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof accountDeletion>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type AccountDeletionQueryResult = NonNullable<Awaited<ReturnType<typeof accountDeletion>>>
+export type AccountDeletionQueryError = unknown
+
+
+/**
+ * What deleting my account needs and keeps (shown before "Usuń konto").
+ * @summary Account Deletion
+ */
+export function useAccountDeletion<TData = Awaited<ReturnType<typeof accountDeletion>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof accountDeletion>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof accountDeletion>>,
+          TError,
+          Awaited<ReturnType<typeof accountDeletion>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What deleting my account needs and keeps (shown before "Usuń konto").
+ * @summary Account Deletion
+ */
+export function useAccountDeletion<TData = Awaited<ReturnType<typeof accountDeletion>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof accountDeletion>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof accountDeletion>>,
+          TError,
+          Awaited<ReturnType<typeof accountDeletion>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What deleting my account needs and keeps (shown before "Usuń konto").
+ * @summary Account Deletion
+ */
+export function useAccountDeletion<TData = Awaited<ReturnType<typeof accountDeletion>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof accountDeletion>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What deleting my account needs and keeps (shown before "Usuń konto").
+ * @summary Account Deletion
+ */
+export function useAccountDeletion<TData = Awaited<ReturnType<typeof accountDeletion>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof accountDeletion>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getAccountDeletionQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export type deleteAccountResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteAccountResponse400 = {
+  data: ErrorOut
+  status: 400
+}
+
+export type deleteAccountResponse409 = {
+  data: ErrorOut
+  status: 409
+}
+
+export type deleteAccountResponseSuccess = (deleteAccountResponse204) & {
+  headers: Headers;
+};
+export type deleteAccountResponseError = (deleteAccountResponse400 | deleteAccountResponse409) & {
+  headers: Headers;
+};
+
+export type deleteAccountResponse = (deleteAccountResponseSuccess | deleteAccountResponseError)
+
+export const getDeleteAccountUrl = () => {
+
+
+
+
+  return `/api/me/delete-account`
+}
+
+/**
+ * Delete my account for good and log out (docs/spec.md, "Usuwanie konta").
+ * @summary Delete Account
+ */
+export const deleteAccount = async (deleteAccountIn: DeleteAccountIn, options?: Parameters<typeof apiFetch>[1]): Promise<deleteAccountResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<deleteAccountResponse>(getDeleteAccountUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(deleteAccountIn)
+  }
+);}
+
+
+
+
+
+export const getDeleteAccountMutationKey = () => ['deleteAccount'] as const;
+
+export const getDeleteAccountMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteAccount>>, TError,DeleteAccountMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteAccount>>, TError,DeleteAccountMutationVariables, TContext> => {
+
+const mutationKey = getDeleteAccountMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteAccount>>, DeleteAccountMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  deleteAccount(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteAccountMutationResult = NonNullable<Awaited<ReturnType<typeof deleteAccount>>>
+    export type DeleteAccountMutationBody = DeleteAccountIn
+    export type DeleteAccountMutationError = ErrorOut
+    export type DeleteAccountMutationVariables = {data: DeleteAccountIn}
+
+    /**
+ * Delete my account for good and log out (docs/spec.md, "Usuwanie konta").
+ * @summary Delete Account
+ */
+export const useDeleteAccount = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteAccount>>, TError,DeleteAccountMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteAccount>>,
+        TError,
+        DeleteAccountMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteAccountMutationOptions(options), queryClient);
     }

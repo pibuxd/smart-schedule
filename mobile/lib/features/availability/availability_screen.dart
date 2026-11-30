@@ -242,10 +242,24 @@ class _EditorState extends ConsumerState<_Editor> {
   Set<String> _unpublished = {};
   List<String> _dates = [];
 
+  // Marks that did not save are sent again when the person comes back to the app (often with a signal again).
+  late final AppLifecycleListener _lifecycle;
+
   @override
   void initState() {
     super.initState();
     _load(widget.initial);
+    _lifecycle = AppLifecycleListener(onResume: _resendFailed);
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  void _resendFailed() {
+    if (_status == _SaveStatus.failed && _pending == 0 && _failed.isNotEmpty) _send(Map.of(_failed));
   }
 
   @override
@@ -439,22 +453,28 @@ class _EditorState extends ConsumerState<_Editor> {
     const gap = SizedBox(height: 16);
     const autosave = Text('Wszystko zapisuje się samo. Dni, których nie ruszysz, zostają jako „Mogę”.', style: muted);
 
+    final place = stateBarPlace(context);
+    Widget stateBar() => StateBar(
+      place: place,
+      tool: _hoursTool ? null : _tool,
+      onChanged: (state) => setState(() {
+        _tool = state;
+        _hoursTool = false;
+      }),
+    );
+
     return TabScreen(
       title: _title,
       onRefresh: _refresh,
-      bottom: editable
-          ? StateBar(
-              tool: _hoursTool ? null : _tool,
-              onChanged: (state) => setState(() {
-                _tool = state;
-                _hoursTool = false;
-              }),
-            )
-          : null,
+      bottom: editable && place == StateBarPlace.bottom ? stateBar() : null,
+      side: editable && place == StateBarPlace.side ? stateBar() : null,
       children: [
         widget.pager(busy: _status == _SaveStatus.saving, leave: _status == _SaveStatus.failed ? _leaveUnsaved : null),
-        gap,
-        _PeriodNote(period: period, readOnly: widget.readOnly, today: widget.today),
+        // Nothing to say before the manager asks: marking days needs no explanation (Piotr, 30.11.2026).
+        if (period != null || widget.readOnly) ...[
+          gap,
+          _PeriodNote(period: period, readOnly: widget.readOnly, today: widget.today),
+        ],
         if (editable) ...[const SizedBox(height: 8), _SaveIndicator(status: _status)],
         if (initial.locationNames.length > 1) ...[
           gap,
@@ -488,6 +508,7 @@ class _EditorState extends ConsumerState<_Editor> {
           OutlinedButton(onPressed: () => _send(Map.of(_failed)), child: const Text('Zapisz jeszcze raz')),
         ],
         gap,
+        if (editable && place == StateBarPlace.inline) ...[stateBar(), const SizedBox(height: 12)],
         AvailabilityCalendar(
           start: initial.start,
           end: initial.end,
@@ -619,26 +640,23 @@ class _PeriodNote extends StatelessWidget {
         text: 'Firma ma teraz wstrzymany dostęp do aplikacji, więc nic nie zaznaczysz. Grafik nadal widać.',
       );
     } else if (period == null) {
-      text = const TextSpan(
-        text: 'Zaznacz, kiedy możesz pracować w kolejnych miesiącach. Kierownik zobaczy to, gdy będzie układać grafik.',
-      );
+      return const SizedBox.shrink();
     } else {
+      // One sentence: the deadline is what the person needs.
       final deadline = parseDate(period.deadline);
       final when = periodWords(period.start, period.end);
       text = toIsoDate(today).compareTo(period.deadline) > 0
           ? TextSpan(
-              text:
-                  'Zaznacz, kiedy możesz pracować $when. Termin minął ${dayAndMonth(deadline)}, ale kierownik nie '
-                  'ułożył jeszcze grafiku, więc nadal możesz zmieniać.',
+              text: 'Termin minął ${dayAndMonth(deadline)}, ale do ułożenia grafiku możesz jeszcze zmieniać dni $when.',
             )
           : TextSpan(
               children: [
-                TextSpan(text: 'Zaznacz, kiedy możesz pracować $when. Masz czas do '),
+                TextSpan(text: 'Zaznacz, kiedy możesz pracować $when, do '),
                 TextSpan(
                   text: '${weekdayGenitive(deadline)} ${dayAndMonth(deadline)}',
                   style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
                 ),
-                const TextSpan(text: '. Potem kierownik ułoży grafik.'),
+                const TextSpan(text: '.'),
               ],
             );
     }
@@ -718,25 +736,45 @@ class _Sent extends StatelessWidget {
   }
 }
 
-/// What a tap marks. It stays at the bottom of the screen while the calendar scrolls, so the chosen state is always
-/// in sight. A short screen gets a lower bar (icon beside the word, no line above).
+/// Where "Nie mogę / Mogę / Chętnie" goes: at the bottom of the screen while the calendar scrolls, so the chosen state
+/// is always in sight; beside the column on a wide screen (it would cover the last weeks there); in the list right
+/// above the calendar on a phone on its side, where a fixed bar would leave no room for the calendar.
+enum StateBarPlace { bottom, side, inline }
+
+StateBarPlace stateBarPlace(BuildContext context) => hasRoomBeside(context)
+    ? StateBarPlace.side
+    : isLowScreen(context)
+    ? StateBarPlace.inline
+    : StateBarPlace.bottom;
+
+/// What a tap marks ([StateBarPlace]). A short screen gets a lower bar (icon beside the word, no words above).
 class StateBar extends StatelessWidget {
-  const StateBar({super.key, required this.tool, required this.onChanged});
+  const StateBar({super.key, required this.tool, required this.onChanged, this.place = StateBarPlace.bottom});
 
   /// Null while "Godziny dnia" is on.
   final AvailabilityState? tool;
   final ValueChanged<AvailabilityState> onChanged;
+  final StateBarPlace place;
 
   @override
   Widget build(BuildContext context) {
-    final compact = MediaQuery.sizeOf(context).height < 800;
+    final compact = MediaQuery.sizeOf(context).height < 800 && place != StateBarPlace.side;
     final hours = tool == null;
     return Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppColors.paper,
-        border: Border(top: BorderSide(color: AppColors.line)),
+        border: place == StateBarPlace.bottom ? const Border(top: BorderSide(color: AppColors.line)) : null,
       ),
-      padding: EdgeInsets.fromLTRB(gutter, compact ? 6 : 8, gutter, compact ? 6 : 10),
+      padding: switch (place) {
+        // Above the system's gesture bar where no tab bar takes it (a tablet: the tabs are at the left edge).
+        StateBarPlace.bottom => columnPadding(
+          context,
+          top: compact ? 6 : 8,
+          bottom: (compact ? 6 : 10) + MediaQuery.paddingOf(context).bottom,
+        ),
+        StateBarPlace.side => const EdgeInsets.symmetric(horizontal: gutter, vertical: 8),
+        StateBarPlace.inline => EdgeInsets.zero,
+      },
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,

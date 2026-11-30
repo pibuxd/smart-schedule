@@ -130,7 +130,8 @@ void main() {
   testWidgets('is open for marking ahead when the manager has not asked yet', (tester) async {
     final api = server(asked: null, days: []);
     await open(tester, api);
-    expect(rich('Zaznacz, kiedy możesz pracować w kolejnych miesiącach'), findsOneWidget);
+    // No note: marking days needs no explanation.
+    expect(rich('Zaznacz, kiedy możesz pracować'), findsNothing);
     expect(find.text('Listopad 2026'), findsOneWidget);
     expect(find.text('Wybierz, a potem zaznacz dni:'), findsOneWidget);
     expect(find.text('Wyślij kierownikowi'), findsNothing);
@@ -184,7 +185,7 @@ void main() {
   testWidgets('opens on the period the manager asked about and shows the deadline', (tester) async {
     await open(tester, server());
     expect(find.text('Grudzień 2026'), findsOneWidget);
-    expect(rich('Zaznacz, kiedy możesz pracować w grudniu. Masz czas do wtorku 24 listopada'), findsOneWidget);
+    expect(rich('Zaznacz, kiedy możesz pracować w grudniu, do wtorku 24 listopada.'), findsOneWidget);
     expect(find.text('Wyślij kierownikowi'), findsOneWidget);
   });
 
@@ -283,6 +284,29 @@ void main() {
     expect(day('wtorek 1 grudnia: nie mogę'), findsOneWidget);
     fail = false;
     await tap(tester, find.text('Zapisz jeszcze raz'));
+    expect(find.text('Zapisane'), findsOneWidget);
+    expect(written(api).last, {'date': '2026-12-01', 'state': 'cannot', 'one_shift': false});
+  });
+
+  testWidgets('saves a failed mark again when the person comes back to the app', (tester) async {
+    final api = server();
+    var fail = true;
+    api.on('PUT /api/me/calendar', (_) => fail ? const Reply(503, {'detail': 'x'}) : const Reply(204));
+    await open(tester, api);
+    await tap(tester, day('wtorek 1 grudnia: mogę'));
+    await tester.pump(const Duration(seconds: 30)); // the app's own retries
+    await settle(tester);
+    expect(find.text('Nie zapisano'), findsOneWidget);
+
+    fail = false;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await tester.pump();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await settle(tester);
     expect(find.text('Zapisane'), findsOneWidget);
     expect(written(api).last, {'date': '2026-12-01', 'state': 'cannot', 'one_shift': false});
   });

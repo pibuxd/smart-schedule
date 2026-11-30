@@ -363,15 +363,17 @@ class TestManagerChat:
                     set_hours("Zenon", b["today"], end="12:00"),
                     set_hours("Pracownik", b["today"], "06:00", "07:00:00"),
                 ],
-                hours_decisions=[llm.HoursDecision(report=3, approve=True)],
+                hours_decisions=[llm.HoursDecision(report=3, approve=True), llm.HoursDecision(report=4, approve=True)],
             ),
         )
         assert blocked["reply"] == services.BLOCKED_REPLY and blocked["lines"] == [] and not blocked["can_apply"]
         notes = " ".join(blocked["notes"])
-        assert f"Ewa nie ma zmiany w {day_words(tomorrow)} w opublikowanym grafiku tego lokalu." in notes
+        assert f"Ewa Nowak nie ma zmiany w {day_words(tomorrow)} w opublikowanym grafiku tego lokalu." in notes
         assert "Nie znalazłem w tym lokalu osoby „Zenon”." in notes
         assert "Godziny osoby Pracownik: nie rozumiem dnia albo godzin." in notes
-        assert "Nie znalazłem zgłoszenia godzin o tym numerze." in notes
+        # Reports of another location (or made-up numbers) get one note that says where to decide them.
+        assert notes.count("Nie znalazłem zgłoszenia godzin o tym numerze wśród zgłoszeń lokalu") == 1
+        assert "Zgłoszenia innych lokali zatwierdzisz w czacie tamtego lokalu albo w „Godzinach”." in notes
 
     def test_overlapping_hours_are_refused_before_the_manager_accepts(self, api, bakery, with_key, monkeypatch):
         b = bakery
@@ -445,6 +447,28 @@ class TestManagerChat:
             ("Pracownik", "15:00", "Dostawa")
         ]
         assert data["waiting"] == 1
+
+    def test_all_waiting_reports_of_a_big_location_are_approved_with_one_command(
+        self, api, bakery, with_key, monkeypatch
+    ):
+        """Live test, 28.11.2026: "zatwierdź wszystkie" with 17 reports hit the limit of 12 changes per command."""
+        b = bakery
+        for back in range(1, 8):
+            for person in (b["ola"], b["ewa"]):
+                assignment = b["shift"](person, b["today"] - timedelta(days=back))
+                assert report(api, b, assignment, "06:00", "15:00", who=person).status_code == 201
+        everything = [llm.HoursDecision(report=n, approve=True) for n in range(1, 15)]
+
+        body, seen = ask(api, b, monkeypatch, manager_plan(hours_decisions=everything), text="Zatwierdź wszystkie.")
+
+        assert "14. " in seen["context"] and len(body["lines"]) == 15 and body["can_apply"]
+        # A long list that changes pay starts with its sum, so it is not accepted unread (Prelint on #96).
+        assert body["lines"][0] == "Razem: zatwierdzę 14 zgłoszeń (nadgodziny +14 h)."
+        assert api.post(f"/api/assistant-commands/{body['id']}/apply").status_code == 200
+        assert set(HoursChange.objects.values_list("status", flat=True)) == {"approved"}
+        too_many = [llm.HoursDecision(report=1, approve=True)] * (services.MAX_HOURS_DECISIONS + 1)
+        body, _ = ask(api, b, monkeypatch, manager_plan(hours_decisions=too_many), text="Zatwierdź.")
+        assert "Polecenie ma za dużo zmian. Podziel je na mniejsze części." in body["notes"]
 
 
 def test_the_answer_schemas_carry_hours_and_null_means_unchanged():

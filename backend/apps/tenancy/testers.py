@@ -1,4 +1,4 @@
-"""The closed test of the phone apps (Piotr, 28.11.2026; docs/plan.md section 51).
+"""The closed test of the phone apps (Piotr, 28.11.2026; docs/plan.md section 53).
 
 Google Play lets a new personal developer account publish only after 12 testers used the app for 14 days, and testers
 need someone to work with. So, while `TESTERS_LOCATION_ID` names a location, a Polish number with no account and no
@@ -6,8 +6,8 @@ invitation may log in on the plain login screen, and its first login puts the ne
 a manager or as an employee, drawn at random from the places still free (`TESTERS_MANAGERS` managers and
 `TESTERS_EMPLOYEES` employees). Places count the people now in the location, so someone a tester-manager invites
 takes an employee's place too, and a person removed from the location frees one. When every place is taken,
-such a number hears that the test is full. The store reviewers' account (`REVIEW_LOGIN_PHONE`) is a manager of the
-location and takes no place.
+such a number hears that the test is full. The store reviewers' account (`REVIEW_LOGIN_PHONE`) is not here: it has a
+demo company of its own with made-up people (`apps/core/review_data.py`), so reviewers never see the testers.
 
 The joining goes through an invitation that is accepted at once (`invitations.accept_invitation`), so the location's
 history shows how each tester came in. Turn the setting off before the app is open to everyone.
@@ -25,15 +25,12 @@ from django.core.exceptions import ValidationError
 from django.db import connection, transaction
 from django.utils import timezone
 
-from apps.accounts.login import review_phone
 from apps.accounts.models import User
 from apps.billing.models import Subscription
 from apps.staffing.models import EmployeeProfile, works_in_q
 from apps.tenancy.models import Company, Invitation, InvitationStatus, Location, Membership, Role
 
 logger = logging.getLogger(__name__)
-
-REVIEWER_NAME = ("Recenzent", "Sklepu")
 
 
 @dataclass(frozen=True)
@@ -65,9 +62,6 @@ def testers_location() -> Location | None:
 def places(location: Location) -> Places:
     """How many managers and employees the location has, and how many places are still free for testers."""
     managers = Membership.objects.for_company(location.company_id).filter(role=Role.MANAGER, locations=location)
-    reviewer = review_phone()
-    if reviewer:
-        managers = managers.exclude(user__phone_e164=reviewer)
     employees = EmployeeProfile.objects.for_company(location.company_id).filter(
         works_in_q(location), membership__role=Role.EMPLOYEE, removed_at__isnull=True
     )
@@ -125,14 +119,13 @@ class Setup:
     location: Location
     created: bool
     access_until: object
-    reviewer: User | None
 
 
 @transaction.atomic
 def set_up(name: str = "", days: int | None = None) -> Setup:
     """The test location: the one `TESTERS_LOCATION_ID` names, or a new empty company with one location `name`
     (good-practice rules, no positions, shifts or people). `days` gives the company access until that many days
-    from now. With `REVIEW_LOGIN_PHONE` set, that account becomes a manager of the location."""
+    from now."""
     location = testers_location()
     created = False
     if location is None:
@@ -157,20 +150,4 @@ def set_up(name: str = "", days: int | None = None) -> Setup:
             company_id=location.company_id, defaults={"ends_at": ends_at, "source": Subscription.Source.CODE}
         )
     subscription = Subscription.objects.for_company(location.company_id).first()
-    return Setup(location, created, subscription.ends_at if subscription else None, _add_reviewer(location))
-
-
-def _add_reviewer(location: Location) -> User | None:
-    phone = review_phone()
-    if phone is None:
-        return None
-    first, last = REVIEWER_NAME
-    user = User.objects.filter(phone_e164=phone).first() or User.objects.create_user(
-        phone, first_name=first, last_name=last
-    )
-    membership, _ = Membership.objects.get_or_create(
-        company_id=location.company_id, user=user, defaults={"role": Role.MANAGER}
-    )
-    if membership.role == Role.MANAGER:
-        membership.locations.add(location)
-    return user
+    return Setup(location, created, subscription.ends_at if subscription else None)

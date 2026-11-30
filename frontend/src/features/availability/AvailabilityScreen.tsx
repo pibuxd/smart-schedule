@@ -144,24 +144,24 @@ function PeriodNote({ period, readOnly, today }: { period: AvailabilityPeriodOut
   if (readOnly) {
     text = 'Firma ma teraz wstrzymany dostęp do aplikacji, więc nic nie zaznaczysz. Grafik nadal widać.'
   } else if (!period) {
-    text =
-      'Zaznacz, kiedy możesz pracować w kolejnych miesiącach. Kierownik zobaczy to, gdy będzie układać grafik.'
+    // Nothing to say before the manager asks: marking days needs no explanation (Piotr, 30.11.2026).
+    return null
   } else {
+    // One sentence: the deadline is what the person needs.
     const deadline = parseDate(period.deadline)
     const when = periodWords(period.start, period.end)
     text =
       toIsoDate(today) > period.deadline ? (
         <>
-          Zaznacz, kiedy możesz pracować {when}. Termin minął {dayAndMonth(deadline)}, ale kierownik nie ułożył
-          jeszcze grafiku, więc nadal możesz zmieniać.
+          Termin minął {dayAndMonth(deadline)}, ale do ułożenia grafiku możesz jeszcze zmieniać dni {when}.
         </>
       ) : (
         <>
-          Zaznacz, kiedy możesz pracować {when}. Masz czas do{' '}
+          Zaznacz, kiedy możesz pracować {when}, do{' '}
           <b className="text-base">
             {weekdayGenitive(deadline)} {dayAndMonth(deadline)}
           </b>
-          . Potem kierownik ułoży grafik.
+          .
         </>
       )
   }

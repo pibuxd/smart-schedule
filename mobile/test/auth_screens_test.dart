@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grafikomat/api/client.dart';
 import 'package:grafikomat/session/prefs.dart';
+import 'package:grafikomat/ui/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'helpers.dart';
@@ -41,6 +44,22 @@ void main() {
     expect(find.text('Mój grafik'), findsWidgets);
     expect(find.text('Kiedy mogę'), findsOneWidget);
     expect(find.text('Powiadomienia'), findsOneWidget);
+  });
+
+  testWidgets('the number field has one even grey frame like the code\'s boxes, in the accent while typing', (
+    tester,
+  ) async {
+    await pumpApp(tester, FakeServer()..on('GET /api/me', (_) => const Reply(401, {'detail': 'Zaloguj się.'})));
+    BoxDecoration frame() => tester
+        .widgetList<Container>(find.byType(Container))
+        .map((c) => c.foregroundDecoration)
+        .whereType<BoxDecoration>()
+        .single;
+    // Drawn over the grey country part, so the frame is the same all round.
+    expect((frame().border! as Border).left.color, AppColors.line);
+    await tester.tap(find.byType(TextField));
+    await settle(tester);
+    expect((frame().border! as Border).left.color, AppColors.accent);
   });
 
   testWidgets('a wrong code says what the server said', (tester) async {
@@ -157,6 +176,29 @@ void main() {
     expect(find.text('Zapisane'), findsOneWidget);
   });
 
+  testWidgets('keeps a phone\'s line length in the middle of an iPad, standing and lying', (tester) async {
+    addTearDown(tester.view.reset);
+    Future<(double, double)> nameField(Size size, double ratio) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = ratio;
+      await settle(tester);
+      final rect = tester.getRect(find.widgetWithText(TextField, 'Imię'));
+      return (rect.left, rect.width);
+    }
+
+    await pumpApp(
+      tester,
+      FakeServer()..on('GET /api/me', (_) => Reply(200, meJson())),
+      stored: {Prefs.sessionKey: 'k'},
+    );
+    await tester.tap(find.byTooltip('Twoje dane'));
+    await settle(tester);
+    // A phone keeps the usual margin; an iPad 13" (1032 × 1376 points) the website's 560 px column.
+    expect(await nameField(const Size(1170, 2532), 3), (16, 358));
+    expect(await nameField(const Size(2064, 2752), 2), (252, 528));
+    expect(await nameField(const Size(2752, 2064), 2), (424, 528));
+  });
+
   testWidgets('"Wyloguj" that does not reach the server keeps the person logged in and says so', (tester) async {
     final server = FakeServer()
       ..on('GET /api/me', (_) => Reply(200, meJson()))
@@ -185,5 +227,176 @@ void main() {
     await settle(tester);
     expect(find.text('Zaloguj się'), findsOneWidget);
     expect(container.read(prefsProvider).get(Prefs.sessionKey), isNull);
+  });
+
+  testWidgets('"Wyloguj" lets the phone go, so its notifications stop', (tester) async {
+    var loggedIn = true;
+    final phone = FakePhone(available: true);
+    final server = FakeServer()
+      ..on('GET /api/me', (_) => loggedIn ? Reply(200, meJson()) : const Reply(401))
+      ..on('POST /api/auth/logout', (_) {
+        loggedIn = false;
+        return const Reply(204, null, {'X-Grafikomat-Session': ''});
+      });
+    await pumpApp(tester, server, stored: {Prefs.sessionKey: 'k'}, phone: phone);
+    expect(server.sent('POST /api/me/push-devices').single.body, {'platform': 'android', 'token': 'phone-token'});
+
+    await tester.tap(find.byTooltip('Twoje dane'));
+    await settle(tester);
+    await tester.tap(find.text('Wyloguj'));
+    await settle(tester);
+    expect(phone.calls, containsAllInOrder(['clearDelivered', 'unregisterFromPush']));
+  });
+
+  Future<void> openDeletion(WidgetTester tester) async {
+    await tester.tap(find.byTooltip('Twoje dane'));
+    await settle(tester);
+    await tester.ensureVisible(find.text('Usuń konto'));
+    await settle(tester);
+    await tester.tap(find.text('Usuń konto'));
+    await settle(tester);
+  }
+
+  testWidgets('"Usuń konto" lets an owner pick who takes the company over, then opens the login screen', (
+    tester,
+  ) async {
+    var loggedIn = true;
+    final server = FakeServer()
+      ..on('GET /api/me', (_) => loggedIn ? Reply(200, meJson()) : const Reply(401))
+      ..on(
+        'GET /api/me/account-deletion',
+        (_) => const Reply(200, {
+          'keeps_history': true,
+          'handovers': [
+            {
+              'company_id': 'c1',
+              'company_name': 'Piekarnia Pod Lipą',
+              'candidates': [
+                {'user_id': 'u2', 'name': 'Ewa Zastępczyni'},
+              ],
+            },
+          ],
+        }),
+      )
+      ..on('POST /api/me/delete-account', (_) {
+        loggedIn = false;
+        return const Reply(204, null, {'X-Grafikomat-Session': ''});
+      });
+    final container = await pumpApp(tester, server, stored: {Prefs.sessionKey: 'k'});
+    await openDeletion(tester);
+
+    expect(find.text('Usunąć konto na zawsze?'), findsOneWidget);
+    expect(find.textContaining('„Osoba usunięta”'), findsOneWidget);
+    final confirm = find.widgetWithText(FilledButton, 'Usuń konto na zawsze');
+    expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+
+    await tester.tap(find.text('Ewa Zastępczyni'));
+    await settle(tester);
+    await tester.tap(confirm);
+    await settle(tester);
+
+    expect(server.sent('POST /api/me/delete-account').single.body, {
+      'new_owners': [
+        {'company_id': 'c1', 'user_id': 'u2'},
+      ],
+    });
+    expect(find.text('Zaloguj się'), findsOneWidget);
+    expect(container.read(prefsProvider).get(Prefs.sessionKey), isNull);
+  });
+
+  testWidgets('"Usuń konto" says why the only manager cannot delete it yet, and "Nie usuwaj" goes back', (
+    tester,
+  ) async {
+    final server = FakeServer()
+      ..on('GET /api/me', (_) => Reply(200, meJson()))
+      ..on(
+        'GET /api/me/account-deletion',
+        (_) => const Reply(200, {
+          'keeps_history': false,
+          'handovers': [
+            {'company_id': 'c1', 'company_name': 'Piekarnia Pod Lipą', 'candidates': []},
+          ],
+        }),
+      );
+    await pumpApp(tester, server, stored: {Prefs.sessionKey: 'k'});
+    await openDeletion(tester);
+
+    expect(find.textContaining('W firmie „Piekarnia Pod Lipą” nie ma innego kierownika.'), findsOneWidget);
+    expect(find.textContaining('Osoba usunięta'), findsNothing);
+    final confirm = find.widgetWithText(FilledButton, 'Usuń konto na zawsze');
+    expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+
+    await tester.tap(find.text('Nie usuwaj'));
+    await settle(tester);
+    expect(find.text('Zapisz dane'), findsOneWidget);
+    expect(server.sent('POST /api/me/delete-account'), isEmpty);
+  });
+
+  group('the code from the SMS', () {
+    FakeServer login(FutureOr<Reply> Function() requestCode) {
+      var loggedIn = false;
+      return FakeServer()
+        ..on('GET /api/me', (_) => loggedIn ? Reply(200, meJson()) : const Reply(401))
+        ..on('POST /api/auth/request-code', (_) => requestCode())
+        ..on('POST /api/auth/verify-code', (_) {
+          loggedIn = true;
+          return Reply(200, meJson(), {'X-Grafikomat-Session': 'fresh'});
+        });
+    }
+
+    const sent = Reply(200, {'phone': '+48511200002', 'expires_in_s': 600, 'resend_after_s': 60});
+
+    Future<void> askForCode(WidgetTester tester) async {
+      await tester.enterText(find.byType(TextField), '511 200 002');
+      await tester.tap(find.text('Wyślij kod SMS'));
+      await settle(tester);
+    }
+
+    testWidgets('is filled in on Android, also when the SMS came before the code step opened', (tester) async {
+      final answer = Completer<Reply>();
+      final phone = FakePhone();
+      final server = login(() => answer.future);
+      await pumpApp(tester, server, phone: phone);
+      await askForCode(tester);
+      expect(phone.waitingForSms, isTrue);
+
+      phone.smsArrives('123456'); // the SMS is faster than the server's answer
+      answer.complete(sent);
+      await settle(tester);
+      expect(server.sent('POST /api/auth/verify-code').single.body, {'phone': '+48511200002', 'code': '123456'});
+      expect(find.text('Mój grafik'), findsWidgets);
+    });
+
+    testWidgets('is waited for again after "Wyślij kod jeszcze raz"', (tester) async {
+      final phone = FakePhone();
+      final server = login(() => const Reply(200, {'phone': '+48511200002', 'expires_in_s': 600, 'resend_after_s': 0}));
+      await pumpApp(tester, server, phone: phone);
+      await askForCode(tester);
+      await tester.tap(find.text('Wyślij kod jeszcze raz'));
+      await settle(tester);
+      expect(phone.calls.where((call) => call == 'waitForSmsCode'), hasLength(2));
+
+      phone.smsArrives('654321');
+      await settle(tester);
+      expect(server.sent('POST /api/auth/verify-code').single.body, {'phone': '+48511200002', 'code': '654321'});
+    });
+
+    testWidgets('is not waited for when no code was sent', (tester) async {
+      final phone = FakePhone();
+      final server = login(() => const Reply(429, {'detail': 'Za dużo prób. Spróbuj za godzinę.'}));
+      await pumpApp(tester, server, phone: phone);
+      await askForCode(tester);
+      expect(find.text('Za dużo prób. Spróbuj za godzinę.'), findsOneWidget);
+      expect(phone.calls, contains('stopSmsCode'));
+      expect(phone.waitingForSms, isFalse);
+    });
+
+    testWidgets('is left to the keyboard on an iPhone', (tester) async {
+      final phone = FakePhone();
+      await pumpApp(tester, login(() => sent), phone: phone, platform: 'ios');
+      await askForCode(tester);
+      expect(find.text('Wpisz kod z SMS-a'), findsOneWidget);
+      expect(phone.calls, isNot(contains('waitForSmsCode')));
+    });
   });
 }

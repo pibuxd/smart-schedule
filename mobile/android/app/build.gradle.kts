@@ -1,8 +1,35 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+// Push needs the Firebase file of the project (docs/mobile.md, never committed). A build without it has no push:
+// the app checks `FirebaseApp` before registering and hides the switch on "Powiadomienia". A release build (for the
+// store) stops without it, unless GRAFIKOMAT_WITHOUT_PUSH=1 says that is meant.
+val hasFirebase = file("google-services.json").exists()
+if (hasFirebase) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
+// Release signing with the upload key (docs/mobile.md): android/key.properties (storeFile, storePassword, keyAlias,
+// keyPassword), never committed, or the environment variables GRAFIKOMAT_KEYSTORE_FILE, GRAFIKOMAT_KEYSTORE_PASSWORD,
+// GRAFIKOMAT_KEY_ALIAS and GRAFIKOMAT_KEY_PASSWORD. Without them a release build is signed with the debug key, which
+// is enough for `flutter run --release` on a phone; Google Play refuses such a bundle.
+val keyProperties = Properties().apply {
+    val keyFile = rootProject.file("key.properties")
+    if (keyFile.exists()) keyFile.inputStream().use { load(it) }
+}
+val signingEnv = mapOf(
+    "storeFile" to "GRAFIKOMAT_KEYSTORE_FILE",
+    "storePassword" to "GRAFIKOMAT_KEYSTORE_PASSWORD",
+    "keyAlias" to "GRAFIKOMAT_KEY_ALIAS",
+    "keyPassword" to "GRAFIKOMAT_KEY_PASSWORD",
+)
+fun signingValue(name: String): String? = keyProperties.getProperty(name) ?: System.getenv(signingEnv.getValue(name))
+val canSignRelease = signingValue("storeFile") != null
 
 android {
     namespace = "pl.grafikomat.app"
@@ -15,25 +42,44 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
+        // The same id as the Capacitor app, so the store listing and its installs move over (docs/mobile.md).
         applicationId = "pl.grafikomat.app"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
-        // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
-        // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
-        // You can force using the value of versionCode by specifying the `-P force-version-code-ignoring-abi=true`
-        // flag during build.
+        // From `version:` in pubspec.yaml (1.0.0+1 = versionName 1.0.0, versionCode 1), or --build-name/--build-number.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        create("release") {
+            if (canSignRelease) {
+                storeFile = file(signingValue("storeFile")!!)
+                storePassword = signingValue("storePassword")
+                keyAlias = signingValue("keyAlias")
+                keyPassword = signingValue("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (canSignRelease) "release" else "debug")
+        }
+    }
+}
+
+// A store build without push would install fine and never get a notification: stop before compiling instead.
+tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+    doFirst {
+        if (!hasFirebase && System.getenv("GRAFIKOMAT_WITHOUT_PUSH") != "1") {
+            throw GradleException(
+                "Brak android/app/google-services.json: wersja do sklepu nie dostawałaby powiadomień push " +
+                    "(docs/mobile.md). Skopiuj plik z Firebase albo ustaw GRAFIKOMAT_WITHOUT_PUSH=1.",
+            )
+        }
+        if (!canSignRelease) {
+            logger.warn("Grafikomat: no upload key (android/key.properties), the release build is signed with the debug key.")
         }
     }
 }
@@ -46,4 +92,12 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    // Push notifications (MainActivity.kt, PushMessagingService.kt).
+    implementation("com.google.firebase:firebase-messaging:26.0.2")
+    // The login code from an SMS the person lets the app read (SMS User Consent API), never SMS permissions.
+    implementation("com.google.android.gms:play-services-auth-api-phone:18.3.1")
+    implementation("androidx.core:core-ktx:1.17.0")
 }

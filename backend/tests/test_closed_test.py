@@ -15,6 +15,7 @@ from django.utils import timezone
 from apps.accounts import checks, sms
 from apps.accounts.models import LoginCode, User
 from apps.billing.models import Subscription
+from apps.core import review_data
 from apps.rules.models import RuleSetting
 from apps.staffing.models import EmployeeProfile
 from apps.tenancy import testers
@@ -120,8 +121,8 @@ def test_gateway_sends_the_code_with_the_token(settings):
     assert request.headers["Authorization"] == f"Bearer {TOKEN}"
     assert json.loads(request.content) == {
         "recipients": "+48601700800",
-        "message": "Grafikomat: kod logowania 123456. Ważny 5 minut.",
-        # Without Polish marks the code fits in one SMS.
+        # Without Polish marks the code fits in one SMS, and no letter is lost on the way.
+        "message": "Grafikomat: kod logowania 123456. Wazny 5 minut.",
         "unicode": False,
         "sender": "Grafikomat",
     }
@@ -364,8 +365,10 @@ def test_check_reminds_that_the_test_is_on(settings):
 
 @pytest.fixture
 def reviewer(settings):
+    """The reviewers' number with its demo company (without the arranged schedule, which needs the solver)."""
     settings.REVIEW_LOGIN_PHONE = "500 900 100"
     settings.REVIEW_LOGIN_CODE = "246810"
+    review_data.create_base("+48500900100")
     return "+48500900100"
 
 
@@ -375,8 +378,10 @@ def test_reviewer_logs_in_with_the_fixed_code_and_gets_no_sms(api, sms_outbox, r
 
     me = verify(api, reviewer, "246810").json()
 
-    assert me["first_name"] == "Recenzent"
-    assert [c["role"] for c in me["companies"]] == ["manager"]
+    assert me["first_name"] == "Alicja"
+    assert [(c["name"], c["role"], c["works_shifts"]) for c in me["companies"]] == [
+        ("Piekarnia Przykładowa", "manager", True)
+    ]
 
 
 def test_reviewers_code_follows_the_usual_rules(api, sms_outbox, reviewer, closed_test):
@@ -390,13 +395,16 @@ def test_reviewers_code_follows_the_usual_rules(api, sms_outbox, reviewer, close
     assert verify(api, reviewer, "246810").status_code == 400
 
 
-def test_reviewer_takes_no_testers_place(reviewer, closed_test, settings):
-    settings.TESTERS_MANAGERS = 1
+def test_reviewer_sees_made_up_people_only(reviewer, closed_test, client_factory, sms_outbox):
+    """Prelint on PR #94: reviewers never see the testers (real people), only the demo company."""
+    log_in(client_factory(), "+48601700850", sms_outbox)
 
-    places = testers.places(closed_test)
-
-    assert role_in(closed_test, reviewer) == "manager"
-    assert (places.managers, places.free_managers) == (0, 1)
+    assert role_in(closed_test, reviewer) is None
+    assert testers.places(closed_test).managers + testers.places(closed_test).employees == 1
+    people = set(
+        Membership.objects.filter(company_id=review_data.REVIEW_COMPANY).values_list("user__phone_e164", flat=True)
+    )
+    assert people == {reviewer, *review_data.PHONES.values()}
 
 
 def test_half_set_review_login_is_off_and_warned(api, sms_outbox, settings):
@@ -444,7 +452,7 @@ def test_command_makes_an_empty_location_once(settings):
     assert Subscription.objects.get(company=location.company).ends_at - timezone.now() > timedelta(days=119)
 
 
-def test_command_shows_places_and_adds_the_reviewer(settings, reviewer, closed_test, client_factory, sms_outbox):
+def test_command_shows_places(settings, closed_test, client_factory, sms_outbox):
     log_in(client_factory(), "+48601700850", sms_outbox)
 
     out = run()
@@ -452,8 +460,6 @@ def test_command_shows_places_and_adds_the_reviewer(settings, reviewer, closed_t
     assert "Lokal testerów: „Kawiarnia Testowa”." in out
     assert re.search(r"Kierownicy: \d z 3, pracownicy: \d z 15\.", out)
     assert "TESTERS_LOCATION_ID=" not in out
-    assert "Konto recenzenta (kierownik tego lokalu): +48500900100, kod 246810." in out
-    assert role_in(closed_test, reviewer) == "manager"
 
 
 def test_command_needs_a_name_when_the_test_is_off(settings):

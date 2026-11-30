@@ -1,0 +1,126 @@
+"""Deleting one's own account ("Usuń konto", docs/spec.md "Usuwanie konta").
+
+What says who the person is goes: name, phone number, payout account, notifications, phones for push, their
+requests and messages to the assistant, availability and offers. Shifts in saved schedules, hours and their history
+stay for the company's records, shown as "Osoba usunięta" (the same hidden profile as `staffing.removal`). A person
+with nothing kept is deleted for good. The phone number is free again at once.
+
+An owner of a company where anyone else works hands it to one of its managers first; with no other manager the
+account cannot be deleted yet.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from django.db import transaction
+from django.utils import timezone
+from ninja.errors import HttpError
+
+from apps.accounts.models import LoginCode, User
+from apps.tenancy.models import Company, Invitation, InvitationStatus, Membership, Role
+
+DELETED_FIRST_NAME = "Osoba"
+DELETED_LAST_NAME = "usunięta"
+
+
+@dataclass
+class Handover:
+    """A company only this person owns, and the managers who can take it over."""
+
+    company: Company
+    candidates: list[User] = field(default_factory=list)
+
+
+@dataclass
+class DeletionCheck:
+    handovers: list[Handover]
+    keeps_history: bool
+
+
+def check(user: User) -> DeletionCheck:
+    """What deleting this account needs (a new owner per company) and whether shifts stay in history."""
+    from apps.scheduling.models import Assignment
+
+    handovers = []
+    memberships = Membership.objects.filter(user=user).select_related("company")  # tenant-ok: the person's own
+    for membership in memberships.order_by("company__name"):
+        if membership.role != Role.OWNER:
+            continue
+        company_people = Membership.objects.filter(company_id=membership.company_id).exclude(user=user)  # tenant-ok
+        if not company_people.exists() or company_people.filter(role=Role.OWNER).exists():
+            continue
+        managers = company_people.filter(role=Role.MANAGER, user__is_active=True).select_related("user")
+        handovers.append(
+            Handover(
+                company=membership.company,
+                candidates=sorted((m.user for m in managers), key=lambda u: (u.full_name.lower(), str(u.pk))),
+            )
+        )
+    keeps_history = Assignment.objects.filter(employee__membership__user=user).exists()  # tenant-ok: own shifts
+    return DeletionCheck(handovers=handovers, keeps_history=keeps_history)
+
+
+@transaction.atomic
+def delete_account(user: User, new_owners: dict[str, str]) -> bool:
+    """Delete the account; `new_owners` maps company id -> user id of the manager who takes it over.
+    Returns True when the account row is gone, False when it stays anonymous for the schedule history."""
+    from apps.availability.models import AvailabilityDay, AvailabilityPattern, AvailabilitySubmission, TextRequest
+    from apps.notifications.models import Notification, PushDevice
+    from apps.staffing.models import EmployeeProfile
+    from apps.staffing.removal import remove_employee
+
+    user = User.objects.select_for_update().get(pk=user.pk)
+    if user.is_staff or user.is_superuser:
+        raise HttpError(409, "Konto administratora usuwa się w panelu admina.")
+
+    for handover in check(user).handovers:
+        chosen = new_owners.get(str(handover.company.pk))
+        heir = next((c for c in handover.candidates if str(c.pk) == chosen), None)
+        if heir is None:
+            if not handover.candidates:
+                raise HttpError(
+                    409,
+                    f"W firmie „{handover.company.name}” nie ma innego kierownika. Zaproś kierownika, a potem przekaż "
+                    "mu firmę przy usuwaniu konta.",
+                )
+            raise HttpError(400, f"Wybierz kierownika, który przejmie firmę „{handover.company.name}”.")
+        Membership.objects.filter(company=handover.company, user=heir).update(role=Role.OWNER)  # tenant-ok: handover
+
+    for membership in Membership.objects.filter(user=user).select_related("company"):  # tenant-ok: own memberships
+        profile = getattr(membership, "employee_profile", None)
+        if profile is not None:
+            # The person's own words and plans; shifts and hours stay.
+            for model in (TextRequest, AvailabilityDay, AvailabilityPattern, AvailabilitySubmission):
+                model.objects.filter(employee=profile).delete()  # tenant-ok: own profile
+            remove_employee(profile)
+        if not Membership.objects.filter(pk=membership.pk).exists():  # tenant-ok: removed with the profile
+            continue
+        if EmployeeProfile.objects.filter(membership=membership).exists():  # tenant-ok: own profile
+            # A hidden profile keeps the shifts; it no longer manages anything.
+            membership.role = Role.EMPLOYEE
+            membership.save(update_fields=["role"])
+            membership.locations.clear()
+        else:
+            membership.delete()
+
+    Notification.objects.filter(user=user).delete()  # tenant-ok: own notifications
+    PushDevice.objects.filter(user=user).delete()
+    LoginCode.objects.filter(phone_e164=user.phone_e164).delete()
+    Invitation.objects.filter(phone_e164=user.phone_e164, status=InvitationStatus.PENDING).update(  # tenant-ok
+        status=InvitationStatus.CANCELLED, decided_at=timezone.now()
+    )
+
+    if not Membership.objects.filter(user=user).exists():  # tenant-ok: nothing kept
+        user.delete()
+        return True
+    # Kept only so the shifts in saved schedules have someone; nobody can log in as it (the session hash includes
+    # the phone, so every session ends) and the number can open a new account.
+    user.first_name, user.last_name = DELETED_FIRST_NAME, DELETED_LAST_NAME
+    user.bank_account = ""
+    user.phone_e164 = f"~{user.pk.hex[:15]}"
+    user.is_active = False
+    user.deleted_at = timezone.now()
+    user.set_unusable_password()
+    user.save()
+    return False

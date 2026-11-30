@@ -44,7 +44,8 @@ class SzybkiSmsSender:
     """The szybkisms.pl gateway, REST API 1.3 (https://api.szybkisms.pl/rest/): `POST /messages/sms` with the
     account's API token (`SZYBKISMS_TOKEN`) as a Bearer token.
 
-    Polish letters go without their marks (`unicode: false`), so a login code fits in one SMS and costs one message.
+    Polish letters go without their marks (`plain`, and `unicode: false`), so a login code fits in one SMS and costs
+    one message, and no letter is lost on the way ("Ważny" arrives as "Wazny").
     The gateway answers 200 with one result per message; a message it did not queue (`status_code` REJECTED) is
     a failure like a refused request. `SZYBKISMS_SANDBOX` uses the gateway's test system, which sends nothing.
     """
@@ -60,7 +61,7 @@ class SzybkiSmsSender:
         token = settings.SZYBKISMS_TOKEN
         if not token:
             raise SmsNotSent("SZYBKISMS_TOKEN is empty")
-        body: dict = {"recipients": phone_e164, "message": text, "unicode": False}
+        body: dict = {"recipients": phone_e164, "message": plain(text), "unicode": False}
         if settings.SZYBKISMS_SENDER:
             body["sender"] = settings.SZYBKISMS_SENDER
         base = self.SANDBOX_URL if settings.SZYBKISMS_SANDBOX else self.PRODUCTION_URL
@@ -77,6 +78,14 @@ class SzybkiSmsSender:
         if not status or status == "REJECTED":
             reason = result.get("status_description") or "no result for the message"
             raise SmsNotSent(f"szybkisms.pl did not queue the SMS ({status or 'no status'}): {reason}")
+
+
+_PLAIN = str.maketrans("ąćęłńóśźżĄĆĘŁŃÓŚŹŻ", "acelnoszzACELNOSZZ")
+
+
+def plain(text: str) -> str:
+    """Polish letters without their marks: the GSM alphabet of a one-part SMS has none of them."""
+    return text.translate(_PLAIN)
 
 
 def _problem(response: httpx2.Response) -> str:

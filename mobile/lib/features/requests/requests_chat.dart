@@ -7,6 +7,7 @@ import '../../api/generated/exports.dart';
 import '../../ui/sheet.dart';
 import '../../ui/status.dart';
 import '../../ui/theme.dart';
+import '../schedule/schedule_data.dart';
 import 'chat_parts.dart';
 import 'request_status.dart';
 import 'request_words.dart';
@@ -22,10 +23,10 @@ String aboutRequests({required bool assistantReads, required bool month}) => [
   'Prośba „Na stałe” liczy się też w kolejnych miesiącach, dopóki jej nie zakończysz w „Twoich prośbach”.'
       '${month ? ' Prośba dotyczy tego miesiąca. Kierownik weźmie ją pod uwagę, gdy będzie układać na niego grafik.' : ''}',
   if (assistantReads) ...[
-    'Asystent AI (zewnętrzna usługa) czyta Twoją wiadomość, Twoje wcześniejsze prośby oraz imiona osób, nazwy zmian '
-        'i nazwy Twoich lokali. Żeby odpowiedzieć, sprawdza to, co widzisz w aplikacji: Twój grafik, wypłatę, '
-        'dyspozycje, prośby, zmiany do wzięcia i powiadomienia. Nie dostaje numerów telefonów. Niczego nie zmienia '
-        'sam: nie układa grafiku i nie zmienia kalendarza.',
+    'Asystent AI (zewnętrzna usługa) czyta Twoją wiadomość, Twoje wcześniejsze prośby oraz imiona i nazwiska osób, '
+        'nazwy zmian i nazwy Twoich lokali. Żeby odpowiedzieć, sprawdza to, co widzisz w aplikacji: Twój grafik, '
+        'wypłatę, dyspozycje, prośby, zmiany do wzięcia i powiadomienia. Nie dostaje numerów telefonów. Niczego nie '
+        'zmienia sam: nie układa grafiku i nie zmienia kalendarza.',
     'Kierownik i jego asystent AI widzą Twoje dyspozycje, zapisane prośby (z pytaniami asystenta o nie) i to, co '
         'przekażesz kierownikowi. Reszty rozmowy nie widzą.',
   ] else
@@ -183,11 +184,13 @@ class _RequestsChatState extends ConsumerState<RequestsChat> {
     final list = (all ?? const <MyRequestOut>[]).where((request) => !isCarried(request)).toList();
     // A question the assistant still remembers waits for an answer: the next message may be it.
     final asking = list.any((request) => request.canAnswer);
+    // The list is asked for again while a fresh message is being read, so this is read anew after `readingTime` too.
+    final now = ref.read(clockProvider)();
 
     final Widget feed;
     if (all == null) {
       feed = Padding(
-        padding: const EdgeInsets.all(gutter),
+        padding: columnPadding(context, top: gutter, bottom: gutter),
         child: requests.hasError
             ? ErrorView(
                 errorMessage(requests.error, 'Nie udało się wczytać rozmowy. Sprawdź internet i spróbuj jeszcze raz.'),
@@ -197,7 +200,7 @@ class _RequestsChatState extends ConsumerState<RequestsChat> {
       );
     } else if (list.isEmpty) {
       feed = ListView(
-        padding: const EdgeInsets.all(gutter),
+        padding: columnPadding(context, top: gutter, bottom: gutter),
         children: [
           Semantics(
             header: true,
@@ -224,7 +227,7 @@ class _RequestsChatState extends ConsumerState<RequestsChat> {
         child: ListView.separated(
           controller: _feed,
           reverse: true,
-          padding: const EdgeInsets.all(gutter),
+          padding: columnPadding(context, top: gutter, bottom: gutter),
           itemCount: list.length,
           separatorBuilder: (context, _) => const SizedBox(height: 24),
           itemBuilder: (context, index) {
@@ -241,6 +244,8 @@ class _RequestsChatState extends ConsumerState<RequestsChat> {
                 busy: _updating,
                 marking: _marking,
                 only: widget.only,
+                late: now.difference(request.createdAt) >= readingTime,
+                onCheck: () => ref.invalidate(myRequestsProvider(_key)),
                 actions: RequestActions(
                   rewrite: (text) => _update(request, RequestChangeIn(text: text)),
                   toManager: () => _update(request, const RequestChangeIn(understood: false)),
@@ -274,7 +279,7 @@ class _RequestsChatState extends ConsumerState<RequestsChat> {
           child: SafeArea(
             top: false,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(gutter, 12, gutter, 8),
+              padding: columnPadding(context, top: 12, bottom: 8),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -284,7 +289,7 @@ class _RequestsChatState extends ConsumerState<RequestsChat> {
                       controller: _text,
                       onSend: _send,
                       label: assistantReads ? 'Twoja wiadomość' : 'Twoja prośba',
-                      sendLabel: assistantReads ? 'Wyślij' : 'Wyślij prośbę',
+                      sendLabel: 'Wyślij',
                       placeholder: asking
                           ? 'Odpowiedz asystentowi…'
                           : assistantReads

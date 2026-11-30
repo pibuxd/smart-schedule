@@ -106,9 +106,13 @@ const weekdayHeaders = _weekdaysShort;
 
 /// "2026-12" -> "Grudzień 2026"
 String monthName(String month) {
-  final name = _monthsNominative[int.parse(month.substring(5, 7)) - 1];
-  return '${name[0].toUpperCase()}${name.substring(1)} ${month.substring(0, 4)}';
+  final name = monthInText(month);
+  return '${name[0].toUpperCase()}${name.substring(1)}';
 }
+
+/// "2026-12" -> "grudzień 2026", inside a sentence ("Pokaż godziny za grudzień 2026")
+String monthInText(String month) =>
+    '${_monthsNominative[int.parse(month.substring(5, 7)) - 1]} ${month.substring(0, 4)}';
 
 /// "2026-12-04" -> "2026-12"
 String monthOf(String iso) => iso.substring(0, 7);

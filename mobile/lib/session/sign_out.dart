@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../api/client.dart';
 import '../api/errors.dart';
+import '../native/push.dart';
 import 'prefs.dart';
 import 'session.dart';
 
@@ -16,7 +19,13 @@ Future<bool> signOut(WidgetRef ref) async {
   } catch (error) {
     if (errorStatus(error) != 401) return false;
   }
-  ref.read(prefsProvider).set(Prefs.sessionKey, null);
-  ref.invalidate(meProvider);
+  forgetSessionHere(ref);
   return true;
+}
+
+/// After the server ended the session (logout, a deleted account): forget the key, stop push, open the login.
+void forgetSessionHere(WidgetRef ref) {
+  ref.read(prefsProvider).set(Prefs.sessionKey, null);
+  unawaited(ref.read(pushProvider).disable());
+  ref.invalidate(meProvider);
 }

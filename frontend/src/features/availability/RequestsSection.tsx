@@ -351,6 +351,8 @@ function RequestStatus({
   onToManager,
   onMarkCannot,
   onLasting,
+  late = false,
+  onCheck,
 }: {
   request: MyRequestOut;
   editable: boolean;
@@ -364,6 +366,9 @@ function RequestStatus({
   onToManager: () => void;
   onMarkCannot: (mark: CannotMarkOut) => void;
   onLasting: (lasting: boolean) => void;
+  /** Still unread a minute after it was sent: the app stopped asking and offers to look again. */
+  late?: boolean;
+  onCheck?: () => void;
 }) {
   if (request.status === "rejected")
     return (
@@ -472,7 +477,18 @@ function RequestStatus({
     );
   }
   if (request.status === "new")
-    return <ChatTyping />;
+    return late ? (
+      <div className="grid gap-2">
+        <p className="m-0">Odpowiedź zajmuje więcej czasu niż zwykle.</p>
+        <div>
+          <Button variant="secondary" size="normal" onClick={onCheck}>
+            Sprawdź odpowiedź
+          </Button>
+        </div>
+      </div>
+    ) : (
+      <ChatTyping />
+    );
   return (
     <div className="grid gap-2">
       <Reply request={request} />
@@ -1122,6 +1138,22 @@ export function RequestsChat({
     update.error ?? remove.error ?? create.error ?? markCannot.error;
   // A question the assistant still remembers waits for an answer: the next message may be it.
   const asking = list.some((r) => r.can_answer);
+  // A message still unread after a minute says so (the list is no longer asked for by itself then).
+  const [now, setNow] = useState(Date.now);
+  const readingUntil = Math.max(
+    0,
+    ...list
+      .filter((r) => r.status === "new")
+      .map((r) => Date.parse(r.created_at) + READING_MS),
+  );
+  useEffect(() => {
+    if (readingUntil <= Date.now()) return;
+    const timer = setTimeout(
+      () => setNow(Date.now()),
+      readingUntil - Date.now() + 20,
+    );
+    return () => clearTimeout(timer);
+  }, [readingUntil]);
 
   const feedRef = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
@@ -1214,6 +1246,10 @@ export function RequestsChat({
                   busy={update.isPending}
                   marking={markCannot.isPending}
                   only={only}
+                  late={
+                    now - Date.parse(request.created_at) >= READING_MS
+                  }
+                  onCheck={refresh}
                   onLasting={(lasting) =>
                     update.mutate({ requestId: request.id, data: { lasting } })
                   }
@@ -1254,7 +1290,7 @@ export function RequestsChat({
             text={text}
             onChange={onTextChange}
             label={assistantReads ? "Twoja wiadomość" : "Twoja prośba"}
-            sendLabel={assistantReads ? "Wyślij" : "Wyślij prośbę"}
+            sendLabel="Wyślij"
             enterSends={false}
             placeholder={
               asking
@@ -1293,7 +1329,7 @@ export function RequestsChat({
             {!periodId &&
               "Prośba dotyczy tego miesiąca. Kierownik weźmie ją pod uwagę, gdy będzie układać na niego grafik. "}
             {assistantReads
-              ? "Asystent AI (zewnętrzna usługa) czyta Twoją wiadomość, Twoje wcześniejsze prośby oraz imiona osób, nazwy zmian i nazwy Twoich lokali. Żeby odpowiedzieć, sprawdza to, co widzisz w aplikacji: Twój grafik, wypłatę, dyspozycje, prośby, zmiany do wzięcia i powiadomienia. Nie dostaje numerów telefonów. Niczego nie zmienia sam: nie układa grafiku i nie zmienia kalendarza. Kierownik i jego asystent AI widzą Twoje dyspozycje, zapisane prośby (z pytaniami asystenta o nie) i to, co przekażesz kierownikowi. Reszty rozmowy nie widzą."
+              ? "Asystent AI (zewnętrzna usługa) czyta Twoją wiadomość, Twoje wcześniejsze prośby oraz imiona i nazwiska osób, nazwy zmian i nazwy Twoich lokali. Żeby odpowiedzieć, sprawdza to, co widzisz w aplikacji: Twój grafik, wypłatę, dyspozycje, prośby, zmiany do wzięcia i powiadomienia. Nie dostaje numerów telefonów. Niczego nie zmienia sam: nie układa grafiku i nie zmienia kalendarza. Kierownik i jego asystent AI widzą Twoje dyspozycje, zapisane prośby (z pytaniami asystenta o nie) i to, co przekażesz kierownikowi. Reszty rozmowy nie widzą."
               : "Przeczyta to tylko kierownik."}
           </p>
         </Disclosure>

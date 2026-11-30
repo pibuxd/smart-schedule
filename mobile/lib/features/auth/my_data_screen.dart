@@ -10,11 +10,13 @@ import '../../shared/bank_account.dart';
 import '../../shared/phone.dart';
 import '../../ui/status.dart';
 import '../../ui/theme.dart';
+import '../manager/website_screen.dart';
 import 'profile_name_form.dart';
 import 'sign_out_button.dart';
 
 /// "Twoje dane", opened from the person icon at the top of every tab: name, the bank account number for pay
-/// (optional), the company the screens show (when there are several) and "Wyloguj".
+/// (optional), the company the screens show (when there are several), the website's manager panel (for a manager),
+/// "Wyloguj" and "Usuń konto".
 class MyDataScreen extends ConsumerWidget {
   const MyDataScreen({super.key});
 
@@ -22,10 +24,13 @@ class MyDataScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(sessionProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Twoje dane')),
+      appBar: AppBar(
+        titleSpacing: columnTitleSpacing(context, back: Navigator.canPop(context)),
+        title: const Text('Twoje dane'),
+      ),
       body: switch (session) {
-        SessionReady(:final me, :final company) => ListView(
-          padding: const EdgeInsets.fromLTRB(gutter, 8, gutter, 32),
+        SessionReady(:final me, :final company, :final isManager) => ListView(
+          padding: columnPadding(context, top: 8, bottom: 32),
           children: [
             _MyDataForm(me: me),
             if (me.companies.length > 1) ...[
@@ -47,6 +52,20 @@ class MyDataScreen extends ConsumerWidget {
                 ),
               ),
             ],
+            if (isManager) ...[
+              const SizedBox(height: 28),
+              Semantics(
+                header: true,
+                child: Text('Panel kierownika na stronie', style: Theme.of(context).textTheme.titleMedium),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Grafik, dyspozycje, lokale, ludzi i zasady zmienisz na stronie Grafikomatu.',
+                style: TextStyle(color: AppColors.inkMuted),
+              ),
+              const SizedBox(height: 8),
+              const WebsiteButton(path: '/kierownik', label: 'Otwórz panel na stronie'),
+            ],
             if (me.pendingInvitations > 0) ...[
               const SizedBox(height: 28),
               OutlinedButton(
@@ -56,6 +75,12 @@ class MyDataScreen extends ConsumerWidget {
             ],
             const SizedBox(height: 28),
             const SignOutButton(wide: true),
+            const SizedBox(height: 12),
+            TextButton(
+              onPressed: () => context.push('/twoje-dane/usun-konto'),
+              style: TextButton.styleFrom(foregroundColor: AppColors.cannot),
+              child: const Text('Usuń konto'),
+            ),
           ],
         ),
         _ => const Center(child: LoadingView('Otwieram Twoje dane…')),

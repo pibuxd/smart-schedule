@@ -208,7 +208,9 @@ class ChatComposer extends StatelessWidget {
     required this.placeholder,
     this.disabled = false,
     this.sending = false,
+    this.waiting = false,
     this.footer,
+    this.focusNode,
   });
 
   final TextEditingController controller;
@@ -218,7 +220,11 @@ class ChatComposer extends StatelessWidget {
   final String placeholder;
   final bool disabled;
   final bool sending;
+
+  /// An answer to the last message is still coming: the field can be written in, but nothing sent yet.
+  final bool waiting;
   final String? footer;
+  final FocusNode? focusNode;
 
   @override
   Widget build(BuildContext context) {
@@ -226,7 +232,7 @@ class ChatComposer extends StatelessWidget {
       listenable: controller,
       builder: (context, _) {
         final text = controller.text;
-        final canSend = text.trim().isNotEmpty && !disabled && !sending;
+        final canSend = text.trim().isNotEmpty && !disabled && !sending && !waiting;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -236,6 +242,7 @@ class ChatComposer extends StatelessWidget {
                 Expanded(
                   child: TextField(
                     controller: controller,
+                    focusNode: focusNode,
                     enabled: !disabled && !sending,
                     minLines: 1,
                     maxLines: 6,
@@ -243,12 +250,29 @@ class ChatComposer extends StatelessWidget {
                     keyboardType: TextInputType.multiline,
                     textInputAction: TextInputAction.newline,
                     textCapitalization: TextCapitalization.sentences,
-                    decoration: InputDecoration(labelText: label, hintText: placeholder, counterText: ''),
+                    // Every line as tall as the theme's, whatever font draws a letter (the iPhone's system font drew
+                    // the field taller than the button beside it).
+                    strutStyle: const StrutStyle(fontSize: 16, height: 1.45, forceStrutHeight: true),
+                    textAlignVertical: TextAlignVertical.center,
+                    decoration: InputDecoration(
+                      labelText: label,
+                      hintText: placeholder,
+                      // A long hint is cut on a narrow phone rather than make the empty field taller.
+                      hintMaxLines: 1,
+                      counterText: '',
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                      constraints: const BoxConstraints(minHeight: touchMain),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 8),
                 FilledButton.icon(
                   onPressed: canSend ? onSend : null,
+                  // Less room around the words, so the field keeps most of a phone's width.
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(48, touchMain),
+                    padding: const EdgeInsetsDirectional.fromSTEB(12, 0, 16, 0),
+                  ),
                   icon: const Icon(Icons.arrow_upward, size: 18),
                   label: Text(sending ? 'Wysyłam…' : sendLabel),
                 ),

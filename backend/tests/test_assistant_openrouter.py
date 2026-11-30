@@ -159,6 +159,16 @@ def test_a_provider_that_answers_in_text_is_read_or_asked_again(fake_openrouter)
     ]
 
 
+def test_an_answer_cut_by_the_token_limit_gets_one_round_for_a_short_answer(fake_openrouter):
+    """Big locations test, 28.11.2026: counting 150 people through used up MAX_TOKENS, and the manager got an error."""
+    sent = fake_openrouter(chat(text="Liczę…", finish="length"), chat(calls=[answer(question("Najwięcej ma Anna."))]))
+    assert llm.read_request("Kto ma najwięcej?", "Dzisiaj: …", StubBox()).answer == "Najwięcej ma Anna."
+    assert len(sent) == 2 and sent[0]["tool_choice"] == "required"
+    assert sent[1]["tool_choice"] == {"type": "function", "function": {"name": llm.ANSWER_TOOL}}
+    assert [m["role"] for m in sent[1]["messages"]] == ["system", "user", "user"]  # the cut answer is not sent back
+    assert sent[1]["messages"][-1]["content"] == llm.SHORT_ANSWER_NOTE
+
+
 @pytest.mark.parametrize(
     "reply, error",
     [
