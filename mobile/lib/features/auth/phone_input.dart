@@ -36,12 +36,13 @@ class PhoneInput extends StatelessWidget {
         ListenableBuilder(
           listenable: focus ?? const AlwaysStoppedAnimation(0),
           builder: (context, child) {
-            // As on the website: the accent while typing, red with an error.
+            // Like the code's boxes on the next screen (and the website): grey, the accent while typing, red with an
+            // error.
             final border = error != null
                 ? AppColors.cannot
                 : (focus?.hasFocus ?? false)
                 ? AppColors.accent
-                : AppColors.ink;
+                : AppColors.line;
             final shape = BorderRadius.circular(AppRadius.md);
             return Container(
               constraints: const BoxConstraints(minHeight: touchMain),

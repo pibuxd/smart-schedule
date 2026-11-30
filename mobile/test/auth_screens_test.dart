@@ -46,7 +46,9 @@ void main() {
     expect(find.text('Powiadomienia'), findsOneWidget);
   });
 
-  testWidgets('the number field has one even frame, in the accent while typing', (tester) async {
+  testWidgets('the number field has one even grey frame like the code\'s boxes, in the accent while typing', (
+    tester,
+  ) async {
     await pumpApp(tester, FakeServer()..on('GET /api/me', (_) => const Reply(401, {'detail': 'Zaloguj się.'})));
     BoxDecoration frame() => tester
         .widgetList<Container>(find.byType(Container))
@@ -54,7 +56,7 @@ void main() {
         .whereType<BoxDecoration>()
         .single;
     // Drawn over the grey country part, so the frame is the same all round.
-    expect((frame().border! as Border).left.color, AppColors.ink);
+    expect((frame().border! as Border).left.color, AppColors.line);
     await tester.tap(find.byType(TextField));
     await settle(tester);
     expect((frame().border! as Border).left.color, AppColors.accent);
