@@ -6,6 +6,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grafikomat/api/client.dart';
 import 'package:grafikomat/api/errors.dart';
@@ -38,6 +39,10 @@ void main() {
     const store = SecureStore();
     for (final key in [Prefs.sessionKey, Prefs.companyKey]) {
       await store.write(key, null);
+    }
+    // The assistant's consent of an earlier tour too, so the tour shows the question every time.
+    for (final key in (await const FlutterSecureStorage().readAll()).keys) {
+      if (key.startsWith('grafikomat.ai-consent.')) await store.write(key, null);
     }
     final prefs = await Prefs.load(store);
     await tester.pumpWidget(
@@ -85,6 +90,12 @@ void main() {
 
     final chat = [_tab('Asystent'), _tab('Prośby')].firstWhere((tab) => tab.evaluate().isNotEmpty);
     await tester.tap(chat);
+    // The question before the first message to the model (not asked when the assistant is off on the server).
+    await _wait(tester, 1);
+    if (find.text('Zgadzam się').evaluate().isNotEmpty) {
+      await _shot(tester, '${tabs.length + 1}-zgoda');
+      await tester.tap(find.text('Zgadzam się'));
+    }
     await _shot(tester, '${tabs.length + 1}-asystent');
   }, timeout: const Timeout(Duration(minutes: 5)));
 }
