@@ -91,6 +91,8 @@ flutter build apk --debug --dart-define-from-file=config/example.json   # compil
 flutter build appbundle --release --dart-define-from-file=config/local.json  # Google Play (key.properties + google-services.json)
 flutter build ipa --release --dart-define-from-file=config/local.json        # App Store, macOS only
 node tool/app_icons.mjs                                   # icons and launch screens from the Wordmark mark
+node tool/store_graphic.mjs                               # Google Play feature graphic (store/google-play-feature.jpg)
+python3 tool/store_lengths.py                             # store texts in store/listing.md within the stores' limits
 python3 tool/tour.py --device <simulator UDID|emulator-5554> [--manager] [--rotate]  # screenshots of the main screens (server with seed_demo on :8080)
 # version: `version:` in pubspec.yaml (x.y.z+build; the build number grows with every store upload)
 ```
@@ -226,6 +228,11 @@ so everything merged to `main` goes live by itself). The server uses `.env` made
   (always with `is_active=False`; set by `apps/staffing/removal.py`, a removed plain employee gets 404 from `tenant_context`;
   a person with several locations only leaves the one they are removed from, `removal.leave_location`)
   and `Position.removed_at` (read live positions with `removed_at__isnull=True`). Locations with history are archived.
+- Store release (docs/plan.md 54): the privacy policy `/prywatnosc` and `/usuwanie-konta` are public pages
+  (`frontend/src/features/legal/`, the controller's data in `operator.ts`). A new kind of data or a new recipient
+  changes the policy and `POLICY_DATE`, `mobile/store/listing.md` (store forms) and `ios/Runner/PrivacyInfo.xcprivacy`.
+  The Flutter app asks each person for consent before the first message to the model (`ai_consent.dart`,
+  `AiConsentGate`, Apple 5.1.2(i)); any new app screen that sends text to the assistant goes behind it.
 - Deleting one's own account ("Twoje dane" → "Usuń konto"): only `apps/accounts/deletion.py`. A person with shifts in
   saved schedules stays as "Osoba usunięta" (`User.deleted_at`, phone `~<id>` so the number is free, no name or bank
   account, hidden profiles); anyone else is deleted. A sole owner of a company with other people hands it to a manager

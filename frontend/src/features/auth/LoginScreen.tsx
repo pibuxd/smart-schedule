@@ -148,6 +148,9 @@ function PhoneStep({ purpose, onSent }: { purpose: Purpose; onSent: (sent: Reque
             Prowadzisz lokal? Załóż firmę
           </Link>
         )}
+        <Link to="/prywatnosc" className="inline-flex min-h-(--touch) items-center justify-center text-sm text-ink-muted underline underline-offset-4">
+          Polityka prywatności
+        </Link>
       </div>
     </form>
   )

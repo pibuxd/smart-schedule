@@ -11,12 +11,14 @@ import '../../shared/phone.dart';
 import '../../ui/status.dart';
 import '../../ui/theme.dart';
 import '../manager/website_screen.dart';
+import '../requests/ai_consent.dart';
+import 'privacy_link.dart';
 import 'profile_name_form.dart';
 import 'sign_out_button.dart';
 
 /// "Twoje dane", opened from the person icon at the top of every tab: name, the bank account number for pay
 /// (optional), the company the screens show (when there are several), the website's manager panel (for a manager),
-/// "Wyloguj" and "Usuń konto".
+/// withdrawing the assistant's consent (once given), "Wyloguj", "Usuń konto" and the privacy policy.
 class MyDataScreen extends ConsumerWidget {
   const MyDataScreen({super.key});
 
@@ -81,6 +83,19 @@ class MyDataScreen extends ConsumerWidget {
               style: TextButton.styleFrom(foregroundColor: AppColors.cannot),
               child: const Text('Usuń konto'),
             ),
+            if (ref.watch(aiConsentProvider(me.id)).value ?? false) ...[
+              const SizedBox(height: 28),
+              Semantics(header: true, child: Text('Asystent AI', style: Theme.of(context).textTheme.titleMedium)),
+              const SizedBox(height: 4),
+              const Text('Asystent może czytać to, co do niego piszesz.', style: TextStyle(color: AppColors.inkMuted)),
+              const SizedBox(height: 8),
+              OutlinedButton(
+                onPressed: () => ref.read(aiConsentProvider(me.id).notifier).withdraw(),
+                child: const Text('Wycofaj zgodę na asystenta'),
+              ),
+            ],
+            const SizedBox(height: 16),
+            const PrivacyLink(),
           ],
         ),
         _ => const Center(child: LoadingView('Otwieram Twoje dane…')),

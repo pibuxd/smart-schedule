@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grafikomat/api/client.dart';
 import 'package:grafikomat/app.dart';
+import 'package:grafikomat/features/requests/ai_consent.dart';
 import 'package:grafikomat/features/schedule/schedule_data.dart';
 import 'package:grafikomat/native/phone.dart';
 import 'package:grafikomat/session/prefs.dart';
@@ -251,7 +252,8 @@ class FakePhone implements PhoneBridge {
 }
 
 /// The whole app with its router, talking to [server]; [stored] is what secure storage holds at start, [clock] the
-/// time the screens go by, [phone] the native side on [platform].
+/// time the screens go by, [phone] the native side on [platform]. The person of [meJson] agreed to the assistant
+/// on this phone unless [aiConsent] is false.
 Future<ProviderContainer> pumpApp(
   WidgetTester tester,
   FakeServer server, {
@@ -259,6 +261,7 @@ Future<ProviderContainer> pumpApp(
   DateTime Function()? clock,
   FakePhone? phone,
   String? platform = 'android',
+  bool aiConsent = true,
 }) async {
   server
     ..byDefault('GET /api/me/schedule', (_) => Reply(200, scheduleJson()))
@@ -271,7 +274,9 @@ Future<ProviderContainer> pumpApp(
     ..byDefault('GET /api/me/notifications', (_) => const Reply(200, {'notifications': [], 'unread': 0}))
     ..byDefault('POST /api/me/notifications/read', (_) => const Reply(204))
     ..byDefault('POST /api/me/push-devices', (_) => const Reply(204));
-  final prefs = await Prefs.load(MemoryStore(stored));
+  final prefs = await Prefs.load(
+    MemoryStore({if (aiConsent) AiConsent.key('u1'): '2026-11-01T08:00:00.000Z', ...?stored}),
+  );
   final container = ProviderContainer(
     overrides: [
       prefsProvider.overrideWithValue(prefs),

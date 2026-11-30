@@ -93,6 +93,7 @@ Future<ProviderContainer> startManager(
   String at = '/kierownik/oddane-zmiany',
   DateTime? now,
   FakePhone? phone,
+  bool aiConsent = true,
 }) async {
   tester.view.physicalSize = const Size(1170, 2532);
   tester.view.devicePixelRatio = 3;
@@ -103,6 +104,7 @@ Future<ProviderContainer> startManager(
     stored: {Prefs.sessionKey: 'k'},
     clock: () => now ?? DateTime(2026, 11, 21, 12),
     phone: phone,
+    aiConsent: aiConsent,
   );
   container.read(routerProvider).go(at);
   await settle(tester);

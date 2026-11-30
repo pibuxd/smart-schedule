@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grafikomat/api/client.dart';
+import 'package:grafikomat/features/requests/ai_consent.dart';
 import 'package:grafikomat/session/prefs.dart';
 import 'package:grafikomat/ui/theme.dart';
 import 'package:material_ui/material_ui.dart';
@@ -174,6 +175,52 @@ void main() {
     await settle(tester);
     expect(server.sent('PATCH /api/me').single.body, {'first_name': 'Aleksandra', 'last_name': 'Nowak'});
     expect(find.text('Zapisane'), findsOneWidget);
+  });
+
+  testWidgets('"Twoje dane" withdraws the consent to the assistant on this phone', (tester) async {
+    final server = FakeServer()..on('GET /api/me', (_) => Reply(200, meJson()));
+    final container = await pumpApp(tester, server, stored: {Prefs.sessionKey: 'k'});
+    await tester.tap(find.byTooltip('Twoje dane'));
+    await settle(tester);
+    final withdraw = find.text('Wycofaj zgodę na asystenta');
+    await tester.scrollUntilVisible(withdraw, 200, scrollable: find.byType(Scrollable).first);
+    await tester.tap(withdraw);
+    await settle(tester);
+    expect(container.read(prefsProvider).get(AiConsent.key('u1')), isNull);
+    expect(withdraw, findsNothing);
+  });
+
+  testWidgets('"Twoje dane" says nothing about the assistant before the person agreed to it', (tester) async {
+    final server = FakeServer()..on('GET /api/me', (_) => Reply(200, meJson()));
+    await pumpApp(tester, server, stored: {Prefs.sessionKey: 'k'}, aiConsent: false);
+    await tester.tap(find.byTooltip('Twoje dane'));
+    await settle(tester);
+    expect(find.text('Wycofaj zgodę na asystenta'), findsNothing);
+  });
+
+  testWidgets('the login screen opens the privacy policy in the browser', (tester) async {
+    final phone = FakePhone();
+    final server = FakeServer()..on('GET /api/me', (_) => const Reply(401, {'detail': 'Zaloguj się.'}));
+    await pumpApp(tester, server, phone: phone);
+    final link = find.text('Polityka prywatności');
+    await tester.ensureVisible(link);
+    await tester.tap(link);
+    await settle(tester);
+    expect(phone.calls, contains('openWebsite https://grafikomat.test/prywatnosc'));
+  });
+
+  testWidgets('"Twoje dane" opens the privacy policy, or gives its address when no browser takes it', (tester) async {
+    final phone = FakePhone()..browser = false;
+    final server = FakeServer()..on('GET /api/me', (_) => Reply(200, meJson()));
+    await pumpApp(tester, server, stored: {Prefs.sessionKey: 'k'}, phone: phone);
+    await tester.tap(find.byTooltip('Twoje dane'));
+    await settle(tester);
+    final link = find.text('Polityka prywatności');
+    await tester.scrollUntilVisible(link, 200, scrollable: find.byType(Scrollable).first);
+    await tester.tap(link);
+    await settle(tester);
+    expect(phone.calls, contains('openWebsite https://grafikomat.test/prywatnosc'));
+    expect(find.textContaining('Wpisz w niej adres https://grafikomat.test/prywatnosc.'), findsOneWidget);
   });
 
   testWidgets('keeps a phone\'s line length in the middle of an iPad, standing and lying', (tester) async {
