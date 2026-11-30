@@ -75,6 +75,12 @@ abstract final class AppRadius {
   static const lg = 14.0;
 }
 
+/// The website's typeface (`--font-sans` in `tokens.css`; Piotr 12.11.2026, and for the app 30.11.2026): made to be
+/// easy to read, with I, l and 1 told apart. Bundled in `assets/fonts` (SIL Open Font License, `OFL.txt`), so the app
+/// looks the same on an iPhone and on Android. Every style the theme sets names it: a style without a family would
+/// fall back to the phone's own font.
+const appFont = 'AtkinsonHyperlegibleNext';
+
 ThemeData appTheme() {
   const scheme = ColorScheme(
     brightness: Brightness.light,
@@ -100,7 +106,7 @@ ThemeData appTheme() {
     outline: AppColors.line,
     outlineVariant: AppColors.grid,
   );
-  final base = ThemeData(colorScheme: scheme, useMaterial3: true);
+  final base = ThemeData(colorScheme: scheme, useMaterial3: true, fontFamily: appFont);
   final text = base.textTheme
       .apply(bodyColor: AppColors.ink, displayColor: AppColors.ink)
       .copyWith(
@@ -124,13 +130,13 @@ ThemeData appTheme() {
       elevation: 0,
       scrolledUnderElevation: 1,
       systemOverlayStyle: SystemUiOverlayStyle.dark,
-      titleTextStyle: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: AppColors.ink),
+      titleTextStyle: TextStyle(fontFamily: appFont, fontSize: 21, fontWeight: FontWeight.w800, color: AppColors.ink),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         minimumSize: buttonSize,
         shape: shape,
-        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+        textStyle: const TextStyle(fontFamily: appFont, fontSize: 16, fontWeight: FontWeight.w600),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
@@ -140,7 +146,7 @@ ThemeData appTheme() {
         foregroundColor: AppColors.accent,
         backgroundColor: AppColors.surface,
         side: const BorderSide(color: AppColors.accent, width: 2),
-        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+        textStyle: const TextStyle(fontFamily: appFont, fontSize: 16, fontWeight: FontWeight.w600),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
@@ -148,7 +154,12 @@ ThemeData appTheme() {
         minimumSize: const Size(48, touch),
         shape: shape,
         foregroundColor: AppColors.accent,
-        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, decoration: TextDecoration.underline),
+        textStyle: const TextStyle(
+          fontFamily: appFont,
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+          decoration: TextDecoration.underline,
+        ),
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
@@ -167,7 +178,7 @@ ThemeData appTheme() {
         borderRadius: BorderRadius.circular(AppRadius.sm),
         borderSide: const BorderSide(color: AppColors.accent, width: 2),
       ),
-      hintStyle: const TextStyle(color: AppColors.inkMuted),
+      hintStyle: const TextStyle(fontFamily: appFont, color: AppColors.inkMuted),
       helperMaxLines: 3,
       errorMaxLines: 3,
     ),
@@ -176,6 +187,7 @@ ThemeData appTheme() {
       indicatorColor: AppColors.accentSoft,
       labelTextStyle: WidgetStateProperty.resolveWith(
         (states) => TextStyle(
+          fontFamily: appFont,
           fontSize: 12,
           fontWeight: FontWeight.w600,
           color: states.contains(WidgetState.selected) ? AppColors.accent : AppColors.inkMuted,

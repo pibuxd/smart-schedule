@@ -70,8 +70,18 @@ class AppTabs extends StatelessWidget {
         indicatorColor: AppColors.accentSoft,
         selectedIconTheme: const IconThemeData(size: 26, color: AppColors.accent),
         unselectedIconTheme: const IconThemeData(size: 26, color: AppColors.inkMuted),
-        selectedLabelTextStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.accent),
-        unselectedLabelTextStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.inkMuted),
+        selectedLabelTextStyle: const TextStyle(
+          fontFamily: appFont,
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: AppColors.accent,
+        ),
+        unselectedLabelTextStyle: const TextStyle(
+          fontFamily: appFont,
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: AppColors.inkMuted,
+        ),
         destinations: [
           for (final tab in tabs)
             NavigationRailDestination(
@@ -122,7 +132,7 @@ class AppTabs extends StatelessWidget {
 TextScaler tabLabelScaler(BuildContext context, List<String> labels, double tabWidth) {
   final scaler = MediaQuery.textScalerOf(context);
   if (labels.isEmpty || !tabWidth.isFinite || tabWidth <= 0) return scaler;
-  const style = TextStyle(fontSize: 12, fontWeight: FontWeight.w600);
+  const style = TextStyle(fontFamily: appFont, fontSize: 12, fontWeight: FontWeight.w600);
   var widest = 0.0;
   for (final label in labels) {
     for (final word in label.split(' ')) {

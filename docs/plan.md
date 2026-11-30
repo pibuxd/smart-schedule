@@ -2022,6 +2022,11 @@ Założenia etapu 7 (do sklepów):
   zgodzie systemu, a gdy telefon nie odpowiedział (`PushSwitch.unanswered`, np. iPad zaraz po otwarciu), ekran
   pyta jeszcze 4 razy (po 1, 2, 4 i 8 s) zamiast chować przełącznik; na tablecie (krótszy bok od 600 px) „Na tym
   urządzeniu”.
+- Krój (Piotr, 30.11.2026): Atkinson Hyperlegible Next jak na stronie, w `mobile/assets/fonts` jako statyczne
+  grubości 400–800 wycięte z wersji zmiennej z google/fonts (`fonttools varLib.instancer`), licencja OFL w
+  `OFL.txt` i na liście licencji aplikacji (`main.dart`). Każdy styl motywu ma `fontFamily: appFont`, bo styl bez
+  rodziny wraca do czcionki telefonu. Ramka pola numeru jest szara jak pola kodu SMS (też na stronie), a
+  „Kiedy mogę” bez prośby kierownika nie ma ramki z wyjaśnieniem; z prośbą jest jedno zdanie z terminem.
 - `ios/Runner/PrivacyInfo.xcprivacy` z tymi samymi danymi co w aplikacji z Capacitora; kod aplikacji nie używa API,
   które wymagają podania powodu (Flutter i `flutter_secure_storage` mają własne opisy).
 - Aplikacja z Capacitora zostaje do czasu zbudowania nowej na Macu i sprawdzenia na telefonach; usuwa ją osobny PR

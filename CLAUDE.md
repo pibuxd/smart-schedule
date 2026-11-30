@@ -28,6 +28,8 @@ Scope and requirements: `docs/spec.md`. Technical plan, data model, endpoints, s
   `swagger_parser`, `flutter_secure_storage`. Material comes from the `material_ui` package
   (`package:material_ui/material_ui.dart`), not `package:flutter/material.dart`. Server address from
   `--dart-define-from-file=config/local.json` (`API_ORIGIN`). It replaces the Capacitor apps once store-ready.
+  Typeface: the website's Atkinson Hyperlegible Next, bundled as static weights in `mobile/assets/fonts` (OFL);
+  every `TextStyle` the theme sets names `appFont` (`lib/ui/theme.dart`), or it falls back to the phone's font.
 - Old iOS and Android apps (`docs/mobile.md`): Capacitor 8 in `frontend/ios` and `frontend/android` carries the same SPA
   (built with `--mode native`, API at `VITE_API_ORIGIN` over HTTPS); they stay until the Flutter app ships.
   Push: APNs over HTTP/2 (`httpx2`, token signed with `pyjwt`) and FCM HTTP v1, sent only by the worker; key files only

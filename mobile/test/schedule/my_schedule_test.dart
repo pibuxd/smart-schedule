@@ -337,7 +337,6 @@ void main() {
     expect(find.text('Nie masz jeszcze zmian w grafiku'), findsOneWidget);
     await tap(tester, find.text('Zaznacz, kiedy możesz pracować'));
     expect(find.text('Kiedy mogę pracować'), findsOneWidget);
-    expect(rich('Zaznacz, kiedy możesz pracować w kolejnych miesiącach'), findsOneWidget);
   });
 
   testWidgets('says which schedule the manager is still arranging', (tester) async {

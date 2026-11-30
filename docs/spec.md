@@ -103,7 +103,8 @@ za „stronę w ramce”, wytyczna 4.2). Wybrał Flutter i zakres pierwszej wers
   działa też obok innej aplikacji na podzielonym ekranie. Na szerokim ekranie (tablet, telefon na boku) zakładki są
   paskiem przy lewej krawędzi zamiast na dole, a na niskim (telefon na boku) górny pasek jest niższy i panel „Nie
   mogę / Mogę / Chętnie” w „Kiedy mogę” przewija się razem z kalendarzem; na tablecie w poziomie stoi obok
-  kalendarza (poprawki z testów na Macu, Piotr 29.11.2026). Ikona i ekran startowy to znak Grafikomatu ze strony na
+  kalendarza (poprawki z testów na Macu, Piotr 29.11.2026). Aplikacja ma ten sam krój co strona, Atkinson
+  Hyperlegible Next (Piotr, 30.11.2026: „weź to samo co w wersji web”), więc wygląda tak samo na iPhonie i Androidzie. Ikona i ekran startowy to znak Grafikomatu ze strony na
   kolorze papieru.
 
 - Aplikacje to ta sama aplikacja React co strona, spakowana w aplikacji (Capacitor 8), z tymi samymi ekranami. Adres

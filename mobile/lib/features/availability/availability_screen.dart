@@ -470,8 +470,11 @@ class _EditorState extends ConsumerState<_Editor> {
       side: editable && place == StateBarPlace.side ? stateBar() : null,
       children: [
         widget.pager(busy: _status == _SaveStatus.saving, leave: _status == _SaveStatus.failed ? _leaveUnsaved : null),
-        gap,
-        _PeriodNote(period: period, readOnly: widget.readOnly, today: widget.today),
+        // Nothing to say before the manager asks: marking days needs no explanation (Piotr, 30.11.2026).
+        if (period != null || widget.readOnly) ...[
+          gap,
+          _PeriodNote(period: period, readOnly: widget.readOnly, today: widget.today),
+        ],
         if (editable) ...[const SizedBox(height: 8), _SaveIndicator(status: _status)],
         if (initial.locationNames.length > 1) ...[
           gap,
@@ -637,26 +640,23 @@ class _PeriodNote extends StatelessWidget {
         text: 'Firma ma teraz wstrzymany dostęp do aplikacji, więc nic nie zaznaczysz. Grafik nadal widać.',
       );
     } else if (period == null) {
-      text = const TextSpan(
-        text: 'Zaznacz, kiedy możesz pracować w kolejnych miesiącach. Kierownik zobaczy to, gdy będzie układać grafik.',
-      );
+      return const SizedBox.shrink();
     } else {
+      // One sentence: the deadline is what the person needs.
       final deadline = parseDate(period.deadline);
       final when = periodWords(period.start, period.end);
       text = toIsoDate(today).compareTo(period.deadline) > 0
           ? TextSpan(
-              text:
-                  'Zaznacz, kiedy możesz pracować $when. Termin minął ${dayAndMonth(deadline)}, ale kierownik nie '
-                  'ułożył jeszcze grafiku, więc nadal możesz zmieniać.',
+              text: 'Termin minął ${dayAndMonth(deadline)}, ale do ułożenia grafiku możesz jeszcze zmieniać dni $when.',
             )
           : TextSpan(
               children: [
-                TextSpan(text: 'Zaznacz, kiedy możesz pracować $when. Masz czas do '),
+                TextSpan(text: 'Zaznacz, kiedy możesz pracować $when, do '),
                 TextSpan(
                   text: '${weekdayGenitive(deadline)} ${dayAndMonth(deadline)}',
                   style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
                 ),
-                const TextSpan(text: '. Potem kierownik ułoży grafik.'),
+                const TextSpan(text: '.'),
               ],
             );
     }
