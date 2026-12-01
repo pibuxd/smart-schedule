@@ -4,7 +4,8 @@ Teksty do wklejenia w App Store Connect i Google Play Console (język polski, Po
 aplikacji: krótkie zdania, forma „ty”, te same słowa (dyspozycje, kierownik, lokal). Limity znaków sprawdza
 `python3 tool/store_lengths.py`. Co jest w aplikacji, opisuje docs/spec.md; gdy coś się zmieni, popraw też ten plik.
 
-Adresy (`<adres>` = adres serwera, np. `https://31-3-218-37.sslip.io`, docelowo własna domena):
+Adresy (`<adres>` = `https://grafikomat.app`; kompilacje sprzed 1.12.2026 łączą się z `https://31-3-218-37.sslip.io`,
+który dalej działa):
 
 | Pole | Wartość |
 |---|---|

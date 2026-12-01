@@ -44,6 +44,33 @@ Logowanie działa tylko przez HTTPS (ciasteczko sesji jest wysyłane wyłącznie
   Jeśli aplikacja już działa pod nazwą sslip.io, zmień w `/opt/grafikomat/.env` trzy wartości
   (`SITE_ADDRESS`, `DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS`) i uruchom `docker compose up -d`.
 
+#### Kilka adresów naraz
+
+Serwer może odpowiadać pod kilkoma adresami, np. pod domeną, jej wersją z `www` i starą nazwą sslip.io.
+W `SITE_ADDRESS` rozdziel je przecinkiem i spacją. Caddy odrzuca zapis `a,b` bez spacji.
+`DJANGO_ALLOWED_HOSTS` i `DJANGO_CSRF_TRUSTED_ORIGINS` muszą wymieniać wszystkie te adresy, a w CSRF każdy
+zaczyna się od `https://`. Tak jest na produkcji od 1.12.2026:
+
+```bash
+SITE_ADDRESS=grafikomat.app, www.grafikomat.app, 31-3-218-37.sslip.io
+DJANGO_ALLOWED_HOSTS=grafikomat.app,www.grafikomat.app,31-3-218-37.sslip.io,localhost
+DJANGO_CSRF_TRUSTED_ORIGINS=https://grafikomat.app,https://www.grafikomat.app,https://31-3-218-37.sslip.io
+```
+
+- Każdy adres potrzebuje u rejestratora rekordu `A` na adres serwera (także `www`), bo Caddy pobiera certyfikat
+  dla każdego z nich osobno.
+- Stary adres sslip.io zostaje, bo aplikacje mobilne mają adres serwera wpisany na stałe przy budowaniu
+  (`API_ORIGIN`, `docs/mobile.md`). Usuń go dopiero wtedy, gdy nikt nie używa kompilacji z tym adresem.
+- Przekierowanie `www` na domenę główną robi plik tylko z serwera `deploy/local/www-redirect.caddy`:
+
+  ```
+  @www host www.grafikomat.app
+  redir @www https://grafikomat.app{uri} permanent
+  ```
+
+Po zmianie `.env` uruchom `docker compose up -d` (kontenery wstaną z nowymi adresami). Po zmianie samego pliku
+w `deploy/local/` wystarczy `docker compose restart caddy`.
+
 ## 2. Pierwsze logowanie
 
 Wszystkie polecenia z katalogu `/opt/grafikomat`.

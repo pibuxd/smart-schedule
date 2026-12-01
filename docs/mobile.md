@@ -13,7 +13,7 @@ Wymagania: Flutter 3.50 (stable, Dart 3.14). Android: JDK 21 i Android SDK (Andr
 
 ```bash
 cd mobile
-cp config/example.json config/local.json      # raz; adres serwera w API_ORIGIN, np. https://grafikomat.pl
+cp config/example.json config/local.json      # raz; adres serwera w API_ORIGIN, np. https://grafikomat.app
 flutter pub get
 flutter run --dart-define-from-file=config/local.json      # na podłączonym telefonie albo w symulatorze
 flutter analyze && flutter test                 # przed każdym PR (CI robi to samo)
@@ -174,7 +174,7 @@ Wymagania: Node 22 i `npm install` w `frontend`. Android: JDK 21 i Android SDK 3
 
 ```bash
 cd frontend
-cp .env.native.example .env.native.local   # raz; wpisz adres serwera, np. VITE_API_ORIGIN=https://grafikomat.pl
+cp .env.native.example .env.native.local   # raz; wpisz adres serwera, np. VITE_API_ORIGIN=https://grafikomat.app
 npm run build:native                       # frontend w trybie aplikacji + kopiowanie do ios/ i android/
 npx cap open android                       # Android Studio, albo bez niego:
 cd android && ./gradlew assembleDebug      # app/build/outputs/apk/debug/app-debug.apk
@@ -411,8 +411,10 @@ lokalizacji, aparatu. Dane aplikacji nie trafiają do kopii zapasowej Androida (
   testerów”); trzeba je tylko ustawić w `.env` serwera. Dla podpowiedzi kodu na Androidzie SMS musi przyjść od
   nadawcy spoza kontaktów (tak działa każda bramka). Strona `/sms-logs` na serwerze (spoza repozytorium) pokazuje
   kody każdemu: wyłącz ją, zanim aplikację dostanie ktoś obcy.
-- **Domena serwera**: adres `sslip.io` nadaje się do testów, do sklepu lepiej własna domena (Apple sprawdza, czy
-  aplikacja działa w czasie przeglądu).
+- **Domena serwera**: od 1.12.2026 serwer działa pod `https://grafikomat.app`, a nowe kompilacje budujemy z
+  `API_ORIGIN=https://grafikomat.app`. Kompilacje sprzed 1.12.2026, w tym ta w recenzji Apple, łączą się z
+  `https://31-3-218-37.sslip.io`, więc ten adres zostaje na serwerze, dopóki ktoś z nich korzysta
+  (`docs/deploy.md`, „Kilka adresów naraz”).
 - **Wytyczna Apple 4.2** (minimalna funkcjonalność): aplikacja na tym samym kodzie co strona może zostać uznana za
   „stronę w ramce”. Dlatego do sklepów idzie natywna aplikacja we Flutterze (`mobile/`), nie aplikacja z Capacitora.
 - **Wytyczna Apple 3.1.3(c)**: Grafikomat sprzedajemy firmom dla ich pracowników, poza aplikacją. Aplikacja nie
