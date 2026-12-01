@@ -25,25 +25,27 @@ Grafikomat: grafik pracy
 ### Pełny opis (App Store „Opis”, Google Play „Pełny opis”, do 4000 znaków)
 
 <!-- description -->
-Grafikomat to grafik pracy w telefonie dla lokali, w których pracuje się na zmiany: piekarni, kawiarni, restauracji i hoteli.
+Grafikomat to aplikacja dla lokali, w których pracuje się na zmiany: piekarni, kawiarni, restauracji czy hoteli.
+
+GRAFIK UKŁADA SIĘ SAM, PONIEWAŻ AI ROZUMIE PROŚBY
+To odróżnia Grafikomat od innych aplikacji. Pracownicy piszą prośby słownie, na przykład „w pierwszym tygodniu mogę pracować tylko 10h a w drugim 30h” albo „nie mogę być kelnerem, bo mam skręconą kostkę”. AI analizuje każdą prośbę i zamienia ją na dyspozycję albo zasadę grafiku. Potem grafik generuje się automatycznie korzystając z zaawansowanych algorytmów. Nikt nie musi przepisywać wiadomości z czatu ani układać zmian ręcznie: kierownik sprawdza gotowy grafik i go publikuje.
 
 DLA PRACOWNIKA
 • Mój grafik: Twoje zmiany, godziny i wypłata brutto w jednym miejscu.
-• Kiedy mogę: zaznacz palcem dni, w które możesz pracować, i wyślij kierownikowi.
+• Kiedy mogę: zaznacz dni, w które możesz pracować, i wyślij kierownikowi.
 • Zmiany do wzięcia: oddaj zmianę, której nie dasz rady wziąć, albo weź zmianę kogoś z zespołu.
 • Inne godziny: zgłoś kierownikowi nadgodziny albo wcześniejsze wyjście.
-• Asystent: napisz zwykłymi słowami, na przykład „w piątki mogę tylko rano”, a asystent zamieni to na prośbę do grafiku. Zapytaj też, kiedy pracujesz albo ile godzin masz w tym miesiącu.
+• AI: napisz prośbę zwykłymi słowami, a asystent zamieni ją na dyspozycję do grafiku. Zapytaj też, kiedy pracujesz albo ile godzin masz w tym miesiącu.
 • Powiadomienia: od razu wiesz o nowym grafiku, oddanej zmianie i decyzji kierownika.
 
 DLA KIEROWNIKA
+• Automatyczny grafik: na stronie Grafikomatu grafik powstaje sam, jednym przyciskiem, z dyspozycji zespołu i Twoich zasad. Poprawisz go przeciąganiem.
+• AI: ustal zasady grafiku w rozmowie, na przykład „Ania nie może być sama na zamknięciu”, i zapytaj, kto jeszcze nie wysłał dyspozycji.
 • Oddane zmiany: zatwierdzaj zamiany i przejęcia zmian jednym dotknięciem.
 • Godziny: sprawdzaj przepracowane godziny i decyduj o nadgodzinach.
-• Asystent: ustal zasady grafiku w rozmowie, na przykład „Ania i Kasia nie razem na zamknięciu”, i zapytaj, kto jeszcze nie wysłał dyspozycji.
-• Na stronie Grafikomatu ułożysz grafik jednym przyciskiem, z dyspozycji zespołu i Twoich zasad, i poprawisz go przeciąganiem.
 
 PROSTO I BEZPIECZNIE
 • Logujesz się numerem telefonu i kodem z SMS-a, bez haseł.
-• Duże przyciski i proste słowa. Aplikacja jest po polsku.
 • Bez reklam i bez śledzenia. Konto usuniesz sam w „Twoje dane”.
 
 Aplikacja jest dla osób z firm, które korzystają z Grafikomatu. Do firmy zaprasza Cię kierownik, podając Twój numer telefonu. Firmę zakłada się na stronie Grafikomatu.
@@ -60,7 +62,7 @@ Grafik zmian dla zespołu
 ### Tekst promocyjny (do 170 znaków; można go zmieniać bez nowej wersji)
 
 <!-- promotional -->
-Zaznacz, kiedy możesz pracować, oddaj zmianę albo weź cudzą, a o nowym grafiku dowiedz się od razu. Grafik pracy w telefonie dla piekarni, kawiarni i restauracji.
+Zaznacz, kiedy możesz pracować, a asystentowi AI przekaż indywidualne prośby. Grafik generuje się sam korzystając z zaawansowanych algorytmów
 <!-- /promotional -->
 
 ### Słowa kluczowe (do 100 znaków, po przecinkach bez spacji; nie powtarzaj słów z nazwy)
@@ -109,7 +111,7 @@ PAYMENTS: Grafikomat is sold directly to businesses for their own staff (guideli
 ### Krótki opis (do 80 znaków)
 
 <!-- short_description -->
-Grafik zmian w telefonie: dyspozycje, oddawanie zmian, godziny i powiadomienia.
+Grafik zmian, który układa się sam. AI zamienia prośby zespołu w dyspozycje.
 <!-- /short_description -->
 
 ### Informacje o wersji (1.0.0)
@@ -129,7 +131,10 @@ Jak „Co nowego” w App Store, z „na telefon z Androidem” zamiast „na iP
 - Funkcje finansowe: „Moja aplikacja nie ma żadnych funkcji finansowych” (pokazuje wypłatę brutto i numer konta
   do wypłaty, ale nie przelewa pieniędzy).
 - Aplikacja rządowa, zdrowotna, informacyjna: nie.
-- Zrzuty telefonu: 1080×1920 albo większe (9:16), od 2 do 8; grafika promocyjna 1024×500
+- Zrzuty telefonu: 1080×1920 albo większe (9:16), od 2 do 8. Google Play nie przyjmie zrzutu, którego dłuższy bok
+  jest więcej niż dwa razy dłuższy od krótszego, więc 1080×2400 prosto z emulatora odpada. Ekran emulatora
+  zmienia na czas przeglądu `python3 tool/tour.py --device emulator-5554 --screen 1080x1920` (z równym paskiem
+  stanu: 9:41, pełna bateria i zasięg, bez powiadomień). Grafika promocyjna 1024×500
   (`mobile/store/google-play-feature.jpg`, `node tool/store_graphic.mjs`); ikona 512 px (`mobile/store/google-play-icon-512.png`).
 
 ## Prywatność w formularzach sklepów

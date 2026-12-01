@@ -8,6 +8,7 @@ a screenshot of the whole screen at each stop (`xcrun simctl io` / `adb exec-out
   python3 tool/tour.py --device <simulator UDID>                    # iPhone or iPad simulator
   python3 tool/tour.py --device emulator-5554 --rotate              # Android, also lying down
   python3 tool/tour.py --device <id> --manager                      # the manager's tabs (demo +48 500 100 100)
+  python3 tool/tour.py --device emulator-5554 --screen 1080x1920    # Google Play: 9:16 screen, tidy status bar
 
 Only the standard library; needs Flutter, and Xcode or the Android SDK (adb) for the device.
 """
@@ -27,6 +28,15 @@ REPO = MOBILE.parent
 EMPLOYEE_PHONE = "600100001"  # seed_demo: the bakery's first employee
 MANAGER_PHONE = "500100100"  # seed_demo: the bakery's manager
 MANUAL_TURN = 30  # seconds the tour waits for a simulator turned by hand
+# Android's status bar demo mode (com.android.systemui.demo) for --screen: 9:41, full battery and signal, no icons
+# of notifications. Google Play takes no screenshot whose long side is more than twice the short one.
+DEMO_BAR = [
+    ["clock", "hhmm", "0941"],
+    ["battery", "level", "100", "plugged", "false"],
+    ["network", "wifi", "show", "level", "4"],
+    ["network", "mobile", "show", "datatype", "none", "level", "4"],
+    ["notifications", "visible", "false"],
+]
 
 
 def parse_args():
@@ -42,6 +52,12 @@ def parse_args():
         help="prints the server's log with the 'SMS to +48…' lines (run in the repository root)",
     )
     parser.add_argument("--rotate", action="store_true", help="also take the first two tabs lying down")
+    parser.add_argument(
+        "--screen",
+        metavar="WxH",
+        help="Android only: the emulator's screen during the tour (e.g. 1080x1920 for Google Play), with a tidy "
+        "status bar; both come back at the end",
+    )
     parser.add_argument("--ask-push", action="store_true", help="let the system ask about notifications")
     parser.add_argument(
         "--start-timeout",
@@ -52,7 +68,13 @@ def parse_args():
     parser.add_argument("--port", type=int, default=8098)
     parser.add_argument("--out", type=Path, default=MOBILE / "build" / "tour")
     parser.add_argument("--tag", help="file name prefix (default: platform + who)")
-    return parser.parse_args()
+    args = parser.parse_args()
+    if args.screen:
+        if not re.fullmatch(r"\d+x\d+", args.screen):
+            parser.error("--screen takes the size as WxH, e.g. 1080x1920")
+        if (args.platform or ("android" if args.device.startswith("emulator-") else "ios")) != "android":
+            parser.error("--screen works only on Android (an iOS simulator has its own screen size)")
+    return args
 
 
 class Tour:
@@ -90,9 +112,19 @@ class Tour:
                 ["adb", "-s", self.args.device, "exec-out", "screencap", "-p"], check=True, capture_output=True
             ).stdout
             path.write_bytes(image)
+            self.check_size(image, path)
         self.shots += 1
         print(f"  zrzut: {path}", flush=True)
         return "ok"
+
+    def check_size(self, image, path):
+        """With --screen, says so when a screenshot did not come out at that size (either way round)."""
+        if not self.args.screen or image[:8] != b"\x89PNG\r\n\x1a\n":
+            return
+        size = (int.from_bytes(image[16:20], "big"), int.from_bytes(image[20:24], "big"))
+        wanted = tuple(map(int, self.args.screen.split("x")))
+        if sorted(size) != sorted(wanted):
+            print(f"  Uwaga: {path.name} ma {size[0]}x{size[1]}, a nie {self.args.screen}.", flush=True)
 
     def rotate(self, to):
         """Only when the app could not turn itself (the tour asks it first with SystemChrome)."""
@@ -168,6 +200,24 @@ def serve(tour):
     return server
 
 
+def set_screen(device, size):
+    """Android: the screen size the app and the screenshots get, and the status bar in demo mode."""
+    adb = ["adb", "-s", device, "shell"]
+    subprocess.run([*adb, "wm", "size", size], check=True)
+    subprocess.run([*adb, "settings", "put", "global", "sysui_demo_allowed", "1"], check=True)
+    for command, *extras in [["enter"], *DEMO_BAR]:
+        demo = ["am", "broadcast", "-a", "com.android.systemui.demo", "-e", "command", command]
+        for key, value in zip(extras[::2], extras[1::2], strict=True):
+            demo += ["-e", key, value]
+        subprocess.run([*adb, *demo], check=True, capture_output=True)
+
+
+def reset_screen(device):
+    adb = ["adb", "-s", device, "shell"]
+    subprocess.run([*adb, "wm", "size", "reset"])
+    subprocess.run([*adb, "am", "broadcast", "-a", "com.android.systemui.demo", "-e", "command", "exit"])
+
+
 def main():
     args = parse_args()
     tour = Tour(args)
@@ -191,6 +241,8 @@ def main():
         f"--dart-define=TOUR_MANUAL_TURN={MANUAL_TURN}",
     ]
     try:
+        if args.screen:
+            set_screen(args.device, args.screen)
         returncode, output = run_flutter(command, tour, args.start_timeout)
         # A cold emulator sometimes drops the connection before the tour starts ("Service connection disposed"),
         # and a simulator may stay on the launch screen: once more, then the error stands.
@@ -201,6 +253,8 @@ def main():
         server.shutdown()
         if tour.platform == "android" and args.rotate:
             subprocess.run(["adb", "-s", args.device, "shell", "settings", "put", "system", "user_rotation", "0"])
+        if args.screen:
+            reset_screen(args.device)
     sys.exit(returncode)
 
 

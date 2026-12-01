@@ -93,7 +93,7 @@ flutter build ipa --release --dart-define-from-file=config/local.json        # A
 node tool/app_icons.mjs                                   # icons and launch screens from the Wordmark mark
 node tool/store_graphic.mjs                               # Google Play feature graphic (store/google-play-feature.jpg)
 python3 tool/store_lengths.py                             # store texts in store/listing.md within the stores' limits
-python3 tool/tour.py --device <simulator UDID|emulator-5554> [--manager] [--rotate]  # screenshots of the main screens (server with seed_demo on :8080)
+python3 tool/tour.py --device <simulator UDID|emulator-5554> [--manager] [--rotate] [--screen 1080x1920]  # screenshots of the main screens (server with seed_demo on :8080; --screen: Android only)
 # version: `version:` in pubspec.yaml (x.y.z+build; the build number grows with every store upload)
 ```
 

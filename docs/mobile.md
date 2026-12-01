@@ -43,6 +43,10 @@ dart run swagger_parser                         # po zmianie API: klient z ../fr
     aplikacji Simulator (jest DeviceHub), więc skrypt prosi o obrót ręczny (Cmd+strzałka) i czeka 30 s. iPad
     nigdy nie obraca się sam (aplikacja działa na podzielonym ekranie, więc iPadOS pomija jej prośbę), więc przy
     przeglądzie iPada w poziomie ktoś musi być przy symulatorze.
+  - `--screen 1080x1920` (tylko Android): na czas przeglądu `adb shell wm size` zmienia ekran emulatora, a tryb
+    demo paska stanu pokazuje 9:41, pełną baterię i zasięg, bez powiadomień; na końcu oba wracają. Tak powstają
+    zrzuty do Google Play, który odrzuca obraz z dłuższym bokiem ponad dwa razy dłuższym od krótszego (np.
+    1080×2400 prosto z emulatora).
   - Zimny emulator czasem zrywa połączenie, zanim przegląd ruszy („Service connection disposed”), a symulator
     potrafi stanąć na ekranie startowym: bez pierwszego zrzutu po 10 min (`--start-timeout`, w sekundach) skrypt
     przerywa `flutter test` i próbuje jeszcze raz, sam.
@@ -73,8 +77,9 @@ flutter build ipa --release --dart-define-from-file=config/local.json
 - **Numer wersji**: `version:` w `mobile/pubspec.yaml`, np. `1.0.1+3` = wersja w sklepie 1.0.1, numer kompilacji 3
   (Android `versionName`/`versionCode`, iOS `CFBundleShortVersionString`/`CFBundleVersion`). Numer kompilacji
   musi rosnąć przy każdym wysłaniu do TestFlight albo Google Play; jednorazowo można go podać przy budowaniu
-  (`--build-name 1.0.1 --build-number 3`). Pierwsza wersja to `1.0.0+2`: 2, bo aplikacja z Capacitora miała
-  numer 1, a sklep nie przyjmie kompilacji o tym samym numerze.
+  (`--build-name 1.0.1 --build-number 3`). Numeracja zaczęła się od `1.0.0+2`: 2, bo aplikacja z Capacitora miała
+  numer 1, a sklep nie przyjmie kompilacji o tym samym numerze. Do App Store i Google Play poszła `1.0.0+3`
+  (1.12.2026), więc następna kompilacja ma numer co najmniej 4.
 - **Ikony i ekrany startowe** powstają ze znaku z `Wordmark.tsx`: `node tool/app_icons.mjs` w `mobile/`
   (potrzebuje globalnie zainstalowanego Playwrighta). Wynik jest w repozytorium: ikony Androida (zwykła, okrągła
   i warstwa ikony adaptacyjnej na tle koloru papieru), znak na ekranie startowym (Android do 11 i iOS; Android 12+
