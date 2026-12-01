@@ -5,9 +5,9 @@ description: "Grafikomat: grafik pracy w aplikacji na telefon."
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 
 # The version the stores show, then the build number after "+" (docs/mobile.md, "Wersje"). The build number must
-# grow with every build sent to TestFlight or Google Play; 2 is above the Capacitor app's 1.0.0 (1), whose id this
-# app takes over. --build-name and --build-number override both.
-version: 1.0.0+2
+# grow with every build sent to TestFlight or Google Play; it started at 2, above the Capacitor app's 1.0.0 (1), whose
+# id this app takes over, and 1.0.0 (3) went to both stores. --build-name and --build-number override both.
+version: 1.0.0+3
 
 environment:
   sdk: ^3.14.0
