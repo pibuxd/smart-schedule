@@ -21,6 +21,7 @@ from decimal import Decimal
 
 from django.db import transaction
 from django.utils import timezone
+from ninja.errors import HttpError
 
 from apps.accounts.models import LoginCode, User, normalize_phone
 from apps.billing.models import Subscription
@@ -28,7 +29,8 @@ from apps.core import test_data as td
 from apps.notifications.models import Notification
 from apps.pay.models import PositionRate
 from apps.rules.defaults import add_good_practice_rules
-from apps.scheduling.models import SchedulePeriod
+from apps.scheduling import editing
+from apps.scheduling.models import Assignment, SchedulePeriod, ScheduleVersion, Shift
 from apps.staffing.models import EmployeeProfile
 from apps.tenancy.models import Company, Membership, Role
 
@@ -39,6 +41,7 @@ LOCATION_ADDRESS = "Rynek 1, 30-001 Kraków"
 REVIEWER_NAME = ("Alicja", "Nowicka")
 ACCESS_DAYS = 365
 SOLVER_SECONDS = 20
+REVIEWER_SHIFTS = 4  # the reviewer's own shifts from today on, at least (fewer near the end of the month)
 
 # Made-up people. Their numbers are Słupsk landlines with an empty exchange ("59 000 …"): no phone gets an SMS meant
 # for them, and nobody logs in as them.
@@ -146,7 +149,13 @@ def create_base(phone: str, today=None) -> Built:
 def build(phone: str, *, seconds: float = SOLVER_SECONDS, today=None) -> Built:
     """The whole demo company: base data, this month arranged and published, given-away shifts."""
     built = create_base(phone, today)
-    built.lines.append(td.generate(built.published, publish_it=True, user=built.reviewer, seconds=seconds))
+
+    def own_shifts(version: ScheduleVersion) -> str | None:
+        return reviewer_shifts(version, built.reviewer, today=today)
+
+    built.lines.append(
+        td.generate(built.published, publish_it=True, user=built.reviewer, seconds=seconds, adjust=own_shifts)
+    )
     built.lines += _offers(built)
     # Notifications about the publishing and the offers are for real people; the demo starts with a quiet bell
     # except the request for next month's availability.
@@ -154,6 +163,41 @@ def build(phone: str, *, seconds: float = SOLVER_SECONDS, today=None) -> Built:
         read_at=timezone.now()
     )
     return built
+
+
+def reviewer_shifts(version: ScheduleVersion, reviewer: User, *, today=None) -> str | None:
+    """Reviewers must find their own shifts in "Mój grafik", but the generator only weighs that against everything
+    else: with little time (a busy server, a short test limit) it can leave them out. In the draft, before it is
+    published, put them on seller places from today on until they have `REVIEWER_SHIFTS`, one a day and the morning
+    first, through the manager's own edit (`editing.apply_changes`, which refuses a change that breaks a hard rule).
+    Returns a note for the status line, or None when the generator already gave them enough."""
+    today = today or timezone.localdate()
+    profile = EmployeeProfile.objects.get(company_id=REVIEW_COMPANY, membership__user=reviewer)
+    rows = Assignment.objects.filter(shift__version=version, employee=profile)
+    worked = set(rows.values_list("shift__date", flat=True))
+    missing = REVIEWER_SHIFTS - sum(1 for day in worked if day >= today)
+    if missing <= 0:
+        return None
+    seats = (
+        Shift.objects.filter(version=version, date__gte=today, position__in=profile.positions.all())
+        .exclude(date__in=worked)
+        .order_by("date", "start_at", "slot_key")
+    )
+    by_day: dict = {}
+    for seat in seats:
+        by_day.setdefault(seat.date, []).append(seat)
+    added = 0
+    for day_seats in by_day.values():
+        for seat in day_seats:  # another seat the same day when this one would break a rule (experience, rest)
+            try:
+                editing.apply_changes(version, {str(seat.pk): str(profile.pk)}, reviewer, today=today)
+            except HttpError:
+                continue
+            added += 1
+            break
+        if added == missing:
+            break
+    return f"recenzentowi dopisano zmiany: {added}" if added else "nie udało się dopisać recenzentowi zmian"
 
 
 @transaction.atomic

@@ -5,6 +5,7 @@ from io import StringIO
 
 import pytest
 from django.core.management import CommandError, call_command
+from django.utils import timezone
 
 from apps.accounts.deletion import delete_account
 from apps.accounts.models import User
@@ -40,7 +41,9 @@ def test_command_builds_a_demo_bakery_with_the_reviewers_shifts(review_login):
     published = ScheduleVersion.objects.get(
         period__location__company_id=review_data.REVIEW_COMPANY, status=ScheduleVersion.Status.PUBLISHED
     )
-    assert Assignment.objects.filter(shift__version=published, employee__membership=membership).exists()
+    own = Assignment.objects.filter(shift__version=published, employee__membership=membership)
+    today = timezone.localdate()
+    assert own.filter(shift__date__gte=today).count() >= min(review_data.REVIEWER_SHIFTS, days_left(published))
     # Next month collects availability, and the reviewer has not answered yet.
     later = SchedulePeriod.objects.filter(location__company_id=review_data.REVIEW_COMPANY).order_by("start").last()
     assert later.status == SchedulePeriod.Status.COLLECTING
@@ -49,6 +52,33 @@ def test_command_builds_a_demo_bakery_with_the_reviewers_shifts(review_login):
     assert "Konto recenzenta gotowe" in out
     assert "Phone number: 500900100 (the country is already Poland, +48)" in out
     assert "enter the code 246810" in out
+
+
+def days_left(version: ScheduleVersion) -> int:
+    return (version.period.end - timezone.localdate()).days + 1
+
+
+def test_the_reviewer_gets_own_shifts_when_the_generator_leaves_them_out(review_login, monkeypatch):
+    # With little time (a busy server, CI) the generator may give the reviewer nothing; build() then puts them on
+    # seller places from today on, through the manager's own edit, before publishing.
+    original = review_data.reviewer_shifts
+
+    def left_out(version, reviewer, **kwargs):
+        Assignment.objects.filter(shift__version=version, employee__membership__user=reviewer).update(employee=None)
+        return original(version, reviewer, **kwargs)
+
+    monkeypatch.setattr(review_data, "reviewer_shifts", left_out)
+    out = run()
+
+    published = ScheduleVersion.objects.get(
+        period__location__company_id=review_data.REVIEW_COMPANY, status=ScheduleVersion.Status.PUBLISHED
+    )
+    own = Assignment.objects.filter(shift__version=published, employee__membership__user__phone_e164=PHONE)
+    expected = min(review_data.REVIEWER_SHIFTS, days_left(published))
+    assert own.count() == own.filter(shift__date__gte=timezone.localdate()).count() == expected
+    assert len({a.shift.date for a in own.select_related("shift")}) == expected  # one a day
+    assert all(a.manual and not a.pinned for a in own)
+    assert f"recenzentowi dopisano zmiany: {expected}" in out
 
 
 def test_command_refuses_twice_and_rebuilds_after_the_account_was_deleted(review_login):

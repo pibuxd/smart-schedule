@@ -2232,7 +2232,10 @@ Zakres: spec.md, „Test zamknięty w Google Play i bramka SMS”. Instrukcja dl
    testerów widziałby imiona i numery prawdziwych ludzi, a stały kod leży w formularzach sklepów. Firma: jeden lokal
    (sprzedawcy i piekarze, trzy zmiany, stawki, zasady dobrej praktyki), 10 wymyślonych osób z numerami spoza sieci
    komórkowych (`+48 59 000 00 xx`, nikt nie dostanie ich SMS-a), recenzentka jako kierownik z profilem pracownika,
-   okres bieżący ułożony solverem w poleceniu (jak `seed_test_data`) i opublikowany, następny okres zbiera
+   okres bieżący ułożony solverem w poleceniu (jak `seed_test_data`) i opublikowany; gdy solver w swoim czasie
+   (zajęty serwer, krótki limit w testach) da recenzentce mniej niż 4 zmiany od dziś, przed publikacją dostaje
+   miejsca sprzedawcy, jedno dziennie, przez zwykłą zmianę kierownika (`review_data.reviewer_shifts`,
+   `editing.apply_changes`, odmawia przy złamaniu twardej zasady; 1.12.2026), następny okres zbiera
    dyspozycje (recenzentka jeszcze nie odpowiedziała), jedna oddana zmiana z chętnym czeka na kierownika, druga bez
    chętnych. `--reset` usuwa firmę, jej ludzi i konto recenzenta (także „Osobę usuniętą”, gdy recenzent usunął konto)
    i buduje od nowa; numer recenzenta albo przykładowy, który pracuje w innej firmie, zatrzymuje polecenie.
