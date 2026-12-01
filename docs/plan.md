@@ -2269,3 +2269,20 @@ Zakres: spec.md, „Wydanie w sklepach”. Instrukcja dla Piotra: docs/mobile.md
    Google Play 1024×500 (JPEG, bez kanału alfa) z nazwy i podtytułu karty, kroju aplikacji i znaku Wordmark.
 5. **Założenia.** Zgoda tylko w aplikacji na telefon (wymóg Apple), nie na stronie. Adres wsparcia App Store to
    sekcja kontaktowa polityki (`/prywatnosc#kto`), bez osobnej strony pomocy. Na start sklepy tylko w Polsce.
+
+## 55. Znak w karcie przeglądarki (1.12.2026)
+
+Zakres: spec.md, „UX i wygląd” (Piotr: karta przeglądarki pokazywała globus zamiast znaku).
+
+1. **Pliki.** `frontend/public/` (Vite kopiuje go do `dist/` bez zmian, Caddy podaje przez `file_server`):
+   `favicon.svg` i `favicon.ico` (16 i 32 px, PNG w środku) do karty, `apple-touch-icon.png` (180 px, bez
+   przezroczystości) na ekran iPhone'a, `icon-192.png` / `icon-512.png` i `icon-maskable-512.png` (ta sama warstwa
+   co ikona adaptacyjna aplikacji na Androidzie) w `manifest.webmanifest`. `index.html` linkuje je i ustawia
+   `theme-color` na kolor papieru.
+2. **Rysunek.** `scripts/app-icons.mjs` (`npm run app:icons`) rysuje je razem z ikonami aplikacji. Do karty idzie
+   `TAB_MARK`: znak z `Wordmark.tsx` przeniesiony na siatkę 16 px (ramka 1 px, nagłówek 5 px, linie kratki na pełnych
+   pikselach), bo znak 28-jednostkowy wypada między pikselami i rozmywa się w 16 i 32 px. Duże ikony to zwykły znak
+   na kolorze papieru, jak ikona aplikacji.
+3. **Założenia.** Manifest ma `"display": "browser"`: skrót z ekranu telefonu otwiera stronę w przeglądarce jak
+   dotąd, bez trybu osobnej aplikacji (od tego są aplikacje ze sklepów). Folder `mobile/web/` (szablon Fluttera na
+   stronę) zostaje bez zmian, bo aplikacji Fluttera nie budujemy na stronę.
