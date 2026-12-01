@@ -105,7 +105,7 @@ npm run build:native                                      # vite build --mode na
 cd android && ANDROID_HOME=… ./gradlew assembleDebug      # or bundleRelease (signing from keystore.properties)
 npx cap open ios                                          # Xcode, macOS only
 npm run app:version -- 1.0.1 2                            # store version + build number of the Capacitor apps
-npm run app:icons                                         # icons and launch screens from the Wordmark mark
+npm run app:icons                                         # app icons, launch screens and the website's favicons from the Wordmark mark
 ```
 
 After changing the API, regenerate the schema and the client (CI fails if they are stale):

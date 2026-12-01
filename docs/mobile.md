@@ -148,7 +148,7 @@ Google Play.
 | `frontend/ios/` | projekt Xcode (Swift Package Manager, bez CocoaPods), `App.entitlements`, `PrivacyInfo.xcprivacy` |
 | `frontend/android/` | projekt Gradle, `GrafikomatPlugin.java` (kod z SMS-a, sprawdzenie Firebase), podpisywanie w `app/build.gradle` |
 | `frontend/src/native/` | sesja w aplikacji, push, kod SMS, zapis pliku CSV |
-| `frontend/scripts/` | `app-icons.mjs` (ikony i ekrany startowe), `app-version.mjs` (numer wersji) |
+| `frontend/scripts/` | `app-icons.mjs` (ikony i ekrany startowe, także ikony strony w `public/`), `app-version.mjs` (numer wersji) |
 | `backend/apps/core/native.py` | sesja w nagłówku zamiast ciasteczka, CORS tylko dla aplikacji |
 | `backend/apps/notifications/push.py` | rejestracja telefonów, wysyłka przez APNs i FCM |
 
@@ -189,7 +189,8 @@ Po każdej zmianie frontendu, która ma trafić do aplikacji: `npm run build:nat
 nie pobiera frontendu z serwera, więc zmiana w API musi być zgodna wstecz z wersją zainstalowaną na telefonach.
 
 Ikony i ekrany startowe powstają ze znaku z `Wordmark.tsx`: `npm run app:icons` (potrzebuje globalnie
-zainstalowanego Playwrighta). Wynik jest w repozytorium.
+zainstalowanego Playwrighta). Ten sam skrypt rysuje ikony strony w `frontend/public/` (karta przeglądarki, skrót na
+ekranie telefonu). Wynik jest w repozytorium.
 
 ## Numer wersji
 
