@@ -4,6 +4,60 @@
 Plan techniczny (architektura, modele, endpointy, ekrany, etapy): [plan.md](plan.md).
 Założenia przyjęte przy planowaniu są w sekcji "Założenia" na końcu planu.
 
+## Test zamknięty w Google Play i bramka SMS (prośba Piotra z 28.11.2026)
+
+Piotr ma osobiste konto Google Play, więc przed publikacją musi przejść test zamknięty: co najmniej 12 osób przez
+14 dni. Testerzy potrzebują w Grafikomacie lokalu, w którym jest z kim pracować.
+
+- Jeden lokal testerów, na start pusty (bez stanowisk, zmian i ludzi): miejsce na 3 kierowników i 15 pracowników.
+- Każdy nowy tester dołącza do niego sam: nowy polski numer (bez konta i bez zaproszenia) dostaje kod na zwykłym
+  ekranie logowania, a pierwsze logowanie od razu dodaje go do lokalu, losowo jako kierownika albo pracownika, z miejsc,
+  które jeszcze są wolne. Zaproszenia nie trzeba akceptować. Imię i nazwisko tester wpisuje jak każdy nowy pracownik.
+- Miejsca liczą ludzi, którzy są teraz w lokalu: osoba zaproszona przez kierownika-testera też zajmuje miejsce
+  pracownika, a usunięta zwalnia je. Gdy miejsc nie ma, nowy numer słyszy „Miejsca dla testerów są już zajęte.
+  Napisz do osoby, która zaprosiła Cię do testów.”
+- Numer z innego kraju nie dołącza sam (jak przy zakładaniu firmy); „Załóż firmę” i zaproszenia działają jak dotąd.
+- Kody przychodzą prawdziwym SMS-em przez bramkę szybkisms.pl (wybór Piotra), bez polskich znaków („Wazny 5
+  minut”), żeby kod mieścił się w jednym SMS-ie i żadna litera nie zginęła po drodze.
+- Konto recenzenta sklepu (Google Play i Apple wymagają logowania, które nie potrzebuje kodu jednorazowego): jeden
+  numer z ustawień serwera loguje się zawsze tym samym kodem i nie dostaje SMS-a. Widzi tylko dane przykładowe, nigdy
+  testerów ani innych prawdziwych ludzi (przegląd PR #94, Piotr 30.11.2026): ma własną firmę „Piekarnia Przykładowa”
+  z wymyślonymi ludźmi, opublikowanym grafikiem na ten miesiąc, dyspozycjami na następny i oddaną zmianą, która czeka
+  na decyzję. Jest w niej kierownikiem, który też pracuje na zmianach, więc recenzent zobaczy obie strony aplikacji.
+  Przed każdym wysłaniem do sklepu firmę buduje się od nowa z bieżącymi datami (też po przeglądzie, w którym recenzent
+  usunął konto).
+- Przed publikacją dla wszystkich test się wyłącza (pusty `TESTERS_LOCATION_ID`); wtedy nowy numer znów słyszy
+  „Nie znamy tego numeru…”.
+
+## Wydanie w sklepach (prośba Piotra z 30.11.2026)
+
+Piotr ma konta deweloperskie w App Store i Google Play (w Google Play konto osobiste, więc przed produkcją test
+zamknięty: 12 osób przez 14 dni, sekcja „Test zamknięty w Google Play i bramka SMS”). Do sklepów idzie aplikacja
+Flutter (`mobile/`). Przygotowane jest wszystko poza tym, co wymaga logowania do konsol sklepów, i to Piotr wysyła
+kompilacje i formularze.
+
+- **Polityka prywatności** to publiczna strona `/prywatnosc`, a **usuwanie konta** (Google Play wymaga adresu)
+  publiczna strona `/usuwanie-konta`, obie bez logowania. Administratorem danych konta jest Piotr Bublik (dane do
+  publikacji podał Piotr 30.11.2026); za dane w firmie odpowiada pracodawca, a Grafikomat je przetwarza na jego
+  zlecenie. Polityka wymienia odbiorców danych: serwer, bramkę SMS, Apple i Google (push), OpenRouter i dostawców
+  modelu, zapasowo Anthropic, bez podawania kraju (Piotr, 1.12.2026: „nie wiadomo czy USA”): tylko że dane mogą
+  trafić poza Europejski Obszar Gospodarczy na podstawie standardowych klauzul umownych albo decyzji o odpowiednim
+  stopniu ochrony. Ekran zgody w aplikacji też nie podaje kraju. Link „Polityka prywatności” jest na ekranie logowania i w „Twoje dane”, na stronie i w
+  aplikacji (aplikacja otwiera stronę w przeglądarce telefonu). Przed publikacją dla wszystkich tekst czyta prawnik.
+- **Zgoda na asystenta w aplikacji** (Apple, wytyczna 5.1.2(i)): zanim pierwsza wiadomość trafi do modelu,
+  aplikacja w miejscu czatu pokazuje „Zgoda na asystenta AI”: co dostaje model (wiadomość i kilka poprzednich z
+  rozmowy; u pracownika jego grafik, godziny, wypłata, dyspozycje, prośby, powiadomienia i imiona osób z jego lokali;
+  u kierownika dane jego lokali), że nigdy numery telefonów ani kont, i że idzie przez OpenRouter do dostawcy,
+  który nie zapisuje treści. Przyciski „Zgadzam się” i „Nie teraz” (zamyka czat) i link do polityki. Zgoda dotyczy
+  tej osoby na tym telefonie, jak wybór pushy, i wycofuje się ją w „Twoje dane” → „Wycofaj zgodę na asystenta”.
+  Gdy asystent nie czyta wiadomości (wyłączony na serwerze), aplikacja nie pyta, bo nic nie idzie do modelu. To
+  wyjątek od zasady z 21.11.2026, że ekrany nie nazywają usługi: Apple wymaga nazwania odbiorcy. Strona WWW o zgodę
+  nie pyta (podstawą jest tam umowa o korzystanie z usługi, opisana w polityce).
+- **Karta sklepu**: teksty po polsku, notatki dla recenzenta po angielsku i odpowiedzi do formularzy prywatności w
+  `mobile/store/listing.md`; nazwa „Grafikomat: grafik pracy”, kategoria Biznes, bez reklam i zakupów, grupa
+  docelowa 18+, na start tylko Polska. Aplikacja nie pokazuje cen ani „Dostępu” (Apple 3.1.3(c): Grafikomat
+  sprzedajemy firmom dla ich pracowników, poza aplikacją).
+
 ## Więcej rodzajów próśb pracownika (prośba Piotra z 27.11.2026)
 
 Piotr (27.11.2026) poprosił o listę próśb, których asystent nie umie zamienić na nic, co generator uwzględni
@@ -711,7 +765,7 @@ j) "Wszystko bardzo ważne" (problem zgłoszony przez Piotra) jest niemożliwe z
 - Wyłącznie kod SMS, bez haseł, Google i e-maila. Tożsamość to numer telefonu zapisany w formacie E.164 (normalizacja biblioteką phonenumbers). Kod 6 cyfr, ważny 5 minut, max 5 prób; sesja ok. 60 dni.
 - Numery z innych krajów (Piotr 25.11.2026: w lokalach pracują np. Ukraińcy z własnymi numerami): przy logowaniu, rejestracji i zaproszeniu jest wybór kraju przed numerem, domyślnie Polska (+48), dalej Ukraina i kilkanaście krajów, z których ludzie najczęściej przyjeżdżają do pracy, oraz „Inny kraj”. Numer wpisany z „+” albo „00” działa przy każdym wybranym kraju. Na liście osób i w pliku (CSV, XLSX, PDF) numer bez kierunkowego jest polski, chyba że kierownik wybierze nad listą inny kraj („Numery bez kierunkowego są z kraju”: Excel gubi zero, więc ukraińskie 050… przychodzi jako 50…, co wyglądałoby na polski numer); numer z innego kraju niż wybrany musi mieć „+” albo „00”. Polski numer działa jak wcześniej (każdy poprawny); zagraniczny musi być numerem komórki, bo kod przychodzi SMS-em (superadmin może w panelu dodać każdy poprawny numer, gdy prawdziwa komórka zostanie odrzucona, a kierownik potem ją zaprasza). Zapisane numery +48 się nie zmieniają.
 - Kody wysyłamy tylko na numery, które mają konto albo oczekujące zaproszenie, oraz przy rejestracji nowego menedżera. Nową firmę zakłada się tylko numerem +48 (to jedyny SMS na numer, za który nikt nie ręczy; SMS za granicę kosztuje więcej i jest celem oszustw SMS); numer z innego kraju dostaje kod po zaproszeniu od kierownika albo gdy ma już konto. Limity: kilka kodów na numer na godzinę i limit na adres IP.
-- Lokalnie kod wypisywany w konsoli. Prawdziwa bramka SMS (np. SMSAPI.pl) za wymienialnym interfejsem, dopiero przy wdrożeniu.
+- Lokalnie kod wypisywany w konsoli. Prawdziwa bramka SMS za wymienialnym interfejsem: od 28.11.2026 szybkisms.pl (sekcja „Test zamknięty w Google Play i bramka SMS” na początku).
 - Menedżer zaprasza pracownika po numerze telefonu: wiersz w tabeli invitations ze statusem (oczekuje / przyjęte / odrzucone / anulowane), unikalne oczekujące zaproszenie na parę (placówka, numer). SMS z zaproszeniem NIE jest wysyłany. Pracownik po zalogowaniu widzi zaproszenie: Akceptuj / Odrzuć; akceptacja w jednej transakcji. Kto ma już konto, widzi nowe zaproszenie od razu.
 - Limity dokładnie: kolejny kod najwcześniej po 60 s, najwyżej 5 kodów na numer na godzinę i 20 próśb o kod z jednego adresu IP na godzinę (liczą się też prośby dla nieznanych numerów). Nowy kod unieważnia poprzedni. W bazie jest tylko skrót kodu.
 - Nieznany numer przy logowaniu dostaje jasną odpowiedź ("Nie znamy tego numeru. Poproś kierownika o zaproszenie…"), a nie udawane wysłanie kodu: dla osób niechętnych technologii czekanie na SMS, który nie przyjdzie, jest gorsze niż ryzyko, że ktoś sprawdzi, czy numer ma konto (to ryzyko ogranicza limit na adres IP).

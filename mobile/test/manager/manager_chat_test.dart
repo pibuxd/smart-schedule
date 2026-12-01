@@ -96,8 +96,8 @@ FakeServer chatApi({
   return server;
 }
 
-Future<void> openChat(WidgetTester tester, FakeServer server, {FakePhone? phone}) async {
-  await startManager(tester, server, now: now, phone: phone);
+Future<void> openChat(WidgetTester tester, FakeServer server, {FakePhone? phone, bool aiConsent = true}) async {
+  await startManager(tester, server, now: now, phone: phone, aiConsent: aiConsent);
   await tapOn(tester, find.text('Asystent'));
 }
 
@@ -113,6 +113,29 @@ ButtonStyleButton buttonWith(WidgetTester tester, String text) => tester.widget<
 );
 
 void main() {
+  group('Consent to the assistant', () {
+    testWidgets('is asked before the first message and opens the chat on „Zgadzam się”', (tester) async {
+      final server = chatApi();
+      await openChat(tester, server, aiConsent: false);
+      expect(find.text('Zgoda na asystenta AI'), findsOneWidget);
+      expect(find.textContaining('godziny, stawki i wypłaty'), findsOneWidget);
+      expect(field, findsNothing);
+      await tapOn(tester, find.text('Zgadzam się'));
+      expect(find.text('Zgoda na asystenta AI'), findsNothing);
+      expect(field, findsOneWidget);
+      expect(posts(server), isEmpty);
+    });
+
+    testWidgets('is not asked when the assistant is off', (tester) async {
+      await openChat(tester, chatApi(enabled: false), aiConsent: false);
+      expect(find.text('Zgoda na asystenta AI'), findsNothing);
+      expect(
+        find.text('Asystent jest wyłączony. Możesz przejrzeć rozmowę, a zasady zmienić na stronie.'),
+        findsOneWidget,
+      );
+    });
+  });
+
   group('Assistant chat', () {
     testWidgets('keeps the message and the proposal after approving, and approves only on the button', (tester) async {
       final server = chatApi();

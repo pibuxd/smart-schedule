@@ -13,7 +13,9 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as PracownikRouteImport } from './routes/_pracownik'
 import { Route as KierownikRouteImport } from './routes/kierownik'
 import { Route as LogowanieRouteImport } from './routes/logowanie'
+import { Route as PrywatnoscRouteImport } from './routes/prywatnosc'
 import { Route as RejestracjaRouteImport } from './routes/rejestracja'
+import { Route as UsuwanieKontaRouteImport } from './routes/usuwanie-konta'
 import { Route as ZaproszeniaRouteImport } from './routes/zaproszenia'
 import { Route as PracownikGrafikRouteImport } from './routes/_pracownik/grafik'
 import { Route as PracownikKiedyMogeRouteImport } from './routes/_pracownik/kiedy-moge'
@@ -53,9 +55,19 @@ const LogowanieRoute = LogowanieRouteImport.update({
   path: '/logowanie',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PrywatnoscRoute = PrywatnoscRouteImport.update({
+  id: '/prywatnosc',
+  path: '/prywatnosc',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RejestracjaRoute = RejestracjaRouteImport.update({
   id: '/rejestracja',
   path: '/rejestracja',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UsuwanieKontaRoute = UsuwanieKontaRouteImport.update({
+  id: '/usuwanie-konta',
+  path: '/usuwanie-konta',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ZaproszeniaRoute = ZaproszeniaRouteImport.update({
@@ -167,7 +179,9 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/kierownik': typeof KierownikRouteWithChildren
   '/logowanie': typeof LogowanieRoute
+  '/prywatnosc': typeof PrywatnoscRoute
   '/rejestracja': typeof RejestracjaRoute
+  '/usuwanie-konta': typeof UsuwanieKontaRoute
   '/zaproszenia': typeof ZaproszeniaRoute
   '/grafik': typeof PracownikGrafikRoute
   '/kiedy-moge': typeof PracownikKiedyMogeRoute
@@ -191,7 +205,9 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/logowanie': typeof LogowanieRoute
+  '/prywatnosc': typeof PrywatnoscRoute
   '/rejestracja': typeof RejestracjaRoute
+  '/usuwanie-konta': typeof UsuwanieKontaRoute
   '/zaproszenia': typeof ZaproszeniaRoute
   '/grafik': typeof PracownikGrafikRoute
   '/kiedy-moge': typeof PracownikKiedyMogeRoute
@@ -217,7 +233,9 @@ export interface FileRoutesById {
   '/_pracownik': typeof PracownikRouteWithChildren
   '/kierownik': typeof KierownikRouteWithChildren
   '/logowanie': typeof LogowanieRoute
+  '/prywatnosc': typeof PrywatnoscRoute
   '/rejestracja': typeof RejestracjaRoute
+  '/usuwanie-konta': typeof UsuwanieKontaRoute
   '/zaproszenia': typeof ZaproszeniaRoute
   '/_pracownik/grafik': typeof PracownikGrafikRoute
   '/_pracownik/kiedy-moge': typeof PracownikKiedyMogeRoute
@@ -244,7 +262,9 @@ export interface FileRouteTypes {
     | '/'
     | '/kierownik'
     | '/logowanie'
+    | '/prywatnosc'
     | '/rejestracja'
+    | '/usuwanie-konta'
     | '/zaproszenia'
     | '/grafik'
     | '/kiedy-moge'
@@ -268,7 +288,9 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/logowanie'
+    | '/prywatnosc'
     | '/rejestracja'
+    | '/usuwanie-konta'
     | '/zaproszenia'
     | '/grafik'
     | '/kiedy-moge'
@@ -293,7 +315,9 @@ export interface FileRouteTypes {
     | '/_pracownik'
     | '/kierownik'
     | '/logowanie'
+    | '/prywatnosc'
     | '/rejestracja'
+    | '/usuwanie-konta'
     | '/zaproszenia'
     | '/_pracownik/grafik'
     | '/_pracownik/kiedy-moge'
@@ -320,7 +344,9 @@ export interface RootRouteChildren {
   PracownikRoute: typeof PracownikRouteWithChildren
   KierownikRoute: typeof KierownikRouteWithChildren
   LogowanieRoute: typeof LogowanieRoute
+  PrywatnoscRoute: typeof PrywatnoscRoute
   RejestracjaRoute: typeof RejestracjaRoute
+  UsuwanieKontaRoute: typeof UsuwanieKontaRoute
   ZaproszeniaRoute: typeof ZaproszeniaRoute
 }
 
@@ -354,11 +380,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LogowanieRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/prywatnosc': {
+      id: '/prywatnosc'
+      path: '/prywatnosc'
+      fullPath: '/prywatnosc'
+      preLoaderRoute: typeof PrywatnoscRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/rejestracja': {
       id: '/rejestracja'
       path: '/rejestracja'
       fullPath: '/rejestracja'
       preLoaderRoute: typeof RejestracjaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/usuwanie-konta': {
+      id: '/usuwanie-konta'
+      path: '/usuwanie-konta'
+      fullPath: '/usuwanie-konta'
+      preLoaderRoute: typeof UsuwanieKontaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/zaproszenia': {
@@ -574,7 +614,9 @@ const rootRouteChildren: RootRouteChildren = {
   PracownikRoute: PracownikRouteWithChildren,
   KierownikRoute: KierownikRouteWithChildren,
   LogowanieRoute: LogowanieRoute,
+  PrywatnoscRoute: PrywatnoscRoute,
   RejestracjaRoute: RejestracjaRoute,
+  UsuwanieKontaRoute: UsuwanieKontaRoute,
   ZaproszeniaRoute: ZaproszeniaRoute,
 }
 export const routeTree = rootRouteImport

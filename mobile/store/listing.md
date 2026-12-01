@@ -1,0 +1,178 @@
+# Karta w App Store i Google Play
+
+Teksty do wklejenia w App Store Connect i Google Play Console (język polski, Polska). Zasady pisania jak w
+aplikacji: krótkie zdania, forma „ty”, te same słowa (dyspozycje, kierownik, lokal). Limity znaków sprawdza
+`python3 tool/store_lengths.py`. Co jest w aplikacji, opisuje docs/spec.md; gdy coś się zmieni, popraw też ten plik.
+
+Adresy (`<adres>` = adres serwera, np. `https://31-3-218-37.sslip.io`, docelowo własna domena):
+
+| Pole | Wartość |
+|---|---|
+| Polityka prywatności (oba sklepy) | `<adres>/prywatnosc` |
+| Usuwanie konta (Google Play) | `<adres>/usuwanie-konta` |
+| Wsparcie (App Store, Support URL) | `<adres>/prywatnosc#kto` (adres e-mail do kontaktu) |
+| Strona marketingowa (App Store, nieobowiązkowe) | `<adres>/` |
+| E-mail kontaktowy (Google Play, publiczny) | ten z polityki prywatności (`frontend/src/features/legal/operator.ts`) |
+
+## Wspólne
+
+### Nazwa (App Store i Google Play, do 30 znaków)
+
+<!-- name -->
+Grafikomat: grafik pracy
+<!-- /name -->
+
+### Pełny opis (App Store „Opis”, Google Play „Pełny opis”, do 4000 znaków)
+
+<!-- description -->
+Grafikomat to grafik pracy w telefonie dla lokali, w których pracuje się na zmiany: piekarni, kawiarni, restauracji i hoteli.
+
+DLA PRACOWNIKA
+• Mój grafik: Twoje zmiany, godziny i wypłata brutto w jednym miejscu.
+• Kiedy mogę: zaznacz palcem dni, w które możesz pracować, i wyślij kierownikowi.
+• Zmiany do wzięcia: oddaj zmianę, której nie dasz rady wziąć, albo weź zmianę kogoś z zespołu.
+• Inne godziny: zgłoś kierownikowi nadgodziny albo wcześniejsze wyjście.
+• Asystent: napisz zwykłymi słowami, na przykład „w piątki mogę tylko rano”, a asystent zamieni to na prośbę do grafiku. Zapytaj też, kiedy pracujesz albo ile godzin masz w tym miesiącu.
+• Powiadomienia: od razu wiesz o nowym grafiku, oddanej zmianie i decyzji kierownika.
+
+DLA KIEROWNIKA
+• Oddane zmiany: zatwierdzaj zamiany i przejęcia zmian jednym dotknięciem.
+• Godziny: sprawdzaj przepracowane godziny i decyduj o nadgodzinach.
+• Asystent: ustal zasady grafiku w rozmowie, na przykład „Ania i Kasia nie razem na zamknięciu”, i zapytaj, kto jeszcze nie wysłał dyspozycji.
+• Na stronie Grafikomatu ułożysz grafik jednym przyciskiem, z dyspozycji zespołu i Twoich zasad, i poprawisz go przeciąganiem.
+
+PROSTO I BEZPIECZNIE
+• Logujesz się numerem telefonu i kodem z SMS-a, bez haseł.
+• Duże przyciski i proste słowa. Aplikacja jest po polsku.
+• Bez reklam i bez śledzenia. Konto usuniesz sam w „Twoje dane”.
+
+Aplikacja jest dla osób z firm, które korzystają z Grafikomatu. Do firmy zaprasza Cię kierownik, podając Twój numer telefonu. Firmę zakłada się na stronie Grafikomatu.
+<!-- /description -->
+
+## App Store
+
+### Podtytuł (do 30 znaków)
+
+<!-- subtitle -->
+Grafik zmian dla zespołu
+<!-- /subtitle -->
+
+### Tekst promocyjny (do 170 znaków; można go zmieniać bez nowej wersji)
+
+<!-- promotional -->
+Zaznacz, kiedy możesz pracować, oddaj zmianę albo weź cudzą, a o nowym grafiku dowiedz się od razu. Grafik pracy w telefonie dla piekarni, kawiarni i restauracji.
+<!-- /promotional -->
+
+### Słowa kluczowe (do 100 znaków, po przecinkach bez spacji; nie powtarzaj słów z nazwy)
+
+<!-- keywords -->
+zmiany,dyspozycje,piekarnia,kawiarnia,restauracja,hotel,zespół,godziny,nadgodziny,kierownik,dyżur
+<!-- /keywords -->
+
+### Co nowego w tej wersji (1.0.0)
+
+<!-- release_notes -->
+Pierwsza wersja Grafikomatu na iPhone'a i iPada.
+<!-- /release_notes -->
+
+### Pozostałe pola
+
+- Kategoria główna: **Biznes**; dodatkowa: **Produktywność**.
+- Cena: bezpłatna. Bez zakupów w aplikacji. Dostępność: Polska.
+- Prawa autorskie: `2026 Piotr Bublik`.
+- Wiek: w kwestionariuszu same odpowiedzi „nie” (brak przemocy, treści dla dorosłych, hazardu, nieograniczonego
+  internetu). Na pytanie o czat z AI albo treści tworzone przez AI odpowiedz zgodnie z prawdą: jest asystent AI,
+  który rozmawia tylko o pracy w Grafikomacie, a inne pytania odrzuca stałą odpowiedzią aplikacji.
+- Logowanie dla recenzenta: włącz „Sign-in required”, w polu „User name” numer z `REVIEW_LOGIN_PHONE` (9 cyfr, bez
+  +48), w „Password” kod z `REVIEW_LOGIN_CODE`. Notatki niżej.
+- Zrzuty: iPhone 6,9" (1320×2868) i iPad 13" (2064×2752), po polsku, od 3 do 10; kolejność niżej.
+
+### Notatki dla recenzenta (App Review Information → Notes, po angielsku)
+
+<!-- review_notes -->
+Grafikomat is a work-schedule app for shift-based venues (bakeries, cafés, restaurants, hotels). Staff see their shifts, mark the days they can work, give away or take shifts, and report overtime; managers approve shift handovers and hours. The app is in Polish.
+
+SIGN-IN: the app signs in with a phone number and a one-time SMS code only (no passwords). The demo account below never gets an SMS and its code never changes:
+1. On the first screen the country is already Poland (+48). Type the phone number from the user name field (9 digits).
+2. Tap "Wyślij kod SMS", then type the code from the password field.
+The account is a manager of a demo bakery with made-up people, a published schedule, a shift to approve and notifications. The manager's tabs are "Oddane zmiany" (shifts given away), "Godziny" (hours), "Powiadomienia" (notifications) and "Asystent". The account also works shifts there: the "Mój grafik" button at the top opens the employee's tabs, "Mój grafik" (my schedule), "Kiedy mogę" (availability) and "Powiadomienia"; "Przejdź do panelu kierownika" goes back.
+
+AI ASSISTANT: the "Asystent" tab is a chat with a third-party AI model (via OpenRouter). Before the first message the app shows who receives which data and asks for consent ("Zgadzam się" / "Nie teraz"). Phone numbers and bank account numbers are never sent. The consent can be withdrawn in "Twoje dane" ("Wycofaj zgodę na asystenta").
+
+ACCOUNT DELETION: "Twoje dane" (person icon at the top) → "Usuń konto" → "Usuń konto na zawsze".
+
+PAYMENTS: Grafikomat is sold directly to businesses for their own staff (guideline 3.1.3(c)). The app sells nothing and shows no prices or purchase links. Building and publishing schedules is done by managers on the website, which the app opens in the browser.
+<!-- /review_notes -->
+
+## Google Play
+
+### Krótki opis (do 80 znaków)
+
+<!-- short_description -->
+Grafik zmian w telefonie: dyspozycje, oddawanie zmian, godziny i powiadomienia.
+<!-- /short_description -->
+
+### Informacje o wersji (1.0.0)
+
+Jak „Co nowego” w App Store, z „na telefon z Androidem” zamiast „na iPhone'a i iPada”.
+
+### Pozostałe pola
+
+- Kategoria: **Biznes**. Tagi: Planowanie, Zarządzanie zespołem (o ile są na liście).
+- Aplikacja bezpłatna, bez reklam (deklaracja „Reklamy”: nie).
+- Grupa docelowa: **18 lat i więcej** (narzędzie do pracy; nie dla dzieci).
+- Dostęp do aplikacji: „Wszystkie lub niektóre funkcje są ograniczone” → instrukcja jak w notatkach dla recenzenta
+  App Store (numer i kod konta recenzenta).
+- Kwestionariusz IARC: kategoria „Wszystkie inne typy aplikacji”; same odpowiedzi „nie”, poza „użytkownicy mogą się
+  komunikować”: tak (prośby pracowników trafiają do kierownika; nie ma czatu między pracownikami). Asystent AI:
+  tak, jeśli kwestionariusz o to pyta, z opisem jak w App Store.
+- Funkcje finansowe: „Moja aplikacja nie ma żadnych funkcji finansowych” (pokazuje wypłatę brutto i numer konta
+  do wypłaty, ale nie przelewa pieniędzy).
+- Aplikacja rządowa, zdrowotna, informacyjna: nie.
+- Zrzuty telefonu: 1080×1920 albo większe (9:16), od 2 do 8; grafika promocyjna 1024×500
+  (`mobile/store/google-play-feature.jpg`, `node tool/store_graphic.mjs`); ikona 512 px (`mobile/store/google-play-icon-512.png`).
+
+## Prywatność w formularzach sklepów
+
+Dane i powody są te same co w polityce prywatności (`/prywatnosc`) i w `ios/Runner/PrivacyInfo.xcprivacy`.
+
+### App Store Connect → App Privacy
+
+- Śledzenie (tracking): **nie**. Reklamy, analityka: brak.
+- Zbierane dane, wszystkie **powiązane z osobą**, cel **App Functionality**:
+
+| Kategoria Apple | Co to jest w Grafikomacie |
+|---|---|
+| Contact Info → Name | imię i nazwisko |
+| Contact Info → Phone Number | numer do logowania |
+| Financial Info → Other Financial Info | numer konta do wypłaty, stawki i wypłaty |
+| User Content → Other User Content | dyspozycje, prośby i wiadomości do asystenta |
+| Identifiers → Device ID | identyfikator do powiadomień push |
+
+### Google Play → Bezpieczeństwo danych
+
+- Zbieranie: **tak**. Udostępnianie: **nie** (OpenRouter, bramka SMS, serwer i Apple/Google przetwarzają dane w
+  naszym imieniu, co według Google nie jest udostępnianiem).
+- Szyfrowanie w przesyłaniu: **tak**. Usunięcie danych na prośbę: **tak** (w aplikacji i pod adresem
+  `<adres>/usuwanie-konta`).
+- Typy danych (wszystkie wymagane, nie opcjonalne, poza numerem konta; przetwarzane, nie tymczasowo):
+
+| Typ Google | Co to jest | Cel |
+|---|---|---|
+| Dane osobowe → Imię i nazwisko | imię i nazwisko | Działanie aplikacji, Zarządzanie kontem |
+| Dane osobowe → Numer telefonu | numer do logowania | Działanie aplikacji, Zarządzanie kontem |
+| Informacje finansowe → Inne informacje finansowe | numer konta do wypłaty (opcjonalny), stawki, wypłaty | Działanie aplikacji |
+| Wiadomości → Inne wiadomości w aplikacji | prośby i wiadomości do asystenta | Działanie aplikacji |
+| Identyfikatory urządzenia lub inne | identyfikator do powiadomień push | Działanie aplikacji |
+
+## Zrzuty ekranu
+
+Robi je `python3 tool/tour.py` na symulatorze albo emulatorze (serwer z `seed_demo` na :8080). Kolejność i
+podpisy (jeśli sklep pozwala na tekst na zrzucie, krótki napis nad ekranem):
+
+1. „Mój grafik”: „Twoje zmiany zawsze pod ręką”.
+2. „Kiedy mogę”: „Zaznacz palcem, kiedy możesz”.
+3. „Zmiany do wzięcia”: „Oddaj zmianę albo weź cudzą”.
+4. Asystent pracownika: „Napisz prośbę zwykłymi słowami”.
+5. „Powiadomienia”: „Nowy grafik? Wiesz od razu”.
+6. Kierownik, „Oddane zmiany”: „Zatwierdzasz jednym dotknięciem”.

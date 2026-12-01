@@ -14,6 +14,7 @@ import '../../ui/theme.dart';
 import '../../ui/wordmark.dart';
 import 'code_input.dart';
 import 'phone_input.dart';
+import 'privacy_link.dart';
 
 /// Logging in: the phone number, then the 6-digit code from the SMS. A new company is registered on the website.
 class LoginScreen extends ConsumerStatefulWidget {
@@ -155,6 +156,8 @@ class _PhoneStepState extends ConsumerState<_PhoneStep> {
           const Spacer(),
           const SizedBox(height: 24),
           FilledButton(onPressed: _pending ? null : _submit, child: Text(_pending ? 'Wysyłam kod…' : 'Wyślij kod SMS')),
+          const SizedBox(height: 8),
+          const PrivacyLink(),
         ],
       ),
     );

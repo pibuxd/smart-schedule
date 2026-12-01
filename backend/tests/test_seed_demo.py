@@ -3,10 +3,9 @@ from datetime import date
 
 import pytest
 from django.core.management import CommandError, call_command
-from django.utils import timezone
 
 from apps.availability.models import AvailabilityDay, AvailabilitySubmission, TextRequest
-from apps.core.demo_data import BAKERY_COMPANY_ID, CAFE_COMPANY_ID, create_demo_data
+from apps.core.demo_data import BAKERY_COMPANY_ID, CAFE_COMPANY_ID, create_demo_data, delete_demo_data
 from apps.rules.models import RuleSetting
 from apps.scheduling.models import SchedulePeriod
 from apps.staffing.models import EmployeeProfile, StaffingException
@@ -71,10 +70,11 @@ def test_cafe_is_a_separate_company(demo):
 
 
 def test_data_is_deterministic(db):
-    # The same day as the command's below (its period is next month, so a fixed date failed from December 2026 on).
-    create_demo_data(today=timezone.localdate())
+    # The same day twice: the texts name days of the next month, so a reset on another day writes other dates.
+    create_demo_data(today=date(2026, 11, 12))
     first = sorted(TextRequest.objects.values_list("text", flat=True))
-    call_command("seed_demo", "--reset")
+    delete_demo_data()
+    create_demo_data(today=date(2026, 11, 12))
     assert sorted(TextRequest.objects.values_list("text", flat=True)) == first
 
 

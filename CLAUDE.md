@@ -63,6 +63,8 @@ DJANGO_DEBUG=1 uv run python manage.py procrastinate worker   # all queues (in D
 uv run python manage.py assistant_misses --days 30 > misses.csv   # what the assistant could not turn into settings
 uv run python manage.py assistant_costs --month 2026-11 --by person > costs.csv   # what the assistant cost (also --by location|company)
 uv run python manage.py generate_schedule --company 6a1e0000-0000-4000-8000-000000000001  # try the generator now
+uv run python manage.py tester_location [--name "…"] [--days 90]   # the store testers' location: create it or see places
+uv run python manage.py review_account [--reset|--delete]  # the store reviewers' demo company (REVIEW_LOGIN_* set)
 uv run pytest                                             # tests (need Postgres)
 DJANGO_DEBUG=1 uv run pytest tests/engine                 # engine tests only, no database needed
 uv run ruff check . && uv run ruff format --check .       # lint
@@ -89,6 +91,8 @@ flutter build apk --debug --dart-define-from-file=config/example.json   # compil
 flutter build appbundle --release --dart-define-from-file=config/local.json  # Google Play (key.properties + google-services.json)
 flutter build ipa --release --dart-define-from-file=config/local.json        # App Store, macOS only
 node tool/app_icons.mjs                                   # icons and launch screens from the Wordmark mark
+node tool/store_graphic.mjs                               # Google Play feature graphic (store/google-play-feature.jpg)
+python3 tool/store_lengths.py                             # store texts in store/listing.md within the stores' limits
 python3 tool/tour.py --device <simulator UDID|emulator-5554> [--manager] [--rotate]  # screenshots of the main screens (server with seed_demo on :8080)
 # version: `version:` in pubspec.yaml (x.y.z+build; the build number grows with every store upload)
 ```
@@ -142,8 +146,14 @@ so everything merged to `main` goes live by itself). The server uses `.env` made
   only through `notify`, give each kind a route in `services.push_path` (what a tap opens: `?dzien=`, `?oferta=`,
   `?okres=`, read by the route files) and put the ids it needs in the payload. Native code: `GrafikomatPlugin.java`
   (SMS User Consent, Firebase check), `AppDelegate.swift`.
-- Login codes: `apps/accounts/login.py`; SMS goes through `settings.SMS_BACKEND` (console by default; tests use
-  the `sms_outbox` fixture). Rate limits need the client IP: `apps.core.http.client_ip` + `DJANGO_NUM_PROXIES`.
+- Login codes: `apps/accounts/login.py`; SMS goes through `settings.SMS_BACKEND` (console by default, on the server
+  the szybkisms.pl gateway `sms.SzybkiSmsSender` with `SZYBKISMS_TOKEN`; tests use the `sms_outbox` fixture). Rate
+  limits need the client IP: `apps.core.http.client_ip` + `DJANGO_NUM_PROXIES`. Store test (Piotr, 28.11.2026,
+  plan.md 53): while `TESTERS_LOCATION_ID` is set, a new +48 number on the plain login screen gets a code
+  (`LoginCode.for_testers`) and its first login joins that location as a manager or an employee drawn from the free
+  places (`apps/tenancy/testers.py`, 3 + 15); `REVIEW_LOGIN_PHONE` logs in with the fixed `REVIEW_LOGIN_CODE`, no SMS,
+  and sees only its demo company (`apps/core/review_data.py`, `review_account --reset` before every store submission).
+  Texts through the gateway lose their Polish marks (`sms.plain`).
 - Inviting many people (`apps/tenancy/people_list.py` reads a pasted list or a CSV/XLSX/PDF file without a model;
   `invitations.check_people` / `invite_people` decide; `Invitation.positions` are given on acceptance). The manager's
   assistant reads a file too (`assistant-commands/file`, `AssistantCommand.attachment`, text dropped once read) and
@@ -218,6 +228,11 @@ so everything merged to `main` goes live by itself). The server uses `.env` made
   (always with `is_active=False`; set by `apps/staffing/removal.py`, a removed plain employee gets 404 from `tenant_context`;
   a person with several locations only leaves the one they are removed from, `removal.leave_location`)
   and `Position.removed_at` (read live positions with `removed_at__isnull=True`). Locations with history are archived.
+- Store release (docs/plan.md 54): the privacy policy `/prywatnosc` and `/usuwanie-konta` are public pages
+  (`frontend/src/features/legal/`, the controller's data in `operator.ts`). A new kind of data or a new recipient
+  changes the policy and `POLICY_DATE`, `mobile/store/listing.md` (store forms) and `ios/Runner/PrivacyInfo.xcprivacy`.
+  The Flutter app asks each person for consent before the first message to the model (`ai_consent.dart`,
+  `AiConsentGate`, Apple 5.1.2(i)); any new app screen that sends text to the assistant goes behind it.
 - Deleting one's own account ("Twoje dane" → "Usuń konto"): only `apps/accounts/deletion.py`. A person with shifts in
   saved schedules stays as "Osoba usunięta" (`User.deleted_at`, phone `~<id>` so the number is free, no name or bank
   account, hidden profiles); anyone else is deleted. A sole owner of a company with other people hands it to a manager

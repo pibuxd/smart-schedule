@@ -86,6 +86,15 @@ flutter build ipa --release --dart-define-from-file=config/local.json
   ścieżką, `storePassword`, `keyAlias`, `keyPassword`) albo w tych samych zmiennych `GRAFIKOMAT_KEYSTORE_FILE`,
   `GRAFIKOMAT_KEYSTORE_PASSWORD`, `GRAFIKOMAT_KEY_ALIAS`, `GRAFIKOMAT_KEY_PASSWORD`. Bez nich wersja `release`
   podpisuje się kluczem debug (wystarczy do `flutter run --release` na telefonie, Google Play jej nie przyjmie).
+  Klucz przesyłania Grafikomatu (30.11.2026) leży na Macu Piotra w `~/grafikomat-keys/grafikomat-upload.jks` (alias
+  `upload`, hasło w pęku kluczy macOS, usługa `grafikomat-upload-keystore`), a `key.properties` wskazuje na niego.
+  Odcisk SHA-256 certyfikatu: `30:46:D5:B9:22:77:BC:80:DF:64:95:53:23:DE:DD:7C:CD:6F:63:B7:FB:97:9D:FA:84:08:CE:0D:62:B4:AC:FE`
+  (Konsola Play pokaże go po pierwszym przesłaniu). Kopia pliku i hasła w menedżerze haseł: bez nich klucz
+  przesyłania resetuje się przez pomoc Google Play.
+- **Android na Macu**: Flutter potrzebuje JDK 21 (`JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home`).
+  Bez `cmdline-tools` w Android SDK `flutter build appbundle` kończy się „failed to strip debug symbols”, choć
+  pakiet jest gotowy i dobry; raz `brew install --cask android-commandlinetools` (albo SDK Manager w Android Studio)
+  i `flutter doctor --android-licenses`.
 - **Android, push**: wersja `release` przerywa budowanie, gdy brakuje `mobile/android/app/google-services.json`,
   bo bez niego aplikacja w sklepie nigdy nie dostałaby powiadomienia. Wersję bez pushy (np. do sprawdzenia
   ekranów) buduje się świadomie: `GRAFIKOMAT_WITHOUT_PUSH=1 flutter build apk --release …`.
@@ -271,8 +280,53 @@ tylko kluczem przesyłania.
 
 1. play.google.com/console → konto dewelopera (25 USD jednorazowo; konto firmy potrzebuje numeru D-U-N-S).
 2. Utwórz aplikację, wyślij `.aab` do **Testy wewnętrzne** (do 100 osób z listy e-mail, dostępne w kilka minut).
-3. Konto osobiste założone po listopadzie 2023 musi przed produkcją przejść **test zamknięty: co najmniej 12 osób
-   przez 14 dni bez przerwy**. Konto firmowe nie ma tego wymogu.
+3. Konto osobiste założone po 13.11.2023 (konto Piotra) musi przed produkcją przejść **test zamknięty: co najmniej
+   12 osób zapisanych bez przerwy przez 14 dni przed wnioskiem** (pomoc Google, „App testing requirements for new
+   personal developer accounts”). Osoba, która się wypisze, przestaje się liczyć; lepiej zebrać 15–20 osób.
+   Test zamknięty da się uruchomić dopiero po wypełnieniu „Treści aplikacji” (polityka prywatności, dane logowania
+   dla recenzenta, bezpieczeństwo danych z usuwaniem konta). Testerzy niczego nie instalują z pliku: lista ich
+   adresów Gmail w Konsoli Play, link „Zostań testerem” i instalacja ze Sklepu Play na telefonie z Androidem.
+   Po 14 dniach: Panel → „Zgłoś do produkcji” (ankieta w trzech częściach, odpowiedź zwykle w ciągu 7 dni).
+
+#### Lokal testerów (Piotr, 28.11.2026)
+
+Testerzy dostają w Grafikomacie jeden wspólny lokal, na start pusty. Każdy nowy polski numer, który zaloguje się na
+zwykłym ekranie logowania, sam do niego dołącza, losowo jako kierownik albo pracownik, aż do 3 kierowników
+i 15 pracowników (`apps/tenancy/testers.py`). Potem nowy numer słyszy, że miejsca są zajęte.
+
+1. Bramka SMS: w panelu szybkisms.pl włącz REST API i wygeneruj token. W `.env` serwera:
+   `SMS_BACKEND=apps.accounts.sms.SzybkiSmsSender`, `SZYBKISMS_TOKEN=…`, opcjonalnie `SZYBKISMS_SENDER=…` (nazwa
+   nadawcy zatwierdzona w panelu; puste = domyślna konta). `SZYBKISMS_SANDBOX=1` sprawdza połączenie bez wysyłania.
+2. Konto recenzenta: niżej, „Konto dla recenzentów”. Recenzent nie jest w lokalu testerów i ich nie widzi.
+3. `docker compose exec api python manage.py tester_location --name "Nazwa lokalu"` tworzy pustą firmę z lokalem
+   (dostęp na 90 dni, zasady dobrej praktyki, bez stanowisk, zmian i ludzi) i wypisuje linię
+   `TESTERS_LOCATION_ID=…`. Dopisz ją do `.env` i uruchom `deploy/update.sh` (albo `docker compose up -d`), żeby
+   kontenery ją przeczytały.
+4. To samo polecenie bez `--name` pokazuje, ile miejsc zajęto; `--days 60` daje dostęp na 60 dni od dziś.
+   Kierownika lub pracownika, który odpadł, usuwa się w aplikacji jak każdego (zwalnia miejsce).
+5. **Przed pierwszym testerem**: strona `/sms-logs` na serwerze wyłączona (pokazuje kody każdemu), a zgodnie z
+   [plan.md](plan.md) (sekcja 19, punkt 3) wdrażanie tylko na Twoje polecenie zamiast automatu z `main` i kopia bazy
+   poza serwerem. Popsute logowanie w środku testu przerywa 14 dni, których wymaga Google.
+6. **Przed publikacją dla wszystkich** usuń `TESTERS_LOCATION_ID` z `.env` (każde polecenie `manage.py` ostrzega
+   `accounts.W003`, dopóki jest ustawione). Testerzy zostają w swojej firmie testowej z tym, co w niej zrobili; kto
+   chce, usuwa konto w „Twoje dane” → „Usuń konto”, a firmę testerów usuniesz w panelu admina.
+
+#### Konto dla recenzentów
+
+Apple i Google sprawdzają aplikację na koncie, które podajesz w formularzu, i nie dostaną SMS-a. Dlatego jeden numer
+loguje się stałym kodem bez SMS-a i widzi tylko firmę przykładową „Piekarnia Przykładowa” (wymyśleni ludzie, grafik
+na ten miesiąc, dyspozycje na następny, oddana zmiana do decyzji; `apps/core/review_data.py`).
+
+1. W `.env` serwera `REVIEW_LOGIN_PHONE` (numer, który nie pracuje w żadnej firmie w Grafikomacie, np. Twój zapasowy;
+   SMS-ów i tak nie dostaje) i `REVIEW_LOGIN_CODE` (6 cyfr), potem `deploy/update.sh`.
+2. `docker compose exec api python manage.py review_account` tworzy firmę przykładową i konto (Alicja Nowicka,
+   kierowniczka, która też pracuje na zmianach) i wypisuje gotowy tekst do formularzy po angielsku.
+3. App Store Connect → aplikacja → App Review Information → Sign-in required: numer i kod (pole „User name” = numer,
+   „Password” = kod), a w „Notes” notatki z `mobile/store/listing.md` (mówią też o zgodzie na asystenta i usuwaniu
+   konta). Konsola Play → Treść aplikacji → Dostęp do aplikacji: numer, kod i tekst z punktu 2.
+4. **Przed każdym wysłaniem do sklepu** `review_account --reset`: buduje firmę od nowa z bieżącymi datami (grafik na
+   bieżący miesiąc). Także wtedy, gdy recenzent usunął konto (to częsty punkt przeglądu Apple): numer jest wtedy
+   wolny i bez `--reset` logowanie odpowie „Nie znamy tego numeru”. `--delete` usuwa firmę i konto.
 
 ### Co sprawdzić na prawdziwych telefonach
 
@@ -314,7 +368,20 @@ bez śledzenia:
 **Google Play → Data safety**: te same dane (Personal info: Name, Phone number; Financial info: Other; Messages:
 Other in-app messages; Device or other IDs), zbierane, nieudostępniane, szyfrowane w drodze, cel „App functionality”
 i „Account management”. Treść wiadomości do asystenta przetwarza model językowy (OpenRouter albo Anthropic) jako
-podmiot przetwarzający, nie trzecia strona w rozumieniu Data safety, ale trzeba to opisać w polityce prywatności.
+podmiot przetwarzający, nie trzecia strona w rozumieniu Data safety. Odpowiedzi do obu formularzy, pole po polu:
+[`mobile/store/listing.md`](../mobile/store/listing.md), „Prywatność w formularzach sklepów”.
+
+**Polityka prywatności i usuwanie konta** (od 30.11.2026) są publicznymi stronami serwisu, bez logowania:
+`<adres>/prywatnosc` i `<adres>/usuwanie-konta` (`frontend/src/features/legal/`; dane administratora w
+`operator.ts`). Caddy podaje je jak każdą ścieżkę aplikacji. Aplikacja otwiera politykę w przeglądarce telefonu z
+ekranu logowania, z „Twoje dane” i ze zgody na asystenta (`lib/features/auth/privacy_link.dart`).
+
+**Zgoda na asystenta** (Apple 5.1.2(i), od 30.11.2026): zanim pierwsza wiadomość trafi do modelu, aplikacja pokazuje
+w miejscu czatu, kto dostaje jakie dane (OpenRouter, dostawca modelu bez zapisywania treści, nigdy numery
+telefonów i kont), z „Zgadzam się”, „Nie teraz” i linkiem do polityki. Zgoda jest zapisana na telefonie dla tej
+osoby (jak wybór pushy) i wycofuje się ją w „Twoje dane” → „Wycofaj zgodę na asystenta”
+(`lib/features/requests/ai_consent.dart`). Gdy asystent nie czyta wiadomości (wyłączony na serwerze), aplikacja nie
+pyta. Strona WWW o zgodę nie pyta.
 
 Treść powiadomień push (godziny i miejsca zmian, imiona) przechodzi przez serwery Apple i Google, bez numeru konta.
 
@@ -323,28 +390,31 @@ lokalizacji, aparatu. Dane aplikacji nie trafiają do kopii zapasowej Androida (
 
 ## Publikacja
 
-1. Karta sklepu: nazwa, krótki i pełny opis po polsku, zrzuty ekranu (iPhone z Dynamic Island 1206×2622 albo
-   1179×2556, najlepiej też 1320×2868; iPad 13" 2064×2752; Android telefon), ikona 512 px dla Google Play
-   (`mobile/store/google-play-icon-512.png`), kategoria Business / Biznes, kontakt.
-2. Adres polityki prywatności (oba sklepy) i, dla Google Play, adres strony o usuwaniu konta. Konto usuwa się
-   w aplikacji i na stronie: „Twoje dane” → „Usuń konto” (docs/spec.md, „Usuwanie konta”). Na stronie podanej
-   Google Play wystarczy opis tych kroków i adres strony z logowaniem; najprościej jako część polityki prywatności.
-3. Dane logowania dla recenzentów (patrz niżej), kwestionariusz treści (IARC w Google Play), grupa docelowa 18+.
+1. Karta sklepu: teksty po polsku do wklejenia (nazwa, podtytuł, opisy, słowa kluczowe, notatki dla recenzenta po
+   angielsku, kategorie, wiek) są w [`mobile/store/listing.md`](../mobile/store/listing.md); limity znaków sprawdza
+   `python3 tool/store_lengths.py` w `mobile/`. Zrzuty ekranu (iPhone 6,9" 1320×2868, iPad 13" 2064×2752, Android
+   telefon) robi `tool/tour.py`. Google Play: ikona 512 px (`mobile/store/google-play-icon-512.png`) i grafika
+   promocyjna 1024×500 (`mobile/store/google-play-feature.jpg`, `node tool/store_graphic.mjs`).
+2. Adres polityki prywatności (oba sklepy): `<adres>/prywatnosc`; dla Google Play adres strony o usuwaniu konta:
+   `<adres>/usuwanie-konta` (kroki w aplikacji i bez niej, co znika, a co zostaje).
+3. Dane logowania dla recenzentów (wyżej, „Konto dla recenzentów”), kwestionariusz treści (IARC w Google Play),
+   grupa docelowa 18+.
 4. iOS: App Store Connect → wybór kompilacji z TestFlight → Submit for Review. Android: z testów do Produkcji
    (najlepiej stopniowo, np. 20%).
 
 ## Zanim aplikacje trafią do sklepów (otwarte)
 
-- **Polityka prywatności** pod stałym adresem (oba sklepy jej wymagają), z linkiem także w aplikacji.
-- **Zgoda na asystenta.** Apple (wytyczna 5.1.2(i)) wymaga wyraźnej zgody w aplikacji, zanim dane osoby trafią do
-  zewnętrznego modelu AI (OpenRouter), i łatwego jej cofnięcia. Aplikacja Flutter jeszcze o nią nie pyta.
-- **Konto dla recenzentów.** Logowanie jest tylko kodem SMS, a recenzent Apple/Google go nie dostanie. Potrzebny numer
-  demonstracyjny ze stałym kodem (wyłącznie dla jednego konta z danymi przykładowymi) albo inny sposób; decyzja
-  Piotra.
-- **Bramka SMS** zamiast kodu w logu serwera (`SMS_BACKEND`), żeby testerzy z TestFlight i Google Play dostali kody.
-  Dla podpowiedzi kodu na Androidzie SMS musi przyjść od nadawcy spoza kontaktów (tak działa każda bramka).
+- **Polityka prywatności** i strona o usuwaniu konta są od 30.11.2026 (wyżej, „Prywatność”); tekst warto dać do
+  przeczytania prawnikowi przed publikacją dla wszystkich.
+- **Zgoda na asystenta** jest od 30.11.2026 (wyżej, „Prywatność”).
+- **Konto dla recenzentów** i **bramka SMS** są od 30.11.2026 (`REVIEW_LOGIN_*`, `SzybkiSmsSender`, sekcja „Lokal
+  testerów”); trzeba je tylko ustawić w `.env` serwera. Dla podpowiedzi kodu na Androidzie SMS musi przyjść od
+  nadawcy spoza kontaktów (tak działa każda bramka). Strona `/sms-logs` na serwerze (spoza repozytorium) pokazuje
+  kody każdemu: wyłącz ją, zanim aplikację dostanie ktoś obcy.
 - **Domena serwera**: adres `sslip.io` nadaje się do testów, do sklepu lepiej własna domena (Apple sprawdza, czy
   aplikacja działa w czasie przeglądu).
 - **Wytyczna Apple 4.2** (minimalna funkcjonalność): aplikacja na tym samym kodzie co strona może zostać uznana za
-  „stronę w ramce”. Dlatego od 27.11.2026 powstaje natywna aplikacja we Flutterze (`mobile/`); do sklepów idzie ona,
-  nie aplikacja z Capacitora.
+  „stronę w ramce”. Dlatego do sklepów idzie natywna aplikacja we Flutterze (`mobile/`), nie aplikacja z Capacitora.
+- **Wytyczna Apple 3.1.3(c)**: Grafikomat sprzedajemy firmom dla ich pracowników, poza aplikacją. Aplikacja nie
+  pokazuje cen, „Dostępu” ani linków do zakupu (dlatego „Dostęp” nie otwiera się z aplikacji); notatki dla
+  recenzenta to mówią.
