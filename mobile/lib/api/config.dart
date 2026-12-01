@@ -1,5 +1,5 @@
 /// Where the app finds the API: the server's address, fixed when the app is built
-/// (`--dart-define-from-file=config/local.json`, key `API_ORIGIN`, e.g. "https://grafikomat.pl"; see docs/mobile.md).
+/// (`--dart-define-from-file=config/local.json`, key `API_ORIGIN`, e.g. "https://grafikomat.app"; see docs/mobile.md).
 /// A release build must use https; while developing, a phone may call a computer on the same network over http.
 library;
 

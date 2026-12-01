@@ -46,10 +46,25 @@ Logowanie działa tylko przez HTTPS (ciasteczko sesji jest wysyłane wyłącznie
 
 #### Kilka adresów naraz
 
-Serwer może odpowiadać pod kilkoma adresami, np. pod domeną, jej wersją z `www` i starą nazwą sslip.io.
-W `SITE_ADDRESS` rozdziel je przecinkiem i spacją. Caddy odrzuca zapis `a,b` bez spacji.
-`DJANGO_ALLOWED_HOSTS` i `DJANGO_CSRF_TRUSTED_ORIGINS` muszą wymieniać wszystkie te adresy, a w CSRF każdy
-zaczyna się od `https://`. Tak jest na produkcji od 1.12.2026:
+Serwer może odpowiadać pod kilkoma adresami. W `SITE_ADDRESS` rozdziel je przecinkiem i spacją. Caddy odrzuca zapis
+`a,b` bez spacji. `DJANGO_ALLOWED_HOSTS` i `DJANGO_CSRF_TRUSTED_ORIGINS` muszą wymieniać wszystkie te adresy, a w CSRF
+każdy zaczyna się od `https://`. Każdy adres potrzebuje u rejestratora rekordu `A` na adres serwera, bo Caddy
+pobiera certyfikat dla każdego z nich osobno.
+
+#### Produkcja: grafikomat.app
+
+Grafikomat działa pod `https://grafikomat.app` (od 1.12.2026) i tylko tego adresu używamy: w aplikacjach, w sklepach,
+w dokumentacji. `www.grafikomat.app` przekierowuje na domenę główną. Robi to plik tylko z serwera
+`deploy/local/www-redirect.caddy`:
+
+```
+@www host www.grafikomat.app
+redir @www https://grafikomat.app{uri} permanent
+```
+
+Tymczasowo serwer obsługuje też stary adres `31-3-218-37.sslip.io`, bo kompilacja aplikacji wysłana do recenzji Apple
+przed 1.12.2026 ma go wpisanego na stałe (`API_ORIGIN`, `docs/mobile.md`). Nie wyłączaj go, dopóki ta kompilacja jest
+w sklepie albo w recenzji. Do tego czasu `.env` na serwerze ma:
 
 ```bash
 SITE_ADDRESS=grafikomat.app, www.grafikomat.app, 31-3-218-37.sslip.io
@@ -57,16 +72,13 @@ DJANGO_ALLOWED_HOSTS=grafikomat.app,www.grafikomat.app,31-3-218-37.sslip.io,loca
 DJANGO_CSRF_TRUSTED_ORIGINS=https://grafikomat.app,https://www.grafikomat.app,https://31-3-218-37.sslip.io
 ```
 
-- Każdy adres potrzebuje u rejestratora rekordu `A` na adres serwera (także `www`), bo Caddy pobiera certyfikat
-  dla każdego z nich osobno.
-- Stary adres sslip.io zostaje, bo aplikacje mobilne mają adres serwera wpisany na stałe przy budowaniu
-  (`API_ORIGIN`, `docs/mobile.md`). Usuń go dopiero wtedy, gdy nikt nie używa kompilacji z tym adresem.
-- Przekierowanie `www` na domenę główną robi plik tylko z serwera `deploy/local/www-redirect.caddy`:
+Gdy zastąpi ją nowa kompilacja z `API_ORIGIN=https://grafikomat.app`, usuń stary adres z tych trzech wartości:
 
-  ```
-  @www host www.grafikomat.app
-  redir @www https://grafikomat.app{uri} permanent
-  ```
+```bash
+SITE_ADDRESS=grafikomat.app, www.grafikomat.app
+DJANGO_ALLOWED_HOSTS=grafikomat.app,www.grafikomat.app,localhost
+DJANGO_CSRF_TRUSTED_ORIGINS=https://grafikomat.app,https://www.grafikomat.app
+```
 
 Po zmianie `.env` uruchom `docker compose up -d` (kontenery wstaną z nowymi adresami). Po zmianie samego pliku
 w `deploy/local/` wystarczy `docker compose restart caddy`.

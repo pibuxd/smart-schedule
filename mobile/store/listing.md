@@ -4,15 +4,14 @@ Teksty do wklejenia w App Store Connect i Google Play Console (język polski, Po
 aplikacji: krótkie zdania, forma „ty”, te same słowa (dyspozycje, kierownik, lokal). Limity znaków sprawdza
 `python3 tool/store_lengths.py`. Co jest w aplikacji, opisuje docs/spec.md; gdy coś się zmieni, popraw też ten plik.
 
-Adresy (`<adres>` = `https://grafikomat.app`; kompilacje sprzed 1.12.2026 łączą się z `https://31-3-218-37.sslip.io`,
-który dalej działa):
+Adresy:
 
 | Pole | Wartość |
 |---|---|
-| Polityka prywatności (oba sklepy) | `<adres>/prywatnosc` |
-| Usuwanie konta (Google Play) | `<adres>/usuwanie-konta` |
-| Wsparcie (App Store, Support URL) | `<adres>/prywatnosc#kto` (adres e-mail do kontaktu) |
-| Strona marketingowa (App Store, nieobowiązkowe) | `<adres>/` |
+| Polityka prywatności (oba sklepy) | `https://grafikomat.app/prywatnosc` |
+| Usuwanie konta (Google Play) | `https://grafikomat.app/usuwanie-konta` |
+| Wsparcie (App Store, Support URL) | `https://grafikomat.app/prywatnosc#kto` (adres e-mail do kontaktu) |
+| Strona marketingowa (App Store, nieobowiązkowe) | `https://grafikomat.app/` |
 | E-mail kontaktowy (Google Play, publiczny) | ten z polityki prywatności (`frontend/src/features/legal/operator.ts`) |
 
 ## Wspólne
@@ -155,7 +154,7 @@ Dane i powody są te same co w polityce prywatności (`/prywatnosc`) i w `ios/Ru
 - Zbieranie: **tak**. Udostępnianie: **nie** (OpenRouter, bramka SMS, serwer i Apple/Google przetwarzają dane w
   naszym imieniu, co według Google nie jest udostępnianiem).
 - Szyfrowanie w przesyłaniu: **tak**. Usunięcie danych na prośbę: **tak** (w aplikacji i pod adresem
-  `<adres>/usuwanie-konta`).
+  `https://grafikomat.app/usuwanie-konta`).
 - Typy danych (wszystkie wymagane, nie opcjonalne, poza numerem konta; przetwarzane, nie tymczasowo):
 
 | Typ Google | Co to jest | Cel |

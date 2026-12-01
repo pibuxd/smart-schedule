@@ -372,9 +372,10 @@ podmiot przetwarzający, nie trzecia strona w rozumieniu Data safety. Odpowiedzi
 [`mobile/store/listing.md`](../mobile/store/listing.md), „Prywatność w formularzach sklepów”.
 
 **Polityka prywatności i usuwanie konta** (od 30.11.2026) są publicznymi stronami serwisu, bez logowania:
-`<adres>/prywatnosc` i `<adres>/usuwanie-konta` (`frontend/src/features/legal/`; dane administratora w
-`operator.ts`). Caddy podaje je jak każdą ścieżkę aplikacji. Aplikacja otwiera politykę w przeglądarce telefonu z
-ekranu logowania, z „Twoje dane” i ze zgody na asystenta (`lib/features/auth/privacy_link.dart`).
+`https://grafikomat.app/prywatnosc` i `https://grafikomat.app/usuwanie-konta` (`frontend/src/features/legal/`;
+dane administratora w `operator.ts`). Caddy podaje je jak każdą ścieżkę aplikacji. Aplikacja otwiera politykę
+w przeglądarce telefonu z ekranu logowania, z „Twoje dane” i ze zgody na asystenta
+(`lib/features/auth/privacy_link.dart`).
 
 **Zgoda na asystenta** (Apple 5.1.2(i), od 30.11.2026): zanim pierwsza wiadomość trafi do modelu, aplikacja pokazuje
 w miejscu czatu, kto dostaje jakie dane (OpenRouter, dostawca modelu bez zapisywania treści, nigdy numery
@@ -395,8 +396,8 @@ lokalizacji, aparatu. Dane aplikacji nie trafiają do kopii zapasowej Androida (
    `python3 tool/store_lengths.py` w `mobile/`. Zrzuty ekranu (iPhone 6,9" 1320×2868, iPad 13" 2064×2752, Android
    telefon) robi `tool/tour.py`. Google Play: ikona 512 px (`mobile/store/google-play-icon-512.png`) i grafika
    promocyjna 1024×500 (`mobile/store/google-play-feature.jpg`, `node tool/store_graphic.mjs`).
-2. Adres polityki prywatności (oba sklepy): `<adres>/prywatnosc`; dla Google Play adres strony o usuwaniu konta:
-   `<adres>/usuwanie-konta` (kroki w aplikacji i bez niej, co znika, a co zostaje).
+2. Adres polityki prywatności (oba sklepy): `https://grafikomat.app/prywatnosc`; dla Google Play adres strony o
+   usuwaniu konta: `https://grafikomat.app/usuwanie-konta` (kroki w aplikacji i bez niej, co znika, a co zostaje).
 3. Dane logowania dla recenzentów (wyżej, „Konto dla recenzentów”), kwestionariusz treści (IARC w Google Play),
    grupa docelowa 18+.
 4. iOS: App Store Connect → wybór kompilacji z TestFlight → Submit for Review. Android: z testów do Produkcji
@@ -411,10 +412,10 @@ lokalizacji, aparatu. Dane aplikacji nie trafiają do kopii zapasowej Androida (
   testerów”); trzeba je tylko ustawić w `.env` serwera. Dla podpowiedzi kodu na Androidzie SMS musi przyjść od
   nadawcy spoza kontaktów (tak działa każda bramka). Strona `/sms-logs` na serwerze (spoza repozytorium) pokazuje
   kody każdemu: wyłącz ją, zanim aplikację dostanie ktoś obcy.
-- **Domena serwera**: od 1.12.2026 serwer działa pod `https://grafikomat.app`, a nowe kompilacje budujemy z
-  `API_ORIGIN=https://grafikomat.app`. Kompilacje sprzed 1.12.2026, w tym ta w recenzji Apple, łączą się z
-  `https://31-3-218-37.sslip.io`, więc ten adres zostaje na serwerze, dopóki ktoś z nich korzysta
-  (`docs/deploy.md`, „Kilka adresów naraz”).
+- **Domena serwera**: serwer działa pod `https://grafikomat.app`. Każdą kompilację budujemy z
+  `API_ORIGIN=https://grafikomat.app` i tylko takie wysyłamy do sklepów. Kompilacja wysłana do recenzji Apple przed
+  1.12.2026 łączy się jeszcze ze starym adresem sslip.io, więc serwer obsługuje go tymczasowo, aż zastąpi ją nowa
+  kompilacja (`docs/deploy.md`, „Produkcja: grafikomat.app”).
 - **Wytyczna Apple 4.2** (minimalna funkcjonalność): aplikacja na tym samym kodzie co strona może zostać uznana za
   „stronę w ramce”. Dlatego do sklepów idzie natywna aplikacja we Flutterze (`mobile/`), nie aplikacja z Capacitora.
 - **Wytyczna Apple 3.1.3(c)**: Grafikomat sprzedajemy firmom dla ich pracowników, poza aplikacją. Aplikacja nie
