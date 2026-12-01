@@ -18,7 +18,7 @@ function checkNativeApiOrigin(mode: string) {
   }
   if (!url || url.protocol !== 'https:' || url.pathname !== '/' || url.hostname.endsWith('.example')) {
     throw new Error(
-      'Set VITE_API_ORIGIN in frontend/.env.native.local to the server\'s HTTPS address, e.g. https://grafikomat.pl ' +
+      'Set VITE_API_ORIGIN in frontend/.env.native.local to the server\'s HTTPS address, e.g. https://grafikomat.app ' +
         '(see .env.native.example).',
     )
   }

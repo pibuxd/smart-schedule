@@ -2,7 +2,7 @@
 # First-time setup of Grafikomat on a fresh Debian or Ubuntu VPS. Run as root on the server:
 #
 #   curl -fsSL https://raw.githubusercontent.com/pibuxd/smart-schedule/main/deploy/setup-server.sh | sh
-#   curl -fsSL .../deploy/setup-server.sh | sh -s -- grafikomat.pl      # with your own domain
+#   curl -fsSL .../deploy/setup-server.sh | sh -s -- grafikomat.app     # with your own domain
 #
 # Set GRAFIKOMAT_AUTO_UPDATE=0 to skip automatic updates.
 # Safe to run again: it keeps an existing .env (and so the secrets and the database) and only

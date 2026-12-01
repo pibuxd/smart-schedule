@@ -15,7 +15,7 @@ export const isNativeApp = (): boolean => nativePlatform() !== null
 
 /**
  * Where the apps find the API: the server's HTTPS address, fixed when the app is built
- * (`VITE_API_ORIGIN`, e.g. "https://grafikomat.pl"). The web version calls `/api` on its own domain.
+ * (`VITE_API_ORIGIN`, e.g. "https://grafikomat.app"). The web version calls `/api` on its own domain.
  */
 export function apiOrigin(): string {
   return (import.meta.env.VITE_API_ORIGIN ?? '').replace(/\/+$/, '')
