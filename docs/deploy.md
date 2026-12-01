@@ -124,7 +124,8 @@ docker compose logs worker --since 10m | grep "assistant "
 ```
 
 Błąd `status 401` znaczy zły klucz, `status 402` brak środków na koncie OpenRouter. Limit wydatków ustawisz przy
-kluczu na openrouter.ai/keys. Bez klucza OpenRouter, a z `ANTHROPIC_API_KEY`, asystent używa Claude.
+kluczu na openrouter.ai/keys. Bez klucza OpenRouter, a z `ANTHROPIC_API_KEY`, asystent używa Claude. Na produkcji
+zostaw `ANTHROPIC_API_KEY` pusty: polityka prywatności nie wymienia Anthropic jako odbiorcy danych.
 
 Kody na darmowy dostęp dla firm tworzy się w panelu administratora: Kody dostępu → Dodaj.
 
