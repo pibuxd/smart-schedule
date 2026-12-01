@@ -40,6 +40,31 @@ void main() {
     expect(weeks[4].nonNulls, ['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31']);
   });
 
+  test('starts the month at the first day that can still be marked (Piotr, 30.11.2026)', () {
+    Set<String> days(String from, String to) => {
+      for (var d = int.parse(from.substring(8)); d <= int.parse(to.substring(8)); d++)
+        '${from.substring(0, 8)}${'$d'.padLeft(2, '0')}',
+    };
+    // 30 November, nothing asked: November from today's week only (a Monday, so one row).
+    final november = firstShownDay('2026-11-01', '2026-11-30', days('2026-11-01', '2026-11-29'), '2026-11-30');
+    expect(november, '2026-11-30');
+    expect(calendarWeeks('2026-11-01', '2026-11-30', from: november), [
+      ['2026-11-30', null, null, null, null, null, null],
+    ]);
+    // The first half of December is already arranged and the manager asks for the rest: from 15 December's week.
+    final december = firstShownDay('2026-12-01', '2026-12-31', days('2026-12-01', '2026-12-14'), '2026-11-20');
+    expect(december, '2026-12-15');
+    expect(firstGridDay('2026-12-01', december), '2026-12-14');
+    expect(calendarWeeks('2026-12-01', '2026-12-31', from: december).first.first, '2026-12-14');
+    // Nothing left to mark: today's week in this month, the whole of a later month.
+    expect(firstShownDay('2026-12-01', '2026-12-31', days('2026-12-01', '2026-12-31'), '2026-12-10'), '2026-12-10');
+    expect(firstShownDay('2026-12-01', '2026-12-31', days('2026-12-01', '2026-12-31'), '2026-11-30'), '2026-12-01');
+    expect(firstGridDay('2026-12-01', '2026-12-03'), '2026-12-01');
+    // Nothing locked: the whole month.
+    final january = firstShownDay('2027-01-01', '2027-01-31', {}, '2026-11-30');
+    expect(calendarWeeks('2027-01-01', '2027-01-31', from: january), hasLength(5));
+  });
+
   test('sends a day the way the server takes it', () {
     expect(toDayIn('2026-12-01', const Mark(AvailabilityState.cannot)).toJson(), {
       'date': '2026-12-01',

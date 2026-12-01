@@ -184,6 +184,8 @@ void main() {
     await settle(tester);
     final withdraw = find.text('Wycofaj zgodę na asystenta');
     await tester.scrollUntilVisible(withdraw, 200, scrollable: find.byType(Scrollable).first);
+    // When the button is already built below the edge, the scroll above only jumps; lay it out before the tap.
+    await tester.pump();
     await tester.tap(withdraw);
     await settle(tester);
     expect(container.read(prefsProvider).get(AiConsent.key('u1')), isNull);

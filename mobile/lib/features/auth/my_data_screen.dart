@@ -185,9 +185,7 @@ class _MyDataFormState extends ConsumerState<_MyDataForm> {
             enableSuggestions: false,
             decoration: const InputDecoration(
               labelText: 'Numer konta do wypłaty',
-              helperText:
-                  'Nieobowiązkowy. Widzą go tylko Twoi kierownicy (też w pliku z godzinami) i administrator '
-                  'Grafikomatu.',
+              helperText: 'Nieobowiązkowy',
               counterText: '',
             ),
           ),

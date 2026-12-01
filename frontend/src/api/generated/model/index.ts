@@ -40,6 +40,7 @@ export * from './commandIn';
 export * from './companyIn';
 export * from './companyOut';
 export * from './copyAgreementsIn';
+export * from './coworkerOut';
 export * from './dayCellIn';
 export * from './dayIn';
 export * from './dayInState';

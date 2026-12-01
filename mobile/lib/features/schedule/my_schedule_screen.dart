@@ -325,7 +325,8 @@ class _HoursNote extends StatelessWidget {
   }
 }
 
-/// "Oddaj zmianę" next to a shift, or what happens to a shift I am giving away.
+/// "Oddaj zmianę" next to a shift, or what happens to a shift I am giving away. Under the nearest shift it is a framed
+/// button, never underlined text (Piotr, 30.11.2026); in the list a short "Oddaj" beside each day.
 class _GiveButton extends StatelessWidget {
   const _GiveButton({required this.shift, required this.onGive, this.wide = false});
 
@@ -346,7 +347,7 @@ class _GiveButton extends StatelessWidget {
         ? 'Oddaj tę zmianę'
         : 'Oddaj';
     final size = Size(wide ? double.infinity : 48, touch);
-    if (status != null) {
+    if (status != null || wide) {
       return OutlinedButton(
         style: OutlinedButton.styleFrom(minimumSize: size),
         onPressed: () => give(shift),
@@ -356,11 +357,63 @@ class _GiveButton extends StatelessWidget {
     return TextButton(
       style: TextButton.styleFrom(
         minimumSize: size,
-        padding: wide ? null : const EdgeInsets.symmetric(horizontal: 8),
-        textStyle: wide ? null : const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        textStyle: const TextStyle(fontFamily: appFont, fontSize: 14, fontWeight: FontWeight.w600),
       ),
       onPressed: () => give(shift),
       child: Text(label),
+    );
+  }
+}
+
+/// "Z Tobą: Anna Wróbel, Marek Zając i 6 innych osób" opens to everyone on the shift with their position and hours
+/// (Piotr, 30.11.2026: he wanted to see all of them). The website's `Coworkers`.
+class _Coworkers extends StatelessWidget {
+  const _Coworkers({required this.shift, this.shown = 3});
+
+  final MyShiftOut shift;
+  final int shown;
+
+  @override
+  Widget build(BuildContext context) {
+    final summary = Text('Z Tobą: ${coworkersText(shift.coworkers, shown: shown)}', style: _muted);
+    final people = shift.coworkerShifts ?? const <CoworkerOut>[];
+    if (people.isEmpty) return summary;
+    return InlineFold(
+      summary: summary,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 4),
+        child: Semantics(
+          container: true,
+          label: 'Na zmianie z Tobą',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final person in people)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text.rich(
+                    TextSpan(
+                      style: const TextStyle(fontSize: 14, color: AppColors.inkMuted),
+                      children: [
+                        TextSpan(
+                          text: person.name,
+                          style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.ink),
+                        ),
+                        // The hours stay on one line (a word joiner after the dash).
+                        TextSpan(
+                          text:
+                              ' · ${person.positionName}, '
+                              '${shortTime(person.startTime)}–\u2060${shortTime(person.endTime)}',
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -419,6 +472,7 @@ class _NextShift extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
                 child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     ConstrainedBox(
                       constraints: const BoxConstraints(minWidth: 84),
@@ -459,12 +513,10 @@ class _NextShift extends StatelessWidget {
                           _HoursNote(shift: shift),
                           Text(_shiftLine(shift), style: const TextStyle(fontWeight: FontWeight.w600)),
                           Text('${shift.locationName}${shift.away ? ' (inny lokal)' : ''}', style: _muted),
-                          Text(
-                            shift.coworkers.isNotEmpty
-                                ? 'Z Tobą: ${coworkersText(shift.coworkers)}'
-                                : 'Na tej zmianie nie ma nikogo więcej.',
-                            style: _muted,
-                          ),
+                          if (shift.coworkers.isNotEmpty)
+                            _Coworkers(shift: shift)
+                          else
+                            const Text('Na tej zmianie nie ma nikogo więcej.', style: _muted),
                         ],
                       ),
                     ),
@@ -473,17 +525,18 @@ class _NextShift extends StatelessWidget {
               ),
               if (onGive != null || report != null)
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                   decoration: const BoxDecoration(
                     border: Border(top: BorderSide(color: AppColors.grid)),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 8,
                     children: [
                       _GiveButton(shift: shift, onGive: onGive, wide: true),
                       if (report != null)
-                        TextButton(
-                          style: TextButton.styleFrom(minimumSize: const Size(double.infinity, touch)),
+                        OutlinedButton(
+                          style: OutlinedButton.styleFrom(minimumSize: const Size(double.infinity, touch)),
                           onPressed: () => report(shift),
                           child: Text(
                             shift.report != null ? 'Zgłoszone inne godziny: zmień albo wycofaj' : 'Zgłoś inne godziny',
@@ -683,11 +736,8 @@ class _ShiftRowView extends StatelessWidget {
           style: const TextStyle(fontWeight: FontWeight.w800, fontFeatures: _tabular),
         ),
         _HoursNote(shift: shift),
-        Text(
-          '${_shiftLine(shift)}${shift.away ? ', ${shift.locationName}' : ''}'
-          '${shift.coworkers.isNotEmpty ? '. Z Tobą: ${coworkersText(shift.coworkers, shown: 2)}' : ''}',
-          style: _muted,
-        ),
+        Text('${_shiftLine(shift)}${shift.away ? ', ${shift.locationName}' : ''}', style: _muted),
+        if (shift.coworkers.isNotEmpty) _Coworkers(shift: shift, shown: 2),
       ],
     );
     final giving = shift.offerStatus != null;
@@ -777,7 +827,7 @@ class _PastShifts extends StatelessWidget {
                       TextButton(
                         style: TextButton.styleFrom(
                           padding: const EdgeInsets.symmetric(horizontal: 8),
-                          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                          textStyle: const TextStyle(fontFamily: appFont, fontSize: 14, fontWeight: FontWeight.w600),
                         ),
                         onPressed: () => report(shift),
                         child: const Text('Inne godziny'),

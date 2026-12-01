@@ -25,7 +25,7 @@ it('saves any bank account number for pay in "Twoje dane" and shows an error in 
   fireEvent.click(await screen.findByRole('button', { name: 'Twoje dane' }))
   const sheet = await screen.findByRole('dialog', { name: 'Twoje dane' })
   expect(within(sheet).getByText('Logujesz się numerem +48 600 100 001.')).toBeInTheDocument()
-  expect(within(sheet).getByText('Nieobowiązkowy. Widzą go tylko Twoi kierownicy (też w pliku z godzinami) i administrator Grafikomatu.')).toBeInTheDocument()
+  expect(within(sheet).getByText('Nieobowiązkowy')).toBeInTheDocument()
   const field = within(sheet).getByLabelText('Numer konta do wypłaty')
   expect(field).not.toHaveAttribute('inputmode') // a Revolut or Ukrainian number has letters
   fireEvent.change(field, { target: { value: 'Revolut LT12 3250 0123 4567 8910' } })

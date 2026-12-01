@@ -11834,6 +11834,35 @@
         "title": "GenerateIn",
         "type": "object"
       },
+      "CoworkerOut": {
+        "description": "Someone whose published shift in the same location overlaps mine: \"Z Tobą\" opens the whole list.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "position_name": {
+            "title": "Position Name",
+            "type": "string"
+          },
+          "start_time": {
+            "title": "Start Time",
+            "type": "string"
+          },
+          "end_time": {
+            "title": "End Time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "position_name",
+          "start_time",
+          "end_time"
+        ],
+        "title": "CoworkerOut",
+        "type": "object"
+      },
       "DaysOut": {
         "properties": {
           "start": {
@@ -12016,6 +12045,13 @@
               "type": "string"
             },
             "title": "Coworkers",
+            "type": "array"
+          },
+          "coworker_shifts": {
+            "items": {
+              "$ref": "#/components/schemas/CoworkerOut"
+            },
+            "title": "Coworker Shifts",
             "type": "array"
           },
           "offer_id": {

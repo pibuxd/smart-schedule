@@ -4,6 +4,7 @@
  * Grafikomat API
  * OpenAPI spec version: 0.1.0
  */
+import type { CoworkerOut } from './coworkerOut';
 import type { MyShiftOutOfferStatus } from './myShiftOutOfferStatus';
 import type { ShiftSupplementOut } from './shiftSupplementOut';
 import type { WaitingHoursOut } from './waitingHoursOut';
@@ -22,6 +23,7 @@ export interface MyShiftOut {
   shift_type_name: string;
   away: boolean;
   coworkers: string[];
+  coworker_shifts?: CoworkerOut[];
   offer_id?: string | null;
   offer_status?: MyShiftOutOfferStatus;
   handover_at_once?: boolean;

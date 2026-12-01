@@ -98,3 +98,61 @@ class _FoldState extends State<Fold> {
     );
   }
 }
+
+/// A fold in the flow of text, the website's plain `Disclosure`: [summary] with a chevron after it that turns when open
+/// (as in [Fold], so the text stays in line with the text above), a tint under the finger or pointer, and [child]
+/// under it only while open.
+class InlineFold extends StatefulWidget {
+  const InlineFold({super.key, required this.summary, required this.child});
+
+  final Widget summary;
+  final Widget child;
+
+  @override
+  State<InlineFold> createState() => _InlineFoldState();
+}
+
+class _InlineFoldState extends State<InlineFold> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          button: true,
+          expanded: _open,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(AppRadius.sm),
+            hoverColor: AppColors.accentSoft,
+            highlightColor: AppColors.accentSoft,
+            onTap: () => setState(() => _open = !_open),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: touch),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  children: [
+                    Expanded(child: widget.summary),
+                    const SizedBox(width: 4),
+                    AnimatedRotation(
+                      turns: _open ? 0.5 : 0,
+                      duration: const Duration(milliseconds: 150),
+                      child: const Icon(Icons.expand_more, size: 22, color: AppColors.accent),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 150),
+          alignment: Alignment.topCenter,
+          child: _open ? widget.child : const SizedBox(width: double.infinity),
+        ),
+      ],
+    );
+  }
+}

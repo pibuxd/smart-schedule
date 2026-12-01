@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import type { DaysOut, MonthHoursOut, MyScheduleOut, MyShiftOut, PreparingOut } from '../../api/generated/model'
 import { useMySchedule } from '../../api/generated/scheduling/scheduling'
 import { Button } from '../../components/ui/button'
+import { Disclosure } from '../../components/ui/disclosure'
 import { Section } from '../../components/ui/field'
 import { EmptyState, ErrorState, Loading } from '../../components/ui/status'
 import { errorMessage } from '../../lib/api-error'
@@ -232,8 +233,10 @@ function shiftLine(shift: MyShiftOut): string {
   return `${shift.position_name}${kind}`
 }
 
-/** The nearest shift, drawn like a page of a tear-off calendar: a big day number to read at arm's length. */
-/** "Oddaj zmianę" next to a shift, or what happens to a shift I am giving away. */
+/**
+ * "Oddaj zmianę" next to a shift, or what happens to a shift I am giving away. Under the nearest shift it is a
+ * framed button, never underlined text (Piotr, 30.11.2026); in the list a short "Oddaj" beside each day.
+ */
 function GiveButton({ shift, onGive, wide }: { shift: MyShiftOut; onGive?: (shift: MyShiftOut) => void; wide?: boolean }) {
   if (!onGive) return null
   const label = shift.offer_status
@@ -245,10 +248,10 @@ function GiveButton({ shift, onGive, wide }: { shift: MyShiftOut; onGive?: (shif
       : 'Oddaj'
   return (
     <Button
-      variant={shift.offer_status ? 'secondary' : 'quiet'}
+      variant={shift.offer_status || wide ? 'secondary' : 'quiet'}
       size="normal"
       wide={wide}
-      className={wide ? '' : 'px-2 text-sm'}
+      className={wide ? '' : 'px-2 text-sm no-underline'}
       onClick={() => onGive(shift)}
     >
       {label}
@@ -256,6 +259,35 @@ function GiveButton({ shift, onGive, wide }: { shift: MyShiftOut; onGive?: (shif
   )
 }
 
+/**
+ * "Z Tobą: Anna Wróbel, Marek Zając i 6 innych osób" opens to everyone on the shift with their position and hours
+ * (Piotr, 30.11.2026: he wanted to see all of them).
+ */
+function Coworkers({ shift, shown }: { shift: MyShiftOut; shown?: number }) {
+  const summary = `Z Tobą: ${coworkersText(shift.coworkers, shown)}`
+  const people = shift.coworker_shifts ?? []
+  if (people.length === 0) return <div className="text-sm text-ink-muted">{summary}</div>
+  return (
+    <Disclosure summary={<span className="py-1">{summary}</span>} summaryClassName="text-sm text-ink-muted">
+      <ul aria-label="Na zmianie z Tobą" className="m-0 grid list-none gap-1 p-0 pb-1 pl-[calc(1.2em+0.5rem)] text-sm">
+        {people.map((person, i) => (
+          <li key={i}>
+            <span className="font-semibold">{person.name}</span>
+            <span className="text-ink-muted">
+              {' '}
+              · {person.position_name},{' '}
+              <span className="whitespace-nowrap">
+                {shortTime(person.start_time)}–{shortTime(person.end_time)}
+              </span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Disclosure>
+  )
+}
+
+/** The nearest shift, drawn like a page of a tear-off calendar: a big day number to read at arm's length. */
 function NextShift({
   shift,
   today,
@@ -282,7 +314,7 @@ function NextShift({
         <span>{Date.parse(shift.start_at) <= today.getTime() ? 'Trwa Twoja zmiana' : 'Najbliższa zmiana'}</span>
         <span>{relativeDay(day, today)}</span>
       </div>
-      <div className="grid grid-cols-[auto_1fr] items-center gap-4 px-4 pt-3.5 pb-4.5">
+      <div className="grid grid-cols-[auto_1fr] items-start gap-4 px-4 pt-3.5 pb-4.5">
         <div className="min-w-21 text-center">
           <b className="block text-hero font-extrabold tracking-tight text-accent tabular-nums">{day.getDate()}</b>
           <span className="text-sm font-semibold text-ink-muted">
@@ -299,16 +331,18 @@ function NextShift({
             {shift.location_name}
             {shift.away && ' (inny lokal)'}
           </div>
-          <div className="text-sm text-ink-muted">
-            {shift.coworkers.length > 0 ? `Z Tobą: ${coworkersText(shift.coworkers)}` : 'Na tej zmianie nie ma nikogo więcej.'}
-          </div>
+          {shift.coworkers.length > 0 ? (
+            <Coworkers shift={shift} />
+          ) : (
+            <div className="text-sm text-ink-muted">Na tej zmianie nie ma nikogo więcej.</div>
+          )}
         </div>
       </div>
       {(onGive || onReport) && (
-        <div className="grid gap-1 border-t border-grid px-4 py-2">
+        <div className="grid gap-2 border-t border-grid px-4 py-3">
           <GiveButton shift={shift} onGive={onGive} wide />
           {onReport && (
-            <Button variant="quiet" size="normal" wide onClick={() => onReport(shift)}>
+            <Button variant="secondary" size="normal" wide onClick={() => onReport(shift)}>
               {shift.report ? 'Zgłoszone inne godziny: zmień albo wycofaj' : 'Zgłoś inne godziny'}
             </Button>
           )}
@@ -392,7 +426,7 @@ function UpcomingList({
               key={row.key}
               {...mark(row.key)}
               className={cn(
-                'grid items-center gap-x-3 gap-y-2 border-t border-grid px-4 py-3 first:border-t-0',
+                'grid items-start gap-x-3 gap-y-2 border-t border-grid px-4 py-3 first:border-t-0',
                 row.shift.offer_status ? 'grid-cols-[52px_1fr]' : 'grid-cols-[52px_1fr_auto]',
                 row.key === focusKey && FOCUSED,
               )}
@@ -404,8 +438,8 @@ function UpcomingList({
                 <div className="text-sm text-ink-muted">
                   {shiftLine(row.shift)}
                   {row.shift.away && `, ${row.shift.location_name}`}
-                  {row.shift.coworkers.length > 0 && `. Z Tobą: ${coworkersText(row.shift.coworkers, 2)}`}
                 </div>
+                {row.shift.coworkers.length > 0 && <Coworkers shift={row.shift} shown={2} />}
               </div>
               {row.shift.offer_status ? (
                 <div className="col-start-2">
@@ -464,7 +498,7 @@ function PastShifts({
               </div>
             </div>
             {onReport && shift.can_report ? (
-              <Button variant="quiet" size="normal" className="px-2 text-sm" onClick={() => onReport(shift)}>
+              <Button variant="quiet" size="normal" className="px-2 text-sm no-underline" onClick={() => onReport(shift)}>
                 Inne godziny
               </Button>
             ) : (

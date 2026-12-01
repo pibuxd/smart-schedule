@@ -375,6 +375,16 @@ def cancel_generation_run(request, run_id: UUID):
 MY_SCHEDULE_DAYS = 366
 
 
+class CoworkerOut(Schema):
+    """Someone whose published shift in the same location overlaps mine: "Z Tobą" opens the whole list."""
+
+    name: str
+    position_name: str
+    # Their planned hours, local wall clock ("10:00", "18:00").
+    start_time: str
+    end_time: str
+
+
 class ShiftSupplementOut(Schema):
     """One supplement a shift of mine gets: for how many of its hours and how much."""
 
@@ -400,7 +410,10 @@ class MyShiftOut(Schema):
     shift_type_name: str
     # True when the shift is in another location than my home one.
     away: bool
+    # "Z Tobą": the names, sorted and each once.
     coworkers: list[str]
+    # The same people with their position and hours, earliest start first (one entry per shift).
+    coworker_shifts: list[CoworkerOut] = Field(default_factory=list)
     # "Oddaj zmianę": my active offer of this shift (open = nobody yet, claimed = waiting for the manager).
     offer_id: UUID | None = None
     offer_status: Literal["open", "claimed"] | None = None
@@ -503,7 +516,7 @@ def my_schedule(request, company_id: UUID):
                 employee__isnull=False,
             )
             .exclude(employee=profile)
-            .select_related("shift", "employee__membership__user")
+            .select_related("shift__position", "employee__membership__user")
         )
         for other in same_days:
             others[(other.shift.location_id, other.shift.date)].append(other)
@@ -531,6 +544,7 @@ def my_schedule(request, company_id: UUID):
             if o.shift.start_at < shift.end_at and o.shift.end_at > shift.start_at
         ]
         names = sorted({o.employee.membership.user.full_name for o in overlapping})
+        overlapping.sort(key=lambda o: (o.shift.start_at, o.employee.membership.user.full_name))
         return MyShiftOut(
             id=assignment.id,
             date=shift.date,
@@ -544,6 +558,15 @@ def my_schedule(request, company_id: UUID):
             shift_type_name=shift.shift_type.name if shift.shift_type else "",
             away=shift.location_id != profile.home_location_id,
             coworkers=names,
+            coworker_shifts=[
+                CoworkerOut(
+                    name=o.employee.membership.user.full_name,
+                    position_name=o.shift.position.name,
+                    start_time=f"{o.shift.start_at.astimezone(tz):%H:%M}",
+                    end_time=f"{o.shift.end_at.astimezone(tz):%H:%M}",
+                )
+                for o in overlapping
+            ],
             offer_id=offers.get(assignment.pk, (None, None))[0],
             offer_status=offers.get(assignment.pk, (None, None))[1],
             handover_at_once=shift.location.handover_without_approval,

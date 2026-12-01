@@ -12,6 +12,7 @@ class AvailabilityCalendar extends StatelessWidget {
     super.key,
     required this.start,
     required this.end,
+    this.from,
     required this.marks,
     required this.disabled,
     required this.locked,
@@ -20,6 +21,9 @@ class AvailabilityCalendar extends StatelessWidget {
 
   final String start;
   final String end;
+
+  /// The grid starts at this day's week: earlier weeks of the month are not shown.
+  final String? from;
   final Marks marks;
   final bool disabled;
 
@@ -56,7 +60,7 @@ class AvailabilityCalendar extends StatelessWidget {
               ],
             ),
           ),
-          for (final week in calendarWeeks(start, end))
+          for (final week in calendarWeeks(start, end, from: from))
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: IntrinsicHeight(

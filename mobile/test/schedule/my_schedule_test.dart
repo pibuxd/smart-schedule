@@ -148,6 +148,44 @@ void main() {
     expect(find.text('Wypłata brutto'), findsNothing);
   });
 
+  testWidgets('opens "Z Tobą" to everyone on the shift with their position and hours', (tester) async {
+    // Piotr, 30.11.2026: "chcę funkcję, żeby móc zobaczyć wszystkie osoby".
+    const names = ['Anna Wróbel', 'Ewa Bąk', 'Jan Kos', 'Marek Zając', 'Zofia Adamska'];
+    final people = [
+      for (final (i, name) in names.indexed)
+        {
+          'name': name,
+          'position_name': i == 0 ? 'Piekarz' : 'Sprzedawca',
+          'start_time': i == 0 ? '04:00' : '06:00',
+          'end_time': i == 0 ? '12:00' : '14:00',
+        },
+    ];
+    final first = withShift({'coworkers': names, 'coworker_shifts': people});
+    final later = withShift({
+      'id': 'a2',
+      'date': '2026-11-16',
+      'start_at': '2026-11-16T06:00:00+01:00',
+      'coworkers': names,
+      'coworker_shifts': people,
+    });
+    await open(tester, server(shifts: [first, later]), clock: () => dayBefore);
+    expect(rich('Piekarz, 4:00'), findsNothing);
+    await tap(tester, find.text('Z Tobą: Anna Wróbel, Ewa Bąk, Jan Kos i 2 inne osoby'));
+    // The hours keep together on one line (a word joiner after the dash).
+    expect(find.text('Anna Wróbel · Piekarz, 4:00–\u206012:00', findRichText: true), findsOneWidget);
+    expect(find.text('Zofia Adamska · Sprzedawca, 6:00–\u206014:00', findRichText: true), findsOneWidget);
+    // The days after it name two people and open the same way.
+    await tap(tester, find.text('Z Tobą: Anna Wróbel, Ewa Bąk i 3 inne osoby'));
+    expect(find.text('Zofia Adamska · Sprzedawca, 6:00–\u206014:00', findRichText: true), findsNWidgets(2));
+  });
+
+  testWidgets('gives "Oddaj tę zmianę" a frame, not an underline', (tester) async {
+    // Piotr, 30.11.2026: underlined text looked unprofessional on the card.
+    await open(tester, server(), clock: () => dayBefore);
+    expect(find.widgetWithText(OutlinedButton, 'Oddaj tę zmianę'), findsOneWidget);
+    expect(find.widgetWithText(TextButton, 'Oddaj tę zmianę'), findsNothing);
+  });
+
   testWidgets('outlines the shift of a tapped notification and opens the shift to take it is about', (tester) async {
     final later = withShift({'id': 'a2', 'date': '2026-11-16', 'start_at': '2026-11-16T06:00:00+01:00'});
     await open(
