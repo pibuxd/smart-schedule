@@ -18,6 +18,7 @@ from __future__ import annotations
 import calendar
 import random
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
@@ -1060,15 +1061,27 @@ def _access_codes(built: Built) -> None:
 # ------------------------------------------------------------------------------------- generation and offers
 
 
-def generate(period: SchedulePeriod, *, publish_it: bool, user, seconds: float = SOLVER_SECONDS) -> str:
-    """Arrange one period as if it started today (so its past days are filled too). Returns a status line."""
+def generate(
+    period: SchedulePeriod,
+    *,
+    publish_it: bool,
+    user,
+    seconds: float = SOLVER_SECONDS,
+    adjust: Callable[[ScheduleVersion], str | None] | None = None,
+) -> str:
+    """Arrange one period as if it started today (so its past days are filled too). Returns a status line.
+    `adjust` may change the new draft before it is published (and returns a note for the status line, or None)."""
     run = GenerationRun.objects.create(company_id=period.company_id, location=period.location)
     run.periods.set([period])
     run = run_generation(run.pk, time_limit_s=seconds, today=period.start)
     version = run.versions.first()
     if version is None:
         return f"{period}: nie ułożono ({run.error or run.status})"
+    note = adjust(version) if adjust else None
+    version.refresh_from_db()
     line = f"{period}: dziury {version.scores.get('holes')}/{version.scores.get('slots')}"
+    if note:
+        line += f", {note}"
     if publish_it:
         try:
             publish(version, user)
