@@ -40,9 +40,10 @@ kompilacje i formularze.
   publiczna strona `/usuwanie-konta`, obie bez logowania. Administratorem danych konta jest Piotr Bublik (dane do
   publikacji podał Piotr 30.11.2026); za dane w firmie odpowiada pracodawca, a Grafikomat je przetwarza na jego
   zlecenie. Polityka wymienia odbiorców danych: serwer, bramkę SMS, Apple i Google (push), OpenRouter i dostawców
-  modelu, zapasowo Anthropic, bez podawania kraju (Piotr, 1.12.2026: „nie wiadomo czy USA”): tylko że dane mogą
-  trafić poza Europejski Obszar Gospodarczy na podstawie standardowych klauzul umownych albo decyzji o odpowiednim
-  stopniu ochrony. Ekran zgody w aplikacji też nie podaje kraju. Link „Polityka prywatności” jest na ekranie logowania i w „Twoje dane”, na stronie i w
+  modelu, bez Anthropic (Piotr, 1.12.2026: usunięte zdanie o Claude jako modelu zapasowym; na produkcji asystent
+  działa tylko przez OpenRouter, więc nie ustawia się tam samego `ANTHROPIC_API_KEY`), bez podawania kraju (Piotr,
+  1.12.2026: „nie wiadomo czy USA”): tylko że dane mogą trafić poza Europejski Obszar Gospodarczy na podstawie
+  standardowych klauzul umownych albo decyzji o odpowiednim stopniu ochrony. Ekran zgody w aplikacji też nie podaje kraju. Link „Polityka prywatności” jest na ekranie logowania i w „Twoje dane”, na stronie i w
   aplikacji (aplikacja otwiera stronę w przeglądarce telefonu). Przed publikacją dla wszystkich tekst czyta prawnik.
 - **Zgoda na asystenta w aplikacji** (Apple, wytyczna 5.1.2(i)): zanim pierwsza wiadomość trafi do modelu,
   aplikacja w miejscu czatu pokazuje „Zgoda na asystenta AI”: co dostaje model (wiadomość i kilka poprzednich z

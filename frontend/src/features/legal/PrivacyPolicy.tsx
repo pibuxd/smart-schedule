@@ -91,8 +91,7 @@ export function PrivacyPolicy() {
           <li>Model nigdy nie dostaje numerów telefonów ani numerów kont.</li>
           <li>
             Wiadomości idą przez OpenRouter, Inc. do dostawcy modelu, którego wybieramy. Dopuszczamy tylko
-            dostawców, którzy nie zapisują treści zapytań i nie uczą na nich modeli. Zapasowo możemy używać modelu
-            Claude firmy Anthropic, PBC.
+            dostawców, którzy nie zapisują treści zapytań i nie uczą na nich modeli.
           </li>
           <li>
             Aplikacja na telefon pyta o zgodę przed pierwszą wiadomością do asystenta. Zgodę wycofasz w „Twoje dane”.

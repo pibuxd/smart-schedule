@@ -367,7 +367,7 @@ bez śledzenia:
 
 **Google Play → Data safety**: te same dane (Personal info: Name, Phone number; Financial info: Other; Messages:
 Other in-app messages; Device or other IDs), zbierane, nieudostępniane, szyfrowane w drodze, cel „App functionality”
-i „Account management”. Treść wiadomości do asystenta przetwarza model językowy (OpenRouter albo Anthropic) jako
+i „Account management”. Treść wiadomości do asystenta przetwarza model językowy (przez OpenRouter) jako
 podmiot przetwarzający, nie trzecia strona w rozumieniu Data safety. Odpowiedzi do obu formularzy, pole po polu:
 [`mobile/store/listing.md`](../mobile/store/listing.md), „Prywatność w formularzach sklepów”.
 
