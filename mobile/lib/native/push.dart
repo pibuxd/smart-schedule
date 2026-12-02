@@ -23,16 +23,18 @@ import 'phone.dart';
 /// the phone first (`DELETE /api/me/push-devices`), and the choice is kept in the app's storage per person, so a new
 /// login of that person here does not register the phone again; someone else logging in on it gets their own choice.
 class PushTarget {
-  const PushTarget(this.path, {this.companyId});
+  const PushTarget(this.path, {this.companyId, this.recipientId});
 
   final String path;
   final String? companyId;
+  final String? recipientId;
 
   @override
-  bool operator ==(Object other) => other is PushTarget && other.path == path && other.companyId == companyId;
+  bool operator ==(Object other) =>
+      other is PushTarget && other.path == path && other.companyId == companyId && other.recipientId == recipientId;
 
   @override
-  int get hashCode => Object.hash(path, companyId);
+  int get hashCode => Object.hash(path, companyId, recipientId);
 
   @override
   String toString() => 'PushTarget($path, $companyId)';
@@ -45,7 +47,11 @@ PushTarget? pushTarget(Map<String, String> data) {
   final path = data['path'];
   if (path == null || !_safePath.hasMatch(path)) return null;
   final company = data['company_id'];
-  return PushTarget(path, companyId: company == null || company.isEmpty ? null : company);
+  return PushTarget(
+    path,
+    recipientId: data['recipient_id'],
+    companyId: company == null || company.isEmpty ? null : company,
+  );
 }
 
 /// The switch on "Powiadomienia". [available]: this build can get push at all. [blocked]: the phone's settings do
@@ -185,6 +191,10 @@ class PushService {
 
   /// Tell the server this phone's token for the current session, unless it already confirmed this pair.
   Future<void> _sendToken() async {
+    final choice = _choice;
+    if (choice == null) return;
+    await choice.loaded;
+    if (!identical(_choice, choice)) return;
     final kind = platform;
     final session = prefs.get(Prefs.sessionKey);
     final token = _token;
@@ -348,7 +358,7 @@ class PushService {
     _tokenTimeout?.cancel();
     _registrationFailed = false;
     _off = false;
-    if (platform == null || !_enabled) return;
+    if (platform == null) return;
     _enabled = false;
     _token = null;
     try {

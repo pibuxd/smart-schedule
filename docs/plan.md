@@ -2029,6 +2029,8 @@ Założenia etapu 7 (do sklepów):
   „Kiedy mogę” bez prośby kierownika nie ma ramki z wyjaśnieniem; z prośbą jest jedno zdanie z terminem.
 - `ios/Runner/PrivacyInfo.xcprivacy` z tymi samymi danymi co w aplikacji z Capacitora; kod aplikacji nie używa API,
   które wymagają podania powodu (Flutter i `flutter_secure_storage` mają własne opisy).
+- Przy aktualizacji Android przenosi wybór wyłączenia push z `CapacitorStorage` do bezpiecznego magazynu
+  przed rejestracją telefonu. Osobne wylogowanie kończy starą sesję. Szczegóły w `docs/mobile.md`.
 - Aplikacja z Capacitora zostaje do czasu zbudowania nowej na Macu i sprawdzenia na telefonach; usuwa ją osobny PR
   (propozycja na karcie decyzji).
 - Przed pilotażem (z przeglądów etapów 3 i 4): po minucie „Myślę…” czat pracownika mówi „Odpowiedź zajmuje więcej

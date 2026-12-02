@@ -177,7 +177,7 @@ final class PhoneChannel: NSObject {
     let id = response.notification.request.identifier
     let info = response.notification.request.content.userInfo
     var data: [String: String] = [:]
-    for key in ["path", "company_id"] {
+    for key in ["path", "company_id", "recipient_id"] {
       if let value = info[key] as? String {
         data[key] = value
       }

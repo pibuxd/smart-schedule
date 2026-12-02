@@ -17,7 +17,7 @@ if (hasFirebase) {
 // Release signing with the upload key (docs/mobile.md): android/key.properties (storeFile, storePassword, keyAlias,
 // keyPassword), never committed, or the environment variables GRAFIKOMAT_KEYSTORE_FILE, GRAFIKOMAT_KEYSTORE_PASSWORD,
 // GRAFIKOMAT_KEY_ALIAS and GRAFIKOMAT_KEY_PASSWORD. Without them a release build is signed with the debug key, which
-// is enough for `flutter run --release` on a phone; Google Play refuses such a bundle.
+// is allowed only for explicitly requested local test builds.
 val keyProperties = Properties().apply {
     val keyFile = rootProject.file("key.properties")
     if (keyFile.exists()) keyFile.inputStream().use { load(it) }
@@ -29,7 +29,8 @@ val signingEnv = mapOf(
     "keyPassword" to "GRAFIKOMAT_KEY_PASSWORD",
 )
 fun signingValue(name: String): String? = keyProperties.getProperty(name) ?: System.getenv(signingEnv.getValue(name))
-val canSignRelease = signingValue("storeFile") != null
+val canSignRelease = signingEnv.keys.all { !signingValue(it).isNullOrBlank() }
+val localDebugSigning = System.getenv("GRAFIKOMAT_LOCAL_DEBUG_SIGNING") == "1"
 
 android {
     namespace = "pl.grafikomat.app"
@@ -78,8 +79,11 @@ tasks.matching { it.name == "preReleaseBuild" }.configureEach {
                     "(docs/mobile.md). Skopiuj plik z Firebase albo ustaw GRAFIKOMAT_WITHOUT_PUSH=1.",
             )
         }
-        if (!canSignRelease) {
-            logger.warn("Grafikomat: no upload key (android/key.properties), the release build is signed with the debug key.")
+        if (!canSignRelease && !localDebugSigning) {
+            throw GradleException(
+                "Brak kompletnych danych klucza przesyłania (docs/mobile.md). " +
+                    "Tylko do testu lokalnego ustaw GRAFIKOMAT_LOCAL_DEBUG_SIGNING=1.",
+            )
         }
     }
 }

@@ -50,6 +50,35 @@ void main() {
     expect(find.text('Powiadomienia'), findsOneWidget);
   });
 
+  testWidgets('restores a live SMS challenge with the remaining cooldown and forgets an expired one', (tester) async {
+    final store = MemoryStore();
+    var now = DateTime.utc(2026, 12, 2, 12);
+    final server = FakeServer()
+      ..on('GET /api/me', (_) => const Reply(401))
+      ..on(
+        'POST /api/auth/request-code',
+        (_) => const Reply(200, {'phone': '+48511200002', 'expires_in_s': 600, 'resend_after_s': 60}),
+      );
+    Future<void> start() => pumpApp(tester, server, storage: store, clock: () => now);
+    await start();
+    await tester.enterText(find.byType(TextField), '511 200 002');
+    await tester.tap(find.text('Wyślij kod SMS'));
+    await settle(tester);
+    await tester.enterText(find.byType(TextField), '123');
+    await tester.pumpWidget(const SizedBox());
+    now = now.add(const Duration(seconds: 25));
+    await start();
+    expect(find.text('Wpisz kod z SMS-a'), findsOneWidget);
+    expect(find.text('Nowy kod możesz dostać za 0:35.'), findsOneWidget);
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, isEmpty);
+    expect(server.sent('POST /api/auth/request-code'), hasLength(1));
+    await tester.pumpWidget(const SizedBox());
+    now = now.add(const Duration(minutes: 10));
+    await start();
+    expect(find.text('Zaloguj się'), findsOneWidget);
+    expect(store.values.containsKey(Prefs.challengeKey), isFalse);
+  });
+
   testWidgets('the number field has one even grey frame like the code\'s boxes, in the accent while typing', (
     tester,
   ) async {

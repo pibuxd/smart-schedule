@@ -135,6 +135,7 @@ class PatternIn(Schema):
 
 
 class RequestIn(Schema):
+    client_message_id: UUID | None = None
     company_id: UUID
     # The period the manager asked for, or (with no period) any day of the month the request is about.
     period_id: UUID | None = None
@@ -977,20 +978,24 @@ def _require_request_open(text_request: TextRequest) -> None:
 def create_my_request(request, payload: RequestIn):
     """ "Coś jeszcze?": a request in words for things the calendar cannot say. Only managers read it."""
     ctx, profile = employee_context(request, payload.company_id)
-    if payload.period_id is not None:
-        period, month = _editable_period(ctx, profile, payload.period_id), None
-        scope = {"period": period}
-    else:
-        ctx.require_writable()
-        if payload.month is None:
-            raise HttpError(400, "Wybierz miesiąc.")
-        period, month = None, _request_month(payload.month)
-        scope = {"period": None, "month": month}
-    text = payload.text.strip()
-    if not text:
-        raise HttpError(400, "Napisz, o co chodzi.")
     with transaction.atomic():
         ctx.qs(EmployeeProfile).select_for_update().get(pk=profile.pk)
+        if payload.client_message_id is not None:
+            existing = ctx.qs(TextRequest).filter(employee=profile, client_message_id=payload.client_message_id).first()
+            if existing is not None:
+                return Status(201, _request_out(existing))
+        if payload.period_id is not None:
+            period, month = _editable_period(ctx, profile, payload.period_id), None
+            scope = {"period": period}
+        else:
+            ctx.require_writable()
+            if payload.month is None:
+                raise HttpError(400, "Wybierz miesiąc.")
+            period, month = None, _request_month(payload.month)
+            scope = {"period": None, "month": month}
+        text = payload.text.strip()
+        if not text:
+            raise HttpError(400, "Napisz, o co chodzi.")
         if llm.is_enabled():
             # Questions are free: the worker checks the limit of requests once it knows the message is a request.
             # This only bounds the cost of messages (0 = no limit).
@@ -1003,7 +1008,12 @@ def create_my_request(request, payload: RequestIn):
         elif _limit_full(ctx, profile, scope):
             raise HttpError(400, LIMIT_FULL)
         text_request = TextRequest.objects.for_company(ctx.company).create(
-            company=ctx.company, employee=profile, period=period, month=month, text=text
+            company=ctx.company,
+            employee=profile,
+            period=period,
+            month=month,
+            text=text,
+            client_message_id=payload.client_message_id,
         )
         queue_request(text_request)  # the assistant reads it in the worker; without a key the manager does
     return Status(201, _request_out(text_request))

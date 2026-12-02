@@ -90,8 +90,10 @@ flutter build ipa --release --dart-define-from-file=config/local.json
 - **Android, podpis**: klucz przesyłania jak niżej w „Podpisywanie” (jeśli aplikacja z Capacitora była już
   wysłana do Google Play, ten sam klucz). Dane w `mobile/android/key.properties` (git-ignored; `storeFile` pełną
   ścieżką, `storePassword`, `keyAlias`, `keyPassword`) albo w tych samych zmiennych `GRAFIKOMAT_KEYSTORE_FILE`,
-  `GRAFIKOMAT_KEYSTORE_PASSWORD`, `GRAFIKOMAT_KEY_ALIAS`, `GRAFIKOMAT_KEY_PASSWORD`. Bez nich wersja `release`
-  podpisuje się kluczem debug (wystarczy do `flutter run --release` na telefonie, Google Play jej nie przyjmie).
+  `GRAFIKOMAT_KEYSTORE_PASSWORD`, `GRAFIKOMAT_KEY_ALIAS`, `GRAFIKOMAT_KEY_PASSWORD`. Wersja `release` wymaga wszystkich czterech wartości.
+  Wyłącznie lokalnie można użyć `GRAFIKOMAT_LOCAL_DEBUG_SIGNING=1` z kluczem debug.
+  Przed wysłaniem AAB porównaj SHA-256 z `keytool -printcert -jarfile app-release.aab` z certyfikatem
+  przesyłania w Play Console oraz versionCode z najwyższym numerem na wszystkich ścieżkach.
   Klucz przesyłania Grafikomatu (30.11.2026) leży na Macu Piotra w `~/grafikomat-keys/grafikomat-upload.jks` (alias
   `upload`, hasło w pęku kluczy macOS, usługa `grafikomat-upload-keystore`), a `key.properties` wskazuje na niego.
   Odcisk SHA-256 certyfikatu: `30:46:D5:B9:22:77:BC:80:DF:64:95:53:23:DE:DD:7C:CD:6F:63:B7:FB:97:9D:FA:84:08:CE:0D:62:B4:AC:FE`
@@ -101,6 +103,9 @@ flutter build ipa --release --dart-define-from-file=config/local.json
   Bez `cmdline-tools` w Android SDK `flutter build appbundle` kończy się „failed to strip debug symbols”, choć
   pakiet jest gotowy i dobry; raz `brew install --cask android-commandlinetools` (albo SDK Manager w Android Studio)
   i `flutter doctor --android-licenses`.
+- **Aktualizacja z Capacitora na Androidzie** zachowuje wyłączenie push osobno dla każdej osoby.
+  Flutter prosi o nowe logowanie SMS, jeśli nie ma własnej sesji. Starą sesję kończy oddzielnym
+  żądaniem wylogowania. Bez sieci ponowi tę operację przy następnym uruchomieniu.
 - **Android, push**: wersja `release` przerywa budowanie, gdy brakuje `mobile/android/app/google-services.json`,
   bo bez niego aplikacja w sklepie nigdy nie dostałaby powiadomienia. Wersję bez pushy (np. do sprawdzenia
   ekranów) buduje się świadomie: `GRAFIKOMAT_WITHOUT_PUSH=1 flutter build apk --release …`.

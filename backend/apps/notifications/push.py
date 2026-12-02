@@ -50,6 +50,7 @@ TIMEOUT_S = 10
 
 @dataclass(frozen=True)
 class Message:
+    recipient_id: str
     notification_id: str
     company_id: str
     body: str
@@ -129,6 +130,7 @@ def deliver(notification_ids: list[str]) -> int:
             continue
         message = Message(
             notification_id=str(note.pk),
+            recipient_id=str(note.user_id),
             company_id=str(note.company_id),
             body=push_text(note.kind, note.payload),
             path=push_path(note.kind, note.payload),
@@ -231,6 +233,7 @@ class ApnsSender:
             "aps": {"alert": {"title": TITLE, "body": message.body}, "sound": "default"},
             "path": message.path,
             "company_id": message.company_id,
+            "recipient_id": message.recipient_id,
             "notification_id": message.notification_id,
         }
 
@@ -332,6 +335,7 @@ class FcmSender:
                 "data": {
                     "path": message.path,
                     "company_id": message.company_id,
+                    "recipient_id": message.recipient_id,
                     "notification_id": message.notification_id,
                 },
                 "android": {

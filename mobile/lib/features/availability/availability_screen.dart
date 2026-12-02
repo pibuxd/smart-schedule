@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../api/client.dart';
 import '../../api/errors.dart';
 import '../../api/generated/exports.dart';
+import '../../session/prefs.dart';
 import '../../session/session.dart';
 import '../../shared/dates.dart';
 import '../../ui/sheet.dart';
@@ -19,6 +20,7 @@ import 'availability_calendar.dart';
 import 'availability_data.dart';
 import 'day_hours_sheet.dart';
 import 'marks.dart';
+import 'pending_days.dart';
 import 'state_look.dart';
 
 const _title = 'Kiedy mogę pracować';
@@ -49,7 +51,7 @@ class _AvailabilityTabState extends ConsumerState<AvailabilityTab> {
   Widget build(BuildContext context) {
     final session = ref.watch(sessionProvider);
     final company = session is SessionReady ? session.company : null;
-    if (company == null) return const TabScreen(title: _title, children: []);
+    if (session is! SessionReady || company == null) return const TabScreen(title: _title, children: []);
     final today = ref.read(clockProvider)();
     final thisMonth = monthOf(toIsoDate(today));
     final wanted = widget.month;
@@ -94,7 +96,8 @@ class _AvailabilityTabState extends ConsumerState<AvailabilityTab> {
     final month = _chosen ?? linked ?? requested ?? thisMonth;
 
     return _MonthEditor(
-      key: ValueKey('${company.id}:$month'),
+      key: ValueKey('${session.me.id}:${company.id}:$month'),
+      person: session.me.id,
       companyId: company.id,
       month: month,
       readOnly: company.readOnly,
@@ -162,6 +165,7 @@ class _MonthPager extends StatelessWidget {
 class _MonthEditor extends ConsumerWidget {
   const _MonthEditor({
     super.key,
+    required this.person,
     required this.companyId,
     required this.month,
     required this.readOnly,
@@ -170,6 +174,7 @@ class _MonthEditor extends ConsumerWidget {
     required this.pager,
   });
 
+  final String person;
   final String companyId;
   final String month;
   final bool readOnly;
@@ -181,14 +186,21 @@ class _MonthEditor extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final key = (companyId: companyId, month: month);
     final calendar = ref.watch(myCalendarProvider(key));
+    final owner = (person: person, company: companyId, month: month);
+    final pending = ref.watch(pendingDaysProvider(owner));
     final initial = calendar.value;
-    if (initial == null) {
+    if (initial == null || !pending.hasValue) {
       return TabScreen(
         title: _title,
         children: [
           pager(busy: false),
           const SizedBox(height: 16),
-          if (calendar.hasError)
+          if (pending.hasError)
+            ErrorView(
+              'Nie udało się odczytać niezapisanych zmian.',
+              onRetry: () => ref.invalidate(pendingDaysProvider(owner)),
+            )
+          else if (calendar.hasError)
             ErrorView(errorMessage(calendar.error, _loadFailed), onRetry: () => ref.invalidate(myCalendarProvider(key)))
           else
             const LoadingView('Wczytuję kalendarz…'),
@@ -198,6 +210,7 @@ class _MonthEditor extends ConsumerWidget {
     // A fresh read (pull to refresh, or a day marked from "Twoje prośby") brings in what the server has; the editor
     // stays, so days still saving or not saved keep the employee's choice ([_EditorState.didUpdateWidget]).
     return _Editor(
+      pendingDays: pending.requireValue,
       companyId: companyId,
       month: month,
       readOnly: readOnly,
@@ -213,6 +226,7 @@ enum _SaveStatus { saved, saving, failed }
 
 class _Editor extends ConsumerStatefulWidget {
   const _Editor({
+    required this.pendingDays,
     required this.companyId,
     required this.month,
     required this.readOnly,
@@ -228,6 +242,7 @@ class _Editor extends ConsumerStatefulWidget {
   final DateTime today;
   final bool assistantReads;
   final MyCalendarOut initial;
+  final PendingDays pendingDays;
   final _PagerBuilder pager;
 
   @override
@@ -249,7 +264,16 @@ class _EditorState extends ConsumerState<_Editor> {
   void initState() {
     super.initState();
     _load(widget.initial);
-    _lifecycle = AppLifecycleListener(onResume: _resendFailed);
+    final restored = widget.pendingDays.marks;
+    if (restored.isNotEmpty) {
+      _marks.addAll(restored);
+      _failed.addAll(restored);
+      _status = _SaveStatus.failed;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _resendFailed();
+      });
+    }
+    _lifecycle = AppLifecycleListener(onResume: _resume);
   }
 
   @override
@@ -258,7 +282,21 @@ class _EditorState extends ConsumerState<_Editor> {
     super.dispose();
   }
 
+  // A GET started before a PUT may finish after it. Keep edits from that interval for this refresh.
+  Marks? _resumeMarks;
+
+  void _resume() {
+    _resumeMarks = {
+      for (final date in {..._failed.keys, ..._sending.keys}) date: markOf(_marks, date),
+    };
+    final key = (companyId: widget.companyId, month: widget.month);
+    ref.invalidate(myAvailabilityProvider(widget.companyId));
+    ref.invalidate(myCalendarProvider(key));
+    _resendFailed();
+  }
+
   void _resendFailed() {
+    if (widget.readOnly) return;
     if (_status == _SaveStatus.failed && _pending == 0 && _failed.isNotEmpty) _send(Map.of(_failed));
   }
 
@@ -273,7 +311,8 @@ class _EditorState extends ConsumerState<_Editor> {
     final kept = {
       for (final date in {..._failed.keys, ..._sending.keys}) date: markOf(_marks, date),
     };
-    _marks = {...marksFromServer(initial.days), ...kept};
+    _marks = {...marksFromServer(initial.days), ...?_resumeMarks, ...kept};
+    _resumeMarks = null;
     _submittedAt = initial.submittedAt;
     _locked = initial.locked.toSet();
     _unpublished = (initial.unpublished ?? const []).toSet();
@@ -289,8 +328,6 @@ class _EditorState extends ConsumerState<_Editor> {
 
   _SaveStatus _status = _SaveStatus.saved;
   String? _saveError;
-  // Writes go one after another, so a later choice for a day never lands before an earlier one.
-  Future<void> _queue = Future.value();
   int _pending = 0;
   final Marks _failed = {};
   // Days with a write on its way (how many), kept like [_failed] when the calendar is read again meanwhile.
@@ -309,13 +346,20 @@ class _EditorState extends ConsumerState<_Editor> {
     }
     setState(() => _status = _SaveStatus.saving);
     final api = ref.read(apiProvider);
-    final body = CalendarIn(
-      companyId: widget.companyId,
-      days: [for (final entry in changes.entries) toDayIn(entry.key, entry.value)],
-    );
-    _queue = _queue.then((_) async {
+    final prefs = ref.read(prefsProvider);
+    final session = prefs.get(Prefs.sessionKey);
+    final company = widget.companyId;
+    final pendingDays = widget.pendingDays;
+    () async {
       try {
-        await api.availability.saveMyCalendar(body: body);
+        await pendingDays.save(changes, (current) async {
+          if (session == null || prefs.get(Prefs.sessionKey) != session) {
+            throw StateError('Sesja się zmieniła.');
+          }
+          await api.availability.saveMyCalendar(
+            body: CalendarIn(companyId: company, days: [for (final e in current.entries) toDayIn(e.key, e.value)]),
+          );
+        });
         for (final date in changes.keys) {
           _failed.remove(date);
         }
@@ -338,10 +382,11 @@ class _EditorState extends ConsumerState<_Editor> {
           setState(() => _status = _failed.isEmpty ? _SaveStatus.saved : _SaveStatus.failed);
         }
       }
-    });
+    }();
   }
 
   void _apply(String date, Mark mark) {
+    _resumeMarks?[date] = mark;
     setState(() => _marks = {..._marks, date: mark});
     _send({date: mark});
   }
@@ -404,6 +449,14 @@ class _EditorState extends ConsumerState<_Editor> {
       ),
     );
     if (leave == false && mounted) _send(Map.of(_failed));
+    if (leave == true && mounted) {
+      try {
+        await widget.pendingDays.discard(Map.of(_failed));
+      } catch (_) {
+        if (mounted) setState(() => _saveError = 'Nie udało się usunąć niezapisanych zmian.');
+        return false;
+      }
+    }
     return leave ?? false;
   }
 

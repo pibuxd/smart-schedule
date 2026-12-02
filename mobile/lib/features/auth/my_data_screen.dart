@@ -83,14 +83,23 @@ class MyDataScreen extends ConsumerWidget {
               style: TextButton.styleFrom(foregroundColor: AppColors.cannot),
               child: const Text('Usuń konto'),
             ),
-            if (ref.watch(aiConsentProvider(me.id)).value?.isNotEmpty ?? false) ...[
+            if (ref.watch(aiConsentProvider(me.id)) case final consent
+                when (consent.value?.isNotEmpty ?? false) || consent.hasError || consent.isLoading) ...[
               const SizedBox(height: 28),
               Semantics(header: true, child: Text('Asystent AI', style: Theme.of(context).textTheme.titleMedium)),
               const SizedBox(height: 4),
-              const Text('Asystent może czytać to, co do niego piszesz.', style: TextStyle(color: AppColors.inkMuted)),
+              if (consent.hasError)
+                const InlineError('Nie udało się zapisać zmiany zgody na tym urządzeniu.')
+              else if (consent.isLoading)
+                const Text('Sprawdzam zgodę…')
+              else
+                const Text(
+                  'Asystent może czytać to, co do niego piszesz.',
+                  style: TextStyle(color: AppColors.inkMuted),
+                ),
               const SizedBox(height: 8),
               OutlinedButton(
-                onPressed: () => ref.read(aiConsentProvider(me.id).notifier).withdraw(),
+                onPressed: consent.isLoading ? null : () => ref.read(aiConsentProvider(me.id).notifier).withdraw(),
                 child: const Text('Wycofaj zgodę na asystenta'),
               ),
             ],

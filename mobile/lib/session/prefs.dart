@@ -47,6 +47,7 @@ class Prefs {
 
   static const sessionKey = 'grafikomat.session';
   static const companyKey = 'grafikomat.company';
+  static const challengeKey = 'grafikomat.login-challenge';
 
   final KeyValueStore _store;
   final Map<String, String?> _values;
@@ -55,7 +56,7 @@ class Prefs {
   /// logs in again.
   static Future<Prefs> load(KeyValueStore store) async {
     final values = <String, String?>{};
-    for (final key in [sessionKey, companyKey]) {
+    for (final key in [sessionKey, companyKey, challengeKey]) {
       try {
         values[key] = await store.read(key);
       } catch (_) {
@@ -68,16 +69,24 @@ class Prefs {
   String? get(String key) => _values[key];
 
   /// A value not read at start (a person's choice on this phone): read once, then kept like the others.
-  Future<String?> read(String key) async {
+  Future<String?> readStored(String key) async {
     if (_values.containsKey(key)) return _values[key];
-    String? value;
-    try {
-      value = await _store.read(key);
-    } catch (_) {
-      value = null;
-    }
-    // A write while the read was on its way wins.
+    final value = await _store.read(key);
     return _values.putIfAbsent(key, () => value);
+  }
+
+  Future<String?> read(String key) async {
+    try {
+      return await readStored(key);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Completes only after secure storage accepted the change. A failed operation can be retried.
+  Future<void> persist(String key, String? value) async {
+    await _store.write(key, value);
+    _values[key] = value;
   }
 
   void set(String key, String? value) {

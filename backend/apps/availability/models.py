@@ -135,6 +135,7 @@ class TextRequest(CompanyOwnedModel):
         HIGHER = "higher", "ważniejsza"
 
     company_from = "employee"
+    client_message_id = models.UUIDField(null=True, editable=False)
 
     employee = models.ForeignKey(EmployeeProfile, on_delete=models.CASCADE, related_name="text_requests")
     # A request written while the manager has asked for a period belongs to it. One written for a month with no
@@ -217,6 +218,7 @@ class TextRequest(CompanyOwnedModel):
         ordering = ["-created_at"]
         indexes = [models.Index(fields=["period", "status"]), models.Index(fields=["employee", "month"])]
         constraints = [
+            models.UniqueConstraint(fields=["employee", "client_message_id"], name="employee_chat_client_message"),
             models.CheckConstraint(
                 condition=models.Q(period__isnull=False, month__isnull=True)
                 | models.Q(period__isnull=True, month__isnull=False),

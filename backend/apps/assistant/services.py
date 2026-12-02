@@ -1043,7 +1043,12 @@ def _month_start():
 
 
 def submit_command(
-    ctx: TenantContext, location: Location, text: str, period_id=None, attachment: dict | None = None
+    ctx: TenantContext,
+    location: Location,
+    text: str,
+    period_id=None,
+    attachment: dict | None = None,
+    client_message_id=None,
 ) -> AssistantCommand:
     """Save the command and defer the assistant's job in one transaction (or mark it "assistant is off").
     `attachment`: a file the manager sent, as {"name", "text"} (its text, read in the request)."""
@@ -1053,6 +1058,14 @@ def submit_command(
     limit = settings.ASSISTANT_COMMANDS_MONTHLY_LIMIT  # 0 = no limit
     with transaction.atomic():
         agreements.lock_location(location)
+        if client_message_id is not None:
+            existing = (
+                ctx.qs(AssistantCommand)
+                .filter(location=location, created_by=ctx.user, client_message_id=client_message_id)
+                .first()
+            )
+            if existing is not None:
+                return existing
         if limit and ctx.qs(AssistantCommand).filter(created_at__gte=_month_start()).count() >= limit:
             raise HttpError(429, "Wykorzystano miesięczny limit poleceń dla asystenta. Zasady możesz zmienić ręcznie.")
         rule_set = agreements.for_command(location, period_id)
@@ -1063,6 +1076,7 @@ def submit_command(
             created_by=ctx.user,
             rule_set=rule_set,
             attachment=attachment,
+            client_message_id=client_message_id,
         )
         if llm.is_enabled():
             from apps.assistant.tasks import plan_assistant_command  # tasks import this module

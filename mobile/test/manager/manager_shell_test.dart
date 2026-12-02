@@ -137,7 +137,7 @@ void main() {
     testWidgets('about a given-away shift outlines it in "Oddane zmiany"', (tester) async {
       final phone = FakePhone(available: true);
       final container = await startManager(tester, managerServer(), at: '/kierownik/godziny', phone: phone);
-      phone.tap({'path': '/kierownik/oddane-zmiany?oferta=o1', 'company_id': 'c1'});
+      phone.tap({'recipient_id': 'u1', 'path': '/kierownik/oddane-zmiany?oferta=o1', 'company_id': 'c1'});
       await settle(tester);
       expect(location(container), '/kierownik/oddane-zmiany?oferta=o1');
     });
@@ -145,7 +145,7 @@ void main() {
     testWidgets('about hours opens "Godziny"', (tester) async {
       final phone = FakePhone(available: true);
       final container = await startManager(tester, managerServer(), phone: phone);
-      phone.tap({'path': '/kierownik/godziny', 'company_id': 'c1'});
+      phone.tap({'recipient_id': 'u1', 'path': '/kierownik/godziny', 'company_id': 'c1'});
       await settle(tester);
       expect(location(container), '/kierownik/godziny');
       expect(find.text('Godziny w miesiącu'), findsOneWidget);
@@ -154,7 +154,7 @@ void main() {
     testWidgets('about a screen of the website says so and opens it in the browser', (tester) async {
       final phone = FakePhone(available: true);
       final container = await startManager(tester, managerServer(), phone: phone);
-      phone.tap({'path': '/kierownik/lokal/l1/dyspozycje', 'company_id': 'c1'});
+      phone.tap({'recipient_id': 'u1', 'path': '/kierownik/lokal/l1/dyspozycje', 'company_id': 'c1'});
       await settle(tester);
       expect(websiteAddress(location(container)), '/kierownik/lokal/l1/dyspozycje');
       expect(find.text('Dyspozycje i prośby'), findsOneWidget);

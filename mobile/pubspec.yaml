@@ -10,7 +10,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # 1.0.0 (4) went to Google Play and 1.0.1 (4) to the App Store, both built from main fe7b78c (2.12.2026): Apple closes
 # a version once it is approved, and 1.0.0 (3) had been approved with code from before main. The next build needs a
 # higher version and a higher build number in both stores.
-version: 1.0.1+4
+version: 1.0.2+5
 
 environment:
   sdk: ^3.14.0
@@ -30,6 +30,7 @@ dependencies:
   flutter_riverpod: ^3.5.0
   go_router: ^18.1.4
   flutter_secure_storage: ^11.2.0
+  uuid: ^4.6.0
   intl: ^0.20.3
 dev_dependencies:
   flutter_test:
