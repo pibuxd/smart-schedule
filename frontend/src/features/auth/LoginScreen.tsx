@@ -61,7 +61,7 @@ function storeSent(sent: RequestCodeOut | null, purpose: Purpose) {
 }
 
 /** Logging in, or (purpose "register") the first step of registering a new company: the phone number and the code. */
-export function LoginScreen({ purpose = 'login' }: { purpose?: Purpose }) {
+export function LoginScreen({ purpose = 'login', stayAfterLogin = false }: { purpose?: Purpose; stayAfterLogin?: boolean }) {
   const [sent, setSentState] = useState<RequestCodeOut | null>(() => readSent(purpose))
   const setSent = (value: RequestCodeOut | null) => {
     storeSent(value, purpose)
@@ -72,7 +72,7 @@ export function LoginScreen({ purpose = 'login' }: { purpose?: Purpose }) {
     <main className="mx-auto flex min-h-dvh max-w-(--column) flex-col gap-6 px-4 pt-6 pb-8">
       <Wordmark />
       {sent ? (
-        <CodeStep sent={sent} purpose={purpose} onResent={setSent} onChangePhone={() => setSent(null)} />
+        <CodeStep stayAfterLogin={stayAfterLogin} sent={sent} purpose={purpose} onResent={setSent} onChangePhone={() => setSent(null)} />
       ) : (
         <PhoneStep purpose={purpose} onSent={setSent} />
       )}
@@ -167,11 +167,13 @@ function useCountdown(seconds: number, restartKey: unknown) {
 }
 
 function CodeStep({
+  stayAfterLogin,
   sent,
   purpose,
   onResent,
   onChangePhone,
 }: {
+  stayAfterLogin: boolean
   sent: RequestCodeOut
   purpose: Purpose
   onResent: (sent: RequestCodeOut) => void
@@ -195,7 +197,7 @@ function CodeStep({
           onSuccess: async () => {
             storeSent(null, purpose)
             await queryClient.invalidateQueries({ queryKey: getMeQueryKey() })
-            await navigate({ to: purpose === 'register' ? '/rejestracja' : '/' })
+            if (!stayAfterLogin) await navigate({ to: purpose === 'register' ? '/rejestracja' : '/' })
           },
         },
       )

@@ -35,6 +35,9 @@ void main() {
     await settle(tester);
     expect(server.sent('POST /api/auth/request-code').single.body, {'phone': '+48511200002', 'purpose': 'login'});
     expect(find.text('Wpisz kod z SMS-a'), findsOneWidget);
+    final semantics = tester.ensureSemantics();
+    expect(find.bySemanticsLabel('Kod z SMS-a, 6 cyfr'), findsOneWidget);
+    semantics.dispose();
     expect(find.textContaining('+48 511 200 002', findRichText: true), findsOneWidget);
     expect(find.text('Nowy kod możesz dostać za 1:00.'), findsOneWidget);
 
@@ -188,7 +191,7 @@ void main() {
     await tester.pump();
     await tester.tap(withdraw);
     await settle(tester);
-    expect(container.read(prefsProvider).get(AiConsent.key('u1')), isNull);
+    expect(container.read(prefsProvider).get(AiConsent.key('u1', AiScope.employee)), isNull);
     expect(withdraw, findsNothing);
   });
 

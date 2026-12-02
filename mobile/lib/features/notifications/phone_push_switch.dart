@@ -25,17 +25,21 @@ class _PhonePushSwitchState extends ConsumerState<PhonePushSwitch> {
   bool _busy = false;
   bool _failed = false;
   late final AppLifecycleListener _lifecycle;
+  late final StreamSubscription<void> _registration;
+  int _readNumber = 0;
 
   @override
   void initState() {
     super.initState();
     // Back from the phone's settings, where the notifications may have been allowed or blocked.
+    _registration = ref.read(pushProvider).registrationChanges.listen((_) => _read());
     _lifecycle = AppLifecycleListener(onResume: _read);
   }
 
   @override
   void dispose() {
     _retry?.cancel();
+    unawaited(_registration.cancel());
     _lifecycle.dispose();
     super.dispose();
   }
@@ -47,13 +51,20 @@ class _PhonePushSwitchState extends ConsumerState<PhonePushSwitch> {
   void _read({int attempt = 0}) {
     _retry?.cancel();
     final person = _person;
+    final number = ++_readNumber;
     if (person == null) return;
     unawaited(
       ref.read(pushProvider).pushSwitch(person).then((state) {
-        if (!mounted || _person != person) return;
+        if (!mounted || _person != person || number != _readNumber) return;
         if (state.unanswered) {
           // Keep what the switch showed, and ask again.
-          if (attempt < retries.length) _retry = Timer(retries[attempt], () => _read(attempt: attempt + 1));
+          if (attempt < retries.length) {
+            _retry = Timer(retries[attempt], () async {
+              final push = ref.read(pushProvider);
+              await push.registerIfAllowed();
+              if (mounted && _person == person) _read(attempt: attempt + 1);
+            });
+          }
           return;
         }
         setState(() => _state = state);
@@ -70,11 +81,11 @@ class _PhonePushSwitchState extends ConsumerState<PhonePushSwitch> {
     });
     try {
       final state = await ref.read(pushProvider).setPush(person, on: on);
-      if (mounted) setState(() => _state = state);
+      if (mounted && _person == person) setState(() => _state = state);
     } catch (_) {
-      if (mounted) setState(() => _failed = true);
+      if (mounted && _person == person) setState(() => _failed = true);
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted && _person == person) setState(() => _busy = false);
     }
   }
 
@@ -84,6 +95,8 @@ class _PhonePushSwitchState extends ConsumerState<PhonePushSwitch> {
     final person = session is SessionReady ? session.me.id : null;
     if (person != _person) {
       _person = person;
+      _busy = false;
+      _failed = false;
       _state = null;
       _read();
     }
@@ -107,8 +120,15 @@ class _PhonePushSwitchState extends ConsumerState<PhonePushSwitch> {
             clipBehavior: Clip.antiAlias,
             child: SwitchListTile.adaptive(
               title: Text('Na tym $device', style: const TextStyle(fontWeight: FontWeight.w600)),
+              subtitle: switch (state.registration) {
+                PushRegistration.pending => const Text('Włączanie powiadomień…'),
+                PushRegistration.failed => const Text('Nie udało się włączyć powiadomień. Spróbuj ponownie.'),
+                PushRegistration.idle => null,
+              },
               value: state.on,
-              onChanged: _busy || state.blocked ? null : (on) => unawaited(_turn(on)),
+              onChanged: _busy || state.blocked || state.registration == PushRegistration.pending
+                  ? null
+                  : (on) => unawaited(_turn(on)),
               activeTrackColor: AppColors.accent,
               contentPadding: const EdgeInsets.symmetric(horizontal: 16),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.lg)),

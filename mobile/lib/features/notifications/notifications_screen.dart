@@ -34,7 +34,7 @@ class NotificationsTab extends ConsumerWidget {
       children: [
         if (company != null) ...[
           const PhonePushSwitch(),
-          NotificationsList(companyId: company.id, forManager: forManager),
+          NotificationsList(key: ValueKey(company.id), companyId: company.id, forManager: forManager),
         ],
       ],
     );
@@ -73,6 +73,7 @@ class _NotificationsListState extends ConsumerState<NotificationsList> {
   String? _marked;
   String? _error;
   bool _dismissingAll = false;
+  bool _markingAll = false;
 
   AsyncNotifierProvider<Notifications, NotificationsOut> get _provider => notificationsProvider(widget.companyId);
 
@@ -96,12 +97,27 @@ class _NotificationsListState extends ConsumerState<NotificationsList> {
             .markNotificationsRead(
               body: MarkReadIn(companyId: widget.companyId, ids: unseen),
             );
-        if (mounted) ref.read(_provider.notifier).seen();
+        if (mounted) ref.read(_provider.notifier).seen(unseen);
       } catch (_) {
         // Tried again with the next refresh.
         if (_marked == key) _marked = null;
       }
     });
+  }
+
+  Future<void> _markAllRead() async {
+    setState(() {
+      _error = null;
+      _markingAll = true;
+    });
+    try {
+      await ref.read(apiProvider).notifications.markNotificationsRead(body: MarkReadIn(companyId: widget.companyId));
+      if (mounted) ref.invalidate(_provider);
+    } catch (error) {
+      if (mounted) setState(() => _error = errorMessage(error, networkProblem));
+    } finally {
+      if (mounted) setState(() => _markingAll = false);
+    }
   }
 
   Future<void> _dismiss(NotificationOut notification) async {
@@ -123,7 +139,7 @@ class _NotificationsListState extends ConsumerState<NotificationsList> {
     });
     try {
       await ref.read(apiProvider).notifications.dismissAllNotifications(companyId: widget.companyId);
-      if (mounted) ref.read(_provider.notifier).drop((_) => true);
+      if (mounted) ref.read(_provider.notifier).clearAll();
     } catch (error) {
       if (!mounted) return;
       setState(() => _error = errorMessage(error, networkProblem));
@@ -174,6 +190,14 @@ class _NotificationsListState extends ConsumerState<NotificationsList> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (_error != null) ...[InlineError(_error!), const SizedBox(height: 8)],
+        if (data.unread > 0)
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              onPressed: _markingAll ? null : _markAllRead,
+              child: const Text('Oznacz wszystkie jako przeczytane'),
+            ),
+          ),
         Align(
           alignment: Alignment.centerRight,
           child: TextButton(

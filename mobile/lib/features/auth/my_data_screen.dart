@@ -83,7 +83,7 @@ class MyDataScreen extends ConsumerWidget {
               style: TextButton.styleFrom(foregroundColor: AppColors.cannot),
               child: const Text('Usuń konto'),
             ),
-            if (ref.watch(aiConsentProvider(me.id)).value ?? false) ...[
+            if (ref.watch(aiConsentProvider(me.id)).value?.isNotEmpty ?? false) ...[
               const SizedBox(height: 28),
               Semantics(header: true, child: Text('Asystent AI', style: Theme.of(context).textTheme.titleMedium)),
               const SizedBox(height: 4),

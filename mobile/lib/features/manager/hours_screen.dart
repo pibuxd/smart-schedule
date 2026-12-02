@@ -89,7 +89,10 @@ class _HoursTabState extends ConsumerState<HoursTab> {
         const SizedBox(height: 24),
         const Text('Plik CSV do wypłat zapiszesz na stronie, w „Godzinach”.', style: _small),
         const SizedBox(height: 8),
-        const WebsiteButton(path: '/kierownik/godziny', label: 'Otwórz „Godziny” na stronie'),
+        WebsiteButton(
+          path: Uri(path: '/kierownik/godziny', queryParameters: {'firma': company.id, 'miesiac': _month}).toString(),
+          label: 'Otwórz „Godziny” na stronie',
+        ),
       ],
     );
   }
