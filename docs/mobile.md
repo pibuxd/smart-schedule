@@ -78,8 +78,9 @@ flutter build ipa --release --dart-define-from-file=config/local.json
   (Android `versionName`/`versionCode`, iOS `CFBundleShortVersionString`/`CFBundleVersion`). Numer kompilacji
   musi rosnąć przy każdym wysłaniu do TestFlight albo Google Play; jednorazowo można go podać przy budowaniu
   (`--build-name 1.0.1 --build-number 3`). Numeracja zaczęła się od `1.0.0+2`: 2, bo aplikacja z Capacitora miała
-  numer 1, a sklep nie przyjmie kompilacji o tym samym numerze. Do App Store i Google Play poszła `1.0.0+3`
-  (1.12.2026), więc następna kompilacja ma numer co najmniej 4.
+  numer 1, a sklep nie przyjmie kompilacji o tym samym numerze. 2.12.2026 z main `fe7b78c` poszły 1.0.0 (4) do
+  Google Play i 1.0.1 (4) do App Store: Apple zamyka wersję po zatwierdzeniu, a 1.0.0 (3) było zatwierdzone z kodem
+  sprzed main. Następna kompilacja musi mieć wyższą wersję i numer w obu sklepach.
 - **Ikony i ekrany startowe** powstają ze znaku z `Wordmark.tsx`: `node tool/app_icons.mjs` w `mobile/`
   (potrzebuje globalnie zainstalowanego Playwrighta). Wynik jest w repozytorium: ikony Androida (zwykła, okrągła
   i warstwa ikony adaptacyjnej na tle koloru papieru), znak na ekranie startowym (Android do 11 i iOS; Android 12+
