@@ -193,6 +193,7 @@ OPENROUTER_API_KEY = env("OPENROUTER_API_KEY", "").strip()
 OPENROUTER_MODEL = env("OPENROUTER_MODEL", "").strip() or "deepseek/deepseek-v4.1-flash"
 # reasoning.effort: how much the model thinks on each call (none|minimal|low|medium|high|xhigh). Empty = model default.
 OPENROUTER_EFFORT = env("OPENROUTER_EFFORT", "low").strip().lower()
+ASSISTANT_ALLOW_ANTHROPIC = DEBUG  # Direct Anthropic is a development option. Production uses OpenRouter with ZDR.
 ANTHROPIC_API_KEY = env("ANTHROPIC_API_KEY", "").strip()
 ANTHROPIC_MODEL = env("ANTHROPIC_MODEL", "claude-opus-5-5")
 # output_config.effort: how much the model thinks on each call (low|medium|high|xhigh|max). Empty = model default.

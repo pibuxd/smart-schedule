@@ -544,18 +544,18 @@ def test_the_notes_say_when_rules_or_requests_came_out_lower(shop):
 @pytest.mark.django_db
 def test_arranging_differently_again_and_again_compares_with_every_version(shop, monkeypatch):
     # Clicking "Ułóż inaczej" until it fits: each new schedule is kept away from all earlier ones, not the last three.
-    from apps.scheduling import generation
+    from engine import solver
 
     period = shop["period"]
     versions = [run_generation(request_generation(_ctx(shop), [period])[0].pk, **FAST).versions.get() for _ in range(5)]
     given = {}
-    solve = generation.solve
+    solve = solver.solve
 
     def spy(*args, **kwargs):
         given.update(kwargs)
         return solve(*args, **kwargs)
 
-    monkeypatch.setattr(generation, "solve", spy)
+    monkeypatch.setattr(solver, "solve", spy)
     run_generation(request_generation(_ctx(shop), [period], different=True)[0].pk, **FAST)
 
     def schedule(version):

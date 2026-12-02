@@ -76,7 +76,16 @@ def resolve(shift: Shift, start: time, end: time) -> tuple[datetime, datetime]:
     if end_at <= start_at:
         end_at = datetime.combine(start_at.date() + timedelta(days=1), end, tzinfo=tz)
     # In UTC: subtracting two moments of one zone ignores a change of the clock (25 h on the October night).
-    return start_at.astimezone(UTC), end_at.astimezone(UTC)
+    moments = []
+    for local in (start_at, end_at):
+        # For a repeated hour choose its first occurrence, consistently with the schedule builder.
+        instant = local.astimezone(UTC)
+        if instant.astimezone(tz).replace(tzinfo=None) != local.replace(tzinfo=None):
+            raise HttpError(400, "Ta godzina nie istnieje w dniu zmiany czasu. Sprawdź początek i koniec.")
+        moments.append(instant)
+    if moments[1] <= moments[0]:
+        raise HttpError(400, "Koniec zmiany musi wypadać po jej początku.")
+    return moments[0], moments[1]
 
 
 # ----------------------------------------------------------------------------------------------- counting

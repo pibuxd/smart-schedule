@@ -66,6 +66,16 @@ describe('apiFetch', () => {
     await vi.waitFor(() => expect(stored.get('grafikomat.session')).toBe('new-key'))
   })
 
+  it.each([200, 401])('ignores a late response from the previous login (%s)', async (status) => {
+    platform.current = 'ios'
+    setSessionToken('old')
+    vi.stubGlobal('fetch', answer({ 'X-Grafikomat-Session': '' }, status))
+    const pending = apiFetch('/api/me')
+    setSessionToken('new')
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
+    expect(sessionToken()).toBe('new')
+  })
+
   it('in the app forgets the key when the server empties it (logout, ended session)', async () => {
     platform.current = 'android'
     setSessionToken('key')

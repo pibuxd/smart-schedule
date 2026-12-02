@@ -170,7 +170,7 @@ class TestRequests:
         body = send_request(api, shop).json()
         assert body["status"] == "new"
         job = ProcrastinateJob.objects.get(task_name="assistant.interpret_text_request")
-        assert job.queue_name == "default" and job.args["request_id"] == body["id"]
+        assert job.queue_name == "assistant" and job.args["request_id"] == body["id"]
 
     def test_understood_request_reaches_the_generator(self, api, shop, with_key, monkeypatch):
         seen = {}
@@ -457,7 +457,7 @@ class TestCommands:
         body = command(api, shop).json()
         assert body["status"] == "queued" and body["can_apply"] is False
         job = ProcrastinateJob.objects.get(task_name="assistant.plan_assistant_command")
-        assert job.queue_name == "default" and job.args == {"command_id": body["id"]}
+        assert job.queue_name == "assistant" and job.args == {"command_id": body["id"]}
 
     def test_plan_changes_nothing_until_accepted(self, api, shop, with_key, monkeypatch):
         api.login(shop["manager"])

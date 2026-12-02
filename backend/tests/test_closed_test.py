@@ -215,7 +215,7 @@ def test_login_through_the_gateway_and_a_failed_send(api, settings, monkeypatch)
 def test_check_warns_about_the_gateway_without_a_token(settings):
     settings.SMS_BACKEND = checks.SZYBKISMS
     settings.SZYBKISMS_TOKEN = ""
-    assert [w.id for w in checks.sms_gateway_has_a_token(None)] == ["accounts.W002"]
+    assert [w.id for w in checks.sms_gateway_has_a_token(None)] == ["accounts.E002"]
     settings.SZYBKISMS_TOKEN = TOKEN
     assert checks.sms_gateway_has_a_token(None) == []
 

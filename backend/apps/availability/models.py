@@ -202,6 +202,7 @@ class TextRequest(CompanyOwnedModel):
     created_at = models.DateTimeField(default=timezone.now)
     # When the person last wrote the text again ("Popraw"); empty when it is as first sent. `updated_at` also moves
     # when the assistant or the manager handles the request, so it cannot say when the words were written.
+    processing_started_at = models.DateTimeField(null=True, editable=False)
     text_edited_at = models.DateTimeField("treść poprawiona", null=True, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
 

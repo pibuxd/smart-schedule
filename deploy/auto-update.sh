@@ -21,6 +21,11 @@ latest="$(git rev-parse "origin/$branch")"
 deployed="$(cat .deployed-commit)"
 [ "$latest" = "$deployed" ] && exit 0
 
+if ! python3 deploy/ci-ready.py "$(git remote get-url origin)" "$branch" "$latest"; then
+  echo "Waiting for successful CI on $latest."
+  exit 0
+fi
+
 # A version that failed is tried once more (the cause may have been the network, not the code).
 # After the second failure it is left alone until a newer commit (the fix) arrives.
 failed_commit=""
@@ -42,7 +47,7 @@ alert() {
 }
 
 echo "$(date -Iseconds) new version $latest (running: $deployed), updating"
-if ./deploy/update.sh; then
+if GRAFIKOMAT_DEPLOY_LOCK_HELD=1 ./deploy/update.sh "$latest"; then
   rm -f .deploy-failed-commit
   echo "$(date -Iseconds) updated to $latest"
 else

@@ -32,7 +32,6 @@ from apps.scheduling.problem_builder import BuildError, BuiltProblem, build_prob
 from apps.tenancy.context import TenantContext
 from apps.tenancy.models import Company
 from engine.scoring import Scores, score
-from engine.solver import SolveStatus, changed_shifts, solve
 from engine.validator import validate
 
 logger = logging.getLogger(__name__)
@@ -159,6 +158,8 @@ def run_generation(
         run.started_at = timezone.now()
         run.save(update_fields=["status", "started_at"])
 
+    from engine.solver import SolveStatus, solve
+
     started = timezone.now()
     try:
         periods = list(run.periods.select_related("location"))
@@ -235,6 +236,8 @@ def _earlier_versions(periods: Sequence[SchedulePeriod]) -> dict:
 def _difference_notes(built: BuiltProblem, versions, schedule, scores: Scores) -> list[str]:
     """What "Ułóż inaczej" achieved: compared with the version the manager saw, then with the older ones, and the
     scores that came out lower than in the version the manager saw (difference goes before rules and requests)."""
+    from engine.solver import changed_shifts
+
     version, before = versions[0]
     changed, total = changed_shifts(built.problem, before, schedule)
     if total == 0:

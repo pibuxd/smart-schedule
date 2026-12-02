@@ -104,7 +104,10 @@ class AiConsentView extends StatelessWidget {
               point('Twoją wiadomość i kilka poprzednich z tej rozmowy.'),
               point(manager ? _managerData : _employeeData),
               const SizedBox(height: 12),
-              const Text('Nigdy nie dostaje numerów telefonów ani numerów kont.', style: line),
+              const Text(
+                'Pola telefonu i rachunku pomijamy. Nie wpisuj danych kontaktowych ani bankowych do czatu.',
+                style: line,
+              ),
               const SizedBox(height: 12),
               const Text(
                 'Wiadomości idą przez OpenRouter do dostawcy modelu, który nie zapisuje ich treści i nie uczy '

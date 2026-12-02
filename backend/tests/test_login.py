@@ -401,7 +401,7 @@ def test_system_check_warns_when_codes_go_to_the_log_outside_development(setting
 
     settings.SMS_BACKEND = "apps.accounts.sms.ConsoleSmsSender"
     settings.DEBUG = False
-    assert [warning.id for warning in check(None)] == ["accounts.W001"]
+    assert [warning.id for warning in check(None)] == ["accounts.E001"]
 
     settings.DEBUG = True
     assert check(None) == []

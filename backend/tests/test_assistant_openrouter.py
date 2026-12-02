@@ -105,7 +105,7 @@ def test_tool_results_and_reasoning_go_back_before_the_answer(fake_openrouter, s
     assert first["tool_choice"] == "required"
     assert first["reasoning"] == {"effort": "low"}
     # Only providers that take every parameter sent and do not keep prompts: messages carry names and schedules.
-    assert first["provider"] == {"require_parameters": True, "data_collection": "deny"}
+    assert first["provider"] == {"require_parameters": True, "data_collection": "deny", "zdr": True}
     assert "response_format" not in first  # with tools it would force JSON on every round
     assert first["messages"][0]["role"] == "system" and llm.ANSWER_TOOL in first["messages"][0]["content"]
     assert "Kiedy pracuję?" in first["messages"][1]["content"]
@@ -229,3 +229,20 @@ def test_the_answer_schema_is_closed_and_follows_the_model(output):
 
     wider = llm.answer_schema(Wider)
     assert wider["properties"]["extra_changes"]["items"]["properties"]["code"]["type"] == "string"
+
+
+def test_provider_boundary_redacts_text_context_and_tool_results(fake_openrouter):
+    phone = "+48 500 123 456"
+    iban = "PL61109010140000071219812874"
+
+    class PrivateBox(StubBox):
+        def run(self, name, arguments):
+            return f"Notatka: {phone}, {iban}", False
+
+    sent = fake_openrouter(chat(calls=[READ]), chat(calls=[answer(question())]))
+    llm.read_request(f"Telefon {phone}", f"Historia: {iban}", PrivateBox())
+    assert len(sent) == 2
+    for request in sent:
+        payload = json.dumps(request["messages"], ensure_ascii=False)
+        assert iban not in payload and phone not in payload
+        assert "[rachunek]" in payload and "[numer]" in payload

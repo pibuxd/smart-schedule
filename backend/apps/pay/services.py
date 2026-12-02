@@ -13,7 +13,7 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from zoneinfo import ZoneInfo
 
@@ -47,7 +47,9 @@ def seconds_inside(supplement: PaySupplement, start_at: datetime, end_at: dateti
         if supplement.weekdays & (1 << day.weekday()):
             window_start = datetime.combine(day, supplement.start_time, tz)
             window_end = datetime.combine(day + timedelta(days=1) if overnight else day, supplement.end_time, tz)
-            overlap = (min(end_at, window_end) - max(start_at, window_start)).total_seconds()
+            begin = max(start_at.astimezone(UTC), window_start.astimezone(UTC))
+            finish = min(end_at.astimezone(UTC), window_end.astimezone(UTC))
+            overlap = (finish - begin).total_seconds()
             if overlap > 0:
                 total += overlap
         day += timedelta(days=1)

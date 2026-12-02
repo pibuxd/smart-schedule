@@ -125,7 +125,11 @@ def test_rule_explanation_is_not_reported_as_a_miss(api, shop, with_key, monkeyp
         api,
         shop,
         monkeypatch,
-        plan(informational=True, reply="Zasada odpoczynku określa minimalną przerwę między zmianami."),
+        plan(
+            informational=True,
+            answer_source="guide",
+            reply="Zasada odpoczynku określa minimalną przerwę między zmianami.",
+        ),
     )
     assert not body["can_apply"] and body["reply"] == "Zasada odpoczynku określa minimalną przerwę między zmianami."
     assert _command_reason(AssistantCommand.objects.get(pk=body["id"])) == ""
