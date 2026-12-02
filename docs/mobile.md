@@ -414,6 +414,12 @@ lokalizacji, aparatu. Dane aplikacji nie trafiają do kopii zapasowej Androida (
    grupa docelowa 18+.
 4. iOS: App Store Connect → wybór kompilacji z TestFlight → Submit for Review. Android: z testów do Produkcji
    (najlepiej stopniowo, np. 20%).
+5. Android przez API (bez wgrywania w przeglądarce, plik ma ponad 50 MB): `python3 tool/play_upload.py --aab
+   build/app/outputs/bundle/release/app-release.aab --track alpha --notes "…"` zapisuje wersję roboczą na teście
+   zamkniętym, `--send` od razu wysyła ją do sprawdzenia, `--check` tylko sprawdza dostęp. Klucz to konto usługi
+   `play-publisher@` z projektu Google Cloud „Grafikomat” (ten sam co Firebase), dodane w Play Console → Użytkownicy
+   i uprawnienia z prawem do wersji testowych; plik JSON leży poza repozytorium (`~/grafikomat-keys/`,
+   albo `GRAFIKOMAT_PLAY_KEY`).
 
 ## Zanim aplikacje trafią do sklepów (otwarte)
 
