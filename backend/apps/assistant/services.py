@@ -1269,6 +1269,13 @@ def run_command(command_id: str, today: date | None = None) -> str:
                 phones=mask,
             ),
         )
+        if expected := attachment.get("csv_people_count"):
+            included = people_list.count_planned_file_numbers(attachment["text"], plan.get("invites") or [])
+            if included < expected:
+                plan.setdefault("notes", []).append(
+                    f"W planie uwzględniono {included} z {expected} pozycji rozpoznanych w CSV. "
+                    "Przed zatwierdzeniem sprawdź listę zaproszeń."
+                )
         if plan.get("informational") and toolbox:
             plan["reply"] = tools.verified_answer(toolbox, answer.answer_source, plan["reply"], command.text)
     except llm.AssistantError as exc:

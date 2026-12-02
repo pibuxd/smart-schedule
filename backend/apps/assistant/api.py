@@ -331,9 +331,12 @@ def send_assistant_file(
     content = people_list.as_text(rows)
     if not content.strip():
         raise HttpError(400, "Ten plik jest pusty.")
-    command = services.submit_command(
-        ctx, location, text.strip() or FILE_MESSAGE, period_id, attachment={"name": name, "text": content}
-    )
+    attachment = {"name": name, "text": content}
+    if name.lower().endswith(".csv"):
+        people, _ = people_list.find_people(rows, positions={})
+        if people:
+            attachment["csv_people_count"] = len(people)
+    command = services.submit_command(ctx, location, text.strip() or FILE_MESSAGE, period_id, attachment=attachment)
     return Status(201, _command_out(command))
 
 

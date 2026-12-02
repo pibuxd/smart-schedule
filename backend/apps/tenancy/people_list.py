@@ -218,6 +218,11 @@ def _e164(raw: str, region: str = "PL") -> str | None:
         return None
 
 
+def count_planned_file_numbers(text: str, invites: list[dict]) -> int:
+    file_numbers = {_e164(match.group()) for match in phone_spans(text)}
+    return len(file_numbers.intersection(invite["phone"] for invite in invites))
+
+
 def is_phone(raw: str, region: str = "PL") -> bool:
     return _e164(raw, region) is not None
 

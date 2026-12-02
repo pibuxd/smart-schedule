@@ -275,3 +275,9 @@ def test_an_unreadable_file_or_no_key(api, a, monkeypatch):
 
     api.login(a["worker"])
     assert api.client.post(url, {"file": SimpleUploadedFile("lista.csv", CSV.encode())}).status_code == 403
+
+
+def test_preview_accounts_for_csv_rows_the_model_omits(api, a, with_key, monkeypatch):
+    api.login(a["manager"])
+    body, _ = send_file(api, a["location"], monkeypatch, plan(invitations=[person("Anna", "Kowalska", "[TEL1]")]))
+    assert any("1 z 2 pozycji rozpoznanych w CSV" in note for note in body["notes"])

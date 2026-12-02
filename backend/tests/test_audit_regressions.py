@@ -199,3 +199,22 @@ def test_monthly_limit_is_shared_by_competing_locations(shop, settings):
     with ThreadPoolExecutor(max_workers=2) as pool:
         assert sorted(pool.map(submit, locations)) == [201, 429]
     assert AssistantCommand.objects.filter(company=shop["company"]).count() == 1
+
+
+def test_payroll_reply_keeps_each_amount_with_the_right_person():
+    report = {
+        "month": "2026-12",
+        "total": 12,
+        "pay": 480,
+        "rows": [
+            {"name": "Anna", "total": 8, "pay": 320},
+            {"name": "Ola", "total": 4, "pay": 160},
+        ],
+    }
+    box = tools.employee_toolbox(None, "tenant")
+    evidence = tools.read_evidence(report, "2026-12")
+    evidence.report = tools.payroll_summary(report, evidence.scope)
+    box.evidence["hours_report"] = evidence
+    reply = tools.verified_answer(box, "hours_report", "Ola dostanie 320 zł.", "Ile dostanie Ola?")
+    assert "Ola: 4 godz., 160,00 zł brutto" in reply and "Anna: 8 godz., 320,00 zł brutto" in reply
+    assert "2026-12" in reply and "Ola dostanie 320" not in reply

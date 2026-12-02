@@ -442,7 +442,10 @@ class Toolbox:
                 for key in ("month", "date_from", "date_to", "person", "position")
                 if arguments.get(key)
             )
-            self.evidence[name] = read_evidence(cleaned, scope)
+            evidence = read_evidence(cleaned, scope)
+            if name == "hours_report":
+                evidence.report = payroll_summary(body, scope)
+            self.evidence[name] = evidence
         return result, False
 
     def _prepared(self, tool: ApiTool, body: Any) -> Any:
@@ -551,6 +554,7 @@ NO_VERIFIED_DATA = (
 @dataclass
 class ReadEvidence:
     scope: str
+    report: str = ""
     money: set[Decimal] = field(default_factory=set)
     hours: set[Decimal] = field(default_factory=set)
     dates: set[str] = field(default_factory=set)
@@ -596,6 +600,34 @@ def read_evidence(value, scope: str) -> ReadEvidence:
     return evidence
 
 
+def payroll_summary(report: dict, scope: str) -> str:
+    """Render the authenticated, filtered report. A model must not move one person's valid amount to another."""
+
+    def amounts(row):
+        hours = f"{row.get('total', 0):g}".replace(".", ",")
+        pay = row.get("pay")
+        payout = "brak stawki" if pay is None else f"{pay:.2f} zł brutto".replace(".", ",")
+        parts = [hours + " godz.", payout]
+        if row.get("supplements_pay"):
+            parts.append(f"w tym dodatki {row['supplements_pay']:.2f} zł".replace(".", ","))
+        if row.get("unpriced_hours"):
+            parts.append(f"{row['unpriced_hours']:g} godz. bez ustalonej stawki".replace(".", ","))
+        if row.get("elsewhere"):
+            parts.append("część godzin poza zarządzanymi lokalami")
+        return ", ".join(parts)
+
+    title = f"Raport godzin ({scope or report.get('month') or 'wybrany okres'})."
+    rows = report.get("rows") or []
+    if not rows:
+        return f"{title} Brak osób w wybranym zakresie."
+    lines = [title, f"Razem: {amounts(report)}."]
+    if len(rows) <= 10:
+        lines.extend(f"{row['name']}: {amounts(row)}." for row in rows)
+    else:
+        lines.append(f"Raport obejmuje {len(rows)} osób. Podaj nazwisko, aby sprawdzić konkretną osobę.")
+    return "\n".join(lines)
+
+
 def verified_answer(box: Toolbox, source: str, text: str, question: str) -> str:
     """Check a live-data answer against a complete read and its typed figures. Guide answers need no read."""
     query = question.casefold()
@@ -621,6 +653,8 @@ def verified_answer(box: Toolbox, source: str, text: str, question: str) -> str:
         candidates &= {"my_schedule", "schedule_version", "hours_report", "handover_shifts", "manager_hours_changes"}
     for name in sorted(candidates):
         evidence = box.evidence[name]
+        if evidence.report and (payroll or hours):
+            return evidence.report
         if not (set(dates) <= evidence.dates and clocks <= evidence.times and counts <= evidence.shifts):
             continue
         if all(Decimal("".join(n.split()).replace(",", ".")) in evidence.money for n in money) and all(
