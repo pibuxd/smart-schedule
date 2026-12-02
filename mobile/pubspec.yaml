@@ -6,8 +6,11 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 
 # The version the stores show, then the build number after "+" (docs/mobile.md, "Wersje"). The build number must
 # grow with every build sent to TestFlight or Google Play; it started at 2, above the Capacitor app's 1.0.0 (1), whose
-# id this app takes over, and 1.0.0 (3) went to both stores. --build-name and --build-number override both.
-version: 1.0.0+3
+# id this app takes over. --build-name and --build-number override both.
+# 1.0.0 (4) went to Google Play and 1.0.1 (4) to the App Store, both built from main fe7b78c (2.12.2026): Apple closes
+# a version once it is approved, and 1.0.0 (3) had been approved with code from before main. The next build needs a
+# higher version and a higher build number in both stores.
+version: 1.0.1+4
 
 environment:
   sdk: ^3.14.0

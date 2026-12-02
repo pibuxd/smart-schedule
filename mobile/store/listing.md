@@ -71,7 +71,7 @@ Zaznacz, kiedy możesz pracować, a asystentowi AI przekaż indywidualne prośby
 zmiany,dyspozycje,piekarnia,kawiarnia,restauracja,hotel,zespół,godziny,nadgodziny,kierownik,dyżur
 <!-- /keywords -->
 
-### Co nowego w tej wersji (1.0.0)
+### Co nowego w tej wersji (1.0.1)
 
 <!-- release_notes -->
 Pierwsza wersja Grafikomatu na iPhone'a i iPada.
