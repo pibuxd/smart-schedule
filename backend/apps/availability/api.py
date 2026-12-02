@@ -989,16 +989,19 @@ def create_my_request(request, payload: RequestIn):
     text = payload.text.strip()
     if not text:
         raise HttpError(400, "Napisz, o co chodzi.")
-    if llm.is_enabled():
-        # Questions are free: the worker checks the limit of requests once it knows the message is a request.
-        # This only bounds the cost of messages (0 = no limit).
-        per_day = settings.ASSISTANT_MESSAGES_PER_DAY
-        since = timezone.now() - timedelta(days=1)
-        if per_day and ctx.qs(TextRequest).filter(employee=profile, created_at__gte=since).count() >= per_day:
-            raise HttpError(429, "To już dużo wiadomości jak na jeden dzień. Napisz jutro albo powiedz kierownikowi.")
-    elif _limit_full(ctx, profile, scope):
-        raise HttpError(400, LIMIT_FULL)
     with transaction.atomic():
+        ctx.qs(EmployeeProfile).select_for_update().get(pk=profile.pk)
+        if llm.is_enabled():
+            # Questions are free: the worker checks the limit of requests once it knows the message is a request.
+            # This only bounds the cost of messages (0 = no limit).
+            per_day = settings.ASSISTANT_MESSAGES_PER_DAY
+            since = timezone.now() - timedelta(days=1)
+            if per_day and ctx.qs(TextRequest).filter(employee=profile, created_at__gte=since).count() >= per_day:
+                raise HttpError(
+                    429, "To już dużo wiadomości jak na jeden dzień. Napisz jutro albo powiedz kierownikowi."
+                )
+        elif _limit_full(ctx, profile, scope):
+            raise HttpError(400, LIMIT_FULL)
         text_request = TextRequest.objects.for_company(ctx.company).create(
             company=ctx.company, employee=profile, period=period, month=month, text=text
         )

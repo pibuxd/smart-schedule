@@ -93,16 +93,9 @@ docker compose exec api python manage.py seed_demo           # opcjonalnie: dane
 docker compose exec api python manage.py seed_test_data --reset  # opcjonalnie: 3 firmy testowe do testów ręcznych
 ```
 
-Bramka SMS nie jest jeszcze podłączona, więc kod logowania nie przychodzi SMS-em, tylko trafia do logu serwera.
-Wpisz numer w aplikacji, a potem odczytaj kod:
-
-```bash
-docker compose logs api --since 5m | grep "SMS to"
-```
-
-Dopóki tak jest, zalogować może się tylko ktoś, komu podasz kod z logu. Przed wpuszczeniem prawdziwych pracowników
-trzeba podłączyć bramkę SMS (nowa klasa wskazana w `SMS_BACKEND`). Przy tym w panelu bramki zostaw tylko kraje, do
-których naprawdę idą kody (od PR #80 logują się też numery zagraniczne; `docs/plan.md`, sekcja 43).
+Przed uruchomieniem produkcji ustaw w `.env` backend `apps.accounts.sms.SzybkiSmsSender` i token
+`SZYBKISMS_TOKEN`. Po pierwszym utworzeniu pliku uruchom instalator ponownie. Produkcja odrzuca wysyłanie
+kodów do logu. Instalacja wykorzystująca odczyt logów do dostarczania SMS wymaga przejścia na bramkę przed aktualizacją.
 
 ### Asystent (OpenRouter)
 
@@ -120,12 +113,12 @@ Czy działa: napisz do asystenta i sprawdź log workera. Każda odpowiedź zosta
 dostawcą i kosztem:
 
 ```bash
-docker compose logs worker --since 10m | grep "assistant "
+docker compose logs assistant --since 10m | grep "assistant "
 ```
 
 Błąd `status 401` znaczy zły klucz, `status 402` brak środków na koncie OpenRouter. Limit wydatków ustawisz przy
-kluczu na openrouter.ai/keys. Bez klucza OpenRouter, a z `ANTHROPIC_API_KEY`, asystent używa Claude. Na produkcji
-zostaw `ANTHROPIC_API_KEY` pusty: polityka prywatności nie wymienia Anthropic jako odbiorcy danych.
+kluczu na openrouter.ai/keys. Produkcja wysyła zapytania przez OpenRouter wyłącznie do dostawców deklarujących
+zerową retencję (ZDR). Bez zgodnej trasy odczyt kończy się błędem. Bezpośrednie API Anthropic działa w trybie deweloperskim.
 
 Kody na darmowy dostęp dla firm tworzy się w panelu administratora: Kody dostępu → Dodaj.
 
@@ -170,7 +163,7 @@ serwerem i wdrażanie poza godzinami pracy lokali i terminami dyspozycji.
 
   ```bash
   cd /opt/grafikomat
-  docker compose stop api worker solver
+  docker compose stop api worker assistant solver
   docker compose exec -T db sh -c 'dropdb -U "$POSTGRES_USER" "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB"'
   gunzip -c /var/backups/grafikomat/<plik>.sql.gz | docker compose exec -T db sh -c 'psql -q -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
   docker compose up -d
@@ -206,5 +199,19 @@ docker compose ps                         # czy wszystko działa
 docker compose logs -f api                # log API (także kody logowania)
 docker compose logs -f caddy              # log serwera WWW (certyfikat HTTPS)
 docker compose logs -f solver             # log generatora
-docker compose restart api worker solver
+docker compose restart api worker assistant solver
 ```
+
+### Kontrole przy aktualizacji
+
+Aktualizator wdraża dokładny SHA z pomyślnym zadaniem CI GitHuba dla danej gałęzi (zdarzenie push). Dla osobnej
+gałęzi wdrożeniowej włącz dla niej CI. Publiczne API GitHuba musi być osiągalne z VPS. Weryfikacja obejmuje
+publiczny adres HTTPS i wykonanie krótkiego zadania przez każdą kolejkę. Worker AI ma osobny proces.
+Liczbę procesów HTTP ustawia `WEB_CONCURRENCY`. Dla małej maszyny zacznij od jednego i zmierz pamięć oraz
+opóźnienia w czasie generowania grafiku.
+
+Po skopiowaniu kopii poza VPS okresowo odtwórz ją do osobnej, pustej bazy testowej z `psql -v ON_ERROR_STOP=1`.
+Sprawdź liczbę firm, okresów i przydziałów oraz odczyt przykładowego grafiku. Zachowaj działające ustawienia
+dostępu i szyfrowania zewnętrznego magazynu poza repozytorium.
+
+Na innej gałęzi niż `main` uruchom workflow CI ręcznie dla wybranej rewizji przed instalacją lub aktualizacją.

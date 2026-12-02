@@ -28,6 +28,8 @@ class ConsoleSmsSender:
     """Writes the message to the log instead of sending it. For local runs and the prototype."""
 
     def send(self, phone_e164: str, text: str) -> None:
+        if not settings.DEBUG:
+            raise SmsNotSent("Console SMS is available only in debug mode")
         logger.warning("SMS to %s: %s", phone_e164, text)
 
 

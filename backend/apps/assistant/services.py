@@ -16,6 +16,7 @@ from zoneinfo import ZoneInfo
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 from ninja.errors import HttpError
 
@@ -23,6 +24,7 @@ from apps.accounts.models import POLISH_PREFIX, phone_for_text
 from apps.assistant import agreements, costs, llm, readings, tools
 from apps.assistant import context as facts
 from apps.assistant.models import AssistantCommand, AssistantUsage, ManagerInstruction
+from apps.assistant.privacy import redact_accounts
 from apps.availability.models import AvailabilityDay, AvailabilityState, TextRequest
 from apps.core.holidays import holidays_line
 from apps.rules.services import NUMBER_PARAMS
@@ -137,9 +139,9 @@ def _today_line(today: date) -> str:
     return f"Dzisiaj: {today.isoformat()} ({WEEKDAY_NAMES[today.weekday()]})."
 
 
-def _now_line(location: Location) -> str:
+def _now_line(location: Location, written_at) -> str:
     """The wall-clock time of the location ("wychodzę teraz" in a report of other hours)."""
-    return f"Teraz: {timezone.now().astimezone(ZoneInfo(location.timezone)):%H:%M} (czas lokalu)."
+    return f"Teraz: {written_at.astimezone(ZoneInfo(location.timezone)):%H:%M} (czas lokalu)."
 
 
 def request_span(text_request: TextRequest) -> tuple[date, date]:
@@ -176,7 +178,7 @@ def request_context(
     context = "\n".join(
         [
             _today_line(today),
-            _now_line(location),
+            _now_line(location, text_request.written_at),
             f"Lokal główny: {location.name}.",
             span,
             f"Twoje stanowiska: {', '.join(positions) or '(brak)'}.",
@@ -208,7 +210,10 @@ def queue_request(text_request: TextRequest) -> None:
         return
     from apps.assistant.tasks import interpret_text_request  # tasks import this module
 
-    interpret_text_request.defer(request_id=str(text_request.pk), text=text_request.text)
+    TextRequest.objects.for_company(text_request.company_id).filter(pk=text_request.pk).update(
+        processing_started_at=None
+    )
+    interpret_text_request.defer(request_id=str(text_request.pk), written_at=text_request.written_at.isoformat())
 
 
 def saved_requests(row: TextRequest):
@@ -221,7 +226,9 @@ def saved_requests(row: TextRequest):
     )
 
 
-def interpret_request(request_id: str, text: str | None = None, today: date | None = None) -> str:
+def interpret_request(
+    request_id: str, text: str | None = None, today: date | None = None, *, written_at: str | None = None
+) -> str:
     """Worker: read one message, answer it and save the preferences in it. Returns the new status (or "skipped")."""
     row = (
         TextRequest.objects.select_related(  # worker: by id
@@ -232,7 +239,22 @@ def interpret_request(request_id: str, text: str | None = None, today: date | No
     )
     if row is None or row.status != TextRequest.Status.NEW or (text is not None and row.text != text):
         return "skipped"  # deleted, already read, or edited since (the newer job reads it)
-    today = today or timezone.localdate()
+    if written_at is not None and row.written_at.isoformat() != written_at:
+        return "skipped"
+    started = timezone.now()
+    claimed = (
+        TextRequest.objects.for_company(row.company_id)
+        .filter(
+            pk=row.pk,
+            status=TextRequest.Status.NEW,
+            text_edited_at=row.text_edited_at,
+            processing_started_at__isnull=True,
+        )
+        .update(processing_started_at=started)
+    )
+    if not claimed:
+        return "skipped"
+    today = today or row.written_at.astimezone(ZoneInfo(row.location.timezone)).date()
     outcome = _Outcome(TextRequest.Status.NEEDS_MANAGER, reason=TextRequest.UnreadReason.OFF)
     if llm.is_enabled():
         outcome.reason = TextRequest.UnreadReason.FAILED
@@ -244,6 +266,12 @@ def interpret_request(request_id: str, text: str | None = None, today: date | No
             context, people, shift_types = request_context(row, today, previous, asked)
             with llm.tracking(usage):
                 reply = llm.read_request(row.text, context, toolbox)
+            if (
+                reply.answer
+                and not (reply.preferences or reply.hours_changes or reply.question or reply.leave_to_manager)
+                and reply.topic == "app"
+            ):
+                reply.answer = tools.verified_answer(toolbox, reply.answer_source, reply.answer, row.text)
             outcome = _checked_reply(reply, row, people, shift_types, previous, today, asked)
         except llm.AssistantError as exc:
             logger.warning("request %s left to the manager: %s", row.pk, exc)
@@ -266,7 +294,11 @@ def interpret_request(request_id: str, text: str | None = None, today: date | No
         )
     with transaction.atomic():
         rows = TextRequest.objects.for_company(row.company_id)
-        locked = rows.select_for_update().filter(pk=row.pk, status=TextRequest.Status.NEW, text=row.text).first()
+        locked = (
+            rows.select_for_update()
+            .filter(pk=row.pk, status=TextRequest.Status.NEW, text=row.text, processing_started_at=started)
+            .first()
+        )
         if locked is None:
             return "skipped"
         replacement = outcome.replacement
@@ -985,7 +1017,8 @@ def fail_stale_messages(now=None) -> int:
     now = now or timezone.now()
     cutoff = now - STALE_AFTER
     requests = TextRequest.objects.filter(  # periodic job over all companies
-        status=TextRequest.Status.NEW, updated_at__lt=cutoff
+        Q(processing_started_at__lt=cutoff) | Q(processing_started_at__isnull=True, updated_at__lt=cutoff),
+        status=TextRequest.Status.NEW,
     ).update(
         status=TextRequest.Status.NEEDS_MANAGER,
         unread_reason=TextRequest.UnreadReason.FAILED,
@@ -993,7 +1026,8 @@ def fail_stale_messages(now=None) -> int:
         updated_at=now,
     )
     stale = AssistantCommand.objects.filter(  # periodic job over all companies
-        status=AssistantCommand.Status.QUEUED, created_at__lt=cutoff
+        Q(processing_started_at__lt=cutoff) | Q(processing_started_at__isnull=True, created_at__lt=cutoff),
+        status=AssistantCommand.Status.QUEUED,
     )
     for row in stale.filter(attachment__has_key="text").only("pk", "attachment"):
         AssistantCommand.objects.filter(pk=row.pk).update(attachment=drop_file_text(row.attachment))
@@ -1005,7 +1039,7 @@ def fail_stale_messages(now=None) -> int:
 
 
 def _month_start():
-    return timezone.now().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    return timezone.localtime().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
 
 
 def submit_command(
@@ -1017,10 +1051,10 @@ def submit_command(
     if not text:
         raise HttpError(400, "Napisz, co ma się zmienić.")
     limit = settings.ASSISTANT_COMMANDS_MONTHLY_LIMIT  # 0 = no limit
-    if limit and ctx.qs(AssistantCommand).filter(created_at__gte=_month_start()).count() >= limit:
-        raise HttpError(429, "Wykorzystano miesięczny limit poleceń dla asystenta. Zasady możesz zmienić ręcznie.")
     with transaction.atomic():
         agreements.lock_location(location)
+        if limit and ctx.qs(AssistantCommand).filter(created_at__gte=_month_start()).count() >= limit:
+            raise HttpError(429, "Wykorzystano miesięczny limit poleceń dla asystenta. Zasady możesz zmienić ręcznie.")
         rule_set = agreements.for_command(location, period_id)
         command = AssistantCommand.objects.for_company(ctx.company).create(
             company=ctx.company,
@@ -1075,6 +1109,7 @@ def command_context(
     instructions: list[ManagerInstruction],
     reports: list | None = None,
     managed: list[str] | None = None,
+    written_at=None,
 ) -> str:
     people = _people(location)
     names = {pid: label for label, pid in people.items()}
@@ -1100,7 +1135,7 @@ def command_context(
     )
     lines = [
         _today_line(today),
-        _now_line(location),
+        _now_line(location, written_at or timezone.now()),
         f"Bieżący lokal: {location.name}.",
         f"Okresy grafiku lokalu (ostatnie i przyszłe): {period_words}.",
         f"Osoby: {', '.join(people) or '(brak)'}.",
@@ -1161,7 +1196,22 @@ def run_command(command_id: str, today: date | None = None) -> str:
     )
     if command is None or command.status != AssistantCommand.Status.QUEUED:
         return "skipped"
-    today = today or timezone.localdate()
+    claimed = AssistantCommand.objects.filter(
+        pk=command.pk, status=AssistantCommand.Status.QUEUED, processing_started_at__isnull=True
+    ).update(processing_started_at=timezone.now())
+    if not claimed:
+        return "skipped"
+    today = today or command.created_at.astimezone(ZoneInfo(command.location.timezone)).date()
+    inviter = manager_context(command)
+    if (
+        inviter is None
+        or not inviter.user.is_active
+        or not inviter.managed_locations().filter(pk=command.location_id).exists()
+    ):
+        AssistantCommand.objects.filter(pk=command.pk, status=AssistantCommand.Status.QUEUED).update(
+            status=AssistantCommand.Status.FAILED, attachment=drop_file_text(command.attachment)
+        )
+        return AssistantCommand.Status.FAILED
     status, plan, raw = AssistantCommand.Status.FAILED, None, None
     # Reads run as the manager who wrote: the assistant sees what they see in the app, nothing more.
     toolbox = (
@@ -1175,7 +1225,6 @@ def run_command(command_id: str, today: date | None = None) -> str:
         instructions = _instructions(command.location, command.rule_set)
         # Numbered once: the plan's "report 2" is the report the assistant saw as 2.
         reports = pending_hours(command.location)
-        inviter = manager_context(command)
         managed = (
             list(inviter.managed_locations().filter(archived_at__isnull=True).values_list("name", flat=True))
             if inviter
@@ -1184,13 +1233,13 @@ def run_command(command_id: str, today: date | None = None) -> str:
         context = "\n".join(
             [
                 agreements_line(command.rule_set),
-                command_context(command.location, sc, today, instructions, reports, managed),
+                command_context(command.location, sc, today, instructions, reports, managed, command.created_at),
                 facts.command_history(command),
             ]
         )
         # The model never sees a phone number: they become marks ([TEL1]…) that the plan turns back into numbers.
         mask = people_list.PhoneMask()
-        text = mask.hide(command.text)
+        text = mask.hide(redact_accounts(command.text))
         attachment = command.attachment or {}
         with llm.tracking(usage):
             if attachment.get("text"):
@@ -1198,7 +1247,7 @@ def run_command(command_id: str, today: date | None = None) -> str:
                     text,
                     context,
                     toolbox,
-                    file_text=mask.hide(attachment["text"], file=True),
+                    file_text=mask.hide(redact_accounts(attachment["text"]), file=True),
                     file_name=attachment.get("name", ""),
                 )
             else:
@@ -1220,6 +1269,8 @@ def run_command(command_id: str, today: date | None = None) -> str:
                 phones=mask,
             ),
         )
+        if plan.get("informational") and toolbox:
+            plan["reply"] = tools.verified_answer(toolbox, answer.answer_source, plan["reply"], command.text)
     except llm.AssistantError as exc:
         logger.warning("assistant command %s failed: %s", command.pk, exc)
         raw = {"error": str(exc)}

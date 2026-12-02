@@ -88,7 +88,7 @@ export function PrivacyPolicy() {
             dyspozycje, prośby i powiadomienia oraz imiona i nazwiska osób z jego lokali. U kierownika: dane jego lokali
             (grafik, dyspozycje i prośby pracowników, godziny, stawki, imiona i nazwiska).
           </li>
-          <li>Model nigdy nie dostaje numerów telefonów ani numerów kont.</li>
+          <li>Pola telefonu i rachunku pomijamy. W treści wiadomości, plików i wynikach odczytu maskujemy rozpoznane numery. Nie wpisuj dodatkowych danych kontaktowych ani bankowych do czatu.</li>
           <li>
             Wiadomości idą przez OpenRouter, Inc. do dostawcy modelu, którego wybieramy. Dopuszczamy tylko
             dostawców, którzy nie zapisują treści zapytań i nie uczą na nich modeli.

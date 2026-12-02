@@ -122,3 +122,12 @@ def test_csv_has_the_account_number_for_the_transfer(api, shop, published):
     accounts = [line.split(";")[-2] for line in text.strip().splitlines()[1:]]
     # With spaces, as banks print it, so a spreadsheet keeps it as text rather than 6.11E+25.
     assert "61 1090 1014 0000 0712 1981 2874" in accounts and "" in accounts
+
+
+def test_csv_keeps_a_free_text_bank_account_in_a_text_cell(api, shop, published):
+    from apps.accounts.models import User
+
+    User.objects.filter(pk=shop["worker"].pk).update(bank_account="+przelew")
+    api.login(shop["manager"])
+    url = f"/api/reports/hours.csv?company_id={shop['company'].pk}&month=2026-12"
+    assert ";'+przelew;" in api.get(url).content.decode("utf-8-sig")

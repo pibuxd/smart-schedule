@@ -65,6 +65,7 @@ def check(user: User) -> DeletionCheck:
 def delete_account(user: User, new_owners: dict[str, str]) -> bool:
     """Delete the account; `new_owners` maps company id -> user id of the manager who takes it over.
     Returns True when the account row is gone, False when it stays anonymous for the schedule history."""
+    from apps.assistant.models import AssistantCommand, ManagerInstruction
     from apps.availability.models import AvailabilityDay, AvailabilityPattern, AvailabilitySubmission, TextRequest
     from apps.notifications.models import Notification, PushDevice
     from apps.staffing.models import EmployeeProfile
@@ -104,6 +105,8 @@ def delete_account(user: User, new_owners: dict[str, str]) -> bool:
         else:
             membership.delete()
 
+    AssistantCommand.objects.filter(created_by=user).delete()
+    ManagerInstruction.objects.filter(created_by=user).update(source_text="")
     Notification.objects.filter(user=user).delete()  # tenant-ok: own notifications
     PushDevice.objects.filter(user=user).delete()
     LoginCode.objects.filter(phone_e164=user.phone_e164).delete()

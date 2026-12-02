@@ -31,19 +31,20 @@ class SessionInterceptor extends Interceptor {
   /// number changed by the superadmin).
   final void Function(String path) onSessionEnded;
 
-  static const _hadSession = 'grafikomat.had-session';
-
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
     options.headers[clientHeader] = clientPlatform();
     final key = _prefs.get(Prefs.sessionKey);
     if (key != null) options.headers[sessionHeader] = key;
-    options.extra[_hadSession] = key != null;
     handler.next(options);
   }
 
   @override
   void onResponse(Response<dynamic> response, ResponseInterceptorHandler handler) {
+    if (!_current(response)) {
+      handler.reject(DioException(requestOptions: response.requestOptions, type: DioExceptionType.cancel));
+      return;
+    }
     _takeKey(response);
     handler.next(response);
   }
@@ -51,9 +52,13 @@ class SessionInterceptor extends Interceptor {
   @override
   void onError(DioException err, ErrorInterceptorHandler handler) {
     final response = err.response;
+    if (response != null && !_current(response)) {
+      handler.reject(DioException(requestOptions: err.requestOptions, type: DioExceptionType.cancel));
+      return;
+    }
     if (response != null) {
       _takeKey(response);
-      if (response.statusCode == 401 && err.requestOptions.extra[_hadSession] == true) {
+      if (response.statusCode == 401 && err.requestOptions.headers[sessionHeader] != null) {
         // The key is worth nothing now, even if the server did not say so in the header.
         _prefs.set(Prefs.sessionKey, null);
         onSessionEnded(err.requestOptions.path);
@@ -61,6 +66,9 @@ class SessionInterceptor extends Interceptor {
     }
     handler.next(err);
   }
+
+  bool _current(Response<dynamic> response) =>
+      response.requestOptions.headers[sessionHeader] == _prefs.get(Prefs.sessionKey);
 
   void _takeKey(Response<dynamic> response) {
     final handed = response.headers.value(sessionHeader);

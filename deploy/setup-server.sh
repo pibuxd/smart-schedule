@@ -25,7 +25,7 @@ say() { printf '\n==> %s\n' "$*"; }
 say "Installing packages"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
-apt-get install -y -qq ca-certificates curl git openssl cron util-linux >/dev/null
+apt-get install -y -qq ca-certificates curl git openssl cron util-linux python3 >/dev/null
 
 if ! command -v docker >/dev/null 2>&1; then
   say "Installing Docker"
@@ -84,6 +84,14 @@ if grep -q '^[A-Z_]*=.*CHANGE-ME' .env; then
 fi
 site="$(sed -n 's/^SITE_ADDRESS=//p' .env)"
 
+if grep -qx 'SMS_BACKEND=apps.accounts.sms.SzybkiSmsSender' .env && ! grep -Eq '^SZYBKISMS_TOKEN=.+' .env; then
+  echo "Set SZYBKISMS_TOKEN in $APP_DIR/.env and run setup again." >&2
+  exit 1
+fi
+
+say "Checking CI for the selected revision"
+python3 deploy/ci-ready.py "$(git remote get-url origin)" "$BRANCH" "$(git rev-parse HEAD)"
+
 say "Building and starting the containers (the first time takes a few minutes)"
 docker compose up -d --build --remove-orphans
 
@@ -97,6 +105,8 @@ until docker compose exec -T api python -c "import urllib.request; urllib.reques
   fi
   sleep 5
 done
+
+sh deploy/check-health.sh
 
 say "Scheduling the daily database backup (03:15, kept 14 days in /var/backups/grafikomat)"
 cat > /etc/cron.d/grafikomat-backup <<CRON
@@ -121,7 +131,6 @@ Grafikomat is running: https://$site
 Next steps, all from $APP_DIR:
   docker compose exec api python manage.py createsuperuser      # admin panel: https://$site/api/admin/
   docker compose exec api python manage.py seed_demo            # optional demo data
-  docker compose logs api --since 5m | grep "SMS to"            # read a login code (no SMS gateway yet)
   New versions merged to the main branch are deployed automatically within about 10 minutes
   (log: /var/log/grafikomat-update.log; by hand: ./deploy/update.sh).
 DONE

@@ -52,6 +52,7 @@ export async function send(url: string, options: RequestInit = {}): Promise<Resp
     const token = sessionToken()
     if (token) headers.set(SESSION_HEADER, token)
     const response = await fetch(apiUrl(url), { ...options, headers, credentials: 'omit' })
+    if (sessionToken() !== token) throw new DOMException('Session changed', 'AbortError')
     const handed = response.headers.get(SESSION_HEADER)
     if (handed !== null) setSessionToken(handed || null)
     return response

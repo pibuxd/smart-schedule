@@ -485,7 +485,7 @@ class TestConversation:
 class TestEmployee:
     def test_a_question_gets_an_answer_and_takes_no_place_in_the_limit(self, api, shop, with_key, monkeypatch):
         status, row, seen = read(api, shop, monkeypatch, question())
-        assert status == "answered" and row.reply == "Masz zmianę w sobotę 21.11, 6:00–14:00."
+        assert status == "answered" and row.reply == tools.NO_VERIFIED_DATA
         assert seen["toolbox"].user == shop["worker"] and seen["toolbox"].tools == tools.EMPLOYEE_TOOLS
         [mine] = my_requests(api, shop)
         assert mine["status"] == "answered" and mine["reply"] == row.reply
@@ -904,7 +904,7 @@ class TestManager:
         assert seen["toolbox"].ids["location_id"] == str(shop["location"].pk)
         assert f"period_id={shop['period'].pk}" in seen["context"]
         body = api.get(f"/api/assistant-commands/{created['id']}").json()
-        assert body["reply"] == "Dyspozycji nie wysłała jeszcze Kasia." and not body["can_apply"]
+        assert body["reply"] == tools.NO_VERIFIED_DATA and not body["can_apply"]
         assert AssistantCommand.objects.get(pk=created["id"]).plan["informational"] is True
         assert body["informational"] is True
 

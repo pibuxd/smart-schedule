@@ -6,9 +6,22 @@ set -eu
 # Inside main() so the whole file is read before it runs: `git pull` may replace this script mid-run.
 main() {
 cd "$(dirname "$0")/.."
+if [ "${GRAFIKOMAT_DEPLOY_LOCK_HELD:-0}" != 1 ]; then
+  exec 9>/var/lock/grafikomat-update.lock
+  flock 9
+fi
+branch="$(git rev-parse --abbrev-ref HEAD)"
+git fetch --quiet origin "$branch"
+revision="${1:-$(git rev-parse "origin/$branch")}"
+git merge-base --is-ancestor HEAD "$revision"
+git merge-base --is-ancestor "$revision" "origin/$branch"
+python3 deploy/ci-ready.py "$(git remote get-url origin)" "$branch" "$revision"
 ./deploy/backup.sh
-git pull --ff-only
-docker compose up -d --build --remove-orphans
+git merge --ff-only "$revision"
+docker compose build
+# Validate the new production settings while the old containers still serve traffic.
+docker compose run --rm --no-deps -T api python manage.py check
+docker compose up -d --remove-orphans
 
 # The update counts only when the API answers again.
 tries=0
@@ -20,6 +33,8 @@ until docker compose exec -T api python -c "import urllib.request; urllib.reques
   fi
   sleep 5
 done
+
+sh deploy/check-health.sh
 
 docker image prune -f >/dev/null
 # Remember what is running, for deploy/auto-update.sh.

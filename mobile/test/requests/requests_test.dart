@@ -147,7 +147,10 @@ void main() {
       await openChat(tester);
       expect(find.text('Zgoda na asystenta AI'), findsOneWidget);
       expect(find.textContaining('Twój grafik, godziny, wypłatę'), findsOneWidget);
-      expect(find.text('Nigdy nie dostaje numerów telefonów ani numerów kont.'), findsOneWidget);
+      expect(
+        find.text('Pola telefonu i rachunku pomijamy. Nie wpisuj danych kontaktowych ani bankowych do czatu.'),
+        findsOneWidget,
+      );
       expect(find.textContaining('przez OpenRouter do dostawcy modelu'), findsOneWidget);
       expect(find.byType(ChatComposer), findsNothing);
       await tester.scrollUntilVisible(find.text('Polityka prywatności'), 200, scrollable: find.byType(Scrollable).last);

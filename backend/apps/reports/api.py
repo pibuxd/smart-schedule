@@ -233,7 +233,7 @@ def hours_report_csv(request, company_id: UUID, month: str):
                 _number(row.pay) if row.pay is not None else "",
                 _number(row.supplements_pay) if row.supplements_pay is not None else "",
                 _number(row.unpriced_hours),
-                bank_account_text(row.bank_account),
+                _text(bank_account_text(row.bank_account)),
                 ELSEWHERE_NOTE if row.elsewhere else "",
             ]
         )

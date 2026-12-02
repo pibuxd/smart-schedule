@@ -100,6 +100,7 @@ class AssistantCommand(CompanyOwnedModel):
     # A file the manager sent with the message: {"name", "text"}. The text (read from the file in the request) is
     # dropped once the assistant has read it; the name stays for the chat.
     attachment = models.JSONField("plik", null=True, blank=True)
+    processing_started_at = models.DateTimeField(null=True, editable=False)
     # The checked plan: reply, question, rule_changes, new_instructions, remove_instructions, invites, notes.
     plan = models.JSONField("plan", null=True, blank=True)
     # The assistant's own answer before checking, or {"error": ...}: kept for the superadmin's list of misses.

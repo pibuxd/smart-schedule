@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grafikomat/api/client.dart';
@@ -55,6 +58,26 @@ void main() {
       expect(c.read(prefsProvider).get(Prefs.sessionKey), isNull);
       expect(c.read(sessionEndedProvider), isTrue);
     });
+
+    for (final status in [200, 401]) {
+      test('ignores a late response from the previous login ($status)', () async {
+        final started = Completer<void>();
+        final delayed = Completer<Reply>();
+        final server = FakeServer()
+          ..on('GET /api/me', (_) {
+            started.complete();
+            return delayed.future;
+          });
+        final c = await container(server, stored: {Prefs.sessionKey: 'old'});
+        final request = c.read(dioProvider).get<dynamic>('/api/me');
+        await started.future;
+        c.read(prefsProvider).set(Prefs.sessionKey, 'new');
+        delayed.complete(Reply(status, null, {sessionHeader: ''}));
+        await expectLater(request, throwsA(isA<DioException>().having((e) => e.type, 'type', DioExceptionType.cancel)));
+        expect(c.read(prefsProvider).get(Prefs.sessionKey), 'new');
+        expect(c.read(sessionEndedProvider), isFalse);
+      });
+    }
 
     test('a 401 without a key is just being logged out', () async {
       final server = FakeServer()..on('GET /api/me', (_) => const Reply(401, {'detail': 'Zaloguj się.'}));

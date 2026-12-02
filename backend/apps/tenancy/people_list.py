@@ -29,6 +29,7 @@ MAX_XLSX_PART = 20 * 1024 * 1024
 UNREADABLE = "Nie umiem przeczytać tego pliku. Wgraj CSV, XLSX albo PDF albo wklej listę."
 TOO_BIG = "Plik jest za duży. Najwyżej 2 MB: podziel listę na mniejsze części."
 OLD_EXCEL = "To stary plik Excela (.xls). Zapisz go jako .xlsx albo CSV i wgraj jeszcze raz."
+INCOMPLETE = "Lista przekracza limit odczytu. Podziel ją na mniejsze pliki i wyślij ponownie."
 SCANNED_PDF = "W tym PDF-ie nie ma tekstu, pewnie to skan. Wgraj CSV albo XLSX albo wklej listę."
 LOCKED_PDF = "Ten PDF jest zabezpieczony hasłem. Zdejmij hasło albo wgraj CSV."
 
@@ -69,7 +70,11 @@ SEPARATORS = ("\t", ";", "|", ",")
 def text_lines(text: str) -> list[list[str]]:
     """Rows of a pasted list or a text file. Columns are split by the separator most lines share (tab, semicolon,
     vertical bar or comma); a list without one gives one cell per line."""
-    lines = [line for line in text[:MAX_TEXT].splitlines() if line.strip()][:MAX_LINES]
+    if len(text) > MAX_TEXT:
+        raise HttpError(400, INCOMPLETE)
+    lines = [line for line in text.splitlines() if line.strip()]
+    if len(lines) > MAX_LINES:
+        raise HttpError(400, INCOMPLETE)
     if not lines:
         return []
     sample = lines[:30]
@@ -95,10 +100,12 @@ def _pdf_text(data: bytes) -> str:
         if reader.is_encrypted and not reader.decrypt(""):
             raise HttpError(400, LOCKED_PDF)
         parts = []
-        for page in reader.pages[:MAX_PDF_PAGES]:
+        if len(reader.pages) > MAX_PDF_PAGES:
+            raise HttpError(400, INCOMPLETE)
+        for page in reader.pages:
             parts.append(page.extract_text() or "")
             if sum(map(len, parts)) > MAX_TEXT:
-                break
+                raise HttpError(400, INCOMPLETE)
     except HttpError:
         raise
     except (PyPdfError, ValueError, KeyError, TypeError, OSError) as exc:
@@ -170,18 +177,23 @@ def _xlsx_rows(data: bytes) -> list[list[str]]:
                 elif kind == "n" and re.fullmatch(r"\d+\.0+", value):
                     value = value.split(".")[0]  # 512345678.0 → 512345678
             column = _column(cell.get("r", "")) if cell.get("r") else position
-            if value.strip() and column < 50:
+            if value.strip() and column >= 50:
+                raise HttpError(400, INCOMPLETE)
+            if value.strip():
                 cells[column] = value.strip()
         if cells:
             rows.append([cells.get(i, "") for i in range(max(cells) + 1)])
-        if len(rows) >= MAX_LINES:
-            break
+        if len(rows) > MAX_LINES:
+            raise HttpError(400, INCOMPLETE)
     return rows
 
 
 def as_text(rows: list[list[str]]) -> str:
     """Rows as plain lines for the assistant: cells joined with " | "."""
-    return "\n".join(" | ".join(cell for cell in row) for row in rows)[:MAX_TEXT]
+    text = "\n".join(" | ".join(cell for cell in row) for row in rows)
+    if len(text) > MAX_TEXT:
+        raise HttpError(400, INCOMPLETE)
+    return text
 
 
 # ------------------------------------------------------------------------------------------- phone numbers

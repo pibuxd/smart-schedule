@@ -73,7 +73,7 @@ services:
     command: >
       sh -c "python manage.py migrate --noinput &&
              python manage.py collectstatic --noinput &&
-             gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 3 --access-logfile -"
+             gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers ${WEB_CONCURRENCY:-2} --access-logfile -"
     volumes:
       - django-static:/app/staticfiles
     depends_on:
@@ -90,11 +90,20 @@ services:
   worker:
     build: ./backend
     environment: *backend-env
-    # Light jobs (housekeeping, later: reading text requests).
+    # Push notifications and housekeeping remain available during model calls.
     command: python manage.py procrastinate worker --queues default --concurrency ${WORKER_CONCURRENCY:-2}
     volumes:
       # Push keys (APNs .p8, Firebase service account JSON), read only by this worker (docs/mobile.md).
       - ./secrets:/run/secrets/grafikomat:ro
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  assistant:
+    build: ./backend
+    environment: *backend-env
+    command: python manage.py procrastinate worker --queues assistant --concurrency 1
     depends_on:
       api:
         condition: service_healthy

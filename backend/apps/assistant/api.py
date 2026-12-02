@@ -169,6 +169,8 @@ def _managed_location(request, location_id: UUID) -> tuple[TenantContext, Locati
 def _managed_command(request, command_id: UUID) -> tuple[TenantContext, AssistantCommand]:
     ctx, command = context_for(request, AssistantCommand, command_id)
     ctx.require_manager_of(command.location)
+    if command.created_by_id != ctx.user.pk:
+        raise HttpError(404, "Nie znaleziono.")
     return ctx, command
 
 
@@ -373,7 +375,11 @@ def dismiss_assistant_command(request, command_id: UUID):
     if command.status in (AssistantCommand.Status.READY, AssistantCommand.Status.QUEUED):
         ctx.qs(AssistantCommand).filter(
             pk=command.pk, status__in=[AssistantCommand.Status.READY, AssistantCommand.Status.QUEUED]
-        ).update(status=AssistantCommand.Status.DISMISSED, decided_at=timezone.now())
+        ).update(
+            status=AssistantCommand.Status.DISMISSED,
+            decided_at=timezone.now(),
+            attachment=services.drop_file_text(command.attachment),
+        )
         command.refresh_from_db()
     return _command_out(command)
 

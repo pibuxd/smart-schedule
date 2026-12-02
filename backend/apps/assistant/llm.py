@@ -32,6 +32,8 @@ import openai
 from django.conf import settings
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
+from apps.assistant.privacy import redact_text
+
 if TYPE_CHECKING:
     from apps.assistant.tools import Toolbox
 
@@ -67,6 +69,17 @@ ArrangeName = Literal["no", "again", "different"]
 
 # Rounds of tool calls before the model must answer with what it has.
 MAX_TOOL_ROUNDS = 6
+MAX_CONTEXT_CHARS = 500_000
+REQUEST_BUDGET_SECONDS = 240
+
+
+def remaining_timeout(started: float) -> float:
+    remaining = REQUEST_BUDGET_SECONDS - (time.monotonic() - started)
+    if remaining <= 0:
+        raise AssistantError("conversation timed out")
+    return min(120.0, remaining)
+
+
 MAX_TOKENS = 8000
 # When thinking uses up MAX_TOKENS (counting through a long list), the model gets one more round for a short answer
 # instead of the manager getting an error (big locations test, 28.11.2026).
@@ -83,7 +96,7 @@ OPENROUTER_URL = "https://openrouter.ai/api/v1"
 OPENROUTER_EFFORT_LEVELS = ("none", "minimal", "low", "medium", "high", "xhigh")
 # OpenRouter sends a request to one of many providers of the model. Only those that accept every parameter sent here
 # (tools, tool_choice, reasoning) and neither keep nor train on prompts: messages carry people's names and schedules.
-OPENROUTER_PROVIDER = {"require_parameters": True, "data_collection": "deny"}
+OPENROUTER_PROVIDER = {"require_parameters": True, "data_collection": "deny", "zdr": True}
 # On OpenRouter the structured answer is a call of this tool. A JSON response format next to tools does not work
 # there: providers constrain every round to the JSON, so the model can never call a tool (checked with DeepSeek V4.1
 # Flash on 21.11.2026: it planned a `my_schedule` call and answered with an empty JSON instead).
@@ -321,9 +334,16 @@ class HoursReport(BaseModel):
         return "" if value is None else value  # a model on OpenRouter may write null for "unchanged"
 
 
+ANSWER_SOURCE_HELP = (
+    "For an answer about live data, name the read tool that returned it in this turn. "
+    "For general app directions use guide. Leave empty for proposed changes or questions back."
+)
+
+
 class EmployeeReply(BaseModel):
     """The answer to one employee message: words for the person and preferences to save."""
 
+    answer_source: str = Field(default="", description=ANSWER_SOURCE_HELP)
     topic: TopicName = Field(description="app for anything about work, the schedule, the location or the app.")
     answer: str = Field(description="Polish reply to the person; may be empty when the message is only a preference.")
     preferences: list[Preference] = Field(description="0–3 scheduling preferences stated in the message.")
@@ -500,6 +520,7 @@ class PersonToInvite(BaseModel):
 class CommandPlan(BaseModel):
     """The answer to one manager message: words for the manager and, if asked for, a plan of changes."""
 
+    answer_source: str = Field(default="", description=ANSWER_SOURCE_HELP)
     topic: TopicName = Field(description="app for anything about work, schedules, the location or the app.")
     reply: str = Field(description="Polish reply: the answer, or what the plan does and why. Plain words.")
     question: str | None = Field(description="One question in Polish when you cannot act without an answer.")
@@ -909,7 +930,7 @@ def backend() -> Literal["openrouter", "anthropic"] | None:
     """Which API the assistant uses: OpenRouter when its key is set, else Anthropic, else none (assistant off)."""
     if settings.OPENROUTER_API_KEY:
         return "openrouter"
-    if settings.ANTHROPIC_API_KEY:
+    if settings.ANTHROPIC_API_KEY and settings.ASSISTANT_ALLOW_ANTHROPIC:
         return "anthropic"
     return None
 
@@ -924,9 +945,14 @@ def _converse[T: BaseModel](
     """One message, with up to `MAX_TOOL_ROUNDS` rounds of read-only tool calls, ending in a structured answer."""
     usage, started = Usage(), time.monotonic()
     try:
+        content = redact_text(content)
+        if len(content) > MAX_CONTEXT_CHARS:
+            raise AssistantError("conversation too long")
         if backend() == "openrouter":
             return _converse_openrouter(system, content, output, toolbox, usage, max_tokens)
-        return _converse_anthropic(system, content, output, toolbox, usage, max_tokens)
+        if backend() == "anthropic":
+            return _converse_anthropic(system, content, output, toolbox, usage, max_tokens)
+        raise AssistantError("no enabled provider")
     except BaseException:
         usage.failed = True
         raise
@@ -942,7 +968,7 @@ def _converse[T: BaseModel](
 
 def anthropic_client() -> anthropic.Anthropic:
     """The API client. Tests replace this function; the key comes only from `ANTHROPIC_API_KEY`."""
-    return anthropic.Anthropic(api_key=settings.ANTHROPIC_API_KEY, timeout=120.0, max_retries=2)
+    return anthropic.Anthropic(api_key=settings.ANTHROPIC_API_KEY, timeout=120.0, max_retries=0)
 
 
 def output_config(output: type[BaseModel]) -> dict:
@@ -965,8 +991,10 @@ def _converse_anthropic[T: BaseModel](
     messages: list = [{"role": "user", "content": content}]
     usage.backend, usage.model = "anthropic", settings.ANTHROPIC_MODEL
     started, used, short = time.monotonic(), [], False
+    context_chars = len(content)
     for round_ in range(MAX_TOOL_ROUNDS + 1):
         request: dict = {
+            "timeout": remaining_timeout(started),
             "model": settings.ANTHROPIC_MODEL,
             "max_tokens": max_tokens,
             # Stable for a role (tools render first, then this), so it is cached across messages and rounds.
@@ -1005,6 +1033,10 @@ def _converse_anthropic[T: BaseModel](
                     continue
                 used.append(block.name)
                 text, is_error = toolbox.run(block.name, block.input if isinstance(block.input, dict) else {})
+                text = redact_text(text)
+                context_chars += len(text)
+                if context_chars > MAX_CONTEXT_CHARS:
+                    raise AssistantError("conversation too long")
                 results.append({"type": "tool_result", "tool_use_id": block.id, "content": text, "is_error": is_error})
             messages.append({"role": "user", "content": results})
             continue
@@ -1044,7 +1076,7 @@ def _converse_anthropic[T: BaseModel](
 
 def openrouter_client() -> openai.OpenAI:
     """OpenRouter's API client. Tests replace this function; the key comes only from `OPENROUTER_API_KEY`."""
-    return openai.OpenAI(base_url=OPENROUTER_URL, api_key=settings.OPENROUTER_API_KEY, timeout=120.0, max_retries=2)
+    return openai.OpenAI(base_url=OPENROUTER_URL, api_key=settings.OPENROUTER_API_KEY, timeout=120.0, max_retries=0)
 
 
 def openrouter_options() -> dict:
@@ -1178,11 +1210,13 @@ def _converse_openrouter[T: BaseModel](
         )
         return result
 
+    context_chars = len(content)
     for round_ in range(MAX_TOOL_ROUNDS + 1):
         last = round_ == MAX_TOOL_ROUNDS
         try:
             response = client.chat.completions.create(
                 model=model,
+                timeout=remaining_timeout(started),
                 messages=messages,
                 tools=tools,
                 # Every round ends in a tool call: a read, or the answer. After the last round (or a cut answer)
@@ -1270,6 +1304,10 @@ def _converse_openrouter[T: BaseModel](
                     text, _ = toolbox.run(name, arguments)
                 else:
                     text = "Błąd: argumenty muszą być obiektem JSON."
+            text = redact_text(text)
+            context_chars += len(text)
+            if context_chars > MAX_CONTEXT_CHARS:
+                raise AssistantError("conversation too long")
             messages.append({"role": "tool", "tool_call_id": call.id, "content": text})
     raise AssistantError("too many tool rounds")
 

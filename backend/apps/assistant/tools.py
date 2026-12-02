@@ -14,9 +14,11 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date
+from decimal import Decimal
 from typing import Any
 from urllib.parse import quote
 
@@ -383,6 +385,14 @@ def argument_error(tool: ApiTool, arguments: Any) -> str | None:
             continue
         if not isinstance(arguments[name], tuple(JSON_TYPES[kind] for kind in kinds if kind in JSON_TYPES)):
             return f"Błąd: parametr {name} musi być typu {' albo '.join(kinds)}."
+    for key in ("date_from", "date_to"):
+        value = arguments.get(key)
+        if value is not None:
+            parsed = _parse_day(value)
+            if parsed is None or parsed.isoformat() != value:
+                return f"Błąd: {key} musi być poprawną datą YYYY-MM-DD."
+    if arguments.get("date_from") and arguments.get("date_to") and arguments["date_from"] > arguments["date_to"]:
+        return "Błąd: data końcowa poprzedza początkową."
     return None
 
 
@@ -394,12 +404,15 @@ class Toolbox:
     tools: tuple[ApiTool, ...]
     ids: dict[str, str]
     calls: list[dict] = field(default_factory=list)
+    # Only complete, authorized reads from this turn can support statements about live data.
+    evidence: dict[str, ReadEvidence] = field(default_factory=dict)
 
     def definitions(self) -> list[dict]:
         return [tool.schema() for tool in self.tools]
 
     def run(self, name: str, arguments: dict) -> tuple[str, bool]:
         """(text for the model, is_error). Never raises: a failing tool is an error result the model can read."""
+        self.evidence.pop(name, None)
         tool = next((t for t in self.tools if t.name == name), None)
         if tool is None:
             return "Nie ma takiego narzędzia.", True
@@ -416,11 +429,21 @@ class Toolbox:
         body = self._prepared(tool, body)
         problem = narrowing_error(tool, body, arguments)
         if problem:
+            self.calls[-1]["status"] = 400
             return problem, True
         body = narrowed(tool, body, arguments)
         if tool.name == "availability_grid":
             _count_days(body)
-        return fit(clean(body), hint=narrowing_hint(tool, arguments)), False
+        cleaned = clean(body)
+        result = fit(cleaned, hint=narrowing_hint(tool, arguments))
+        if "\n[Wynik przycięty:" not in result:
+            scope = ", ".join(
+                str(arguments[key])
+                for key in ("month", "date_from", "date_to", "person", "position")
+                if arguments.get(key)
+            )
+            self.evidence[name] = read_evidence(cleaned, scope)
+        return result, False
 
     def _prepared(self, tool: ApiTool, body: Any) -> Any:
         """Position names instead of ids where people are listed (to read and to narrow by), and the hours report
@@ -473,10 +496,21 @@ class Toolbox:
         from apps.staffing.models import EmployeeProfile
 
         ids = [str(pid) for pid in profile_ids if pid]
-        profiles = (
-            EmployeeProfile.objects.for_company(self.ids["company_id"]).filter(pk__in=ids).prefetch_related("positions")
+        from apps.tenancy.context import tenant_context
+
+        request = RequestFactory().get("/")
+        request.user = self.user
+        visible = tenant_context(request, self.ids["company_id"]).managed_locations()
+        rows = (
+            EmployeeProfile.objects.for_company(self.ids["company_id"])
+            .filter(pk__in=ids, positions__location__in=visible, positions__removed_at__isnull=True)
+            .values_list("pk", "positions__name")
+            .distinct()
         )
-        return {str(p.pk): sorted({pos.name for pos in p.positions.all() if pos.removed_at is None}) for p in profiles}
+        held = {}
+        for pk, name in rows.order_by("positions__name"):
+            held.setdefault(str(pk), []).append(name)
+        return held
 
     def _get(self, tool: ApiTool, arguments: dict) -> tuple[int, Any]:
         values = {name: self.ids[key] for name, key in tool.fixed.items()}
@@ -503,6 +537,97 @@ class Toolbox:
         except Exception:
             logger.exception("assistant tool %s failed", tool.name)
             return 500, {"detail": "Błąd aplikacji."}
+
+
+MONEY_FIELDS = {"pay", "hourly_rate", "supplements_pay", "amount", "rate"}
+HOUR_FIELDS = {"hours", "total", "longer", "shorter", "unpriced_hours", "target_hours", "max_hours"}
+MONEY_CLAIM = re.compile(r"(?<![\d.,])(\d+(?:[ \xa0]\d{3})*(?:[.,]\d+)?)\s*(?:zł|pln)", re.I)
+HOUR_CLAIM = re.compile(r"(?<![\d.,])(\d+(?:[.,]\d+)?)\s*(?:godz\w*|h\b)", re.I)
+NO_VERIFIED_DATA = (
+    "Nie udało mi się potwierdzić tej odpowiedzi w aktualnych danych. Sprawdź okres i osobę lub spróbuj ponownie."
+)
+
+
+@dataclass
+class ReadEvidence:
+    scope: str
+    money: set[Decimal] = field(default_factory=set)
+    hours: set[Decimal] = field(default_factory=set)
+    dates: set[str] = field(default_factory=set)
+    times: set[str] = field(default_factory=set)
+    shifts: set[int] = field(default_factory=set)
+
+
+CLOCK = re.compile(r"(?<!\d)([01]?\d|2[0-3]):([0-5]\d)(?!\d)")
+ISO_DAY = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
+POLISH_DAY = re.compile(r"(?<![\d.])(\d{1,2})\.(\d{1,2})(?:\.(\d{4}))?(?!\d|\s*(?:zł|pln|h\b|godz))", re.I)
+SHIFT_COUNT = re.compile(r"\b(\d+)\s+zmian(?:y|a|ę)?\b", re.I)
+
+
+def read_evidence(value, scope: str) -> ReadEvidence:
+    evidence = ReadEvidence(scope)
+
+    def visit(item):
+        if isinstance(item, list):
+            for entry in item:
+                visit(entry)
+        elif isinstance(item, dict):
+            for key, entry in item.items():
+                if type(entry) in (float, int):
+                    if key in MONEY_FIELDS:
+                        evidence.money.add(Decimal(str(entry)))
+                    if key in HOUR_FIELDS:
+                        evidence.hours.add(Decimal(str(entry)))
+                    if key == "shifts" and isinstance(entry, int):
+                        evidence.shifts.add(entry)
+                else:
+                    if key in {"shifts", "recent"} and isinstance(entry, list):
+                        evidence.shifts.add(len(entry))
+                    if isinstance(entry, str):
+                        if ISO_DAY.fullmatch(entry) and (day := _parse_day(entry)) is not None:
+                            evidence.dates.update(
+                                {entry, f"{day.day}.{day.month}", f"{day.day}.{day.month}.{day.year}"}
+                            )
+                        if CLOCK.fullmatch(entry):
+                            evidence.times.add(entry.zfill(5))
+                    visit(entry)
+
+    visit(value)
+    return evidence
+
+
+def verified_answer(box: Toolbox, source: str, text: str, question: str) -> str:
+    """Check a live-data answer against a complete read and its typed figures. Guide answers need no read."""
+    query = question.casefold()
+    money = MONEY_CLAIM.findall(text)
+    hours = HOUR_CLAIM.findall(text)
+    payroll = bool(money) or bool(re.search(r"ile.*(?:zarobi|dostan|wypłat|złot)|(?:jaka|moja) wypłata", query))
+    schedule = bool(hours) or bool(re.search(r"kiedy pracuj|ile.*(?:godzin|zmian)|kto (?:pracuje|ma zmian)", query))
+    dates = ISO_DAY.findall(text)
+    dates.extend(".".join(str(int(part)) for part in match if part) for match in POLISH_DAY.findall(text))
+    clocks = {f"{int(h):02}:{m}" for h, m in CLOCK.findall(text)}
+    counts = {int(n) for n in SHIFT_COUNT.findall(text)}
+    schedule |= bool(clocks or counts or re.search(r"kiedy.*zmian|czy (?:mam|pracuj)|obsad|najbliższ.*zmian", query))
+    if not payroll and not schedule and source == "guide":
+        return text
+    if not (payroll or schedule or dates or source) and text.rstrip().endswith("?"):
+        return text
+    candidates = set(box.evidence)
+    if source and source != "guide":
+        candidates &= {source}
+    if payroll:
+        candidates &= {"my_schedule", "hours_report", "pay_settings", "personal_rates"}
+    elif schedule:
+        candidates &= {"my_schedule", "schedule_version", "hours_report", "handover_shifts", "manager_hours_changes"}
+    for name in sorted(candidates):
+        evidence = box.evidence[name]
+        if not (set(dates) <= evidence.dates and clocks <= evidence.times and counts <= evidence.shifts):
+            continue
+        if all(Decimal("".join(n.split()).replace(",", ".")) in evidence.money for n in money) and all(
+            Decimal(n.replace(",", ".")) in evidence.hours for n in hours
+        ):
+            return f"{text} (Zakres: {evidence.scope}.)" if evidence.scope else text
+    return NO_VERIFIED_DATA
 
 
 def employee_toolbox(user, company_id) -> Toolbox:
@@ -670,6 +795,14 @@ def narrowed(tool: ApiTool, body: Any, arguments: dict) -> Any:
                     body = [item for item in body if keep(item, rule)]
             else:
                 container[key] = [item for item in container[key] if keep(item, rule)]
+    if tool.name == "hours_report" and (person or position):
+        from apps.pay.services import amounts_total
+
+        rows = body.get("rows", [])
+        for key in ("total", "unpriced_hours"):
+            body[key] = round(sum(row.get(key) or 0 for row in rows), 2)
+        for key in ("pay", "supplements_pay"):
+            body[key] = amounts_total(row.get(key) for row in rows)
     if start or end or position or shift_type:
         for follow in tool.follow:
             _follow(body, follow)

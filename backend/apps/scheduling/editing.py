@@ -571,7 +571,14 @@ def _newest_draft_rows(shift: Shift, employee) -> list[Assignment]:
 
 def set_pinned(version: ScheduleVersion, shift_id: str, pinned: bool) -> Assignment:
     """Pin a person to a slot, or keep an empty slot empty: arranging the schedule again keeps it as it is."""
+    from apps.scheduling.generation import ACTIVE
+    from apps.tenancy.models import Company
+
     with transaction.atomic():
+        # Serialize with request_generation before checking both the job and the draft.
+        Company.objects.select_for_update().get(pk=version.company_id)
+        if version.period.generation_runs.filter(status__in=ACTIVE).exists():
+            raise HttpError(409, "Trwa układanie grafiku. Przypnij zmianę po zakończeniu.")
         version = ScheduleVersion.objects.select_for_update().get(pk=version.pk)
         if not is_editable(version):
             raise HttpError(409, NOT_EDITABLE)
