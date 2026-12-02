@@ -15,12 +15,15 @@ class Notifications extends AsyncNotifier<NotificationsOut> {
   Notifications(this.companyId);
 
   final String companyId;
+  final _seenHere = <String>{};
 
   @override
   Future<NotificationsOut> build() async {
     final timer = Timer(notificationsRefresh, ref.invalidateSelf);
     ref.onDispose(timer.cancel);
-    return ref.watch(apiProvider).notifications.myNotifications(companyId: companyId);
+    final result = await ref.watch(apiProvider).notifications.myNotifications(companyId: companyId);
+    _seenHere.clear();
+    return result;
   }
 
   /// Take notifications off the list at once; the server confirms in the background.
@@ -31,14 +34,25 @@ class Notifications extends AsyncNotifier<NotificationsOut> {
       for (final notification in data.notifications)
         if (!gone(notification)) notification,
     ];
-    state = AsyncData(NotificationsOut(notifications: left, unread: left.where((n) => !n.read).length));
+    final removedUnread = data.notifications.where((n) => gone(n) && !n.read && !_seenHere.contains(n.id)).length;
+    state = AsyncData(
+      NotificationsOut(notifications: left, unread: (data.unread - removedUnread).clamp(0, data.unread)),
+    );
   }
 
-  /// Marked as seen: the badge drops to zero now; the list keeps "Nowe" on what was new until the next refresh.
-  void seen() {
+  void clearAll() {
+    _seenHere.clear();
+    state = AsyncData(NotificationsOut(notifications: [], unread: 0));
+  }
+
+  /// Keep highlighting newly seen cards until refresh. Unread items on older pages still count.
+  void seen(List<String> ids) {
     final data = state.value;
     if (data == null) return;
-    state = AsyncData(NotificationsOut(notifications: data.notifications, unread: 0));
+    final count = data.notifications.where((n) => !n.read && ids.contains(n.id) && _seenHere.add(n.id)).length;
+    state = AsyncData(
+      NotificationsOut(notifications: data.notifications, unread: (data.unread - count).clamp(0, data.unread)),
+    );
   }
 }
 

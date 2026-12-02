@@ -108,6 +108,38 @@ ButtonStyleButton buttonFor(WidgetTester tester, String label) => tester.widget<
 );
 
 void main() {
+  testWidgets('resuming refreshes the displayed payroll month and passes its scope to Safari', (tester) async {
+    final server = api();
+    final phone = FakePhone();
+    await startManager(tester, server, at: '/kierownik/godziny', now: DateTime(2026, 11, 21), phone: phone);
+    await tapOn(tester, find.byTooltip('Poprzedni miesiąc'));
+    final calls = server.sent('GET /api/reports/hours');
+    expect(calls.last.query['month'], '2026-10');
+    final before = calls.length;
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+      await tester.pump();
+    }
+    await settle(tester);
+    expect(calls.length, greaterThan(before));
+    expect(calls.last.query['month'], '2026-10');
+    final afterResume = calls.length;
+    phone.receive();
+    await settle(tester);
+    expect(calls.length, greaterThan(afterResume));
+    expect(calls.last.query['month'], '2026-10');
+    await tapOn(tester, find.text('Otwórz „Godziny” na stronie'));
+    final url = Uri.parse(phone.calls.lastWhere((call) => call.startsWith('openWebsite ')).substring(12));
+    expect(url.path, '/kierownik/godziny');
+    expect(url.queryParameters, {'firma': 'c1', 'miesiac': '2026-10'});
+  });
   testWidgets('lists a waiting report with its reason and approves it', (tester) async {
     final server = api();
     await show(tester, server);

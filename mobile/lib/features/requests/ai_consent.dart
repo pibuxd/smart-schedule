@@ -10,28 +10,40 @@ import '../schedule/schedule_data.dart';
 /// The person's consent to the AI assistant on this phone (Apple 5.1.2(i): before the first message goes to an
 /// outside model, the app names who gets what and asks). Kept per person in the app's storage, like the push choice;
 /// the date it was given is the stored value. Withdrawn in "Twoje dane".
-class AiConsent extends AsyncNotifier<bool> {
+enum AiScope { employee, manager }
+
+class AiConsent extends AsyncNotifier<Set<AiScope>> {
   AiConsent(this.person);
 
   final String person;
 
-  static String key(String person) => 'grafikomat.ai-consent.$person';
+  // Older receipts did not record which disclosure the person saw.
+  static String key(String person, AiScope scope) => 'grafikomat.ai-consent.v2.$person.${scope.name}';
 
   @override
-  Future<bool> build() async => await ref.watch(prefsProvider).read(key(person)) != null;
+  Future<Set<AiScope>> build() async {
+    final prefs = ref.watch(prefsProvider);
+    final scopes = <AiScope>{};
+    for (final scope in AiScope.values) {
+      if (await prefs.read(key(person, scope)) != null) scopes.add(scope);
+    }
+    return scopes;
+  }
 
-  void give() {
-    ref.read(prefsProvider).set(key(person), ref.read(clockProvider)().toUtc().toIso8601String());
-    state = const AsyncData(true);
+  void give(AiScope scope) {
+    ref.read(prefsProvider).set(key(person, scope), ref.read(clockProvider)().toUtc().toIso8601String());
+    state = AsyncData({...?state.value, scope});
   }
 
   void withdraw() {
-    ref.read(prefsProvider).set(key(person), null);
-    state = const AsyncData(false);
+    for (final scope in AiScope.values) {
+      ref.read(prefsProvider).set(key(person, scope), null);
+    }
+    state = const AsyncData({});
   }
 }
 
-final aiConsentProvider = AsyncNotifierProvider.family<AiConsent, bool, String>(AiConsent.new);
+final aiConsentProvider = AsyncNotifierProvider.family<AiConsent, Set<AiScope>, String>(AiConsent.new);
 
 /// What the model reads for whom (docs/spec.md, "Wydanie w sklepach"; the website's privacy policy says the same).
 const _employeeData =
@@ -61,9 +73,10 @@ class AiConsentGate extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     if (!needed) return child;
     final consent = ref.watch(aiConsentProvider(person));
-    return switch (consent.value) {
+    final scope = manager ? AiScope.manager : AiScope.employee;
+    return switch (consent.value?.contains(scope)) {
       true => child,
-      false => AiConsentView(manager: manager, onAgree: () => ref.read(aiConsentProvider(person).notifier).give()),
+      false => AiConsentView(manager: manager, onAgree: () => ref.read(aiConsentProvider(person).notifier).give(scope)),
       null => const LoadingView('Otwieram rozmowę…'),
     };
   }

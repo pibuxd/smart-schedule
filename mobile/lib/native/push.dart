@@ -51,19 +51,34 @@ PushTarget? pushTarget(Map<String, String> data) {
 /// The switch on "Powiadomienia". [available]: this build can get push at all. [blocked]: the phone's settings do
 /// not allow Grafikomat's notifications (refused when asked, or switched off there), so the switch cannot turn them
 /// on.
+enum PushRegistration { idle, pending, failed }
+
 class PushSwitch {
-  const PushSwitch.unavailable() : available = false, on = false, blocked = false, unanswered = false;
+  const PushSwitch.unavailable()
+    : available = false,
+      on = false,
+      blocked = false,
+      unanswered = false,
+      registration = PushRegistration.idle;
 
   /// The phone did not answer this time (its native side not ready yet, as on an iPad just opened): ask again soon
   /// rather than hide the switch for good.
-  const PushSwitch.unanswered() : available = false, on = false, blocked = false, unanswered = true;
+  const PushSwitch.unanswered()
+    : available = false,
+      on = false,
+      blocked = false,
+      unanswered = true,
+      registration = PushRegistration.idle;
 
-  const PushSwitch({required this.on, required this.blocked}) : available = true, unanswered = false;
+  const PushSwitch({required this.on, required this.blocked, this.registration = PushRegistration.idle})
+    : available = true,
+      unanswered = false;
 
   final bool available;
   final bool on;
   final bool blocked;
   final bool unanswered;
+  final PushRegistration registration;
 
   @override
   bool operator ==(Object other) =>
@@ -71,10 +86,11 @@ class PushSwitch {
       other.available == available &&
       other.on == on &&
       other.blocked == blocked &&
-      other.unanswered == unanswered;
+      other.unanswered == unanswered &&
+      other.registration == registration;
 
   @override
-  int get hashCode => Object.hash(available, on, blocked, unanswered);
+  int get hashCode => Object.hash(available, on, blocked, unanswered, registration);
 }
 
 typedef _Pair = ({String session, String token});
@@ -93,6 +109,22 @@ class PushService {
 
   static const retryFirst = Duration(seconds: 30);
   static const retryMax = Duration(minutes: 15);
+
+  final _registrationChanges = StreamController<void>.broadcast();
+  Stream<void> get registrationChanges => _registrationChanges.stream;
+  Timer? _tokenTimeout;
+  bool _registrationFailed = false;
+
+  void _changed() {
+    if (!_registrationChanges.isClosed) _registrationChanges.add(null);
+  }
+
+  void _tokenFailed() {
+    _tokenTimeout?.cancel();
+    _enabled = false;
+    _registrationFailed = true;
+    _changed();
+  }
 
   final _subscriptions = <StreamSubscription<Object?>>[];
   void Function(PushTarget target)? _opener;
@@ -127,15 +159,12 @@ class PushService {
     _subscriptions
       ..add(
         bridge.pushTokens.listen((token) {
+          _tokenTimeout?.cancel();
           _token = token;
           unawaited(_sendToken());
         }),
       )
-      ..add(
-        bridge.pushTokenFailures.listen((_) {
-          _enabled = false; // the next login (or start) asks the system again
-        }),
-      )
+      ..add(bridge.pushTokenFailures.listen((_) => _tokenFailed()))
       ..add(bridge.pushReceived.listen((_) => onReceived()))
       ..add(bridge.pushTaps.listen(_tap));
     if (platform == null) return;
@@ -165,6 +194,8 @@ class PushService {
     _retryTimer?.cancel();
     _retryTimer = null;
     _inFlight = pair;
+    _registrationFailed = false;
+    _changed();
     final request = notifications().registerPushDevice(
       body: PushDeviceIn(platform: PushDeviceInPlatform.fromJson(kind), token: token),
     );
@@ -175,12 +206,15 @@ class PushService {
       // An answer about a pair that changed meanwhile confirms nothing now: the newer pair is sent on its own.
       if (!_off && _current == pair) {
         _registered = pair;
+        _changed();
         _retryDelay = retryFirst;
       }
     } catch (_) {
       if (_inFlight == pair) _inFlight = null;
       // No network for a moment, or the server failed: try again later while this session and token last.
       if (_off || _current != pair) return;
+      _registrationFailed = true;
+      _changed();
       _retryTimer = Timer(_retryDelay, () => unawaited(_sendToken()));
       _retryDelay = Duration(milliseconds: math.min(_retryDelay.inMilliseconds * 2, retryMax.inMilliseconds));
     }
@@ -211,10 +245,15 @@ class PushService {
       if (permission == PushPermission.notAsked) permission = await bridge.askPushPermission();
       if (permission != PushPermission.granted) return;
       // The token comes in `pushTokens`, which sends it to the server.
-      await bridge.registerForPush();
+      if (prefs.get(Prefs.sessionKey) == null || _off) return;
+      _registrationFailed = false;
       _enabled = true;
+      _tokenTimeout?.cancel();
+      if (_token == null) _tokenTimeout = Timer(retryFirst, _tokenFailed);
+      _changed();
+      await bridge.registerForPush();
     } catch (_) {
-      // Push is not available on this phone; the list in the app works anyway.
+      _tokenFailed();
     }
   }
 
@@ -250,10 +289,16 @@ class PushService {
       if (!await bridge.pushAvailable()) return const PushSwitch.unavailable();
       await _loadChoice(person);
       final permission = await bridge.pushPermission();
-      // On only once the system allowed it: not yet asked (or not answered yet) is off, and turning it on asks.
+      if (_off || permission != PushPermission.granted) {
+        return PushSwitch(on: false, blocked: permission == PushPermission.denied);
+      }
+      if (_current != null && _current == _registered) return const PushSwitch(on: true, blocked: false);
       return PushSwitch(
-        on: !_off && permission == PushPermission.granted,
-        blocked: permission == PushPermission.denied,
+        on: false,
+        blocked: false,
+        registration: _registrationFailed
+            ? PushRegistration.failed
+            : (_enabled || _enabling != null || _inFlight != null ? PushRegistration.pending : PushRegistration.idle),
       );
     } catch (_) {
       return const PushSwitch.unanswered();
@@ -269,6 +314,7 @@ class PushService {
       _off = false;
       prefs.set(offKey(person), null);
       await enable(person);
+      await _sending;
       return pushSwitch(person);
     }
     _off = true;
@@ -299,6 +345,8 @@ class PushService {
     _registered = null;
     _inFlight = null;
     _choice = null;
+    _tokenTimeout?.cancel();
+    _registrationFailed = false;
     _off = false;
     if (platform == null || !_enabled) return;
     _enabled = false;
@@ -312,6 +360,8 @@ class PushService {
   }
 
   void dispose() {
+    _tokenTimeout?.cancel();
+    unawaited(_registrationChanges.close());
     _retryTimer?.cancel();
     for (final subscription in _subscriptions) {
       unawaited(subscription.cancel());

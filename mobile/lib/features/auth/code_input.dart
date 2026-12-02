@@ -75,6 +75,7 @@ class _CodeInputState extends State<CodeInput> {
           Positioned.fill(
             child: Opacity(
               opacity: 0,
+              alwaysIncludeSemantics: true,
               child: TextField(
                 controller: widget.controller,
                 focusNode: _focus,

@@ -125,6 +125,35 @@ bool switchedOn(WidgetTester tester) => tester.widget<SwitchListTile>(pushSwitch
 
 void main() {
   group('the list', () {
+    testWidgets('marks older unread items without deleting the newest page', (tester) async {
+      final rows = List.generate(50, (i) => {...published, 'id': 'item-$i'});
+      var unread = 2;
+      rows[0] = {...offered, 'id': 'visible'};
+      final api = server(list: () => rows)
+        ..on('GET /api/me/notifications', (_) => Reply(200, {'notifications': rows, 'unread': unread}))
+        ..on('POST /api/me/notifications/read', (sent) {
+          final body = sent.body as Map;
+          if (body.containsKey('ids')) {
+            expect(body['ids'], ['visible']);
+            rows[0] = {...rows[0], 'read': true};
+            unread = 1;
+          } else {
+            expect(body['company_id'], 'c1');
+            unread = 0;
+          }
+          return const Reply(204);
+        });
+      await start(tester, api);
+      final button = find.text('Oznacz wszystkie jako przeczytane');
+      expect(button, findsOneWidget);
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await settle(tester);
+      expect(unread, 0);
+      expect(button, findsNothing);
+      expect(find.textContaining('Ola Kos oddaje zmianę'), findsOneWidget);
+    });
+
     testWidgets('lists notifications, highlights new ones and marks them as seen', (tester) async {
       final api = server(list: () => [offered, published])
         ..on('POST /api/me/notifications/read', (_) => const Reply(204));
@@ -307,7 +336,7 @@ void main() {
     testWidgets('is off until the system allowed the notifications, and turning it on asks', (tester) async {
       // A new person who left the system's question at login without an answer.
       final phone = FakePhone(available: true, permission: PushPermission.notAsked, answer: PushPermission.notAsked);
-      final api = server(list: () => [])..on('POST /api/me/push-devices', (_) => const Reply(201, {}));
+      final api = server(list: () => []);
       await start(tester, api, phone: phone);
       expect(switchedOn(tester), isFalse);
       expect(tester.widget<SwitchListTile>(pushSwitch).onChanged, isNotNull);
@@ -317,6 +346,20 @@ void main() {
       await settle(tester);
       expect(phone.calls, contains('askPushPermission'));
       expect(switchedOn(tester), isTrue);
+    });
+
+    testWidgets('offers a retry after the server rejects registration and updates the switch on success', (
+      tester,
+    ) async {
+      final api = server(list: () => [])..on('POST /api/me/push-devices', (_) => const Reply(503));
+      await start(tester, api, phone: FakePhone(available: true), platform: 'ios');
+      expect(switchedOn(tester), isFalse);
+      expect(find.text('Nie udało się włączyć powiadomień. Spróbuj ponownie.'), findsOneWidget);
+      api.on('POST /api/me/push-devices', (_) => const Reply(204));
+      await tester.tap(pushSwitch);
+      await settle(tester);
+      expect(switchedOn(tester), isTrue);
+      expect(api.sent('POST /api/me/push-devices'), hasLength(2));
     });
 
     testWidgets('asks the phone again when it did not answer at first', (tester) async {

@@ -139,6 +139,47 @@ Future<void> back(WidgetTester tester) => tap(tester, find.byType(BackButton));
 Object? body(FakeServer server, String route) => server.sent(route).single.body;
 
 void main() {
+  testWidgets('a legacy or employee consent cannot open the manager chat', (tester) async {
+    final prefs = await Prefs.load(MemoryStore({'grafikomat.ai-consent.u1': '2026-11-01'}));
+    final role = ValueNotifier(false);
+    addTearDown(role.dispose);
+    final container = ProviderContainer(overrides: [prefsProvider.overrideWithValue(prefs)]);
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          home: Scaffold(
+            body: ValueListenableBuilder<bool>(
+              valueListenable: role,
+              builder: (context, manager, _) =>
+                  AiConsentGate(person: 'u1', manager: manager, needed: true, child: const Text('Otwarta rozmowa')),
+            ),
+          ),
+        ),
+      ),
+    );
+    await settle(tester);
+    Future<void> accept() async {
+      expect(find.text('Zgoda na asystenta AI'), findsOneWidget);
+      await tester.ensureVisible(find.text('Zgadzam się'));
+      await tester.tap(find.text('Zgadzam się'));
+      await settle(tester);
+      expect(find.text('Otwarta rozmowa'), findsOneWidget);
+    }
+
+    await accept();
+    role.value = true;
+    await settle(tester);
+    await accept();
+    container.read(aiConsentProvider('u1').notifier).withdraw();
+    await settle(tester);
+    expect(find.text('Zgoda na asystenta AI'), findsOneWidget);
+    for (final scope in AiScope.values) {
+      expect(prefs.get(AiConsent.key('u1', scope)), isNull);
+    }
+  });
+
   group('consent to the assistant', () {
     testWidgets('is asked before the first message, names who gets what, and is remembered', (tester) async {
       final api = server(rows: () => [], assistantReads: true);
@@ -159,7 +200,7 @@ void main() {
 
       await tap(tester, find.text('Zgadzam się'));
       expect(find.byType(ChatComposer), findsOneWidget);
-      expect(container.read(prefsProvider).get(AiConsent.key('u1')), today.toUtc().toIso8601String());
+      expect(container.read(prefsProvider).get(AiConsent.key('u1', AiScope.employee)), today.toUtc().toIso8601String());
 
       await back(tester);
       await openChat(tester);
@@ -175,7 +216,7 @@ void main() {
       await tap(tester, find.text('Nie teraz'));
       expect(find.text('Zgoda na asystenta AI'), findsNothing);
       expect(find.text('Twoje prośby'), findsOneWidget);
-      expect(container.read(prefsProvider).get(AiConsent.key('u1')), isNull);
+      expect(container.read(prefsProvider).get(AiConsent.key('u1', AiScope.employee)), isNull);
       expect(api.sent('POST /api/me/requests'), isEmpty);
     });
 

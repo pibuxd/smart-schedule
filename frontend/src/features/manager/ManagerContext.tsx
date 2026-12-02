@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react'
 
-export type ManagerContextValue = { companyId: string; role: 'owner' | 'manager'; readOnly: boolean }
+export type ManagerContextValue = { companyId: string; companyName?: string; role: 'owner' | 'manager'; readOnly: boolean }
 
 export const ManagerContext = createContext<ManagerContextValue | null>(null)
 

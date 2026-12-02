@@ -39,6 +39,7 @@ class _PushEventsState extends ConsumerState<PushEvents> {
         // Decisions that came in meanwhile, for the manager's badges.
         ref.invalidate(managerOffersProvider);
         ref.invalidate(managerHoursProvider);
+        ref.invalidate(hoursReportProvider);
       },
     );
     ref.listenManual<Session>(sessionProvider, (_, session) {
@@ -83,6 +84,7 @@ class _PushEventsState extends ConsumerState<PushEvents> {
     ref.invalidate(myAvailabilityProvider);
     ref.invalidate(managerOffersProvider);
     ref.invalidate(managerHoursProvider);
+    ref.invalidate(hoursReportProvider);
   }
 
   @override

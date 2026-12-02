@@ -11,6 +11,7 @@ import { getLogoutMutationKey, getMeQueryKey } from './api/generated/auth/auth'
 import { openCompany } from './features/auth/session'
 import { bootNativeApp } from './native/boot'
 import { onPushOpen } from './native/push'
+import { payrollSearch } from './features/manager/payroll-search'
 import { routeTree } from './routeTree.gen'
 
 /** The session ended (logged out elsewhere, expired): go to the login screen instead of showing errors. */
@@ -21,7 +22,8 @@ function onApiError(error: unknown) {
   const hadSession = Boolean(queryClient.getQueryData(getMeQueryKey()))
   queryClient.clear()
   noteUnauthorized(hadSession)
-  void router.navigate({ to: '/logowanie', replace: true })
+  const search = path === '/kierownik/godziny' ? payrollSearch(Object.fromEntries(new URLSearchParams(window.location.search))) : {}
+  void router.navigate({ to: '/logowanie', search, replace: true })
 }
 
 // After a deploy, an open tab asks for screen files that no longer exist: load the new version instead of failing.

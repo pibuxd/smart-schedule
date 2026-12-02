@@ -101,6 +101,29 @@ const on = PushSwitch(on: true, blocked: false);
 const off = PushSwitch(on: false, blocked: false);
 
 void main() {
+  testWidgets('shows pending until the server confirms the Apple token and lets the user retry a missing token', (
+    tester,
+  ) async {
+    final phone = FakePhone(available: true, token: null);
+    final app = Phone(phone: phone);
+    final push = await app.start();
+    await run(tester, push.enable('p1'));
+    final pending = await run(tester, push.pushSwitch('p1'));
+    expect(pending.on, isFalse);
+    expect(pending.registration, PushRegistration.pending);
+    await tester.pump(PushService.retryFirst);
+    expect((await run(tester, push.pushSwitch('p1'))).registration, PushRegistration.failed);
+    final response = Completer<Reply>();
+    app.server.on('POST /api/me/push-devices', (_) => response.future);
+    phone.token = 'new-token';
+    final retry = push.setPush('p1', on: true);
+    await flush(tester);
+    expect((await run(tester, push.pushSwitch('p1'))).on, isFalse);
+    response.complete(const Reply(204));
+    await run(tester, retry);
+    await flush(tester);
+    expect(await run(tester, push.pushSwitch('p1')), on);
+  });
   group('pushTarget', () {
     test('opens the route and company a notification is about', () {
       expect(

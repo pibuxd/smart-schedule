@@ -1,4 +1,5 @@
-import { createFileRoute, Link, Navigate, Outlet } from '@tanstack/react-router'
+import { useEffect } from 'react'
+import { createFileRoute, Link, Navigate, Outlet, useMatch, useNavigate } from '@tanstack/react-router'
 
 import { ErrorState, Loading } from '../components/ui/status'
 import { Wordmark } from '../components/Wordmark'
@@ -29,9 +30,19 @@ export const Route = createFileRoute('/kierownik')({
 function ManagerLayout() {
   const session = useSession()
   const signOut = useSignOut()
+  const report = useMatch({ from: '/kierownik/godziny', shouldThrow: false })?.search
+  const linked = report?.firma !== undefined || report?.miesiac !== undefined
+  const navigate = useNavigate()
+  const validMonth = /^\d{4}-(0[1-9]|1[0-2])$/.test(report?.miesiac ?? '')
+  const target = validMonth && session.state === 'ready'
+    ? session.me.companies.find((c) => c.id === report?.firma && isManagerRole(c.role))
+    : undefined
+  useEffect(() => {
+    if (target && session.state === 'ready' && session.company?.id !== target.id) session.chooseCompany(target.id)
+  }, [session, target])
 
   if (session.state === 'loading') return <Loading>Otwieram panel kierownika…</Loading>
-  if (session.state === 'logged-out') return <Navigate to="/logowanie" replace />
+  if (session.state === 'logged-out') return <Navigate to="/logowanie" search={linked ? report : {}} replace />
   if (session.state === 'error') {
     return (
       <main className="mx-auto max-w-(--column) px-4 py-10">
@@ -41,11 +52,17 @@ function ManagerLayout() {
   }
   const { me } = session
   const managed = me.companies.filter((c) => isManagerRole(c.role))
-  const company = managed.find((c) => c.id === session.company?.id) ?? managed[0]
+  if (linked && !target) {
+    return <main className="mx-auto grid max-w-(--column) gap-3 px-4 py-10">
+      <ErrorState>Nie można otworzyć wskazanego raportu. Sprawdź miesiąc i dostęp do firmy.</ErrorState>
+      <Link to="/kierownik">Przejdź do panelu kierownika</Link>
+    </main>
+  }
+  const company = target ?? managed.find((c) => c.id === session.company?.id) ?? managed[0]
   if (!company || !isManagerRole(company.role)) return <Navigate to="/grafik" replace />
 
   return (
-    <ManagerContext.Provider value={{ companyId: company.id, role: company.role, readOnly: company.read_only }}>
+    <ManagerContext.Provider value={{ companyId: company.id, companyName: company.name, role: company.role, readOnly: company.read_only }}>
       <AssistantDrawerProvider key={company.id}>
         <header className="border-b border-line bg-surface">
           <div className="mx-auto flex max-w-(--wide) flex-wrap items-center justify-between gap-x-4 px-4 pt-2 sm:py-2">
@@ -59,7 +76,11 @@ function ManagerLayout() {
                   aria-label="Firma"
                   className="min-h-(--touch) max-w-48 rounded-sm border border-line bg-surface px-2 text-base"
                   value={company.id}
-                  onChange={(event) => session.chooseCompany(event.target.value)}
+                  onChange={(event) => {
+                    const id = event.target.value
+                    if (linked) void navigate({ to: '/kierownik/godziny', search: { firma: id, miesiac: report?.miesiac } })
+                    else session.chooseCompany(id)
+                  }}
                 >
                   {managed.map((c) => (
                     <option key={c.id} value={c.id}>

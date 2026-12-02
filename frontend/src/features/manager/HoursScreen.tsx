@@ -16,9 +16,15 @@ import { ChangeHours, HoursReports } from './WorkedHours'
 const hours = (value: number) => value.toLocaleString('pl-PL', { maximumFractionDigits: 2 })
 
 /** Hours of published shifts in a month, per person and location, with the pay, and the CSV for payroll. */
-export function HoursScreen({ today = new Date() }: { today?: Date }) {
-  const { companyId } = useManager()
-  const [month, setMonth] = useState(`${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`)
+export function HoursScreen({ today = new Date(), linkedMonth, onMonthChange }: {
+  today?: Date
+  linkedMonth?: string
+  onMonthChange?: (month: string) => void
+}) {
+  const { companyId, companyName } = useManager()
+  const [selectedMonth, setSelectedMonth] = useState(`${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`)
+  const month = linkedMonth ?? selectedMonth
+  const setMonth = onMonthChange ?? setSelectedMonth
   const report = useHoursReport({ company_id: companyId, month })
 
   return (
@@ -32,7 +38,10 @@ export function HoursScreen({ today = new Date() }: { today?: Date }) {
             Zmiany z opublikowanych grafików, z zatwierdzonymi nadgodzinami i krótszymi zmianami.
           </p>
         </div>
-        <CsvButton url={getHoursReportCsvUrl({ company_id: companyId, month })} fileName={`godziny-${month}.csv`} />
+        <div className="grid gap-1">
+          {companyName && <span className="text-sm text-ink-muted">{companyName} · {monthName(month)}</span>}
+          <CsvButton url={getHoursReportCsvUrl({ company_id: companyId, month })} fileName={`godziny-${month}.csv`} />
+        </div>
       </div>
       <div className="flex items-center gap-2">
         <Button variant="quiet" size="normal" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Poprzedni miesiąc">

@@ -275,7 +275,11 @@ Future<ProviderContainer> pumpApp(
     ..byDefault('POST /api/me/notifications/read', (_) => const Reply(204))
     ..byDefault('POST /api/me/push-devices', (_) => const Reply(204));
   final prefs = await Prefs.load(
-    MemoryStore({if (aiConsent) AiConsent.key('u1'): '2026-11-01T08:00:00.000Z', ...?stored}),
+    MemoryStore({
+      if (aiConsent)
+        for (final scope in AiScope.values) AiConsent.key('u1', scope): '2026-11-01T08:00:00.000Z',
+      ...?stored,
+    }),
   );
   final container = ProviderContainer(
     overrides: [
