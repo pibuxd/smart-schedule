@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../api/client.dart';
 import '../../native/push.dart';
 import '../../router.dart';
 import '../../session/session.dart';
@@ -25,6 +26,7 @@ class PushEvents extends ConsumerStatefulWidget {
 
 class _PushEventsState extends ConsumerState<PushEvents> {
   late final AppLifecycleListener _lifecycle;
+  PushTarget? _pending;
 
   @override
   void initState() {
@@ -42,8 +44,24 @@ class _PushEventsState extends ConsumerState<PushEvents> {
         ref.invalidate(hoursReportProvider);
       },
     );
+    ref.listenManual<bool>(sessionEndedProvider, (_, ended) {
+      if (ended) {
+        _pending = null;
+        unawaited(push.disable());
+      }
+    });
     ref.listenManual<Session>(sessionProvider, (_, session) {
-      if (session is SessionReady) unawaited(push.enable(session.me.id));
+      if (session is SessionLoggedOut) _pending = null;
+      if (session is SessionReady) {
+        unawaited(push.enable(session.me.id));
+        final pending = _pending;
+        _pending = null;
+        if (pending != null) {
+          Future.microtask(() {
+            if (mounted) _open(pending);
+          });
+        }
+      }
     }, fireImmediately: true);
   }
 
@@ -56,10 +74,17 @@ class _PushEventsState extends ConsumerState<PushEvents> {
   void _open(PushTarget target) {
     final company = target.companyId;
     final session = ref.read(sessionProvider);
-    // The company the notification is about, unless the person is no longer in it (then the screen shows theirs).
-    if (company != null && (session is! SessionReady || session.me.companies.any((c) => c.id == company))) {
-      ref.read(companyChoiceProvider.notifier).choose(company);
+    if (session is SessionLoading || session is SessionError) {
+      _pending = target;
+      return;
     }
+    if (session is! SessionReady ||
+        company == null ||
+        session.me.id != target.recipientId ||
+        !session.me.companies.any((c) => c.id == company)) {
+      return;
+    }
+    if (session.company?.id != company) ref.read(companyChoiceProvider.notifier).choose(company);
     final router = ref.read(routerProvider);
     // What was opened over the tabs (the chat, a sheet) closes, so the notification's screen is the one on top.
     router.routerDelegate.navigatorKey.currentState?.popUntil((route) => route.settings is Page);

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../api/generated/exports.dart';
 import '../../session/session.dart';
 import '../../shared/dates.dart';
+import '../../shared/chat_draft.dart';
 import '../../ui/status.dart';
 import '../../ui/theme.dart';
 import '../availability/availability_data.dart';
@@ -18,11 +19,11 @@ import 'requests_data.dart';
 /// afresh.
 class EmployeeChatMemory {
   ChatScope? screen;
-  final Map<String, TextEditingController> _drafts = {};
+  final Map<String, ChatDraft> _drafts = {};
 
   /// The field's text of one conversation. It outlives the chat page, so a message sent just before the chat was
   /// closed still clears it once the server took the message.
-  TextEditingController draft(ChatScope scope) => _drafts.putIfAbsent(scope.key, TextEditingController.new);
+  ChatDraft draft(ChatScope scope) => _drafts.putIfAbsent(scope.key, ChatDraft.new);
 
   void dispose() {
     for (final draft in _drafts.values) {

@@ -138,7 +138,41 @@ Future<void> back(WidgetTester tester) => tap(tester, find.byType(BackButton));
 
 Object? body(FakeServer server, String route) => server.sent(route).single.body;
 
+class _FailingReceiptStore extends MemoryStore {
+  _FailingReceiptStore() : super({for (final scope in AiScope.values) AiConsent.key('u1', scope): 'saved'});
+  bool failRemoval = true;
+
+  @override
+  Future<void> write(String key, String? value) async {
+    if (failRemoval && key == AiConsent.key('u1', AiScope.manager) && value == null) {
+      throw StateError('storage unavailable');
+    }
+    await super.write(key, value);
+  }
+}
+
 void main() {
+  test('partial withdrawal blocks both chats until a durable retry, including after restart', () async {
+    final store = _FailingReceiptStore();
+    Future<ProviderContainer> restart() async {
+      final prefs = await Prefs.load(store);
+      final container = ProviderContainer(overrides: [prefsProvider.overrideWithValue(prefs)]);
+      addTearDown(container.dispose);
+      return container;
+    }
+
+    final consent = aiConsentProvider('u1');
+    final app = await restart();
+    expect(await app.read(consent.future), AiScope.values.toSet());
+    await app.read(consent.notifier).withdraw();
+    expect(app.read(consent).hasError, isTrue);
+    expect(app.read(consent).value, isEmpty);
+    expect(store.values.containsKey(AiConsent.key('u1', AiScope.manager)), isTrue);
+    store.failRemoval = false;
+    await app.read(consent.notifier).withdraw();
+    expect(app.read(consent).requireValue, isEmpty);
+    expect(await (await restart()).read(consent.future), isEmpty);
+  });
   testWidgets('a legacy or employee consent cannot open the manager chat', (tester) async {
     final prefs = await Prefs.load(MemoryStore({'grafikomat.ai-consent.u1': '2026-11-01'}));
     final role = ValueNotifier(false);
@@ -172,7 +206,7 @@ void main() {
     role.value = true;
     await settle(tester);
     await accept();
-    container.read(aiConsentProvider('u1').notifier).withdraw();
+    await container.read(aiConsentProvider('u1').notifier).withdraw();
     await settle(tester);
     expect(find.text('Zgoda na asystenta AI'), findsOneWidget);
     for (final scope in AiScope.values) {
@@ -714,7 +748,12 @@ void main() {
 
       await tester.enterText(field('Twoja wiadomość'), 'Wolę piątki rano');
       await tap(tester, find.text('Wyślij'));
-      expect(body(api, 'POST /api/me/requests'), {'company_id': 'c1', 'period_id': 'p1', 'text': 'Wolę piątki rano'});
+      expect(body(api, 'POST /api/me/requests'), {
+        'company_id': 'c1',
+        'period_id': 'p1',
+        'text': 'Wolę piątki rano',
+        'client_message_id': isA<String>(),
+      });
       expect(find.text('Wolę piątki rano'), findsOneWidget);
       expect(tester.widget<TextField>(field('Twoja wiadomość')).controller!.text, '');
     });

@@ -84,11 +84,18 @@ Future<ProviderContainer> open(
   FakeServer server, {
   String link = '/kiedy-moge',
   DateTime? now,
+  KeyValueStore? storage,
 }) async {
   tester.view.physicalSize = const Size(1170, 2532);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
-  final container = await pumpApp(tester, server, stored: {Prefs.sessionKey: 'k'}, clock: () => now ?? today);
+  final container = await pumpApp(
+    tester,
+    server,
+    storage: storage,
+    stored: {Prefs.sessionKey: 'k'},
+    clock: () => now ?? today,
+  );
   container.read(routerProvider).go(link);
   await settle(tester);
   return container;
@@ -318,8 +325,28 @@ void main() {
     expect(written(api).last, {'date': '2026-12-01', 'state': 'cannot', 'one_shift': false});
   });
 
-  testWidgets('saves a failed mark again when the person comes back to the app', (tester) async {
-    final api = server();
+  testWidgets('restores only the final failed mark after the process is recreated', (tester) async {
+    final store = MemoryStore({Prefs.sessionKey: 'k'});
+    final offline = server()..on('PUT /api/me/calendar', (_) => const Reply(503, {}));
+    await open(tester, offline, storage: store);
+    await tap(tester, day('wtorek 1 grudnia: mogę'));
+    await tap(tester, tool('Chętnie'));
+    await tap(tester, day('wtorek 1 grudnia: nie mogę'));
+    expect(find.text('Nie zapisano'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    final online = server();
+    await open(tester, online, storage: store);
+    expect(written(online), [
+      {'date': '2026-12-01', 'state': 'prefer', 'one_shift': false},
+    ]);
+    expect(day('wtorek 1 grudnia: chętnie'), findsOneWidget);
+    expect(store.values.keys.where((key) => key.startsWith('grafikomat.pending-days.')), isEmpty);
+  });
+
+  testWidgets('refreshes other days and the deadline on resume while retrying the pending day', (tester) async {
+    final asked = Map.of(period);
+    final days = <Object?>[];
+    final api = server(asked: asked, days: days);
     var fail = true;
     api.on('PUT /api/me/calendar', (_) => fail ? const Reply(503, {'detail': 'x'}) : const Reply(204));
     await open(tester, api);
@@ -328,6 +355,10 @@ void main() {
     await settle(tester);
     expect(find.text('Nie zapisano'), findsOneWidget);
 
+    final reads = api.sent('GET /api/me/availability').length;
+    final calendars = api.sent('GET /api/me/calendar').length;
+    asked['deadline'] = '2099-11-25';
+    days.add({'date': '2026-12-02', 'state': 'cannot'});
     fail = false;
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
@@ -337,6 +368,11 @@ void main() {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await settle(tester);
+    expect(api.sent('GET /api/me/availability').length, greaterThan(reads));
+    expect(api.sent('GET /api/me/calendar').length, greaterThan(calendars));
+    expect(find.textContaining('25 listopada', findRichText: true), findsOneWidget);
+    expect(day('środa 2 grudnia: nie mogę'), findsOneWidget);
+    expect(day('wtorek 1 grudnia: nie mogę'), findsOneWidget);
     expect(find.text('Zapisane'), findsOneWidget);
     expect(written(api).last, {'date': '2026-12-01', 'state': 'cannot', 'one_shift': false});
   });

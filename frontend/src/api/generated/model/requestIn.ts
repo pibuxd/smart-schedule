@@ -6,6 +6,7 @@
  */
 
 export interface RequestIn {
+  client_message_id?: string | null;
   company_id: string;
   period_id?: string | null;
   month?: string | null;

@@ -25,6 +25,7 @@ CommandStatusName = Literal["queued", "ready", "unavailable", "failed", "applied
 
 
 class CommandIn(Schema):
+    client_message_id: UUID | None = None
     text: str = Field(min_length=1, max_length=1000)
     period_id: UUID | None = None
 
@@ -293,7 +294,14 @@ def send_assistant_command(request, location_id: UUID, payload: CommandIn):
     """Tell the assistant in words what to change in how this location's schedule is arranged."""
     ctx, location = _managed_location(request, location_id)
     ctx.require_writable()
-    return Status(201, _command_out(services.submit_command(ctx, location, payload.text, payload.period_id)))
+    return Status(
+        201,
+        _command_out(
+            services.submit_command(
+                ctx, location, payload.text, payload.period_id, client_message_id=payload.client_message_id
+            )
+        ),
+    )
 
 
 FILE_MESSAGE = "Zaproś osoby z tego pliku."

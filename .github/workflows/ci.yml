@@ -108,3 +108,29 @@ jobs:
       - run: flutter pub get
       - name: Android app builds
         run: flutter build apk --debug --dart-define-from-file=config/example.json
+      - name: Release bundle requires an upload key
+        env:
+          GRAFIKOMAT_WITHOUT_PUSH: "1"
+        run: |
+          cd android
+          if ./gradlew :app:preReleaseBuild > "$RUNNER_TEMP/unsigned-build.log" 2>&1; then
+            echo "Release accepted missing signing credentials"
+            exit 1
+          fi
+          grep -F 'Brak kompletnych danych klucza przesyłania' "$RUNNER_TEMP/unsigned-build.log"
+      - name: Verify the certificate of a signed test bundle
+        env:
+          GRAFIKOMAT_WITHOUT_PUSH: "1"
+          GRAFIKOMAT_KEY_ALIAS: ci-upload
+        run: |
+          export GRAFIKOMAT_KEYSTORE_FILE="$RUNNER_TEMP/ci-upload.p12"
+          export GRAFIKOMAT_KEYSTORE_PASSWORD="$(openssl rand -hex 16)"
+          export GRAFIKOMAT_KEY_PASSWORD="$GRAFIKOMAT_KEYSTORE_PASSWORD"
+          keytool -genkeypair -alias "$GRAFIKOMAT_KEY_ALIAS" -keystore "$GRAFIKOMAT_KEYSTORE_FILE" \
+            -storepass:env GRAFIKOMAT_KEYSTORE_PASSWORD -dname 'CN=CI Upload' -keyalg RSA -validity 1
+          flutter build appbundle --release --target-platform=android-arm64 --dart-define-from-file=config/example.json
+          keytool -exportcert -alias "$GRAFIKOMAT_KEY_ALIAS" -keystore "$GRAFIKOMAT_KEYSTORE_FILE" \
+            -storepass:env GRAFIKOMAT_KEYSTORE_PASSWORD -file "$RUNNER_TEMP/expected.der"
+          keytool -printcert -rfc -jarfile build/app/outputs/bundle/release/app-release.aab \
+            | openssl x509 -outform DER > "$RUNNER_TEMP/actual.der"
+          cmp "$RUNNER_TEMP/expected.der" "$RUNNER_TEMP/actual.der"

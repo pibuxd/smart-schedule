@@ -365,7 +365,12 @@ def test_apns_request_and_answers():
     )
     expires_at = int(time.time()) + 3600
     message = push.Message(
-        notification_id="n1", company_id="c1", body="Jest nowy grafik.", path="/grafik", expires_at=expires_at
+        recipient_id="u1",
+        notification_id="n1",
+        company_id="c1",
+        body="Jest nowy grafik.",
+        path="/grafik",
+        expires_at=expires_at,
     )
     user = User.objects.create_user("+48601900300")
 
@@ -378,6 +383,8 @@ def test_apns_request_and_answers():
     assert jwt.get_unverified_header(request.headers["authorization"].split()[1])["kid"] == "KEY123"
     body = json.loads(request.content)
     assert body["aps"]["alert"] == {"title": "Grafikomat", "body": "Jest nowy grafik."} and body["path"] == "/grafik"
+
+    assert body["recipient_id"] == "u1"
 
     assert sender.send(PushDevice(user=user, platform="ios", token="gone"), message) is push.Outcome.GONE
     # A token of an Xcode build is retried at the sandbox and remembered.
@@ -412,6 +419,7 @@ def test_fcm_request_and_answers():
 
     sender = push.FcmSender(credentials, client=httpx2.Client(transport=httpx2.MockTransport(answer)))
     message = push.Message(
+        recipient_id="u1",
         notification_id="n1",
         company_id="c1",
         body="Ola oddaje zmianę.",
@@ -428,7 +436,12 @@ def test_fcm_request_and_answers():
     assert sent.url.path == "/v1/projects/grafikomat-test/messages:send"
     assert sent.headers["authorization"] == "Bearer ya29.test"
     body = json.loads(sent.content)["message"]
-    assert body["data"] == {"path": "/grafik?oferta=o1", "company_id": "c1", "notification_id": "n1"}
+    assert body["data"] == {
+        "path": "/grafik?oferta=o1",
+        "company_id": "c1",
+        "notification_id": "n1",
+        "recipient_id": "u1",
+    }
     assert body["android"]["notification"]["channel_id"] == "grafik"
     assert 1790 <= int(body["android"]["ttl"].removesuffix("s")) <= 1800  # what is left until the deadline
 
@@ -466,7 +479,9 @@ def test_a_push_past_its_deadline_is_not_sent_to_any_service(monkeypatch):
         key=ec_key.private_bytes(*pkcs8).decode(), key_id="K", team_id="T", topic="pl.grafikomat.app", client=client
     )
     user = User.objects.create_user("+48601900302")
-    message = push.Message(notification_id="n1", company_id="c1", body="x", path="/", expires_at=int(clock[0]) + 60)
+    message = push.Message(
+        recipient_id="u1", notification_id="n1", company_id="c1", body="x", path="/", expires_at=int(clock[0]) + 60
+    )
 
     assert fcm.send(PushDevice(user=user, platform="android", token="t1"), message) is push.Outcome.EXPIRED
     assert len(sends) == 1  # the try after the new token never went out with "ttl: 0s"

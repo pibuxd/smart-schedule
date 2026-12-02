@@ -30,17 +30,36 @@ class AiConsent extends AsyncNotifier<Set<AiScope>> {
     return scopes;
   }
 
-  void give(AiScope scope) {
-    ref.read(prefsProvider).set(key(person, scope), ref.read(clockProvider)().toUtc().toIso8601String());
-    state = AsyncData({...?state.value, scope});
+  Future<void> give(AiScope scope) async {
+    final scopes = state.value;
+    if (scopes == null || state.isLoading || state.hasError) return;
+    state = const AsyncLoading();
+    try {
+      final date = ref.read(clockProvider)().toUtc().toIso8601String();
+      await ref.read(prefsProvider).persist(key(person, scope), date);
+      state = AsyncData({...scopes, scope});
+    } catch (error, stack) {
+      state = AsyncError(error, stack);
+    }
   }
 
-  void withdraw() {
-    for (final scope in AiScope.values) {
-      ref.read(prefsProvider).set(key(person, scope), null);
-    }
+  Future<void> withdraw() async {
+    if (state.isLoading) return;
+    // Riverpod retains the previous data during loading and on error. Revoke local access first.
     state = const AsyncData({});
+    state = const AsyncLoading();
+    final prefs = ref.read(prefsProvider);
+    try {
+      await Future.wait([for (final scope in AiScope.values) prefs.persist(key(person, scope), null)]);
+      state = const AsyncData({});
+    } catch (_, stack) {
+      state = AsyncError(const _WithdrawalFailure(), stack);
+    }
   }
+}
+
+class _WithdrawalFailure {
+  const _WithdrawalFailure();
 }
 
 final aiConsentProvider = AsyncNotifierProvider.family<AiConsent, Set<AiScope>, String>(AiConsent.new);
@@ -74,6 +93,16 @@ class AiConsentGate extends ConsumerWidget {
     if (!needed) return child;
     final consent = ref.watch(aiConsentProvider(person));
     final scope = manager ? AiScope.manager : AiScope.employee;
+    if (consent.isLoading) return const LoadingView('Sprawdzam zgodę…');
+    if (consent.error is _WithdrawalFailure) {
+      return ErrorView(
+        'Nie udało się wycofać zgody na tym urządzeniu.',
+        onRetry: () => ref.read(aiConsentProvider(person).notifier).withdraw(),
+      );
+    }
+    if (consent.hasError) {
+      return ErrorView('Nie udało się zapisać zgody.', onRetry: () => ref.invalidate(aiConsentProvider(person)));
+    }
     return switch (consent.value?.contains(scope)) {
       true => child,
       false => AiConsentView(manager: manager, onAgree: () => ref.read(aiConsentProvider(person).notifier).give(scope)),

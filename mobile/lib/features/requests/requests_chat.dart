@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../api/client.dart';
 import '../../api/errors.dart';
 import '../../api/generated/exports.dart';
+import '../../shared/chat_draft.dart';
 import '../../ui/sheet.dart';
 import '../../ui/status.dart';
 import '../../ui/theme.dart';
@@ -65,7 +66,7 @@ class RequestsChat extends ConsumerStatefulWidget {
   final String only;
 
   /// The field's text, kept by the caller for this conversation (not disposed here).
-  final TextEditingController draft;
+  final ChatDraft draft;
 
   /// The company's access has expired: the conversation can be read, but nothing written.
   final bool readOnly;
@@ -127,6 +128,7 @@ class _RequestsChatState extends ConsumerState<RequestsChat> {
     final draft = widget.draft;
     final text = draft.text.trim();
     if (text.isEmpty || _creating) return;
+    final id = draft.messageId(text);
     final scope = widget.scope;
     final sent = await _change(
       () => ref
@@ -134,6 +136,7 @@ class _RequestsChatState extends ConsumerState<RequestsChat> {
           .availability
           .createMyRequest(
             body: RequestIn(
+              clientMessageId: id,
               companyId: widget.companyId,
               periodId: scope.periodId,
               month: scope.periodId == null ? scope.month : null,
@@ -145,7 +148,7 @@ class _RequestsChatState extends ConsumerState<RequestsChat> {
     if (!sent) return;
     // Also when the chat was closed meanwhile: the draft is kept outside it and must not be sent twice. Text written
     // after the message went (in a chat opened again) stays.
-    if (draft.text.trim() == text) draft.clear();
+    draft.delivered(id);
     if (mounted) _toBottom();
   }
 

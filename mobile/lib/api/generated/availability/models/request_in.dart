@@ -2,6 +2,7 @@
 
 class RequestIn {
   const RequestIn({
+    this.clientMessageId,
     required this.companyId,
     this.periodId,
     this.month,
@@ -10,6 +11,7 @@ class RequestIn {
   });
 
   factory RequestIn.fromJson(Map<String, Object?> json) => RequestIn(
+    clientMessageId: json.containsKey("client_message_id") ? json["client_message_id"] as String? : null,
     companyId: json["company_id"] as String,
     periodId: json.containsKey("period_id") ? json["period_id"] as String? : null,
     month: json.containsKey("month") ? json["month"] as String? : null,
@@ -20,6 +22,8 @@ class RequestIn {
     },
   );
 
+  final String? clientMessageId;
+
   final String companyId;
 
   final String? periodId;
@@ -28,13 +32,14 @@ class RequestIn {
 
   final String text;
 
-  static const _knownKeys = <String>{"company_id", "period_id", "month", "text"};
+  static const _knownKeys = <String>{"client_message_id", "company_id", "period_id", "month", "text"};
 
   final Map<String, Object?> additionalProperties;
 
   Map<String, Object?> toJson() => {
     for (final entry in additionalProperties.entries)
       if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
+    if (this.clientMessageId != null) "client_message_id": this.clientMessageId,
     "company_id": this.companyId,
     if (this.periodId != null) "period_id": this.periodId,
     if (this.month != null) "month": this.month,

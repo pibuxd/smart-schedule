@@ -8,6 +8,7 @@ import '../../api/errors.dart';
 import '../../api/generated/exports.dart';
 import '../../session/session.dart';
 import '../../shared/dates.dart';
+import '../../shared/chat_draft.dart';
 import '../../ui/fold.dart';
 import '../../ui/sheet.dart';
 import '../../ui/status.dart';
@@ -61,9 +62,9 @@ Future<void> showAboutManagerAssistant(BuildContext context) => showAppSheet<voi
 /// every location's chat. A new login starts it afresh.
 class ManagerChatMemory {
   String? location;
-  final Map<String, TextEditingController> _drafts = {};
+  final Map<String, ChatDraft> _drafts = {};
 
-  TextEditingController draft(String locationId) => _drafts.putIfAbsent(locationId, TextEditingController.new);
+  ChatDraft draft(String locationId) => _drafts.putIfAbsent(locationId, ChatDraft.new);
 
   void dispose() {
     for (final draft in _drafts.values) {
@@ -275,7 +276,7 @@ class ManagerAssistantChat extends ConsumerStatefulWidget {
   const ManagerAssistantChat({super.key, required this.locationId, required this.draft, this.readOnly = false});
 
   final String locationId;
-  final TextEditingController draft;
+  final ChatDraft draft;
 
   /// The company's access has expired.
   final bool readOnly;
@@ -306,6 +307,7 @@ class _ManagerAssistantChatState extends ConsumerState<ManagerAssistantChat> {
     final draft = widget.draft;
     final text = draft.text.trim();
     if (text.isEmpty || _sending != null) return;
+    final id = draft.messageId(text);
     final history = ref.read(assistantHistoryProvider(widget.locationId).notifier);
     setState(() {
       _sending = text;
@@ -317,10 +319,10 @@ class _ManagerAssistantChatState extends ConsumerState<ManagerAssistantChat> {
           .assistant
           .sendAssistantCommand(
             locationId: widget.locationId,
-            body: CommandIn(text: text),
+            body: CommandIn(text: text, clientMessageId: id),
           );
       // Also when the chat was closed meanwhile: the draft is kept outside it and must not be sent twice.
-      if (draft.text.trim() == text) draft.clear();
+      draft.delivered(id);
       if (!mounted) return;
       history.remember(row);
       if (_feed.hasClients) _feed.jumpTo(0);

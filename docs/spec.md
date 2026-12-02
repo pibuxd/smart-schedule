@@ -152,6 +152,8 @@ za „stronę w ramce”, wytyczna 4.2). Wybrał Flutter i zakres pierwszej wers
   krojem telefonu.
 - Do czasu, aż nowa aplikacja będzie gotowa do sklepów, w repozytorium zostaje aplikacja z Capacitora; potem znika,
   a nowa aplikacja przejmuje jej identyfikator (`pl.grafikomat.app`), powiadomienia push i miejsce w sklepach.
+- Przy aktualizacji starej aplikacji Android zachowujemy wyłączenie push dla każdej osoby. Osoba bez sesji
+  Fluttera loguje się ponownie kodem SMS, a aplikacja unieważnia poprzednią sesję Capacitora po uzyskaniu sieci.
 - Wszystko poniżej (logowanie, sesja, push, wyłączanie powiadomień, „Wyloguj”) obowiązuje też nową aplikację.
 - Aplikacja jest na iPhone'a, iPada i Androida (Piotr, 29.11.2026: „iPhone i iPad”). Na iPadzie i tablecie wypełnia
   ekran: treść w kolumnie szerokości strony (560 px) na środku, w pionie i w poziomie, tytuł ekranu nad kolumną;

@@ -410,14 +410,14 @@ void main() {
       await settle(tester);
       expect(find.text('Nad zakładkami'), findsOneWidget);
 
-      phone.tap({'path': '/kiedy-moge?miesiac=2026-12', 'company_id': 'c2'}, id: 'n9');
+      phone.tap({'recipient_id': 'u1', 'path': '/kiedy-moge?miesiac=2026-12', 'company_id': 'c2'}, id: 'n9');
       await settle(tester);
       expect(find.text('Nad zakładkami'), findsNothing);
       expect(location(container), '/kiedy-moge?miesiac=2026-12');
       expect((container.read(sessionProvider) as SessionReady).company?.id, 'c2');
     });
 
-    testWidgets('about a company the person has left opens the screen in the company they have', (tester) async {
+    testWidgets('about a former company or another person leaves the screen in place', (tester) async {
       final phone = FakePhone(available: true);
       final container = await start(
         tester,
@@ -425,14 +425,21 @@ void main() {
         at: '/grafik',
         phone: phone,
       );
-      phone.tap({'path': '/powiadomienia', 'company_id': 'c-gone'});
+      phone.tap({'recipient_id': 'u1', 'path': '/powiadomienia', 'company_id': 'c-gone'});
       await settle(tester);
-      expect(location(container), '/powiadomienia');
+      expect(location(container), '/grafik');
+      phone.tap({'recipient_id': 'other-user', 'path': '/powiadomienia', 'company_id': 'c1'});
+      await settle(tester);
+      expect(location(container), '/grafik');
+      phone.tap({'path': '/powiadomienia', 'company_id': 'c1'});
+      await settle(tester);
+      expect(location(container), '/grafik');
       expect((container.read(sessionProvider) as SessionReady).company?.id, 'c1');
     });
 
     testWidgets('that started the app opens its screen once the person is known', (tester) async {
-      final phone = FakePhone(available: true)..tap({'path': '/kiedy-moge?miesiac=2027-01'}, id: 'n1');
+      final phone = FakePhone(available: true)
+        ..tap({'recipient_id': 'u1', 'path': '/kiedy-moge?miesiac=2027-01', 'company_id': 'c1'}, id: 'n1');
       tester.view.physicalSize = const Size(1170, 2532);
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
@@ -455,7 +462,7 @@ void main() {
         phone: phone,
       );
       // A screen of a newer server.
-      phone.tap({'path': '/nowy-ekran?oferta=6a1e', 'company_id': 'c1'});
+      phone.tap({'recipient_id': 'u1', 'path': '/nowy-ekran?oferta=6a1e', 'company_id': 'c1'});
       await settle(tester);
       expect(location(container), '/powiadomienia');
       expect(find.textContaining('Ola Kos oddaje zmianę'), findsOneWidget);
@@ -469,7 +476,7 @@ void main() {
         at: '/powiadomienia',
         phone: phone,
       );
-      phone.tap({'path': '/kierownik/oddane-zmiany?oferta=6a1e', 'company_id': 'c1'});
+      phone.tap({'recipient_id': 'u1', 'path': '/kierownik/oddane-zmiany?oferta=6a1e', 'company_id': 'c1'});
       await settle(tester);
       expect(location(container), '/grafik');
     });
@@ -482,7 +489,7 @@ void main() {
         at: '/grafik',
         phone: phone,
       );
-      phone.tap({'path': 'https://evil.example/grafik'});
+      phone.tap({'recipient_id': 'u1', 'path': 'https://evil.example/grafik'});
       await settle(tester);
       expect(location(container), '/grafik');
     });

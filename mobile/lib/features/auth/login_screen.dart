@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,7 +8,9 @@ import '../../api/client.dart';
 import '../../api/errors.dart';
 import '../../api/generated/exports.dart';
 import '../../native/sms_code.dart';
+import '../../session/prefs.dart';
 import '../../session/session.dart';
+import '../schedule/schedule_data.dart';
 import '../../shared/phone.dart';
 import '../../ui/status.dart';
 import '../../ui/theme.dart';
@@ -32,10 +35,49 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   void initState() {
     super.initState();
     _sessionEnded = ref.read(sessionEndedProvider);
+    final prefs = ref.read(prefsProvider);
+    final stored = prefs.get(Prefs.challengeKey);
+    if (stored != null) {
+      final now = ref.read(clockProvider)().millisecondsSinceEpoch;
+      try {
+        final data = jsonDecode(stored) as Map<String, dynamic>;
+        final remaining = ((data['expires'] as int) - now) / 1000;
+        if (remaining > 0) {
+          final resend = ((data['resend'] as int) - now) / 1000;
+          _sent = RequestCodeOut(
+            phone: data['phone'] as String,
+            expiresInS: remaining.ceil(),
+            resendAfterS: resend > 0 ? resend.ceil() : 0,
+          );
+        }
+      } on FormatException {
+        // An unreadable challenge starts a new login.
+      } on TypeError {
+        // The stored challenge is incomplete.
+      }
+      if (_sent == null) prefs.set(Prefs.challengeKey, null);
+    }
     // Said once: cleared after this first frame (providers may not change while the screen is being built).
     if (_sessionEnded) {
       WidgetsBinding.instance.addPostFrameCallback((_) => ref.read(sessionEndedProvider.notifier).clear());
     }
+  }
+
+  void _remember(RequestCodeOut? sent) {
+    final now = ref.read(clockProvider)();
+    ref
+        .read(prefsProvider)
+        .set(
+          Prefs.challengeKey,
+          sent == null
+              ? null
+              : jsonEncode({
+                  'phone': sent.phone,
+                  'expires': now.add(Duration(seconds: sent.expiresInS)).millisecondsSinceEpoch,
+                  'resend': now.add(Duration(seconds: sent.resendAfterS)).millisecondsSinceEpoch,
+                }),
+        );
+    setState(() => _sent = sent);
   }
 
   @override
@@ -55,12 +97,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     const SizedBox(height: 32),
                     Expanded(
                       child: _sent == null
-                          ? _PhoneStep(sessionEnded: _sessionEnded, onSent: (sent) => setState(() => _sent = sent))
+                          ? _PhoneStep(sessionEnded: _sessionEnded, onSent: _remember)
                           : _CodeStep(
                               key: ValueKey(_sent),
                               sent: _sent!,
-                              onResent: (sent) => setState(() => _sent = sent),
-                              onChangePhone: () => setState(() => _sent = null),
+                              onResent: _remember,
+                              onChangePhone: () => _remember(null),
                             ),
                     ),
                   ],
@@ -225,6 +267,8 @@ class _CodeStepState extends ConsumerState<_CodeStep> {
             body: VerifyCodeIn(phone: widget.sent.phone, code: code),
           );
       // The server handed over the session key; who is logged in decides where the router goes.
+      if (!mounted) return;
+      ref.read(prefsProvider).set(Prefs.challengeKey, null);
       ref.invalidate(meProvider);
     } catch (error) {
       if (mounted) setState(() => _verifyError = errorMessage(error, networkProblem));

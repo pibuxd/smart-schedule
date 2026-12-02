@@ -90,6 +90,7 @@ class AssistantCommand(CompanyOwnedModel):
         DISMISSED = "dismissed", "odrzucone"
 
     company_from = "location"
+    client_message_id = models.UUIDField(null=True, editable=False)
 
     location = models.ForeignKey(Location, on_delete=models.CASCADE, related_name="assistant_commands")
     rule_set = models.ForeignKey(
@@ -122,6 +123,11 @@ class AssistantCommand(CompanyOwnedModel):
         verbose_name = "polecenie dla asystenta"
         verbose_name_plural = "polecenia dla asystenta"
         ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["location", "created_by", "client_message_id"], name="manager_chat_client_message"
+            ),
+        ]
         indexes = [models.Index(fields=["location", "-created_at"])]
 
     def __str__(self) -> str:

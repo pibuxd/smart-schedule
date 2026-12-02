@@ -1,11 +1,16 @@
 """Stage 10: the assistant reads employees' requests and the manager's commands (with a fake API client)."""
 
 import json
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, time, timedelta
+from threading import Barrier
+from uuid import uuid4
 
 import httpx2
 import pytest
 from anthropic import Anthropic, DefaultHttpxClient
+from django.db import connections
+from django.test import Client
 from django.utils import timezone
 from procrastinate.contrib.django.models import ProcrastinateJob
 
@@ -442,6 +447,42 @@ def run(api, shop, monkeypatch, answer, text="Anna i Kasia nie mogą pracować r
     created = command(api, shop, text).json()
     assert services.run_command(created["id"]) == "ready"
     return api.get(f"/api/assistant-commands/{created['id']}").json()
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("role", ["worker", "manager"])
+def test_concurrent_chat_retries_create_one_message_and_job(api, shop, with_key, role):
+    api.login(shop[role])
+    payload = {"text": "Moja wiadomość", "client_message_id": str(uuid4())}
+    if role == "worker":
+        route = "/api/me/requests"
+        payload.update(company_id=str(shop["company"].pk), period_id=str(shop["period"].pk))
+        task = "assistant.interpret_text_request"
+    else:
+        route = f"/api/locations/{shop['location'].pk}/assistant-commands"
+        task = "assistant.plan_assistant_command"
+    barrier = Barrier(2)
+
+    def send():
+        client = Client()
+        client.cookies.update(api.client.cookies)
+        try:
+            barrier.wait(timeout=10)
+            response = client.post(route, payload, content_type="application/json")
+            assert response.status_code == 201
+            return response.json()["id"]
+        finally:
+            connections.close_all()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first, retry = [pool.submit(send) for _ in range(2)]
+        message_id = first.result()
+        assert retry.result() == message_id
+    assert api.post(route, payload).json()["id"] == message_id
+    jobs = ProcrastinateJob.objects.filter(task_name=task)
+    assert jobs.count() == 1
+    assert api.post(route, {**payload, "client_message_id": str(uuid4())}).json()["id"] != message_id
+    assert jobs.count() == 2
 
 
 class TestCommands:

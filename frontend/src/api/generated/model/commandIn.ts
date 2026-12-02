@@ -6,6 +6,7 @@
  */
 
 export interface CommandIn {
+  client_message_id?: string | null;
   /**
      * @minLength 1
      * @maxLength 1000

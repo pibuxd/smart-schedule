@@ -14272,6 +14272,18 @@
       },
       "RequestIn": {
         "properties": {
+          "client_message_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Message Id"
+          },
           "company_id": {
             "format": "uuid",
             "title": "Company Id",
@@ -17024,6 +17036,18 @@
       },
       "CommandIn": {
         "properties": {
+          "client_message_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Message Id"
+          },
           "text": {
             "maxLength": 1000,
             "minLength": 1,

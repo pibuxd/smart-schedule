@@ -91,6 +91,21 @@ class MainActivity : FlutterActivity() {
                 taps.forEach { send("pushTap", it) }
                 result.success(null)
             }
+            "legacyPreferences" -> {
+                val legacy = getSharedPreferences("CapacitorStorage", MODE_PRIVATE)
+                result.success(legacy.all.filter { (key, value) ->
+                    (key == "grafikomat.session" && value is String) ||
+                        (key.startsWith("grafikomat.push-off.") && value == "1")
+                })
+            }
+            "removeLegacyPreference" -> {
+                val key = call.arguments as? String
+                if (key == "grafikomat.session" || key?.startsWith("grafikomat.push-off.") == true) {
+                    result.success(getSharedPreferences("CapacitorStorage", MODE_PRIVATE).edit().remove(key).commit())
+                } else {
+                    result.success(false)
+                }
+            }
             "pushAvailable" -> result.success(pushAvailable())
             "pushPermission" -> result.success(permissionState())
             "askPushPermission" -> askPermission(result)
@@ -130,7 +145,11 @@ class MainActivity : FlutterActivity() {
         val path = extras.getString(EXTRA_PATH) ?: return
         val tap = mapOf(
             "id" to (extras.getString(EXTRA_NOTIFICATION_ID) ?: extras.getString("google.message_id")),
-            "data" to mapOf("path" to path, "company_id" to extras.getString(EXTRA_COMPANY_ID)),
+            "data" to mapOf(
+                "path" to path,
+                "company_id" to extras.getString(EXTRA_COMPANY_ID),
+                "recipient_id" to extras.getString("recipient_id"),
+            ),
         )
         // Opened once, also if the activity is made again from this intent.
         intent.removeExtra(EXTRA_PATH)
@@ -139,9 +158,13 @@ class MainActivity : FlutterActivity() {
 
     private fun notificationsAllowed(): Boolean = NotificationManagerCompat.from(this).areNotificationsEnabled()
 
+    private fun channelBlocked(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+        getSystemService(NotificationManager::class.java).getNotificationChannel(PUSH_CHANNEL)?.importance ==
+            NotificationManager.IMPORTANCE_NONE
+
     /** "granted", "denied" (refused, or switched off in the settings) or "notAsked" (Android may ask). */
     private fun permissionState(): String {
-        if (notificationsAllowed()) return "granted"
+        if (notificationsAllowed()) return if (channelBlocked()) "denied" else "granted"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED &&
@@ -170,7 +193,7 @@ class MainActivity : FlutterActivity() {
         val result = permissionResult ?: return
         permissionResult = null
         // Right after the answer: allowed or not, never a second question at once.
-        result.success(if (notificationsAllowed()) "granted" else "denied")
+        result.success(if (notificationsAllowed() && !channelBlocked()) "granted" else "denied")
     }
 
     private fun registerForPush(result: MethodChannel.Result) {
@@ -199,7 +222,11 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun openNotificationSettings() {
-        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && notificationsAllowed() && channelBlocked()) {
+            Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                .putExtra(Settings.EXTRA_CHANNEL_ID, PUSH_CHANNEL)
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
         } else {
             Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))

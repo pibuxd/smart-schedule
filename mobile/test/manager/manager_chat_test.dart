@@ -142,7 +142,10 @@ void main() {
       await openChat(tester, server);
       await tester.enterText(field, 'Ania i Kasia nie razem');
       await tapOn(tester, find.text('Wyślij'));
-      expect(server.sent('POST /api/locations/l1/assistant-commands').single.body, {'text': 'Ania i Kasia nie razem'});
+      expect(server.sent('POST /api/locations/l1/assistant-commands').single.body, {
+        'text': 'Ania i Kasia nie razem',
+        'client_message_id': isA<String>(),
+      });
       expect(find.text('Ania i Kasia: osobno, nie na tej samej zmianie.'), findsOneWidget);
       expect(server.sent('POST /api/assistant-commands/cmd1/apply'), isEmpty);
       expect(fieldText(tester), isEmpty);
@@ -195,6 +198,13 @@ void main() {
       await tapOn(tester, find.text('Wyślij'));
       expect(find.textContaining('Tekst pozostał w polu wiadomości'), findsOneWidget);
       expect(fieldText(tester), 'Moja ważna wiadomość');
+      await tapOn(tester, find.text('Wyślij'));
+      final attempts = server
+          .sent('POST /api/locations/l1/assistant-commands')
+          .map((s) => (s.body as Map)['client_message_id'])
+          .toList();
+      expect(attempts, hasLength(2));
+      expect(attempts.last, attempts.first);
     });
 
     testWidgets('keeps the message of each location apart while the app is open', (tester) async {
