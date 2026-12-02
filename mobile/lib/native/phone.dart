@@ -24,9 +24,7 @@ class PushTap {
   final Map<String, String> data;
 }
 
-/// The app's own small native code (`ios/Runner/AppDelegate.swift`, `android/app/src/main/kotlin/…/MainActivity.kt`),
-/// like the Capacitor app's `GrafikomatPlugin`: push notifications without a Firebase SDK on the iPhone (the server
-/// sends to Apple directly), and the SMS code on Android. Tests and the browser preview use their own.
+/// Communicates with AppDelegate on iOS and MainActivity on Android for push notifications and Android SMS consent.
 abstract class PhoneBridge {
   /// Start hearing the phone; taps and a token that came before (the tap that started the app) are handed over now.
   Future<void> listen();

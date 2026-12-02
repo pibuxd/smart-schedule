@@ -43,7 +43,6 @@ android {
     }
 
     defaultConfig {
-        // The same id as the Capacitor app, so the store listing and its installs move over (docs/mobile.md).
         applicationId = "pl.grafikomat.app"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion

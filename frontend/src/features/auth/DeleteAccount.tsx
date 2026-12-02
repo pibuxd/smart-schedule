@@ -7,7 +7,6 @@ import type { AccountDeletionOut } from '../../api/generated/model'
 import { Button } from '../../components/ui/button'
 import { ErrorState, InlineError, Loading } from '../../components/ui/status'
 import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
-import { disablePush } from '../../native/push'
 
 /**
  * "Usuń konto" in "Twoje dane" (docs/spec.md, "Usuwanie konta"). Says what goes and what stays, lets an owner pick
@@ -37,7 +36,6 @@ export function DeleteAccount({ onCancel }: { onCancel: () => void }) {
       { data: { new_owners: handovers.map((h) => ({ company_id: h.company_id, user_id: heirs[h.company_id] })) } },
       {
         onSuccess: async () => {
-          void disablePush()
           queryClient.clear()
           await navigate({ to: '/logowanie' })
         },

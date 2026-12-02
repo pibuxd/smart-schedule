@@ -30,7 +30,7 @@ import io.flutter.plugin.common.MethodChannel
 import java.lang.ref.WeakReference
 
 /**
- * The app's own native side on Android (lib/native/phone.dart), like the Capacitor app's GrafikomatPlugin:
+ * The app's own native side on Android (lib/native/phone.dart):
  *
  * - push notifications through Firebase Cloud Messaging: permission (Android 13+), the token, the channel
  *   "Grafik i zmiany", and the tap on a notification, kept until the app listens (the tap that started it);
@@ -90,21 +90,6 @@ class MainActivity : FlutterActivity() {
                 waitingTaps.clear()
                 taps.forEach { send("pushTap", it) }
                 result.success(null)
-            }
-            "legacyPreferences" -> {
-                val legacy = getSharedPreferences("CapacitorStorage", MODE_PRIVATE)
-                result.success(legacy.all.filter { (key, value) ->
-                    (key == "grafikomat.session" && value is String) ||
-                        (key.startsWith("grafikomat.push-off.") && value == "1")
-                })
-            }
-            "removeLegacyPreference" -> {
-                val key = call.arguments as? String
-                if (key == "grafikomat.session" || key?.startsWith("grafikomat.push-off.") == true) {
-                    result.success(getSharedPreferences("CapacitorStorage", MODE_PRIVATE).edit().remove(key).commit())
-                } else {
-                    result.success(false)
-                }
             }
             "pushAvailable" -> result.success(pushAvailable())
             "pushPermission" -> result.success(permissionState())

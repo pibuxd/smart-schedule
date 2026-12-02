@@ -1679,7 +1679,7 @@ pracy; pracownik może to zmienić w oknie dnia. Dzień z własnymi godzinami, k
 „mogę 14–22” i „nie mogę 9–11”), nie dostaje propozycji. Dzień „albo” zostaje „albo” tylko, gdy po zmianie nadal ma
 dwa przedziały.
 
-## 46. Aplikacje iOS i Android (26.11.2026)
+## 46. Aplikacje iOS i Android (26.11.2026, historyczna wersja z Capacitora)
 
 Spec: „Aplikacje na iPhone'a i Androida (prośba Piotra z 26.11.2026)”. Instrukcja budowania, podpisywania i sklepów:
 [mobile.md](mobile.md).
@@ -2029,10 +2029,7 @@ Założenia etapu 7 (do sklepów):
   „Kiedy mogę” bez prośby kierownika nie ma ramki z wyjaśnieniem; z prośbą jest jedno zdanie z terminem.
 - `ios/Runner/PrivacyInfo.xcprivacy` z tymi samymi danymi co w aplikacji z Capacitora; kod aplikacji nie używa API,
   które wymagają podania powodu (Flutter i `flutter_secure_storage` mają własne opisy).
-- Przy aktualizacji Android przenosi wybór wyłączenia push z `CapacitorStorage` do bezpiecznego magazynu
-  przed rejestracją telefonu. Osobne wylogowanie kończy starą sesję. Szczegóły w `docs/mobile.md`.
-- Aplikacja z Capacitora zostaje do czasu zbudowania nowej na Macu i sprawdzenia na telefonach; usuwa ją osobny PR
-  (propozycja na karcie decyzji).
+- Usunięto klienta Capacitor i migrację jego ustawień. Wersje mobilne budujemy z projektu Flutter w `mobile/`.
 - Przed pilotażem (z przeglądów etapów 3 i 4): po minucie „Myślę…” czat pracownika mówi „Odpowiedź zajmuje więcej
   czasu niż zwykle.” i daje „Sprawdź odpowiedź”, jak czat kierownika (aplikacja i strona). Dni kalendarza, które się
   nie zapisały, aplikacja wysyła sama po powrocie do niej; po zamknięciu aplikacji przepadają (telefon nie pozwala

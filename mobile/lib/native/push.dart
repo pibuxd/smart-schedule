@@ -9,7 +9,7 @@ import '../api/generated/exports.dart';
 import '../session/prefs.dart';
 import 'phone.dart';
 
-/// Push notifications on the phone (docs/mobile.md, the Flutter version of the Capacitor app's `src/native/push.ts`).
+/// Push notifications on the phone (docs/mobile.md).
 /// After login the app asks the system for permission once and registers the phone with the server
 /// (`POST /api/me/push-devices`); the server unpins it on logout. Every notification carries the screen it is about
 /// (`path`, from the backend's `push_path`) and its company; tapping it opens that screen, also when the app was

@@ -1,11 +1,6 @@
 # Aplikacje iOS i Android
 
-Od 27.11.2026 powstaje natywna aplikacja we Flutterze (`mobile/`, [plan.md](plan.md) sekcja 49), która zastąpi
-aplikacje z Capacitora. Do czasu jej publikacji obie są w repozytorium: nowa w `mobile/`, stara (ten sam frontend
-React/Vite spakowany w aplikacji przez Capacitor 8) w `frontend/ios` i `frontend/android`. Obie łączą się z API
-Django przez HTTPS tak samo (sesja w nagłówku, push z workera). Strona WWW działa bez zmian. Zakres opisuje
-[spec.md](spec.md) („Aplikacje na iPhone'a i Androida”), a technikę [plan.md](plan.md) (sekcje 46 i 49). Ten plik
-mówi, jak zbudować aplikacje, podpisać je, przetestować i opublikować.
+Aplikacja Flutter w `mobile/` obsługuje iOS i Androida. Łączy się przez HTTPS z API Django i przechowuje sesję w bezpiecznym magazynie telefonu. Strona WWW korzysta z osobnego frontendu React w `frontend/`.
 
 ## Aplikacja Flutter (`mobile/`)
 
@@ -103,9 +98,7 @@ flutter build ipa --release --dart-define-from-file=config/local.json
   Bez `cmdline-tools` w Android SDK `flutter build appbundle` kończy się „failed to strip debug symbols”, choć
   pakiet jest gotowy i dobry; raz `brew install --cask android-commandlinetools` (albo SDK Manager w Android Studio)
   i `flutter doctor --android-licenses`.
-- **Aktualizacja z Capacitora na Androidzie** zachowuje wyłączenie push osobno dla każdej osoby.
-  Flutter prosi o nowe logowanie SMS, jeśli nie ma własnej sesji. Starą sesję kończy oddzielnym
-  żądaniem wylogowania. Bez sieci ponowi tę operację przy następnym uruchomieniu.
+- Przy pierwszym logowaniu po aktualizacji z Capacitora użytkownik wpisuje kod SMS i może ustawić powiadomienia w „Powiadomieniach”. Flutter korzysta z własnej sesji i ustawień.
 - **Android, push**: wersja `release` przerywa budowanie, gdy brakuje `mobile/android/app/google-services.json`,
   bo bez niego aplikacja w sklepie nigdy nie dostałaby powiadomienia. Wersję bez pushy (np. do sprawdzenia
   ekranów) buduje się świadomie: `GRAFIKOMAT_WITHOUT_PUSH=1 flutter build apk --release …`.
@@ -120,8 +113,7 @@ flutter build ipa --release --dart-define-from-file=config/local.json
 
 ### Push i kod z SMS-a we Flutterze
 
-Serwer wysyła push tak samo jak do aplikacji z Capacitora (te same klucze APNs i Firebase, opis niżej w
-„Powiadomienia push”). Po stronie aplikacji:
+Serwer wysyła powiadomienia przez APNs i Firebase (konfiguracja w sekcji „Powiadomienia push”). Po stronie aplikacji:
 
 - Android: `google-services.json` z tego samego projektu Firebase (aplikacja `pl.grafikomat.app`) kopiuje się do
   `mobile/android/app/` (git-ignored, tylko na komputerze, który buduje). Bez niego aplikacja buduje się i działa,
@@ -141,27 +133,7 @@ Serwer wysyła push tak samo jak do aplikacji z Capacitora (te same klucze APNs 
   wtyczki). Sprawdź na obu telefonach, że przeglądarka się otwiera, a po zalogowaniu tam numerem pokazuje właściwy
   ekran.
 
-## Aplikacja z Capacitora (`frontend/ios`, `frontend/android`)
-
-Wszystko poniżej dotyczy aplikacji z Capacitora, dopóki nowa jej nie zastąpi (poza „Powiadomienia push”,
-„Podpisywanie”, „Testy przed sklepem”, „Prywatność” i „Publikacja”, które dotyczą obu). Aplikacja z Capacitora
-zostaje w repozytorium, dopóki aplikacja Flutter nie zostanie zbudowana na Macu i sprawdzona na prawdziwym iPhonie i
-Androidzie; potem usuwa ją osobny PR.
-
-**Wysłanie wersji do sklepów to decyzja Piotra.** Nic w repozytorium nie wysyła niczego do App Store Connect ani do
-Google Play.
-
-## Co gdzie jest
-
-| Miejsce | Co |
-|---|---|
-| `frontend/capacitor.config.ts` | identyfikator `pl.grafikomat.app`, nazwa, katalog z frontendem (`dist`) |
-| `frontend/ios/` | projekt Xcode (Swift Package Manager, bez CocoaPods), `App.entitlements`, `PrivacyInfo.xcprivacy` |
-| `frontend/android/` | projekt Gradle, `GrafikomatPlugin.java` (kod z SMS-a, sprawdzenie Firebase), podpisywanie w `app/build.gradle` |
-| `frontend/src/native/` | sesja w aplikacji, push, kod SMS, zapis pliku CSV |
-| `frontend/scripts/` | `app-icons.mjs` (ikony i ekrany startowe, także ikony strony w `public/`), `app-version.mjs` (numer wersji) |
-| `backend/apps/core/native.py` | sesja w nagłówku zamiast ciasteczka, CORS tylko dla aplikacji |
-| `backend/apps/notifications/push.py` | rejestracja telefonów, wysyłka przez APNs i FCM |
+Wysłanie wersji do sklepów zatwierdza Piotr.
 
 ## Sekrety (nigdy w repozytorium)
 
@@ -169,48 +141,12 @@ Google Play.
 |---|---|
 | Klucz APNs `AuthKey_XXXX.p8` | serwer: `./secrets/` obok `docker-compose.yml` (git-ignored) i menedżer haseł |
 | Plik konta usługi Firebase (JSON) | serwer: `./secrets/` i menedżer haseł |
-| `google-services.json` (Firebase, Android) | `frontend/android/app/` i `mobile/android/app/` tylko na komputerze, który buduje (git-ignored) |
-| Klucz przesyłania Androida (`.jks`) i hasła | menedżer haseł + `frontend/android/keystore.properties` (git-ignored) albo zmienne środowiska |
+| `google-services.json` (Firebase, Android) | `mobile/android/app/` tylko na komputerze, który buduje (git-ignored) |
+| Klucz przesyłania Androida (`.jks`) i hasła | menedżer haseł + `mobile/android/key.properties` (git-ignored) albo zmienne środowiska |
 | Certyfikaty i profile Apple | pęk kluczy Maca (Xcode zarządza nimi sam) |
-| Adres serwera dla aplikacji | `frontend/.env.native.local` (git-ignored) |
+| Adres serwera dla aplikacji | `mobile/config/local.json` (git-ignored) |
 
-`.gitignore` w `frontend/android` i `frontend/ios` blokuje `*.jks`, `*.keystore`, `keystore.properties`,
-`google-services.json`, `*.p8`, `*.p12`, `*.mobileprovision`. Klucza przesyłania Androida nie da się odtworzyć:
-zrób kopię w dwóch miejscach (Play App Signing pozwala go wymienić, ale tylko przez zgłoszenie do Google).
-
-## Budowanie
-
-Wymagania: Node 22 i `npm install` w `frontend`. Android: JDK 21 i Android SDK 36 (Android Studio albo
-`cmdline-tools`). iOS: Mac z Xcode 26 (od 28.04.2026 App Store przyjmuje tylko kompilacje z Xcode 26).
-
-```bash
-cd frontend
-cp .env.native.example .env.native.local   # raz; wpisz adres serwera, np. VITE_API_ORIGIN=https://grafikomat.app
-npm run build:native                       # frontend w trybie aplikacji + kopiowanie do ios/ i android/
-npx cap open android                       # Android Studio, albo bez niego:
-cd android && ./gradlew assembleDebug      # app/build/outputs/apk/debug/app-debug.apk
-npx cap open ios                           # Xcode (tylko na Macu)
-```
-
-Budowanie w trybie `native` przerywa się, gdy `VITE_API_ORIGIN` nie jest adresem `https://`. Aplikacja wysyła
-zapytania na ten adres; serwer musi znać jej origin (`NATIVE_APP_ORIGINS`, domyślnie `capacitor://localhost` i
-`https://localhost`, czyli nic nie trzeba ustawiać).
-
-Po każdej zmianie frontendu, która ma trafić do aplikacji: `npm run build:native` i nowa wersja w sklepie. Aplikacja
-nie pobiera frontendu z serwera, więc zmiana w API musi być zgodna wstecz z wersją zainstalowaną na telefonach.
-
-Ikony i ekrany startowe powstają ze znaku z `Wordmark.tsx`: `npm run app:icons` (potrzebuje globalnie
-zainstalowanego Playwrighta). Ten sam skrypt rysuje ikony strony w `frontend/public/` (karta przeglądarki, skrót na
-ekranie telefonu). Wynik jest w repozytorium.
-
-## Numer wersji
-
-```bash
-npm run app:version -- 1.0.1 2    # wersja widoczna w sklepie, numer kompilacji
-```
-
-Skrypt zmienia `android/gradle.properties` (`versionName`, `versionCode`) i projekt Xcode (`MARKETING_VERSION`,
-`CURRENT_PROJECT_VERSION`). Numer kompilacji musi rosnąć przy każdym wysłaniu do TestFlight albo Google Play.
+Przechowuj kopię klucza przesyłania Androida i hasła w menedżerze haseł.
 
 ## Powiadomienia push
 
@@ -233,13 +169,13 @@ wtedy ten telefon, `DELETE /api/me/push-devices`; wybór zostaje w aplikacji dla
    ```
    potem `deploy/update.sh`. Jeden klucz działa dla wersji z Xcode (sandbox) i z TestFlight/App Store (produkcja);
    serwer sam próbuje drugiego środowiska, gdy Apple odrzuci token.
-4. W Xcode: target App → Signing & Capabilities → sprawdź, że jest **Push Notifications** (uprawnienie jest już
-   w `App.entitlements`). Tryb w tle nie jest potrzebny.
+4. W Xcode: target Runner → Signing & Capabilities → sprawdź, że jest **Push Notifications** (uprawnienie jest już
+   w `Runner.entitlements`). Tryb w tle nie jest potrzebny.
 
 ### Google (Firebase Cloud Messaging)
 
 1. console.firebase.google.com → nowy projekt → dodaj aplikację Android `pl.grafikomat.app`.
-2. Pobierz `google-services.json` do `frontend/android/app/` (tylko na komputerze, który buduje). Bez tego pliku
+2. Pobierz `google-services.json` do `mobile/android/app/` (tylko na komputerze, który buduje). Bez tego pliku
    aplikacja Android działa, ale nie prosi o zgodę na powiadomienia i nie rejestruje telefonu.
 3. Project settings → Service accounts → **Generate new private key**: plik JSON do `./secrets/` na serwerze,
    w `.env` `PUSH_FCM_CREDENTIALS_FILE=/run/secrets/grafikomat/firebase.json`, potem `deploy/update.sh`.
@@ -255,7 +191,7 @@ które nie dotrze na telefon w ciągu `PUSH_MAX_AGE_S` (6 h) od zapisania, Apple
 keytool -genkeypair -v -keystore grafikomat-upload.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000
 ```
 
-`frontend/android/keystore.properties` (git-ignored):
+`mobile/android/key.properties` (git-ignored):
 
 ```
 storeFile=/pełna/ścieżka/grafikomat-upload.jks
@@ -265,15 +201,14 @@ keyPassword=…
 ```
 
 albo zmienne `GRAFIKOMAT_KEYSTORE_FILE`, `GRAFIKOMAT_KEYSTORE_PASSWORD`, `GRAFIKOMAT_KEY_ALIAS`,
-`GRAFIKOMAT_KEY_PASSWORD`. Potem `cd frontend/android && ./gradlew bundleRelease` →
-`app/build/outputs/bundle/release/app-release.aab`. Bez tych danych wersja wydania wychodzi niepodpisana.
+`GRAFIKOMAT_KEY_PASSWORD`. Zbuduj podpisany plik AAB zgodnie z sekcją „Wersja do sklepów (Flutter)”.
 W Google Play włącz **Play App Signing** (domyślne): Google podpisuje aplikację swoim kluczem, a ten plik jest
 tylko kluczem przesyłania.
 
 ### iOS
 
 1. Konto Apple Developer Program (99 USD rocznie; dla firmy potrzebny numer D-U-N-S).
-2. Xcode → target App → Signing & Capabilities → Team = konto firmy, „Automatically manage signing”.
+2. Xcode → target Runner → Signing & Capabilities → Team = konto firmy, „Automatically manage signing”.
 3. Product → Archive → Distribute App → App Store Connect → Upload (to już wysyłka: robi ją Piotr).
 
 ## Testy przed sklepem

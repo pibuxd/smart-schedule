@@ -1,8 +1,6 @@
-"""Requests from the iOS and Android apps (Capacitor, docs/mobile.md).
+"""Session authentication for the iOS and Android apps (docs/mobile.md).
 
-The apps show the same SPA, loaded from their own origin (`capacitor://localhost` on iOS, `https://localhost` on
-Android), and call the API on the server's domain. A WebView does not keep cookies of another site reliably (iOS
-blocks them as third-party cookies), so an app request:
+An app request:
 
 - says it is from the app with `X-Grafikomat-Client: ios|android`;
 - carries the Django session key in `X-Grafikomat-Session` instead of the session cookie; the key is handed over
