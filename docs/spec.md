@@ -150,11 +150,7 @@ za „stronę w ramce”, wytyczna 4.2). Wybrał Flutter i zakres pierwszej wers
   zaproszeń czyta w aplikacji, że firmę założy na stronie Grafikomatu (bez linku).
 - Wygląd jak na stronie (te same kolory, rozmiary i słowa), ale z natywnymi elementami telefonu; tekst systemowym
   krojem telefonu.
-- Do czasu, aż nowa aplikacja będzie gotowa do sklepów, w repozytorium zostaje aplikacja z Capacitora; potem znika,
-  a nowa aplikacja przejmuje jej identyfikator (`pl.grafikomat.app`), powiadomienia push i miejsce w sklepach.
-- Przy aktualizacji starej aplikacji Android zachowujemy wyłączenie push dla każdej osoby. Osoba bez sesji
-  Fluttera loguje się ponownie kodem SMS, a aplikacja unieważnia poprzednią sesję Capacitora po uzyskaniu sieci.
-- Wszystko poniżej (logowanie, sesja, push, wyłączanie powiadomień, „Wyloguj”) obowiązuje też nową aplikację.
+- Flutter używa identyfikatora `pl.grafikomat.app` i tych samych kart w sklepach. Osoby aktualizujące aplikację z Capacitora logują się ponownie kodem SMS i ustawiają powiadomienia w aplikacji Flutter.
 - Aplikacja jest na iPhone'a, iPada i Androida (Piotr, 29.11.2026: „iPhone i iPad”). Na iPadzie i tablecie wypełnia
   ekran: treść w kolumnie szerokości strony (560 px) na środku, w pionie i w poziomie, tytuł ekranu nad kolumną;
   działa też obok innej aplikacji na podzielonym ekranie. Na szerokim ekranie (tablet, telefon na boku) zakładki są
@@ -164,8 +160,7 @@ za „stronę w ramce”, wytyczna 4.2). Wybrał Flutter i zakres pierwszej wers
   Hyperlegible Next (Piotr, 30.11.2026: „weź to samo co w wersji web”), więc wygląda tak samo na iPhonie i Androidzie. Ikona i ekran startowy to znak Grafikomatu ze strony na
   kolorze papieru.
 
-- Aplikacje to ta sama aplikacja React co strona, spakowana w aplikacji (Capacitor 8), z tymi samymi ekranami. Adres
-  serwera jest wpisany przy budowaniu aplikacji i zawsze ma HTTPS.
+- Adres serwera jest wpisany przy budowaniu aplikacji i zawsze ma HTTPS.
 - Logowanie jak na stronie: numer i kod SMS. Na Androidzie system pokazuje SMS z kodem i pyta, czy Grafikomat może
   go odczytać; jedno „Zezwól” wpisuje kod. Na iPhonie kod pojawia się nad klawiaturą. Wpisanie kodu ręcznie działa
   zawsze. Aplikacja nie dostaje uprawnienia do czytania SMS-ów.
@@ -794,7 +789,7 @@ j) "Wszystko bardzo ważne" (problem zgłoszony przez Piotra) jest niemożliwe z
 - Backend w całości w Pythonie: Django + Django Ninja (OpenAPI), PostgreSQL, migracje Django, sesje Django + własny moduł logowania kodem SMS.
 - Kolejka: Procrastinate na Postgresie (bez Redisa i RabbitMQ), osobny proces worker z tego samego kodu. Zapis danych i dodanie zadania do kolejki w jednej transakcji.
 - Frontend w TypeScripcie, bez Next.js: React + Vite (SPA), TanStack Router + TanStack Query, Tailwind + shadcn/ui, React Hook Form + Zod, dnd-kit. Klient API generowany z OpenAPI (orval).
-- Aplikacje iOS i Android: od 27.11.2026 natywna aplikacja we Flutterze (`mobile/`, Dart), klient API generowany z tego samego OpenAPI; do jej publikacji zostaje aplikacja z Capacitora (26.11.2026, ten sam frontend spakowany w aplikacji). Push przez APNs i Firebase Cloud Messaging wysyła worker.
+- Aplikacje iOS i Android: od 27.11.2026 natywna aplikacja we Flutterze (`mobile/`, Dart), klient API generowany z tego samego OpenAPI. Push przez APNs i Firebase Cloud Messaging wysyła worker.
 - Docker Compose: Django, worker, Postgres, Caddy. Caddy serwuje frontend i przekazuje /api do Django pod jedną domeną. Na razie uruchamiane lokalnie; wdrożenie na jeden serwer VPS ma być później jednym krokiem.
 
 ## UX i wygląd

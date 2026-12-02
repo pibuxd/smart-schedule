@@ -21,7 +21,7 @@ ANDROID = "https://localhost"
 
 class App:
     """The app on a phone: a client without cookies that keeps the session key it is handed, like the app's own
-    storage does (`src/native/session-token.ts`). A new `App(key)` is the app started again."""
+    storage does. A new `App(key)` is the app started again."""
 
     def __init__(self, key: str | None = None, platform: str = "ios", origin: str = IOS):
         # Django's test client would keep cookies; CSRF checks on, as in a real browser.

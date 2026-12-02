@@ -3,7 +3,6 @@ import { useNavigate } from '@tanstack/react-router'
 
 import { useLogout } from '../../api/generated/auth/auth'
 import { errorStatus } from '../../lib/api-error'
-import { disablePush } from '../../native/push'
 
 export type SignOut = {
   /** "Wyloguj": ask the server to end the session. */
@@ -14,12 +13,7 @@ export type SignOut = {
   dismiss: () => void
 }
 
-/**
- * Ends the session, forgets everything cached for this person and opens the login screen. In the apps the phone
- * also stops getting push notifications (the server unpins it with the session). Only a confirmed logout does
- * that: when the request fails, the session key stays in the app (and the cookie in a browser), so the person
- * stays logged in, sees it (`SignOutFailed`) and can try again; offline too, at once.
- */
+/** A confirmed logout clears the cache. A failed request leaves the session available for another attempt. */
 export function useSignOut(): SignOut {
   // Try at once even when the system says there is no network: TanStack Query would otherwise pause the logout
   // without a word (pending, no error) and finish it whenever the connection comes back.
@@ -27,7 +21,6 @@ export function useSignOut(): SignOut {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const finish = async () => {
-    void disablePush()
     queryClient.clear()
     await navigate({ to: '/logowanie' })
   }

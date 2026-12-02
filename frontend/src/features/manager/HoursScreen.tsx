@@ -4,12 +4,10 @@ import { useState } from 'react'
 import type { HoursReportOut } from '../../api/generated/model'
 import { getHoursReportCsvUrl, useHoursReport } from '../../api/generated/reports/reports'
 import { Button } from '../../components/ui/button'
-import { EmptyState, ErrorState, InlineError, Loading } from '../../components/ui/status'
-import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
+import { EmptyState, ErrorState, Loading } from '../../components/ui/status'
+import { errorMessage } from '../../lib/api-error'
 import { monthInText, monthName, shiftMonth } from '../../lib/dates'
 import { moneyText } from '../../lib/money'
-import { shareFile } from '../../native/download'
-import { isNativeApp } from '../../native/platform'
 import { useManager } from './ManagerContext'
 import { ChangeHours, HoursReports } from './WorkedHours'
 
@@ -40,7 +38,7 @@ export function HoursScreen({ today = new Date(), linkedMonth, onMonthChange }: 
         </div>
         <div className="grid gap-1">
           {companyName && <span className="text-sm text-ink-muted">{companyName} · {monthName(month)}</span>}
-          <CsvButton url={getHoursReportCsvUrl({ company_id: companyId, month })} fileName={`godziny-${month}.csv`} />
+          <CsvButton url={getHoursReportCsvUrl({ company_id: companyId, month })} />
         </div>
       </div>
       <div className="flex items-center gap-2">
@@ -65,38 +63,14 @@ export function HoursScreen({ today = new Date(), linkedMonth, onMonthChange }: 
   )
 }
 
-/** The file for payroll: a download link in a browser, the share sheet in the phone apps (`native/download.ts`). */
-function CsvButton({ url, fileName }: { url: string; fileName: string }) {
-  const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle')
+function CsvButton({ url }: { url: string }) {
   const look =
     'inline-flex min-h-(--touch) items-center gap-2 rounded-md border-2 border-accent bg-surface px-5 font-semibold text-accent hover:bg-accent-soft'
-  if (!isNativeApp()) {
-    return (
-      <a href={url} download className={look}>
-        <Download aria-hidden="true" size={20} />
-        Pobierz plik CSV
-      </a>
-    )
-  }
   return (
-    <div className="grid gap-1">
-      <button
-        type="button"
-        className={`${look} cursor-pointer`}
-        disabled={state === 'busy'}
-        onClick={() => {
-          setState('busy')
-          shareFile(url, fileName).then(
-            () => setState('idle'),
-            () => setState('failed'),
-          )
-        }}
-      >
-        <Download aria-hidden="true" size={20} />
-        {state === 'busy' ? 'Przygotowuję plik…' : 'Zapisz plik CSV'}
-      </button>
-      {state === 'failed' && <InlineError>{NETWORK_PROBLEM}</InlineError>}
-    </div>
+    <a href={url} download className={look}>
+      <Download aria-hidden="true" size={20} />
+      Pobierz plik CSV
+    </a>
   )
 }
 

@@ -27,12 +27,10 @@ Scope and requirements: `docs/spec.md`. Technical plan, data model, endpoints, s
   Riverpod 3, go_router (same paths as the web), Dio + API client generated from `frontend/openapi.json` by
   `swagger_parser`, `flutter_secure_storage`. Material comes from the `material_ui` package
   (`package:material_ui/material_ui.dart`), not `package:flutter/material.dart`. Server address from
-  `--dart-define-from-file=config/local.json` (`API_ORIGIN`). It replaces the Capacitor apps once store-ready.
+  `--dart-define-from-file=config/local.json` (`API_ORIGIN`).
   Typeface: the website's Atkinson Hyperlegible Next, bundled as static weights in `mobile/assets/fonts` (OFL);
   every `TextStyle` the theme sets names `appFont` (`lib/ui/theme.dart`), or it falls back to the phone's font.
-- Old iOS and Android apps (`docs/mobile.md`): Capacitor 8 in `frontend/ios` and `frontend/android` carries the same SPA
-  (built with `--mode native`, API at `VITE_API_ORIGIN` over HTTPS); they stay until the Flutter app ships.
-  Push: APNs over HTTP/2 (`httpx2`, token signed with `pyjwt`) and FCM HTTP v1, sent only by the worker; key files only
+- Push: APNs over HTTP/2 (`httpx2`, token signed with `pyjwt`) and FCM HTTP v1, sent only by the worker; key files only
   outside the repo (`./secrets`, `PUSH_*`).
 - LLM: OpenRouter via the `openai` Python SDK (default model `deepseek/deepseek-v4.1-flash`), key only from
   `OPENROUTER_API_KEY`, model from `OPENROUTER_MODEL`, thinking depth from `OPENROUTER_EFFORT` (default `low`; every tool
@@ -98,17 +96,6 @@ python3 tool/tour.py --device <simulator UDID|emulator-5554> [--manager] [--rota
 # version: `version:` in pubspec.yaml (x.y.z+build; the build number grows with every store upload)
 ```
 
-Capacitor apps (`docs/mobile.md`; needs `frontend/.env.native.local` with `VITE_API_ORIGIN=https://…`):
-
-```bash
-cd frontend
-npm run build:native                                      # vite build --mode native + cap sync
-cd android && ANDROID_HOME=… ./gradlew assembleDebug      # or bundleRelease (signing from keystore.properties)
-npx cap open ios                                          # Xcode, macOS only
-npm run app:version -- 1.0.1 2                            # store version + build number of the Capacitor apps
-npm run app:icons                                         # app icons, launch screens and the website's favicons from the Wordmark mark
-```
-
 After changing the API, regenerate the schema and the client (CI fails if they are stale):
 
 ```bash
@@ -140,13 +127,12 @@ public address, never commit server addresses, passwords or keys.
   When a failure must leave a trace (attempt counters), raise after the `transaction.atomic()` block, not inside.
 - The apps (`apps/core/native.py`): a request with `X-Grafikomat-Client: ios|android` carries the session key in
   `X-Grafikomat-Session` (cookies dropped, so no CSRF), the new or emptied key comes back in that header, CORS only for
-  `NATIVE_APP_ORIGINS`, and a day of use moves the session's end. `src/api/http.ts` (`send`) is the only place that
-  knows; the web keeps cookies + CSRF. Push: `services.notify` queues `notifications.send_push` (`push.queue`) when a
+  `NATIVE_APP_ORIGINS`, and a day of use moves the session's end. The website uses cookies and CSRF tokens. Push: `services.notify` queues `notifications.send_push` (`push.queue`) when a
   recipient has a `PushDevice`; phones register after login (`POST /me/push-devices`, tied to the session) and
   logout unpins them (`push.forget_session`); the "Na tym telefonie" switch ("Na tym urządzeniu" on a tablet; on only with the system's consent) on "Powiadomienia" unpins one phone
-  (`DELETE /me/push-devices`) and the app keeps that choice per person (`push.ts` `setPush`). Write notifications
+  (`DELETE /me/push-devices`) and the app keeps that choice per person (`PushService.setPush`). Write notifications
   only through `notify`, give each kind a route in `services.push_path` (what a tap opens: `?dzien=`, `?oferta=`,
-  `?okres=`, read by the route files) and put the ids it needs in the payload. Native code: `GrafikomatPlugin.java`
+  `?okres=`, read by the route files) and put the ids it needs in the payload. Native code: `MainActivity.kt`
   (SMS User Consent, Firebase check), `AppDelegate.swift`.
 - Login codes: `apps/accounts/login.py`; SMS goes through `settings.SMS_BACKEND` (console by default, on the server
   the szybkisms.pl gateway `sms.SzybkiSmsSender` with `SZYBKISMS_TOKEN`; tests use the `sms_outbox` fixture). Rate
@@ -346,7 +332,7 @@ public address, never commit server addresses, passwords or keys.
   Push and the Android SMS code (`lib/native/`): `phone.dart` (`PhoneBridge`) is the only Dart side of the channel
   `pl.grafikomat.app/phone` to `android/.../MainActivity.kt` + `PushMessagingService.kt` and
   `ios/Runner/AppDelegate.swift` (`PhoneChannel`) + `SceneDelegate.swift`; no Flutter push plugins, no Firebase on
-  iOS. `push.dart` (`PushService`) ports `src/native/push.ts` (register per session + token, retry, "Na tym
-  telefonie" per person), `sms_code.dart` ports `sms-code.ts`. `features/notifications/push_events.dart` wraps the
+  iOS. `PushService` registers each session and token, retries registration and stores the push setting per person.
+  `sms_code.dart` handles Android SMS consent. `features/notifications/push_events.dart` wraps the
   app: registers after login, a tap opens its `push_path` route in its company (unknown routes open
   "Powiadomienia"), a push while open re-reads the screens. CI job `mobile-android` builds the APK.

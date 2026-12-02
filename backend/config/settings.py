@@ -114,9 +114,7 @@ SESSION_COOKIE_SECURE = not DEBUG
 SESSION_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SECURE = not DEBUG
 
-# The iOS and Android apps (Capacitor, docs/mobile.md) load their screens from these origins and call the API
-# across origins, with the session key in a header instead of a cookie. Their sessions last SESSION_COOKIE_AGE from
-# the last day the app was used.
+# Allowed WebView origins for previously distributed apps. Flutter sends the session header directly.
 NATIVE_APP_ORIGINS = env_list("NATIVE_APP_ORIGINS", "capacitor://localhost,https://localhost")
 
 # Behind Caddy.

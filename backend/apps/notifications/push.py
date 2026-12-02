@@ -43,7 +43,7 @@ from apps.tenancy.models import Membership
 logger = logging.getLogger(__name__)
 
 TITLE = "Grafikomat"
-# Android notification channel the app creates (src/native/push.ts): its name is what the phone's settings show.
+# Android notification channel the app creates (MainActivity.kt): its name is what the phone's settings show.
 ANDROID_CHANNEL = "grafik"
 TIMEOUT_S = 10
 
