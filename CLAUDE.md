@@ -137,10 +137,13 @@ public address, never commit server addresses, passwords or keys.
 - Login codes: `apps/accounts/login.py`; SMS goes through `settings.SMS_BACKEND` (console by default, on the server
   the szybkisms.pl gateway `sms.SzybkiSmsSender` with `SZYBKISMS_TOKEN`; tests use the `sms_outbox` fixture). Rate
   limits need the client IP: `apps.core.http.client_ip` + `DJANGO_NUM_PROXIES`. Store test (Piotr, 28.11.2026,
-  plan.md 53): while `TESTERS_LOCATION_ID` is set, a new +48 number on the plain login screen gets a code
-  (`LoginCode.for_testers`) and its first login joins that location as a manager or an employee drawn from the free
-  places (`apps/tenancy/testers.py`, 3 + 15); `REVIEW_LOGIN_PHONE` logs in with the fixed `REVIEW_LOGIN_CODE`, no SMS,
-  and sees only its demo company (`apps/core/review_data.py`, `review_account --reset` before every store submission).
+  plan.md 53 and 56): while `TESTERS_LOCATION_ID` is set, a new number on the plain login screen (+48, or a foreign
+  mobile with `TESTERS_CODES_ABROAD_PER_DAY` capping codes abroad) gets a code (`LoginCode.for_testers`) and its
+  first login joins that location as a manager or an employee drawn from the free places (`apps/tenancy/testers.py`,
+  3 + 15); `REVIEW_LOGIN_PHONE` logs in with the fixed `REVIEW_LOGIN_CODE`, no SMS, and sees only its demo company
+  (`apps/core/review_data.py`, `review_account --reset` before every store submission). That number is shared by
+  many people at once (no per-number limits, the code is not used up), never joins the testers or registers, and
+  after "Usuń konto" comes back in the demo company (`review_data.rejoin`).
   Texts through the gateway lose their Polish marks (`sms.plain`).
 - Inviting many people (`apps/tenancy/people_list.py` reads a pasted list or a CSV/XLSX/PDF file without a model;
   `invitations.check_people` / `invite_people` decide; `Invitation.positions` are given on acceptance). The manager's

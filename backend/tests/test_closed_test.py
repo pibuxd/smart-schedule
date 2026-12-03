@@ -1,5 +1,5 @@
-"""The store test (Piotr, 28.11.2026): the szybkisms.pl gateway, new numbers joining the test location, and the
-store reviewers' login with a fixed code."""
+"""The store test (Piotr, 28.11.2026): the szybkisms.pl gateway, new numbers joining the test location (from any
+country since 3.12.2026), and the store reviewers' login with a fixed code, shared by many people at once."""
 
 import json
 import re
@@ -13,10 +13,12 @@ from django.test import Client
 from django.utils import timezone
 
 from apps.accounts import checks, sms
+from apps.accounts.deletion import delete_account
 from apps.accounts.models import LoginCode, User
 from apps.billing.models import Subscription
 from apps.core import review_data
 from apps.rules.models import RuleSetting
+from apps.scheduling.models import Assignment, SchedulePeriod, ScheduleVersion, Shift
 from apps.staffing.models import EmployeeProfile
 from apps.tenancy import testers
 from apps.tenancy.models import Invitation, InvitationStatus, Location, Membership, Role
@@ -332,11 +334,56 @@ def test_existing_account_does_not_join(api, sms_outbox, closed_test):
     assert me["companies"] == []
 
 
-def test_foreign_new_number_gets_no_code(api, sms_outbox, closed_test):
-    response = request_code(api, "+380501234567")
+def test_a_foreign_mobile_joins_the_test_location(client_factory, sms_outbox, closed_test):
+    """Piotr, 3.12.2026: the testing service's testers are in India, so the test lets in any country's mobile."""
+    for phone in ("+91 96982 51002", "+380501234567"):
+        log_in(client_factory(), phone, sms_outbox)
+
+    assert sms_outbox[0][0] == "+919698251002"
+    assert role_in(closed_test, "+919698251002") in {"manager", "employee"}
+    assert role_in(closed_test, "+380501234567") in {"manager", "employee"}
+
+
+def test_a_foreign_number_that_is_not_a_mobile_gets_no_code(api, sms_outbox, closed_test):
+    response = request_code(api, "+49 30 123456")  # a Berlin landline
+
+    assert response.status_code == 400
+    assert "numer komórki" in response.json()["detail"]
+    assert sms_outbox == []
+
+
+def test_codes_abroad_are_capped_per_day(client_factory, sms_outbox, settings, closed_test):
+    settings.TESTERS_CODES_ABROAD_PER_DAY = 2
+    for phone in ("+919698251002", "+919698251003"):
+        assert request_code(client_factory(), phone).status_code == 200
+
+    capped = request_code(client_factory(), "+919698251004")
+
+    assert capped.status_code == 429
+    assert "za granicę" in capped.json()["detail"]
+    assert len(sms_outbox) == 2
+    # Polish numbers and the people already in are not held up by the cap.
+    assert request_code(client_factory(), "+48601700860").status_code == 200
+    LoginCode.objects.update(created_at=timezone.now() - timedelta(days=1, minutes=1))
+    assert request_code(client_factory(), "+919698251004").status_code == 200
+
+
+def test_without_the_test_a_foreign_number_hears_about_invitations(api, sms_outbox, settings):
+    settings.TESTERS_LOCATION_ID = ""
+
+    response = request_code(api, "+919698251002")
 
     assert response.status_code == 404
-    assert "Nie znamy tego numeru" in response.json()["detail"]
+    assert "Numer spoza Polski działa po zaproszeniu od kierownika" in response.json()["detail"]
+    assert "Załóż firmę" not in response.json()["detail"]
+    assert sms_outbox == []
+
+
+def test_registering_a_company_still_needs_a_polish_number(api, sms_outbox, closed_test):
+    response = request_code(api, "+919698251002", purpose="register")
+
+    assert response.status_code == 400
+    assert "polskim numerem" in response.json()["detail"]
     assert sms_outbox == []
 
 
@@ -384,15 +431,84 @@ def test_reviewer_logs_in_with_the_fixed_code_and_gets_no_sms(api, sms_outbox, r
     ]
 
 
-def test_reviewers_code_follows_the_usual_rules(api, sms_outbox, reviewer, closed_test):
+def test_reviewers_code_counts_wrong_tries_and_expires(api, sms_outbox, reviewer, closed_test):
     assert request_code(api, reviewer).status_code == 200
 
     wrong = verify(api, reviewer, "111111")
     assert wrong.status_code == 400
     assert "Pozostało prób: 4" in wrong.json()["detail"]
     assert verify(api, reviewer, "246810").status_code == 200
-    # Used once, like any code.
+    LoginCode.objects.filter(phone_e164=reviewer).update(expires_at=timezone.now())
     assert verify(api, reviewer, "246810").status_code == 400
+
+
+def test_many_people_share_the_reviewers_number_at_once(client_factory, sms_outbox, reviewer, closed_test):
+    """A testing service hands the demo account to a dozen testers (3.12.2026): no wait between codes, no hourly
+    limit for the number, and one person's login does not use up the code of the others."""
+    phones = [client_factory() for _ in range(8)]
+    for phone in phones:
+        response = request_code(phone, reviewer)
+        assert response.status_code == 200, response.json()
+
+    for phone in phones:
+        response = verify(phone, reviewer, "246810")
+        assert response.status_code == 200, response.json()
+        assert response.json()["first_name"] == "Alicja"
+    assert sms_outbox == []
+    assert User.objects.filter(phone_e164=reviewer).count() == 1
+
+
+def test_the_limit_per_address_still_holds_for_the_reviewers_number(client_factory, sms_outbox, reviewer, settings):
+    settings.LOGIN_CODES_PER_IP_PER_HOUR = 3
+    for _ in range(3):
+        assert request_code(client_factory(), reviewer).status_code == 200
+
+    assert request_code(client_factory(), reviewer).status_code == 429
+
+
+def test_a_deleted_reviewer_account_comes_back_in_the_demo_company(client_factory, sms_outbox, reviewer, closed_test):
+    """One tester taps "Usuń konto": the next login with the published code gets the demo again, never a place in
+    the testers' location (real people), with the deleted account's shifts from today on."""
+    profile = EmployeeProfile.objects.get(membership__user__phone_e164=reviewer)
+    period = SchedulePeriod.objects.filter(location__company_id=review_data.REVIEW_COMPANY).order_by("start").first()
+    version = ScheduleVersion.objects.create(period=period, number=1, status=ScheduleVersion.Status.PUBLISHED)
+    today = timezone.localdate()
+    for day, slot in ((today, "a"), (today - timedelta(days=1), "b")):
+        shift = Shift.objects.create(
+            version=version,
+            location=profile.home_location,
+            date=day,
+            position=profile.positions.get(),
+            start_at=timezone.now(),
+            end_at=timezone.now() + timedelta(hours=8),
+            slot_key=slot,
+        )
+        Assignment.objects.create(shift=shift, employee=profile)
+    delete_account(User.objects.get(phone_e164=reviewer), {})
+
+    me = log_in(client_factory(), reviewer, [(reviewer, "kod 246810")])
+
+    assert me["first_name"] == "Alicja"
+    assert [(c["name"], c["role"], c["works_shifts"]) for c in me["companies"]] == [
+        ("Piekarnia Przykładowa", "manager", True)
+    ]
+    assert role_in(closed_test, reviewer) is None
+    assert testers.places(closed_test).free == 18
+    mine = Assignment.objects.filter(employee__membership__user__phone_e164=reviewer)
+    assert list(mine.values_list("shift__date", flat=True)) == [today]
+    assert sms_outbox == []
+
+
+def test_the_reviewers_number_without_its_demo_gets_nothing(api, sms_outbox, reviewer, closed_test):
+    delete_account(User.objects.get(phone_e164=reviewer), {})
+    review_data.delete(reviewer)
+
+    response = request_code(api, reviewer)
+
+    assert response.status_code == 404
+    assert FULL not in response.json()["detail"]
+    assert not User.objects.filter(phone_e164=reviewer).exists()
+    assert testers.places(closed_test).free == 18
 
 
 def test_reviewer_sees_made_up_people_only(reviewer, closed_test, client_factory, sms_outbox):

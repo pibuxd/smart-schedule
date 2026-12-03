@@ -2225,7 +2225,7 @@ Zakres: spec.md, „Test zamknięty w Google Play i bramka SMS”. Instrukcja dl
      ustawieniem `.env` znajduje ten sam lokal.
 3. **Konto recenzenta.** `REVIEW_LOGIN_PHONE` + `REVIEW_LOGIN_CODE` (6 cyfr; oba albo żaden, inaczej wyłączone
    i ostrzeżenie `accounts.W004`). `_issue_code` zapisuje skrót stałego kodu i nie wysyła SMS-a; ważność, 5 prób,
-   jednorazowość i limity jak dla każdego kodu. Konto musi istnieć, bo nowy numer nie dostaje kodu inaczej niż przez
+   jednorazowość i limity jak dla każdego kodu (od 3.12.2026 bez jednorazowości i limitów numeru, sekcja 56). Konto musi istnieć, bo nowy numer nie dostaje kodu inaczej niż przez
    test. Tworzy je `review_account` (`apps/core/review_data.py`) w osobnej firmie przykładowej (stały id
    `7e570000-…-0000000000e0`, dostęp na rok), nie w lokalu testerów: przegląd Prelinta zauważył, że kierownik lokalu
    testerów widziałby imiona i numery prawdziwych ludzi, a stały kod leży w formularzach sklepów. Firma: jeden lokal
@@ -2285,3 +2285,33 @@ Zakres: spec.md, „UX i wygląd” (Piotr: karta przeglądarki pokazywała glob
 3. **Założenia.** Manifest ma `"display": "browser"`: skrót z ekranu telefonu otwiera stronę w przeglądarce jak
    dotąd, bez trybu osobnej aplikacji (od tego są aplikacje ze sklepów). Folder `mobile/web/` (szablon Fluttera na
    stronę) zostaje bez zmian, bo aplikacji Fluttera nie budujemy na stronę.
+
+## 56. Testerzy z zagranicy i wspólne konto demo (3.12.2026)
+
+Zakres: spec.md, „Test zamknięty w Google Play i bramka SMS”. Powód: serwis TestMyApps (14 testerów, głównie z Indii,
+3–19.12.2026) zgłosił, że indyjskie numery dają błąd („Nie znamy tego numeru”, 404: nowy numer spoza Polski nie
+dostawał kodu), i poprosił o jedno wspólne konto. Konto recenzenta już było, ale przy kilkunastu osobach naraz
+odpowiadało 429 (60 s między kodami, 5 kodów na godzinę na numer), a kod po jednym logowaniu był zużyty.
+
+1. **Numery z innych krajów w teście** (wybór Piotra na karcie, 3.12.2026). `login.may_receive_code`: przy
+   `purpose="login"` i wolnym miejscu nowy numer spoza +48 dostaje `JOINING_TESTERS`, jeśli jest komórką
+   (`normalize_phone(..., mobile=True)`, te same typy co zaproszenia). Inny numer z zagranicy, gdy test trwa, słyszy
+   `NOT_MOBILE` (400). `_check_abroad_limit`: kody `for_testers` na numery spoza +48 z ostatnich 24 h, z blokadą
+   doradczą, najwyżej `TESTERS_CODES_ABROAD_PER_DAY` (40; 0 = bez limitu), potem 429 z `TESTERS_ABROAD_FULL`. Limit na
+   nowe numery z jednego adresu IP (`REGISTER_NUMBERS_PER_IP_PER_HOUR`) liczy teraz powody `REGISTERING` i
+   `JOINING_TESTERS` (to samo co wcześniej „nowy numer”). Rejestracja firmy dalej tylko z +48. Bez testu nowy numer
+   z zagranicy dostaje `FOREIGN_UNKNOWN` (bez „Załóż firmę”).
+2. **Wspólne konto demo.** Dla `review_phone()`: `_issue_code` zapisuje kod bez sprawdzania limitu numeru i odstępu
+   60 s (limit na IP zostaje, przed nim nic się nie zmienia), `verify_login_code` przyjmuje stały kod także na
+   wyzwaniu, które ktoś już użył (ważność 5 minut i 5 prób na wyzwanie zostają; przy wyczerpanych próbach nowa prośba
+   o kod daje świeże wyzwanie od razu).
+3. **Usunięte konto demo.** Nowy powód `REVIEWER`: numer recenzenta bez konta dostaje kod tylko, gdy firma
+   przykładowa istnieje, i nigdy nie dostaje `JOINING_TESTERS` ani `REGISTERING` (wcześniej po „Usuń konto” polski
+   numer recenzenta przy włączonym teście dołączał do lokalu testerów, a jego kod jest publiczny). Przy logowaniu
+   `review_data.rejoin` zakłada konto Alicji Nowickiej od nowa: kierownik lokalu przykładowego z profilem sprzedawcy,
+   i przenosi na nią przypisania usuniętych kont firmy przykładowej (`user.deleted_at` niepuste) od dziś. Bez
+   aktywnego lokalu w firmie przykładowej: 404 i konto nie powstaje.
+4. **Założenia.** Bez zmian w API i aplikacjach (ekran logowania pokazuje `detail` jak dotąd; w aplikacji tester
+   wybiera kraj „Indie” albo wpisuje numer z +91). Czy SMS dojdzie do Indii, zależy od bramki szybkisms.pl i
+   operatorów (w Indiach SMS-y od nadawców bez rejestracji DLT bywają odrzucane); nieodebrany SMS to odpowiedź 503
+   albo brak SMS-a, a testerzy mają konto demo. `review_account` podaje w tekście dla sklepów przycisk „Wyślij kod SMS”.

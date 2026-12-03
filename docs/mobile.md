@@ -237,9 +237,12 @@ tylko kluczem przesyłania.
 
 #### Lokal testerów (Piotr, 28.11.2026)
 
-Testerzy dostają w Grafikomacie jeden wspólny lokal, na start pusty. Każdy nowy polski numer, który zaloguje się na
+Testerzy dostają w Grafikomacie jeden wspólny lokal, na start pusty. Każdy nowy numer, który zaloguje się na
 zwykłym ekranie logowania, sam do niego dołącza, losowo jako kierownik albo pracownik, aż do 3 kierowników
-i 15 pracowników (`apps/tenancy/testers.py`). Potem nowy numer słyszy, że miejsca są zajęte.
+i 15 pracowników (`apps/tenancy/testers.py`). Potem nowy numer słyszy, że miejsca są zajęte. Od 3.12.2026 także numer
+z innego kraju, jeśli jest komórką; SMS-ów z kodem za granicę idzie najwyżej `TESTERS_CODES_ABROAD_PER_DAY` na dobę
+(domyślnie 40). Czy SMS dojdzie, zależy od bramki i operatora (do Indii bywa różnie), więc serwisom testowym daj też
+konto demo (niżej).
 
 1. Bramka SMS: w panelu szybkisms.pl włącz REST API i wygeneruj token. W `.env` serwera:
    `SMS_BACKEND=apps.accounts.sms.SzybkiSmsSender`, `SZYBKISMS_TOKEN=…`, opcjonalnie `SZYBKISMS_SENDER=…` (nazwa
@@ -272,8 +275,11 @@ na ten miesiąc, dyspozycje na następny, oddana zmiana do decyzji; `apps/core/r
    „Password” = kod), a w „Notes” notatki z `mobile/store/listing.md` (mówią też o zgodzie na asystenta i usuwaniu
    konta). Konsola Play → Treść aplikacji → Dostęp do aplikacji: numer, kod i tekst z punktu 2.
 4. **Przed każdym wysłaniem do sklepu** `review_account --reset`: buduje firmę od nowa z bieżącymi datami (grafik na
-   bieżący miesiąc). Także wtedy, gdy recenzent usunął konto (to częsty punkt przeglądu Apple): numer jest wtedy
-   wolny i bez `--reset` logowanie odpowie „Nie znamy tego numeru”. `--delete` usuwa firmę i konto.
+   bieżący miesiąc). `--delete` usuwa firmę i konto.
+5. **Serwis testowy** (np. TestMyApps) może dać ten sam numer i kod wszystkim swoim testerom: kod działa dla wielu
+   osób naraz, bez czekania. Gdy ktoś z nich usunie konto, wszyscy są wylogowani, a następne logowanie tym kodem
+   zakłada konto od nowa w tej samej firmie przykładowej, z jej zmianami od dziś. Testerzy zmieniają wspólne dane
+   (grafik, dyspozycje), więc po teście albo gdy firma się „rozjedzie”, uruchom `review_account --reset`.
 
 ### Co sprawdzić na prawdziwych telefonach
 

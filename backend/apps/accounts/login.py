@@ -2,13 +2,17 @@
 
 Rules (docs/spec.md, "Logowanie i zaproszenia"):
 - a code goes only to a number that has an account or a pending invitation, or when a new manager registers
-  a company with a Polish (+48) number; numbers from other countries work once a manager invites them;
+  a company with a Polish (+48) number; numbers from other countries work once a manager invites them (or, during the
+  closed test, join the testers' location from any country);
 - the code lives 5 minutes and allows 5 wrong tries; only its hash is stored;
 - a few codes per phone number per hour and a limit per IP address.
 
-Two switches for the store test (Piotr, 28.11.2026; docs/plan.md section 53): while the closed test is on
-(`apps/tenancy/testers.py`) a new Polish number may log in and joins the test location, and the store reviewers' number
-(`REVIEW_LOGIN_PHONE`) logs in with a fixed code (`REVIEW_LOGIN_CODE`) that is never sent.
+Two switches for the store test (Piotr, 28.11.2026; docs/plan.md sections 53 and 56): while the closed test is on
+(`apps/tenancy/testers.py`) a new number may log in and joins the test location (a Polish one from the start, any
+country's mobile since 3.12.2026, with a daily cap on codes sent abroad), and the store reviewers' number
+(`REVIEW_LOGIN_PHONE`) logs in with a fixed code (`REVIEW_LOGIN_CODE`) that is never sent. That demo account is shared
+(the stores' reviewers, testing services with many people at once), so its code works for everyone at the same time
+and its number only ever leads to the demo company.
 """
 
 import logging
@@ -24,7 +28,7 @@ from django.utils import timezone
 from django.utils.crypto import constant_time_compare, salted_hmac
 from ninja.errors import HttpError
 
-from apps.accounts.models import POLISH_PREFIX, LoginCode, User, normalize_phone
+from apps.accounts.models import NOT_MOBILE, POLISH_PREFIX, LoginCode, User, normalize_phone
 from apps.accounts.sms import get_sms_sender
 from apps.tenancy.models import Invitation, InvitationStatus
 
@@ -49,6 +53,12 @@ BAD_CODE = "Ten kod jest nieprawidłowy."
 NO_ACTIVE_CODE = "Kod wygasł. Poproś o nowy."
 TOO_MANY_ATTEMPTS = "Za dużo błędnych prób. Poproś o nowy kod."
 TESTERS_FULL = "Miejsca dla testerów są już zajęte. Napisz do osoby, która zaprosiła Cię do testów."
+FOREIGN_UNKNOWN = (
+    "Nie znamy tego numeru. Sprawdź, czy jest wpisany dobrze. Numer spoza Polski działa po zaproszeniu od kierownika."
+)
+TESTERS_ABROAD_FULL = (
+    "Na dziś skończyły się SMS-y z kodem za granicę. Spróbuj jutro albo napisz do osoby, która zaprosiła Cię do testów."
+)
 
 
 @dataclass(frozen=True)
@@ -72,6 +82,7 @@ def hash_login_code(phone_e164: str, code: str) -> str:
 
 # Why a number may get a code (`may_receive_code`).
 ACCOUNT, INVITED, REGISTERING, JOINING_TESTERS = "account", "invited", "registering", "joining_testers"
+REVIEWER = "reviewer"  # the shared demo number while its account is gone (someone tapped "Usuń konto")
 
 
 def review_phone() -> str | None:
@@ -87,24 +98,38 @@ def review_phone() -> str | None:
 
 
 def may_receive_code(phone_e164: str, purpose: Purpose) -> str | None:
-    """Why this number may get a code (ACCOUNT, INVITED, REGISTERING, JOINING_TESTERS), or None when it may not."""
+    """Why this number may get a code (ACCOUNT, INVITED, REGISTERING, JOINING_TESTERS, REVIEWER), or None when it
+    may not."""
+    from apps.core import review_data
     from apps.tenancy import testers
 
     user = User.objects.filter(phone_e164=phone_e164).first()
     if user is not None:
         return ACCOUNT if user.is_active else None
+    if phone_e164 == review_phone():
+        # Its code is in the stores' forms and with the testing services, so once someone deleted the account the
+        # number never registers a company or joins the testers (real people): it goes back to the demo company.
+        return REVIEWER if review_data.exists() else None
     if Invitation.objects.filter(phone_e164=phone_e164, status=InvitationStatus.PENDING).exists():
         return INVITED
+    polish = phone_e164.startswith(POLISH_PREFIX)
     # Registering sends a code to a number nobody vouched for, so only to a Polish one: an SMS abroad costs more and is
-    # what SMS fraud is after. Foreign numbers get codes once a manager has invited them. The closed test lets new
-    # numbers in the same way, from the plain login screen.
-    if not phone_e164.startswith(POLISH_PREFIX):
-        return None
+    # what SMS fraud is after. Foreign numbers get codes once a manager has invited them.
     if purpose == "register":
-        return REGISTERING
-    if testers.may_join():
+        return REGISTERING if polish else None
+    # The closed test lets new numbers in from the plain login screen. Since 3.12.2026 from any country (Piotr: the
+    # testing service's testers are in India), but abroad only a mobile, and `_check_abroad_limit` caps the codes.
+    if testers.may_join() and (polish or _is_mobile(phone_e164)):
         return JOINING_TESTERS
     return None
+
+
+def _is_mobile(phone_e164: str) -> bool:
+    try:
+        normalize_phone(phone_e164, mobile=True)
+    except ValidationError:
+        return False
+    return True
 
 
 def _lock(key: str) -> None:
@@ -114,7 +139,7 @@ def _lock(key: str) -> None:
 
 
 def request_login_code(raw_phone: str, purpose: Purpose, ip: str | None) -> IssuedCode:
-    phone = parse_phone(raw_phone, mobile=False)  # codes go only to known numbers (or +48 registering)
+    phone = parse_phone(raw_phone, mobile=False)  # codes go only to known numbers (new ones: `may_receive_code`)
     now = timezone.now()
     hour_ago = now - timedelta(hours=1)
 
@@ -127,10 +152,13 @@ def request_login_code(raw_phone: str, purpose: Purpose, ip: str | None) -> Issu
         # against it too, so the answer cannot be used to test a long list of numbers.
         reason = may_receive_code(phone, purpose)
         allowed = reason is not None
-        if allowed and ip and _is_new_number(phone):
+        # A new number (no account, no invitation) gets a real SMS nobody vouched for; the demo number gets none.
+        if ip and reason in (REGISTERING, JOINING_TESTERS):
             _check_new_numbers_limit(ip, hour_ago)
+        if reason == JOINING_TESTERS and not phone.startswith(POLISH_PREFIX):
+            _check_abroad_limit(now)
         if allowed:
-            _issue_code(phone, ip, for_testers=reason == JOINING_TESTERS)
+            _issue_code(phone, ip, for_testers=reason == JOINING_TESTERS, reviewer=phone == review_phone())
         elif ip:
             # A row without a code (empty hash, already "used"): it can never log anyone in.
             LoginCode.objects.create(
@@ -143,23 +171,40 @@ def request_login_code(raw_phone: str, purpose: Purpose, ip: str | None) -> Issu
             )
     if not allowed:
         # Raised after the block, so the row above is kept.
-        if purpose == "register" and not phone.startswith(POLISH_PREFIX):
+        polish = phone.startswith(POLISH_PREFIX)
+        if purpose == "register" and not polish:
             raise HttpError(400, FOREIGN_REGISTRATION)
-        if purpose == "login" and phone.startswith(POLISH_PREFIX) and _testers_full(phone):
-            raise HttpError(404, TESTERS_FULL)
-        raise HttpError(404, UNKNOWN_PHONE)
+        if purpose == "login" and phone != review_phone() and _is_new_number(phone):
+            from apps.tenancy import testers
+
+            if testers.is_full():
+                raise HttpError(404, TESTERS_FULL)
+            if not polish and testers.testers_location() is not None:
+                raise HttpError(400, NOT_MOBILE)  # the test would let it in, but an SMS reaches only a mobile
+        raise HttpError(404, UNKNOWN_PHONE if polish else FOREIGN_UNKNOWN)
     return IssuedCode(phone, settings.LOGIN_CODE_TTL_S, settings.LOGIN_CODE_RESEND_AFTER_S)
 
 
-def _testers_full(phone: str) -> bool:
-    """A new number on the login screen while the closed test is on but full (an account or invitation never is)."""
-    from apps.tenancy import testers
-
-    return _is_new_number(phone) and testers.is_full()
+def _check_abroad_limit(now) -> None:
+    """While the closed test lets any country in, codes sent abroad to new numbers are capped per day for the whole
+    server (`TESTERS_CODES_ABROAD_PER_DAY`, 0 = no cap): SMS pumping fraud asks for codes to many foreign numbers
+    from many addresses, which the limit per address does not stop, and nobody logs in with them."""
+    limit = settings.TESTERS_CODES_ABROAD_PER_DAY
+    if not limit:
+        return
+    _lock("testers-abroad")
+    sent = (
+        LoginCode.objects.filter(for_testers=True, created_at__gt=now - timedelta(days=1))
+        .exclude(code_hash="")
+        .exclude(phone_e164__startswith=POLISH_PREFIX)
+        .count()
+    )
+    if sent >= limit:
+        raise HttpError(429, TESTERS_ABROAD_FULL)
 
 
 def _is_new_number(phone: str) -> bool:
-    """A number with no account and no invitation: only "register a company" sends codes to it."""
+    """A number with no account and no invitation: only registering a company or the closed test send codes to it."""
     return (
         not User.objects.filter(phone_e164=phone).exists()
         and not Invitation.objects.filter(phone_e164=phone, status=InvitationStatus.PENDING).exists()
@@ -182,9 +227,14 @@ def _check_new_numbers_limit(ip: str, hour_ago) -> None:
         raise HttpError(429, TOO_MANY_REGISTRATIONS)
 
 
-def _issue_code(phone: str, ip: str | None, *, for_testers: bool = False) -> None:
+def _issue_code(phone: str, ip: str | None, *, for_testers: bool = False, reviewer: bool = False) -> None:
     _lock(f"login-phone:{phone}")
     now = timezone.now()
+    if reviewer:
+        # The demo number is shared (a testing service hands it to a dozen people at once) and its code is fixed and
+        # never sent, so there is no SMS to save and no wait between codes; the limit per address still holds.
+        _save_code(phone, settings.REVIEW_LOGIN_CODE, ip, now, for_testers=False)
+        return
     recent = list(
         LoginCode.objects.filter(phone_e164=phone, created_at__gt=now - timedelta(hours=1))
         .exclude(code_hash="")
@@ -198,19 +248,8 @@ def _issue_code(phone: str, ip: str | None, *, for_testers: bool = False) -> Non
         if wait > 0:
             raise HttpError(429, f"Kod został już wysłany. Kolejny możesz dostać za {wait} s.")
 
-    # The reviewers' code is fixed and never sent; every other rule (expiry, tries, limits) is the same.
-    reviewer = phone == review_phone()
-    code = settings.REVIEW_LOGIN_CODE if reviewer else f"{secrets.randbelow(10**6):06d}"
-    LoginCode.objects.create(
-        phone_e164=phone,
-        code_hash=hash_login_code(phone, code),
-        created_at=now,
-        expires_at=now + timedelta(seconds=settings.LOGIN_CODE_TTL_S),
-        ip=ip,
-        for_testers=for_testers,
-    )
-    if reviewer:
-        return
+    code = f"{secrets.randbelow(10**6):06d}"
+    _save_code(phone, code, ip, now, for_testers=for_testers)
     try:
         get_sms_sender().send(phone, f"Grafikomat: kod logowania {code}. Ważny 5 minut. Nie podawaj go nikomu.")
     except Exception as exc:
@@ -219,10 +258,23 @@ def _issue_code(phone: str, ip: str | None, *, for_testers: bool = False) -> Non
         raise HttpError(503, "Nie udało się wysłać SMS-a z kodem. Spróbuj ponownie za chwilę.") from exc
 
 
+def _save_code(phone: str, code: str, ip: str | None, now, *, for_testers: bool) -> None:
+    LoginCode.objects.create(
+        phone_e164=phone,
+        code_hash=hash_login_code(phone, code),
+        created_at=now,
+        expires_at=now + timedelta(seconds=settings.LOGIN_CODE_TTL_S),
+        ip=ip,
+        for_testers=for_testers,
+    )
+
+
 def verify_login_code(raw_phone: str, raw_code: str) -> User:
     """Check the code and return the account (created on first login). Raises HttpError when the code is wrong."""
     phone = parse_phone(raw_phone, mobile=False)  # codes go only to known numbers (or +48 registering)
     submitted = "".join(ch for ch in str(raw_code) if not ch.isspace())
+    # The shared demo code is not used up by one login: people who asked for it at the same time all get in.
+    reviewer = phone == review_phone()
     error: HttpError | None = None
     user: User | None = None
 
@@ -237,7 +289,7 @@ def verify_login_code(raw_phone: str, raw_code: str) -> User:
             .order_by("-created_at")
             .first()
         )
-        if login_code is None or login_code.used_at is not None or login_code.expires_at <= now:
+        if login_code is None or (login_code.used_at is not None and not reviewer) or login_code.expires_at <= now:
             error = HttpError(400, NO_ACTIVE_CODE)
         elif login_code.attempts >= settings.LOGIN_CODE_MAX_ATTEMPTS:
             error = HttpError(429, TOO_MANY_ATTEMPTS)
@@ -250,7 +302,12 @@ def verify_login_code(raw_phone: str, raw_code: str) -> User:
             login_code.used_at = now
             login_code.save(update_fields=["used_at"])
             user = User.objects.filter(phone_e164=phone).first()
-            if user is None:
+            if user is None and reviewer:
+                # The demo account was deleted: a new one in the demo company (None when that is gone too).
+                user = _back_to_demo(phone)
+                if user is None:
+                    error = HttpError(404, UNKNOWN_PHONE)
+            elif user is None:
                 # First login of an invited person, of a manager who is registering, or of a tester.
                 user = _create_account(phone, login_code.for_testers)
                 if user is None:
@@ -266,6 +323,12 @@ def verify_login_code(raw_phone: str, raw_code: str) -> User:
 
 class _NoPlace(Exception):
     pass
+
+
+def _back_to_demo(phone: str) -> User | None:
+    from apps.core import review_data
+
+    return review_data.rejoin(phone)
 
 
 def _create_account(phone: str, for_testers: bool) -> User | None:
