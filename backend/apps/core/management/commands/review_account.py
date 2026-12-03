@@ -56,6 +56,6 @@ class Command(BaseCommand):
         self.stdout.write("Dane logowania do App Store Connect i Konsoli Play (po angielsku):")
         number = f"{phone[3:]} (the country is already Poland, +48)" if phone.startswith("+48") else phone
         self.stdout.write(
-            f"  Phone number: {number}. Tap »Wyślij kod«, then enter the code {settings.REVIEW_LOGIN_CODE}. "
+            f"  Phone number: {number}. Tap »Wyślij kod SMS«, then enter the code {settings.REVIEW_LOGIN_CODE}. "
             "No SMS is sent to this number; the code never changes."
         )

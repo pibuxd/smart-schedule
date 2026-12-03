@@ -138,13 +138,17 @@ REGISTER_NUMBERS_PER_IP_PER_HOUR = int(env("REGISTER_NUMBERS_PER_IP_PER_HOUR", "
 SZYBKISMS_TOKEN = env("SZYBKISMS_TOKEN", "").strip()
 SZYBKISMS_SENDER = env("SZYBKISMS_SENDER", "").strip()
 SZYBKISMS_SANDBOX = env_bool("SZYBKISMS_SANDBOX", False)
-# The closed test of the phone apps (apps/tenancy/testers.py): a new Polish number that logs in joins this location
-# as a manager or an employee, drawn from the places still free. Empty = off; turn it off before everyone may sign up.
+# The closed test of the phone apps (apps/tenancy/testers.py): a new number that logs in (Polish, or a mobile from
+# another country) joins this location as a manager or an employee, drawn from the places still free. Empty = off;
+# turn it off before everyone may sign up.
 TESTERS_LOCATION_ID = env("TESTERS_LOCATION_ID", "").strip()
 TESTERS_MANAGERS = int(env("TESTERS_MANAGERS", "3"))
 TESTERS_EMPLOYEES = int(env("TESTERS_EMPLOYEES", "15"))
+# Codes sent abroad to new numbers joining the test, per day for the whole server (SMS fraud protection; 0 = no cap).
+TESTERS_CODES_ABROAD_PER_DAY = int(env("TESTERS_CODES_ABROAD_PER_DAY", "40"))
 # The store reviewers' account (Google Play and Apple need a login that works without a one-time code): this number
-# logs in with this fixed 6-digit code and gets no SMS. Both empty = off.
+# logs in with this fixed 6-digit code and gets no SMS. Both empty = off. Many people may use it at once (a testing
+# service shares it among its testers).
 REVIEW_LOGIN_PHONE = env("REVIEW_LOGIN_PHONE", "").strip()
 REVIEW_LOGIN_CODE = env("REVIEW_LOGIN_CODE", "").strip()
 

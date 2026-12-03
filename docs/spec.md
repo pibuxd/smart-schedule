@@ -10,13 +10,18 @@ Piotr ma osobiste konto Google Play, więc przed publikacją musi przejść test
 14 dni. Testerzy potrzebują w Grafikomacie lokalu, w którym jest z kim pracować.
 
 - Jeden lokal testerów, na start pusty (bez stanowisk, zmian i ludzi): miejsce na 3 kierowników i 15 pracowników.
-- Każdy nowy tester dołącza do niego sam: nowy polski numer (bez konta i bez zaproszenia) dostaje kod na zwykłym
+- Każdy nowy tester dołącza do niego sam: nowy numer (bez konta i bez zaproszenia) dostaje kod na zwykłym
   ekranie logowania, a pierwsze logowanie od razu dodaje go do lokalu, losowo jako kierownika albo pracownika, z miejsc,
   które jeszcze są wolne. Zaproszenia nie trzeba akceptować. Imię i nazwisko tester wpisuje jak każdy nowy pracownik.
 - Miejsca liczą ludzi, którzy są teraz w lokalu: osoba zaproszona przez kierownika-testera też zajmuje miejsce
   pracownika, a usunięta zwalnia je. Gdy miejsc nie ma, nowy numer słyszy „Miejsca dla testerów są już zajęte.
   Napisz do osoby, która zaprosiła Cię do testów.”
-- Numer z innego kraju nie dołącza sam (jak przy zakładaniu firmy); „Załóż firmę” i zaproszenia działają jak dotąd.
+- Numer z innego kraju też dołącza (Piotr, 3.12.2026: testerzy serwisu TestMyApps są z Indii), ale tylko komórka,
+  bo kod przychodzi SMS-em. SMS-y z kodem za granicę mają dzienny limit na cały serwer (domyślnie 40), który chroni
+  budżet SMS przed oszustwami (ktoś prosi o kody na wiele zagranicznych numerów i nikt się nimi nie loguje). Po
+  limicie nowy numer z zagranicy słyszy, że na dziś SMS-y za granicę się skończyły. „Załóż firmę” dalej tylko z
+  polskim numerem. Bez testu nowy numer z zagranicy słyszy, że numer spoza Polski działa po zaproszeniu od kierownika
+  (wcześniej słyszał „Załóż firmę”, które go odrzucało).
 - Kody przychodzą prawdziwym SMS-em przez bramkę szybkisms.pl (wybór Piotra), bez polskich znaków („Wazny 5
   minut”), żeby kod mieścił się w jednym SMS-ie i żadna litera nie zginęła po drodze.
 - Konto recenzenta sklepu (Google Play i Apple wymagają logowania, które nie potrzebuje kodu jednorazowego): jeden
@@ -26,6 +31,12 @@ Piotr ma osobiste konto Google Play, więc przed publikacją musi przejść test
   na decyzję. Jest w niej kierownikiem, który też pracuje na zmianach, więc recenzent zobaczy obie strony aplikacji.
   Przed każdym wysłaniem do sklepu firmę buduje się od nowa z bieżącymi datami (też po przeglądzie, w którym recenzent
   usunął konto).
+- To konto jest wspólne (3.12.2026): serwis testowy daje jeden numer i kod kilkunastu testerom naraz. Stały kod działa
+  dla wszystkich jednocześnie: bez czekania na kolejny kod, bez limitu kodów na godzinę dla tego numeru (SMS-a i tak
+  nie ma), a logowanie jednej osoby nie zużywa kodu innym. Limit na adres IP i 5 prób na kod zostają. Gdy ktoś usunie
+  konto („Usuń konto”), wszyscy są wylogowani, a następne logowanie tym kodem zakłada konto od nowa w tej samej firmie
+  przykładowej, ze zmianami usuniętego konta od dziś. Ten numer nigdy nie trafia do lokalu testerów ani nie zakłada
+  firmy, bo jego kod jest w formularzach sklepów.
 - Przed publikacją dla wszystkich test się wyłącza (pusty `TESTERS_LOCATION_ID`); wtedy nowy numer znów słyszy
   „Nie znamy tego numeru…”.
 

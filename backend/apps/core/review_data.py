@@ -7,8 +7,10 @@ availability, a given-away shift waiting for the manager and one nobody has take
 also works shifts, so both sides of the app are there to try ("Mój grafik", "Kiedy mogę", the assistant, "Oddane
 zmiany", "Godziny").
 
-`manage.py review_account --reset` builds it again with today's dates; run it before every submission, and after a
-review that deleted the account ("Usuń konto" frees the number, so the next login would find no account).
+`manage.py review_account --reset` builds it again with today's dates; run it before every submission. The account is
+shared (a testing service hands the number to a dozen testers at once, 3.12.2026), so when someone deletes it ("Usuń
+konto"), the next login with the code makes a new one in the same company (`rejoin`) and takes over the deleted one's
+shifts from today on; the reset is still the clean way back.
 """
 
 from __future__ import annotations
@@ -31,8 +33,8 @@ from apps.pay.models import PositionRate
 from apps.rules.defaults import add_good_practice_rules
 from apps.scheduling import editing
 from apps.scheduling.models import Assignment, SchedulePeriod, ScheduleVersion, Shift
-from apps.staffing.models import EmployeeProfile
-from apps.tenancy.models import Company, Membership, Role
+from apps.staffing.models import EmployeeProfile, Position
+from apps.tenancy.models import Company, Location, Membership, Role
 
 REVIEW_COMPANY = uuid.UUID("7e570000-0000-4000-8000-0000000000e0")
 COMPANY_NAME = "Piekarnia Przykładowa"
@@ -85,6 +87,27 @@ def delete(phone: str | None) -> bool:
         User.objects.filter(phone_e164=phone, memberships__isnull=True, is_staff=False).delete()
         LoginCode.objects.filter(phone_e164=phone).delete()
     return found
+
+
+def rejoin(phone: str) -> User | None:
+    """A new account for the demo number after someone deleted it: the demo company's manager who works seller shifts
+    again, with the deleted account's shifts from today on (they stayed with "Osoba usunięta"), so the people who
+    share the number find the demo as it was. None, and no account, when the company or its location is gone."""
+    location = Location.objects.filter(company_id=REVIEW_COMPANY, archived_at__isnull=True).order_by("name").first()
+    if location is None:
+        return None
+    first, last = REVIEWER_NAME
+    reviewer = User.objects.create_user(phone, first_name=first, last_name=last)
+    membership = Membership.objects.create(company_id=REVIEW_COMPANY, user=reviewer, role=Role.MANAGER)
+    membership.locations.add(location)
+    own = EmployeeProfile.objects.create(membership=membership, home_location=location, experience=td.S)
+    own.positions.set(Position.objects.filter(location=location, name="Sprzedawca", removed_at__isnull=True))
+    Assignment.objects.filter(
+        employee__membership__company_id=REVIEW_COMPANY,
+        employee__membership__user__deleted_at__isnull=False,
+        shift__date__gte=timezone.localdate(),
+    ).update(employee=own)
+    return reviewer
 
 
 def conflicts(phone: str) -> list[str]:
