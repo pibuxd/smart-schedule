@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Pencil, Trash2, UserPlus } from 'lucide-react'
 import { useId, useState } from 'react'
 
-import type { EmployeeIn, EmployeeOut, InvitationOut, LocationSetupOut, MeOut, PositionOut } from '../../api/generated/model'
+import type { EmployeeIn, EmployeeOut, InvitationInRole, InvitationOut, LocationSetupOut, MeOut, PositionOut } from '../../api/generated/model'
 import { useMe } from '../../api/generated/auth/auth'
 import {
   useAddMyselfAsEmployee,
@@ -100,12 +100,13 @@ export function EmployeesScreen({ locationId }: { locationId: string }) {
  * Shown only while the manager is not on this location's list.
  */
 function AddMyself({ locationId, employees }: { locationId: string; employees: EmployeeOut[] }) {
-  const { readOnly } = useManager()
+  const { readOnly, support } = useManager()
   const queryClient = useQueryClient()
   const me = useMe({ query: { retry: false, staleTime: 60_000 } })
   const add = useAddMyselfAsEmployee()
   const phone = me.data?.status === 200 ? (me.data.data as MeOut).phone : null
-  if (!phone || employees.some((e) => e.phone === phone && e.is_active)) return null
+  // The Grafikomat team never works shifts in the companies it sets up.
+  if (support || !phone || employees.some((e) => e.phone === phone && e.is_active)) return null
   return (
     <div className="grid gap-2 rounded-md border border-dashed border-line bg-surface px-4 py-3">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
@@ -482,7 +483,7 @@ function RemoveEmployee({
 }
 
 function InvitationsSection({ locationId, positions }: { locationId: string; positions: PositionOut[] }) {
-  const { role, readOnly } = useManager()
+  const { role, readOnly, support } = useManager()
   const invitations = useLocationInvitations(locationId)
   const invite = useInviteToLocation()
   const cancel = useCancelInvitation()
@@ -492,8 +493,10 @@ function InvitationsSection({ locationId, positions }: { locationId: string; pos
   const phoneId = useId()
   const [first, setFirst] = useState('')
   const [last, setLast] = useState('')
-  const [asManager, setAsManager] = useState(false)
+  const [invitedRole, setInvitedRole] = useState<InvitationInRole>('employee')
   const [sent, setSent] = useState<string | null>(null)
+  const chooseRole = (chosen: InvitationInRole) => (event: React.ChangeEvent<HTMLInputElement>) =>
+    setInvitedRole(event.target.checked ? chosen : 'employee')
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault()
@@ -504,7 +507,7 @@ function InvitationsSection({ locationId, positions }: { locationId: string; pos
           phone: phoneToSend(region, phone),
           first_name: first,
           last_name: last,
-          role: asManager ? 'manager' : 'employee',
+          role: invitedRole,
         },
       },
       {
@@ -559,8 +562,17 @@ function InvitationsSection({ locationId, positions }: { locationId: string; pos
             className="md:col-span-4"
             label="Jako kierownika tego lokalu"
             hint="Kierownik widzi ten panel i układa grafik."
-            checked={asManager}
-            onChange={(e) => setAsManager(e.target.checked)}
+            checked={invitedRole === 'manager'}
+            onChange={chooseRole('manager')}
+          />
+        )}
+        {support && (
+          <CheckField
+            className="md:col-span-4"
+            label="Jako właściciela firmy"
+            hint="Przejmie firmę od zespołu Grafikomatu."
+            checked={invitedRole === 'owner'}
+            onChange={chooseRole('owner')}
           />
         )}
         {sent && (
@@ -586,6 +598,7 @@ function InvitationsSection({ locationId, positions }: { locationId: string; pos
                     <b className="tabular-nums">{prettyPhone(i.phone)}</b>
                     {(i.first_name || i.last_name) && ` ${i.first_name} ${i.last_name}`}
                     {i.role === 'manager' && ' (kierownik)'}
+                    {i.role === 'owner' && ' (właściciel)'}
                   </span>
                   {(i.position_ids ?? []).map((id) => (
                     <Tag key={id}>{names.get(id) ?? 'Stanowisko'}</Tag>

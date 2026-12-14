@@ -86,6 +86,10 @@ class Membership(CompanyOwnedModel):
         verbose_name="lokale menedżera",
         help_text="Lokale, którymi zarządza menedżer. Właściciel zarządza wszystkimi.",
     )
+    # The Grafikomat team's access (`User.is_support`): an owner nobody in the company sees: not in lists, history
+    # names ("Zespół Grafikomatu"), notifications or owner handovers. Gives access only while the account keeps
+    # `is_support`; accepting an invitation makes it an ordinary membership.
+    hidden = models.BooleanField("ukryte (zespół Grafikomatu)", default=False)
     created_at = models.DateTimeField(default=timezone.now)
 
     class Meta:
@@ -117,12 +121,8 @@ class Invitation(CompanyOwnedModel):
     # only when the account has no name yet.
     first_name = models.CharField("imię", max_length=80, blank=True)
     last_name = models.CharField("nazwisko", max_length=120, blank=True)
-    role = models.CharField(
-        "rola",
-        max_length=16,
-        choices=[(Role.MANAGER, Role.MANAGER.label), (Role.EMPLOYEE, Role.EMPLOYEE.label)],
-        default=Role.EMPLOYEE,
-    )
+    # An owner is invited only by the Grafikomat team, which sets a new company up before handing it over.
+    role = models.CharField("rola", max_length=16, choices=Role.choices, default=Role.EMPLOYEE)
     # Positions the person gets in this location on acceptance (employees only), e.g. from a list of people.
     positions = models.ManyToManyField("staffing.Position", blank=True, related_name="+", verbose_name="stanowiska")
     status = models.CharField(max_length=16, choices=InvitationStatus.choices, default=InvitationStatus.PENDING)

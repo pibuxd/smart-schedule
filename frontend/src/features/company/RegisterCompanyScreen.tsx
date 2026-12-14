@@ -24,7 +24,8 @@ export function RegisterCompanyScreen({ me, onCreated }: { me: MeOut; onCreated:
   const [firstName, setFirstName] = useState(me.first_name)
   const [lastName, setLastName] = useState(me.last_name)
   const [code, setCode] = useState('')
-  const firstCompany = !me.companies.some((c) => c.role === 'owner')
+  // The Grafikomat team sets companies up for others, so each one it registers gets the trial.
+  const firstCompany = me.support || !me.companies.some((c) => c.role === 'owner')
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault()

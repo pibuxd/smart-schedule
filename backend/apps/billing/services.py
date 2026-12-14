@@ -64,13 +64,14 @@ def subscription_state(company_id, now: datetime | None = None) -> SubscriptionS
 def start_trial(company: Company, user, now: datetime | None = None) -> Subscription | None:
     """Full access for `TRIAL_DAYS` for a company registered without a code (decision of 12.11.2026).
 
-    Only the first company a person registers gets it, so registering again does not give endless free access.
+    Only the first company a person registers gets it, so registering again does not give endless free access. The
+    Grafikomat team sets companies up for others, so each one it registers gets its trial.
     Call it inside the transaction that creates the company. Returns None when no trial is given.
     """
     if settings.TRIAL_DAYS <= 0:
         return None
     earlier = Company.objects.filter(created_by=user).exclude(pk=company.pk)  # tenant-ok: the person's own companies
-    if earlier.exists():
+    if earlier.exists() and not user.is_support:
         return None
     now = now or timezone.now()
     return Subscription.objects.create(

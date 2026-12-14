@@ -159,6 +159,28 @@ void main() {
     expect(find.text('Mój grafik'), findsWidgets);
   });
 
+  testWidgets('an invitation from the Grafikomat team says the person will own the company', (tester) async {
+    final server = FakeServer()
+      ..on('GET /api/me', (_) => Reply(200, meJson(companies: [], pendingInvitations: 1)))
+      ..on(
+        'GET /api/me/invitations',
+        (_) => const Reply(200, [
+          {
+            'id': 'i3',
+            'company_name': 'Bistro Pod Mostem',
+            'location_name': 'Most',
+            'location_address': 'ul. Mostowa 3',
+            'role': 'owner',
+            'invited_by_name': 'Zespół Grafikomatu',
+            'created_at': '2026-12-14T10:00:00Z',
+          },
+        ]),
+      );
+    await pumpApp(tester, server, stored: {Prefs.sessionKey: 'k'});
+    expect(find.text('właściciel firmy'), findsOneWidget);
+    expect(find.text('Zespół Grafikomatu'), findsOneWidget);
+  });
+
   testWidgets('a person with no company and no invitation learns where companies are set up', (tester) async {
     final server = FakeServer()
       ..on('GET /api/me', (_) => Reply(200, meJson(companies: [])))

@@ -26,7 +26,8 @@ class TenancyClient {
 
   /// Create Company
   ///
-  /// Register a company; the logged-in person becomes its owner. A wrong code creates nothing.
+  /// Register a company; the logged-in person becomes its owner (the Grafikomat team: a hidden one, until it
+  /// invites the real owner). A wrong code creates nothing.
   Future<models.CompanyOut> createCompany({
     Map<String, Object?> extra = const {
       "openapi.security": [

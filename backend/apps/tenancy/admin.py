@@ -26,8 +26,8 @@ class LocationAdmin(CompanyOwnedAdmin):
 
 @admin.register(Membership)
 class MembershipAdmin(CompanyOwnedAdmin):
-    list_display = ("user", "company", "role", "created_at")
-    list_filter = ("company", "role")
+    list_display = ("user", "company", "role", "hidden", "created_at")
+    list_filter = ("company", "role", "hidden")
     list_select_related = ("company", "user")
     search_fields = ("user__phone_e164", "user__first_name", "user__last_name")
     raw_id_fields = ("user",)

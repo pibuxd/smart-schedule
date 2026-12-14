@@ -11,6 +11,7 @@ class MeOut {
     this.bankAccount = "",
     required this.companies,
     required this.pendingInvitations,
+    this.support = false,
     this.additionalProperties = const {},
   });
 
@@ -24,6 +25,7 @@ class MeOut {
         .map((item) => MyCompanyOut.fromJson(item as Map<String, Object?>))
         .toList(),
     pendingInvitations: json["pending_invitations"] as int,
+    support: json.containsKey("support") ? json["support"] as bool : false,
     additionalProperties: {
       for (final entry in json.entries)
         if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
@@ -44,6 +46,8 @@ class MeOut {
 
   final int pendingInvitations;
 
+  final bool support;
+
   static const _knownKeys = <String>{
     "id",
     "phone",
@@ -52,6 +56,7 @@ class MeOut {
     "bank_account",
     "companies",
     "pending_invitations",
+    "support",
   };
 
   final Map<String, Object?> additionalProperties;
@@ -66,5 +71,6 @@ class MeOut {
     "bank_account": this.bankAccount,
     "companies": this.companies.map((item) => item.toJson()).toList(),
     "pending_invitations": this.pendingInvitations,
+    "support": this.support,
   };
 }

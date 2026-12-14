@@ -98,7 +98,8 @@ export const getCreateCompanyUrl = () => {
 }
 
 /**
- * Register a company; the logged-in person becomes its owner. A wrong code creates nothing.
+ * Register a company; the logged-in person becomes its owner (the Grafikomat team: a hidden one, until it
+ * invites the real owner). A wrong code creates nothing.
  * @summary Create Company
  */
 export const createCompany = async (companyIn: CompanyIn, options?: Parameters<typeof apiFetch>[1]): Promise<createCompanyResponse> => {
@@ -165,7 +166,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CreateCompanyMutationVariables = {data: CompanyIn}
 
     /**
- * Register a company; the logged-in person becomes its owner. A wrong code creates nothing.
+ * Register a company; the logged-in person becomes its owner (the Grafikomat team: a hidden one, until it
+ * invites the real owner). A wrong code creates nothing.
  * @summary Create Company
  */
 export const useCreateCompany = <TError = ErrorOut,

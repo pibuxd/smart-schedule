@@ -826,7 +826,7 @@ def _slot_history(ctx, shift: Shift) -> list[SlotEventOut]:
             reason=e.reason,
             from_name=name(e.from_employee),
             to_name=name(e.to_employee),
-            by_name=e.by.full_name if e.by else "",
+            by_name=e.by.shown_name if e.by else "",
         )
         for e in rows
     ]
@@ -1049,7 +1049,7 @@ def _history(version: ScheduleVersion) -> list[VersionSummaryOut]:
             created_at=v.created_at,
             published_at=v.published_at,
             generated=v.from_run_id is not None,
-            created_by_name=v.created_by.full_name if v.created_by else "",
+            created_by_name=v.created_by.shown_name if v.created_by else "",
             restored_from=v.restored_from,
         )
         for v in rows

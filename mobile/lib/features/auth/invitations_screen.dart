@@ -16,7 +16,11 @@ final myInvitationsProvider = FutureProvider.autoDispose<List<MyInvitationOut>>(
   (ref) => ref.watch(apiProvider).tenancy.myInvitations(),
 );
 
-String _roleWord(MyInvitationOutRole role) => role == MyInvitationOutRole.manager ? 'kierownik' : 'pracownik';
+String _roleWord(MyInvitationOutRole role) => switch (role) {
+  MyInvitationOutRole.owner => 'właściciel firmy',
+  MyInvitationOutRole.manager => 'kierownik',
+  _ => 'pracownik',
+};
 
 /// Invitations waiting for this phone number. Also the screen of a person with no company yet, so it has its own
 /// "Wyloguj" (someone who logged in with the wrong number must be able to try another one).

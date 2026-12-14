@@ -9,6 +9,7 @@ class MyCompanyOut {
     required this.role,
     required this.readOnly,
     this.worksShifts = false,
+    this.support = false,
     this.additionalProperties = const {},
   });
 
@@ -18,6 +19,7 @@ class MyCompanyOut {
     role: MyCompanyOutRole.fromJson(json["role"]),
     readOnly: json["read_only"] as bool,
     worksShifts: json.containsKey("works_shifts") ? json["works_shifts"] as bool : false,
+    support: json.containsKey("support") ? json["support"] as bool : false,
     additionalProperties: {
       for (final entry in json.entries)
         if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
@@ -34,7 +36,9 @@ class MyCompanyOut {
 
   final bool worksShifts;
 
-  static const _knownKeys = <String>{"id", "name", "role", "read_only", "works_shifts"};
+  final bool support;
+
+  static const _knownKeys = <String>{"id", "name", "role", "read_only", "works_shifts", "support"};
 
   final Map<String, Object?> additionalProperties;
 
@@ -46,5 +50,6 @@ class MyCompanyOut {
     "role": this.role.toJson(),
     "read_only": this.readOnly,
     "works_shifts": this.worksShifts,
+    "support": this.support,
   };
 }

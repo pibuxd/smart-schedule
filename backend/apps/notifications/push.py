@@ -37,7 +37,7 @@ from django.utils import timezone
 from django.utils.crypto import constant_time_compare
 
 from apps.notifications.models import Notification, PushDevice
-from apps.tenancy.context import removed_from_company
+from apps.tenancy.context import has_access
 from apps.tenancy.models import Membership
 
 logger = logging.getLogger(__name__)
@@ -156,8 +156,8 @@ def deliver(notification_ids: list[str]) -> int:
 
 def _has_access(user_id, company_id) -> bool:
     """The person may still open this company in the app (the same check as `tenant_context`)."""
-    membership = Membership.objects.filter(user_id=user_id, company_id=company_id).first()
-    return membership is not None and not removed_from_company(membership)
+    membership = Membership.objects.filter(user_id=user_id, company_id=company_id).select_related("user").first()
+    return has_access(membership)
 
 
 def _signed_in_devices(user_id) -> list[PushDevice]:

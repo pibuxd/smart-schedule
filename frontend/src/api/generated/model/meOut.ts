@@ -14,4 +14,5 @@ export interface MeOut {
   bank_account?: string;
   companies: MyCompanyOut[];
   pending_invitations: number;
+  support?: boolean;
 }

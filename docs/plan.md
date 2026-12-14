@@ -2330,3 +2330,36 @@ Zakres: spec.md, „Bez wylogowania co 60 dni” (Piotr: „wyłącz automatyczn
    przerwy (jak w aplikacjach). Sesji bez końca nie ma, bo porzucone ciasteczko na cudzym komputerze działałoby
    zawsze. Panel admina Django używa tej samej sesji, więc też się przedłuża. Sesje zalogowane przed wdrożeniem
    przedłużą się przy pierwszym wejściu po nim.
+
+## 58. Konto zespołu Grafikomatu (14.12.2026)
+
+Zakres: spec.md, „Konto zespołu Grafikomatu do ustawiania firm”. Powód: przy wdrożeniu zespół chce ustawić firmę,
+zanim ludzie lokalu zaczną z niej korzystać.
+
+1. **Dane.** `User.is_support` (accounts 0005, ustawia tylko superadmin w adminie, filtr na liście kont) i
+   `Membership.hidden` (tenancy 0006, widać w adminie). `Invitation.role` może być teraz także `owner`.
+2. **Dostęp.** `tenant_context`: konto z `is_support` bez członkostwa w firmie dostaje przy pierwszym zapytaniu
+   ukryte członkostwo właściciela (`context.support_membership`, `get_or_create`). Ukryte członkostwo otwiera firmę
+   tylko, dopóki konto ma `is_support` (`context.has_access`, też dla push). Dzięki temu wszystko, co może właściciel,
+   działa bez osobnych uprawnień, a `TenantContext.is_support` mówi, że to zespół.
+3. **`GET /me`.** `MeOut.support` i `MyCompanyOut.support`. Konto zespołu dostaje wszystkie firmy (rola `owner`,
+   `support: true`) obok tych, w których naprawdę pracuje (z ich rolą). Ukryte członkostwa nie są nigdy pokazywane
+   jako zwykłe, także po odebraniu flagi.
+4. **Ukrycie.** Listy ludzi idą z `EmployeeProfile`, więc zespołu na nich nie ma. Dodatkowo: `location_manager_ids`
+   pomija ukryte członkostwa (bez powiadomień), `deletion.check` ich nie liczy (ani jako drugi właściciel, ani jako
+   kandydat do przejęcia; konto zespołu usuwa się bez przekazywania firm), `invitation_problem` je pomija,
+   `POST /locations/{id}/employees/me` daje 403. `User.shown_name` = „Zespół Grafikomatu” dla zespołu: autor wersji
+   grafiku, historia zmian, decyzje o godzinach, zapraszający.
+5. **Zakładanie i przekazanie firmy.** `create_company` zakłada zespołowi ukryte członkostwo; `start_trial` daje okres
+   próbny każdej firmie zespołu. Zaproszenie z rolą `owner` wysyła tylko zespół (inni: 403). `accept_invitation`:
+   właściciel zostaje właścicielem (kierownik traci listę lokali, bo zarządza wszystkimi), ukryte członkostwo
+   przyjmującego zespołu staje się zwykłym z rolą z zaproszenia.
+6. **Strona.** Panel kierownika: link „Załóż firmę” w nagłówku dla zespołu, pasek „Jesteś tu jako zespół Grafikomatu,
+   niewidoczny dla ludzi tej firmy.”, wybór „Jako właściciela firmy” przy zapraszaniu (wyklucza „Jako kierownika”),
+   „(właściciel)” na liście zaproszeń, bez „Dodaj mnie jako pracownika”. Ekran zaproszeń: rola „właściciel firmy”
+   (też w aplikacji Flutter).
+
+Założenia: zespół widzi od razu wszystkie firmy (Piotr: „wszystkimi lokalami na raz”), bez zgody każdej firmy.
+Bez osobnego dziennika wejść: kto z zespołu co zmienił, widać w tych samych polach co dziś (`by`, `created_by`,
+`decided_by`, `invited_by`). Asystent kierownika działa dla zespołu jak dla właściciela, a jego koszt liczy się przy
+koncie zespołu. Lista firm to zwykły wybór firmy w nagłówku panelu (przy kilkudziesięciu firmach wystarczy).

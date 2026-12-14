@@ -119,6 +119,50 @@ describe('EmployeesScreen', () => {
     ])
   })
 
+  it('lets the Grafikomat team invite the owner of the company', async () => {
+    const calls = mockApi((method, path) => {
+      if (path === '/api/me') return [200, { id: 'u1', phone: '+48500100100', first_name: 'Piotr', last_name: '', companies: [], pending_invitations: 0, support: true }]
+      if (path.endsWith('/employees')) return [200, []]
+      if (path.endsWith('/setup')) return [200, setup]
+      if (path.endsWith('/invitations') && method === 'GET') return [200, []]
+      if (path.endsWith('/invitations'))
+        return [201, { id: 'i1', location_id: 'l1', phone: '+48602300400', first_name: 'Ola', last_name: '', role: 'owner', status: 'pending', position_ids: [], created_at: '2026-12-14T10:00:00Z', decided_at: null }]
+      return [404, { detail: 'Nie ma' }]
+    })
+    renderScreen(
+      <AsManager support>
+        <EmployeesScreen locationId="l1" />
+      </AsManager>,
+    )
+    fireEvent.change(await screen.findByLabelText('Numer telefonu'), { target: { value: '602 300 400' } })
+    fireEvent.click(screen.getByRole('checkbox', { name: /Jako kierownika/ }))
+    // Owner and manager exclude each other.
+    fireEvent.click(screen.getByRole('checkbox', { name: /Jako właściciela firmy/ }))
+    expect(screen.getByRole('checkbox', { name: /Jako kierownika/ })).not.toBeChecked()
+    fireEvent.click(screen.getByRole('button', { name: 'Zaproś' }))
+
+    await vi.waitFor(() => expect(calls.some((c) => c.method === 'POST')).toBe(true))
+    expect((calls.find((c) => c.method === 'POST')!.body as { role: string }).role).toBe('owner')
+    // The team does not work shifts, so it is not offered to add itself.
+    expect(screen.queryByRole('button', { name: 'Dodaj mnie jako pracownika' })).not.toBeInTheDocument()
+  })
+
+  it('offers the owner choice only to the Grafikomat team', async () => {
+    mockApi((_method, path) => {
+      if (path.endsWith('/employees')) return [200, []]
+      if (path.endsWith('/setup')) return [200, setup]
+      if (path.endsWith('/invitations')) return [200, []]
+      return [404, { detail: 'Nie ma' }]
+    })
+    renderScreen(
+      <AsManager>
+        <EmployeesScreen locationId="l1" />
+      </AsManager>,
+    )
+    expect(await screen.findByRole('checkbox', { name: /Jako kierownika/ })).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: /Jako właściciela firmy/ })).not.toBeInTheDocument()
+  })
+
   it('lets a manager who also works shifts add themselves with one button', async () => {
     let added = false
     const me = { ...person('e9', 'Teresa', 2), phone: '+48500100100', is_manager: true }

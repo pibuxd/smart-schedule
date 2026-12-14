@@ -18,7 +18,7 @@ from apps.billing.services import subscription_state
 from apps.core.http import client_ip, require_csrf
 from apps.core.schemas import ErrorOut
 from apps.notifications import push
-from apps.tenancy.models import Invitation, InvitationStatus, Membership, Role
+from apps.tenancy.models import Company, Invitation, InvitationStatus, Membership, Role
 
 router = Router(tags=["auth"])
 
@@ -47,6 +47,8 @@ class MyCompanyOut(Schema):
     read_only: bool
     # Works shifts in this company (has an active employee profile): only then "Mój grafik" makes sense.
     works_shifts: bool = False
+    # Here as the Grafikomat team: an owner nobody in the company sees (docs/plan.md, section 58).
+    support: bool = False
 
 
 class MeOut(Schema):
@@ -58,6 +60,8 @@ class MeOut(Schema):
     bank_account: str = ""
     companies: list[MyCompanyOut]
     pending_invitations: int
+    # A Grafikomat team account: every company is in `companies`, and it may invite an owner.
+    support: bool = False
 
 
 class MeIn(Schema):
@@ -81,9 +85,39 @@ def _removed(membership) -> bool:
     return membership.role == Role.EMPLOYEE and profile is not None and profile.removed_at is not None
 
 
-def build_me(user) -> MeOut:
+def _my_companies(user) -> list[MyCompanyOut]:
+    """The companies the person can open. The team's account opens every company: as a hidden owner where it is
+    not an ordinary member."""
     memberships = Membership.objects.filter(user=user)  # tenant-ok: the person's own memberships
     memberships = memberships.select_related("company", "employee_profile").order_by("company__name")
+    rows = [
+        MyCompanyOut(
+            id=m.company_id,
+            name=m.company.name,
+            role=m.role,
+            read_only=subscription_state(m.company_id).read_only,
+            works_shifts=_works_shifts(m),
+        )
+        for m in memberships
+        if not m.hidden and not _removed(m)
+    ]
+    if not user.is_support:
+        return rows
+    joined = {row.id for row in rows}
+    rows += [
+        MyCompanyOut(
+            id=company.pk,
+            name=company.name,
+            role=Role.OWNER,
+            read_only=subscription_state(company.pk).read_only,
+            support=True,
+        )
+        for company in Company.objects.exclude(pk__in=joined)  # tenant-ok: the team opens every company
+    ]
+    return sorted(rows, key=lambda row: (row.name.lower(), str(row.id)))
+
+
+def build_me(user) -> MeOut:
     pending = Invitation.objects.filter(  # tenant-ok: invitations addressed to my phone number
         phone_e164=user.phone_e164, status=InvitationStatus.PENDING
     ).count()
@@ -93,18 +127,9 @@ def build_me(user) -> MeOut:
         first_name=user.first_name,
         last_name=user.last_name,
         bank_account=user.bank_account,
-        companies=[
-            MyCompanyOut(
-                id=m.company_id,
-                name=m.company.name,
-                role=m.role,
-                read_only=subscription_state(m.company_id).read_only,
-                works_shifts=_works_shifts(m),
-            )
-            for m in memberships
-            if not _removed(m)
-        ],
+        companies=_my_companies(user),
         pending_invitations=pending,
+        support=user.is_support,
     )
 
 

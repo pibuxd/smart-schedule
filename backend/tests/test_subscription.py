@@ -281,6 +281,7 @@ def test_manager_registers_a_company_with_a_code(api):
             "role": "owner",
             "read_only": False,
             "works_shifts": False,
+            "support": False,
         }
     ]
 

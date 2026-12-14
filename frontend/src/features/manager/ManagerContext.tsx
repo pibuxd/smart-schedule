@@ -1,6 +1,13 @@
 import { createContext, useContext } from 'react'
 
-export type ManagerContextValue = { companyId: string; companyName?: string; role: 'owner' | 'manager'; readOnly: boolean }
+export type ManagerContextValue = {
+  companyId: string
+  companyName?: string
+  role: 'owner' | 'manager'
+  readOnly: boolean
+  /** Here as the Grafikomat team: a hidden owner who sets the company up and may invite its owner. */
+  support?: boolean
+}
 
 export const ManagerContext = createContext<ManagerContextValue | null>(null)
 

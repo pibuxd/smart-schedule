@@ -21,6 +21,7 @@ import { SignOutButton } from './SignOutButton'
 const ROLE_WORDS: Record<MyInvitationOut['role'], string> = {
   employee: 'pracownik',
   manager: 'kierownik',
+  owner: 'właściciel firmy',
 }
 
 /**

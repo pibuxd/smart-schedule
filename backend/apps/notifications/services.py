@@ -143,8 +143,9 @@ def push_text(kind: str, payload: dict) -> str:
 
 
 def location_manager_ids(location: Location) -> list:
-    """Users who decide about a location: the company's owners and the managers assigned to it."""
-    rows = Membership.objects.for_company(location.company_id).filter(role__in=(Role.OWNER, Role.MANAGER))
+    """Users who decide about a location: the company's owners and the managers assigned to it (never the
+    Grafikomat team's hidden access)."""
+    rows = Membership.objects.for_company(location.company_id).filter(role__in=(Role.OWNER, Role.MANAGER), hidden=False)
     owners = rows.filter(role=Role.OWNER).values_list("user_id", flat=True)
     managers = rows.filter(role=Role.MANAGER, locations=location).values_list("user_id", flat=True)
     return list(owners) + list(managers)
