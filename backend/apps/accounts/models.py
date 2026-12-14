@@ -117,7 +117,7 @@ class User(UUIDModel, AbstractBaseUser, PermissionsMixin):
     # assistant's model.
     bank_account = models.CharField("numer konta", max_length=BANK_ACCOUNT_MAX, blank=True)
     is_staff = models.BooleanField("dostęp do panelu admina", default=False)
-    # "Zespół Grafikomatu" (docs/plan.md, section 57): set only by the superadmin. The account opens every company as
+    # "Zespół Grafikomatu" (docs/plan.md, section 58): set only by the superadmin. The account opens every company as
     # a hidden owner (`Membership.hidden`, made on first use by `tenant_context`), so the team can set a new company
     # up; nobody in the company sees it. Taking the flag off ends that access at once.
     is_support = models.BooleanField(

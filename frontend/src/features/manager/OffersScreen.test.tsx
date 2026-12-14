@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { mockApi, renderScreen } from '../../test/render'
 import { OffersScreen } from './OffersScreen'
@@ -88,7 +88,16 @@ function api(method: string, path: string): [number, unknown] {
 }
 
 describe('OffersScreen', () => {
-  afterEach(() => vi.unstubAllGlobals())
+  // The shifts above are on 4 and 5 December 2026: the screen opens on today or the next day with shifts, so the
+  // tests run on 1 December (only the date is fake, timers stay real).
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-01T12:00:00+01:00'))
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
 
   it('outlines the shift a tapped notification is about', async () => {
     mockApi(api)

@@ -10,7 +10,7 @@ from django.test import Client
 from django.utils import timezone
 
 from apps.accounts.models import User
-from apps.core.native import USED_ON_KEY
+from apps.core.sessions import USED_ON_KEY
 
 pytestmark = pytest.mark.django_db
 

@@ -47,7 +47,7 @@ class MyCompanyOut(Schema):
     read_only: bool
     # Works shifts in this company (has an active employee profile): only then "Mój grafik" makes sense.
     works_shifts: bool = False
-    # Here as the Grafikomat team: an owner nobody in the company sees (docs/plan.md, section 57).
+    # Here as the Grafikomat team: an owner nobody in the company sees (docs/plan.md, section 58).
     support: bool = False
 
 

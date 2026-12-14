@@ -27,6 +27,16 @@ ukrytego konta, które otwiera każdą firmę.
 - To konto widzi dane wszystkich firm (także numery kont do wypłat), a loguje się samym SMS-em, więc mają je tylko
   osoby z zespołu; mocniejsze logowanie dla niego to osobny temat.
 
+## Bez wylogowania co 60 dni (prośba Piotra z 14.12.2026)
+
+Strona wylogowywała każdego 60 dni po zalogowaniu, nawet przy codziennym używaniu, więc trzeba było znów wpisać kod
+SMS (koszt i kłopot). Piotr: „wyłącz automatyczne wylogowywanie”.
+
+- Na stronie, tak jak w aplikacjach, każdy dzień używania przesuwa koniec sesji o 60 dni. Kto wchodzi do Grafikomatu
+  choć raz na dwa miesiące, nigdy nie jest wylogowany sam z siebie.
+- Sesja kończy się dalej po 60 dniach bez wchodzenia, po „Wyloguj”, zmianie numeru przez superadmina i usunięciu
+  konta. Na wspólnym komputerze w lokalu konto zostaje zalogowane, dopóki ktoś nie kliknie „Wyloguj”.
+
 ## Test zamknięty w Google Play i bramka SMS (prośba Piotra z 28.11.2026)
 
 Piotr ma osobiste konto Google Play, więc przed publikacją musi przejść test zamknięty: co najmniej 12 osób przez
@@ -199,7 +209,7 @@ za „stronę w ramce”, wytyczna 4.2). Wybrał Flutter i zakres pierwszej wers
   go odczytać; jedno „Zezwól” wpisuje kod. Na iPhonie kod pojawia się nad klawiaturą. Wpisanie kodu ręcznie działa
   zawsze. Aplikacja nie dostaje uprawnienia do czytania SMS-ów.
 - Zalogowanie zostaje po zamknięciu i ponownym uruchomieniu aplikacji. Sesja trwa 60 dni od ostatniego dnia
-  używania aplikacji (na stronie jak dotąd 60 dni od logowania), więc kto otwiera aplikację choć raz na dwa miesiące,
+  używania aplikacji (od 14.12.2026 tak samo na stronie), więc kto otwiera aplikację choć raz na dwa miesiące,
   nie loguje się ponownie. Zmiana numeru przez superadmina i „Wyloguj” kończą ją jak na stronie.
 - Powiadomienia push to wyjątek od zasady „powiadomienia tylko w aplikacji”: telefon z zainstalowaną aplikacją
   dostaje ten sam tekst co lista powiadomień (nowy grafik, oddana zmiana, zgłoszenie, decyzja kierownika i inne).
@@ -794,7 +804,7 @@ j) "Wszystko bardzo ważne" (problem zgłoszony przez Piotra) jest niemożliwe z
 
 ## Logowanie i zaproszenia
 
-- Wyłącznie kod SMS, bez haseł, Google i e-maila. Tożsamość to numer telefonu zapisany w formacie E.164 (normalizacja biblioteką phonenumbers). Kod 6 cyfr, ważny 5 minut, max 5 prób; sesja ok. 60 dni.
+- Wyłącznie kod SMS, bez haseł, Google i e-maila. Tożsamość to numer telefonu zapisany w formacie E.164 (normalizacja biblioteką phonenumbers). Kod 6 cyfr, ważny 5 minut, max 5 prób; sesja kończy się po 60 dniach bez używania Grafikomatu (sekcja „Bez wylogowania co 60 dni”).
 - Numery z innych krajów (Piotr 25.11.2026: w lokalach pracują np. Ukraińcy z własnymi numerami): przy logowaniu, rejestracji i zaproszeniu jest wybór kraju przed numerem, domyślnie Polska (+48), dalej Ukraina i kilkanaście krajów, z których ludzie najczęściej przyjeżdżają do pracy, oraz „Inny kraj”. Numer wpisany z „+” albo „00” działa przy każdym wybranym kraju. Na liście osób i w pliku (CSV, XLSX, PDF) numer bez kierunkowego jest polski, chyba że kierownik wybierze nad listą inny kraj („Numery bez kierunkowego są z kraju”: Excel gubi zero, więc ukraińskie 050… przychodzi jako 50…, co wyglądałoby na polski numer); numer z innego kraju niż wybrany musi mieć „+” albo „00”. Polski numer działa jak wcześniej (każdy poprawny); zagraniczny musi być numerem komórki, bo kod przychodzi SMS-em (superadmin może w panelu dodać każdy poprawny numer, gdy prawdziwa komórka zostanie odrzucona, a kierownik potem ją zaprasza). Zapisane numery +48 się nie zmieniają.
 - Kody wysyłamy tylko na numery, które mają konto albo oczekujące zaproszenie, oraz przy rejestracji nowego menedżera. Nową firmę zakłada się tylko numerem +48 (to jedyny SMS na numer, za który nikt nie ręczy; SMS za granicę kosztuje więcej i jest celem oszustw SMS); numer z innego kraju dostaje kod po zaproszeniu od kierownika albo gdy ma już konto. Limity: kilka kodów na numer na godzinę i limit na adres IP.
 - Lokalnie kod wypisywany w konsoli. Prawdziwa bramka SMS za wymienialnym interfejsem: od 28.11.2026 szybkisms.pl (sekcja „Test zamknięty w Google Play i bramka SMS” na początku).

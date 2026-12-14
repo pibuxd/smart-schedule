@@ -1693,8 +1693,8 @@ Spec: „Aplikacje na iPhone'a i Androida (prośba Piotra z 26.11.2026)”. Inst
   Middleware zdejmuje z takiego żądania ciasteczka sesji i CSRF, wkłada klucz z nagłówka jako ciasteczko sesji
   i wyłącza sprawdzanie CSRF (bez ciasteczek nie ma czego podrobić). Nowy klucz (logowanie) albo pusty (wylogowanie,
   koniec sesji) wraca w nagłówku odpowiedzi. CORS tylko dla `NATIVE_APP_ORIGINS`, bez `Allow-Credentials`.
-  Uwierzytelnione żądanie aplikacji pierwszego dnia użycia zapisuje dzień w sesji (`grafikomat_app_used_on`), co
-  przesuwa jej koniec o `SESSION_COOKIE_AGE`. Frontend: `src/api/http.ts` (`send`), klucz w Preferences
+  Uwierzytelnione żądanie aplikacji pierwszego dnia użycia zapisuje dzień w sesji, co przesuwa jej koniec o
+  `SESSION_COOKIE_AGE` (od 14.12.2026 także na stronie: sekcja 57). Frontend: `src/api/http.ts` (`send`), klucz w Preferences
   (`src/native/session-token.ts`).
 - Push (`apps/notifications/push.py`, model `PushDevice`: użytkownik, platforma, token (unikalny), klucz sesji,
   sandbox): `POST /me/push-devices` (`register_push_device`) rejestruje telefon dla bieżącej sesji;
@@ -2316,7 +2316,22 @@ odpowiadało 429 (60 s między kodami, 5 kodów na godzinę na numer), a kod po 
    operatorów (w Indiach SMS-y od nadawców bez rejestracji DLT bywają odrzucane); nieodebrany SMS to odpowiedź 503
    albo brak SMS-a, a testerzy mają konto demo. `review_account` podaje w tekście dla sklepów przycisk „Wyślij kod SMS”.
 
-## 57. Konto zespołu Grafikomatu (14.12.2026)
+## 57. Sesja przedłużana używaniem także na stronie (14.12.2026)
+
+Zakres: spec.md, „Bez wylogowania co 60 dni” (Piotr: „wyłącz automatyczne wylogowywanie”).
+
+1. **Middleware.** `apps/core/sessions.py`, `KeepSessionAliveMiddleware` (po `AuthenticationMiddleware`):
+   pierwsze uwierzytelnione żądanie dnia, ze strony albo z aplikacji, zapisuje dzień w sesji (`grafikomat_used_on`).
+   `SessionMiddleware` zapisuje wtedy sesję z końcem za `SESSION_COOKIE_AGE` (60 dni) i wysyła przeglądarce ciasteczko
+   z nową datą; aplikacje dostają ten sam klucz, więc nagłówek się nie zmienia. Jeden zapis dziennie na sesję zamiast
+   `SESSION_SAVE_EVERY_REQUEST` przy każdym żądaniu. Logika przeszła z `NativeAppMiddleware.process_view`; stary klucz
+   `grafikomat_app_used_on` zostaje w starych sesjach aplikacji bez znaczenia.
+2. **Założenia.** „Wyłącz wylogowywanie” = sesja trwa, dopóki ktoś używa Grafikomatu, a kończy się po 60 dniach
+   przerwy (jak w aplikacjach). Sesji bez końca nie ma, bo porzucone ciasteczko na cudzym komputerze działałoby
+   zawsze. Panel admina Django używa tej samej sesji, więc też się przedłuża. Sesje zalogowane przed wdrożeniem
+   przedłużą się przy pierwszym wejściu po nim.
+
+## 58. Konto zespołu Grafikomatu (14.12.2026)
 
 Zakres: spec.md, „Konto zespołu Grafikomatu do ustawiania firm”. Powód: przy wdrożeniu zespół chce ustawić firmę,
 zanim ludzie lokalu zaczną z niej korzystać.

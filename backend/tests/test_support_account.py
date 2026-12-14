@@ -1,4 +1,4 @@
-"""The Grafikomat team's hidden account (`User.is_support`, docs/plan.md section 57): it opens every company as an
+"""The Grafikomat team's hidden account (`User.is_support`, docs/plan.md section 58): it opens every company as an
 owner to set it up, and nobody in the company sees it."""
 
 import pytest
