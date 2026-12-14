@@ -129,6 +129,10 @@ czy na gałęzi `main` w GitHubie jest nowy kod. Jeśli jest, uruchamia `deploy/
 przebudowanie kontenerów i ponowne uruchomienie (migracje bazy wykonują się przy starcie API). Nowa wersja działa
 zwykle do 10 minut po merge'u, a przerwa w działaniu trwa kilkanaście sekund.
 
+- Przy mniej niż 4 GB RAM budowanie trwa dłużej, a nowe API może wstawać kilka minut (14.12.2026, 1,4 GB: kwadrans
+  budowania i ponad 2 minuty startu). Dopóki nowe API nie wstanie, strona i aplikacje dostają błąd 502 i piszą
+  „To błąd po naszej stronie”. Dlatego healthcheck API czeka do 5 minut, a gdy API wstanie jeszcze później,
+  `update.sh` po nim uruchamia worker, asystenta, solver i Caddy, żeby nie zostały wyłączone.
 - Co się działo: `tail -n 50 /var/log/grafikomat-update.log`.
 - Jeśli wdrożenie się nie uda (także wtedy, gdy API nie wstanie po aktualizacji), automat próbuje jeszcze raz
   po 5 minutach. Po drugiej porażce zostawia tę wersję i czeka na następny commit (poprawkę). W logu jest wtedy

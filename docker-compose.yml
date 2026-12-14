@@ -70,10 +70,13 @@ services:
   api:
     build: ./backend
     environment: *backend-env
+    # `exec`: gunicorn takes over from the shell, so it gets Docker's stop signal and ends at once (under a plain
+    # `sh -c` Docker waited 10 s and killed it, and that much longer nothing answered during a deploy).
+    # `--no-control-socket`: nobody uses `gunicornc`, and its socket needs a home folder the `app` user lacks.
     command: >
       sh -c "python manage.py migrate --noinput &&
              python manage.py collectstatic --noinput &&
-             gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers ${WEB_CONCURRENCY:-2} --access-logfile -"
+             exec gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers ${WEB_CONCURRENCY:-2} --no-control-socket --access-logfile -"
     volumes:
       - django-static:/app/staticfiles
     depends_on:
@@ -84,7 +87,10 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
-      start_period: 20s
+      # Healthy as soon as it answers; failures in the first 5 minutes do not count. On the small server, right after
+      # a build, migrations and start took over 2 minutes (14.12.2026): the API was marked unhealthy, `up` gave up and
+      # left the workers and the solver stopped.
+      start_period: 300s
     restart: unless-stopped
 
   worker:

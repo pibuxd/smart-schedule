@@ -18,10 +18,17 @@ git merge-base --is-ancestor "$revision" "origin/$branch"
 python3 deploy/ci-ready.py "$(git remote get-url origin)" "$branch" "$revision"
 ./deploy/backup.sh
 git merge --ff-only "$revision"
+# One build at a time keeps memory use down on the small server, which still runs the old version meanwhile: the
+# backend first (the workers' images then come from its cache), then the website.
+docker compose build api
 docker compose build
 # Validate the new production settings while the old containers still serve traffic.
 docker compose run --rm --no-deps -T api python manage.py check
-docker compose up -d --remove-orphans
+# `up` starts the workers, the solver and Caddy only once the new API is healthy. If the API takes even longer than
+# its healthcheck allows, `up` gives up on them: wait for the API below and start them then, so they never stay stopped
+# after a slow start (14.12.2026).
+started=1
+docker compose up -d --remove-orphans || started=0
 
 # The update counts only when the API answers again.
 tries=0
@@ -33,6 +40,10 @@ until docker compose exec -T api python -c "import urllib.request; urllib.reques
   fi
   sleep 5
 done
+if [ "$started" = 0 ]; then
+  echo "The API was slow to start; starting the other containers now."
+  docker compose up -d --remove-orphans
+fi
 
 sh deploy/check-health.sh
 
