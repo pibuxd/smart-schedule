@@ -36,8 +36,21 @@ from engine.problem import RequestType
 from engine.validator import validate
 from tests.conftest import next_phone
 
-MON = date(2026, 12, 7)  # a Monday, in the future for these tests
-TODAY = date(2026, 11, 12)
+
+def _test_monday(today: date) -> date:
+    """The Monday of the test week: 3 to 7 weeks ahead, so its days are never past days (a fixed 7.12.2026 became one,
+    and editing, handovers and clashes then refused them) and stay within the year "Mój grafik" shows. Its week lies
+    in days 1–21 of one month: one month for the hours report, and never the last Sunday of March or October, when
+    the clocks change."""
+    day = today + timedelta(days=21)
+    day += timedelta(days=-day.weekday() % 7)
+    while day.day > 15:
+        day += timedelta(days=7)
+    return day
+
+
+MON = _test_monday(date.today())
+TODAY = MON - timedelta(days=25)
 FAST = {"time_limit_s": 3, "workers": 4}
 
 
@@ -372,7 +385,10 @@ def test_other_company_gets_404_on_every_scheduling_endpoint(api, shop, make_com
     assert generate(api, shop["period"]).status_code == 404
     assert api.get(f"/api/generation-runs/{run.pk}").status_code == 404
     assert api.get(f"/api/locations/{shop['location'].id}/periods").status_code == 404
-    response = api.post(f"/api/locations/{shop['location'].id}/periods", {"start": "2027-01-04", "end": "2027-01-10"})
+    response = api.post(
+        f"/api/locations/{shop['location'].id}/periods",
+        {"start": str(MON + timedelta(28)), "end": str(MON + timedelta(34))},
+    )
     assert response.status_code == 404
     # Mixing a period of another company into a request is a 404 too.
     own = SchedulePeriod.objects.create(location=stranger["location"], start=MON, end=MON + timedelta(days=6))
@@ -384,15 +400,15 @@ def test_create_and_list_periods(api, shop):
     api.login(shop["manager"])
     url = f"/api/locations/{shop['location'].id}/periods"
 
-    created = api.post(url, {"start": "2027-01-04", "end": "2027-01-10"})
-    overlapping = api.post(url, {"start": "2027-01-10", "end": "2027-01-16"})
-    backwards = api.post(url, {"start": "2027-01-10", "end": "2027-01-04"})
+    created = api.post(url, {"start": str(MON + timedelta(28)), "end": str(MON + timedelta(34))})
+    overlapping = api.post(url, {"start": str(MON + timedelta(34)), "end": str(MON + timedelta(40))})
+    backwards = api.post(url, {"start": str(MON + timedelta(34)), "end": str(MON + timedelta(28))})
     listed = api.get(url).json()
 
     assert created.status_code == 201 and created.json()["status"] == "collecting"
     assert overlapping.status_code == 409
     assert backwards.status_code == 400
-    assert [p["start"] for p in listed] == ["2027-01-04", str(MON)]
+    assert [p["start"] for p in listed] == [str(MON + timedelta(28)), str(MON)]
 
 
 def _ctx(data):

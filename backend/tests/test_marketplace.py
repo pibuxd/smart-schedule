@@ -292,7 +292,7 @@ def test_notifications_list_and_mark_read(api, market):
     assert body["unread"] == 1
     note = body["notifications"][0]
     assert note["kind"] == "shift_offered" and note["link"] == "schedule" and note["read"] is False
-    assert note["text"].startswith(f"{user_of(m['giver']).full_name} oddaje zmianę: pon. 07.12, 06:00–14:00")
+    assert note["text"].startswith(f"{user_of(m['giver']).full_name} oddaje zmianę: pon. {MON:%d.%m}, 06:00–14:00")
     assert api.post("/api/me/notifications/read", {"company_id": str(m["company"].id)}).status_code == 204
     assert api.get(url).json()["unread"] == 0
     # Someone else's notifications are not touched.
@@ -453,7 +453,7 @@ def test_manager_puts_another_person_on_a_published_shift(api, market):
     assert told("shift_assigned") == {user_of(m["free"]).pk}
     assert told("shift_unassigned") == {user_of(m["giver"]).pk}
     text = api.login(user_of(m["giver"])).get(f"/api/me/notifications?company_id={m['company'].id}").json()
-    assert text["notifications"][0]["text"].startswith("Kierownik zdjął Cię ze zmiany pon. 07.12")
+    assert text["notifications"][0]["text"].startswith(f"Kierownik zdjął Cię ze zmiany pon. {MON:%d.%m}")
 
 
 def test_manager_can_overrule_the_validator_but_the_shift_is_not_pinned(api, market):
@@ -535,7 +535,7 @@ def test_manager_swaps_two_people(api, market):
     note = Notification.objects.get(kind="shift_swapped", user=user_of(m["giver"]))
     assert note.payload["date"] == other.shift.date.isoformat() and note.payload["given"]["date"] == MON.isoformat()
     text = api.login(user_of(m["giver"])).get(f"/api/me/notifications?company_id={m['company'].id}").json()
-    assert "Zamiast pon. 07.12" in text["notifications"][0]["text"]
+    assert f"Zamiast pon. {MON:%d.%m}" in text["notifications"][0]["text"]
     # The same shift twice, or the same person on both, is refused.
     api.login(m["manager"])
     assert (
