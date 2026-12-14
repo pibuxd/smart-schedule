@@ -85,7 +85,7 @@ def test_clash_with_another_draft_asks_and_takes_the_person_off_it(api, two):
     assert body["ok"]  # a draft is not binding yet, but the manager is still asked
     (clash,) = body["clashes"]
     assert clash["kind"] == "draft" and clash["location_name"] == "Rynek" and clash["can_remove"]
-    assert "w szkicu grafiku lokalu Rynek: pon. 07.12, 06:00–14:00" in clash["text"]
+    assert f"w szkicu grafiku lokalu Rynek: pon. {MON:%d.%m}, 06:00–14:00" in clash["text"]
     assert body["ok_if_removed"]
     response = api.patch(f"/api/versions/{bakery.pk}/assignments", {**change, "remove_clashes": True})
     assert response.status_code == 200, response.json()

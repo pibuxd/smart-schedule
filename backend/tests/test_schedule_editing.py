@@ -120,7 +120,7 @@ def test_moving_a_person_from_a_shift_at_the_same_time_asks_first(api, shop, dra
     check = api.post(url(draft, "/check"), change).json()
 
     assert [(c["shift_id"], c["kind"], c["can_remove"]) for c in check["clashes"]] == [(str(b.shift_id), "here", True)]
-    assert "ma w tym czasie inną zmianę: pon. 07.12, 06:00–14:00" in check["clashes"][0]["text"]
+    assert f"ma w tym czasie inną zmianę: pon. {MON:%d.%m}, 06:00–14:00" in check["clashes"][0]["text"]
     assert check["ok_if_removed"] and check["problems_if_removed"] == []
     moved = api.patch(url(draft, "/assignments"), {**change, "remove_clashes": True})
     assert moved.status_code == 200, moved.json()
