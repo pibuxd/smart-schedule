@@ -8,14 +8,14 @@ An app request:
   give an empty one), and the app keeps it in its own storage, so a restart keeps the person logged in;
 - is never authenticated by a cookie, so the CSRF check (which protects cookies) is not needed: a browser sends
   these headers to another site only after a CORS check, and only the apps' origins pass it here;
-- keeps its session alive: a day the app is used moves the end of the session to SESSION_COOKIE_AGE from then.
+- keeps its session alive like a browser does: a day of use moves the end of the session
+  (`apps/core/sessions.py`).
 
 Browsers on the server's own domain send none of these headers and work exactly as before.
 """
 
 from django.conf import settings
 from django.http import HttpRequest, HttpResponse
-from django.utils import timezone
 from django.utils.cache import patch_vary_headers
 
 CLIENT_HEADER = "X-Grafikomat-Client"
@@ -23,8 +23,6 @@ SESSION_HEADER = "X-Grafikomat-Session"
 PLATFORMS = ("ios", "android")
 # Any other value still counts as the app (the header alone decides how the request is authenticated).
 OTHER = "app"
-# The session remembers the last day the app was used; the first request of a new day saves it again.
-USED_ON_KEY = "grafikomat_app_used_on"
 
 
 def app_platform(request: HttpRequest) -> str | None:
@@ -63,15 +61,6 @@ class NativeAppMiddleware:
         if client is not None:
             self._hand_over_session(request, response, sent)
         return response
-
-    def process_view(self, request: HttpRequest, view_func, view_args, view_kwargs):
-        """Keep an app session alive while the app is used (saved by SessionMiddleware after the view)."""
-        if app_platform(request) is None or not request.user.is_authenticated:
-            return None
-        today = timezone.localdate().isoformat()
-        if request.session.get(USED_ON_KEY) != today:
-            request.session[USED_ON_KEY] = today
-        return None
 
     @staticmethod
     def _preflight(origin: str) -> HttpResponse:

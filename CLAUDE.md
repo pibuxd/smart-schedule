@@ -127,7 +127,8 @@ public address, never commit server addresses, passwords or keys.
   When a failure must leave a trace (attempt counters), raise after the `transaction.atomic()` block, not inside.
 - The apps (`apps/core/native.py`): a request with `X-Grafikomat-Client: ios|android` carries the session key in
   `X-Grafikomat-Session` (cookies dropped, so no CSRF), the new or emptied key comes back in that header, CORS only for
-  `NATIVE_APP_ORIGINS`, and a day of use moves the session's end. The website uses cookies and CSRF tokens. Push: `services.notify` queues `notifications.send_push` (`push.queue`) when a
+  `NATIVE_APP_ORIGINS`. The website uses cookies and CSRF tokens. On both a day of use moves the session's end
+  (`apps/core/sessions.py`; 60 days without use log out). Push: `services.notify` queues `notifications.send_push` (`push.queue`) when a
   recipient has a `PushDevice`; phones register after login (`POST /me/push-devices`, tied to the session) and
   logout unpins them (`push.forget_session`); the "Na tym telefonie" switch ("Na tym urządzeniu" on a tablet; on only with the system's consent) on "Powiadomienia" unpins one phone
   (`DELETE /me/push-devices`) and the app keeps that choice per person (`PushService.setPush`). Write notifications
