@@ -29,7 +29,8 @@ from apps.tenancy.models import Company, Invitation, InvitationStatus, Location,
 
 router = Router(tags=["tenancy"])
 
-InvitationRole = Literal["manager", "employee"]
+# "owner" only from the Grafikomat team, which hands a company it set up to its owner.
+InvitationRole = Literal["owner", "manager", "employee"]
 InvitationStatusName = Literal["pending", "accepted", "declined", "cancelled"]
 
 
@@ -132,7 +133,7 @@ def _my_invitation_out(invitation: Invitation) -> MyInvitationOut:
         location_name=invitation.location.name,
         location_address=invitation.location.address,
         role=invitation.role,
-        invited_by_name=invitation.invited_by.full_name if invitation.invited_by else "",
+        invited_by_name=invitation.invited_by.shown_name if invitation.invited_by else "",
         created_at=invitation.created_at,
     )
 
@@ -166,7 +167,8 @@ def _listed_out(person: invitations.Person, unknown_positions: list[str] | None 
 
 @router.post("/companies", response={201: CompanyOut, 400: ErrorOut, 429: ErrorOut})
 def create_company(request, payload: CompanyIn):
-    """Register a company; the logged-in person becomes its owner. A wrong code creates nothing."""
+    """Register a company; the logged-in person becomes its owner (the Grafikomat team: a hidden one, until it
+    invites the real owner). A wrong code creates nothing."""
     user = request.user
     name = payload.name.strip()
     if not name:
@@ -177,7 +179,9 @@ def create_company(request, payload: CompanyIn):
     try:
         with code_attempt(user, client_ip(request)) if code else transaction.atomic():
             company = Company.objects.create(name=name, created_by=user)  # tenant-ok: a new company
-            Membership.objects.create(company=company, user=user, role=Role.OWNER)  # tenant-ok: its first member
+            Membership.objects.create(  # tenant-ok: its first member
+                company=company, user=user, role=Role.OWNER, hidden=user.is_support
+            )
             subscription = redeem_code(company, user, code) if code else start_trial(company, user)
             changed = []
             if payload.first_name.strip() and not user.first_name:
@@ -245,6 +249,8 @@ def invite_to_location(request, location_id: UUID, payload: InvitationIn):
     ctx.require_writable()
     if payload.role == Role.MANAGER and ctx.role != Role.OWNER:
         raise HttpError(403, "Menedżera może zaprosić tylko właściciel firmy.")
+    if payload.role == Role.OWNER and not ctx.is_support:
+        raise HttpError(403, "Właściciela firmy zaprasza tylko zespół Grafikomatu.")
     try:
         phone = invitations.invitable_phone(payload.phone)
     except ValidationError as exc:

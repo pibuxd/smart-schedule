@@ -10,6 +10,9 @@ Endpoints addressed by an object id alone (e.g. `/locations/{id}/...`) start wit
 
 Every endpoint that changes company data also calls `ctx.require_writable()`: a company whose access has
 expired (or that never entered a code) is read-only.
+
+The Grafikomat team's accounts (`User.is_support`) open every company: the first request makes them a hidden owner
+there (`Membership.hidden`), so everything an owner can do works without a second set of permissions.
 """
 
 from dataclasses import dataclass
@@ -38,6 +41,11 @@ class TenantContext:
     @property
     def is_manager(self) -> bool:
         return self.membership.is_manager
+
+    @property
+    def is_support(self) -> bool:
+        """Here as the Grafikomat team: an owner nobody in the company sees."""
+        return self.membership.hidden
 
     def qs[M: Model](self, model: type[M]) -> QuerySet[M]:
         if not is_company_owned(model):
@@ -91,12 +99,34 @@ def removed_from_company(membership: Membership) -> bool:
     )
 
 
+def support_membership(user, company_id: UUID | str) -> Membership | None:
+    """The team account's hidden owner membership in a company, made on first use; None when there is no such
+    company. Only for `user.is_support`."""
+    company = Company.objects.filter(pk=company_id).first()
+    if company is None:
+        return None
+    membership, _ = Membership.objects.get_or_create(  # tenant-ok: the team's access
+        company=company, user=user, defaults={"role": Role.OWNER, "hidden": True}
+    )
+    return membership
+
+
+def has_access(membership: Membership | None) -> bool:
+    """The membership opens its company: not a removed employee, and a hidden one only while the account is still
+    the Grafikomat team's."""
+    if membership is None or removed_from_company(membership):
+        return False
+    return not membership.hidden or membership.user.is_support
+
+
 def tenant_context(request, company_id: UUID | str) -> TenantContext:
     user = getattr(request, "user", None)
     if user is None or not user.is_authenticated:
         raise HttpError(401, "Zaloguj się.")
     membership = Membership.objects.select_related("company", "user").filter(user=user, company_id=company_id).first()
-    if membership is None or removed_from_company(membership):
+    if membership is None and user.is_support:
+        membership = support_membership(user, company_id)
+    if not has_access(membership):
         raise HttpError(404, "Nie znaleziono.")
     return TenantContext(company=membership.company, membership=membership)
 

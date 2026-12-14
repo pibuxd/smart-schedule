@@ -37,13 +37,25 @@ class UserAdmin(BaseUserAdmin):
     form = UserEditForm
     add_form = UserCreateForm
     ordering = ("last_name", "first_name")
-    list_display = ("phone_e164", "first_name", "last_name", "is_staff", "is_active", "date_joined", "deleted_at")
-    list_filter = ("is_staff", "is_superuser", "is_active")
+    list_display = (
+        "phone_e164",
+        "first_name",
+        "last_name",
+        "is_staff",
+        "is_support",
+        "is_active",
+        "date_joined",
+        "deleted_at",
+    )
+    list_filter = ("is_staff", "is_superuser", "is_support", "is_active")
     search_fields = ("phone_e164", "first_name", "last_name")
     fieldsets = (
         (None, {"fields": ("phone_e164", "password")}),
         ("Dane osobowe", {"fields": ("first_name", "last_name", "bank_account")}),
-        ("Uprawnienia", {"fields": ("is_active", "is_staff", "is_superuser", "groups", "user_permissions")}),
+        (
+            "Uprawnienia",
+            {"fields": ("is_active", "is_support", "is_staff", "is_superuser", "groups", "user_permissions")},
+        ),
         ("Daty", {"fields": ("last_login", "date_joined", "deleted_at")}),
     )
     add_fieldsets = (

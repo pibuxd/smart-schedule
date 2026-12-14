@@ -62,7 +62,15 @@ function ManagerLayout() {
   if (!company || !isManagerRole(company.role)) return <Navigate to="/grafik" replace />
 
   return (
-    <ManagerContext.Provider value={{ companyId: company.id, companyName: company.name, role: company.role, readOnly: company.read_only }}>
+    <ManagerContext.Provider
+      value={{
+        companyId: company.id,
+        companyName: company.name,
+        role: company.role,
+        readOnly: company.read_only,
+        support: company.support ?? false,
+      }}
+    >
       <AssistantDrawerProvider key={company.id}>
         <header className="border-b border-line bg-surface">
           <div className="mx-auto flex max-w-(--wide) flex-wrap items-center justify-between gap-x-4 px-4 pt-2 sm:py-2">
@@ -90,6 +98,11 @@ function ManagerLayout() {
                 </select>
               ) : (
                 <span className="truncate font-semibold text-ink">{company.name}</span>
+              )}
+              {me.support && (
+                <Link to="/rejestracja" className="shrink-0 font-semibold text-accent underline underline-offset-4">
+                  Załóż firmę
+                </Link>
               )}
             </div>
             {/* On a phone the menu is one row that scrolls sideways, so it does not push the screen down. */}
@@ -122,6 +135,11 @@ function ManagerLayout() {
           </div>
         </header>
         <SignOutFailed signOut={signOut} />
+        {company.support && (
+          <p className="m-0 border-b border-line bg-accent-soft px-4 py-2 text-center text-accent">
+            Jesteś tu jako zespół Grafikomatu, niewidoczny dla ludzi tej firmy.
+          </p>
+        )}
         <AccessBanner companyId={company.id} />
         {/* Room at the bottom, so the end of every screen can scroll clear of the assistant's button. */}
         <main key={company.id} className="mx-auto grid max-w-(--wide) grid-cols-1 gap-6 px-4 pt-5 pb-24">

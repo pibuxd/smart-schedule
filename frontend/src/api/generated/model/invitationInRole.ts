@@ -9,6 +9,7 @@ export type InvitationInRole = typeof InvitationInRole[keyof typeof InvitationIn
 
 
 export const InvitationInRole = {
+  owner: 'owner',
   manager: 'manager',
   employee: 'employee',
 } as const;

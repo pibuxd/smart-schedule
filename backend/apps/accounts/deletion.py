@@ -6,7 +6,8 @@ stay for the company's records, shown as "Osoba usunięta" (the same hidden prof
 with nothing kept is deleted for good. The phone number is free again at once.
 
 An owner of a company where anyone else works hands it to one of its managers first; with no other manager the
-account cannot be deleted yet.
+account cannot be deleted yet. The Grafikomat team's hidden access (`Membership.hidden`) counts as nobody: it neither
+owns a company here nor takes one over.
 """
 
 from __future__ import annotations
@@ -43,11 +44,13 @@ def check(user: User) -> DeletionCheck:
     from apps.scheduling.models import Assignment
 
     handovers = []
-    memberships = Membership.objects.filter(user=user).select_related("company")  # tenant-ok: the person's own
+    memberships = Membership.objects.filter(user=user, hidden=False).select_related("company")  # tenant-ok: own
     for membership in memberships.order_by("company__name"):
         if membership.role != Role.OWNER:
             continue
-        company_people = Membership.objects.filter(company_id=membership.company_id).exclude(user=user)  # tenant-ok
+        company_people = Membership.objects.filter(company_id=membership.company_id, hidden=False).exclude(
+            user=user
+        )  # tenant-ok: owner handover
         if not company_people.exists() or company_people.filter(role=Role.OWNER).exists():
             continue
         managers = company_people.filter(role=Role.MANAGER, user__is_active=True).select_related("user")

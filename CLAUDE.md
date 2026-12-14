@@ -119,6 +119,11 @@ public address, never commit server addresses, passwords or keys.
   and on m2m add). API code starts with `ctx = tenant_context(request, company_id)` and reads only via
   `ctx.qs(Model)` / `ctx.get(Model, ...)` (404 for other companies). `tests/test_tenant_guard.py` fails on plain
   `Model.objects` in `api.py` unless the line has `# tenant-ok: <reason>`. Each new endpoint gets a cross-company test.
+- The Grafikomat team's account (`User.is_support`, set in the admin; docs/plan.md 57): `tenant_context` makes it a
+  hidden owner of any company on first use (`Membership.hidden`), so it can set a company up; `GET /me` lists every
+  company with `support: true`. Nobody in the company sees it: code that lists owners or managers, sends them
+  notifications or counts them filters `hidden=False`, and names of whoever changed something go through
+  `User.shown_name` ("Zespół Grafikomatu"). Only it invites an owner (`Invitation.role="owner"`).
 - Auth: every endpoint needs a session (`auth=django_auth` is the API default, CSRF included); only `health`,
   `auth/*` and `GET /me` use `auth=None`. Endpoints addressed by an object id start with
   `ctx, obj = context_for(request, Model, id)`. Every endpoint that changes company data calls

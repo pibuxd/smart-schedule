@@ -371,7 +371,7 @@
             }
           }
         },
-        "description": "Register a company; the logged-in person becomes its owner. A wrong code creates nothing.",
+        "description": "Register a company; the logged-in person becomes its owner (the Grafikomat team: a hidden one, until it\ninvites the real owner). A wrong code creates nothing.",
         "tags": [
           "tenancy"
         ],
@@ -10052,6 +10052,11 @@
           "pending_invitations": {
             "title": "Pending Invitations",
             "type": "integer"
+          },
+          "support": {
+            "default": false,
+            "title": "Support",
+            "type": "boolean"
           }
         },
         "required": [
@@ -10092,6 +10097,11 @@
           "works_shifts": {
             "default": false,
             "title": "Works Shifts",
+            "type": "boolean"
+          },
+          "support": {
+            "default": false,
+            "title": "Support",
             "type": "boolean"
           }
         },
@@ -10365,6 +10375,7 @@
           },
           "role": {
             "enum": [
+              "owner",
               "manager",
               "employee"
             ],
@@ -10419,6 +10430,7 @@
           },
           "role": {
             "enum": [
+              "owner",
               "manager",
               "employee"
             ],
@@ -10486,6 +10498,7 @@
           "role": {
             "default": "employee",
             "enum": [
+              "owner",
               "manager",
               "employee"
             ],

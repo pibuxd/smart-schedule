@@ -86,7 +86,7 @@ class SetHoursIn(Schema):
 
 
 def _name(user) -> str:
-    return user.full_name if user else ""
+    return user.shown_name if user else ""
 
 
 def _changes_out(changes: list[HoursChange]) -> list[HoursChangeOut]:

@@ -17,6 +17,7 @@ from apps.tenancy.models import Invitation, InvitationStatus, Location, Membersh
 
 ALREADY_DECIDED = "To zaproszenie nie jest już aktualne."
 ALREADY_PENDING = "Ten numer ma już oczekujące zaproszenie do tego lokalu."
+ALREADY_OWNER = "Ta osoba jest już właścicielem tej firmy."
 # People invited at once from one list (the screen and the assistant).
 MAX_PEOPLE = 300
 
@@ -37,14 +38,17 @@ def invitable_phone(raw: str, region: str = "PL") -> str:
 
 
 def invitation_problem(location: Location, phone_e164: str, role: str) -> str | None:
-    """Why this number cannot be invited to this location, or None."""
+    """Why this number cannot be invited to this location, or None. The Grafikomat team's hidden access counts as
+    no membership."""
     membership = (
         Membership.objects.for_company(location.company_id)
-        .filter(user__phone_e164=phone_e164)
+        .filter(user__phone_e164=phone_e164, hidden=False)
         .select_related("employee_profile")
         .first()
     )
     if membership is not None:
+        if role == Role.OWNER and membership.role == Role.OWNER:
+            return ALREADY_OWNER
         # Someone working in another location of the company can work here too (an extra location); a removed
         # person can be invited back.
         profile = getattr(membership, "employee_profile", None)
@@ -221,14 +225,25 @@ def _decide(invitation_id, status: str, **lookup) -> Invitation:
 
 @transaction.atomic
 def accept_invitation(invitation_id, user) -> Invitation:
-    """Join the company in one transaction: membership, and for an employee the profile in the invited location."""
+    """Join the company in one transaction: membership, and for an employee the profile in the invited location.
+    An owner's invitation (only the Grafikomat team sends one) makes the person an owner, whatever they were."""
     invitation = _decide(invitation_id, InvitationStatus.ACCEPTED, phone_e164=user.phone_e164)
     location = invitation.location
 
     membership, _ = Membership.objects.get_or_create(
         company_id=invitation.company_id, user=user, defaults={"role": invitation.role}
     )
-    if invitation.role == Role.MANAGER:
+    if membership.hidden:
+        # The team's account joins for real: from now on the company sees it like anyone it invited.
+        membership.hidden = False
+        membership.role = invitation.role
+        membership.save(update_fields=["hidden", "role"])
+    if invitation.role == Role.OWNER:
+        if membership.role != Role.OWNER:
+            membership.role = Role.OWNER
+            membership.save(update_fields=["role"])
+            membership.locations.clear()  # an owner runs every location
+    elif invitation.role == Role.MANAGER:
         if membership.role == Role.EMPLOYEE:
             membership.role = Role.MANAGER
             membership.save(update_fields=["role"])

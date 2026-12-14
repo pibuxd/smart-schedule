@@ -712,6 +712,8 @@ def add_myself_as_employee(request, location_id: UUID):
     """A manager who also works shifts adds themselves to the schedule of a location they manage, with every
     position of the location (they can stand in for anyone; positions can be narrowed afterwards)."""
     ctx, location, _ = _change(request, Location, location_id)
+    if ctx.is_support:
+        raise HttpError(403, "Konto zespołu Grafikomatu nie pracuje na zmianach, więc nie dopiszesz go do grafiku.")
     with transaction.atomic():
         profile = ctx.qs(EmployeeProfile).select_related("home_location").filter(membership=ctx.membership).first()
         if profile is None:

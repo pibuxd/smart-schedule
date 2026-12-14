@@ -57,6 +57,9 @@ def phone_for_text(e164: str) -> str:
     return phonenumbers.format_number(number, phonenumbers.PhoneNumberFormat.INTERNATIONAL).replace(" ", " ")
 
 
+# How screens name a change made by a Grafikomat team account (`User.is_support`).
+SUPPORT_NAME = "Zespół Grafikomatu"
+
 BANK_ACCOUNT_MAX = 100
 BANK_ACCOUNT_TOO_LONG = f"Numer konta może mieć najwyżej {BANK_ACCOUNT_MAX} znaków."
 
@@ -114,6 +117,14 @@ class User(UUIDModel, AbstractBaseUser, PermissionsMixin):
     # assistant's model.
     bank_account = models.CharField("numer konta", max_length=BANK_ACCOUNT_MAX, blank=True)
     is_staff = models.BooleanField("dostęp do panelu admina", default=False)
+    # "Zespół Grafikomatu" (docs/plan.md, section 57): set only by the superadmin. The account opens every company as
+    # a hidden owner (`Membership.hidden`, made on first use by `tenant_context`), so the team can set a new company
+    # up; nobody in the company sees it. Taking the flag off ends that access at once.
+    is_support = models.BooleanField(
+        "zespół Grafikomatu",
+        default=False,
+        help_text="Otwiera każdą firmę jako ukryty właściciel, żeby ją ustawić. Ludzie firmy go nie widzą.",
+    )
     is_active = models.BooleanField("aktywne", default=True)
     date_joined = models.DateTimeField("utworzone", default=timezone.now)
     # The person deleted the account (`apps/accounts/deletion.py`); the row stays only for schedule history.
@@ -135,6 +146,12 @@ class User(UUIDModel, AbstractBaseUser, PermissionsMixin):
     @property
     def full_name(self) -> str:
         return f"{self.first_name} {self.last_name}".strip()
+
+    @property
+    def shown_name(self) -> str:
+        """The name a company's screens give whoever changed something: the Grafikomat team's accounts as the team,
+        never as a person the company does not know."""
+        return SUPPORT_NAME if self.is_support else self.full_name
 
     def clean(self) -> None:
         super().clean()

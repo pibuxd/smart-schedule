@@ -4,6 +4,29 @@
 Plan techniczny (architektura, modele, endpointy, ekrany, etapy): [plan.md](plan.md).
 Założenia przyjęte przy planowaniu są w sekcji "Założenia" na końcu planu.
 
+## Konto zespołu Grafikomatu do ustawiania firm (prośba Piotra z 14.12.2026)
+
+Przy wdrożeniu w nowych lokalach zespół Grafikomatu chce najpierw sam wszystko ustawić. Potrzebuje do tego jednego
+ukrytego konta, które otwiera każdą firmę.
+
+- Superadmin zaznacza w panelu admina przy koncie „Zespół Grafikomatu”. Konto loguje się jak każde, kodem SMS.
+- W panelu kierownika takie konto wybiera z listy dowolną firmę i ma w niej prawa właściciela: lokale, grupy,
+  stanowiska, zmiany, obsada, zasady, zaproszenia, grafik, „Dostęp”. U góry widzi, że jest w firmie jako zespół.
+- Ludzie firmy go nie widzą: nie ma go na listach pracowników, w grafikach ani w liczbie osób, nie dostaje powiadomień
+  firmy i nie można go dopisać do zmian („Dodaj mnie jako pracownika” go nie ma). Nie liczy się jako drugi
+  właściciel przy usuwaniu konta i nie może przejąć firmy. Tam, gdzie aplikacja pokazuje, kto coś zrobił (historia
+  grafiku, autor wersji, decyzja o godzinach, zaproszenie), firma widzi „Zespół Grafikomatu”. W bazie zostaje zapisane,
+  która osoba z zespołu to zrobiła.
+- Wdrożenie: zespół zakłada firmę przez „Załóż firmę” (link w nagłówku panelu, tylko dla zespołu). Każda firma
+  założona przez zespół dostaje okres próbny, bo zespół zakłada je dla innych. Potem zespół ustawia lokale i zaprasza
+  ludzi, a właściciela zaprasza wyborem „Jako właściciela firmy”, który ma tylko zespół. Po przyjęciu zaproszenia ta
+  osoba jest zwykłym właścicielem (kierownik, który je przyjmie, zarządza odtąd wszystkimi lokalami). Zespół dalej ma
+  dostęp i dalej go nie widać. Można też odwrotnie: klient zakłada firmę sam, a zespół ją otwiera z listy.
+- Odznaczenie konta w panelu admina od razu zabiera dostęp do firm, do których weszło jako zespół. Gdy konto zespołu
+  przyjmie zwykłe zaproszenie do firmy, jest w niej odtąd widoczne jak każdy zaproszony.
+- To konto widzi dane wszystkich firm (także numery kont do wypłat), a loguje się samym SMS-em, więc mają je tylko
+  osoby z zespołu; mocniejsze logowanie dla niego to osobny temat.
+
 ## Test zamknięty w Google Play i bramka SMS (prośba Piotra z 28.11.2026)
 
 Piotr ma osobiste konto Google Play, więc przed publikacją musi przejść test zamknięty: co najmniej 12 osób przez
@@ -778,7 +801,7 @@ j) "Wszystko bardzo ważne" (problem zgłoszony przez Piotra) jest niemożliwe z
 - Menedżer zaprasza pracownika po numerze telefonu: wiersz w tabeli invitations ze statusem (oczekuje / przyjęte / odrzucone / anulowane), unikalne oczekujące zaproszenie na parę (placówka, numer). SMS z zaproszeniem NIE jest wysyłany. Pracownik po zalogowaniu widzi zaproszenie: Akceptuj / Odrzuć; akceptacja w jednej transakcji. Kto ma już konto, widzi nowe zaproszenie od razu.
 - Limity dokładnie: kolejny kod najwcześniej po 60 s, najwyżej 5 kodów na numer na godzinę i 20 próśb o kod z jednego adresu IP na godzinę (liczą się też prośby dla nieznanych numerów). Nowy kod unieważnia poprzedni. W bazie jest tylko skrót kodu.
 - Nieznany numer przy logowaniu dostaje jasną odpowiedź ("Nie znamy tego numeru. Poproś kierownika o zaproszenie…"), a nie udawane wysłanie kodu: dla osób niechętnych technologii czekanie na SMS, który nie przyjdzie, jest gorsze niż ryzyko, że ktoś sprawdzi, czy numer ma konto (to ryzyko ogranicza limit na adres IP).
-- Zapraszając, menedżer może od razu wpisać imię i nazwisko; trafiają na konto przy akceptacji, jeśli konto nie ma jeszcze imienia. Wiele osób naraz zaprasza z wklejonej listy albo pliku (sekcja „Zapraszanie wielu osób naraz” na początku); takie zaproszenie może mieć stanowiska, które osoba dostaje po akceptacji. Pracownika zaprasza menedżer lokalu, menedżera zaprasza tylko właściciel firmy. Akceptacja zaproszenia pracownika tworzy członkostwo w firmie i profil pracownika z tym lokalem jako głównym. Osoba, która już pracuje w firmie, po akceptacji zaproszenia do kolejnego lokalu dostaje go jako lokal dodatkowy (lokal główny się nie zmienia). Kierownik lokalu dodatkowego ustawia jej stanowiska w swoim lokalu; stopień, godziny i wyłączenie z grafiku są wspólne i ustawia je kierownik lokalu głównego.
+- Zapraszając, menedżer może od razu wpisać imię i nazwisko; trafiają na konto przy akceptacji, jeśli konto nie ma jeszcze imienia. Wiele osób naraz zaprasza z wklejonej listy albo pliku (sekcja „Zapraszanie wielu osób naraz” na początku); takie zaproszenie może mieć stanowiska, które osoba dostaje po akceptacji. Pracownika zaprasza menedżer lokalu, menedżera zaprasza tylko właściciel firmy, a właściciela tylko zespół Grafikomatu (sekcja „Konto zespołu Grafikomatu do ustawiania firm” na początku). Akceptacja zaproszenia pracownika tworzy członkostwo w firmie i profil pracownika z tym lokalem jako głównym. Osoba, która już pracuje w firmie, po akceptacji zaproszenia do kolejnego lokalu dostaje go jako lokal dodatkowy (lokal główny się nie zmienia). Kierownik lokalu dodatkowego ustawia jej stanowiska w swoim lokalu; stopień, godziny i wyłączenie z grafiku są wspólne i ustawia je kierownik lokalu głównego.
 - Kierownik, który sam pracuje na zmianach, dodaje siebie do grafiku lokalu jednym przyciskiem w zakładce "Pracownicy" (bez zaproszenia); dostaje wszystkie stanowiska lokalu i może je potem zawęzić (prośba Piotra z 13.11.2026).
 - Zmiana numeru telefonu: robi ją superadmin w panelu. Konto, członkostwa i historia zostają; wszystkie sesje tego konta wygasają i trzeba zalogować się nowym numerem. Zaproszenia oczekujące na stary numer menedżer wysyła ponownie. Numer z innego kraju superadmin wpisuje z kierunkowym (punkt wyżej).
 - Poza kodami logowania nic nie wysyłamy SMS-em ani e-mailem. Powiadomienia tylko w aplikacji; od 26.11.2026 ten sam tekst trafia też jako push na telefon z aplikacją iOS albo Android (sekcja „Aplikacje na iPhone'a i Androida”).
@@ -790,7 +813,7 @@ j) "Wszystko bardzo ważne" (problem zgłoszony przez Piotra) jest niemożliwe z
 - Kod wpisuje kierownik przy zakładaniu firmy albo później w ustawieniach. Subskrypcja dotyczy całej firmy; pracownicy niczego nie wpisują.
 - Tabela subscriptions niezależna od dostawcy płatności: firma, status (aktywna / wygasła), data końca, źródło ("kod", w przyszłości "stripe"). Kolejny kod przedłuża dostęp od daty końca, nie od dnia wpisania.
 - Pasek u góry panelu kierownika: 7 dni przed końcem dostępu z kodu, a okresu próbnego dopiero 2 dni przed końcem (Piotr, 26.11.2026: wcześniej okres próbny był na pasku przez cały czas; dla kodu zostaje 7 dni, bo nowy kod ktoś musi przygotować i przesłać). Do tego czasu stan dostępu i liczbę dni widać tylko na ekranie „Dostęp”. Po wygaśnięciu tryb tylko do odczytu: grafik widoczny, bez edycji i generowania. Danych nie usuwamy.
-- Firma założona bez kodu dostaje 30 dni okresu próbnego z pełnym dostępem (decyzja Piotra z 12.11.2026; 13.11.2026 wydłużone z 14 do 30 dni, żeby zmieścił się pełny miesięczny cykl: dyspozycje, termin, ułożenie, publikacja). Okres próbny dostaje tylko pierwsza firma zakładana przez daną osobę. Po okresie próbnym firma jest tylko do odczytu, dopóki kierownik nie wpisze kodu; kod wpisany w okresie próbnym dolicza swoje dni do końca okresu próbnego, więc nic nie przepada.
+- Firma założona bez kodu dostaje 30 dni okresu próbnego z pełnym dostępem (decyzja Piotra z 12.11.2026; 13.11.2026 wydłużone z 14 do 30 dni, żeby zmieścił się pełny miesięczny cykl: dyspozycje, termin, ułożenie, publikacja). Okres próbny dostaje tylko pierwsza firma zakładana przez daną osobę (zespół Grafikomatu: każda, bo zakłada je dla innych). Po okresie próbnym firma jest tylko do odczytu, dopóki kierownik nie wpisze kodu; kod wpisany w okresie próbnym dolicza swoje dni do końca okresu próbnego, więc nic nie przepada.
 - W trybie tylko do odczytu każda zmiana danych firmy jest odrzucana (HTTP 402 z komunikatem po polsku); wyjątki: wpisanie kodu, odpowiedź zaproszonej osoby na zaproszenie oraz oznaczenie i usunięcie własnych powiadomień (pracownik nadal widzi grafik i powiadomienia; oddawać ani brać zmian nie można).
 - Limit prób wpisania kodu: 5 błędnych na konto i 20 na adres IP w ciągu godziny. Kod ma 12 znaków, pokazywany w grupach po 4 (ABCD-EFGH-JKMN); spacje i myślniki nie mają znaczenia. Jeden kod można użyć w danej firmie tylko raz. Kody widać w całości tylko raz, zaraz po wygenerowaniu; w bazie jest skrót i pierwsze 4 znaki.
 - Układanie grafiku nie ma limitu na firmę ani na miesiąc (Piotr, 22.11.2026: najpierw domyślnie wyłączony, tego samego dnia „w ogóle usuń ten limit”; wcześniej roboczo 30 na miesiąc). Aplikacja nie liczy ułożeń i nie pokazuje ich kierownikowi; superadmin widzi liczbę układań i minuty solvera w zestawieniu kosztów (z `GenerationRun`).
