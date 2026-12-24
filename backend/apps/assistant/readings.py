@@ -220,14 +220,39 @@ def clean(
     """
     if type not in TYPES or type == "inne":
         return None
+    if type == "typ_zmiany" and closing and avoid and not shift_type:
+        type, avoid, max_shifts, hours_period = "limit_zmian", False, 0, "period"  # "nie chcę zamykać", any closing
+    # A field of another type filled with "nothing" (0, 1 shift a day) or with a flag that only repeats this type is
+    # no reason to lose the whole message.
+    if type != "limit_godzin":
+        max_hours = max_hours or None
+    if type != "limit_zmian":
+        max_shifts = max_shifts or None
+    if type != "cel_godzin":
+        target_hours = target_hours or None
+        at_least = at_least and type in ("limit_godzin", "limit_zmian")  # "at least" and "at most": a contradiction
+    min_days = min_days if min_days and (type in ("chce_pracowac", "wolne_dni") or min_days > 1) else None
+    if type != "chce_pracowac" and shifts_per_day in (0, 1):
+        shifts_per_day = None
+    shifts_per_day = shifts_per_day or None
+    count = 0 if type not in COUNTED and count == 1 else count
+    if type == "stanowisko":
+        # The model may say "not this position" with the flag of another type: never save the opposite.
+        avoid, avoid_position = False, avoid_position or avoid
+    elif type in ("unikaj_osoby", "wolne_dni", "po_zmianie", "nie_sam", "wolne_weekendy", "wolne_z_rzedu"):
+        avoid = False  # the type says it already
+    rather = rather and type in ("stanowisko", "lokal")  # every wish is soft anyway
+    same_day = same_day and type in ("unikaj_osoby", "preferuj_osobe") and not (shift_type or closing)
+    closing = closing and not (type in ("typ_zmiany", "chce_pracowac") and shift_type)  # the shift says more
+    weekdays = list(weekdays)
+    if type == "wolne_weekendy" and set(weekdays) <= {6, 7}:
+        weekdays = []  # "wolny weekend" is Saturday and Sunday by itself
     # Reject combinations we cannot preserve, instead of silently narrowing the user's intent.
     if (
         (person and type not in ("unikaj_osoby", "preferuj_osobe"))
         or (shift_type and type not in SHIFT_TYPED)
-        # stanowisko reads `avoid_position` only
-        or (avoid and type not in ("typ_zmiany", "stanowisko", "pora_dnia", "lokal"))
+        or (avoid and type not in ("typ_zmiany", "pora_dnia", "lokal"))
         or ((position or avoid_position) and type != "stanowisko")
-        or (rather and type not in ("stanowisko", "lokal"))
         or (max_hours is not None and type != "limit_godzin")
         or (max_shifts is not None and type != "limit_zmian")
         or ((target_hours is not None or prefer_weekdays or at_least) and type != "cel_godzin")
@@ -238,7 +263,6 @@ def clean(
         or (out_of and type != "wolne_weekendy")
         or (next_shift_type and type != "po_zmianie")
         or (location and type != "lokal")
-        or (same_day and (type not in ("unikaj_osoby", "preferuj_osobe") or shift_type or closing))
         or (closing and type not in CLOSING)
         or (shift_hours and type != "dlugosc_zmiany")
     ):
@@ -317,7 +341,7 @@ def clean(
     elif type == "wolne_dni":
         if not days and not week:
             return None
-        start, end = _clock(from_time), _clock(to_time)
+        start, end = _hours(from_time, to_time)
         if start is False or end is False or (start is not None and start == end):
             return None
         if min_days is not None:
@@ -331,8 +355,6 @@ def clean(
         if min_days is not None:
             data["min_days"] = min_days
             data["hours_period"] = hours_period
-        if start == "00:00":
-            start = None  # "od północy"
         if end == "00:00":
             end = None  # "do północy"
         if start:
@@ -358,11 +380,9 @@ def clean(
         if min_days is not None:
             data["hours_period"] = hours_period
     elif type == "pora_dnia":
-        start, end = _clock(from_time), _clock(to_time)
+        start, end = _hours(from_time, to_time)
         if start is False or end is False or (start is not None and start == end):
             return None
-        if start == "00:00":
-            start = None  # "od północy" = from the start of the day
         if end == "00:00" and start is None:
             end = None  # "do północy" with no start: the whole day (with a start, "14:00–0:00" stays)
         if not start and not end:
@@ -430,6 +450,13 @@ def _clock(value: str | None) -> str | bool | None:
     if not match or int(match[1]) > 23 or int(match[2]) > 59:
         return False
     return f"{int(match[1]):02d}:{match[2]}"
+
+
+def _hours(from_time: str | None, to_time: str | None) -> tuple[str | bool | None, str | bool | None]:
+    """The hours of a wish as (start, end): None = from the start / to the end of the day, False = not a time.
+    "0:00–24:00" and "0:00–23:59" are the whole day: (None, "00:00")."""
+    start, end = _clock(from_time), _clock(to_time)
+    return None if start == "00:00" else start, "00:00" if end == "23:59" else end
 
 
 def calendar_only(data: Mapping[str, Any]) -> bool:
@@ -667,6 +694,18 @@ def _shift_name(data: Mapping[str, Any], shift_types: Mapping[str, str], on: boo
 _ORDINAL = {2: "drugi", 3: "trzeci", 4: "czwarty", 5: "piąty"}
 
 
+def _window(data: Mapping[str, Any], when: str) -> str:
+    """The window of a limit or a target with its days: " w każdym tygodniu", " dziennie w soboty", " w okresie
+    grafiku"; a number for the whole period on some weekdays says so (it is not "each Saturday")."""
+    if data.get("hours_period") == "week":
+        return (" w tygodniu" if _one_week(data) else " w każdym tygodniu") + when
+    if data.get("hours_period") == "day":
+        return f" dziennie{when}"
+    if data.get("weekdays"):
+        return f"{when} (łącznie w okresie grafiku)"
+    return when or " w okresie grafiku"
+
+
 def _period_word(data: Mapping[str, Any], when: str) -> str:
     if data.get("hours_period") == "week":
         return " w tygodniu" if _one_week(data) else " w każdym tygodniu"
@@ -704,11 +743,7 @@ def describe(data: Mapping[str, Any], who: str, people: Mapping[str, str], shift
         case "limit_godzin":
             hours = data.get("max_hours") or 0
             shown = int(hours) if float(hours).is_integer() else hours
-            if data.get("hours_period") == "week":
-                return f"{who}: najwyżej {shown} godz. w każdym tygodniu{when}"
-            if data.get("hours_period") == "day":
-                return f"{who}: najwyżej {shown} godz. dziennie{when}"
-            return f"{who}: najwyżej {shown} godz.{when or ' w okresie grafiku'}"
+            return f"{who}: najwyżej {shown} godz.{_window(data, when)}"
         case "limit_zmian":
             count = int(data.get("max_shifts") or 0)
             name = f" „{shift_types.get(str(data['shift_type']), '?')}”" if data.get("shift_type") else ""
@@ -716,25 +751,18 @@ def describe(data: Mapping[str, Any], who: str, people: Mapping[str, str], shift
             if data.get("closing"):
                 closings = _plural(count, "zamknięcie", "zamknięcia", "zamknięć")
                 limit = f"żadnego zamknięcia{name}" if count == 0 else f"najwyżej {closings}{name}"
-            if data.get("hours_period") == "week":
-                return f"{who}: {limit} w każdym tygodniu{when}"
-            if data.get("hours_period") == "day":
-                return f"{who}: {limit} dziennie{when}"
-            return f"{who}: {limit}{when or ' w okresie grafiku'}"
+            if count == 0:
+                return f"{who}: {limit}{when}"
+            return f"{who}: {limit}{_window(data, when)}"
         case "cel_godzin":
             hours = data.get("target_hours") or 0
             shown = int(hours) if float(hours).is_integer() else hours
-            if data.get("hours_period") == "week":
-                window = " w tygodniu" if _one_week(data) else " w każdym tygodniu"
-            elif data.get("hours_period") == "day":
-                window = " dziennie"
-            else:
-                window = "" if when else " w okresie grafiku"
             rather = _weekday_words(data.get("prefer_weekdays") or [])
             how = "co najmniej" if data.get("at_least") else "około"
-            return f"{who}: {how} {shown} godz.{window}{when}" + (f", najlepiej {rather}" if rather else "")
+            return f"{who}: {how} {shown} godz.{_window(data, when)}" + (f", najlepiej {rather}" if rather else "")
         case "wolne_dni":
-            if sorted(data.get("weekdays") or []) == [0, 1, 2, 3, 4] and not data.get("dates"):
+            whole_days = not (calendar_only(data) or data.get("cannot") or data.get("min_days"))
+            if whole_days and sorted(data.get("weekdays") or []) == [0, 1, 2, 3, 4] and not data.get("dates"):
                 return f"{who}: tylko weekendy (wolne od poniedziałku do piątku)"
             if calendar_only(data):
                 # "Borys: we wtorki „Mogę” tylko do 9:00 i od 11:00 (nie może 9:00–11:00)"

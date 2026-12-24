@@ -29,7 +29,7 @@ from apps.availability.models import (
     TextRequest,
 )
 from apps.core.schemas import ErrorOut
-from apps.notifications.services import notify
+from apps.notifications.services import notify, tell_managers_of_request
 from apps.scheduling.models import Assignment, SchedulePeriod, ScheduleVersion
 from apps.staffing.me import employee_context
 from apps.staffing.models import EmployeeProfile, works_in_q
@@ -927,7 +927,7 @@ def my_requests(request, company_id: UUID, period_id: UUID | None = None, month:
     # Messages after each one in its own chat (a period, or a month without one): see `context.MAX_CONVERSATION`.
     later, seen = [], {}
     for r in reversed(requests):
-        chat = (r.period_id, r.month)
+        chat = (r.period_id, r.month) if r.pk in carried else None  # the rest is one chat, `context.chat_q`
         later.append(seen.get(chat, 0))
         seen[chat] = seen.get(chat, 0) + 1
     return [
@@ -947,24 +947,6 @@ def _limit_full(ctx: TenantContext, profile: EmployeeProfile, scope: dict, exclu
         return False
     rows = ctx.qs(TextRequest).filter(employee=profile, status__in=TextRequest.COUNTED, **scope)
     return (rows.exclude(pk=exclude) if exclude else rows).count() >= limit
-
-
-def _tell_managers(ctx: TenantContext, text_request: TextRequest) -> None:
-    """A message handed to the manager to read: the managers of its location get a notification."""
-    from apps.notifications.services import location_manager_ids
-
-    location = text_request.location
-    notify(
-        ctx.company.pk,
-        location_manager_ids(location),
-        "request_for_manager",
-        {
-            "employee_name": text_request.employee.membership.user.full_name or "Pracownik",
-            "text": text_request.text[:80],
-            "location_name": location.name,
-            "location_id": str(location.pk),
-        },
-    )
 
 
 def _require_request_open(text_request: TextRequest) -> None:
@@ -1047,6 +1029,7 @@ def update_my_request(request, request_id: UUID, payload: RequestChangeIn):
             text_request.status = TextRequest.Status.NEW
             text_request.interpretation = None
             text_request.question = ""
+            text_request.reply, text_request.hours_reports = "", None  # answers to the old words
             text_request.employee_corrected = True
             text_request.save(
                 update_fields=[
@@ -1055,6 +1038,8 @@ def update_my_request(request, request_id: UUID, payload: RequestChangeIn):
                     "status",
                     "interpretation",
                     "question",
+                    "reply",
+                    "hours_reports",
                     "employee_corrected",
                     "updated_at",
                 ]
@@ -1084,7 +1069,7 @@ def update_my_request(request, request_id: UUID, payload: RequestChangeIn):
             text_request.save(
                 update_fields=["status", "interpretation", "unread_reason", "employee_corrected", "updated_at"]
             )
-            _tell_managers(ctx, text_request)
+            tell_managers_of_request(text_request)
         elif payload.lasting is not None and payload.lasting != text_request.lasting:
             if text_request.status not in TextRequest.SAVED or not text_request.can_last:
                 raise HttpError(409, _cannot_last(text_request))

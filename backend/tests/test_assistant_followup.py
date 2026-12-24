@@ -86,17 +86,22 @@ def test_incomplete_correction_does_not_remove_the_previous_instruction(api, sho
     assert ManagerInstruction.objects.get().pk == old.pk
 
 
-def test_partial_dates_and_unrepresentable_fields_are_not_silently_dropped(api, shop, with_key, monkeypatch):
+def test_days_of_another_month_are_named_and_unrepresentable_fields_block(api, shop, with_key, monkeypatch):
+    after = shop["period"].end + timedelta(days=1)
     row = submit_and_read(
         api,
         shop,
         monkeypatch,
         reading(
-            dates=[str(shop["period"].start), "2000-01-01"],
+            dates=[str(shop["period"].start), str(after)],
             weekdays=[],
         ),
     )
-    assert row.status == "needs_manager"
+    assert row.status == "interpreted" and row.interpretation["dates"] == [str(shop["period"].start)]
+    assert f"Dni {after.day}.{after:%m} nie zapisuję tutaj" in row.interpretation["notes"][0]
+    row = submit_and_read(api, shop, monkeypatch, reading(dates=[str(after), "2020-01-01"], weekdays=[]))
+    assert row.status == "answered" and row.interpretation is None
+    assert row.reply.startswith("Dni 1.01 już minęły") and "nie zapisuję tutaj" in row.reply
     row = submit_and_read(api, shop, monkeypatch, reading(shift_type="Ranna"))
     assert row.status == "needs_manager"  # days off plus shift restriction cannot be represented
 

@@ -27,9 +27,18 @@ from apps.assistant.models import AssistantCommand, AssistantUsage, ManagerInstr
 from apps.assistant.privacy import redact_accounts
 from apps.availability.models import AvailabilityDay, AvailabilityState, TextRequest
 from apps.core.holidays import holidays_line
+from apps.notifications.services import tell_managers_of_request
 from apps.rules.services import NUMBER_PARAMS
 from apps.scheduling.models import SchedulePeriod
-from apps.staffing.models import EmployeeProfile, Position, ShiftType, StaffingRule, works_in_q
+from apps.staffing.models import (
+    EmployeeProfile,
+    LocationClosure,
+    Position,
+    ShiftType,
+    StaffingException,
+    StaffingRule,
+    works_in_q,
+)
 from apps.tenancy import invitations, people_list
 from apps.tenancy.context import TenantContext
 from apps.tenancy.models import Location, Membership, Role
@@ -56,7 +65,7 @@ LIMIT_REPLY = (
     "i napisz jeszcze raz. Na pytania odpowiadam dalej."
 )
 NOT_UNDERSTOOD_REPLY = "Nie wiem, jak na to odpowiedzieć. Napisz to inaczej albo zapytaj kierownika."
-MAX_PREFERENCES = 3
+MAX_PREFERENCES = 5  # wishes saved from one message; the manager reads the rest
 PARTIAL_NOTE = "Części tej wiadomości nie da się zamienić na ustawienie. Kierownik przeczyta ją sam."
 # Questions in a row about one request (the assistant's or the app's) before the manager reads it (Piotr, 22.11.2026:
 # the assistant asks until it is sure, at most three times so a person is not asked forever).
@@ -66,16 +75,30 @@ CONFIRM_QUESTION = "Czy dobrze rozumiem: {what}? Odpisz „tak” albo napisz, c
 # A plain "yes" to a confirmation question settles the doubt: the reading is saved, never asked about again
 # (Prelint on #68). Any other word ("tak, ale tylko w soboty") is a correction and is read as usual.
 YES_STARTERS = frozenset({"tak", "dokładnie", "zgadza", "ok", "okej", "dobrze", "jasne", "racja", "potwierdzam"})
-YES_WORDS = YES_STARTERS | {"się", "o", "to", "mi", "chodzi", "właśnie", "no"}
+YES_STARTERS |= {"zgoda", "dobra", "pewnie", "oczywiście", "super", "zapisz"}
+YES_WORDS = YES_STARTERS | {"się", "o", "to", "mi", "chodzi", "właśnie", "no", "proszę", "dzięki", "dziękuję"}
+YES_SIGNS = ("👍", "👌", "✅")
 # An answer to the last question that is still not clear: the manager reads it, and the person is told why.
 STILL_UNSURE_REPLY = "Nadal nie wiem na pewno, o co chodzi, więc tego nie zapisuję. Kierownik przeczyta całą rozmowę."
 
 WEEKDAY_NAMES = ("poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela")
 WEEKDAY_SHORT = ("pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz.")
-MAX_ACTIONS = 12  # changes one command may propose
+MAX_ACTIONS = 30  # changes of one kind one command may propose ("kelnerzy bez nocek" is one per person)
 # Decisions on waiting reports of other hours in one command: "zatwierdź wszystkie" in a big location is more than
 # MAX_ACTIONS (17 in the 28.11.2026 test), and each is checked like the "Godziny" screen checks it.
 MAX_HOURS_DECISIONS = 50
+# A wish about days of a published schedule: the generator will not run for them again.
+PUBLISHED_REPLY = (
+    "Grafik na te dni jest już opublikowany, więc generator nie użyje tej prośby. Przekazuję ją kierownikowi. "
+    "Jeśli nie możesz przyjść na zmianę, oddaj ją w „Mój grafik” („Oddaj zmianę”)."
+)
+PUBLISHED_NOTE = (
+    "Grafik na {days} jest już opublikowany, więc tę część przekazuję kierownikowi. Zmianę oddasz w „Mój grafik”."
+)
+PUBLISHED_LASTING_NOTE = "Grafik na ten miesiąc jest już opublikowany, więc ta prośba zacznie działać w kolejnym."
+OTHER_MONTH_NOTE = "Dni {days} nie zapisuję tutaj: w „Kiedy mogę” przejdź strzałką do tamtego miesiąca i napisz to tam."
+PAST_NOTE = "Dni {days} już minęły, więc ich nie zapisuję."
+MANY_NOTE = f"Zapisuję {MAX_PREFERENCES} pierwszych próśb z tej wiadomości. Resztę przeczyta kierownik."
 # Namesakes the app lists in its own question; more than that and it asks for the full name.
 MAX_NAMESAKES = 10
 
@@ -179,8 +202,9 @@ def request_context(
         [
             _today_line(today),
             _now_line(location, text_request.written_at),
-            f"Lokal główny: {location.name}.",
+            f"Lokal tej wiadomości: {location.name}.",
             span,
+            _published_line(text_request, today),
             f"Twoje stanowiska: {', '.join(positions) or '(brak)'}.",
             f"Twoje lokale: {', '.join(locations)}." if len(locations) > 1 else "",
             f"Współpracownicy: {', '.join(people) or '(brak)'}.",
@@ -188,13 +212,42 @@ def request_context(
             holidays_line([today, start, end]),
             facts.request_history(
                 previous if previous is not None else facts.prior_requests(text_request),
-                (text_request.period_id, text_request.month),
+                text_request,
             ),
             facts.conversation(text_request),
             facts.open_questions(asked, MAX_QUESTIONS) if asked else "",
         ]
     )
     return context, people, {s.name: str(s.pk) for s in shift_types}
+
+
+def _published_line(row: TextRequest, today: date) -> str:
+    days = [d for d in sorted(published_days(row)) if d >= today]
+    if not days:
+        return ""
+    return (
+        f"Grafik jest już opublikowany na dni: {readings._date_words(days)}. Prośba o te dni niczego w nim nie zmieni: "
+        "powiedz to w answer i wskaż „Oddaj zmianę” w „Mój grafik”; aplikacja sama przekaże tę prośbę kierownikowi."
+    )
+
+
+def published_days(row: TextRequest) -> set[date]:
+    """Days a request can be about whose schedule is out in every location where the person works: the generator
+    does not run for them again by itself, so a wish about them changes nothing."""
+    if row.period_id:
+        return set()  # a period takes requests only while it collects availability
+    start, end = request_span(row)
+    left = [str(pk) for ids in own_locations(row.employee).values() for pk in ids]
+    if not left:
+        return set()
+    covered: dict[str, set[date]] = {pk: set() for pk in left}
+    periods = SchedulePeriod.objects.for_company(row.company_id).filter(
+        location_id__in=left, status=SchedulePeriod.Status.PUBLISHED, start__lte=end, end__gte=start
+    )
+    for location_id, first, last in periods.values_list("location_id", "start", "end"):
+        first, last = max(first, start), min(last, end)
+        covered[str(location_id)] |= {first + timedelta(days=n) for n in range((last - first).days + 1)}
+    return set.intersection(*covered.values())
 
 
 # --------------------------------------------------------------------------------------------- employee requests
@@ -264,14 +317,17 @@ def interpret_request(
             previous = facts.prior_requests(row)
             asked = waiting_questions(row)
             context, people, shift_types = request_context(row, today, previous, asked)
-            with llm.tracking(usage):
-                reply = llm.read_request(row.text, context, toolbox)
-            if (
-                reply.answer
-                and not (reply.preferences or reply.hours_changes or reply.question or reply.leave_to_manager)
-                and reply.topic == "app"
-            ):
-                reply.answer = tools.verified_answer(toolbox, reply.answer_source, reply.answer, row.text)
+            toolbox.check = lambda reply: (
+                tools.check_answer(toolbox, reply.answer_source, reply.answer, row.text, context).problem
+                if _only_answers(reply)
+                else ""
+            )
+            reply = _confirmed_reading(row, asked)
+            if reply is None:
+                with llm.tracking(usage):
+                    reply = llm.read_request(row.text, context, toolbox)
+            if _only_answers(reply):
+                reply.answer = tools.verified_answer(toolbox, reply.answer_source, reply.answer, row.text, context)
             outcome = _checked_reply(reply, row, people, shift_types, previous, today, asked)
         except llm.AssistantError as exc:
             logger.warning("request %s left to the manager: %s", row.pk, exc)
@@ -303,14 +359,10 @@ def interpret_request(
             return "skipped"
         replacement = outcome.replacement
         # A lasting request from an earlier month is not replaced but ended from this one: it still counts there.
-        carried = replacement is not None and (replacement.period_id, replacement.month) != (row.period_id, row.month)
+        carried = replacement is not None and not facts.same_chat(replacement, row)
         if replacement is not None:
             first_day = request_span(row)[0]
-            same = (
-                {"period_id": row.period_id, "month": row.month}
-                if not carried
-                else {"lasting": True, "status__in": TextRequest.SAVED}
-            )
+            same = {} if not carried else {"lasting": True, "status__in": TextRequest.SAVED}
             old = (
                 rows.select_for_update(of=("self",))
                 .select_related("period")
@@ -320,6 +372,8 @@ def interpret_request(
                 )
                 .first()
             )
+            if old is not None and not carried and not facts.same_chat(old, row):
+                old = None
             if (
                 old is not None
                 and carried
@@ -390,7 +444,55 @@ def interpret_request(
                 "ended_by",
             ]
         )
+        if outcome.tell_managers:
+            tell_managers_of_request(locked)
     return outcome.status
+
+
+def _confirmed_reading(row: TextRequest, asked: list[TextRequest]) -> llm.EmployeeReply | None:
+    """The reading the app asked about ("Czy dobrze rozumiem: …?") when the person's next message only says "yes" to
+    it: saved as it was shown, without asking the model again (it could read the same words differently)."""
+    if not asked or not confirmed(asked[-1], row.text):
+        return None
+    question = asked[-1]
+    newest = (
+        TextRequest.objects.for_company(row.company_id)
+        .filter(facts.chat_q(row), employee_id=row.employee_id, created_at__lt=row.created_at)
+        .order_by("-created_at", "-pk")
+        .first()
+    )
+    stored = question.assistant_answer or {}
+    if newest is None or newest.pk != question.pk or request_span(question) != request_span(row):
+        return None
+    if not stored.get("preferences") or stored.get("replaces_request") is not None:
+        return None  # the model's own question, or a correction (its number may mean another request by now)
+    try:
+        reply = llm.EmployeeReply.model_validate({k: stored[k] for k in llm.EmployeeReply.model_fields if k in stored})
+    except ValueError:
+        return None
+    # Hours reports were shown under the question itself.
+    return reply.model_copy(
+        update={"question": None, "answer": "", "hours_changes": [], "answers_question": len(asked)}
+    )
+
+
+def _only_answers(reply: llm.EmployeeReply) -> bool:
+    """A reply with nothing but words: its figures are checked against the data (`tools.check_answer`)."""
+    return bool(
+        reply.topic == "app"
+        and reply.answer.strip()
+        and not (reply.preferences or reply.hours_changes or reply.question or reply.leave_to_manager)
+    )
+
+
+def _only_replies(plan: llm.CommandPlan) -> bool:
+    """The same for the manager: a plan without a single change."""
+    return bool(
+        plan.topic == "app"
+        and plan.reply.strip()
+        and not (plan.question or plan.rule_changes or plan.new_instructions or plan.remove_instructions)
+        and not (plan.hours_changes or plan.hours_decisions or plan.invitations or plan.arrange != "no")
+    )
 
 
 class _Outcome:
@@ -412,6 +514,8 @@ class _Outcome:
         self.answer_to: TextRequest | None = None
         # "Na stałe" as read from the message; None keeps what the request had (a rewrite left to the manager).
         self.lasting: bool | None = None
+        # The managers get a notification: they would not look for a request about a schedule that is already out.
+        self.tell_managers = False
 
 
 def waiting_questions(row: TextRequest) -> list[TextRequest]:
@@ -420,7 +524,7 @@ def waiting_questions(row: TextRequest) -> list[TextRequest]:
     answered them. A question waits while the person writes about other things (Piotr, 22.11.2026)."""
     rows = (
         TextRequest.objects.for_company(row.company_id)
-        .filter(employee_id=row.employee_id, period_id=row.period_id, month=row.month, created_at__lt=row.created_at)
+        .filter(facts.chat_q(row), employee_id=row.employee_id, created_at__lt=row.created_at)
         .order_by("-created_at", "-pk")
         .prefetch_related("answers")[: facts.MAX_CONVERSATION]
     )
@@ -446,7 +550,23 @@ def confirmed(answered: TextRequest | None, text: str) -> bool:
     if answered is None or not answered.question.startswith(CONFIRM_QUESTION.split("{", 1)[0]):
         return False
     words = set(re.findall(r"\w+", text.casefold()))
+    if not words:
+        return any(sign in text for sign in YES_SIGNS)
     return bool(words & YES_STARTERS) and words <= YES_WORDS
+
+
+# Words of a sentence that says something was (will be) done: "Zapisałem…", "Uwzględnię to", "Przekażę kierownikowi".
+_PROMISE = re.compile(
+    r"\b(?:zapis|zapam|uwzgl|dodał|dodaj[ęe]|dodam|ustawi|przyj[ąę]ł|przyjmuj|przekaz|przekaż|zgłos|przygotow|wyśl|wysł)",
+    re.I,
+)
+
+
+def without_promises(answer: str) -> str:
+    """The model's words without the sentences saying the wish is (will be) saved or passed on, for a message of
+    which the app saved nothing: "Zapisałem Twoją prośbę." above "O którą osobę chodzi?" would not be true."""
+    sentences = re.split(r"(?<=[.!?…])\s+", answer.strip())
+    return " ".join(x for x in sentences if x and not _PROMISE.search(x))
 
 
 UNCLEAR_QUESTION = "Nie wiem na pewno, o co chodzi. Napisz dokładniej: kogo, kiedy albo której zmiany to dotyczy?"
@@ -457,6 +577,8 @@ def model_question(text: str | None, strict: bool = True) -> str:
     call ("…?</question></answer>", 28.11.2026), never part of the question. `strict` (the employee's chat, where a
     question stops the saving): a question mark or a sentence of three words or more; a bare "Tomek" is neither."""
     text = (text or "").split("<", 1)[0].strip()[:300]
+    if text.casefold().strip(" .!-–—\"'") in ("", "brak", "null", "none", "nie", "nie dotyczy"):
+        return ""  # "no question" said in words
     if strict and "?" not in text and len(re.findall(r"\w+", text)) < 3:
         return ""
     return text
@@ -592,7 +714,11 @@ def _checked_reply(
     answer = reply.answer.strip()[:2000]
     positions = own_positions(row.employee)
     locations = own_locations(row.employee)
-    if reply.topic == "unrelated":
+    for preference in reply.preferences:
+        if preference.type == "stanowisko" and (preference.avoid or preference.avoid_shift_type):
+            preference.avoid_position = True  # "not there" said with the flag of another type
+    asks_something = reply.preferences or reply.hours_changes or reply.leave_to_manager or reply.question
+    if reply.topic == "unrelated" and not asks_something:
         outcome = _Outcome(TextRequest.Status.REJECTED)
         outcome.interpretation = {"type": "out_of_scope", "summary": UNRELATED_REQUEST_REPLY}
         outcome.answer, outcome.raw = {"why": "poza tematem", **raw}, raw
@@ -628,10 +754,10 @@ def _checked_reply(
             question, why = UNCLEAR_QUESTION, "niejasne pytanie"
     if question and can_ask:
         # Nothing of this message is saved until the person answers (not even the parts the model was sure of).
-        outcome = _asking(question, answer, raw, why)
+        outcome = _asking(question, without_promises(answer) if why else answer, raw, why)
     elif question:
         outcome = _Outcome(TextRequest.Status.NEEDS_MANAGER, reason=TextRequest.UnreadReason.UNSURE)
-        outcome.reply = answer
+        outcome.reply = without_promises(answer)
         outcome.answer, outcome.raw = {"why": "za dużo pytań", **raw}, raw
     else:
         sure = confirmed(answered, row.text)
@@ -648,6 +774,7 @@ def _checked_reply(
             sure=sure,
             positions=positions,
             locations=locations,
+            today=today,
         )
     if answering:
         outcome.answer_to = answered
@@ -656,6 +783,8 @@ def _checked_reply(
             outcome.reply = STILL_UNSURE_REPLY
     outcome.hours_reports = hours
     if hours_notes:
+        if not hours:
+            outcome.reply = without_promises(outcome.reply)  # "Przygotowałem zgłoszenie…" with no report below
         outcome.reply = " ".join(filter(None, [outcome.reply, *hours_notes]))
         if (
             not hours
@@ -695,15 +824,20 @@ def _checked_preferences(
     sure: bool = False,
     positions: dict[str, list[str]] | None = None,
     locations: dict[str, list[str]] | None = None,
+    today: date | None = None,
 ) -> _Outcome:
     """`can_ask`: the app may ask the person to confirm a reading the assistant doubts (fewer than `MAX_QUESTIONS`
     questions in a row so far). `sure`: the person has just said "yes" to such a question, so a doubt is settled.
     `positions` / `locations`: the person's own positions / locations (name -> ids), the only ones a wish may name."""
     span = request_span(row)
+    today = today or timezone.localdate()
     positions, locations = positions or {}, locations or {}
     parts, why, doubt, notes = [], "", "", []
+    # Part of the message the manager reads although the rest is saved, and days that belong to another month.
+    partial, other_days = reply.leave_to_manager, set()
     if len(reply.preferences) > MAX_PREFERENCES:
-        why = "za dużo próśb w jednej wiadomości"
+        partial = True
+        notes.append(MANY_NOTE)
     for preference in reply.preferences[:MAX_PREFERENCES]:
         if why:
             break
@@ -718,7 +852,15 @@ def _checked_preferences(
         if preference.type == "lokal" and len(locations) < 2:
             notes.append(ONE_LOCATION_NOTE)  # one location: nothing to choose
             continue
-        data, problem = _checked_preference(preference, span, people, shift_types, row.text, positions, locations)
+        outside = _outside(preference.dates, span)
+        if outside:
+            other_days |= outside
+            preference.dates = [d for d in preference.dates if readings._parse_date(d) not in outside]
+            if not preference.dates and not preference.weekdays:
+                continue  # a wish about another month: the person writes it there
+        data, problem = _checked_preference(
+            preference, span, people, shift_types, row.text, positions, locations, today
+        )
         if data is None:
             why = problem
         else:
@@ -729,28 +871,57 @@ def _checked_preferences(
     replacement = None
     if parts and not why and reply.replaces_request is not None:
         number = reply.replaces_request
-        if 1 <= number <= len(previous) and len(parts) == 1:
+        if 1 <= number <= len(previous):
             replacement = previous[number - 1]
+            notes += _replacing_notes(replacement, parts, row)
         else:
             why = "niejednoznaczna korekta"
     if why:
         # The model believed it understood, the app could not check it: the manager reads the text as written.
         outcome = _Outcome(TextRequest.Status.NEEDS_MANAGER, reason=TextRequest.UnreadReason.UNSURE)
         outcome.answer, outcome.raw = {"why": why, **raw}, raw
+        # What the person also asked about is still answered; words about saving would not be true.
+        outcome.reply = without_promises(answer)
         if why == OTHER_POSITION:
             outcome.reply = _other_position_note(positions)
         return outcome
     if doubt:
         # The reading may be right, but the assistant itself doubts it: the person confirms or corrects it first.
-        return _asking(CONFIRM_QUESTION.format(what=_clause(_combined(parts, row)["summary"])), answer, raw, doubt)
+        what = _clause(_combined(parts, row)["summary"])
+        return _asking(CONFIRM_QUESTION.format(what=what), without_promises(answer), raw, doubt)
+    for note, days in (
+        (PAST_NOTE, [d for d in other_days if d < today]),
+        (OTHER_MONTH_NOTE, [d for d in other_days if d >= today]),
+    ):
+        if days:
+            notes.append(note.format(days=readings._date_words(days)))
+    closed = published_days(row) if parts else set()
+    late = [part for part in parts if _all_published(part, closed, span, today)]
+    parts = [part for part in parts if part not in late]
+    if late and not parts:
+        outcome = _Outcome(TextRequest.Status.NEEDS_MANAGER, reason=TextRequest.UnreadReason.UNSURE)
+        said = "" if "opublikowan" in answer.casefold() else without_promises(answer)
+        outcome.reply = " ".join(filter(None, [said, PUBLISHED_REPLY, *notes]))
+        outcome.answer, outcome.raw = {"why": "grafik już opublikowany", **raw}, raw
+        outcome.tell_managers = True
+        return outcome
     if parts:
         outcome = _Outcome(TextRequest.Status.INTERPRETED)
         outcome.interpretation = _combined(parts, row)
         outcome.lasting = any(part["lasting"] for part in parts)
         if reply.leave_to_manager:
+            notes.append(PARTIAL_NOTE)
+        if days := sorted(_published_part([*late, *parts], closed, span, today)):
+            # Some of these days are in a schedule that is already out: the manager decides about them.
+            partial = outcome.tell_managers = True
+            notes.append(PUBLISHED_NOTE.format(days=readings._date_words(days)))
+        elif closed and all(part["lasting"] for part in parts) and _days_ahead({}, span, today) <= closed:
+            notes.append(PUBLISHED_LASTING_NOTE)
+        if partial:
             # Part of the message is no setting: what could be set is saved, the rest the manager reads.
             outcome.interpretation["partial"] = True
-            outcome.interpretation["notes"] = [*outcome.interpretation.get("notes", []), PARTIAL_NOTE]
+        if notes := list(dict.fromkeys([*outcome.interpretation.get("notes", []), *notes])):
+            outcome.interpretation["notes"] = notes
         outcome.reply = answer
         outcome.replacement = replacement
         outcome.raw = raw
@@ -764,8 +935,53 @@ def _checked_preferences(
     outcome.reply = answer or (HOURS_READY_REPLY if has_hours else "" if notes else NOT_UNDERSTOOD_REPLY)
     outcome.raw = raw
     if notes:
-        outcome.reply = " ".join(filter(None, [outcome.reply, *notes, "Tej prośby nie zapisuję."]))
+        outcome.reply = without_promises(outcome.reply)
+        saved = [] if other_days else ["Tej prośby nie zapisuję."]
+        outcome.reply = " ".join(filter(None, [outcome.reply, *notes, *saved]))
     return outcome
+
+
+def _outside(dates: list[str], span: tuple[date, date]) -> set[date]:
+    """The days of a wish outside the period or month of the message."""
+    days = {d for d in map(readings._parse_date, dates) if d is not None}
+    return {d for d in days if not span[0] <= d <= span[1]}
+
+
+def _days_ahead(part: dict[str, Any], span: tuple[date, date], today: date) -> set[date]:
+    """The days from today on a wish is about; all of them for one without days."""
+    start = max(span[0], today)
+    if readings.has_days(part):
+        return readings.dates_in(part, start, span[1])
+    return {start + timedelta(days=n) for n in range(max(0, (span[1] - start).days + 1))}
+
+
+def _all_published(part: dict[str, Any], closed: set[date], span: tuple[date, date], today: date) -> bool:
+    """Whether the generator will never use the wish: only for this month, and all its days are published."""
+    days = _days_ahead(part, span, today)
+    return bool(closed) and not part["lasting"] and bool(days) and days <= closed
+
+
+def _published_part(parts: list[dict[str, Any]], closed: set[date], span: tuple[date, date], today: date) -> set[date]:
+    """Concrete days of the wishes that are in a published schedule."""
+    named = [part for part in parts if part.get("dates") or (part.get("weekdays") and not part["lasting"])]
+    return closed & {day for part in named for day in _days_ahead(part, span, today)}
+
+
+def _replacing_notes(old: TextRequest, parts: list[dict[str, Any]], row: TextRequest) -> list[str]:
+    """What a correction takes away beyond what the person may expect: the rest of a request with more wishes, and
+    a lasting request that ends for good when the new wish is only for this month."""
+    reading = old.interpretation or {}
+    summary = _clause(str(reading.get("summary") or old.text[:120]))
+    if old.lasting and not facts.same_chat(old, row) and not any(part["lasting"] for part in parts):
+        return [
+            f"Wcześniejsza prośba na stałe („{summary}”) przestaje obowiązywać od tego miesiąca. Jeśli od kolejnego "
+            "ma znów obowiązywać, napisz ją w tamtym miesiącu."
+        ]
+    if len(parts) < 1 + len(reading.get("more") or []):
+        return [
+            f"To zastępuje całą wcześniejszą prośbę („{summary}”). Jeśli coś z niej ma zostać, napisz to jeszcze raz."
+        ]
+    return []
 
 
 MAX_HOURS_REPORTS = 3
@@ -786,6 +1002,8 @@ def _clock(text: str):
     from apps.worktime.services import parse_time
 
     text = (text or "").strip()
+    if text in ("24:00", "24.00"):
+        text = "0:00"  # midnight as an end
     return parse_time(text) if text else None
 
 
@@ -808,6 +1026,14 @@ def _given_hours(assignments: list, start, end) -> list[tuple[Any, Any, Any]]:
         )
     if len(rows) > 1:
         rows = [r for r in rows if _runs_into(worktime.resolve(r[0].shift, r[1], r[2]), r[0].shift)]
+    if len(rows) > 1 and (start is None) != (end is None):
+        # "został do 22" after 6–10 and 14–20: the shift that ends (starts) nearest to the hour given.
+        def distance(row) -> float:
+            shift, (begins, ends) = row[0].shift, worktime.resolve(row[0].shift, row[1], row[2])
+            return abs((ends - shift.end_at if start is None else begins - shift.start_at).total_seconds())
+
+        nearest = min(map(distance, rows))
+        rows = [r for r in rows if distance(r) == nearest]
     return rows
 
 
@@ -889,6 +1115,7 @@ def _checked_preference(
     text: str,
     positions: dict[str, list[str]] | None = None,
     locations: dict[str, list[str]] | None = None,
+    today: date | None = None,
 ) -> tuple[dict[str, Any] | None, str]:
     """(checked part of an interpretation, "") or (None, why it cannot be used). A reading the assistant itself
     doubts (confidence below `ASSISTANT_MIN_CONFIDENCE`) comes with why as well, (data, "pewność 0.40"): the person is
@@ -938,11 +1165,10 @@ def _checked_preference(
             return None, OTHER_POSITION
         return None, "osoba, zmiana, godziny lub dni nie pasują do lokalu"
     doubt = f"pewność {confidence:.2f}" if confidence < settings.ASSISTANT_MIN_CONFIDENCE else ""
+    if data["weekdays"] and data["dates"]:
+        _join_days(data, span, today)
     # Concrete days belong to their month: only a wish without them carries over to later periods.
     lasting = bool(preference.lasting) and not data["dates"]
-    if data["weekdays"] and data["dates"]:
-        # "w piątki" with those Fridays listed too: the weekdays already say it ("w piątki", not "w piątki i 4.12…").
-        data["dates"] = [d for d in data["dates"] if date.fromisoformat(d).weekday() not in data["weekdays"]]
     if preference.cannot and data["type"] == "wolne_dni" and not data.get("min_days"):
         # Days the calendar can mark: dates, weekdays of this period, or (lasting, since 27.11.2026) weekdays of every
         # later month too, offered again in each. "Albo 24, albo 31" (min_days) is no day to mark.
@@ -960,6 +1186,20 @@ def _checked_preference(
     ).lstrip(": ")
     data.update(level=preference.level, confidence=round(confidence, 2), summary=_sentence(summary))
     return data, doubt
+
+
+def _join_days(data: dict[str, Any], span: tuple[date, date], today: date | None) -> None:
+    """Weekdays and dates in one wish. "w piątki" with every Friday listed too: the weekdays already say it. With only
+    some Fridays listed the person means those ("w piątki 5.02 i 12.02"), so the weekday goes."""
+    first = max(span[0], today) if today else span[0]
+    listed = {d for d in map(readings._parse_date, data["dates"]) if d is not None}
+    repeated = {d for d in listed if d.weekday() in data["weekdays"]}
+    if not repeated:
+        return  # "w piątki i 24.12": both
+    if readings.dates_in({"weekdays": data["weekdays"]}, first, span[1]) <= repeated:
+        data["dates"] = [d.isoformat() for d in sorted(listed - repeated)]
+    else:
+        data["weekdays"] = [w for w in data["weekdays"] if all(d.weekday() != w for d in repeated)]
 
 
 def _sentence(text: str) -> str:
@@ -1004,8 +1244,11 @@ def shift_notes(parts: list[dict[str, Any]], row: TextRequest) -> list[str]:
         str(pk): name
         for pk, name in ShiftType.objects.for_company(row.company_id).filter(pk__in=shift_ids).values_list("pk", "name")
     }
+    # "Only this shift" leaves nothing the generator could give; "not this one" or a limit is met anyway.
+    only = {part["shift_type"] for part in parts if part.get("type") == "typ_zmiany" and not part.get("avoid")}
     return [
-        f"Na Twoim stanowisku nie ma zmiany „{names.get(pk, '?')}”, więc ta prośba niczego nie zmieni."
+        f"Na Twoim stanowisku nie ma zmiany „{names.get(pk, '?')}”, więc "
+        + ("tej prośby nie da się spełnić. Popraw ją." if pk in only else "ta prośba niczego nie zmieni.")
         for pk in sorted(shift_ids)
         if pk not in staffed
     ]
@@ -1255,6 +1498,12 @@ def run_command(command_id: str, today: date | None = None) -> str:
         mask = people_list.PhoneMask()
         text = mask.hide(redact_accounts(command.text))
         attachment = command.attachment or {}
+        if toolbox is not None:
+            toolbox.check = lambda plan: (
+                tools.check_answer(toolbox, plan.answer_source, plan.reply, command.text, context).problem
+                if _only_replies(plan)
+                else ""
+            )
         with llm.tracking(usage):
             if attachment.get("text"):
                 answer = llm.plan_command(
@@ -1283,15 +1532,17 @@ def run_command(command_id: str, today: date | None = None) -> str:
                 phones=mask,
             ),
         )
-        if expected := attachment.get("csv_people_count"):
+        expected = attachment.get("csv_people_count")
+        asked_to_invite = answer.invitations or re.search(r"zapro|zapraszaj|dodaj", command.text, re.I)
+        if expected and asked_to_invite and not (plan.get("blocked") or plan.get("question")):
             included = people_list.count_planned_file_numbers(attachment["text"], plan.get("invites") or [])
             if included < expected:
                 plan.setdefault("notes", []).append(
                     f"W planie uwzględniono {included} z {expected} pozycji rozpoznanych w CSV. "
                     "Przed zatwierdzeniem sprawdź listę zaproszeń."
                 )
-        if plan.get("informational") and toolbox:
-            plan["reply"] = tools.verified_answer(toolbox, answer.answer_source, plan["reply"], command.text)
+        if plan.get("informational") and toolbox and _only_replies(answer):
+            plan["reply"] = tools.verified_answer(toolbox, answer.answer_source, plan["reply"], command.text, context)
     except llm.AssistantError as exc:
         logger.warning("assistant command %s failed: %s", command.pk, exc)
         raw = {"error": str(exc)}
@@ -1349,6 +1600,14 @@ BLOCKED_REPLY = (
     "Nie mogę zapisać tego planu. Sprawdź uwagi poniżej i napisz polecenie jeszcze raz. Nic się nie zmieniło."
 )
 CHANGES_REPLY = "Proponuję zmiany wymienione niżej. Zapiszę je dopiero, gdy je zatwierdzisz."
+NO_INVITES_REPLY = "Nikogo nowego nie zaproszę. Powód jest niżej."
+
+
+def _only_proposes(reply: str) -> bool:
+    """The model's words announce a plan ("Proponuję…", "Po zatwierdzeniu zapiszę…")."""
+    return bool(re.search(r"\bproponuj|po zatwierdzeniu|\bzapiszę\b|\bzaproszę\b|\bprzygotowałem", reply, re.I))
+
+
 NO_CHANGES_REPLY = "Nie ma żadnych zmian do zatwierdzenia. Ustawienia i grafik pozostały bez zmian."
 
 
@@ -1710,6 +1969,9 @@ def check_plan(
         rule = RULES_BY_CODE[change.code]
         entry: dict[str, Any] = {"code": rule.code}
         said, same = [], []
+        settings_given = (change.number, change.position or None, change.shift_type or None, change.no_exceptions)
+        if change.enabled is None and not item.enabled and any(v is not None for v in (*settings_given, change.place)):
+            change.enabled = True  # "najwyżej 5 dni z rzędu" about a rule that is off: it has to be on to count
         if change.enabled is not None:
             if change.enabled != item.enabled:
                 entry["enabled"] = change.enabled
@@ -1728,12 +1990,14 @@ def check_plan(
             rejected = True
             continue
         if change.number is not None and number:
-            if change.number != item.params.get(number):
+            before = item.params.get(number)
+            if change.number != before:
                 params[number] = change.number
-                said.append(f"{NUMBER_PARAMS[number][2]}: {change.number}")
+                was = f" (teraz {before})" if item.enabled and before is not None else ""
+                said.append(f"{NUMBER_PARAMS[number][2]}: {change.number}{was}")
             else:
                 same.append(f"{NUMBER_PARAMS[number][2]}: {change.number}")
-        for name, given, known, what in (
+        for name, given, known, what in (  # a rule has one position and one shift: a new one replaces the old one
             ("position", change.position, positions, "stanowisko"),
             ("shift_type", change.shift_type, shift_types, "zmiana"),
         ):
@@ -1744,7 +2008,9 @@ def check_plan(
                     rejected = True
                 elif found != item.params.get(name):
                     params[name] = found
-                    said.append(f"{what}: {given}")
+                    before = next((label for label, pk in known.items() if pk == str(item.params.get(name))), None)
+                    was = f" (zamiast: {before})" if item.enabled and before else ""
+                    said.append(f"{what}: {given}{was}")
                 else:
                     same.append(f"{what}: {given}")
         if params:
@@ -1757,7 +2023,8 @@ def check_plan(
                 same.append("bez wyjątków" if item.is_hard else "z wyjątkami")
         if change.place is not None and enabled:
             place = min(max(1, change.place), len(items))
-            if place != items.index(item) + 1 or "enabled" in entry:
+            others_move = sum(c.place is not None for c in answer.rule_changes) > 1
+            if place != items.index(item) + 1 or "enabled" in entry or others_move:
                 entry["place"] = place
                 said.append(f"miejsce {place} na liście zasad")
             else:
@@ -1773,10 +2040,17 @@ def check_plan(
         if 1 <= number <= len(instructions):
             row = instructions[number - 1]
             removed.append(str(row.pk))
-            lines.append(f"Usunę polecenie: {instruction_text(row, names, shift_names)}.")
+            lines.append(_full_stop(f"Usunę polecenie: {instruction_text(row, names, shift_names)}"))
         else:
             notes.append("Nie znalazłem polecenia, które ma zostać usunięte.")
             rejected = True
+    kept = {
+        _instruction_key(str(row.employee_id), row.data or {}): row
+        for row in instructions
+        if str(row.pk) not in removed
+    }
+    free_places = _places_of_removed(instructions, removed)
+    at_the_end = bool(re.search(r"na koniec|na końcu|na dół|na dole|najmniej ważn", text, re.I))
     new_instructions = []
     for new in answer.new_instructions[:MAX_ACTIONS]:
         employee = readings.find_person(new.person, people)
@@ -1794,6 +2068,9 @@ def check_plan(
         if new.type == "lokal":
             profile = EmployeeProfile.objects.for_company(location.company_id).filter(pk=employee).first()
             places = own_locations(profile) if profile is not None else {}
+        if new.type == "wolne_dni" and (new.from_time or new.to_time):
+            # "Ania w piątki nie od 9 do 11": never a whole day off. Hours of "nie mogę" are the person's own calendar.
+            new.type, new.avoid, new.min_days = "pora_dnia", True, None
         data = readings.clean(
             type=new.type,
             person=new.other_person,
@@ -1816,9 +2093,8 @@ def check_plan(
             weekdays=new.weekdays,
             min_days=new.min_days,
             shifts_per_day=new.shifts_per_day,
-            # Hours only for pora_dnia: "nie może od 9 do 11" is the person's own calendar, not an instruction.
-            from_time=new.from_time if new.type == "pora_dnia" else "",
-            to_time=new.to_time if new.type == "pora_dnia" else "",
+            from_time=new.from_time,
+            to_time=new.to_time,
             count=new.count,
             out_of=new.out_of,
             next_shift_type=new.next_shift_type,
@@ -1845,7 +2121,8 @@ def check_plan(
                 )
             else:
                 notes.append(
-                    f"Nie umiem zapisać całego polecenia o osobie „{new.person}”: sprawdź osobę, zmianę, godziny i dni."
+                    _what_is_unknown(new, others, shift_types)
+                    or f"Nie umiem zapisać całego polecenia o osobie „{new.person}”: sprawdź zmianę, godziny i dni."
                 )
             rejected = True
             continue
@@ -1881,22 +2158,50 @@ def check_plan(
                     f"Polecenie o osobie „{new.person}” zadziała, gdy poprosisz o dyspozycje na te dni. "
                     "Do tego czasu nie zmienia żadnego grafiku."
                 )
-        new_instructions.append({"employee": employee, "data": data, "place": new.place})
-        lines.append(f"Nowe polecenie: {readings.describe(data, names[employee], names, shift_names)}.")
+        sentence = readings.describe(data, names[employee], names, shift_names)
+        key = _instruction_key(employee, data)
+        place, verb = new.place, "Nowe polecenie"
+        if (same_row := kept.get(key)) is not None:
+            if same_row == "plan":
+                continue  # said twice in this plan
+            if place is None or place == instructions.index(same_row) + 1:
+                already.append(f"polecenie: {sentence}")
+                continue
+            removed.append(str(same_row.pk))  # the same words with a new place: moved, not doubled
+            verb = "Przeniosę polecenie"
+        kept[key] = "plan"
+        if place is None and not at_the_end:
+            # A correction of an instruction stays where the old one stood.
+            place = free_places.get(employee, []).pop(0) if free_places.get(employee) else None
+        new_instructions.append({"employee": employee, "data": data, "place": place})
+        total = len(instructions) - len(removed) + len(new_instructions)
+        where = f" (miejsce {min(max(1, place), total)} na liście poleceń)" if place is not None and total > 1 else ""
+        lines.append(_full_stop(f"{verb}: {sentence}{where}"))
         if data["type"] == "chce_pracowac":
+            if period is not None and _never_staffed(location, employee, data, period):
+                notes.append(
+                    f"W te dni nie ma zmian, na które można wpisać osobę „{names[employee]}”. Polecenie nic nie da, "
+                    "dopóki nie dodasz obsady w „Ustawieniach lokalu”."
+                )
             conflicts = list(
                 AvailabilityDay.objects.for_company(location.company_id)
                 .filter(
                     employee_id=employee,
                     state=AvailabilityState.CANNOT,
-                    date__in=readings.dates_in(data, today, today + timedelta(days=MAX_DAYS_AHEAD)),
+                    date__in=readings.dates_in(
+                        data,
+                        period.start if period else today,
+                        period.end if period else today + timedelta(days=MAX_DAYS_AHEAD),
+                    ),
                 )
                 .order_by("date")
-                .values_list("date", flat=True)[:6]
+                .values_list("date", flat=True)
             )
             if conflicts:
-                dates = ", ".join(d.isoformat() for d in conflicts)
-                notes.append(f"{names[employee]} ma zapisane „nie mogę”: {dates}. Polecenie nie usuwa tej blokady.")
+                notes.append(
+                    f"{names[employee]} ma zapisane „nie mogę”: {_day_words(conflicts)}. Polecenie nie usuwa tej "
+                    "blokady."
+                )
 
     hours = _checked_manager_hours(location, answer, reports or [], people)
     lines += hours.lines
@@ -1989,8 +2294,9 @@ def check_plan(
         reply = BLOCKED_REPLY
     elif changes:
         reply = reply or CHANGES_REPLY
-    elif not reply and not question:
-        reply = "Nic się nie zmieniło." if already else NO_CHANGES_REPLY
+    elif not question and (not reply or (_only_proposes(reply) and not _only_replies(answer))):
+        # Everything in the plan was already so or was left out: the notes say why, nothing waits for acceptance.
+        reply = "Nic się nie zmieniło." if already else NO_INVITES_REPLY if answer.invitations else NO_CHANGES_REPLY
     return {
         "scope": "rules",
         "topic": answer.topic,
@@ -2010,6 +2316,68 @@ def check_plan(
         "effects": effects,
         "notes": notes,
     }
+
+
+def _full_stop(text: str) -> str:
+    """ "…najwyżej 30 godz." keeps its one full stop."""
+    return text if text.endswith(".") else f"{text}."
+
+
+def _instruction_key(employee: str, data: dict[str, Any]) -> tuple:
+    """Equal for two instructions that say the same; "A bez B" and "B bez A" are one."""
+    subject = str(data.get("subject_employee") or "")
+    fields = {k: v for k, v in data.items() if k != "subject_employee" and v not in (None, False, "", [])}
+    return frozenset({employee, subject} - {""}), repr(sorted(fields.items()))
+
+
+def _places_of_removed(instructions: list[ManagerInstruction], removed: list[str]) -> dict[str, list[int]]:
+    """employee id -> the places the removed instructions about them leave, counted on the list without them (as
+    `_apply_agreements` counts)."""
+    places: dict[str, list[int]] = {}
+    gone = 0
+    for number, row in enumerate(instructions, start=1):
+        if str(row.pk) in removed:
+            places.setdefault(str(row.employee_id), []).append(number - gone)
+            gone += 1
+    return places
+
+
+def _what_is_unknown(new: llm.NewInstruction, others: dict[str, str], shift_types: dict[str, str]) -> str:
+    """Which name of an instruction the location does not have (the second person, a shift); "" when it is
+    something else."""
+    if new.type in ("unikaj_osoby", "preferuj_osobe"):
+        if not (new.other_person or "").strip():
+            return f"Polecenie o osobie „{new.person}”: napisz, o jaką drugą osobę chodzi."
+        if readings.find_person(new.other_person, others) is None:
+            return _unknown_person(new.other_person.strip()[:80], others)
+    for shift in (new.shift_type, new.next_shift_type):
+        if shift and readings._lookup(shift, shift_types) is None:
+            known = ", ".join(shift_types) or "brak"
+            return f"Nie ma w tym lokalu zmiany „{shift.strip()[:40]}”. Zmiany w lokalu: {known}."
+    return ""
+
+
+def _never_staffed(location: Location, employee: str, data: dict[str, Any], period: SchedulePeriod) -> bool:
+    """Whether no day of the instruction has a place this person could take: the location is closed then, or the
+    staffing has no shift (of the one named) for their positions."""
+    days = readings.dates_in(data, period.start, period.end)
+    mine = Position.objects.for_company(location.company_id).filter(location=location, employees__pk=employee)
+    fields = {"location": location, "position__in": list(mine)}
+    if data.get("shift_type"):
+        fields["shift_type_id"] = data["shift_type"]
+    weekdays = set(
+        StaffingRule.objects.for_company(location.company_id)
+        .filter(count__gt=0, **fields)
+        .values_list("weekday", flat=True)
+    )
+    dated = StaffingException.objects.for_company(location.company_id).filter(count__gt=0, date__in=days, **fields)
+    extra = set(dated.values_list("date", flat=True))
+    closed = set(
+        LocationClosure.objects.for_company(location.company_id)
+        .filter(location=location, date__in=days)
+        .values_list("date", flat=True)
+    )
+    return bool(days) and not any(d not in closed and (d.weekday() in weekdays or d in extra) for d in days)
 
 
 # ------------------------------------------------------------------------- inviting people (the manager's chat)
@@ -2237,6 +2605,7 @@ SOFT_RULES_NOTE = (
 def _changed_items(items: list, changes: list[dict[str, Any]]) -> list:
     """The rule list after the plan's changes (`items` is not modified)."""
     result = [item.model_copy(deep=True) for item in items]
+    moved: list[tuple[int, Any]] = []
     for change in changes:
         item = next((i for i in result if i.code == change["code"]), None)
         if item is None:
@@ -2250,13 +2619,17 @@ def _changed_items(items: list, changes: list[dict[str, Any]]) -> list:
         if "is_hard" in change:
             item.is_hard = bool(change["is_hard"]) and item.enabled
         if "place" in change:
-            result.remove(item)
-            result.insert(min(change["place"], len(result) + 1) - 1, item)
+            moved.append((change["place"], item))
         elif item.enabled and not was_enabled:
             # Newly switched on with no place given: the least important of the rules that are on.
             result.remove(item)
             last_on = max((n for n, other in enumerate(result) if other.enabled), default=-1)
             result.insert(last_on + 1, item)
+    # All moved rules leave the list first and come back from the top, so each ends in the place the plan names.
+    for _, item in moved:
+        result.remove(item)
+    for place, item in sorted(moved, key=lambda pair: pair[0]):
+        result.insert(min(place, len(result) + 1) - 1, item)
     return result
 
 
@@ -2395,7 +2768,7 @@ def _apply_agreements(
         if (
             new["employee"] not in people
             or (data.get("subject_employee") and data["subject_employee"] not in people)
-            or (data.get("shift_type") and data["shift_type"] not in shifts)
+            or any(data.get(key) and data[key] not in shifts for key in ("shift_type", "next_shift_type"))
             or not agreements.positions_held(location, new["employee"], data)
         ):
             raise HttpError(409, "Osoby lub zmiany z tego planu już się zmieniły. Napisz polecenie jeszcze raz.")

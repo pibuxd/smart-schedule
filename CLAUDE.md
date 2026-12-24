@@ -284,6 +284,10 @@ public address, never commit server addresses, passwords or keys.
   shifts; holes are `unstaffed` and listed whole in `unstaffed_shifts`) and are cut only past `MAX_RESULT_CHARS` with a
   "pokazano N z M" note (docs/plan.md 51). People reach the
   model by full name (`readings.labels`, Piotr 28.11.2026); `readings.find_person` takes any name that fits one person.
+  Answers made only of words are checked against what was read (`tools.check_answer`, docs/plan.md 59): only money and
+  hours-report figures the data does not have can stop one, after the model got one chance to correct it. Passing
+  failures of the service are retried (`llm.may_retry`). Names in tool calls go through `tools.chosen_names` /
+  `chosen_people`. A wish about days whose schedule is published goes to the managers with a notification.
   Off-topic messages get application-owned copy; mixed messages are answered and their preferences saved. When unsure (day, person, shift, how much) the employee's
   assistant asks one question (`EmployeeReply.question`, or the app's own about a namesake, an unknown person or
   shift, or a reading below `ASSISTANT_MIN_CONFIDENCE`; saved as `TextRequest.question` on an `answered` row, nothing
@@ -292,7 +296,8 @@ public address, never commit server addresses, passwords or keys.
   in a row (`services.exchange`), and then the request goes to the manager. Without a key (`llm.is_enabled()`) requests go uninterpreted. Tests
   replace `llm.read_request` / `llm.plan_command` (no real key). Importance is always a place on a list, never a level
   the manager picks; manager instructions about people are `engine.problem.Request(by_manager=True)`.
-  `apps/assistant/context.py` supplies bounded history for corrections. Both structured outputs require a
+  `apps/assistant/context.py` supplies bounded history for corrections (`chat_q`: a period's chat includes what the
+  person wrote for its months before the manager asked). Both structured outputs require a
   topic classification (`app|unrelated`; `unrelated` only for things clearly not about work: holidays in Poland
   (`apps/core/holidays.py`, a context line) and labour-law basics are `app`). A correction may supersede one earlier request in the same employee/scope,
   atomically and only against an unchanged snapshot. `answered` and `superseded` requests never reach the solver; extra

@@ -151,6 +151,22 @@ def location_manager_ids(location: Location) -> list:
     return list(owners) + list(managers)
 
 
+def tell_managers_of_request(row) -> None:
+    """An employee's message the managers of its location have to read themselves (`TextRequest`)."""
+    location = row.location
+    notify(
+        row.company_id,
+        location_manager_ids(location),
+        "request_for_manager",
+        {
+            "employee_name": row.employee.membership.user.full_name or "Pracownik",
+            "text": row.text[:80],
+            "location_name": location.name,
+            "location_id": str(location.pk),
+        },
+    )
+
+
 def _day(value: str | None) -> str:
     if not value:
         return ""

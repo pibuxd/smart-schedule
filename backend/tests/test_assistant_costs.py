@@ -116,7 +116,8 @@ class TestRecording:
         assert services.run_command(created["id"]) == "failed"
         usage = AssistantUsage.objects.get()
         assert usage.kind == AssistantUsage.Kind.MANAGER and usage.failed
-        assert (usage.location, usage.user, usage.cost_usd) == (shop["location"], shop["manager"], Decimal("0.0004"))
+        # A provider error is tried three times and each try that came back is paid for.
+        assert (usage.location, usage.user, usage.cost_usd) == (shop["location"], shop["manager"], Decimal("0.0012"))
 
     def test_a_message_changed_while_the_model_read_it_is_still_charged(self, api, shop, fake_openrouter, monkeypatch):
         fake_openrouter(chat(calls=[answer(reading())], cost=0.002))

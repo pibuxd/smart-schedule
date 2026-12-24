@@ -214,7 +214,8 @@ def _names(ctx: TenantContext, location: Location) -> tuple[dict[str, str], dict
 
 def _previous_out(ctx: TenantContext, location: Location, period_id=None) -> PreviousAgreementsOut:
     source = agreements.previous(location, period_id)
-    rules, rows = agreements.copyable(location, source, agreements.current(location, period_id))
+    period = agreements.agreement_period(location, period_id)
+    rules, rows = agreements.copyable(location, source, agreements.current(location, period_id), period)
     codes = {i["code"] for i in rules}
     names, shift_names = _names(ctx, location)
     return PreviousAgreementsOut(
@@ -242,11 +243,11 @@ def _instructions_out(ctx: TenantContext, location: Location, period_id=None) ->
         period_id=period.pk if period else None,
         period_label=(
             f"{period.start:%d.%m.%Y}–{period.end:%d.%m.%Y}"
-            if period and period.availability_requested_at
+            if period and agreements.takes_agreements(period)
             else agreements.label(rule_set)
         ),
         consumed_at=rule_set.consumed_at if rule_set else None,
-        period_requested=bool(period and period.availability_requested_at),
+        period_requested=bool(period and agreements.takes_agreements(period)),
         closed=bool(
             (rule_set and rule_set.consumed_at) or (period and period.status == SchedulePeriod.Status.PUBLISHED)
         ),

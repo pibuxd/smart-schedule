@@ -297,7 +297,7 @@ def test_similar_names_are_offered_when_the_model_wrote_a_nickname(api, two_ania
 
 
 def test_a_doubtful_reading_is_confirmed_before_it_is_saved(api, shop, with_key, monkeypatch):
-    model = Model(monkeypatch, reading(confidence=0.4), answering(reading(confidence=0.95)))
+    model = Model(monkeypatch, reading(confidence=0.4))
     api.login(shop["worker"])
     first = write(api, shop, "piątki raczej nie")
     assert first.status == "answered" and first.interpretation is None
@@ -305,11 +305,11 @@ def test_a_doubtful_reading_is_confirmed_before_it_is_saved(api, shop, with_key,
     assert first.assistant_answer["why"] == "pewność 0.40"
     assert build_problem([shop["period"]]).problem.requests == ()
     second = write(api, shop, "tak")
-    assert "Czy dobrze rozumiem: wolne w piątki?" in model.seen[1][1]
+    assert len(model.seen) == 1  # what was shown is saved; the model does not read it again
     assert second.status == "interpreted" and second.answer_to_id == first.pk
 
 
-@pytest.mark.parametrize("yes", ["tak", "Tak, dokładnie!", "no tak, o to mi chodzi", "zgadza się"])
+@pytest.mark.parametrize("yes", ["tak", "Tak, dokładnie!", "no tak, o to mi chodzi", "zgadza się", "👍"])
 def test_a_plain_yes_to_a_confirmation_saves_the_reading_even_if_the_model_still_doubts_it(
     api, shop, with_key, monkeypatch, yes
 ):
