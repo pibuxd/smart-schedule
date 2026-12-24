@@ -1405,8 +1405,10 @@ Prośba Piotra (spec.md, „Zapraszanie wielu osób naraz”): zaprosić wielu p
 - `apps/tenancy/people_list.py` (bez modelu językowego, nic nie zapisuje): `file_lines(name, data)` czyta plik w
   pamięci: CSV/TXT/TSV (UTF-8, inaczej Windows-1250 jak z polskiego Excela; separator: tabulator, średnik, pionowa
   kreska albo przecinek, ten, który ma większość wierszy), XLSX (pierwszy arkusz, biblioteka standardowa: `zipfile`
-  i ElementTree, bez formuł; część XML ponad 20 MB po rozpakowaniu albo z DTD jest odrzucana) i PDF z tekstem
-  (`pypdf`, do 30 stron; skan bez tekstu i PDF z hasłem dostają zdanie dla kierownika). Stary `.xls`, `.docx` i inne
+  i ElementTree, bez formuł; część XML ponad 20 MB po rozpakowaniu albo z DTD jest odrzucana, a arkusz czytany jest
+  wiersz po wierszu, bo plik na 38 kB potrafił zająć 840 MB pamięci) i PDF z tekstem
+  (`pypdf`, do 30 stron, z limitem pracy na stronę i 8 s na plik; skan bez tekstu i PDF z hasłem dostają zdanie dla
+  kierownika). Stary `.xls`, `.docx` i inne
   dostają 400 z prośbą o CSV, XLSX albo PDF. Limit 2 MB, 40 000 znaków, 400 wierszy.
   `find_people(rows, positions, locations)`: wiersz nagłówków (pierwszy bez numeru, z co najmniej dwiema znanymi
   nazwami kolumn albo z „Telefon”) mówi, gdzie są imię, nazwisko, „imię i nazwisko” (albo „nazwisko i imię”), telefon,

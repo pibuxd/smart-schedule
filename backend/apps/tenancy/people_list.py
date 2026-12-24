@@ -11,8 +11,10 @@ from __future__ import annotations
 import csv
 import io
 import re
+import time
 import unicodedata
 import zipfile
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from xml.etree import ElementTree
 
@@ -23,8 +25,15 @@ MAX_FILE_BYTES = 2 * 1024 * 1024
 MAX_TEXT = 40_000
 MAX_LINES = 400
 MAX_PDF_PAGES = 30
+# What one packed page of a PDF may unpack to: bytes, and words of its drawing language (the library keeps them all).
+MAX_PDF_STREAM = 10 * 1024 * 1024
+MAX_PDF_TOKENS = 200_000
+# A normal list takes under a second; a page made to be slow takes about one, and there can be 30 of them.
+MAX_PDF_SECONDS = 8
 # Bytes of one XML part of an .xlsx read after unpacking (a small file can unpack to gigabytes).
 MAX_XLSX_PART = 20 * 1024 * 1024
+# XML elements of one row (or one shared text) kept in memory at a time; the widest sheet has 16,384 columns.
+MAX_XLSX_ELEMENTS = 100_000
 
 UNREADABLE = "Nie umiem przeczytać tego pliku. Wgraj CSV, XLSX albo PDF albo wklej listę."
 TOO_BIG = "Plik jest za duży. Najwyżej 2 MB: podziel listę na mniejsze części."
@@ -94,19 +103,22 @@ def text_lines(text: str) -> list[list[str]]:
 
 
 def _pdf_text(data: bytes) -> str:
-    from pypdf import PdfReader
+    from pypdf import PdfReader, apply_configuration
 
+    limits = {"zlib_maximum_output_length": MAX_PDF_STREAM, "stream_parsing_work_maximum_count": MAX_PDF_TOKENS}
     try:
-        reader = PdfReader(io.BytesIO(data))
-        if reader.is_encrypted and not reader.decrypt(""):
-            raise HttpError(400, LOCKED_PDF)
-        parts = []
-        if len(reader.pages) > MAX_PDF_PAGES:
-            raise HttpError(400, INCOMPLETE)
-        for page in reader.pages:
-            parts.append(page.extract_text() or "")
-            if sum(map(len, parts)) > MAX_TEXT:
+        with apply_configuration(**limits):
+            reader = PdfReader(io.BytesIO(data))
+            if reader.is_encrypted and not reader.decrypt(""):
+                raise HttpError(400, LOCKED_PDF)
+            parts = []
+            if len(reader.pages) > MAX_PDF_PAGES:
                 raise HttpError(400, INCOMPLETE)
+            started = time.monotonic()
+            for page in reader.pages:
+                parts.append(page.extract_text() or "")
+                if sum(map(len, parts)) > MAX_TEXT or time.monotonic() - started > MAX_PDF_SECONDS:
+                    raise HttpError(400, INCOMPLETE)
     except HttpError:
         raise
     except Exception as exc:  # the library fails in many ways on a damaged file or an unknown kind of protection
@@ -117,19 +129,36 @@ def _pdf_text(data: bytes) -> str:
     return text
 
 
-def _xml(book: zipfile.ZipFile, part: str) -> ElementTree.Element | None:
+def _elements(book: zipfile.ZipFile, part: str, name: str) -> Iterator[ElementTree.Element]:
+    """The part's elements called `name`, one at a time, each forgotten after use: a few kilobytes can unpack to
+    millions of elements, which kept together would take the server's whole memory. Nothing when there is no such
+    part."""
     try:
         with book.open(part) as stream:
             raw = stream.read(MAX_XLSX_PART + 1)
     except KeyError:
-        return None
+        return
     if len(raw) > MAX_XLSX_PART:
         raise HttpError(400, TOO_BIG)
     # Spreadsheet parts are UTF-8 and never declare a DTD; refusing one (and UTF-16, which would hide it from this
     # check) rules out entity tricks in a crafted file.
     if b"\x00" in raw or b"<!DOCTYPE" in raw or b"<!ENTITY" in raw:
         raise HttpError(400, UNREADABLE)
-    return ElementTree.fromstring(raw)  # noqa: S314  # no DTD (checked above), so no entity expansion
+    around: list[tuple[ElementTree.Element, int]] = []  # open elements, each with how many were kept with it
+    kept = 0
+    for event, element in ElementTree.iterparse(io.BytesIO(raw), events=("start", "end")):  # noqa: S314  # no DTD
+        if event == "start":
+            kept += 1
+            if kept > MAX_XLSX_ELEMENTS:
+                raise HttpError(400, TOO_BIG)
+            around.append((element, kept))
+            continue
+        around.pop()
+        if element.tag.rpartition("}")[2] == name:
+            yield element
+            if around:
+                parent, kept = around[-1]
+                parent.clear()
 
 
 def _column(ref: str) -> int:
@@ -154,22 +183,18 @@ def _xlsx_rows(data: bytes) -> list[list[str]]:
 
 
 def _first_sheet(book: zipfile.ZipFile) -> list[list[str]]:
-    names = book.namelist()
     sheets = sorted(
-        (n for n in names if re.fullmatch(r"xl/worksheets/sheet\d+\.xml", n)),
+        (n for n in book.namelist() if re.fullmatch(r"xl/worksheets/sheet\d+\.xml", n)),
         key=lambda n: int(re.sub(r"\D", "", n.rsplit("/", 1)[-1]) or 0),
     )
     if not sheets:
         raise HttpError(400, UNREADABLE)
-    shared: list[str] = []
-    strings = _xml(book, "xl/sharedStrings.xml")
-    if strings is not None:
-        shared = ["".join(t.text or "" for t in item.iterfind(".//{*}t")) for item in strings.iterfind(".//{*}si")]
-    sheet = _xml(book, sheets[0])
-    if sheet is None:
-        raise HttpError(400, UNREADABLE)
+    shared = [
+        "".join(t.text or "" for t in item.iterfind(".//{*}t"))
+        for item in _elements(book, "xl/sharedStrings.xml", "si")
+    ]
     rows: list[list[str]] = []
-    for row in sheet.iterfind(".//{*}row"):
+    for row in _elements(book, sheets[0], "row"):
         cells: dict[int, str] = {}
         for position, cell in enumerate(row.iterfind("{*}c")):
             kind = cell.get("t", "n")

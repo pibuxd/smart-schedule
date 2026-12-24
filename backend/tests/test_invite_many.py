@@ -2,7 +2,9 @@
 a preview, and only the people the manager sends are invited (docs/plan.md, section 40)."""
 
 import io
+import tracemalloc
 import zipfile
+import zlib
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -241,6 +243,35 @@ def sheet_xml(data: str) -> str:
 ANNA = "<row><c><v>512345678</v></c></row>"
 
 
+@pytest.mark.parametrize(
+    "book",
+    [
+        workbook(sheet_xml("<a/>" * 1_000_000)),
+        workbook(sheet_xml("<row>" + "<c/>" * 1_000_000 + "</row>")),
+        workbook(sheet_xml(ANNA), f"<sst {NS}>" + "<a/>" * 1_000_000 + "</sst>"),
+        workbook(sheet_xml("<a>" * 200_000 + "</a>" * 200_000)),
+        workbook(sheet_xml(("<a>" * 50_000 + ANNA) * 4 + "</a>" * 200_000)),
+        workbook(f"<worksheet {NS}>" + ("<a/>" * 50_000 + f"<b>{ANNA}</b>") * 4 + "</worksheet>"),
+    ],
+    ids=["elements", "one row", "shared strings", "nested", "nested around rows", "elements around rows"],
+)
+def test_a_few_kilobytes_cannot_unpack_to_a_full_memory(book):
+    """20 MB of tiny elements in a 19 kB file took 490 MB of memory in the API process (840 MB in two parts)."""
+    assert len(book) < 20_000
+    with pytest.raises(HttpError, match="za duży"):
+        people_list.file_lines("lista.xlsx", book)
+
+
+def test_a_sheet_formatted_far_down_is_read_row_by_row():
+    book = workbook(sheet_xml(ANNA + '<row s="1" customFormat="1"/>' * 200_000))
+    tracemalloc.start()
+    try:
+        assert people_list.file_lines("lista.xlsx", book) == [["512345678"]]
+        assert tracemalloc.get_traced_memory()[1] < 20_000_000  # the whole tree took 50 MB
+    finally:
+        tracemalloc.stop()
+
+
 def _damaged(book: bytes) -> bytes:
     start = book.index(b"sheet1.xml") + 20
     return book[:start] + bytes(b ^ 0xFF for b in book[start : start + 30]) + book[start + 30 :]
@@ -292,6 +323,23 @@ def test_a_pdf_the_library_cannot_open_gets_a_plain_answer(api, a):
     response = read(api, a["location"], file=SimpleUploadedFile("lista.pdf", pdf))
     assert response.status_code == 400
     assert "Nie udało się przeczytać tego PDF-a" in response.json()["detail"]
+
+
+def test_a_small_pdf_with_millions_of_operations_is_refused():
+    """A 10 kB file took 12 seconds and 350 MB."""
+    content = zlib.compress(b"BT /F1 12 Tf " + b"1 0 Td () Tj\n" * 100_000 + b"ET", 9)
+    pdf = make_pdf(["x"])
+    start, end = pdf.index(b"<< /Length"), pdf.index(b"endstream")
+    big = b"<< /Length %d /Filter /FlateDecode >>\nstream\n" % len(content) + content + b"\n"
+    with pytest.raises(HttpError, match="Nie udało się przeczytać tego PDF-a"):
+        people_list.file_lines("lista.pdf", pdf[:start] + big + pdf[end:])
+
+
+def test_reading_a_pdf_stops_after_a_few_seconds(monkeypatch):
+    """30 pages of drawing without any text took 27 seconds, almost all the time the server gives a request."""
+    monkeypatch.setattr(people_list, "MAX_PDF_SECONDS", 0)
+    with pytest.raises(HttpError, match="limit odczytu"):
+        people_list.file_lines("lista.pdf", make_pdf(["Anna Kowalska 512 345 678"]))
 
 
 def test_text_with_a_nul_character_is_not_a_list():
