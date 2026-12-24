@@ -458,15 +458,18 @@ class _Checker:
             worked = own_days | {i.date for i in self.intervals_of[employee.id]}
             instances += len(own_days)
             run_start: date | None = None
-            run = 0
+            run, named = 0, False
             for day in sorted(worked):
                 if run_start is not None and day == run_start + timedelta(days=run):
                     run += 1
                 else:
-                    run_start, run = day, 1
-                if run > limit and day in own_days:
+                    run_start, run, named = day, 1, False
+                # The days over the limit may be elsewhere (another location, the next period): the run is too long
+                # because of this schedule as long as a shift from here is one of its last days.
+                if run > limit and any(day - timedelta(days=k) in own_days for k in range(limit + 1)):
                     violated += 1
-                    if run == limit + 1:
+                    if not named:
+                        named = True
                         found.append(
                             Violation(
                                 Code.RULE,

@@ -230,6 +230,21 @@ def test_a_day_too_long_elsewhere_only_gives_that_person_nothing_more(hard):
     assert result.holes == 0
 
 
+@pytest.mark.parametrize("hard", [True, False])
+@pytest.mark.parametrize("elsewhere", [range(1, 7), range(-6, 0), range(-7, 7)])
+def test_days_in_a_row_count_shifts_elsewhere_before_and_after(hard, elsewhere):
+    """Anna works in another location on the days after (or before) this one: here it would be her seventh in a row."""
+    p = problem(
+        [employee("anna"), employee("ewa")],
+        [slot("a0", day(0), "15:00", "20:00", shift_type="a")],
+        rules=[RuleConfig("max_consecutive_days", LOC, rank=1, hard=hard)],
+        external_shifts=[ExternalShift("anna", day(n), *shift_bounds(day(n), time(6), time(14))) for n in elsewhere],
+        availability=[Availability("anna", day(0), "prefer")],
+    )
+    result, _ = solved(p)
+    assert result.schedule == {"a0": "ewa"}
+
+
 # ----------------------------------------------------------------- pins, past days, impossible settings
 
 

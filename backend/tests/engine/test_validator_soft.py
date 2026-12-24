@@ -68,6 +68,30 @@ class TestConsecutiveDays:
         m = measure(validate(p, {s.id: "anna" for s in slots}), "max_consecutive_days")
         assert m.degree == pytest.approx(1 / 4)
 
+    @pytest.mark.parametrize("elsewhere", [range(1, 7), range(-7, 0), range(-3, 7)])
+    def test_a_run_too_long_with_days_elsewhere_is_named_once(self, elsewhere):
+        """The day over the limit may be one outside this schedule: after it, or before it (long already there)."""
+        days = [day(n) for n in elsewhere if n]
+        external = tuple(ExternalShift("anna", d, *shift_bounds(d, time(6), time(14))) for d in days)
+        slots = [slot("d0", MON, "15:00", "20:00")]
+        p = problem(
+            [employee("anna")], slots, rules=(rule("max_consecutive_days", hard=True),), external_shifts=external
+        )
+        report = validate(p, {"d0": "anna"})
+        assert [v.rule_code for v in report.hard] == ["max_consecutive_days"]
+        assert measure(report, "max_consecutive_days").degree == 1
+        assert validate(p, {"d0": None}).ok
+
+    def test_a_long_run_elsewhere_that_ended_does_not_count(self):
+        external = tuple(ExternalShift("anna", day(n), *shift_bounds(day(n), time(6), time(14))) for n in range(-8, -1))
+        p = problem(
+            [employee("anna")],
+            [slot("d0", MON)],
+            rules=(rule("max_consecutive_days", hard=True),),
+            external_shifts=external,
+        )
+        assert validate(p, {"d0": "anna"}).ok
+
     def test_a_day_off_resets_the_count(self):
         slots = [slot(f"d{i}", day(i)) for i in (0, 1, 2, 3, 4, 6, 7, 8)]
         p = problem([employee("anna")], slots, rules=(rule("max_consecutive_days", hard=True),))

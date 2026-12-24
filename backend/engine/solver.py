@@ -371,22 +371,28 @@ class _Builder:
         limit = int(rule.params["days"])
         estimate = max(1, len(self.slots_of(rule.location)))
         for employee in self.employees_of(rule.location):
-            own_days = sorted({s.date for s, _ in self.x_of_emp.get(employee.id, ())})
-            if not own_days:
-                continue
-            external_days = {e.date for e in self.externals.get(employee.id, ())}
-
-            def worked(day: date, employee_id: str = employee.id, external: set = external_days):
-                return 1 if day in external else self.own_day(employee_id, day)
-
-            for day in own_days:
-                window = sum(worked(day - timedelta(days=k)) for k in range(1, limit + 1))
-                own = self.own_day(employee.id, day)
+            own_days = {s.date for s, _ in self.x_of_emp.get(employee.id, ())}
+            outside = self._external_days(employee.id)
+            for day in sorted(own_days | outside):
+                # Every `limit` + 1 days in a row, wherever the last of them is worked (as in the validator).
+                window = {day - timedelta(days=k) for k in range(limit + 1)}
+                own = [self.own_day(employee.id, d) for d in sorted(window & own_days)]
+                if not own or len(window & (own_days | outside)) <= limit:
+                    continue
+                if window <= outside:  # too long elsewhere already: only nothing here keeps the rule here
+                    worked = self._or(own, f"run_day[{employee.id},{day}]")
+                    if hard:
+                        self.m.add(worked == 0)
+                    else:
+                        self.add_penalty(points / estimate, worked)
+                    continue
+                here = sorted(window & (own_days - outside))
+                days = len(window & outside) + sum(self.own_day(employee.id, d) for d in here)
                 if hard:
-                    self.m.add(window + own <= limit)
+                    self.m.add(days <= limit)
                 else:
                     broken = self.m.new_bool_var(f"run[{employee.id},{day}]")
-                    self.m.add(broken >= window + own - limit)
+                    self.m.add(broken >= days - limit)
                     self.add_penalty(points / estimate, broken)
 
     def _fairness(self, rule: RuleConfig, hard: bool, points: float, counted) -> None:
