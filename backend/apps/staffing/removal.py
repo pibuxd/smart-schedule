@@ -16,11 +16,11 @@ from apps.tenancy.models import Location, Role
 
 
 def _locked(profile: EmployeeProfile) -> EmployeeProfile:
-    """The profile as it is now, locked, or 404 when another manager has just removed the person entirely."""
+    """The profile as it is now, locked, or 404 when another manager has just removed the person entirely. Read alone:
+    joined with the main location, a wait for a removal that moves it would end with no row at all."""
     locked = (
         EmployeeProfile.objects.for_company(profile.company_id)
-        .select_for_update(of=("self",), no_key=True)
-        .select_related("membership", "home_location")
+        .select_for_update(no_key=True)
         .filter(pk=profile.pk)
         .first()
     )
