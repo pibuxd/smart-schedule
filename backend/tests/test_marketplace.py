@@ -10,6 +10,7 @@ from apps.availability.models import AvailabilityDay
 from apps.marketplace.models import ShiftClaim, ShiftOffer
 from apps.notifications.models import Notification
 from apps.notifications.services import notification_text
+from apps.rules.models import RuleSetting
 from apps.scheduling.editing import publish, start_draft
 from apps.scheduling.generation import request_generation, run_generation
 from apps.scheduling.models import Assignment, AssignmentEvent
@@ -470,6 +471,34 @@ def test_manager_can_overrule_the_validator_but_the_shift_is_not_pinned(api, mar
     assert forced.status_code == 200
     row = Assignment.objects.get(pk=m["row"].pk)
     assert row.employee_id == m["free"].pk and row.manual and not row.pinned
+    # The override is remembered, so a later correction of this schedule can be published.
+    assert row.forced
+    correct_and_publish(api, m["version"])
+
+
+def correct_and_publish(api, version):
+    """The manager opens a correction ("Popraw grafik") and publishes it as it is."""
+    draft = api.post(f"/api/versions/{version.pk}/draft").json()["id"]
+    assert api.get(f"/api/versions/{draft}").json()["hard_problems"] == []
+    published = api.post(f"/api/versions/{draft}/publish")
+    assert published.status_code == 200, published.json()
+
+
+def test_an_override_does_not_cover_another_shift_of_that_person(api, market):
+    """The manager put a person over their maximum of hours: their next shift asks again, like in the editor."""
+    m = market
+    m["free"].max_hours_month = 1
+    m["free"].save(update_fields=["max_hours_month"])
+    RuleSetting.objects.create(location=m["location"], rule_code="personal_max_hours", position=1, is_hard=True)
+    rows = Assignment.objects.filter(shift__version=m["version"], shift__date__gt=MON).exclude(employee=m["free"])
+    theirs = rows.exclude(shift__date__in=m["free"].assignments.values("shift__date"))
+    api.login(m["manager"])
+    body = {"employee_id": str(m["free"].pk)}
+
+    for row in (m["row"], theirs.first()):
+        refused = api.post(f"/api/assignments/{row.pk}/reassign", body)
+        assert refused.status_code == 409 and "maksimum" in refused.json()["detail"]
+        assert api.post(f"/api/assignments/{row.pk}/reassign", {**body, "force": True}).status_code == 200
 
 
 def test_manager_can_correct_a_shift_that_has_already_started(api, market):
@@ -554,7 +583,9 @@ def test_swap_that_breaks_a_hard_rule_needs_force(api, market):
     assert api.post("/api/shift-swaps", body).status_code == 409
     assert Assignment.objects.get(pk=m["row"].pk).employee_id == m["giver"].pk
     assert api.post("/api/shift-swaps", {**body, "force": True}).status_code == 204
-    assert Assignment.objects.get(pk=m["row"].pk).pinned is False
+    row = Assignment.objects.get(pk=m["row"].pk)
+    assert row.forced and not row.pinned
+    correct_and_publish(api, m["version"])
 
 
 def test_manager_offers_a_shift_for_an_employee_and_can_close_it(api, market):

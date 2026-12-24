@@ -761,6 +761,8 @@ Decyzje i założenia:
    od razu otwarta.
 2. Zmiana zgodna z zasadami jest przypięta (jak zatwierdzone oddanie). Zmiana wbrew zasadom nie jest przypinana,
    bo przypięcie łamiące twardą zasadę uniemożliwia ponowne ułożenie okresu (solver zgłasza sprzeczność).
+   Dostaje za to znacznik `forced`, jak zmiana wymuszona w edytorze (24.12.2026): bez niego poprawiony grafik nie
+   dawał się potem opublikować.
 3. Na liście są osoby z tym stanowiskiem z całej firmy oraz wszyscy z lokalu zmiany (brak stanowiska to zastrzeżenie).
 4. Zmiany, które już się zaczęły albo minęły, też można poprawić (ale nie wystawić do wzięcia). Powiadomienie ma
    wtedy treść "Kierownik poprawił grafik".
