@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta
 from enum import StrEnum
 from types import MappingProxyType
+from typing import NamedTuple
 
 from engine.problem import (
     BEGINNER,
@@ -130,13 +131,12 @@ class ValidationReport:
         return not self.hard
 
 
-@dataclass(frozen=True)
-class _Interval:
+class _Interval(NamedTuple):
     start: datetime  # UTC
     end: datetime  # UTC
     date: date
     slot: Slot | None  # None for an external shift
-    label: str
+    label: str = ""  # of an external shift; a slot's text is written only when a message needs it (`_Checker.label`)
 
 
 @dataclass(frozen=True)
@@ -204,6 +204,16 @@ def _has_free_run(days: list[date], busy: set[date], length: int) -> bool:
     return False
 
 
+def position_violation(problem: Problem, slot: Slot, employee_id: str) -> Violation | None:
+    """The problem of a person on a slot whose position they do not work on."""
+    employee = problem.employee_by_id[employee_id]
+    if slot.position in employee.positions:
+        return None
+    position = problem.position_names.get(slot.position, "tym stanowisku")
+    message = f"{employee.name} nie pracuje na stanowisku {position} ({_slot_text(slot, problem)})."
+    return Violation(Code.POSITION, message, employee=employee_id, slots=(slot.id,))
+
+
 class _Checker:
     def __init__(self, problem: Problem, schedule: Schedule) -> None:
         self.p = problem
@@ -240,19 +250,29 @@ class _Checker:
         self.intervals_of: dict[str, list[_Interval]] = defaultdict(list)
         for employee_id, slots in self.slots_of.items():
             for slot in slots:
-                self.intervals_of[employee_id].append(
-                    _Interval(slot.start_utc, slot.end_utc, slot.date, slot, _slot_text(slot, problem))
-                )
+                self.intervals_of[employee_id].append(_Interval(slot.start_utc, slot.end_utc, slot.date, slot))
         for ext in problem.external_shifts:
             label = ext.label or f"{ext.date:%d.%m} {_hm(ext.start, problem)}–{_hm(ext.end, problem)}"
             self.intervals_of[ext.employee].append(_Interval(ext.start_utc, ext.end_utc, ext.date, None, label))
         for intervals in self.intervals_of.values():
             intervals.sort(key=lambda i: (i.start, i.end))
+        self._weeks: dict[date, tuple[datetime, datetime]] = {}
 
     # ----------------------------------------------------------------- helpers
 
     def name(self, employee_id: str) -> str:
         return self.p.employee_by_id[employee_id].name
+
+    def label(self, interval: _Interval) -> str:
+        return interval.label if interval.slot is None else _slot_text(interval.slot, self.p)
+
+    def week(self, monday: date) -> tuple[datetime, datetime]:
+        """A week from Monday to Monday (local time) as instants."""
+        if monday not in self._weeks:
+            days = (monday, monday + timedelta(days=7))
+            start, end = (local_datetime(day, time(0), self.p.tz).astimezone(UTC) for day in days)
+            self._weeks[monday] = start, end
+        return self._weeks[monday]
 
     def employees_of(self, location: str) -> list[Employee]:
         """Everyone who works in the location: as their main location or an extra one."""
@@ -333,22 +353,13 @@ class _Checker:
                 )
             if employee_id is None:
                 continue
-            employee = p.employee_by_id[employee_id]
-            if slot.position not in employee.positions:
-                position = p.position_names.get(slot.position, "tym stanowisku")
-                self.hard.append(
-                    Violation(
-                        Code.POSITION,
-                        f"{employee.name} nie pracuje na stanowisku {position} ({_slot_text(slot, p)}).",
-                        employee=employee_id,
-                        slots=(slot.id,),
-                    )
-                )
+            if (wrong := position_violation(p, slot, employee_id)) is not None:
+                self.hard.append(wrong)
             if p.availability_for(employee_id, slot) == AvailabilityState.CANNOT:
                 self.hard.append(
                     Violation(
                         Code.CANNOT,
-                        f"{employee.name} ma zaznaczone „nie mogę” ({_slot_text(slot, p)}).",
+                        f"{self.name(employee_id)} ma zaznaczone „nie mogę” ({_slot_text(slot, p)}).",
                         employee=employee_id,
                         slots=(slot.id,),
                     )
@@ -391,7 +402,7 @@ class _Checker:
                         Violation(
                             Code.OVERLAP,
                             f"{self.name(employee_id)} ma dwie zmiany w tym samym czasie: "
-                            f"{first.label} i {second.label}.",
+                            f"{self.label(first)} i {self.label(second)}.",
                             employee=employee_id,
                             slots=tuple(i.slot.id for i in (first, second) if i.slot is not None),
                         )
@@ -400,7 +411,7 @@ class _Checker:
     def check_one_shift(self) -> None:
         p = self.p
         for entry in p.one_shift_days():
-            own = [s for s in p.slots if s.date == entry.date and self.assignment.get(s.id) == entry.employee]
+            own = [s for s in self.slots_of.get(entry.employee, ()) if s.date == entry.date]
             outside = sum(1 for e in p.external_shifts if e.employee == entry.employee and e.date == entry.date)
             if own and len(own) + outside > 1:
                 self.hard.append(
@@ -426,7 +437,7 @@ class _Checker:
                         Violation(
                             Code.RULE,
                             f"{employee.name}: tylko {_hours_text(gap.total_seconds() / 3600)} przerwy między "
-                            f"{earlier.label} a {later.label}.",
+                            f"{self.label(earlier)} a {self.label(later)}.",
                             employee=employee.id,
                             slots=tuple(i.slot.id for i in (earlier, later) if i.slot is not None),
                         )
@@ -468,6 +479,10 @@ class _Checker:
         for slot in self.p.slots:
             if slot.location == rule.location and counted(slot):
                 slots_by_position[slot.position].append(slot)
+        days: dict[tuple[str, str | None], set[date]] = defaultdict(set)
+        for position, slots in slots_by_position.items():
+            for slot in slots:
+                days[position, self.assignment.get(slot.id)].add(slot.date)
         weighted, total, found = 0.0, 0, []
         for position, slots in sorted(slots_by_position.items()):
             people = [
@@ -475,7 +490,7 @@ class _Checker:
             ]
             if len(people) < 2:
                 continue
-            loads = {e.id: len({s.date for s in slots if self.assignment.get(s.id) == e.id}) for e in people}
+            loads = {e.id: len(days.get((position, e.id), ())) for e in people}
             high, low = max(loads.values()), min(loads.values())
             excess = max(0, high - low - 1)
             degree = excess / high if high else 0.0
@@ -676,14 +691,12 @@ class _Checker:
     def rule_min_weekly_rest(self, rule: RuleConfig) -> _Measured:
         """The longest free stretch inside each Monday-to-Monday week (local time) with a shift from here."""
         need = timedelta(hours=float(rule.params["rest_hours"]))
-        tz = self.p.tz
         instances, found = 0, []
         for employee in self.employees_of(rule.location):
             own = self.slots_of.get(employee.id, ())
             for monday in sorted({_week_start(s.date) for s in own}):
                 instances += 1
-                window_start = local_datetime(monday, time(0), tz).astimezone(UTC)
-                window_end = local_datetime(monday + timedelta(days=7), time(0), tz).astimezone(UTC)
+                window_start, window_end = self.week(monday)
                 longest = timedelta(0)
                 free_from = window_start
                 for interval in self.intervals_of[employee.id]:
@@ -734,12 +747,7 @@ class _Checker:
     def measure_requests(self) -> list[RequestMeasure]:
         p, weights = self.p, self.p.weights
         result: list[RequestMeasure] = []
-        in_period = [e for e in p.availability if p.period_start <= e.date <= p.period_end]
-        prefer_days: dict[str, int] = defaultdict(int)
-        for entry in in_period:
-            if entry.state == AvailabilityState.PREFER:
-                prefer_days[entry.employee] += 1
-        for employee_id, count in sorted(prefer_days.items()):
+        for employee_id, count in p.prefer_days.items():
             slots = self.slots_of.get(employee_id, ())
             worked_days = {s.date for s in slots}
             hits = {s.date for s in slots if p.availability_for(employee_id, s) == AvailabilityState.PREFER}
@@ -1067,5 +1075,6 @@ __all__ = [
     "Violation",
     "is_past",
     "is_valid",
+    "position_violation",
     "validate",
 ]

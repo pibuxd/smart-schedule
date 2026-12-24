@@ -751,6 +751,15 @@ class Problem:
             end = local_datetime(day, end_time, self.tz)
         return start.astimezone(UTC), end.astimezone(UTC)
 
+    @cached_property
+    def prefer_days(self) -> Mapping[str, int]:
+        """How many days of the period each person marked "chętnie" (only people with such days, by id)."""
+        days: dict[str, int] = {}
+        for entry in self.availability:
+            if entry.state == AvailabilityState.PREFER and self.period_start <= entry.date <= self.period_end:
+                days[entry.employee] = days.get(entry.employee, 0) + 1
+        return _freeze(dict(sorted(days.items())))
+
     def one_shift_days(self) -> list[Availability]:
         """Entries marked "albo": at most one shift that day."""
         return [a for a in self.availability if a.one_shift and a.state != AvailabilityState.CANNOT]

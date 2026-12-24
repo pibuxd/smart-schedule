@@ -39,7 +39,7 @@ from apps.staffing.models import EmployeeProfile, LocationClosure, Position, Shi
 from engine.explain import new_soft_violations, new_waived_violations, returned_violations, without_pin
 from engine.problem import Problem, shift_bounds
 from engine.scoring import Scores, score
-from engine.validator import FORCEABLE, WAIVABLE, Code, ValidationReport, Violation, validate
+from engine.validator import FORCEABLE, WAIVABLE, Code, ValidationReport, Violation, position_violation, validate
 
 # Hard rules the manager may break by hand (docs/plan.md, section 26, point 7): the generator always keeps them,
 # but a manual change, a removed place or publishing is not refused; the manager sees them as a warning.
@@ -209,8 +209,37 @@ def _other_version_ids(version: ScheduleVersion) -> list:
     return [v for kept in other_versions.values() for v in kept.values()]
 
 
+@dataclass(frozen=True)
+class _Around:
+    """What clashes are looked up in, read once for all the drops of a drag."""
+
+    shift_ids: Mapping[str, str]  # slot key -> shift id, in this schedule
+    elsewhere: list[Assignment]  # people's shifts in the other schedules on the days of this one
+
+
+def _around(loaded: LoadedVersion, people: set[str] | None = None) -> _Around:
+    """`people`: only their shifts elsewhere (None: everyone's)."""
+    version, day = loaded.version, timedelta(days=1)
+    shifts = Shift.objects.for_company(version.company_id).filter(version=version)
+    rows = (
+        Assignment.objects.for_company(version.company_id)
+        .filter(
+            shift__version__in=_other_version_ids(version),
+            shift__date__range=(version.period.start - day, version.period.end + day),
+            employee__isnull=False,
+        )
+        .select_related("shift__location", "shift__version")
+    )
+    if people is not None:
+        rows = rows.filter(employee__in=people)
+    return _Around({key: str(pk) for pk, key in shifts.values_list("pk", "slot_key")}, list(rows))
+
+
 def find_clashes(
-    loaded: LoadedVersion, by_key: Mapping[str, str | None], manages: set[str] | None = None
+    loaded: LoadedVersion,
+    by_key: Mapping[str, str | None],
+    manages: set[str] | None = None,
+    around: _Around | None = None,
 ) -> list[Clash]:
     """Shifts at the same time as the new assignments in `by_key` (slot key -> employee). `manages`: the ids of the
     locations the manager runs (None: all); only their schedules can be changed from here."""
@@ -223,6 +252,7 @@ def find_clashes(
     }
     if not wanted:
         return []
+    around = around or _around(loaded, set(wanted.values()))
     names = {e.id: e.name for e in problem.employees}
     after = {**loaded.schedule, **by_key}
     result: list[Clash] = []
@@ -238,11 +268,6 @@ def find_clashes(
         and slots[other].start_utc < slots[key].end_utc
         and slots[key].start_utc < slots[other].end_utc
     }
-    shift_ids = dict(
-        Shift.objects.for_company(version.company_id)
-        .filter(version=version, slot_key__in=list(here_keys))
-        .values_list("slot_key", "pk")
-    )
     location = version.period.location
     for other in here_keys:
         slot = slots[other]
@@ -250,7 +275,7 @@ def find_clashes(
         result.append(
             Clash(
                 employee=employee,
-                shift_id=str(shift_ids[other]),
+                shift_id=around.shift_ids[other],
                 version_id=str(version.pk),
                 period_id=str(version.period_id),
                 location_id=str(location.pk),
@@ -264,11 +289,8 @@ def find_clashes(
                 slot_key=other,
             )
         )
-    rows = (
-        Assignment.objects.for_company(version.company_id)
-        .filter(employee__in=set(wanted.values()), shift__version__in=_other_version_ids(version))
-        .select_related("shift__location", "shift__version")
-    )
+    people = set(wanted.values())
+    rows = [row for row in around.elsewhere if str(row.employee_id) in people]
     now = timezone.now()
     elsewhere: dict[tuple, Clash] = {}  # (period, slot, person): the published shift wins over its draft copy
     for row in sorted(rows, key=lambda r: r.shift.version.status != ScheduleVersion.Status.PUBLISHED):
@@ -339,6 +361,7 @@ def _check(
     *,
     manages: set[str] | None = None,
     clashes: bool = False,
+    around: _Around | None = None,
 ) -> CheckResult:
     """The result of putting `by_key` (slot key -> employee id or None) into the schedule of `loaded`. With
     `clashes`, also the person's other shifts at the same time and what is left once they are taken off them."""
@@ -349,7 +372,8 @@ def _check(
     after_schedule = {**loaded.schedule, **by_key}
     # An earlier override was about the person who held the slot; the new one needs the manager's word again.
     standing = {k: v for k, v in problem.forced.items() if by_key.get(k, v) == v}
-    problem = replace(problem, forced=standing)
+    if standing != problem.forced:
+        problem = replace(problem, forced=standing)
     after = validate(problem, after_schedule)
     known = {v.message for v in before.hard}
     receivers = {e for k, e in by_key.items() if e is not None and loaded.schedule.get(k) != e}
@@ -360,7 +384,7 @@ def _check(
     warnings = [v.message for v in accepted(after.hard) if v.message not in known] + new_soft_violations(before, after)
     forced, after_forced = _forcing(problem, standing, by_key, after_schedule, known, new, loaded.location_id)
 
-    found = find_clashes(loaded, by_key, manages) if clashes else []
+    found = find_clashes(loaded, by_key, manages, around) if clashes else []
     problems_if_removed = [v.message for v in new]
     can_force_if_removed = bool(forced)
     if found:
@@ -400,17 +424,14 @@ def check_drops(loaded: LoadedVersion, shift_id: str, manages: set[str] | None =
     shift), by the id of the shift dropped on. One answer for the whole drag, so the screen has the result of
     each drop before the manager gets there. Shifts of the same person are left out; days that have passed are
     in, because a draft can correct them. One validator run per shift (about 5 ms each on a month of one
-    location). Other shifts at the same time (`clashes`) are looked up only for drops that put someone on two
-    shifts at once, here or in another location's draft or published schedule (read once). Nothing is saved."""
-    shifts = {
-        str(pk): (key, day)
-        for pk, key, day in Shift.objects.for_company(loaded.version.company_id)
-        .filter(version=loaded.version)
-        .values_list("pk", "slot_key", "date")
-    }
-    if shift_id not in shifts:
+    location), none for a shift of a position the person does not have: that is never possible. Other shifts at
+    the same time (`clashes`) are looked up only for drops that put someone on two shifts at once, here or in
+    another location's draft or published schedule (read once). Nothing is saved."""
+    around = _around(loaded)
+    keys = {pk: key for key, pk in around.shift_ids.items()}
+    if shift_id not in keys:
         raise HttpError(404, "Nie ma takiej zmiany w tym grafiku.")
-    source, _ = shifts[shift_id]
+    source = keys[shift_id]
     person = loaded.schedule.get(source)
     if person is None:
         return {}
@@ -418,18 +439,14 @@ def check_drops(loaded: LoadedVersion, shift_id: str, manages: set[str] | None =
     # so one "before" serves every target that is not pinned itself.
     pinned = loaded.problem.pinned
     before = validate(without_pin(loaded.problem, source), loaded.schedule)
+    now = score(loaded.problem, before, location=loaded.location_id)
     slots = loaded.problem.slot_by_id
     busy: dict[str, list] = defaultdict(list)  # person -> (start, end, slot key here or None) of their shifts
     for key, employee in loaded.schedule.items():
         if employee and key in slots:
             busy[employee].append((slots[key].start_utc, slots[key].end_utc, key))
-    elsewhere = (
-        Assignment.objects.for_company(loaded.version.company_id)
-        .filter(shift__version__in=_other_version_ids(loaded.version), employee__isnull=False)
-        .values_list("employee_id", "shift__start_at", "shift__end_at")
-    )
-    for employee, start, end in elsewhere:
-        busy[str(employee)].append((start, end, None))
+    for row in around.elsewhere:
+        busy[str(row.employee_id)].append((row.shift.start_at, row.shift.end_at, None))
 
     def clashing(by_key) -> bool:
         return any(
@@ -440,13 +457,20 @@ def check_drops(loaded: LoadedVersion, shift_id: str, manages: set[str] | None =
         )
 
     results = {}
-    for target_id, (target, _) in shifts.items():
+    for target_id, target in keys.items():
         other = loaded.schedule.get(target)
-        if other == person:
+        if other == person or target not in slots:
             continue
         by_key = {target: person, source: other}
+        wrong = [position_violation(loaded.problem, slots[k], e) for k, e in by_key.items() if e]
+        if any(wrong):
+            problems = [v.message for v in wrong if v]
+            results[target_id] = CheckResult(False, problems, [], now, now, problems_if_removed=problems)
+            continue
         before_drop = None if target in pinned else before
-        results[target_id] = _check(loaded, by_key, before_drop, manages=manages, clashes=clashing(by_key))
+        results[target_id] = _check(
+            loaded, by_key, before_drop, manages=manages, clashes=clashing(by_key), around=around
+        )
     return results
 
 
