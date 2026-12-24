@@ -53,6 +53,14 @@ def no_assistant_key(settings):
 
 
 @pytest.fixture(autouse=True)
+def no_waiting_between_tries(monkeypatch):
+    """A failed model call is sent again at once in tests."""
+    from apps.assistant import llm
+
+    monkeypatch.setattr(llm, "RETRY_DELAYS", (0, 0))
+
+
+@pytest.fixture(autouse=True)
 def sms_outbox(settings):
     """Login codes "sent" during a test; the last one is `sms_outbox[-1]` as (phone, text)."""
     from apps.accounts.sms import MemorySmsSender

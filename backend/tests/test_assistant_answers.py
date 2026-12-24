@@ -399,6 +399,9 @@ class StubBox:
         self.calls.append(name)
         return '{"shifts":[{"date":"2026-11-21"}]}', False
 
+    def review(self, answer):
+        return ""
+
 
 class TestConversation:
     def test_tool_results_go_back_to_the_model_before_the_answer(self, settings, monkeypatch):

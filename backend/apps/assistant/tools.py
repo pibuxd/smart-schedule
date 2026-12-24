@@ -16,9 +16,11 @@ import json
 import logging
 import re
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
+from itertools import combinations
 from typing import Any
 from urllib.parse import quote
 
@@ -406,6 +408,15 @@ class Toolbox:
     calls: list[dict] = field(default_factory=list)
     # Only complete, authorized reads from this turn can support statements about live data.
     evidence: dict[str, ReadEvidence] = field(default_factory=dict)
+    # Looks at the model's final answer and says (in Polish) why it should read the data again, or "". Asked once.
+    check: Callable[[Any], str] | None = None
+
+    def review(self, answer: Any) -> str:
+        check, self.check = self.check, None
+        problem = check(answer) if check else ""
+        if problem:
+            logger.info("assistant answer sent back to the data: %s", problem)
+        return problem
 
     def definitions(self) -> list[dict]:
         return [tool.schema() for tool in self.tools]
@@ -437,15 +448,10 @@ class Toolbox:
         cleaned = clean(body)
         result = fit(cleaned, hint=narrowing_hint(tool, arguments))
         if "\n[Wynik przycięty:" not in result:
-            scope = ", ".join(
-                str(arguments[key])
-                for key in ("month", "date_from", "date_to", "person", "position")
-                if arguments.get(key)
+            scope = scope_words(arguments)
+            self.evidence[name] = (
+                report_evidence(body, scope) if name == "hours_report" else read_evidence(cleaned, scope)
             )
-            evidence = read_evidence(cleaned, scope)
-            if name == "hours_report":
-                evidence.report = payroll_summary(body, scope)
-            self.evidence[name] = evidence
         return result, False
 
     def _prepared(self, tool: ApiTool, body: Any) -> Any:
@@ -543,12 +549,20 @@ class Toolbox:
 
 
 MONEY_FIELDS = {"pay", "hourly_rate", "supplements_pay", "amount", "rate"}
+RATE_FIELDS = {"hourly_rate", "rate"}
+CENT = Decimal("0.01")
 HOUR_FIELDS = {"hours", "total", "longer", "shorter", "unpriced_hours", "target_hours", "max_hours"}
+# Reads that can support an amount of money.
+PAY_TOOLS = ("my_schedule", "hours_report", "pay_settings", "personal_rates")
 MONEY_CLAIM = re.compile(r"(?<![\d.,])(\d+(?:[ \xa0]\d{3})*(?:[.,]\d+)?)\s*(?:zł|pln)", re.I)
-HOUR_CLAIM = re.compile(r"(?<![\d.,])(\d+(?:[.,]\d+)?)\s*(?:godz\w*|h\b)", re.I)
+HOUR_CLAIM = re.compile(r"(?<![\d.,:])(\d+(?:[.,]\d+)?)\s*(?:godz\w*|h\b)", re.I)
 NO_VERIFIED_DATA = (
     "Nie udało mi się potwierdzić tej odpowiedzi w aktualnych danych. Sprawdź okres i osobę lub spróbuj ponownie."
 )
+MONTH_NAMES = (
+    "styczeń", "luty", "marzec", "kwiecień", "maj", "czerwiec",
+    "lipiec", "sierpień", "wrzesień", "październik", "listopad", "grudzień",
+)  # fmt: skip
 
 
 @dataclass
@@ -557,15 +571,29 @@ class ReadEvidence:
     report: str = ""
     money: set[Decimal] = field(default_factory=set)
     hours: set[Decimal] = field(default_factory=set)
+    # Money per hour, which the model may multiply by hours.
+    rates: set[Decimal] = field(default_factory=set)
     dates: set[str] = field(default_factory=set)
     times: set[str] = field(default_factory=set)
-    shifts: set[int] = field(default_factory=set)
+    # The hours report: each person's own figures, and the figures of the whole report.
+    people: dict[str, set[Decimal]] = field(default_factory=dict)
+    totals: set[Decimal] = field(default_factory=set)
 
 
-CLOCK = re.compile(r"(?<!\d)([01]?\d|2[0-3]):([0-5]\d)(?!\d)")
+CLOCK = re.compile(r"(?<![\d:])([01]?\d|2[0-4]):([0-5]\d)(?!\d)")
 ISO_DAY = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
 POLISH_DAY = re.compile(r"(?<![\d.])(\d{1,2})\.(\d{1,2})(?:\.(\d{4}))?(?!\d|\s*(?:zł|pln|h\b|godz))", re.I)
 SHIFT_COUNT = re.compile(r"\b(\d+)\s+zmian(?:y|a|ę)?\b", re.I)
+# Questions only live data can answer ("ile mam godzin", "kto pracuje", "czy mam zmianę").
+LIVE_QUESTION = re.compile(
+    r"\bkiedy\b.*\b(?:pracuj\w*|zaczyna\w*|kończ\w*)|\bkiedy (?:mam|jest|będzie|wypada)\b.*\bzmian\w*"
+    r"|\bile\b.*\b(?:mam|masz|ma|mamy|mają|miał\w*|mieli|przepracowa\w*|zrobi\w*|zarobi\w*|dostan\w*|pracuje\w*)\b"
+    r"|\bkto\b.*\b(?:pracuj\w*|ma|mają|miał\w*|był\w*|oddaj\w*|odda\w*|wysłał\w*)\b"
+    r"|\bczy\b.*\b(?:pracuj\w*|mam|ma)\b.*\b(?:zmian\w*|woln\w*)|\bczy (?:ja )?pracuj\w*"
+    r"|\b(?:najbliższ|następn)\w* zmian",
+    re.I,
+)
+GENERAL_QUESTION = re.compile(r"odpoczyn|przerw|kodeks|praw\w* pracy|urlop|zasad\w*|aplikacj", re.I)
 
 
 def read_evidence(value, scope: str) -> ReadEvidence:
@@ -576,28 +604,62 @@ def read_evidence(value, scope: str) -> ReadEvidence:
             for entry in item:
                 visit(entry)
         elif isinstance(item, dict):
+            extra = item.get("supplements_pay") or sum(
+                s.get("amount") or 0 for s in item.get("supplements") or [] if isinstance(s, dict)
+            )
+            if extra and type(item.get("pay")) in (float, int):  # the base next to a supplement
+                evidence.money.add((Decimal(str(item["pay"])) - Decimal(str(extra))).quantize(CENT))
             for key, entry in item.items():
                 if type(entry) in (float, int):
                     if key in MONEY_FIELDS:
                         evidence.money.add(Decimal(str(entry)))
+                    if key in RATE_FIELDS:
+                        evidence.rates.add(Decimal(str(entry)))
                     if key in HOUR_FIELDS:
                         evidence.hours.add(Decimal(str(entry)))
-                    if key == "shifts" and isinstance(entry, int):
-                        evidence.shifts.add(entry)
+                elif isinstance(entry, str):
+                    if ISO_DAY.fullmatch(entry) and (day := _parse_day(entry)) is not None:
+                        evidence.dates.update({entry, f"{day.day}.{day.month}", f"{day.day}.{day.month}.{day.year}"})
+                    evidence.times |= _clocks(entry)
                 else:
-                    if key in {"shifts", "recent"} and isinstance(entry, list):
-                        evidence.shifts.add(len(entry))
-                    if isinstance(entry, str):
-                        if ISO_DAY.fullmatch(entry) and (day := _parse_day(entry)) is not None:
-                            evidence.dates.update(
-                                {entry, f"{day.day}.{day.month}", f"{day.day}.{day.month}.{day.year}"}
-                            )
-                        if CLOCK.fullmatch(entry):
-                            evidence.times.add(entry.zfill(5))
                     visit(entry)
 
     visit(value)
     return evidence
+
+
+def report_evidence(report: dict, scope: str) -> ReadEvidence:
+    """The hours report: what each person has, so that a valid amount cannot be moved to somebody else."""
+    evidence = read_evidence(report, scope)
+    evidence.report = payroll_summary(report, scope)
+
+    def figures(row: dict) -> set[Decimal]:
+        found = read_evidence(row, "")
+        return found.money | found.hours
+
+    for row in report.get("rows") or []:
+        evidence.people.setdefault(str(row.get("name") or ""), set()).update(figures(row))
+    evidence.totals = figures({key: value for key, value in report.items() if key != "rows"})
+    return evidence
+
+
+def scope_words(arguments: dict) -> str:
+    """What a read covered, for a person: "grudzień 2026, Anna Nowak", "1.12–14.12"."""
+
+    def day(value: str) -> str:
+        parsed = _parse_day(value)
+        return f"{parsed.day}.{parsed.month:02}" if parsed else value
+
+    words = []
+    if month := re.fullmatch(r"(\d{4})-(0[1-9]|1[0-2])", str(arguments.get("month") or "")):
+        words.append(f"{MONTH_NAMES[int(month[2]) - 1]} {month[1]}")
+    start, end = (str(arguments.get(key) or "") for key in ("date_from", "date_to"))
+    if start and end:
+        words.append(day(start) if start == end else f"{day(start)}–{day(end)}")
+    elif start or end:
+        words.append(f"od {day(start)}" if start else f"do {day(end)}")
+    words += [str(arguments[key]) for key in ("person", "position") if arguments.get(key)]
+    return ", ".join(words)
 
 
 def payroll_summary(report: dict, scope: str) -> str:
@@ -628,40 +690,173 @@ def payroll_summary(report: dict, scope: str) -> str:
     return "\n".join(lines)
 
 
-def verified_answer(box: Toolbox, source: str, text: str, question: str) -> str:
-    """Check a live-data answer against a complete read and its typed figures. Guide answers need no read."""
-    query = question.casefold()
-    money = MONEY_CLAIM.findall(text)
-    hours = HOUR_CLAIM.findall(text)
-    payroll = bool(money) or bool(re.search(r"ile.*(?:zarobi|dostan|wypłat|złot)|(?:jaka|moja) wypłata", query))
-    schedule = bool(hours) or bool(re.search(r"kiedy pracuj|ile.*(?:godzin|zmian)|kto (?:pracuje|ma zmian)", query))
-    dates = ISO_DAY.findall(text)
-    dates.extend(".".join(str(int(part)) for part in match if part) for match in POLISH_DAY.findall(text))
-    clocks = {f"{int(h):02}:{m}" for h, m in CLOCK.findall(text)}
-    counts = {int(n) for n in SHIFT_COUNT.findall(text)}
-    schedule |= bool(clocks or counts or re.search(r"kiedy.*zmian|czy (?:mam|pracuj)|obsad|najbliższ.*zmian", query))
-    if not payroll and not schedule and source == "guide":
-        return text
-    if not (payroll or schedule or dates or source) and text.rstrip().endswith("?"):
-        return text
-    candidates = set(box.evidence)
-    if source and source != "guide":
-        candidates &= {source}
-    if payroll:
-        candidates &= {"my_schedule", "hours_report", "pay_settings", "personal_rates"}
-    elif schedule:
-        candidates &= {"my_schedule", "schedule_version", "hours_report", "handover_shifts", "manager_hours_changes"}
-    for name in sorted(candidates):
-        evidence = box.evidence[name]
-        if evidence.report and (payroll or hours):
-            return evidence.report
-        if not (set(dates) <= evidence.dates and clocks <= evidence.times and counts <= evidence.shifts):
-            continue
-        if all(Decimal("".join(n.split()).replace(",", ".")) in evidence.money for n in money) and all(
-            Decimal(n.replace(",", ".")) in evidence.hours for n in hours
-        ):
-            return f"{text} (Zakres: {evidence.scope}.)" if evidence.scope else text
-    return NO_VERIFIED_DATA
+def _number(text: str) -> Decimal:
+    return Decimal("".join(text.split()).replace(",", "."))
+
+
+def _clocks(text: str) -> set[str]:
+    return {f"{int(h) % 24:02}:{m}" for h, m in CLOCK.findall(text)}
+
+
+def _days(text: str) -> set[str]:
+    days = set(ISO_DAY.findall(text))
+    return days | {".".join(str(int(part)) for part in match if part) for match in POLISH_DAY.findall(text)}
+
+
+def _name_forms(word: str) -> str:
+    """A regex for a name in any Polish case: "Ola" also as "Oli", "Marek" as "Marka", "Nowak" as "Nowakowi"."""
+    stem = word[:-2] if word.endswith(("ek", "eł", "ec")) else word[:-1] if word[-1] in "aeiouy" else word
+    return re.escape(stem) + r"\w{0,4}"
+
+
+def _named_figures(text: str, people: dict[str, set[Decimal]]) -> list[tuple[list[str], str]]:
+    """The text in pieces, each with the people it is about: a line, or, in a line that names several people before
+    their figures ("Anna: 320 zł, Ola: 160 zł"), one piece per person."""
+    first_names = Counter(name.split()[0] for name in people if name.split())
+    patterns = {}
+    for name in people:
+        if words := name.split():
+            forms = [r"\s+".join(_name_forms(word) for word in words)]
+            if first_names[words[0]] == 1:
+                forms.append(_name_forms(words[0]))
+            patterns[name] = re.compile(r"(?<!\w)(?:" + "|".join(forms) + r")(?!\w)")
+    pieces: list[tuple[list[str], str]] = []
+    for line in re.split(r"\n|;", text):
+        found = sorted((m.start(), name) for name, form in patterns.items() if (m := form.search(line)))
+        starts = sorted({at for at, _ in found})
+        chunks = [line[at:end] for at, end in zip(starts, [*starts, len(line)][1:], strict=True)]
+        names_first = starts and not re.search(r"\d", line[: starts[0]])
+        if len(starts) > 1 and names_first and all(re.search(r"\d", chunk) for chunk in chunks):
+            pieces += [([n for a, n in found if a == at], chunk) for at, chunk in zip(starts, chunks, strict=True)]
+        else:
+            pieces.append(([name for _, name in found], line))
+    return pieces
+
+
+def _wrong_figure(text: str, evidence: ReadEvidence, allowed: set[Decimal]) -> tuple[str, bool]:
+    """A figure of an answer that the hours report does not have, and whether it is said about a named person."""
+    everything = set().union(evidence.totals, allowed, *evidence.people.values())
+    for names, piece in _named_figures(text, evidence.people):
+        own = [evidence.people[name] for name in names]
+        fits = set().union(evidence.totals, allowed, *own) if own else everything
+        if len(own) == 2:  # "Anna ma o 8 godz. więcej niż Ola"
+            fits |= {abs(a - b) for a in own[0] for b in own[1]}
+        claims = [*MONEY_CLAIM.finditer(piece), *HOUR_CLAIM.finditer(piece)]
+        for match in claims:
+            others = [_number(m[1]) for m in claims if m is not match]
+            if _number(match[1]) not in fits and not _sum_of(_number(match[1]), others, fits):
+                return match.group().strip(), bool(names)
+    return "", False
+
+
+def _sum_of(total: Decimal, others: list[Decimal], known: set[Decimal]) -> bool:
+    """ "320 zł i 160 zł, razem 480 zł": the sum of some of the other figures, known ones."""
+    parts = [n for n in others if n in known][:8]
+    return any(sum(some) == total for size in range(2, len(parts) + 1) for some in combinations(parts, size))
+
+
+@dataclass
+class AnswerCheck:
+    """What a check of the assistant's words gives: `text` to show, and `problem` (Polish, for the model) when it
+    should look at the data once more. `final`: the words must not be shown even if the model repeats them."""
+
+    text: str
+    problem: str = ""
+    final: bool = False
+
+
+READ_FIRST = "Ta odpowiedź mówi o danych, których w tej rozmowie nie odczytano. Odczytaj je narzędziem i odpowiedz."
+
+
+def check_answer(box: Toolbox, source: str, text: str, question: str, known: str = "") -> AnswerCheck:
+    """Check the figures of an answer against what was read in this turn. `known`: what the app itself told the model
+    (its context); figures from there and from the person's own message need no read.
+
+    Money must come from the data, and in the hours report from the right person. Other figures only send the model
+    back to the data once: it may count or conclude ("nie masz wtedy zmiany"), and until 24.12.2026 a strict check
+    replaced even "Proszę!" or "11 godzin odpoczynku" with an error."""
+    read = any(call.get("status") == 200 for call in box.calls)
+    given = f"{known}\n{question}"
+    said_hours = {_number(n) for n in HOUR_CLAIM.findall(given)}
+    said_money = {_number(n) for n in MONEY_CLAIM.findall(question)}
+    money = {_number(n) for n in MONEY_CLAIM.findall(text)} - said_money
+    hours = {_number(n) for n in HOUR_CLAIM.findall(text)} - said_hours
+    clocks = _clocks(text) - _clocks(given)
+    if money:
+        return _check_money(box, source, text, money, hours, said_hours | said_money, _days(given))
+    report = box.evidence.get("hours_report")
+    if report is not None and hours:
+        wrong, named = _wrong_figure(text, report, said_hours | _other_hours(box))
+        if wrong:
+            shown = report.report if named and len(report.people) <= 10 else text
+            return AnswerCheck(shown, f"„{wrong}” nie zgadza się z raportem godzin.", named and shown == text)
+    if read:
+        times = set().union(*(e.times for e in box.evidence.values()))
+        if len(box.evidence) == len({c["tool"] for c in box.calls if c.get("status") == 200}):  # nothing was cut
+            if missing := sorted(clocks - times):
+                return AnswerCheck(text, f"Godzin {', '.join(missing)} nie ma w odczytanych danych. Sprawdź to.")
+        return AnswerCheck(text)
+    figures = bool(hours or clocks or _days(text) - _days(given) or SHIFT_COUNT.search(text))
+    live = bool(LIVE_QUESTION.search(question)) and not GENERAL_QUESTION.search(question)
+    if live and (figures or not _known_figures(text, given)):
+        asks_back = not figures and text.rstrip().endswith("?")
+        return AnswerCheck(text) if asks_back else AnswerCheck(text, READ_FIRST, figures or source != "guide")
+    if figures and source not in ("", "guide"):
+        return AnswerCheck(text, READ_FIRST, True)
+    return AnswerCheck(text)
+
+
+def _known_figures(text: str, given: str) -> bool:
+    """The answer states something with a figure, all of it from the context."""
+    return bool(HOUR_CLAIM.search(text) or _clocks(text) or _days(text) or SHIFT_COUNT.search(text)) and bool(given)
+
+
+def _other_hours(box: Toolbox) -> set[Decimal]:
+    return set().union(*(e.hours for name, e in box.evidence.items() if name != "hours_report"))
+
+
+def _check_money(
+    box: Toolbox,
+    source: str,
+    text: str,
+    money: set[Decimal],
+    hours: set[Decimal],
+    said: set[Decimal],
+    said_days: set[str],
+) -> AnswerCheck:
+    refused = AnswerCheck(text, "Kwoty muszą pochodzić z odczytu w tej rozmowie. Odczytaj je narzędziem.", True)
+    reads = {name: box.evidence[name] for name in PAY_TOOLS if name in box.evidence}
+    if not reads or (source in PAY_TOOLS and source not in reads):
+        return refused
+    known_money = set().union(*(e.money for e in reads.values()))
+    known_hours = set().union(*(e.hours for e in box.evidence.values())) | said
+    rates = set().union(*(e.rates for e in reads.values()))
+    worked_out = {(h * rate).quantize(CENT) for h in known_hours for rate in rates}  # the guide lets it multiply
+    report = reads.get("hours_report")
+    if report is not None:
+        others = set().union(*(e.money | e.hours for name, e in reads.items() if name != "hours_report"))
+        wrong, _ = _wrong_figure(text, report, others | worked_out | said)
+        if wrong:
+            shown = report.report if len(report.people) <= 10 else text
+            return AnswerCheck(shown, f"„{wrong}” nie zgadza się z raportem godzin.", shown == text)
+    else:
+        allowed = known_money | worked_out | said
+        stated = [_number(n) for n in MONEY_CLAIM.findall(text)]
+        for amount in money - allowed:
+            if not _sum_of(amount, [n for n in stated if n != amount], allowed):
+                return refused
+        days = _days(text) - said_days - set().union(*(e.dates for e in box.evidence.values()))
+        # The first and the last day of a month name the month, not a shift.
+        if not hours <= known_hours or any(not re.match(r"(?:1|28|29|30|31)\.", day) for day in days):
+            return refused
+    scope = (reads.get(source) or next(iter(reads.values()))).scope
+    return AnswerCheck(f"{text} (Zakres: {scope}.)" if scope else text)
+
+
+def verified_answer(box: Toolbox, source: str, text: str, question: str, known: str = "") -> str:
+    """The words to show: the answer, the app's own hours report instead of misplaced figures, or a refusal."""
+    check = check_answer(box, source, text, question, known)
+    return NO_VERIFIED_DATA if check.final and check.text == text else check.text
 
 
 def employee_toolbox(user, company_id) -> Toolbox:

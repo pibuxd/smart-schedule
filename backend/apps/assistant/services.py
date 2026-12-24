@@ -264,14 +264,15 @@ def interpret_request(
             previous = facts.prior_requests(row)
             asked = waiting_questions(row)
             context, people, shift_types = request_context(row, today, previous, asked)
+            toolbox.check = lambda reply: (
+                tools.check_answer(toolbox, reply.answer_source, reply.answer, row.text, context).problem
+                if _only_answers(reply)
+                else ""
+            )
             with llm.tracking(usage):
                 reply = llm.read_request(row.text, context, toolbox)
-            if (
-                reply.answer
-                and not (reply.preferences or reply.hours_changes or reply.question or reply.leave_to_manager)
-                and reply.topic == "app"
-            ):
-                reply.answer = tools.verified_answer(toolbox, reply.answer_source, reply.answer, row.text)
+            if _only_answers(reply):
+                reply.answer = tools.verified_answer(toolbox, reply.answer_source, reply.answer, row.text, context)
             outcome = _checked_reply(reply, row, people, shift_types, previous, today, asked)
         except llm.AssistantError as exc:
             logger.warning("request %s left to the manager: %s", row.pk, exc)
@@ -391,6 +392,25 @@ def interpret_request(
             ]
         )
     return outcome.status
+
+
+def _only_answers(reply: llm.EmployeeReply) -> bool:
+    """A reply with nothing but words: its figures are checked against the data (`tools.check_answer`)."""
+    return bool(
+        reply.topic == "app"
+        and reply.answer.strip()
+        and not (reply.preferences or reply.hours_changes or reply.question or reply.leave_to_manager)
+    )
+
+
+def _only_replies(plan: llm.CommandPlan) -> bool:
+    """The same for the manager: a plan without a single change."""
+    return bool(
+        plan.topic == "app"
+        and plan.reply.strip()
+        and not (plan.question or plan.rule_changes or plan.new_instructions or plan.remove_instructions)
+        and not (plan.hours_changes or plan.hours_decisions or plan.invitations or plan.arrange != "no")
+    )
 
 
 class _Outcome:
@@ -1255,6 +1275,12 @@ def run_command(command_id: str, today: date | None = None) -> str:
         mask = people_list.PhoneMask()
         text = mask.hide(redact_accounts(command.text))
         attachment = command.attachment or {}
+        if toolbox is not None:
+            toolbox.check = lambda plan: (
+                tools.check_answer(toolbox, plan.answer_source, plan.reply, command.text, context).problem
+                if _only_replies(plan)
+                else ""
+            )
         with llm.tracking(usage):
             if attachment.get("text"):
                 answer = llm.plan_command(
@@ -1290,8 +1316,8 @@ def run_command(command_id: str, today: date | None = None) -> str:
                     f"W planie uwzględniono {included} z {expected} pozycji rozpoznanych w CSV. "
                     "Przed zatwierdzeniem sprawdź listę zaproszeń."
                 )
-        if plan.get("informational") and toolbox:
-            plan["reply"] = tools.verified_answer(toolbox, answer.answer_source, plan["reply"], command.text)
+        if plan.get("informational") and toolbox and _only_replies(answer):
+            plan["reply"] = tools.verified_answer(toolbox, answer.answer_source, plan["reply"], command.text, context)
     except llm.AssistantError as exc:
         logger.warning("assistant command %s failed: %s", command.pk, exc)
         raw = {"error": str(exc)}
@@ -1349,6 +1375,14 @@ BLOCKED_REPLY = (
     "Nie mogę zapisać tego planu. Sprawdź uwagi poniżej i napisz polecenie jeszcze raz. Nic się nie zmieniło."
 )
 CHANGES_REPLY = "Proponuję zmiany wymienione niżej. Zapiszę je dopiero, gdy je zatwierdzisz."
+NO_INVITES_REPLY = "Nikogo nowego nie zaproszę. Powód jest niżej."
+
+
+def _only_proposes(reply: str) -> bool:
+    """The model's words announce a plan ("Proponuję…", "Po zatwierdzeniu zapiszę…")."""
+    return bool(re.search(r"\bproponuj|po zatwierdzeniu|\bzapiszę\b|\bzaproszę\b|\bprzygotowałem", reply, re.I))
+
+
 NO_CHANGES_REPLY = "Nie ma żadnych zmian do zatwierdzenia. Ustawienia i grafik pozostały bez zmian."
 
 
@@ -1989,8 +2023,9 @@ def check_plan(
         reply = BLOCKED_REPLY
     elif changes:
         reply = reply or CHANGES_REPLY
-    elif not reply and not question:
-        reply = "Nic się nie zmieniło." if already else NO_CHANGES_REPLY
+    elif not question and (not reply or (_only_proposes(reply) and not _only_replies(answer))):
+        # Everything in the plan was already so or was left out: the notes say why, nothing waits for acceptance.
+        reply = "Nic się nie zmieniło." if already else NO_INVITES_REPLY if answer.invitations else NO_CHANGES_REPLY
     return {
         "scope": "rules",
         "topic": answer.topic,

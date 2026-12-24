@@ -79,6 +79,9 @@ class StubBox:
         self.calls.append((name, arguments))
         return '{"shifts":[{"date":"2026-11-21"}]}', False
 
+    def review(self, answer):
+        return ""
+
 
 def test_the_key_that_is_set_picks_the_api(settings):
     assert (llm.backend(), llm.is_enabled()) == (None, False)
