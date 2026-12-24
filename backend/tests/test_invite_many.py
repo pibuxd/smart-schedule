@@ -13,7 +13,10 @@ from ninja.errors import HttpError
 from apps.accounts.models import WRONG_PHONE
 from apps.staffing.models import EmployeeProfile, Position
 from apps.tenancy import people_list
+from apps.tenancy.context import TenantContext
+from apps.tenancy.invitations import Person, invite_people
 from apps.tenancy.models import Invitation, InvitationStatus, Location, Membership, Role
+from tests.conftest import at_once
 
 pytestmark = pytest.mark.django_db
 
@@ -474,3 +477,19 @@ def test_phone_mask_hides_numbers_but_not_dates():
     assert not mask.only_in_file("[TEL2]") and mask.only_in_file("[TEL3]")
     # The same nine digits after another country's code are another number.
     assert mask.hide("Olena +380 600 100 200") == "Olena [TEL4]"
+
+
+@pytest.mark.django_db(transaction=True)
+def test_two_lists_with_the_same_people_sent_at_once(make_company, subscribe):
+    """In another order each: they used to wait for each other in a circle, and one manager got a server error."""
+    data = make_company("Złoty Kłos")
+    subscribe(data["company"])
+    phones = [f"+4860177{n:04d}" for n in range(40)]
+
+    def invite(numbers):
+        ctx = TenantContext(data["company"], Membership.objects.get(user=data["manager"]))
+        invited, skipped = invite_people(ctx, data["location"], [Person(phone) for phone in numbers])
+        assert [p.phone for p in skipped] == [n for n in numbers if n in {p.phone for p in skipped}]  # the list's order
+        return len(invited)
+
+    assert sorted(at_once(lambda: invite(phones), lambda: invite(phones[::-1]))) == [0, 40]
