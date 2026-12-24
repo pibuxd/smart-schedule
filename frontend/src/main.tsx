@@ -6,7 +6,7 @@ import { config as configureZod } from 'zod'
 
 import '@fontsource-variable/atkinson-hyperlegible-next'
 import './index.css'
-import { errorStatus, shouldRetry } from './lib/api-error'
+import { errorStatus, reloadWhenOutdated, shouldRetry } from './lib/api-error'
 import { noteUnauthorized, rememberSession } from './lib/session-ended'
 import { getLogoutMutationKey, getMeQueryKey } from './api/generated/auth/auth'
 import { returnSearch } from './features/auth/return-path'
@@ -45,7 +45,10 @@ const queryClient = new QueryClient({
     onSuccess: (_, query) => { if (query.queryKey[0] === getMeQueryKey()[0]) rememberSession(true) },
   }),
   mutationCache: new MutationCache({
-    onError: onApiError,
+    onError: (error) => {
+      onApiError(error)
+      reloadWhenOutdated(error, queryClient)
+    },
     onSuccess: (_data, _vars, _result, mutation) => {
       if (mutation.options.mutationKey?.[0] === getLogoutMutationKey()[0]) rememberSession(false)
     },

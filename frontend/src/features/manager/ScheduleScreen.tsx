@@ -244,10 +244,17 @@ function PeriodSchedule({ period, locationId, today }: { period: PeriodOut; loca
 
 function VersionView({ versionId, onShowVersion }: { versionId: string; onShowVersion: (id: string | null) => void }) {
   const version = useScheduleVersion(versionId)
+  const queryClient = useQueryClient()
   if (version.isPending) return <Loading>Wczytuję grafik…</Loading>
   if (version.isError) {
     return (
-      <ErrorState onRetry={() => void version.refetch()}>
+      // Another manager may have deleted this version: back to the current one, with the list read again.
+      <ErrorState
+        onRetry={() => {
+          onShowVersion(null)
+          void queryClient.invalidateQueries()
+        }}
+      >
         {errorMessage(version.error, 'Nie udało się wczytać grafiku. Spróbuj jeszcze raz.')}
       </ErrorState>
     )

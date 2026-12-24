@@ -691,6 +691,45 @@ describe('ScheduleScreen', () => {
     expect(screen.getByRole('button', { name: 'Ułóż grafik' })).toBeEnabled()
   })
 
+  it('shows the published schedule when someone else published it while this draft was open', async () => {
+    let elsewhere = false
+    mockApi((method, path) => {
+      if (method === 'POST' && path === '/api/versions/v1/publish') {
+        elsewhere = true
+        return [409, { detail: 'Opublikować można tylko najnowszy szkic grafiku.' }]
+      }
+      if (path === '/api/versions/v1') {
+        return [200, elsewhere ? { ...version, status: 'published', published_at: '2026-11-26T09:00:00+01:00', editable: false } : version]
+      }
+      return [200, [elsewhere ? { ...period, status: 'published', published_version_id: 'v1' } : period]]
+    })
+    renderScreen(<AsManager><ScheduleScreen locationId="l1" today={new Date(2026, 10, 26)} /></AsManager>)
+    fireEvent.click(await screen.findByRole('button', { name: 'Opublikuj' }))
+    const sheet = await screen.findByRole('dialog')
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Opublikuj mimo braków' }))
+    expect(await within(sheet).findByText('Opublikować można tylko najnowszy szkic grafiku.')).toBeInTheDocument()
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Zamknij' }))
+    expect(await screen.findByRole('button', { name: 'Popraw grafik' })).toBeInTheDocument()
+    expect(screen.queryByText('Pracownicy jeszcze tego nie widzą.')).not.toBeInTheDocument()
+  })
+
+  it('goes back to the current version when the older one on screen was deleted elsewhere', async () => {
+    const history = [
+      { ...version.history[0], id: 'v2', number: 2 },
+      { ...version.history[0], status: 'superseded' },
+    ]
+    mockApi((_method, path) => {
+      if (path === '/api/versions/v1') return [404, { detail: 'Nie znaleziono.' }]
+      if (path === '/api/versions/v2') return [200, { ...version, id: 'v2', number: 2, history }]
+      return [200, [{ ...period, latest_version_id: 'v2' }]]
+    })
+    renderScreen(<AsManager><ScheduleScreen locationId="l1" today={new Date(2026, 10, 26)} /></AsManager>)
+    fireEvent.change(await screen.findByLabelText('Wersje'), { target: { value: 'v1' } })
+    expect(await screen.findByText('Nie znaleziono.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Spróbuj jeszcze raz' }))
+    expect(await screen.findByRole('heading', { name: 'Wersja 2' })).toBeInTheDocument()
+  })
+
   it('has an error state', async () => {
     mockApi(() => [500, { detail: 'Błąd serwera.' }])
     show()

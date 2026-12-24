@@ -1,3 +1,5 @@
+import type { QueryClient } from '@tanstack/react-query'
+
 import { ApiError } from '../api/http'
 
 /**
@@ -33,6 +35,14 @@ export function shouldRetry(failures: number, error: unknown): boolean {
   const status = errorStatus(error)
   if (status === undefined || status === 502 || status === 503 || status === 504) return failures < 4
   return status >= 500 && failures < 1
+}
+
+/**
+ * A change refused with 404 or 409 means the screen is out of date: someone else deleted, published or decided it
+ * meanwhile. Nothing else would read it again, so the screen would go on offering what is no longer there.
+ */
+export function reloadWhenOutdated(error: unknown, queryClient: QueryClient) {
+  if ([404, 409].includes(errorStatus(error) ?? 0)) void queryClient.invalidateQueries()
 }
 
 export const NETWORK_PROBLEM = 'Nie udało się połączyć z serwerem. Sprawdź internet i spróbuj jeszcze raz.'
