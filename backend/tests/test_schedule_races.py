@@ -4,6 +4,7 @@ then gets a clear answer. Nothing is lost, and nothing ends in a deadlock (a 500
 
 import threading
 import time as clock
+from datetime import time
 
 import pytest
 from django.db import connection
@@ -14,6 +15,8 @@ from apps.notifications.models import Notification
 from apps.scheduling import editing, generation
 from apps.scheduling.generation import request_generation, run_generation
 from apps.scheduling.models import AssignmentEvent, ScheduleVersion
+from apps.worktime import services as worktime
+from apps.worktime.models import HoursChange
 from tests.test_generation import FAST, MON, _ctx, shop  # noqa: F401  (fixture)
 from tests.test_marketplace import market  # noqa: F401  (fixture)
 from tests.test_schedule_editing import draft, free_person, shift_of  # noqa: F401  (fixture)
@@ -157,3 +160,21 @@ def test_deleting_a_draft_twice_is_not_a_crash(api, shop, draft, monkeypatch):
     again = api.client.delete(f"/api/versions/{draft.pk}")
 
     assert again.status_code == 404 and again.json()["detail"] == "Tej wersji grafiku już nie ma."
+
+
+def test_the_managers_hours_while_the_shift_goes_to_someone_else(market, monkeypatch):
+    moving = hold(monkeypatch, services, "_lock_period")
+
+    def hours():
+        assert moving.wait(20)
+        giver = market["giver"].pk
+        return worktime.set_hours(market["row"], time(6), time(12), "", market["manager"], employee_id=giver)
+
+    def reassign():
+        return services.manager_reassign(market["row"], market["free"], market["manager"]).employee_id
+
+    taker, refused = at_once(reassign, hours)
+
+    assert taker == market["free"].pk
+    # The hours were for the person who had the shift when the manager opened it.
+    assert refused == 409 and not HoursChange.objects.exists()

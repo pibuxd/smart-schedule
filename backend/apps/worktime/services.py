@@ -487,11 +487,11 @@ def set_hours(
     `employee_id`: the person the manager saw (409 when the shift went to someone else meanwhile). `seen`: the
     hours when the change was prepared (409 when they or the waiting report changed since)."""
     with transaction.atomic():
-        # The shift row first (like the changes of the published schedule), then the period and the person.
+        # The period, the shift row, the person: the order of every change of a published schedule.
+        _lock_period(assignment.shift.version.period_id)
         locked = (
             Assignment.objects.for_company(assignment.company_id)
             .select_for_update(of=("self",))
-            .select_related("shift__version")
             .filter(pk=assignment.pk)
             .first()
         )
@@ -501,7 +501,6 @@ def set_hours(
             raise HttpError(409, NOBODY)
         if employee_id is not None and str(locked.employee_id) != str(employee_id):
             raise HttpError(409, OTHER_PERSON)
-        _lock_period(locked.shift.version.period_id)
         _lock_person(locked.employee_id)
         assignment = _load(assignment.pk, assignment.company_id)
         shift = assignment.shift
