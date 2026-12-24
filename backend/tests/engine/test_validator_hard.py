@@ -6,7 +6,7 @@ from datetime import date, time
 import pytest
 
 from engine.problem import Availability, ExternalShift, ProblemError, RuleConfig, shift_bounds
-from engine.validator import Code, validate
+from engine.validator import FORCEABLE, Code, validate
 from tests.engine.factory import BAKER, LOC, employee, problem, slot
 
 DAY = date(2026, 11, 16)  # Monday
@@ -173,9 +173,11 @@ def test_forced_person_turns_hard_problems_into_waived_ones():
     # The override is about that person only: someone else on the slot is checked as usual.
     other = replace(p, availability=(Availability("ola", DAY, "cannot"),))
     assert codes(validate(other, {"s1": "ola"})) == [Code.CANNOT]
-    # The position cannot be overruled.
+    # So is the position, which only a change of the published schedule may overrule (not the editor: `FORCEABLE`).
     baker = replace(p, slots=(slot("s1", DAY, position=BAKER), slots[1]), availability=(), forced={"s1": "anna"})
-    assert codes(validate(baker, {"s1": "anna"})) == [Code.POSITION]
+    assert validate(baker, {"s1": "anna"}).ok
+    assert codes(validate(replace(baker, forced={}), {"s1": "anna"})) == [Code.POSITION]
+    assert Code.POSITION not in FORCEABLE
 
 
 def test_changes_against_published_schedule_are_counted():

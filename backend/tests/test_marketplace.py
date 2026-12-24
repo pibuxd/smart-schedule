@@ -7,6 +7,7 @@ import pytest
 from django.utils import timezone
 
 from apps.availability.models import AvailabilityDay
+from apps.marketplace import services
 from apps.marketplace.models import ShiftClaim, ShiftOffer
 from apps.notifications.models import Notification
 from apps.notifications.services import notification_text
@@ -668,3 +669,23 @@ def test_the_number_of_people_told_agrees_with_its_words():
     assert "Daliśmy znać jednej osobie, która może ją wziąć." in one
     assert "Daliśmy znać 3 osobom, które mogą ją wziąć." in notification_text("offer_made", {"able": 3})
     assert "Daliśmy znać jednej osobie." in notification_text("offer_opened_for_you", {"able": 1})
+
+
+def test_someone_without_the_position_put_on_a_published_shift(api, market):
+    """The manager decides who works, also against the calendar and the position; a correction still goes out."""
+    m = market
+    AvailabilityDay.objects.create(employee=m["baker"], date=MON, state="cannot")
+    api.login(m["manager"])
+    path, body = f"/api/assignments/{m['row'].pk}/reassign", {"employee_id": str(m["baker"].pk)}
+    refused = api.post(path, body)
+    assert refused.status_code == 409 and "nie pracuje na tym stanowisku" in refused.json()["detail"]
+
+    assert api.post(path, {**body, "force": True}).status_code == 200
+
+    correct_and_publish(api, m["version"])
+    # In the editor the position is still not something to overrule: it is set in "Pracownicy".
+    draft = api.post(f"/api/versions/{m['version'].period.versions.order_by('-number').first().pk}/draft").json()["id"]
+    other = Assignment.objects.filter(shift__version=draft, shift__date=MON + timedelta(days=1)).first()
+    change = {"changes": [{"shift_id": str(other.shift_id), "employee_id": str(m["baker"].pk)}]}
+    checked = api.post(f"/api/versions/{draft}/check", change).json()
+    assert not checked["ok"] and not checked["can_force"]

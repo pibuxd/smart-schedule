@@ -39,7 +39,7 @@ from apps.staffing.models import EmployeeProfile, LocationClosure, Position, Shi
 from engine.explain import new_soft_violations, new_waived_violations, returned_violations, without_pin
 from engine.problem import Problem, shift_bounds
 from engine.scoring import Scores, score
-from engine.validator import PAST_MAY_BREAK, Code, ValidationReport, Violation, validate
+from engine.validator import FORCEABLE, WAIVABLE, Code, ValidationReport, Violation, validate
 
 # Hard rules the manager may break by hand (docs/plan.md, section 26, point 7): the generator always keeps them,
 # but a manual change, a removed place or publishing is not refused; the manager sees them as a warning.
@@ -103,7 +103,7 @@ def to_fix(loaded: LoadedVersion) -> list[Violation]:
     return [
         v
         for v in loaded.report.hard
-        if v.code not in PAST_MAY_BREAK or not v.slots or any(slots[s].start_utc > now for s in v.slots)
+        if v.code not in WAIVABLE or not v.slots or any(slots[s].start_utc > now for s in v.slots)
     ]
 
 
@@ -318,7 +318,7 @@ def _without_clashes(problem: Problem, clashes: list[Clash]) -> Problem:
 def _forcing(problem: Problem, standing, by_key, schedule, known: set[str], new, location: str):
     """Slot keys whose `forced` mark overrules every problem in `new` (empty when that is not enough), and the scores
     then. First only the changed slots the problems are about; if that is not enough, every changed slot."""
-    if not new:
+    if not new or not all(v.code in FORCEABLE for v in new):
         return frozenset(), None
     filled = {k for k, e in by_key.items() if e is not None}
     touched = {k for k in filled if any(k in v.slots or (not v.slots and v.employee == by_key[k]) for v in new)}

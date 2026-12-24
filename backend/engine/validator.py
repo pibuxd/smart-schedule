@@ -59,13 +59,13 @@ class Code(StrEnum):
     RULE = "rule"  # a catalog rule; see Violation.rule_code
 
 
-# What the manager may overrule by putting a person on a slot anyway (`Problem.forced`). The position and pins
-# stay hard: a person without the position is fixed in "Pracownicy", a pin is the manager's own earlier decision.
-# Two shifts at the same time stay hard too: nobody can work both, so it is a mistake, not a decision.
-WAIVABLE = frozenset({Code.CANNOT, Code.ONE_SHIFT, Code.EXPERIENCE, Code.RULE})
-# What a shift that has passed may break: the person has left or changed position since, the settings are other now, or
-# the manager decided so then. Two shifts at the same time are not here: nobody worked both, so one is a mistake.
-PAST_MAY_BREAK = WAIVABLE | {Code.POSITION}
+# What the manager may overrule by putting a person on a slot anyway (`Problem.forced`). Pins stay hard: a pin is the
+# manager's own earlier decision. So do two shifts at the same time: nobody can work both, so it is a mistake.
+FORCEABLE = frozenset({Code.CANNOT, Code.ONE_SHIFT, Code.EXPERIENCE, Code.RULE})
+# What a saved schedule may break: the same, and the position. The schedule editor does not offer to overrule it (it is
+# fixed in "Pracownicy"), but a change of the published schedule may have, and a person who worked a shift that has
+# passed may have left or changed position since.
+WAIVABLE = FORCEABLE | {Code.POSITION}
 # Rules that count the shifts of a week: one still to come in the running week would make the problem worse.
 _WEEKLY_RULES = frozenset({"same_shift_type_in_week", "max_shifts_per_week"})
 
@@ -1036,7 +1036,7 @@ class _Checker:
 def is_past(problem: Problem, violation: Violation) -> bool:
     """Only about shifts that have passed. Who worked them cannot be arranged differently any more, so it is no
     reason to refuse a schedule for the days to come."""
-    if violation.code not in PAST_MAY_BREAK or not violation.slots:
+    if violation.code not in WAIVABLE or not violation.slots:
         return False
     slots = [problem.slot_by_id[s] for s in violation.slots]
     if not all(problem.has_passed(s) for s in slots):
@@ -1055,9 +1055,10 @@ def is_valid(problem: Problem, schedule: Schedule) -> bool:
 
 
 __all__ = [
-    "PAST_MAY_BREAK",
+    "FORCEABLE",
     "PREFERRED_DAYS_SHARE",
     "TARGET_HOURS_HARD_TOLERANCE",
+    "WAIVABLE",
     "Code",
     "RequestKind",
     "RequestMeasure",
