@@ -237,7 +237,12 @@ public address, never commit server addresses, passwords or keys.
 - Schedules are arranged only when the manager asks (after the availability deadline or once everyone has answered);
   never add jobs that generate schedules on a timer or by themselves.
 - To see "Mój grafik" on demo data: publish from "Grafik" in the manager panel, or `generate_schedule --period <id> --publish`.
-- Schedule edits go through `apps/scheduling/editing.py` (only the newest draft is editable, past days included; a change that adds a hard violation is refused unless the manager sends `force`, which saves it as `Assignment.forced` + pinned and the validator reports those problems as `waived`, never blocking; codes in `MANAGER_MAY_BREAK` only become warnings; publishing records `AssignmentEvent` history). Hard rules bind the generator, not the manager; only the position and pins cannot be forced.
+- Schedule edits go through `apps/scheduling/editing.py` (only the newest draft is editable, past days included; a change that adds a hard violation is refused unless the manager sends `force`, which saves it as `Assignment.forced` + pinned and the validator reports those problems as `waived`, never blocking; codes in `MANAGER_MAY_BREAK` only become warnings; publishing records `AssignmentEvent` history). Hard rules bind the generator, not the manager; only the position and pins cannot be forced (`validator.FORCEABLE`;
+  a change of the published schedule may overrule the position too, so a saved `forced` waives it: `WAIVABLE`).
+  Locks (docs/plan.md 61): company → period (`editing.lock_period`, `_lock_period` in `marketplace` and `worktime`; several
+  in id order) → offer, claim or assignment → person, `no_key=True` for company, period and person; read what decides only
+  after locking. Races are tested with two threads (`at_once` in `tests/conftest.py`, `tests/test_schedule_races.py`).
+  Shifts that have started are facts: `editing.to_fix`, `validator.is_past`, `Problem.started`.
   A person put on a shift while they have another one at the same time (here, or another location's draft or published
   schedule) is a clash: it cannot be forced, but `check` lists `clashes`, the screen asks, and `remove_clashes: true`
   takes them off the other one (with `force` too when `can_force_if_removed`). Shift explanations come from `engine/explain.py` (one validator run per candidate).

@@ -2413,3 +2413,28 @@ Zakres: spec.md, „Przegląd asystenta”. Tylko backend, bez zmian w API i bez
 Założenia: prośba o dni z opublikowanym grafikiem powiadamia kierowników, bo do „Dyspozycji” zamkniętego okresu nikt
 już nie zagląda. Wyjątek od prośby na stałe na jeden miesiąc nadal ją kończy (nie ma „przerwy” w prośbie), ale
 aplikacja to mówi. Otwarte: brak pieniędzy albo zły klucz w OpenRouter (401, 402) nikogo dziś nie powiadamia.
+
+## 61. Przegląd kodu (24.12.2026)
+
+Zakres: spec.md, „Przegląd całego projektu”. Bez migracji i bez zmian w API. (Sekcja 60: przygotowanie produkcji.)
+
+1. **Kolejność blokad**, wszędzie ta sama: firma → okres (kilka: według id) → oddana zmiana i zgłoszenie albo
+   przypisanie → osoba. Zaczyna ją `editing.lock_period` (edycja, przypięcie, miejsca, publikacja, usuwanie szkicu,
+   zapis wyniku układania), a w oddawaniu zmian i w godzinach `_lock_period` (sam okres). Dane, od których zależy
+   decyzja, czytamy dopiero po blokadzie. Blokady firmy, okresu i osoby są `no_key=True` (`FOR NO KEY UPDATE`), więc nie
+   czekają na nie wiersze, które tylko na nie wskazują. Testy z dwoma wątkami: `tests/test_schedule_races.py`
+   (`at_once` w `conftest.py`).
+2. **Zmiany, które się zaczęły.** `Problem.started` zamraża dzisiejsze opublikowane zmiany, które się zaczęły;
+   `editing.to_fix` (publikacja) i `validator.is_past` (układanie) pomijają problemy dotyczące tylko minionych zmian,
+   oprócz dwóch zmian naraz. Kierownik, który poprawia zmianę po jej rozpoczęciu, przypina ją (`apply_changes`).
+3. **Wymuszenia.** `validator.FORCEABLE`: co edytor pozwala wymusić; `validator.WAIVABLE`: co walidator uznaje za
+   zdecydowane przez kierownika, czyli także stanowisko (wymusza je tylko zmiana na opublikowanym grafiku,
+   `manager_reassign` i `manager_swap`, i zapisuje `Assignment.forced`).
+4. **Puste przypięcia** (`problem_builder._drop_empty_pins`): przypięcie na przyszły dzień osoby, której nie ma w lokalu
+   albo która nie ma stanowiska, nie trafia do układania; notatka w szkicu.
+5. **Duży lokal** (60 osób, 620 zmian): podgląd przeciągania 18 s → 1,8 s (walidator pisze zdania dopiero, gdy są
+   potrzebne, a tygodnie i weekendy liczy raz; `editing._around` czyta inne grafiki raz), listy oddanych zmian czytają
+   każdy grafik raz (`marketplace.services.check_offers`).
+
+Założenia: imiona osób, które usunęły konto, zostają w starych powiadomieniach kierowników (to historia tego, co się
+stało). Dwie zmiany w tym samym czasie, na które kierownik sam się zgodził, trzeba rozdzielić przed następną publikacją.
