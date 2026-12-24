@@ -141,7 +141,7 @@ class CheckResult:
 
 
 def _resolve(loaded: LoadedVersion, changes: Mapping[str, str | None]) -> dict[str, str | None]:
-    """shift id -> employee id, translated to slot keys; refuses unknown shifts."""
+    """shift id -> employee id, translated to slot keys; refuses unknown shifts and people."""
     shifts = dict(
         (str(pk), key)
         for pk, key in Shift.objects.for_company(loaded.version.company_id)
@@ -152,6 +152,9 @@ def _resolve(loaded: LoadedVersion, changes: Mapping[str, str | None]) -> dict[s
     for shift_id, employee_id in changes.items():
         if shift_id not in shifts:
             raise HttpError(404, "Nie ma takiej zmiany w tym grafiku.")
+        if employee_id is not None and employee_id not in loaded.problem.employee_by_id:
+            # Switched off or removed while this screen was open.
+            raise HttpError(404, "Tej osoby nie ma już w tym lokalu. Odśwież stronę.")
         result[shifts[shift_id]] = employee_id
     return result
 

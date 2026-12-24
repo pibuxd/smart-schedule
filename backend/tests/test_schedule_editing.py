@@ -706,6 +706,25 @@ def test_person_from_another_company_cannot_be_put_in(api, shop, draft, make_com
     assert response.status_code == 404
 
 
+def test_person_who_left_the_location_meanwhile_gets_a_sentence_not_a_server_error(api, shop, draft):
+    """The editor is open in one tab, the person is switched off or removed in another."""
+    api.login(shop["manager"])
+    person = free_person(shop, draft, MON)
+    Assignment.objects.filter(shift__version=draft, employee=person).update(employee=None)
+    person.is_active = False
+    person.save()
+    body = {"changes": [{"shift_id": str(shift_of(draft, MON).shift_id), "employee_id": str(person.pk)}]}
+
+    answers = [
+        api.post(url(draft, "/check"), body),
+        api.patch(url(draft, "/assignments"), body),
+        api.patch(url(draft, "/assignments"), {**body, "force": True}),
+    ]
+
+    assert [a.status_code for a in answers] == [404] * 3
+    assert {a.json()["detail"] for a in answers} == {"Tej osoby nie ma już w tym lokalu. Odśwież stronę."}
+
+
 def test_employee_cannot_see_the_draft(api, shop, draft):
     api.login(shop["worker"])
 
