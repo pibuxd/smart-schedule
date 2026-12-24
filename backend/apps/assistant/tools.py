@@ -19,7 +19,7 @@ from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from itertools import combinations
 from typing import Any
 from urllib.parse import quote
@@ -228,7 +228,8 @@ MANAGER_TOOLS = (
         "/api/periods/{period_id}/availability",
         "Zakładka „Dyspozycje”: kto co zaznaczył w okresie (cannot = nie może, prefer = chętnie, brak = może), "
         "kto wysłał dyspozycje przyciskiem „Wyślij kierownikowi” (submitted_at) i zmiany po terminie. Przy osobie "
-        "liczba dni cannot_days i prefer_days (po zawężeniu datami: tylko w tych dniach).",
+        "liczba dni cannot_days i prefer_days (po zawężeniu datami: tylko w tych dniach). Kto jeszcze nie wysłał: "
+        "not_submitted (imiona i nazwiska) i not_submitted_count.",
         params={"period_id": ID},
         narrow=(
             Narrow("employees[].days", date="date"),
@@ -245,7 +246,9 @@ MANAGER_TOOLS = (
     ApiTool(
         "location_employees",
         "/api/locations/{location_id}/employees",
-        "Zakładka „Pracownicy”: osoby lokalu, stanowiska (positions), stopień doświadczenia, maksimum i cel godzin.",
+        "Zakładka „Pracownicy”: osoby lokalu, stanowiska (positions), stopień doświadczenia, maksimum i cel godzin. "
+        "switched_off = na liście „Wyłączeni z grafiku”: nie dostaje zmian, więc nie licz tej osoby i nie proponuj "
+        "o niej poleceń.",
         fixed={"location_id": "location_id"},
         narrow=(Narrow("", person=("first_name", "last_name"), position=("positions",)),),
     ),
@@ -296,10 +299,15 @@ MANAGER_TOOLS = (
         "Ekran „Godziny”: godziny z opublikowanych grafików w miesiącu na osobę i lokal (zatwierdzone inne godziny "
         "liczą się zamiast grafiku; longer = nadgodziny, shorter = krótsze zmiany, w godzinach) i wypłata brutto "
         "(pay, z tego dodatki supplements_pay; unpriced_hours = godziny bez stawki). Osoby od największej liczby "
-        "godzin (total), ze stanowiskami (positions).",
+        "godzin (total), ze stanowiskami (positions). Gotowe sumy: by_location (na lokal) i by_position (zmiany na "
+        "danym stanowisku w danym lokalu); total osoby z kilkoma stanowiskami to jej wszystkie zmiany. "
+        "by_day: godziny i koszt każdego dnia w bieżącym lokalu.",
         params={"month": {"type": "string", "description": "RRRR-MM"}},
         fixed=_company(),
-        narrow=(Narrow("rows", person=("name",), position=("positions",)),),
+        narrow=(
+            Narrow("rows", person=("name",), position=("positions",)),
+            Narrow("by_position", position=("position",)),
+        ),
     ),
     ApiTool(
         "manager_offers",
@@ -406,7 +414,7 @@ class Toolbox:
     tools: tuple[ApiTool, ...]
     ids: dict[str, str]
     calls: list[dict] = field(default_factory=list)
-    # Only complete, authorized reads from this turn can support statements about live data.
+    # What the authorized reads of this turn had: only it can support statements about live data.
     evidence: dict[str, ReadEvidence] = field(default_factory=dict)
     # Looks at the model's final answer and says (in Polish) why it should read the data again, or "". Asked once.
     check: Callable[[Any], str] | None = None
@@ -423,10 +431,11 @@ class Toolbox:
 
     def run(self, name: str, arguments: dict) -> tuple[str, bool]:
         """(text for the model, is_error). Never raises: a failing tool is an error result the model can read."""
-        self.evidence.pop(name, None)
         tool = next((t for t in self.tools if t.name == name), None)
         if tool is None:
             return "Nie ma takiego narzędzia.", True
+        if isinstance(arguments, dict):
+            arguments = {k: None if str(v).strip().casefold() in NO_VALUE else v for k, v in arguments.items()}
         problem = argument_error(tool, arguments)
         if problem:
             self.calls.append({"tool": name, "status": 400})
@@ -447,13 +456,13 @@ class Toolbox:
         if tool.name == "availability_grid":
             _count_days(body)
         cleaned = clean(body)
-        result = fit(cleaned, hint=narrowing_hint(tool, arguments))
-        if "\n[Wynik przycięty:" not in result:
-            scope = scope_words(arguments)
-            self.evidence[name] = (
-                report_evidence(body, scope) if name == "hours_report" else read_evidence(cleaned, scope)
-            )
-        return result + nobody, False
+        scope = scope_words(arguments)
+        read = report_evidence(body, scope) if name == "hours_report" else read_evidence(cleaned, scope)
+        if name in self.evidence:
+            self.evidence[name].add(read)  # two months or two people compared: both reads support the answer
+        else:
+            self.evidence[name] = read
+        return fit(cleaned, hint=narrowing_hint(tool, arguments)) + nobody, False
 
     def _prepared(self, tool: ApiTool, body: Any) -> Any:
         """Position names instead of ids where people are listed (to read and to narrow by), and the hours report
@@ -478,12 +487,22 @@ class Toolbox:
                     shift["unstaffed"] = True
                     unstaffed.append({key: shift.get(key) for key in UNSTAFFED_KEYS})
             body["unstaffed_shifts"] = unstaffed
+        elif tool.name == "location_periods" and isinstance(body, list):
+            for row in body:
+                if isinstance(row, dict) and "id" in row:
+                    row["period_id"] = row.pop("id")  # as the tools call it: the model passed it as version_id
+        elif tool.name == "handover_shifts" and isinstance(body, list):
+            for row in body:
+                if isinstance(row, dict):
+                    row.pop("id", None)  # of the assignment: the model took it for the shift's (explain_shift → 404)
         elif tool.name == "location_employees" and isinstance(body, list):
             names = self._position_names()
             for person in body:
                 if not isinstance(person, dict):
                     continue
                 person["positions"] = [names[pid] for pid in person.pop("position_ids", None) or [] if pid in names]
+                if person.get("is_active") is False:
+                    person["switched_off"] = True  # `clean` drops a false field, and "missing" reads as active
                 for entry in person.get("position_experience") or []:
                     if isinstance(entry, dict) and entry.get("position_id") in names:
                         entry["position_name"] = names[entry["position_id"]]
@@ -492,8 +511,19 @@ class Toolbox:
             held = self._positions_of([row.get("employee_id") for row in rows])
             for row in rows:
                 row["positions"] = held.get(row.pop("employee_id", None), [])
+            body.update(self._hours_parts(str(body.get("month") or "")))
             body["rows"] = sorted(rows, key=lambda row: (-(row.get("total") or 0), str(row.get("name") or "")))
         return body
+
+    def _hours_parts(self, month: str) -> dict[str, list[dict]]:
+        """The month's hours and pay per location and per position, added up by the app: the model got such sums
+        wrong or had to say it cannot tell (24.12.2026)."""
+        from apps.reports.api import month_parts
+        from apps.tenancy.context import tenant_context
+
+        request = RequestFactory().get("/")
+        request.user = self.user
+        return month_parts(tenant_context(request, self.ids["company_id"]), month, daily=self.ids.get("location_id"))
 
     def _position_names(self) -> dict[str, str]:
         from apps.staffing.models import Position
@@ -552,11 +582,14 @@ class Toolbox:
 MONEY_FIELDS = {"pay", "hourly_rate", "supplements_pay", "amount", "rate"}
 RATE_FIELDS = {"hourly_rate", "rate"}
 CENT = Decimal("0.01")
+# A missing value some providers of the model write as a word.
+NO_VALUE = ("null", "none", "undefined")
 HOUR_FIELDS = {"hours", "total", "longer", "shorter", "unpriced_hours", "target_hours", "max_hours"}
 # Reads that can support an amount of money.
 PAY_TOOLS = ("my_schedule", "hours_report", "pay_settings", "personal_rates")
-MONEY_CLAIM = re.compile(r"(?<![\d.,])(\d+(?:[ \xa0]\d{3})*(?:[.,]\d+)?)\s*(?:zł|pln)", re.I)
-HOUR_CLAIM = re.compile(r"(?<![\d.,:])(\d+(?:[.,]\d+)?)\s*(?:godz\w*|h\b)", re.I)
+_AMOUNT = r"((?:\d{1,3}(?:[ \xa0\u202f]\d{3})+|\d+)(?:[.,]\d+)?)"  # also "11 728"
+MONEY_CLAIM = re.compile(rf"(?<![\d.,]){_AMOUNT}\s*(?:zł|pln)", re.I)
+HOUR_CLAIM = re.compile(rf"(?<![\d.,:]){_AMOUNT}\s*(?:godz\w*|h\b)", re.I)
 NO_VERIFIED_DATA = (
     "Nie udało mi się potwierdzić tej odpowiedzi w aktualnych danych. Sprawdź okres i osobę lub spróbuj ponownie."
 )
@@ -572,13 +605,29 @@ class ReadEvidence:
     report: str = ""
     money: set[Decimal] = field(default_factory=set)
     hours: set[Decimal] = field(default_factory=set)
-    # Money per hour, which the model may multiply by hours.
+    # Money per hour, which the model may multiply by hours; `extras` come on top of a rate ("Noc" 6 zł).
     rates: set[Decimal] = field(default_factory=set)
+    extras: set[Decimal] = field(default_factory=set)
     dates: set[str] = field(default_factory=set)
     times: set[str] = field(default_factory=set)
     # The hours report: each person's own figures, and the figures of the whole report.
     people: dict[str, set[Decimal]] = field(default_factory=dict)
     totals: set[Decimal] = field(default_factory=set)
+
+    def add(self, other: ReadEvidence) -> None:
+        """One more read of the same tool."""
+        scopes = [scope for scope in (self.scope, other.scope) if scope]
+        self.scope = "; ".join(dict.fromkeys(scopes))
+        self.report = "\n".join(dict.fromkeys(filter(None, [self.report, other.report])))
+        for name in ("money", "hours", "rates", "extras", "dates", "times", "totals"):
+            getattr(self, name).update(getattr(other, name))
+        for person, figures in other.people.items():
+            self.people.setdefault(person, set()).update(figures)
+
+    def worked_out(self, hours: set[Decimal]) -> set[Decimal]:
+        """Hours times a rate, with or without a supplement: the guide lets the model multiply."""
+        per_hour = self.rates | self.extras | {rate + extra for rate in self.rates for extra in self.extras}
+        return {(h * rate).quantize(CENT) for h in hours for rate in per_hour}
 
 
 CLOCK = re.compile(r"(?<![\d:])([01]?\d|2[0-4]):([0-5]\d)(?!\d)")
@@ -600,8 +649,15 @@ GENERAL_QUESTION = re.compile(r"odpoczyn|przerw|kodeks|praw\w* pracy|urlop|zasad
 def read_evidence(value, scope: str) -> ReadEvidence:
     evidence = ReadEvidence(scope)
 
+    def words(text: str) -> None:
+        if ISO_DAY.fullmatch(text) and (day := _parse_day(text)) is not None:
+            evidence.dates.update({text, f"{day.day}.{day.month}", f"{day.day}.{day.month}.{day.year}"})
+        evidence.times.update(_clocks(text))
+
     def visit(item):
-        if isinstance(item, list):
+        if isinstance(item, str):
+            words(item)  # also in a list: "notes": ["… Dostawy 04:00–09:30 …"]
+        elif isinstance(item, list):
             for entry in item:
                 visit(entry)
         elif isinstance(item, dict):
@@ -610,6 +666,9 @@ def read_evidence(value, scope: str) -> ReadEvidence:
             )
             if extra and type(item.get("pay")) in (float, int):  # the base next to a supplement
                 evidence.money.add((Decimal(str(item["pay"])) - Decimal(str(extra))).quantize(CENT))
+            if item.get("kind") == "amount" and type(item.get("value")) in (float, int):  # a supplement in złoty
+                evidence.money.add(Decimal(str(item["value"])))
+                evidence.extras.add(Decimal(str(item["value"])))
             for key, entry in item.items():
                 if type(entry) in (float, int):
                     if key in MONEY_FIELDS:
@@ -618,10 +677,6 @@ def read_evidence(value, scope: str) -> ReadEvidence:
                         evidence.rates.add(Decimal(str(entry)))
                     if key in HOUR_FIELDS:
                         evidence.hours.add(Decimal(str(entry)))
-                elif isinstance(entry, str):
-                    if ISO_DAY.fullmatch(entry) and (day := _parse_day(entry)) is not None:
-                        evidence.dates.update({entry, f"{day.day}.{day.month}", f"{day.day}.{day.month}.{day.year}"})
-                    evidence.times |= _clocks(entry)
                 else:
                     visit(entry)
 
@@ -680,6 +735,7 @@ def payroll_summary(report: dict, scope: str) -> str:
         return ", ".join(parts)
 
     title = f"Raport godzin ({scope or report.get('month') or 'wybrany okres'})."
+    places = report.get("by_location") or report.get("by_position") or []
     rows = report.get("rows") or []
     if not rows:
         return f"{title} Brak osób w wybranym zakresie."
@@ -687,6 +743,10 @@ def payroll_summary(report: dict, scope: str) -> str:
     if len(rows) <= 10:
         lines.extend(f"{row['name']}: {amounts(row)}." for row in rows)
     else:
+        if len(places) > 1:
+            for place in places[:20]:
+                where = ", ".join(filter(None, [place["location"], place.get("position")]))
+                lines.append(f"{where}: {amounts({**place, 'total': place['hours']})}.")
         lines.append(f"Raport obejmuje {len(rows)} osób. Podaj nazwisko, aby sprawdzić konkretną osobę.")
     return "\n".join(lines)
 
@@ -724,6 +784,9 @@ def _named_figures(text: str, people: dict[str, set[Decimal]]) -> list[tuple[lis
     pieces: list[tuple[list[str], str]] = []
     for line in re.split(r"\n|;", text):
         found = sorted((m.start(), name) for name, form in patterns.items() if (m := form.search(line)))
+        # "Anna Kotula" also looks like a form of "Anna Kot": the name written in full wins.
+        full = {at: name for at, name in found if re.match(re.escape(name) + r"(?!\w)", line[at:], re.I)}
+        found = [(at, name) for at, name in found if full.get(at, name) == name]
         starts = sorted({at for at, _ in found})
         chunks = [line[at:end] for at, end in zip(starts, [*starts, len(line)][1:], strict=True)]
         names_first = starts and not re.search(r"\d", line[: starts[0]])
@@ -734,20 +797,49 @@ def _named_figures(text: str, people: dict[str, set[Decimal]]) -> list[tuple[lis
     return pieces
 
 
-def _wrong_figure(text: str, evidence: ReadEvidence, allowed: set[Decimal]) -> tuple[str, bool]:
-    """A figure of an answer that the hours report does not have, and whether it is said about a named person."""
-    everything = set().union(evidence.totals, allowed, *evidence.people.values())
+@dataclass
+class WrongFigure:
+    said: str  # as written: "152 godziny"
+    names: list[str]  # the people of that piece of the text
+    known: bool  # the report has it, about somebody else
+
+    @property
+    def misplaced(self) -> bool:
+        """Said about one person, or about people while nobody has it. With several people in one sentence the app
+        cannot tell whose it is ("po Leszku jest Paulina ze 152 godz.")."""
+        return bool(self.names) and (len(self.names) == 1 or not self.known)
+
+
+# "Bartosz ma 160 godz., a kolejne osoby po 144": a figure about others than the people named.
+OTHER_PEOPLE = re.compile(
+    r"\b(?:kolejn|pozosta|reszt|następn|inn[iey]|nikt|każd|większoś|średni)\w*|\bos(?:oby|ób|obom|obami|obach)\b", re.I
+)
+# "powyżej 150 godz.": a limit, not what somebody has.
+LIMIT_BEFORE = re.compile(r"(?:\bniż|\bponad|\bpowyżej|\bponiżej)\s+$", re.I)
+
+
+def _wrong_figure(text: str, evidence: ReadEvidence, allowed: set[Decimal]) -> WrongFigure | None:
+    """The first figure of an answer that does not fit the hours report."""
+    allowed = _rounded(evidence.totals | allowed)
+    everything = _rounded(set().union(allowed, *evidence.people.values()))
     for names, piece in _named_figures(text, evidence.people):
         own = [evidence.people[name] for name in names]
-        fits = set().union(evidence.totals, allowed, *own) if own else everything
+        fits = everything if not own or OTHER_PEOPLE.search(piece) else _rounded(set().union(allowed, *own))
         if len(own) == 2:  # "Anna ma o 8 godz. więcej niż Ola"
             fits |= {abs(a - b) for a in own[0] for b in own[1]}
-        claims = [*MONEY_CLAIM.finditer(piece), *HOUR_CLAIM.finditer(piece)]
+        limits = [m for m in HOUR_CLAIM.finditer(piece) if LIMIT_BEFORE.search(piece[: m.start()])]
+        hours = [m for m in HOUR_CLAIM.finditer(piece) if m.start() not in {limit.start() for limit in limits}]
+        claims = [*MONEY_CLAIM.finditer(piece), *hours]
         for match in claims:
             others = [_number(m[1]) for m in claims if m is not match]
             if _number(match[1]) not in fits and not _sum_of(_number(match[1]), others, fits):
-                return match.group().strip(), bool(names)
-    return "", False
+                return WrongFigure(match.group().strip(), names, _number(match[1]) in everything)
+    return None
+
+
+def _rounded(figures: set[Decimal]) -> set[Decimal]:
+    """Also in whole złoty (or hours): "68 320 zł" for 68 319,60."""
+    return figures | {n.quantize(Decimal(1), rounding=ROUND_HALF_UP) for n in figures}
 
 
 def _sum_of(total: Decimal, others: list[Decimal], known: set[Decimal]) -> bool:
@@ -766,6 +858,10 @@ class AnswerCheck:
     final: bool = False
 
 
+NOT_IN_REPORT = (
+    "„{}” nie zgadza się z raportem godzin. Sumy na lokal i stanowisko są w by_location i by_position; sam nie sumuj."
+)
+UNSURE_FIGURES = "Nie wszystkie liczby w odpowiedzi zgadzały się z danymi, więc podaję to, co liczy aplikacja."
 READ_FIRST = "Ta odpowiedź mówi o danych, których w tej rozmowie nie odczytano. Odczytaj je narzędziem i odpowiedz."
 
 
@@ -786,15 +882,12 @@ def check_answer(box: Toolbox, source: str, text: str, question: str, known: str
     if money:
         return _check_money(box, source, text, money, hours, said_hours | said_money, _days(given))
     report = box.evidence.get("hours_report")
-    if report is not None and hours:
-        wrong, named = _wrong_figure(text, report, said_hours | _other_hours(box))
-        if wrong:
-            shown = report.report if named and len(report.people) <= 10 else text
-            return AnswerCheck(shown, f"„{wrong}” nie zgadza się z raportem godzin.", named and shown == text)
+    if report is not None and hours and (wrong := _wrong_figure(text, report, said_hours | _other_hours(box))):
+        shown = f"{UNSURE_FIGURES}\n{report.report}" if wrong.misplaced else text
+        return AnswerCheck(shown, NOT_IN_REPORT.format(wrong.said))
     if read:
         times = set().union(*(e.times for e in box.evidence.values()))
-        whole = len(box.evidence) == len({c["tool"] for c in box.calls if c.get("status") == 200})  # nothing was cut
-        if whole and (missing := sorted(clocks - times)):
+        if missing := sorted(clocks - times):
             return AnswerCheck(text, f"Godzin {', '.join(missing)} nie ma w odczytanych danych. Sprawdź to.")
         return AnswerCheck(text)
     figures = bool(hours or clocks or _days(text) - _days(given) or SHIFT_COUNT.search(text))
@@ -829,19 +922,19 @@ def _check_money(
     reads = {name: box.evidence[name] for name in PAY_TOOLS if name in box.evidence}
     if not reads or (source in PAY_TOOLS and source not in reads):
         return refused
-    known_money = set().union(*(e.money for e in reads.values()))
     known_hours = set().union(*(e.hours for e in box.evidence.values())) | said
-    rates = set().union(*(e.rates for e in reads.values()))
-    worked_out = {(h * rate).quantize(CENT) for h in known_hours for rate in rates}  # the guide lets it multiply
+    every = ReadEvidence("")
+    for evidence in reads.values():
+        every.add(evidence)
+    worked_out = every.worked_out(known_hours)
     report = reads.get("hours_report")
     if report is not None:
         others = set().union(*(e.money | e.hours for name, e in reads.items() if name != "hours_report"))
-        wrong, _ = _wrong_figure(text, report, others | worked_out | said)
-        if wrong:
-            shown = report.report if len(report.people) <= 10 else text
-            return AnswerCheck(shown, f"„{wrong}” nie zgadza się z raportem godzin.", shown == text)
+        if wrong := _wrong_figure(text, report, others | worked_out | said):
+            shown = f"{UNSURE_FIGURES}\n{report.report}" if wrong.misplaced or not wrong.known else text
+            return AnswerCheck(shown, NOT_IN_REPORT.format(wrong.said))
     else:
-        allowed = known_money | worked_out | said
+        allowed = _rounded(every.money | worked_out | said)
         stated = [_number(n) for n in MONEY_CLAIM.findall(text)]
         for amount in money - allowed:
             if not _sum_of(amount, [n for n in stated if n != amount], allowed):
@@ -858,6 +951,50 @@ def verified_answer(box: Toolbox, source: str, text: str, question: str, known: 
     """The words to show: the answer, the app's own hours report instead of misplaced figures, or a refusal."""
     check = check_answer(box, source, text, question, known)
     return NO_VERIFIED_DATA if check.final and check.text == text else check.text
+
+
+_MONTHS = (
+    "stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca",
+    "lipca", "sierpnia", "września", "października", "listopada", "grudnia",
+)  # fmt: skip
+_WEEKDAY_STARTS = (("po",), ("wt",), ("śr",), ("cz",), ("pi", "pt"), ("so",), ("ni",))
+_WEEKDAY = (
+    r"(?:we?\s+)?(?P<{0}>poniedzia\w+|wtor\w+|śro(?:d[aęyą]|dzie)|czwart\w+|piąt\w+|sobo\w+|niedziel\w+"
+    r"|(?:pon|wt|śr|czw|pt|sob|niedz)\.)"
+)
+DAY_WITH_WEEKDAY = re.compile(
+    rf"(?<!\w)(?:{_WEEKDAY.format('before')},?\s+)?(?<![\d.])(?P<day>\d{{1,2}})"
+    rf"(?:\.(?P<month>\d{{1,2}})(?:\.(?P<year>\d{{4}}))?(?!\d)|\s+(?P<name>{'|'.join(_MONTHS)})(?:\s+(?P<full>\d{{4}}))?)"
+    rf"(?:\s*\({_WEEKDAY.format('after')}\))?",
+    re.I,
+)
+
+
+def right_weekdays(text: str, today: date) -> str:
+    """The text without weekdays that do not fit their dates ("poniedziałkiem 26.01" for a Tuesday, live test of
+    24.12.2026): the date stays, so nothing false is left."""
+
+    def fixed(match: re.Match) -> str:
+        said = [match[key] for key in ("before", "after") if match[key]]
+        month = int(match["month"]) if match["month"] else _MONTHS.index(match["name"].casefold()) + 1
+        year = match["year"] or match["full"]
+        days = []
+        for y in [int(year)] if year else [today.year - 1, today.year, today.year + 1]:
+            try:
+                days.append(date(y, month, int(match["day"])))
+            except ValueError:
+                continue
+        if not said or not days:
+            return match.group()
+        starts = _WEEKDAY_STARTS[min(days, key=lambda d: abs(d - today)).weekday()]
+        if all(word.casefold().startswith(starts) for word in said):
+            return match.group()
+        start = match.start("day") - match.start()
+        end = match.end("full") if match["full"] else match.end("name") if match["name"] else -1
+        end = end if end >= 0 else match.end("year") if match["year"] else match.end("month")
+        return match.group()[start : end - match.start()]
+
+    return DAY_WITH_WEEKDAY.sub(fixed, text)
 
 
 def employee_toolbox(user, company_id) -> Toolbox:
@@ -1121,6 +1258,11 @@ def narrowed(tool: ApiTool, body: Any, arguments: dict) -> Any:
             body[key] = round(sum(row.get(key) or 0 for row in rows), 2)
         for key in ("pay", "supplements_pay"):
             body[key] = amounts_total(row.get(key) for row in rows)
+        # The sums of the whole month say nothing about one person; about a position there is its own sum.
+        body.pop("by_location", None)
+        body.pop("by_day", None)
+        if person:
+            body.pop("by_position", None)
     if start or end or position or shift_type:
         for follow in tool.follow:
             _follow(body, follow)
@@ -1151,6 +1293,10 @@ def _count_days(body: Any) -> None:
         if isinstance(person, dict) and isinstance(person.get("days"), list):
             states = Counter(day.get("state") for day in person["days"] if isinstance(day, dict))
             person["cannot_days"], person["prefer_days"] = states["cannot"], states["prefer"]
+    if isinstance(body, dict) and isinstance(body.get("employees"), list):
+        people = [p for p in body["employees"] if isinstance(p, dict)]
+        body["not_submitted"] = [p.get("name") for p in people if not p.get("submitted_at")]
+        body["not_submitted_count"] = len(body["not_submitted"])
 
 
 # Room left for the note that follows a cut result.

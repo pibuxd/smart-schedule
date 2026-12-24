@@ -7,6 +7,7 @@ those hours times the rate of each shift on its day, plus supplements (`apps.pay
 import csv
 import io
 from collections import defaultdict
+from datetime import date
 from uuid import UUID
 
 from django.db.models import Max
@@ -18,7 +19,7 @@ from apps.core.months import month_range
 from apps.core.schemas import ErrorOut
 from apps.pay.services import Pay, PayRules, amounts_total
 from apps.scheduling.models import Assignment, ScheduleVersion
-from apps.tenancy.context import tenant_context
+from apps.tenancy.context import TenantContext, tenant_context
 from apps.worktime.services import worked_hours
 
 router = Router(tags=["reports"])
@@ -73,12 +74,9 @@ class HoursReportOut(Schema):
     latest_month: str | None
 
 
-def _report(request, company_id: UUID, month: str) -> HoursReportOut:
-    ctx = tenant_context(request, company_id)
-    ctx.require_manager()
-    first, nxt = month_range(month)
-    locations = list(ctx.managed_locations().order_by("name"))
-    rows = (
+def _month_assignments(ctx: TenantContext, locations: list, first: date, nxt: date) -> list[Assignment]:
+    """Staffed shifts of published schedules in these locations, from `first` to the day before `nxt`."""
+    return list(
         ctx.qs(Assignment)
         .filter(
             employee__isnull=False,
@@ -95,7 +93,52 @@ def _report(request, company_id: UUID, month: str) -> HoursReportOut:
             "employee__home_location",
         )
     )
-    rows = list(rows)
+
+
+def month_parts(ctx: TenantContext, month: str, daily: str | None = None) -> dict[str, list[dict]]:
+    """The same hours and pay as the report, added up per location, per position of a location (what a shift was for,
+    not what else the person can do) and, for the location with id `daily`, per day. For the assistant's
+    `hours_report`."""
+    ctx.require_manager()
+    locations = list(ctx.managed_locations().order_by("name"))
+    rows = _month_assignments(ctx, locations, *month_range(month))
+    worked, rules = worked_hours(rows), PayRules(rows)
+    parts: dict[tuple[str, ...], tuple[Pay, list[float]]] = defaultdict(lambda: (Pay(), []))
+    for assignment in rows:
+        shift, counted = assignment.shift, worked[assignment.pk]
+        keys = [("location", shift.location.name), ("position", shift.location.name, shift.position.name)]
+        if str(shift.location_id) == daily:
+            keys.append(("date", shift.date.isoformat()))
+        for key in keys:
+            pay, seconds = parts[key]
+            rules.add(pay, assignment, counted)
+            seconds.append(counted.seconds)
+
+    def part(key: tuple[str, ...]) -> dict:
+        pay, seconds = parts[key]
+        names = {"date": key[1]} if key[0] == "date" else dict(zip(("location", "position"), key[1:], strict=False))
+        return {
+            **names,
+            "shifts": len(seconds),
+            "hours": round(sum(seconds) / 3600, 2),
+            "pay": pay.amount,
+            "supplements_pay": pay.supplements,
+            "unpriced_hours": pay.unpriced_hours,
+        }
+
+    return {
+        "by_location": [part(key) for key in sorted(parts) if key[0] == "location"],
+        "by_position": [part(key) for key in sorted(parts) if key[0] == "position"],
+        "by_day": [part(key) for key in sorted(parts) if key[0] == "date"],
+    }
+
+
+def _report(request, company_id: UUID, month: str) -> HoursReportOut:
+    ctx = tenant_context(request, company_id)
+    ctx.require_manager()
+    first, nxt = month_range(month)
+    locations = list(ctx.managed_locations().order_by("name"))
+    rows = _month_assignments(ctx, locations, first, nxt)
     worked = worked_hours(rows)
     rules = PayRules(rows)
     pay: dict = defaultdict(Pay)

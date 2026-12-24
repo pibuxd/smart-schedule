@@ -222,8 +222,8 @@ class Preference(BaseModel):
     )
     rather: bool = Field(
         default=False,
-        description="stanowisko with avoid_position=false: true = prefers this position but the others are fine "
-        "too ('wolę salę'); false = only this one ('tylko na sali').",
+        description="typ_zmiany and stanowisko, when nothing is avoided: true = prefers this one but the others are "
+        "fine too ('wolę salę', 'jak najwięcej nocek'); false = only this one ('tylko na sali').",
     )
     max_hours: float | None = Field(description="limit_godzin: most hours per day, per week or in the whole period.")
     max_shifts: int | None = Field(description="limit_zmian: most shifts (of shift_type, if given) per window.")
@@ -713,7 +713,9 @@ najważniejszych i ustaw leave_to_manager=true). Pola, które nie dotyczą daneg
   w question, o którą chodzi, z ich imionami i nazwiskami.
 - typ_zmiany: chce tylko danej zmiany z listy (avoid_shift_type=false) albo nie chce jej (true); daty lub dni
   tygodnia zawężają, kiedy to obowiązuje. Gdy pasuje mu kilka zmian („ranne albo popołudniowe”), podaj te, których
-  nie chce (avoid_shift_type=true, osobna preferencja na każdą).
+  nie chce (avoid_shift_type=true, osobna preferencja na każdą). „Wolę ranne”, „jak najwięcej nocek” =
+  avoid_shift_type=false, rather=true (inne zmiany nadal mogą być), zwykle level=mile_widziane; to zwykła prośba,
+  nie sprawa dla kierownika.
 - stanowisko: gdy ma kilka stanowisk (lista „Twoje stanowiska”), nie chce pracować na jednym z nich
   (avoid_position=true) albo chce pracować na nim (false); position = nazwa z tej listy; daty lub dni
   tygodnia zawężają, kiedy. „W trzecim tygodniu stycznia nie chcę być sprzedawcą” = stanowisko, position=Sprzedawca,
@@ -752,7 +754,8 @@ najważniejszych i ustaw leave_to_manager=true). Pola, które nie dotyczą daneg
   stałe („w piątki nigdy nie mogę”, „na stałe we wtorki nie mogę od 9 do 11”): wtedy przycisk będzie przy prośbie
   w „Twoich prośbach” każdego kolejnego miesiąca. W answer powiedz wprost, że w każdym miesiącu trzeba go nacisnąć,
   bo dopiero zaznaczenie w kalendarzu chroni te godziny (aplikacja przypomni o tym, gdy kierownik poprosi
-  o dyspozycje). Gdy tylko woli nie pracować w jakichś godzinach (nie „nie mogę”), to pora_dnia.
+  o dyspozycje); przy lasting=false o kolejnych miesiącach nie mów. Gdy tylko woli nie pracować w jakichś
+  godzinach (nie „nie mogę”), to pora_dnia.
   Gdy wystarczy część z podanych dni („albo 24, albo 31 wolne”, „sobota albo niedziela wolna”), podaj w min_days,
   ile z nich ma być wolnych (cannot=false); z hours_period=week w każdym tygodniu („w każdym tygodniu sobota albo
   niedziela wolna” = weekdays 6–7, min_days=1, week).
@@ -814,7 +817,8 @@ egzamin, ślub, pogrzeb), wazne przy zwykłym zobowiązaniu, mile_widziane przy 
 Wykrzykniki, wielkie litery i słowa „bardzo ważne” bez powodu nie podnoszą poziomu.
 Daty preferencji muszą leżeć w okresie wiadomości z kontekstu; o dniach spoza niego powiedz w answer, że może to
 zrobić od razu: w „Kiedy mogę” przejść strzałką do tamtego miesiąca i tam napisać tę prośbę (kalendarz sięga trzech
-miesięcy naprzód). Nie każ czekać, aż ten miesiąc nadejdzie albo kierownik poprosi o dyspozycje.
+miesięcy naprzód). Gdy grafik na tamte dni jest już opublikowany (kontekst), dyspozycje go nie zmienią: powiedz to
+i wskaż „Oddaj zmianę” w „Mój grafik”. Nie każ czekać, aż ten miesiąc nadejdzie albo kierownik poprosi o dyspozycje.
 Na stałe (lasting): życzenie ogólne, bez dat (dni tygodnia, osoba, zmiana, limit, przerwa, weekendy: „nie pracuję w
 piątki”, „nie stawiajcie mnie z Zuzanną”, „po nocce dzień wolny”), obowiązuje na stałe, we wszystkich kolejnych
 miesiącach, aż pracownik je zakończy: lasting=true, także gdy nie mówi „zawsze”. lasting=false, gdy są konkretne dni
@@ -872,7 +876,8 @@ Jedna wiadomość może zawierać pytanie i polecenie: odpowiedz i przygotuj pla
    i nazwiska ustal z sensu (np. „Kowalska Anna” to imię Anna); nagłówki, tytuły, sumy i inne dane (PESEL, adres,
    stawka) pomiń. Stanowiska i lokal tylko z treści, nie zgaduj. Aplikacja sama sprawdzi numery i to, kto już
    pracuje, a po „Zatwierdź zmiany” zapisze zaproszenia; SMS-a nie wysyła. W reply powiedz krótko, ile osób
-   znalazłeś i co pominąłeś; listy nie powtarzaj. Plik bez listy osób: nie zapraszaj, odpowiedz na polecenie.
+   znalazłeś i co pominąłeś; listy nie powtarzaj i o znacznikach numerów nie pisz. Plik bez listy osób: nie
+   zapraszaj, odpowiedz na polecenie.
 Nie publikujesz grafiku, nie przypisujesz ludzi do zmian, nie zmieniasz obsady dnia, dyspozycji, danych
 pracowników ani ustawień lokalu i nie wysyłasz wiadomości: powiedz, gdzie kierownik zrobi to sam. Grafik układasz
 tylko przez arrange z punktu 4, a ludzi dodajesz tylko przez zaproszenia z punktu 5.
@@ -899,7 +904,8 @@ Plan ma dwa rodzaje zmian ustawień (oraz godziny pracy z punktu 3 i ułożenie 
 2. Polecenia o konkretnych osobach, gdy żadna zasada tego nie wyrazi: unikaj_osoby (dwie osoby osobno; z
    shift_type tylko na tej zmianie, np. „nie razem na zamknięciu” = zmiana oznaczona „zamyka lokal”; gdy jest ich
    kilka, closing=true; gdy nie ma żadnej, zapytaj, o którą zmianę chodzi), preferuj_osobe (razem; shift_type jak
-   wyżej), typ_zmiany (osoba tylko na danej zmianie albo bez niej; daty zawężają, kiedy),
+   wyżej), typ_zmiany (osoba tylko na danej zmianie albo bez niej; daty zawężają, kiedy; NIE znaczy, że ma wtedy
+   pracować: „Bartosz ma otwierać w poniedziałki” to chce_pracowac z weekdays=[1] i shift_type porannej zmiany),
    stanowisko (osoba z kilkoma stanowiskami tylko na danym stanowisku albo bez niego, avoid_position; position =
    nazwa z listy stanowisk lokalu, na którym ta osoba pracuje; daty zawężają, kiedy),
    limit_godzin (hours_period: day = każdego dnia, week = w każdym tygodniu, period = w całym okresie),

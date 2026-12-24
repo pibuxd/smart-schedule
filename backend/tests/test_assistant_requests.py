@@ -58,6 +58,24 @@ class TestPublishedSchedule:
         [notice] = Notification.objects.filter(kind="request_for_manager")
         assert notice.user_id == ola["manager"].pk and notice.payload["text"] == "Dziesiątego nie mogę."
 
+    def test_from_another_months_chat_the_schedule_is_named_not_the_calendar(self, api, ola, monkeypatch):
+        """24.12.2026, live: "nie mogę 31 stycznia" in the February chat was sent to mark a published January."""
+        out = published_month(ola)
+        later = out + timedelta(days=45)  # nothing published there yet
+        model = Model(monkeypatch, reading(weekdays=[], dates=[str(out), str(later)], cannot=True, answer=""))
+        row = write(api, ola, "Pierwszego i w połowie następnego nie mogę.")
+        assert "Poza okresem tej wiadomości grafik jest już opublikowany" in model.seen[0][1]
+        assert row.status == "answered"
+        assert services.OTHER_PUBLISHED_NOTE.format(days=readings._date_words([out])) in row.reply
+        assert services.OTHER_MONTH_NOTE.format(days=readings._date_words([later])) in row.reply
+
+    def test_a_wish_left_to_the_manager_reaches_them(self, api, ola, monkeypatch):
+        month = published_month(ola)
+        Model(monkeypatch, question("Grafik jest już gotowy.").model_copy(update={"leave_to_manager": True}))
+        row = write_for_month(api, ola, month, "Mam za dużo zamknięć.")
+        assert row.status == "needs_manager"
+        assert Notification.objects.filter(kind="request_for_manager").count() == 1
+
     def test_a_lasting_wish_is_saved_for_the_next_months(self, api, ola, monkeypatch):
         month = published_month(ola)
         Model(monkeypatch, reading(lasting=True))
@@ -217,6 +235,22 @@ class TestWords:
         )
         assert "nie da się spełnić" in write(api, ola, "Tylko nocki.").interpretation["notes"][0]
         assert "niczego nie zmieni" in write(api, ola, "Bez nocek.").interpretation["notes"][0]
+
+
+@pytest.mark.parametrize(
+    "wish",
+    [
+        {"type": "typ_zmiany", "rather": True},
+        {"type": "chce_pracowac"},  # live 24.12.2026: the days are missing, the shift is the whole wish
+    ],
+)
+def test_as_many_nights_as_possible_is_a_wish_for_the_shift(api, ola, monkeypatch, wish):
+    name = ShiftType.objects.get(location=ola["location"]).name
+    Model(monkeypatch, reading(shift_type=name, weekdays=[], level="mile_widziane", **wish))
+    row = write(api, ola, "Chcę jak najwięcej takich zmian.")
+    assert row.status == "interpreted"
+    assert row.interpretation["summary"] == f"Chętniej zmiana „{name}” (inne też mogą być)."
+    assert row.interpretation["type"] == "typ_zmiany" and row.interpretation["avoid"] is False
 
 
 def test_a_shift_wish_counts_in_the_second_location_by_the_name_of_the_shift(api, ola, monkeypatch):

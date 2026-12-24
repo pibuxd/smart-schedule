@@ -127,6 +127,25 @@ class TestRules:
         assert [r["code"] for r in rules[:4]] == [codes[3], codes[2], codes[1], codes[0]]
 
 
+def test_a_person_switched_off_is_skipped_and_named(api, boss, monkeypatch):
+    """ "Daj wszystkim sprzedawcom wolne w walentynki" was refused whole because of one person off the schedule."""
+    boss["kasia"].is_active = False
+    boss["kasia"].save()
+    note = services.SWITCHED_OFF_NOTE.format(name="Kasia")
+    body = accept(api, boss, monkeypatch, plan(new_instructions=[days_off(1), days_off(1, "Kasia")]))
+    assert body["lines"] == ["Nowe polecenie: Anna: wolne w poniedziałki."] and note in body["notes"]
+    alone = run(api, boss, monkeypatch, plan(new_instructions=[days_off(1, "Kasia")]), "Kasia wolne w poniedziałki.")
+    assert not alone["can_apply"] and note in alone["notes"]
+
+
+def test_rule_changes_are_said_to_go_to_the_agreements(api, boss, monkeypatch):
+    change = plan(rule_changes=[rule_change("max_consecutive_days", number=5)])
+    change.reply = "Ustawię limit 5 dni. Po zatwierdzeniu zapiszę to w „Zasadach” lokalu."
+    assert run(api, boss, monkeypatch, change, "Najwyżej 5 dni z rzędu.")["reply"] == (
+        "Ustawię limit 5 dni. Po zatwierdzeniu zapiszę to w „Ustaleniach” okresu."
+    )
+
+
 def test_a_question_that_says_there_is_none_does_not_stop_the_plan(api, boss, monkeypatch):
     for nothing in ("brak", "Brak.", "null", "-"):
         body = run(api, boss, monkeypatch, plan(question=nothing, new_instructions=[instruction()]))

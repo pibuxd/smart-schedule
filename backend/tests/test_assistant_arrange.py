@@ -88,7 +88,7 @@ def test_agreements_waiting_for_a_period_cannot_arrange(api, drafted, with_key, 
     body = run(api, shop, monkeypatch, plan(arrange="different"))
 
     assert not body["can_apply"]
-    assert services.ARRANGE_NO_PERIOD in body["notes"]
+    assert body["reply"] == services.ARRANGE_NO_PERIOD  # the reason is the answer, not "sprawdź uwagi"
 
 
 def test_a_published_schedule_is_arranged_differently_with_the_button_not_the_chat(api, drafted, with_key, monkeypatch):
@@ -100,7 +100,7 @@ def test_a_published_schedule_is_arranged_differently_with_the_button_not_the_ch
     body = run(api, shop, monkeypatch, plan(arrange="different"), text="Ułóż inny grafik.")
 
     assert not body["can_apply"] and body["lines"] == []
-    assert services.ARRANGE_PUBLISHED.format(label=label(shop["period"])) in body["notes"]
+    assert body["reply"] == services.ARRANGE_PUBLISHED.format(label=label(shop["period"]))
 
 
 def test_arranging_already_under_way_blocks_the_plan(api, drafted, with_key, monkeypatch):
@@ -110,7 +110,7 @@ def test_arranging_already_under_way_blocks_the_plan(api, drafted, with_key, mon
     api.login(shop["manager"])
     body = run(api, shop, monkeypatch, plan(arrange="different"))
 
-    assert not body["can_apply"] and services.ARRANGE_BUSY in body["notes"]
+    assert not body["can_apply"] and body["reply"] == services.ARRANGE_BUSY and body["notes"] == []
 
 
 def test_when_arranging_cannot_start_on_acceptance_nothing_is_saved(api, drafted, with_key, monkeypatch):

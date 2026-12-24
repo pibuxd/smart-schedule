@@ -2,6 +2,7 @@
 calls that fail for a passing reason (review of 24.12.2026)."""
 
 import json
+from datetime import date
 
 import httpx2
 import pytest
@@ -88,6 +89,13 @@ def report(*rows):
 
 
 REPORT = report(("Anna Nowak", 160.0), ("Ola Kot", 140.0))
+PLACES = {
+    "by_location": [
+        {"location": "Rynek", "shifts": 125, "hours": 1000.0, "pay": 30000.0},
+        {"location": "Dworzec", "shifts": 149, "hours": 1190.0, "pay": 35700.0},
+    ],
+    "by_position": [{"location": "Rynek", "position": "Kelner", "shifts": 40, "hours": 320.0, "pay": 9600.0}],
+}
 BIG_REPORT = report(*((f"Osoba{n} Testowa{n}", 100.0 + n) for n in range(20)))
 
 
@@ -117,6 +125,19 @@ def read_box(**reads):
         ),
         ({"hours_report": REPORT}, "hours_report", "Anna 160 godz., Ola 140 godz.", "Kto ma najwięcej godzin?"),
         ({"hours_report": REPORT}, "hours_report", "Anna ma o 20 godz. więcej niż Ola.", "Kto ma więcej godzin?"),
+        (  # the two answers blocked in the live test of 24.12.2026, though every figure was right
+            {"hours_report": BIG_REPORT},
+            "hours_report",
+            "Nikt nie ma ponad 150 godz. Najwięcej ma Osoba19 Testowa19 (119 godz.) i Osoba18 Testowa18 (118 godz.), "
+            "a kolejne osoby mają 117 godz. i mniej.",
+            "Kto ma więcej niż 160 godzin?",
+        ),
+        (
+            {"hours_report": {**BIG_REPORT, **PLACES}},
+            "hours_report",
+            "Rynek: 1 000 godz., 30 000 zł, Dworzec: 1 190 godz., 35 700 zł, razem 65 700 zł. Kelnerzy: 320 godz.",
+            "Ile zapłacę za grudzień, osobno na lokal?",
+        ),
         (
             {"hours_report": BIG_REPORT},
             "hours_report",
@@ -143,12 +164,76 @@ def test_right_answers_are_shown_as_written(reads, source, text, asked):
 def test_made_up_figures_are_never_shown(reads, text, asked):
     box = read_box(**reads)
     assert tools.check_answer(box, "", text, asked).problem
-    assert tools.verified_answer(box, "", text, asked) == tools.NO_VERIFIED_DATA
+    shown = tools.verified_answer(box, "", text, asked)
+    assert text not in shown
+    assert shown == tools.NO_VERIFIED_DATA or shown.startswith(f"{tools.UNSURE_FIGURES}\nRaport godzin")
 
 
 def test_somebody_elses_hours_are_replaced_by_the_report():
     shown = tools.verified_answer(read_box(hours_report=REPORT), "hours_report", "Oli wyszło 160 godz.", "Ile ma Ola?")
     assert "Ola Kot: 140 godz." in shown
+
+
+def test_a_sum_nobody_has_gives_the_apps_own_sums_instead_of_a_refusal():
+    box = read_box(hours_report={**BIG_REPORT, **PLACES})
+    check = tools.check_answer(box, "hours_report", "Rynek kosztuje 31 000 zł.", "Ile kosztuje Rynek?")
+    assert "31 000 zł" in check.problem and "by_location" in check.problem
+    assert "Rynek: 1000 godz., 30000,00 zł brutto." in check.text and not check.final
+
+
+def test_one_persons_figure_for_another_still_goes_back_to_the_data():
+    text = "Najwięcej ma Osoba3 Testowa3: 119 godz."
+    check = tools.check_answer(read_box(hours_report=BIG_REPORT), "hours_report", text, "Kto ma najwięcej godzin?")
+    assert "119 godz" in check.problem and text not in check.text
+
+
+def test_two_reads_of_one_tool_both_support_the_answer():
+    """ "Porównaj Bartosza i Celinę w grudniu i styczniu" reads the report four times; only the last one counted."""
+    box = read_box(hours_report=report(("Anna Nowak", 152.0)))
+    box.evidence["hours_report"].add(tools.report_evidence(report(("Anna Nowak", 160.0)), "styczeń 2027"))
+    text = "Anna: w grudniu 152 godz., w styczniu 160 godz."
+    assert tools.check_answer(box, "hours_report", text, "Ile ma Anna w grudniu i w styczniu?").problem == ""
+
+
+def test_rates_supplements_and_whole_amounts_are_known_money():
+    pay = {
+        "positions": [{"name": "Piekarz", "rates": [{"hourly_rate": 36.0}]}],
+        "supplements": [{"name": "Noc", "start_time": "22:00", "end_time": "06:00", "kind": "amount", "value": 6.0}],
+    }
+    box = read_box(pay_settings=pay, my_schedule=SCHEDULE)
+    text = "Stawka to 36 zł za godzinę, a w nocy 6 zł więcej: za 8 godz. nocki 336 zł."
+    assert tools.verified_answer(box, "pay_settings, my_schedule", text, "Ile kosztuje nocka?") == text
+    assert tools.verified_answer(box, "pay_settings", "Stawka to 37 zł.", "Jaka stawka?") == tools.NO_VERIFIED_DATA
+
+
+@pytest.mark.parametrize(
+    ("text", "fixed"),
+    [
+        ("między poniedziałkiem 26.01 a wtorkiem 27.01", "między 26.01 a 27.01"),
+        ("Zmiana w poniedziałek, 26 stycznia 2027, rano.", "Zmiana 26 stycznia 2027, rano."),
+        ("26.01 (śr.) i 28.01 (czw.)", "26.01 i 28.01 (czw.)"),
+        ("na pt. 04.12, w piątek 4 grudnia i w pt. 05.12", "na pt. 04.12, w piątek 4 grudnia i 05.12"),
+        ("we wtorek 26.01, w środę 27.01.2027 i niedz. 27.12", "we wtorek 26.01, w środę 27.01.2027 i niedz. 27.12"),
+        (
+            "W niedziele 10, 17 i 24.01 po 6 osób, dodatek 8.50 zł",
+            "W niedziele 10, 17 i 24.01 po 6 osób, dodatek 8.50 zł",
+        ),
+    ],
+)
+def test_a_weekday_that_does_not_fit_its_date_is_left_out(text, fixed):
+    assert tools.right_weekdays(text, date(2026, 12, 24)) == fixed
+
+
+def test_a_full_name_is_not_taken_for_a_form_of_a_shorter_one():
+    box = read_box(hours_report=report(("Anna Kot", 160.0), ("Anna Kotula", 140.0)))
+    text = "Anna Kotula ma 160 godz."
+    assert "Anna Kotula: 140 godz." in tools.verified_answer(box, "hours_report", text, "Ile ma Kotula?")
+
+
+def test_hours_in_a_list_of_sentences_count_as_read():
+    notes = {"candidates": [{"name": "Jan", "notes": ["Jan: 3 h 30 min przerwy po zmianie Dostawy 04:00–09:30."]}]}
+    text = "Jan ma tego dnia Dostawy 4:00–9:30."
+    assert tools.check_answer(read_box(explain_shift=notes), "explain_shift", text, "Kto go zastąpi?").problem == ""
 
 
 def test_figures_from_the_context_need_no_read():

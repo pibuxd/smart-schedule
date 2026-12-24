@@ -5,7 +5,7 @@ Used for an employee's text request (`TextRequest.interpretation`) and for a man
 limit_zmian, cel_godzin, wolne_dni, chce_pracowac, inne), subject_employee (id), shift_type (id; for unikaj_osoby /
 preferuj_osobe it narrows the pair to that shift: "nie razem na zamknięciu"), positions (stanowisko: the ids of one
 position name among the person's positions, one per location) with position_name, avoid (typ_zmiany, stanowisko: not
-this one), rather (stanowisko: rather this one, the others stay fine), max_hours, max_shifts, target_hours
+this one), rather (typ_zmiany, stanowisko: rather this one, the others stay fine), max_hours, max_shifts, target_hours
 (cel_godzin: about this many hours, "chcę wyrobić 30 godzin"; with at_least: true at least this many, "co najmniej
 30 godzin"), hours_period (day, week, period: the window of
 limit_godzin, limit_zmian and cel_godzin), prefer_weekdays (cel_godzin: the hours rather on these weekdays,
@@ -222,6 +222,9 @@ def clean(
         return None
     if type == "typ_zmiany" and closing and avoid and not shift_type:
         type, avoid, max_shifts, hours_period = "limit_zmian", False, 0, "period"  # "nie chcę zamykać", any closing
+    if type == "chce_pracowac" and shift_type and not (list(dates) or list(weekdays) or min_days or shifts_per_day):
+        # "chcę jak najwięcej nocek": the shift is the whole wish, and the others stay fine
+        type, avoid, rather = "typ_zmiany", False, True
     # A field of another type filled with "nothing" (0, 1 shift a day) or with a flag that only repeats this type is
     # no reason to lose the whole message.
     if type != "limit_godzin":
@@ -241,7 +244,7 @@ def clean(
         avoid, avoid_position = False, avoid_position or avoid
     elif type in ("unikaj_osoby", "wolne_dni", "po_zmianie", "nie_sam", "wolne_weekendy", "wolne_z_rzedu"):
         avoid = False  # the type says it already
-    rather = rather and type in ("stanowisko", "lokal")  # every wish is soft anyway
+    rather = rather and type in ("typ_zmiany", "stanowisko", "lokal")  # every wish is soft anyway
     same_day = same_day and type in ("unikaj_osoby", "preferuj_osobe") and not (shift_type or closing)
     closing = closing and not (type in ("typ_zmiany", "chce_pracowac") and shift_type)  # the shift says more
     weekdays = list(weekdays)
@@ -300,6 +303,8 @@ def clean(
             return None
         data["shift_type"] = found
         data["avoid"] = bool(avoid)
+        if rather and not avoid:
+            data["rather"] = True  # "jak najwięcej nocek": the other shifts stay fine
     elif type == "stanowisko":
         ids = _lookup(position, positions or {})
         if not ids:
@@ -732,6 +737,8 @@ def describe(data: Mapping[str, Any], who: str, people: Mapping[str, str], shift
             return f"{who} i {other}: razem na zmianie{when}"
         case "typ_zmiany":
             name = shift_types.get(str(data.get("shift_type")), "?")
+            if data.get("rather"):
+                return f"{who}: chętniej zmiana „{name}”{when} (inne też mogą być)"
             return f"{who}: bez zmiany „{name}”{when}" if data.get("avoid") else f"{who}: tylko zmiana „{name}”{when}"
         case "stanowisko":
             name = data.get("position_name") or "?"
