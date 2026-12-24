@@ -121,7 +121,7 @@ function ReportHours({ shift, now, onClose }: { shift: MyShiftOut; now: Date; on
             variant="secondary"
             size="normal"
             // The clock at the click: the screen's `now` only moves at the edges of shifts.
-            onClick={() => setEnd(clockTime(new Date(), counted.start_at))}
+            onClick={() => setEnd(clockTime(new Date(), counted))}
           >
             Wychodzę teraz
           </Button>

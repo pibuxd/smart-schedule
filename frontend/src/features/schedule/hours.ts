@@ -50,12 +50,23 @@ function offsetMinutes(iso: string): number | null {
   return (match[1] === '-' ? -1 : 1) * (Number(match[2]) * 60 + Number(match[3]))
 }
 
+/** In the EU the clocks change at 1:00 UTC: the first such moment after the start of a shift, in milliseconds. */
+function clockChange(startIso: string): number {
+  const change = new Date(startIso)
+  change.setUTCHours(1, 0, 0, 0)
+  return change.getTime() > Date.parse(startIso) ? change.getTime() : change.getTime() + 24 * 3_600_000
+}
+
 /**
- * The wall-clock time of a moment, "HH:MM" ("Wychodzę teraz"). With `zoneOf`, a time of the location with its
- * offset (a shift's `start_at`), it is the location's clock, whatever zone the phone is in; else the phone's.
+ * The wall-clock time of a moment, "HH:MM" ("Wychodzę teraz"). With `shift`, whose times carry the location's offset,
+ * it is the location's clock, whatever zone the phone is in; else the phone's. A night shift may begin in summer time
+ * and end in winter time: then the end's offset counts from the change on.
  */
-export function clockTime(date: Date, zoneOf?: string): string {
-  const offset = zoneOf ? offsetMinutes(zoneOf) : null
+export function clockTime(date: Date, shift?: { start_at: string; end_at: string }): string {
+  let offset = shift ? offsetMinutes(shift.start_at) : null
+  if (shift && offset !== offsetMinutes(shift.end_at) && date.getTime() >= clockChange(shift.start_at)) {
+    offset = offsetMinutes(shift.end_at)
+  }
   if (offset === null) return `${pad(date.getHours())}:${pad(date.getMinutes())}`
   const there = new Date(date.getTime() + offset * 60_000)
   return `${pad(there.getUTCHours())}:${pad(there.getUTCMinutes())}`

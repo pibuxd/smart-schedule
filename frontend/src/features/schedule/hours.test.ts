@@ -32,8 +32,17 @@ describe('hours', () => {
     expect(clockTime(new Date(2026, 10, 20, 9, 5))).toBe('09:05')
     // In the location's time, whatever zone the phone is in.
     const moment = new Date('2026-11-13T10:15:00Z')
-    expect(clockTime(moment, '2026-11-13T06:00:00+01:00')).toBe('11:15')
-    expect(clockTime(moment, '2026-07-13T06:00:00+02:00')).toBe('12:15')
-    expect(clockTime(moment, '2026-11-13T06:00:00Z')).toBe('10:15')
+    const shift = (offset: string) => ({ start_at: `2026-11-13T06:00:00${offset}`, end_at: `2026-11-13T14:00:00${offset}` })
+    expect(clockTime(moment, shift('+01:00'))).toBe('11:15')
+    expect(clockTime(moment, shift('+02:00'))).toBe('12:15')
+    expect(clockTime(moment, shift('Z'))).toBe('10:15')
+  })
+  it('follows the clock that changes during a night shift', () => {
+    const october = { start_at: '2027-10-30T22:00:00+02:00', end_at: '2027-10-31T06:00:00+01:00' }
+    expect(clockTime(new Date('2027-10-31T00:30:00Z'), october)).toBe('02:30') // still summer time
+    expect(clockTime(new Date('2027-10-31T03:30:00Z'), october)).toBe('04:30')
+    const march = { start_at: '2027-03-27T22:00:00+01:00', end_at: '2027-03-28T06:00:00+02:00' }
+    expect(clockTime(new Date('2027-03-28T00:30:00Z'), march)).toBe('01:30')
+    expect(clockTime(new Date('2027-03-28T02:30:00Z'), march)).toBe('04:30')
   })
 })
