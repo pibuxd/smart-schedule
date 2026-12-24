@@ -6,6 +6,7 @@ import { config as configureZod } from 'zod'
 
 import '@fontsource-variable/atkinson-hyperlegible-next'
 import './index.css'
+import { ScreenError } from './components/ui/ScreenError'
 import { errorStatus, reloadWhenOutdated } from './lib/api-error'
 import { announcePerson, watchPerson } from './lib/other-tabs'
 import { noteUnauthorized, rememberSession } from './lib/session-ended'
@@ -71,7 +72,7 @@ const queryClient = new QueryClient({
 
 watchPerson(personHere, () => window.location.reload())
 
-const router = createRouter({ routeTree, context: { queryClient } })
+const router = createRouter({ routeTree, context: { queryClient }, defaultErrorComponent: ScreenError })
 
 declare module '@tanstack/react-router' {
   interface Register {
