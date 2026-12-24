@@ -24,6 +24,7 @@ from engine.validator import validate
 from tests.engine.factory import BAKER, LOC, SALES, employee, problem, slot
 
 MON = date(2026, 11, 2)  # a Monday
+SAT = date(2026, 11, 7)
 FAST = {"time_limit_s": 5, "workers": 4}
 
 
@@ -319,6 +320,100 @@ def test_forced_pinned_person_who_cannot_work_stays_and_the_rest_is_arranged():
     assert result.holes == 0
     report = validate(p, result.schedule)
     assert report.ok and [v.code for v in report.waived] == ["cannot"]
+
+
+def test_one_override_never_stops_arranging_the_rest():
+    """Ewa, the only baker that day, closes in spite of her "nie mogę": the closing has its baker, whoever joins her."""
+    closing = [
+        slot("c0", day(0), "14:00", "22:00", position=BAKER, shift_type="c", closing=True),
+        slot("c1", day(0), "14:00", "22:00", shift_type="c", closing=True),
+    ]
+    p = problem(
+        [employee("anna"), employee("ewa", positions=(BAKER,))],
+        [*closing, slot("m1", day(1))],
+        rules=[RuleConfig("min_position_on_closing", LOC, rank=1, hard=True, params={"position": BAKER})],
+        pinned={"c0": "ewa"},
+        forced={"c0": "ewa"},
+        availability=[Availability("ewa", day(0), "cannot")],
+    )
+    result, _ = solved(p)
+    assert result.schedule == {"c0": "ewa", "c1": "anna", "m1": "anna"}
+
+
+def test_an_override_over_the_maximum_keeps_the_other_shifts_of_that_person():
+    """Anna worked her whole maximum and the manager added one shift more. She gets nothing else, the others do."""
+    month = {"start": date(2026, 11, 1), "end": date(2026, 11, 30)}
+    p = problem(
+        [employee("anna", max_hours_month=16), employee("ewa")],
+        [slot(f"m{n}", day(n)) for n in range(5)],
+        rules=[RuleConfig("personal_max_hours", LOC, rank=1, hard=True)],
+        published={"m0": "anna", "m1": "anna", "m2": "ewa", "m3": "ewa", "m4": "anna"},
+        frozen_before=day(2),
+        pinned={"m2": "anna"},
+        forced={"m2": "anna"},
+        **month,
+    )
+    result, _ = solved(p)
+    assert result.schedule == {"m0": "anna", "m1": "anna", "m2": "anna", "m3": "ewa", "m4": "ewa"}
+
+
+@pytest.mark.parametrize(
+    ("code", "params"), [("max_shifts_per_week", {"shifts": 1}), ("same_shift_type_in_week", {}), ("fair_weekends", {})]
+)
+def test_the_generator_counts_forced_shifts_in_its_own_rules(code, params):
+    """The override is about that one shift: the rules still hold for what the generator adds to it."""
+    slots = [slot("sat", SAT, shift_type="m"), slot("sun", SAT + timedelta(days=1), "14:00", "22:00", shift_type="a")]
+    p = problem(
+        [employee("anna"), employee("ewa")],
+        [*slots, slot("mon", SAT + timedelta(days=2), shift_type="m")],
+        rules=[RuleConfig(code, LOC, rank=1, hard=True, params=params)],
+        pinned={"sat": "anna", "mon": "ewa"},
+        forced={"sat": "anna"},
+        availability=[
+            Availability("anna", SAT, "cannot"),
+            Availability("anna", SAT + timedelta(days=1), "prefer"),
+        ],
+    )
+    result, _ = solved(p)
+    assert result.schedule["sun"] == "ewa"
+
+
+@pytest.mark.parametrize("closed_by", [None, "anna"])
+def test_a_closing_that_has_passed_never_stops_the_days_to_come(closed_by):
+    slots = [
+        slot(f"{name}{n}", day(n), "14:00", "22:00", position=position, shift_type="c", closing=True)
+        for n in range(2)
+        for name, position in (("b", BAKER), ("s", SALES))
+    ]
+    p = problem(
+        [employee("anna"), employee("ewa", positions=(BAKER,))],
+        slots,
+        rules=[RuleConfig("min_position_on_closing", LOC, rank=1, hard=True, params={"position": BAKER})],
+        published={"b0": None, "s0": closed_by, "b1": None, "s1": None},  # nobody was found for the first closing
+        frozen_before=day(1),
+    )
+    result, _ = solved(p)
+    assert result.schedule == {"b0": None, "s0": closed_by, "b1": "ewa", "s1": "anna"}
+
+
+def test_a_past_shift_that_breaks_one_rule_still_counts_in_the_others():
+    """On Monday Anna took the place of an experienced person (her level is another one now). Her week is a morning
+    week all the same."""
+    slots = [
+        replace(slot("m0", day(0), shift_type="m"), needs_experienced=True),
+        slot("a1", day(1), "14:00", "22:00", shift_type="a"),
+        slot("m2", day(2), shift_type="m"),
+    ]
+    p = problem(
+        [employee("anna"), employee("ewa")],
+        slots,
+        rules=[RuleConfig("same_shift_type_in_week", LOC, rank=1, hard=True)],
+        published={"m0": "anna", "a1": None, "m2": None},
+        frozen_before=day(1),
+        availability=[Availability("anna", day(1), "prefer")],
+    )
+    result, _ = solved(p)
+    assert result.schedule == {"m0": "anna", "a1": "ewa", "m2": "anna"}
 
 
 def test_impossible_hard_rule_is_named():
