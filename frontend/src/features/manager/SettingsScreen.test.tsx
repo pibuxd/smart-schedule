@@ -70,6 +70,23 @@ it('says that the staffing is saved, and keeps numbers typed but not saved when 
   expect(people('wt')).toHaveValue(4)
 })
 
+it('asks for the availability deadline instead of saving an empty field as 0 days', async () => {
+  mockApi((_method, path) => {
+    if (path.endsWith('/setup')) {
+      return [200, { positions: [], shift_types: [], staffing: [], closures: [], exceptions: [], arranged: [] }]
+    }
+    if (path.endsWith('/overview')) return [200, { groups: [] }]
+    if (path.endsWith('/pay-settings')) return [200, { positions: [], supplements: [] }]
+    return [200, { id: 'l', name: 'Lokal', address: '', schedule_period: 'month', availability_deadline_days: 7 }]
+  })
+  renderScreen(<AsManager><LocationSettingsScreen locationId="l" /></AsManager>)
+
+  const days = await screen.findByLabelText('Termin dyspozycji (dni przed okresem)')
+  expect(days).toBeValid()
+  fireEvent.change(days, { target: { value: '' } })
+  expect(days).toBeInvalid()
+})
+
 it('shows each day’s staffing in a calendar and saves one day with other numbers', async () => {
   const cell = { shift_type_id: 's', position_id: 'p', experienced: 0, start_time: null, end_time: null }
   const setup = {

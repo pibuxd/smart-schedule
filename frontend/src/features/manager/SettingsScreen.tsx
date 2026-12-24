@@ -148,6 +148,7 @@ function LocationForm({ location }: { location: LocationOut }) {
           max={60}
           value={days}
           onChange={(e) => setDays(e.target.value)}
+          required
           hint="Podpowiedź terminu przy nowym grafiku."
         />
         <div className="flex flex-wrap items-center gap-3 md:col-span-2 lg:col-span-4">
