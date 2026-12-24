@@ -45,25 +45,12 @@ def remove_employee(profile: EmployeeProfile) -> bool:
         withdraw_claim(claim, profile)
     ManagerInstruction.objects.for_company(company_id).filter(employee=profile).delete()
     PositionExperience.objects.for_company(company_id).filter(employee=profile).delete()
-    _unpin_shifts(profile)
     profile.positions.clear()
     profile.extra_locations.clear()
     profile.is_active = False
     profile.removed_at = timezone.now()
     profile.save(update_fields=["is_active", "removed_at"])
     return False
-
-
-def _unpin_shifts(profile: EmployeeProfile, location: Location | None = None) -> None:
-    """A shift pinned to someone who no longer works here would make arranging the period again impossible."""
-    from apps.scheduling.models import Assignment
-
-    pinned = Assignment.objects.for_company(profile.company_id).filter(
-        employee=profile, pinned=True, shift__date__gte=timezone.localdate()
-    )
-    if location is not None:
-        pinned = pinned.filter(shift__location=location)
-    pinned.update(pinned=False)
 
 
 @transaction.atomic
@@ -79,7 +66,6 @@ def leave_location(profile: EmployeeProfile, location: Location) -> None:
     PositionExperience.objects.for_company(company_id).filter(employee=profile, position__in=positions).delete()
     profile.positions.remove(*positions)
     ManagerInstruction.objects.for_company(company_id).filter(employee=profile, location=location).delete()
-    _unpin_shifts(profile, location)
     if profile.home_location_id == location.pk:
         new_home = profile.extra_locations.order_by("name").first()
         profile.extra_locations.remove(new_home)

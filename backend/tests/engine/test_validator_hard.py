@@ -5,9 +5,9 @@ from datetime import date, time
 
 import pytest
 
-from engine.problem import Availability, ExternalShift, ProblemError, RuleConfig, shift_bounds
+from engine.problem import Availability, ExternalShift, ProblemError, shift_bounds
 from engine.validator import Code, validate
-from tests.engine.factory import BAKER, LOC, SALES, employee, problem, slot
+from tests.engine.factory import BAKER, employee, problem, slot
 
 DAY = date(2026, 11, 16)  # Monday
 
@@ -145,10 +145,9 @@ def test_forced_person_turns_hard_problems_into_waived_ones():
     # The override is about that person only: someone else on the slot is checked as usual.
     other = replace(p, availability=(Availability("ola", DAY, "cannot"),))
     assert codes(validate(other, {"s1": "ola"})) == [Code.CANNOT]
-    # Someone who stood in for a colleague without having the position ("Oddane zmiany").
+    # The position cannot be overruled.
     baker = replace(p, slots=(slot("s1", DAY, position=BAKER), slots[1]), availability=(), forced={"s1": "anna"})
-    assert [v.code for v in validate(baker, {"s1": "anna"}).waived] == [Code.POSITION]
-    assert codes(validate(replace(baker, forced={}), {"s1": "anna"})) == [Code.POSITION]
+    assert codes(validate(baker, {"s1": "anna"})) == [Code.POSITION]
 
 
 def test_changes_against_published_schedule_are_counted():
@@ -253,21 +252,3 @@ class TestTwoWindows:
             Availability("anna", DAY, "neutral", from_time=time(6), to_time=time(10), from_time_2=time(16))
         with pytest.raises(ProblemError):
             Availability("anna", DAY, "neutral", from_time_2=time(16), to_time_2=time(20))
-
-
-def test_worked_shift_stays_right_after_the_person_lost_the_position():
-    yesterday, today = DAY, DAY + date.resolution
-    p = problem(
-        [employee("anna", positions=(), available=False), employee("ola")],
-        [slot("old", yesterday, closing=True), slot("new", today)],
-        published={"old": "anna", "new": "anna"},
-        worked={"old": "anna"},
-        rules=(RuleConfig("min_position_on_closing", LOC, rank=1, hard=True, params={"position": SALES, "count": 1}),),
-    )
-    # Only the shift still ahead is wrong; the worked one also keeps counting as the position on the closing.
-    [left] = validate(p, {"old": "anna", "new": "anna"}).hard
-    assert left.code == Code.POSITION and left.slots == ("new",)
-    assert validate(p, {"old": "anna", "new": "ola"}).ok
-    # The exception is about the person who worked it, not about anyone put there today.
-    baker = replace(p, employees=(*p.employees, employee("jan", positions=(BAKER,))))
-    assert Code.POSITION in codes(validate(baker, {"old": "jan", "new": "ola"}))

@@ -229,7 +229,6 @@ class _Builder:
                 for slot in slots
                 for employee_id, var in self.x_of_slot[slot.id]
                 if self.p.employee_by_id[employee_id].level(slot.position) != EXPERIENCED
-                and self.p.worked.get(slot.id) != employee_id
             ]
             if others:
                 self.m.add(sum(others) <= len(slots) - need)
@@ -517,7 +516,7 @@ class _Builder:
             by_person: dict[str, list[cp_model.IntVar]] = defaultdict(list)
             for slot in slots:
                 for employee_id, var in self.x_of_slot[slot.id]:
-                    if self.p.counts_as(position, employee_id, slot):
+                    if position in self.p.employee_by_id[employee_id].positions:
                         by_person[employee_id].append(var)
             have = self.m.new_int_var(0, len(by_person), f"closers[{key[0]},{key[1]}]")
             self.m.add(have == sum(self._or(v, f"closer[{e},{key[0]}]") for e, v in by_person.items()))

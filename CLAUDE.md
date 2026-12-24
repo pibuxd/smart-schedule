@@ -224,8 +224,7 @@ public address, never commit server addresses, passwords or keys.
 - Removing keeps schedule history: where the database blocks a delete (`RESTRICT`), hide instead. `EmployeeProfile.removed_at`
   (always with `is_active=False`; set by `apps/staffing/removal.py`, a removed plain employee gets 404 from `tenant_context`;
   a person with several locations only leaves the one they are removed from, `removal.leave_location`)
-  and `Position.removed_at` (read live positions with `removed_at__isnull=True`). Shifts a person has already worked stay
-  right after they lose the position (`Problem.worked`). Locations with history are archived.
+  and `Position.removed_at` (read live positions with `removed_at__isnull=True`). Locations with history are archived.
 - Store release (docs/plan.md 54): the privacy policy `/prywatnosc` and `/usuwanie-konta` are public pages
   (`frontend/src/features/legal/`, the controller's data in `operator.ts`). A new kind of data or a new recipient
   changes the policy and `POLICY_DATE`, `mobile/store/listing.md` (store forms) and `ios/Runner/PrivacyInfo.xcprivacy`.
@@ -238,7 +237,7 @@ public address, never commit server addresses, passwords or keys.
 - Schedules are arranged only when the manager asks (after the availability deadline or once everyone has answered);
   never add jobs that generate schedules on a timer or by themselves.
 - To see "Mój grafik" on demo data: publish from "Grafik" in the manager panel, or `generate_schedule --period <id> --publish`.
-- Schedule edits go through `apps/scheduling/editing.py` (only the newest draft is editable, past days included; a change that adds a hard violation is refused unless the manager sends `force`, which saves it as `Assignment.forced` + pinned and the validator reports those problems as `waived`, never blocking; codes in `MANAGER_MAY_BREAK` only become warnings; publishing records `AssignmentEvent` history). Hard rules bind the generator, not the manager; in a draft only the position and pins cannot be forced.
+- Schedule edits go through `apps/scheduling/editing.py` (only the newest draft is editable, past days included; a change that adds a hard violation is refused unless the manager sends `force`, which saves it as `Assignment.forced` + pinned and the validator reports those problems as `waived`, never blocking; codes in `MANAGER_MAY_BREAK` only become warnings; publishing records `AssignmentEvent` history). Hard rules bind the generator, not the manager; only the position and pins cannot be forced.
   A person put on a shift while they have another one at the same time (here, or another location's draft or published
   schedule) is a clash: it cannot be forced, but `check` lists `clashes`, the screen asks, and `remove_clashes: true`
   takes them off the other one (with `force` too when `can_force_if_removed`). Shift explanations come from `engine/explain.py` (one validator run per candidate).
@@ -248,7 +247,7 @@ public address, never commit server addresses, passwords or keys.
 - Given-away shifts: `apps/marketplace/services.py`. The only changes to a published version in place are an approved
   handover (checked by the validator, pinned, `AssignmentEvent` reason `offer`), the manager's own change there
   (`manager_reassign` / `manager_swap`: the validator's objections are shown but the manager may overrule them with
-  `force`, also a missing position; such a change is saved `forced` and not pinned, so the next correction can be published; shifts that have started can be corrected too) and taking a person off a
+  `force`; a forced change is not pinned; shifts that have started can be corrected too) and taking a person off a
   published shift of another location after the manager confirmed a clash (`editing.take_off_published`, reason
   `manual`). In-app notifications are written with
   `apps.notifications.services.notify`; their Polish text is built on read in `notification_text` (add a case per kind).

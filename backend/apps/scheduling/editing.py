@@ -299,9 +299,8 @@ def _without_clashes(problem: Problem, clashes: list[Clash]) -> Problem:
 
 def _forcing(problem: Problem, standing, by_key, schedule, known: set[str], new, location: str):
     """Slot keys whose `forced` mark overrules every problem in `new` (empty when that is not enough), and the scores
-    then. First only the changed slots the problems are about; if that is not enough, every changed slot.
-    A missing position is never overruled here: it is added in "Pracownicy"."""
-    if not new or any(v.code == Code.POSITION for v in new):
+    then. First only the changed slots the problems are about; if that is not enough, every changed slot."""
+    if not new:
         return frozenset(), None
     filled = {k for k, e in by_key.items() if e is not None}
     touched = {k for k in filled if any(k in v.slots or (not v.slots and v.employee == by_key[k]) for v in new)}

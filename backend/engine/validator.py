@@ -59,11 +59,10 @@ class Code(StrEnum):
     RULE = "rule"  # a catalog rule; see Violation.rule_code
 
 
-# What the manager may overrule by putting a person on a slot anyway (`Problem.forced`). A pin stays
-# hard: it is the manager's own earlier decision. A person without the position can be forced only onto a published
-# shift ("Oddane zmiany", someone stood in for a colleague); in a draft the editor asks to add the position first.
+# What the manager may overrule by putting a person on a slot anyway (`Problem.forced`). The position and pins
+# stay hard: a person without the position is fixed in "Pracownicy", a pin is the manager's own earlier decision.
 # Two shifts at the same time stay hard too: nobody can work both, so it is a mistake, not a decision.
-WAIVABLE = frozenset({Code.POSITION, Code.CANNOT, Code.ONE_SHIFT, Code.EXPERIENCE, Code.RULE})
+WAIVABLE = frozenset({Code.CANNOT, Code.ONE_SHIFT, Code.EXPERIENCE, Code.RULE})
 
 
 @dataclass(frozen=True)
@@ -332,7 +331,7 @@ class _Checker:
             if employee_id is None:
                 continue
             employee = p.employee_by_id[employee_id]
-            if not p.has_position(employee_id, slot):
+            if slot.position not in employee.positions:
                 position = p.position_names.get(slot.position, "tym stanowisku")
                 self.hard.append(
                     Violation(
@@ -361,9 +360,7 @@ class _Checker:
             others = [
                 (s, e)
                 for s in slots
-                if (e := self.assignment.get(s.id))
-                and p.employee_by_id[e].level(s.position) != EXPERIENCED
-                and p.worked.get(s.id) != e  # the level may have changed since
+                if (e := self.assignment.get(s.id)) and p.employee_by_id[e].level(s.position) != EXPERIENCED
             ]
             if len(others) <= len(slots) - need:
                 continue
@@ -587,11 +584,7 @@ class _Checker:
         found = []
         for (_, _), slots in sorted(closings.items()):
             people = {self.assignment.get(s.id) for s in slots} - {None}
-            have = sum(
-                1
-                for e in people
-                if any(self.p.counts_as(position, e, s) for s in slots if self.assignment.get(s.id) == e)
-            )
+            have = sum(1 for e in people if position in self.p.employee_by_id[e].positions)
             if have < need:
                 name = self.p.position_names.get(position, "wybranego stanowiska")
                 found.append(

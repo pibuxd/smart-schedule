@@ -2,7 +2,7 @@
 """The manager's schedule: a version with scores, explanations, manual changes checked by the validator,
 pins, publishing with history, and correcting a published schedule."""
 
-from datetime import UTC, datetime, time, timedelta
+from datetime import timedelta
 
 import pytest
 from django.db import models
@@ -485,36 +485,6 @@ def test_days_that_have_passed_can_be_corrected_and_the_correction_stays(api, sh
         for e in (was, free.pk)
     }
     assert hours == {was: 0, free.pk: 1}
-
-
-def test_removing_someone_mid_period_does_not_stop_arranging_or_publishing(api, shop, draft, monkeypatch, subscribe):
-    """The days they already worked stay theirs; the rest is arranged for the others."""
-    subscribe(shop["company"], days=90)
-    api.login(shop["manager"])
-    api.post(url(draft, "/publish"))
-    today = MON + timedelta(days=2)
-    noon = datetime.combine(today, time(12), tzinfo=UTC)
-    monkeypatch.setattr(timezone, "localdate", lambda *args, **kwargs: today)
-    monkeypatch.setattr(timezone, "now", lambda: noon)
-    worked = shift_of(draft, MON)
-    leaver = worked.employee
-    ahead = Assignment.objects.filter(shift__version=draft, shift__date__gt=today, employee=leaver)
-    pinned = ahead.first()
-    if pinned is None:  # the solver may give them nothing later in the week
-        pinned = shift_of(draft, today + timedelta(days=1))
-        Assignment.objects.filter(pk=pinned.pk).update(employee=leaver)
-    Assignment.objects.filter(pk=pinned.pk).update(pinned=True)
-
-    assert api.client.delete(f"/api/employees/{leaver.pk}").status_code == 204
-
-    run = run_generation(request_generation(_ctx(shop), [shop["period"]])[0].pk, today=today, **FAST)
-    assert run.status == "succeeded", run.error
-    again = run.versions.get()
-    kept = Assignment.objects.get(shift__version=again, shift__slot_key=worked.shift.slot_key)
-    assert kept.employee_id == leaver.pk
-    assert not Assignment.objects.filter(shift__version=again, shift__date__gte=today, employee=leaver).exists()
-    published = api.post(url(again, "/publish"))
-    assert published.status_code == 200, published.json()
 
 
 def test_manager_can_force_a_person_who_cannot_work(api, shop, draft):

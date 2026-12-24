@@ -2,6 +2,7 @@ import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@ta
 import { createRouter, RouterProvider } from '@tanstack/react-router'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { config as configureZod } from 'zod'
 
 import '@fontsource-variable/atkinson-hyperlegible-next'
 import './index.css'
@@ -11,6 +12,9 @@ import { getLogoutMutationKey, getMeQueryKey } from './api/generated/auth/auth'
 import { returnSearch } from './features/auth/return-path'
 import { payrollSearch } from './features/manager/payroll-search'
 import { routeTree } from './routeTree.gen'
+
+// The server's Content-Security-Policy (deploy/Caddyfile) allows no code made from text, so Zod should not try.
+configureZod({ jitless: true })
 
 /** The session ended (logged out elsewhere, expired): go to the login screen instead of showing errors. */
 function onApiError(error: unknown) {

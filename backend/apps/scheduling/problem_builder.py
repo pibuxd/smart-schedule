@@ -723,9 +723,6 @@ class _Reader:
             marked.update(self.assignments(self.latest.get(period.id), keys, pinned_only=True, forced_only=True))
         return {key: employee for key, employee in marked.items() if fixed.get(key) == employee}
 
-    def has_passed(self, slot: Slot) -> bool:
-        return slot.date < self.today
-
     def position_names(self) -> dict[str, str]:
         return {
             str(pk): name
@@ -761,7 +758,6 @@ class _Reader:
             published=published,
             frozen_before=self.today,
             forced=self.forced(slots, published, pinned),
-            worked={s.id: e for s in slots if self.has_passed(s) and (e := published.get(s.id))},
             external_shifts=tuple(self.external_shifts(employee_ids)),
             position_names=self.position_names(),
         )
@@ -784,9 +780,6 @@ class _VersionReader(_Reader):
     def slots(self) -> list[Slot]:
         by_day = self._published_slots(self.version)
         return [slot for day in sorted(by_day) for slot in by_day[day]]
-
-    def has_passed(self, slot: Slot) -> bool:
-        return slot.start_utc <= timezone.now()
 
     def forced(self, slots: Sequence[Slot], published: dict, pinned: dict) -> dict[str, str]:
         return self.assignments(self.version, {s.id for s in slots}, forced_only=True)

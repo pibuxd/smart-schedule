@@ -759,9 +759,8 @@ Decyzje i założenia:
    bez zastrzeżeń (uwaga Prelinta do #50: osoby z lokalu z zastrzeżeniami stoją teraz nad osobami z innych lokali,
    które mogą przyjść, więc nagłówek mówi, czy warto otworzyć). Gdy z lokalu zmiany nie ma kogo wpisać, sekcja jest
    od razu otwarta.
-2. Zmiana zgodna z zasadami jest przypięta (jak zatwierdzone oddanie). Zmiana wbrew zasadom nie jest przypinana
-   (ponowne ułożenie może wybrać kogoś innego), ale od 24.12.2026 ma znak "wpisane mimo przeszkód"
-   (`Assignment.forced`), więc „Popraw grafik” i „Opublikuj” przechodzą (sekcja 60).
+2. Zmiana zgodna z zasadami jest przypięta (jak zatwierdzone oddanie). Zmiana wbrew zasadom nie jest przypinana,
+   bo przypięcie łamiące twardą zasadę uniemożliwia ponowne ułożenie okresu (solver zgłasza sprzeczność).
 3. Na liście są osoby z tym stanowiskiem z całej firmy oraz wszyscy z lokalu zmiany (brak stanowiska to zastrzeżenie).
 4. Zmiany, które już się zaczęły albo minęły, też można poprawić (ale nie wystawić do wzięcia). Powiadomienie ma
    wtedy treść "Kierownik poprawił grafik".
@@ -797,8 +796,7 @@ zapisane grafiki i godziny nie giną, więc tam, gdzie baza blokuje usunięcie (
   (`components/ui/confirm.tsx`).
 
 Założenia: usunięcie osoby nie zmienia zapisanych grafików, więc jej przyszłe zmiany kierownik przenosi ręcznie albo
-układa grafik od nowa (tak samo jak przy wyłączeniu z grafiku); od 24.12.2026 tracą przypięcie, a dni, które już
-przepracowała, nie przeszkadzają w układaniu ani publikowaniu (sekcja 60). Działało już wcześniej i zostało bez zmian: usuwanie
+układa grafik od nowa (tak samo jak przy wyłączeniu z grafiku). Działało już wcześniej i zostało bez zmian: usuwanie
 zmian (typów zmian), dni zamknięcia, wyjątków w obsadzie, poleceń kierownika i próśb pracownika.
 ## 26. Obsada wybranego dnia w kalendarzu i miejsca w edycji grafiku (18.11.2026)
 
@@ -2412,22 +2410,16 @@ aplikacja to mówi. Otwarte: brak pieniędzy albo zły klucz w OpenRouter (401, 
 ## 60. Przygotowanie do produkcji: poprawki po testach (24.12.2026)
 
 Prośba Piotra: „przygotuj wszystko na produkcje i odpal subagentów żeby wszystko testowali”. Aplikacja na Androida jest
-od tego dnia publiczna w Google Play. Testy przeszły po stronie pracownika, kierownika i bezpieczeństwa.
+od tego dnia publiczna w Google Play. Testy objęły stronę pracownika, kierownika i bezpieczeństwo.
+Błędy, które blokowały publikowanie grafiku, i czytanie plików XLSX opisuje sekcja o przeglądzie całego kodu.
 
-1. **Grafik dawał się zablokować.** (a) Usunięcie osoby w środku okresu: jej przepracowane zmiany łamały zasadę
-   stanowiska, więc ani „Ułóż od nowa”, ani „Opublikuj” nie działały. Teraz `engine.problem.Problem.worked` mówi, kto
-   przepracował miniony slot; walidator i solver uznają, że miał wtedy to stanowisko, a przyszłe przypięte zmiany
-   usuniętej osoby tracą przypięcie (`staffing/removal.py`). (b) „Wpisz mimo to” i „Zamień mimo to” na opublikowanej
-   zmianie nie zapisywały `forced`, więc następna publikacja kończyła się odmową. Teraz zapisują; `Code.POSITION` można
-   pominąć tylko tak (edytor szkicu nadal odmawia), a wcześniejsze pominięcie nie zasłania następnej zmiany.
-2. **Dane, których API nie przyjmie, dostają zdanie, a nie błąd 500**: znak NUL w tekście (`config.api.CleanTextParser`),
-   JSON ponad 2,5 MB (413), uszkodzony albo zaszyfrowany XLSX, miesiąc oddalony o ponad 5 lat w `GET /me/requests`.
-   XLSX: część XML najwyżej 5 MB po rozpakowaniu i 200 tys. znaków we wszystkich komórkach (plik 50 KB potrafił zająć API
-   na 20 s). Te same godziny początku i końca w „Zmień godziny sam” to pomyłka, nie doba.
-3. **Strona.** „Kiedy mogę”: gdy zaznaczenia się nie zapisały, wyjście z ekranu albo zmiana miesiąca pyta, co zrobić (jak
+1. **Dane, których API nie przyjmie, dostają zdanie, a nie błąd 500**: znak NUL w tekście (`config.api.CleanTextParser`),
+   JSON ponad 2,5 MB (413), miesiąc oddalony o ponad 5 lat w `GET /me/requests`. Te same godziny
+   początku i końca w „Zmień godziny sam” to pomyłka, nie doba.
+2. **Strona.** „Kiedy mogę”: gdy zaznaczenia się nie zapisały, wyjście z ekranu albo zmiana miesiąca pyta, co zrobić (jak
    w aplikacji). „Weź zmianę” po odmowie odświeża listę i mówi dlaczego (też w aplikacji). Przeciąganie w grafiku
    trafia w zmianę pod kursorem (`pointerWithin`). Link otwarty bez zalogowania (np. z powiadomienia) otwiera po
    zalogowaniu ten sam ekran: `/logowanie?powrot=…`, tylko adresy aplikacji (`features/auth/return-path.ts`).
-4. **Serwer.** Caddy: HSTS, CSP i zakaz osadzania strony, zapytania do API najwyżej 5 MB. Logi kontenerów najwyżej 50 MB
+3. **Serwer.** Caddy: HSTS, CSP i zakaz osadzania strony (Zod bez `new Function`, `jitless` w `main.tsx`), zapytania do API najwyżej 5 MB. Logi kontenerów najwyżej 50 MB
    każdy. Po wdrożeniu znika pamięć podręczna obrazów nieużywana od tygodnia. Nieudana kopia bazy wysyła wiadomość na
    `DEPLOY_ALERT_URL`. `DEPLOY_WINDOW=1-5` (opcjonalnie) wpuszcza nowe wersje tylko w nocy.

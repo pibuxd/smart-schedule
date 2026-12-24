@@ -13,7 +13,6 @@ import io
 import re
 import unicodedata
 import zipfile
-import zlib
 from dataclasses import dataclass, field
 from xml.etree import ElementTree
 
@@ -24,10 +23,8 @@ MAX_FILE_BYTES = 2 * 1024 * 1024
 MAX_TEXT = 40_000
 MAX_LINES = 400
 MAX_PDF_PAGES = 30
-# Bytes of one XML part of an .xlsx read after unpacking (a small file can unpack to gigabytes), and characters in
-# all its cells together: one long shared text repeated in every cell is a tiny file that would block the API.
-MAX_XLSX_PART = 5 * 1024 * 1024
-MAX_XLSX_TEXT = 200_000
+# Bytes of one XML part of an .xlsx read after unpacking (a small file can unpack to gigabytes).
+MAX_XLSX_PART = 20 * 1024 * 1024
 
 UNREADABLE = "Nie umiem przeczytać tego pliku. Wgraj CSV, XLSX albo PDF albo wklej listę."
 TOO_BIG = "Plik jest za duży. Najwyżej 2 MB: podziel listę na mniejsze części."
@@ -73,7 +70,6 @@ SEPARATORS = ("\t", ";", "|", ",")
 def text_lines(text: str) -> list[list[str]]:
     """Rows of a pasted list or a text file. Columns are split by the separator most lines share (tab, semicolon,
     vertical bar or comma); a list without one gives one cell per line."""
-    text = text.replace("\0", "")  # some PDFs have it between letters; PostgreSQL cannot store it
     if len(text) > MAX_TEXT:
         raise HttpError(400, INCOMPLETE)
     lines = [line for line in text.splitlines() if line.strip()]
@@ -126,18 +122,12 @@ def _xml(book: zipfile.ZipFile, part: str) -> ElementTree.Element | None:
             raw = stream.read(MAX_XLSX_PART + 1)
     except KeyError:
         return None
-    except (zipfile.BadZipFile, zlib.error, EOFError, OSError, RuntimeError, NotImplementedError) as exc:
-        # Damaged, protected with a password or packed in a way Python does not know.
-        raise HttpError(400, UNREADABLE) from exc
     if len(raw) > MAX_XLSX_PART:
         raise HttpError(400, TOO_BIG)
     # Spreadsheet parts never declare a DTD; refusing one rules out entity tricks in a crafted file.
     if b"<!DOCTYPE" in raw or b"<!ENTITY" in raw:
         raise HttpError(400, UNREADABLE)
-    try:
-        return ElementTree.fromstring(raw)  # noqa: S314  # no DTD (checked above), so no entity expansion
-    except (ElementTree.ParseError, ValueError, LookupError) as exc:
-        raise HttpError(400, UNREADABLE) from exc
+    return ElementTree.fromstring(raw)  # noqa: S314  # no DTD (checked above), so no entity expansion
 
 
 def _column(ref: str) -> int:
@@ -159,7 +149,7 @@ def _xlsx_rows(data: bytes) -> list[list[str]]:
     with book:
         names = book.namelist()
         sheets = sorted(
-            (n for n in names if re.fullmatch(r"xl/worksheets/sheet\d{1,6}\.xml", n)),
+            (n for n in names if re.fullmatch(r"xl/worksheets/sheet\d+\.xml", n)),
             key=lambda n: int(re.sub(r"\D", "", n.rsplit("/", 1)[-1]) or 0),
         )
         if not sheets:
@@ -172,7 +162,6 @@ def _xlsx_rows(data: bytes) -> list[list[str]]:
     if sheet is None:
         raise HttpError(400, UNREADABLE)
     rows: list[list[str]] = []
-    size = 0
     for row in sheet.iterfind(".//{*}row"):
         cells: dict[int, str] = {}
         for position, cell in enumerate(row.iterfind("{*}c")):
@@ -182,16 +171,13 @@ def _xlsx_rows(data: bytes) -> list[list[str]]:
             else:
                 found = cell.find("{*}v")
                 value = found.text or "" if found is not None else ""
-                if kind == "s" and re.fullmatch(r"[0-9]{1,9}", value):
+                if kind == "s" and value.isdigit():
                     index = int(value)
                     value = shared[index] if index < len(shared) else ""
                 elif kind == "n" and re.fullmatch(r"\d+\.0+", value):
                     value = value.split(".")[0]  # 512345678.0 → 512345678
             column = _column(cell.get("r", "")) if cell.get("r") else position
             if value.strip() and column >= 50:
-                raise HttpError(400, INCOMPLETE)
-            size += len(value)
-            if size > MAX_XLSX_TEXT:
                 raise HttpError(400, INCOMPLETE)
             if value.strip():
                 cells[column] = value.strip()

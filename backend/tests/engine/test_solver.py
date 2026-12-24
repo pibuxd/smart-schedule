@@ -1072,17 +1072,3 @@ def test_hours_target_at_least_counts_only_the_missing_hours():
     cannot = [Availability("ewa", day(n), AvailabilityState.CANNOT) for n in range(5)]
     _result, report = solved(replace(p, availability=tuple(cannot), requests=(wish,)), workers=1)
     assert report.hours["ola"] >= 40 and report.requests[0].degree == 0
-
-
-def test_worked_shift_of_someone_who_left_does_not_stop_arranging_the_rest():
-    p = problem(
-        [employee("anna", positions=(), available=False), employee("ewa")],
-        [slot("m0", day(0), closing=True), slot("m1", day(1), closing=True)],
-        published={"m0": "anna", "m1": "anna"},
-        frozen_before=day(1),
-        worked={"m0": "anna"},
-        rules=[RuleConfig("min_position_on_closing", LOC, rank=1, hard=True, params={"position": SALES, "count": 1})],
-    )
-    result = solve(p, **FAST)
-    assert result.schedule == {"m0": "anna", "m1": "ewa"}
-    assert validate(p, result.schedule).ok
