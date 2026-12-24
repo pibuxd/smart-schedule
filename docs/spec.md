@@ -190,6 +190,8 @@ możliwości dla aplikacji z kontami. Piotr (26.11.2026) wybrał usuwanie konta 
   telefony zapisane do pushy, jej prośby i wiadomości do asystenta, dyspozycje i oddawane zmiany.
 - Zmiany w zapisanych grafikach, godziny i ich historia zostają, żeby rozliczenia firmy się zgadzały. Przy nich
   zamiast nazwiska jest „Osoba usunięta”. Kto nie miał żadnej zmiany w zapisanym grafiku, znika całkiem.
+- Gdy taka osoba ma jeszcze przed sobą zmiany w opublikowanym grafiku, kierownicy tego lokalu dostają powiadomienie,
+  ile ich jest i od kiedy, bez nazwiska (24.12.2026). Kierownik, który przejął firmę, też dostaje powiadomienie.
 - Ten sam numer może później założyć nowe konto albo dostać zaproszenie; zaczyna wtedy od zera.
 - Właściciel firmy, w której pracuje ktoś jeszcze, przekazuje ją przy usuwaniu jednemu z kierowników tej firmy
   (wybiera go na ekranie usuwania). Gdy w takiej firmie nie ma innego kierownika, konta nie da się usunąć, dopóki

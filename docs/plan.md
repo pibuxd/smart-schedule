@@ -2423,3 +2423,9 @@ Błędy, które blokowały publikowanie grafiku, i czytanie plików XLSX opisuje
 3. **Serwer.** Caddy: HSTS, CSP i zakaz osadzania strony (Zod bez `new Function`, `jitless` w `main.tsx`), zapytania do API najwyżej 5 MB. Logi kontenerów najwyżej 50 MB
    każdy. Po wdrożeniu znika pamięć podręczna obrazów nieużywana od tygodnia. Nieudana kopia bazy wysyła wiadomość na
    `DEPLOY_ALERT_URL`. `DEPLOY_WINDOW=1-5` (opcjonalnie) wpuszcza nowe wersje tylko w nocy.
+4. **Druga tura testów (nowa firma od zera, aplikacja na telefon).** Usunięcie konta z przyszłymi zmianami w
+   opublikowanym grafiku powiadamia kierowników lokalu (`account_deleted`, bez nazwiska), a przejęcie firmy nowego
+   właściciela (`company_taken_over`). „Kiedy mogę” osoby z dwóch lokali otwiera okres, którego termin jeszcze trwa, gdy
+   oba zaczynają się tego samego dnia. „Zrezygnuj” ze zgłoszenia już rozpatrzonego odświeża listę. Zaproszenie
+   kierownika i właściciela mówi o układaniu grafiku. W firmie tylko do odczytu „Nowy okres grafiku” jest nieaktywny, a
+   komunikat prowadzi do „Dostęp”.

@@ -107,6 +107,13 @@ function OfferCard({
   const error = claim.error ?? withdraw.error
   // One more tap before the manager gets a request: an accidental touch should not sign someone up for a shift.
   const [asking, setAsking] = useState(false)
+  // Someone was faster, the manager has decided or the offer has ended: say so and show the list as it is now.
+  const showAsItIsNow = (request: { reset: () => void }) => (error: unknown) => {
+    if (![404, 409].includes(errorStatus(error) ?? 0)) return
+    onRefused(errorMessage(error, NETWORK_PROBLEM))
+    request.reset()
+    refresh()
+  }
 
   return (
     <li
@@ -137,7 +144,10 @@ function OfferCard({
             variant="quiet"
             size="normal"
             disabled={withdraw.isPending || readOnly}
-            onClick={() => withdraw.mutate({ claimId: offer.my_claim_id! }, { onSuccess: refresh })}
+            onClick={() => {
+              onRefused(null)
+              withdraw.mutate({ claimId: offer.my_claim_id! }, { onSuccess: refresh, onError: showAsItIsNow(withdraw) })
+            }}
           >
             Zrezygnuj
           </Button>
@@ -161,13 +171,7 @@ function OfferCard({
                     if ((response.data as AvailableOfferOut).my_claim_status === 'approved') onTaken()
                     refresh()
                   },
-                  onError: (error) => {
-                    // Someone was faster, or the offer has ended: show the list as it is now.
-                    if (![404, 409].includes(errorStatus(error) ?? 0)) return
-                    onRefused(errorMessage(error, NETWORK_PROBLEM))
-                    claim.reset()
-                    refresh()
-                  },
+                  onError: showAsItIsNow(claim),
                   onSettled: () => setAsking(false),
                 },
               )

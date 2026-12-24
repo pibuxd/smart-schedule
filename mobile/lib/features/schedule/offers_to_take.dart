@@ -189,6 +189,18 @@ class _OfferCardState extends ConsumerState<_OfferCard> {
     }
   }
 
+  /// Someone was faster, the manager has decided or the offer has ended: say so and show the list as it is now.
+  Future<void> _refreshIfRefused(Future<void> Function() action) async {
+    widget.onRefused(null);
+    try {
+      await action();
+    } catch (error) {
+      if (!const [404, 409].contains(errorStatus(error))) rethrow;
+      widget.onRefused(errorMessage(error, networkProblem));
+    }
+    refreshSchedule(ref);
+  }
+
   @override
   Widget build(BuildContext context) {
     final offer = widget.offer;
@@ -243,10 +255,7 @@ class _OfferCardState extends ConsumerState<_OfferCard> {
               TextButton(
                 onPressed: _busy || widget.readOnly || claimId == null
                     ? null
-                    : () => _run(() async {
-                        await api.marketplace.withdrawMyClaim(claimId: claimId);
-                        refreshSchedule(ref);
-                      }),
+                    : () => _run(() => _refreshIfRefused(() => api.marketplace.withdrawMyClaim(claimId: claimId))),
                 child: const Text('Zrezygnuj'),
               ),
             ] else if (_asking) ...[
@@ -260,18 +269,12 @@ class _OfferCardState extends ConsumerState<_OfferCard> {
               FilledButton(
                 onPressed: _busy || widget.readOnly
                     ? null
-                    : () => _run(() async {
-                        widget.onRefused(null);
-                        try {
+                    : () => _run(
+                        () => _refreshIfRefused(() async {
                           final claimed = await api.marketplace.claimOffer(offerId: offer.id);
                           if (claimed.myClaimStatus == AvailableOfferOutMyClaimStatus.approved) widget.onTaken();
-                        } catch (error) {
-                          // Someone was faster, or the offer has ended: show the list as it is now.
-                          if (!const [404, 409].contains(errorStatus(error))) rethrow;
-                          widget.onRefused(errorMessage(error, networkProblem));
-                        }
-                        refreshSchedule(ref);
-                      }),
+                        }),
+                      ),
                 child: Text(offer.atOnce ? 'Tak, biorę' : 'Tak, zgłoś mnie'),
               ),
               TextButton(onPressed: () => setState(() => _asking = false), child: const Text('Nie, jednak nie')),

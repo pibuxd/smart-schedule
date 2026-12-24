@@ -24,9 +24,11 @@ function onApiError(error: unknown) {
   const hadSession = Boolean(queryClient.getQueryData(getMeQueryKey()))
   queryClient.clear()
   noteUnauthorized(hadSession)
-  const search = path === '/kierownik/godziny'
+  // The app's link to the hours of one company and month carries both through the login screen.
+  const report = path === '/kierownik/godziny'
     ? payrollSearch(Object.fromEntries(new URLSearchParams(window.location.search)))
-    : returnSearch(path + window.location.search)
+    : {}
+  const search = report.firma ?? report.miesiac ? report : returnSearch(path + window.location.search)
   void router.navigate({ to: '/logowanie', search, replace: true })
 }
 

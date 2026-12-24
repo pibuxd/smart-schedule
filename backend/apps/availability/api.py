@@ -397,8 +397,12 @@ def my_availability(request, company_id: UUID, period_id: UUID | None = None):
 
 def _first_open_period(ctx: TenantContext, profile: EmployeeProfile, periods) -> SchedulePeriod | None:
     """The earliest period that still waits for my "Gotowe" (someone working in several locations can be asked
-    by each of them); the earliest one when all are done."""
-    periods = list(periods.select_related("location").order_by("start", "location__name"))
+    by each of them; of those starting the same day, first the one whose deadline is still ahead); the earliest one
+    when all are done."""
+    today = timezone.localdate()
+    periods = sorted(
+        periods.select_related("location"), key=lambda p: (p.start, p.deadline < today, p.deadline, p.location.name)
+    )
     done = set(
         ctx.qs(AvailabilitySubmission).filter(employee=profile, period__in=periods).values_list("period_id", flat=True)
     )

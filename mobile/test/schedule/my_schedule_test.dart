@@ -325,6 +325,31 @@ void main() {
     expect(find.text('Tej zmiany nie można już wziąć.'), findsOneWidget);
   });
 
+  testWidgets('shows the list as it is now when the manager has already decided about a claim', (tester) async {
+    var decided = false;
+    final s = server()
+      ..on(
+        'GET /api/me/offers',
+        (_) => Reply(
+          200,
+          decided
+              ? []
+              : [
+                  {...offer, 'my_claim_id': 'c1', 'my_claim_status': 'pending'},
+                ],
+        ),
+      )
+      ..on('POST /api/claims/c1/withdraw', (_) {
+        decided = true;
+        return const Reply(409, {'detail': 'Kierownik już zdecydował w sprawie tej zmiany.'});
+      });
+    await open(tester, s, clock: () => dayBefore);
+    await tap(tester, rich('Zmiany do wzięcia'));
+    await tap(tester, find.text('Zrezygnuj'));
+    expect(rich('Zmiany do wzięcia'), findsNothing);
+    expect(find.text('Kierownik już zdecydował w sprawie tej zmiany.'), findsOneWidget);
+  });
+
   testWidgets('takes a shift at once when the location hands shifts over without approval', (tester) async {
     var taken = false;
     final s = server()
