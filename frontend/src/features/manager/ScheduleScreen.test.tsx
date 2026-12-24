@@ -673,6 +673,24 @@ describe('ScheduleScreen', () => {
     ).toBeInTheDocument()
   })
 
+  it('keeps saying why the schedule could not be arranged, also when the run fails at once', async () => {
+    // The period never has an active run here: the worker ended it before the list was read again.
+    const queued = { id: 'r1', status: 'queued', period_ids: ['p1'], error: '', versions: [], created_at: '2026-11-26T10:00:00+01:00' }
+    const reason = 'W tym okresie nie ma żadnych zmian do obsadzenia. Ustaw obsadę w ustawieniach lokalu.'
+    const calls = mockApi((method, path) => {
+      if (method === 'POST') return [202, [queued]]
+      if (path === '/api/generation-runs/r1') return [200, { ...queued, status: 'failed', error: reason }]
+      return [200, [{ ...period, status: 'collecting', latest_version_id: null, latest_version_status: null }]]
+    })
+    renderScreen(<AsManager><ScheduleScreen locationId="l1" today={new Date(2026, 10, 26)} /></AsManager>)
+    fireEvent.click(await screen.findByRole('button', { name: 'Ułóż grafik' }))
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Ułóż grafik' }))
+    expect(await screen.findByText(reason)).toBeInTheDocument()
+    await waitFor(() => expect(calls.filter((c) => c.url === '/api/locations/l1/periods').length).toBeGreaterThan(1))
+    expect(screen.getByText('Nie udało się ułożyć grafiku.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ułóż grafik' })).toBeEnabled()
+  })
+
   it('has an error state', async () => {
     mockApi(() => [500, { detail: 'Błąd serwera.' }])
     show()

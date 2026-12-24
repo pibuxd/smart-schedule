@@ -32,6 +32,7 @@ import { Link } from '@tanstack/react-router'
 import type {
   CheckOut,
   DropCheckOut,
+  GenerationRunOut,
   LocationOut,
   PeriodOut,
   ScoresOut,
@@ -67,9 +68,9 @@ import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
 import { cn } from '../../lib/cn'
 import { StateIcon } from '../availability/StateIcon'
 import { dayAndMonth, parseDate, weekdayIndex, weekdayShort } from '../../lib/dates'
-import { ArrangeButton, RunProgress } from './ArrangeSchedule'
+import { ArrangeButton, RunFailure, RunProgress } from './ArrangeSchedule'
 import { useManager } from './ManagerContext'
-import { pickPeriod, useChosenPeriod } from './periods'
+import { noteRuns, pickPeriod, useChosenPeriod, useEndedRun } from './periods'
 import { ClashQuestion } from './ClashQuestion'
 import { type DropCheck, dropWords, isDropTarget } from './drop-preview'
 import { buildGrid, type GridColumn, percent, swapChanges } from './schedule-grid'
@@ -153,6 +154,13 @@ export function ScheduleScreen({
 function PeriodSchedule({ period, locationId, today }: { period: PeriodOut; locationId: string; today: Date }) {
   const { readOnly } = useManager()
   const [viewing, setViewing] = useState<string | null>(null)
+  const endedRun = useEndedRun(period)
+  const [, setStarted] = useState(0)
+  const onStarted = (runs: GenerationRunOut[]) => {
+    noteRuns(runs, [period])
+    setStarted((n) => n + 1) // a run that fails at once changes nothing else on this screen
+    setViewing(null)
+  }
   const versionId = viewing ?? period.latest_version_id
   // Read by the location's layout already, so no extra request.
   const location = useLocationDetail(locationId)
@@ -192,7 +200,7 @@ function PeriodSchedule({ period, locationId, today }: { period: PeriodOut; loca
                 targets={[target]}
                 disabled={readOnly}
                 variant={period.latest_version_id ? 'secondary' : 'primary'}
-                onStarted={() => setViewing(null)}
+                onStarted={onStarted}
               />
               {period.latest_version_id && (
                 <ArrangeButton
@@ -200,7 +208,7 @@ function PeriodSchedule({ period, locationId, today }: { period: PeriodOut; loca
                   disabled={readOnly}
                   variant="secondary"
                   different
-                  onStarted={() => setViewing(null)}
+                  onStarted={onStarted}
                 />
               )}
             </div>
@@ -212,6 +220,8 @@ function PeriodSchedule({ period, locationId, today }: { period: PeriodOut; loca
           )}
         </div>
       </section>
+
+      {endedRun && <RunFailure runId={endedRun} />}
 
       {versionId ? (
         <VersionView

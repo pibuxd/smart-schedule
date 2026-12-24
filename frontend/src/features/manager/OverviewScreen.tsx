@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router'
 import { Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 
-import type { LocationSummaryOut, ManagerOverviewOut } from '../../api/generated/model'
+import type { GenerationRunOut, LocationSummaryOut, ManagerOverviewOut } from '../../api/generated/model'
 import {
   useCreateGroup,
   useCreateLocation,
@@ -17,10 +17,10 @@ import { SelectField, Tag, TextField } from '../../components/ui/field'
 import { Sheet } from '../../components/ui/sheet'
 import { EmptyState, ErrorState, InlineError, Loading } from '../../components/ui/status'
 import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
-import { ArrangeButton, RunProgress } from './ArrangeSchedule'
+import { ArrangeButton, RunFailure, RunProgress } from './ArrangeSchedule'
 import { AskAvailabilityButton } from './AskAvailabilityButton'
 import { useManager } from './ManagerContext'
-import { arrangeTarget } from './periods'
+import { arrangeTarget, noteRuns, useEndedRun } from './periods'
 import { daysUntil, deadlineWords, namesList, PERIOD_STATUS, people, periodTitle, shortDay } from './words'
 
 /** The manager's start screen: every location in one list, where its availability collection stands. */
@@ -29,6 +29,7 @@ export function OverviewScreen({ today = new Date() }: { today?: Date }) {
   const overview = useManagerOverview({ company_id: companyId })
   const [addingGroup, setAddingGroup] = useState(false)
   const [adding, setAdding] = useState(false)
+  const [, setStarted] = useState(0)
   const [removingGroup, setRemovingGroup] = useState<{ id: string; name: string; locations: number } | null>(null)
 
   if (overview.isPending) return <Loading>Wczytuję lokale…</Loading>
@@ -44,6 +45,11 @@ export function OverviewScreen({ today = new Date() }: { today?: Date }) {
   const arrangeAll = data.locations
     .filter((l) => l.period && l.period.status !== 'published' && !l.period.active_run_id)
     .map((l) => arrangeTarget(l, today))
+  // Noted here, so a location whose run fails at once can still say why.
+  const onStarted = (runs: GenerationRunOut[]) => {
+    noteRuns(runs, data.locations.flatMap((l) => l.period ?? []))
+    setStarted((n) => n + 1)
+  }
   const byGroup = new Map<string, { name: string; id: string | null; locations: LocationSummaryOut[] }>()
   if (role === 'owner') {
     for (const group of data.groups) byGroup.set(group.id, { ...group, locations: [] })
@@ -70,6 +76,7 @@ export function OverviewScreen({ today = new Date() }: { today?: Date }) {
               label="Ułóż dla wszystkich"
               variant="secondary"
               disabled={data.subscription.read_only}
+              onStarted={onStarted}
             />
           )}
           {role === 'owner' && (
@@ -126,7 +133,13 @@ export function OverviewScreen({ today = new Date() }: { today?: Date }) {
           </div>
           <ul className="m-0 grid list-none gap-3 p-0">
             {group.locations.map((location) => (
-              <LocationRow key={location.id} location={location} today={today} readOnly={data.subscription.read_only} />
+              <LocationRow
+                key={location.id}
+                location={location}
+                today={today}
+                readOnly={data.subscription.read_only}
+                onStarted={onStarted}
+              />
             ))}
           </ul>
         </section>
@@ -155,8 +168,19 @@ function readiness(location: LocationSummaryOut, today: Date): { text: string; t
   return null
 }
 
-function LocationRow({ location, today, readOnly }: { location: LocationSummaryOut; today: Date; readOnly: boolean }) {
+function LocationRow({
+  location,
+  today,
+  readOnly,
+  onStarted,
+}: {
+  location: LocationSummaryOut
+  today: Date
+  readOnly: boolean
+  onStarted: (runs: GenerationRunOut[]) => void
+}) {
   const period = location.period
+  const endedRun = useEndedRun(period)
   const ready = readiness(location, today)
   const linkClass =
     'inline-flex min-h-(--touch) items-center rounded-sm px-2 font-semibold text-accent underline underline-offset-4 hover:bg-accent-soft'
@@ -225,6 +249,7 @@ function LocationRow({ location, today, readOnly }: { location: LocationSummaryO
           </>
         )}
         {period?.active_run_id && <RunProgress runId={period.active_run_id} locationId={location.id} compact />}
+        {endedRun && <RunFailure runId={endedRun} />}
         {period && !period.active_run_id && period.latest_version_status === 'draft' && (
           <span className="text-sm">
             <Tag tone="warn">Pracownicy jeszcze nie widzą grafiku</Tag>
@@ -238,6 +263,7 @@ function LocationRow({ location, today, readOnly }: { location: LocationSummaryO
             targets={[arrangeTarget(location, today)]}
             variant={ready || period.status !== 'collecting' ? 'primary' : 'secondary'}
             disabled={readOnly}
+            onStarted={onStarted}
           />
         )}
         {period?.status === 'collecting' && (

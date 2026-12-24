@@ -62,6 +62,23 @@ describe('OverviewScreen', () => {
     expect(screen.getByText(/Termin minął. Możesz układać grafik/)).toBeInTheDocument()
   })
 
+  it('says in each location why its schedule could not be arranged', async () => {
+    const second = { ...location, id: 'l2', name: 'Skawina', period: { ...location.period, id: 'p2' } }
+    const run = (id: string, period: string) => ({ id, status: 'queued', period_ids: [period], error: '', versions: [], created_at: '' })
+    mockApi((method, path) => {
+      if (method === 'POST') return [202, [run('r1', 'p1'), run('r2', 'p2')]]
+      if (path === '/api/generation-runs/r1') return [200, { ...run('r1', 'p1'), status: 'succeeded' }]
+      if (path === '/api/generation-runs/r2') return [200, { ...run('r2', 'p2'), status: 'failed', error: 'Ustaw obsadę.' }]
+      return [200, { ...overview, locations: [location, second] }]
+    })
+    renderScreen(<AsManager><OverviewScreen today={new Date(2026, 10, 12)} /></AsManager>)
+    fireEvent.click(await screen.findByRole('button', { name: 'Ułóż dla wszystkich' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Ułóż dla 2 lokali' }))
+    const row = (await screen.findByRole('link', { name: 'Skawina' })).closest('li')!
+    expect(await within(row).findByRole('alert')).toHaveTextContent('Nie udało się ułożyć grafiku.Ustaw obsadę.')
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+  })
+
   it('reminds only those who have not answered', async () => {
     const calls = mockApi((method) =>
       method === 'POST' ? [200, { period: {}, notified: 2 }] : [200, overview],
@@ -79,7 +96,7 @@ describe('OverviewScreen', () => {
   })
 
   it('arranges a schedule only when the manager confirms, warning who has not answered', async () => {
-    const calls = mockApi((method) => (method === 'POST' ? [202, [{ id: 'r1', status: 'queued' }]] : [200, overview]))
+    const calls = mockApi((method) => (method === 'POST' ? [202, [{ id: 'r1', status: 'queued', period_ids: ['p1'] }]] : [200, overview]))
     renderScreen(
       <AsManager>
         <OverviewScreen today={new Date(2026, 10, 12)} />
