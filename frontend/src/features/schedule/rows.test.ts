@@ -45,6 +45,16 @@ describe('Mój grafik list', () => {
     expect(rows[1]).toMatchObject({ label: 'Tydzień 1–7 lutego' })
   })
 
+  it('lists the second shift of the day of the nearest shift', () => {
+    // Two shifts in one day ("lub: mogę w obu"): the card shows the first one, so the list must show the other.
+    const evening = { ...shift('2026-11-13', 'evening'), start_time: '18:00', end_time: '22:00' }
+    const rows = buildRows(shift('2026-11-13'), [evening, shift('2026-11-14')], '2026-11-15')
+    expect(rows.map((r) => r.kind)).toEqual(['shift', 'shift', 'off'])
+    expect(rows[0]).toMatchObject({ shift: { id: 'evening' }, showDate: true })
+    // The nearest shift itself is on the card, never in the list, also on a day outside my locations' schedules.
+    expect(buildRows(shift('2026-11-13'), [], '2026-11-14', [{ start: '2026-11-14', end: '2026-11-30' }]).map((r) => r.kind)).toEqual(['off'])
+  })
+
   it('names a few coworkers and counts the rest with the right Polish form', () => {
     expect(coworkersText(['Anna', 'Marek'])).toBe('Anna, Marek')
     expect(coworkersText(['A', 'B', 'C', 'D', 'E'])).toBe('A, B, C i 2 inne osoby')

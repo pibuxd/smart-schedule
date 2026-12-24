@@ -65,6 +65,20 @@ void main() {
       expect((rows[1] as WeekRow).label, 'Tydzień 1–7 lutego');
     });
 
+    test('lists the second shift of the day of the nearest shift', () {
+      // Two shifts in one day ("lub: mogę w obu"): the card shows the first one, so the list must show the other.
+      final rows = buildRows(shift('2026-11-13'), [
+        shift('2026-11-13', id: 'evening'),
+        shift('2026-11-14'),
+      ], publishedUntil: '2026-11-15');
+      expect(kinds(rows), 'shift shift off');
+      expect((rows[0] as ShiftRow).shift.id, 'evening');
+      expect((rows[0] as ShiftRow).showDate, isTrue);
+      // The nearest shift itself is on the card, never in the list, also on a day outside my locations' schedules.
+      final published = [const DaysOut(start: '2026-11-14', end: '2026-11-30')];
+      expect(kinds(buildRows(shift('2026-11-13'), [], publishedUntil: '2026-11-14', published: published)), 'off');
+    });
+
     test('names a few coworkers and counts the rest with the right Polish form', () {
       expect(coworkersText(['Anna', 'Marek']), 'Anna, Marek');
       expect(coworkersText(['A', 'B', 'C', 'D', 'E']), 'A, B, C i 2 inne osoby');

@@ -76,8 +76,10 @@ def test_the_reviewer_gets_own_shifts_when_the_generator_leaves_them_out(review_
     own = Assignment.objects.filter(shift__version=published, employee__membership__user__phone_e164=PHONE)
     expected = min(review_data.REVIEWER_SHIFTS, days_left(published))
     assert own.count() == own.filter(shift__date__gte=timezone.localdate()).count() == expected
-    assert len({a.shift.date for a in own.select_related("shift")}) == expected  # one a day
-    assert all(a.manual and not a.pinned for a in own)
+    own = list(own.select_related("shift"))
+    assert len({a.shift.date for a in own}) == expected  # one a day
+    # Only a shift of today that has started is pinned: arranging again must not undo what happened.
+    assert all(a.manual and a.pinned == (a.shift.start_at <= timezone.now()) for a in own)
     assert f"recenzentowi dopisano zmiany: {expected}" in out
 
 

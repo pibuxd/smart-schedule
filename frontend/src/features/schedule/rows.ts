@@ -8,10 +8,10 @@ export type Row =
   | { kind: 'unpublished'; key: string; from: Date; to: Date }
 
 /**
- * All days after the first shift up to the end of the published schedule (or the last shift, if later):
- * shifts, days off, and a line at each new week. A free last day of the month is shown too. A day without a shift
- * is a day off only inside a published schedule (`published`); a run of days outside them is one line saying the
- * schedule is not out yet (tests of PR #82, 26.11.2026).
+ * Everything after the first shift up to the end of the published schedule (or the last shift, if later): shifts
+ * (a second one on the same day too), days off, and a line at each new week. A free last day of the month is shown
+ * too. A day without a shift is a day off only inside a published schedule (`published`); a run of days outside them
+ * is one line saying the schedule is not out yet (tests of PR #82, 26.11.2026).
  */
 export function buildRows(
   first: MyShiftOut,
@@ -29,7 +29,8 @@ export function buildRows(
   const mondayOf = (date: Date) => toIsoDate(addDays(date, -weekdayIndex(date)))
   let week = mondayOf(parseDate(first.date))
   let gap: Extract<Row, { kind: 'unpublished' }> | null = null
-  let day = addDays(parseDate(first.date), 1)
+  // The nearest shift is on the card above, so its day is here only when it has another shift.
+  let day = addDays(parseDate(first.date), byDate.has(first.date) ? 0 : 1)
   while (day <= last) {
     const iso = toIsoDate(day)
     const todays = byDate.get(iso)
@@ -48,7 +49,7 @@ export function buildRows(
       rows.push({ kind: 'week', key: `w-${iso}`, label: weekLabel(parseDate(week), addDays(parseDate(week), 6)) })
     }
     if (todays) todays.forEach((shift, i) => rows.push({ kind: 'shift', key: shift.id, shift, showDate: i === 0 }))
-    else if (iso !== first.date) rows.push({ kind: 'off', key: `o-${iso}`, date: day })
+    else rows.push({ kind: 'off', key: `o-${iso}`, date: day })
     day = addDays(day, 1)
   }
   return rows

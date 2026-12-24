@@ -34,10 +34,10 @@ class UnpublishedRow extends ScheduleRow {
   DateTime to;
 }
 
-/// All days after the first shift up to the end of the published schedule (or the last shift, if later): shifts, days
-/// off, and a line at each new week. A free last day of the month is shown too. A day without a shift is a day off
-/// only inside a published schedule ([published]); a run of days outside them is one line saying the schedule is not
-/// out yet.
+/// Everything after the first shift up to the end of the published schedule (or the last shift, if later): shifts (a
+/// second one on the same day too), days off, and a line at each new week. A free last day of the month is shown too.
+/// A day without a shift is a day off only inside a published schedule ([published]); a run of days outside them is
+/// one line saying the schedule is not out yet.
 List<ScheduleRow> buildRows(
   MyShiftOut first,
   List<MyShiftOut> shifts, {
@@ -57,7 +57,8 @@ List<ScheduleRow> buildRows(
   String mondayOf(DateTime date) => toIsoDate(addDays(date, -weekdayIndex(date)));
   var week = mondayOf(parseDate(first.date));
   UnpublishedRow? gap;
-  var day = addDays(parseDate(first.date), 1);
+  // The nearest shift is on the card above, so its day is here only when it has another shift.
+  var day = addDays(parseDate(first.date), byDate.containsKey(first.date) ? 0 : 1);
   while (!day.isAfter(last)) {
     final iso = toIsoDate(day);
     final todays = byDate[iso];
@@ -81,7 +82,7 @@ List<ScheduleRow> buildRows(
       for (var i = 0; i < todays.length; i++) {
         rows.add(ShiftRow(todays[i], showDate: i == 0));
       }
-    } else if (iso != first.date) {
+    } else {
       rows.add(OffRow('o-$iso', day));
     }
     day = addDays(day, 1);
