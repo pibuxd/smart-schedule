@@ -329,6 +329,31 @@ describe('AvailabilityScreen', () => {
     expect(screen.getByText('Nie zapisano')).toBeInTheDocument()
   })
 
+  it('stays on the month it opened on when the calendar is read again', async () => {
+    let asked: typeof period | null = null
+    mockApi((_method, path, _body, url) => {
+      if (path === '/api/me/requests') return [200, []]
+      if (path === '/api/me/calendar') {
+        const start = new URL(url ?? '', 'http://test').searchParams.get('start') ?? ''
+        const end = start.startsWith('2026-11') ? '2026-11-30' : '2026-12-31'
+        return [200, { start, end, days: [], locked: [], unpublished: [], period: null, submitted_at: null, location_names: ['Rynek'] }]
+      }
+      return [200, { period: asked, days: [], submitted_at: null }]
+    })
+    renderScreen(
+      <>
+        <ReadAgain />
+        <AvailabilityScreen companyId="c1" readOnly={false} today={TODAY} />
+      </>,
+    )
+    expect(await screen.findByRole('heading', { name: 'Listopad 2026' })).toBeInTheDocument()
+    // The manager asks for December while the person is marking November.
+    asked = period
+    fireEvent.click(screen.getByRole('button', { name: 'czytaj' }))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(screen.getByRole('heading', { name: 'Listopad 2026' })).toBeInTheDocument()
+  })
+
   it('warns plainly that "chętnie" with hours blocks other shifts that day', async () => {
     api()
     show()

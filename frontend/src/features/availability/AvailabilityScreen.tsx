@@ -130,6 +130,8 @@ export function AvailabilityScreen({
     .pop()!
   const linked = wanted && wanted >= thisMonth && wanted <= lastMonth ? wanted : null
   const month = chosen ?? linked ?? requested ?? thisMonth
+  // The month the screen opened on stays: reading again (another period, one just sent) must not turn the page.
+  if (chosen === null) setChosen(month)
 
   return (
     <div className="grid gap-4">
