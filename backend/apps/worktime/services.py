@@ -27,7 +27,7 @@ from django.utils import timezone
 from ninja.errors import HttpError
 
 from apps.notifications.services import location_manager_ids, notify
-from apps.scheduling.models import Assignment, ScheduleVersion, Shift
+from apps.scheduling.models import Assignment, SchedulePeriod, ScheduleVersion, Shift
 from apps.staffing.models import EmployeeProfile
 from apps.worktime.models import HoursChange
 
@@ -193,9 +193,16 @@ def published_assignment(change: HoursChange) -> Assignment | None:
 # ----------------------------------------------------------------------------------------------- checks
 
 
+def _lock_period(period_id) -> None:
+    """First the period, then the person, like publishing and the changes in place: hours wait for a schedule that
+    is being published and then see its people, instead of deadlocking with it."""
+    SchedulePeriod.objects.select_for_update(no_key=True).filter(pk=period_id).first()
+
+
 def _lock_person(profile_id) -> None:
-    """Changes of one person's hours wait for each other (overlap checks see each other's result)."""
-    EmployeeProfile.objects.select_for_update().filter(pk=profile_id).first()
+    """Changes of one person's hours wait for each other (overlap checks see each other's result). `no_key`: rows
+    about the person (the history of a schedule being published) can still be added."""
+    EmployeeProfile.objects.select_for_update(no_key=True).filter(pk=profile_id).first()
 
 
 def _load(assignment_id, company_id) -> Assignment:
@@ -316,6 +323,7 @@ def report(
 ) -> HoursChange:
     """The employee's report of other hours on one of their published shifts. It waits for the manager."""
     with transaction.atomic():
+        _lock_period(_load(assignment_id, profile.company_id).shift.version.period_id)
         _lock_person(profile.pk)
         assignment = _load(assignment_id, profile.company_id)
         if assignment.employee_id != profile.pk:
@@ -383,6 +391,7 @@ def decide(change: HoursChange, user, *, approve: bool) -> HoursChange:
     """Approve or reject a waiting report. A report whose person lost the shift ends as expired (409)."""
     gone = False
     with transaction.atomic():
+        _lock_period(change.period_id)
         _lock_person(change.employee_id)
         locked = (
             HoursChange.objects.for_company(change.company_id)
@@ -478,10 +487,11 @@ def set_hours(
     `employee_id`: the person the manager saw (409 when the shift went to someone else meanwhile). `seen`: the
     hours when the change was prepared (409 when they or the waiting report changed since)."""
     with transaction.atomic():
-        # The shift row first (like the changes of the published schedule), then the person.
+        # The shift row first (like the changes of the published schedule), then the period and the person.
         locked = (
             Assignment.objects.for_company(assignment.company_id)
             .select_for_update(of=("self",))
+            .select_related("shift__version")
             .filter(pk=assignment.pk)
             .first()
         )
@@ -491,6 +501,7 @@ def set_hours(
             raise HttpError(409, NOBODY)
         if employee_id is not None and str(locked.employee_id) != str(employee_id):
             raise HttpError(409, OTHER_PERSON)
+        _lock_period(locked.shift.version.period_id)
         _lock_person(locked.employee_id)
         assignment = _load(assignment.pk, assignment.company_id)
         shift = assignment.shift
