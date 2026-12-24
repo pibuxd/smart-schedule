@@ -21,11 +21,13 @@
 
 from __future__ import annotations
 
+from collections import defaultdict
+from collections.abc import Sequence
 from dataclasses import dataclass
 from zoneinfo import ZoneInfo
 
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Prefetch, Q
 from django.utils import timezone
 from ninja.errors import HttpError
 
@@ -37,6 +39,7 @@ from apps.scheduling.problem_builder import build_problem_for_version
 from apps.staffing.models import EmployeeProfile, Position, works_in_q
 from apps.worktime.services import hours_conflicts, person_got_shift, person_left_shift
 from engine.explain import new_waived_violations, returned_violations, without_pin
+from engine.problem import Problem
 from engine.scoring import score
 from engine.validator import ValidationReport, validate
 
@@ -78,6 +81,12 @@ def offer_query(company_id):
         "assignment__shift__version",
         "offered_by__membership__user",
     )
+
+
+def with_claims(offers):
+    """The offers with their volunteers read at once (`offer.claims.all()` asks nothing more)."""
+    people = ShiftClaim.objects.select_related("employee__membership__user", "employee__home_location")
+    return offers.prefetch_related(Prefetch("claims", queryset=people))
 
 
 def _lock_period(company_id, **assignment) -> None:
@@ -143,22 +152,17 @@ def _added(before: ValidationReport, after: ValidationReport, receivers: set[str
     return tuple(dict.fromkeys(v.message for v in (*after.hard, *overruled) if v.message not in known))
 
 
-def check_assignment(assignment: Assignment, people=None, also_location: bool = False) -> list[Verdict]:
-    """For each person (default: everyone with the position), the hard problems if they took this shift instead
-    of the person who has it, in its schedule as it is now. Problems the schedule already had do not count."""
-    candidates = _people_with_position(assignment, people, also_location)
-    if not candidates:
-        return []
-    version = assignment.shift.version
-    built, schedule = build_problem_for_version(version, extra_employees=[str(p.pk) for p in candidates])
+def _verdicts(assignment: Assignment, candidates, problem: Problem, schedule, plain=None) -> list[Verdict]:
+    """`check_assignment` for people already chosen, in a schedule already read. `plain`: the report of that schedule
+    as it is, when the caller has it."""
     key = assignment.shift.slot_key
-    problem = without_pin(built.problem, key)
-    before = validate(problem, schedule)
+    unpinned = without_pin(problem, key)
+    before = plain if plain is not None and unpinned is problem else validate(unpinned, schedule)
     # Approved other hours of a candidate's neighbouring shift that run into this one would count twice.
     hours = hours_conflicts(assignment.shift, [p.pk for p in candidates])
     verdicts = []
     for person in candidates:
-        report = validate(problem, {**schedule, key: str(person.pk)})
+        report = validate(unpinned, {**schedule, key: str(person.pk)})
         problems = _added(before, report, {str(person.pk)})
         if str(person.pk) in hours:
             problems = (*problems, hours[str(person.pk)])
@@ -166,9 +170,39 @@ def check_assignment(assignment: Assignment, people=None, also_location: bool = 
     return verdicts
 
 
+def check_assignment(assignment: Assignment, people=None, also_location: bool = False) -> list[Verdict]:
+    """For each person (default: everyone with the position), the hard problems if they took this shift instead
+    of the person who has it, in its schedule as it is now. Problems the schedule already had do not count."""
+    candidates = _people_with_position(assignment, people, also_location)
+    if not candidates:
+        return []
+    ids = [str(p.pk) for p in candidates]
+    built, schedule = build_problem_for_version(assignment.shift.version, extra_employees=ids)
+    return _verdicts(assignment, candidates, built.problem, schedule)
+
+
 def check_people(offer: ShiftOffer, people=None) -> list[Verdict]:
     """Who can take the offered shift instead of the giver (see `check_assignment`)."""
     return check_assignment(offer.assignment, people)
+
+
+def check_offers(asked: Sequence[tuple[ShiftOffer, Sequence[EmployeeProfile]]]) -> dict:
+    """offer id -> `check_people` of that offer and those people. For lists: each schedule is read once, however many
+    of its shifts are given away (reading a month of a big location takes a quarter of a second)."""
+    found = {offer.pk: _people_with_position(offer.assignment, people) for offer, people in asked}
+    by_version: dict = defaultdict(list)
+    for offer, _ in asked:
+        if found[offer.pk]:
+            by_version[offer.assignment.shift.version_id].append(offer)
+    result: dict = {pk: [] for pk in found}
+    for offers in by_version.values():
+        ids = {str(person.pk) for offer in offers for person in found[offer.pk]}
+        version = offers[0].assignment.shift.version
+        built, schedule = build_problem_for_version(version, extra_employees=sorted(ids))
+        plain = validate(built.problem, schedule)
+        for offer in offers:
+            result[offer.pk] = _verdicts(offer.assignment, found[offer.pk], built.problem, schedule, plain)
+    return result
 
 
 def _require_current(offer: ShiftOffer) -> None:

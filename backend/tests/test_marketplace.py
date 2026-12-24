@@ -689,3 +689,30 @@ def test_someone_without_the_position_put_on_a_published_shift(api, market):
     change = {"changes": [{"shift_id": str(other.shift_id), "employee_id": str(m["baker"].pk)}]}
     checked = api.post(f"/api/versions/{draft}/check", change).json()
     assert not checked["ok"] and not checked["can_force"]
+
+
+def test_lists_of_offers_read_each_schedule_once(api, market, django_assert_max_num_queries):
+    """Reading a month of a big location takes a quarter of a second, and it was read again for every offer."""
+    m = market
+    rows = Assignment.objects.filter(shift__version=m["version"], shift__date__gt=MON).exclude(employee=m["free"])
+    offers = [ShiftOffer.objects.create(assignment=row, offered_by=row.employee) for row in rows[:6]]
+    assert len(offers) == 6
+
+    def offered():
+        return {o["id"] for o in api.get(f"/api/me/offers?company_id={m['company'].pk}").json()}
+
+    api.login(m["free"].membership.user)
+    with django_assert_max_num_queries(70):  # 26 for each offer before
+        seen = offered()
+    alone = {str(o.pk) for o in offers if services.check_people(o, [m["free"]])[0].possible}
+    assert seen == alone and seen
+
+    for offer in offers:
+        ShiftClaim.objects.create(offer=offer, employee=m["free"])
+    ShiftOffer.objects.update(status="claimed")
+    api.login(m["manager"])
+    with django_assert_max_num_queries(70):
+        body = api.get(f"/api/manager/offers?company_id={m['company'].pk}").json()
+    assert body["waiting"] == 6
+    problems = {o["id"]: o["claims"][0]["problems"] for o in body["offers"]}
+    assert problems == {str(o.pk): list(services.check_people(o, [m["free"]])[0].problems) for o in offers}
