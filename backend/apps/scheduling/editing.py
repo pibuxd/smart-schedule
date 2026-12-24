@@ -155,6 +155,7 @@ class Clash:
     employee: str
     shift_id: str
     version_id: str
+    period_id: str
     location_id: str
     location_name: str
     kind: str  # "here", "draft" or "published"
@@ -236,6 +237,7 @@ def find_clashes(
                 employee=employee,
                 shift_id=str(shift_ids[other]),
                 version_id=str(version.pk),
+                period_id=str(version.period_id),
                 location_id=str(location.pk),
                 location_name=location.name,
                 kind="here",
@@ -274,6 +276,7 @@ def find_clashes(
                     employee=employee,
                     shift_id=str(shift.pk),
                     version_id=str(shift.version_id),
+                    period_id=str(shift.version.period_id),
                     location_id=str(shift.location_id),
                     location_name=shift.location.name,
                     kind="draft" if draft else "published",
@@ -447,7 +450,7 @@ def apply_changes(
     the same time (the manager confirmed it), here and in other locations the manager runs."""
     today = today or timezone.localdate()
     with transaction.atomic():
-        version = ScheduleVersion.objects.select_for_update().get(pk=version.pk)
+        version = _locked(version)
         if not is_editable(version):
             raise HttpError(409, NOT_EDITABLE)
         loaded = load_version(version)
@@ -507,6 +510,7 @@ def take_off_published(clash: Clash, user, *, moved_to) -> None:
     from apps.marketplace.services import ACTIVE, expire_offer, offer_query
     from apps.notifications.services import location_manager_ids, notify
 
+    _locked(ScheduleVersion(pk=clash.version_id, company_id=moved_to.company_id, period_id=clash.period_id))
     row = (
         Assignment.objects.select_for_update(of=("self",))
         .select_related("shift__location", "shift__position", "shift__version", "employee__membership__user")
@@ -572,14 +576,12 @@ def _newest_draft_rows(shift: Shift, employee) -> list[Assignment]:
 def set_pinned(version: ScheduleVersion, shift_id: str, pinned: bool) -> Assignment:
     """Pin a person to a slot, or keep an empty slot empty: arranging the schedule again keeps it as it is."""
     from apps.scheduling.generation import ACTIVE
-    from apps.tenancy.models import Company
 
     with transaction.atomic():
         # Serialize with request_generation before checking both the job and the draft.
-        Company.objects.select_for_update().get(pk=version.company_id)
+        version = _locked(version)
         if version.period.generation_runs.filter(status__in=ACTIVE).exists():
             raise HttpError(409, "Trwa układanie grafiku. Przypnij zmianę po zakończeniu.")
-        version = ScheduleVersion.objects.select_for_update().get(pk=version.pk)
         if not is_editable(version):
             raise HttpError(409, NOT_EDITABLE)
         assignment = (
@@ -619,7 +621,7 @@ def _mark_experienced(version, location, day, shift_type, position, seats: list[
 def add_seat(version: ScheduleVersion, day: date, shift_type: ShiftType, position: Position) -> Shift:
     """One more place (empty) on this shift and position that day, in the draft and in the date's staffing."""
     with transaction.atomic():
-        version = ScheduleVersion.objects.select_for_update().select_related("period__location").get(pk=version.pk)
+        version = _locked(version)
         if not is_editable(version):
             raise HttpError(409, NOT_EDITABLE)
         period, location = version.period, version.period.location
@@ -665,7 +667,7 @@ def remove_seat(version: ScheduleVersion, shift_id: str) -> None:
     and their numbers stay 1…n, as arranging the schedule again would number them. Refused (409) when the
     schedule would break a hard rule it kept before (e.g. a beginner left without an experienced person)."""
     with transaction.atomic():
-        version = ScheduleVersion.objects.select_for_update().select_related("period__location").get(pk=version.pk)
+        version = _locked(version)
         if not is_editable(version):
             raise HttpError(409, NOT_EDITABLE)
         shift = Shift.objects.for_company(version.company_id).filter(version=version, pk=shift_id).first()
@@ -701,11 +703,22 @@ def remove_seat(version: ScheduleVersion, shift_id: str) -> None:
 
 def lock_period(version: ScheduleVersion) -> None:
     """Lock the company row, then the period. Generation also locks the company first, so publishing while a
-    schedule is being queued waits instead of deadlocking (same lock order everywhere)."""
+    schedule is being queued waits instead of deadlocking (same lock order everywhere). `no_key`: rows that only
+    point at the company or the period (the shifts of a new version, a volunteer) are saved without waiting for it."""
     from apps.tenancy.models import Company
 
-    Company.objects.select_for_update().filter(pk=version.company_id).first()
-    SchedulePeriod.objects.select_for_update().filter(pk=version.period_id).first()
+    Company.objects.select_for_update(no_key=True).filter(pk=version.company_id).first()
+    SchedulePeriod.objects.select_for_update(no_key=True).filter(pk=version.period_id).first()
+
+
+def _locked(version: ScheduleVersion) -> ScheduleVersion:
+    """The version as it is once nobody else is changing this schedule: an edit, a pin, publishing, deleting and
+    the result of arranging wait for each other. 404 when someone has just deleted it."""
+    lock_period(version)
+    fresh = ScheduleVersion.objects.select_related("period__location").filter(pk=version.pk).first()
+    if fresh is None:
+        raise HttpError(404, "Tej wersji grafiku już nie ma.")
+    return fresh
 
 
 def start_draft(version: ScheduleVersion, user) -> ScheduleVersion:
@@ -723,8 +736,7 @@ def restore_version(version: ScheduleVersion, user) -> ScheduleVersion:
     manual changes; the current draft becomes history, so every attempt stays on the list. Only drafts made after the
     last publication: the days of a published schedule that have passed really happened."""
     with transaction.atomic():
-        lock_period(version)
-        version = ScheduleVersion.objects.select_related("period").get(pk=version.pk)
+        version = _locked(version)
         reason = restore_refusal(version)
         if reason:
             raise HttpError(409, reason)
@@ -810,8 +822,7 @@ def delete_draft(version: ScheduleVersion) -> SchedulePeriod:
     draft, a published schedule stays as it is. An older attempt from the history just disappears. With no version
     left, the period goes back to collecting availability, as before the first arranging."""
     with transaction.atomic():
-        lock_period(version)
-        version = ScheduleVersion.objects.select_related("period").get(pk=version.pk)
+        version = _locked(version)
         if version.published_at is not None:
             raise HttpError(409, "Opublikowanego grafiku nie da się usunąć. Usunąć można tylko szkic.")
         period = version.period
@@ -836,8 +847,7 @@ def publish(version: ScheduleVersion, user, *, notify: bool = True) -> ScheduleV
     """Make the draft the published schedule of its period. Holes are allowed (the screen warns); hard problems
     are not. The previous published version and older drafts become history."""
     with transaction.atomic():
-        lock_period(version)
-        version = ScheduleVersion.objects.select_related("period__location").get(pk=version.pk)
+        version = _locked(version)
         if not is_editable(version):
             raise HttpError(409, "Opublikować można tylko najnowszy szkic grafiku.")
         loaded = load_version(version)

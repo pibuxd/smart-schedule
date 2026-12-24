@@ -80,6 +80,15 @@ def offer_query(company_id):
     )
 
 
+def _lock_period(company_id, **assignment) -> None:
+    """Lock the schedule period of the assignment(s) before reading anything that decides. Edits and publishing
+    start the same way (`editing.lock_period`), so what is read afterwards stays true until the end, and an offer,
+    its volunteers and a publication never wait for each other in a circle."""
+    rows = Assignment.objects.for_company(company_id).filter(**assignment)
+    for period_id in sorted(set(rows.values_list("shift__version__period_id", flat=True))):
+        SchedulePeriod.objects.select_for_update(no_key=True).filter(pk=period_id).first()
+
+
 def expire_started(company_id) -> None:
     """Offers of shifts that have already started cannot be taken any more."""
     ShiftOffer.objects.for_company(company_id).filter(
@@ -170,6 +179,7 @@ def offer_shift(assignment: Assignment, profile: EmployeeProfile, by_manager=Non
     in the shift's own location (the giver wants to know whether colleagues or people from elsewhere can come).
     `by_manager`: the manager's user who looks for someone on the employee's behalf (the employee is told)."""
     with transaction.atomic():
+        _lock_period(profile.company_id, pk=assignment.pk)
         assignment = (
             Assignment.objects.for_company(profile.company_id)
             .select_for_update(of=("self",))
@@ -202,6 +212,7 @@ def offer_shift(assignment: Assignment, profile: EmployeeProfile, by_manager=Non
 def cancel_offer(offer: ShiftOffer, profile: EmployeeProfile) -> ShiftOffer:
     """The giver keeps the shift after all (only before the manager approves someone)."""
     with transaction.atomic():
+        _lock_period(offer.company_id, offers=offer.pk)
         offer = offer_query(offer.company_id).select_for_update(of=("self",)).get(pk=offer.pk)
         if offer.offered_by_id != profile.pk:
             raise HttpError(404, "Nie znaleziono.")
@@ -224,6 +235,7 @@ def claim_offer(offer: ShiftOffer, profile: EmployeeProfile) -> ShiftClaim:
     """'Biorę': allowed only to someone who can take the shift now; the managers decide, or with the location's
     rule "bez zatwierdzania" the shift is the taker's at once (the returned claim is then approved)."""
     with transaction.atomic():
+        _lock_period(offer.company_id, offers=offer.pk)
         offer = offer_query(offer.company_id).select_for_update(of=("self",)).get(pk=offer.pk)
         _require_current(offer)
         if offer.offered_by_id == profile.pk:
@@ -235,8 +247,6 @@ def claim_offer(offer: ShiftOffer, profile: EmployeeProfile) -> ShiftClaim:
             raise HttpError(409, "Kierownik już nie zatwierdził Ci tej zmiany.")
         auto = takes_without_approval(offer)
         if auto:
-            # Same lock as the manager's approval: no schedule edit or publication between the check and the move.
-            SchedulePeriod.objects.select_for_update().filter(pk=offer.assignment.shift.version.period_id).first()
             profile = EmployeeProfile.objects.for_company(offer.company_id).select_for_update().get(pk=profile.pk)
         verdicts = check_people(offer, [profile])
         if not verdicts:
@@ -278,6 +288,7 @@ def _reopen_if_nobody_waits(offer: ShiftOffer) -> None:
 
 def withdraw_claim(claim: ShiftClaim, profile: EmployeeProfile) -> ShiftClaim:
     with transaction.atomic():
+        _lock_period(claim.company_id, offers__claims=claim.pk)
         claim = ShiftClaim.objects.for_company(claim.company_id).select_for_update().get(pk=claim.pk)
         if claim.employee_id != profile.pk:
             raise HttpError(404, "Nie znaleziono.")
@@ -391,9 +402,9 @@ def _hand_over(offer: ShiftOffer, claim: ShiftClaim, taker: EmployeeProfile, by,
 def approve_claim(claim: ShiftClaim, user) -> ShiftOffer:
     """The taker gets the shift in the published schedule (checked again now)."""
     with transaction.atomic():
+        _lock_period(claim.company_id, offers__claims=claim.pk)
         claim = ShiftClaim.objects.for_company(claim.company_id).select_for_update().get(pk=claim.pk)
         offer = offer_query(claim.company_id).select_for_update(of=("self",)).get(pk=claim.offer_id)
-        SchedulePeriod.objects.select_for_update().filter(pk=offer.assignment.shift.version.period_id).first()
         if claim.status != ShiftClaim.Status.PENDING:
             raise HttpError(409, "O tej osobie już zdecydowano.")
         _require_current(offer)
@@ -414,6 +425,7 @@ def approve_claim(claim: ShiftClaim, user) -> ShiftOffer:
 
 def reject_claim(claim: ShiftClaim, user) -> ShiftClaim:
     with transaction.atomic():
+        _lock_period(claim.company_id, offers__claims=claim.pk)
         claim = ShiftClaim.objects.for_company(claim.company_id).select_for_update().get(pk=claim.pk)
         if claim.status != ShiftClaim.Status.PENDING:
             raise HttpError(409, "O tej osobie już zdecydowano.")
@@ -445,7 +457,9 @@ NOT_PUBLISHED = "Tak można zmieniać tylko opublikowany grafik. Szkic popraw w 
 
 
 def _locked_published(company_id, assignment_ids) -> list[Assignment]:
-    """Published assignments locked for a change, in the order given, with their period locked like an edit."""
+    """Published assignments locked for a change, in the order given, with their period locked like an edit (first:
+    a schedule published a moment ago must not take this change into its previous version)."""
+    _lock_period(company_id, pk__in=assignment_ids)
     rows = {
         a.pk: a
         for a in Assignment.objects.for_company(company_id)
@@ -457,8 +471,6 @@ def _locked_published(company_id, assignment_ids) -> list[Assignment]:
     found = [rows[pk] for pk in assignment_ids if pk in rows]
     if len(found) != len(assignment_ids):
         raise HttpError(404, "Nie znaleziono.")
-    for period_id in sorted({a.shift.version.period_id for a in found}):
-        SchedulePeriod.objects.select_for_update().filter(pk=period_id).first()
     if any(a.shift.version.status != ScheduleVersion.Status.PUBLISHED for a in found):
         raise HttpError(409, NOT_PUBLISHED)
     return found
@@ -584,6 +596,7 @@ def manager_swap(first: Assignment, second: Assignment, user, force: bool = Fals
 def manager_close_offer(offer: ShiftOffer, user) -> ShiftOffer:
     """The manager ends an offer: the shift stays with the giver, the volunteers are turned down."""
     with transaction.atomic():
+        _lock_period(offer.company_id, offers=offer.pk)
         offer = offer_query(offer.company_id).select_for_update(of=("self",)).get(pk=offer.pk)
         if offer.status not in ACTIVE:
             raise HttpError(409, "To oddanie jest już zakończone.")
