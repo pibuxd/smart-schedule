@@ -732,6 +732,32 @@ class _Reader:
             marked.update(self.assignments(self.latest.get(period.id), keys, pinned_only=True, forced_only=True))
         return {key: employee for key, employee in marked.items() if fixed.get(key) == employee}
 
+    def _drop_empty_pins(
+        self, slots: Sequence[Slot], pinned: dict, forced: dict, employees: Sequence[Employee]
+    ) -> None:
+        """Forget the pins of people who cannot have that shift any more: removed from the location, or moved to
+        another position (without the manager's override). Nobody can keep such a pin, so arranging would fail until
+        the manager found and undid each one. The notes of the new draft say whose they were."""
+        gone = {
+            str(pk)
+            for pk in self.qs(EmployeeProfile)
+            .filter(pk__in={e for e in pinned.values() if e}, removed_at__isnull=False)
+            .values_list("pk", flat=True)
+        }
+        by_id = {e.id: e for e in employees}
+        days: dict[str, list[date]] = defaultdict(list)
+        for slot in slots:
+            person = pinned.get(slot.id)
+            if person is None or slot.date < self.today or slot.id in self.started:
+                continue  # who worked a shift that has passed is a fact
+            if person in gone or (slot.position not in by_id[person].positions and slot.id not in forced):
+                del pinned[slot.id]
+                forced.pop(slot.id, None)
+                days[person].append(slot.date)
+        for person, dates in days.items():
+            when = ", ".join(f"{day:%d.%m}" for day in sorted(set(dates)))
+            self.notes.append(f"{by_id[person].name} nie pracuje już na tym stanowisku, więc przypięcie znika: {when}.")
+
     def position_names(self) -> dict[str, str]:
         return {
             str(pk): name
@@ -750,7 +776,9 @@ class _Reader:
             pinned.update(self.assignments(self.latest.get(period.id), keys, pinned_only=True))
         referenced = {e for e in (*published.values(), *pinned.values()) if e}
         employees = self.employees(referenced)
+        forced = self.forced(slots, published, pinned)
         if self.arranging:
+            self._drop_empty_pins(slots, pinned, forced, employees)
             slots = _keep_pinned_beginners(slots, pinned, {e.id: e for e in employees})
         employee_ids = [e.id for e in employees]
         problem = Problem(
@@ -767,7 +795,7 @@ class _Reader:
             published=published,
             frozen_before=self.today,
             started=frozenset(self.started),
-            forced=self.forced(slots, published, pinned),
+            forced=forced,
             external_shifts=tuple(self.external_shifts(employee_ids)),
             position_names=self.position_names(),
         )
