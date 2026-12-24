@@ -45,6 +45,15 @@ export function reloadWhenOutdated(error: unknown, queryClient: QueryClient) {
   if ([404, 409].includes(errorStatus(error) ?? 0)) void queryClient.invalidateQueries()
 }
 
+/**
+ * Whether a read failed so that the screen has nothing to show. When it only could not be asked again (no internet, the
+ * server restarting), the earlier answer stays, together with whatever the person has not saved yet.
+ */
+export function failedToRead(query: { isError: boolean; error: unknown; data: unknown }): boolean {
+  const status = errorStatus(query.error)
+  return query.isError && (query.data === undefined || (status !== undefined && status < 500))
+}
+
 export const NETWORK_PROBLEM = 'Nie udało się połączyć z serwerem. Sprawdź internet i spróbuj jeszcze raz.'
 
 export const SERVER_PROBLEM = 'To błąd po naszej stronie, nie Twojego internetu. Spróbuj za chwilę jeszcze raz.'

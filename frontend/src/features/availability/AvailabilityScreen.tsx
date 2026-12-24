@@ -14,7 +14,7 @@ import type { AvailabilityPeriodOut, MyAvailabilityOut, MyCalendarOut } from '..
 import { Button } from '../../components/ui/button'
 import { Sheet } from '../../components/ui/sheet'
 import { ErrorState, InlineError, Loading } from '../../components/ui/status'
-import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
+import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
 import { cn } from '../../lib/cn'
 import {
   addDays,
@@ -110,14 +110,14 @@ export function AvailabilityScreen({
   )
 
   if (query.isPending || (far && farCalendar.isPending)) return <Loading>Wczytuję kalendarz…</Loading>
-  if (query.isError) {
+  if (failedToRead(query)) {
     return (
       <ErrorState onRetry={() => void query.refetch()}>
         {errorMessage(query.error, 'Nie udało się wczytać kalendarza. Sprawdź internet i spróbuj jeszcze raz.')}
       </ErrorState>
     )
   }
-  const data = query.data.data as MyAvailabilityOut
+  const data = query.data!.data as MyAvailabilityOut
   const period = data.period ?? null
   const farPeriod = far && farCalendar.isSuccess ? ((farCalendar.data.data as MyCalendarOut).period ?? null) : null
   const requested = period ? monthOf(period.start < toIsoDate(today) ? toIsoDate(today) : period.start) : null
@@ -269,18 +269,18 @@ function MonthEditor(props: {
   const { start, end } = monthBounds(props.month)
   const calendar = useMyCalendar({ company_id: props.companyId, start, end }, { query: { gcTime: 0 } })
   if (calendar.isPending) return <Loading>Wczytuję kalendarz…</Loading>
-  if (calendar.isError) {
+  if (failedToRead(calendar)) {
     return (
       <ErrorState onRetry={() => void calendar.refetch()}>
         {errorMessage(calendar.error, 'Nie udało się wczytać kalendarza. Sprawdź internet i spróbuj jeszcze raz.')}
       </ErrorState>
     )
   }
-  const initial = calendar.data.data as MyCalendarOut
+  const initial = calendar.data!.data as MyCalendarOut
   return (
     <>
       <PeriodNote period={initial.period} readOnly={props.readOnly} today={props.today} />
-      <AvailabilityEditor key={initial.period?.id ?? props.month} {...props} initial={initial} readAt={calendar.dataUpdatedAt} />
+      <AvailabilityEditor {...props} initial={initial} readAt={calendar.dataUpdatedAt} />
     </>
   )
 }
@@ -304,7 +304,8 @@ function AvailabilityEditor({
   today: Date
 }) {
   const period = initial.period
-  const [submittedAt, setSubmittedAt] = useState(initial.submitted_at)
+  const [submitted, setSubmitted] = useState<{ period: string; at: string | null } | null>(null)
+  const submittedAt = submitted && submitted.period === period?.id ? submitted.at : initial.submitted_at
   const online = useSyncExternalStore(
     useCallback((notify) => onlineManager.subscribe(notify), []),
     () => onlineManager.isOnline(),
@@ -538,7 +539,7 @@ function AvailabilityEditor({
                 onClick={() =>
                   submit.mutate(
                     { data: { company_id: companyId, period_id: period.id } },
-                    { onSuccess: (r) => setSubmittedAt((r.data as MyAvailabilityOut).submitted_at ?? null) },
+                    { onSuccess: (r) => setSubmitted({ period: period.id, at: (r.data as MyAvailabilityOut).submitted_at ?? null }) },
                   )
                 }
               >

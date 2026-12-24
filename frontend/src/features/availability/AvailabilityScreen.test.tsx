@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -59,6 +60,12 @@ const show = (readOnly = false) =>
       <AvailabilityScreen companyId="c1" readOnly={readOnly} today={TODAY} />
     </EmployeeChatProvider>,
   )
+
+/** Everything is read again, as after the connection comes back. */
+function ReadAgain() {
+  const queryClient = useQueryClient()
+  return <button onClick={() => void queryClient.invalidateQueries()}>czytaj</button>
+}
 
 describe('AvailabilityScreen', () => {
   afterEach(() => vi.unstubAllGlobals())
@@ -284,6 +291,42 @@ describe('AvailabilityScreen', () => {
     expect(screen.getByRole('button', { name: 'czwartek 10 grudnia: nie mogę' })).toBeInTheDocument()
     finish()
     expect(await screen.findByText('Zapisane')).toBeInTheDocument()
+  })
+
+  it('keeps marks that are not saved when reading the calendar again fails or finds a new period', async () => {
+    let server: 'up' | 'down' | 'period' = 'up'
+    let saves = 0
+    mockApi((method, path) => {
+      if (path === '/api/me/requests') return [200, []]
+      if (path === '/api/me/calendar' && method === 'PUT') { saves += 1; return [502, {}] }
+      if (server === 'down') return [502, {}]
+      const asked = server === 'period' ? period : null
+      if (path === '/api/me/calendar') {
+        return [200, { start: '2026-12-01', end: '2026-12-31', days: [], locked: [], unpublished: [], period: asked, submitted_at: null, location_names: ['Rynek'] }]
+      }
+      return [200, { period: asked, days: [], submitted_at: null }]
+    })
+    renderScreen(
+      <>
+        <ReadAgain />
+        <AvailabilityScreen companyId="c1" readOnly={false} month="2026-12" today={TODAY} />
+      </>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'czwartek 10 grudnia: mogę' }), { detail: 0 })
+    expect(await screen.findByText('Nie zapisano')).toBeInTheDocument()
+    expect(saves).toBe(1)
+
+    server = 'down'
+    fireEvent.click(screen.getByRole('button', { name: 'czytaj' }))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(screen.getByRole('button', { name: 'czwartek 10 grudnia: nie mogę' })).toBeInTheDocument()
+
+    // The manager asked for December meanwhile.
+    server = 'period'
+    fireEvent.click(screen.getByRole('button', { name: 'czytaj' }))
+    expect(await screen.findByRole('button', { name: 'Wyślij kierownikowi' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'czwartek 10 grudnia: nie mogę' })).toBeInTheDocument()
+    expect(screen.getByText('Nie zapisano')).toBeInTheDocument()
   })
 
   it('warns plainly that "chętnie" with hours blocks other shifts that day', async () => {

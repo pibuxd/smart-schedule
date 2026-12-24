@@ -2,7 +2,7 @@ import { useState } from 'react'
 
 import { useMe } from '../../api/generated/auth/auth'
 import type { MeOut, MyCompanyOut } from '../../api/generated/model'
-import { errorMessage, errorStatus, NETWORK_PROBLEM } from '../../lib/api-error'
+import { errorMessage, errorStatus, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
 
 const COMPANY_KEY = 'grafikomat.company'
 
@@ -39,11 +39,11 @@ export function useSession(): Session {
   const [companyId, setCompanyId] = useState<string | null>(readStoredCompany)
 
   if (me.isPending) return { state: 'loading' }
-  if (me.isError) {
+  if (failedToRead(me)) {
     if (errorStatus(me.error) === 401) return { state: 'logged-out' }
     return { state: 'error', retry: () => void me.refetch(), message: errorMessage(me.error, NETWORK_PROBLEM) }
   }
-  const data = me.data.data as MeOut
+  const data = me.data!.data as MeOut
   const company = data.companies.find((c) => c.id === companyId) ?? data.companies[0]
   return {
     state: 'ready',
