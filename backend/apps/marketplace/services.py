@@ -90,10 +90,14 @@ def _lock_period(company_id, **assignment) -> None:
 
 
 def expire_started(company_id) -> None:
-    """Offers of shifts that have already started cannot be taken any more."""
-    ShiftOffer.objects.for_company(company_id).filter(
-        status__in=ACTIVE, assignment__shift__start_at__lte=timezone.now()
-    ).update(status=ShiftOffer.Status.EXPIRED, decided_at=timezone.now())
+    """Offers of shifts that have already started cannot be taken any more, and nobody waits for a decision on them."""
+    now = timezone.now()
+    ShiftOffer.objects.for_company(company_id).filter(status__in=ACTIVE, assignment__shift__start_at__lte=now).update(
+        status=ShiftOffer.Status.EXPIRED, decided_at=now
+    )
+    ShiftClaim.objects.for_company(company_id).filter(
+        status=ShiftClaim.Status.PENDING, offer__status=ShiftOffer.Status.EXPIRED
+    ).update(status=ShiftClaim.Status.WITHDRAWN, decided_at=now)
 
 
 # ----------------------------------------------------------------------------------------------- who can take it

@@ -13,7 +13,7 @@ from apps.notifications.services import notification_text
 from apps.rules.models import RuleSetting
 from apps.scheduling.editing import publish, start_draft
 from apps.scheduling.generation import request_generation, run_generation
-from apps.scheduling.models import Assignment, AssignmentEvent
+from apps.scheduling.models import Assignment, AssignmentEvent, Shift
 from apps.staffing.models import Position
 from apps.tenancy.models import Location
 from tests.test_generation import FAST, MON, _ctx, add_employee, shop  # noqa: F401  (fixture)
@@ -586,6 +586,21 @@ def test_swap_that_breaks_a_hard_rule_needs_force(api, market):
     row = Assignment.objects.get(pk=m["row"].pk)
     assert row.forced and not row.pinned
     correct_and_publish(api, m["version"])
+
+
+def test_nobody_waits_for_a_decision_once_the_shift_has_started(api, market):
+    m = market
+    offer_id = offer(api, m).json()["id"]
+    assert api.login(user_of(m["free"])).post(f"/api/offers/{offer_id}/claim").status_code == 201
+    manager = api.login(m["manager"])
+    assert manager.get(f"/api/manager/offers?company_id={m['company'].id}").json()["waiting"] == 1
+    now = timezone.now()
+    Shift.objects.filter(pk=m["row"].shift_id).update(start_at=now, end_at=now + timedelta(hours=8))
+
+    offers = manager.get(f"/api/manager/offers?company_id={m['company'].id}").json()
+
+    assert offers["waiting"] == 0 and offers["offers"][0]["status"] == "expired"
+    assert [c["status"] for c in offers["offers"][0]["claims"]] == ["withdrawn"]
 
 
 def test_manager_offers_a_shift_for_an_employee_and_can_close_it(api, market):
