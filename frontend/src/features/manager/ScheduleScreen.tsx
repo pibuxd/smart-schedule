@@ -4,8 +4,9 @@ import {
   type DragOverEvent,
   DragOverlay,
   type DragStartEvent,
+  MouseSensor,
   pointerWithin,
-  PointerSensor,
+  TouchSensor,
   useDraggable,
   useDroppable,
   useSensor,
@@ -611,7 +612,12 @@ function ScheduleGrid({ data }: { data: VersionOut }) {
   // second would write them back over the first change, and somebody would lose a shift without a word.
   const reloading = useIsFetching({ queryKey: getScheduleVersionQueryKey(data.id) }) > 0
   const settling = dropChecker.isPending || change.isPending || reloading
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }))
+  // On a phone the chips fill the screen's width: a swipe that starts on one scrolls the page, and only a finger
+  // held still picks the person up. Otherwise scrolling through the month would swap people.
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 8 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 300, tolerance: 8 } }),
+  )
   const editable = data.editable
   // The person whose calendar colours the grid: the one being dragged, else the one picked from the list.
   const personId = dragging?.employee_id ?? picked
@@ -954,7 +960,7 @@ function ShiftChip({
           shift.past && !fit && 'opacity-70',
           draggable.isDragging && 'opacity-40',
           droppable.isOver && dragging && 'border-accent ring-3 ring-accent-soft',
-          canDrag && 'touch-none',
+          canDrag && 'touch-manipulation select-none [-webkit-touch-callout:none]',
           settling && 'cursor-progress',
         )}
       >

@@ -95,11 +95,33 @@ const middle = (element: HTMLElement) => ({ clientX: 50, clientY: element.getBou
 async function drag(from: string, to: string) {
   const [a, b] = [chip(from), chip(to)]
   const [start, end] = [middle(a), middle(b)]
-  fireEvent.pointerDown(a, { ...start, button: 0, isPrimary: true })
-  await act(async () => { fireEvent.pointerMove(document, { ...start, clientY: start.clientY + 10 }) })
-  await act(async () => { fireEvent.pointerMove(document, end) })
+  fireEvent.mouseDown(a, { ...start, button: 0 })
+  await act(async () => { fireEvent.mouseMove(document, { ...start, clientY: start.clientY + 10 }) })
+  await act(async () => { fireEvent.mouseMove(document, end) })
   await act(async () => { await new Promise((r) => setTimeout(r, 20)) })
-  await act(async () => { fireEvent.pointerUp(document, end) })
+  await act(async () => { fireEvent.mouseUp(document, end) })
+}
+
+/** A finger on `from`, held for `hold` ms, then moved to `to` and lifted (phones send both touch and pointer events). */
+async function finger(from: string, to: string, hold: number) {
+  const [a, b] = [chip(from), chip(to)]
+  const [start, end] = [middle(a), middle(b)]
+  const near = { ...start, clientY: start.clientY + 20 }
+  const pointer = { pointerType: 'touch', isPrimary: true, button: 0 }
+  fireEvent.pointerDown(a, { ...start, ...pointer })
+  fireEvent.touchStart(a, { touches: [start], changedTouches: [start] })
+  await act(async () => { await new Promise((r) => setTimeout(r, hold)) })
+  for (const at of [near, end]) {
+    await act(async () => {
+      fireEvent.pointerMove(document, { ...at, ...pointer })
+      fireEvent.touchMove(a, { touches: [at], changedTouches: [at] })
+    })
+  }
+  await act(async () => { await new Promise((r) => setTimeout(r, 20)) })
+  await act(async () => {
+    fireEvent.pointerUp(document, { ...end, ...pointer })
+    fireEvent.touchEnd(a, { touches: [], changedTouches: [end] })
+  })
 }
 
 const open = async () => {
@@ -124,6 +146,19 @@ describe('dragging people on the schedule', () => {
     await drag('Julia Lis', 'Marek Zając')
     await answer('PATCH')
     expect(held).toEqual({ s1: 'e3', s2: 'e1', s3: 'e2' })
+  })
+
+  it('scrolls when a finger swipes over the chips and drags only after holding still', async () => {
+    server([])
+    await open()
+    expect(chip('Anna Wróbel')).not.toHaveClass('touch-none')
+    await finger('Anna Wróbel', 'Marek Zając', 0)
+    await act(async () => { await new Promise((r) => setTimeout(r, 400)) })
+    expect(sent).toEqual([])
+    expect(held).toEqual({ s1: 'e1', s2: 'e2', s3: 'e3' })
+
+    await finger('Anna Wróbel', 'Marek Zając', 350)
+    await waitFor(() => expect(held).toEqual({ s1: 'e2', s2: 'e1', s3: 'e3' }))
   })
 
   it('does not lose a drop whose check is slow when the next drag begins', async () => {
