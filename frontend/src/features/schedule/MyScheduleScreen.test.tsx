@@ -1,3 +1,4 @@
+import { onlineManager } from '@tanstack/react-query'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -211,6 +212,21 @@ describe('MyScheduleScreen', () => {
     fireEvent.click(within(sheet).getByRole('button', { name: 'Oddaj zmianę' }))
     expect(await within(sheet).findByText(/Daliśmy znać 3 osobom: 1 z Twojego lokalu i 2 z innych lokali firmy/)).toBeInTheDocument()
     expect(calls.some((c) => c.method === 'POST' && c.url === '/api/me/shifts/a1/offer')).toBe(true)
+  })
+
+  it('says there is no internet instead of holding the change back', async () => {
+    schedule([shift])
+    renderScreen(<MyScheduleScreen companyId="c1" today={new Date(2026, 10, 12)} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Oddaj tę zmianę' }))
+    onlineManager.setOnline(false)
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch') }))
+    try {
+      fireEvent.click(await screen.findByRole('button', { name: 'Oddaj zmianę' }))
+      expect(await screen.findByRole('alert')).toHaveTextContent('Sprawdź internet')
+      expect(screen.getByRole('button', { name: 'Oddaj zmianę' })).toBeEnabled()
+    } finally {
+      onlineManager.setOnline(true)
+    }
   })
 
   it('tells in the right words that one person can take the shift', async () => {

@@ -10,12 +10,16 @@ import { render } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { vi } from 'vitest'
 
+import { QUERY_DEFAULTS } from '../api/query-defaults'
 import { reloadWhenOutdated } from '../lib/api-error'
 
 /** Render a screen inside a router and a fresh query client (components use <Link> and API hooks). */
 export function renderScreen(ui: ReactNode) {
   const queryClient: QueryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false }, mutations: { retry: false } },
+    defaultOptions: {
+      queries: { ...QUERY_DEFAULTS.queries, retry: false },
+      mutations: { ...QUERY_DEFAULTS.mutations, retry: false },
+    },
     // As in main.tsx.
     mutationCache: new MutationCache({ onError: (error) => reloadWhenOutdated(error, queryClient) }),
   })

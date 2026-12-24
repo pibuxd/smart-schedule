@@ -6,10 +6,11 @@ import { config as configureZod } from 'zod'
 
 import '@fontsource-variable/atkinson-hyperlegible-next'
 import './index.css'
-import { errorStatus, reloadWhenOutdated, shouldRetry } from './lib/api-error'
+import { errorStatus, reloadWhenOutdated } from './lib/api-error'
 import { announcePerson, watchPerson } from './lib/other-tabs'
 import { noteUnauthorized, rememberSession } from './lib/session-ended'
 import { getLogoutMutationKey, getMeQueryKey, type meResponse } from './api/generated/auth/auth'
+import { QUERY_DEFAULTS } from './api/query-defaults'
 import { returnSearch } from './features/auth/return-path'
 import { payrollSearch } from './features/manager/payroll-search'
 import { routeTree } from './routeTree.gen'
@@ -46,7 +47,7 @@ window.addEventListener('vite:preloadError', (event) => {
 })
 
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: shouldRetry, refetchOnWindowFocus: false } },
+  defaultOptions: QUERY_DEFAULTS,
   queryCache: new QueryCache({
     onError: onApiError,
     onSuccess: (_, query) => {

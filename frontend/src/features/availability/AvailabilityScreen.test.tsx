@@ -1,4 +1,4 @@
-import { useQueryClient } from '@tanstack/react-query'
+import { onlineManager, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -352,6 +352,22 @@ describe('AvailabilityScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'czytaj' }))
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(screen.getByRole('heading', { name: 'Listopad 2026' })).toBeInTheDocument()
+  })
+
+  it('holds marks back without internet, says so and saves them once it is back', async () => {
+    const calls = api()
+    show()
+    await screen.findByText('Wybierz, a potem zaznacz dni:')
+    onlineManager.setOnline(false)
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'wtorek 1 grudnia: mogę' }), { detail: 0 })
+      expect(await screen.findByText(/Brak internetu. Zapiszę zmiany po połączeniu/)).toBeInTheDocument()
+      expect(calls.filter((c) => c.method === 'PUT')).toHaveLength(0)
+    } finally {
+      onlineManager.setOnline(true)
+    }
+    expect(await screen.findByText('Zapisane')).toBeInTheDocument()
+    expect(calls.filter((c) => c.method === 'PUT')).toHaveLength(1)
   })
 
   it('warns plainly that "chętnie" with hours blocks other shifts that day', async () => {

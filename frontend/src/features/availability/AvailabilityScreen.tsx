@@ -349,7 +349,10 @@ function AvailabilityEditor({
     return () => window.removeEventListener('beforeunload', warn)
   }, [status])
 
-  const { mutateAsync: save } = useSaveMyCalendar({ mutation: { scope: { id: `availability:${companyId}` } } })
+  // One after another, and without internet they wait for it (the screen says so).
+  const { mutateAsync: save } = useSaveMyCalendar({
+    mutation: { scope: { id: `availability:${companyId}` }, networkMode: 'online' },
+  })
   const submit = useSubmitMyAvailability()
 
   const apply = (changes: Marks) => {
