@@ -245,6 +245,22 @@ def test_days_in_a_row_count_shifts_elsewhere_before_and_after(hard, elsewhere):
     assert result.schedule == {"a0": "ewa"}
 
 
+@pytest.mark.parametrize("hard", [True, False])
+@pytest.mark.parametrize("limit", [3, 4])
+def test_shifts_in_a_week_count_shifts_elsewhere(hard, limit):
+    """The month starts on a Thursday and Anna worked Monday to Wednesday, or she had even more in another location."""
+    p = problem(
+        [employee("anna"), employee("ewa")],
+        [slot("thu", day(3)), slot("fri", day(4))],
+        rules=[RuleConfig("max_shifts_per_week", LOC, rank=1, hard=hard, params={"shifts": limit})],
+        external_shifts=[ExternalShift("anna", day(n), *shift_bounds(day(n), time(6), time(10))) for n in range(-1, 3)]
+        + [ExternalShift("anna", day(5), *shift_bounds(day(5), time(6), time(10)))],
+        availability=[Availability("anna", day(n), "prefer") for n in (3, 4)],
+    )
+    result, _ = solved(p)
+    assert result.schedule == {"thu": "ewa", "fri": "ewa"}
+
+
 # ----------------------------------------------------------------- pins, past days, impossible settings
 
 

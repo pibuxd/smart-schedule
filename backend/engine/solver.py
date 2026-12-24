@@ -29,7 +29,7 @@ import calendar
 import math
 import threading
 import time as clock
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, time, timedelta
@@ -587,15 +587,23 @@ class _Builder:
         limit = int(rule.params["shifts"])
         estimate = self._week_estimate(rule.location)
         for employee in self.employees_of(rule.location):
+            elsewhere = Counter(_week_start(e.date) for e in self.externals.get(employee.id, ()))
             for monday, items in self._weeks_of(employee.id).items():
-                if len(items) <= limit:
+                already = elsewhere[monday]
+                if len(items) + already <= limit:
                     continue
-                count = sum(v for _, v in items)
-                if hard:
+                count = sum(v for _, v in items) + already
+                if already > limit:  # too many elsewhere already: only nothing here keeps the rule here
+                    worked = self._or([v for _, v in items], f"any[{employee.id},{monday}]")
+                    if hard:
+                        self.m.add(worked == 0)
+                    else:
+                        self.add_penalty(points / estimate, worked)
+                elif hard:
                     self.m.add(count <= limit)
                 else:
                     over = self.m.new_bool_var(f"many[{employee.id},{monday}]")
-                    self.m.add((len(items) - limit) * over >= count - limit)
+                    self.m.add((len(items) + already - limit) * over >= count - limit)
                     self.add_penalty(points / estimate, over)
 
     def _rule_max_hours_per_day(self, rule: RuleConfig, hard: bool, points: float) -> None:

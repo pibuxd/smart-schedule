@@ -262,6 +262,21 @@ class TestOtherRules:
         assert not validate(p, {s.id: "anna" for s in slots}).ok
         assert validate(p, {"d0": "anna", "d1": "anna", "d2": "anna"}).ok
 
+    def test_max_shifts_per_week_counts_shifts_elsewhere(self):
+        """A week cut by the period, or shared with another location, is one week for the person."""
+        external = tuple(ExternalShift("anna", day(n), *shift_bounds(day(n), time(6), time(14))) for n in (0, 1, 2, -1))
+        slots = [slot("thu", day(3)), slot("next", day(7))]
+        p = problem(
+            [employee("anna")],
+            slots,
+            rules=(rule("max_shifts_per_week", hard=True, shifts=3),),
+            external_shifts=external,
+        )
+        report = validate(p, {"thu": "anna", "next": "anna"})
+        assert [(v.rule_code, v.slots) for v in report.hard] == [("max_shifts_per_week", ("thu",))]
+        assert measure(report, "max_shifts_per_week").degree == 0.5
+        assert validate(p, {"thu": None, "next": "anna"}).ok
+
     def test_rules_apply_to_their_own_location_only(self):
         slots = [slot("a", MON, "14:00", "22:00"), slot("b", day(1), "08:00", "16:00")]
         p = problem(

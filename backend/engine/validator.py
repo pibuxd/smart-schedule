@@ -10,7 +10,7 @@ Every `Violation.message` is a Polish sentence for the manager.
 from __future__ import annotations
 
 import calendar
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta
@@ -637,7 +637,7 @@ class _Checker:
                 )
         return _Measured(len(shifts), _ratio(len(found), len(shifts)), tuple(found))
 
-    def _per_week(self, rule: RuleConfig, broken: Callable[[list[Slot]], bool], message: str) -> _Measured:
+    def _per_week(self, rule: RuleConfig, broken: Callable[[str, date, list[Slot]], bool], message: str) -> _Measured:
         instances, found = 0, []
         for employee in self.employees_of(rule.location):
             weeks: dict[date, list[Slot]] = defaultdict(list)
@@ -645,7 +645,7 @@ class _Checker:
                 weeks[_week_start(slot.date)].append(slot)
             for monday, slots in sorted(weeks.items()):
                 instances += 1
-                if broken(slots):
+                if broken(employee.id, monday, slots):
                     found.append(
                         Violation(
                             Code.RULE,
@@ -659,14 +659,18 @@ class _Checker:
     def rule_same_shift_type_in_week(self, rule: RuleConfig) -> _Measured:
         return self._per_week(
             rule,
-            lambda slots: len({s.shift_type for s in slots}) > 1,
+            lambda employee, monday, slots: len({s.shift_type for s in slots}) > 1,
             "{name} ma w tygodniu od {week} różne pory zmian.",
         )
 
     def rule_max_shifts_per_week(self, rule: RuleConfig) -> _Measured:
+        """Shifts elsewhere count too: a week cut by the period or shared with another location is still one week."""
         limit = int(rule.params["shifts"])
+        elsewhere = Counter((e.employee, _week_start(e.date)) for e in self.p.external_shifts)
         return self._per_week(
-            rule, lambda slots: len(slots) > limit, f"{{name}} ma w tygodniu od {{week}} więcej niż {limit} zmian."
+            rule,
+            lambda employee, monday, slots: len(slots) + elsewhere[employee, monday] > limit,
+            f"{{name}} ma w tygodniu od {{week}} więcej niż {limit} zmian.",
         )
 
     def rule_max_hours_per_day(self, rule: RuleConfig) -> _Measured:
