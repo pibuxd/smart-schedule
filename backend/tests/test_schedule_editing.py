@@ -736,6 +736,25 @@ def test_removing_a_place_keeps_the_other_person_and_the_numbering(api, shop, dr
     assert not StaffingException.objects.exists()
 
 
+@pytest.mark.parametrize("removed", ["the other person", "the forced person"])
+def test_the_override_goes_with_its_person_when_a_place_is_removed(api, shop, draft, removed):
+    """The person from the last place moves to the number that is freed, with the manager's override (or without it)."""
+    api.login(shop["manager"])
+    first, last = Assignment.objects.filter(shift__version=draft, shift__date=MON).order_by("shift__slot_key")
+    forced_at = last if removed == "the other person" else first
+    free = free_person(shop, draft, MON)
+    AvailabilityDay.objects.create(employee=free, date=MON, state="cannot")
+    change = {"changes": [{"shift_id": str(forced_at.shift_id), "employee_id": str(free.pk)}], "force": True}
+    assert api.patch(url(draft, "/assignments"), change).status_code == 200
+
+    response = api.client.delete(url(draft, f"/shifts/{first.shift_id}"))
+
+    assert response.status_code == 204, response.json()
+    [left] = Assignment.objects.filter(shift__version=draft, shift__date=MON)
+    stays = free if removed == "the other person" else last.employee
+    assert left.employee == stays and left.forced is (stays == free)
+
+
 def test_removed_place_of_a_published_schedule_is_in_the_history(api, shop, draft):
     api.login(shop["manager"])
     api.post(url(draft, "/publish"))

@@ -692,9 +692,9 @@ def remove_seat(version: ScheduleVersion, shift_id: str) -> None:
         last = seats[-1]
         if last.pk != shift.pk:
             kept, removed = last.assignment, next(s for s in seats if s.pk == shift.pk).assignment
-            for name in ("employee_id", "pinned", "manual", "borrowed"):
+            for name in ("employee_id", "pinned", "manual", "borrowed", "forced"):
                 setattr(removed, name, getattr(kept, name))
-            removed.save(update_fields=["employee", "pinned", "manual", "borrowed"])
+            removed.save(update_fields=["employee", "pinned", "manual", "borrowed", "forced"])
         last.delete()
         if shift.shift_type is not None:  # a deleted shift type has no staffing to change
             day_staffing.set_day_count(
