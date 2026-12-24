@@ -29,6 +29,7 @@ MAX_XLSX_PART = 20 * 1024 * 1024
 UNREADABLE = "Nie umiem przeczytać tego pliku. Wgraj CSV, XLSX albo PDF albo wklej listę."
 TOO_BIG = "Plik jest za duży. Najwyżej 2 MB: podziel listę na mniejsze części."
 OLD_EXCEL = "To stary plik Excela (.xls). Zapisz go jako .xlsx albo CSV i wgraj jeszcze raz."
+LOCKED_XLSX = "Ten plik Excela jest zabezpieczony hasłem. Zdejmij hasło albo wgraj CSV."
 INCOMPLETE = "Lista przekracza limit odczytu. Podziel ją na mniejsze pliki i wyślij ponownie."
 SCANNED_PDF = "W tym PDF-ie nie ma tekstu, pewnie to skan. Wgraj CSV albo XLSX albo wklej listę."
 LOCKED_PDF = "Ten PDF jest zabezpieczony hasłem. Zdejmij hasło albo wgraj CSV."
@@ -48,10 +49,11 @@ def file_lines(name: str, data: bytes) -> list[list[str]]:
             return _xlsx_rows(data)
         raise HttpError(400, UNREADABLE)
     if suffix in ("xls",) or data.startswith(b"\xd0\xcf\x11\xe0"):
-        raise HttpError(400, OLD_EXCEL)
+        # Excel keeps an .xlsx with a password in the container of the old .xls.
+        raise HttpError(400, LOCKED_XLSX if suffix in ("xlsx", "xlsm") else OLD_EXCEL)
     if suffix not in ("csv", "txt", "tsv", ""):
         raise HttpError(400, UNREADABLE)
-    if b"\x00" in data[:4096]:
+    if b"\x00" in data:
         raise HttpError(400, UNREADABLE)
     return text_lines(decode(data))
 
@@ -93,7 +95,6 @@ def text_lines(text: str) -> list[list[str]]:
 
 def _pdf_text(data: bytes) -> str:
     from pypdf import PdfReader
-    from pypdf.errors import PyPdfError
 
     try:
         reader = PdfReader(io.BytesIO(data))
@@ -108,9 +109,9 @@ def _pdf_text(data: bytes) -> str:
                 raise HttpError(400, INCOMPLETE)
     except HttpError:
         raise
-    except (PyPdfError, ValueError, KeyError, TypeError, OSError) as exc:
+    except Exception as exc:  # the library fails in many ways on a damaged file or an unknown kind of protection
         raise HttpError(400, "Nie udało się przeczytać tego PDF-a. Wgraj CSV albo XLSX albo wklej listę.") from exc
-    text = "\n".join(parts)
+    text = "\n".join(parts).replace("\x00", "")
     if not text.strip():
         raise HttpError(400, SCANNED_PDF)
     return text
@@ -124,8 +125,9 @@ def _xml(book: zipfile.ZipFile, part: str) -> ElementTree.Element | None:
         return None
     if len(raw) > MAX_XLSX_PART:
         raise HttpError(400, TOO_BIG)
-    # Spreadsheet parts never declare a DTD; refusing one rules out entity tricks in a crafted file.
-    if b"<!DOCTYPE" in raw or b"<!ENTITY" in raw:
+    # Spreadsheet parts are UTF-8 and never declare a DTD; refusing one (and UTF-16, which would hide it from this
+    # check) rules out entity tricks in a crafted file.
+    if b"\x00" in raw or b"<!DOCTYPE" in raw or b"<!ENTITY" in raw:
         raise HttpError(400, UNREADABLE)
     return ElementTree.fromstring(raw)  # noqa: S314  # no DTD (checked above), so no entity expansion
 
@@ -143,22 +145,27 @@ def _column(ref: str) -> int:
 def _xlsx_rows(data: bytes) -> list[list[str]]:
     """The first sheet of an .xlsx file, read with the standard library (cells as text, no formulas)."""
     try:
-        book = zipfile.ZipFile(io.BytesIO(data))
-    except zipfile.BadZipFile as exc:
+        with zipfile.ZipFile(io.BytesIO(data)) as book:
+            return _first_sheet(book)
+    except HttpError:
+        raise
+    except Exception as exc:  # damaged, cut or with a password: `zipfile`, `zlib` and the XML parser fail in many ways
         raise HttpError(400, UNREADABLE) from exc
-    with book:
-        names = book.namelist()
-        sheets = sorted(
-            (n for n in names if re.fullmatch(r"xl/worksheets/sheet\d+\.xml", n)),
-            key=lambda n: int(re.sub(r"\D", "", n.rsplit("/", 1)[-1]) or 0),
-        )
-        if not sheets:
-            raise HttpError(400, UNREADABLE)
-        shared: list[str] = []
-        strings = _xml(book, "xl/sharedStrings.xml")
-        if strings is not None:
-            shared = ["".join(t.text or "" for t in item.iterfind(".//{*}t")) for item in strings.iterfind(".//{*}si")]
-        sheet = _xml(book, sheets[0])
+
+
+def _first_sheet(book: zipfile.ZipFile) -> list[list[str]]:
+    names = book.namelist()
+    sheets = sorted(
+        (n for n in names if re.fullmatch(r"xl/worksheets/sheet\d+\.xml", n)),
+        key=lambda n: int(re.sub(r"\D", "", n.rsplit("/", 1)[-1]) or 0),
+    )
+    if not sheets:
+        raise HttpError(400, UNREADABLE)
+    shared: list[str] = []
+    strings = _xml(book, "xl/sharedStrings.xml")
+    if strings is not None:
+        shared = ["".join(t.text or "" for t in item.iterfind(".//{*}t")) for item in strings.iterfind(".//{*}si")]
+    sheet = _xml(book, sheets[0])
     if sheet is None:
         raise HttpError(400, UNREADABLE)
     rows: list[list[str]] = []

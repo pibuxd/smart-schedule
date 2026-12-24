@@ -6,6 +6,7 @@ import zipfile
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
+from ninja.errors import HttpError
 
 from apps.accounts.models import WRONG_PHONE
 from apps.staffing.models import EmployeeProfile, Position
@@ -219,6 +220,84 @@ def test_xlsx_with_a_dtd_is_refused():
         book.writestr("xl/worksheets/sheet1.xml", '<!DOCTYPE x [<!ENTITY a "aaaa">]><worksheet>&a;</worksheet>')
     with pytest.raises(Exception, match="Nie umiem"):
         people_list.file_lines("x.xlsx", out.getvalue())
+
+
+NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
+
+
+def workbook(sheet: str | bytes, shared: str | None = None, *, method=zipfile.ZIP_DEFLATED) -> bytes:
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", method) as book:
+        book.writestr("xl/worksheets/sheet1.xml", sheet)
+        if shared is not None:
+            book.writestr("xl/sharedStrings.xml", shared)
+    return out.getvalue()
+
+
+def sheet_xml(data: str) -> str:
+    return f"<worksheet {NS}><sheetData>{data}</sheetData></worksheet>"
+
+
+ANNA = "<row><c><v>512345678</v></c></row>"
+
+
+def _damaged(book: bytes) -> bytes:
+    start = book.index(b"sheet1.xml") + 20
+    return book[:start] + bytes(b ^ 0xFF for b in book[start : start + 30]) + book[start + 30 :]
+
+
+def _zip_header(book: bytes, offset: int, value: int) -> bytes:
+    """The same two-byte field of a zip entry in its local header and in the central directory."""
+    data = bytearray(book)
+    data[offset] = value
+    data[data.index(b"PK\x01\x02") + offset + 2] = value
+    return bytes(data)
+
+
+DTD = '<!DOCTYPE x [<!ENTITY a "' + "a" * 5000 + '">]>'
+
+
+@pytest.mark.parametrize(
+    "book",
+    [
+        workbook(f"<worksheet {NS}><sheetData><row><c>"),
+        workbook(sheet_xml(ANNA), "<sst><si>"),
+        _damaged(workbook(sheet_xml(ANNA * 200))),
+        _zip_header(workbook(sheet_xml(ANNA)), 6, 1),
+        _zip_header(workbook(sheet_xml(ANNA)), 8, 99),
+        workbook(sheet_xml('<row><c t="s"><v>²</v></c></row>'), f"<sst {NS}/>"),
+        workbook(('<?xml version="1.0" encoding="UTF-16"?>' + DTD + sheet_xml(ANNA)).encode("utf-16")),
+    ],
+    ids=["cut sheet", "cut strings", "damaged zip", "password", "unknown compression", "odd index", "dtd in utf-16"],
+)
+def test_a_damaged_workbook_gets_a_plain_answer(api, a, book):
+    """Each of them was an error 500 ("Coś poszło nie tak") instead of a word about the file."""
+    api.login(a["manager"])
+    response = read(api, a["location"], file=SimpleUploadedFile("lista.xlsx", book))
+    assert response.status_code == 400
+    assert response.json()["detail"] == people_list.UNREADABLE
+
+
+def test_an_xlsx_with_a_password_is_not_called_an_old_excel_file():
+    """Excel keeps a password-protected .xlsx in the container of the old .xls."""
+    with pytest.raises(HttpError, match="hasłem"):
+        people_list.file_lines("lista.xlsx", b"\xd0\xcf\x11\xe0rest")
+
+
+def test_a_pdf_the_library_cannot_open_gets_a_plain_answer(api, a):
+    pdf = make_pdf(["Anna Kowalska 512 345 678"]).replace(
+        b"/Root 1 0 R", b"/Root 1 0 R /Encrypt << /Filter /Standard /V 9 /R 9 /O (a) /U (b) /P -4 >> /ID [(a)(b)]"
+    )
+    api.login(a["manager"])
+    response = read(api, a["location"], file=SimpleUploadedFile("lista.pdf", pdf))
+    assert response.status_code == 400
+    assert "Nie udało się przeczytać tego PDF-a" in response.json()["detail"]
+
+
+def test_text_with_a_nul_character_is_not_a_list():
+    """The database refuses such text, so the assistant's copy of the file failed with an error 500."""
+    with pytest.raises(HttpError, match="Nie umiem"):
+        people_list.file_lines("lista.csv", b"Anna;512345678\n" * 300 + b"Ewa\x00;513345678\n")
 
 
 def test_another_managed_location_named_in_the_row(api, a):
