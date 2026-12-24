@@ -867,10 +867,5 @@ def remove_employee(request, employee_id: UUID, location_id: UUID | None = None)
     location = ctx.get(Location, pk=location_id) if location_id else profile.home_location
     ctx.require_manager_of(location)
     ctx.require_writable()
-    if profile.removed_at is not None or not profile.works_in(location):
-        raise HttpError(404, "Nie znaleziono.")
-    if profile.extra_locations.exists():
-        removal.leave_location(profile, location)
-    else:
-        removal.remove_employee(profile)
+    removal.remove_from_location(profile, location)
     return Status(204, None)

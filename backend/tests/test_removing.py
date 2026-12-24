@@ -11,9 +11,10 @@ from apps.assistant.models import ManagerInstruction
 from apps.notifications.models import Notification
 from apps.rules.models import RuleSetting
 from apps.scheduling.models import Assignment, SchedulePeriod, ScheduleVersion, Shift
+from apps.staffing import removal
 from apps.staffing.models import EmployeeProfile
 from apps.tenancy.models import Invitation, Location, LocationGroup, Membership, Role
-from tests.conftest import next_phone
+from tests.conftest import at_once, next_phone
 
 WARSAW = ZoneInfo("Europe/Warsaw")
 
@@ -246,3 +247,33 @@ class TestDeletePeriod:
         url = f"/api/periods/{shop['period'].pk}"
         assert api.login(make_company("Obca")["manager"]).client.delete(url).status_code == 404
         assert api.login(shop["worker"]).client.delete(url).status_code == 403
+
+
+@pytest.mark.django_db(transaction=True)
+class TestAtOnce:
+    """Two managers remove the same person in the same second: nobody gets a server error."""
+
+    @pytest.mark.parametrize("scheduled", [False, True])
+    def test_the_same_location(self, shop, scheduled):
+        if scheduled:
+            schedule(shop, published=True)
+        person, location = shop["employee"], shop["location"]
+
+        def remove():
+            return removal.remove_from_location(EmployeeProfile.objects.get(pk=person.pk), location)
+
+        assert sorted(at_once(remove, remove), key=str) == [404, None]
+        assert not EmployeeProfile.objects.filter(pk=person.pk, removed_at__isnull=True).exists()
+
+    def test_both_locations_of_the_person(self, shop):
+        schedule(shop, published=True)
+        person, location = shop["employee"], shop["location"]
+        rynek = Location.objects.create(company=shop["company"], name="Rynek")
+        person.extra_locations.add(rynek)
+
+        def remove(place):
+            return lambda: removal.remove_from_location(EmployeeProfile.objects.get(pk=person.pk), place)
+
+        assert at_once(remove(location), remove(rynek)) == [None, None]
+        person.refresh_from_db()
+        assert person.removed_at is not None and not person.is_active
