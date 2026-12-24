@@ -1,0 +1,137 @@
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { ScheduleScreen } from './ScheduleScreen'
+import { renderScreen } from '../../test/render'
+import { AsManager } from './test-utils'
+
+const period = {
+  id: 'p1', location_id: 'l1', start: '2026-12-01', end: '2026-12-03', status: 'draft', deadline: '2026-11-24',
+  availability_requested_at: null, published_version_id: null, latest_version_id: 'v1', latest_version_status: 'draft',
+  active_run_id: null, manual_changes: 0, experienced_short: [], missing_availability: 0,
+}
+
+const scores = {
+  holes: 0, slots: 3, manager_rules: 90, employee_requests: 90, stability_changes: 0, hard_violations: 0,
+  unmeasured_rules: 0, unscored_requests: 0, is_complete: true, is_valid: true, notes: [],
+}
+
+const names: Record<string, string> = { e1: 'Anna Wróbel', e2: 'Marek Zając', e3: 'Julia Lis' }
+
+/** Who holds each shift on the "server". */
+let held: Record<string, string>
+
+const shift = (id: string, day: number) => ({
+  id, date: `2026-12-0${day}`, start_time: '06:00', end_time: '14:00', hours: 8, shift_type_id: 'st1', shift_type_name: 'Ranna',
+  position_id: 'pos1', position_name: 'Sprzedawca', employee_id: held[id], employee_name: names[held[id]], pinned: false,
+  manual: false, borrowed: false, wish: 'neutral', problems: [], past: false, forced: false, overridden: [],
+})
+
+const version = () => ({
+  id: 'v1', number: 1, status: 'draft', created_at: '2026-11-25T10:00:00+01:00', published_at: null, editable: true, period,
+  location_id: 'l1', location_name: 'Rynek', scores, shifts: [shift('s1', 1), shift('s2', 2), shift('s3', 3)], employees: [],
+  positions: [{ id: 'pos1', name: 'Sprzedawca' }], hard_problems: [], accepted_problems: [], rules: [], unmet_requests: [],
+  unmet_request_count: 0, notes: [], changed_people: [], restorable: false, today: '2026-11-26',
+  history: [{ id: 'v1', number: 1, status: 'draft', created_at: '2026-11-25T10:00:00+01:00', published_at: null, generated: true, created_by_name: '' }],
+})
+
+const fine = { ok: true, can_force: false, problems: [], clashes: [], ok_if_removed: true, can_force_if_removed: false, problems_if_removed: [], after: scores }
+
+type Change = { shift_id: string; employee_id: string | null }
+
+/** Answers that the test lets out one by one ("PATCH", "check"); everything else is answered at once. */
+let waiting: { what: string; answer: () => void }[]
+let sent: { what: string; changes: Change[] }[]
+
+function server(held_back: string[]) {
+  waiting = []
+  sent = []
+  vi.stubGlobal('fetch', vi.fn((url: string, init: RequestInit = {}) => {
+    const method = (init.method ?? 'GET').toUpperCase()
+    const path = url.split('?')[0]
+    const what = method === 'PATCH' ? 'PATCH' : path.split('/').pop()!
+    const reply = (): Response => {
+      let body: unknown = []
+      if (path.endsWith('/periods')) body = [period]
+      else if (path === '/api/versions/v1') body = version()
+      else if (path.endsWith('/check')) body = fine
+      else if (path.endsWith('/assignments')) {
+        for (const c of (JSON.parse(String(init.body)) as { changes: Change[] }).changes) held[c.shift_id] = c.employee_id!
+        body = fine
+      }
+      return new Response(JSON.stringify(body), { status: 200 })
+    }
+    if (init.body) sent.push({ what, changes: (JSON.parse(String(init.body)) as { changes: Change[] }).changes })
+    if (!held_back.includes(what)) return Promise.resolve(reply())
+    return new Promise<Response>((resolve) => waiting.push({ what, answer: () => resolve(reply()) }))
+  }))
+}
+
+/** Lets out the oldest waiting answer of a kind. */
+async function answer(what: string) {
+  await waitFor(() => expect(waiting.some((w) => w.what === what)).toBe(true))
+  const [next] = waiting.splice(waiting.findIndex((w) => w.what === what), 1)
+  await act(async () => next.answer())
+}
+
+const chip = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name}, 06:00`) })
+
+/** jsdom has no layout: each chip is a 100 × 40 box under the one before it, in the order of the days. */
+beforeEach(() => {
+  held = { s1: 'e1', s2: 'e2', s3: 'e3' }
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+    const chips = [...document.querySelectorAll('button[aria-label*="06:00–14:00"]')]
+    const at = chips.findIndex((c) => c === this || c.parentElement === this)
+    return at < 0 ? new DOMRect(0, 0, 0, 0) : new DOMRect(0, at * 50, 100, 40)
+  })
+})
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
+const middle = (element: HTMLElement) => ({ clientX: 50, clientY: element.getBoundingClientRect().top + 20 })
+
+async function drag(from: string, to: string) {
+  const [a, b] = [chip(from), chip(to)]
+  const [start, end] = [middle(a), middle(b)]
+  fireEvent.pointerDown(a, { ...start, button: 0, isPrimary: true })
+  await act(async () => { fireEvent.pointerMove(document, { ...start, clientY: start.clientY + 10 }) })
+  await act(async () => { fireEvent.pointerMove(document, end) })
+  await act(async () => { await new Promise((r) => setTimeout(r, 20)) })
+  await act(async () => { fireEvent.pointerUp(document, end) })
+}
+
+const open = async () => {
+  renderScreen(<AsManager><ScheduleScreen locationId="l1" today={new Date(2026, 10, 26)} /></AsManager>)
+  await screen.findByRole('button', { name: /^Anna Wróbel, 06:00/ })
+}
+
+describe('dragging people on the schedule', () => {
+  it('waits with the next drag until the last one is on screen, so nobody loses a shift', async () => {
+    server(['PATCH'])
+    await open()
+    await drag('Anna Wróbel', 'Marek Zając')
+    await waitFor(() => expect(sent.filter((s) => s.what === 'PATCH')).toHaveLength(1))
+    // The chips still show the people from before the swap: this drag would write Marek back over Anna.
+    await drag('Julia Lis', 'Marek Zając')
+    await answer('PATCH')
+    await waitFor(() => expect(screen.getAllByRole('button', { name: /06:00–14:00/ })[0]).toHaveAccessibleName(/^Marek Zając/))
+    expect(sent.filter((s) => s.what === 'PATCH')).toHaveLength(1)
+    expect(held).toEqual({ s1: 'e2', s2: 'e1', s3: 'e3' })
+
+    // Now the grid is right again and the next drag counts.
+    await drag('Julia Lis', 'Marek Zając')
+    await answer('PATCH')
+    expect(held).toEqual({ s1: 'e3', s2: 'e1', s3: 'e2' })
+  })
+
+  it('does not lose a drop whose check is slow when the next drag begins', async () => {
+    server(['check'])
+    await open()
+    await drag('Anna Wróbel', 'Marek Zając')
+    await drag('Julia Lis', 'Marek Zając')
+    while (waiting.length > 0) await answer('check')
+    await waitFor(() => expect(held).toEqual({ s1: 'e2', s2: 'e1', s3: 'e3' }))
+  })
+})

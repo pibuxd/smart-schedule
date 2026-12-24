@@ -11,7 +11,7 @@ import {
   useSensor,
   useSensors,
 } from '@dnd-kit/core'
-import { useQueryClient } from '@tanstack/react-query'
+import { useIsFetching, useQueryClient } from '@tanstack/react-query'
 import {
   AlertTriangle,
   CalendarPlus,
@@ -41,6 +41,7 @@ import type {
 } from '../../api/generated/model'
 import {
   getLocationPeriodsQueryKey,
+  getScheduleVersionQueryKey,
   useAddScheduleSeat,
   useChangeAssignments,
   useCheckScheduleChanges,
@@ -601,9 +602,15 @@ function ScheduleGrid({ data }: { data: VersionOut }) {
   // Dropped on a shift while the person works elsewhere at the same time: the question waits for the manager.
   const [question, setQuestion] = useState<{ changes: Change[]; done: string; check: CheckOut } | null>(null)
   const checker = useCheckScheduleChanges()
+  // Its own request: the answer about a drop must not be lost when the next drag asks about other shifts.
+  const dropChecker = useCheckScheduleChanges()
   const change = useChangeAssignments()
   const addSeat = useAddScheduleSeat()
   const queryClient = useQueryClient()
+  // Until a drop is checked, saved and read back, the grid shows the people from before it. A drag started in that
+  // second would write them back over the first change, and somebody would lose a shift without a word.
+  const reloading = useIsFetching({ queryKey: getScheduleVersionQueryKey(data.id) }) > 0
+  const settling = dropChecker.isPending || change.isPending || reloading
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }))
   const editable = data.editable
   // The person whose calendar colours the grid: the one being dragged, else the one picked from the list.
@@ -684,7 +691,7 @@ function ScheduleGrid({ data }: { data: VersionOut }) {
       else setMessage({ text: result.problems[0] ?? 'Tej zmiany nie można zapisać.', bad: true })
     }
     if (known) return decide(known)
-    checker.mutate(
+    dropChecker.mutate(
       { versionId: data.id, data: { changes } },
       {
         onSuccess: (response) => decide(response.data as CheckOut),
@@ -826,6 +833,7 @@ function ScheduleGrid({ data }: { data: VersionOut }) {
                           shift={shift}
                           column={column}
                           editable={editable}
+                          settling={settling}
                           dragging={dragging}
                           fit={fitByShift.get(shift.id)}
                           onOpen={() => setOpen(shift)}
@@ -890,6 +898,7 @@ function ShiftChip({
   shift,
   column,
   editable,
+  settling,
   dragging,
   fit,
   onOpen,
@@ -897,12 +906,14 @@ function ShiftChip({
   shift: VersionShiftOut
   column: { start: string; end: string }
   editable: boolean
+  /** The last drop is not on screen yet: no new drag for a moment. */
+  settling: boolean
   dragging: VersionShiftOut | null
   /** How the picked (or dragged) person fits this shift; absent when nobody is picked or it is not their position. */
   fit?: ShiftFitOut
   onOpen: () => void
 }) {
-  const canDrag = editable && !!shift.employee_id
+  const canDrag = editable && !settling && !!shift.employee_id
   const draggable = useDraggable({ id: shift.id, disabled: !canDrag })
   const droppable = useDroppable({ id: shift.id, disabled: !editable })
   const hole = !shift.employee_id
@@ -944,6 +955,7 @@ function ShiftChip({
           draggable.isDragging && 'opacity-40',
           droppable.isOver && dragging && 'border-accent ring-3 ring-accent-soft',
           canDrag && 'touch-none',
+          settling && 'cursor-progress',
         )}
       >
         {fit ? (
