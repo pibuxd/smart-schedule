@@ -13,6 +13,7 @@ import {
 import { Button } from '../../components/ui/button'
 import { EmptyState, ErrorState, InlineError, Loading } from '../../components/ui/status'
 import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
+import { isManagerRole } from '../manager/ManagerContext'
 import { prettyPhone } from './phone'
 import { ProfileNameForm } from './ProfileNameForm'
 import { MyDataButton } from './MyData'
@@ -59,22 +60,33 @@ export function InvitationsScreen({ me }: { me: MeOut }) {
             Gdy kierownik zaprosi Cię na numer <b className="whitespace-nowrap text-ink">{phone}</b>, zaproszenie
             pojawi się tutaj.
           </p>
-          {/* Without a company "/" leads straight back here. */}
-          {me.companies.length > 0 && (
-            <Link to="/" className="font-semibold text-accent underline underline-offset-4">
-              Wróć do grafiku
-            </Link>
-          )}
+          <BackToSchedule me={me} />
           <Link to="/rejestracja" className="font-semibold text-accent underline underline-offset-4">
             Prowadzisz lokal? Załóż firmę
           </Link>
         </EmptyState>
       ) : (
-        (invitations.data.data as MyInvitationOut[]).map((invitation) => (
-          <InvitationCard key={invitation.id} invitation={invitation} />
-        ))
+        <>
+          {(invitations.data.data as MyInvitationOut[]).map((invitation) => (
+            <InvitationCard key={invitation.id} invitation={invitation} />
+          ))}
+          <BackToSchedule me={me} />
+        </>
       )}
     </main>
+  )
+}
+
+/** For someone who already works somewhere: the invitation can wait. Not "/", which leads back here until then. */
+function BackToSchedule({ me }: { me: MeOut }) {
+  if (me.companies.length === 0) return null
+  return (
+    <Link
+      to={me.companies.some((c) => isManagerRole(c.role)) ? '/kierownik' : '/grafik'}
+      className="min-h-(--touch) content-center justify-self-start font-semibold text-accent underline underline-offset-4"
+    >
+      Wróć do grafiku
+    </Link>
   )
 }
 
