@@ -707,6 +707,10 @@ class Problem:
     def locations(self) -> tuple[str, ...]:
         return tuple(sorted({s.location for s in self.slots} | {e.home_location for e in self.employees}))
 
+    def has_passed(self, slot: Slot) -> bool:
+        """The day of this shift is over: who worked it is a fact, not a plan."""
+        return self.frozen_before is not None and slot.date < self.frozen_before
+
     @cached_property
     def experienced_groups(self) -> tuple[tuple[Slot, ...], ...]:
         """Slots of one location, day, shift type and position where the staffing asks for experienced people."""

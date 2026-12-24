@@ -796,7 +796,10 @@ zapisane grafiki i godziny nie giną, więc tam, gdzie baza blokuje usunięcie (
   (`components/ui/confirm.tsx`).
 
 Założenia: usunięcie osoby nie zmienia zapisanych grafików, więc jej przyszłe zmiany kierownik przenosi ręcznie albo
-układa grafik od nowa (tak samo jak przy wyłączeniu z grafiku). Działało już wcześniej i zostało bez zmian: usuwanie
+układa grafik od nowa (tak samo jak przy wyłączeniu z grafiku). Zmiany, które ta osoba już przepracowała, są faktem
+(poprawka po przeglądzie z 24.12.2026): brak stanowiska, „nie mogę” albo zasada włączona później nie zatrzymują przez nie
+ani publikacji poprawki (`editing.to_fix`: zmiany, które już się zaczęły), ani układania reszty okresu
+(`engine.validator.is_past`: dni przed dzisiejszym). Dwie zmiany w tym samym czasie nadal trzeba poprawić. Działało już wcześniej i zostało bez zmian: usuwanie
 zmian (typów zmian), dni zamknięcia, wyjątków w obsadzie, poleceń kierownika i próśb pracownika.
 ## 26. Obsada wybranego dnia w kalendarzu i miejsca w edycji grafiku (18.11.2026)
 

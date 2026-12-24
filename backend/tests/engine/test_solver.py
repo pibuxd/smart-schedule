@@ -232,6 +232,20 @@ def test_keeps_pinned_and_frozen_assignments():
     assert result.schedule["m2"] == "ewa"
 
 
+def test_shifts_that_have_passed_never_stop_arranging_the_days_to_come():
+    """Since then Ewa has left, and a rule about the hours of one day became "no exceptions"."""
+    p = problem(
+        [employee("anna"), employee("ola"), employee("ewa", positions=(), available=False)],
+        [slot("m0", day(0)), slot("a0", day(0), "14:00", "22:00"), slot("m1", day(1)), slot("m2", day(2))],
+        rules=[RuleConfig("max_hours_per_day", LOC, rank=1, hard=True, params={"max_hours": 10})],
+        published={"m0": "anna", "a0": "anna", "m1": "ewa", "m2": "ewa"},
+        frozen_before=day(2),
+    )
+    result, _ = solved(p)
+    assert result.schedule == {"m0": "anna", "a0": "anna", "m1": "ewa", "m2": result.schedule["m2"]}
+    assert result.schedule["m2"] in ("anna", "ola")
+
+
 def test_pinned_person_who_cannot_work_is_reported_not_solved():
     p = problem(
         [employee("anna"), employee("ewa")],

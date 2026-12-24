@@ -63,6 +63,11 @@ class Code(StrEnum):
 # stay hard: a person without the position is fixed in "Pracownicy", a pin is the manager's own earlier decision.
 # Two shifts at the same time stay hard too: nobody can work both, so it is a mistake, not a decision.
 WAIVABLE = frozenset({Code.CANNOT, Code.ONE_SHIFT, Code.EXPERIENCE, Code.RULE})
+# What a shift that has passed may break: the person has left or changed position since, the settings are other now, or
+# the manager decided so then. Two shifts at the same time are not here: nobody worked both, so one is a mistake.
+PAST_MAY_BREAK = WAIVABLE | {Code.POSITION}
+# Rules that count the shifts of a week: one still to come in the running week would make the problem worse.
+_WEEKLY_RULES = frozenset({"same_shift_type_in_week", "max_shifts_per_week"})
 
 
 @dataclass(frozen=True)
@@ -115,7 +120,8 @@ class ValidationReport:
     hours: Mapping[str, float] = field(default_factory=dict)  # employee id -> hours in this schedule
     # Text requests the schedule cannot keep or break (type "other", missing details): left to the manager.
     unscored_requests: tuple[str, ...] = ()
-    # Hard problems the manager overruled on purpose (`Problem.forced`): shown as warnings, never blocking.
+    # Hard problems the manager overruled on purpose (`Problem.forced`): shown as warnings, never blocking. Also the
+    # ones only about shifts that have passed (`is_past`).
     waived: tuple[Violation, ...] = ()
 
     @property
@@ -280,11 +286,8 @@ class _Checker:
                 latest = interval
 
     def is_frozen(self, slot: Slot) -> bool:
-        before = self.p.frozen_before
         # A pin on a day that has passed is the manager's correction of what really happened: it wins.
-        return (
-            before is not None and slot.date < before and slot.id in self.p.published and slot.id not in self.p.pinned
-        )
+        return self.p.has_passed(slot) and slot.id in self.p.published and slot.id not in self.p.pinned
 
     def is_waived(self, violation: Violation) -> bool:
         """The manager forced a person onto one of the violation's slots (or, for a problem about a person or a
@@ -1017,7 +1020,7 @@ class _Checker:
             s.id for s in self.p.slots if s.id in published and self.assignment.get(s.id) != published[s.id]
         )
         hours = {e.id: round(sum(s.hours for s in self.slots_of.get(e.id, ())), 4) for e in self.p.employees}
-        waived = [v for v in self.hard if self.is_waived(v)] if self.p.forced else []
+        waived = [v for v in self.hard if is_past(self.p, v) or (self.p.forced and self.is_waived(v))]
         return ValidationReport(
             hard=tuple(v for v in self.hard if v not in waived) if waived else tuple(self.hard),
             waived=tuple(waived),
@@ -1030,6 +1033,18 @@ class _Checker:
         )
 
 
+def is_past(problem: Problem, violation: Violation) -> bool:
+    """Only about shifts that have passed. Who worked them cannot be arranged differently any more, so it is no
+    reason to refuse a schedule for the days to come."""
+    if violation.code not in PAST_MAY_BREAK or not violation.slots:
+        return False
+    slots = [problem.slot_by_id[s] for s in violation.slots]
+    if not all(problem.has_passed(s) for s in slots):
+        return False
+    next_week = _week_start(max(s.date for s in slots)) + timedelta(days=7)
+    return violation.rule_code not in _WEEKLY_RULES or next_week <= problem.frozen_before
+
+
 def validate(problem: Problem, schedule: Schedule) -> ValidationReport:
     """Check `schedule` against `problem`. Never raises for a bad schedule; every problem is in the report."""
     return _Checker(problem, schedule).run()
@@ -1040,6 +1055,7 @@ def is_valid(problem: Problem, schedule: Schedule) -> bool:
 
 
 __all__ = [
+    "PAST_MAY_BREAK",
     "PREFERRED_DAYS_SHARE",
     "TARGET_HOURS_HARD_TOLERANCE",
     "Code",
@@ -1048,6 +1064,7 @@ __all__ = [
     "RuleMeasure",
     "ValidationReport",
     "Violation",
+    "is_past",
     "is_valid",
     "validate",
 ]

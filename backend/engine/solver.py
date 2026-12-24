@@ -58,6 +58,7 @@ from engine.validator import (
     Code,
     RequestKind,
     experience_shifts,
+    is_past,
     max_hours_tolerance,
     validate,
 )
@@ -1122,18 +1123,25 @@ def _fixed(problem: Problem) -> dict[str, str | None]:
     fixed: dict[str, str | None] = {}
     if problem.frozen_before is not None:
         for slot in problem.slots:
-            if slot.date < problem.frozen_before and slot.id in problem.published:
+            if problem.has_passed(slot) and slot.id in problem.published:
                 fixed[slot.id] = problem.published[slot.id]
     fixed.update(problem.pinned)
     return fixed
 
 
 def _kept_forced(problem: Problem) -> dict[str, str]:
-    """Forced assignments that stay: the slot is pinned to that person, or the day has passed."""
-    if not problem.forced:
-        return {}
+    """Assignments that stay although they break a hard rule: the manager's forced ones (the slot is pinned to that
+    person, or the day has passed) and shifts that have passed and break a rule as it is now."""
     fixed = _fixed(problem)
-    return {s: e for s, e in problem.forced.items() if fixed.get(s) == e}
+    kept = {s: e for s, e in problem.forced.items() if fixed.get(s) == e}
+    if problem.frozen_before is None:
+        return kept
+    for violation in validate(problem, fixed).waived:
+        # The model asks nothing about the position and the marks of a fixed person: such a shift can stay in it,
+        # where every rule counts it.
+        if is_past(problem, violation) and violation.code not in (Code.POSITION, Code.CANNOT):
+            kept.update((s, fixed[s]) for s in violation.slots if fixed.get(s))
+    return kept
 
 
 def _without_slots(problem: Problem, kept: Mapping[str, str]) -> Problem:

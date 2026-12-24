@@ -13,7 +13,7 @@ from apps.notifications.models import Notification
 from apps.rules.models import RuleSetting
 from apps.scheduling.generation import request_generation, run_generation
 from apps.scheduling.models import Assignment, AssignmentEvent, SchedulePeriod, ScheduleVersion, Shift
-from apps.staffing.models import EmployeeProfile, LocationClosure, StaffingException, StaffingRule
+from apps.staffing.models import EmployeeProfile, LocationClosure, Position, StaffingException, StaffingRule
 from tests.test_generation import FAST, MON, _ctx, shop  # noqa: F401  (fixture)
 
 pytestmark = pytest.mark.django_db
@@ -805,3 +805,49 @@ def test_manager_may_keep_fewer_experienced_people_than_the_staffing_asks(api, s
     assert api.client.delete(url(version, f"/shifts/{first.pk}")).status_code == 204
     [left] = Shift.objects.filter(version=version, date=MON)
     assert left.slot_key.endswith("/1") and left.needs_experienced is True
+
+
+@pytest.fixture
+def running(api, shop):
+    """A published week with today in the middle of it."""
+    today = timezone.localdate()
+    period = SchedulePeriod.objects.create(
+        location=shop["location"], start=today - timedelta(days=3), end=today + timedelta(days=3)
+    )
+    run = run_generation(request_generation(_ctx(shop), [period])[0].pk, today=period.start, **FAST)
+    version = run.versions.get()
+    assert api.login(shop["manager"]).post(url(version, "/publish")).status_code == 200
+    return version
+
+
+@pytest.mark.parametrize("change", ["left", "moved to another position"])
+def test_the_month_goes_on_after_someone_leaves(api, shop, running, change):
+    """The shifts a person worked before leaving are facts: they stay with them (the hours!) and stop neither
+    publishing a correction nor arranging the days that are left."""
+    today = timezone.localdate()
+    worked = shift_of(running, today - timedelta(days=2))
+    person = worked.employee
+    if change == "left":
+        assert api.client.delete(f"/api/employees/{person.pk}").status_code == 204
+    else:
+        cashier = Position.objects.create(location=shop["location"], name="Kasjer")
+        moved = api.patch(f"/api/employees/{person.pk}", {"position_ids": [str(cashier.pk)]})
+        assert moved.status_code == 200
+    draft = ScheduleVersion.objects.get(pk=api.post(url(running, "/draft")).json()["id"])
+    ahead = Assignment.objects.filter(shift__version=draft, employee=person, shift__date__gte=today)
+    empty = [{"shift_id": str(row.shift_id), "employee_id": None} for row in ahead]
+
+    if empty:
+        refused = api.post(url(draft, "/publish"))
+        assert refused.status_code == 409 and f"{today - timedelta(days=2):%d.%m}" not in refused.json()["detail"]
+        assert api.patch(url(draft, "/assignments"), {"changes": empty}).status_code == 200
+    body = api.get(url(draft)).json()
+    assert body["hard_problems"] == [] and all(s["problems"] == [] for s in body["shifts"])
+    assert api.post(url(draft, "/publish")).status_code == 200
+
+    again = run_generation(request_generation(_ctx(shop), [draft.period])[0].pk, **FAST)
+
+    assert again.status == "succeeded", again.error
+    for version in (draft, again.versions.get()):
+        assert shift_of(version, worked.shift.date, person).shift.slot_key == worked.shift.slot_key
+        assert not Assignment.objects.filter(shift__version=version, shift__date__gte=today, employee=person).exists()

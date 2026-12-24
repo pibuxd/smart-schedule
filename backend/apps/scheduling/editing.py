@@ -39,7 +39,7 @@ from apps.staffing.models import EmployeeProfile, LocationClosure, Position, Shi
 from engine.explain import new_soft_violations, new_waived_violations, returned_violations, without_pin
 from engine.problem import Problem, shift_bounds
 from engine.scoring import Scores, score
-from engine.validator import Code, ValidationReport, Violation, validate
+from engine.validator import PAST_MAY_BREAK, Code, ValidationReport, Violation, validate
 
 # Hard rules the manager may break by hand (docs/plan.md, section 26, point 7): the generator always keeps them,
 # but a manual change, a removed place or publishing is not refused; the manager sees them as a warning.
@@ -93,6 +93,18 @@ def is_editable(version: ScheduleVersion) -> bool:
         return False
     newest = latest_version(version.period)
     return newest is not None and newest.pk == version.pk
+
+
+def to_fix(loaded: LoadedVersion) -> list[Violation]:
+    """The hard problems of a saved schedule without those only about shifts that have already started. Who worked them
+    is a fact: someone removed from the location or moved to another position since still worked there, and a
+    correction has to be published for the hours to count."""
+    now, slots = timezone.now(), loaded.problem.slot_by_id
+    return [
+        v
+        for v in loaded.report.hard
+        if v.code not in PAST_MAY_BREAK or not v.slots or any(slots[s].start_utc > now for s in v.slots)
+    ]
 
 
 def save_scores(version: ScheduleVersion, scores: Scores) -> None:
@@ -851,8 +863,9 @@ def publish(version: ScheduleVersion, user, *, notify: bool = True) -> ScheduleV
         if not is_editable(version):
             raise HttpError(409, "Opublikować można tylko najnowszy szkic grafiku.")
         loaded = load_version(version)
-        if blocking(loaded.report.hard):
-            reasons = " ".join(v.message for v in blocking(loaded.report.hard)[:5])
+        problems = blocking(to_fix(loaded))
+        if problems:
+            reasons = " ".join(v.message for v in problems[:5])
             raise HttpError(409, "Grafiku nie można opublikować, bo łamie reguły: " + reasons)
         period = version.period
         previous = (
@@ -1012,4 +1025,5 @@ __all__ = [
     "remove_seat",
     "set_pinned",
     "start_draft",
+    "to_fix",
 ]

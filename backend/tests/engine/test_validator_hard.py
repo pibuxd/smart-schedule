@@ -5,9 +5,9 @@ from datetime import date, time
 
 import pytest
 
-from engine.problem import Availability, ExternalShift, ProblemError, shift_bounds
+from engine.problem import Availability, ExternalShift, ProblemError, RuleConfig, shift_bounds
 from engine.validator import Code, validate
-from tests.engine.factory import BAKER, employee, problem, slot
+from tests.engine.factory import BAKER, LOC, employee, problem, slot
 
 DAY = date(2026, 11, 16)  # Monday
 
@@ -127,6 +127,34 @@ def test_a_pin_on_a_day_that_passed_is_the_managers_correction():
         frozen_before=today,
     )
     assert validate(p, {"old": "ola", "new": "anna"}).ok
+
+
+def test_who_worked_on_a_day_that_has_passed_is_a_fact():
+    monday, tuesday = DAY, DAY + date.resolution
+    left = problem(  # Anna lost the position (or left the location) after Monday
+        [employee("anna", positions=()), employee("ola")],
+        [slot("old", monday), slot("other", monday, "10:00", "18:00"), slot("new", tuesday)],
+        availability=(Availability("anna", monday, "cannot"),),
+        published={"old": "anna", "other": "ola", "new": "anna"},
+        frozen_before=tuesday,
+    )
+    assert validate(left, {"old": "anna", "other": "ola", "new": "ola"}).ok
+    assert codes(validate(left, {"old": "anna", "other": "ola", "new": "anna"})) == [Code.POSITION]
+    twice = replace(left, published={"old": "ola", "other": "ola", "new": "ola"})
+    assert codes(validate(twice, twice.published)) == [Code.OVERLAP]  # nobody worked two shifts at once
+
+
+def test_a_weekly_limit_broken_by_past_shifts_counts_until_the_week_is_over():
+    days = [DAY, DAY + date.resolution]
+    p = problem(
+        [employee("anna")],
+        [slot(f"s{n}", day) for n, day in enumerate(days)],
+        rules=[RuleConfig("max_shifts_per_week", LOC, rank=1, hard=True, params={"shifts": 1})],
+        published={"s0": "anna", "s1": "anna"},
+        frozen_before=DAY + 2 * date.resolution,
+    )
+    assert codes(validate(p, p.published)) == [Code.RULE]
+    assert validate(replace(p, frozen_before=DAY + 7 * date.resolution), p.published).ok
 
 
 def test_forced_person_turns_hard_problems_into_waived_ones():
