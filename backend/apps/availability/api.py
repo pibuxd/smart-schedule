@@ -900,6 +900,8 @@ def my_requests(request, company_id: UUID, period_id: UUID | None = None, month:
         scope = TextRequest.for_periods([period])
     elif month is not None:
         first_day = month.replace(day=1)
+        if abs((first_day - timezone.localdate()).days) > 5 * 366:
+            raise HttpError(400, "Wybierz miesiąc bliższy dzisiejszej dacie.")
         own = lambda r: r.is_own(month=first_day)  # noqa: E731
         scope = Q(period=None, month=first_day) | TextRequest.lasting_from(first_day)
     else:

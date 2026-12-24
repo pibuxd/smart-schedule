@@ -8,6 +8,7 @@ import './index.css'
 import { errorStatus, shouldRetry } from './lib/api-error'
 import { noteUnauthorized, rememberSession } from './lib/session-ended'
 import { getLogoutMutationKey, getMeQueryKey } from './api/generated/auth/auth'
+import { returnSearch } from './features/auth/return-path'
 import { payrollSearch } from './features/manager/payroll-search'
 import { routeTree } from './routeTree.gen'
 
@@ -19,7 +20,9 @@ function onApiError(error: unknown) {
   const hadSession = Boolean(queryClient.getQueryData(getMeQueryKey()))
   queryClient.clear()
   noteUnauthorized(hadSession)
-  const search = path === '/kierownik/godziny' ? payrollSearch(Object.fromEntries(new URLSearchParams(window.location.search))) : {}
+  const search = path === '/kierownik/godziny'
+    ? payrollSearch(Object.fromEntries(new URLSearchParams(window.location.search)))
+    : returnSearch(path + window.location.search)
   void router.navigate({ to: '/logowanie', search, replace: true })
 }
 

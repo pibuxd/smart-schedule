@@ -48,6 +48,8 @@ fi
 sh deploy/check-health.sh
 
 docker image prune -f >/dev/null
+# Layers no build has used for a week: the cache grew to 8 GB on a 20 GB disk (24.12.2026).
+docker builder prune -f --filter until=168h >/dev/null || echo "The build cache could not be cleaned." >&2
 # Remember what is running, for deploy/auto-update.sh.
 git rev-parse HEAD > .deployed-commit
 docker compose ps

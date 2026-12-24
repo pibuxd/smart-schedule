@@ -140,7 +140,9 @@ zwykle do 10 minut po merge'u, a przerwa w działaniu trwa kilkanaście sekund.
 - Powiadomienie o nieudanym wdrożeniu (opcjonalne): wpisz w `/opt/grafikomat/.env` adres w `DEPLOY_ALERT_URL`.
   Po drugiej porażce serwer wysyła tam krótką wiadomość (HTTP POST). Najprościej: darmowa aplikacja ntfy na telefonie
   i własny, trudny do zgadnięcia temat, np. `DEPLOY_ALERT_URL=https://ntfy.sh/grafikomat-<losowe-znaki>`.
-  Bez tego ślad zostaje tylko w logu.
+  Bez tego ślad zostaje tylko w logu. Pod ten sam adres przychodzi wiadomość, gdy nie uda się kopia bazy.
+- Wdrożenia tylko w nocy (zalecane, odkąd z aplikacji korzystają prawdziwi ludzie): `DEPLOY_WINDOW=1-5` w `.env`. Nowa
+  wersja wchodzi wtedy między 1:00 a 4:59 czasu serwera (`timedatectl`). Pilną poprawkę wdróż ręcznie.
 - Ręcznie, bez czekania: `/opt/grafikomat/deploy/update.sh`.
 - Wyłączenie automatu: `rm /etc/cron.d/grafikomat-auto-update`. Ponowne włączenie: uruchom jeszcze raz polecenie z punktu 1.
 - Nie zmieniaj na serwerze plików śledzonych w repo (np. `deploy/Caddyfile`): `git pull` zatrzyma się na nich i automat
@@ -148,11 +150,10 @@ zwykle do 10 minut po merge'u, a przerwa w działaniu trwa kilkanaście sekund.
   (folder poza repo, opis w `deploy/local/README.md`), potem `docker compose restart caddy`.
 - Na serwerze, który powstał przed dodaniem automatu, wystarczy raz uruchomić polecenie z punktu 1 (niczego nie kasuje).
 
-Uwaga: każdy merge do `main` trafia od razu na działający serwis, o dowolnej porze. To jest w porządku tylko wtedy,
-gdy jedynym użytkownikiem jest Piotr. **Warunek przejścia na kontrolowane wdrożenia: zanim zostanie podłączona bramka SMS**
-(czyli zanim zaloguje się pierwszy prawdziwy pracownik) wyłącz automat albo przełącz serwer na osobną gałąź wydań
-(`git -C /opt/grafikomat switch <gałąź>`; automat śledzi gałąź, na której jest serwer). Razem z tym: kopia bazy poza
-serwerem i wdrażanie poza godzinami pracy lokali i terminami dyspozycji.
+Uwaga: bez `DEPLOY_WINDOW` każdy merge do `main` trafia od razu na działający serwis, o dowolnej porze, z przerwą na
+restart. Bramka SMS działa, a aplikacja jest publiczna w Google Play (24.12.2026), więc wdrażaj w nocy (`DEPLOY_WINDOW`)
+albo przełącz serwer na osobną gałąź wydań (`git -C /opt/grafikomat switch <gałąź>`; automat śledzi gałąź, na której
+jest serwer). Razem z tym: kopia bazy poza serwerem.
 
 ## 4. Kopie zapasowe
 

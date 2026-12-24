@@ -6,7 +6,7 @@ import type { AvailableOfferOut } from '../../api/generated/model'
 import { Button } from '../../components/ui/button'
 import { Section } from '../../components/ui/field'
 import { InlineError } from '../../components/ui/status'
-import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
+import { errorMessage, errorStatus, NETWORK_PROBLEM } from '../../lib/api-error'
 import { cn } from '../../lib/cn'
 import { dayTitle, parseDate, shortTime } from '../../lib/dates'
 import { FOCUSED, useScrollIntoViewOnce } from '../../lib/focus'
@@ -23,7 +23,11 @@ import { shifts as shiftsWord } from '../manager/words'
 export function OffersToTake({ companyId, readOnly, focus }: { companyId: string; readOnly: boolean; focus?: string }) {
   const offers = useAvailableOffers({ company_id: companyId })
   const [taken, setTaken] = useState(false)
-  const note = taken ? <TakenNote onClose={() => setTaken(false)} /> : null
+  // Why a shift could not be taken any more: its card may be gone from the refreshed list, so the list says it.
+  const [refused, setRefused] = useState<string | null>(null)
+  const note = taken
+    ? <TakenNote onClose={() => setTaken(false)} />
+    : refused && <InlineError>{refused}</InlineError>
   if (offers.isPending) return note
   if (offers.isError) {
     return <InlineError>{errorMessage(offers.error, 'Nie udało się sprawdzić, czy są zmiany do wzięcia.')}</InlineError>
@@ -58,6 +62,7 @@ export function OffersToTake({ companyId, readOnly, focus }: { companyId: string
               readOnly={readOnly}
               focused={offer.id === focus}
               onTaken={() => setTaken(true)}
+              onRefused={setRefused}
             />
           ))}
         </ul>
@@ -84,11 +89,13 @@ function OfferCard({
   readOnly,
   focused,
   onTaken,
+  onRefused,
 }: {
   offer: AvailableOfferOut
   readOnly: boolean
   focused: boolean
   onTaken: () => void
+  onRefused: (reason: string | null) => void
 }) {
   const scrollTo = useScrollIntoViewOnce()
   const claim = useClaimOffer()
@@ -145,7 +152,8 @@ function OfferCard({
           <Button
             wide
             disabled={claim.isPending || readOnly}
-            onClick={() =>
+            onClick={() => {
+              onRefused(null)
               claim.mutate(
                 { offerId: offer.id },
                 {
@@ -153,10 +161,17 @@ function OfferCard({
                     if ((response.data as AvailableOfferOut).my_claim_status === 'approved') onTaken()
                     refresh()
                   },
+                  onError: (error) => {
+                    // Someone was faster, or the offer has ended: show the list as it is now.
+                    if (![404, 409].includes(errorStatus(error) ?? 0)) return
+                    onRefused(errorMessage(error, NETWORK_PROBLEM))
+                    claim.reset()
+                    refresh()
+                  },
                   onSettled: () => setAsking(false),
                 },
               )
-            }
+            }}
           >
             {offer.at_once ? 'Tak, biorę' : 'Tak, zgłoś mnie'}
           </Button>

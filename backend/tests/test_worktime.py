@@ -280,6 +280,11 @@ def test_the_manager_sets_hours_alone_and_brings_the_plan_back(api, bakery):
         == 400
     )
 
+    # The same hour twice is a slip, not a whole day and night.
+    slip = {"employee_id": str(row.employee_id), "start_time": "06:00", "end_time": "06:00"}
+    refused = api.post(f"/api/assignments/{row.pk}/hours", slip)
+    assert refused.status_code == 400 and "takie same" in refused.json()["detail"]
+
     back = api.post(
         f"/api/assignments/{row.pk}/hours",
         {"employee_id": str(row.employee_id), "start_time": "06:00", "end_time": "14:00"},
@@ -485,7 +490,7 @@ def test_bringing_the_plan_back_is_checked_for_overlaps(api, bakery):
 
 
 def test_the_24_hour_limit_counts_a_change_of_the_clock(api, bakery):
-    """25 October 2026: clocks in Warsaw go back an hour, so 12:00 to 12:00 is 25 hours."""
+    """25 October 2026: clocks in Warsaw go back an hour, so 12:00 to 11:30 is 24 and a half hours."""
     b = bakery
     seller = Position.objects.create(location=b["rynek"], name="Sprzedawca")
     period = SchedulePeriod.objects.create(location=b["rynek"], start=date(2026, 10, 19), end=date(2026, 10, 25))
@@ -496,7 +501,7 @@ def test_the_24_hour_limit_counts_a_change_of_the_clock(api, bakery):
     api.login(b["rynek_manager"])
     body = {"employee_id": str(b["ola"].pk), "start_time": "12:00"}
 
-    too_long = api.post(f"/api/assignments/{row.pk}/hours", {**body, "end_time": "12:00"})
+    too_long = api.post(f"/api/assignments/{row.pk}/hours", {**body, "end_time": "11:30"})
     longest = api.post(f"/api/assignments/{row.pk}/hours", {**body, "end_time": "11:00"})
 
     assert too_long.status_code == 400 and "24 godziny" in too_long.json()["detail"]

@@ -34,6 +34,9 @@ class OffersToTake extends ConsumerStatefulWidget {
 class _OffersToTakeState extends ConsumerState<OffersToTake> {
   bool _taken = false;
 
+  /// Why a shift could not be taken any more: its card may be gone from the refreshed list, so the list says it.
+  String? _refused;
+
   @override
   Widget build(BuildContext context) {
     final offers = ref.watch(availableOffersProvider(widget.companyId));
@@ -43,6 +46,8 @@ class _OffersToTakeState extends ConsumerState<OffersToTake> {
             padding: const EdgeInsets.only(bottom: 20),
             child: _TakenNote(onClose: () => setState(() => _taken = false)),
           )
+        : _refused != null
+        ? Padding(padding: const EdgeInsets.only(bottom: 20), child: InlineError(_refused!))
         : null;
     final list = offers.value;
     if (list == null) {
@@ -88,6 +93,9 @@ class _OffersToTakeState extends ConsumerState<OffersToTake> {
                   readOnly: widget.readOnly,
                   focused: offer.id == widget.focus,
                   onTaken: () => setState(() => _taken = true),
+                  onRefused: (reason) {
+                    if (mounted) setState(() => _refused = reason);
+                  },
                 ),
                 const SizedBox(height: 12),
               ],
@@ -143,12 +151,14 @@ class _OfferCard extends ConsumerStatefulWidget {
     required this.readOnly,
     required this.focused,
     required this.onTaken,
+    required this.onRefused,
   });
 
   final AvailableOfferOut offer;
   final bool readOnly;
   final bool focused;
   final VoidCallback onTaken;
+  final ValueChanged<String?> onRefused;
 
   @override
   ConsumerState<_OfferCard> createState() => _OfferCardState();
@@ -251,8 +261,15 @@ class _OfferCardState extends ConsumerState<_OfferCard> {
                 onPressed: _busy || widget.readOnly
                     ? null
                     : () => _run(() async {
-                        final claimed = await api.marketplace.claimOffer(offerId: offer.id);
-                        if (claimed.myClaimStatus == AvailableOfferOutMyClaimStatus.approved) widget.onTaken();
+                        widget.onRefused(null);
+                        try {
+                          final claimed = await api.marketplace.claimOffer(offerId: offer.id);
+                          if (claimed.myClaimStatus == AvailableOfferOutMyClaimStatus.approved) widget.onTaken();
+                        } catch (error) {
+                          // Someone was faster, or the offer has ended: show the list as it is now.
+                          if (!const [404, 409].contains(errorStatus(error))) rethrow;
+                          widget.onRefused(errorMessage(error, networkProblem));
+                        }
                         refreshSchedule(ref);
                       }),
                 child: Text(offer.atOnce ? 'Tak, biorę' : 'Tak, zgłoś mnie'),

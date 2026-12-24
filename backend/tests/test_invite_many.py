@@ -6,6 +6,7 @@ import zipfile
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
+from ninja.errors import HttpError
 
 from apps.accounts.models import WRONG_PHONE
 from apps.staffing.models import EmployeeProfile, Position
@@ -219,6 +220,36 @@ def test_xlsx_with_a_dtd_is_refused():
         book.writestr("xl/worksheets/sheet1.xml", '<!DOCTYPE x [<!ENTITY a "aaaa">]><worksheet>&a;</worksheet>')
     with pytest.raises(Exception, match="Nie umiem"):
         people_list.file_lines("x.xlsx", out.getvalue())
+
+
+def test_a_small_xlsx_that_unpacks_to_a_lot_of_text_is_refused_at_once():
+    """One long shared text in every cell: 50 KB on disk, hundreds of megabytes once the cells are filled."""
+    ns = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
+    row = "<row>" + '<c t="s"><v>0</v></c>' * 50 + "</row>"
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as book:
+        book.writestr("xl/sharedStrings.xml", f"<sst {ns}><si><t>{'512 345 678 ' * 50_000}</t></si></sst>")
+        book.writestr("xl/worksheets/sheet1.xml", f"<worksheet {ns}><sheetData>{row * 400}</sheetData></worksheet>")
+    with pytest.raises(HttpError, match="limit odczytu"):
+        people_list.file_lines("x.xlsx", out.getvalue())
+
+
+def test_damaged_and_protected_xlsx_files_are_unreadable_not_an_error():
+    good = make_xlsx([["Anna Kowalska", 512345678]])
+    broken_xml = io.BytesIO()
+    with zipfile.ZipFile(broken_xml, "w") as book:
+        book.writestr("xl/worksheets/sheet1.xml", "<worksheet><row>")
+    # The "encrypted" flag and an unknown packing method in the header of every entry.
+    encrypted, unknown = bytearray(good), bytearray(good)
+    for mark, flag, method in ((b"PK\x01\x02", 8, 10), (b"PK\x03\x04", 6, 8)):
+        at = good.find(mark)
+        while at >= 0:
+            encrypted[at + flag] |= 1
+            unknown[at + method] = 77
+            at = good.find(mark, at + 4)
+    for data in (broken_xml.getvalue(), bytes(encrypted), bytes(unknown)):
+        with pytest.raises(HttpError, match="Nie umiem"):
+            people_list.file_lines("x.xlsx", data)
 
 
 def test_another_managed_location_named_in_the_row(api, a):

@@ -309,6 +309,22 @@ void main() {
     expect(s.sent('POST /api/offers/o1/claim'), hasLength(1));
   });
 
+  testWidgets('says that someone was faster and takes the dead offer off the list', (tester) async {
+    var gone = false;
+    final s = server()
+      ..on('GET /api/me/offers', (_) => Reply(200, gone ? [] : [offer]))
+      ..on('POST /api/offers/o1/claim', (_) {
+        gone = true;
+        return const Reply(409, {'detail': 'Tej zmiany nie można już wziąć.'});
+      });
+    await open(tester, s, clock: () => dayBefore);
+    await tap(tester, rich('Zmiany do wzięcia'));
+    await tap(tester, find.text('Weź zmianę'));
+    await tap(tester, find.text('Tak, zgłoś mnie'));
+    expect(rich('Zmiany do wzięcia'), findsNothing);
+    expect(find.text('Tej zmiany nie można już wziąć.'), findsOneWidget);
+  });
+
   testWidgets('takes a shift at once when the location hands shifts over without approval', (tester) async {
     var taken = false;
     final s = server()

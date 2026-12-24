@@ -3,6 +3,7 @@ import { Bell, CalendarCheck, CalendarDays } from 'lucide-react'
 
 import { ErrorState, Loading } from '../components/ui/status'
 import { EmployeeContext } from '../features/auth/EmployeeContext'
+import { LoginRedirect } from '../features/auth/LoginRedirect'
 import { EmployeeChatProvider, EmployeeChatTab } from '../features/availability/EmployeeChat'
 import { MyDataButton } from '../features/auth/MyData'
 import { ProfileNameForm } from '../features/auth/ProfileNameForm'
@@ -34,7 +35,7 @@ function EmployeeLayout() {
   const signOut = useSignOut()
 
   if (session.state === 'loading') return <Loading>Otwieram Grafikomat…</Loading>
-  if (session.state === 'logged-out') return <Navigate to="/logowanie" replace />
+  if (session.state === 'logged-out') return <LoginRedirect />
   if (session.state === 'error') {
     return (
       <main className="mx-auto max-w-(--column) px-4 py-10">

@@ -487,9 +487,7 @@ def test_days_that_have_passed_can_be_corrected_and_the_correction_stays(api, sh
     assert hours == {was: 0, free.pk: 1}
 
 
-def test_removing_someone_mid_period_does_not_stop_arranging_or_publishing(
-    api, shop, draft, monkeypatch, subscribe
-):
+def test_removing_someone_mid_period_does_not_stop_arranging_or_publishing(api, shop, draft, monkeypatch, subscribe):
     """The days they already worked stay theirs; the rest is arranged for the others."""
     subscribe(shop["company"], days=90)
     api.login(shop["manager"])
