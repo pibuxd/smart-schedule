@@ -607,7 +607,13 @@ class _Builder:
                 most = sum(_minutes(s) for s, _ in items) + external[day]
                 if most <= limit:
                     continue
-                if hard:
+                if external[day] > limit:  # too long elsewhere already: only nothing here keeps the rule here
+                    worked = self.own_day(employee.id, day)
+                    if hard:
+                        self.m.add(worked == 0)
+                    else:
+                        self.add_penalty(points / estimate, worked)
+                elif hard:
                     self.m.add(total <= limit)
                 else:
                     over = self.m.new_bool_var(f"long_day[{employee.id},{day}]")

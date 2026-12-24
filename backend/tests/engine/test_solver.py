@@ -215,6 +215,21 @@ def test_soft_daily_hours_rule_spreads_long_days():
     assert result.schedule["m0"] != result.schedule["a0"]
 
 
+@pytest.mark.parametrize("hard", [True, False])
+def test_a_day_too_long_elsewhere_only_gives_that_person_nothing_more(hard):
+    """Anna works 10 h that day in another location, without this rule: that must not stop the whole schedule here."""
+    p = problem(
+        [employee("anna"), employee("ewa")],
+        [slot("a0", day(0), "18:00", "22:00", shift_type="a"), slot("m1", day(1))],
+        rules=[RuleConfig("max_hours_per_day", LOC, rank=1, hard=hard)],
+        external_shifts=[ExternalShift("anna", day(0), *shift_bounds(day(0), time(6), time(16)))],
+        availability=[Availability("anna", day(0), "prefer")],
+    )
+    result, _ = solved(p)
+    assert result.schedule["a0"] == "ewa"
+    assert result.holes == 0
+
+
 # ----------------------------------------------------------------- pins, past days, impossible settings
 
 
