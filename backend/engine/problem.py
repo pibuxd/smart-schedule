@@ -616,6 +616,9 @@ class Problem:
     # that time, a "no exceptions" rule). While that person holds the slot, the validator reports those problems
     # as `waived` instead of `hard`, and the solver leaves the slot alone when it is pinned or a day that passed.
     forced: Mapping[str, str] = field(default_factory=dict)
+    # Published shifts that have already been worked (slot id -> who worked them). The person had the position then;
+    # losing it later (removed from the location, another job) does not make the past shift wrong.
+    worked: Mapping[str, str] = field(default_factory=dict)
     external_shifts: tuple[ExternalShift, ...] = ()
     # Display names for messages (position id -> name); ids are used where a name is missing.
     position_names: Mapping[str, str] = field(default_factory=dict)
@@ -626,6 +629,7 @@ class Problem:
         object.__setattr__(self, "pinned", _freeze(self.pinned))
         object.__setattr__(self, "published", _freeze(self.published))
         object.__setattr__(self, "forced", _freeze(self.forced))
+        object.__setattr__(self, "worked", _freeze(self.worked))
         object.__setattr__(self, "position_names", _freeze(self.position_names))
         self._check()
 
@@ -659,6 +663,19 @@ class Problem:
         for slot_id, employee_id in self.forced.items():
             if slot_id not in self.slot_by_id or employee_id not in known:
                 raise ProblemError(f"Forced assignment on {slot_id} refers to an unknown slot or employee")
+        for slot_id, employee_id in self.worked.items():
+            if slot_id not in self.slot_by_id or employee_id not in known:
+                raise ProblemError(f"Worked shift {slot_id} refers to an unknown slot or employee")
+
+    def has_position(self, employee_id: str, slot: Slot) -> bool:
+        """The person may work the slot's position, or already worked this very shift."""
+        return self.counts_as(slot.position, employee_id, slot)
+
+    def counts_as(self, position: str, employee_id: str, slot: Slot) -> bool:
+        """Is the person of `slot` someone of `position`: today, or because they worked this shift on it?"""
+        if position in self.employee_by_id[employee_id].positions:
+            return True
+        return slot.position == position and self.worked.get(slot.id) == employee_id
 
     @cached_property
     def tz(self) -> ZoneInfo:

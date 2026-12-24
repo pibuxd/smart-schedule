@@ -469,7 +469,45 @@ def test_manager_can_overrule_the_validator_but_the_shift_is_not_pinned(api, mar
     forced = api.post(f"/api/assignments/{m['row'].pk}/reassign", {**body, "force": True})
     assert forced.status_code == 200
     row = Assignment.objects.get(pk=m["row"].pk)
-    assert row.employee_id == m["free"].pk and row.manual and not row.pinned
+    assert row.employee_id == m["free"].pk and row.manual and row.forced and not row.pinned
+
+
+@pytest.mark.parametrize("reason", ["cannot", "position"])
+def test_overruled_change_does_not_block_the_next_publication(api, market, reason):
+    """ "Wpisz mimo to" on a published shift, then "Popraw grafik" and "Opublikuj"."""
+    m = market
+    taker = m["free"] if reason == "cannot" else None
+    if taker is None:
+        cleaner = Position.objects.create(location=m["location"], name="Sprzątanie")
+        taker = add_employee(m["company"], m["location"], [cleaner], "Kuba")
+    else:
+        AvailabilityDay.objects.create(employee=taker, date=MON, state="cannot")
+    api.login(m["manager"])
+    done = api.post(f"/api/assignments/{m['row'].pk}/reassign", {"employee_id": str(taker.pk), "force": True})
+    assert done.status_code == 200
+
+    draft = api.get(f"/api/versions/{api.post(f'/api/versions/{m["version"].pk}/draft').json()['id']}").json()
+
+    assert draft["hard_problems"] == []
+    shift = next(s for s in draft["shifts"] if s["employee_id"] == str(taker.pk) and s["date"] == str(MON))
+    assert shift["forced"] is True and shift["pinned"] is False
+    assert api.post(f"/api/versions/{draft['id']}/publish").status_code == 200
+
+
+def test_an_overruled_change_does_not_cover_the_next_one(api, market):
+    """The first "Wpisz mimo to" is about that shift only: another one for the same person is asked about again."""
+    m = market
+    AvailabilityDay.objects.create(employee=m["free"], date=MON, state="cannot")
+    AvailabilityDay.objects.create(employee=m["free"], date=MON + timedelta(days=1), state="cannot")
+    Assignment.objects.filter(shift__version=m["version"], shift__date=MON + timedelta(days=1)).filter(
+        employee=m["free"]
+    ).update(employee=None)
+    tuesday = Assignment.objects.filter(shift__version=m["version"], shift__date=MON + timedelta(days=1)).first()
+    api.login(m["manager"])
+    body = {"employee_id": str(m["free"].pk)}
+    assert api.post(f"/api/assignments/{m['row'].pk}/reassign", {**body, "force": True}).status_code == 200
+
+    assert api.post(f"/api/assignments/{tuesday.pk}/reassign", body).status_code == 409
 
 
 def test_manager_can_correct_a_shift_that_has_already_started(api, market):
