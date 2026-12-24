@@ -508,8 +508,9 @@ def apply_changes(
             assignment.forced = assignment.shift.slot_key in forced
             # A new person (or a hole) is not pinned until the manager pins it, as check_changes assumed. Two
             # kinds stay through arranging again by themselves: an override (the generator would never repeat
-            # it) and a correction of a day that has passed (it records what really happened).
-            assignment.pinned = assignment.forced or assignment.shift.date < today
+            # it) and a correction of a shift that has passed or started (it records what really happened).
+            started = assignment.shift.date < today or assignment.shift.start_at <= timezone.now()
+            assignment.pinned = assignment.forced or started
             assignment.save(update_fields=["employee", "manual", "borrowed", "pinned", "forced"])
         save_scores(version, result.after_forced if forced and result.after_forced else result.after)
     return result

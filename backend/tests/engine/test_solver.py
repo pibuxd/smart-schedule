@@ -820,6 +820,22 @@ def test_pinned_shifts_and_days_that_have_passed_stay_and_are_not_compared():
     assert changed >= 2
 
 
+def test_shifts_of_today_that_have_started_stay_with_their_people():
+    # Anna works this morning although she marked the day "nie mogę" since; the afternoon can still go to Ewa.
+    slots = [slot("m0.0", day(0)), slot("a0.0", day(0), "14:00", "22:00")]
+    before = {"m0.0": "anna", "a0.0": "anna"}
+    p = problem(
+        [employee("anna"), employee("ewa")],
+        slots,
+        availability=[Availability("anna", day(0), AvailabilityState.CANNOT)],
+        published=before,
+        frozen_before=day(0),
+        started={"m0.0"},
+    )
+    result, _ = solved(p)
+    assert result.schedule == {"m0.0": "anna", "a0.0": "ewa"}
+
+
 def test_arranging_differently_again_does_not_bring_back_the_one_before():
     people = [employee(f"e{i}") for i in range(5)]
     p = problem(people, week(places=2))

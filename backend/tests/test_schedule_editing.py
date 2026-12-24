@@ -2,7 +2,7 @@
 """The manager's schedule: a version with scores, explanations, manual changes checked by the validator,
 pins, publishing with history, and correcting a published schedule."""
 
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 
 import pytest
 from django.db import models
@@ -502,6 +502,37 @@ def test_days_that_have_passed_can_be_corrected_and_the_correction_stays(api, sh
         for e in (was, free.pk)
     }
     assert hours == {was: 0, free.pk: 1}
+
+
+def test_arranging_again_leaves_shifts_that_have_started_today(api, shop, draft, monkeypatch, subscribe):
+    """Someone is working this morning's shift: arranging the rest of the week again must not give it (and its hours)
+    to somebody else, bring back a place the manager removed since, or undo the manager's correction of it."""
+    assert api.login(shop["manager"]).post(url(draft, "/publish")).status_code == 200
+    today, noon = MON + timedelta(days=2), timezone.make_aware(datetime.combine(MON + timedelta(days=2), time(12)))
+    monkeypatch.setattr(timezone, "now", lambda: noon)
+    subscribe(shop["company"])
+    works, other = Assignment.objects.filter(shift__version=draft, shift__date=today).order_by("shift__slot_key")
+    AvailabilityDay.objects.create(employee=works.employee, date=today, state="cannot")
+
+    def arranged(**kwargs):
+        run = run_generation(request_generation(_ctx(shop), [shop["period"]], **kwargs)[0].pk, **FAST)
+        assert run.status == "succeeded", run.error
+        version = run.versions.get()
+        rows = Assignment.objects.filter(shift__version=version, shift__date=today).order_by("shift__slot_key")
+        return version, [row.employee for row in rows]
+
+    again, people = arranged(different=True)
+    assert people == [works.employee, other.employee]
+
+    free = free_person(shop, again, today)
+    change = [{"shift_id": str(shift_of(again, today, other.employee).shift_id), "employee_id": str(free.pk)}]
+    assert api.login(shop["manager"]).patch(url(again, "/assignments"), {"changes": change}).status_code == 200
+    corrected, people = arranged()
+    assert people == [works.employee, free]
+
+    gone = shift_of(corrected, today, works.employee).shift_id
+    assert api.login(shop["manager"]).client.delete(url(corrected, f"/shifts/{gone}")).status_code == 204
+    assert arranged()[1] == [free]
 
 
 def test_manager_can_force_a_person_who_cannot_work(api, shop, draft):

@@ -610,8 +610,10 @@ class Problem:
     pinned: Mapping[str, str | None] = field(default_factory=dict)
     # The published schedule being replaced (slot id -> employee id or None for a hole), for stability and freezing.
     published: Mapping[str, str | None] = field(default_factory=dict)
-    # Slots dated before this day keep their published assignment (days that have passed).
+    # Slots dated before this day keep their published assignment (days that have passed), and so do the slots of
+    # that day in `started` (their shifts have already begun).
     frozen_before: date | None = None
+    started: frozenset[str] = frozenset()
     # slot id -> employee id the manager put there knowingly against a hard rule ("nie mogę", another shift at
     # that time, a "no exceptions" rule). While that person holds the slot, the validator reports those problems
     # as `waived` instead of `hard`, and the solver leaves the slot alone when it is pinned or a day that passed.
@@ -626,6 +628,7 @@ class Problem:
         object.__setattr__(self, "pinned", _freeze(self.pinned))
         object.__setattr__(self, "published", _freeze(self.published))
         object.__setattr__(self, "forced", _freeze(self.forced))
+        object.__setattr__(self, "started", frozenset(self.started))
         object.__setattr__(self, "position_names", _freeze(self.position_names))
         self._check()
 
@@ -708,8 +711,8 @@ class Problem:
         return tuple(sorted({s.location for s in self.slots} | {e.home_location for e in self.employees}))
 
     def has_passed(self, slot: Slot) -> bool:
-        """The day of this shift is over: who worked it is a fact, not a plan."""
-        return self.frozen_before is not None and slot.date < self.frozen_before
+        """The day of this shift is over or the shift has started: who works it is a fact, not a plan."""
+        return slot.id in self.started or (self.frozen_before is not None and slot.date < self.frozen_before)
 
     @cached_property
     def experienced_groups(self) -> tuple[tuple[Slot, ...], ...]:
