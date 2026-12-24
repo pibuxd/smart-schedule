@@ -249,6 +249,43 @@ describe('AvailabilityScreen', () => {
     expect(saved).toEqual(['cannot', 'prefer'])
   })
 
+  it('shows days marked from a request, but keeps the ones it is still saving', async () => {
+    let days: MyCalendarOut['days'] = []
+    let finish!: () => void
+    const slow = new Promise<void>((resolve) => { finish = resolve })
+    const ask = {
+      id: 'r1', text: 'We wtorki nie mogę od 9 do 11', status: 'interpreted', summary: 'Nie możesz we wtorki 9:00–11:00.',
+      reply: null, notes: [], created_at: '2026-11-12T10:00:00Z', carried_from: '2026-11-01',
+      cannot_marks: [{ days: ['2026-12-01'], from_time: '09:00', to_time: '11:00', windows: [{ start: '00:00', end: '09:00' }, { start: '11:00', end: '00:00' }] }],
+    }
+    mockApi((method, path, body) => {
+      if (path === '/api/me/requests') return [200, [ask]]
+      if (path === '/api/me/calendar' && method === 'PUT') {
+        const [day] = (body as { days: MyCalendarOut['days'] }).days
+        if (day.date === '2026-12-01') days = [day]
+        return [204, null]
+      }
+      if (path === '/api/me/calendar') {
+        return [200, { start: '2026-12-01', end: '2026-12-31', days, locked: [], unpublished: [], period, submitted_at: null, location_names: ['Rynek'] }]
+      }
+      return [200, { period, days: [], submitted_at: null }]
+    })
+    const respond = globalThis.fetch
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
+      if (init.method === 'PUT' && String(init.body).includes('2026-12-10')) await slow
+      return respond(url, init)
+    })
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: 'czwartek 10 grudnia: mogę' }), { detail: 0 })
+    fireEvent.click(await screen.findByRole('button', { name: 'Zaznacz „Mogę” do 9:00 i od 11:00' }))
+
+    expect(await screen.findByRole('button', { name: 'wtorek 1 grudnia: mogę, tylko do 09:00 lub od 11:00' })).toBeInTheDocument()
+    // The answer does not know this day yet: its own save is on its way.
+    expect(screen.getByRole('button', { name: 'czwartek 10 grudnia: nie mogę' })).toBeInTheDocument()
+    finish()
+    expect(await screen.findByText('Zapisane')).toBeInTheDocument()
+  })
+
   it('warns plainly that "chętnie" with hours blocks other shifts that day', async () => {
     api()
     show()

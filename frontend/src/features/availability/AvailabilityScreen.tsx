@@ -1,9 +1,10 @@
 import { Link, useBlocker } from '@tanstack/react-router'
 import { Check, ChevronLeft, ChevronRight, Clock } from 'lucide-react'
-import { onlineManager, useIsMutating } from '@tanstack/react-query'
+import { onlineManager, useIsMutating, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 
 import {
+  getMyCalendarQueryKey,
   useMyAvailability,
   useMyCalendar,
   useSaveMyCalendar,
@@ -279,7 +280,7 @@ function MonthEditor(props: {
   return (
     <>
       <PeriodNote period={initial.period} readOnly={props.readOnly} today={props.today} />
-      <AvailabilityEditor key={initial.period?.id ?? props.month} {...props} initial={initial} />
+      <AvailabilityEditor key={initial.period?.id ?? props.month} {...props} initial={initial} readAt={calendar.dataUpdatedAt} />
     </>
   )
 }
@@ -290,6 +291,7 @@ function AvailabilityEditor({
   assistantReads,
   onUnsaved,
   initial,
+  readAt,
   today: now,
 }: {
   companyId: string
@@ -297,6 +299,8 @@ function AvailabilityEditor({
   assistantReads: boolean
   onUnsaved: (unsaved: Unsaved) => void
   initial: MyCalendarOut
+  /** When `initial` came from the server. */
+  readAt: number
   today: Date
 }) {
   const period = initial.period
@@ -318,8 +322,22 @@ function AvailabilityEditor({
   const [status, setStatus] = useState<SaveStatus>('saved')
   const [saveError, setSaveError] = useState<string | null>(null)
   const pending = useRef(0)
+  /** Days with a save on its way (how many). */
+  const sending = useRef<Record<string, number>>({})
   const failed = useRef<Marks>({})
   const stroke = useRef<Marks | null>(null)
+  const queryClient = useQueryClient()
+
+  // A fresh read brings what was saved outside the calendar ("Zaznacz „nie mogę”" in "Twoje prośby"). Days still being
+  // painted, on their way or not saved keep what the person chose.
+  useEffect(() => {
+    const fresh = marksFromServer(initial.days)
+    for (const date of Object.keys({ ...sending.current, ...failed.current, ...stroke.current })) {
+      fresh[date] = markOf(marksRef.current, date)
+    }
+    marksRef.current = fresh
+    setMarks(fresh)
+  }, [initial.days, readAt])
 
   useEffect(() => {
     if (status === 'saved') return
@@ -341,6 +359,7 @@ function AvailabilityEditor({
       const changed = Object.keys(changes)
       if (changed.length === 0) return
       pending.current += 1
+      for (const date of changed) sending.current[date] = (sending.current[date] ?? 0) + 1
       setStatus('saving')
       void save({ data: { company_id: companyId, days: changed.map((date) => toDayIn(date, changes[date])) } })
         .then(() => {
@@ -351,11 +370,15 @@ function AvailabilityEditor({
           setSaveError(errorMessage(error, NETWORK_PROBLEM))
         })
         .finally(() => {
+          for (const date of changed) if (--sending.current[date] === 0) delete sending.current[date]
+          // A read that began before this save may still answer with the old days, so it starts again.
+          const calendar = getMyCalendarQueryKey({ company_id: companyId, start: initial.start, end: initial.end })
+          if (queryClient.isFetching({ queryKey: calendar })) void queryClient.invalidateQueries({ queryKey: calendar })
           pending.current -= 1
           if (pending.current === 0) setStatus(Object.keys(failed.current).length ? 'failed' : 'saved')
         })
     },
-    [companyId, save],
+    [companyId, save, queryClient, initial.start, initial.end],
   )
 
   useEffect(() => {
