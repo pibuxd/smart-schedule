@@ -48,8 +48,9 @@ function shiftHours(st: { start_time: string | null; end_time: string | null }):
   return `${shortTime(hhmm(st.start_time))}–${shortTime(hhmm(st.end_time))}`
 }
 
+/** The shift ends on the next morning; 0:00 is midnight, still the same evening. */
 const overnight = (st: { start_time: string | null; end_time: string | null }) =>
-  Boolean(st.start_time && st.end_time && st.end_time < st.start_time)
+  Boolean(st.start_time && st.end_time && st.end_time < st.start_time && hhmm(st.end_time) !== '00:00')
 
 export function LocationSettingsScreen({ locationId }: { locationId: string }) {
   const setup = useLocationSetup(locationId)
@@ -406,7 +407,7 @@ function ShiftTypeForm({
     else create.mutate({ locationId, data }, { onSuccess: done })
   }
   const error = create.error ?? update.error ?? remove.error
-  const night = start && end && end < start
+  const night = overnight({ start_time: start, end_time: end })
   const length = start && end ? spanHours(start, end) : 0
   // A 23-hour shift is more likely a typo than a plan: ask once before saving.
   const [longConfirmed, setLongConfirmed] = useState(false)

@@ -87,6 +87,33 @@ it('asks for the availability deadline instead of saving an empty field as 0 day
   expect(days).toBeInvalid()
 })
 
+it('does not say that a shift until midnight lasts till the morning', async () => {
+  mockApi((_method, path) => {
+    if (path.endsWith('/setup')) {
+      return [200, {
+        positions: [], staffing: [], closures: [], exceptions: [], arranged: [],
+        shift_types: [
+          { id: 's', name: 'Wieczorna', kind: 'fixed', start_time: '16:00:00', end_time: '00:00:00' },
+          { id: 't', name: 'Nocna', kind: 'fixed', start_time: '22:00:00', end_time: '06:00:00' },
+        ],
+      }]
+    }
+    if (path.endsWith('/overview')) return [200, { groups: [] }]
+    if (path.endsWith('/pay-settings')) return [200, { positions: [], supplements: [] }]
+    return [200, { id: 'l', name: 'Lokal', address: '', schedule_period: 'month', availability_deadline_days: 7 }]
+  })
+  renderScreen(<AsManager><LocationSettingsScreen locationId="l" /></AsManager>)
+
+  const evening = (await screen.findByText('Wieczorna')).closest('li')!
+  expect(evening).not.toHaveTextContent('do rana')
+  expect(screen.getByText('Nocna').closest('li')).toHaveTextContent('do rana')
+  fireEvent.click(within(evening).getByRole('button', { name: 'Zmień' }))
+  const sheet = await screen.findByRole('dialog', { name: 'Wieczorna' })
+  expect(within(sheet).queryByText(/następnego dnia/)).not.toBeInTheDocument()
+  fireEvent.change(within(sheet).getByLabelText('Do'), { target: { value: '02:00' } })
+  expect(within(sheet).getByText(/następnego dnia/)).toBeInTheDocument()
+})
+
 it('shows each day’s staffing in a calendar and saves one day with other numbers', async () => {
   const cell = { shift_type_id: 's', position_id: 'p', experienced: 0, start_time: null, end_time: null }
   const setup = {
