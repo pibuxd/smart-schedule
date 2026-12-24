@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { mockApi, renderScreen } from '../../test/render'
@@ -166,6 +166,40 @@ describe('MyScheduleScreen', () => {
     renderScreen(<MyScheduleScreen companyId="c1" today={new Date(shift.end_at)} />)
     expect(await screen.findByText('Nie masz jeszcze zmian w grafiku')).toBeInTheDocument()
     expect(screen.getByText('112 godz.')).toBeInTheDocument()
+  })
+
+  it('stays true in a tab left open: midnight, and coming back to it', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      vi.setSystemTime(new Date(2026, 10, 12, 22, 0))
+      let status = 200
+      let shifts = [shift]
+      const calls = mockApi((_method, path) =>
+        path === '/api/me/offers' ? [200, []] : [status, { home_location_name: 'Rynek', shifts, months: [] }],
+      )
+      renderScreen(<MyScheduleScreen companyId="c1" />)
+      const next = await screen.findByRole('article', { name: 'Najbliższa zmiana' })
+      expect(next).toHaveTextContent('jutro')
+      await act(() => vi.advanceTimersByTimeAsync(2 * 3_600_000 + 1000))
+      expect(next).toHaveTextContent('dzisiaj')
+
+      // The phone slept: its timers stood still, and the manager moved the shift meanwhile.
+      const back = () => act(async () => { window.dispatchEvent(new Event('visibilitychange', { bubbles: true })) })
+      vi.setSystemTime(new Date(2026, 10, 13, 7, 0))
+      shifts = [{ ...shift, start_time: '07:30', start_at: '2026-11-13T07:30:00+01:00' }]
+      await back()
+      await waitFor(() => expect(next).toHaveTextContent('7:30–14:00'))
+
+      // No internet in the cellar: the schedule stays on the screen.
+      status = 502
+      const asked = calls.length
+      await back()
+      await waitFor(() => expect(calls.length).toBeGreaterThan(asked))
+      await act(() => vi.advanceTimersByTimeAsync(1000))
+      expect(next).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('gives a shift away after explaining that it stays mine until the manager decides', async () => {

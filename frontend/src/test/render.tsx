@@ -15,7 +15,7 @@ import { reloadWhenOutdated } from '../lib/api-error'
 /** Render a screen inside a router and a fresh query client (components use <Link> and API hooks). */
 export function renderScreen(ui: ReactNode) {
   const queryClient: QueryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false }, mutations: { retry: false } },
     // As in main.tsx.
     mutationCache: new MutationCache({ onError: (error) => reloadWhenOutdated(error, queryClient) }),
   })

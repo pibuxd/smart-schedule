@@ -6,7 +6,7 @@ import type { AvailableOfferOut } from '../../api/generated/model'
 import { Button } from '../../components/ui/button'
 import { Section } from '../../components/ui/field'
 import { InlineError } from '../../components/ui/status'
-import { errorMessage, errorStatus, NETWORK_PROBLEM } from '../../lib/api-error'
+import { errorMessage, errorStatus, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
 import { cn } from '../../lib/cn'
 import { dayTitle, parseDate, shortTime } from '../../lib/dates'
 import { FOCUSED, useScrollIntoViewOnce } from '../../lib/focus'
@@ -21,7 +21,7 @@ import { shifts as shiftsWord } from '../manager/words'
  * opens the list with that shift outlined.
  */
 export function OffersToTake({ companyId, readOnly, focus }: { companyId: string; readOnly: boolean; focus?: string }) {
-  const offers = useAvailableOffers({ company_id: companyId })
+  const offers = useAvailableOffers({ company_id: companyId }, { query: { refetchOnWindowFocus: true } })
   const [taken, setTaken] = useState(false)
   // Why a shift could not be taken any more: its card may be gone from the refreshed list, so the list says it.
   const [refused, setRefused] = useState<string | null>(null)
@@ -29,10 +29,10 @@ export function OffersToTake({ companyId, readOnly, focus }: { companyId: string
     ? <TakenNote onClose={() => setTaken(false)} />
     : refused && <InlineError>{refused}</InlineError>
   if (offers.isPending) return note
-  if (offers.isError) {
+  if (failedToRead(offers)) {
     return <InlineError>{errorMessage(offers.error, 'Nie udało się sprawdzić, czy są zmiany do wzięcia.')}</InlineError>
   }
-  const list = offers.data.data as AvailableOfferOut[]
+  const list = offers.data!.data as AvailableOfferOut[]
   if (list.length === 0) return note
   const waiting = list.filter((offer) => offer.my_claim_status === 'pending').length
   return (

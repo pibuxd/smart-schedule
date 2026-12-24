@@ -7,9 +7,10 @@ import { Button } from '../../components/ui/button'
 import { Disclosure } from '../../components/ui/disclosure'
 import { Section } from '../../components/ui/field'
 import { EmptyState, ErrorState, Loading } from '../../components/ui/status'
-import { errorMessage } from '../../lib/api-error'
+import { errorMessage, failedToRead } from '../../lib/api-error'
 import { cn } from '../../lib/cn'
 import {
+  addDays,
   dayAndMonth,
   weekdayGenitive,
   hoursText,
@@ -48,7 +49,8 @@ export function MyScheduleScreen({
   focusDay?: string
   focusOffer?: string
 }) {
-  const schedule = useMySchedule({ company_id: companyId })
+  // A tab may stay open for days: coming back to it asks again, so a corrected schedule is not missed.
+  const schedule = useMySchedule({ company_id: companyId }, { query: { refetchOnWindowFocus: true } })
   const [clock, setClock] = useState(() => new Date())
   const today = fixedTime ?? clock
   const shifts = (schedule.data?.data as MyScheduleOut | undefined)?.shifts
@@ -58,22 +60,29 @@ export function MyScheduleScreen({
     const boundaries = shifts
       .flatMap((s) => [Date.parse(counted(s).start_at), Date.parse(counted(s).end_at)])
       .filter((t) => t > now)
-    const delay = Math.min(86_400_000, Math.min(...boundaries) - now + 1)
-    const timer = window.setTimeout(() => setClock(new Date()), delay)
-    return () => window.clearTimeout(timer)
+    // Midnight as well: "jutro" becomes "dzisiaj".
+    const delay = Math.min(addDays(new Date(now), 1).getTime(), ...boundaries) - now + 1
+    const tick = () => setClock(new Date())
+    const timer = window.setTimeout(tick, delay)
+    // A sleeping phone stops the timer.
+    window.addEventListener('visibilitychange', tick)
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener('visibilitychange', tick)
+    }
   }, [fixedTime, shifts, clock])
   const [giving, setGiving] = useState<string | null>(null)
   const [reporting, setReporting] = useState<string | null>(null)
 
   if (schedule.isPending) return <Loading>Wczytuję Twój grafik…</Loading>
-  if (schedule.isError) {
+  if (failedToRead(schedule)) {
     return (
       <ErrorState onRetry={() => void schedule.refetch()}>
         {errorMessage(schedule.error, 'Nie udało się wczytać grafiku. Sprawdź internet i spróbuj jeszcze raz.')}
       </ErrorState>
     )
   }
-  const data = schedule.data.data as MyScheduleOut
+  const data = schedule.data!.data as MyScheduleOut
   const ahead = (shift: MyShiftOut) => Date.parse(counted(shift).end_at) > today.getTime()
   const [next, ...rest] = data.shifts.filter(ahead)
   // A shift that ended while the screen was open moves to "Minione zmiany" at once (newest first), so
