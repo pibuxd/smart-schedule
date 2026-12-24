@@ -80,7 +80,7 @@ export function LocationSettingsScreen({ locationId }: { locationId: string }) {
         </div>
         <ShiftTypesSection locationId={locationId} setup={data} />
       </div>
-      <StaffingSection key={JSON.stringify(data.staffing)} locationId={locationId} setup={data} />
+      <StaffingSection key={`staffing-${locationId}`} locationId={locationId} setup={data} />
       <StaffingCalendar locationId={locationId} setup={data} />
       <ClosuresSection locationId={locationId} setup={data} />
       <ArchiveSection location={info} />
@@ -486,17 +486,30 @@ function ShiftTypeForm({
 type StaffingValues = { count: string; experienced: string; start: string; end: string }
 const emptyStaffing: StaffingValues = { count: '', experienced: '', start: '', end: '' }
 const cellKey = (shift: string, position: string, day: number) => `${shift}|${position}|${day}`
+const staffingValues = (staffing: LocationSetupOut['staffing']): Record<string, StaffingValues> => Object.fromEntries(
+  staffing.map((c) => [cellKey(c.shift_type_id, c.position_id, c.weekday), {
+    count: String(c.count), experienced: String(c.experienced), start: c.start_time ?? '', end: c.end_time ?? '',
+  }]),
+)
+/** What a cell means however it is written: "" = 0, "06:00" = "06:00:00". */
+const meaning = (cell = emptyStaffing) =>
+  [Number(cell.count), Number(cell.experienced), hhmm(cell.start), hhmm(cell.end)].join()
 
 function StaffingSection({ locationId, setup }: { locationId: string; setup: LocationSetupOut }) {
   const { readOnly } = useManager()
   const save = useSaveStaffing()
   const queryClient = useQueryClient()
-  const [cells, setCells] = useState<Record<string, StaffingValues>>(() => Object.fromEntries(
-    setup.staffing.map((c) => [cellKey(c.shift_type_id, c.position_id, c.weekday), {
-      count: String(c.count), experienced: String(c.experienced), start: c.start_time ?? '', end: c.end_time ?? '',
-    }]),
-  ))
+  const [cells, setCells] = useState(() => staffingValues(setup.staffing))
   const [saved, setSaved] = useState(false)
+  // Every change on this page reads the settings again: the new staffing comes in, but what was typed here and not
+  // saved yet stays.
+  const [read, setRead] = useState(setup.staffing)
+  if (read !== setup.staffing) {
+    const before = staffingValues(read)
+    const typed = Object.entries(cells).filter(([key, cell]) => meaning(cell) !== meaning(before[key]))
+    setRead(setup.staffing)
+    setCells({ ...staffingValues(setup.staffing), ...Object.fromEntries(typed) })
+  }
 
   if (!setup.shift_types.length || !setup.positions.length) {
     return (

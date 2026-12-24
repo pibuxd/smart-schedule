@@ -33,6 +33,43 @@ it('keeps each weekday’s hours and experience quota when saving the staffing f
     .toEqual({ cells: [monday, { ...saturday, experienced: 1 }] }))
 })
 
+it('says that the staffing is saved, and keeps numbers typed but not saved when a position is removed', async () => {
+  const cell = { shift_type_id: 's', experienced: 0, start_time: null, end_time: null }
+  let setup = {
+    positions: [{ id: 'p', name: 'Kasa', employees: 1 }, { id: 'q', name: 'Piec', employees: 0 }],
+    shift_types: [{ id: 's', name: 'Ranna', kind: 'fixed', start_time: '06:00:00', end_time: '14:00:00' }],
+    staffing: [{ ...cell, position_id: 'q', weekday: 0, count: 1 }], closures: [], exceptions: [], arranged: [],
+  }
+  mockApi((method, path, body) => {
+    if (method === 'PUT') setup = { ...setup, staffing: (body as { cells: typeof setup.staffing }).cells }
+    if (method === 'DELETE') {
+      setup = { ...setup, positions: [setup.positions[0]], staffing: setup.staffing.filter((c) => c.position_id !== 'q') }
+      return [204, null]
+    }
+    if (path.endsWith('/setup') || path.endsWith('/staffing')) return [200, setup]
+    if (path.endsWith('/overview')) return [200, { groups: [] }]
+    if (path.endsWith('/pay-settings')) return [200, { positions: [], supplements: [] }]
+    return [200, { id: 'l', name: 'Lokal', address: '', schedule_period: 'month', availability_deadline_days: 7 }]
+  })
+  renderScreen(<AsManager><LocationSettingsScreen locationId="l" /></AsManager>)
+
+  const people = (day: string) => screen.getByRole('spinbutton', { name: `Ranna, Kasa, ${day}` })
+  fireEvent.change(await screen.findByRole('spinbutton', { name: 'Ranna, Kasa, pon' }), { target: { value: '2' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Zapisz obsadę' }))
+  // The calendar below shows the new number once the settings are read again.
+  await waitFor(() => expect(screen.getAllByRole('button', { name: /^poniedziałek .*: 3 os\./ }).length).toBeGreaterThan(0))
+  expect(screen.getByText('Obsada zapisana.')).toBeInTheDocument()
+
+  fireEvent.change(people('wt'), { target: { value: '4' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Zmień stanowisko Piec' }))
+  const sheet = await screen.findByRole('dialog', { name: 'Piec' })
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Usuń to stanowisko' }))
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Tak, usuń stanowisko' }))
+  await waitFor(() => expect(screen.queryByRole('spinbutton', { name: 'Ranna, Piec, pon' })).not.toBeInTheDocument())
+  expect(people('pon')).toHaveValue(2)
+  expect(people('wt')).toHaveValue(4)
+})
+
 it('shows each day’s staffing in a calendar and saves one day with other numbers', async () => {
   const cell = { shift_type_id: 's', position_id: 'p', experienced: 0, start_time: null, end_time: null }
   const setup = {
