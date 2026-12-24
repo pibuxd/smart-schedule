@@ -7,14 +7,21 @@ import { config as configureZod } from 'zod'
 import '@fontsource-variable/atkinson-hyperlegible-next'
 import './index.css'
 import { errorStatus, reloadWhenOutdated, shouldRetry } from './lib/api-error'
+import { announcePerson, watchPerson } from './lib/other-tabs'
 import { noteUnauthorized, rememberSession } from './lib/session-ended'
-import { getLogoutMutationKey, getMeQueryKey } from './api/generated/auth/auth'
+import { getLogoutMutationKey, getMeQueryKey, type meResponse } from './api/generated/auth/auth'
 import { returnSearch } from './features/auth/return-path'
 import { payrollSearch } from './features/manager/payroll-search'
 import { routeTree } from './routeTree.gen'
 
 // The server's Content-Security-Policy (deploy/Caddyfile) allows no code made from text, so Zod should not try.
 configureZod({ jitless: true })
+
+/** Who the screens of this tab belong to. */
+const personHere = (): string | undefined => {
+  const me = queryClient.getQueryData<meResponse>(getMeQueryKey())
+  return me?.status === 200 ? me.data.id : undefined
+}
 
 /** The session ended (logged out elsewhere, expired): go to the login screen instead of showing errors. */
 function onApiError(error: unknown) {
@@ -42,7 +49,11 @@ const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: shouldRetry, refetchOnWindowFocus: false } },
   queryCache: new QueryCache({
     onError: onApiError,
-    onSuccess: (_, query) => { if (query.queryKey[0] === getMeQueryKey()[0]) rememberSession(true) },
+    onSuccess: (_, query) => {
+      if (query.queryKey[0] !== getMeQueryKey()[0]) return
+      rememberSession(true)
+      announcePerson(personHere() ?? null)
+    },
   }),
   mutationCache: new MutationCache({
     onError: (error) => {
@@ -50,10 +61,14 @@ const queryClient = new QueryClient({
       reloadWhenOutdated(error, queryClient)
     },
     onSuccess: (_data, _vars, _result, mutation) => {
-      if (mutation.options.mutationKey?.[0] === getLogoutMutationKey()[0]) rememberSession(false)
+      if (mutation.options.mutationKey?.[0] !== getLogoutMutationKey()[0]) return
+      rememberSession(false)
+      announcePerson(null)
     },
   }),
 })
+
+watchPerson(personHere, () => window.location.reload())
 
 const router = createRouter({ routeTree, context: { queryClient } })
 
