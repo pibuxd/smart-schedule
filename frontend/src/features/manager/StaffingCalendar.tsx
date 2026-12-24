@@ -214,7 +214,8 @@ function DayForm({ locationId, setup, date, closure, arranged, exceptions, onDon
                 </div>
                 {cell.count > 0 && (
                   <Disclosure
-                    open={cell.experienced > 0 || cell.start !== '' || (st.kind === 'flexible' && !st.start_time)}
+                    // From what the day had at first: following the fields, it would close under the cursor.
+                    open={(now[key]?.experienced ?? 0) > 0 || !!now[key]?.start || (st.kind === 'flexible' && !st.start_time)}
                     summary="Doświadczeni i inne godziny"
                     summaryClassName="w-fit text-sm font-semibold text-accent"
                   >

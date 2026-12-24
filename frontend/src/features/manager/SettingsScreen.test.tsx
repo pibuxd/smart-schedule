@@ -148,6 +148,24 @@ it('shows each day’s staffing in a calendar and saves one day with other numbe
   await waitFor(() => expect(calls.filter((c) => c.method === 'PUT')[1]?.body).toEqual({ cells: [], note: '' }))
 })
 
+it('keeps “Doświadczeni i inne godziny” open while a number in it is being changed', async () => {
+  const setup = {
+    positions: [{ id: 'p', name: 'Kasa', employees: 1 }],
+    shift_types: [{ id: 's', name: 'Ranna', kind: 'fixed', start_time: '06:00:00', end_time: '14:00:00' }],
+    staffing: [0, 1, 2, 3, 4].map((weekday) => ({
+      shift_type_id: 's', position_id: 'p', weekday, count: 3, experienced: 1, start_time: null, end_time: null,
+    })),
+    exceptions: [], closures: [], arranged: [],
+  }
+  renderScreen(<AsManager><StaffingCalendar locationId="l" setup={setup as never} today={new Date(2026, 11, 1)} /></AsManager>)
+
+  fireEvent.click(await screen.findByRole('button', { name: 'środa 23 grudnia: 3 os.' }))
+  const experienced = await screen.findByLabelText('W tym doświadczonych: Ranna, Kasa')
+  expect(experienced.closest('details')).toHaveAttribute('open')
+  fireEvent.change(experienced, { target: { value: '' } })
+  expect(experienced.closest('details')).toHaveAttribute('open')
+})
+
 it('shows each position’s rate in “Stanowiska i stawki” and changes it behind one “Zmień”', async () => {
   const setup = {
     positions: [{ id: 'p', name: 'Kasa', employees: 2 }, { id: 'q', name: 'Piec', employees: 1 }],
