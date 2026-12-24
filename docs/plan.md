@@ -2183,8 +2183,8 @@ Spec: „Usuwanie konta (decyzja Piotra z 26.11.2026)”. Wymaga go Apple (wytyc
   (`keeps_history`). `delete_account(user, new_owners)` w jednej transakcji: przekazuje firmy (brak kierownika = 409,
   brak wyboru albo zły wybór = 400), usuwa prośby, dyspozycje i wzory dyspozycji osoby, ukrywa jej profile przez
   `staffing.removal.remove_employee` (oddania wycofane, zaplanowane zmiany zostają), usuwa powiadomienia, telefony
-  push i kody logowania, anuluje zaproszenia na jej numer. Bez żadnej zmiany w zapisanym grafiku konto znika całe;
-  inaczej zostaje bez danych: „Osoba usunięta”, pusty numer konta, numer telefonu `~<id>` (numer wolny od razu,
+  push i kody logowania oraz zaproszenia na jej numer (także przyjęte: mają numer i nazwisko). Bez żadnej zmiany
+  w zapisanym grafiku konto znika całe; inaczej zostaje bez danych: „Osoba usunięta”, pusty numer konta, numer telefonu `~<id>` (numer wolny od razu,
   sesje wygasają, bo hash sesji zawiera numer), `is_active=False`, `deleted_at`. Konto administratora: 409.
 - API: `GET /me/account-deletion` (`account_deletion`), `POST /me/delete-account` (`delete_account`, 204 i
   wylogowanie; w aplikacji middleware oddaje pusty klucz sesji).
