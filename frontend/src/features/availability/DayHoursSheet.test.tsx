@@ -19,4 +19,12 @@ describe('DayHoursSheet', () => {
     expect(secondStart.value).toBe('11:45')
     expect(screen.getAllByRole('option', { name: '9:15' }).length).toBeGreaterThan(0)
   })
+  it.each([
+    ['do 15:00', null, '15:00', '0:00', '15:00'],
+    ['od 14:00', '14:00', null, '14:00', '0:00 (północ)'],
+  ])('opens hours saved with one end only ("%s") as from or to midnight', (_words, from, to, shownFrom, shownTo) => {
+    render(<DayHoursSheet date="2027-01-17" mark={{ state: 'neutral', from, to }} onClose={() => {}} onSave={() => {}} />)
+    expect(screen.getByLabelText('Od')).toHaveDisplayValue(shownFrom)
+    expect(screen.getByLabelText('Do')).toHaveDisplayValue(shownTo)
+  })
 })
