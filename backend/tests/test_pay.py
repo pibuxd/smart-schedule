@@ -398,6 +398,27 @@ def test_a_supplement_changes_and_ends_from_a_day(api, bakery):
     assert extra() == 48 and PaySupplement.objects.count() == 1  # it would start on that day: gone
 
 
+def test_a_supplement_for_a_removed_position_can_still_be_changed(api, bakery):
+    """Shifts arranged before the position was removed keep it, so they keep the supplement too."""
+    b = bakery
+    rate(b["position"], "30")
+    day = b["today"]
+    b["shift"](b["ola"], day, (22, 0), (6, 0))  # 8 h at night
+    supplement = night(b, all_positions=False)
+    supplement.positions.set([b["position"]])
+    api.login(b["manager"])
+    assert api.client.delete(f"/api/positions/{b['position'].id}").status_code == 204
+    body = {"name": "Noc", "start_time": "22:00", "end_time": "06:00", "weekdays": list(range(7)), "value": 9}
+    chosen = {"all_positions": False, "position_ids": [str(b["position"].id)]}
+
+    raised = api.patch(f"/api/supplements/{supplement.pk}", {**body, **chosen, "change_from": f"{day}"})
+
+    assert raised.status_code == 200, raised.json()
+    assert row_of(report(api, b, day), "Pracownik")["supplements_pay"] == 8 * 9
+    new = api.post(f"/api/locations/{b['location'].id}/supplements", {**body, **chosen})
+    assert new.status_code == 400 and "tego lokalu" in new.json()["detail"]  # a new one: only live positions
+
+
 @pytest.mark.django_db(transaction=True)
 def test_a_supplement_changed_twice_at_the_same_moment_is_paid_once(bakery):
     """Two managers (or a request sent twice) end the old supplement and start a new one: only one new one, or

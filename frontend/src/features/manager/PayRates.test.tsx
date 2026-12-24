@@ -188,6 +188,25 @@ describe('SupplementsSection', () => {
     )
   })
 
+  it('names a removed position of a supplement, and keeps it when the supplement is changed', async () => {
+    const calls = mockApi((method, path) => {
+      if (method === 'PATCH') return [200, night]
+      if (path !== '/api/locations/l1/pay-settings') return [404, { detail: 'Nie ma.' }]
+      return [200, { ...settings, supplements: [{ ...night, all_positions: false, position_ids: ['p1', 'gone'] }] }]
+    })
+    renderScreen(<AsManager><SupplementsSection locationId="l1" today={new Date(2026, 10, 22)} /></AsManager>)
+
+    const item = (await screen.findByText('Noc')).closest('li')!
+    expect(item).toHaveTextContent('Sprzedawca, usunięte stanowisko')
+    fireEvent.click(within(item).getByRole('button', { name: 'Zmień dodatek Noc' }))
+    expect(within(item).getByLabelText('usunięte stanowisko')).toBeChecked()
+    fireEvent.click(within(item).getByLabelText('Piekarz'))
+    fireEvent.click(within(item).getByRole('button', { name: 'Zapisz dodatek' }))
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === 'PATCH')).toMatchObject({ body: { position_ids: ['p1', 'gone', 'p2'] } }),
+    )
+  })
+
   it('adds a supplement for chosen days and positions, and ends one from a day', async () => {
     const calls = showSupplements()
     fireEvent.click(await screen.findByRole('button', { name: 'Dodaj dodatek' }))

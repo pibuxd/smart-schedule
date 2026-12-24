@@ -493,12 +493,15 @@ function valueText(kind: SupplementOutKind, value: number): string {
   return kind === 'percent' ? `+${value.toLocaleString('pl-PL')}% stawki` : `+${rateText(value)}`
 }
 
+/** Shifts arranged before a position was removed keep it, and its supplement with it. */
+const REMOVED_POSITION = 'usunięte stanowisko'
+
 function supplementWords(s: SupplementOut, names: Map<string, string>): string {
   const start = hhmm(s.start_time)
   const hours = start === hhmm(s.end_time) ? 'cała doba' : `${shortTime(start)}–${shortTime(hhmm(s.end_time))}`
   const positions = s.all_positions
     ? 'wszystkie stanowiska'
-    : s.position_ids.map((id) => names.get(id) ?? 'stanowisko').join(', ')
+    : s.position_ids.map((id) => names.get(id) ?? REMOVED_POSITION).join(', ')
   return [hours, daysText(s.weekdays), valueText(s.kind, s.value), positions].join(' · ')
 }
 
@@ -690,6 +693,7 @@ function SupplementForm({
   const toggleDay = (day: number) => setDays((now) => (now.includes(day) ? now.filter((d) => d !== day) : [...now, day]))
   const togglePosition = (id: string) =>
     setChosen((now) => (now.includes(id) ? now.filter((x) => x !== id) : [...now, id]))
+  const removed = (initial?.position_ids ?? []).filter((id) => !positions.some((p) => p.id === id))
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault()
@@ -750,7 +754,7 @@ function SupplementForm({
       <CheckField label="Wszystkie stanowiska" checked={all} onChange={(e) => setAll(e.target.checked)} />
       {!all && (
         <div className="flex flex-wrap gap-x-4">
-          {positions.map((p) => (
+          {[...positions, ...removed.map((id) => ({ id, name: REMOVED_POSITION }))].map((p) => (
             <CheckField key={p.id} label={p.name} checked={chosen.includes(p.id)} onChange={() => togglePosition(p.id)} />
           ))}
         </div>
