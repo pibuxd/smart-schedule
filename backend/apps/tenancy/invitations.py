@@ -227,6 +227,8 @@ def _decide(invitation_id, status: str, **lookup) -> Invitation:
 def accept_invitation(invitation_id, user) -> Invitation:
     """Join the company in one transaction: membership, and for an employee the profile in the invited location.
     An owner's invitation (only the Grafikomat team sends one) makes the person an owner, whatever they were."""
+    # Two invitations accepted at once wait for each other, so the second one finds the profile the first one made.
+    User.objects.select_for_update(no_key=True).filter(pk=user.pk).first()
     invitation = _decide(invitation_id, InvitationStatus.ACCEPTED, phone_e164=user.phone_e164)
     location = invitation.location
 

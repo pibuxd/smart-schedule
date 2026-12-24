@@ -5,7 +5,9 @@ from django.utils import timezone
 
 from apps.accounts.models import User
 from apps.staffing.models import EmployeeProfile
+from apps.tenancy import invitations
 from apps.tenancy.models import Invitation, InvitationStatus, Location, Membership, Role
+from tests.conftest import at_once
 
 pytestmark = pytest.mark.django_db
 
@@ -294,6 +296,20 @@ def test_person_can_belong_to_two_companies(api, a, b):
     api.post(f"/api/invitations/{Invitation.objects.get().id}/accept")
 
     assert sorted(c["name"] for c in api.get("/api/me").json()["companies"]) == ["A", "B"]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_manager_accepts_work_in_two_locations_at_once(a):
+    """Two cards on the invitations screen, both tapped before the first one answered."""
+    second = Location.objects.create(company=a["company"], name="Druga")
+    user = User.objects.create_user(PHONE)
+    Membership.objects.create(company=a["company"], user=user, role=Role.MANAGER)
+    both = [Invitation.objects.create(location=place, phone_e164=PHONE) for place in (a["location"], second)]
+
+    at_once(*(lambda i=i: invitations.accept_invitation(i.pk, user) for i in both))
+
+    profile = EmployeeProfile.objects.get(membership__user=user)
+    assert {profile.home_location, *profile.extra_locations.all()} == {a["location"], second}
 
 
 # --- read-only mode -----------------------------------------------------------------------------------

@@ -4,7 +4,9 @@ import os
 os.environ.setdefault("DJANGO_DEBUG", "1")
 
 import itertools
+from concurrent.futures import ThreadPoolExecutor
 from datetime import time
+from threading import Barrier
 
 import pytest
 
@@ -114,3 +116,24 @@ def subscribe(db):
         return subscription
 
     return factory
+
+
+def at_once(*calls):
+    """Run the calls at the same moment, each on its own database connection (the test needs `transaction=True`).
+    A refusal (`HttpError`) is returned as its status code."""
+    from django.db import connections
+    from ninja.errors import HttpError
+
+    start = Barrier(len(calls), timeout=10)
+
+    def run(call):
+        try:
+            start.wait()
+            return call()
+        except HttpError as exc:
+            return exc.status_code
+        finally:
+            connections.close_all()
+
+    with ThreadPoolExecutor(max_workers=len(calls)) as pool:
+        return list(pool.map(run, calls))
