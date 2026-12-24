@@ -198,13 +198,96 @@ def as_text(rows: list[list[str]]) -> str:
 
 # ------------------------------------------------------------------------------------------- phone numbers
 
-# 7 to 15 digits, optionally with +, 00, spaces (also non-breaking), dashes, dots or brackets between them, on one line.
-PHONE_LIKE = re.compile(r"(?<![\w+])(?:\+|00)?\(?\d(?:[ \t\u00a0\-./()]{0,2}\d){6,14}(?![\w])")
-DATE_LIKE = re.compile(r"\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|\d{4}[./-]\d{1,2}[./-]\d{1,2}")
+# 7 digits or more, optionally with +, 00, spaces (also non-breaking), dashes, dots or brackets between them, on one
+# line. `number_spans` finds the number itself in it (a date or an amount may stand right next to it).
+PHONE_LIKE = re.compile(r"(?<![\w+])(?:\+|00)?\(?\d(?:[ \t\u00a0\-./()]{0,2}\d){6,}(?![\w])")
+MAX_PHONE_DIGITS = 15
 
 
-def phone_spans(text: str) -> list[re.Match]:
-    return [m for m in PHONE_LIKE.finditer(text) if not DATE_LIKE.fullmatch(m.group().strip())]
+# A group of digits inside a PHONE_LIKE match.
+_DIGITS = re.compile(r"\d+")
+
+
+# "12.12.2026 600 100 200": the day before a number.
+_LEADING_DATE = re.compile(
+    r"(?:0?[1-9]|[12]\d|3[01])[./](?:0?[1-9]|1[0-2])(?:[./](?:19|20)\d{2})?[ \t\u00a0\-]+(?=[+(\d])"
+)
+
+
+@dataclass(frozen=True)
+class NumberSpan:
+    """Where one identifying number stands in a text: `phone` (also a mistyped one) or another long number (PESEL)."""
+
+    start: int
+    end: int
+    raw: str
+    phone: bool
+
+
+def is_calendar(raw: str) -> bool:
+    """Days, dates and hours that only look like a phone number: "10.02-14.02", "8.00-16.00", "8 9 10 11 12".
+    Every group is a day, a month or an hour (at most 31), a year, or minutes after a dot ("6.45"). A Polish mobile
+    number written in pairs starts with a pair above 31 ("60 01 00 20 1"), so it never fits."""
+    if raw.lstrip().startswith("+"):
+        return False
+    groups = list(_DIGITS.finditer(raw))
+    for n, group in enumerate(groups):
+        text, value = group.group(), int(group.group())
+        if len(text) == 4 and text[:2] in ("19", "20"):
+            continue
+        after_dot = n > 0 and raw[groups[n - 1].end() : group.start()] == "."
+        if len(text) > 2 or (value > 31 and not (after_dot and len(text) == 2 and value <= 59)):
+            return False
+    return len(groups) > 1
+
+
+def number_spans(text: str) -> list[NumberSpan]:
+    """Every phone-like number of a text, without what only stands next to it: in "1. 600 100 200 30 zł" only
+    "600 100 200" is the phone. Dates, hours and lists of days are no numbers."""
+    spans: list[NumberSpan] = []
+
+    def add(start: int, end: int, phone: bool) -> None:
+        spans.append(NumberSpan(start, end, text[start:end], phone))
+
+    def split(start: int, end: int) -> None:
+        raw = text[start:end]
+        groups = list(_DIGITS.finditer(raw))
+        if sum(len(g.group()) for g in groups) < 7 or is_calendar(raw):
+            return
+        if _e164(raw) is not None:
+            return add(start, end, True)
+        if leading := _LEADING_DATE.match(raw):
+            return split(start + leading.end(), end)
+        # A number with its country code starts at the "+": what follows may only be cut off its end.
+        coded = raw.lstrip("(").startswith(("+", "00"))
+        for size in range(min(len(groups) - 1, MAX_PHONE_DIGITS), 0, -1):
+            for n in range(1 if coded else len(groups) - size + 1):
+                first = 0 if n == 0 else groups[n].start()
+                last = groups[n + size - 1].end()
+                digits = sum(len(g.group()) for g in groups[n : n + size])
+                if 7 <= digits <= MAX_PHONE_DIGITS and _e164(raw[first:last]) is not None:
+                    split(start, start + first)
+                    add(start + first, start + last, True)
+                    return split(start + last, end)
+        # One unbroken run of 10 digits or more without "+" is a PESEL or an account, not a mistyped phone.
+        add(start, end, not (len(groups) == 1 and len(groups[0].group()) >= 10 and raw.strip()[0] not in "+0"))
+
+    for match in PHONE_LIKE.finditer(text):
+        split(match.start(), match.end())
+    return spans
+
+
+def replace_numbers(text: str, replacement) -> str:
+    """Text with every number of `number_spans` replaced by `replacement(span)`."""
+    out, at = [], 0
+    for span in number_spans(text):
+        out += [text[at : span.start], replacement(span)]
+        at = span.end
+    return "".join([*out, text[at:]])
+
+
+def phone_spans(text: str) -> list[NumberSpan]:
+    return [span for span in number_spans(text) if span.phone]
 
 
 def _e164(raw: str, region: str = "PL") -> str | None:
@@ -219,7 +302,7 @@ def _e164(raw: str, region: str = "PL") -> str | None:
 
 
 def count_planned_file_numbers(text: str, invites: list[dict]) -> int:
-    file_numbers = {_e164(match.group()) for match in phone_spans(text)}
+    file_numbers = {_e164(span.raw) for span in phone_spans(text)}
     return len(file_numbers.intersection(invite["phone"] for invite in invites))
 
 
@@ -229,7 +312,7 @@ def is_phone(raw: str, region: str = "PL") -> bool:
 
 def without_numbers(text: str) -> str:
     """Text with every phone-like number replaced by "[numer]" (earlier messages the assistant reads again)."""
-    return PHONE_LIKE.sub(lambda m: m.group() if DATE_LIKE.fullmatch(m.group().strip()) else "[numer]", text)
+    return replace_numbers(text, lambda span: "[numer]")
 
 
 def _number_key(raw: str) -> str:
@@ -249,10 +332,10 @@ class PhoneMask:
         self.from_file: set[str] = set()
 
     def hide(self, text: str, *, file: bool = False) -> str:
-        def mark(match: re.Match) -> str:
-            raw = match.group()
-            if DATE_LIKE.fullmatch(raw.strip()):
-                return raw
+        def mark(span: NumberSpan) -> str:
+            if not span.phone:
+                return "[numer]"  # a PESEL is nobody's phone: no mark to invite with
+            raw = span.raw
             key = _number_key(raw)
             token = self._marks.get(key)
             if token is None:
@@ -263,7 +346,7 @@ class PhoneMask:
                     self.from_file.add(token)
             return f"[{token}]"
 
-        return PHONE_LIKE.sub(mark, text)
+        return replace_numbers(text, mark)
 
     @staticmethod
     def _token(mark: str) -> str:
@@ -426,7 +509,7 @@ def _from_columns(row, header, positions, locations) -> Listed | None:
     person = Listed()
     phone = _cell(row, header, "phone")
     spans = phone_spans(phone)
-    person.phone = spans[0].group().strip() if spans else phone
+    person.phone = spans[0].raw.strip() if spans else phone
     if "full" in header:
         person.first_name, person.last_name = _name_parts(_cell(row, header, "full"), "last_first" in header)
     else:
@@ -452,11 +535,9 @@ def _from_text(row, positions, locations, region="PL") -> Listed | None:
     if not spans:
         return None
     # Another long number (PESEL, an account) may come first: take the first one that is a phone number.
-    person = Listed(
-        phone=next((m.group().strip() for m in spans if is_phone(m.group(), region)), spans[0].group().strip())
-    )
+    person = Listed(phone=next((m.raw.strip() for m in spans if is_phone(m.raw, region)), spans[0].raw.strip()))
     for match in reversed(spans):
-        text = text[: match.start()] + " " + text[match.end() :]
+        text = text[: match.start] + " " + text[match.end :]
     found, text = _find_names(text, _with_short_names(locations))
     person.location_id = found[0] if found else None
     person.position_ids, text = _find_names(text, positions)

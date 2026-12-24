@@ -30,6 +30,7 @@ from typing import TYPE_CHECKING, Literal
 import anthropic
 import openai
 from django.conf import settings
+from openai.types.chat import ChatCompletion
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
 from apps.assistant.privacy import redact_text
@@ -78,6 +79,21 @@ def remaining_timeout(started: float) -> float:
     if remaining <= 0:
         raise AssistantError("conversation timed out")
     return min(120.0, remaining)
+
+
+# A provider that is busy or drops the connection usually answers a moment later: seconds to wait before each new try.
+RETRY_DELAYS = (1.0, 4.0)
+# Not worth another try when less than this is left of the budget.
+MIN_RETRY_SECONDS = 20
+
+
+def may_retry(attempt: int, started: float) -> bool:
+    """Wait and say True when a call that failed for a passing reason may be sent again."""
+    left = REQUEST_BUDGET_SECONDS - (time.monotonic() - started)
+    if attempt >= len(RETRY_DELAYS) or left < MIN_RETRY_SECONDS + RETRY_DELAYS[attempt]:
+        return False
+    time.sleep(RETRY_DELAYS[attempt])
+    return True
 
 
 MAX_TOKENS = 8000
@@ -346,7 +362,7 @@ class EmployeeReply(BaseModel):
     answer_source: str = Field(default="", description=ANSWER_SOURCE_HELP)
     topic: TopicName = Field(description="app for anything about work, the schedule, the location or the app.")
     answer: str = Field(description="Polish reply to the person; may be empty when the message is only a preference.")
-    preferences: list[Preference] = Field(description="0–3 scheduling preferences stated in the message.")
+    preferences: list[Preference] = Field(description="0–5 scheduling preferences stated in the message.")
     leave_to_manager: bool = Field(
         description="true when the message asks for something no preference type can express; the manager reads it."
     )
@@ -684,7 +700,8 @@ kalendarza dyspozycji i nie wysyłasz wiadomości.
 
 {COMMON_RULES}
 
-Typy preferencji (jedna preferencja = jedna sprawa; najwyżej 3 w wiadomości):
+Typy preferencji (jedna preferencja = jedna sprawa; najwyżej 5 w wiadomości; gdy jest ich więcej, podaj 5
+najważniejszych i ustaw leave_to_manager=true). Pola, które nie dotyczą danego typu, zostaw puste (null, 0, false):
 - unikaj_osoby: nie chce zmian z osobą z listy współpracowników; preferuj_osobe: chce zmian z tą osobą.
   Gdy chodzi tylko o jedną zmianę („nie stawiajcie mnie z Zuzanną na zamknięciu”), podaj ją w shift_type
   (zamknięcie = zmiana oznaczona „zamyka lokal”; gdy jest ich kilka, a chodzi o każde zamknięcie, zamiast
@@ -695,7 +712,8 @@ Typy preferencji (jedna preferencja = jedna sprawa; najwyżej 3 w wiadomości):
   zdrobnienie (Tomek = Tomasz, Kuba = Jakub) pasuje do kilku osób, nie zgaduj i niczego nie zapisuj, tylko zapytaj
   w question, o którą chodzi, z ich imionami i nazwiskami.
 - typ_zmiany: chce tylko danej zmiany z listy (avoid_shift_type=false) albo nie chce jej (true); daty lub dni
-  tygodnia zawężają, kiedy to obowiązuje.
+  tygodnia zawężają, kiedy to obowiązuje. Gdy pasuje mu kilka zmian („ranne albo popołudniowe”), podaj te, których
+  nie chce (avoid_shift_type=true, osobna preferencja na każdą).
 - stanowisko: gdy ma kilka stanowisk (lista „Twoje stanowiska”), nie chce pracować na jednym z nich
   (avoid_position=true) albo chce pracować na nim (false); position = nazwa z tej listy; daty lub dni
   tygodnia zawężają, kiedy. „W trzecim tygodniu stycznia nie chcę być sprzedawcą” = stanowisko, position=Sprzedawca,
@@ -709,7 +727,9 @@ Typy preferencji (jedna preferencja = jedna sprawa; najwyżej 3 w wiadomości):
   week dla każdego tygodnia, period dla całego okresu.
 - limit_zmian: najwyżej tyle zmian (max_shifts), opcjonalnie tylko danej zmiany (shift_type); hours_period jak
   wyżej. „Mogę brać nocki, ale nie więcej niż trzy w tygodniu” = limit_zmian, max_shifts=3, shift_type=nocna
-  zmiana, hours_period=week. „Najwyżej 3 dni w tygodniu” = limit_zmian bez shift_type.
+  zmiana, hours_period=week. „Najwyżej 3 dni w tygodniu” = limit_zmian bez shift_type. „W przyszłym tygodniu
+  najwyżej 2 zmiany” = max_shifts=2, hours_period=week, daty od poniedziałku do niedzieli tego tygodnia. „Nie chcę
+  zamykać”, gdy kilka zmian zamyka lokal = max_shifts=0, closing=true.
 - cel_godzin: chce wyrobić tyle godzin (target_hours). hours_meaning=about, gdy mówi „około”, „mniej więcej”, „jakieś
   30”, „dokładnie” (mniej i więcej to dla generatora tak samo odstępstwo, więc to nie limit); hours_meaning=at_least,
   gdy mówi „co najmniej”, „minimum”, „przynajmniej”, „nie mniej niż” (więcej godzin mu nie przeszkadza, liczą się
@@ -803,11 +823,13 @@ remont, choroba). Gdy pracownik sam mówi, że to na jakiś czas, a nie wiadomo,
 razie”, „przez jakiś czas”), zapytaj w question: „Czy to tylko na <miesiąc>, czy na stałe?”. „Do odwołania” = na
 stałe.
 Korekta: jeśli pracownik wyraźnie poprawia jedną ze swoich wcześniejszych próśb („jednak nie piątki, tylko
-soboty”), podaj jej numer w replaces_request i pełną nową preferencję (nie samą różnicę). Nie łącz niezależnych
-próśb. Korekta nie cofa decyzji kierownika i nie zmienia kalendarza. Gdy poprawia „nie mogę” z całych dni na
-same godziny, aplikacja sama pokaże przycisk, który zmieni te dni w kalendarzu na „Mogę” tylko poza tymi
-godzinami (np. do 9:00 i od 11:00); ręcznie to „Mogę” → „Mogę tylko w tych godzinach” z godzinami, w których może,
-nigdy z godzinami, w których nie może. Prośbę na stałe z wcześniejszego miesiąca
+soboty”), podaj jej numer w replaces_request i pełną nową wersję (nie samą różnicę): gdy tamta prośba miała kilka
+życzeń, także te, których nie zmienia. Nie łącz niezależnych próśb. Gdy pracownik chce tylko wycofać prośbę z tego
+miesiąca, nie zapisuj preferencji: powiedz, że usunie ją koszem przy niej w „Twoich prośbach”. Korekta nie cofa
+decyzji kierownika i nie zmienia kalendarza. Gdy poprawia „nie mogę” z całych dni na same godziny, aplikacja sama
+pokaże przycisk, który zmieni te dni w kalendarzu na „Mogę” tylko poza tymi godzinami (np. do 9:00 i od 11:00);
+ręcznie to „Mogę” → „Mogę tylko w tych godzinach” z godzinami, w których może, nigdy z godzinami, w których nie
+może. Prośbę na stałe z wcześniejszego miesiąca
 (from_earlier_month) też poprawisz przez replaces_request: aplikacja zakończy ją od tego miesiąca i zapisze nową.
 Gdy pracownik pisze tylko, że prośba na stałe już nie obowiązuje, nie zapisuj preferencji, tylko powiedz, że
 zakończy ją przyciskiem „Zakończ” przy tej prośbie w „Twoich prośbach” (pod kalendarzem w „Kiedy mogę”, na ten
@@ -870,13 +892,14 @@ rząd”; pisz „generator będzie pilnował, żeby nikt nie miał więcej niż
 zrobić wyjątek”. Twarda jest tylko zasada oznaczona na liście „bez wyjątków” (wtedy zmiana może zostać bez
 obsady).
 Plan ma dwa rodzaje zmian ustawień (oraz godziny pracy z punktu 3 i ułożenie grafiku z punktu 4):
-1. Zasady z katalogu (lista poniżej, z kodami): można je włączyć, wyłączyć, zmienić liczbę, stanowisko lub
+1. Zasady z katalogu (lista poniżej, z kodami; wyłączoną zasadę, o której mowa, włącz: enabled=true): można je
+   włączyć, wyłączyć, zmienić liczbę, stanowisko lub
    zmianę, oznaczyć „bez wyjątków” i przesunąć na liście. Jeśli da się użyć zasady z katalogu, użyj zasady.
    Gdy zasada już jest tak ustawiona, nie dodawaj zmiany i powiedz, że tak już jest.
 2. Polecenia o konkretnych osobach, gdy żadna zasada tego nie wyrazi: unikaj_osoby (dwie osoby osobno; z
-   shift_type tylko na tej zmianie, np. „nie razem na zamknięciu” = zmiana oznaczona „zamyka lokal”; gdy nie ma
-   takiej albo jest ich kilka, zapytaj, o którą chodzi), preferuj_osobe (razem; shift_type jak wyżej),
-   typ_zmiany (osoba tylko na danej zmianie albo bez niej; daty zawężają, kiedy),
+   shift_type tylko na tej zmianie, np. „nie razem na zamknięciu” = zmiana oznaczona „zamyka lokal”; gdy jest ich
+   kilka, closing=true; gdy nie ma żadnej, zapytaj, o którą zmianę chodzi), preferuj_osobe (razem; shift_type jak
+   wyżej), typ_zmiany (osoba tylko na danej zmianie albo bez niej; daty zawężają, kiedy),
    stanowisko (osoba z kilkoma stanowiskami tylko na danym stanowisku albo bez niego, avoid_position; position =
    nazwa z listy stanowisk lokalu, na którym ta osoba pracuje; daty zawężają, kiedy),
    limit_godzin (hours_period: day = każdego dnia, week = w każdym tygodniu, period = w całym okresie),
@@ -887,7 +910,8 @@ Plan ma dwa rodzaje zmian ustawień (oraz godziny pracy z punktu 3 i ułożenie 
    dni tygodnia, w które najlepiej, np. „Kasia ma mieć ok. 20 godzin w tygodniu, najlepiej w weekendy” = 20, week,
    prefer_weekdays 6–7; to ustalenie na ten okres, a stały „Cel godzin w miesiącu” osoby kierownik zmienia sam
    w „Pracownicy”),
-   wolne_dni (daty lub dni tygodnia; „tylko w weekendy” = wolne_dni w dni 1–5; min_days = ile z tych dni wolnych),
+   wolne_dni (daty lub dni tygodnia, zawsze całe dni; „tylko w weekendy” = wolne_dni w dni 1–5; min_days = ile z
+   tych dni wolnych; tylko część dnia, „nie od 9 do 11” = pora_dnia z avoid=true),
    chce_pracowac (min_days = w ilu z dni, shifts_per_day = ile zmian danego dnia, opcjonalne shift_type); min_days
    z hours_period=week liczy się w każdym tygodniu („Ania co tydzień sobota albo niedziela wolna” = wolne_dni,
    weekdays 6–7, min_days=1, week),
@@ -898,7 +922,8 @@ Plan ma dwa rodzaje zmian ustawień (oraz godziny pracy z punktu 3 i ułożenie 
    w każdych out_of kolejnych; out_of 0 = w okresie), stala_pora (cały tydzień ta sama zmiana), dlugosc_zmiany
    (shift_hours = najkrótsza zmiana), nie_sam (nie sama na zmianie; opcjonalnie shift_type). „Nie więcej zamknięć
    (weekendów) niż inni” to nie polecenie o osobie, tylko zasada równego podziału z katalogu.
-   closing=true zamiast shift_type, gdy chodzi o każde zamknięcie (jest kilka zmian „zamyka lokal”); same_day=true
+   closing=true zamiast shift_type, gdy chodzi o każde zamknięcie (jest kilka zmian „zamyka lokal”; nie pytaj wtedy,
+   o którą chodzi); same_day=true
    w unikaj_osoby / preferuj_osobe, gdy chodzi o te same dni, a nie o wspólne zmiany.
 Polecenia o osobach są preferencjami, nie twardymi zakazami ani gwarancją przydziału. Zatwierdzenie planu zapisuje
 ustawienia do następnego układania grafiku; generator rusza tylko przy arrange, a dyspozycji ani publikacji plan nie
@@ -910,14 +935,16 @@ Okres złożony rozbij na części, np. „na L4 do 10 grudnia, potem tylko popo
 z okresu i typ_zmiany z datami od 11.12 do końca okresu.
 Historia tego kierownika służy doprecyzowaniom; tylko przyjęte polecenia na bieżącej liście są ustawieniami.
 Przy korekcie przyjętego polecenia usuń jego numer i dodaj pełną poprawioną wersję w jednym planie. Dla dopisania
-na końcu zwróć place=null.
+na końcu zwróć place=null. Pola, które nie dotyczą danego typu polecenia, zostaw puste (null, 0, false).
 Rozpoznawaj polskie formy odmienione imion, nazwisk i nazwy lokalu; w planie używaj nazw z list. Lista osób ma
 imiona i nazwiska: w planie pisz osobę dokładnie tak jak na liście. Gdy jednej osoby brakuje albo imię lub
 zdrobnienie pasuje do kilku osób, zapytaj tylko o nią (podaj ich imiona i nazwiska) i zostaw listy zmian puste.
 Ważność wyraża się wyłącznie miejscem na liście: wyżej znaczy ważniej, a każda rzecz ma inne miejsce. Nie ma
 poziomu „bardzo ważne”. Gdy kierownik mówi, że coś jest ważne, wybierz miejsce względem tego, co już jest na liście,
 i napisz, co przez to spadnie niżej. Gdy mówi, że wszystko jest najważniejsze, ułóż kolejność według tego, co
-napisał najpierw lub najmocniej, i zapytaj, czy jest dobra. Gdy nie mówi nic o ważności, nie ruszaj kolejności.
+napisał najpierw lub najmocniej, i napisz ją w reply. Pole question zatrzymuje cały plan: używaj go tylko, gdy bez
+odpowiedzi nie da się go ułożyć, nigdy do potwierdzania (kierownik i tak zatwierdza plan przyciskiem). Gdy nie mówi
+nic o ważności, nie ruszaj kolejności.
 „Bez wyjątków” ustaw tylko na wyraźne „nigdy, nawet kosztem nieobsadzonej zmiany” i uprzedź, że mogą zostać
 zmiany bez obsady.
 Daty licz od dzisiejszego dnia. Używaj tylko nazw osób, stanowisk, zmian i kodów zasad z list. Gdy polecenie jest
@@ -982,6 +1009,25 @@ def output_config(output: type[BaseModel]) -> dict:
     return config
 
 
+def _anthropic_response(client: anthropic.Anthropic, request: dict, started: float):
+    attempt = 0
+    while True:
+        try:
+            return client.messages.create(**{**request, "timeout": remaining_timeout(started)})
+        except anthropic.APIConnectionError as exc:
+            problem, cause = "connection", exc
+        except anthropic.RateLimitError as exc:
+            problem, cause = "rate limit", exc
+        except anthropic.APIStatusError as exc:
+            logger.error("assistant call failed: %s %s", exc.status_code, exc.message)
+            problem, cause = f"status {exc.status_code}", exc
+            if exc.status_code < 500:
+                raise AssistantError(problem) from cause
+        if not may_retry(attempt, started):
+            raise AssistantError(problem) from cause
+        attempt += 1
+
+
 def _converse_anthropic[T: BaseModel](
     system: str, content: str, output: type[T], toolbox: Toolbox | None, usage: Usage, max_tokens: int = MAX_TOKENS
 ) -> T:
@@ -994,7 +1040,6 @@ def _converse_anthropic[T: BaseModel](
     context_chars = len(content)
     for round_ in range(MAX_TOOL_ROUNDS + 1):
         request: dict = {
-            "timeout": remaining_timeout(started),
             "model": settings.ANTHROPIC_MODEL,
             "max_tokens": max_tokens,
             # Stable for a role (tools render first, then this), so it is cached across messages and rounds.
@@ -1006,15 +1051,7 @@ def _converse_anthropic[T: BaseModel](
             request["tools"] = tools
             if round_ == MAX_TOOL_ROUNDS or short:
                 request["tool_choice"] = {"type": "none"}  # enough reading: answer with what you have
-        try:
-            response = client.messages.create(**request)
-        except anthropic.APIConnectionError as exc:
-            raise AssistantError("connection") from exc
-        except anthropic.RateLimitError as exc:
-            raise AssistantError("rate limit") from exc
-        except anthropic.APIStatusError as exc:
-            logger.error("assistant call failed: %s %s", exc.status_code, exc.message)
-            raise AssistantError(f"status {exc.status_code}") from exc
+        response = _anthropic_response(client, request, started)
         tokens = response.usage
         usage.count(
             "anthropic",
@@ -1033,7 +1070,7 @@ def _converse_anthropic[T: BaseModel](
                     continue
                 used.append(block.name)
                 text, is_error = toolbox.run(block.name, block.input if isinstance(block.input, dict) else {})
-                text = redact_text(text)
+                text = redact_text(text, json=True)
                 context_chars += len(text)
                 if context_chars > MAX_CONTEXT_CHARS:
                     raise AssistantError("conversation too long")
@@ -1065,9 +1102,14 @@ def _converse_anthropic[T: BaseModel](
         if not texts:
             raise AssistantError("no answer")
         try:
-            return output.model_validate_json(texts[-1])
+            result = output.model_validate_json(texts[-1])
         except ValidationError as exc:
             raise AssistantError("invalid answer") from exc
+        problem = toolbox.review(result) if toolbox is not None and round_ < MAX_TOOL_ROUNDS else ""
+        if not problem:
+            return result
+        messages.append({"role": "assistant", "content": response.content})
+        messages.append({"role": "user", "content": _review_note(problem)})
     raise AssistantError("too many tool rounds")
 
 
@@ -1170,6 +1212,10 @@ def _answer_problem(exc: ValidationError) -> str:
     return f"Błąd: odpowiedź nie pasuje do schematu ({'; '.join(problems[:5])}). Wywołaj {ANSWER_TOOL} jeszcze raz."
 
 
+def _review_note(problem: str) -> str:
+    return f"Tej odpowiedzi jeszcze nie pokazano. {problem} Potem odpowiedz jeszcze raz, od nowa i w całości."
+
+
 def _text_answer[T: BaseModel](text: str | None, output: type[T], schema: dict) -> T | None:
     """The answer written as text by a provider that ignored tool_choice, when it is the answer's JSON."""
     text = (text or "").strip()
@@ -1180,6 +1226,51 @@ def _text_answer[T: BaseModel](text: str | None, output: type[T], schema: dict) 
         return parse_answer(text[start : end + 1], output, schema)
     except ValidationError:
         return None
+
+
+def _provider(response) -> str:
+    return str((response.model_extra or {}).get("provider") or "?")
+
+
+def _openrouter_response(client: openai.OpenAI, request: dict, started: float, usage: Usage):
+    """One call, sent again when it failed for a passing reason: a dropped connection, a busy provider (429, 5xx) or a
+    provider's failure inside a 200 response. Every response that came back is counted."""
+    attempt = 0
+    while True:
+        cause = None
+        try:
+            response = client.chat.completions.create(**request, timeout=remaining_timeout(started))
+        except openai.APIConnectionError as exc:
+            problem, cause = "connection", exc
+        except openai.RateLimitError as exc:
+            problem, cause = "rate limit", exc
+        except openai.APIStatusError as exc:
+            logger.error("assistant call failed: %s %s", exc.status_code, exc.message)
+            problem, cause = f"status {exc.status_code}", exc
+            if exc.status_code < 500 and exc.status_code != 408:
+                raise AssistantError(problem) from cause
+        except (openai.OpenAIError, ValueError) as exc:  # a 200 response that is not JSON
+            problem, cause = "unreadable response", exc
+        else:
+            if not isinstance(response, ChatCompletion):
+                problem = "unreadable response"
+            else:
+                tokens = getattr(response, "usage", None)
+                usage.count(
+                    _provider(response),
+                    (tokens.prompt_tokens or 0) if tokens is not None else 0,
+                    (tokens.completion_tokens or 0) if tokens is not None else 0,
+                    _dollars((tokens.model_extra or {}).get("cost")) if tokens is not None else Decimal(0),
+                )
+                choices = getattr(response, "choices", None)
+                if choices and choices[0].finish_reason != "error":
+                    return response
+                logger.error("assistant call failed: %s", (response.model_extra or {}).get("error"))
+                problem = "provider error"
+        if not may_retry(attempt, started):
+            raise AssistantError(problem) from cause
+        logger.info("assistant call sent again after: %s", problem)
+        attempt += 1
 
 
 def _converse_openrouter[T: BaseModel](
@@ -1213,46 +1304,25 @@ def _converse_openrouter[T: BaseModel](
     context_chars = len(content)
     for round_ in range(MAX_TOOL_ROUNDS + 1):
         last = round_ == MAX_TOOL_ROUNDS
-        try:
-            response = client.chat.completions.create(
-                model=model,
-                timeout=remaining_timeout(started),
-                messages=messages,
-                tools=tools,
-                # Every round ends in a tool call: a read, or the answer. After the last round (or a cut answer)
-                # only the answer.
-                tool_choice={"type": "function", "function": {"name": ANSWER_TOOL}} if last or short else "required",
-                max_tokens=max_tokens,
-                extra_body=options,
-            )
-        except openai.APIConnectionError as exc:
-            raise AssistantError("connection") from exc
-        except openai.RateLimitError as exc:
-            raise AssistantError("rate limit") from exc
-        except openai.APIStatusError as exc:
-            logger.error("assistant call failed: %s %s", exc.status_code, exc.message)
-            raise AssistantError(f"status {exc.status_code}") from exc
-        extra = response.model_extra or {}
-        provider = str(extra.get("provider") or "?")
-        providers.append(provider)
-        tokens = getattr(response, "usage", None)
-        usage.count(
-            provider,
-            (tokens.prompt_tokens or 0) if tokens is not None else 0,
-            (tokens.completion_tokens or 0) if tokens is not None else 0,
-            _dollars((tokens.model_extra or {}).get("cost")) if tokens is not None else Decimal(0),
-        )
-        if not getattr(response, "choices", None):
-            # OpenRouter reports some provider failures inside a 200 response.
-            logger.error("assistant call failed: %s", extra.get("error"))
-            raise AssistantError("provider error")
+        request = {
+            "model": model,
+            "messages": messages,
+            "tools": tools,
+            # Every round ends in a tool call: a read, or the answer. After the last round (or a cut answer) only the
+            # answer.
+            "tool_choice": {"type": "function", "function": {"name": ANSWER_TOOL}} if last or short else "required",
+            "max_tokens": max_tokens,
+            "extra_body": options,
+        }
+        response = _openrouter_response(client, request, started, usage)
+        providers.append(_provider(response))
         choice = response.choices[0]
         if choice.finish_reason == "length" and not short and not last:
             logger.info("assistant %s: answer cut at %d tokens, asking for a short one", output.__name__, max_tokens)
             short = True
             messages.append({"role": "user", "content": SHORT_ANSWER_NOTE})
             continue
-        if choice.finish_reason in ("length", "content_filter", "error"):
+        if choice.finish_reason in ("length", "content_filter"):
             raise AssistantError(f"stopped: {choice.finish_reason}")
         message = choice.message
         calls = [call for call in message.tool_calls or [] if call.type == "function"]
@@ -1282,16 +1352,25 @@ def _converse_openrouter[T: BaseModel](
         if (message.model_extra or {}).get("reasoning_details"):
             entry["reasoning_details"] = message.model_extra["reasoning_details"]
         messages.append(entry)
+        # An answer sent together with reads was written before their results: it waits for the next round.
+        reads = toolbox is not None and any(call.function.name != ANSWER_TOOL for call in calls)
         for call in calls:
             name, raw = call.function.name, call.function.arguments
-            if name == ANSWER_TOOL:
+            if name == ANSWER_TOOL and reads and not last:
+                text = f"Najpierw przeczytaj wyniki narzędzi z tej rundy, potem wywołaj {ANSWER_TOOL}."
+            elif name == ANSWER_TOOL:
                 try:
-                    return done(parse_answer(raw or "{}", output, schema), round_ + 1)
+                    result = parse_answer(raw or "{}", output, schema)
                 except ValidationError as exc:
                     if last:
                         raise AssistantError("invalid answer") from exc
                     text = _answer_problem(exc)
                     logger.info("assistant %s: invalid answer, asking again: %s", output.__name__, text)
+                else:
+                    problem = toolbox.review(result) if toolbox is not None and not last else ""
+                    if not problem:
+                        return done(result, round_ + 1)
+                    text = _review_note(problem)
             elif toolbox is None:
                 text = "Nie ma takiego narzędzia."
             else:
@@ -1304,7 +1383,7 @@ def _converse_openrouter[T: BaseModel](
                     text, _ = toolbox.run(name, arguments)
                 else:
                     text = "Błąd: argumenty muszą być obiektem JSON."
-            text = redact_text(text)
+            text = redact_text(text, json=True)
             context_chars += len(text)
             if context_chars > MAX_CONTEXT_CHARS:
                 raise AssistantError("conversation too long")

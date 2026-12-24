@@ -4,6 +4,31 @@
 Plan techniczny (architektura, modele, endpointy, ekrany, etapy): [plan.md](plan.md).
 Założenia przyjęte przy planowaniu są w sekcji "Założenia" na końcu planu.
 
+## Przegląd asystenta (prośba Piotra z 24.12.2026)
+
+Piotr: „zrób wielkie code review projektu. czy asystent dobrze odpowiada”. Przegląd znalazł miejsca, w których asystent
+ukrywał dobrą odpowiedź albo zapisywał coś innego, niż człowiek napisał. Od tej pory:
+
+- **Dobra odpowiedź dociera.** Aplikacja zatrzymuje tylko odpowiedź z kwotą albo godzinami z raportu, których nie ma
+  w danych (wtedy model poprawia ją raz, a jeśli się nie uda, człowiek dostaje dane z raportu albo prośbę, żeby
+  sprawdzić na ekranie). „Dzięki!”, pytania o działanie aplikacji i o zasady pracy nie są już zastępowane zdaniem
+  „Nie udało mi się potwierdzić…”.
+- **Chwilowy błąd usługi AI** (sieć, limit, 5xx) nie kończy się od razu przekazaniem kierownikowi: aplikacja próbuje
+  jeszcze dwa razy w tym samym limicie czasu.
+- **Ukrywane są tylko numery telefonów, kont i podobne** (PESEL), nie daty („1.02-14.02”), godziny ani kwoty.
+- **Prośba o dni z opublikowanym grafikiem** niczego w nim nie zmieni, więc asystent mówi to wprost, wskazuje „Oddaj
+  zmianę”, a prośba idzie do kierownika z powiadomieniem. Prośba na stałe zaczyna działać od kolejnego okresu.
+- **Kilka próśb naraz:** do 5 w wiadomości (dotąd 3). Reszta, dni z innego miesiąca i dni, które minęły, nie blokują
+  już całej wiadomości: aplikacja zapisuje to, co może, i pisze, czego nie zapisała i co z tym zrobić.
+- **Poprawka** może mieć kilka życzeń i dotyczyć też prośby napisanej, zanim kierownik poprosił o dyspozycje. Gdy
+  zastępuje więcej, niż widać (kilka życzeń, prośbę na stałe), aplikacja to mówi.
+- **„Tak” po „Czy dobrze rozumiem…?”** zapisuje dokładnie to, co było w pytaniu, bez ponownego czytania przez model.
+- **Kierownik:** nowa liczba w wyłączonej zasadzie ją włącza; poprawione polecenie zostaje na swoim miejscu na liście;
+  to samo polecenie nie zapisuje się dwa razy (z nowym miejscem jest przenoszone); „nie od 9 do 11” nie staje się
+  całym dniem wolnym; plan mówi, której osoby albo zmiany nie ma w lokalu i że w dane dni osoba nie ma na co przyjść;
+  jedno polecenie może mieć do 30 zmian jednego rodzaju (dotąd 12); „Napisz asystentowi, co ma być inaczej” działa
+  też przy grafiku ułożonym bez proszenia o dyspozycje.
+
 ## Konto zespołu Grafikomatu do ustawiania firm (prośba Piotra z 14.12.2026)
 
 Przy wdrożeniu w nowych lokalach zespół Grafikomatu chce najpierw sam wszystko ustawić. Potrzebuje do tego jednego

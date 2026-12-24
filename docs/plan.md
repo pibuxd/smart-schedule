@@ -577,7 +577,7 @@ Co powstało:
 
 Założenia:
 
-1. ~~Jedna prośba = jedna sprawa. Tekst z kilkoma życzeniami naraz asystent oznacza jako "inne" i czyta go kierownik.~~ Zmienione 19.11.2026 ("Asystent z dostępem do API"): jedna wiadomość może mieć pytanie i do 3 preferencji, każda jest osobną prośbą dla generatora (`<pk>`, `<pk>:2`, …); więcej niż 3 albo część nie do sprawdzenia czyta kierownik.
+1. ~~Jedna prośba = jedna sprawa. Tekst z kilkoma życzeniami naraz asystent oznacza jako "inne" i czyta go kierownik.~~ Zmienione 19.11.2026 ("Asystent z dostępem do API"): jedna wiadomość może mieć pytanie i do 3 preferencji, każda jest osobną prośbą dla generatora (`<pk>`, `<pk>:2`, …); więcej niż 3 albo część nie do sprawdzenia czyta kierownik. Od 24.12.2026 do 5 (`MAX_PREFERENCES`), a nadwyżka nie blokuje reszty (sekcja 59).
 2. Asystent kierownika działa na poziomie lokalu (ludzie należą do lokalu). Zasady grupy ustawia się ręcznie na ekranie zasad grupy. Powiązanie lokali poleceniem ("ułóż te dwa razem") zostaje na później; silnik to umie, ale nie ma jeszcze na to ustawienia.
 3. Polecenia o osobach są miękkie (generator nie zostawi przez nie zmiany bez obsady). "Bez wyjątków" mają tylko zasady z katalogu.
 4. Polecenia o osobach mają własną kolejność, osobną od listy zasad: polecenie na miejscu k waży tyle, co zasada na miejscu k. Jedna wspólna lista zasad i poleceń to możliwy następny krok.
@@ -2363,3 +2363,46 @@ Założenia: zespół widzi od razu wszystkie firmy (Piotr: „wszystkimi lokala
 Bez osobnego dziennika wejść: kto z zespołu co zmienił, widać w tych samych polach co dziś (`by`, `created_by`,
 `decided_by`, `invited_by`). Asystent kierownika działa dla zespołu jak dla właściciela, a jego koszt liczy się przy
 koncie zespołu. Lista firm to zwykły wybór firmy w nagłówku panelu (przy kilkudziesięciu firmach wystarczy).
+
+## 59. Przegląd asystenta (24.12.2026)
+
+Zakres: spec.md, „Przegląd asystenta”. Tylko backend, bez zmian w API i bez migracji.
+
+1. **Sprawdzanie odpowiedzi** (`tools.check_answer`, `verified_answer`). Każdy odczyt zostawia `ReadEvidence` (kwoty,
+   godziny, daty, osoby z ich liczbami). Odpowiedź z samych słów jest sprawdzana tak: kwota musi być w danych, w
+   raporcie godzin przy właściwej osobie; suma podanych liczb też jest w porządku. Najpierw `Toolbox.review` odsyła
+   ją raz do modelu z powodem, dopiero potem aplikacja pokazuje raport albo `NO_VERIFIED_DATA`. Inne liczby i godziny
+   tylko odsyłają do modelu, nigdy nie zastępują odpowiedzi. Pytania ogólne nie wymagają odczytu. Odpowiedź wysłana
+   razem z odczytami czeka na ich wyniki.
+2. **Ponawianie** (`llm.may_retry`, `RETRY_DELAYS`): połączenie, 408, 429, 5xx, błąd dostawcy w odpowiedzi 200 i nie-JSON;
+   nigdy 401, 402 i 404. Każda płatna próba liczy się w kosztach.
+3. **Numery** (`people_list.number_spans`, `privacy.redact_text`): data, zakres dat i godziny to nie telefon; liczba bez
+   cudzysłowu w wyniku narzędzia (JSON) nie jest nigdy ukrywana; PESEL i inne długie numery to „[numer]”.
+4. **Prośby pracownika** (`services._checked_preferences`):
+   - `published_days`: dni, których grafik wyszedł we wszystkich lokalach osoby. Prośba tylko o nie →
+     `needs_manager`, `PUBLISHED_REPLY` i powiadomienie `request_for_manager`; część wiadomości → `partial`, notatka
+     i powiadomienie; na stałe → notatka, że zadziała później.
+   - Dni spoza okresu są odcinane z notatką (`OTHER_MONTH_NOTE`, `PAST_NOTE`), nadwyżka ponad `MAX_PREFERENCES` też.
+   - `_join_days`: dzień tygodnia i jego daty naraz = dzień tygodnia, gdy wymieniono wszystkie, a same daty, gdy część.
+   - Czat okresu obejmuje wiadomości z jego miesięcy sprzed prośby o dyspozycje (`context.chat_q`, `same_chat`):
+     historia, pytania czekające i korekty.
+   - `_confirmed_reading`: samo „tak” zapisuje odczyt trzymany w `assistant_answer` pytania.
+   - `without_promises`: gdy nic się nie zapisało, z odpowiedzi modelu znikają zdania „Zapisałem…”, „Przekażę…”.
+   - Prośba o zmianę napisana w lokalu głównym liczy się w drugim lokalu przez zmianę o tej samej nazwie, a gdy jej
+     tam nie ma, nie liczy się wcale (`problem_builder._local_shifts`).
+5. **Odczyt** (`readings.clean`): pole innego typu z wartością „nic” (0, 1 zmiana dziennie, zbędna flaga) nie odrzuca już
+   całości; „nie to stanowisko” zapisane flagą innego typu zostaje „nie”; „nie chcę zamykać” przy kilku zamykających
+   zmianach to `limit_zmian` 0 z `closing`. Podsumowanie limitu na cały okres w dni tygodnia mówi „łącznie w okresie
+   grafiku”.
+6. **Plan kierownika** (`services.check_plan`): `MAX_ACTIONS` 30; `_instruction_key` wykrywa powtórzone polecenie;
+   `_places_of_removed` daje poprawionemu miejsce starego (chyba że kierownik pisze „na koniec”); przesunięte zasady
+   wracają na listę od góry, więc każda kończy na miejscu z planu; `_what_is_unknown`, `_never_staffed`.
+   `agreements.takes_agreements`: okres ma własne ustalenia także wtedy, gdy ma szkic bez prośby o dyspozycje.
+   `copyable` nie proponuje poleceń z datami spoza nowego okresu.
+7. **Nazwy w narzędziach** (`tools.chosen_names`, `chosen_people`): najpierw ta sama nazwa („Piekarz”, nie „Pomocnik
+   piekarza”; „I zmiana”, nie „II zmiana”), potem te same słowa w innej formie, na końcu podobne. Osoba w dowolnej
+   kolejności i odmianie. Gdy nikogo takiego nie ma w wyniku, model dostaje o tym zdanie zamiast samej pustej listy.
+
+Założenia: prośba o dni z opublikowanym grafikiem powiadamia kierowników, bo do „Dyspozycji” zamkniętego okresu nikt
+już nie zagląda. Wyjątek od prośby na stałe na jeden miesiąc nadal ją kończy (nie ma „przerwy” w prośbie), ale
+aplikacja to mówi. Otwarte: brak pieniędzy albo zły klucz w OpenRouter (401, 402) nikogo dziś nie powiadamia.

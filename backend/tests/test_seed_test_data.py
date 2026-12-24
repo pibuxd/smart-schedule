@@ -31,7 +31,8 @@ def test_periods_around_today():
 
 def test_seed_reset_and_delete_keep_other_data():
     create_demo_data()
-    call_command("seed_test_data", seconds=2)
+    # In the last days of a month the published schedule also covers the next one: 2 s were too few for it.
+    call_command("seed_test_data", seconds=6)
 
     assert Company.objects.filter(id__in=td.TEST_COMPANY_IDS).count() == 3
     assert SchedulePeriod.objects.filter(company_id=td.COMPANY_A, status="published").count() == 3
@@ -58,7 +59,7 @@ def test_seed_reset_and_delete_keep_other_data():
     # A company the tester registered from a test number goes away with --reset; the demo stays.
     tester = User.objects.create_user(td.REGISTER_PHONES[0])
     Company.objects.create(name="Firma testera", created_by=tester)
-    call_command("seed_test_data", reset=True, seconds=2)
+    call_command("seed_test_data", reset=True, seconds=6)
     assert not Company.objects.filter(name="Firma testera").exists()
     assert not User.objects.filter(phone_e164=td.REGISTER_PHONES[0]).exists()
     assert Company.objects.filter(id__in=td.TEST_COMPANY_IDS).count() == 3
@@ -72,5 +73,5 @@ def test_seed_reset_and_delete_keep_other_data():
 def test_refuses_numbers_of_real_accounts():
     User.objects.create_user(td.OWNER_A)
     with pytest.raises(Exception, match="mają już konta"):
-        call_command("seed_test_data", seconds=2)
+        call_command("seed_test_data", seconds=6)
     assert not Company.objects.filter(id__in=td.TEST_COMPANY_IDS).exists()

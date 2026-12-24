@@ -309,7 +309,10 @@ def agreed_then_published(api, shop, monkeypatch):
         monkeypatch,
         plan(
             rule_changes=[rule_change("max_shifts_per_week", enabled=True, number=4)],
-            new_instructions=[instruction(), instruction(person="Kasia", other_person="Anna")],
+            new_instructions=[
+                instruction(),
+                instruction(type="unikaj_osoby", person="Kasia", other_person="Anna", weekdays=[1]),
+            ],
         ),
     )
     draft = ScheduleVersion.objects.create(period=shop["period"], number=1)
