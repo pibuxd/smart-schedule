@@ -195,6 +195,75 @@ def test_two_reads_of_one_tool_both_support_the_answer():
     assert tools.check_answer(box, "hours_report", text, "Ile ma Anna w grudniu i w styczniu?").problem == ""
 
 
+MONTHS = {
+    "months": [{"month": "2026-12", "hours": 152.0, "pay": 4788.0}, {"month": "2027-01", "hours": 168.0, "pay": 5292.0}]
+}
+
+
+@pytest.mark.parametrize(
+    ("reads", "text"),
+    [
+        ({"my_schedule": MONTHS}, "W grudniu zarobisz 4 788 zł, a w styczniu 5 292 zł, czyli o 504 zł więcej."),
+        ({"my_schedule": MONTHS}, "W styczniu masz 168 godz., o 16 godz. więcej niż w grudniu, i zarobisz 5 292 zł."),
+        ({"my_schedule": SCHEDULE}, "28.12 (260 zł) i 30.12 (240 zł), razem 16 godz. i 500 zł brutto."),
+        ({"hours_report": {**REPORT, **PLACES}}, "Dworzec: 35 700 zł, o 5 700 zł więcej niż Rynek (30 000 zł)."),
+        ({"hours_report": {**REPORT, **PLACES}}, "Najwięcej ma Anna: 160 godz. Rynek kosztuje 30 000 zł."),
+        ({"hours_report": BIG_REPORT}, "Osoba19 Testowa19 119 godz."),
+        ({"hours_report": REPORT}, "Anna w lokalu Piekarnia 2 160 godz."),
+        ({"hours_report": REPORT}, "Anna ma ponad 150 godz."),
+    ],
+)
+def test_sums_differences_and_places_are_right_too(reads, text):
+    assert tools.check_answer(read_box(**reads), "", text, "Porównaj").problem == ""
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Anna Nowak ma 320 godz. i zarobi 9 600 zł.",  # of a position
+        "Najwięcej ma Ola: 160 godz., inni mają mniej.",
+        "Z 2 osób najwięcej zarobi Ola Kot: 4 800 zł.",
+        "Ola ma 160 godz., wliczone są inne godziny.",
+        "Tak, Ola ma już ponad 200 godz. w grudniu.",
+        "Ola ma poniżej 100 godz.",
+    ],
+)
+def test_a_figure_of_somebody_else_is_never_shown(text):
+    box = read_box(hours_report={**REPORT, **PLACES})
+    assert tools.verified_answer(box, "hours_report", text, "Kto ma najwięcej?").startswith(tools.UNSURE_FIGURES)
+
+
+def test_reads_of_two_people_do_not_mix_their_figures():
+    box = read_box(hours_report=report(("Anna Nowak", 160.0)))
+    box.evidence["hours_report"].add(tools.report_evidence(report(("Ola Kot", 140.0)), "Ola Kot"))
+    shown = tools.verified_answer(box, "hours_report", "Anna ma 140 godz., a Ola 160 godz.", "Porównaj.")
+    assert "Anna Nowak: 160 godz." in shown and "Ola Kot: 140 godz." in shown
+
+
+def test_a_figure_of_another_month_goes_back_to_the_data_once():
+    january = {**report(("Anna Nowak", 160.0), ("Ola Kot", 150.0)), "month": "2027-01"}
+    box = read_box(hours_report=report(("Anna Nowak", 152.0), ("Ola Kot", 140.0)))
+    box.evidence["hours_report"].add(tools.report_evidence(january, "styczeń 2027"))
+
+    def problem(text):
+        return tools.check_answer(box, "hours_report", text, "Porównaj miesiące Anny.").problem
+
+    assert "152 godz" in problem("W styczniu Anna ma 152 godz.")
+    assert problem("Anna ma w styczniu 160 godz., o 8 godz. więcej niż w grudniu (152 godz.).") == ""
+
+
+def test_a_rate_is_not_rounded_and_a_percent_supplement_counts():
+    pay = {
+        "positions": [{"name": "Piekarz", "rates": [{"hourly_rate": 31.5}]}],
+        "supplements": [{"name": "Noc", "kind": "percent", "value": 20.0}],
+    }
+    box = read_box(pay_settings=pay)
+    right = "Stawka to 31,50 zł za godzinę, a w nocy 37,80 zł."
+    assert tools.verified_answer(box, "pay_settings", right, "Jaka stawka?") == right
+    wrong = "Stawka to 32 zł za godzinę."
+    assert tools.verified_answer(box, "pay_settings", wrong, "Jaka stawka?") == tools.NO_VERIFIED_DATA
+
+
 def test_rates_supplements_and_whole_amounts_are_known_money():
     pay = {
         "positions": [{"name": "Piekarz", "rates": [{"hourly_rate": 36.0}]}],
@@ -213,6 +282,11 @@ def test_rates_supplements_and_whole_amounts_are_known_money():
         ("Zmiana w poniedziałek, 26 stycznia 2027, rano.", "Zmiana 26 stycznia 2027, rano."),
         ("26.01 (śr.) i 28.01 (czw.)", "26.01 i 28.01 (czw.)"),
         ("na pt. 04.12, w piątek 4 grudnia i w pt. 05.12", "na pt. 04.12, w piątek 4 grudnia i 05.12"),
+        ("Od poniedziałku do piątku 4.01–8.01 ranne.", "Od poniedziałku do piątku 4.01–8.01 ranne."),
+        ("Pracujesz pon.–pt. 4.01–8.01.", "Pracujesz pon.–pt. 4.01–8.01."),
+        ("W sobotę i niedzielę 26.12 i 27.12 masz wolne.", "W sobotę i niedzielę 26.12 i 27.12 masz wolne."),
+        ("W sobotę masz 7.5 godz., w niedzielę 8.5 godz.", "W sobotę masz 7.5 godz., w niedzielę 8.5 godz."),
+        ("W poniedziałek 8.10–16.10 pracujesz.", "W poniedziałek 8.10–16.10 pracujesz."),
         ("we wtorek 26.01, w środę 27.01.2027 i niedz. 27.12", "we wtorek 26.01, w środę 27.01.2027 i niedz. 27.12"),
         (
             "W niedziele 10, 17 i 24.01 po 6 osób, dodatek 8.50 zł",

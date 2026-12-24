@@ -33,7 +33,7 @@ anything that cannot be checked makes the reading unusable (`clean` returns None
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import date, timedelta
 from typing import Any
 
@@ -179,6 +179,38 @@ def legacy_hours_notice(data: dict | None, text: str) -> str:
     return ""
 
 
+_WRITTEN_WEEKDAYS = (
+    r"pon(?:iedzia[łl]\w*|\b)",
+    r"wt(?:or(?:ek|k\w+)|\b)",
+    r"[śs]r(?:[oó]d(?:a|y|ę|e|zie|ach|om)?\b|\b)",
+    r"czw(?:art(?:ek|k\w+)|\b)",
+    r"(?:pi[ąa]t(?:ek|k\w+)|pt\b)",
+    r"sob(?:ot\w*|[óo]t\b|\b)",
+    r"(?:niedziel\w*|niedz\b|nd\b)",
+)
+
+
+def _written_weekdays(text: str) -> set[int]:
+    return {n for n, word in enumerate(_WRITTEN_WEEKDAYS, start=1) if re.search(rf"(?<!\w){word}", text, re.I)}
+
+
+def weekdays_as_written(items: Sequence[Any], text: str, answer: str) -> bool:
+    """Whether the model read other weekdays than the person wrote: once "wolne środy" came back as Thursdays while
+    its answer said "środy" (live test of 24.12.2026). One such weekday is put right here; True: the caller should
+    ask. An answer that names the day read means it was meant ("po nocce w środę wolne": Thursdays). `items`:
+    preferences or instructions with `weekdays` 1–7."""
+    named, said = _written_weekdays(text), _written_weekdays(answer)
+    read = {day for item in items for day in item.weekdays}
+    others = re.search(r"\b(?:tylko|wyłącznie|jedynie|oprócz|prócz|poza)\b", text, re.I)  # "mogę tylko w środy"
+    if not named or not read or read & (named | said) or others:
+        return False
+    if len(named) == 1 and len(read) == 1 and said == named:
+        for item in items:
+            item.weekdays = sorted(named) if item.weekdays else []
+        return False
+    return True
+
+
 def clean(
     *,
     type: str,
@@ -222,7 +254,8 @@ def clean(
         return None
     if type == "typ_zmiany" and closing and avoid and not shift_type:
         type, avoid, max_shifts, hours_period = "limit_zmian", False, 0, "period"  # "nie chcę zamykać", any closing
-    if type == "chce_pracowac" and shift_type and not (list(dates) or list(weekdays) or min_days or shifts_per_day):
+    no_days = not (list(dates) or list(weekdays) or min_days or (shifts_per_day or 1) > 1)
+    if type == "chce_pracowac" and shift_type and no_days and not avoid:
         # "chcę jak najwięcej nocek": the shift is the whole wish, and the others stay fine
         type, avoid, rather = "typ_zmiany", False, True
     # A field of another type filled with "nothing" (0, 1 shift a day) or with a flag that only repeats this type is

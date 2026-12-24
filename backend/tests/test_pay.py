@@ -81,7 +81,13 @@ def test_the_assistant_reads_sums_per_location_and_position(api, bakery):
     }
     kitchen = read(position="kucharz")
     assert [p["position"] for p in kitchen["by_position"]] == ["Kucharz"] and "by_location" not in kitchen
-    assert kitchen["total"] == 16  # the people of the position with all their shifts, as in the rows
+    assert (kitchen["total"], kitchen["pay"]) == (8, 320)  # only the shifts on the position, also in the rows
+    assert [(row["total"], row["pay"], row["shifts"]) for row in kitchen["rows"]] == [(8, 320, 1)]
+    [ola] = [row for row in body["rows"] if len(row["positions"]) > 1]
+    assert {p["position"]: p["hours"] for p in ola["by_position"]} == {"Kucharz": 8, b["position"].name: 8}
+    some = read(date_from=str(tenth), date_to=str(tenth))
+    assert (some["date_from"], some["total"], some["pay"], len(some["rows"])) == (str(tenth), 8, 320, 1)
+    assert [d["date"] for d in some["by_day"]] == [str(tenth)] and some["by_location"][0]["hours"] == 8
     assert [(d["date"], d["hours"], d["pay"]) for d in body["by_day"]] == sorted(
         [(str(first), 8, 240), (str(tenth), 8, 320), (str(saturday), 8, 240)]
     )

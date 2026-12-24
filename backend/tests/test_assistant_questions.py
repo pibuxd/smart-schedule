@@ -27,13 +27,16 @@ def answering(reply: llm.EmployeeReply, number: int = 1) -> llm.EmployeeReply:
 class Model:
     """A fake `llm.read_request` that answers each message in turn and keeps what it was sent."""
 
-    def __init__(self, monkeypatch, *answers: llm.EmployeeReply):
+    def __init__(self, monkeypatch, *answers: llm.EmployeeReply | Exception):
         self.answers, self.seen = list(answers), []
         monkeypatch.setattr(llm, "read_request", self)
 
     def __call__(self, text, context, toolbox=None):
         self.seen.append((text, context))
-        return self.answers.pop(0)
+        answer = self.answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
 
 
 def write(api, shop, text: str) -> TextRequest:

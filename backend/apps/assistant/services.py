@@ -92,15 +92,21 @@ PUBLISHED_REPLY = (
     "Grafik na te dni jest już opublikowany, więc generator nie użyje tej prośby. Przekazuję ją kierownikowi. "
     "Jeśli nie możesz przyjść na zmianę, oddaj ją w „Mój grafik” („Oddaj zmianę”)."
 )
+# The same for someone who offers to work ("mogę przyjść 30.12, jakby kogoś brakowało"): giving a shift away is no help.
+PUBLISHED_OFFER_REPLY = (
+    "Grafik na te dni jest już opublikowany, więc sama ta wiadomość go nie zmieni. Przekazuję ją kierownikowi. "
+    "Wolne zmiany, które możesz wziąć, są w „Mój grafik”, w części „Zmiany do wzięcia”."
+)
 PUBLISHED_NOTE = (
     "Grafik na {days} jest już opublikowany, więc tę część przekazuję kierownikowi. Zmianę oddasz w „Mój grafik”."
 )
 PUBLISHED_LASTING_NOTE = "Grafik na ten miesiąc jest już opublikowany, więc ta prośba zacznie działać w kolejnym."
 OTHER_MONTH_NOTE = "Dni {days} nie zapisuję tutaj: w „Kiedy mogę” przejdź strzałką do tamtego miesiąca i napisz to tam."
-OTHER_PUBLISHED_NOTE = (
-    "Grafik na {days} jest już opublikowany, więc ta prośba go nie zmieni. Zmianę oddasz w „Mój grafik” "
-    "(„Oddaj zmianę”)."
+PUBLISHED_OFFER_NOTE = (
+    "Grafik na {days} jest już opublikowany, więc tę część przekazuję kierownikowi. Wolne zmiany są w „Mój grafik”, "
+    "w części „Zmiany do wzięcia”."
 )
+OFFERS = ("chce_pracowac", "cel_godzin")  # wishes to work, not to have time off
 SWITCHED_OFF_NOTE = "Pomijam osobę {name}: jest na liście „Wyłączeni z grafiku” w „Pracownicy”, więc nie dostaje zmian."
 PAST_NOTE = "Dni {days} już minęły, więc ich nie zapisuję."
 MANY_NOTE = f"Zapisuję {MAX_PREFERENCES} pierwszych próśb z tej wiadomości. Resztę przeczyta kierownik."
@@ -366,6 +372,8 @@ def interpret_request(
             outcome.answer = {"error": type(exc).__name__}
         if outcome.answer is not None and toolbox.calls:
             outcome.answer["tools"] = toolbox.calls
+        if outcome.status == TextRequest.Status.NEEDS_MANAGER and _month_is_out(row, today):
+            outcome.tell_managers = True  # nobody looks through the requests of a month whose schedule is out
         # Paid for even when the answer is not used (failed, or the message was changed meanwhile).
         location = row.location
         costs.record(
@@ -446,7 +454,7 @@ def interpret_request(
             locked.ends_from, locked.ended_by = None, None
         locked.unread_reason = outcome.reason
         locked.assistant_answer = outcome.answer
-        locked.reply = tools.right_weekdays(outcome.reply, today)[:2000]
+        locked.reply = right_words(tools.right_weekdays(outcome.reply, today))[:2000]
         locked.hours_reports = outcome.hours_reports or None
         locked.question = outcome.question[:500]
         # The question may have been taken back (deleted) while the answer was being read.
@@ -585,9 +593,13 @@ def confirmed(answered: TextRequest | None, text: str) -> bool:
 
 # Words of a sentence that says something was (will be) done: "Zapisałem…", "Uwzględnię to", "Przekażę kierownikowi".
 _PROMISE = re.compile(
-    r"\bgenerator\b|\b(?:zapis|zapam|uwzgl|dodał|dodaj[ęe]|dodam|ustawi|przyj[ąę]ł|przyjmuj|przekaz|przekaż|zgłos|przygotow|wyśl|wysł)",
+    r"\bgenerator\w*\s+(?:\w+\s+)?(?:spróbuj|postara|weźmie|będzie)|\b(?:zapis|zapam|uwzgl|dodał|dodaj[ęe]|dodam|ustawi|przyj[ąę]ł|przyjmuj|przekaz|przekaż|zgłos|przygotow|wyśl|wysł)",
     re.I,
 )
+
+
+# "Nic więcej nie trzeba." above a button that still has to be pressed ("Zaznacz „nie mogę”").
+NOTHING_MORE = re.compile(r"\s*\bnic więcej nie (?:trzeba|musisz|potrzeba)\b[^.!?,;–]*[.!?,;–]?\s*(?P<next>\w?)", re.I)
 
 
 def without_promises(answer: str) -> str:
@@ -751,6 +763,11 @@ def _checked_reply(
         outcome.interpretation = {"type": "out_of_scope", "summary": UNRELATED_REQUEST_REPLY}
         outcome.answer, outcome.raw = {"why": "poza tematem", **raw}, raw
         return outcome
+    if NOT_PASSED_ON.search(answer):
+        return _kept_from_the_manager(reply, answer, raw)
+    # A correction or an answer is read with earlier messages, so its weekdays need not be in this one.
+    alone = reply.replaces_request is None and reply.answers_question is None
+    other_day = alone and readings.weekdays_as_written(reply.preferences, row.text, answer)
     hours, hours_notes = checked_hours(reply.hours_changes, row, today or timezone.localdate())
     # Up to MAX_QUESTIONS questions in a row about one request: each answer is read with the earlier messages, and
     # what is still unclear after the last one goes to the manager.
@@ -803,6 +820,7 @@ def _checked_reply(
             positions=positions,
             locations=locations,
             today=today,
+            doubt="" if sure or not other_day else "inny dzień tygodnia niż w wiadomości",
         )
     if answering:
         outcome.answer_to = answered
@@ -820,6 +838,26 @@ def _checked_reply(
             and outcome.reply.startswith(NOT_UNDERSTOOD_REPLY)
         ):
             outcome.reply = " ".join(hours_notes)
+    return outcome
+
+
+# The model's own words about a complaint ("nie przekazuję tej wiadomości kierownikowi"): the app keeps them true.
+NOT_PASSED_ON = re.compile(r"\bnie (?:przekaż|przekazuj|przekaza)\w*[^.!?]{0,40}\bkierowni", re.I)
+COMPLAINT_NOTE = (
+    "Z tej wiadomości nic nie zapisuję, bo kierownik widzi treść wiadomości z prośbami. Prośbę do grafiku napisz "
+    "osobno."
+)
+
+
+def _kept_from_the_manager(reply: llm.EmployeeReply, answer: str, raw: dict[str, Any]) -> _Outcome:
+    """A complaint about the manager: only an answer, which managers never see. A saved wish or a question whose
+    answer goes to the manager would show them the whole message (24.12.2026)."""
+    outcome = _Outcome(TextRequest.Status.ANSWERED)
+    sentences = re.split(r"(?<=[.!?…])\s+", answer)
+    said = [x for x in sentences if NOT_PASSED_ON.search(x) or not _PROMISE.search(x)]
+    asked = reply.preferences or reply.hours_changes or reply.question
+    outcome.reply = " ".join([*said, COMPLAINT_NOTE] if asked else said)
+    outcome.raw = raw
     return outcome
 
 
@@ -853,6 +891,7 @@ def _checked_preferences(
     positions: dict[str, list[str]] | None = None,
     locations: dict[str, list[str]] | None = None,
     today: date | None = None,
+    doubt: str = "",
 ) -> _Outcome:
     """`can_ask`: the app may ask the person to confirm a reading the assistant doubts (fewer than `MAX_QUESTIONS`
     questions in a row so far). `sure`: the person has just said "yes" to such a question, so a doubt is settled.
@@ -860,9 +899,9 @@ def _checked_preferences(
     span = request_span(row)
     today = today or timezone.localdate()
     positions, locations = positions or {}, locations or {}
-    parts, why, doubt, notes = [], "", "", []
+    parts, why, notes = [], "", []
     # Part of the message the manager reads although the rest is saved, and days that belong to another month.
-    partial, other_days = reply.leave_to_manager, set()
+    partial, other_days, offered = reply.leave_to_manager, set(), set()
     if len(reply.preferences) > MAX_PREFERENCES:
         partial = True
         notes.append(MANY_NOTE)
@@ -883,6 +922,7 @@ def _checked_preferences(
         outside = _outside(preference.dates, span)
         if outside:
             other_days |= outside
+            offered |= outside if preference.type in OFFERS else set()
             preference.dates = [d for d in preference.dates if readings._parse_date(d) not in outside]
             if not preference.dates and not preference.weekdays:
                 continue  # a wish about another month: the person writes it there
@@ -917,10 +957,12 @@ def _checked_preferences(
         # The reading may be right, but the assistant itself doubts it: the person confirms or corrects it first.
         what = _clause(_combined(parts, row)["summary"])
         return _asking(CONFIRM_QUESTION.format(what=what), without_promises(answer), raw, doubt)
-    out = _published_elsewhere(row, today) if other_days else set()
+    out = _published_elsewhere(row, today) & other_days if other_days else set()
+    partial = partial or bool(out)
     for note, days in (
         (PAST_NOTE, [d for d in other_days if d < today]),
-        (OTHER_PUBLISHED_NOTE, [d for d in other_days if d in out]),
+        (PUBLISHED_NOTE, out - offered),
+        (PUBLISHED_OFFER_NOTE, out & offered),
         (OTHER_MONTH_NOTE, [d for d in other_days if d >= today and d not in out]),
     ):
         if days:
@@ -931,7 +973,8 @@ def _checked_preferences(
     if late and not parts:
         outcome = _Outcome(TextRequest.Status.NEEDS_MANAGER, reason=TextRequest.UnreadReason.UNSURE)
         said = "" if "opublikowan" in answer.casefold() else without_promises(answer)
-        outcome.reply = " ".join(filter(None, [said, PUBLISHED_REPLY, *notes]))
+        offer = all(part["type"] in OFFERS for part in late)
+        outcome.reply = " ".join(filter(None, [said, PUBLISHED_OFFER_REPLY if offer else PUBLISHED_REPLY, *notes]))
         outcome.answer, outcome.raw = {"why": "grafik już opublikowany", **raw}, raw
         outcome.tell_managers = True
         return outcome
@@ -944,7 +987,10 @@ def _checked_preferences(
         if days := sorted(_published_part([*late, *parts], closed, span, today)):
             # Some of these days are in a schedule that is already out: the manager decides about them.
             partial = outcome.tell_managers = True
-            notes.append(PUBLISHED_NOTE.format(days=readings._date_words(days)))
+            offer = all(
+                part["type"] in OFFERS for part in [*late, *parts] if _published_part([part], closed, span, today)
+            )
+            notes.append((PUBLISHED_OFFER_NOTE if offer else PUBLISHED_NOTE).format(days=readings._date_words(days)))
         elif closed and all(part["lasting"] for part in parts) and _days_ahead({}, span, today) <= closed:
             notes.append(PUBLISHED_LASTING_NOTE)
         if partial:
@@ -952,15 +998,18 @@ def _checked_preferences(
             outcome.interpretation["partial"] = True
         if notes := list(dict.fromkeys([*outcome.interpretation.get("notes", []), *notes])):
             outcome.interpretation["notes"] = notes
-        outcome.reply = answer
+        outcome.tell_managers = outcome.tell_managers or bool(out)
+        if _one_month_only(row.text) and any(p.lasting for p in reply.preferences):
+            answer = _without_lasting(answer)
+        buttons = any(part.get("cannot") for part in parts)
+        outcome.reply = NOTHING_MORE.sub(lambda m: f" {m['next'].upper()}", answer).strip() if buttons else answer
         outcome.replacement = replacement
         outcome.raw = raw
         return outcome
-    if reply.leave_to_manager:
+    if reply.leave_to_manager or out:
         outcome = _Outcome(TextRequest.Status.NEEDS_MANAGER, reason=TextRequest.UnreadReason.UNSURE)
-        outcome.reply = answer
-        # Nobody looks through the requests of a month whose schedule is out.
-        outcome.tell_managers = bool(ahead := _days_ahead({}, span, today)) and ahead <= published_days(row)
+        outcome.reply = " ".join(filter(None, [without_promises(answer) if notes else answer, *notes]))
+        outcome.tell_managers = bool(out)
         outcome.answer, outcome.raw = {"why": "nie pasuje do żadnego typu", **raw}, raw
         return outcome
     outcome = _Outcome(TextRequest.Status.ANSWERED)
@@ -977,6 +1026,12 @@ def _outside(dates: list[str], span: tuple[date, date]) -> set[date]:
     """The days of a wish outside the period or month of the message."""
     days = {d for d in map(readings._parse_date, dates) if d is not None}
     return {d for d in days if not span[0] <= d <= span[1]}
+
+
+def _month_is_out(row: TextRequest, today: date) -> bool:
+    """Whether every day from today on in the period or month of the message is in a published schedule."""
+    ahead = _days_ahead({}, request_span(row), today)
+    return bool(ahead) and ahead <= published_days(row)
 
 
 def _days_ahead(part: dict[str, Any], span: tuple[date, date], today: date) -> set[date]:
@@ -1200,7 +1255,7 @@ def _checked_preference(
     if data["weekdays"] and data["dates"]:
         _join_days(data, span, today)
     # Concrete days belong to their month: only a wish without them carries over to later periods.
-    lasting = bool(preference.lasting) and not data["dates"]
+    lasting = bool(preference.lasting) and not data["dates"] and not _one_month_only(text)
     if preference.cannot and data["type"] == "wolne_dni" and not data.get("min_days"):
         # Days the calendar can mark: dates, weekdays of this period, or (lasting, since 27.11.2026) weekdays of every
         # later month too, offered again in each. "Albo 24, albo 31" (min_days) is no day to mark.
@@ -1218,6 +1273,29 @@ def _checked_preference(
     ).lstrip(": ")
     data.update(level=preference.level, confidence=round(confidence, 2), summary=_sentence(summary))
     return data, doubt
+
+
+LASTING_WORDS = re.compile(
+    r"\bsta[łl][aey]|\bzawsze|\bnigdy|\bodt[ąa]d|\bod teraz|\bdo odwo[łl]ania|\bka[żz]dym miesi[ąa]c|\bco miesi[ąa]c",
+    re.I,
+)
+
+
+def _one_month_only(text: str) -> bool:
+    """The person names one month for the wish ("w lutym wolę popołudnia"), whatever the model made of it: it read
+    such words once as lasting, once not (24.12.2026). "Od lutego" starts something that goes on."""
+    if LASTING_WORDS.search(text):
+        return False
+    before = [text[: match.start()].casefold().split()[-1:] for match in tools.MONTH_WORD.finditer(text)]
+    if ["od"] in before:
+        return False
+    return any(word in (["w"], ["we"], ["na"]) for word in before) or "w tym miesiącu" in text.casefold()
+
+
+def _without_lasting(answer: str) -> str:
+    """The model's sentences without those saying a wish goes on after the month, when the app saved it for one."""
+    sentences = re.split(r"(?<=[.!?…])\s+", answer)
+    return " ".join(x for x in sentences if not re.search(r"\bna stałe|\b(?:kolejn|następn)\w* miesi", x, re.I))
 
 
 def _join_days(data: dict[str, Any], span: tuple[date, date], today: date | None) -> None:
@@ -1269,7 +1347,7 @@ def shift_notes(parts: list[dict[str, Any]], row: TextRequest) -> list[str]:
     staffed = {
         str(pk)
         for pk in StaffingRule.objects.for_company(row.company_id)
-        .filter(shift_type_id__in=shift_ids, position__in=row.employee.positions.all(), count__gt=0)
+        .filter(position__in=row.employee.positions.all(), count__gt=0)
         .values_list("shift_type_id", flat=True)
     }
     names = {
@@ -1283,6 +1361,10 @@ def shift_notes(parts: list[dict[str, Any]], row: TextRequest) -> list[str]:
         + ("tej prośby nie da się spełnić. Popraw ją." if pk in only else "ta prośba niczego nie zmieni.")
         for pk in sorted(shift_ids)
         if pk not in staffed
+    ] + [
+        f"Na Twoim stanowisku są tylko zmiany „{names.get(pk, '?')}”, więc ta prośba niczego nie zmieni."
+        for pk in sorted(only)
+        if staffed == {pk}
     ]
 
 
@@ -1575,7 +1657,9 @@ def run_command(command_id: str, today: date | None = None) -> str:
                 )
         if plan.get("informational") and toolbox and _only_replies(answer):
             plan["reply"] = tools.verified_answer(toolbox, answer.answer_source, plan["reply"], command.text, context)
-        plan["reply"] = tools.right_weekdays(plan["reply"], today)
+        for key in ("reply", "question"):
+            if plan.get(key):
+                plan[key] = right_words(tools.right_weekdays(plan[key], today))
     except llm.AssistantError as exc:
         logger.warning("assistant command %s failed: %s", command.pk, exc)
         raw = {"error": str(exc)}
@@ -1637,9 +1721,45 @@ NO_INVITES_REPLY = "Nikogo nowego nie zaproszę. Powód jest niżej."
 
 
 # The model's name for a number it never saw ("Jan Testowy, [TEL1], Sprzedawca"); the plan's lines show the number.
-PHONE_MARK = re.compile(r",?\s*\(?\[TEL\d+\]\)?")
+PHONE_MARK = re.compile(r"(?:,\s*|\s*\()?\s*\[TEL\d+\]\)?")
+# "Pominąłem [TEL1] i [TEL2], bo już pracują": people without a name are "te numery".
+PHONE_MARKS = re.compile(r"(?<![\w,(])\[TEL\d+\](?:(?:,| i| oraz)\s*\[TEL\d+\])+")
 # "zapiszę to w „Zasadach” lokalu": accepted rule changes go to the period's „Ustalenia”, as the note below says.
-SAVED_IN_RULES = re.compile(r"(\bzapis\w+[^.]{0,40}?)w „Zasadach”(?: lokalu)?", re.I)
+# Only what the app does ("zapiszę", "zapisze się"), never advice ("stały limit zapiszesz w „Zasadach”").
+SAVED_IN_RULES = re.compile(
+    r"(\b(?:zapiszę|zapisuję|zapiszą się|zapisze się)\b[^.]{0,40}?)w „Zasadach”(?: lokalu)?", re.I
+)
+
+
+def without_phone_marks(text: str) -> str:
+    text = PHONE_MARKS.sub("te numery", text)
+    # "(Sprzedawca, [TEL1])" keeps its closing bracket.
+    return PHONE_MARK.sub(lambda m: ")" if m[0].endswith(")") and "(" not in m[0] else "", text)
+
+
+def _without_arranging(reply: str) -> str:
+    """The model's sentences without those about arranging a schedule or accepting a plan."""
+    sentences = re.split(r"(?<=[.!?…])\s+", reply)
+    return " ".join(x for x in sentences if not re.search(r"\bu(?:kład|łoż|łóż)|zatwierdz|propon|przypięt", x, re.I))
+
+
+# The guide's words, in the form a person can look for: the button is „Wyślij kierownikowi” ("Wyślij kierownikiem" in a
+# live answer), and "zmieniasz sam" says a gender nobody told the assistant.
+_WORDS = (
+    (re.compile(r"„Wyślij kierowni\w+”"), "„Wyślij kierownikowi”"),
+    (
+        re.compile(
+            r"\b((?:zmieni|poprawi|robi|ustawi|układa|decyduj|dopisuj|wpisuj|zatwierdza)(?:asz|esz|sz)) sama?\b"
+        ),
+        r"\1",
+    ),
+)
+
+
+def right_words(text: str) -> str:
+    for pattern, words in _WORDS:
+        text = pattern.sub(words, text)
+    return text
 
 
 def _only_proposes(reply: str) -> bool:
@@ -1682,12 +1802,22 @@ ARRANGE_PUBLISHED = (
     "Opublikowanego grafiku na okres {label} nie układam z czatu. Inny grafik na ten okres da przycisk „Ułóż inaczej” "
     "w zakładce „Grafik”."
 )
+FIRST_ARRANGE = (
+    "Grafik na okres {label} nie jest jeszcze ułożony. Pierwszy raz ułożysz go przyciskiem „Ułóż grafik” w zakładce "
+    "„Grafik”."
+)
 ARRANGE_BUSY = "Grafik na ten okres właśnie się układa. Poczekaj na wynik i napisz polecenie jeszcze raz."
 STALE_ARRANGE = "Grafiku z tego planu nie da się już ułożyć. Napisz polecenie jeszcze raz."
 NOTHING_SAVED = "Nic z tego planu się nie zapisało."
 
 
-def _checked_arrange(location: Location, period: SchedulePeriod | None, *, different: bool):
+def _never_arranged(location: Location, period: SchedulePeriod | None) -> bool:
+    from apps.scheduling.editing import latest_version
+
+    return period is not None and location.archived_at is None and latest_version(period) is None
+
+
+def _checked_arrange(location: Location, period: SchedulePeriod | None, *, different: bool, text: str = ""):
     """(the plan's entry, its line, its note) when the period of the agreements can be arranged again, else
     (None, "", why not). Only a period that already has a schedule: the first arranging stays a button press."""
     from apps.scheduling.editing import latest_version, manual_changes
@@ -1697,12 +1827,10 @@ def _checked_arrange(location: Location, period: SchedulePeriod | None, *, diffe
         return None, "", _published_hint(location).strip() or ARRANGE_NO_PERIOD
     newest = latest_version(period)
     if newest is None:
-        return (
-            None,
-            "",
-            f"Grafik na okres {_period_label(period)} nie jest jeszcze ułożony. Ułóż go przyciskiem „Ułóż grafik” "
-            "w zakładce „Grafik”, a potem napisz, co ma być inaczej." + _published_hint(location),
-        )
+        # Somebody who names the month of this period does not mean the published schedule.
+        months = {int(m.lastgroup[1:]) for m in tools.MONTH_WORD.finditer(text)}
+        hint = "" if months & {period.start.month, period.end.month} else _published_hint(location)
+        return None, "", FIRST_ARRANGE.format(label=_period_label(period)) + hint
     if location.archived_at is not None:
         return None, "", f"Lokal {location.name} jest w archiwum. Przywróć go, żeby ułożyć grafik."
     if period.generation_runs.filter(status__in=ACTIVE).exists():
@@ -2094,12 +2222,23 @@ def check_plan(
     free_places = _places_of_removed(instructions, removed)
     at_the_end = bool(re.search(r"na koniec|na końcu|na dół|na dole|najmniej ważn", text, re.I))
     new_instructions = []
+    if not answer.remove_instructions:  # a correction may name only the old day
+        readings.weekdays_as_written(answer.new_instructions, text, answer.reply)
+    skipped = False
     switched_off = _people(location, active=False) if answer.new_instructions else {}
     for new in answer.new_instructions[:MAX_ACTIONS]:
         employee = readings.find_person(new.person, people)
-        if employee is None and readings.find_person(new.person, switched_off) is not None:
+        off = [
+            name
+            for name in (new.person, new.other_person if new.type in ("unikaj_osoby", "preferuj_osobe") else "")
+            if name and not readings.candidates(name, people) and readings.find_person(name, switched_off)
+        ]
+        if off:
             # "wszyscy sprzedawcy" with somebody the schedule leaves out: nothing to set for them, the rest stays.
-            notes.append(SWITCHED_OFF_NOTE.format(name=new.person.strip()[:80]))
+            # Not when the plan also removes an instruction: a correction would only delete it.
+            notes.append(SWITCHED_OFF_NOTE.format(name=off[0].strip()[:80]))
+            skipped = True
+            rejected = rejected or bool(answer.remove_instructions)
             continue
         if employee is None:
             notes.append(_unknown_person(new.person, people))
@@ -2271,18 +2410,26 @@ def check_plan(
             lines = [line for line in lines if not line.startswith("Zasada „")]
             rule_changes = []
     arrange = None
-    arrange_note = only_arrange = ""
+    arrange_note = only_arrange = first_arrange = ""
     if answer.arrange != "no" and not rejected:
-        arrange, line, arrange_note = _checked_arrange(location, period, different=answer.arrange == "different")
-        if arrange is None:
-            if rule_changes or new_instructions or removed or hours_changes or hours_decisions or invites:
+        arrange, line, arrange_note = _checked_arrange(
+            location, period, different=answer.arrange == "different", text=text
+        )
+        others = rule_changes or new_instructions or removed or hours_changes or hours_decisions or invites
+        if arrange is not None:
+            lines.append(line)
+        elif others and _never_arranged(location, period):
+            # "Ułóż luty, tylko niech Adam ma 2 wolne weekendy": what to keep in mind is saved, the first arranging is
+            # the manager's button (writing the message again could never work, 24.12.2026).
+            first_arrange = FIRST_ARRANGE.format(label=_period_label(period))
+            arrange_note = ""
+        else:
+            if others:
                 notes.append(arrange_note)
             else:
                 only_arrange = arrange_note  # nothing else was asked: the reason is the whole answer
             arrange_note = ""
             rejected = True
-        else:
-            lines.append(line)
     question = model_question(answer.question, strict=False)
     if question and (
         rule_changes or new_instructions or removed or hours_changes or hours_decisions or arrange or invites
@@ -2293,7 +2440,7 @@ def check_plan(
         rule_changes, new_instructions, removed, lines, effects = [], [], [], [], []
         hours_changes, hours_decisions = [], []
         arrange, arrange_note = None, ""
-        invites, invite_notes = [], []
+        invites, invite_notes = [], invite_notes if only_arrange else []
     if new_instructions or removed:
         effects.extend(_personal_effects(sc, location, new_instructions, removed, names, shift_names, period))
     changed = _changed_items(items, rule_changes)
@@ -2334,21 +2481,25 @@ def check_plan(
     notes += invite_notes
     if invites:
         notes.insert(0, INVITES_NOTE)
-    if already and not rejected:
+    if already and (only_arrange or not rejected):
         notes.insert(0, f"To już jest ustawione: {'; '.join(already)}.")
     changes = bool(
         rule_changes or new_instructions or removed or hours_changes or hours_decisions or arrange or invites
     )
-    reply = PHONE_MARK.sub("", answer.reply.strip())[:1500]
+    reply = without_phone_marks(answer.reply.strip())[:1500]
     if rule_changes:
         reply = SAVED_IN_RULES.sub(r"\1w „Ustaleniach” okresu", reply)
     if only_arrange:
-        reply = only_arrange
+        # The answer to a question of the same message stays; words about the schedule being arranged do not.
+        asked = "?" in text or re.search(r"\b(?:ile|ilu|kto|kogo|kiedy|czy|gdzie|dlaczego|czemu)\b", text, re.I)
+        reply = " ".join(filter(None, [_without_arranging(reply) if asked else "", only_arrange]))
     elif rejected:
         reply = BLOCKED_REPLY
+    elif first_arrange:
+        reply = f"{CHANGES_REPLY} {first_arrange}"
     elif changes:
         reply = reply or CHANGES_REPLY
-    elif not question and (not reply or (_only_proposes(reply) and not _only_replies(answer))):
+    elif not question and (not reply or skipped or (_only_proposes(reply) and not _only_replies(answer))):
         # Everything in the plan was already so or was left out: the notes say why, nothing waits for acceptance.
         reply = "Nic się nie zmieniło." if already else NO_INVITES_REPLY if answer.invitations else NO_CHANGES_REPLY
     return {
