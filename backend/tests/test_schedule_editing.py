@@ -300,6 +300,20 @@ def test_correcting_a_published_schedule_starts_a_draft_copy(api, shop, draft):
     assert Notification.objects.filter(kind="schedule_published", payload__changed=True).exists()
 
 
+def test_a_published_schedule_can_be_corrected_after_its_position_is_removed(api, shop, draft):
+    """Removing a position keeps it in the schedules arranged earlier, so the people there still work on it."""
+    api.login(shop["manager"])
+    assert api.post(url(draft, "/publish")).status_code == 200
+    assert api.client.delete(f"/api/positions/{shop['position'].id}").status_code == 204
+
+    assert api.get(url(draft)).json()["hard_problems"] == []
+    corrected = ScheduleVersion.objects.get(pk=api.post(url(draft, "/draft")).json()["id"])
+    taken, free = shift_of(corrected, MON), free_person(shop, corrected, MON)
+    change = [{"shift_id": str(taken.shift_id), "employee_id": str(free.pk)}]
+    assert api.patch(url(corrected, "/assignments"), {"changes": change}).status_code == 200
+    assert api.post(url(corrected, "/publish")).status_code == 200
+
+
 def test_correcting_from_an_old_screen_copies_the_newest_publication(api, shop, draft):
     """Two managers: one has the first publication on the screen while the other publishes a correction of it."""
     api.login(shop["manager"])

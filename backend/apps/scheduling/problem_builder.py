@@ -823,9 +823,18 @@ class _VersionReader(_Reader):
         return self.assignments(self.version, {s.id for s in slots}, forced_only=True)
 
     def employees(self, referenced: set[str]) -> list[Employee]:
-        in_version = self.qs(Assignment).filter(shift__version=self.version, employee__isnull=False)
-        in_version = {str(e) for e in in_version.values_list("employee", flat=True)}
-        return super().employees(referenced | in_version | self.extra_employees)
+        rows = self.qs(Assignment).filter(shift__version=self.version, employee__isnull=False)
+        in_version = {str(e) for e in rows.values_list("employee", flat=True)}
+        # Removing a position takes it from everyone, but this version keeps it: its people still work on it here.
+        removed: dict[str, set[str]] = defaultdict(set)
+        for employee, position in rows.filter(shift__position__removed_at__isnull=False).values_list(
+            "employee", "shift__position"
+        ):
+            removed[str(employee)].add(str(position))
+        return [
+            replace(e, positions=e.positions | removed[e.id]) if e.id in removed else e
+            for e in super().employees(referenced | in_version | self.extra_employees)
+        ]
 
 
 def build_problem_for_version(
