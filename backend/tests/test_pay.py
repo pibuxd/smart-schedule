@@ -2,10 +2,14 @@
 """Pay next to the hours: rates of positions and people's own rates, each from a day on, supplements for hours at a
 time of day, the employee's month in "Mój grafik", the manager's "Godziny" report and its CSV, and who may set them."""
 
-from datetime import timedelta
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date, timedelta
 from decimal import Decimal
+from threading import Barrier
 
 import pytest
+from django.db import connections
+from django.test import Client
 
 from apps.pay.models import PaySupplement, PersonalRate, PositionRate
 from apps.staffing.models import Position
@@ -347,6 +351,31 @@ def test_a_supplement_changes_and_ends_from_a_day(api, bakery):
     assert extra() == 48 + 64  # none from the 20th
     assert api.client.delete(f"/api/supplements/{raised.json()['id']}?end_from={tenth}").status_code == 204
     assert extra() == 48 and PaySupplement.objects.count() == 1  # it would start on that day: gone
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_supplement_changed_twice_at_the_same_moment_is_paid_once(bakery):
+    """Two managers (or a request sent twice) end the old supplement and start a new one: only one new one, or
+    every night hour would be paid with the supplement twice."""
+    supplement = night(bakery)
+    body = {"name": "Noc", "start_time": "22:00", "end_time": "06:00", "weekdays": list(range(7)), "value": 9}
+    start = Barrier(2, timeout=10)
+
+    def change(_):
+        try:
+            client = Client()
+            client.force_login(bakery["manager"])
+            start.wait()
+            path = f"/api/supplements/{supplement.pk}"
+            return client.patch(
+                path, {**body, "change_from": "2027-01-01"}, content_type="application/json"
+            ).status_code
+        finally:
+            connections.close_all()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        assert sorted(pool.map(change, range(2))) == [200, 400]
+    assert [s.value for s in PaySupplement.objects.all() if s.valid_on(date(2027, 1, 5))] == [9]
 
 
 def test_a_supplement_needs_days_an_amount_and_this_locations_positions(api, bakery):
