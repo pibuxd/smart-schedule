@@ -127,12 +127,13 @@ Kody na darmowy dostęp dla firm tworzy się w panelu administratora: Kody dost�
 Serwer aktualizuje się sam. Co 5 minut `deploy/auto-update.sh` (cron `/etc/cron.d/grafikomat-auto-update`) sprawdza,
 czy na gałęzi `main` w GitHubie jest nowy kod. Jeśli jest, uruchamia `deploy/update.sh`: kopia bazy, pobranie kodu,
 przebudowanie kontenerów i ponowne uruchomienie (migracje bazy wykonują się przy starcie API). Nowa wersja działa
-zwykle do 10 minut po merge'u, a przerwa w działaniu trwa kilkanaście sekund.
+zwykle do 10 minut po merge'u. Strona działa cały czas, a zapytania do API czekają na start nowej wersji (kilkanaście
+sekund, najwyżej 60; `lb_try_duration` w `deploy/Caddyfile`), zamiast dostać błąd.
 
 - Przy mniej niż 4 GB RAM budowanie trwa dłużej, a nowe API może wstawać kilka minut (14.12.2026, 1,4 GB: kwadrans
-  budowania i ponad 2 minuty startu). Dopóki nowe API nie wstanie, strona i aplikacje dostają błąd 502 i piszą
-  „To błąd po naszej stronie”. Dlatego healthcheck API czeka do 5 minut, a gdy API wstanie jeszcze później,
-  `update.sh` po nim uruchamia worker, asystenta, solver i Caddy, żeby nie zostały wyłączone.
+  budowania i ponad 2 minuty startu). Gdy trwa to ponad minutę, strona i aplikacje dostają błąd 502 i piszą
+  „To błąd po naszej stronie”. `update.sh` uruchamia najpierw samo API, a worker, asystenta, solver i Caddy dopiero,
+  gdy ono odpowiada, żeby nie zostały wyłączone.
 - Co się działo: `tail -n 50 /var/log/grafikomat-update.log`.
 - Jeśli wdrożenie się nie uda (także wtedy, gdy API nie wstanie po aktualizacji), automat próbuje jeszcze raz
   po 5 minutach. Po drugiej porażce zostawia tę wersję i czeka na następny commit (poprawkę). W logu jest wtedy
@@ -150,8 +151,8 @@ zwykle do 10 minut po merge'u, a przerwa w działaniu trwa kilkanaście sekund.
   (folder poza repo, opis w `deploy/local/README.md`), potem `docker compose restart caddy`.
 - Na serwerze, który powstał przed dodaniem automatu, wystarczy raz uruchomić polecenie z punktu 1 (niczego nie kasuje).
 
-Uwaga: bez `DEPLOY_WINDOW` każdy merge do `main` trafia od razu na działający serwis, o dowolnej porze, z przerwą na
-restart. Bramka SMS działa, a aplikacja jest publiczna w Google Play (24.12.2026), więc wdrażaj w nocy (`DEPLOY_WINDOW`)
+Uwaga: bez `DEPLOY_WINDOW` każdy merge do `main` trafia od razu na działający serwis, o dowolnej porze, z krótkim
+oczekiwaniem na restart. Bramka SMS działa, a aplikacja jest publiczna w Google Play (24.12.2026), więc wdrażaj w nocy (`DEPLOY_WINDOW`)
 albo przełącz serwer na osobną gałąź wydań (`git -C /opt/grafikomat switch <gałąź>`; automat śledzi gałąź, na której
 jest serwer). Razem z tym: kopia bazy poza serwerem.
 

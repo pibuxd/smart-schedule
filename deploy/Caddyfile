@@ -15,7 +15,12 @@
 		request_body {
 			max_size 5MB
 		}
-		reverse_proxy api:8000
+		# While a new version starts there is no API for up to a minute: a request waits for it instead of failing.
+		# Only a request that never reached the API is tried again.
+		reverse_proxy api:8000 {
+			lb_try_duration 60s
+			lb_try_interval 500ms
+		}
 	}
 
 	handle_path /static/* {

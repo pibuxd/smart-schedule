@@ -2422,7 +2422,9 @@ Błędy, które blokowały publikowanie grafiku, i czytanie plików XLSX opisuje
    zalogowaniu ten sam ekran: `/logowanie?powrot=…`, tylko adresy aplikacji (`features/auth/return-path.ts`).
 3. **Serwer.** Caddy: HSTS, CSP i zakaz osadzania strony (Zod bez `new Function`, `jitless` w `main.tsx`), zapytania do API najwyżej 5 MB. Logi kontenerów najwyżej 50 MB
    każdy. Po wdrożeniu znika pamięć podręczna obrazów nieużywana od tygodnia. Nieudana kopia bazy wysyła wiadomość na
-   `DEPLOY_ALERT_URL`. `DEPLOY_WINDOW=1-5` (opcjonalnie) wpuszcza nowe wersje tylko w nocy.
+   `DEPLOY_ALERT_URL`. `DEPLOY_WINDOW=1-5` (opcjonalnie) wpuszcza nowe wersje tylko w nocy. Przy wdrożeniu startuje
+   najpierw samo API, stare Caddy pokazuje stronę, a zapytania czekają do 60 s na nowe API: w próbie na kopii serwera
+   338 zapytań bez błędu, najdłuższe 13 s (wcześniej strona znikała na 35 s).
 4. **Druga tura testów (nowa firma od zera, aplikacja na telefon).** Usunięcie konta z przyszłymi zmianami w
    opublikowanym grafiku powiadamia kierowników lokalu (`account_deleted`, bez nazwiska), a przejęcie firmy nowego
    właściciela (`company_taken_over`). „Kiedy mogę” osoby z dwóch lokali otwiera okres, którego termin jeszcze trwa, gdy
