@@ -88,7 +88,8 @@ def my_notifications(request, company_id: UUID):
                 read=n.read_at is not None,
             )
         )
-    return NotificationsOut(notifications=result, unread=mine.filter(read_at__isnull=True).count())
+    # Only what the list shows: older ones could never be marked as seen, so the badge would stay for good.
+    return NotificationsOut(notifications=result, unread=sum(not n.read for n in result))
 
 
 def _uuids(values: set[str]) -> list[UUID]:

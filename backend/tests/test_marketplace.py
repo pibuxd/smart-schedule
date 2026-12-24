@@ -9,6 +9,7 @@ from django.utils import timezone
 from apps.availability.models import AvailabilityDay
 from apps.marketplace import services
 from apps.marketplace.models import ShiftClaim, ShiftOffer
+from apps.notifications import api as notifications_api
 from apps.notifications.models import Notification
 from apps.notifications.services import notification_text
 from apps.rules.models import RuleSetting
@@ -299,6 +300,23 @@ def test_notifications_list_and_mark_read(api, market):
     assert api.get(url).json()["unread"] == 0
     # Someone else's notifications are not touched.
     assert Notification.objects.filter(user=user_of(m["elsewhere"]), read_at__isnull=True).count() == 1
+
+
+def test_the_badge_counts_only_notifications_the_list_shows(api, market):
+    """The list shows the newest 50 and marks those as seen: older unread ones must not keep the badge lit for good."""
+    m = market
+    person = user_of(m["free"])
+    Notification.objects.filter(user=person).delete()
+    for _ in range(notifications_api.LIMIT + 3):
+        Notification.objects.create(company=m["company"], user=person, kind="offer_withdrawn", payload={})
+    api.login(person)
+    url = f"/api/me/notifications?company_id={m['company'].id}"
+
+    body = api.get(url).json()
+    assert (len(body["notifications"]), body["unread"]) == (notifications_api.LIMIT, notifications_api.LIMIT)
+    shown = [note["id"] for note in body["notifications"]]
+    api.post("/api/me/notifications/read", {"company_id": str(m["company"].id), "ids": shown})
+    assert api.get(url).json()["unread"] == 0
 
 
 def test_home_manager_learns_about_borrowing(api, market):
