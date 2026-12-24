@@ -734,13 +734,14 @@ def _locked(version: ScheduleVersion) -> ScheduleVersion:
 
 
 def start_draft(version: ScheduleVersion, user) -> ScheduleVersion:
-    """A new draft copy of `version` to correct (the newest draft itself when there already is one)."""
+    """A new draft copy of the published schedule to correct (the newest draft itself when there already is one).
+    `version` may come from a screen opened before someone else published: the copy is of the newest one, so the
+    people from before that publication do not come back."""
     with transaction.atomic():
-        lock_period(version)
-        newest = latest_version(version.period)
-        if newest is not None and newest.status == ScheduleVersion.Status.DRAFT:
+        newest = latest_version(_locked(version).period)
+        if newest.status == ScheduleVersion.Status.DRAFT:
             return newest
-        return _copy_version(version, (newest.number if newest else 0) + 1, user)
+        return _copy_version(newest, newest.number + 1, user)
 
 
 def restore_version(version: ScheduleVersion, user) -> ScheduleVersion:

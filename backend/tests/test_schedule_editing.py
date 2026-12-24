@@ -293,6 +293,23 @@ def test_correcting_a_published_schedule_starts_a_draft_copy(api, shop, draft):
     assert Notification.objects.filter(kind="schedule_published", payload__changed=True).exists()
 
 
+def test_correcting_from_an_old_screen_copies_the_newest_publication(api, shop, draft):
+    """Two managers: one has the first publication on the screen while the other publishes a correction of it."""
+    api.login(shop["manager"])
+    assert api.post(url(draft, "/publish")).status_code == 200
+    correction = ScheduleVersion.objects.get(pk=api.post(url(draft, "/draft")).json()["id"])
+    taken, free = shift_of(correction, MON), free_person(shop, correction, MON)
+    change = [{"shift_id": str(taken.shift_id), "employee_id": str(free.pk)}]
+    assert api.patch(url(correction, "/assignments"), {"changes": change}).status_code == 200
+    assert api.post(url(correction, "/publish")).status_code == 200
+
+    from_old_screen = api.post(url(draft, "/draft"))
+
+    assert from_old_screen.status_code == 201 and from_old_screen.json()["number"] == 3
+    copied = Assignment.objects.get(shift__version=from_old_screen.json()["id"], shift__slot_key=taken.shift.slot_key)
+    assert copied.employee == free
+
+
 def test_deleting_a_draft_brings_back_the_attempt_before_it(api, shop, draft):
     api.login(shop["manager"])
     newer = run_generation(request_generation(_ctx(shop), [shop["period"]])[0].pk, **FAST).versions.get()
