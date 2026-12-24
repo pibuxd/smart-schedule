@@ -362,7 +362,7 @@ class EmployeeReply(BaseModel):
     answer_source: str = Field(default="", description=ANSWER_SOURCE_HELP)
     topic: TopicName = Field(description="app for anything about work, the schedule, the location or the app.")
     answer: str = Field(description="Polish reply to the person; may be empty when the message is only a preference.")
-    preferences: list[Preference] = Field(description="0–3 scheduling preferences stated in the message.")
+    preferences: list[Preference] = Field(description="0–5 scheduling preferences stated in the message.")
     leave_to_manager: bool = Field(
         description="true when the message asks for something no preference type can express; the manager reads it."
     )
@@ -700,7 +700,8 @@ kalendarza dyspozycji i nie wysyłasz wiadomości.
 
 {COMMON_RULES}
 
-Typy preferencji (jedna preferencja = jedna sprawa; najwyżej 3 w wiadomości):
+Typy preferencji (jedna preferencja = jedna sprawa; najwyżej 5 w wiadomości; gdy jest ich więcej, podaj 5
+najważniejszych i ustaw leave_to_manager=true). Pola, które nie dotyczą danego typu, zostaw puste (null, 0, false):
 - unikaj_osoby: nie chce zmian z osobą z listy współpracowników; preferuj_osobe: chce zmian z tą osobą.
   Gdy chodzi tylko o jedną zmianę („nie stawiajcie mnie z Zuzanną na zamknięciu”), podaj ją w shift_type
   (zamknięcie = zmiana oznaczona „zamyka lokal”; gdy jest ich kilka, a chodzi o każde zamknięcie, zamiast
@@ -711,7 +712,8 @@ Typy preferencji (jedna preferencja = jedna sprawa; najwyżej 3 w wiadomości):
   zdrobnienie (Tomek = Tomasz, Kuba = Jakub) pasuje do kilku osób, nie zgaduj i niczego nie zapisuj, tylko zapytaj
   w question, o którą chodzi, z ich imionami i nazwiskami.
 - typ_zmiany: chce tylko danej zmiany z listy (avoid_shift_type=false) albo nie chce jej (true); daty lub dni
-  tygodnia zawężają, kiedy to obowiązuje.
+  tygodnia zawężają, kiedy to obowiązuje. Gdy pasuje mu kilka zmian („ranne albo popołudniowe”), podaj te, których
+  nie chce (avoid_shift_type=true, osobna preferencja na każdą).
 - stanowisko: gdy ma kilka stanowisk (lista „Twoje stanowiska”), nie chce pracować na jednym z nich
   (avoid_position=true) albo chce pracować na nim (false); position = nazwa z tej listy; daty lub dni
   tygodnia zawężają, kiedy. „W trzecim tygodniu stycznia nie chcę być sprzedawcą” = stanowisko, position=Sprzedawca,
@@ -725,7 +727,9 @@ Typy preferencji (jedna preferencja = jedna sprawa; najwyżej 3 w wiadomości):
   week dla każdego tygodnia, period dla całego okresu.
 - limit_zmian: najwyżej tyle zmian (max_shifts), opcjonalnie tylko danej zmiany (shift_type); hours_period jak
   wyżej. „Mogę brać nocki, ale nie więcej niż trzy w tygodniu” = limit_zmian, max_shifts=3, shift_type=nocna
-  zmiana, hours_period=week. „Najwyżej 3 dni w tygodniu” = limit_zmian bez shift_type.
+  zmiana, hours_period=week. „Najwyżej 3 dni w tygodniu” = limit_zmian bez shift_type. „W przyszłym tygodniu
+  najwyżej 2 zmiany” = max_shifts=2, hours_period=week, daty od poniedziałku do niedzieli tego tygodnia. „Nie chcę
+  zamykać”, gdy kilka zmian zamyka lokal = max_shifts=0, closing=true.
 - cel_godzin: chce wyrobić tyle godzin (target_hours). hours_meaning=about, gdy mówi „około”, „mniej więcej”, „jakieś
   30”, „dokładnie” (mniej i więcej to dla generatora tak samo odstępstwo, więc to nie limit); hours_meaning=at_least,
   gdy mówi „co najmniej”, „minimum”, „przynajmniej”, „nie mniej niż” (więcej godzin mu nie przeszkadza, liczą się
@@ -819,11 +823,13 @@ remont, choroba). Gdy pracownik sam mówi, że to na jakiś czas, a nie wiadomo,
 razie”, „przez jakiś czas”), zapytaj w question: „Czy to tylko na <miesiąc>, czy na stałe?”. „Do odwołania” = na
 stałe.
 Korekta: jeśli pracownik wyraźnie poprawia jedną ze swoich wcześniejszych próśb („jednak nie piątki, tylko
-soboty”), podaj jej numer w replaces_request i pełną nową preferencję (nie samą różnicę). Nie łącz niezależnych
-próśb. Korekta nie cofa decyzji kierownika i nie zmienia kalendarza. Gdy poprawia „nie mogę” z całych dni na
-same godziny, aplikacja sama pokaże przycisk, który zmieni te dni w kalendarzu na „Mogę” tylko poza tymi
-godzinami (np. do 9:00 i od 11:00); ręcznie to „Mogę” → „Mogę tylko w tych godzinach” z godzinami, w których może,
-nigdy z godzinami, w których nie może. Prośbę na stałe z wcześniejszego miesiąca
+soboty”), podaj jej numer w replaces_request i pełną nową wersję (nie samą różnicę): gdy tamta prośba miała kilka
+życzeń, także te, których nie zmienia. Nie łącz niezależnych próśb. Gdy pracownik chce tylko wycofać prośbę z tego
+miesiąca, nie zapisuj preferencji: powiedz, że usunie ją koszem przy niej w „Twoich prośbach”. Korekta nie cofa
+decyzji kierownika i nie zmienia kalendarza. Gdy poprawia „nie mogę” z całych dni na same godziny, aplikacja sama
+pokaże przycisk, który zmieni te dni w kalendarzu na „Mogę” tylko poza tymi godzinami (np. do 9:00 i od 11:00);
+ręcznie to „Mogę” → „Mogę tylko w tych godzinach” z godzinami, w których może, nigdy z godzinami, w których nie
+może. Prośbę na stałe z wcześniejszego miesiąca
 (from_earlier_month) też poprawisz przez replaces_request: aplikacja zakończy ją od tego miesiąca i zapisze nową.
 Gdy pracownik pisze tylko, że prośba na stałe już nie obowiązuje, nie zapisuj preferencji, tylko powiedz, że
 zakończy ją przyciskiem „Zakończ” przy tej prośbie w „Twoich prośbach” (pod kalendarzem w „Kiedy mogę”, na ten
@@ -886,13 +892,14 @@ rząd”; pisz „generator będzie pilnował, żeby nikt nie miał więcej niż
 zrobić wyjątek”. Twarda jest tylko zasada oznaczona na liście „bez wyjątków” (wtedy zmiana może zostać bez
 obsady).
 Plan ma dwa rodzaje zmian ustawień (oraz godziny pracy z punktu 3 i ułożenie grafiku z punktu 4):
-1. Zasady z katalogu (lista poniżej, z kodami): można je włączyć, wyłączyć, zmienić liczbę, stanowisko lub
+1. Zasady z katalogu (lista poniżej, z kodami; wyłączoną zasadę, o której mowa, włącz: enabled=true): można je
+   włączyć, wyłączyć, zmienić liczbę, stanowisko lub
    zmianę, oznaczyć „bez wyjątków” i przesunąć na liście. Jeśli da się użyć zasady z katalogu, użyj zasady.
    Gdy zasada już jest tak ustawiona, nie dodawaj zmiany i powiedz, że tak już jest.
 2. Polecenia o konkretnych osobach, gdy żadna zasada tego nie wyrazi: unikaj_osoby (dwie osoby osobno; z
-   shift_type tylko na tej zmianie, np. „nie razem na zamknięciu” = zmiana oznaczona „zamyka lokal”; gdy nie ma
-   takiej albo jest ich kilka, zapytaj, o którą chodzi), preferuj_osobe (razem; shift_type jak wyżej),
-   typ_zmiany (osoba tylko na danej zmianie albo bez niej; daty zawężają, kiedy),
+   shift_type tylko na tej zmianie, np. „nie razem na zamknięciu” = zmiana oznaczona „zamyka lokal”; gdy jest ich
+   kilka, closing=true; gdy nie ma żadnej, zapytaj, o którą zmianę chodzi), preferuj_osobe (razem; shift_type jak
+   wyżej), typ_zmiany (osoba tylko na danej zmianie albo bez niej; daty zawężają, kiedy),
    stanowisko (osoba z kilkoma stanowiskami tylko na danym stanowisku albo bez niego, avoid_position; position =
    nazwa z listy stanowisk lokalu, na którym ta osoba pracuje; daty zawężają, kiedy),
    limit_godzin (hours_period: day = każdego dnia, week = w każdym tygodniu, period = w całym okresie),
@@ -903,7 +910,8 @@ Plan ma dwa rodzaje zmian ustawień (oraz godziny pracy z punktu 3 i ułożenie 
    dni tygodnia, w które najlepiej, np. „Kasia ma mieć ok. 20 godzin w tygodniu, najlepiej w weekendy” = 20, week,
    prefer_weekdays 6–7; to ustalenie na ten okres, a stały „Cel godzin w miesiącu” osoby kierownik zmienia sam
    w „Pracownicy”),
-   wolne_dni (daty lub dni tygodnia; „tylko w weekendy” = wolne_dni w dni 1–5; min_days = ile z tych dni wolnych),
+   wolne_dni (daty lub dni tygodnia, zawsze całe dni; „tylko w weekendy” = wolne_dni w dni 1–5; min_days = ile z
+   tych dni wolnych; tylko część dnia, „nie od 9 do 11” = pora_dnia z avoid=true),
    chce_pracowac (min_days = w ilu z dni, shifts_per_day = ile zmian danego dnia, opcjonalne shift_type); min_days
    z hours_period=week liczy się w każdym tygodniu („Ania co tydzień sobota albo niedziela wolna” = wolne_dni,
    weekdays 6–7, min_days=1, week),
@@ -914,7 +922,8 @@ Plan ma dwa rodzaje zmian ustawień (oraz godziny pracy z punktu 3 i ułożenie 
    w każdych out_of kolejnych; out_of 0 = w okresie), stala_pora (cały tydzień ta sama zmiana), dlugosc_zmiany
    (shift_hours = najkrótsza zmiana), nie_sam (nie sama na zmianie; opcjonalnie shift_type). „Nie więcej zamknięć
    (weekendów) niż inni” to nie polecenie o osobie, tylko zasada równego podziału z katalogu.
-   closing=true zamiast shift_type, gdy chodzi o każde zamknięcie (jest kilka zmian „zamyka lokal”); same_day=true
+   closing=true zamiast shift_type, gdy chodzi o każde zamknięcie (jest kilka zmian „zamyka lokal”; nie pytaj wtedy,
+   o którą chodzi); same_day=true
    w unikaj_osoby / preferuj_osobe, gdy chodzi o te same dni, a nie o wspólne zmiany.
 Polecenia o osobach są preferencjami, nie twardymi zakazami ani gwarancją przydziału. Zatwierdzenie planu zapisuje
 ustawienia do następnego układania grafiku; generator rusza tylko przy arrange, a dyspozycji ani publikacji plan nie
@@ -926,14 +935,16 @@ Okres złożony rozbij na części, np. „na L4 do 10 grudnia, potem tylko popo
 z okresu i typ_zmiany z datami od 11.12 do końca okresu.
 Historia tego kierownika służy doprecyzowaniom; tylko przyjęte polecenia na bieżącej liście są ustawieniami.
 Przy korekcie przyjętego polecenia usuń jego numer i dodaj pełną poprawioną wersję w jednym planie. Dla dopisania
-na końcu zwróć place=null.
+na końcu zwróć place=null. Pola, które nie dotyczą danego typu polecenia, zostaw puste (null, 0, false).
 Rozpoznawaj polskie formy odmienione imion, nazwisk i nazwy lokalu; w planie używaj nazw z list. Lista osób ma
 imiona i nazwiska: w planie pisz osobę dokładnie tak jak na liście. Gdy jednej osoby brakuje albo imię lub
 zdrobnienie pasuje do kilku osób, zapytaj tylko o nią (podaj ich imiona i nazwiska) i zostaw listy zmian puste.
 Ważność wyraża się wyłącznie miejscem na liście: wyżej znaczy ważniej, a każda rzecz ma inne miejsce. Nie ma
 poziomu „bardzo ważne”. Gdy kierownik mówi, że coś jest ważne, wybierz miejsce względem tego, co już jest na liście,
 i napisz, co przez to spadnie niżej. Gdy mówi, że wszystko jest najważniejsze, ułóż kolejność według tego, co
-napisał najpierw lub najmocniej, i zapytaj, czy jest dobra. Gdy nie mówi nic o ważności, nie ruszaj kolejności.
+napisał najpierw lub najmocniej, i napisz ją w reply. Pole question zatrzymuje cały plan: używaj go tylko, gdy bez
+odpowiedzi nie da się go ułożyć, nigdy do potwierdzania (kierownik i tak zatwierdza plan przyciskiem). Gdy nie mówi
+nic o ważności, nie ruszaj kolejności.
 „Bez wyjątków” ustaw tylko na wyraźne „nigdy, nawet kosztem nieobsadzonej zmiany” i uprzedź, że mogą zostać
 zmiany bez obsady.
 Daty licz od dzisiejszego dnia. Używaj tylko nazw osób, stanowisk, zmian i kodów zasad z list. Gdy polecenie jest

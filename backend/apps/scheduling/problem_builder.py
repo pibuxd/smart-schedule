@@ -18,6 +18,7 @@ from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date, time, timedelta
+from functools import cached_property
 from zoneinfo import ZoneInfo
 
 from django.db.models import Q
@@ -617,6 +618,9 @@ class _Reader:
         dates = request_dates(data, self.start, self.end)
         if readings.has_days(data) and not dates:
             return None  # about days outside this period: nothing to keep here
+        data = self._local_shifts(data)
+        if data is None:
+            return None  # about a shift this location does not have
         max_hours = data.get("max_hours")
         return Request(
             id=str(row.pk),
@@ -643,6 +647,26 @@ class _Reader:
             # A request for a month (no period) or a lasting one is about the person: it counts where they work.
             location=str(row.period.location_id) if row.period_id and not row.lasting else None,
         )
+
+    def _local_shifts(self, data: dict) -> dict | None:
+        """A wish written with the shifts of the person's main location, read for the location being arranged: the
+        shift of the same name there, or None when there is none ("bez nocek" where nobody works at night)."""
+        for key in ("shift_type", "next_shift_type"):
+            shift = str(data.get(key) or "")
+            if not shift or shift in self._shift_names:
+                continue
+            name = self.qs(ShiftType).filter(pk=shift).values_list("name", flat=True).first() or ""
+            here = [pk for pk, own in self._shift_names.items() if own.casefold() == name.casefold()]
+            if len(here) != 1:
+                return None
+            data = {**data, key: here[0]}
+        return data
+
+    @cached_property
+    def _shift_names(self) -> dict[str, str]:
+        """The shifts of the arranged locations: id -> name."""
+        rows = self.qs(ShiftType).filter(location__in=self.locations)
+        return {str(pk): name for pk, name in rows.values_list("pk", "name")}
 
     def instructions(self, employee_ids: set[str]) -> list[Request]:
         """The manager's instructions about people: scored with the manager's rules, ranked by their place."""

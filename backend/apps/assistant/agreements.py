@@ -41,10 +41,20 @@ def target_period(location, period_id=None):
     )
 
 
-def current(location, period_id=None):
+def takes_agreements(period):
+    """Agreements belong to a period once the manager has asked for availability or arranged its schedule (a
+    location may never ask); before that they wait for the next request."""
+    return period.availability_requested_at is not None or period.status == SchedulePeriod.Status.DRAFT
+
+
+def agreement_period(location, period_id=None):
+    """The period the agreements on screen belong to; None while they wait for the next request."""
     period = target_period(location, period_id)
-    if period and period.availability_requested_at is None:
-        period = None
+    return period if period and takes_agreements(period) else None
+
+
+def current(location, period_id=None):
+    period = agreement_period(location, period_id)
     return AssistantRuleSet.objects.for_company(location.company_id).filter(location=location, period=period).first()
 
 
@@ -91,7 +101,7 @@ def require_open(rule_set):
 def for_command(location, period_id=None):
     """Caller holds the company and location locks. Reads never create a set."""
     period = target_period(location, period_id)
-    if period and period.availability_requested_at is None:
+    if period and not takes_agreements(period):
         if period.status == SchedulePeriod.Status.PUBLISHED:
             raise HttpError(409, "Ten okres jest już opublikowany. Ustal zasady na nowy okres.")
         period = None
@@ -150,8 +160,9 @@ def previous(location, period_id=None):
     return None
 
 
-def copyable(location, source, target):
-    """(rule settings, instructions) of `source` that still fit the location and are not in `target` yet."""
+def copyable(location, source, target, period=None):
+    """(rule settings, instructions) of `source` that still fit the location and the `period` copied to and are not
+    in `target` yet (None: nothing was agreed for that period so far)."""
     if source is None:
         return [], []
     from apps.assistant import readings
@@ -187,6 +198,11 @@ def copyable(location, source, target):
         else set()
     )
     today = timezone.localdate()
+
+    def fits(data) -> bool:
+        """Not only about days outside the period copied to: there it would change nothing."""
+        return bool(period is None or not readings.has_days(data) or readings.dates_in(data, period.start, period.end))
+
     instructions = [
         row
         for row in ManagerInstruction.objects.for_company(location.company_id)
@@ -194,6 +210,7 @@ def copyable(location, source, target):
         .order_by("position", "created_at")
         if str(row.employee_id) in people
         and not readings.is_over(row.data or {}, today)
+        and fits(row.data or {})
         and (not (row.data or {}).get("subject_employee") or str(row.data["subject_employee"]) in people)
         and (not (row.data or {}).get("shift_type") or str(row.data["shift_type"]) in shifts)
         and positions_held(location, row.employee_id, row.data or {})
@@ -219,7 +236,7 @@ def copy_from_previous(location, period_id, rule_codes, instruction_ids, user):
     """Caller holds the company and location locks. Copies only what the manager ticked; nothing by default."""
     source = previous(location, period_id)
     target = for_command(location, period_id)
-    rules, instructions = copyable(location, source, target)
+    rules, instructions = copyable(location, source, target, target.period)
     codes, ids = set(rule_codes), set(instruction_ids)
     chosen = [row for row in instructions if row.pk in ids]
     if not codes <= {i["code"] for i in rules} or len(chosen) != len(ids):

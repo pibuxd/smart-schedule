@@ -152,6 +152,7 @@ class TestEmployeeChat:
             dates=[],
             weekdays=[5],
             cannot=False,
+            lasting=True,  # this month's schedule is out already
             level="wazne",
             confidence=0.9,
         )

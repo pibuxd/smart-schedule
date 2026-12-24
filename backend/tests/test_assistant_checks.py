@@ -253,3 +253,45 @@ def test_an_answer_without_data_goes_back_to_the_model_once(server):
     )
     assert llm.read_request("Ile mam godzin?", "", Box("Odczytaj dane.")).answer == "Masz 112 godzin."
     assert "Odczytaj dane." in sent[1]["messages"][-1]["content"]
+
+
+class TestNames:
+    """Which person, position or shift of the data a tool call means."""
+
+    @pytest.mark.parametrize(
+        "wanted, found",
+        [
+            ("Anna Nowak", {"Anna Nowak"}),
+            ("Nowak Anna", {"Anna Nowak"}),
+            ("Anny Nowak", {"Anna Nowak"}),
+            ("anna  nowak", {"Anna Nowak"}),
+            ("Anna K.", {"Anna Kowalska"}),
+            ("Anna", {"Anna Nowak", "Anna Kowalska"}),
+            ("Marka", {"Marek Zając"}),
+            ("Olgi", {"Olga Duda"}),
+            ("Oli", {"Ola Bąk"}),
+            ("Kowal", {"Anna Kowalska"}),
+            ("Zenek", set()),
+        ],
+    )
+    def test_people(self, wanted, found):
+        names = {"Anna Nowak", "Anna Kowalska", "Marek Zając", "Olga Duda", "Ola Bąk"}
+        assert tools.chosen_people(wanted, names) == found
+
+    @pytest.mark.parametrize(
+        "wanted, found",
+        [
+            ("I zmiana", {"I zmiana"}),
+            ("ii zmiana", {"II zmiana"}),
+            ("Zmiana 1", {"Zmiana 1"}),
+            ("nocne", {"Nocna"}),
+            ("Piekarz", {"Piekarz"}),
+            ("piekarze", {"Piekarz"}),
+            ("pomocnicy piekarza", {"Pomocnik piekarza"}),
+            ("popołudnie", {"Popołudniowa"}),
+            ("kierowca", set()),
+        ],
+    )
+    def test_positions_and_shifts(self, wanted, found):
+        names = {"I zmiana", "II zmiana", "Zmiana 1", "Zmiana 2", "Nocna", "Popołudniowa", "Piekarz"}
+        assert tools.chosen_names(wanted, names | {"Pomocnik piekarza"}) == found

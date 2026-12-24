@@ -219,16 +219,8 @@ class TestRequests:
         assert "Kasia" in seen["context"]  # the person's own location
 
     # A doubtful reading and an unknown person or shift are asked about first (tests/test_assistant_questions.py).
-    @pytest.mark.parametrize(
-        "answer",
-        [
-            reading(type="inne", weekdays=[]),
-            reading(weekdays=[], dates=["2020-01-01"]),  # outside the period
-        ],
-    )
-    def test_unsure_or_unusable_reading_goes_to_the_manager_without_interpretation(
-        self, api, shop, with_key, monkeypatch, answer
-    ):
+    def test_unusable_reading_goes_to_the_manager_without_interpretation(self, api, shop, with_key, monkeypatch):
+        answer = reading(type="inne", weekdays=[])
         monkeypatch.setattr(llm, "read_request", lambda text, context, toolbox=None: answer)
         api.login(shop["worker"])
         request_id = send_request(api, shop).json()["id"]

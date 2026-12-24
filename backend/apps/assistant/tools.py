@@ -91,7 +91,7 @@ class ApiTool:
         if any(n.person for n in self.narrow):
             properties["person"] = {
                 "anyOf": [{"type": "string"}, {"type": "null"}],
-                "description": "Tylko pozycje osoby, której imię lub nazwisko zawiera ten tekst.",
+                "description": "Tylko pozycje tej osoby: imię i nazwisko jak na liście osób (albo samo jedno z nich).",
             }
         if any(n.position for n in self.narrow):
             properties["position"] = {
@@ -442,6 +442,7 @@ class Toolbox:
         if problem:
             self.calls[-1]["status"] = 400
             return problem, True
+        nobody = missing_person(tool, body, arguments)
         body = narrowed(tool, body, arguments)
         if tool.name == "availability_grid":
             _count_days(body)
@@ -452,7 +453,7 @@ class Toolbox:
             self.evidence[name] = (
                 report_evidence(body, scope) if name == "hours_report" else read_evidence(cleaned, scope)
             )
-        return result, False
+        return result + nobody, False
 
     def _prepared(self, tool: ApiTool, body: Any) -> Any:
         """Position names instead of ids where people are listed (to read and to narrow by), and the hours report
@@ -792,9 +793,9 @@ def check_answer(box: Toolbox, source: str, text: str, question: str, known: str
             return AnswerCheck(shown, f"„{wrong}” nie zgadza się z raportem godzin.", named and shown == text)
     if read:
         times = set().union(*(e.times for e in box.evidence.values()))
-        if len(box.evidence) == len({c["tool"] for c in box.calls if c.get("status") == 200}):  # nothing was cut
-            if missing := sorted(clocks - times):
-                return AnswerCheck(text, f"Godzin {', '.join(missing)} nie ma w odczytanych danych. Sprawdź to.")
+        whole = len(box.evidence) == len({c["tool"] for c in box.calls if c.get("status") == 200})  # nothing was cut
+        if whole and (missing := sorted(clocks - times)):
+            return AnswerCheck(text, f"Godzin {', '.join(missing)} nie ma w odczytanych danych. Sprawdź to.")
         return AnswerCheck(text)
     figures = bool(hours or clocks or _days(text) - _days(given) or SHIFT_COUNT.search(text))
     live = bool(LIVE_QUESTION.search(question)) and not GENERAL_QUESTION.search(question)
@@ -939,18 +940,95 @@ def _weekday(value: Any) -> str | None:
     return WEEKDAYS[day.weekday()] if day else None
 
 
-def _matches(wanted: str, value: Any) -> bool:
-    """A position or shift name as the model wrote it, in any Polish form ("kucharze", "pokojowe", "nocne"), against
-    a name from the data (or a list of names)."""
-    if isinstance(value, list):
-        return any(_matches(wanted, item) for item in value)
-    name = str(value or "").strip().casefold()
-    if not name or not wanted:
-        return False
-    if wanted in name or name in wanted:
+def _words(text: Any) -> list[str]:
+    return re.findall(r"\w+", str(text or "").casefold())
+
+
+def _common(a: str, b: str) -> int:
+    """How many letters two words share from the start."""
+    return next((i for i, (x, y) in enumerate(zip(a, b, strict=False)) if x != y), min(len(a), len(b)))
+
+
+def _same_word(a: str, b: str) -> bool:
+    """One Polish word in two forms ("nocne" / "nocna", "piekarze" / "piekarz"); numbers and short words only when
+    equal ("Zmiana 1" is not "Zmiana 2", "I zmiana" is not "II zmiana")."""
+    if a == b:
         return True
-    same = next((i for i, (a, b) in enumerate(zip(wanted, name, strict=False)) if a != b), min(len(wanted), len(name)))
-    return same >= max(4, min(len(wanted), len(name)) - 1)
+    shorter = min(len(a), len(b))
+    if shorter < 3 or abs(len(a) - len(b)) > 3 or any(c.isdigit() for c in a + b):
+        return False
+    return _common(a, b) >= max(3, shorter - 1)
+
+
+def _loosely(wanted: str, name: str) -> bool:
+    """The last try for a position or a shift: one is a part of the other, or they start alike."""
+    wanted, name = " ".join(_words(wanted)), " ".join(_words(name))
+    if not wanted or not name:
+        return False
+    return wanted in name or name in wanted or _common(wanted, name) >= max(4, min(len(wanted), len(name)) - 1)
+
+
+def chosen_names(wanted: str, names: set[str]) -> set[str]:
+    """The positions or shifts of the data that the model means, in any Polish form: the same name when there is one
+    ("Piekarz" is not "Pomocnik piekarza"), else the same words, else anything alike."""
+    said = _words(wanted)
+    for fits in (
+        lambda name: _words(name) == said,
+        lambda name: len(_words(name)) == len(said) and all(map(_same_word, said, _words(name))),
+        lambda name: _loosely(wanted, name),
+    ):
+        if found := {name for name in names if fits(name)}:
+            return found
+    return set()
+
+
+def chosen_people(wanted: str, names: set[str]) -> set[str]:
+    """The people of the data that the model means: "Nowak Anna", "Anny Nowak", "Anna K." and "Now" too."""
+    said = _words(wanted)
+    if found := {name for name in names if set(said) <= set(_words(name))}:
+        return found
+    if found := {name for name in names if " ".join(said) in " ".join(_words(name))}:
+        return found
+
+    def likeness(name: str) -> int:
+        total = 0
+        for word in said:
+            forms = [
+                _common(word, own)
+                for own in _words(name)
+                if (len(word) == 1 and own.startswith(word))
+                or _same_word(word, own)
+                or re.fullmatch(_name_forms(own), word)
+            ]
+            if not forms:
+                return 0
+            total += max(forms)
+        return total
+
+    scores = {name: likeness(name) for name in names}
+    best = max(scores.values(), default=0)
+    return {name for name, score in scores.items() if best and score == best}
+
+
+def _names_in(tool: ApiTool, body: Any, param: str) -> set[str]:
+    """Every person, position or shift named in the lists of a result."""
+    names: set[str] = set()
+    for rule in tool.narrow:
+        fields = getattr(rule, param)
+        for container, key in _lists(body, rule.path) if fields else []:
+            items = body if container is None else container[key]
+            for item in items if isinstance(items, list) else []:
+                if param == "person":
+                    names.add(_person_of(item, rule))
+                    continue
+                for dotted in fields:
+                    value = _field(item, dotted)
+                    names.update(str(v) for v in (value if isinstance(value, list) else [value]) if v)
+    return names - {""}
+
+
+def _person_of(item: Any, rule: Narrow) -> str:
+    return " ".join(str(_field(item, f) or "") for f in rule.person).strip()
 
 
 NAMED = (("position", "stanowiska", "Stanowiska"), ("shift_type", "zmiany", "Zmiany"))
@@ -960,20 +1038,23 @@ def narrowing_error(tool: ApiTool, body: Any, arguments: dict) -> str | None:
     """A position or shift the result does not have at all: an error that lists the names, so the model corrects
     the call instead of reading an empty list as "nobody"."""
     for param, of, title in NAMED:
-        wanted = str(arguments.get(param) or "").strip().casefold()
-        if not wanted:
-            continue
-        names: set[str] = set()
-        for rule in tool.narrow:
-            for dotted in getattr(rule, param):
-                for container, key in _lists(body, rule.path):
-                    items = body if container is None else container[key]
-                    for item in items if isinstance(items, list) else []:
-                        value = _field(item, dotted)
-                        names.update(str(v) for v in (value if isinstance(value, list) else [value]) if v)
-        if names and not any(_matches(wanted, name) for name in names):
+        wanted = str(arguments.get(param) or "").strip()
+        names = _names_in(tool, body, param) if wanted else set()
+        if names and not chosen_names(wanted, names):
             return f"Błąd: nie ma tu {of} „{arguments[param]}”. {title}: {', '.join(sorted(names))}."
     return None
+
+
+def missing_person(tool: ApiTool, body: Any, arguments: dict) -> str:
+    """A note when nobody in the result has the name asked about: an empty list may mean "no shifts" as well as a
+    name written differently, and the model has to say which it could not tell."""
+    wanted = str(arguments.get("person") or "").strip()
+    if not wanted or chosen_people(wanted, _names_in(tool, body, "person")):
+        return ""
+    return (
+        f"\n[W tym wyniku nie ma osoby „{wanted}”: albo nie ma tu o niej danych, albo nazywa się inaczej. Porównaj "
+        "z listą osób.]"
+    )
 
 
 def narrowing_hint(tool: ApiTool, arguments: dict) -> str:
@@ -996,25 +1077,33 @@ def narrowing_hint(tool: ApiTool, arguments: dict) -> str:
 
 def narrowed(tool: ApiTool, body: Any, arguments: dict) -> Any:
     start, end = _parse_day(arguments.get("date_from")), _parse_day(arguments.get("date_to"))
-    person = str(arguments.get("person") or "").strip().lower()
-    position = str(arguments.get("position") or "").strip().casefold()
-    shift_type = str(arguments.get("shift_type") or "").strip().casefold()
+    person, position, shift_type = (
+        str(arguments.get(name) or "").strip() for name in ("person", "position", "shift_type")
+    )
     if not (start or end or person or position or shift_type):
         return body
+    people = chosen_people(person, _names_in(tool, body, "person")) if person else set()
+    named = {
+        name: chosen_names(wanted, _names_in(tool, body, name))
+        for name, wanted in (("position", position), ("shift_type", shift_type))
+        if wanted
+    }
+
+    def has(item, dotted: str, wanted: set[str]) -> bool:
+        value = _field(item, dotted)
+        return any(str(v) in wanted for v in (value if isinstance(value, list) else [value]) if v)
 
     def keep(item, rule: Narrow) -> bool:
         if (start or end) and rule.date:
             day = _parse_day(_field(item, rule.date))
             if day is None or (start and day < start) or (end and day > end):
                 return False
-        if person and rule.person:
-            words = " ".join(str(_field(item, f) or "") for f in rule.person).lower()
-            if person not in words:
-                return False
+        if person and rule.person and _person_of(item, rule) not in people:
+            return False
         return all(
-            any(_matches(wanted, _field(item, f)) for f in fields)
-            for wanted, fields in ((position, rule.position), (shift_type, rule.shift_type))
-            if wanted and fields
+            any(has(item, dotted, wanted) for dotted in getattr(rule, name))
+            for name, wanted in named.items()
+            if getattr(rule, name)
         )
 
     for rule in tool.narrow:

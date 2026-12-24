@@ -124,8 +124,8 @@ class TestReadings:
             {"type": "dlugosc_zmiany", "shift_hours": 0},
             {"type": "dlugosc_zmiany", "shift_hours": 30},
             {"type": "lokal", "location": "Rynek"},  # no locations of the person
-            {"type": "unikaj_osoby", "person": "Kasia", "same_day": True, "shift_type": "Nocna"},
-            {"type": "typ_zmiany", "shift_type": "Nocna", "closing": True},
+            {"type": "chce_pracowac", "weekdays": [5], "closing": True},
+            {"type": "typ_zmiany", "closing": True},  # "only closings" with no shift named
             {"type": "wolne_dni", "weekdays": [5], "count": 2},
             {"type": "limit_godzin", "max_hours": 30, "shift_hours": 6},
             {"type": "wolne_dni", "weekdays": [2], "min_days": 1, "from_time": "9:00"},
@@ -302,11 +302,11 @@ class TestManagerInstructions:
             "zmienisz w zakładce „Pracownicy”."
         ]
 
-    def test_hours_of_a_day_off_are_no_manager_instruction(self, api, shop, with_key, monkeypatch):
+    def test_hours_of_a_day_off_are_never_a_whole_day_off(self, api, shop, with_key, monkeypatch):
         api.login(shop["manager"])
         new = instruction(type="wolne_dni", other_person=None, weekdays=[2], from_time="9:00", to_time="11:00")
         body = run(api, shop, monkeypatch, plan(new_instructions=[new]), "Ania we wtorki nie od 9 do 11.")
-        assert body["lines"] == ["Nowe polecenie: Anna: wolne we wtorki."]
+        assert body["lines"] == ["Nowe polecenie: Anna: najlepiej bez pracy w godzinach 9:00–11:00 we wtorki."]
 
 
 def test_the_answer_schemas_stay_within_the_limits():

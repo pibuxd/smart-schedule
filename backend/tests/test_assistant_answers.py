@@ -927,7 +927,11 @@ class TestManager:
         )
         days = current.params["days"]
         answer = plan(reply="", rule_changes=[rule_change("max_consecutive_days", number=days)])
+        # The number is there but the rule is off: only turned on does it count.
         body = run(api, shop, monkeypatch, answer)
+        assert body["can_apply"] and "włączę" in body["lines"][0]
+        assert api.post(f"/api/assistant-commands/{body['id']}/apply").status_code == 200
+        body = run(api, shop, monkeypatch, answer.model_copy(deep=True))
         assert not body["can_apply"] and body["reply"] == "Nic się nie zmieniło."
         assert body["notes"][0].startswith("To już jest ustawione: „")
 
