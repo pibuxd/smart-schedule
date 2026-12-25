@@ -60,6 +60,30 @@ describe('Assistant button on every manager screen', () => {
     expect(screen.queryByRole('button', { name: 'Asystent' })).not.toBeInTheDocument()
   })
 
+  it('gives the keyboard its place back when the chat closes', async () => {
+    api()
+    show(<button type="button">Opublikuj</button>)
+    const corner = await screen.findByRole('button', { name: 'Asystent' })
+    corner.focus()
+    fireEvent.click(corner)
+    const chat = await screen.findByRole('dialog', { name: 'Asystent' })
+    await waitFor(() => expect(chat).toContainElement(document.activeElement as HTMLElement))
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Asystent' })).toHaveFocus())
+
+    // Someone already working on the page behind the chat stays there.
+    fireEvent.click(corner)
+    await screen.findByRole('dialog', { name: 'Asystent' })
+    const publish = screen.getByRole('button', { name: 'Opublikuj' })
+    await waitFor(() => expect(publish).not.toHaveFocus())
+    publish.focus()
+    fireEvent.keyDown(publish, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(publish).toHaveFocus()
+  })
+
   it('asks which location first when there are several, and lets the manager switch', async () => {
     const calls = api([place('l1', 'Rynek'), place('l2', 'Dworzec')])
     show()

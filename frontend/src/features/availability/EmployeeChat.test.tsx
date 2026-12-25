@@ -48,6 +48,18 @@ describe('Assistant button on every employee screen', () => {
     expect(screen.getByText('Prośby na grudzień 2026.')).toBeInTheDocument()
   })
 
+  it('gives the keyboard its place back when the chat closes', async () => {
+    api(null)
+    show()
+    for (const which of [0, 1]) {
+      const button = (await screen.findAllByRole('button', { name: 'Asystent' }))[which]
+      button.focus()
+      fireEvent.click(button)
+      fireEvent.click(await screen.findByRole('button', { name: 'Zamknij' }))
+      await waitFor(() => expect(button).toHaveFocus())
+    }
+  })
+
   it('talks about this month before the manager asks', async () => {
     const calls = api(null)
     show()

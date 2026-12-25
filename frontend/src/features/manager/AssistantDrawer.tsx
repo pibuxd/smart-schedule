@@ -1,5 +1,5 @@
 import { MessageCircle } from 'lucide-react'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 
 import type { ManagerOverviewOut } from '../../api/generated/model'
 import { useManagerOverview } from '../../api/generated/tenancy/tenancy'
@@ -30,10 +30,12 @@ export function AssistantDrawerProvider({ children }: { children: ReactNode }) {
   const [chat, setChat] = useState<Chat>({ visit: 0 })
   // What was typed about each location and not sent: closing the drawer to look at the screen must not lose it.
   const [drafts, setDrafts] = useState<Record<string, string>>({})
+  const opener = useRef<HTMLElement | null>(null)
   const api = useMemo(
     () => ({
       openChat: (options: OpenOptions = {}) => {
         const { locationId, text } = options
+        opener.current = document.activeElement as HTMLElement | null
         if (locationId) setChosen(locationId)
         if (locationId && text) setDrafts((old) => ({ ...old, [locationId]: text }))
         setChat((old) =>
@@ -54,8 +56,14 @@ export function AssistantDrawerProvider({ children }: { children: ReactNode }) {
     <AssistantDrawerContext.Provider value={api}>
       {/* On a wide screen the page moves aside, so the agreements stay visible next to the chat. */}
       <div className={open ? 'min-w-0 xl:pr-[420px]' : 'min-w-0'}>{children}</div>
-      {!readOnly && !open && <AssistantFab nameFrom="wide" onClick={() => api.openChat()} />}
-      <Drawer open={open} onOpenChange={setOpen} title="Asystent" description="Ustal zasadę w rozmowie i zatwierdź ją.">
+      {!readOnly && <AssistantFab nameFrom="wide" hidden={open} onClick={() => api.openChat()} />}
+      <Drawer
+        open={open}
+        onOpenChange={setOpen}
+        opener={opener}
+        title="Asystent"
+        description="Ustal zasadę w rozmowie i zatwierdź ją."
+      >
         <LocationChat
           onScreen={onScreen}
           chosen={chosen}
