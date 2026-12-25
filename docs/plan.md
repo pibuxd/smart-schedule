@@ -2522,3 +2522,30 @@ Też bez migracji i bez zmian w API.
 10. **Usunięte stanowisko** zostaje przy osobach w grafikach, w których na nim pracują (`_VersionReader.employees`),
     i w dodatkach do stawek.
 11. **Noc zmiany czasu**: „teraz” liczymy w czasie lokalu także w powtórzonej godzinie (strona i aplikacja).
+
+### Runda 3 (25.12.2026): logowanie, aplikacja na telefon, drobniejsze zgłoszenia
+
+Bez migracji i bez zmian w API. Punkty 5–8 dotyczą aplikacji, więc przychodzą z następną wersją w sklepach.
+
+1. **Limity kodów** (`apps/accounts/login.py`). Odmowa po limicie też zostawia wiersz, więc liczy się do limitu adresu;
+   numer, który już pytał, nie zajmuje drugiego miejsca wśród nowych numerów adresu. „Usuń konto” kasuje numer i kod,
+   ale adres i czas próśb zostają na dobę (`deletion.py`), bo to z nich liczą się limity.
+   `INVITED_CODES_ABROAD_PER_DAY` (100): kody na numery spoza +48, które nie mają konta; osoba z kontem nigdy na ten
+   limit nie trafi. `docker-compose.yml` przekazuje go i `TESTERS_CODES_ABROAD_PER_DAY` do kontenerów (dotąd nie).
+2. **Konto demo** (`login.is_shared_demo`, `login._has_public_code`): stały kod działa tylko dla konta firmy
+   przykładowej; to konto nie zakłada firm i nie przyjmuje zaproszeń (409). `review_account --reset` najpierw sprawdza
+   numery, potem usuwa, i nie rusza kont innych ludzi, którzy tylko byli w firmie przykładowej.
+3. **Kolejność nazwisk** (`apps/core/names.py`: `polish_order`, `by_surname`): każda lista osób z API.
+4. **Cel godzin** w nowych lokalach (`rules/defaults.py`: wszystkie zasady z `default_enabled`). Generator nie daje wagi
+   celowi, którego nikt nie ma, tak jak ocena. Istniejących lokali nie zmieniamy: nie wiadomo, gdzie kierownik wyłączył
+   zasadę świadomie, więc mówi o tym formularz osoby (`EmployeeForm`, `targetIgnored`).
+5. **Kto jest zalogowany** (`session/session.dart`): `Me.put` przyjmuje to, co serwer właśnie odpowiedział, zamiast
+   czytać jeszcze raz; `Me` sam słucha `sessionEndedProvider` (koniec sesji w innym zapytaniu). Kod, który ma się
+   wykonać po zamknięciu ekranu, bierze `ProviderContainer` przed zapytaniem (`signOut`, `refreshSchedule`).
+6. **Okna** (`ui/sheet.dart`, `closeSheet`): po odpowiedzi zamyka się tylko okno, które jest na wierzchu.
+7. **Czytanie do skutku**: `api/polling.dart` (`readUntilDone`: czat, „Układam grafik…”), `ReadRetries` w
+   `api/errors.dart` (próby liczone na adres i przerwę w sieci), `outdatedProvider` (404 i 409 po zmianie czytają
+   wszystko od nowa), powrót do aplikacji czyta od nowa także `GET /api/me`.
+8. **„Kiedy mogę”** trzyma miesiąc, w którym ktoś zaznacza; dotknięcie powiadomienia otwiera jego ekran za każdym razem
+   (`openLink`). Czytnik ekranu: wybór kraju działa, pole numeru ma nazwę, strzałki miesiąca czytane raz.
+9. **Logi**: `httpx` i `httpx2` od `WARNING`, bo adres zapytania do Apple kończy się tokenem telefonu.

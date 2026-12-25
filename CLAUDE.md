@@ -142,14 +142,17 @@ public address, never commit server addresses, passwords or keys.
   (SMS User Consent, Firebase check), `AppDelegate.swift`.
 - Login codes: `apps/accounts/login.py`; SMS goes through `settings.SMS_BACKEND` (console by default, on the server
   the szybkisms.pl gateway `sms.SzybkiSmsSender` with `SZYBKISMS_TOKEN`; tests use the `sms_outbox` fixture). Rate
-  limits need the client IP: `apps.core.http.client_ip` + `DJANGO_NUM_PROXIES`. Store test (Piotr, 28.11.2026,
+  limits need the client IP: `apps.core.http.client_ip` + `DJANGO_NUM_PROXIES`. The `LoginCode` rows are the
+  counters, so a refusal is saved too and deleting an account keeps the address and time for a day; codes abroad to
+  invited numbers without an account are capped a day (`INVITED_CODES_ABROAD_PER_DAY`). Store test (Piotr, 28.11.2026,
   plan.md 53 and 56): while `TESTERS_LOCATION_ID` is set, a new number on the plain login screen (+48, or a foreign
   mobile with `TESTERS_CODES_ABROAD_PER_DAY` capping codes abroad) gets a code (`LoginCode.for_testers`) and its
   first login joins that location as a manager or an employee drawn from the free places (`apps/tenancy/testers.py`,
   3 + 15); `REVIEW_LOGIN_PHONE` logs in with the fixed `REVIEW_LOGIN_CODE`, no SMS, and sees only its demo company
   (`apps/core/review_data.py`, `review_account --reset` before every store submission). That number is shared by
-  many people at once (no per-number limits, the code is not used up), never joins the testers or registers, and
-  after "Usuń konto" comes back in the demo company (`review_data.rejoin`).
+  many people at once (no per-number limits, the code is not used up), never joins the testers, registers or accepts
+  an invitation (`login.is_shared_demo`; the fixed code opens no other account), and after "Usuń konto" comes back in
+  the demo company (`review_data.rejoin`).
   Texts through the gateway lose their Polish marks (`sms.plain`).
 - Inviting many people (`apps/tenancy/people_list.py` reads a pasted list or a CSV/XLSX/PDF file without a model;
   `invitations.check_people` / `invite_people` decide; `Invitation.positions` are given on acceptance). The manager's
@@ -166,6 +169,8 @@ public address, never commit server addresses, passwords or keys.
   to the person like the name: set in "Twoje dane" (`PATCH /me`) or by a manager with the name's rule
   (`staffing.api._changed_account`, `EmployeeOut.other_company`; the person gets `bank_account_set`). Only the person
   and the managers of their locations see it; never put it in the assistant's tool results (`tools.DROPPED_KEYS`).
+- Lists of people the API sends are in the Polish alphabet: sort with `apps/core/names.py` (`by_surname`,
+  `polish_order`), never with the database's or Python's order of characters.
 - A person can work in several locations of a company: `EmployeeProfile.home_location` (main) plus
   `extra_locations`. "People of a location" is `works_in_q(location)` / `profile.works_in(location)`, never
   `home_location=` alone; in the engine `Employee.works_in`. Availability and monthly hours are per person.
@@ -195,6 +200,7 @@ public address, never commit server addresses, passwords or keys.
 - Rules a location can use come only from `engine/rules_catalog.py`; `RuleSetting.rule_code` must be in it.
   Each catalog rule needs a `rule_<code>` method in `engine/validator.py` and a `_rule_<code>` method in
   `engine/solver.py` (hard: a constraint; soft: a penalty matching the validator's degree), checked by a test.
+  `default_enabled` rules start switched on in a new location (`apps/rules/defaults.py`).
 - Engine: the Django layer builds an `engine.problem.Problem`; `engine.validator.validate` checks a schedule and
   `engine.scoring.score` turns the report into the three numbers. Durations always in UTC, dates in local time.
   `engine.solver.solve` (CP-SAT, worker only) builds a schedule; `apps/scheduling/problem_builder.py` reads the
@@ -363,6 +369,12 @@ public address, never commit server addresses, passwords or keys.
   "Dostęp" (Apple 3.1.1). Tests: `test/manager/manager_helpers.dart` (`managerServer`, `startManager`). The employee's chat is a
   page of its own over the tabs (`features/requests/employee_chat.dart`, `openEmployeeChat`), opened by the last tab
   and by "Twoje prośby"; it follows the month of "Kiedy mogę" while that tab is open (`EmployeeChatMemory.screen`).
+  Unsteady network and closed pages (docs/plan.md 61, round 3): work that ends after a page or a sheet may be gone
+  takes `ProviderScope.containerOf(context, listen: false)` before the request (`refreshSchedule`, `signOut`), a sheet
+  closes through `closeSheet` (`ui/sheet.dart`), a change's own answer is shown at once (`Me.put`, the claimed offer)
+  instead of waiting for the next read, and polling goes through `readUntilDone` (`api/polling.dart`). Failed reads
+  are asked again by `ReadRetries` and a change refused with 404/409 re-reads everything (`outdatedProvider`), both in
+  `api/`. Links from notifications open with `openLink`.
   Push and the Android SMS code (`lib/native/`): `phone.dart` (`PhoneBridge`) is the only Dart side of the channel
   `pl.grafikomat.app/phone` to `android/.../MainActivity.kt` + `PushMessagingService.kt` and
   `ios/Runner/AppDelegate.swift` (`PhoneChannel`) + `SceneDelegate.swift`; no Flutter push plugins, no Firebase on
