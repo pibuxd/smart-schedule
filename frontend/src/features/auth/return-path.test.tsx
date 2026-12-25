@@ -50,4 +50,7 @@ it('takes only the screens of the app as the place to come back to', () => {
   expect(returnSearch('/grafik')).toEqual({})
   expect(returnSearch('/zaproszenia')).toEqual({})
   expect(returnSearch('/powiadomienia')).toEqual({ powrot: '/powiadomienia' })
+  // The team's panel: a company's page comes back, the list is where the team starts anyway.
+  expect(returnSearch('/zespol')).toEqual({})
+  expect(returnSearch('/zespol/firma/c1')).toEqual({ powrot: '/zespol/firma/c1' })
 })

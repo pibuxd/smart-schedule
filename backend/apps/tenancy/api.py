@@ -22,6 +22,7 @@ from apps.billing.services import (
 from apps.core.http import client_ip
 from apps.core.schemas import ErrorOut
 from apps.staffing.models import Position
+from apps.staffing.setup import SetupStep, missing_steps
 from apps.staffing.shortage import ExperiencedShortOut, experienced_shortage
 from apps.tenancy import invitations, people_list
 from apps.tenancy.context import context_for, tenant_context
@@ -432,9 +433,6 @@ class PeriodSummaryOut(Schema):
     experienced_short: list[ExperiencedShortOut]
 
 
-SetupStep = Literal["positions", "shift_types", "staffing", "employees"]
-
-
 class LocationSummaryOut(LocationOut):
     employees: int
     pending_invitations: int
@@ -526,26 +524,6 @@ def _period_summary(ctx, location: Location, today: date) -> PeriodSummaryOut | 
     )
 
 
-def _setup_missing(ctx, location: Location) -> list[SetupStep]:
-    from apps.staffing.models import EmployeeProfile, Position, ShiftType, StaffingRule, works_in_q
-
-    checks: list[tuple[SetupStep, object]] = [
-        ("positions", Position),
-        ("shift_types", ShiftType),
-        ("staffing", StaffingRule),
-    ]
-    missing: list[SetupStep] = []
-    for step, model in checks:
-        rows = ctx.qs(model).filter(location=location)
-        if model is Position:
-            rows = rows.filter(removed_at__isnull=True)
-        if not rows.exists():
-            missing.append(step)
-    if not ctx.qs(EmployeeProfile).filter(works_in_q(location), is_active=True).exists():
-        missing.append("employees")
-    return missing
-
-
 @router.get("/manager/overview", response={200: ManagerOverviewOut, 403: ErrorOut, 404: ErrorOut})
 def manager_overview(request, company_id: UUID):
     """The manager's start screen: every location they run, the state of its current period and who is missing."""
@@ -560,6 +538,7 @@ def manager_overview(request, company_id: UUID):
     managed = ctx.managed_locations().select_related("group")
     active = [loc for loc in managed if loc.archived_at is None]
     state = subscription_state(ctx.company.pk)
+    missing = missing_steps(loc.pk for loc in active)
     summaries = []
     for location in active:
         summaries.append(
@@ -570,7 +549,7 @@ def manager_overview(request, company_id: UUID):
                 .filter(location=location, status=InvitationStatus.PENDING)
                 .count(),
                 period=_period_summary(ctx, location, today),
-                setup_missing=_setup_missing(ctx, location),
+                setup_missing=missing[location.pk],
             )
         )
     groups = ctx.qs(LocationGroup)

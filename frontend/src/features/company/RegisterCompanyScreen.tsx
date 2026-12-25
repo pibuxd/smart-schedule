@@ -36,7 +36,9 @@ export function RegisterCompanyScreen({ me, onCreated }: { me: MeOut; onCreated:
           const company = response.data as CompanyOut
           onCreated(company.id)
           await queryClient.invalidateQueries({ queryKey: getMeQueryKey() })
-          await navigate({ to: '/kierownik' })
+          // The team goes on with the new company's setup in its own panel.
+          if (me.support) await navigate({ to: '/zespol/firma/$companyId', params: { companyId: company.id } })
+          else await navigate({ to: '/kierownik' })
         },
       },
     )

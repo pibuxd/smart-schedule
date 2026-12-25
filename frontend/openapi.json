@@ -9936,6 +9936,186 @@
           }
         ]
       }
+    },
+    "/api/support/companies": {
+      "get": {
+        "operationId": "support_companies",
+        "summary": "Support Companies",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SupportCompanyOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Every company, with what its setup still lacks and its access.",
+        "tags": [
+          "support"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/support/companies/{company_id}": {
+      "get": {
+        "operationId": "support_company",
+        "summary": "Support Company",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportCompanyDetailOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "One company's setup, location by location, and who set its access when.",
+        "tags": [
+          "support"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/support/companies/{company_id}/access": {
+      "post": {
+        "operationId": "set_company_access",
+        "summary": "Set Company Access",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Set the last day of a company's access, without a code (also when it has expired or never started).",
+        "tags": [
+          "support"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccessIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -18080,6 +18260,427 @@
           "value"
         ],
         "title": "SupplementChangeIn",
+        "type": "object"
+      },
+      "AccessOut": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "trial",
+              "code",
+              "team",
+              "none"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
+          "read_only": {
+            "title": "Read Only",
+            "type": "boolean"
+          },
+          "days_left": {
+            "title": "Days Left",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "ends_at",
+          "read_only",
+          "days_left"
+        ],
+        "title": "AccessOut",
+        "type": "object"
+      },
+      "OwnerInvitationOut": {
+        "description": "An invitation to become the company's owner, not accepted yet.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "phone": {
+            "title": "Phone",
+            "type": "string"
+          },
+          "location_id": {
+            "format": "uuid",
+            "title": "Location Id",
+            "type": "string"
+          },
+          "location_name": {
+            "title": "Location Name",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "phone",
+          "location_id",
+          "location_name",
+          "created_at"
+        ],
+        "title": "OwnerInvitationOut",
+        "type": "object"
+      },
+      "PersonOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "phone": {
+            "title": "Phone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "phone"
+        ],
+        "title": "PersonOut",
+        "type": "object"
+      },
+      "SupportCompanyOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by_team": {
+            "title": "Created By Team",
+            "type": "boolean"
+          },
+          "location_names": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Location Names",
+            "type": "array"
+          },
+          "ready_locations": {
+            "title": "Ready Locations",
+            "type": "integer"
+          },
+          "people": {
+            "title": "People",
+            "type": "integer"
+          },
+          "pending_invitations": {
+            "title": "Pending Invitations",
+            "type": "integer"
+          },
+          "owners": {
+            "items": {
+              "$ref": "#/components/schemas/PersonOut"
+            },
+            "title": "Owners",
+            "type": "array"
+          },
+          "owner_invitations": {
+            "items": {
+              "$ref": "#/components/schemas/OwnerInvitationOut"
+            },
+            "title": "Owner Invitations",
+            "type": "array"
+          },
+          "access": {
+            "$ref": "#/components/schemas/AccessOut"
+          },
+          "published_until": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Until"
+          },
+          "next_step": {
+            "anyOf": [
+              {
+                "enum": [
+                  "add_location",
+                  "set_up_locations",
+                  "invite_owner",
+                  "first_schedule"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Step"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "created_at",
+          "created_by_team",
+          "location_names",
+          "ready_locations",
+          "people",
+          "pending_invitations",
+          "owners",
+          "owner_invitations",
+          "access",
+          "published_until",
+          "next_step"
+        ],
+        "title": "SupportCompanyOut",
+        "type": "object"
+      },
+      "AccessGrantOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "previous_ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Ends At"
+          },
+          "by": {
+            "title": "By",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "created_at",
+          "ends_at",
+          "previous_ends_at",
+          "by",
+          "note"
+        ],
+        "title": "AccessGrantOut",
+        "type": "object"
+      },
+      "SupportCompanyDetailOut": {
+        "properties": {
+          "company": {
+            "$ref": "#/components/schemas/SupportCompanyOut"
+          },
+          "locations": {
+            "items": {
+              "$ref": "#/components/schemas/SupportLocationOut"
+            },
+            "title": "Locations",
+            "type": "array"
+          },
+          "archived_locations": {
+            "title": "Archived Locations",
+            "type": "integer"
+          },
+          "access_history": {
+            "items": {
+              "$ref": "#/components/schemas/AccessGrantOut"
+            },
+            "title": "Access History",
+            "type": "array"
+          }
+        },
+        "required": [
+          "company",
+          "locations",
+          "archived_locations",
+          "access_history"
+        ],
+        "title": "SupportCompanyDetailOut",
+        "type": "object"
+      },
+      "SupportLocationOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "positions": {
+            "title": "Positions",
+            "type": "integer"
+          },
+          "shift_types": {
+            "title": "Shift Types",
+            "type": "integer"
+          },
+          "staffing_rules": {
+            "title": "Staffing Rules",
+            "type": "integer"
+          },
+          "employees": {
+            "title": "Employees",
+            "type": "integer"
+          },
+          "pending_invitations": {
+            "title": "Pending Invitations",
+            "type": "integer"
+          },
+          "managers": {
+            "items": {
+              "$ref": "#/components/schemas/PersonOut"
+            },
+            "title": "Managers",
+            "type": "array"
+          },
+          "missing": {
+            "items": {
+              "enum": [
+                "positions",
+                "shift_types",
+                "staffing",
+                "employees"
+              ],
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "period": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SupportPeriodOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "published_until": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Until"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "address",
+          "positions",
+          "shift_types",
+          "staffing_rules",
+          "employees",
+          "pending_invitations",
+          "managers",
+          "missing",
+          "period",
+          "published_until"
+        ],
+        "title": "SupportLocationOut",
+        "type": "object"
+      },
+      "SupportPeriodOut": {
+        "properties": {
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          },
+          "end": {
+            "format": "date",
+            "title": "End",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "collecting",
+              "draft",
+              "published"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "status"
+        ],
+        "title": "SupportPeriodOut",
+        "type": "object"
+      },
+      "AccessIn": {
+        "properties": {
+          "until": {
+            "format": "date",
+            "title": "Until",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "until"
+        ],
+        "title": "AccessIn",
         "type": "object"
       }
     },
