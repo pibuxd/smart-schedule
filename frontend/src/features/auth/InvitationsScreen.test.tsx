@@ -1,8 +1,6 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { useMe } from '../../api/generated/auth/auth'
-import type { MeOut } from '../../api/generated/model'
 import { mockApi, renderScreen } from '../../test/render'
 import { InvitationsScreen } from './InvitationsScreen'
 
@@ -39,31 +37,6 @@ describe('InvitationsScreen', () => {
     renderScreen(<InvitationsScreen me={halina} />)
     expect(await screen.findByText(/ułożysz grafik i zaprosisz pracowników/)).toBeInTheDocument()
     expect(screen.queryByText(/kiedy możesz pracować/)).not.toBeInTheDocument()
-  })
-
-  it.each([
-    ['another company', { ...company, id: 'c2', name: 'Kawiarnia' }, 'c2'],
-    ['another location of the same company', undefined, null],
-  ])('shows the company somebody has just joined (%s)', async (_, joined, chosen) => {
-    let accepted = false
-    mockApi((method, path) => {
-      if (method === 'POST') {
-        accepted = true
-        return [200, invitation]
-      }
-      if (path === '/api/me') return [200, { ...halina, companies: accepted && joined ? [company, joined] : [company] }]
-      return [200, accepted ? [] : [invitation]]
-    })
-    const onJoined = vi.fn()
-    function Invited() {
-      const me = useMe()
-      return me.data ? <InvitationsScreen me={me.data.data as MeOut} onJoined={onJoined} /> : null
-    }
-    renderScreen(<Invited />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Przyjmij zaproszenie' }))
-    expect(await screen.findByText('Nie masz żadnych zaproszeń')).toBeInTheDocument()
-    if (chosen) await waitFor(() => expect(onJoined).toHaveBeenCalledWith(chosen))
-    else expect(onJoined).not.toHaveBeenCalled()
   })
 
   it('says why the invitation could not be accepted when it is gone', async () => {

@@ -2609,7 +2609,8 @@ Druga część rundy (testy zasad, awarii, dużego lokalu, małych telefonów, a
    pominąć (`FORCEABLE`), jest ostrzeżeniem (`accepted_problems`). Blokują: to, co poprawka dodaje albo pogarsza
    (`explain.added_violations` względem opublikowanego grafiku), osoba, która odeszła albo zmieniła stanowisko, i dwie
    zmiany naraz. Pierwsza publikacja działa jak dotąd.
-4. **Zaproszenie do drugiej firmy**: po przyjęciu strona i aplikacja przełączają się na tę firmę (`onJoined`).
+4. **Zaproszenie do drugiej firmy**: po przyjęciu strona i aplikacja przełączają się na tę firmę (`onJoined`). Kto został w
+   niej pracownikiem, trafia do „Mojego grafiku”, także gdy gdzie indziej jest kierownikiem.
 5. **Konta usunięte przed poprawką z rundy 1**: migracja `tenancy.0007` usuwa przyjęte zaproszenia z numerem, którego nie
    ma żadne konto (numer i nazwisko osoby, która poprosiła o usunięcie danych). Żaden ekran ich nie pokazuje, ale lista
    zaproszeń lokalu (`location_invitations`, czyta ją też asystent kierownika) dalej je oddawała.

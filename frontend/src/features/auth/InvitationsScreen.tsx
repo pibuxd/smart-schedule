@@ -179,10 +179,12 @@ function InvitationCard({
                     onSuccess: async () => {
                       await refresh()
                       // Someone who works elsewhere too sees the company they have just joined, not the one before.
-                      const now = queryClient.getQueryData<{ data: MeOut }>(getMeQueryKey())?.data.companies ?? []
-                      const joined = now.find((c) => !me.companies.some((before) => before.id === c.id))
+                      const now = queryClient.getQueryData<{ data: MeOut }>(getMeQueryKey())?.data
+                      const joined = now?.companies.find((c) => !me.companies.some((before) => before.id === c.id))
                       if (joined) onJoined?.(joined.id)
-                      await navigate({ to: '/' })
+                      // "/" opens the panel of anyone who manages a company, also after joining another as an employee.
+                      const asEmployee = joined?.role === 'employee' && now?.pending_invitations === 0
+                      await navigate({ to: asEmployee ? '/grafik' : '/' })
                     },
                   },
                 )
