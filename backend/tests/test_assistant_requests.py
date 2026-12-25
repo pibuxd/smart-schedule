@@ -209,16 +209,119 @@ class TestCorrectionsAcrossChats:
         assert [r["can_answer"] for r in my_requests(api, ola)] == [True]
         assert write(api, ola, "tak").status == "interpreted"
 
-    def test_an_exception_for_one_month_says_that_the_lasting_request_ends(self, api, ola, monkeypatch):
-        Model(monkeypatch, reading(lasting=True), reading(weekdays=[6], replaces_request=1))
-        first = write(api, ola, "Nie pracuję w piątki.")
-        month = ola["period"].end + timedelta(days=1)
-        second = write_for_month(api, ola, month, "W tym miesiącu wyjątkowo soboty zamiast piątków.")
-        first.refresh_from_db()
-        assert first.ends_from == month and second.status == "interpreted"
-        assert second.interpretation["notes"][0].startswith(
-            "Wcześniejsza prośba na stałe („wolne w piątki”) przestaje obowiązywać od tego miesiąca."
+    def test_a_week_with_its_own_limit_is_named_and_counts_instead_of_the_general_one(self, api, ola, monkeypatch):
+        """Live, 24.12.2026: "najwyżej 3 zmiany w tygodniu, ale w ostatnim nawet 6" saved two limits that both bound."""
+        monday = ola["period"].start + timedelta(days=(7 - ola["period"].start.weekday()) % 7 + 7)
+        week = [str(monday + timedelta(days=n)) for n in range(7)]
+        limit = {"type": "limit_zmian", "weekdays": [], "hours_period": "week"}
+        Model(
+            monkeypatch,
+            several(
+                reading(**limit, max_shifts=3, lasting=True),
+                reading(**limit, max_shifts=6, dates=week),
+            ),
         )
+        row = write(api, ola, "Max 3 zmiany w tygodniu, ale w trzecim tygodniu mogę nawet 6.")
+        words = readings._date_words([date.fromisoformat(d) for d in week])
+        assert row.interpretation["notes"] == [
+            f"W dniach {words} obowiązuje osobna liczba z tej prośby, a w pozostałych ta ogólna."
+        ]
+        general, own = build_problem([ola["period"]]).problem.requests
+        assert (general.max_shifts, own.max_shifts) == (3, 6)
+        assert general.excepted == own.dates == {date.fromisoformat(d) for d in week}
+
+
+class TestPause:
+    """An exception for one month interrupts a lasting request instead of ending it (Piotr, 25.12.2026)."""
+
+    @pytest.fixture
+    def months(self, ola):
+        """The first days of the two months after the collecting period, each with a period of its own."""
+        first = ola["period"].end + timedelta(days=1)
+        second = (first + timedelta(days=32)).replace(day=1)
+        third = (second + timedelta(days=32)).replace(day=1)
+        self.periods = [
+            SchedulePeriod.objects.create(
+                location=ola["location"],
+                start=start,
+                end=end - timedelta(days=1),
+                availability_requested_at=timezone.now(),
+            )
+            for start, end in ((first, second), (second, third))
+        ]
+        return first, second
+
+    def days(self):
+        """The weekdays off that count in the two periods."""
+        return [
+            sorted({d.weekday() for r in build_problem([p]).problem.requests for d in r.dates}) for p in self.periods
+        ]
+
+    def exception(self, api, ola, monkeypatch, months, answer, text="W tym miesiącu soboty zamiast piątków."):
+        Model(monkeypatch, reading(lasting=True), answer)
+        first = write(api, ola, "Nie pracuję w piątki.")
+        assert self.days() == [[4], [4]]
+        second = write_for_month(api, ola, months[0], text)
+        first.refresh_from_db()
+        return first, second
+
+    def test_it_counts_for_that_month_and_the_lasting_request_comes_back(self, api, ola, months, monkeypatch):
+        first, second = self.exception(api, ola, monkeypatch, months, reading(weekdays=[6], replaces_request=1))
+        assert first.ends_from is None and second.pauses == first and second.supersedes == first
+        assert second.interpretation["notes"] == [
+            "Prośba na stałe („wolne w piątki”) ma teraz przerwę, a po tym miesiącu znów obowiązuje."
+        ]
+        assert self.days() == [[5], [4]]
+        # In that month only the exception is on the person's and the managers' lists.
+        assert [r["id"] for r in my_requests(api, {**ola, "period": self.periods[0]})] == [str(second.pk)]
+        assert [r["id"] for r in my_requests(api, {**ola, "period": self.periods[1]})] == [str(first.pk)]
+        assert [r["id"] for r in manager_requests(api, {**ola, "period": self.periods[0]})] == [str(second.pk)]
+
+    def test_a_pause_alone_needs_no_new_wish(self, api, ola, months, monkeypatch):
+        answer = reading(replaces_request=1, answer="Dobrze.").model_copy(
+            update={"preferences": [], "only_pauses": True}
+        )
+        first, second = self.exception(api, ola, monkeypatch, months, answer, "W tym miesiącu mogę w piątki.")
+        assert second.status == "interpreted" and second.pauses == first and not second.can_last
+        assert second.interpretation["summary"] == (
+            "W tym miesiącu przerwa w prośbie na stałe („wolne w piątki”), potem znów obowiązuje."
+        )
+        assert self.days() == [[], [4]]
+        assert not build_problem([self.periods[0]]).problem.requests
+
+    def test_deleting_or_rejecting_the_exception_brings_the_lasting_request_back(self, api, ola, months, monkeypatch):
+        first, second = self.exception(api, ola, monkeypatch, months, reading(weekdays=[6], replaces_request=1))
+        TextRequest.objects.filter(pk=second.pk).update(manager_rejected=True)
+        assert self.days() == [[4], [4]]
+        api.login(ola["worker"])
+        assert api.client.delete(f"/api/me/requests/{second.pk}").status_code == 204
+        assert self.days() == [[4], [4]]
+        assert TextRequest.objects.get() == first
+
+    def test_the_exception_can_be_corrected_and_made_lasting(self, api, ola, months, monkeypatch):
+        first, second = self.exception(api, ola, monkeypatch, months, reading(weekdays=[6], replaces_request=1))
+        Model(monkeypatch, reading(weekdays=[7], replaces_request=1))
+        third = write_for_month(api, ola, months[0], "Jednak niedziele, nie soboty.")
+        second.refresh_from_db()
+        assert second.status == "superseded" and third.pauses == first
+        assert self.days() == [[6], [4]]
+        assert api.patch(f"/api/me/requests/{third.pk}", {"lasting": True}).status_code == 200
+        assert self.days() == [[6], [6]]
+
+    def test_it_stays_when_the_lasting_request_is_corrected_where_it_was_written(self, api, ola, months, monkeypatch):
+        _, second = self.exception(api, ola, monkeypatch, months, reading(weekdays=[6], replaces_request=1))
+        Model(monkeypatch, reading(weekdays=[1], lasting=True, replaces_request=1))
+        new = write(api, ola, "Jednak na stałe poniedziałki.")
+        second.refresh_from_db()
+        assert second.pauses == new and self.days() == [[5], [0]]
+
+    def test_a_pause_of_a_request_from_the_same_month_saves_nothing(self, api, ola, months, monkeypatch):
+        answer = reading(replaces_request=1, answer="Usuń ją koszem.").model_copy(
+            update={"preferences": [], "only_pauses": True}
+        )
+        Model(monkeypatch, reading(lasting=True), answer)
+        write(api, ola, "Nie pracuję w piątki.")
+        assert write(api, ola, "W tym miesiącu mogę w piątki.").status == "answered"
 
 
 class TestWords:

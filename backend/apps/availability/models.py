@@ -134,6 +134,9 @@ class TextRequest(CompanyOwnedModel):
         NORMAL = "normal", "zwykła"
         HIGHER = "higher", "ważniejsza"
 
+    # Reading type of a message that only pauses a lasting request (`pauses`): nothing for the generator to score.
+    PAUSE = "przerwa"
+
     company_from = "employee"
     client_message_id = models.UUIDField(null=True, editable=False)
 
@@ -200,6 +203,11 @@ class TextRequest(CompanyOwnedModel):
     ended_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )
+    # An exception for one period or month ("w lutym wyjątkowo soboty zamiast piątków", Piotr 25.12.2026): the lasting
+    # request it is about does not count there and comes back afterwards, or when this request is deleted.
+    pauses = models.ForeignKey(
+        "self", on_delete=models.SET_NULL, null=True, blank=True, related_name="exceptions", verbose_name="przerywa"
+    )
     created_at = models.DateTimeField(default=timezone.now)
     # When the person last wrote the text again ("Popraw"); empty when it is as first sent. `updated_at` also moves
     # when the assistant or the manager handles the request, so it cannot say when the words were written.
@@ -244,7 +252,7 @@ class TextRequest(CompanyOwnedModel):
         """Whether one wish can count in later months: not about concrete days. Hours someone cannot work on
         weekdays ("na stałe we wtorki nie mogę od 9 do 11") last too since 27.11.2026: each later month offers to
         mark them in its calendar (they were period-only from 26.11.2026)."""
-        return not part.get("dates")
+        return not part.get("dates") and part.get("type") != TextRequest.PAUSE
 
     @property
     def can_last(self) -> bool:
@@ -284,13 +292,31 @@ class TextRequest(CompanyOwnedModel):
 
     @staticmethod
     def lasting_from(day: date, *, ended: bool = False) -> models.Q:
-        """Lasting requests that count in a period (or month) starting on `day`: written for it or earlier, and not
-        ended before it. `ended`: the ones ended from exactly this day instead (listed as ended there)."""
+        """Lasting requests that count in a period (or month) starting on `day`: written for it or earlier, not
+        ended before it and not paused in it. `ended`: the ones ended from exactly this day instead (listed as ended
+        there)."""
         started = models.Q(period__start__lte=day) | models.Q(period__isnull=True, month__lte=day)
         saved = models.Q(lasting=True, status__in=TextRequest.SAVED)
         if ended:
             return models.Q(started, saved, ends_from=day)
-        return models.Q(started, saved, models.Q(ends_from__isnull=True) | models.Q(ends_from__gt=day))
+        in_force = models.Q(ends_from__isnull=True) | models.Q(ends_from__gt=day)
+        return models.Q(started, saved, in_force, ~TextRequest._paused_on(day))
+
+    @staticmethod
+    def _paused_on(day: date) -> models.Exists:
+        """Whether an exception that counts itself pauses the request in a period (or month) starting on `day`. An
+        exception made lasting afterwards takes the request's place from its own month on."""
+        here = models.Q(period__start__lte=day, period__end__gte=day)
+        here |= models.Q(period__isnull=True, month=day.replace(day=1))
+        since = models.Q(period__start__lte=day) | models.Q(period__isnull=True, month__lte=day)
+        return models.Exists(
+            TextRequest.objects.filter(
+                here | models.Q(since, lasting=True),
+                pauses=models.OuterRef("pk"),
+                status__in=TextRequest.SAVED,
+                manager_rejected=False,
+            )
+        )
 
     @staticmethod
     def for_periods(periods) -> models.Q:

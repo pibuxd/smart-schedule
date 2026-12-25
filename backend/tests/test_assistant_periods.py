@@ -269,6 +269,56 @@ def test_published_period_refuses_new_commands_and_stays_closed_during_correctio
     assert len(build_problem([saved.rule_set.period]).problem.requests) == 1
 
 
+def test_an_open_period_follows_later_changes_in_the_rules(api, shop, with_key, monkeypatch):
+    """Piotr, 25.12.2026: agreements keep only the rules changed in the chat. Until then the first one copied all of
+    them, and later changes in "Zasady" did not reach the period."""
+
+    def own_rules(**shifts):
+        RuleSetting.objects.filter(location=shop["location"]).delete()
+        for n, (code, params) in enumerate(shifts.items(), 1):
+            RuleSetting.objects.create(location=shop["location"], rule_code=code, position=n, params=params)
+
+    def in_force():
+        return {r.code: dict(r.params) for r in build_problem([shop["period"]]).problem.rules}
+
+    own_rules(max_consecutive_days={"days": 6}, min_rest_between_shifts={"hours": 11})
+    saved = accept(
+        api,
+        shop,
+        monkeypatch,
+        plan(
+            rule_changes=[rule_change("max_shifts_per_week", enabled=True, number=4, place=1)],
+            new_instructions=[instruction()],
+        ),
+    )
+    assert in_force()["max_consecutive_days"] == {"days": 6}
+    own_rules(
+        min_rest_between_shifts={"hours": 12}, max_consecutive_days={"days": 5}, max_shifts_per_week={"shifts": 2}
+    )
+    problem = build_problem([shop["period"]]).problem
+    assert problem.rules[0].code == "max_shifts_per_week"  # as agreed: the first place and its own number
+    assert in_force() == {
+        "max_shifts_per_week": {"shifts": 4},
+        "min_rest_between_shifts": {"hours": 12},
+        "max_consecutive_days": {"days": 5},
+    }
+    draft = ScheduleVersion.objects.create(period=shop["period"], number=1)
+    assert api.post(f"/api/versions/{draft.pk}/publish").status_code == 200
+    published = in_force()
+    own_rules(max_consecutive_days={"days": 3})
+    saved.rule_set.refresh_from_db()
+    assert saved.rule_set.consumed_at is not None and in_force() == published
+
+
+def test_an_instruction_alone_leaves_the_rules_to_the_location(api, shop, with_key, monkeypatch):
+    saved = accept(api, shop, monkeypatch)
+    assert saved.rule_set.rules is None
+    RuleSetting.objects.create(
+        location=shop["location"], rule_code="max_shifts_per_week", position=1, params={"shifts": 5}
+    )
+    assert build_problem([shop["period"]]).problem.rules[0].params["shifts"] == 5
+
+
 def test_manager_reverts_one_agreed_rule_to_the_location_setting(api, shop, make_company, with_key, monkeypatch):
     accept(api, shop, monkeypatch, plan(rule_changes=[rule_change("max_shifts_per_week", enabled=True, number=4)]))
     url = f"/api/locations/{shop['location'].pk}/agreed-rules/max_shifts_per_week"

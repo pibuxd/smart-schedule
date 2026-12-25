@@ -14,9 +14,11 @@ from engine.problem import (
     AvailabilityState,
     ExternalShift,
     Request,
+    RequestType,
     RuleConfig,
     WeightProfile,
     shift_bounds,
+    with_exceptions,
 )
 from engine.scoring import penalty, score
 from engine.solver import SolveStatus, changed_shifts, solve
@@ -1018,6 +1020,49 @@ def test_shifts_limit_counts_shifts_of_one_type_in_each_week():
         result, _ = solved(q, workers=1)  # one worker: the same search every run
         schedule = [result.schedule[f"night{n}"] for n in range(5)]
         assert result.status == SolveStatus.OPTIMAL and schedule.count("roman") == nights_of_roman, (result, schedule)
+
+
+def test_a_week_with_its_own_limit_is_left_out_of_the_general_one():
+    """ "Najwyżej 2 zmiany w tygodniu, ale w drugim nawet 4": until 25.12.2026 both counted, so 2 won everywhere."""
+    slots = [slot(f"s{n}", day(n)) for n in range(14) if n % 7 < 5]
+    second = frozenset(day(n) for n in range(7, 14))
+    general = Request("general", "roman", "shifts_limit", level="bardzo_wazne", max_shifts=2, weekly_hours=True)
+    own = replace(general, id="own", max_shifts=4, dates=second)
+    works = Request("works", "roman", "want_work", level="mile_widziane", dates=frozenset(day(n) for n in range(14)))
+    people = [employee("roman"), employee("ewa")]
+    p = problem(people, slots, start=MON, end=day(13), requests=with_exceptions([general, own, works]))
+    assert [start for start, _, _ in p.requests[0].shift_windows(p)] == [MON]
+    assert [start for start, _, _ in p.requests[1].shift_windows(p)] == [day(7)]
+    result, report = solved(p, workers=1)
+    of_roman = [sum(result.schedule[s.id] == "roman" for s in slots if (s.date in second) == late) for late in (0, 1)]
+    assert of_roman == [2, 4] and [r.degree for r in report.requests[:2]] == [0, 0]
+
+
+def test_what_makes_an_exception_to_a_limit():
+    week = frozenset(day(n) for n in range(7))
+    general = Request("general", "roman", "shifts_limit", max_shifts=3, weekly_hours=True)
+    own = Request("own", "roman", "shifts_limit", max_shifts=5, weekly_hours=True, dates=week)
+
+    def excepted(*others, base=general):
+        return with_exceptions([base, *others])[0].excepted
+
+    assert excepted(own) == week
+    assert excepted(replace(own, weekly_hours=False)) == week  # one number for the days of that week together
+    assert excepted(own, base=replace(general, dates=week | {day(n) for n in range(7, 28)})) == week
+    for other in (
+        replace(own, employee="ewa"),
+        replace(own, type=RequestType.HOURS_LIMIT, max_hours=40.0),
+        replace(own, shift_type="night"),
+        replace(own, by_manager=True),
+        replace(own, weekly_hours=False, daily_hours=True),
+        replace(own, dates=frozenset()),
+    ):
+        assert not excepted(other), other
+    assert not excepted(own, base=replace(general, weekly_hours=False))  # a number for the whole period stays
+    # Only a week whose every day has its own number is left out.
+    p = problem([employee("roman")], [slot("s", MON)], start=MON, end=day(6))
+    assert not with_exceptions([general, own])[0].windows(p)
+    assert with_exceptions([general, replace(own, dates=week - {MON})])[0].windows(p) == [(MON, day(6))]
 
 
 def test_shifts_limit_without_a_shift_type_counts_every_shift_and_shifts_elsewhere():

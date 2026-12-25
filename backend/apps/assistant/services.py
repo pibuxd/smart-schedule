@@ -394,7 +394,10 @@ def interpret_request(
         if locked is None:
             return "skipped"
         replacement = outcome.replacement
-        # A lasting request from an earlier month is not replaced but ended from this one: it still counts there.
+        lasting = locked.lasting if outcome.lasting is None else outcome.lasting
+        locked.pauses = None
+        # A lasting request from an earlier month is not replaced but ended from this one, or paused when the new
+        # wish is only for this one: it still counts there.
         carried = replacement is not None and not facts.same_chat(replacement, row)
         if replacement is not None:
             first_day = request_span(row)[0]
@@ -428,12 +431,16 @@ def interpret_request(
                     # A newer manager decision on the correction itself takes precedence.
                     locked.manager_priority = old.manager_priority
                     locked.manager_rejected = old.manager_rejected or old.status == TextRequest.Status.REJECTED
-                if carried:
+                if carried and not lasting:
+                    locked.pauses = old
+                elif carried:
                     old.ends_from, old.ended_by = first_day, row.employee.membership.user
                     old.save(update_fields=["ends_from", "ended_by", "updated_at"])
                 else:
                     old.status = TextRequest.Status.SUPERSEDED
                     old.save(update_fields=["status", "updated_at"])
+                    locked.pauses_id = old.pauses_id
+                    rows.filter(pauses=old).update(pauses=locked)  # its exceptions are now exceptions to this one
         limit = settings.TEXT_REQUESTS_PER_PERIOD
         if (
             limit
@@ -448,7 +455,6 @@ def interpret_request(
             outcome.reply = " ".join(filter(None, [outcome.reply, LIMIT_REPLY.format(limit=limit)]))
         locked.status = outcome.status
         locked.interpretation = outcome.interpretation
-        lasting = locked.lasting if outcome.lasting is None else outcome.lasting
         locked.lasting = lasting and outcome.status in TextRequest.SAVED
         if not locked.lasting:
             locked.ends_from, locked.ended_by = None, None
@@ -472,6 +478,7 @@ def interpret_request(
                 "reply",
                 "updated_at",
                 "supersedes",
+                "pauses",
                 "employee_corrected",
                 "manager_priority",
                 "manager_rejected",
@@ -944,6 +951,23 @@ def _checked_preferences(
             notes += _replacing_notes(replacement, parts, row)
         else:
             why = "niejednoznaczna korekta"
+    if not parts and not why and reply.only_pauses and (paused := _paused_by(reply, previous, row)) is not None:
+        when = "okresie" if row.period_id else "miesiącu"
+        what = _clause(str((paused.interpretation or {}).get("summary") or paused.text[:120]))
+        outcome = _Outcome(TextRequest.Status.INTERPRETED)
+        outcome.interpretation = {
+            "type": TextRequest.PAUSE,
+            "lasting": False,
+            "summary": f"W tym {when} przerwa w prośbie na stałe („{what}”), potem znów obowiązuje.",
+        }
+        if reply.leave_to_manager:
+            outcome.interpretation["partial"] = True
+            notes.append(PARTIAL_NOTE)
+        if notes:
+            outcome.interpretation["notes"] = notes
+        outcome.lasting, outcome.replacement = False, paused
+        outcome.reply, outcome.raw = answer, raw
+        return outcome
     if why:
         # The model believed it understood, the app could not check it: the manager reads the text as written.
         outcome = _Outcome(TextRequest.Status.NEEDS_MANAGER, reason=TextRequest.UnreadReason.UNSURE)
@@ -1054,15 +1078,24 @@ def _published_part(parts: list[dict[str, Any]], closed: set[date], span: tuple[
     return closed & {day for part in named for day in _days_ahead(part, span, today)}
 
 
+def _paused_by(reply: llm.EmployeeReply, previous: list[TextRequest], row: TextRequest) -> TextRequest | None:
+    """The lasting request of an earlier month that the message only switches off for its own month."""
+    number = reply.replaces_request
+    if number is None or not 1 <= number <= len(previous):
+        return None
+    old = previous[number - 1]
+    return old if old.lasting and not facts.same_chat(old, row) else None
+
+
 def _replacing_notes(old: TextRequest, parts: list[dict[str, Any]], row: TextRequest) -> list[str]:
-    """What a correction takes away beyond what the person may expect: the rest of a request with more wishes, and
-    a lasting request that ends for good when the new wish is only for this month."""
+    """What a correction takes away beyond what the person may expect: the rest of a request with more wishes; and
+    that a lasting request comes back when the new wish is only for this month."""
     reading = old.interpretation or {}
     summary = _clause(str(reading.get("summary") or old.text[:120]))
     if old.lasting and not facts.same_chat(old, row) and not any(part["lasting"] for part in parts):
         return [
-            f"Wcześniejsza prośba na stałe („{summary}”) przestaje obowiązywać od tego miesiąca. Jeśli od kolejnego "
-            "ma znów obowiązywać, napisz ją w tamtym miesiącu."
+            f"Prośba na stałe („{summary}”) ma teraz przerwę, a po tym {'okresie' if row.period_id else 'miesiącu'} "
+            "znów obowiązuje."
         ]
     if len(parts) < 1 + len(reading.get("more") or []):
         return [
@@ -1322,6 +1355,9 @@ def _combined(parts: list[dict[str, Any]], row: TextRequest) -> dict[str, Any]:
     """The first part at the top (as single readings always were), the others in `more`, one summary for all."""
     first = dict(parts[0])
     notes = shift_notes(parts, row)
+    if own := readings.weeks_with_own_number(parts, *request_span(row)):
+        days = readings._date_words(own)
+        notes.append(f"W dniach {days} obowiązuje osobna liczba z tej prośby, a w pozostałych ta ogólna.")
     if len(parts) > 1:
         first["more"] = [dict(part) for part in parts[1:]]
         first["part_summary"] = first["summary"]
