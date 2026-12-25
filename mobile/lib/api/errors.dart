@@ -36,7 +36,7 @@ String _serverProblem(String fallback) {
 
 /// Whether a failed read is worth asking again, and after how long: lost connections and a restarting server
 /// (502/503/504) up to four times with growing pauses, other server errors once. An answer such as 404 or 409 is
-/// final. Used as Riverpod's retry for every read.
+/// final. Used for every read through [ReadRetries].
 Duration? retryDelay(int retryCount, Object error) {
   final status = errorStatus(error);
   final again = (status == null || status == 502 || status == 503 || status == 504)
@@ -44,4 +44,32 @@ Duration? retryDelay(int retryCount, Object error) {
       : status >= 500 && retryCount < 1;
   if (!again || (error is! DioException)) return null;
   return Duration(milliseconds: 500 * (1 << retryCount));
+}
+
+/// The app's `retry` for every read ([retryDelay]). Riverpod counts a provider's retries over its whole life, and the
+/// tabs of the app live for weeks: once the first longer break had used them up, nothing would ever be asked again.
+/// So the failures are counted here, per address, and every break starts from nothing.
+class ReadRetries {
+  ReadRetries([this._now = DateTime.now]);
+
+  final DateTime Function() _now;
+  final _failed = <String, ({int times, DateTime last})>{};
+
+  /// Failures further apart than this belong to separate breaks (a request may take a minute to fail).
+  static const _separateBreak = Duration(minutes: 2);
+
+  Duration? call(int retryCount, Object error) {
+    if (error is! DioException) return null;
+    final address = '${error.requestOptions.uri}';
+    final now = _now();
+    final before = _failed[address];
+    final times = before == null || now.difference(before.last).abs() > _separateBreak ? 0 : before.times;
+    final delay = retryDelay(times, error);
+    if (delay == null) {
+      _failed.remove(address);
+    } else {
+      _failed[address] = (times: times + 1, last: now);
+    }
+    return delay;
+  }
 }

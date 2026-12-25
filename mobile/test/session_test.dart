@@ -133,6 +133,42 @@ void main() {
     test('a restarting server is asked again, a final answer is not', () {
       expect(retryDelay(0, Exception('not dio')), isNull);
     });
+    testWidgets('every break in the network gets its own retries, also weeks after the first one', (tester) async {
+      var now = DateTime(2026, 11, 13, 8);
+      var reads = 0;
+      var offline = false;
+      final read = FutureProvider.autoDispose<int>((ref) async {
+        reads++;
+        if (offline) {
+          throw DioException.connectionError(
+            requestOptions: RequestOptions(path: '/x'),
+            reason: 'none',
+          );
+        }
+        return reads;
+      });
+      final container = ProviderContainer(retry: ReadRetries(() => now).call);
+      addTearDown(container.dispose);
+      container.listen(read, (_, _) {});
+      await tester.pump();
+
+      // The network comes back while the app still asks (after two retries), then is lost for longer, twice.
+      for (final (seconds, tries) in [(1, 2), (20, 5), (20, 5)]) {
+        now = now.add(const Duration(hours: 3));
+        final before = reads;
+        offline = true;
+        container.invalidate(read);
+        for (var i = 0; i < seconds * 10; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+          now = now.add(const Duration(milliseconds: 100));
+        }
+        expect(reads - before, tries);
+        offline = false;
+        container.invalidate(read);
+        await settle(tester);
+        expect(container.read(read).hasError, isFalse);
+      }
+    });
     test('network problems keep the fallback', () {
       expect(errorMessage(Exception('offline'), networkProblem), networkProblem);
     });
