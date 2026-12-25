@@ -15,7 +15,7 @@ from apps.staffing.models import EmployeeProfile, Position, PositionExperience
 from apps.tenancy.models import Location, Role
 
 
-def _locked(profile: EmployeeProfile) -> EmployeeProfile:
+def lock_person(profile: EmployeeProfile) -> EmployeeProfile:
     """The profile as it is now, locked, or 404 when another manager has just removed the person entirely. Read alone:
     joined with the main location, a wait for a removal that moves it would end with no row at all."""
     locked = (
@@ -33,7 +33,7 @@ def _locked(profile: EmployeeProfile) -> EmployeeProfile:
 def remove_from_location(profile: EmployeeProfile, location: Location) -> None:
     """ "Usuń z lokalu": the person leaves this location, and with their only one the company's schedules. Two managers
     who remove the same person at once wait for each other; the second one decides on what the first one left."""
-    profile = _locked(profile)
+    profile = lock_person(profile)
     if profile.removed_at is not None or not profile.works_in(location):
         raise HttpError(404, "Nie znaleziono.")
     if profile.extra_locations.exists():
@@ -52,7 +52,7 @@ def remove_employee(profile: EmployeeProfile) -> bool:
     from apps.scheduling.models import Assignment
 
     company_id = profile.company_id
-    profile = _locked(profile)
+    profile = lock_person(profile)
     membership = profile.membership
     if not Assignment.objects.for_company(company_id).filter(employee=profile).exists():
         if membership.role == Role.EMPLOYEE:
@@ -84,7 +84,7 @@ def leave_location(profile: EmployeeProfile, location: Location) -> None:
     from apps.assistant.models import ManagerInstruction
 
     company_id = profile.company_id
-    profile = _locked(profile)
+    profile = lock_person(profile)
     positions = list(Position.objects.for_company(company_id).filter(location=location))
     PositionExperience.objects.for_company(company_id).filter(employee=profile, position__in=positions).delete()
     profile.positions.remove(*positions)

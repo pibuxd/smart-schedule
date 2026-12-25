@@ -37,6 +37,7 @@ from apps.scheduling.editing import save_scores
 from apps.scheduling.models import Assignment, AssignmentEvent, SchedulePeriod, ScheduleVersion, Shift
 from apps.scheduling.problem_builder import build_problem_for_version
 from apps.staffing.models import EmployeeProfile, Position, works_in_q
+from apps.staffing.removal import lock_person
 from apps.worktime.services import hours_conflicts, person_got_shift, person_left_shift
 from engine.explain import new_waived_violations, returned_violations, without_pin
 from engine.problem import Problem
@@ -294,7 +295,7 @@ def claim_offer(offer: ShiftOffer, profile: EmployeeProfile) -> ShiftClaim:
             raise HttpError(409, "Kierownik już nie zatwierdził Ci tej zmiany.")
         auto = takes_without_approval(offer)
         if auto:
-            profile = EmployeeProfile.objects.for_company(offer.company_id).select_for_update().get(pk=profile.pk)
+            profile = lock_person(profile)
         verdicts = check_people(offer, [profile])
         if not verdicts:
             raise HttpError(409, "Nie pracujesz na tym stanowisku, więc nie możesz wziąć tej zmiany.")
@@ -455,12 +456,7 @@ def approve_claim(claim: ShiftClaim, user) -> ShiftOffer:
         if claim.status != ShiftClaim.Status.PENDING:
             raise HttpError(409, "O tej osobie już zdecydowano.")
         _require_current(offer)
-        taker = (
-            EmployeeProfile.objects.for_company(claim.company_id)
-            .select_for_update(of=("self",))
-            .select_related("membership__user", "home_location")
-            .get(pk=claim.employee_id)
-        )
+        taker = lock_person(claim.employee)
         verdicts = check_people(offer, [taker]) if taker.is_active else []
         if not verdicts or not verdicts[0].possible:
             reasons = " ".join(verdicts[0].problems) if verdicts else "Ta osoba nie pracuje już na tym stanowisku."
@@ -561,14 +557,8 @@ def manager_reassign(assignment: Assignment, taker: EmployeeProfile, user, force
     """The manager puts `taker` on a published shift instead of the person who has it (or on an empty one)."""
     with transaction.atomic():
         (assignment,) = _locked_published(assignment.company_id, [assignment.pk])
-        taker = (
-            EmployeeProfile.objects.for_company(assignment.company_id)
-            .select_for_update(of=("self",))
-            .select_related("membership__user", "home_location")
-            .filter(pk=taker.pk, is_active=True)
-            .first()
-        )
-        if taker is None:
+        taker = lock_person(taker)
+        if not taker.is_active:
             raise HttpError(409, "Ta osoba nie pracuje już w firmie.")
         if assignment.employee_id == taker.pk:
             raise HttpError(409, "Ta osoba już ma tę zmianę.")

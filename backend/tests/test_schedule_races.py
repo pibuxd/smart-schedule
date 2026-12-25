@@ -15,8 +15,11 @@ from apps.notifications.models import Notification
 from apps.scheduling import editing, generation
 from apps.scheduling.generation import request_generation, run_generation
 from apps.scheduling.models import AssignmentEvent, ScheduleVersion
+from apps.staffing import removal
+from apps.staffing.models import EmployeeProfile
 from apps.worktime import services as worktime
 from apps.worktime.models import HoursChange
+from tests.conftest import behind
 from tests.test_generation import FAST, MON, _ctx, shop  # noqa: F401  (fixture)
 from tests.test_marketplace import market  # noqa: F401  (fixture)
 from tests.test_schedule_editing import draft, free_person, shift_of  # noqa: F401  (fixture)
@@ -178,3 +181,28 @@ def test_the_managers_hours_while_the_shift_goes_to_someone_else(market, monkeyp
     assert taker == market["free"].pk
     # The hours were for the person who had the shift when the manager opened it.
     assert refused == 409 and not HoursChange.objects.exists()
+
+
+def leaves_main_location(market):
+    """The free seller also works in the other location, which becomes their main one once they leave this one."""
+    person = market["free"]
+    person.extra_locations.add(market["other"])
+    return lambda: removal.remove_from_location(EmployeeProfile.objects.get(pk=person.pk), market["location"])
+
+
+def test_approving_someone_who_is_leaving_the_location(market):
+    offer, *_ = services.offer_shift(market["row"], market["giver"])
+    claim = services.claim_offer(offer, market["free"])
+
+    _, refused = behind(leaves_main_location(market), lambda: services.approve_claim(claim, market["manager"]))
+
+    assert refused == 409  # they no longer have the position; the person still exists, so no crash
+
+
+def test_the_managers_choice_of_someone_who_is_leaving_the_location(market):
+    def reassign():
+        return services.manager_reassign(market["row"], market["free"], market["manager"], force=True).employee_id
+
+    _, taker = behind(leaves_main_location(market), reassign)
+
+    assert taker == market["free"].pk  # still in the company, and the manager may overrule the position

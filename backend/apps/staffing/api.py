@@ -779,7 +779,7 @@ def update_employee(request, employee_id: UUID, payload: EmployeeIn):
     """Name, positions, experience level, monthly maximum and target, or switching the person off
     (history stays)."""
     ctx, profile = context_for(request, EmployeeProfile, employee_id)
-    profile = ctx.qs(EmployeeProfile).select_for_update().select_related("home_location").get(pk=profile.pk)
+    profile = removal.lock_person(profile)
     location = profile.home_location
     if payload.location_id is not None and payload.location_id != location.pk:
         location = ctx.get(Location, pk=payload.location_id)

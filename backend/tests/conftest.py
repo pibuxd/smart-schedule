@@ -7,6 +7,7 @@ import itertools
 from concurrent.futures import ThreadPoolExecutor
 from datetime import time
 from threading import Barrier
+from time import sleep
 
 import pytest
 
@@ -137,3 +138,32 @@ def at_once(*calls):
 
     with ThreadPoolExecutor(max_workers=len(calls)) as pool:
         return list(pool.map(run, calls))
+
+
+def behind(first, second):
+    """Run `second` when `first` has made its change but not saved it yet: `second` waits for the rows that `first`
+    holds and goes on once they are saved (the test needs `transaction=True`). Both results; a refusal is its code."""
+    from django.db import connection, connections, transaction
+    from ninja.errors import HttpError
+
+    def run():
+        try:
+            return second()
+        except HttpError as exc:
+            return exc.status_code
+        finally:
+            connections.close_all()
+
+    waiting = """SELECT count(*) FROM pg_stat_activity
+                 WHERE datname = current_database() AND pg_backend_pid() = ANY(pg_blocking_pids(pid))"""
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with transaction.atomic():
+            result = first()
+            later = pool.submit(run)
+            with connection.cursor() as cursor:
+                for _ in range(500):
+                    if later.done() or cursor.execute(waiting).fetchone()[0]:
+                        break
+                    sleep(0.01)
+            assert not later.done(), "the second one did not wait for the first one"
+        return result, later.result(timeout=20)
