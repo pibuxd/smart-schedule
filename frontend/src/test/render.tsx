@@ -18,7 +18,7 @@ export function renderScreen(ui: ReactNode) {
   const queryClient: QueryClient = new QueryClient({
     defaultOptions: {
       queries: { ...QUERY_DEFAULTS.queries, retry: false },
-      mutations: { ...QUERY_DEFAULTS.mutations, retry: false },
+      mutations: { ...QUERY_DEFAULTS.mutations, retry: false, retryDelay: 0 },
     },
     // As in main.tsx.
     mutationCache: new MutationCache({ onError: (error) => reloadWhenOutdated(error, queryClient) }),

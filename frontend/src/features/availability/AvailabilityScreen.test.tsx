@@ -1,6 +1,6 @@
 import { onlineManager, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { MyCalendarOut } from '../../api/generated/model'
@@ -314,7 +314,7 @@ describe('AvailabilityScreen', () => {
     )
     fireEvent.click(await screen.findByRole('button', { name: 'czwartek 10 grudnia: mogę' }), { detail: 0 })
     expect(await screen.findByText('Nie zapisano')).toBeInTheDocument()
-    expect(saves).toBe(1)
+    expect(saves).toBe(5) // a passing failure is tried again four times
 
     server = 'down'
     fireEvent.click(screen.getByRole('button', { name: 'czytaj' }))
@@ -327,6 +327,49 @@ describe('AvailabilityScreen', () => {
     expect(await screen.findByRole('button', { name: 'Wyślij kierownikowi' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'czwartek 10 grudnia: nie mogę' })).toBeInTheDocument()
     expect(screen.getByText('Nie zapisano')).toBeInTheDocument()
+  })
+
+  it('lets go of marks on days the manager arranged meanwhile, and saves the rest', async () => {
+    const refusal = 'Grafik na te dni jest już ułożony. Jeśli coś się zmieniło, powiedz kierownikowi.'
+    let locked: string[] = []
+    let saved: MyCalendarOut['days'] = []
+    const calls = mockApi((method, path, body) => {
+      if (path === '/api/me/requests') return [200, []]
+      if (path === '/api/me/calendar' && method === 'PUT') {
+        const { days } = body as { days: MyCalendarOut['days'] }
+        locked = ['2026-12-10']
+        if (days.some((day) => locked.includes(day.date))) return [409, { detail: refusal }]
+        saved = days
+        return [204, null]
+      }
+      if (path === '/api/me/calendar') {
+        return [200, { start: '2026-12-01', end: '2026-12-31', days: saved, locked, unpublished: locked, period, submitted_at: null, location_names: ['Rynek'] }]
+      }
+      return [200, { period, days: [], submitted_at: null }]
+    })
+    show()
+    const wednesday = await screen.findByRole('button', { name: 'środa 9 grudnia: mogę' })
+    const thursday = screen.getByRole('button', { name: 'czwartek 10 grudnia: mogę' })
+    // One drag over both days.
+    document.elementFromPoint = () => thursday
+    fireEvent.pointerDown(wednesday, { pointerType: 'mouse' })
+    fireEvent.pointerMove(wednesday, { pointerType: 'mouse' })
+    fireEvent.pointerUp(wednesday, { pointerType: 'mouse' })
+    Reflect.deleteProperty(document, 'elementFromPoint')
+
+    await waitFor(() => expect(calls.filter((c) => c.method === 'PUT')).toHaveLength(2))
+    const sent = calls.filter((c) => c.method === 'PUT').map((c) => (c.body as { days: { date: string }[] }).days.map((d) => d.date))
+    expect(sent).toEqual([['2026-12-09', '2026-12-10'], ['2026-12-09']])
+    expect(await screen.findByText(refusal)).toBeInTheDocument()
+    expect(screen.getByText('Nie zapisano')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Zapisz jeszcze raz' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'środa 9 grudnia: nie mogę' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'czwartek 10 grudnia: mogę, nie da się zmienić' })).toBeInTheDocument()
+    // Nothing waits any more: the rest can be sent to the manager, and the next mark clears the message.
+    expect(screen.getByRole('button', { name: 'Wyślij kierownikowi' })).toBeEnabled()
+    fireEvent.click(screen.getByRole('button', { name: 'piątek 11 grudnia: mogę' }), { detail: 0 })
+    expect(await screen.findByText('Zapisane')).toBeInTheDocument()
+    expect(screen.queryByText(refusal)).not.toBeInTheDocument()
   })
 
   it('stays on the month it opened on when the calendar is read again', async () => {
@@ -487,5 +530,40 @@ describe('AvailabilityScreen', () => {
     expect(await screen.findByText(/^styczeń 2027$/i)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('link', { name: 'Mój grafik' }))
     await waitFor(() => expect(screen.queryByText('Kiedy mogę pracować')).not.toBeInTheDocument())
+  })
+
+  it('asks before leaving while a slow save is still on its way, and leaves once it is through', async () => {
+    api()
+    let finish!: () => void
+    const slow = new Promise<void>((resolve) => { finish = resolve })
+    const respond = globalThis.fetch
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
+      if (init.method === 'PUT') await slow
+      return respond(url, init)
+    })
+    renderScreen(
+      <EmployeeChatProvider companyId="c1" readOnly={false}>
+        <Link to="/grafik">Mój grafik</Link>
+        <AvailabilityScreen companyId="c1" readOnly={false} today={TODAY} />
+      </EmployeeChatProvider>,
+    )
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      fireEvent.click(await screen.findByRole('button', { name: 'czwartek 10 grudnia: mogę' }), { detail: 0 })
+      expect(await screen.findByText('Zapisuję…')).toBeInTheDocument()
+      await act(() => vi.advanceTimersByTimeAsync(2100))
+      fireEvent.click(screen.getByRole('link', { name: 'Mój grafik' }))
+      expect(await screen.findByRole('dialog', { name: 'Zmiany jeszcze się nie zapisały' })).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Poczekaj na zapis' }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      expect(screen.getByRole('button', { name: 'czwartek 10 grudnia: nie mogę' })).toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole('link', { name: 'Mój grafik' }))
+      expect(await screen.findByRole('dialog', { name: 'Zmiany jeszcze się nie zapisały' })).toBeInTheDocument()
+      finish()
+      await waitFor(() => expect(screen.queryByText('Kiedy mogę pracować')).not.toBeInTheDocument())
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

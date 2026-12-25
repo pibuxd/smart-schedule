@@ -14,7 +14,7 @@ import type { AvailabilityPeriodOut, MyAvailabilityOut, MyCalendarOut } from '..
 import { Button } from '../../components/ui/button'
 import { Sheet } from '../../components/ui/sheet'
 import { ErrorState, InlineError, Loading } from '../../components/ui/status'
-import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
+import { errorMessage, failedToRead, NETWORK_PROBLEM, shouldRetry } from '../../lib/api-error'
 import { cn } from '../../lib/cn'
 import {
   addDays,
@@ -47,13 +47,15 @@ import { StateIcon } from './StateIcon'
 
 type Tool = AvailabilityState | 'hours'
 type SaveStatus = 'saved' | 'saving' | 'failed'
-/** Marks the server did not take, with a way to send them again; null when everything is saved. */
-type Unsaved = { retry: () => void } | null
+/** Marks the server does not have yet; `retry` sends the ones it did not take again. Null when everything is saved. */
+type Unsaved = { retry?: () => void } | null
 
 /** How many months ahead of the current one the calendar reaches. */
 const MONTHS_AHEAD = 3
 /** How far a notification may open the calendar (the server takes marks up to a year ahead). */
 const LINK_MONTHS_AHEAD = 12
+/** A save usually takes a moment; one still on its way after this long may fail, so leaving the calendar asks first. */
+const SLOW_SAVE_MS = 2000
 
 const monthOf = (iso: string) => iso.slice(0, 7)
 
@@ -87,7 +89,7 @@ export function AvailabilityScreen({
   const query = useMyAvailability({ company_id: companyId }, { query: { gcTime: 0 } })
   const saving = useIsMutating({ predicate: (mutation) => mutation.options.scope?.id === `availability:${companyId}` }) > 0
   const [chosen, setChosen] = useState<string | null>(null)
-  // Days the server did not take: leaving the calendar (another tab, another month) would drop them.
+  // Days the server does not have: leaving the calendar (another tab, another month) could lose them.
   const [unsaved, setUnsaved] = useState<Unsaved>(null)
   const [otherMonth, setOtherMonth] = useState<string | null>(null)
   const leaving = useBlocker({
@@ -96,6 +98,10 @@ export function AvailabilityScreen({
     enableBeforeUnload: false,
     withResolver: true,
   })
+  useEffect(() => {
+    // The save came through while the question was open: nothing to ask about any more.
+    if (unsaved === null) leaving.proceed?.()
+  }, [unsaved, leaving])
   const thisMonth = monthOf(toIsoDate(today))
   // A notification about a later period (March while December is still open) links past the usual reach:
   // the month opens when the employee has an open period there, else the screen falls back as usual.
@@ -158,19 +164,19 @@ export function AvailabilityScreen({
           setOtherMonth(null)
           leaving.reset?.()
         }}
-        title="Zmiany się nie zapisały"
+        title={unsaved?.retry ? 'Zmiany się nie zapisały' : 'Zmiany jeszcze się nie zapisały'}
       >
         <div className="grid gap-4">
-          <p className="m-0">Jeśli stąd wyjdziesz, te zaznaczenia przepadną.</p>
+          <p className="m-0">Jeśli stąd wyjdziesz, te zaznaczenia {unsaved?.retry ? 'przepadną' : 'mogą przepaść'}.</p>
           <Button
             wide
             onClick={() => {
               setOtherMonth(null)
               leaving.reset?.()
-              unsaved?.retry()
+              unsaved?.retry?.()
             }}
           >
-            Zapisz jeszcze raz
+            {unsaved?.retry ? 'Zapisz jeszcze raz' : 'Poczekaj na zapis'}
           </Button>
           <Button
             variant="secondary"
@@ -182,7 +188,7 @@ export function AvailabilityScreen({
               leaving.proceed?.()
             }}
           >
-            Wyjdź bez zapisu
+            {unsaved?.retry ? 'Wyjdź bez zapisu' : 'Wyjdź mimo to'}
           </Button>
         </div>
       </Sheet>
@@ -324,23 +330,14 @@ function AvailabilityEditor({
   const [openDay, setOpenDay] = useState<string | null>(null)
   const [status, setStatus] = useState<SaveStatus>('saved')
   const [saveError, setSaveError] = useState<string | null>(null)
+  /** Marks were dropped, because their days got closed meanwhile; `saveError` says why. */
+  const [dropped, setDropped] = useState(false)
   const pending = useRef(0)
   /** Days with a save on its way (how many). */
   const sending = useRef<Record<string, number>>({})
   const failed = useRef<Marks>({})
   const stroke = useRef<Marks | null>(null)
   const queryClient = useQueryClient()
-
-  // A fresh read brings what was saved outside the calendar ("Zaznacz „nie mogę”" in "Twoje prośby"). Days still being
-  // painted, on their way or not saved keep what the person chose.
-  useEffect(() => {
-    const fresh = marksFromServer(initial.days)
-    for (const date of Object.keys({ ...sending.current, ...failed.current, ...stroke.current })) {
-      fresh[date] = markOf(marksRef.current, date)
-    }
-    marksRef.current = fresh
-    setMarks(fresh)
-  }, [initial.days, readAt])
 
   useEffect(() => {
     if (status === 'saved') return
@@ -349,9 +346,10 @@ function AvailabilityEditor({
     return () => window.removeEventListener('beforeunload', warn)
   }, [status])
 
-  // One after another, and without internet they wait for it (the screen says so).
+  // One after another, and without internet they wait for it (the screen says so). The same days can be sent twice
+  // without harm, so a passing failure (a new version going live) is tried again like a read.
   const { mutateAsync: save } = useSaveMyCalendar({
-    mutation: { scope: { id: `availability:${companyId}` }, networkMode: 'online' },
+    mutation: { scope: { id: `availability:${companyId}` }, networkMode: 'online', retry: shouldRetry },
   })
   const submit = useSubmitMyAvailability()
 
@@ -367,6 +365,7 @@ function AvailabilityEditor({
       pending.current += 1
       for (const date of changed) sending.current[date] = (sending.current[date] ?? 0) + 1
       setStatus('saving')
+      setDropped(false)
       void save({ data: { company_id: companyId, days: changed.map((date) => toDayIn(date, changes[date])) } })
         .then(() => {
           for (const date of changed) delete failed.current[date]
@@ -387,9 +386,31 @@ function AvailabilityEditor({
     [companyId, save, queryClient, initial.start, initial.end],
   )
 
+  // A fresh read brings what was saved outside the calendar ("Zaznacz „nie mogę”" in "Twoje prośby"). Days still being
+  // painted, on their way or not saved keep what the person chose.
   useEffect(() => {
-    onUnsaved(status === 'failed' ? { retry: () => send({ ...failed.current }) } : null)
-    return () => onUnsaved(null)
+    const fresh = marksFromServer(initial.days)
+    // Except the days closed meanwhile (the manager has arranged them): the server would refuse those every time.
+    const closed = initial.locked.filter((date) => date in failed.current)
+    for (const date of closed) delete failed.current[date]
+    for (const date of Object.keys({ ...sending.current, ...failed.current, ...stroke.current })) {
+      fresh[date] = markOf(marksRef.current, date)
+    }
+    marksRef.current = fresh
+    setMarks(fresh)
+    if (closed.length === 0) return
+    if (Object.keys(failed.current).length > 0) send({ ...failed.current })
+    else if (pending.current === 0) setStatus('saved')
+    setDropped(true)
+  }, [initial.days, initial.locked, readAt, send])
+
+  useEffect(() => {
+    if (status === 'failed') onUnsaved({ retry: () => send({ ...failed.current }) })
+    const slow = status === 'saving' ? window.setTimeout(() => onUnsaved({}), SLOW_SAVE_MS) : undefined
+    return () => {
+      window.clearTimeout(slow)
+      onUnsaved(null)
+    }
   }, [status, onUnsaved, send])
 
   const paint = useCallback(
@@ -436,7 +457,7 @@ function AvailabilityEditor({
         <div className="flex justify-end">
           {!online && status === 'saving'
             ? <span role="status">Brak internetu. Zapiszę zmiany po połączeniu. Zostaw tę stronę otwartą.</span>
-            : <SaveIndicator status={status} />}
+            : <SaveIndicator status={dropped && status === 'saved' ? 'failed' : status} />}
         </div>
       )}
 
@@ -467,12 +488,14 @@ function AvailabilityEditor({
         </p>
       )}
 
-      {status === 'failed' && (
+      {(status === 'failed' || dropped) && (
         <div className="grid gap-2">
           <InlineError>{saveError ?? NETWORK_PROBLEM}</InlineError>
-          <Button variant="secondary" size="normal" onClick={() => send({ ...failed.current })}>
-            Zapisz jeszcze raz
-          </Button>
+          {status === 'failed' && (
+            <Button variant="secondary" size="normal" onClick={() => send({ ...failed.current })}>
+              Zapisz jeszcze raz
+            </Button>
+          )}
         </div>
       )}
 
