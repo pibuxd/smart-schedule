@@ -270,6 +270,26 @@ void main() {
     expect(rich('Na szare dni grafik jest już opublikowany'), findsOneWidget);
   });
 
+  testWidgets('lets a person answer when another location has already arranged every asked day', (tester) async {
+    // Otherwise the manager who asks waits for them for good and "Przypomnij" keeps sending reminders.
+    final december = [for (var d = 1; d <= 31; d++) '2026-12-${'$d'.padLeft(2, '0')}'];
+    final api = server(
+      asked: {...period, 'start': '2026-12-28', 'end': '2027-01-03'},
+      locked: december,
+      locationNames: const ['Rynek', 'Dworcowa'],
+    );
+    await open(tester, api);
+    expect(rich('na szare dni grafik jest już ułożony. Wyślij mu odpowiedź bez zaznaczania.'), findsOneWidget);
+    expect(rich('Zaznacz, kiedy możesz pracować'), findsNothing);
+    expect(find.byType(StateBar), findsNothing);
+    expect(rich('Wszystko zapisuje się samo'), findsNothing);
+    await tap(tester, find.text('Wyślij kierownikowi'));
+    expect(api.sent('POST /api/me/availability/submit').single.body, {'company_id': 'c1', 'period_id': 'p1'});
+    expect(find.text('Wysłane do kierownika 13 listopada.'), findsOneWidget);
+    expect(rich('Wyślij mu odpowiedź'), findsNothing);
+    expect(rich('możesz jeszcze coś zmienić'), findsNothing);
+  });
+
   testWidgets('starts at the first day of the asked period when the days before it are arranged', (tester) async {
     // Piotr, 30.11.2026: the calendar shows from the moment availability is collected for, else from today.
     final first = [for (var d = 1; d <= 14; d++) '2026-12-${'$d'.padLeft(2, '0')}'];

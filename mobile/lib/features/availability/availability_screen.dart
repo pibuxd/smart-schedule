@@ -588,6 +588,8 @@ class _EditorState extends ConsumerState<_Editor> {
     final initial = widget.initial;
     final period = initial.period;
     final editable = _editable;
+    final asked = period == null ? null : (start: period.start, end: period.end);
+    final onlyAnswer = !widget.readOnly && nothingToMark(asked, initial.start, initial.end, _locked);
     final open = _dates.where((date) => !_locked.contains(date)).toList();
     final counts = countStates(_marks, open);
     final todayIso = toIsoDate(ref.read(clockProvider)());
@@ -623,7 +625,13 @@ class _EditorState extends ConsumerState<_Editor> {
         // Nothing to say before the manager asks: marking days needs no explanation (Piotr, 30.11.2026).
         if (period != null || widget.readOnly) ...[
           gap,
-          _PeriodNote(period: period, readOnly: widget.readOnly, today: widget.today),
+          _PeriodNote(
+            period: period,
+            readOnly: widget.readOnly,
+            today: widget.today,
+            onlyAnswer: onlyAnswer,
+            sent: _submittedAt != null,
+          ),
         ],
         if (editable) ...[
           const SizedBox(height: 8),
@@ -731,18 +739,19 @@ class _EditorState extends ConsumerState<_Editor> {
               ],
             ),
           ),
+        ],
+        if (editable || onlyAnswer) ...[
           gap,
           if (period == null)
             autosave
           else if (_submittedAt != null)
-            _Sent(at: _submittedAt!)
+            _Sent(at: _submittedAt!, changeable: !onlyAnswer)
           else ...[
             FilledButton(
               onPressed: _submitting || _status != _SaveStatus.saved ? null : () => _submit(period),
               child: const Text('Wyślij kierownikowi'),
             ),
-            const SizedBox(height: 8),
-            autosave,
+            if (editable) ...[const SizedBox(height: 8), autosave],
             if (_submitError != null) ...[
               const SizedBox(height: 8),
               InlineError(errorMessage(_submitError, networkProblem)),
@@ -780,11 +789,21 @@ class _EditorState extends ConsumerState<_Editor> {
 
 /// What the manager is waiting for, if anything.
 class _PeriodNote extends StatelessWidget {
-  const _PeriodNote({required this.period, required this.readOnly, required this.today});
+  const _PeriodNote({
+    required this.period,
+    required this.readOnly,
+    required this.today,
+    required this.onlyAnswer,
+    required this.sent,
+  });
 
   final AvailabilityPeriodOut? period;
   final bool readOnly;
   final DateTime today;
+
+  /// See [nothingToMark].
+  final bool onlyAnswer;
+  final bool sent;
 
   @override
   Widget build(BuildContext context) {
@@ -796,6 +815,12 @@ class _PeriodNote extends StatelessWidget {
       );
     } else if (period == null) {
       return const SizedBox.shrink();
+    } else if (onlyAnswer) {
+      text = TextSpan(
+        text:
+            'Kierownik pyta, kiedy możesz pracować ${periodWords(period.start, period.end)}, ale na szare dni grafik '
+            'jest już ułożony.${sent ? '' : ' Wyślij mu odpowiedź bez zaznaczania.'}',
+      );
     } else {
       // One sentence: the deadline is what the person needs.
       final deadline = parseDate(period.deadline);
@@ -857,9 +882,12 @@ class _SaveIndicator extends StatelessWidget {
 
 /// "Wysłane do kierownika 20 listopada…" after "Wyślij kierownikowi".
 class _Sent extends StatelessWidget {
-  const _Sent({required this.at});
+  const _Sent({required this.at, required this.changeable});
 
   final DateTime at;
+
+  /// Some asked day can still be marked.
+  final bool changeable;
 
   @override
   Widget build(BuildContext context) {
@@ -880,8 +908,8 @@ class _Sent extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              'Wysłane do kierownika ${dayAndMonth(at.toLocal())}. Dopóki kierownik nie ułoży grafiku, możesz jeszcze '
-              'coś zmienić. Zapisuje się samo.',
+              'Wysłane do kierownika ${dayAndMonth(at.toLocal())}.'
+              '${changeable ? ' Dopóki kierownik nie ułoży grafiku, możesz jeszcze coś zmienić. Zapisuje się samo.' : ''}',
               style: const TextStyle(color: AppColors.prefer),
             ),
           ),
