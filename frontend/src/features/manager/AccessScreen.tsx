@@ -40,7 +40,10 @@ export function AccessScreen() {
 }
 
 function explanation(data: SubscriptionOut): string {
-  const until = data.ends_at ? dayAndMonth(new Date(data.ends_at)) : ''
+  const end = new Date(data.ends_at ?? 0)
+  const until = dayAndMonth(end)
+  // Access ends at the hour it began, so on its last day it may be over in the morning.
+  const hour = end.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })
   if (data.read_only && !data.ends_at) {
     return 'Ta firma nie ma jeszcze kodu dostępu, więc niczego nie zmienisz. Wpisz kod niżej.'
   }
@@ -51,9 +54,9 @@ function explanation(data: SubscriptionOut): string {
     return `Dostęp skończył się ${until}. Niczego nie usunęliśmy i wszystko możesz oglądać. Żeby znów układać grafiki, wpisz nowy kod.`
   }
   if (data.trial) {
-    return `Do ${until} możesz używać wszystkiego. Potem niczego nie usuniemy, ale żeby coś zmienić, wpiszesz kod dostępu.`
+    return `Do ${until}, do godz. ${hour}, możesz używać wszystkiego. Potem niczego nie usuniemy, ale żeby coś zmienić, wpiszesz kod dostępu.`
   }
-  return `Masz dostęp do ${until}. Kolejny kod przedłuży go od tego dnia, więc nic nie przepadnie.`
+  return `Masz dostęp do ${until}, do godz. ${hour}. Kolejny kod przedłuży go od tego dnia, więc nic nie przepadnie.`
 }
 
 function RedeemForm({ companyId }: { companyId: string }) {
