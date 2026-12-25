@@ -237,4 +237,40 @@ void main() {
       expect(badlyBroken(tester, find.byType(ChangeHours)), isEmpty);
     });
   }
+
+  for (final (width, scale) in [(320.0, 1.0), (360.0, 1.3), (320.0, 2.0)]) {
+    testWidgets('the bar at the top says the whole title on a $width wide phone, text × $scale', (tester) async {
+      phone(tester, width, height: 800, scale: scale);
+      final server = managerServer(worksShifts: true)
+        ..on('GET /api/me/schedule', (_) => Reply(200, scheduleJson()))
+        ..on('GET /api/me/invitations', (_) => const Reply(200, []))
+        ..on('GET /api/notifications', (_) => const Reply(200, []));
+      final container = await pumpApp(
+        tester,
+        server,
+        stored: {Prefs.sessionKey: 'k'},
+        clock: () => DateTime(2026, 12, 17, 9),
+      );
+      for (final (at, title) in [
+        ('/kierownik/oddane-zmiany', 'Oddane zmiany'),
+        ('/kierownik/powiadomienia', 'Powiadomienia'),
+        ('/kiedy-moge', 'Kiedy mogę pracować'),
+        ('/zaproszenia', 'Zaproszenia do pracy'),
+      ]) {
+        container.read(routerProvider).go(at);
+        await settle(tester);
+        expect(find.descendant(of: find.byType(AppBar), matching: find.text(title)), findsOneWidget);
+        expect(badlyBroken(tester, find.byType(AppBar)), isEmpty, reason: at);
+        // Smaller where it must be, but never smaller than the smallest text of the app.
+        final line = find.descendant(of: find.byType(AppBar), matching: find.text(title));
+        expect(tester.getRect(line).height, greaterThan(14), reason: at);
+      }
+      container.read(routerProvider).go('/kierownik/oddane-zmiany');
+      await settle(tester);
+      await tester.tap(find.text('Asystent'));
+      await settle(tester);
+      expect(find.text('Ustal zasadę w rozmowie i zatwierdź ją.'), findsOneWidget);
+      expect(badlyBroken(tester, find.byType(AppBar)), isEmpty);
+    });
+  }
 }

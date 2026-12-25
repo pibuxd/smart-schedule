@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../router.dart';
 import '../../session/session.dart';
 import '../../ui/app_tabs.dart';
+import '../../ui/bar_line.dart';
 import '../../ui/status.dart';
 import '../../ui/theme.dart';
 import '../auth/profile_name_form.dart';
@@ -111,7 +112,7 @@ class TabScreen extends ConsumerWidget {
     final session = ref.watch(sessionProvider);
     if (session is! SessionReady) {
       return Scaffold(
-        appBar: AppBar(title: Text(title)),
+        appBar: AppBar(title: BarLine(title)),
         body: switch (session) {
           SessionError() => Padding(
             padding: columnPadding(context, top: gutter, bottom: gutter),
@@ -177,7 +178,7 @@ class TabScreen extends ConsumerWidget {
         : Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title),
+              BarLine(title),
               if (companyName != null) Text(companyName, style: companyStyle),
             ],
           );
@@ -194,7 +195,9 @@ class TabScreen extends ConsumerWidget {
           : titleWidget,
       actions: [
         if (manager && company != null && company.worksShifts)
-          TextButton(onPressed: () => context.go('/grafik'), child: const Text('Mój grafik')),
+          BarButton(
+            child: TextButton(onPressed: () => context.go('/grafik'), child: const Text('Mój grafik')),
+          ),
         IconButton(
           tooltip: 'Twoje dane',
           icon: const Icon(Icons.account_circle_outlined),

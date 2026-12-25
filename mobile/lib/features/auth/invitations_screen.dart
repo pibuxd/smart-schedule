@@ -7,6 +7,7 @@ import '../../api/errors.dart';
 import '../../api/generated/exports.dart';
 import '../../session/session.dart';
 import '../../shared/phone.dart';
+import '../../ui/bar_line.dart';
 import '../../ui/status.dart';
 import '../../ui/theme.dart';
 import 'profile_name_form.dart';
@@ -37,8 +38,8 @@ class InvitationsScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         titleSpacing: columnTitleSpacing(context, back: Navigator.canPop(context)),
-        title: const Text('Zaproszenia do pracy'),
-        actions: const [SignOutButton()],
+        title: const BarLine('Zaproszenia do pracy'),
+        actions: const [BarButton(child: SignOutButton())],
       ),
       body: RefreshIndicator.adaptive(
         onRefresh: () => ref.refresh(myInvitationsProvider.future),

@@ -10,6 +10,7 @@ import '../../api/polling.dart';
 import '../../session/session.dart';
 import '../../shared/dates.dart';
 import '../../shared/chat_draft.dart';
+import '../../ui/bar_line.dart';
 import '../../ui/fold.dart';
 import '../../ui/sheet.dart';
 import '../../ui/status.dart';
@@ -245,8 +246,8 @@ class _ManagerChatPageState extends ConsumerState<ManagerChatPage> {
         title: const Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Asystent'),
-            Text(
+            BarLine('Asystent'),
+            BarLine(
               'Ustal zasadę w rozmowie i zatwierdź ją.',
               style: TextStyle(fontSize: 14, fontWeight: FontWeight.w400, color: AppColors.inkMuted),
             ),
