@@ -136,7 +136,8 @@ def test_employee_reports_overtime_and_the_manager_approves(api, bakery):
     api.login(b["manager"])
     listing = api.get(f"/api/manager/hours-changes?company_id={b['company'].id}").json()
     assert listing["waiting"] == 1 and listing["pending"][0]["assignment_id"] == str(row.pk)
-    assert listing["pending"][0]["employee_name"] == "Pracownik" and listing["pending"][0]["reason"] == "Inwentaryzacja."
+    [waiting] = listing["pending"]
+    assert (waiting["employee_name"], waiting["reason"]) == ("Pracownik", "Inwentaryzacja.")
 
     approved = api.post(f"/api/hours-changes/{body['id']}/approve")
 
