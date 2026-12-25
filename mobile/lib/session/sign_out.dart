@@ -12,20 +12,22 @@ import 'session.dart';
 /// too: when the request fails (no internet, a server error), the key stays, the person stays logged in and the
 /// screen says so. A 401 means the session had ended already, which is a logout as well.
 ///
+/// Through the app's container, so it also works when the screen with the button was left before the answer.
+///
 /// Returns true when logged out.
-Future<bool> signOut(WidgetRef ref) async {
+Future<bool> signOut(ProviderContainer container) async {
   try {
-    await ref.read(apiProvider).auth.logout();
+    await container.read(apiProvider).auth.logout();
   } catch (error) {
     if (errorStatus(error) != 401) return false;
   }
-  forgetSessionHere(ref);
+  forgetSessionHere(container);
   return true;
 }
 
 /// After the server ended the session (logout, a deleted account): forget the key, stop push, open the login.
-void forgetSessionHere(WidgetRef ref) {
-  ref.read(prefsProvider).set(Prefs.sessionKey, null);
-  unawaited(ref.read(pushProvider).disable());
-  ref.invalidate(meProvider);
+void forgetSessionHere(ProviderContainer container) {
+  container.read(prefsProvider).set(Prefs.sessionKey, null);
+  unawaited(container.read(pushProvider).disable());
+  container.read(meProvider.notifier).put(null);
 }

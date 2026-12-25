@@ -148,6 +148,7 @@ class _MyDataFormState extends ConsumerState<_MyDataForm> {
 
   Future<void> _save() async {
     FocusScope.of(context).unfocus();
+    final container = ProviderScope.containerOf(context, listen: false);
     setState(() {
       _saving = true;
       _error = null;
@@ -165,7 +166,7 @@ class _MyDataFormState extends ConsumerState<_MyDataForm> {
               bankAccount: account != widget.me.bankAccount ? account : null,
             ),
           );
-      ref.invalidate(meProvider);
+      container.read(meProvider.notifier).put(me);
       if (mounted) {
         // The number as the server keeps it (spaces tidied); the change listener clears "Zapisane", so set it after.
         _account.text = me.bankAccount;

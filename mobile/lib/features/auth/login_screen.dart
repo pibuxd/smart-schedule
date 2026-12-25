@@ -255,21 +255,21 @@ class _CodeStepState extends ConsumerState<_CodeStep> {
   }
 
   Future<void> _verify(String code) async {
+    final container = ProviderScope.containerOf(context, listen: false);
     setState(() {
       _checking = true;
       _verifyError = null;
     });
     try {
-      await ref
+      final me = await ref
           .read(apiProvider)
           .auth
           .verifyCode(
             body: VerifyCodeIn(phone: widget.sent.phone, code: code),
           );
       // The server handed over the session key; who is logged in decides where the router goes.
-      if (!mounted) return;
-      ref.read(prefsProvider).set(Prefs.challengeKey, null);
-      ref.invalidate(meProvider);
+      container.read(prefsProvider).set(Prefs.challengeKey, null);
+      container.read(meProvider.notifier).put(me);
     } catch (error) {
       if (mounted) setState(() => _verifyError = errorMessage(error, networkProblem));
     } finally {

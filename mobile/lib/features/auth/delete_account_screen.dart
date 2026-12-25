@@ -30,6 +30,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
   String? _error;
 
   Future<void> _delete(AccountDeletionOut check) async {
+    final container = ProviderScope.containerOf(context, listen: false);
     setState(() {
       _deleting = true;
       _error = null;
@@ -45,7 +46,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
               ],
             ),
           );
-      forgetSessionHere(ref);
+      forgetSessionHere(container);
     } catch (error) {
       if (mounted) {
         setState(() {

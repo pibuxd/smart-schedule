@@ -110,6 +110,7 @@ class _InvitationCardState extends ConsumerState<_InvitationCard> {
   String? _error;
 
   Future<void> _answer({required bool accept}) async {
+    final container = ProviderScope.containerOf(context, listen: false);
     setState(() {
       _busy = true;
       _error = null;
@@ -121,10 +122,10 @@ class _InvitationCardState extends ConsumerState<_InvitationCard> {
       } else {
         await tenancy.declineInvitation(invitationId: widget.invitation.id);
       }
-      ref.invalidate(myInvitationsProvider);
-      ref.invalidate(meProvider);
+      container.invalidate(myInvitationsProvider);
+      container.invalidate(meProvider);
       if (accept && mounted) {
-        await ref.read(meProvider.future);
+        await container.read(meProvider.future);
         if (mounted) context.go('/');
       }
     } catch (error) {

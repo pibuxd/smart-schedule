@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grafikomat/api/client.dart';
 import 'package:grafikomat/features/requests/ai_consent.dart';
 import 'package:grafikomat/session/prefs.dart';
+import 'package:grafikomat/session/session.dart';
 import 'package:grafikomat/ui/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -350,6 +352,165 @@ void main() {
     await tester.tap(find.text('Wyloguj'));
     await settle(tester);
     expect(phone.calls, containsAllInOrder(['clearDelivered', 'unregisterFromPush']));
+  });
+
+  // The answer is what counts: the network may go right after it, and the person may have left the screen before it.
+  group('takes the server at its word', () {
+    late bool online;
+    late bool loggedIn;
+    late Completer<Reply> answer;
+
+    /// Called inside a test, so that [answer] lives in the test's own time.
+    FakeServer unsteady() {
+      online = true;
+      loggedIn = true;
+      answer = Completer<Reply>();
+      return FakeServer()..on('GET /api/me', (sent) {
+        if (!online) throw DioException.connectionError(requestOptions: RequestOptions(), reason: 'no network');
+        return loggedIn ? Reply(200, meJson()) : const Reply(401);
+      });
+    }
+
+    testWidgets('and opens the app after the code', (tester) async {
+      final server = unsteady()
+        ..on(
+          'POST /api/auth/request-code',
+          (_) => const Reply(200, {'phone': '+48511200002', 'expires_in_s': 600, 'resend_after_s': 60}),
+        )
+        ..on('POST /api/auth/verify-code', (_) {
+          online = false;
+          return Reply(200, meJson(), {'X-Grafikomat-Session': 'fresh'});
+        });
+      loggedIn = false;
+      await pumpApp(tester, server);
+      await tester.enterText(find.byType(TextField), '511 200 002');
+      await tester.tap(find.text('Wyślij kod SMS'));
+      await settle(tester);
+      await tester.enterText(find.byType(TextField), '123456');
+      await settle(tester);
+      expect(find.text('Mój grafik'), findsWidgets);
+    });
+
+    testWidgets('and leaves nobody\'s data on the screen after "Wyloguj"', (tester) async {
+      final server = unsteady()
+        ..on('POST /api/auth/logout', (_) {
+          online = false;
+          return const Reply(204, null, {'X-Grafikomat-Session': ''});
+        });
+      await pumpApp(tester, server, stored: {Prefs.sessionKey: 'k'});
+      await tester.tap(find.byTooltip('Twoje dane'));
+      await settle(tester);
+      await tester.tap(find.text('Wyloguj'));
+      await settle(tester);
+      expect(find.text('Zaloguj się'), findsOneWidget);
+    });
+
+    testWidgets('and leaves nobody\'s data on the screen when the session has ended', (tester) async {
+      final server = unsteady();
+      await pumpApp(tester, server, stored: {Prefs.sessionKey: 'k'});
+      server.on('GET /api/me/schedule', (_) {
+        online = false;
+        return const Reply(401, {'detail': 'Zaloguj się.'});
+      });
+      await comeBack(tester);
+      expect(find.text('Zaloguj się'), findsOneWidget);
+      expect(find.textContaining('Sesja wygasła.'), findsOneWidget);
+    });
+
+    testWidgets('and logs out also when the person went back before the answer', (tester) async {
+      final server = unsteady()..on('POST /api/auth/logout', (_) => answer.future);
+      await pumpApp(tester, server, stored: {Prefs.sessionKey: 'k'});
+      await tester.tap(find.byTooltip('Twoje dane'));
+      await settle(tester);
+      await tester.tap(find.text('Wyloguj'));
+      await settle(tester);
+      await tester.binding.handlePopRoute();
+      await settle(tester);
+      expect(find.text('Wyloguj'), findsNothing);
+      answer.complete(const Reply(204, null, {'X-Grafikomat-Session': ''}));
+      await settle(tester);
+      expect(find.text('Zaloguj się'), findsOneWidget);
+    });
+
+    testWidgets('and lets a deleted account go also when the person went back before the answer', (tester) async {
+      final server = unsteady()
+        ..on('GET /api/me/account-deletion', (_) => const Reply(200, {'keeps_history': false, 'handovers': []}))
+        ..on('POST /api/me/delete-account', (_) => answer.future);
+      await pumpApp(tester, server, stored: {Prefs.sessionKey: 'k'});
+      await tester.tap(find.byTooltip('Twoje dane'));
+      await settle(tester);
+      await tester.ensureVisible(find.text('Usuń konto'));
+      await settle(tester);
+      await tester.tap(find.text('Usuń konto'));
+      await settle(tester);
+      await tester.tap(find.text('Usuń konto na zawsze'));
+      await settle(tester);
+      await tester.binding.handlePopRoute();
+      await settle(tester);
+      answer.complete(const Reply(204, null, {'X-Grafikomat-Session': ''}));
+      await settle(tester);
+      expect(find.text('Zaloguj się'), findsOneWidget);
+    });
+
+    testWidgets('and shows the saved data also when the person went back before the answer', (tester) async {
+      final server = unsteady()..on('PATCH /api/me', (_) => answer.future);
+      await pumpApp(tester, server, stored: {Prefs.sessionKey: 'k'});
+      await tester.tap(find.byTooltip('Twoje dane'));
+      await settle(tester);
+      await tester.enterText(find.widgetWithText(TextField, 'Numer konta do wypłaty'), '1111 2222');
+      await tester.ensureVisible(find.text('Zapisz dane'));
+      await tester.tap(find.text('Zapisz dane'));
+      await settle(tester);
+      await tester.binding.handlePopRoute();
+      await settle(tester);
+      online = false;
+      answer.complete(Reply(200, meJson(bankAccount: '1111 2222')));
+      await settle(tester);
+      await tester.tap(find.byTooltip('Twoje dane'));
+      await settle(tester);
+      expect(find.widgetWithText(TextField, '1111 2222'), findsOneWidget);
+    });
+
+    testWidgets('and shows a new workplace also when the person went back before the answer', (tester) async {
+      var joined = false;
+      const invitation = {
+        'id': 'i1',
+        'company_name': 'Kawiarnia Ratuszowa',
+        'location_name': 'Ratusz',
+        'location_address': '',
+        'role': 'employee',
+        'invited_by_name': '',
+        'created_at': '2026-11-27T10:00:00Z',
+      };
+      final works = {'id': 'c1', 'name': 'Piekarnia Pod Lipą', 'role': 'employee', 'read_only': false};
+      final server = unsteady()
+        ..on(
+          'GET /api/me',
+          (_) => Reply(
+            200,
+            meJson(
+              companies: [
+                works,
+                if (joined) {...works, 'id': 'c2', 'name': 'Kawiarnia Ratuszowa'},
+              ],
+              pendingInvitations: joined ? 0 : 1,
+            ),
+          ),
+        )
+        ..on('GET /api/me/invitations', (_) => Reply(200, [if (!joined) invitation]))
+        ..on('POST /api/invitations/i1/accept', (_) => answer.future);
+      final container = await pumpApp(tester, server, stored: {Prefs.sessionKey: 'k'});
+      await tester.ensureVisible(find.text('Przyjmij zaproszenie'));
+      await tester.tap(find.text('Przyjmij zaproszenie'));
+      await settle(tester);
+      await tester.ensureVisible(find.text('Wróć do grafiku'));
+      await tester.tap(find.text('Wróć do grafiku'));
+      await settle(tester);
+      joined = true;
+      answer.complete(const Reply(200, invitation));
+      await settle(tester);
+      expect((container.read(sessionProvider) as SessionReady).me.companies.map((c) => c.id), ['c1', 'c2']);
+    });
   });
 
   Future<void> openDeletion(WidgetTester tester) async {

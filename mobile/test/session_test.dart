@@ -9,6 +9,7 @@ import 'package:grafikomat/api/generated/exports.dart';
 import 'package:grafikomat/router.dart';
 import 'package:grafikomat/session/prefs.dart';
 import 'package:grafikomat/session/session.dart';
+import 'package:grafikomat/session/sign_out.dart';
 
 import 'helpers.dart';
 
@@ -86,6 +87,28 @@ void main() {
       expect(c.read(sessionEndedProvider), isFalse);
       expect(c.read(sessionProvider), isA<SessionLoggedOut>());
     });
+  });
+
+  test('a read begun before the logout does not bring the person back', () async {
+    var answer = Completer<Reply>();
+    final server = FakeServer()
+      ..on('GET /api/me', (_) => answer.future)
+      ..on('POST /api/auth/logout', (_) => const Reply(204, null, {'X-Grafikomat-Session': ''}));
+    final c = await container(server, stored: {Prefs.sessionKey: 'k'});
+    final session = c.listen(sessionProvider, (_, _) {});
+    answer.complete(Reply(200, meJson()));
+    await c.read(meProvider.future);
+    expect(session.read(), isA<SessionReady>());
+
+    answer = Completer<Reply>();
+    c.invalidate(meProvider); // the app came back to the front
+    await c.pump();
+    expect(await signOut(c), isTrue);
+    expect(session.read(), isA<SessionLoggedOut>());
+    answer.complete(Reply(200, meJson()));
+    await pumpEventQueue();
+    expect(server.sent('GET /api/me'), hasLength(2));
+    expect(session.read(), isA<SessionLoggedOut>());
   });
 
   test('shows the chosen company, else the first one', () async {
