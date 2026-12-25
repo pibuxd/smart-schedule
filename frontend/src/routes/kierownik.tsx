@@ -100,8 +100,8 @@ function ManagerLayout() {
                 <span className="truncate font-semibold text-ink">{company.name}</span>
               )}
               {me.support && (
-                <Link to="/rejestracja" className="shrink-0 font-semibold text-accent underline underline-offset-4">
-                  Załóż firmę
+                <Link to="/zespol" className="shrink-0 font-semibold text-accent underline underline-offset-4">
+                  Panel zespołu
                 </Link>
               )}
             </div>

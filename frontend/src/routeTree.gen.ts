@@ -17,6 +17,7 @@ import { Route as PrywatnoscRouteImport } from './routes/prywatnosc'
 import { Route as RejestracjaRouteImport } from './routes/rejestracja'
 import { Route as UsuwanieKontaRouteImport } from './routes/usuwanie-konta'
 import { Route as ZaproszeniaRouteImport } from './routes/zaproszenia'
+import { Route as ZespolRouteImport } from './routes/zespol'
 import { Route as PracownikGrafikRouteImport } from './routes/_pracownik/grafik'
 import { Route as PracownikKiedyMogeRouteImport } from './routes/_pracownik/kiedy-moge'
 import { Route as PracownikPowiadomieniaRouteImport } from './routes/_pracownik/powiadomienia'
@@ -26,7 +27,9 @@ import { Route as KierownikGodzinyRouteImport } from './routes/kierownik/godziny
 import { Route as KierownikOddaneZmianyRouteImport } from './routes/kierownik/oddane-zmiany'
 import { Route as KierownikPowiadomieniaRouteImport } from './routes/kierownik/powiadomienia'
 import { Route as KierownikPracownicyRouteImport } from './routes/kierownik/pracownicy'
+import { Route as ZespolIndexRouteImport } from './routes/zespol/index'
 import { Route as KierownikLokalLocationIdRouteImport } from './routes/kierownik/lokal.$locationId'
+import { Route as ZespolFirmaCompanyIdRouteImport } from './routes/zespol/firma.$companyId'
 import { Route as KierownikGrupaGroupIdZasadyRouteImport } from './routes/kierownik/grupa.$groupId/zasady'
 import { Route as KierownikLokalLocationIdIndexRouteImport } from './routes/kierownik/lokal.$locationId/index'
 import { Route as KierownikLokalLocationIdAsystentRouteImport } from './routes/kierownik/lokal.$locationId/asystent'
@@ -75,6 +78,11 @@ const ZaproszeniaRoute = ZaproszeniaRouteImport.update({
   path: '/zaproszenia',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ZespolRoute = ZespolRouteImport.update({
+  id: '/zespol',
+  path: '/zespol',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PracownikGrafikRoute = PracownikGrafikRouteImport.update({
   id: '/grafik',
   path: '/grafik',
@@ -120,12 +128,22 @@ const KierownikPracownicyRoute = KierownikPracownicyRouteImport.update({
   path: '/pracownicy',
   getParentRoute: () => KierownikRoute,
 } as any)
+const ZespolIndexRoute = ZespolIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => ZespolRoute,
+} as any)
 const KierownikLokalLocationIdRoute =
   KierownikLokalLocationIdRouteImport.update({
     id: '/lokal/$locationId',
     path: '/lokal/$locationId',
     getParentRoute: () => KierownikRoute,
   } as any)
+const ZespolFirmaCompanyIdRoute = ZespolFirmaCompanyIdRouteImport.update({
+  id: '/firma/$companyId',
+  path: '/firma/$companyId',
+  getParentRoute: () => ZespolRoute,
+} as any)
 const KierownikGrupaGroupIdZasadyRoute =
   KierownikGrupaGroupIdZasadyRouteImport.update({
     id: '/grupa/$groupId/zasady',
@@ -183,6 +201,7 @@ export interface FileRoutesByFullPath {
   '/rejestracja': typeof RejestracjaRoute
   '/usuwanie-konta': typeof UsuwanieKontaRoute
   '/zaproszenia': typeof ZaproszeniaRoute
+  '/zespol': typeof ZespolRouteWithChildren
   '/grafik': typeof PracownikGrafikRoute
   '/kiedy-moge': typeof PracownikKiedyMogeRoute
   '/powiadomienia': typeof PracownikPowiadomieniaRoute
@@ -192,7 +211,9 @@ export interface FileRoutesByFullPath {
   '/kierownik/powiadomienia': typeof KierownikPowiadomieniaRoute
   '/kierownik/pracownicy': typeof KierownikPracownicyRoute
   '/kierownik/': typeof KierownikIndexRoute
+  '/zespol/': typeof ZespolIndexRoute
   '/kierownik/lokal/$locationId': typeof KierownikLokalLocationIdRouteWithChildren
+  '/zespol/firma/$companyId': typeof ZespolFirmaCompanyIdRoute
   '/kierownik/grupa/$groupId/zasady': typeof KierownikGrupaGroupIdZasadyRoute
   '/kierownik/lokal/$locationId/asystent': typeof KierownikLokalLocationIdAsystentRoute
   '/kierownik/lokal/$locationId/dyspozycje': typeof KierownikLokalLocationIdDyspozycjeRoute
@@ -218,6 +239,8 @@ export interface FileRoutesByTo {
   '/kierownik/powiadomienia': typeof KierownikPowiadomieniaRoute
   '/kierownik/pracownicy': typeof KierownikPracownicyRoute
   '/kierownik': typeof KierownikIndexRoute
+  '/zespol': typeof ZespolIndexRoute
+  '/zespol/firma/$companyId': typeof ZespolFirmaCompanyIdRoute
   '/kierownik/grupa/$groupId/zasady': typeof KierownikGrupaGroupIdZasadyRoute
   '/kierownik/lokal/$locationId/asystent': typeof KierownikLokalLocationIdAsystentRoute
   '/kierownik/lokal/$locationId/dyspozycje': typeof KierownikLokalLocationIdDyspozycjeRoute
@@ -237,6 +260,7 @@ export interface FileRoutesById {
   '/rejestracja': typeof RejestracjaRoute
   '/usuwanie-konta': typeof UsuwanieKontaRoute
   '/zaproszenia': typeof ZaproszeniaRoute
+  '/zespol': typeof ZespolRouteWithChildren
   '/_pracownik/grafik': typeof PracownikGrafikRoute
   '/_pracownik/kiedy-moge': typeof PracownikKiedyMogeRoute
   '/_pracownik/powiadomienia': typeof PracownikPowiadomieniaRoute
@@ -246,7 +270,9 @@ export interface FileRoutesById {
   '/kierownik/powiadomienia': typeof KierownikPowiadomieniaRoute
   '/kierownik/pracownicy': typeof KierownikPracownicyRoute
   '/kierownik/': typeof KierownikIndexRoute
+  '/zespol/': typeof ZespolIndexRoute
   '/kierownik/lokal/$locationId': typeof KierownikLokalLocationIdRouteWithChildren
+  '/zespol/firma/$companyId': typeof ZespolFirmaCompanyIdRoute
   '/kierownik/grupa/$groupId/zasady': typeof KierownikGrupaGroupIdZasadyRoute
   '/kierownik/lokal/$locationId/asystent': typeof KierownikLokalLocationIdAsystentRoute
   '/kierownik/lokal/$locationId/dyspozycje': typeof KierownikLokalLocationIdDyspozycjeRoute
@@ -266,6 +292,7 @@ export interface FileRouteTypes {
     | '/rejestracja'
     | '/usuwanie-konta'
     | '/zaproszenia'
+    | '/zespol'
     | '/grafik'
     | '/kiedy-moge'
     | '/powiadomienia'
@@ -275,7 +302,9 @@ export interface FileRouteTypes {
     | '/kierownik/powiadomienia'
     | '/kierownik/pracownicy'
     | '/kierownik/'
+    | '/zespol/'
     | '/kierownik/lokal/$locationId'
+    | '/zespol/firma/$companyId'
     | '/kierownik/grupa/$groupId/zasady'
     | '/kierownik/lokal/$locationId/asystent'
     | '/kierownik/lokal/$locationId/dyspozycje'
@@ -301,6 +330,8 @@ export interface FileRouteTypes {
     | '/kierownik/powiadomienia'
     | '/kierownik/pracownicy'
     | '/kierownik'
+    | '/zespol'
+    | '/zespol/firma/$companyId'
     | '/kierownik/grupa/$groupId/zasady'
     | '/kierownik/lokal/$locationId/asystent'
     | '/kierownik/lokal/$locationId/dyspozycje'
@@ -319,6 +350,7 @@ export interface FileRouteTypes {
     | '/rejestracja'
     | '/usuwanie-konta'
     | '/zaproszenia'
+    | '/zespol'
     | '/_pracownik/grafik'
     | '/_pracownik/kiedy-moge'
     | '/_pracownik/powiadomienia'
@@ -328,7 +360,9 @@ export interface FileRouteTypes {
     | '/kierownik/powiadomienia'
     | '/kierownik/pracownicy'
     | '/kierownik/'
+    | '/zespol/'
     | '/kierownik/lokal/$locationId'
+    | '/zespol/firma/$companyId'
     | '/kierownik/grupa/$groupId/zasady'
     | '/kierownik/lokal/$locationId/asystent'
     | '/kierownik/lokal/$locationId/dyspozycje'
@@ -348,6 +382,7 @@ export interface RootRouteChildren {
   RejestracjaRoute: typeof RejestracjaRoute
   UsuwanieKontaRoute: typeof UsuwanieKontaRoute
   ZaproszeniaRoute: typeof ZaproszeniaRoute
+  ZespolRoute: typeof ZespolRouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
@@ -406,6 +441,13 @@ declare module '@tanstack/react-router' {
       path: '/zaproszenia'
       fullPath: '/zaproszenia'
       preLoaderRoute: typeof ZaproszeniaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/zespol': {
+      id: '/zespol'
+      path: '/zespol'
+      fullPath: '/zespol'
+      preLoaderRoute: typeof ZespolRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_pracownik/grafik': {
@@ -471,12 +513,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof KierownikPracownicyRouteImport
       parentRoute: typeof KierownikRoute
     }
+    '/zespol/': {
+      id: '/zespol/'
+      path: '/'
+      fullPath: '/zespol/'
+      preLoaderRoute: typeof ZespolIndexRouteImport
+      parentRoute: typeof ZespolRoute
+    }
     '/kierownik/lokal/$locationId': {
       id: '/kierownik/lokal/$locationId'
       path: '/lokal/$locationId'
       fullPath: '/kierownik/lokal/$locationId'
       preLoaderRoute: typeof KierownikLokalLocationIdRouteImport
       parentRoute: typeof KierownikRoute
+    }
+    '/zespol/firma/$companyId': {
+      id: '/zespol/firma/$companyId'
+      path: '/firma/$companyId'
+      fullPath: '/zespol/firma/$companyId'
+      preLoaderRoute: typeof ZespolFirmaCompanyIdRouteImport
+      parentRoute: typeof ZespolRoute
     }
     '/kierownik/grupa/$groupId/zasady': {
       id: '/kierownik/grupa/$groupId/zasady'
@@ -609,6 +665,19 @@ const KierownikRouteWithChildren = KierownikRoute._addFileChildren(
   KierownikRouteChildren,
 )
 
+interface ZespolRouteChildren {
+  ZespolIndexRoute: typeof ZespolIndexRoute
+  ZespolFirmaCompanyIdRoute: typeof ZespolFirmaCompanyIdRoute
+}
+
+const ZespolRouteChildren: ZespolRouteChildren = {
+  ZespolIndexRoute: ZespolIndexRoute,
+  ZespolFirmaCompanyIdRoute: ZespolFirmaCompanyIdRoute,
+}
+
+const ZespolRouteWithChildren =
+  ZespolRoute._addFileChildren(ZespolRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   PracownikRoute: PracownikRouteWithChildren,
@@ -618,6 +687,7 @@ const rootRouteChildren: RootRouteChildren = {
   RejestracjaRoute: RejestracjaRoute,
   UsuwanieKontaRoute: UsuwanieKontaRoute,
   ZaproszeniaRoute: ZaproszeniaRoute,
+  ZespolRoute: ZespolRouteWithChildren,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

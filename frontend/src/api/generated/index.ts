@@ -9,6 +9,7 @@ export * from './reports/reports';
 export * from './rules/rules';
 export * from './scheduling/scheduling';
 export * from './staffing/staffing';
+export * from './support/support';
 export * from './system/system';
 export * from './tenancy/tenancy';
 export * from './worktime/worktime';

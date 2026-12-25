@@ -8,7 +8,7 @@ export const Route = createFileRoute('/')({
   component: StartPage,
 })
 
-/** Sends the person where they need to be: login, invitations, or their schedule. */
+/** Sends the person where they need to be: login, invitations, the team's panel, or their schedule. */
 function StartPage() {
   const session = useSession()
   if (session.state === 'loading') return <Loading>Otwieram Grafikomat…</Loading>
@@ -20,6 +20,8 @@ function StartPage() {
       </main>
     )
   }
+  // The Grafikomat team starts in its own panel (invitations to it still come first).
+  if (session.me.support && session.me.pending_invitations === 0) return <Navigate to="/zespol" replace />
   if (session.me.pending_invitations > 0 || !session.company) return <Navigate to="/zaproszenia" replace />
   if (session.me.companies.some((c) => isManagerRole(c.role))) return <Navigate to="/kierownik" replace />
   return <Navigate to="/grafik" replace />

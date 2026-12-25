@@ -3,7 +3,7 @@
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from math import ceil
 
 from django.conf import settings
@@ -12,7 +12,7 @@ from django.utils import timezone
 from ninja.errors import HttpError
 
 from apps.billing.codes import hash_code, normalize_code
-from apps.billing.models import AccessCode, CodeAttempt, CodeRedemption, Subscription
+from apps.billing.models import AccessCode, AccessGrant, CodeAttempt, CodeRedemption, Subscription
 from apps.tenancy.models import Company
 
 EXPIRED_MESSAGE = (
@@ -52,6 +52,12 @@ def subscription_state(company_id, now: datetime | None = None) -> SubscriptionS
     now = now or timezone.now()
     row = Subscription.objects.for_company(company_id).values_list("ends_at", "source").first()
     ends_at, source = row if row else (None, "")
+    return state_of(ends_at, source, now)
+
+
+def state_of(ends_at: datetime | None, source: str, now: datetime) -> SubscriptionState:
+    """The state from a subscription's end and source, already read (the team's panel reads them for all
+    companies at once)."""
     trial = source == Subscription.Source.TRIAL
     if ends_at is None or ends_at <= now:
         return SubscriptionState(ends_at=ends_at, is_active=False, days_left=0, expiring_soon=False, trial=trial)
@@ -77,6 +83,45 @@ def start_trial(company: Company, user, now: datetime | None = None) -> Subscrip
     return Subscription.objects.create(
         company=company, ends_at=now + timedelta(days=settings.TRIAL_DAYS), source=Subscription.Source.TRIAL
     )
+
+
+# How far ahead the team may set access at once.
+MAX_ACCESS_DAYS = 3 * 366
+
+
+class AccessRejected(Exception):
+    """The team's date of access cannot be used; the message is shown in its panel."""
+
+
+def access_end(day: date) -> datetime:
+    """Access "do 31 marca" lasts through that whole day in Poland, so the manager's "Dostęp" shows that same day."""
+    return timezone.make_aware(datetime.combine(day, time(23, 59, 59)))
+
+
+def set_access(company: Company, user, until: date, note: str = "", now: datetime | None = None) -> Subscription:
+    """The Grafikomat team sets how long a company has access, without a code (after a payment outside the app, or
+    a longer trial). It may also shorten it. The change is kept as an `AccessGrant`. Call it inside
+    `transaction.atomic()`."""
+    now = now or timezone.now()
+    today = timezone.localdate(now)
+    if until < today:
+        raise AccessRejected("Wybierz dzisiejszy albo późniejszy dzień.")
+    if until > today + timedelta(days=MAX_ACCESS_DAYS):
+        raise AccessRejected("Dostęp ustawisz najwyżej na 3 lata naprzód.")
+    # The company row is the lock for its subscription, as in `redeem_code`.
+    Company.objects.select_for_update().get(pk=company.pk)
+    subscription = Subscription.objects.for_company(company).first()
+    previous = subscription.ends_at if subscription else None
+    ends_at = access_end(until)
+    if subscription is None:
+        subscription = Subscription(company=company, ends_at=ends_at)
+    subscription.ends_at = ends_at
+    subscription.source = Subscription.Source.TEAM
+    subscription.save()
+    AccessGrant.objects.create(
+        company=company, ends_at=ends_at, previous_ends_at=previous, note=note.strip(), granted_by=user, created_at=now
+    )
+    return subscription
 
 
 class CodeRejected(Exception):

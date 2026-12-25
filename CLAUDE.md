@@ -123,7 +123,10 @@ public address, never commit server addresses, passwords or keys.
   hidden owner of any company on first use (`Membership.hidden`), so it can set a company up; `GET /me` lists every
   company with `support: true`. Nobody in the company sees it: code that lists owners or managers, sends them
   notifications or counts them filters `hidden=False`, and names of whoever changed something go through
-  `User.shown_name` ("Zespół Grafikomatu"). Only it invites an owner (`Invitation.role="owner"`).
+  `User.shown_name` ("Zespół Grafikomatu"). Only it invites an owner (`Invitation.role="owner"`). Its panel `/zespol`
+  (`apps/support`, `features/team/`, docs/plan.md 62) reads every company at once in `support/overview.py` (no
+  `tenant_context`, no hidden memberships; readiness from `staffing.setup.missing_steps`) and sets access without a code
+  (`billing.services.set_access`, history in `AccessGrant`).
 - Auth: every endpoint needs a session (`auth=django_auth` is the API default, CSRF included); only `health`,
   `auth/*` and `GET /me` use `auth=None`. Endpoints addressed by an object id start with
   `ctx, obj = context_for(request, Model, id)`. Every endpoint that changes company data calls

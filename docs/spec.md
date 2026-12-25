@@ -42,15 +42,41 @@ ukrytego konta, które otwiera każdą firmę.
   właściciel przy usuwaniu konta i nie może przejąć firmy. Tam, gdzie aplikacja pokazuje, kto coś zrobił (historia
   grafiku, autor wersji, decyzja o godzinach, zaproszenie), firma widzi „Zespół Grafikomatu”. W bazie zostaje zapisane,
   która osoba z zespołu to zrobiła.
-- Wdrożenie: zespół zakłada firmę przez „Załóż firmę” (link w nagłówku panelu, tylko dla zespołu). Każda firma
-  założona przez zespół dostaje okres próbny, bo zespół zakłada je dla innych. Potem zespół ustawia lokale i zaprasza
-  ludzi, a właściciela zaprasza wyborem „Jako właściciela firmy”, który ma tylko zespół. Po przyjęciu zaproszenia ta
+- Wdrożenie: zespół zakłada firmę przez „Załóż firmę” (od 24.12.2026 przycisk w „Panelu zespołu”, sekcja niżej).
+  Każda firma założona przez zespół dostaje okres próbny, bo zespół zakłada je dla innych. Potem zespół ustawia lokale
+  i zaprasza ludzi, a właściciela zaprasza wyborem „Jako właściciela firmy”, który ma tylko zespół. Po przyjęciu zaproszenia ta
   osoba jest zwykłym właścicielem (kierownik, który je przyjmie, zarządza odtąd wszystkimi lokalami). Zespół dalej ma
   dostęp i dalej go nie widać. Można też odwrotnie: klient zakłada firmę sam, a zespół ją otwiera z listy.
 - Odznaczenie konta w panelu admina od razu zabiera dostęp do firm, do których weszło jako zespół. Gdy konto zespołu
   przyjmie zwykłe zaproszenie do firmy, jest w niej odtąd widoczne jak każdy zaproszony.
 - To konto widzi dane wszystkich firm (także numery kont do wypłat), a loguje się samym SMS-em, więc mają je tylko
   osoby z zespołu; mocniejsze logowanie dla niego to osobny temat.
+
+## Panel zespołu do wdrażania nowych firm (prośba Piotra z 24.12.2026)
+
+Piotr: „przygotuj panel […] do administrowania lokalami dla mnie, żebym mógł integrować nowe lokale”. Konto zespołu
+(sekcja wyżej) otwierało każdą firmę, ale nie było widać, które firmy są w trakcie wdrożenia i czego im jeszcze brakuje.
+
+- Konto zespołu ma „Panel zespołu”. Po zalogowaniu trafia od razu tam (zaproszenia do niego dalej są pierwsze), a z
+  panelu kierownika wraca linkiem „Panel zespołu” w nagłówku. Ten link zastąpił „Załóż firmę”, które jest teraz
+  przyciskiem w panelu zespołu.
+- „Firmy”: wszystkie firmy, każda z następnym krokiem wdrożenia („Dodaj lokal”, „Ustaw lokale”, „Zaproś właściciela”,
+  „Czeka na pierwszy grafik”, „Działa”), liczbą gotowych lokali, osób w grafiku i czekających zaproszeń, właścicielem
+  (albo zaproszonym właścicielem) i dostępem. Szukanie po nazwie firmy i lokalu, po właścicielu i po numerze telefonu.
+  „Pokaż”: wszystkie, do wdrożenia, działające, bez dostępu.
+- „Wdrożenie” jednej firmy: każdy lokal krok po kroku (stanowiska, zmiany, obsada, ludzie, daty grafiku, opublikowany
+  grafik) z kierownikiem lokalu, potem właściciel i dostęp. Brakujący krok to przycisk, który otwiera właściwy ekran
+  tej firmy w panelu kierownika. Firma założona przez zespół otwiera się od razu tutaj.
+- Lokal jest gotowy, gdy ma stanowiska, zmiany, obsadę i choć jedną osobę w grafiku (to samo, co „Zanim ułożysz
+  pierwszy grafik” na ekranie „Lokale”). Krok „Zaproś właściciela” jest zrobiony także wtedy, gdy zaproszenie czeka na
+  przyjęcie, bo dalej zależy to od klienta.
+- Dostęp bez kodu: zespół wpisuje ostatni dzień dostępu (liczy się cały ten dzień) i notatkę, np. po wpłacie poza
+  aplikacją. Może przedłużyć albo skrócić, od dziś do 3 lat naprzód, także gdy dostęp już wygasł. Firma widzi w
+  „Dostęp” tylko nową datę (bez „okresu próbnego”); kod wpisany później przedłuża dostęp od tej daty. Panel pokazuje
+  historię: kiedy, do kiedy, co było wcześniej, kto z zespołu i notatka (w panelu admina „Dostępy od zespołu”).
+- Poza dostępem panel niczego nie zmienia: resztę zespół ustawia w panelu kierownika tej firmy, jak dotąd. Samo
+  oglądanie panelu nie dopisuje zespołu do żadnej firmy.
+- Panel jest tylko na stronie (aplikacje na telefon go nie mają) i nie ma asystenta, bo nie dotyczy jednej firmy.
 
 ## Bez wylogowania co 60 dni (prośba Piotra z 14.12.2026)
 

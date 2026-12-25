@@ -35,6 +35,8 @@ export function renderScreen(ui: ReactNode) {
     '/rejestracja',
     '/prywatnosc',
     '/usuwanie-konta',
+    '/zespol',
+    '/zespol/firma/$companyId',
   ].map((path) =>
     createRoute({ getParentRoute: () => root, path, component: () => null }),
   )

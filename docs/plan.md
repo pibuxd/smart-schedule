@@ -2354,7 +2354,7 @@ zanim ludzie lokalu zaczną z niej korzystać.
    próbny każdej firmie zespołu. Zaproszenie z rolą `owner` wysyła tylko zespół (inni: 403). `accept_invitation`:
    właściciel zostaje właścicielem (kierownik traci listę lokali, bo zarządza wszystkimi), ukryte członkostwo
    przyjmującego zespołu staje się zwykłym z rolą z zaproszenia.
-6. **Strona.** Panel kierownika: link „Załóż firmę” w nagłówku dla zespołu, pasek „Jesteś tu jako zespół Grafikomatu,
+6. **Strona.** Panel kierownika: link „Załóż firmę” w nagłówku dla zespołu (od sekcji 62 „Panel zespołu”), pasek „Jesteś tu jako zespół Grafikomatu,
    niewidoczny dla ludzi tej firmy.”, wybór „Jako właściciela firmy” przy zapraszaniu (wyklucza „Jako kierownika”),
    „(właściciel)” na liście zaproszeń, bez „Dodaj mnie jako pracownika”. Ekran zaproszeń: rola „właściciel firmy”
    (też w aplikacji Flutter).
@@ -2406,3 +2406,29 @@ Zakres: spec.md, „Przegląd asystenta”. Tylko backend, bez zmian w API i bez
 Założenia: prośba o dni z opublikowanym grafikiem powiadamia kierowników, bo do „Dyspozycji” zamkniętego okresu nikt
 już nie zagląda. Wyjątek od prośby na stałe na jeden miesiąc nadal ją kończy (nie ma „przerwy” w prośbie), ale
 aplikacja to mówi. Otwarte: brak pieniędzy albo zły klucz w OpenRouter (401, 402) nikogo dziś nie powiadamia.
+
+## 62. Panel zespołu (25.12.2026)
+
+Zakres: spec.md, „Panel zespołu do wdrażania nowych firm”. Rozwija konto zespołu z sekcji 58.
+
+1. **Backend.** Nowa aplikacja `apps/support` (bez modeli). `api.py`: `support_companies`, `support_company`,
+   `set_company_access`; konto bez `User.is_support` dostaje 403. `overview.py` czyta wszystkie firmy naraz (kilka
+   zapytań na całą listę, test sprawdza, że nie rośnie z liczbą firm), więc nie idzie przez `tenant_context` i nie
+   zakłada ukrytych członkostw. `next_step`: `add_location` → `set_up_locations` → `invite_owner` (brak widocznego
+   właściciela i czekającego zaproszenia z rolą `owner`) → `first_schedule` (żadna wersja grafiku nie jest
+   `published`) → `null` („Działa”).
+2. **Gotowość lokalu.** `apps/staffing/setup.py` (`missing_steps`, `STEPS`) liczy brakujące kroki wielu lokali naraz;
+   `manager_overview` używa tego samego (bez zapytań na każdy lokal).
+3. **Dostęp.** `Subscription.Source.TEAM`, model `billing.AccessGrant` (billing 0004: koniec, poprzedni koniec,
+   notatka, kto, kiedy; w adminie tylko do odczytu), `billing.services.set_access` (blokada wiersza firmy jak w
+   `redeem_code`; koniec = 23:59:59 wybranego dnia w Polsce, od dziś do `MAX_ACCESS_DAYS`) i `state_of` (stan z już
+   przeczytanego wiersza). Bez `require_writable`, bo to sposób na wygasły dostęp.
+4. **Strona.** `/zespol` (`routes/zespol.tsx`, tylko dla `MeOut.support`, inni wracają na `/`) i `features/team/`:
+   `CompaniesScreen`, `CompanySetupScreen`, `TeamContext.openCompany` (wybiera firmę jak lista w nagłówku panelu
+   kierownika i przechodzi na jej ekran). `/` prowadzi zespół do `/zespol`; po „Załóż firmę” zespół trafia do
+   wdrożenia nowej firmy. W nagłówku panelu kierownika „Panel zespołu” zamiast „Załóż firmę”.
+5. **Aplikacja Flutter.** Tylko nowy wygenerowany klient (`swagger_parser`), bez ekranów.
+
+Założenia: dostęp bez kodu ustawia każde konto zespołu (jak zaproszenie właściciela), bo zespół to ludzie Piotra.
+Lokal bez własnego kierownika jest w porządku, gdy firma ma właściciela („Prowadzi właściciel”). Panel nie ma asystenta
+(nie dotyczy jednej firmy), a koszty asystenta zostają tylko w adminie.
