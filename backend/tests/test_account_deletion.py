@@ -3,6 +3,7 @@
 # ruff: noqa: F811  (the `market` and `shop` fixtures are imported)
 
 import pytest
+from django.test import Client
 from django.utils import timezone
 
 from apps.accounts.models import User
@@ -13,7 +14,7 @@ from apps.notifications.services import notification_text, notify, push_path
 from apps.scheduling.models import Assignment
 from apps.staffing.models import EmployeeProfile
 from apps.tenancy.models import Invitation, InvitationStatus, Membership, Role
-from tests.conftest import next_phone
+from tests.conftest import at_once, next_phone
 from tests.test_generation import shop  # noqa: F401  (fixture)
 from tests.test_marketplace import market, offer, user_of  # noqa: F401  (fixture)
 
@@ -147,6 +148,21 @@ def test_an_admin_account_is_deleted_only_in_the_admin(api):
 
     assert response.status_code == 409
     assert User.objects.filter(pk=admin.pk).exists()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_deleting_from_two_devices_at_once_deletes_once():
+    """The app and an open website, or a repeated tap: the later one finds the account already gone."""
+    person = User.objects.create_user(next_phone(), first_name="Ola")
+    devices = [Client(), Client(), Client()]
+    for device in devices:
+        device.force_login(person)
+
+    def delete(device):
+        return device.post("/api/me/delete-account", {}, content_type="application/json").status_code
+
+    assert at_once(*[lambda device=device: delete(device) for device in devices]) == [204, 204, 204]
+    assert not User.objects.filter(pk=person.pk).exists()
 
 
 def test_deleting_needs_a_login(api):
