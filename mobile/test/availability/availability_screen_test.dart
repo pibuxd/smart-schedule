@@ -648,9 +648,12 @@ void main() {
     await tap(tester, find.text('Mogę tylko w tych godzinach'));
     await pickTime(tester, 'Od', '20:00');
     await pickTime(tester, 'Do', '16:00');
-    expect(find.textContaining('To 20 godzin: od 20:00 do 16:00 następnego dnia'), findsOneWidget);
+    expect(find.textContaining('To 20 godz.: od 20:00 do 16:00 następnego dnia'), findsOneWidget);
+    await pickTime(tester, 'Do', '8:30');
+    expect(find.textContaining('To 12,5 godz.: od 20:00 do 8:30 następnego dnia'), findsOneWidget);
+    await pickTime(tester, 'Do', '16:00');
     await tap(tester, find.text('Zamień: od 16:00 do 20:00'));
-    expect(find.textContaining('To 20 godzin'), findsNothing);
+    expect(find.textContaining('następnego dnia. Może godziny są zamienione?'), findsNothing);
     expect(find.text('Zapisz ten dzień'), findsOneWidget);
   });
 

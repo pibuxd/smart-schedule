@@ -117,7 +117,7 @@ class _DayHoursState extends State<DayHours> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      'To ${hoursCount(spanHours(_from, _to))} godzin: od ${shortTime(_from)} do ${shortTime(_to)} '
+                      'To ${hoursText(spanHours(_from, _to))}: od ${shortTime(_from)} do ${shortTime(_to)} '
                       'następnego dnia. Może godziny są zamienione?',
                       style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.cannot),
                     ),
@@ -222,9 +222,6 @@ class _DayHoursState extends State<DayHours> {
     );
   }
 }
-
-/// "20" or "20,5": the hours of a long night in the warning.
-String hoursCount(num hours) => hours.toString().replaceAll('.', ',');
 
 /// A radio choice with a line of explanation, outlined when chosen.
 class _Option extends StatelessWidget {
