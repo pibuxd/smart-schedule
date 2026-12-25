@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -7,6 +9,7 @@ import '../../api/generated/exports.dart';
 import '../../shared/dates.dart';
 import '../../ui/beside_button.dart';
 import '../../ui/fold.dart';
+import '../../ui/refusal.dart';
 import '../../ui/sheet.dart';
 import '../../ui/status.dart';
 import '../../ui/theme.dart';
@@ -58,7 +61,13 @@ class HoursReports extends ConsumerWidget {
             const Text('Nikt nie czeka na decyzję o godzinach.', style: TextStyle(color: AppColors.inkMuted))
           else
             for (final change in data.pending) ...[
-              _PendingReport(key: ValueKey(change.id), change: change, showLocation: many, readOnly: readOnly),
+              _PendingReport(
+                key: ValueKey(change.id),
+                companyId: companyId,
+                change: change,
+                showLocation: many,
+                readOnly: readOnly,
+              ),
               const SizedBox(height: 8),
             ],
           if (data.recent.isNotEmpty) ...[
@@ -133,8 +142,15 @@ class HoursReports extends ConsumerWidget {
 }
 
 class _PendingReport extends ConsumerStatefulWidget {
-  const _PendingReport({super.key, required this.change, required this.showLocation, required this.readOnly});
+  const _PendingReport({
+    super.key,
+    required this.companyId,
+    required this.change,
+    required this.showLocation,
+    required this.readOnly,
+  });
 
+  final String companyId;
   final HoursChangeOut change;
   final bool showLocation;
   final bool readOnly;
@@ -149,6 +165,7 @@ class _PendingReportState extends ConsumerState<_PendingReport> {
 
   Future<void> _decide(Future<void> Function() call) async {
     final container = ProviderScope.containerOf(context, listen: false);
+    final messenger = ScaffoldMessenger.of(context);
     setState(() {
       _busy = true;
       _error = null;
@@ -158,6 +175,9 @@ class _PendingReportState extends ConsumerState<_PendingReport> {
       refreshManager(container);
     } catch (error) {
       if (mounted) setState(() => _error = error);
+      unawaited(
+        tellIfGone(messenger, this, error, () => container.read(managerHoursProvider(widget.companyId).future)),
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }

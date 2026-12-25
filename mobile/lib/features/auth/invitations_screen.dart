@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,6 +11,7 @@ import '../../session/session.dart';
 import '../../shared/phone.dart';
 import '../../ui/bar_line.dart';
 import '../../ui/beside_button.dart';
+import '../../ui/refusal.dart';
 import '../../ui/status.dart';
 import '../../ui/theme.dart';
 import 'profile_name_form.dart';
@@ -113,6 +116,7 @@ class _InvitationCardState extends ConsumerState<_InvitationCard> {
 
   Future<void> _answer({required bool accept}) async {
     final container = ProviderScope.containerOf(context, listen: false);
+    final messenger = ScaffoldMessenger.of(context);
     setState(() {
       _busy = true;
       _error = null;
@@ -132,6 +136,7 @@ class _InvitationCardState extends ConsumerState<_InvitationCard> {
       }
     } catch (error) {
       if (mounted) setState(() => _error = errorMessage(error, networkProblem));
+      unawaited(tellIfGone(messenger, this, error, () => container.read(myInvitationsProvider.future)));
     } finally {
       if (mounted) setState(() => _busy = false);
     }

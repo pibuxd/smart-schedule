@@ -206,6 +206,36 @@ void main() {
     expect(find.text('Mój grafik'), findsWidgets);
   });
 
+  testWidgets('an invitation taken back meanwhile goes away with a reason', (tester) async {
+    var cancelled = false;
+    final server = FakeServer()
+      ..on('GET /api/me', (_) => Reply(200, meJson(companies: [], pendingInvitations: cancelled ? 0 : 1)))
+      ..on(
+        'GET /api/me/invitations',
+        (_) => Reply(200, [
+          if (!cancelled)
+            {
+              'id': 'i1',
+              'company_name': 'Piekarnia Pod Lipą',
+              'location_name': 'Lipowa',
+              'location_address': 'ul. Lipowa 1',
+              'role': 'employee',
+              'invited_by_name': 'Ewa Malinowska',
+              'created_at': '2026-11-27T10:00:00Z',
+            },
+        ]),
+      )
+      ..on('POST /api/invitations/i1/accept', (_) {
+        cancelled = true;
+        return const Reply(409, {'detail': 'To zaproszenie jest już nieaktualne.'});
+      });
+    await pumpApp(tester, server, stored: {Prefs.sessionKey: 'k'});
+    await tester.tap(find.text('Przyjmij zaproszenie'));
+    await settle(tester);
+    expect(find.text('Przyjmij zaproszenie'), findsNothing);
+    expect(find.text('To zaproszenie jest już nieaktualne.'), findsOneWidget);
+  });
+
   testWidgets('an invitation from the Grafikomat team says the person will own the company', (tester) async {
     final server = FakeServer()
       ..on('GET /api/me', (_) => Reply(200, meJson(companies: [], pendingInvitations: 1)))

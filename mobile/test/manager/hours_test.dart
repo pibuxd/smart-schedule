@@ -152,6 +152,21 @@ void main() {
     expect(find.text('Odrzucone (Menedżer)'), findsOneWidget);
   });
 
+  testWidgets('says that someone else has decided about the hours meanwhile', (tester) async {
+    final server = api();
+    await show(tester, server);
+    server
+      ..on(
+        'POST /api/hours-changes/h1/reject',
+        (_) => const Reply(409, {'detail': 'To zgłoszenie jest już rozpatrzone.'}),
+      )
+      ..on('GET /api/manager/hours-changes', (_) => const Reply(200, {'pending': [], 'recent': [], 'waiting': 0}));
+    await tapOn(tester, find.bySemanticsLabel('Odrzuć: Anna Wróbel'));
+    expect(find.bySemanticsLabel('Odrzuć: Anna Wróbel'), findsNothing);
+    // The card is gone; without a word it would look as if the tap had turned the hours down.
+    expect(find.text('To zgłoszenie jest już rozpatrzone.'), findsOneWidget);
+  });
+
   testWidgets('says when nobody waits and shows overtime only when there is some', (tester) async {
     await show(tester, api(pending: []));
     expect(find.text('Nikt nie czeka na decyzję o godzinach.'), findsOneWidget);

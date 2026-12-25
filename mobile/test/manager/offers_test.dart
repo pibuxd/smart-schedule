@@ -208,6 +208,8 @@ void main() {
       ..on('GET /api/manager/offers', (_) => const Reply(200, {'offers': [], 'waiting': 0}));
     await tapOn(tester, find.text('Zatwierdź: Ala Nowak'));
     expect(find.text('Zatwierdź: Ala Nowak'), findsNothing);
+    // Without a word it would look as if the tap had given Ala the shift.
+    expect(find.text('Ktoś już zdecydował o tej zmianie.'), findsOneWidget);
   });
 
   testWidgets('explains an empty list', (tester) async {

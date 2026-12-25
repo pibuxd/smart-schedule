@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -5,6 +7,7 @@ import '../../api/client.dart';
 import '../../api/errors.dart';
 import '../../api/generated/exports.dart';
 import '../../session/session.dart';
+import '../../ui/refusal.dart';
 import '../../ui/sheet.dart';
 import '../../ui/status.dart';
 import '../../ui/theme.dart';
@@ -99,6 +102,7 @@ class _OffersTabState extends ConsumerState<OffersTab> {
         padding: const EdgeInsets.only(bottom: 16),
         child: _OfferCard(
           key: offer.id == widget.focusOffer ? _focusKey : ValueKey(offer.id),
+          companyId: company.id,
           offer: offer,
           readOnly: readOnly,
           focused: offer.id == widget.focusOffer,
@@ -145,8 +149,15 @@ class _OffersTabState extends ConsumerState<OffersTab> {
 }
 
 class _OfferCard extends ConsumerStatefulWidget {
-  const _OfferCard({super.key, required this.offer, required this.readOnly, required this.focused});
+  const _OfferCard({
+    super.key,
+    required this.companyId,
+    required this.offer,
+    required this.readOnly,
+    required this.focused,
+  });
 
+  final String companyId;
   final ManagerOfferOut offer;
   final bool readOnly;
   final bool focused;
@@ -162,6 +173,7 @@ class _OfferCardState extends ConsumerState<_OfferCard> {
   /// One decision; the lists are asked again after it (also when the card is gone by then).
   Future<void> _run(Future<void> Function() call) async {
     final container = ProviderScope.containerOf(context, listen: false);
+    final messenger = ScaffoldMessenger.of(context);
     setState(() {
       _busy = true;
       _error = null;
@@ -171,6 +183,9 @@ class _OfferCardState extends ConsumerState<_OfferCard> {
       refreshManager(container);
     } catch (error) {
       if (mounted) setState(() => _error = error);
+      unawaited(
+        tellIfGone(messenger, this, error, () => container.read(managerOffersProvider(widget.companyId).future)),
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
