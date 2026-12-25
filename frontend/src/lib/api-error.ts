@@ -41,10 +41,13 @@ export function shouldRetry(failures: number, error: unknown): boolean {
 
 /**
  * A change refused with 404 or 409 means the screen is out of date: someone else deleted, published or decided it
- * meanwhile. Nothing else would read it again, so the screen would go on offering what is no longer there.
+ * meanwhile.
  */
+export const isOutdated = (error: unknown): boolean => [404, 409].includes(errorStatus(error) ?? 0)
+
+/** Nothing else would read an outdated screen again, so it would go on offering what is no longer there. */
 export function reloadWhenOutdated(error: unknown, queryClient: QueryClient) {
-  if ([404, 409].includes(errorStatus(error) ?? 0)) void queryClient.invalidateQueries()
+  if (isOutdated(error)) void queryClient.invalidateQueries()
 }
 
 /**

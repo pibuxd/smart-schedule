@@ -201,6 +201,22 @@ describe('OffersScreen', () => {
     await waitFor(() => expect(calls.some((c) => c.url === '/api/claims/c1/approve')).toBe(true))
   })
 
+  it('says that someone else decided first when the card is gone from the list', async () => {
+    let decided = false
+    mockApi((method, path) => {
+      if (path === '/api/claims/c1/approve') {
+        decided = true
+        return [409, { detail: 'O tej osobie już zdecydowano.' }]
+      }
+      if (path === '/api/manager/offers' && decided) return [200, { offers: [], waiting: 0 }]
+      return api(method, path)
+    })
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: 'Zatwierdź: Ala Nowak' }))
+    expect(await screen.findByText('Nikt nie oddaje teraz zmian')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('O tej osobie już zdecydowano.')
+  })
+
   it('explains an empty list', async () => {
     mockApi((method, path) => (path === '/api/manager/offers' ? [200, { offers: [], waiting: 0 }] : api(method, path)))
     show()

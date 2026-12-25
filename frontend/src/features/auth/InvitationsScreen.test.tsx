@@ -39,6 +39,19 @@ describe('InvitationsScreen', () => {
     expect(screen.queryByText(/kiedy możesz pracować/)).not.toBeInTheDocument()
   })
 
+  it('says why the invitation could not be accepted when it is gone', async () => {
+    let withdrawn = false
+    mockApi((method) => {
+      if (method === 'GET') return [200, withdrawn ? [] : [invitation]]
+      withdrawn = true
+      return [409, { detail: 'To zaproszenie nie jest już aktualne.' }]
+    })
+    renderScreen(<InvitationsScreen me={halina} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Przyjmij zaproszenie' }))
+    expect(await screen.findByText('Nie masz żadnych zaproszeń')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('To zaproszenie nie jest już aktualne.')
+  })
+
   it('has an empty state that names the number and has no way back to a schedule without a company', async () => {
     mockApi(() => [200, []])
     renderScreen(<InvitationsScreen me={me} />)

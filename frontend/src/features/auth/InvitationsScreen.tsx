@@ -11,8 +11,9 @@ import {
   useMyInvitations,
 } from '../../api/generated/tenancy/tenancy'
 import { Button } from '../../components/ui/button'
-import { EmptyState, ErrorState, InlineError, Loading } from '../../components/ui/status'
+import { EmptyState, ErrorState, GoneRefusal, InlineError, Loading } from '../../components/ui/status'
 import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
+import { type RowOptions, useRefusal } from '../../lib/refusal'
 import { isManagerRole } from '../manager/ManagerContext'
 import { prettyPhone } from './phone'
 import { ProfileNameForm } from './ProfileNameForm'
@@ -31,6 +32,8 @@ const ROLE_WORDS: Record<MyInvitationOut['role'], string> = {
  */
 export function InvitationsScreen({ me }: { me: MeOut }) {
   const invitations = useMyInvitations()
+  const waiting = (invitations.data?.data as MyInvitationOut[] | undefined) ?? []
+  const { refusal, watch } = useRefusal(waiting.map((invitation) => invitation.id))
   const name = `${me.first_name} ${me.last_name}`.trim()
   const phone = prettyPhone(me.phone)
 
@@ -48,13 +51,14 @@ export function InvitationsScreen({ me }: { me: MeOut }) {
       </div>
       {!name && me.companies.length > 0 && <ProfileNameForm me={me} />}
       <h1 className="m-0 text-xl font-extrabold">Zaproszenia do pracy</h1>
+      {refusal && <GoneRefusal>{refusal}</GoneRefusal>}
       {invitations.isPending ? (
         <Loading>Sprawdzam zaproszenia…</Loading>
       ) : invitations.isError ? (
         <ErrorState onRetry={() => void invitations.refetch()}>
           Nie udało się wczytać zaproszeń. Sprawdź internet i spróbuj jeszcze raz.
         </ErrorState>
-      ) : (invitations.data.data as MyInvitationOut[]).length === 0 ? (
+      ) : waiting.length === 0 ? (
         <EmptyState title="Nie masz żadnych zaproszeń">
           <p className="m-0">
             Gdy kierownik zaprosi Cię na numer <b className="whitespace-nowrap text-ink">{phone}</b>, zaproszenie
@@ -67,8 +71,8 @@ export function InvitationsScreen({ me }: { me: MeOut }) {
         </EmptyState>
       ) : (
         <>
-          {(invitations.data.data as MyInvitationOut[]).map((invitation) => (
-            <InvitationCard key={invitation.id} invitation={invitation} />
+          {waiting.map((invitation) => (
+            <InvitationCard key={invitation.id} invitation={invitation} answer={watch(invitation.id)} />
           ))}
           <BackToSchedule me={me} />
         </>
@@ -90,12 +94,12 @@ function BackToSchedule({ me }: { me: MeOut }) {
   )
 }
 
-function InvitationCard({ invitation }: { invitation: MyInvitationOut }) {
+function InvitationCard({ invitation, answer }: { invitation: MyInvitationOut; answer: RowOptions }) {
   const [confirmDecline, setConfirmDecline] = useState(false)
   const queryClient = useQueryClient()
   const navigate = useNavigate()
-  const accept = useAcceptInvitation()
-  const decline = useDeclineInvitation()
+  const accept = useAcceptInvitation({ mutation: answer })
+  const decline = useDeclineInvitation({ mutation: answer })
   const busy = accept.isPending || decline.isPending
 
   const refresh = async () => {

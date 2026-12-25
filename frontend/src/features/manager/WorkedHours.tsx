@@ -21,9 +21,10 @@ import {
 import { Button } from '../../components/ui/button'
 import { Section, SelectField, TextField } from '../../components/ui/field'
 import { Sheet } from '../../components/ui/sheet'
-import { ErrorState, InlineError, Loading } from '../../components/ui/status'
+import { ErrorState, GoneRefusal, InlineError, Loading } from '../../components/ui/status'
 import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
 import { monthName, shiftMonth, shortTime, toIsoDate } from '../../lib/dates'
+import { type RowOptions, useRefusal } from '../../lib/refusal'
 import { differenceSentence, differenceText, isTime, minutesBetween } from '../schedule/hours'
 import { useManager } from './ManagerContext'
 import { HOURS_REFRESH_MS } from './waiting-hours'
@@ -42,6 +43,8 @@ const withStop = (text: string) => (/[.!?…]$/.test(text.trim()) ? text.trim() 
 export function HoursReports() {
   const { companyId, readOnly } = useManager()
   const changes = useManagerHoursChanges({ company_id: companyId }, { query: { refetchInterval: HOURS_REFRESH_MS } })
+  const pending = (changes.data?.data as ManagerHoursChangesOut | undefined)?.pending ?? []
+  const { refusal, watch } = useRefusal(pending.map((change) => change.id))
   if (changes.isPending) return <Loading>Wczytuję zgłoszone godziny…</Loading>
   if (changes.isError) {
     return (
@@ -57,12 +60,19 @@ export function HoursReports() {
       <h2 id="hours-reports" className="m-0 text-lg font-extrabold">
         Zgłoszone godziny
       </h2>
+      {refusal && <GoneRefusal>{refusal}</GoneRefusal>}
       {data.pending.length === 0 ? (
         <p className="m-0 text-ink-muted">Nikt nie czeka na decyzję o godzinach.</p>
       ) : (
         <ul className="m-0 grid list-none gap-2 p-0">
           {data.pending.map((change) => (
-            <PendingReport key={change.id} change={change} showLocation={many} readOnly={readOnly} />
+            <PendingReport
+              key={change.id}
+              change={change}
+              showLocation={many}
+              readOnly={readOnly}
+              decision={watch(change.id)}
+            />
           ))}
         </ul>
       )}
@@ -99,13 +109,15 @@ function PendingReport({
   change,
   showLocation,
   readOnly,
+  decision,
 }: {
   change: HoursChangeOut
   showLocation: boolean
   readOnly: boolean
+  decision: RowOptions
 }) {
-  const approve = useApproveHoursChange()
-  const reject = useRejectHoursChange()
+  const approve = useApproveHoursChange({ mutation: decision })
+  const reject = useRejectHoursChange({ mutation: decision })
   const queryClient = useQueryClient()
   const done = { onSuccess: () => void queryClient.invalidateQueries() }
   const busy = readOnly || approve.isPending || reject.isPending
