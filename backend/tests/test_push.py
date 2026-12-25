@@ -3,6 +3,7 @@
 opens, and the flow from giving a shift away to the manager's approval (docs/mobile.md)."""
 
 import json
+import logging
 import time
 from datetime import timedelta
 
@@ -342,7 +343,8 @@ def test_from_giving_a_shift_away_to_the_managers_approval(api, market, senders)
 # ----------------------------------------------------------------------------------------------- the services
 
 
-def test_apns_request_and_answers():
+def test_apns_request_and_answers(caplog):
+    caplog.set_level(logging.INFO)  # as on the server
     key = ec.generate_private_key(ec.SECP256R1())
     pem = key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())
     seen = []
@@ -393,6 +395,8 @@ def test_apns_request_and_answers():
     assert seen[-1].url.host == "api.sandbox.push.apple.com"
     dev.refresh_from_db()
     assert dev.sandbox is True
+    # The address of each request ends with the phone's token: it must not be written to the server's log.
+    assert "/3/device/" not in caplog.text
 
 
 def test_fcm_request_and_answers():
