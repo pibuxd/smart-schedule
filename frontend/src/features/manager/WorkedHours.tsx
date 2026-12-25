@@ -22,7 +22,7 @@ import { Button } from '../../components/ui/button'
 import { Section, SelectField, TextField } from '../../components/ui/field'
 import { Sheet } from '../../components/ui/sheet'
 import { ErrorState, GoneRefusal, InlineError, Loading } from '../../components/ui/status'
-import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
+import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
 import { monthName, shiftMonth, shortTime, toIsoDate } from '../../lib/dates'
 import { type RowOptions, useRefusal } from '../../lib/refusal'
 import { differenceSentence, differenceText, isTime, minutesBetween } from '../schedule/hours'
@@ -46,7 +46,7 @@ export function HoursReports() {
   const pending = (changes.data?.data as ManagerHoursChangesOut | undefined)?.pending ?? []
   const { refusal, watch } = useRefusal(pending.map((change) => change.id))
   if (changes.isPending) return <Loading>Wczytuję zgłoszone godziny…</Loading>
-  if (changes.isError) {
+  if (failedToRead(changes)) {
     return (
       <ErrorState onRetry={() => void changes.refetch()}>
         {errorMessage(changes.error, 'Nie udało się wczytać zgłoszonych godzin. Spróbuj jeszcze raz.')}
@@ -284,7 +284,7 @@ function managerShiftTarget(row: ManagerShiftOut): HoursTarget {
 export function ChangeHours() {
   const { companyId } = useManager()
   const overview = useManagerOverview({ company_id: companyId })
-  const locations = overview.isSuccess ? (overview.data.data as ManagerOverviewOut).locations : []
+  const locations = overview.data ? (overview.data.data as ManagerOverviewOut).locations : []
   const [chosen, setChosen] = useState('')
   const locationId = chosen || locations[0]?.id || ''
   return (
@@ -295,7 +295,7 @@ export function ChangeHours() {
     >
       {overview.isPending ? (
         <Loading>Wczytuję lokale…</Loading>
-      ) : overview.isError ? (
+      ) : failedToRead(overview) ? (
         <ErrorState onRetry={() => void overview.refetch()}>
           {errorMessage(overview.error, 'Nie udało się wczytać lokali. Spróbuj jeszcze raz.')}
         </ErrorState>
@@ -346,7 +346,7 @@ function MonthShifts({ locationId, month, today }: { locationId: string; month: 
   const [day, setDay] = useState('')
   const [target, setTarget] = useState<HoursTarget | null>(null)
   if (shifts.isPending) return <Loading>Wczytuję zmiany…</Loading>
-  if (shifts.isError) {
+  if (failedToRead(shifts)) {
     return (
       <ErrorState onRetry={() => void shifts.refetch()}>
         {errorMessage(shifts.error, 'Nie udało się wczytać zmian. Spróbuj jeszcze raz.')}

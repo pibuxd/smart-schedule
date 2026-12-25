@@ -1,5 +1,6 @@
 import { createFileRoute, Link, Navigate, Outlet, useNavigate } from '@tanstack/react-router'
 
+import { StaleNotice } from '../components/StaleNotice'
 import { ErrorState, Loading } from '../components/ui/status'
 import { Wordmark } from '../components/Wordmark'
 import { cn } from '../lib/cn'
@@ -66,6 +67,7 @@ function TeamLayout() {
         </div>
       </header>
       <SignOutFailed signOut={signOut} />
+      <StaleNotice />
       <main className="mx-auto grid max-w-(--wide) grid-cols-1 gap-6 px-4 pt-5 pb-12">
         <Outlet />
       </main>

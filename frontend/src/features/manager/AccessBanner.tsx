@@ -18,7 +18,7 @@ export function AccessBanner({ companyId }: { companyId: string }) {
       refetchIntervalInBackground: true,
     },
   })
-  if (!subscription.isSuccess) return null
+  if (!subscription.data) return null
   const data = subscription.data.data as SubscriptionOut
   if (!data.read_only && !data.expiring_soon) return null
   const tone = data.read_only ? 'border-cannot bg-cannot-soft text-cannot' : 'border-accent bg-accent-soft text-ink'

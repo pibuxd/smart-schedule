@@ -55,9 +55,12 @@ export function reloadWhenOutdated(error: unknown, queryClient: QueryClient) {
 
 /**
  * Whether a read failed so that the screen has nothing to show. When it only could not be asked again (no internet, the
- * server restarting), the earlier answer stays, together with whatever the person has not saved yet.
+ * server restarting), the earlier answer stays, together with whatever the person has not saved yet
+ * (`StaleNotice` says in the panel that it may be out of date). Every screen asks this instead of `isError`.
  */
-export function failedToRead(query: { isError: boolean; error: unknown; data: unknown }): boolean {
+export function failedToRead<Q extends { isError: boolean; error: unknown; data: unknown }>(
+  query: Q,
+): query is Extract<Q, { data: undefined }> {
   const status = errorStatus(query.error)
   return query.isError && (query.data === undefined || (status !== undefined && status < 500))
 }

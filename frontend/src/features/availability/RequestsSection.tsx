@@ -25,7 +25,7 @@ import {
 import { Button } from "../../components/ui/button";
 import { Disclosure } from "../../components/ui/disclosure";
 import { InlineError } from "../../components/ui/status";
-import { errorMessage, NETWORK_PROBLEM } from "../../lib/api-error";
+import { errorMessage, failedToRead, NETWORK_PROBLEM } from "../../lib/api-error";
 import { periodWords, shortTime, sinceWords } from "../../lib/dates";
 import { useEmployeeChat, useScreenChatScope } from "./employee-chat";
 import { HoursProposals } from "./HoursProposals";
@@ -774,7 +774,7 @@ function RequestsWindow({
           Wczytuję prośby…
         </p>
       )}
-      {requests.isError && (
+      {failedToRead(requests) && (
         <InlineError>
           Nie udało się wczytać Twoich próśb.{" "}
           <button
@@ -871,7 +871,7 @@ function RequestsWindow({
         </ul>
       )}
       {!requests.isPending &&
-        !requests.isError &&
+        !failedToRead(requests) &&
         saved.length === 0 &&
         carried.length === 0 &&
         waiting.length === 0 && (
@@ -1307,7 +1307,7 @@ export function RequestsChat({
                   ? "Zapytaj albo opisz prośbę…"
                   : "Opisz swoją prośbę…"
             }
-            disabled={requests.isPending || requests.isError}
+            disabled={requests.isPending || failedToRead(requests)}
             sending={create.isPending}
             onSend={() => {
               if (!text.trim() || create.isPending) return;

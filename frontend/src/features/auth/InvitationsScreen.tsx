@@ -12,7 +12,7 @@ import {
 } from '../../api/generated/tenancy/tenancy'
 import { Button } from '../../components/ui/button'
 import { EmptyState, ErrorState, GoneRefusal, InlineError, Loading } from '../../components/ui/status'
-import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
+import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
 import { type RowOptions, useRefusal } from '../../lib/refusal'
 import { isManagerRole } from '../manager/ManagerContext'
 import { prettyPhone } from './phone'
@@ -54,7 +54,7 @@ export function InvitationsScreen({ me }: { me: MeOut }) {
       {refusal && <GoneRefusal>{refusal}</GoneRefusal>}
       {invitations.isPending ? (
         <Loading>Sprawdzam zaproszenia…</Loading>
-      ) : invitations.isError ? (
+      ) : failedToRead(invitations) ? (
         <ErrorState onRetry={() => void invitations.refetch()}>
           Nie udało się wczytać zaproszeń. Sprawdź internet i spróbuj jeszcze raz.
         </ErrorState>

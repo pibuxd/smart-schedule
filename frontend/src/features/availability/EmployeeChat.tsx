@@ -7,6 +7,7 @@ import type { AvailabilityPeriodOut, MyAvailabilityOut } from '../../api/generat
 import { AssistantFab } from '../../components/assistant/AssistantFab'
 import { Drawer } from '../../components/ui/drawer'
 import { ErrorState, Loading } from '../../components/ui/status'
+import { failedToRead } from '../../lib/api-error'
 import { cn } from '../../lib/cn'
 import { monthLocative, monthName, parseDate, periodWords, toIsoDate } from '../../lib/dates'
 import { EmployeeChatContext, useEmployeeChat, type ChatScope } from './employee-chat'
@@ -123,7 +124,7 @@ export function EmployeeChatProvider({
             text={drafts[key] ?? ''}
             onTextChange={(text) => setDrafts((old) => ({ ...old, [key]: text }))}
           />
-        ) : availability.isError ? (
+        ) : failedToRead(availability) ? (
           <div className="p-4">
             <ErrorState onRetry={() => void availability.refetch()}>
               Nie udało się otworzyć rozmowy. Sprawdź internet i spróbuj jeszcze raz.

@@ -32,7 +32,7 @@ import { ConfirmSheet } from '../../components/ui/confirm'
 import { Disclosure } from '../../components/ui/disclosure'
 import { CheckField, Section, SelectField, TextField } from '../../components/ui/field'
 import { ErrorState, InlineError, Loading } from '../../components/ui/status'
-import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
+import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
 import { shortTime, toIsoDate, WEEKDAY_HEADERS } from '../../lib/dates'
 import {
   BAD_RATE,
@@ -371,7 +371,7 @@ export function SupplementsSection({ locationId, today = new Date() }: { locatio
     >
       {settings.isPending ? (
         <Loading>Wczytuję dodatki…</Loading>
-      ) : settings.isError || !data ? (
+      ) : failedToRead(settings) || !data ? (
         <ErrorState onRetry={() => void settings.refetch()}>
           {errorMessage(settings.error, 'Nie udało się wczytać dodatków. Spróbuj jeszcze raz.')}
         </ErrorState>
@@ -434,7 +434,7 @@ export function OwnRates({
       </p>
       {!open ? null : settings.isPending || personal.isPending ? (
         <Loading>Wczytuję stawki…</Loading>
-      ) : settings.isError || personal.isError ? (
+      ) : failedToRead(settings) || failedToRead(personal) ? (
         <ErrorState
           onRetry={() => {
             void settings.refetch()

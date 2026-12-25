@@ -17,7 +17,7 @@ import { Disclosure } from '../../components/ui/disclosure'
 import { Sheet } from '../../components/ui/sheet'
 import { ErrorState, InlineError, Loading } from '../../components/ui/status'
 import { StateIcon } from '../availability/StateIcon'
-import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
+import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
 import { ClashQuestion } from './ClashQuestion'
 import { percent } from './schedule-grid'
 import { differenceText } from '../schedule/hours'
@@ -102,7 +102,7 @@ function ShiftDetails({
   const { readOnly } = useManager()
 
   if (explanation.isPending) return <Loading>Sprawdzam, kto może wziąć tę zmianę…</Loading>
-  if (explanation.isError) {
+  if (failedToRead(explanation)) {
     return (
       <ErrorState onRetry={() => void explanation.refetch()}>
         {errorMessage(explanation.error, 'Nie udało się sprawdzić tej zmiany. Spróbuj jeszcze raz.')}

@@ -29,7 +29,9 @@ rzeczy działa odtąd inaczej:
 - **„Zmiany w tygodniu” i „Dni pracy z rzędu” liczą też inne lokale i sąsiednie okresy,** jak dotąd odpoczynek.
 - **Zaznaczenia w „Kiedy mogę” nie przepadają.** Przy słabym internecie ekran mówi, że jeszcze zapisuje, i pyta przed
   wyjściem. Dni, na które kierownik w międzyczasie ułożył grafik, wracają do zapisanych, z jednym zdaniem dlaczego.
-- **Bez internetu ekran zostaje** z tym, co już wczytał, a nie znika pod komunikatem o błędzie.
+- **Bez internetu ekran zostaje** z tym, co już wczytał, a nie znika pod komunikatem o błędzie. W panelu kierownika
+  zostaje też to, czego ktoś jeszcze nie zapisał (kolejność zasad, obsada), a karta na dole mówi: „Nie udało się
+  odświeżyć danych. Widzisz wcześniejsze.” i ma przycisk „Odśwież”.
 - **Grafik na telefonie:** przesunięcie palcem przewija, a osobę przenosi się dopiero po przytrzymaniu.
 - **Wspólny komputer:** gdy w jednej karcie zaloguje się inna osoba, pozostałe karty zaczynają od nowa.
 - **Tekst pisany do asystenta** zostaje po zamknięciu okna i znika dopiero po wysłaniu.
@@ -135,7 +137,8 @@ Piotr: „przygotuj panel […] do administrowania lokalami dla mnie, żebym mó
   przyciskiem w panelu zespołu.
 - „Firmy”: wszystkie firmy, każda z następnym krokiem wdrożenia („Dodaj lokal”, „Ustaw lokale”, „Zaproś właściciela”,
   „Czeka na pierwszy grafik”, „Działa”), liczbą gotowych lokali, osób w grafiku i czekających zaproszeń, właścicielem
-  (albo zaproszonym właścicielem) i dostępem. Szukanie po nazwie firmy i lokalu, po właścicielu i po numerze telefonu.
+  (albo zaproszonym właścicielem) i dostępem. Szukanie po nazwie firmy i lokalu, po właścicielu i po numerze telefonu,
+  także bez polskich liter („lipa” znajdzie „Lipą”). Grafik zarchiwizowanego lokalu się nie liczy.
   „Pokaż”: wszystkie, do wdrożenia, działające, bez dostępu.
 - „Wdrożenie” jednej firmy: każdy lokal krok po kroku (stanowiska, zmiany, obsada, ludzie, daty grafiku, opublikowany
   grafik) z kierownikiem lokalu, potem właściciel i dostęp. Brakujący krok to przycisk, który otwiera właściwy ekran

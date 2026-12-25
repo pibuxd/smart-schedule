@@ -5,7 +5,7 @@ import { useApproveClaim, useCloseOffer, useManagerOffers, useRejectClaim } from
 import type { ClaimOut, ManagerOfferOut, ManagerOffersOut } from '../../api/generated/model'
 import { Button } from '../../components/ui/button'
 import { EmptyState, ErrorState, GoneRefusal, InlineError, Loading } from '../../components/ui/status'
-import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
+import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
 import { cn } from '../../lib/cn'
 import { shortTime } from '../../lib/dates'
 import { FOCUSED, useScrollIntoViewOnce } from '../../lib/focus'
@@ -55,7 +55,7 @@ export function OffersScreen({ focusOffer }: { focusOffer?: string }) {
       {refusal && <GoneRefusal>{refusal}</GoneRefusal>}
       {offers.isPending ? (
         <Loading>Wczytuję oddane zmiany…</Loading>
-      ) : offers.isError ? (
+      ) : failedToRead(offers) ? (
         <ErrorState onRetry={() => void offers.refetch()}>
           {errorMessage(offers.error, 'Nie udało się wczytać oddanych zmian. Spróbuj jeszcze raz.')}
         </ErrorState>

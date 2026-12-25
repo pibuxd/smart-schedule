@@ -35,7 +35,7 @@ import { ConfirmSheet } from '../../components/ui/confirm'
 import { CheckField, Section, SelectField, Tag, TextField } from '../../components/ui/field'
 import { Sheet } from '../../components/ui/sheet'
 import { EmptyState, ErrorState, InlineError, Loading } from '../../components/ui/status'
-import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
+import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
 import { dayTitle, parseDate, shortTime, spanHours, toIsoDate, WEEKDAY_HEADERS } from '../../lib/dates'
 import { useManager } from './ManagerContext'
 import { PositionForm, RateNow, SupplementsSection } from './PayRates'
@@ -56,7 +56,7 @@ export function LocationSettingsScreen({ locationId }: { locationId: string }) {
   const setup = useLocationSetup(locationId)
   const location = useLocationDetail(locationId)
   if (setup.isPending || location.isPending) return <Loading>Wczytuję ustawienia lokalu…</Loading>
-  if (setup.isError || location.isError) {
+  if (failedToRead(setup) || failedToRead(location)) {
     return (
       <ErrorState
         onRetry={() => {
@@ -274,12 +274,12 @@ function PositionsSection({ locationId, setup, today = new Date() }: { locationI
               <b>{p.name}</b>
               <span className="text-sm text-ink-muted">{`${p.employees} os.`}</span>
             </span>
-            {pay.isSuccess && <RateNow steps={rates.get(p.id) ?? []} today={day} fallback="bez stawki" />}
+            {pay.data && <RateNow steps={rates.get(p.id) ?? []} today={day} fallback="bez stawki" />}
             <Button
               variant="quiet"
               size="normal"
               aria-label={`Zmień stanowisko ${p.name}`}
-              disabled={readOnly || !pay.isSuccess}
+              disabled={readOnly || !pay.data}
               onClick={() => setEditing(p)}
             >
               Zmień
@@ -287,7 +287,7 @@ function PositionsSection({ locationId, setup, today = new Date() }: { locationI
           </li>
         ))}
       </ul>
-      {pay.isError && (
+      {failedToRead(pay) && (
         <ErrorState onRetry={() => void pay.refetch()}>
           {errorMessage(pay.error, 'Nie udało się wczytać stawek. Spróbuj jeszcze raz.')}
         </ErrorState>

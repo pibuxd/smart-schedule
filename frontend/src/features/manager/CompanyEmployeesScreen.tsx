@@ -6,7 +6,8 @@ import { useLocationEmployees } from '../../api/generated/staffing/staffing'
 import { useManagerOverview } from '../../api/generated/tenancy/tenancy'
 import { TextField } from '../../components/ui/field'
 import { EmptyState, ErrorState, InlineError, Loading } from '../../components/ui/status'
-import { errorMessage } from '../../lib/api-error'
+import { errorMessage, failedToRead } from '../../lib/api-error'
+import { searchable } from '../../lib/search'
 import { prettyPhone } from '../auth/phone'
 import { useManager } from './ManagerContext'
 
@@ -19,7 +20,7 @@ export function CompanyEmployeesScreen() {
   const [query, setQuery] = useState('')
 
   if (overview.isPending) return <Loading>Wczytuję lokale…</Loading>
-  if (overview.isError) {
+  if (failedToRead(overview)) {
     return (
       <ErrorState onRetry={() => void overview.refetch()}>
         {errorMessage(overview.error, 'Nie udało się wczytać lokali. Spróbuj jeszcze raz.')}
@@ -58,10 +59,10 @@ export function CompanyEmployeesScreen() {
 }
 
 function matches(e: EmployeeOut, query: string): boolean {
-  const words = query.toLowerCase().trim()
+  const words = searchable(query)
   if (!words) return true
   const digits = words.replace(/\D/g, '')
-  return fullName(e).toLowerCase().includes(words) || (digits.length >= 3 && e.phone.includes(digits))
+  return searchable(fullName(e)).includes(words) || (digits.length >= 3 && e.phone.includes(digits))
 }
 
 function LocationPeople({ location, query }: { location: LocationSummaryOut; query: string }) {
@@ -80,8 +81,8 @@ function LocationPeople({ location, query }: { location: LocationSummaryOut; que
         </Link>
       </div>
       {employees.isPending && <Loading>Wczytuję pracowników…</Loading>}
-      {employees.isError && <InlineError>{errorMessage(employees.error, 'Nie udało się wczytać pracowników tego lokalu.')}</InlineError>}
-      {employees.isSuccess &&
+      {failedToRead(employees) && <InlineError>{errorMessage(employees.error, 'Nie udało się wczytać pracowników tego lokalu.')}</InlineError>}
+      {employees.data && !failedToRead(employees) &&
         (list.length === 0 ? (
           <p className="m-0 text-ink-muted">{query ? 'Nikt tu nie pasuje do wyszukiwania.' : 'Nikogo jeszcze nie ma w grafiku.'}</p>
         ) : (

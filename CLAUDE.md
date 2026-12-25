@@ -216,8 +216,9 @@ public address, never commit server addresses, passwords or keys.
 - Do not edit generated files: `frontend/src/api/generated/**`, `frontend/src/routeTree.gen.ts`, `mobile/lib/api/generated/**`.
 - Frontend calls the API only through the generated hooks; `src/api/http.ts` adds the session cookie and CSRF token.
 - Every screen has an empty, loading and error state with plain-language Polish text. A failed re-read keeps what is on
-  screen (`failedToRead`); a change refused with 402/404/409 re-reads everything (`reloadWhenOutdated`), so a row that may
-  go away with its own error is decided through `useRefusal` + `GoneRefusal` (the draft: `useLostChange`). `QUERY_DEFAULTS`
+  screen: ask `failedToRead(query)`, never a query's `isError` (`StaleNotice` says in the panels that the data may be
+  old); a change refused with 402/404/409 re-reads everything (`reloadWhenOutdated`), so a row that may go away with its
+  own error is decided through `useRefusal` + `GoneRefusal` (the draft: `useLostChange`). `QUERY_DEFAULTS`
   (`src/api/query-defaults.ts`) sends changes at once also without internet; only the "Kiedy mogę" calendar waits for it
   and says so. What must happen after a change also when its screen is gone goes into the hook's own
   `mutation.onSuccess`, not into `mutate(…, { onSuccess })`. Crashed screens and missing files: `ScreenError`.

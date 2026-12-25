@@ -7,7 +7,7 @@ import { useSupportCompanies } from '../../api/generated/support/support'
 import { Button } from '../../components/ui/button'
 import { SelectField, Tag, TextField } from '../../components/ui/field'
 import { EmptyState, ErrorState, Loading } from '../../components/ui/status'
-import { errorMessage } from '../../lib/api-error'
+import { errorMessage, failedToRead } from '../../lib/api-error'
 import { people } from '../manager/words'
 import { useTeam } from './TeamContext'
 import { accessWords, type CompanyFilter, dayWords, FILTERS, inFilter, matches, nextStepWords } from './words'
@@ -23,7 +23,7 @@ export function CompaniesScreen({ today = new Date() }: { today?: Date }) {
   const [filter, setFilter] = useState<CompanyFilter>('all')
 
   if (companies.isPending) return <Loading>Wczytuję firmy…</Loading>
-  if (companies.isError) {
+  if (failedToRead(companies)) {
     return (
       <ErrorState onRetry={() => void companies.refetch()}>
         {errorMessage(companies.error, 'Nie udało się wczytać firm. Sprawdź internet i spróbuj jeszcze raz.')}

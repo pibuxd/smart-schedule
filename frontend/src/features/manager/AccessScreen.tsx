@@ -7,7 +7,7 @@ import type { SubscriptionOut } from '../../api/generated/model'
 import { Button } from '../../components/ui/button'
 import { Tag, TextField } from '../../components/ui/field'
 import { ErrorState, InlineError, Loading } from '../../components/ui/status'
-import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
+import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
 import { dayAndMonth } from '../../lib/dates'
 import { useManager } from './ManagerContext'
 import { statusWords } from './words'
@@ -17,7 +17,7 @@ export function AccessScreen() {
   const { companyId } = useManager()
   const subscription = useSubscription(companyId)
   if (subscription.isPending) return <Loading>Sprawdzam dostęp…</Loading>
-  if (subscription.isError) {
+  if (failedToRead(subscription)) {
     return (
       <ErrorState onRetry={() => void subscription.refetch()}>
         {errorMessage(subscription.error, 'Nie udało się sprawdzić dostępu. Spróbuj jeszcze raz.')}

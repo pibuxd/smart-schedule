@@ -16,7 +16,7 @@ import { ConfirmSheet } from '../../components/ui/confirm'
 import { SelectField, Tag, TextField } from '../../components/ui/field'
 import { Sheet } from '../../components/ui/sheet'
 import { EmptyState, ErrorState, InlineError, Loading } from '../../components/ui/status'
-import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
+import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
 import { ArrangeButton, RunFailure, RunProgress } from './ArrangeSchedule'
 import { AskAvailabilityButton } from './AskAvailabilityButton'
 import { useManager } from './ManagerContext'
@@ -33,7 +33,7 @@ export function OverviewScreen({ today = new Date() }: { today?: Date }) {
   const [removingGroup, setRemovingGroup] = useState<{ id: string; name: string; locations: number } | null>(null)
 
   if (overview.isPending) return <Loading>Wczytuję lokale…</Loading>
-  if (overview.isError) {
+  if (failedToRead(overview)) {
     return (
       <ErrorState onRetry={() => void overview.refetch()}>
         {errorMessage(overview.error, 'Nie udało się wczytać lokali. Sprawdź internet i spróbuj jeszcze raz.')}

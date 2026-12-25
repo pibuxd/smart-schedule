@@ -5,6 +5,7 @@ import type {
   AssistantCommandOut,
   InstructionsOut,
 } from "../../api/generated/model";
+import { ReadAgain } from "../../test/ReadAgain";
 import { mockApi, renderScreen } from "../../test/render";
 import { AssistantPanel } from "./Assistant";
 import { AsManager } from "./test-utils";
@@ -181,6 +182,33 @@ describe("Assistant chat", () => {
       await screen.findByText(/Tekst pozostał w polu wiadomości/),
     ).toBeInTheDocument();
     expect(field).toHaveValue("Moja ważna wiadomość");
+  });
+
+  it("stays open for writing when reading the conversation again fails", async () => {
+    let down = false;
+    const calls = mockApi((_method, path) => {
+      if (down) return [502, {}];
+      return path.endsWith("/instructions")
+        ? [200, instructions()]
+        : [200, [command]];
+    });
+    renderScreen(
+      <AsManager>
+        <ReadAgain />
+        <AssistantPanel locationId="l1" />
+      </AsManager>,
+    );
+    expect(await screen.findByText(command.lines[0])).toBeInTheDocument();
+
+    down = true;
+    const asked = calls.length;
+    fireEvent.click(screen.getByRole("button", { name: "czytaj" }));
+    await waitFor(() => expect(calls.length).toBeGreaterThan(asked));
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(screen.getByLabelText("Twoja wiadomość")).toBeEnabled();
+    expect(
+      screen.queryByText(/Nie udało się wczytać rozmowy/),
+    ).not.toBeInTheDocument();
   });
 
   it("keeps informational replies without approval or close buttons", async () => {

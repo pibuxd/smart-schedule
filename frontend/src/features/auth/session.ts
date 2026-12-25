@@ -43,7 +43,7 @@ export function useSession(): Session {
     if (errorStatus(me.error) === 401) return { state: 'logged-out' }
     return { state: 'error', retry: () => void me.refetch(), message: errorMessage(me.error, NETWORK_PROBLEM) }
   }
-  const data = me.data!.data as MeOut
+  const data = me.data.data as MeOut
   const company = data.companies.find((c) => c.id === companyId) ?? data.companies[0]
   return {
     state: 'ready',

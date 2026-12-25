@@ -26,7 +26,7 @@ import { Button } from '../../components/ui/button'
 import { CheckField, Section, Tag, TextField } from '../../components/ui/field'
 import { Sheet } from '../../components/ui/sheet'
 import { EmptyState, ErrorState, InlineError, Loading } from '../../components/ui/status'
-import { errorMessage, errorStatus, NETWORK_PROBLEM } from '../../lib/api-error'
+import { errorMessage, errorStatus, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
 import { tidyBankAccount } from '../auth/bank-account'
 import { POLAND, phoneToSend, prettyPhone } from '../auth/phone'
 import { PhoneInput } from '../auth/PhoneInput'
@@ -41,7 +41,7 @@ export function EmployeesScreen({ locationId }: { locationId: string }) {
   const [editing, setEditing] = useState<EmployeeOut | null>(null)
 
   if (employees.isPending || setup.isPending) return <Loading>Wczytuję pracowników…</Loading>
-  if (employees.isError || setup.isError) {
+  if (failedToRead(employees) || failedToRead(setup)) {
     return (
       <ErrorState
         onRetry={() => {
@@ -606,7 +606,7 @@ function InvitationsSection({ locationId, positions }: { locationId: string; pos
           </div>
         )}
       </form>
-      {invitations.isError && <InlineError>Nie udało się wczytać zaproszeń.</InlineError>}
+      {failedToRead(invitations) && <InlineError>Nie udało się wczytać zaproszeń.</InlineError>}
       {pending.length > 0 && (
         <div className="grid gap-2">
           <h3 className="m-0 text-base font-extrabold">Czekają na odpowiedź ({pending.length})</h3>

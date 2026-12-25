@@ -47,7 +47,7 @@ export function OffersToTake({ companyId, readOnly, focus }: { companyId: string
   if (failedToRead(offers)) {
     return <InlineError>{errorMessage(offers.error, 'Nie udało się sprawdzić, czy są zmiany do wzięcia.')}</InlineError>
   }
-  const list = offers.data!.data as AvailableOfferOut[]
+  const list = offers.data.data as AvailableOfferOut[]
   if (list.length === 0) return note
   const waiting = list.filter((offer) => offer.my_claim_status === 'pending').length
   return (

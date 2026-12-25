@@ -29,7 +29,7 @@ import { ConfirmSheet } from '../../components/ui/confirm'
 import { Section, SelectField, Tag, TextField } from '../../components/ui/field'
 import { Sheet } from '../../components/ui/sheet'
 import { EmptyState, ErrorState, InlineError, Loading } from '../../components/ui/status'
-import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
+import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
 import { sinceWords, toIsoDate } from '../../lib/dates'
 import { AssistantRulesTable } from './AssistantRulesTable'
 import { AskAvailabilityButton } from './AskAvailabilityButton'
@@ -46,7 +46,7 @@ export function AvailabilityOverviewScreen({ locationId, today = new Date() }: {
   const { readOnly } = useManager()
 
   if (periods.isPending) return <Loading>Wczytuję okresy grafiku…</Loading>
-  if (periods.isError) {
+  if (failedToRead(periods)) {
     return (
       <ErrorState onRetry={() => void periods.refetch()}>
         {errorMessage(periods.error, 'Nie udało się wczytać okresów grafiku. Spróbuj jeszcze raz.')}
@@ -102,7 +102,7 @@ function PeriodView({ period, today }: { period: PeriodOut; today: Date }) {
   const grid = useAvailabilityGrid(period.id)
   const { readOnly } = useManager()
   if (grid.isPending) return <Loading>Wczytuję dyspozycje…</Loading>
-  if (grid.isError) {
+  if (failedToRead(grid)) {
     return (
       <ErrorState onRetry={() => void grid.refetch()}>
         {errorMessage(grid.error, 'Nie udało się wczytać dyspozycji. Spróbuj jeszcze raz.')}
@@ -403,7 +403,7 @@ function RequestsSection({ periodId }: { periodId: string }) {
     },
   })
   if (requests.isPending) return <Loading>Wczytuję prośby…</Loading>
-  if (requests.isError) {
+  if (failedToRead(requests)) {
     return (
       <ErrorState onRetry={() => void requests.refetch()}>
         {errorMessage(requests.error, 'Nie udało się wczytać próśb. Spróbuj jeszcze raz.')}

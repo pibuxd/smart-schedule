@@ -1,9 +1,10 @@
-import { onlineManager, useQueryClient } from '@tanstack/react-query'
+import { onlineManager } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { MyCalendarOut } from '../../api/generated/model'
+import { ReadAgain } from '../../test/ReadAgain'
 import { mockApi, renderScreen } from '../../test/render'
 import { AvailabilityScreen } from './AvailabilityScreen'
 import { EmployeeChatProvider } from './EmployeeChat'
@@ -60,12 +61,6 @@ const show = (readOnly = false) =>
       <AvailabilityScreen companyId="c1" readOnly={readOnly} today={TODAY} />
     </EmployeeChatProvider>,
   )
-
-/** Everything is read again, as after the connection comes back. */
-function ReadAgain() {
-  const queryClient = useQueryClient()
-  return <button onClick={() => void queryClient.invalidateQueries()}>czytaj</button>
-}
 
 describe('AvailabilityScreen', () => {
   afterEach(() => vi.unstubAllGlobals())

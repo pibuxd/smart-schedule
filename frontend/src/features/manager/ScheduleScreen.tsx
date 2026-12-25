@@ -64,7 +64,7 @@ import { Disclosure } from '../../components/ui/disclosure'
 import { Section, SelectField, Tag } from '../../components/ui/field'
 import { Sheet } from '../../components/ui/sheet'
 import { EmptyState, ErrorState, InlineError, Loading } from '../../components/ui/status'
-import { errorMessage, isOutdated, NETWORK_PROBLEM } from '../../lib/api-error'
+import { errorMessage, failedToRead, isOutdated, NETWORK_PROBLEM } from '../../lib/api-error'
 import { cn } from '../../lib/cn'
 import { StateIcon } from '../availability/StateIcon'
 import { dayAndMonth, parseDate, weekdayIndex, weekdayShort } from '../../lib/dates'
@@ -101,7 +101,7 @@ export function ScheduleScreen({
   const [linked, setLinked] = useState(periodId)
 
   if (periods.isPending) return <Loading>Wczytuję okresy grafiku…</Loading>
-  if (periods.isError) {
+  if (failedToRead(periods)) {
     return (
       <ErrorState onRetry={() => void periods.refetch()}>
         {errorMessage(periods.error, 'Nie udało się wczytać okresów grafiku. Spróbuj jeszcze raz.')}
@@ -278,7 +278,7 @@ function VersionView({ versionId, onShowVersion }: { versionId: string; onShowVe
   const version = useScheduleVersion(versionId)
   const queryClient = useQueryClient()
   if (version.isPending) return <Loading>Wczytuję grafik…</Loading>
-  if (version.isError) {
+  if (failedToRead(version)) {
     return (
       // Another manager may have deleted this version: back to the current one, with the list read again.
       <ErrorState

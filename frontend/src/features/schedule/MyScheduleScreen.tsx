@@ -82,7 +82,7 @@ export function MyScheduleScreen({
       </ErrorState>
     )
   }
-  const data = schedule.data!.data as MyScheduleOut
+  const data = schedule.data.data as MyScheduleOut
   const ahead = (shift: MyShiftOut) => Date.parse(counted(shift).end_at) > today.getTime()
   const [next, ...rest] = data.shifts.filter(ahead)
   // A shift that ended while the screen was open moves to "Minione zmiany" at once (newest first), so

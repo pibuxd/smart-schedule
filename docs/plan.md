@@ -2587,6 +2587,11 @@ Druga część rundy (testy zasad, awarii, dużego lokalu, małych telefonów, a
     `widthForText`: to, co się nie mieści obok siebie, stoi jedno pod drugim), `ui/bar_line.dart` (tytuły paska),
     `ChatColumn` (pole i „Wyślij” zawsze nad klawiaturą). Czytnik ekranu czyta wiersz jako całość: najpierw osoba, potem
     jej godziny; data „poniedziałek 28 grudnia”, a nie „28”, „pon”.
+21. **Nieudany ponowny odczyt w panelu kierownika.** Każdy ekran pyta o `failedToRead(query)`, nie o `query.isError`
+    (TanStack Query zostawia dane, ale ustawia `isError`), więc wdrożenie albo zerwane połączenie nie zdejmuje już
+    ekranu razem z niezapisaną kolejnością zasad, obsadą czy otwartym oknem. Że dane mogą być stare, mówi
+    `components/StaleNotice.tsx` w układach `/kierownik` i `/zespol`: karta nad dolnym paskiem, bo pasek u góry
+    przesuwałby ekran pod palcem. Szukanie osób i firm porównuje `lib/search.ts` (`searchable`: bez polskich znaków).
 
 Nie zmieniamy, do decyzji Piotra: zasada „bez wyjątków” zaostrzona po publikacji blokuje publikację poprawki, dopóki
 stare złamania nie zostaną naprawione albo wpisane mimo to; lokal, który wychodzi z grupy, traci jej zasady (usunięcie
@@ -2601,8 +2606,8 @@ Zakres: spec.md, „Panel zespołu do wdrażania nowych firm”. Rozwija konto z
    `set_company_access`; konto bez `User.is_support` dostaje 403. `overview.py` czyta wszystkie firmy naraz (kilka
    zapytań na całą listę, test sprawdza, że nie rośnie z liczbą firm), więc nie idzie przez `tenant_context` i nie
    zakłada ukrytych członkostw. `next_step`: `add_location` → `set_up_locations` → `invite_owner` (brak widocznego
-   właściciela i czekającego zaproszenia z rolą `owner`) → `first_schedule` (żadna wersja grafiku nie jest
-   `published`) → `null` („Działa”).
+   właściciela i czekającego zaproszenia z rolą `owner`) → `first_schedule` (żadna wersja grafiku czynnego lokalu nie
+   jest `published`) → `null` („Działa”). Firmy są w polskiej kolejności (`polish_order`).
 2. **Gotowość lokalu.** `apps/staffing/setup.py` (`missing_steps`, `STEPS`) liczy brakujące kroki wielu lokali naraz;
    `manager_overview` używa tego samego (bez zapytań na każdy lokal).
 3. **Dostęp.** `Subscription.Source.TEAM`, model `billing.AccessGrant` (billing 0004: koniec, poprzedni koniec,

@@ -126,9 +126,9 @@ export function AvailabilityScreen({
       </ErrorState>
     )
   }
-  const data = query.data!.data as MyAvailabilityOut
+  const data = query.data.data as MyAvailabilityOut
   const period = data.period ?? null
-  const farPeriod = far && farCalendar.isSuccess ? ((farCalendar.data.data as MyCalendarOut).period ?? null) : null
+  const farPeriod = far && farCalendar.data ? ((farCalendar.data.data as MyCalendarOut).period ?? null) : null
   const requested = period ? monthOf(period.start < toIsoDate(today) ? toIsoDate(today) : period.start) : null
   const lastMonth = [
     addMonths(thisMonth, MONTHS_AHEAD),
@@ -306,7 +306,7 @@ function MonthEditor(props: {
       </ErrorState>
     )
   }
-  const initial = calendar.data!.data as MyCalendarOut
+  const initial = calendar.data.data as MyCalendarOut
   return <AvailabilityEditor {...props} initial={initial} readAt={calendar.dataUpdatedAt} />
 }
 

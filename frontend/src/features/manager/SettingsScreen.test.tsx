@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 
+import { ReadAgain } from '../../test/ReadAgain'
 import { mockApi, renderScreen } from '../../test/render'
 import { LocationSettingsScreen } from './SettingsScreen'
 import { StaffingCalendar } from './StaffingCalendar'
@@ -68,6 +69,33 @@ it('says that the staffing is saved, and keeps numbers typed but not saved when 
   await waitFor(() => expect(screen.queryByRole('spinbutton', { name: 'Ranna, Piec, pon' })).not.toBeInTheDocument())
   expect(people('pon')).toHaveValue(2)
   expect(people('wt')).toHaveValue(4)
+})
+
+it('keeps numbers typed but not saved when reading the settings again fails', async () => {
+  let down = false
+  const calls = mockApi((_method, path) => {
+    if (down) return [503, {}]
+    if (path.endsWith('/setup')) {
+      return [200, {
+        positions: [{ id: 'p', name: 'Kasa', employees: 1 }],
+        shift_types: [{ id: 's', name: 'Ranna', kind: 'fixed', start_time: '06:00:00', end_time: '14:00:00' }],
+        staffing: [], closures: [], exceptions: [], arranged: [],
+      }]
+    }
+    if (path.endsWith('/overview')) return [200, { groups: [] }]
+    if (path.endsWith('/pay-settings')) return [200, { positions: [], supplements: [] }]
+    return [200, { id: 'l', name: 'Lokal', address: '', schedule_period: 'month', availability_deadline_days: 7 }]
+  })
+  renderScreen(<AsManager><ReadAgain /><LocationSettingsScreen locationId="l" /></AsManager>)
+  fireEvent.change(await screen.findByRole('spinbutton', { name: 'Ranna, Kasa, pon' }), { target: { value: '2' } })
+
+  down = true
+  const asked = calls.length
+  fireEvent.click(screen.getByRole('button', { name: 'czytaj' }))
+  await waitFor(() => expect(calls.length).toBeGreaterThan(asked))
+  await new Promise((resolve) => setTimeout(resolve, 30))
+  expect(screen.getByRole('spinbutton', { name: 'Ranna, Kasa, pon' })).toHaveValue(2)
+  expect(screen.getByRole('button', { name: 'Zmień stanowisko Kasa' })).toBeEnabled()
 })
 
 it('asks for the availability deadline instead of saving an empty field as 0 days', async () => {

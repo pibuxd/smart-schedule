@@ -5,7 +5,7 @@ import type { HoursReportOut } from '../../api/generated/model'
 import { getHoursReportCsvUrl, useHoursReport } from '../../api/generated/reports/reports'
 import { Button } from '../../components/ui/button'
 import { EmptyState, ErrorState, Loading } from '../../components/ui/status'
-import { errorMessage } from '../../lib/api-error'
+import { errorMessage, failedToRead } from '../../lib/api-error'
 import { monthInText, monthName, shiftMonth } from '../../lib/dates'
 import { moneyText } from '../../lib/money'
 import { useManager } from './ManagerContext'
@@ -52,7 +52,7 @@ export function HoursScreen({ today = new Date(), linkedMonth, onMonthChange }: 
       </div>
       {report.isPending ? (
         <Loading>Liczę godziny…</Loading>
-      ) : report.isError ? (
+      ) : failedToRead(report) ? (
         <ErrorState onRetry={() => void report.refetch()}>
           {errorMessage(report.error, 'Nie udało się policzyć godzin. Spróbuj jeszcze raz.')}
         </ErrorState>

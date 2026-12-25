@@ -7,7 +7,7 @@ import { AssistantFab } from '../../components/assistant/AssistantFab'
 import { Button } from '../../components/ui/button'
 import { Drawer } from '../../components/ui/drawer'
 import { EmptyState, ErrorState, Loading } from '../../components/ui/status'
-import { errorMessage } from '../../lib/api-error'
+import { errorMessage, failedToRead } from '../../lib/api-error'
 import { AssistantPanel } from './Assistant'
 import { AssistantDrawerContext, useAssistantDrawer, type OpenOptions } from './assistant-drawer'
 import { useManager } from './ManagerContext'
@@ -134,7 +134,7 @@ function LocationChat({
     : undefined
   const locationId = live ? current?.id : chosen
   if (locationId) return chatAbout(locationId, true)
-  if (overview.isError) {
+  if (failedToRead(overview)) {
     return (
       <div className="p-4">
         <ErrorState onRetry={() => void overview.refetch()}>

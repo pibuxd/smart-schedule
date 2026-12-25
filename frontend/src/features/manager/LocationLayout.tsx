@@ -4,7 +4,7 @@ import { ArrowLeft } from 'lucide-react'
 import type { LocationOut } from '../../api/generated/model'
 import { useLocationDetail } from '../../api/generated/tenancy/tenancy'
 import { ErrorState, Loading } from '../../components/ui/status'
-import { errorMessage } from '../../lib/api-error'
+import { errorMessage, failedToRead } from '../../lib/api-error'
 import { useChatLocation } from './assistant-drawer'
 import { OpenAssistantButton } from './AssistantDrawer'
 import { useManager } from './ManagerContext'
@@ -28,7 +28,7 @@ export function LocationLayout({ locationId }: { locationId: string }) {
   const live = location.data && !(location.data.data as LocationOut).archived
   useChatLocation(live ? locationId : null)
   if (location.isPending) return <Loading>Wczytuję lokal…</Loading>
-  if (location.isError) {
+  if (failedToRead(location)) {
     return (
       <ErrorState onRetry={() => void location.refetch()}>
         {errorMessage(location.error, 'Nie udało się wczytać lokalu. Sprawdź internet i spróbuj jeszcze raz.')}

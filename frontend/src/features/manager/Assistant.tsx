@@ -30,7 +30,7 @@ import {
 import { Button } from "../../components/ui/button";
 import { Disclosure } from "../../components/ui/disclosure";
 import { InlineError, Loading } from "../../components/ui/status";
-import { errorMessage, NETWORK_PROBLEM } from "../../lib/api-error";
+import { errorMessage, failedToRead, NETWORK_PROBLEM } from "../../lib/api-error";
 import { RunProgress } from "./ArrangeSchedule";
 import { useManager } from "./ManagerContext";
 
@@ -264,7 +264,7 @@ export function AssistantPanel({
         aria-relevant="additions text"
       >
         {history.isPending && <Loading>Wczytuję rozmowę…</Loading>}
-        {history.isError && (
+        {failedToRead(history) && (
           <div className="grid gap-3">
             <InlineError>
               {errorMessage(history.error, "Nie udało się wczytać rozmowy.")}
@@ -279,7 +279,7 @@ export function AssistantPanel({
           </div>
         )}
         {!history.isPending &&
-          !history.isError &&
+          !failedToRead(history) &&
           rows.length === 0 &&
           !sending && (
             <div className="flex min-h-full flex-col justify-center gap-4">
@@ -406,7 +406,7 @@ export function AssistantPanel({
             <InlineError>{fileProblem}</InlineError>
           </div>
         )}
-        {instructions.isError && (
+        {failedToRead(instructions) && (
           <InlineError>
             Nie udało się sprawdzić dostępności asystenta.{" "}
             <button
@@ -456,7 +456,7 @@ export function AssistantPanel({
           waiting={waiting}
           inputRef={inputRef}
           disabled={
-            readOnly || !enabled || history.isPending || history.isError
+            readOnly || !enabled || history.isPending || failedToRead(history)
           }
           placeholder={
             file ? "Co zrobić z tym plikiem? (nieobowiązkowo)" : "Zapytaj albo opisz zasadę…"
