@@ -97,7 +97,7 @@ void main() {
         .whereType<BoxDecoration>()
         .single;
     // Drawn over the grey country part, so the frame is the same all round.
-    expect((frame().border! as Border).left.color, AppColors.line);
+    expect((frame().border! as Border).left.color, AppColors.control);
     await tester.tap(find.byType(TextField));
     await settle(tester);
     expect((frame().border! as Border).left.color, AppColors.accent);
@@ -214,6 +214,7 @@ void main() {
 
   testWidgets('someone who works elsewhere too sees the company they have just joined', (tester) async {
     var joined = false;
+    final companies = Completer<void>(); // the invitations are read first, so the card is gone before this answer
     const invitation = {
       'id': 'i1',
       'company_name': 'Kawiarnia Ratuszowa',
@@ -225,9 +226,9 @@ void main() {
     };
     final works = {'id': 'c1', 'name': 'Piekarnia Pod Lipą', 'role': 'employee', 'read_only': false};
     final server = FakeServer()
-      ..on(
-        'GET /api/me',
-        (_) => Reply(
+      ..on('GET /api/me', (_) async {
+        if (joined) await companies.future;
+        return Reply(
           200,
           meJson(
             companies: [
@@ -236,8 +237,8 @@ void main() {
             ],
             pendingInvitations: joined ? 0 : 1,
           ),
-        ),
-      )
+        );
+      })
       ..on('GET /api/me/invitations', (_) => Reply(200, [if (!joined) invitation]))
       ..on('POST /api/invitations/i1/accept', (_) {
         joined = true;
@@ -246,6 +247,9 @@ void main() {
     final container = await pumpApp(tester, server, stored: {Prefs.sessionKey: 'k'});
     await tester.ensureVisible(find.text('Przyjmij zaproszenie'));
     await tester.tap(find.text('Przyjmij zaproszenie'));
+    await settle(tester);
+    expect(find.text('Przyjmij zaproszenie'), findsNothing);
+    companies.complete();
     await settle(tester);
     expect((container.read(sessionProvider) as SessionReady).company?.id, 'c2');
     expect(find.text('Mój grafik'), findsWidgets);

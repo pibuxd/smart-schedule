@@ -142,6 +142,16 @@ WidgetStateProperty<OutlinedBorder> raisedShape({Color edge = AppColors.control}
   });
 }
 
+/// Keeps a button's words on its face: [RaisedBorder] takes the edge off the box, which the button's padding does not
+/// know, so a label of two lines would run into the frame. They go down with the face ([sunk]: a chosen tile's).
+ButtonLayerBuilder raisedLabel({bool sunk = false}) => (context, states, child) {
+  final down = sunk || (states.contains(WidgetState.pressed) && !states.contains(WidgetState.disabled));
+  return Padding(
+    padding: EdgeInsets.only(top: down ? 4 + buttonEdge : 4, bottom: down ? 4 : 4 + buttonEdge),
+    child: child,
+  );
+};
+
 /// The look of the three kinds of buttons, for a screen that changes one of their colours (a red button) or puts the
 /// quiet look on another widget.
 abstract final class AppButtons {
@@ -181,6 +191,7 @@ abstract final class AppButtons {
     side: BorderSide.none,
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.sm)),
     padding: const EdgeInsets.symmetric(horizontal: 4),
+    foregroundBuilder: (_, _, child) => child!,
     textStyle: const TextStyle(
       fontFamily: appFont,
       fontSize: 16,
@@ -328,6 +339,7 @@ ThemeData appTheme() {
         minimumSize: buttonSize,
         textStyle: buttonText,
         animationDuration: press,
+        foregroundBuilder: raisedLabel(),
       ).copyWith(shape: raisedShape(edge: AppColors.accentEdge)),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
@@ -338,6 +350,7 @@ ThemeData appTheme() {
             backgroundColor: AppColors.surface,
             textStyle: buttonText,
             animationDuration: press,
+            foregroundBuilder: raisedLabel(),
           ).copyWith(
             shape: raisedShape(edge: AppColors.accent),
             side: WidgetStateProperty.resolveWith(
@@ -358,6 +371,7 @@ ThemeData appTheme() {
             padding: const EdgeInsets.symmetric(horizontal: 12),
             textStyle: buttonText,
             animationDuration: press,
+            foregroundBuilder: raisedLabel(),
           ).copyWith(
             shape: raisedShape(),
             side: WidgetStateProperty.resolveWith(

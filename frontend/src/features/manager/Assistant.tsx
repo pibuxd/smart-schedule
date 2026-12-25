@@ -28,6 +28,7 @@ import {
   ChatTyping,
 } from "../../components/assistant/Chat";
 import { Button } from "../../components/ui/button";
+import { SMALL_BUTTON } from "../../components/ui/button-look";
 import { Disclosure } from "../../components/ui/disclosure";
 import { InlineError, Loading } from "../../components/ui/status";
 import { errorMessage, failedToRead, NETWORK_PROBLEM } from "../../lib/api-error";
@@ -411,7 +412,7 @@ export function AssistantPanel({
             Nie udało się sprawdzić dostępności asystenta.{" "}
             <button
               type="button"
-              className="min-h-(--touch) cursor-pointer underline"
+              className={SMALL_BUTTON}
               onClick={() => void instructions.refetch()}
             >
               Spróbuj ponownie
@@ -495,7 +496,7 @@ export function AssistantPanel({
           }
         />
         <Disclosure
-          className="text-xs text-ink-muted"
+          className="mt-2 text-xs text-ink-muted"
           summary="Jak działa asystent"
         >
           <p className="mt-0 mb-2">

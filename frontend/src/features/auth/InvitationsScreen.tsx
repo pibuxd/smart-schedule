@@ -11,8 +11,10 @@ import {
   useMyInvitations,
 } from '../../api/generated/tenancy/tenancy'
 import { Button } from '../../components/ui/button'
+import { buttonLook, SMALL_BUTTON } from '../../components/ui/button-look'
 import { EmptyState, ErrorState, GoneRefusal, InlineError, Loading } from '../../components/ui/status'
 import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
+import { cn } from '../../lib/cn'
 import { type RowOptions, useRefusal } from '../../lib/refusal'
 import { isManagerRole } from '../manager/ManagerContext'
 import { prettyPhone } from './phone'
@@ -41,11 +43,8 @@ export function InvitationsScreen({ me, onJoined }: { me: MeOut; onJoined?: (com
     <main className="mx-auto grid max-w-(--column) gap-5 px-4 pt-4 pb-10">
       <div className="flex min-w-0 items-center justify-between gap-3 text-base text-ink-muted">
         <span className="min-w-0 truncate">{name || phone}</span>
-        <span className="flex shrink-0 items-center">
-          <MyDataButton
-            me={me}
-            className="inline-flex min-h-(--touch) cursor-pointer items-center gap-1.5 rounded-sm px-2 font-semibold text-accent underline underline-offset-4 hover:bg-accent-soft"
-          />
+        <span className="flex shrink-0 items-center gap-2">
+          <MyDataButton me={me} className={SMALL_BUTTON} />
           <SignOutButton />
         </span>
       </div>
@@ -93,7 +92,7 @@ function BackToSchedule({ me }: { me: MeOut }) {
   return (
     <Link
       to={me.companies.some((c) => isManagerRole(c.role)) ? '/kierownik' : '/grafik'}
-      className="min-h-(--touch) content-center justify-self-start font-semibold text-accent underline underline-offset-4"
+      className={cn(buttonLook({ variant: 'quiet', size: 'normal' }), 'justify-self-start')}
     >
       Wróć do grafiku
     </Link>

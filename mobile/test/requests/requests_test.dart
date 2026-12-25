@@ -1005,6 +1005,18 @@ void main() {
       expect(field('Treść prośby'), findsNothing);
     });
 
+    testWidgets('keeps "Zmień" and "Usuń" on the card of a narrow phone with large text', (tester) async {
+      await open(tester, server(rows: () => [request()]));
+      tester.view.physicalSize = const Size(960, 1704);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await settle(tester);
+      // An overflow fails the test by itself.
+      for (final words in ['Zmień', 'Usuń']) {
+        expect(tester.getRect(find.text(words)).right, lessThan(320 - 16), reason: words);
+      }
+    });
+
     testWidgets('removes a saved request after a confirmation', (tester) async {
       final api = server(rows: () => [request()])..on('DELETE /api/me/requests/r1', (_) => const Reply(204));
       await open(tester, api);

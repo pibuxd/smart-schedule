@@ -60,6 +60,35 @@ void main() {
     expect(half.sunk, 0.5);
   });
 
+  testWidgets('a label of two lines keeps to the face of the button, off its frame and edge', (tester) async {
+    const words = 'Oddajesz, jeszcze nikt się nie zgłosił';
+    for (final button in [
+      FilledButton(onPressed: () {}, child: const Text(words)),
+      OutlinedButton(onPressed: () {}, child: const Text(words)),
+      TextButton(onPressed: () {}, child: const Text(words)),
+    ]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: theme,
+          home: Scaffold(
+            body: Center(child: SizedBox(width: 380, child: button)),
+          ),
+        ),
+      );
+      final box = tester.getRect(find.byWidget(button));
+      final label = tester.getRect(find.text(words));
+      expect(label.height, greaterThan(30), reason: 'two lines');
+      expect(label.top - box.top, greaterThanOrEqualTo(4), reason: '${button.runtimeType}');
+      expect(box.bottom - buttonEdge - label.bottom, greaterThanOrEqualTo(4), reason: '${button.runtimeType}');
+      // Pressed, the words go down with the face.
+      final press = await tester.startGesture(tester.getCenter(find.text(words)));
+      await tester.pumpAndSettle();
+      expect(tester.getRect(find.text(words)).top, label.top + buttonEdge);
+      await press.up();
+      await tester.pumpAndSettle();
+    }
+  });
+
   testWidgets('a raised box sinks under the finger and taps', (tester) async {
     var taps = 0;
     await tester.pumpWidget(

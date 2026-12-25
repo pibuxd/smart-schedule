@@ -321,15 +321,15 @@ class _RequestsWindowState extends ConsumerState<RequestsWindow> {
                               onLasting: (lasting) => _update(request, RequestChangeIn(lasting: lasting)),
                               // The question and its two answers need the whole width of a phone.
                               side: editable && _removing != request.id
-                                  ? Row(
-                                      mainAxisSize: MainAxisSize.min,
+                                  ? Wrap(
+                                      spacing: 8,
+                                      runSpacing: 8,
                                       children: [
                                         TextButton.icon(
                                           onPressed: () => _edit(request),
                                           icon: const Icon(Icons.edit_outlined, size: 20),
-                                          label: const Text('Zmień'),
+                                          label: const Text('Zmień', semanticsLabel: 'Zmień prośbę'),
                                         ),
-                                        const SizedBox(width: 8),
                                         RemoveControl(
                                           asking: false,
                                           busy: _deleting,
@@ -574,6 +574,8 @@ class _EndControl extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!asking) return TextButton(onPressed: onAsk, child: const Text('Zakończ'));
     return Wrap(
+      spacing: 8,
+      runSpacing: 8,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         Text('Zakończyć $since?', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),

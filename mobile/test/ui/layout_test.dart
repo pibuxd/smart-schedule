@@ -347,7 +347,7 @@ void main() {
 
   for (final (width, scale) in [(320.0, 1.0), (360.0, 1.3), (320.0, 2.0)]) {
     testWidgets(
-      'an employee\'s bar has the whole title and "Twoje dane" in words on a $width wide phone, text × $scale',
+      'an employee\'s bar has "Twoje dane" and the title in its own size on a $width wide phone, text × $scale',
       (tester) async {
         phone(tester, width, height: 800, scale: scale);
         final server = FakeServer()
@@ -361,15 +361,24 @@ void main() {
           stored: {Prefs.sessionKey: 'k'},
           clock: () => DateTime(2026, 12, 17, 9),
         );
-        for (final (at, title) in [('/grafik', 'Mój grafik'), ('/powiadomienia', 'Powiadomienia')]) {
+        for (final (at, title) in [
+          ('/grafik', 'Mój grafik'),
+          ('/powiadomienia', 'Powiadomienia'),
+          ('/kiedy-moge', 'Kiedy mogę pracować'),
+        ]) {
           container.read(routerProvider).go(at);
           await settle(tester);
           final bar = find.byType(AppBar);
-          expect(find.descendant(of: bar, matching: find.text(title)), findsOneWidget);
-          expect(find.descendant(of: bar, matching: find.text('Twoje dane')), findsOneWidget);
-          expect(badlyBroken(tester, bar), isEmpty, reason: at);
           final line = find.descendant(of: bar, matching: find.text(title));
-          expect(tester.getRect(line).height, greaterThan(14), reason: at);
+          expect(line, findsOneWidget);
+          expect(badlyBroken(tester, bar), isEmpty, reason: at);
+          // In words where they leave the title room, else its icon in a frame.
+          final words = find.descendant(of: bar, matching: find.text('Twoje dane')).evaluate().length;
+          final icon = find.descendant(of: bar, matching: find.byTooltip('Twoje dane')).evaluate().length;
+          expect(words + icon, 1, reason: at);
+          if (at == '/grafik' && scale < 2) expect(words, 1);
+          final shrunk = tester.getRect(line).height / tester.getSize(line).height;
+          expect(shrunk, greaterThan(0.75), reason: at); // the longest one, × 2.0 on 320 points: still 22 points
         }
       },
     );

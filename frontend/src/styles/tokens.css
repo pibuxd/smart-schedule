@@ -151,6 +151,17 @@
     box-shadow: none;
     translate: 0 3px;
   }
+  /* Pressed, the tile leaves the pointer that caught its top edge; this strip keeps the click on it. */
+  .choice:active::before {
+    content: '';
+    position: absolute;
+    inset: -8px -2px auto;
+    height: 8px;
+  }
+  .choice:disabled {
+    box-shadow: none;
+    translate: none;
+  }
   /* The panel that slides in from the right edge (assistant chat). */
   .drawer-panel {
     animation: drawer-in 200ms ease-out;

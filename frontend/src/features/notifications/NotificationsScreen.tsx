@@ -174,7 +174,11 @@ function NotificationItem({
           to={link.to}
           // A request for availability opens "Kiedy mogę" on its month, not on today's.
           search={notification.link === 'availability' && notification.month ? { miesiac: notification.month } : {}}
-          className={cn(buttonLook({ variant: 'quiet', size: 'normal' }), 'justify-self-start after:absolute after:inset-0')}
+          // It does not sink while pressed: a moved box would pull the area in from the card and lose the tap.
+          className={cn(
+            buttonLook({ variant: 'quiet', size: 'normal' }),
+            'justify-self-start after:absolute after:inset-0 active:translate-none',
+          )}
         >
           {link.label}
           <ChevronRight aria-hidden="true" size={20} />

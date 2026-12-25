@@ -29,7 +29,7 @@ export function CodeInput({
             key={i}
             className={cn(
               'grid h-16 place-items-center rounded-md border-2 bg-surface text-xl font-extrabold tabular-nums',
-              invalid ? 'border-cannot' : 'border-line',
+              invalid ? 'border-cannot' : 'border-control',
               !disabled && i === active && 'border-accent ring-3 ring-accent-soft',
             )}
           >

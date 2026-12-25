@@ -91,7 +91,7 @@ flutter build ipa --release --dart-define-from-file=config/local.json        # A
 node tool/app_icons.mjs                                   # icons and launch screens from the Wordmark mark
 node tool/store_graphic.mjs                               # Google Play feature graphic (store/google-play-feature.jpg)
 python3 tool/store_lengths.py                             # store texts in store/listing.md within the stores' limits
-python3 tool/play_upload.py --aab build/app/outputs/bundle/release/app-release.aab [--send]  # Google Play closed test through the API (key outside the repo)
+python3 tool/play_upload.py --aab build/app/outputs/bundle/release/app-release.aab [--track production] [--send]  # Google Play through the API, "Co nowego" from store/listing.md (key outside the repo)
 python3 tool/tour.py --device <simulator UDID|emulator-5554> [--manager] [--rotate] [--screen 1080x1920]  # screenshots of the main screens (server with seed_demo on :8080; --screen: Android only)
 # version: `version:` in pubspec.yaml (x.y.z+build; the build number grows with every store upload)
 ```
@@ -242,7 +242,8 @@ public address, never commit server addresses, passwords or keys.
   Availability states always use colour + icon + pattern (`.avail-<state>` + `StateIcon`).
 - Buttons never look like text and text never looks like a button (spec.md "Przyciski odróżnione od tekstu", plan.md 64):
   every button is a raised box on a 3 px darker bottom edge that sinks when pressed (web: `buttonLook` from
-  `components/ui/button-look.ts`, `shadow-edge*`, `.choice` for picked tiles; app: the theme's `raisedShape`,
+  `components/ui/button-look.ts`, `SMALL_BUTTON` for a row of them, `shadow-edge*`, `.choice` for picked tiles; app:
+  the theme's `raisedShape` and `raisedLabel`,
   `RaisedBox` for other tappable boxes); control frames use `control` (≥3:1), `line` only for cards and dividers;
   underline only for links in running text (`AppButtons.link()` in the app); blue only for what can be tapped; notes are
   `Note` / `NoteBox` (stripe + icon), tags have no frame.

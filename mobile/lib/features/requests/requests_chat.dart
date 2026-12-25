@@ -298,6 +298,7 @@ class _RequestsChatState extends ConsumerState<RequestsChat> {
                 : 'Prośby na ten okres są już zamknięte. Jeśli coś się zmieniło, porozmawiaj z kierownikiem.',
             style: _muted,
           ),
+        const SizedBox(height: 8),
         // Who reads the messages stays one tap away under the field, as on the website.
         Align(
           alignment: Alignment.centerLeft,

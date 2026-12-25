@@ -42,7 +42,8 @@ export function Disclosure({
           boxed
             ? 'rounded-md px-3 [details[open]>&]:rounded-b-none'
             : 'rounded-md border-2 border-control bg-surface px-3 text-base shadow-edge active:translate-y-[3px] ' +
-                'active:shadow-none [details[open]>&]:mb-2',
+                'active:shadow-none [details[open]>&]:mb-2 active:before:absolute active:before:-inset-x-0.5 ' +
+                "active:before:-top-2 active:before:h-2 active:before:content-['']",
           summaryClassName,
         )}
       >

@@ -117,6 +117,7 @@ class _InvitationCardState extends ConsumerState<_InvitationCard> {
   Future<void> _answer({required bool accept}) async {
     final container = ProviderScope.containerOf(context, listen: false);
     final messenger = ScaffoldMessenger.of(context);
+    final router = GoRouter.of(context);
     setState(() {
       _busy = true;
       _error = null;
@@ -131,12 +132,15 @@ class _InvitationCardState extends ConsumerState<_InvitationCard> {
       }
       container.invalidate(myInvitationsProvider);
       container.invalidate(meProvider);
-      if (accept && mounted) {
+      if (accept) {
         final me = await container.read(meProvider.future);
+        // Not asked of this card: the invitations may be read first, and it is gone with them. Someone who has gone back
+        // to the schedule meanwhile stays there.
+        if (router.state.matchedLocation != '/zaproszenia') return;
         // Someone who works elsewhere too sees the company they have just joined, not the one before.
         final joined = me?.companies.where((company) => !before.contains(company.id)).firstOrNull;
         if (joined != null) container.read(companyChoiceProvider.notifier).choose(joined.id);
-        if (mounted) context.go('/');
+        router.go('/');
       }
     } catch (error) {
       if (mounted) setState(() => _error = errorMessage(error, networkProblem));

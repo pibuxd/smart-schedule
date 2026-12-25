@@ -87,7 +87,7 @@ export function StaffingCalendar({ locationId, setup, today = new Date() }: { lo
                   className={cn(
                     'grid min-h-(--touch-main) cursor-pointer content-center justify-items-center rounded-sm border-2 px-0.5',
                     'hover:border-accent disabled:cursor-not-allowed disabled:opacity-50',
-                    closure ? 'border-dashed border-line bg-paper text-ink-muted' : other ? 'border-accent bg-accent-soft' : 'border-line bg-surface',
+                    closure ? 'border-dashed border-control bg-paper text-ink-muted' : other ? 'border-accent bg-accent-soft' : 'border-control bg-surface',
                   )}
                 >
                   <span className="text-xs text-ink-muted">{parseDate(date).getDate()}</span>
@@ -205,7 +205,7 @@ function DayForm({ locationId, setup, date, closure, arranged, exceptions, onDon
                     <input
                       type="number" inputMode="numeric" min={0} max={50} aria-label={`Osoby: ${name}`} value={cell.count}
                       onChange={(e) => set(key, { count: Math.max(0, Math.min(50, Number(e.target.value) || 0)) })}
-                      className="min-h-(--touch) w-14 rounded-sm border-2 border-line bg-surface text-center text-base font-semibold focus:border-accent"
+                      className="min-h-(--touch) w-14 rounded-sm border-2 border-control bg-surface text-center text-base font-semibold focus:border-accent"
                     />
                     <StepButton label={`Więcej osób: ${name}`} disabled={cell.count >= 50} onClick={() => set(key, { count: cell.count + 1 })}>
                       <Plus aria-hidden="true" size={20} />

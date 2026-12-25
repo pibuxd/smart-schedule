@@ -38,7 +38,11 @@ describe('NotificationsScreen', () => {
     expect(await screen.findByText(/Ola Kos oddaje zmianę/)).toBeInTheDocument()
     expect(screen.getByText('Nowe')).toBeInTheDocument()
     expect(screen.getByText('dzisiaj, 14:05')).toBeInTheDocument()
-    expect(screen.getAllByRole('link', { name: 'Zobacz „Mój grafik”' })).toHaveLength(2)
+    const links = screen.getAllByRole('link', { name: 'Zobacz „Mój grafik”' })
+    expect(links).toHaveLength(2)
+    // The link's area covers the card, and only while the link itself stays in place.
+    expect(links[0]).toHaveClass('after:inset-0', 'active:translate-none')
+    expect(links[0]).not.toHaveClass('active:translate-y-[3px]')
     await waitFor(() =>
       expect(calls.find((c) => c.method === 'POST')).toMatchObject({
         url: '/api/me/notifications/read',

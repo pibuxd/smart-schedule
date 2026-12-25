@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
 import { Button } from './button'
-import { buttonLook } from './button-look'
+import { buttonLook, SMALL_BUTTON } from './button-look'
 
 // Buttons are boxes on an edge, not words (spec "Przyciski odróżnione od tekstu", 25.12.2026).
 describe('Button', () => {
@@ -20,5 +20,12 @@ describe('Button', () => {
     const button = screen.getByRole('button', { name: 'Usuń wszystkie' })
     expect(button.className).toContain('border-control')
     expect(button.className).not.toMatch(/\bunderline\b/)
+  })
+
+  it('keeps the frame and the edge in a small button', () => {
+    expect(SMALL_BUTTON).toContain('border-control')
+    expect(SMALL_BUTTON).toContain('shadow-edge')
+    expect(SMALL_BUTTON).toContain('text-sm')
+    expect(SMALL_BUTTON).not.toContain('text-base')
   })
 })

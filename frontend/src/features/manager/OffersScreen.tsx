@@ -135,7 +135,7 @@ function OfferCard({ offer, readOnly, focused, watch }: { offer: ManagerOfferOut
           </span>
           <span className="text-sm text-ink-muted">Oddaje: {offer.offered_by_name}</span>
         </div>
-        <span className={`font-semibold ${waiting ? 'text-accent' : 'text-ink-muted'}`}>
+        <span className={`font-semibold ${waiting ? 'text-ink' : 'text-ink-muted'}`}>
           {offer.auto_approved ? 'Wzięta bez zatwierdzania' : STATUS[offer.status]}
         </span>
       </div>

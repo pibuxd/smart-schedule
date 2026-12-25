@@ -490,6 +490,7 @@ class _ManagerAssistantChatState extends ConsumerState<ManagerAssistantChat> {
           sending: _sending != null,
           waiting: waiting,
         ),
+        const SizedBox(height: 8),
         Align(
           alignment: Alignment.centerLeft,
           // A quiet button with an "i", not small grey words that read as a footnote.

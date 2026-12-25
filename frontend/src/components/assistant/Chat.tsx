@@ -154,7 +154,7 @@ export function ChatComposer({
       {attachment}
       <div
         className={cn(
-          'flex items-end gap-2 rounded-lg border border-line bg-surface p-2 transition-colors focus-within:border-accent focus-within:ring-2 focus-within:ring-accent-soft',
+          'flex items-end gap-2 rounded-lg border-2 border-control bg-surface p-2 transition-colors focus-within:border-accent focus-within:ring-2 focus-within:ring-accent-soft',
           !enterSends && 'flex-col',
         )}
       >

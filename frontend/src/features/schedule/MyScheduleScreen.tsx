@@ -284,7 +284,7 @@ function Coworkers({ shift, shown }: { shift: MyShiftOut; shown?: number }) {
   const people = shift.coworker_shifts ?? []
   if (people.length === 0) return <div className="text-sm text-ink-muted">{summary}</div>
   return (
-    <Disclosure summary={<span className="py-1">{summary}</span>} summaryClassName="text-sm font-normal">
+    <Disclosure summary={<span className="min-w-0 py-1 [overflow-wrap:anywhere]">{summary}</span>} className="mt-1" summaryClassName="text-sm font-normal">
       <ul aria-label="Na zmianie z Tobą" className="m-0 grid list-none gap-1 p-0 pb-1 pl-3 text-sm">
         {people.map((person, i) => (
           <li key={i}>
@@ -457,14 +457,18 @@ function UpcomingList({
                   {shiftLine(row.shift)}
                   {row.shift.away && `, ${row.shift.location_name}`}
                 </div>
-                {row.shift.coworkers.length > 0 && <Coworkers shift={row.shift} shown={2} />}
               </div>
-              {row.shift.offer_status ? (
+              {!row.shift.offer_status && <GiveButton shift={row.shift} onGive={onGive} />}
+              {/* Under the hours and the button: beside "Oddaj" the frame has no room for names in large text. */}
+              {row.shift.coworkers.length > 0 && (
+                <div className="col-start-2 -col-end-1 min-w-0">
+                  <Coworkers shift={row.shift} shown={2} />
+                </div>
+              )}
+              {row.shift.offer_status && (
                 <div className="col-start-2">
                   <GiveButton shift={row.shift} onGive={onGive} />
                 </div>
-              ) : (
-                <GiveButton shift={row.shift} onGive={onGive} />
               )}
             </li>
           ),

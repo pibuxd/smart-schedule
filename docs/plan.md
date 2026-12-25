@@ -2705,6 +2705,13 @@ da się stuknąć, notki podobne do przycisków i ramki kontrolek o kontraście 
    z ramką bez podkreślenia, link odwrotnie; kontrast `control` ≥ 3:1, `line` poniżej), `layout_test.dart` (pasek
    pracownika z całym tytułem i „Twoje dane” na 320/360 px przy tekście 1,0/1,3/2,0),
    `frontend/src/components/ui/button.test.tsx`.
+6. **Po review (25.12.2026).** Aplikacja: `raisedLabel()` trzyma napis na płycie przycisku (dwie linie wchodziły na
+   ramkę); „Twoje dane” zmienia się w ikonę w ramce, gdy przy słowach tytuł musiałby zmaleć o ponad 15%
+   (`_wordsFit` w `employee_shell.dart`); przyciski obok siebie mają 8 px odstępu. Strona: `SMALL_BUTTON`
+   (`button-look.ts`) dla nagłówków, menu kierownika i zespołu, skrótów na karcie lokalu i „Spróbuj ponownie” w zdaniu,
+   które były jeszcze podkreślonymi słowami; wciśnięty przycisk trzyma kliknięcie z górnej krawędzi
+   (`active:before:*`); przycisk karty powiadomienia nie schodzi w dół, bo jego obszar przestawał obejmować kartę i
+   stuknięcie w tekst ginęło; „Z Tobą” ma własny wiersz pod „Oddaj”.
 
 Założenia: poprawione są aplikacja i strona (nie wiadomo, z czego korzysta tata Piotra), oba tym samym językiem.
 Wypukła krawędź jak w GOV.UK zamiast cienia (cień ginie na słabym ekranie). Główny przycisk zostaje niebieski z białym

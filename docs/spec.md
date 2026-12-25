@@ -23,7 +23,7 @@ wygląd przycisku. Od teraz w aplikacji i na stronie obowiązują te zasady:
 - **Informacja nie wygląda jak przycisk:** notki mają pasek z lewej i ikonę, etykiety są bez ramki, karty bez
   niebieskiej ramki.
 - **Ikona bez słowa** zostaje tylko tam, gdzie znaczenie jest oczywiste (zamknięcie X, strzałki miesięcy w ramce);
-  „Twoje dane”, „Zmień” i „Usuń” mają słowo.
+  „Twoje dane”, „Zmień” i „Usuń” mają słowo („Twoje dane” w aplikacji tylko wtedy, gdy mieści się obok tytułu).
 - Powiadomienie z linkiem otwiera się stuknięciem w całą kartę.
 
 ## Przegląd całego projektu (prośba Piotra z 24.12.2026)

@@ -23,6 +23,7 @@ import {
   ChatTyping,
 } from "../../components/assistant/Chat";
 import { Button } from "../../components/ui/button";
+import { SMALL_BUTTON } from "../../components/ui/button-look";
 import { Disclosure } from "../../components/ui/disclosure";
 import { InlineError } from "../../components/ui/status";
 import { errorMessage, failedToRead, NETWORK_PROBLEM } from "../../lib/api-error";
@@ -236,7 +237,7 @@ function LastingChoice({
   ];
   return (
     <fieldset
-      className="m-0 flex flex-wrap gap-1 border-0 p-0"
+      className="m-0 flex flex-wrap gap-2 border-0 p-0"
       disabled={disabled}
     >
       <legend className="sr-only">Jak długo obowiązuje prośba</legend>
@@ -611,7 +612,7 @@ function RemoveControl({
   onRemove: () => void;
 }) {
   return asking ? (
-    <span className="flex flex-wrap items-center justify-end gap-1">
+    <span className="flex flex-wrap items-center justify-end gap-2">
       <span className="text-sm font-semibold">Usunąć tę prośbę?</span>
       <Button variant="quiet" size="normal" disabled={busy} onClick={onRemove}>
         Tak, usuń
@@ -778,7 +779,7 @@ function RequestsWindow({
         <InlineError>
           Nie udało się wczytać Twoich próśb.{" "}
           <button
-            className="min-h-(--touch) cursor-pointer underline"
+            className={SMALL_BUTTON}
             onClick={() => void requests.refetch()}
           >
             Spróbuj ponownie
@@ -946,7 +947,7 @@ function RequestsWindow({
                     )}
                   </span>
                   {editable && (
-                    <span className="ml-auto flex shrink-0 items-center">
+                    <span className="ml-auto flex shrink-0 items-center gap-2">
                       {removing !== request.id && (
                         <Button
                           variant="quiet"
@@ -1034,7 +1035,7 @@ function RequestsWindow({
                 {editable &&
                   request.ended &&
                   request.ended_by === "employee" && (
-                    <span className="ml-auto flex shrink-0 items-center">
+                    <span className="ml-auto flex shrink-0 items-center gap-2">
                       <Button
                         variant="quiet"
                         size="normal"
@@ -1075,7 +1076,7 @@ function RequestsWindow({
             : "Asystent odpowiedział na Twoją ostatnią wiadomość."}{" "}
           <button
             type="button"
-            className="min-h-(--touch) cursor-pointer font-semibold text-accent underline"
+            className={SMALL_BUTTON}
             onClick={openChat}
           >
             Pokaż odpowiedź

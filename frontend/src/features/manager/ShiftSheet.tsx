@@ -295,7 +295,7 @@ function ShiftDetails({
           <ul className="m-0 grid gap-1 pl-5 text-sm">
             <li>usunąć to miejsce (przycisk niżej),</li>
             <li>
-              <Link to="/kierownik/lokal/$locationId/zasady" params={{ locationId }} className="font-semibold text-accent">
+              <Link to="/kierownik/lokal/$locationId/zasady" params={{ locationId }} className="font-semibold text-accent underline underline-offset-4">
                 zmienić zasadę
               </Link>{' '}
               z „bez wyjątków” na zwykłą,

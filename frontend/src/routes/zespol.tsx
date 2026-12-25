@@ -1,18 +1,15 @@
 import { createFileRoute, Link, Navigate, Outlet, useNavigate } from '@tanstack/react-router'
 
 import { StaleNotice } from '../components/StaleNotice'
+import { SMALL_BUTTON } from '../components/ui/button-look'
 import { ErrorState, Loading } from '../components/ui/status'
 import { Wordmark } from '../components/Wordmark'
-import { cn } from '../lib/cn'
 import { LoginRedirect } from '../features/auth/LoginRedirect'
 import { MyDataButton } from '../features/auth/MyData'
 import { useSession } from '../features/auth/session'
 import { SignOutFailed } from '../features/auth/SignOutButton'
 import { useSignOut } from '../features/auth/sign-out'
 import { type CompanyPlace, TeamContext } from '../features/team/TeamContext'
-
-const MENU_LINK =
-  'inline-flex min-h-(--touch) shrink-0 items-center gap-1.5 rounded-sm px-2 font-semibold text-accent underline underline-offset-4 hover:bg-accent-soft'
 
 export const Route = createFileRoute('/zespol')({
   component: TeamLayout,
@@ -55,12 +52,12 @@ function TeamLayout() {
             </Link>
             <span className="font-semibold text-ink-muted">Panel zespołu</span>
           </div>
-          <nav aria-label="Menu zespołu" className="flex flex-wrap gap-x-1 text-base">
-            <Link to="/zespol" activeOptions={{ exact: true }} className={MENU_LINK}>
+          <nav aria-label="Menu zespołu" className="flex flex-wrap gap-2 pb-1 text-base">
+            <Link to="/zespol" activeOptions={{ exact: true }} className={SMALL_BUTTON}>
               Firmy
             </Link>
-            <MyDataButton me={me} className={cn(MENU_LINK, 'cursor-pointer')} />
-            <button type="button" onClick={signOut.run} className={cn(MENU_LINK, 'cursor-pointer')}>
+            <MyDataButton me={me} className={SMALL_BUTTON} />
+            <button type="button" onClick={signOut.run} className={SMALL_BUTTON}>
               Wyloguj
             </button>
           </nav>

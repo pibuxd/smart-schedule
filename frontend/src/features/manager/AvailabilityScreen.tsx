@@ -130,10 +130,10 @@ function PeriodView({ period, today }: { period: PeriodOut; today: Date }) {
         <div className="grid content-start gap-2">
           <Progress done={total - missing.length} total={total} />
           {collecting && total > 0 && missing.length === 0 && (
-            <p className="m-0 font-semibold text-accent">Wszyscy wysłali dyspozycje. Możesz układać grafik.</p>
+            <p className="m-0 font-semibold text-ink">Wszyscy wysłali dyspozycje. Możesz układać grafik.</p>
           )}
           {collecting && passed && missing.length > 0 && (
-            <p className="m-0 font-semibold text-accent">
+            <p className="m-0 font-semibold text-ink">
               Termin minął. Możesz układać grafik. Kto nie wysłał, może dostać zmianę w każdy dzień.
             </p>
           )}

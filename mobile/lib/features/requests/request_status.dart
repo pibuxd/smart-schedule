@@ -205,6 +205,7 @@ class LastingChoice extends StatelessWidget {
         child: Semantics(
           selected: chosen,
           child: OutlinedButton(
+            // The chosen one is pressed in, like the other tiles: standing up it looked like the main button.
             style: OutlinedButton.styleFrom(
               backgroundColor: chosen ? AppColors.accent : AppColors.surface,
               foregroundColor: chosen ? AppColors.accentInk : AppColors.ink,
@@ -212,7 +213,8 @@ class LastingChoice extends StatelessWidget {
               minimumSize: const Size(0, touch),
               padding: const EdgeInsets.symmetric(horizontal: 12),
               textStyle: const TextStyle(fontFamily: appFont, fontSize: 14, fontWeight: FontWeight.w600),
-            ).copyWith(shape: raisedShape(edge: chosen ? AppColors.accentEdge : AppColors.control)),
+              foregroundBuilder: raisedLabel(sunk: chosen),
+            ).copyWith(shape: chosen ? const WidgetStatePropertyAll(RaisedBorder(sunk: 1)) : raisedShape()),
             onPressed: disabled ? null : () => chosen ? null : onChanged(value),
             child: Text(label),
           ),
@@ -223,7 +225,7 @@ class LastingChoice extends StatelessWidget {
     return Semantics(
       label: 'Jak długo obowiązuje prośba',
       container: true,
-      child: Wrap(spacing: 4, runSpacing: 4, children: [option(false, 'Tylko $only'), option(true, 'Na stałe')]),
+      child: Wrap(spacing: 8, runSpacing: 8, children: [option(false, 'Tylko $only'), option(true, 'Na stałe')]),
     );
   }
 }
@@ -398,10 +400,12 @@ class RemoveControl extends StatelessWidget {
       return TextButton.icon(
         onPressed: onAsk,
         icon: const Icon(Icons.delete_outline, size: 20),
-        label: const Text('Usuń'),
+        label: const Text('Usuń', semanticsLabel: 'Usuń prośbę'),
       );
     }
     return Wrap(
+      spacing: 8,
+      runSpacing: 8,
       crossAxisAlignment: WrapCrossAlignment.center,
       alignment: WrapAlignment.end,
       children: [
