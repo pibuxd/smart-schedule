@@ -150,6 +150,26 @@ def test_publishing_while_the_result_of_arranging_is_saved(shop, draft, monkeypa
     assert list(ScheduleVersion.objects.order_by("number").values_list("status", flat=True)) == ["superseded", "draft"]
 
 
+def test_a_shift_handed_over_while_the_month_is_arranged_again_is_not_lost(market):
+    slot, taken = market["row"].shift.slot_key, []
+
+    def handed_over_meanwhile() -> bool:  # asked when the problem is built and the search begins
+        if not taken:
+            taken.append(services.manager_reassign(market["row"], market["free"], market["manager"]))
+        return False
+
+    first = request_generation(_ctx(market), [market["period"]])[0]
+    first = run_generation(first.pk, **FAST, should_stop=handed_over_meanwhile)
+
+    assert (first.status, first.error) == ("failed", generation.CHANGED_MEANWHILE)
+    assert ScheduleVersion.objects.get() == market["version"]  # no draft that would give the shift back
+
+    again = run_generation(request_generation(_ctx(market), [market["period"]])[0].pk, **FAST)
+
+    assert again.status == "succeeded", again.error
+    assert again.versions.get().shifts.get(slot_key=slot).assignment.employee == market["free"]
+
+
 def test_deleting_a_draft_twice_is_not_a_crash(api, shop, draft, monkeypatch):
     real = editing.lock_period
 
