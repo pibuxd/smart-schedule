@@ -162,6 +162,7 @@ def request_login_code(raw_phone: str, purpose: Purpose, ip: str | None) -> Issu
     now = timezone.now()
     hour_ago = now - timedelta(hours=1)
 
+    unsent: tuple[LoginCode, str] | None = None
     with transaction.atomic():
         if ip:
             _lock(f"login-ip:{ip}")
@@ -178,7 +179,7 @@ def request_login_code(raw_phone: str, purpose: Purpose, ip: str | None) -> Issu
         elif reason in (INVITED, JOINING_TESTERS) and not phone.startswith(POLISH_PREFIX):
             over_limit = _too_many_abroad(phone, reason, now)
         if allowed and over_limit is None:
-            _issue_code(phone, ip, for_testers=reason == JOINING_TESTERS, reviewer=_has_public_code(phone))
+            unsent = _issue_code(phone, ip, for_testers=reason == JOINING_TESTERS, reviewer=_has_public_code(phone))
         elif ip:
             # A row without a code (empty hash, already "used"): it can never log anyone in.
             LoginCode.objects.create(
@@ -204,6 +205,8 @@ def request_login_code(raw_phone: str, purpose: Purpose, ip: str | None) -> Issu
             if not polish and testers.testers_location() is not None:
                 raise HttpError(400, NOT_MOBILE)  # the test would let it in, but an SMS reaches only a mobile
         raise HttpError(404, UNKNOWN_PHONE if polish else FOREIGN_UNKNOWN)
+    if unsent is not None:
+        _send_code(*unsent)
     return IssuedCode(phone, settings.LOGIN_CODE_TTL_S, settings.LOGIN_CODE_RESEND_AFTER_S)
 
 
@@ -257,14 +260,17 @@ def _too_many_new_numbers(phone: str, ip: str, hour_ago) -> bool:
     return recent >= settings.REGISTER_NUMBERS_PER_IP_PER_HOUR
 
 
-def _issue_code(phone: str, ip: str | None, *, for_testers: bool = False, reviewer: bool = False) -> None:
+def _issue_code(
+    phone: str, ip: str | None, *, for_testers: bool = False, reviewer: bool = False
+) -> tuple[LoginCode, str] | None:
+    """Save a code for the number. Returns what `_send_code` sends once it is saved; the demo number gets no SMS."""
     _lock(f"login-phone:{phone}")
     now = timezone.now()
     if reviewer:
         # The demo number is shared (a testing service hands it to a dozen people at once) and its code is fixed and
         # never sent, so there is no SMS to save and no wait between codes; the limit per address still holds.
         _save_code(phone, settings.REVIEW_LOGIN_CODE, ip, now, for_testers=False)
-        return
+        return None
     recent = list(
         LoginCode.objects.filter(phone_e164=phone, created_at__gt=now - timedelta(hours=1))
         .exclude(code_hash="")
@@ -279,17 +285,23 @@ def _issue_code(phone: str, ip: str | None, *, for_testers: bool = False, review
             raise HttpError(429, f"Kod został już wysłany. Kolejny możesz dostać za {wait} s.")
 
     code = f"{secrets.randbelow(10**6):06d}"
-    _save_code(phone, code, ip, now, for_testers=for_testers)
+    return _save_code(phone, code, ip, now, for_testers=for_testers), code
+
+
+def _send_code(login_code: LoginCode, code: str) -> None:
+    """Send the SMS when the code is saved and the locks are gone: a gateway that does not answer for 10 s must not
+    keep the next person on the same Wi-Fi waiting."""
+    text = f"Grafikomat: kod logowania {code}. Ważny 5 minut. Nie podawaj go nikomu."
     try:
-        get_sms_sender().send(phone, f"Grafikomat: kod logowania {code}. Ważny 5 minut. Nie podawaj go nikomu.")
+        get_sms_sender().send(login_code.phone_e164, text)
     except Exception as exc:
-        # Rolls back the row above, so a failed delivery does not use up the person's limit.
         logger.exception("sending the login code failed")
+        login_code.delete()  # a failed delivery does not use up the person's limits
         raise HttpError(503, "Nie udało się wysłać SMS-a z kodem. Spróbuj ponownie za chwilę.") from exc
 
 
-def _save_code(phone: str, code: str, ip: str | None, now, *, for_testers: bool) -> None:
-    LoginCode.objects.create(
+def _save_code(phone: str, code: str, ip: str | None, now, *, for_testers: bool) -> LoginCode:
+    return LoginCode.objects.create(
         phone_e164=phone,
         code_hash=hash_login_code(phone, code),
         created_at=now,

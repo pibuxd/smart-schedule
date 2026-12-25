@@ -2,15 +2,17 @@
 
 import re
 from datetime import timedelta
+from threading import Event
 
 import pytest
 from django.test import Client
 from django.utils import timezone
 
-from apps.accounts.login import hash_login_code
+from apps.accounts.login import hash_login_code, request_login_code
 from apps.accounts.models import LoginCode, User
 from apps.accounts.tasks import delete_old_login_codes
 from apps.tenancy.models import Invitation
+from tests.conftest import at_once
 
 pytestmark = pytest.mark.django_db
 
@@ -338,6 +340,36 @@ def test_failed_sms_delivery_does_not_use_up_the_limit(api, settings):
 class BrokenSender:
     def send(self, phone_e164, text):
         raise ConnectionError("gateway down")
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_silent_gateway_does_not_hold_up_others_on_the_same_wifi(settings):
+    settings.SMS_BACKEND = "tests.test_login.SlowSender"
+    SlowSender.sending, SlowSender.other_served = Event(), Event()
+
+    def other_person():
+        assert SlowSender.sending.wait(5)
+        request_login_code("+48601700801", "register", "10.0.0.7")
+        SlowSender.other_served.set()
+        return "served"
+
+    first, other = at_once(lambda: request_login_code(PHONE, "register", "10.0.0.7").phone_e164, other_person)
+
+    assert (first, other) == (PHONE, "served")
+    assert LoginCode.objects.count() == 2
+
+
+class SlowSender:
+    """A gateway that answers the first person only once the other one on the same address has been served."""
+
+    sending: Event
+    other_served: Event
+
+    def send(self, phone_e164, text):
+        if phone_e164 == PHONE:
+            self.sending.set()
+            if not self.other_served.wait(5):
+                raise TimeoutError("the other person was still waiting")
 
 
 # --- sessions -----------------------------------------------------------------------------------------
