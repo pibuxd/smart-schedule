@@ -222,6 +222,35 @@ void main() {
     expect(find.textContaining('Miesiąc jeszcze trwa'), findsNothing);
   });
 
+  testWidgets('does not say that a month still ahead is under way', (tester) async {
+    final rows = [
+      row({'longer': 0, 'pay': 2559.1}),
+    ];
+    await show(tester, api(pending: [], rows: rows, pay: 2559.1, month: '2026-12'));
+    expect(find.textContaining('Ten miesiąc jeszcze się nie zaczął: wypłata liczy zmiany'), findsOneWidget);
+    expect(find.textContaining('Miesiąc jeszcze trwa'), findsNothing);
+  });
+
+  testWidgets('goes on to the new month when the app has been open since the last one', (tester) async {
+    var now = DateTime(2026, 11, 30, 20);
+    final server = api(pending: []);
+    await startManager(tester, server, at: '/kierownik/godziny', clock: () => now);
+    expect(find.text('Listopad 2026'), findsOneWidget);
+    // Picked with the arrows and then back on this month: still "this month".
+    await tapOn(tester, find.byTooltip('Poprzedni miesiąc'));
+    await tapOn(tester, find.byTooltip('Następny miesiąc'));
+    now = DateTime(2026, 12, 1, 8);
+    await comeBack(tester);
+    expect(find.text('Grudzień 2026'), findsOneWidget);
+    expect(server.sent('GET /api/reports/hours').last.query['month'], '2026-12');
+    await tapOn(tester, find.text('Zmień godziny sam'));
+    expect(find.text('Grudzień 2026'), findsNWidgets(2));
+    // A month picked by hand stays.
+    await tapOn(tester, find.byTooltip('Poprzedni miesiąc'));
+    await comeBack(tester);
+    expect(find.text('Listopad 2026'), findsOneWidget);
+  });
+
   testWidgets('says where to set rates when no shift has one', (tester) async {
     await show(
       tester,

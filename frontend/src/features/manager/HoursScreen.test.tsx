@@ -175,6 +175,13 @@ describe('HoursScreen: other hours', () => {
     expect(screen.queryByText(/Miesiąc jeszcze trwa/)).not.toBeInTheDocument()
   })
 
+  it('does not say that a month still ahead is under way', async () => {
+    api({ pending: [], rows: [row({ longer: 0, pay: 2559.1 })], pay: 2559.1, month: '2026-12' })
+    show()
+    expect(await screen.findByText(/Ten miesiąc jeszcze się nie zaczął: wypłata liczy zmiany/)).toBeInTheDocument()
+    expect(screen.queryByText(/Miesiąc jeszcze trwa/)).not.toBeInTheDocument()
+  })
+
   it('says where to set rates when no shift has one', async () => {
     api({ pending: [], rows: [row({ longer: 0 })] })
     show()

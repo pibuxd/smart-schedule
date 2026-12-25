@@ -92,6 +92,7 @@ Future<ProviderContainer> startManager(
   FakeServer server, {
   String at = '/kierownik/oddane-zmiany',
   DateTime? now,
+  DateTime Function()? clock,
   FakePhone? phone,
   bool aiConsent = true,
 }) async {
@@ -102,7 +103,7 @@ Future<ProviderContainer> startManager(
     tester,
     server,
     stored: {Prefs.sessionKey: 'k'},
-    clock: () => now ?? DateTime(2026, 11, 21, 12),
+    clock: clock ?? () => now ?? DateTime(2026, 11, 21, 12),
     phone: phone,
     aiConsent: aiConsent,
   );

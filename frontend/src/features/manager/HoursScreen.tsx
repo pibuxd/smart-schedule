@@ -104,14 +104,18 @@ function HoursTable({
   // Only once some shift of the month has a rate (positions in the location settings).
   const pay = data.pay != null
   // The month has not ended: its pay also counts published shifts still ahead.
-  const open = pay && data.month >= `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`
+  const thisMonth = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`
+  const open = pay && data.month >= thisMonth
   return (
     <div className="grid gap-2">
       <div className="overflow-x-auto rounded-md border border-line bg-surface">
         <table className="w-full border-collapse text-left">
           {(other || open) && (
             <caption className="caption-bottom px-3 py-2 text-left text-sm text-ink-muted">
-              {open && 'Miesiąc jeszcze trwa: wypłata liczy też zmiany, które dopiero będą. '}
+              {open &&
+                (data.month === thisMonth
+                  ? 'Miesiąc jeszcze trwa: wypłata liczy też zmiany, które dopiero będą. '
+                  : 'Ten miesiąc jeszcze się nie zaczął: wypłata liczy zmiany, które dopiero będą. ')}
               {other &&
                 'Nadgodziny to tu godziny ponad grafik, nie nadgodziny z Kodeksu pracy. Do wypłaty sprawdź normy czasu pracy.'}
             </caption>

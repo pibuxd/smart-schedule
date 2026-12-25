@@ -287,27 +287,30 @@ class _LocationMonths extends ConsumerStatefulWidget {
 }
 
 class _LocationMonthsState extends ConsumerState<_LocationMonths> {
-  late final String _today = toIsoDate(ref.read(clockProvider)());
-  late String _month = monthOf(_today);
+  /// The month picked with the arrows; null = this month (see `HoursTab`).
+  String? _picked;
 
   @override
   Widget build(BuildContext context) {
+    final today = toIsoDate(ref.read(clockProvider)());
+    final thisMonth = monthOf(today);
+    final month = _picked ?? thisMonth;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         MonthSwitch(
-          month: _month,
-          onChange: (month) => setState(() => _month = month),
+          month: month,
+          onChange: (value) => setState(() => _picked = value == thisMonth ? null : value),
           before: 'Zmiany z poprzedniego miesiąca',
           after: 'Zmiany z następnego miesiąca',
           small: true,
         ),
         const SizedBox(height: 8),
         _MonthShifts(
-          key: ValueKey(_month),
+          key: ValueKey(month),
           locationId: widget.locationId,
-          month: _month,
-          today: _today,
+          month: month,
+          today: today,
           readOnly: widget.readOnly,
         ),
       ],
