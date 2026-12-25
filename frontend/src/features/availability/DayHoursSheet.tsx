@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Button } from '../../components/ui/button'
 import { Sheet } from '../../components/ui/sheet'
 import { cn } from '../../lib/cn'
-import { dayTitle, parseDate, shortTime, spanHours } from '../../lib/dates'
+import { dayTitle, hoursText, parseDate, shortTime, spanHours } from '../../lib/dates'
 import { type AvailabilityState, hasHours, type Mark, overnight } from './marks'
 import { StatePicker } from './StatePicker'
 
@@ -107,7 +107,7 @@ export function DayHoursSheet({
             {longNight ? (
               <div role="alert" className="grid gap-2 rounded-md border-2 border-cannot bg-cannot-soft px-3 py-2">
                 <p className="m-0 font-semibold text-cannot">
-                  To {spanHours(from, to)} godzin: od {shortTime(from)} do {shortTime(to)} następnego dnia. Może godziny
+                  To {hoursText(spanHours(from, to))}: od {shortTime(from)} do {shortTime(to)} następnego dnia. Może godziny
                   są zamienione?
                 </p>
                 <Button

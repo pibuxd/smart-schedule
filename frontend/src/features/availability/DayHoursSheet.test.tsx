@@ -27,4 +27,15 @@ describe('DayHoursSheet', () => {
     expect(screen.getByLabelText('Od')).toHaveDisplayValue(shownFrom)
     expect(screen.getByLabelText('Do')).toHaveDisplayValue(shownTo)
   })
+  it('asks about swapped hours with a Polish number', () => {
+    render(
+      <DayHoursSheet
+        date="2027-01-17"
+        mark={{ state: 'prefer', from: '20:00', to: '08:30' }}
+        onClose={() => {}}
+        onSave={() => {}}
+      />,
+    )
+    expect(screen.getByRole('alert')).toHaveTextContent('To 12,5 godz.: od 20:00 do 8:30 następnego dnia.')
+  })
 })
