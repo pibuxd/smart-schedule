@@ -59,20 +59,21 @@ export function GridLegend() {
 }
 
 /**
- * Employees × days. The table scrolls sideways inside its own box (a month has 31 columns); the names stay in view.
+ * Employees × days. The table scrolls inside its own box (a month has 31 columns, a hotel 60 people), never higher than
+ * the screen; the names and the days stay in view.
  * Hours are written in the cell, so a day marked "chętnie 6–14" is not read as the whole day.
  */
 export function AvailabilityGrid({ data }: { data: AvailabilityGridOut }) {
   const days = periodDays(data.period.start, data.period.end)
   return (
-    <div className="overflow-x-auto rounded-md border border-line bg-surface" tabIndex={0} aria-label="Kto kiedy może">
+    <div className="max-h-[85dvh] overflow-auto rounded-md border border-line bg-surface" tabIndex={0} aria-label="Kto kiedy może">
       <table className="border-separate border-spacing-0 text-sm">
         <caption className="sr-only">Dyspozycje pracowników na każdy dzień okresu</caption>
         <thead>
           <tr>
             <th
               scope="col"
-              className="sticky left-0 z-10 min-w-44 border-r border-b border-line bg-surface px-3 py-2 text-left align-bottom"
+              className="sticky top-0 left-0 z-30 min-w-44 border-r border-b border-line bg-surface px-3 py-2 text-left align-bottom"
             >
               Pracownik
             </th>
@@ -83,7 +84,10 @@ export function AvailabilityGrid({ data }: { data: AvailabilityGridOut }) {
                 <th
                   key={iso}
                   scope="col"
-                  className={cn('min-w-11 border-b border-line px-0.5 py-1.5 text-center font-semibold', weekend && 'bg-grid')}
+                  className={cn(
+                    'sticky top-0 z-20 min-w-11 border-b border-line px-0.5 py-1.5 text-center font-semibold',
+                    weekend ? 'bg-grid' : 'bg-surface',
+                  )}
                 >
                   <span className="block text-xs font-normal text-ink-muted">{weekdayShort(day)}</span>
                   <span className="block text-base tabular-nums">{day.getDate()}</span>
