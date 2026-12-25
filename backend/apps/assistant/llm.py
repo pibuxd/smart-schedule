@@ -34,6 +34,7 @@ from openai.types.chat import ChatCompletion
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
 from apps.assistant.privacy import redact_text
+from apps.core.alerts import alert
 
 if TYPE_CHECKING:
     from apps.assistant.tools import Toolbox
@@ -369,6 +370,11 @@ class EmployeeReply(BaseModel):
     replaces_request: int | None = Field(
         default=None,
         description="Number of ONE own earlier request this message explicitly corrects or replaces; else null.",
+    )
+    only_pauses: bool = Field(
+        default=False,
+        description="true when the message only says that an own lasting request from an earlier month "
+        "(replaces_request) does not count in this period or month, with no new wish; then preferences empty.",
     )
     hours_changes: list[HoursReport] = Field(
         default_factory=list,
@@ -735,8 +741,10 @@ najważniejszych i ustaw leave_to_manager=true). Pola, które nie dotyczą daneg
 - limit_zmian: najwyżej tyle zmian (max_shifts), opcjonalnie tylko danej zmiany (shift_type); hours_period jak
   wyżej. „Mogę brać nocki, ale nie więcej niż trzy w tygodniu” = limit_zmian, max_shifts=3, shift_type=nocna
   zmiana, hours_period=week. „Najwyżej 3 dni w tygodniu” = limit_zmian bez shift_type. „W przyszłym tygodniu
-  najwyżej 2 zmiany” = max_shifts=2, hours_period=week, daty od poniedziałku do niedzieli tego tygodnia. „Nie chcę
-  zamykać”, gdy kilka zmian zamyka lokal = max_shifts=0, closing=true.
+  najwyżej 2 zmiany” = max_shifts=2, hours_period=week, daty od poniedziałku do niedzieli tego tygodnia. Inna liczba
+  w wybranym tygodniu („najwyżej 3 zmiany w tygodniu, ale w ostatnim nawet 6”) = dwie preferencje: ogólna bez dat i
+  druga z datami całego tego tygodnia (hours_period=week); w tym tygodniu liczy się tylko druga. Tak samo godziny.
+  „Nie chcę zamykać”, gdy kilka zmian zamyka lokal = max_shifts=0, closing=true.
 - cel_godzin: chce wyrobić tyle godzin (target_hours). hours_meaning=about, gdy mówi „około”, „mniej więcej”, „jakieś
   30”, „dokładnie” (mniej i więcej to dla generatora tak samo odstępstwo, więc to nie limit); hours_meaning=at_least,
   gdy mówi „co najmniej”, „minimum”, „przynajmniej”, „nie mniej niż” (więcej godzin mu nie przeszkadza, liczą się
@@ -846,7 +854,10 @@ decyzji kierownika i nie zmienia kalendarza. Gdy poprawia „nie mogę” z cał
 pokaże przycisk, który zmieni te dni w kalendarzu na „Mogę” tylko poza tymi godzinami (np. do 9:00 i od 11:00);
 ręcznie to „Mogę” → „Mogę tylko w tych godzinach” z godzinami, w których może, nigdy z godzinami, w których nie
 może. Prośbę na stałe z wcześniejszego miesiąca
-(from_earlier_month) też poprawisz przez replaces_request: aplikacja zakończy ją od tego miesiąca i zapisze nową.
+(from_earlier_month) też poprawisz przez replaces_request: nowa prośba na stałe kończy ją od tego miesiąca, a prośba
+tylko na ten miesiąc („w lutym wyjątkowo soboty zamiast piątków”) robi jej przerwę i po tym miesiącu tamta sama
+wraca. Gdy pracownik chce tylko przerwy, bez nowego życzenia („w lutym mogę pracować w piątki”, a na stałe ma wolne
+piątki), podaj replaces_request i only_pauses=true, bez preferencji, i powiedz, że prośba wróci po tym miesiącu.
 Gdy pracownik pisze tylko, że prośba na stałe już nie obowiązuje, nie zapisuj preferencji, tylko powiedz, że
 zakończy ją przyciskiem „Zakończ” przy tej prośbie w „Twoich prośbach” (pod kalendarzem w „Kiedy mogę”, na ten
 miesiąc, od którego ma nie obowiązywać).
@@ -927,7 +938,8 @@ Plan ma dwa rodzaje zmian ustawień (oraz godziny pracy z punktu 3 i ułożenie 
    nazwa z listy stanowisk lokalu, na którym ta osoba pracuje; daty zawężają, kiedy),
    limit_godzin (hours_period: day = każdego dnia, week = w każdym tygodniu, period = w całym okresie),
    limit_zmian (max_shifts zmian, opcjonalnie tylko danej zmiany; hours_period jak wyżej; „najwyżej 3 nocki
-   w tygodniu” = max_shifts=3, shift_type nocnej zmiany, week),
+   w tygodniu” = max_shifts=3, shift_type nocnej zmiany, week; „najwyżej 3 zmiany w tygodniu, a w ostatnim 6” = dwa
+   ustalenia: ogólne bez dat i drugie z datami całego tego tygodnia, w którym liczy się tylko ono; tak samo godziny),
    cel_godzin (około target_hours godzin, mniej i więcej to odstępstwo; at_least=true przy „co najmniej”, wtedy
    liczą się tylko brakujące godziny; hours_period jak wyżej; prefer_weekdays =
    dni tygodnia, w które najlepiej, np. „Kasia ma mieć ok. 20 godzin w tygodniu, najlepiej w weekendy” = 20, week,
@@ -1032,6 +1044,33 @@ def output_config(output: type[BaseModel]) -> dict:
     return config
 
 
+# Refusals that last until somebody pays, changes the key or picks another model. OpenRouter also says 403 to a single
+# message its moderation stops, and then names no `limit_source`.
+OPERATOR_PROBLEMS = {
+    401: "{service} nie przyjmuje klucza. Sprawdź go w .env na serwerze.",
+    402: "na koncie {service} skończyły się środki albo limit klucza. Doładuj konto albo podnieś limit.",
+    403: "limit wydatków klucza {service} jest wyczerpany. Podnieś limit.",
+    404: "{service} nie ma modelu {model} albo dostawcy, który spełnia nasze ustawienia prywatności.",
+}
+
+
+def _tell_operator(service: str, model: str, exc: openai.APIStatusError | anthropic.APIStatusError) -> None:
+    """One message to the operator when every next call will be refused too: until 25.12.2026 only the log knew."""
+    body = exc.body if isinstance(exc.body, dict) else {}
+    error = body.get("error") if isinstance(body.get("error"), dict) else body
+    metadata = error.get("metadata") if isinstance(error.get("metadata"), dict) else {}
+    limit = metadata.get("limit_source")
+    # Money held for calls under way comes back by itself.
+    if limit == "openrouter_in_flight_budget" or (exc.status_code == 403 and not limit):
+        return
+    if why := OPERATOR_PROBLEMS.get(exc.status_code):
+        words = why.format(service=service, model=model)
+        alert(
+            f"assistant-{exc.status_code}",
+            f"Asystent nie odpowiada: {words} Do tego czasu prośby pracowników czytają sami kierownicy.",
+        )
+
+
 def _anthropic_response(client: anthropic.Anthropic, request: dict, started: float):
     attempt = 0
     while True:
@@ -1045,6 +1084,7 @@ def _anthropic_response(client: anthropic.Anthropic, request: dict, started: flo
             logger.error("assistant call failed: %s %s", exc.status_code, exc.message)
             problem, cause = f"status {exc.status_code}", exc
             if exc.status_code < 500:
+                _tell_operator("Anthropic", settings.ANTHROPIC_MODEL, exc)
                 raise AssistantError(problem) from cause
         if not may_retry(attempt, started):
             raise AssistantError(problem) from cause
@@ -1271,6 +1311,7 @@ def _openrouter_response(client: openai.OpenAI, request: dict, started: float, u
             logger.error("assistant call failed: %s %s", exc.status_code, exc.message)
             problem, cause = f"status {exc.status_code}", exc
             if exc.status_code < 500 and exc.status_code != 408:
+                _tell_operator("OpenRouter", settings.OPENROUTER_MODEL, exc)
                 raise AssistantError(problem) from cause
         except (openai.OpenAIError, ValueError) as exc:  # a 200 response that is not JSON
             problem, cause = "unreadable response", exc

@@ -629,6 +629,30 @@ def has_days(data: Mapping[str, Any]) -> bool:
     return bool(data.get("dates") or data.get("weekdays"))
 
 
+def weeks_with_own_number(parts: list[Mapping[str, Any]], start: date, end: date) -> list[date]:
+    """The days of whole weeks (cut by the period) where a weekly limit or target of the same message has another
+    number ("najwyżej 3 zmiany w tygodniu, ale w ostatnim nawet 6"). Only for words: what counts there is decided by
+    `engine.problem.with_exceptions`."""
+
+    def counted(part: Mapping[str, Any]) -> tuple:
+        return part.get("type"), part.get("shift_type"), bool(part.get("closing"))
+
+    general = {
+        counted(part)
+        for part in parts
+        if part.get("type") in WINDOWED and part.get("hours_period") == "week" and not has_days(part)
+    }
+    result: set[date] = set()
+    for part in parts:
+        if counted(part) not in general or not part.get("dates") or part.get("hours_period") == "day":
+            continue
+        named = dates_in(part, start, end)
+        for day in named:
+            week = {day + timedelta(days=n - day.weekday()) for n in range(7)}
+            result |= week & named if {d for d in week if start <= d <= end} <= named else set()
+    return sorted(result)
+
+
 def is_over(data: Mapping[str, Any], today: date) -> bool:
     """True when the reading names only dates that have passed (nothing left to keep)."""
     if data.get("weekdays"):

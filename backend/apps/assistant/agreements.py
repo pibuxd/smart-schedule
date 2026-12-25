@@ -72,23 +72,46 @@ def base_items(location):
     return [{"code": i.code, "enabled": i.enabled, "is_hard": i.is_hard, "params": i.params} for i in data.items]
 
 
-def rule_rows(rule_set):
+def rule_items(rule_set):
+    """The whole rule list of the set's period, or None when it uses the location's own rules as they are.
+
+    Until the schedule is published only the rules changed in the chat come from the set, each in its place on the
+    list; the rest are the location's current ones, so a later change in "Zasady" reaches the period (Piotr,
+    25.12.2026). A published period keeps the list it was published with (`consume`)."""
     if rule_set is None or rule_set.rules is None:
         return None
-    return [Row(i["code"], i["enabled"], i["is_hard"], n, i["params"]) for n, i in enumerate(rule_set.rules, 1)]
+    if rule_set.consumed_at is not None:
+        return rule_set.rules
+    changed = set(rule_set.changed_codes)
+    if not changed:
+        return None
+    items = [i for i in base_items(rule_set.location) if i["code"] not in changed]
+    for place, item in enumerate(rule_set.rules):
+        if item["code"] in changed:
+            items.insert(place, item)
+    return items
+
+
+def rule_rows(rule_set):
+    items = rule_items(rule_set)
+    if items is None:
+        return None
+    return [Row(i["code"], i["enabled"], i["is_hard"], n, i["params"]) for n, i in enumerate(items, 1)]
 
 
 def scope(ctx, location, rule_set):
     from apps.rules.api import _Scope
 
+    rows = rule_rows(rule_set)
+
     class AgreementScope(_Scope):
         def own_rows(self):
-            return rule_rows(rule_set) if rule_set.rules is not None else super().own_rows()
+            return rows
 
         def group_rows(self):
-            return [] if rule_set.rules is not None else super().group_rows()
+            return []
 
-    return AgreementScope(ctx, "location", location) if rule_set is not None else _Scope(ctx, "location", location)
+    return (AgreementScope if rows is not None else _Scope)(ctx, "location", location)
 
 
 def require_open(rule_set):
@@ -125,11 +148,8 @@ def save_items(rule_set, items, changed_codes):
 
 def revert_rule(rule_set, code):
     """Put one rule agreed in the chat back to the location's own setting. Caller holds the location lock."""
-    default = next((i for i in base_items(rule_set.location) if i["code"] == code), None)
-    rules = [default if i["code"] == code else i for i in rule_set.rules or []]
-    rule_set.rules = [i for i in rules if i is not None]
     rule_set.changed_codes = sorted(set(rule_set.changed_codes) - {code})
-    rule_set.save(update_fields=["rules", "changed_codes"])
+    rule_set.save(update_fields=["changed_codes"])
 
 
 def merge_rules(target, source, codes):
@@ -270,7 +290,7 @@ def bind_pending(period):
         pending.save(update_fields=["period"])
         return
     require_open(target)
-    if pending.rules is not None:
+    if pending.changed_codes:
         merge_rules(target, pending, pending.changed_codes)
     instructions = list(
         ManagerInstruction.objects.for_company(period.company_id)
@@ -291,6 +311,12 @@ def bind_pending(period):
 
 def consume(period, when):
     # Publication holds the company and period locks, so no acceptance can race this update.
-    AssistantRuleSet.objects.for_company(period.company_id).filter(period=period, consumed_at__isnull=True).update(
-        consumed_at=when
-    )
+    rows = AssistantRuleSet.objects.for_company(period.company_id).filter(period=period, consumed_at__isnull=True)
+    for rule_set in rows.select_related("location__company"):
+        if rule_set.changed_codes or rule_set.instructions.exists():
+            # From now on a change in "Zasady" is about the next schedules, not about this one.
+            rule_set.rules = rule_items(rule_set) or base_items(rule_set.location)
+        else:
+            rule_set.rules = None
+        rule_set.consumed_at = when
+        rule_set.save(update_fields=["rules", "consumed_at"])

@@ -35,6 +35,8 @@ x-backend-env: &backend-env
   ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
   ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-opus-5-5}
   ANTHROPIC_EFFORT: ${ANTHROPIC_EFFORT-low}
+  # Gets a message when the assistant's service refuses to answer (no credit, a bad key). Empty = log only.
+  DEPLOY_ALERT_URL: ${DEPLOY_ALERT_URL:-}
   # Limits on writing to the assistant: 0 = no limit (the default). See .env.example.
   ASSISTANT_COMMANDS_MONTHLY_LIMIT: ${ASSISTANT_COMMANDS_MONTHLY_LIMIT:-0}
   TEXT_REQUESTS_PER_PERIOD: ${TEXT_REQUESTS_PER_PERIOD:-0}

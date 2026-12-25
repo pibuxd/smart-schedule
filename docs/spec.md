@@ -104,6 +104,19 @@ niezależnych testerów). Doszło:
   nie układał, „ułóż grafik” zapisuje resztę ustaleń i wskazuje przycisk „Ułóż grafik” (wcześniej blokowało cały
   plan); na pytanie o zastępstwo asystent mówi, kogo można wpisać od razu, a kogo mimo przeszkód i jakich.
 
+Raport z tego przeglądu miał cztery propozycje. Piotr, 25.12.2026: „zrób rzeczy z listy”. Od tej pory:
+
+- **Zmiana w „Zasadach” działa od razu** także w okresie, który ma już ustalenia z rozmowy. Okres pamięta tylko
+  zasady zmienione w rozmowie.
+- **Wyjątek na jeden miesiąc** („w lutym wolne soboty zamiast piątków”, „w marcu mogę w piątki”) robi prośbie na stałe
+  przerwę. Po tym miesiącu prośba sama wraca, a gdy pracownik usunie wyjątek, wraca od razu.
+- **Inna liczba w wybranym tygodniu** („najwyżej 3 zmiany w tygodniu, ale w ostatnim nawet 6”): w tym tygodniu liczy się
+  tylko ona, niezależnie od tego, czy jest wyższa, czy niższa. Tak samo godziny w tygodniu i dziennie, u pracownika
+  i w poleceniach kierownika.
+- **Gdy usługa AI odmawia** (skończyły się środki, zły klucz, wyczerpany limit wydatków, wycofany model), Piotr
+  dostaje wiadomość pod ten sam adres co przy nieudanym wdrożeniu, najwyżej raz na 6 godzin. Nie ma w niej danych
+  ludzi.
+
 ## Konto zespołu Grafikomatu do ustawiania firm (prośba Piotra z 14.12.2026)
 
 Przy wdrożeniu w nowych lokalach zespół Grafikomatu chce najpierw sam wszystko ustawić. Potrzebuje do tego jednego
@@ -718,7 +731,8 @@ trzeba było pisać ją od nowa. Teraz prośba może obowiązywać na stałe.
   Treść poprawia się albo usuwa w miesiącu, w którym prośbę napisano (dopóki jest otwarty); później zamiast tego
   kończy się ją i pisze nową. Czat innego miesiąca jej nie pokazuje (to rozmowa tamtego miesiąca), ale asystent ją
   zna: gdy pracownik ją zmienia („od stycznia jednak soboty, nie piątki”), asystent zapisuje nową prośbę, a starą
-  kończy od tego miesiąca. Gdy pracownik pisze tylko, że prośba już nie obowiązuje, asystent mówi, gdzie ją
+  kończy od tego miesiąca. Prośba tylko na ten miesiąc („w styczniu wyjątkowo soboty zamiast piątków”) robi starej
+  przerwę: od kolejnego miesiąca stara znów się liczy (25.12.2026, dotąd się kończyła). Gdy pracownik pisze tylko, że prośba już nie obowiązuje, asystent mówi, gdzie ją
   zakończyć.
 - Kierownik widzi przy prośbie w „Dyspozycjach” znacznik „Na stałe”, a przy prośbie z wcześniejszego okresu „Na
   stałe od grudnia”. Taką prośbę może zakończyć od okresu na ekranie („Zakończ od tego okresu”); pracownik dostaje
@@ -803,7 +817,9 @@ Zatwierdzone ustalenia dotyczą jednego okresu zbierania dyspozycji. Domyślnie 
 
 Publikacja oznacza zestaw jako wykorzystany i usuwa go z domyślnej listy aktywnej, bez kasowania rozmowy, zasad lub poleceń. Regeneracja i korekty tego samego okresu używają jego zachowanego zestawu; nowy okres nie przejmuje wykorzystanych ustaleń. Nieudane generowanie, szkic ani samo rozpoczęcie układania nie zużywają zestawu. Tabela przy dyspozycjach pokazuje zasady i polecenia dla wybranego okresu.
 
-Technicznie `AssistantRuleSet` przechowuje migawkę zasad katalogowych, zmienione kody, lokal, opcjonalny okres oraz datę wykorzystania. Polecenia o osobach i wiadomości wskazują zestaw. Stałe zasady lokalu/grupy pozostają bazą nowych zestawów; rozmowa zmienia wyłącznie zestaw okresu. Migracja zachowuje wcześniejsze polecenia i przypisuje wykorzystane do ostatniej publikacji po ich utworzeniu, a pozostałe do otwartego zbierania dyspozycji lub kolejki oczekującej. Wszystkie zapisy serializują się z publikacją przez blokadę firmy. Zakres firmy, lokalu i wybranego okresu sprawdzany jest na serwerze.
+Od 25.12.2026 okres pamięta tylko zasady zmienione w rozmowie, każdą na jej miejscu na liście. Pozostałe bierze na bieżąco z „Zasad” lokalu/grupy, więc późniejsza zmiana tam od razu działa w otwartym okresie (dotąd pierwsze zatwierdzone ustalenie kopiowało wszystkie zasady). Publikacja zapisuje całą listę, z którą grafik wyszedł.
+
+Technicznie `AssistantRuleSet` przechowuje listę zasad z rozmowy, zmienione kody, lokal, opcjonalny okres oraz datę wykorzystania. Polecenia o osobach i wiadomości wskazują zestaw. Rozmowa zmienia wyłącznie zestaw okresu. Migracja zachowuje wcześniejsze polecenia i przypisuje wykorzystane do ostatniej publikacji po ich utworzeniu, a pozostałe do otwartego zbierania dyspozycji lub kolejki oczekującej. Wszystkie zapisy serializują się z publikacją przez blokadę firmy. Zakres firmy, lokalu i wybranego okresu sprawdzany jest na serwerze.
 
 ## Decyzje po przeglądzie ustaleń okresowych (18.11.2026)
 
