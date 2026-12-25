@@ -12,6 +12,7 @@ Future<T?> showAppSheet<T>(
 }) {
   return showModalBottomSheet<T>(
     context: context,
+    barrierLabel: 'Zamknij okno',
     isScrollControlled: true,
     // Over the tab bar too, like sheets in other apps.
     useRootNavigator: true,
@@ -38,6 +39,12 @@ Future<T?> showAppSheet<T>(
       ),
     ),
   );
+}
+
+/// Closes the sheet around [context] after its change was saved. Not when the person has just closed it: it still
+/// slides down then, and one more pop would take the screen under it away, leaving an empty app.
+void closeSheet(BuildContext context) {
+  if (context.mounted && (ModalRoute.of(context)?.isCurrent ?? false)) Navigator.of(context).pop();
 }
 
 /// What a tapped notification is about, outlined like the website's focus ring.

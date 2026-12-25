@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grafikomat/api/client.dart';
@@ -305,4 +306,38 @@ Future<void> settle(WidgetTester tester) async {
   for (var i = 0; i < 12; i++) {
     await tester.pump(const Duration(milliseconds: 50));
   }
+}
+
+/// The person leaves the app and comes back to it.
+Future<void> comeBack(WidgetTester tester) async {
+  for (final state in const [
+    AppLifecycleState.inactive,
+    AppLifecycleState.hidden,
+    AppLifecycleState.paused,
+    AppLifecycleState.hidden,
+    AppLifecycleState.inactive,
+    AppLifecycleState.resumed,
+  ]) {
+    tester.binding.handleAppLifecycleStateChanged(state);
+    await tester.pump();
+  }
+  await settle(tester);
+}
+
+/// Turns the phone to [size] points, with a keyboard of [keyboard] points at the bottom.
+Future<void> turnPhone(WidgetTester tester, Size size, {double keyboard = 0}) async {
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = size;
+  tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
+  addTearDown(tester.view.reset);
+  await settle(tester);
+}
+
+/// The app's screen shows the whole of [finder] above the keyboard.
+void expectAboveKeyboard(WidgetTester tester, Finder finder) {
+  final keyboard = tester.view.physicalSize.height - tester.view.viewInsets.bottom;
+  final place = tester.getRect(finder);
+  expect(place.top, greaterThanOrEqualTo(0), reason: '$finder');
+  expect(place.bottom, lessThanOrEqualTo(keyboard), reason: '$finder');
+  expect(finder.hitTestable(), findsOneWidget);
 }

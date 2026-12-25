@@ -32,6 +32,10 @@ const _monthsAhead = 3;
 /// How far a notification may open the calendar (the server takes marks up to a year ahead).
 const _linkMonthsAhead = 12;
 
+/// Why marks on days closed meanwhile were let go.
+const _arrangedMeanwhile = 'Grafik na te dni jest już ułożony. Jeśli coś się zmieniło, powiedz kierownikowi.';
+const _overMeanwhile = 'Dni, które już minęły, nie da się zmienić.';
+
 /// "Kiedy mogę", the website's `AvailabilityScreen`: always open, the employee marks days month by month, also before
 /// the manager asks. When the manager has asked for a period, the screen opens on it and shows the deadline and
 /// "Wyślij kierownikowi". [month] ("2026-12", from a notification) opens that month instead.
@@ -45,7 +49,45 @@ class AvailabilityTab extends ConsumerStatefulWidget {
 }
 
 class _AvailabilityTabState extends ConsumerState<AvailabilityTab> {
-  String? _chosen;
+  /// The month chosen with the arrows or begun to be marked, in this company: another period asked about meanwhile
+  /// must not turn the page under the person's finger.
+  ({String company, String month})? _chosen;
+
+  /// The month a notification opened.
+  late String? _linked = widget.month;
+
+  /// The day the two are for: the tab lives as long as the app, and next week it should open on what is asked then.
+  late String _day = toIsoDate(ref.read(clockProvider)());
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onResume: _resumed);
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  void _resumed() {
+    final day = toIsoDate(ref.read(clockProvider)());
+    if (day == _day) return;
+    _day = day;
+    final session = ref.read(sessionProvider);
+    final chosen = _chosen;
+    if (chosen != null && session is SessionReady) {
+      // Marks that did not save stay in view.
+      final owner = (person: session.me.id, company: chosen.company, month: chosen.month);
+      if (ref.read(pendingDaysProvider(owner)).value?.marks.isNotEmpty ?? false) return;
+    }
+    setState(() {
+      _chosen = null;
+      _linked = null;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -54,7 +96,7 @@ class _AvailabilityTabState extends ConsumerState<AvailabilityTab> {
     if (session is! SessionReady || company == null) return const TabScreen(title: _title, children: []);
     final today = ref.read(clockProvider)();
     final thisMonth = monthOf(toIsoDate(today));
-    final wanted = widget.month;
+    final wanted = _linked;
     // A notification about a later period (March while December is still open) links past the usual reach: the
     // month opens when the employee has an open period there, else the screen falls back as usual.
     final far =
@@ -93,7 +135,10 @@ class _AvailabilityTabState extends ConsumerState<AvailabilityTab> {
     final linked = wanted != null && wanted.compareTo(thisMonth) >= 0 && wanted.compareTo(lastMonth) <= 0
         ? wanted
         : null;
-    final month = _chosen ?? linked ?? requested ?? thisMonth;
+    final chosen = _chosen;
+    final month = chosen != null && chosen.company == company.id && chosen.month.compareTo(thisMonth) >= 0
+        ? chosen.month
+        : linked ?? requested ?? thisMonth;
 
     return _MonthEditor(
       key: ValueKey('${session.me.id}:${company.id}:$month'),
@@ -103,11 +148,12 @@ class _AvailabilityTabState extends ConsumerState<AvailabilityTab> {
       readOnly: company.readOnly,
       today: today,
       assistantReads: data.assistantReads,
+      onUsed: () => _chosen = (company: company.id, month: month),
       pager: ({required bool busy, Future<bool> Function()? leave}) => _MonthPager(
         month: month,
         onChange: (month) async {
           if (leave != null && !await leave()) return;
-          if (mounted) setState(() => _chosen = month);
+          if (mounted) setState(() => _chosen = (company: company.id, month: month));
         },
         canGoBack: !busy && month.compareTo(thisMonth) > 0,
         canGoForward: !busy && month.compareTo(lastMonth) < 0,
@@ -140,7 +186,7 @@ class _MonthPager extends StatelessWidget {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
         minimumSize: const Size.square(touch),
       ),
-      icon: Icon(icon, size: 26, semanticLabel: label),
+      icon: Icon(icon, size: 26),
     );
     return Row(
       children: [
@@ -171,6 +217,7 @@ class _MonthEditor extends ConsumerWidget {
     required this.readOnly,
     required this.today,
     required this.assistantReads,
+    required this.onUsed,
     required this.pager,
   });
 
@@ -180,6 +227,9 @@ class _MonthEditor extends ConsumerWidget {
   final bool readOnly;
   final DateTime today;
   final bool assistantReads;
+
+  /// The person marks or sends something in this month, or writes in "Twoje prośby": the screen stays on it.
+  final VoidCallback onUsed;
   final _PagerBuilder pager;
 
   @override
@@ -217,6 +267,7 @@ class _MonthEditor extends ConsumerWidget {
       today: today,
       assistantReads: assistantReads,
       initial: initial,
+      onUsed: onUsed,
       pager: pager,
     );
   }
@@ -233,6 +284,7 @@ class _Editor extends ConsumerStatefulWidget {
     required this.today,
     required this.assistantReads,
     required this.initial,
+    required this.onUsed,
     required this.pager,
   });
 
@@ -242,6 +294,7 @@ class _Editor extends ConsumerStatefulWidget {
   final DateTime today;
   final bool assistantReads;
   final MyCalendarOut initial;
+  final VoidCallback onUsed;
   final PendingDays pendingDays;
   final _PagerBuilder pager;
 
@@ -263,16 +316,11 @@ class _EditorState extends ConsumerState<_Editor> {
   @override
   void initState() {
     super.initState();
+    _marks = Map.of(widget.pendingDays.marks);
+    _failed.addAll(_marks);
+    if (_failed.isNotEmpty) _status = _SaveStatus.failed;
     _load(widget.initial);
-    final restored = widget.pendingDays.marks;
-    if (restored.isNotEmpty) {
-      _marks.addAll(restored);
-      _failed.addAll(restored);
-      _status = _SaveStatus.failed;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _resendFailed();
-      });
-    }
+    _resendAfterFrame();
     _lifecycle = AppLifecycleListener(onResume: _resume);
   }
 
@@ -295,6 +343,13 @@ class _EditorState extends ConsumerState<_Editor> {
     _resendFailed();
   }
 
+  void _resendAfterFrame() {
+    if (_failed.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _resendFailed();
+    });
+  }
+
   void _resendFailed() {
     if (widget.readOnly) return;
     if (_status == _SaveStatus.failed && _pending == 0 && _failed.isNotEmpty) _send(Map.of(_failed));
@@ -308,18 +363,42 @@ class _EditorState extends ConsumerState<_Editor> {
 
   /// What the server has, except the days still on their way or not saved: those keep what the employee chose.
   void _load(MyCalendarOut initial) {
+    _locked = initial.locked.toSet();
+    _letGoOfClosedDays();
     final kept = {
       for (final date in {..._failed.keys, ..._sending.keys}) date: markOf(_marks, date),
     };
     _marks = {...marksFromServer(initial.days), ...?_resumeMarks, ...kept};
     _resumeMarks = null;
     _submittedAt = initial.submittedAt;
-    _locked = initial.locked.toSet();
     _unpublished = (initial.unpublished ?? const []).toSet();
     _dates = [
       for (var day = parseDate(initial.start); !day.isAfter(parseDate(initial.end)); day = addDays(day, 1))
         toIsoDate(day),
     ];
+  }
+
+  /// Days closed meanwhile (the manager has arranged them): the server would refuse their marks every time, so they go
+  /// back to what it has, and the rest is saved.
+  void _letGoOfClosedDays() {
+    final closed = {
+      for (final mark in _failed.entries)
+        if (_locked.contains(mark.key)) mark.key: mark.value,
+    };
+    if (closed.isEmpty) return;
+    for (final date in closed.keys) {
+      _failed.remove(date);
+      _resumeMarks?.remove(date);
+    }
+    widget.pendingDays.discard(closed).ignore();
+    final today = toIsoDate(widget.today);
+    _letGo = closed.keys.any((date) => date.compareTo(today) >= 0) ? _arrangedMeanwhile : _overMeanwhile;
+    if (_pending > 0) return;
+    if (_failed.isEmpty) {
+      _status = _SaveStatus.saved;
+    } else {
+      _resendAfterFrame();
+    }
   }
 
   /// What a tap marks; [_hoursTool] = a tap opens the day's hours instead ("Godziny dnia").
@@ -328,6 +407,9 @@ class _EditorState extends ConsumerState<_Editor> {
 
   _SaveStatus _status = _SaveStatus.saved;
   String? _saveError;
+
+  /// Why the last marks were let go: their days got closed before they were saved.
+  String? _letGo;
   int _pending = 0;
   final Marks _failed = {};
   // Days with a write on its way (how many), kept like [_failed] when the calendar is read again meanwhile.
@@ -368,6 +450,11 @@ class _EditorState extends ConsumerState<_Editor> {
           _failed[date] = markOf(_marks, date);
         }
         _saveError = errorMessage(error, networkProblem);
+        // Refused as out of date: the manager has arranged these days meanwhile.
+        if (errorStatus(error) == 409 && mounted) {
+          ref.invalidate(myAvailabilityProvider(company));
+          ref.invalidate(myCalendarProvider((companyId: company, month: widget.month)));
+        }
       } finally {
         for (final date in changes.keys) {
           final left = (_sending[date] ?? 1) - 1;
@@ -386,8 +473,12 @@ class _EditorState extends ConsumerState<_Editor> {
   }
 
   void _apply(String date, Mark mark) {
+    widget.onUsed();
     _resumeMarks?[date] = mark;
-    setState(() => _marks = {..._marks, date: mark});
+    setState(() {
+      _marks = {..._marks, date: mark};
+      _letGo = null;
+    });
     _send({date: mark});
   }
 
@@ -403,12 +494,14 @@ class _EditorState extends ConsumerState<_Editor> {
   }
 
   Future<void> _openDay(String date) async {
+    widget.onUsed();
     final mark = await showDayHoursSheet(context, date: date, mark: markOf(_marks, date));
     if (mark == null || !mounted || mark == markOf(_marks, date)) return;
     _apply(date, mark);
   }
 
   Future<void> _submit(AvailabilityPeriodOut period) async {
+    widget.onUsed();
     setState(() {
       _submitting = true;
       _submitError = null;
@@ -495,6 +588,8 @@ class _EditorState extends ConsumerState<_Editor> {
     final initial = widget.initial;
     final period = initial.period;
     final editable = _editable;
+    final asked = period == null ? null : (start: period.start, end: period.end);
+    final onlyAnswer = !widget.readOnly && nothingToMark(asked, initial.start, initial.end, _locked);
     final open = _dates.where((date) => !_locked.contains(date)).toList();
     final counts = countStates(_marks, open);
     final todayIso = toIsoDate(ref.read(clockProvider)());
@@ -530,9 +625,18 @@ class _EditorState extends ConsumerState<_Editor> {
         // Nothing to say before the manager asks: marking days needs no explanation (Piotr, 30.11.2026).
         if (period != null || widget.readOnly) ...[
           gap,
-          _PeriodNote(period: period, readOnly: widget.readOnly, today: widget.today),
+          _PeriodNote(
+            period: period,
+            readOnly: widget.readOnly,
+            today: widget.today,
+            onlyAnswer: onlyAnswer,
+            sent: _submittedAt != null,
+          ),
         ],
-        if (editable) ...[const SizedBox(height: 8), _SaveIndicator(status: _status)],
+        if (editable) ...[
+          const SizedBox(height: 8),
+          _SaveIndicator(status: _letGo != null && _status == _SaveStatus.saved ? _SaveStatus.failed : _status),
+        ],
         if (initial.locationNames.length > 1) ...[
           gap,
           Text(
@@ -558,6 +662,7 @@ class _EditorState extends ConsumerState<_Editor> {
             style: muted,
           ),
         ],
+        if (_letGo case final reason?) ...[gap, InlineError(reason)],
         if (_status == _SaveStatus.failed) ...[
           gap,
           InlineError(_saveError ?? networkProblem),
@@ -634,18 +739,19 @@ class _EditorState extends ConsumerState<_Editor> {
               ],
             ),
           ),
+        ],
+        if (editable || onlyAnswer) ...[
           gap,
           if (period == null)
             autosave
           else if (_submittedAt != null)
-            _Sent(at: _submittedAt!)
+            _Sent(at: _submittedAt!, changeable: !onlyAnswer)
           else ...[
             FilledButton(
               onPressed: _submitting || _status != _SaveStatus.saved ? null : () => _submit(period),
               child: const Text('Wyślij kierownikowi'),
             ),
-            const SizedBox(height: 8),
-            autosave,
+            if (editable) ...[const SizedBox(height: 8), autosave],
             if (_submitError != null) ...[
               const SizedBox(height: 8),
               InlineError(errorMessage(_submitError, networkProblem)),
@@ -653,7 +759,7 @@ class _EditorState extends ConsumerState<_Editor> {
           ],
         ],
         const SizedBox(height: 24),
-        _requests(period, todayIso),
+        Listener(onPointerDown: (_) => widget.onUsed(), child: _requests(period, todayIso)),
       ],
     );
   }
@@ -683,11 +789,21 @@ class _EditorState extends ConsumerState<_Editor> {
 
 /// What the manager is waiting for, if anything.
 class _PeriodNote extends StatelessWidget {
-  const _PeriodNote({required this.period, required this.readOnly, required this.today});
+  const _PeriodNote({
+    required this.period,
+    required this.readOnly,
+    required this.today,
+    required this.onlyAnswer,
+    required this.sent,
+  });
 
   final AvailabilityPeriodOut? period;
   final bool readOnly;
   final DateTime today;
+
+  /// See [nothingToMark].
+  final bool onlyAnswer;
+  final bool sent;
 
   @override
   Widget build(BuildContext context) {
@@ -699,6 +815,12 @@ class _PeriodNote extends StatelessWidget {
       );
     } else if (period == null) {
       return const SizedBox.shrink();
+    } else if (onlyAnswer) {
+      text = TextSpan(
+        text:
+            'Kierownik pyta, kiedy możesz pracować ${periodWords(period.start, period.end)}, ale na szare dni grafik '
+            'jest już ułożony.${sent ? '' : ' Wyślij mu odpowiedź bez zaznaczania.'}',
+      );
     } else {
       // One sentence: the deadline is what the person needs.
       final deadline = parseDate(period.deadline);
@@ -760,9 +882,12 @@ class _SaveIndicator extends StatelessWidget {
 
 /// "Wysłane do kierownika 20 listopada…" after "Wyślij kierownikowi".
 class _Sent extends StatelessWidget {
-  const _Sent({required this.at});
+  const _Sent({required this.at, required this.changeable});
 
   final DateTime at;
+
+  /// Some asked day can still be marked.
+  final bool changeable;
 
   @override
   Widget build(BuildContext context) {
@@ -783,8 +908,8 @@ class _Sent extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              'Wysłane do kierownika ${dayAndMonth(at.toLocal())}. Dopóki kierownik nie ułoży grafiku, możesz jeszcze '
-              'coś zmienić. Zapisuje się samo.',
+              'Wysłane do kierownika ${dayAndMonth(at.toLocal())}.'
+              '${changeable ? ' Dopóki kierownik nie ułoży grafiku, możesz jeszcze coś zmienić. Zapisuje się samo.' : ''}',
               style: const TextStyle(color: AppColors.prefer),
             ),
           ),

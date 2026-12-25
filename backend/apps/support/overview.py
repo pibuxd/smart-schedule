@@ -18,6 +18,7 @@ from ninja.errors import HttpError
 
 from apps.billing.models import AccessGrant, Subscription
 from apps.billing.services import state_of
+from apps.core.names import polish_order
 from apps.scheduling.models import SchedulePeriod, ScheduleVersion
 from apps.staffing.models import EmployeeProfile, Position, ShiftType, StaffingRule
 from apps.staffing.setup import SetupStep, missing_steps
@@ -67,7 +68,7 @@ class SupportCompanyOut(Schema):
     owners: list[PersonOut]
     owner_invitations: list[OwnerInvitationOut]
     access: AccessOut
-    # The last day of the latest published schedule; None: nothing published yet.
+    # The last day of the latest published schedule of an active location; None: nothing published yet.
     published_until: date | None
     next_step: NextStep | None
 
@@ -188,7 +189,11 @@ def company_rows(companies: Iterable[Company]) -> list[SupportCompanyOut]:
         )
     }
     published = dict(
-        ScheduleVersion.objects.filter(company_id__in=ids, status=ScheduleVersion.Status.PUBLISHED)
+        ScheduleVersion.objects.filter(
+            company_id__in=ids,
+            status=ScheduleVersion.Status.PUBLISHED,
+            period__location__archived_at__isnull=True,
+        )
         .values("company_id")
         .annotate(until=Max("period__end"))
         .values_list("company_id", "until")
@@ -218,7 +223,8 @@ def company_rows(companies: Iterable[Company]) -> list[SupportCompanyOut]:
 
 
 def all_companies() -> list[SupportCompanyOut]:
-    return company_rows(Company.objects.select_related("created_by").order_by("name", "pk"))
+    companies = Company.objects.select_related("created_by").order_by("pk")
+    return company_rows(sorted(companies, key=lambda company: polish_order(company.name)))
 
 
 def _counts(model, location_ids: list[UUID], **filters) -> dict[UUID, int]:

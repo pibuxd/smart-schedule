@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,6 +9,9 @@ import '../../api/errors.dart';
 import '../../api/generated/exports.dart';
 import '../../session/session.dart';
 import '../../shared/phone.dart';
+import '../../ui/bar_line.dart';
+import '../../ui/beside_button.dart';
+import '../../ui/refusal.dart';
 import '../../ui/status.dart';
 import '../../ui/theme.dart';
 import 'profile_name_form.dart';
@@ -37,8 +42,8 @@ class InvitationsScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         titleSpacing: columnTitleSpacing(context, back: Navigator.canPop(context)),
-        title: const Text('Zaproszenia do pracy'),
-        actions: const [SignOutButton()],
+        title: const BarLine('Zaproszenia do pracy'),
+        actions: const [BarButton(child: SignOutButton())],
       ),
       body: RefreshIndicator.adaptive(
         onRefresh: () => ref.refresh(myInvitationsProvider.future),
@@ -110,6 +115,8 @@ class _InvitationCardState extends ConsumerState<_InvitationCard> {
   String? _error;
 
   Future<void> _answer({required bool accept}) async {
+    final container = ProviderScope.containerOf(context, listen: false);
+    final messenger = ScaffoldMessenger.of(context);
     setState(() {
       _busy = true;
       _error = null;
@@ -121,14 +128,15 @@ class _InvitationCardState extends ConsumerState<_InvitationCard> {
       } else {
         await tenancy.declineInvitation(invitationId: widget.invitation.id);
       }
-      ref.invalidate(myInvitationsProvider);
-      ref.invalidate(meProvider);
+      container.invalidate(myInvitationsProvider);
+      container.invalidate(meProvider);
       if (accept && mounted) {
-        await ref.read(meProvider.future);
+        await container.read(meProvider.future);
         if (mounted) context.go('/');
       }
     } catch (error) {
       if (mounted) setState(() => _error = errorMessage(error, networkProblem));
+      unawaited(tellIfGone(messenger, this, error, () => container.read(myInvitationsProvider.future)));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -158,17 +166,22 @@ class _InvitationCardState extends ConsumerState<_InvitationCard> {
           for (final (label, value) in rows)
             Padding(
               padding: const EdgeInsets.only(bottom: 6),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(
-                    width: 88,
-                    child: Text(label, style: const TextStyle(color: AppColors.inkMuted)),
-                  ),
-                  Expanded(
-                    child: Text(value, style: const TextStyle(fontWeight: FontWeight.w600)),
-                  ),
-                ],
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  final name = Text(label, style: const TextStyle(color: AppColors.inkMuted));
+                  final words = Text(value, style: const TextStyle(fontWeight: FontWeight.w600));
+                  final column = widthForText(context, 88);
+                  // Large text: the name of the row above the words, which need the whole width.
+                  return box.maxWidth < column + widthForText(context, 150)
+                      ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [name, words])
+                      : Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            SizedBox(width: column, child: name),
+                            Expanded(child: words),
+                          ],
+                        );
+                },
               ),
             ),
           const SizedBox(height: 10),

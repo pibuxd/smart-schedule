@@ -19,13 +19,18 @@ export function TextField({
   ...props
 }: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: ReactNode }) {
   const id = useId()
+  const hintId = useId()
   return (
     <div className={cn('grid content-start gap-1', className)}>
       <label htmlFor={id} className="text-sm font-semibold">
         {label}
       </label>
-      <input id={id} className={inputClass} {...props} />
-      {hint && <p className="m-0 text-sm text-ink-muted">{hint}</p>}
+      <input id={id} className={inputClass} aria-describedby={hint ? hintId : undefined} {...props} />
+      {hint && (
+        <p id={hintId} className="m-0 text-sm text-ink-muted">
+          {hint}
+        </p>
+      )}
     </div>
   )
 }

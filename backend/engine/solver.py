@@ -29,7 +29,7 @@ import calendar
 import math
 import threading
 import time as clock
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, time, timedelta
@@ -42,7 +42,6 @@ from engine.problem import (
     EXPERIENCED,
     AvailabilityState,
     Employee,
-    ExternalShift,
     Problem,
     RequestType,
     RuleConfig,
@@ -58,7 +57,6 @@ from engine.validator import (
     Code,
     RequestKind,
     experience_shifts,
-    is_past,
     max_hours_tolerance,
     validate,
 )
@@ -72,6 +70,9 @@ DIFFERENCE_SHARE = 0.2
 # Time for each quick check that looks for the "no exceptions" rule that makes the problem impossible.
 DIAGNOSIS_TIME_S = 2.0
 DEFAULT_WORKERS = 8
+# Points for breaking a "no exceptions" rule about a whole shift, a location or somebody's target where the manager has
+# already overruled it: more than any ordinary rule, less than a hole.
+OVERRULED_POINTS = 100.0
 
 # Hard violations of a partial schedule that adding more shifts can never repair. If the fixed part (pins and
 # past days) already has one of these, there is no point in solving.
@@ -158,7 +159,9 @@ class _Builder:
         self._own_day: dict[tuple[str, date], cp_model.IntVar] = {}
         self._worked_any: dict[str, cp_model.IntVar] = {}
 
-        self.fixed = self._fixed_assignments()
+        self.fixed = _fixed(problem)
+        # Slots of the manager's overrides (`Problem.forced`) that stay as they are, and who works them.
+        self.forced = {s: e for s, e in problem.forced.items() if s in self.fixed and self.fixed[s] == e}
         self.externals = defaultdict(list)
         for ext in problem.external_shifts:
             self.externals[ext.employee].append(ext)
@@ -181,10 +184,6 @@ class _Builder:
             self._diversity(previous, min_difference)
 
     # ----------------------------------------------------------------- setup
-
-    def _fixed_assignments(self) -> dict[str, str | None]:
-        """Slots whose person is decided before solving: frozen past days (published value) and pins."""
-        return _fixed(self.p)
 
     def _eligible(self, employee: Employee, slot: Slot) -> bool:
         if not employee.available or not employee.works_in(slot.location) or slot.position not in employee.positions:
@@ -226,13 +225,12 @@ class _Builder:
         for slots in self.p.experienced_groups:
             need = sum(1 for s in slots if s.needs_experienced)
             others = [
-                var
+                (1, slot, var)
                 for slot in slots
                 for employee_id, var in self.x_of_slot[slot.id]
                 if self.p.employee_by_id[employee_id].level(slot.position) != EXPERIENCED
             ]
-            if others:
-                self.m.add(sum(others) <= len(slots) - need)
+            self._at_most(others, len(slots) - need)
 
     def _group_intervals(self, employee_id: str) -> list[_Interval]:
         groups: dict[tuple[datetime, datetime], list[Slot]] = defaultdict(list)
@@ -273,6 +271,29 @@ class _Builder:
             coef = 1 if points > 0 else -1
         self.penalty.append((coef, expr))
 
+    def _at_most(self, terms: Iterable[tuple[int, Slot, cp_model.IntVar]], limit: int, already: int = 0) -> None:
+        """Hard: the worked `terms` (amount, slot, variable) and what the person has `already` elsewhere stay within
+        `limit`. Decided shifts (elsewhere, days that have passed, pins) may be over it on their own, by the manager's
+        override or because the rule came later: they stay, and nothing more is added to them."""
+        free = []
+        for amount, slot, var in terms:
+            if slot.id in self.fixed:
+                already += amount
+            else:
+                free.append((amount, var))
+        if already > limit:
+            for _, var in free:
+                self.m.add(var == 0)
+        elif free:
+            self.m.add(sum(amount * var for amount, var in free) + already <= limit)
+
+    def _overruled(self, slots: Sequence[Slot]) -> bool:
+        """A "no exceptions" rule about this whole shift does not hold for certain: the manager forced someone onto it,
+        or it has passed. It is still kept when it can be, but never at the price of a hole or of no schedule."""
+        return any(s.id in self.forced for s in slots) or all(
+            s.id in self.fixed and self.p.has_passed(s) for s in slots
+        )
+
     # ----------------------------------------------------------------- always-hard rules
 
     def _no_overlap(self) -> None:
@@ -282,19 +303,17 @@ class _Builder:
     def _one_shift(self) -> None:
         """Days marked "albo": at most one shift that day (shifts already outside this problem count too)."""
         for entry in self.p.one_shift_days():
-            day = [var for slot, var in self.x_of_emp.get(entry.employee, ()) if slot.date == entry.date]
-            if not day:
-                continue
+            day = [(1, slot, var) for slot, var in self.x_of_emp.get(entry.employee, ()) if slot.date == entry.date]
             outside = sum(1 for e in self.p.external_shifts if e.employee == entry.employee and e.date == entry.date)
-            self.m.add(sum(day) <= max(0, 1 - outside))
+            self._at_most(day, 1, already=outside)
 
     def _cliques(self, employee_id: str, intervals: list[_Interval], rest: timedelta) -> None:
         """At most one interval worked among those whose [start, end + rest) contain a common start point.
         Two intervals conflict exactly when they overlap or the gap between them is shorter than `rest`."""
         for point in intervals:
-            members = [i for i in intervals if i.start <= point.start < i.end + rest]
-            if sum(len(i.slots) for i in members) > 1:
-                self.m.add(sum(self.work(employee_id, i) for i in members) <= 1)
+            members = [s for i in intervals if i.start <= point.start < i.end + rest for s in i.slots]
+            if len(members) > 1:
+                self._at_most([(1, s, self.x[(employee_id, s.id)]) for s in members], 1)
 
     def _rest(self, employee_id: str, intervals: list[_Interval], need: timedelta, *, hard: bool) -> list:
         """Hard: forbid shifts closer than `need`. Soft: return (penalty unit) terms for each too-short gap."""
@@ -305,7 +324,7 @@ class _Builder:
                 gap = max(interval.start - ext.end_utc, ext.start_utc - interval.end)
                 if timedelta(0) <= gap < need:
                     if hard:
-                        self.m.add(self.work(employee_id, interval) == 0)
+                        self._at_most([(1, s, self.x[(employee_id, s.id)]) for s in interval.slots], 0)
                     else:
                         terms.append(self.work(employee_id, interval))
         if hard:
@@ -332,7 +351,10 @@ class _Builder:
             soft = [r for r in self.p.rules_for(location) if not r.hard]
             for place, rule in enumerate(soft, start=1):
                 weights[(location, rule.code)] = self.p.weights.rule_weight(place)
-        total = sum(weights.values()) + sum(r.weight for r in self.baseline.requests if r.by_manager)
+        # A target of hours that nobody has measures nothing in any schedule, so it takes no share (as in scoring).
+        idle = {(m.location, m.code) for m in self.baseline.rules if m.code == "target_hours" and not m.instances}
+        total = sum(w for key, w in weights.items() if key not in idle)
+        total += sum(r.weight for r in self.baseline.requests if r.by_manager)
         if not total:
             return {}
         self.instruction_points = self.share * 100 / total
@@ -371,22 +393,29 @@ class _Builder:
         limit = int(rule.params["days"])
         estimate = max(1, len(self.slots_of(rule.location)))
         for employee in self.employees_of(rule.location):
-            own_days = sorted({s.date for s, _ in self.x_of_emp.get(employee.id, ())})
-            if not own_days:
-                continue
-            external_days = {e.date for e in self.externals.get(employee.id, ())}
-
-            def worked(day: date, employee_id: str = employee.id, external: set = external_days):
-                return 1 if day in external else self.own_day(employee_id, day)
-
-            for day in own_days:
-                window = sum(worked(day - timedelta(days=k)) for k in range(1, limit + 1))
-                own = self.own_day(employee.id, day)
+            items = self.x_of_emp.get(employee.id, ())
+            own_days = {s.date for s, _ in items}
+            outside = self._external_days(employee.id)
+            decided = outside | {s.date for s, _ in items if s.id in self.fixed}
+            for day in sorted(own_days | outside):
+                # Every `limit` + 1 days in a row, wherever the last of them is worked (as in the validator).
+                window = {day - timedelta(days=k) for k in range(limit + 1)}
+                own = [self.own_day(employee.id, d) for d in sorted(window & own_days)]
+                if not own or len(window & (own_days | outside)) <= limit:
+                    continue
+                if hard and window <= decided:  # too long already: nothing more is added to these days
+                    self._at_most([(1, s, v) for s, v in items if s.date in window and s.id not in self.fixed], 0)
+                    continue
+                if window <= outside:  # too long elsewhere already: only nothing here keeps the rule here
+                    self.add_penalty(points / estimate, self._or(own, f"run_day[{employee.id},{day}]"))
+                    continue
+                here = sorted(window & (own_days - outside))
+                days = len(window & outside) + sum(self.own_day(employee.id, d) for d in here)
                 if hard:
-                    self.m.add(window + own <= limit)
+                    self.m.add(days <= limit)
                 else:
                     broken = self.m.new_bool_var(f"run[{employee.id},{day}]")
-                    self.m.add(broken >= window + own - limit)
+                    self.m.add(broken >= days - limit)
                     self.add_penalty(points / estimate, broken)
 
     def _fairness(self, rule: RuleConfig, hard: bool, points: float, counted) -> None:
@@ -413,8 +442,12 @@ class _Builder:
                 load = sum(self._or(v, f"load[{employee.id},{d}]") for d, v in per_day.items())
                 self.m.add(high >= load)
                 self.m.add(low <= load + len(dates) * (1 - self.worked_any(employee.id)))
-            if hard:
+            if hard and not any(self.p.slot_by_id[s].location == rule.location for s in self.forced):
                 self.m.add(high - low <= 1)
+            elif hard:  # someone here got a shift by the manager's override: as even as that allows
+                excess = self.m.new_int_var(0, len(dates), f"excess[{rule.code},{position}]")
+                self.m.add(excess >= high - low - 1)
+                self.add_penalty(OVERRULED_POINTS, excess)
             else:
                 # The validator's degree is excess / highest load; kept exact (in thousandths) with a division.
                 excess = self.m.new_int_var(0, len(dates), f"excess[{rule.code},{position}]")
@@ -450,19 +483,19 @@ class _Builder:
             expected = sum(monthly * share * 60 for share in shares.values())
             per_month: dict[tuple[int, int], list] = defaultdict(list)
             for slot, var in self.x_of_emp.get(employee.id, ()):
-                per_month[(slot.date.year, slot.date.month)].append(_minutes(slot) * var)
+                per_month[(slot.date.year, slot.date.month)].append((_minutes(slot), slot, var))
             top = sum(_minutes(s) for s, _ in self.x_of_emp.get(employee.id, ())) + 1
-            measures = []
+            measures, aim = [], 0
             for month, share in shares.items():
-                hours = sum(per_month.get(month, []))
+                items = per_month.get(month, [])
+                hours = sum(minutes * var for minutes, _, var in items)
                 bound = monthly * share * 60
                 if attr == "max_hours_month":
                     bound *= 1 + max_hours_tolerance(rule)
                 bound = max(0.0, bound - elsewhere.get(month, 0))  # minutes already worked in other locations
                 if attr == "max_hours_month":
                     if hard:
-                        if per_month.get(month):
-                            self.m.add(hours <= math.floor(bound))
+                        self._at_most(items, math.floor(bound))
                         continue
                     over = self.m.new_int_var(0, top, f"over[{employee.id},{month}]")
                     self.m.add(over >= hours - round(bound))
@@ -472,10 +505,19 @@ class _Builder:
                     self.m.add(dev >= hours - round(bound))
                     self.m.add(dev >= round(bound) - hours)
                     measures.append(dev)
+                    aim += round(bound)
             if not measures:
                 continue
             if hard:  # target hours "no exceptions": within 10 % (minus a minute per month for rounding)
-                self.m.add(sum(measures) <= math.floor(TARGET_HOURS_HARD_TOLERANCE * expected) - len(measures))
+                most = math.floor(TARGET_HOURS_HARD_TOLERANCE * expected) - len(measures)
+                if employee.id in self.forced.values():
+                    # The manager's override comes first: nothing more above the target, below it as close as it gets.
+                    self._at_most([item for items in per_month.values() for item in items], aim + most)
+                    further = self.m.new_int_var(0, 10 * top + round(expected), f"further[{employee.id}]")
+                    self.m.add(sum(measures) <= most + further)
+                    self.add_penalty(OVERRULED_POINTS / 60, further)
+                else:
+                    self.m.add(sum(measures) <= most)
                 continue
             if expected <= 0:
                 self.add_penalty(points / len(people), self.worked_any(employee.id))
@@ -500,7 +542,7 @@ class _Builder:
                 continue
             for _, var in self.x_of_slot[slot.id]:
                 if hard:
-                    self.m.add(var == 0)
+                    self._at_most([(1, slot, var)], 0)
                 else:
                     self.add_penalty(points / len(slots), var)
 
@@ -521,12 +563,12 @@ class _Builder:
                         by_person[employee_id].append(var)
             have = self.m.new_int_var(0, len(by_person), f"closers[{key[0]},{key[1]}]")
             self.m.add(have == sum(self._or(v, f"closer[{e},{key[0]}]") for e, v in by_person.items()))
-            if hard:
+            if hard and not self._overruled(slots):
                 self.m.add(have >= need)
             else:
                 missing = self.m.new_bool_var(f"no_closer[{key[0]},{key[1]}]")
                 self.m.add(need * missing >= need - have)
-                self.add_penalty(points / len(closings), missing)
+                self.add_penalty(OVERRULED_POINTS if hard else points / len(closings), missing)
 
     def _rule_experience_mix(self, rule: RuleConfig, hard: bool, points: float) -> None:
         shifts = experience_shifts(self.p, rule)
@@ -542,12 +584,17 @@ class _Builder:
                         experienced.append(var)
             if not beginners:
                 continue
+            over = 0  # beginners too many on a shift the manager overruled (or one that has passed): not one more
+            if hard and self._overruled(slots):
+                people = [(s, self.fixed[s.id]) for s in slots if self.fixed.get(s.id)]
+                levels = [self.p.employee_by_id[e].level(s.position) for s, e in people]
+                over = max(0, levels.count(BEGINNER) - levels.count(EXPERIENCED))
             if hard:
-                self.m.add(sum(beginners) <= sum(experienced))
-            else:
+                self.m.add(sum(beginners) <= sum(experienced) + over)
+            if over or not hard:
                 broken = self.m.new_bool_var(f"green[{day},{shift_type}]")
                 self.m.add(sum(beginners) - sum(experienced) <= len(slots) * broken)
-                self.add_penalty(points / len(shifts), broken)
+                self.add_penalty(OVERRULED_POINTS if hard else points / len(shifts), broken)
 
     def _weeks_of(self, employee_id: str) -> dict[date, list[tuple[Slot, cp_model.IntVar]]]:
         weeks: dict[date, list[tuple[Slot, cp_model.IntVar]]] = defaultdict(list)
@@ -570,7 +617,9 @@ class _Builder:
                 if len(by_type) < 2:
                     continue
                 used = [self._or(v, f"type[{employee.id},{monday},{t}]") for t, v in by_type.items()]
-                if hard:
+                if hard and len({s.shift_type for s, _ in items if s.id in self.fixed}) > 1:  # mixed already
+                    self._at_most([(1, s, v) for s, v in items if s.id not in self.fixed], 0)
+                elif hard:
                     self.m.add(sum(used) <= 1)
                 else:
                     mixed = self.m.new_bool_var(f"mixed[{employee.id},{monday}]")
@@ -581,15 +630,19 @@ class _Builder:
         limit = int(rule.params["shifts"])
         estimate = self._week_estimate(rule.location)
         for employee in self.employees_of(rule.location):
+            elsewhere = Counter(_week_start(e.date) for e in self.externals.get(employee.id, ()))
             for monday, items in self._weeks_of(employee.id).items():
-                if len(items) <= limit:
+                already = elsewhere[monday]
+                if len(items) + already <= limit:
                     continue
-                count = sum(v for _, v in items)
+                count = sum(v for _, v in items) + already
                 if hard:
-                    self.m.add(count <= limit)
+                    self._at_most([(1, s, v) for s, v in items], limit, already)
+                elif already > limit:  # too many elsewhere already: only nothing here keeps the rule here
+                    self.add_penalty(points / estimate, self._or([v for _, v in items], f"any[{employee.id},{monday}]"))
                 else:
                     over = self.m.new_bool_var(f"many[{employee.id},{monday}]")
-                    self.m.add((len(items) - limit) * over >= count - limit)
+                    self.m.add((len(items) + already - limit) * over >= count - limit)
                     self.add_penalty(points / estimate, over)
 
     def _rule_max_hours_per_day(self, rule: RuleConfig, hard: bool, points: float) -> None:
@@ -608,7 +661,9 @@ class _Builder:
                 if most <= limit:
                     continue
                 if hard:
-                    self.m.add(total <= limit)
+                    self._at_most([(_minutes(s), s, v) for s, v in items], limit, external[day])
+                elif external[day] > limit:  # too long elsewhere already: only nothing here keeps the rule here
+                    self.add_penalty(points / estimate, self.own_day(employee.id, day))
                 else:
                     over = self.m.new_bool_var(f"long_day[{employee.id},{day}]")
                     self.m.add((most - limit) * over >= total - limit)
@@ -641,8 +696,9 @@ class _Builder:
                             self.m.add(free + self.work(employee.id, interval) <= 1)
                     windows.append(free)
                 if hard:
-                    for _, var in items:
-                        self.m.add(sum(windows) >= var)
+                    for slot, var in items:
+                        if slot.id not in self.fixed:
+                            self.m.add(sum(windows) >= var)
                     continue
                 broken = self.m.new_bool_var(f"no_rest[{employee.id},{monday}]")
                 for _, var in items:
@@ -1129,40 +1185,9 @@ def _fixed(problem: Problem) -> dict[str, str | None]:
     return fixed
 
 
-def _kept_forced(problem: Problem) -> dict[str, str]:
-    """Assignments that stay although they break a hard rule: the manager's forced ones (the slot is pinned to that
-    person, or the day has passed) and shifts that have passed and break a rule as it is now."""
-    fixed = _fixed(problem)
-    kept = {s: e for s, e in problem.forced.items() if fixed.get(s) == e}
-    if problem.frozen_before is None:
-        return kept
-    for violation in validate(problem, fixed).waived:
-        # The model asks nothing about the position and the marks of a fixed person: such a shift can stay in it,
-        # where every rule counts it.
-        if is_past(problem, violation) and violation.code not in (Code.POSITION, Code.CANNOT):
-            kept.update((s, fixed[s]) for s in violation.slots if fixed.get(s))
-    return kept
-
-
-def _without_slots(problem: Problem, kept: Mapping[str, str]) -> Problem:
-    """`problem` without the `kept` slots; their people have them as shifts outside the problem."""
-    outside = tuple(
-        ExternalShift(employee, slot.date, slot.start, slot.end)
-        for slot_id, employee in kept.items()
-        for slot in (problem.slot_by_id[slot_id],)
-    )
-    return replace(
-        problem,
-        slots=tuple(s for s in problem.slots if s.id not in kept),
-        pinned={k: v for k, v in problem.pinned.items() if k not in kept},
-        published={k: v for k, v in problem.published.items() if k not in kept},
-        forced={},
-        external_shifts=(*problem.external_shifts, *outside),
-    )
-
-
 def _fixed_conflicts(problem: Problem, fixed: Mapping[str, str | None]) -> list[str]:
-    """Hard violations that pins and past days already have on their own (no other shift can fix them)."""
+    """Hard violations that pins and past days already have on their own (no other shift can fix them), without the
+    ones that are the manager's overrides or facts about shifts that have passed (the validator's `waived`)."""
     report = validate(problem, fixed)
     messages = []
     for violation in report.hard:
@@ -1226,22 +1251,6 @@ def solve(
     started = clock.monotonic()
     if weights is not None:
         problem = replace(problem, weights=weights)
-    kept = _kept_forced(problem)
-    if kept:
-        # The manager's forced assignments break hard rules on purpose, so they cannot be part of the model.
-        # They leave it as shifts the person already has (no overlap, rest counted) and return in the result.
-        result = solve(
-            _without_slots(problem, kept),
-            time_limit_s=time_limit_s,
-            workers=workers,
-            seed=seed,
-            diversity_from=[{k: v for k, v in s.items() if k not in kept} for s in diversity_from],
-            min_difference=min_difference,
-            should_stop=should_stop,
-        )
-        if result.schedule is None:
-            return result
-        return replace(result, schedule={**result.schedule, **kept})
 
     def elapsed_ms() -> int:
         return round((clock.monotonic() - started) * 1000)

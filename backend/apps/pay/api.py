@@ -8,7 +8,7 @@ from typing import Literal
 from uuid import UUID
 
 from django.db import transaction
-from django.db.models import F
+from django.db.models import F, Q
 from ninja import Field, Router, Schema
 from ninja.errors import HttpError
 from ninja.responses import Status
@@ -275,7 +275,10 @@ def delete_personal_rate(request, rate_id: UUID):
 # ------------------------------------------------------------------------------------------------ supplements
 
 
-def _supplement_values(ctx: TenantContext, location: Location, payload: SupplementIn) -> dict:
+def _supplement_values(
+    ctx: TenantContext, location: Location, payload: SupplementIn, now: PaySupplement | None = None
+) -> dict:
+    """Checked values of a supplement; `now`: the one being changed."""
     name = payload.name.strip()
     if not name:
         raise HttpError(400, "Podaj nazwę dodatku.")
@@ -289,7 +292,10 @@ def _supplement_values(ctx: TenantContext, location: Location, payload: Suppleme
     positions: list = []
     if not payload.all_positions:
         wanted = set(payload.position_ids)
-        positions = list(ctx.qs(Position).filter(location=location, removed_at__isnull=True, pk__in=wanted))
+        allowed = Q(removed_at__isnull=True)
+        if now is not None:  # a position removed since then: shifts arranged earlier keep it, so its supplement too
+            allowed |= Q(pk__in=now.positions.values("pk"))
+        positions = list(ctx.qs(Position).filter(allowed, location=location, pk__in=wanted))
         if not wanted:
             raise HttpError(400, "Wybierz stanowiska, których dotyczy dodatek.")
         if len(positions) != len(wanted):
@@ -356,7 +362,7 @@ def update_supplement(request, supplement_id: UUID, payload: SupplementChangeIn)
     then it changes in place). Returns the supplement that counts from `change_from`."""
     ctx, supplement, location = _manage(request, PaySupplement, supplement_id)
     ctx.require_writable()
-    values = _supplement_values(ctx, location, payload)
+    values = _supplement_values(ctx, location, payload, supplement)
     day = payload.change_from
     with transaction.atomic():
         supplement = _locked_supplement(ctx, supplement)

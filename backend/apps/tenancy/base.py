@@ -66,7 +66,8 @@ class CompanyOwnedModel(UUIDModel):
 
     def _fill_company(self) -> None:
         if self.company_id is None and self.company_from:
-            parent = getattr(self, self.company_from)
+            # A form sent without its required parent has none yet (Django raises, also an AttributeError).
+            parent = getattr(self, self.company_from, None)
             if parent is not None:
                 self.company_id = parent.company_id
 

@@ -186,6 +186,39 @@ void main() {
       expect(location(container), '/kiedy-moge?miesiac=2027-01');
     });
 
+    testWidgets('opens its month again after the person has looked at another one', (tester) async {
+      final reminder = notification(
+        'n3',
+        'Zaznacz dyspozycje na okres pt. 01.01 – niedz. 31.01 (Rynek).',
+        at: DateTime(2026, 12, 1, 9, 30),
+        link: 'availability',
+        month: '2027-01',
+        read: true,
+      );
+      final phone = FakePhone(available: true);
+      final container = await start(tester, server(list: () => [reminder]), phone: phone);
+      await tester.tap(find.text('Zaznacz, kiedy możesz'));
+      await settle(tester);
+      expect(find.text('Styczeń 2027'), findsOneWidget);
+
+      // Another month, then the reminder on the list once more.
+      await tester.tap(find.byTooltip('Następny miesiąc'));
+      await settle(tester);
+      expect(find.text('Luty 2027'), findsOneWidget);
+      container.read(routerProvider).go('/powiadomienia');
+      await settle(tester);
+      await tester.tap(find.text('Zaznacz, kiedy możesz'));
+      await settle(tester);
+      expect(find.text('Styczeń 2027'), findsOneWidget);
+
+      // The same through the notification on the phone.
+      await tester.tap(find.byTooltip('Następny miesiąc'));
+      await settle(tester);
+      phone.tap({'recipient_id': 'u1', 'path': '/kiedy-moge?miesiac=2027-01', 'company_id': 'c1'}, id: 'n4');
+      await settle(tester);
+      expect(find.text('Styczeń 2027'), findsOneWidget);
+    });
+
     testWidgets('removes one notification with the X and all with one button', (tester) async {
       var list = [offered, published];
       final api = server(list: () => list)
@@ -500,6 +533,18 @@ void main() {
       final registered = api.sent('POST /api/me/push-devices').single;
       expect(registered.body, {'platform': 'ios', 'token': 'phone-token'});
       expect(registered.headers['X-Grafikomat-Session'], 'k');
+    });
+
+    testWidgets('asks a person who refused only once, also when they come back to the app', (tester) async {
+      // Android still lets the app ask after the first refusal ("notAsked").
+      final phone = FakePhone(available: true, permission: PushPermission.notAsked, answer: PushPermission.notAsked);
+      final api = server(list: () => []);
+      await start(tester, api, phone: phone);
+      expect(phone.calls.where((call) => call == 'askPushPermission'), hasLength(1));
+      final reads = api.sent('GET /api/me').length;
+      await comeBack(tester);
+      expect(api.sent('GET /api/me').length, greaterThan(reads));
+      expect(phone.calls.where((call) => call == 'askPushPermission'), hasLength(1));
     });
   });
 }

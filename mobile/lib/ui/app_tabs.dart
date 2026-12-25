@@ -133,20 +133,9 @@ TextScaler tabLabelScaler(BuildContext context, List<String> labels, double tabW
   final scaler = MediaQuery.textScalerOf(context);
   if (labels.isEmpty || !tabWidth.isFinite || tabWidth <= 0) return scaler;
   const style = TextStyle(fontFamily: appFont, fontSize: 12, fontWeight: FontWeight.w600);
-  var widest = 0.0;
-  for (final label in labels) {
-    for (final word in label.split(' ')) {
-      final painter = TextPainter(
-        text: TextSpan(text: label.contains(' ') && tabWidth >= railWidth ? word : label, style: style),
-        textDirection: TextDirection.ltr,
-        maxLines: 1,
-      )..layout();
-      widest = math.max(widest, painter.width);
-      painter.dispose();
-    }
-  }
+  final words = [
+    for (final label in labels) ...(label.contains(' ') && tabWidth >= railWidth ? label.split(' ') : [label]),
+  ];
   // A little room stays at the tab's edges.
-  final room = tabWidth - 12;
-  if (widest == 0) return scaler;
-  return scaler.clamp(minScaleFactor: 0.85, maxScaleFactor: math.max(0.85, room / widest));
+  return scalerThatFits(context, words, style, tabWidth - 12);
 }

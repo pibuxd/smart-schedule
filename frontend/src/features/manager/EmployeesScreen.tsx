@@ -2,8 +2,18 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Pencil, Trash2, UserPlus } from 'lucide-react'
 import { useId, useState } from 'react'
 
-import type { EmployeeIn, EmployeeOut, InvitationInRole, InvitationOut, LocationSetupOut, MeOut, PositionOut } from '../../api/generated/model'
+import type {
+  EmployeeIn,
+  EmployeeOut,
+  InvitationInRole,
+  InvitationOut,
+  LocationSetupOut,
+  MeOut,
+  PositionOut,
+  RulesOut,
+} from '../../api/generated/model'
 import { useMe } from '../../api/generated/auth/auth'
+import { useScopeRules } from '../../api/generated/rules/rules'
 import {
   useAddMyselfAsEmployee,
   useLocationEmployees,
@@ -15,8 +25,9 @@ import { useCancelInvitation, useInviteToLocation, useLocationInvitations } from
 import { Button } from '../../components/ui/button'
 import { CheckField, Section, Tag, TextField } from '../../components/ui/field'
 import { Sheet } from '../../components/ui/sheet'
-import { EmptyState, ErrorState, InlineError, Loading } from '../../components/ui/status'
-import { errorMessage, errorStatus, NETWORK_PROBLEM } from '../../lib/api-error'
+import { EmptyState, ErrorState, GoneRefusal, InlineError, Loading } from '../../components/ui/status'
+import { errorMessage, errorStatus, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
+import { type RowOptions, useRefusal } from '../../lib/refusal'
 import { tidyBankAccount } from '../auth/bank-account'
 import { POLAND, phoneToSend, prettyPhone } from '../auth/phone'
 import { PhoneInput } from '../auth/PhoneInput'
@@ -31,7 +42,7 @@ export function EmployeesScreen({ locationId }: { locationId: string }) {
   const [editing, setEditing] = useState<EmployeeOut | null>(null)
 
   if (employees.isPending || setup.isPending) return <Loading>Wczytuję pracowników…</Loading>
-  if (employees.isError || setup.isError) {
+  if (failedToRead(employees) || failedToRead(setup)) {
     return (
       <ErrorState
         onRetry={() => {
@@ -259,6 +270,10 @@ function EmployeeForm({
   const shared = employee.is_home !== false
   // The account is shared with another company: only the person changes their name and bank account number.
   const ownData = Boolean(employee.other_company)
+  // A target counts only while its rule is on, so a switched-off rule is said where the target is typed.
+  const rules = useScopeRules('location', locationId, { query: { enabled: shared && target !== '' } })
+  const listed = (rules.data?.data as RulesOut | undefined)?.items ?? []
+  const targetIgnored = target !== '' && listed.some((rule) => rule.code === 'target_hours' && !rule.enabled)
 
   return (
     <div className="grid gap-5">
@@ -364,7 +379,11 @@ function EmployeeForm({
               max={400}
               value={target}
               onChange={(e) => setTarget(e.target.value)}
-              hint="Puste = bez celu."
+              hint={
+                targetIgnored
+                  ? 'W tym lokalu generator go nie liczy: włącz „Cel godzin” w zakładce „Zasady”.'
+                  : 'Puste = bez celu.'
+              }
             />
             <TextField
               label="Najwyżej godzin w miesiącu"
@@ -486,7 +505,6 @@ function InvitationsSection({ locationId, positions }: { locationId: string; pos
   const { role, readOnly, support } = useManager()
   const invitations = useLocationInvitations(locationId)
   const invite = useInviteToLocation()
-  const cancel = useCancelInvitation()
   const queryClient = useQueryClient()
   const [phone, setPhone] = useState('')
   const [region, setRegion] = useState(POLAND.region)
@@ -521,6 +539,8 @@ function InvitationsSection({ locationId, positions }: { locationId: string; pos
           setRegion(POLAND.region)
           setFirst('')
           setLast('')
+          // The next person is most likely an employee: a box left ticked would give them the whole panel.
+          setInvitedRole('employee')
           void queryClient.invalidateQueries()
         },
       },
@@ -528,6 +548,7 @@ function InvitationsSection({ locationId, positions }: { locationId: string; pos
   }
   const pending = ((invitations.data?.data as InvitationOut[] | undefined) ?? []).filter((i) => i.status === 'pending')
   const names = new Map(positions.map((p) => [p.id, p.name]))
+  const { refusal, watch } = useRefusal(pending.map((i) => i.id))
 
   return (
     <Section
@@ -586,37 +607,59 @@ function InvitationsSection({ locationId, positions }: { locationId: string; pos
           </div>
         )}
       </form>
-      {invitations.isError && <InlineError>Nie udało się wczytać zaproszeń.</InlineError>}
+      {failedToRead(invitations) && <InlineError>Nie udało się wczytać zaproszeń.</InlineError>}
+      {refusal && <GoneRefusal>{refusal}</GoneRefusal>}
       {pending.length > 0 && (
         <div className="grid gap-2">
           <h3 className="m-0 text-base font-extrabold">Czekają na odpowiedź ({pending.length})</h3>
           <ul className="m-0 grid list-none gap-2 p-0">
             {pending.map((i) => (
-              <li key={i.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-dashed border-line bg-surface px-4 py-2">
-                <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span>
-                    <b className="tabular-nums">{prettyPhone(i.phone)}</b>
-                    {(i.first_name || i.last_name) && ` ${i.first_name} ${i.last_name}`}
-                    {i.role === 'manager' && ' (kierownik)'}
-                    {i.role === 'owner' && ' (właściciel)'}
-                  </span>
-                  {(i.position_ids ?? []).map((id) => (
-                    <Tag key={id}>{names.get(id) ?? 'Stanowisko'}</Tag>
-                  ))}
-                </span>
-                <Button
-                  variant="quiet"
-                  size="normal"
-                  disabled={cancel.isPending || readOnly}
-                  onClick={() => cancel.mutate({ invitationId: i.id }, { onSuccess: () => void queryClient.invalidateQueries() })}
-                >
-                  Anuluj zaproszenie
-                </Button>
-              </li>
+              <PendingInvitation key={i.id} invitation={i} names={names} decision={watch(i.id)} />
             ))}
           </ul>
         </div>
       )}
     </Section>
+  )
+}
+
+function PendingInvitation({
+  invitation: i,
+  names,
+  decision,
+}: {
+  invitation: InvitationOut
+  /** Positions of the location by id. */
+  names: Map<string, string>
+  decision: RowOptions
+}) {
+  const { readOnly } = useManager()
+  const cancel = useCancelInvitation({ mutation: decision })
+  const queryClient = useQueryClient()
+  return (
+    <li className="grid gap-2 rounded-md border border-dashed border-line bg-surface px-4 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span>
+            <b className="tabular-nums">{prettyPhone(i.phone)}</b>
+            {(i.first_name || i.last_name) && ` ${i.first_name} ${i.last_name}`}
+            {i.role === 'manager' && ' (kierownik)'}
+            {i.role === 'owner' && ' (właściciel)'}
+          </span>
+          {(i.position_ids ?? []).map((id) => (
+            <Tag key={id}>{names.get(id) ?? 'Stanowisko'}</Tag>
+          ))}
+        </span>
+        <Button
+          variant="quiet"
+          size="normal"
+          disabled={cancel.isPending || readOnly}
+          onClick={() => cancel.mutate({ invitationId: i.id }, { onSuccess: () => void queryClient.invalidateQueries() })}
+        >
+          Anuluj zaproszenie
+        </Button>
+      </div>
+      {cancel.isError && <InlineError>{errorMessage(cancel.error, NETWORK_PROBLEM)}</InlineError>}
+    </li>
   )
 }

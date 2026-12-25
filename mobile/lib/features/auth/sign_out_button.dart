@@ -23,7 +23,7 @@ class _SignOutButtonState extends ConsumerState<SignOutButton> {
     if (_pending) return;
     setState(() => _pending = true);
     final messenger = ScaffoldMessenger.of(context);
-    final done = await signOut(ref);
+    final done = await signOut(ProviderScope.containerOf(context, listen: false));
     if (mounted) setState(() => _pending = false);
     if (!done) {
       messenger.showSnackBar(

@@ -2,15 +2,17 @@
 
 import re
 from datetime import timedelta
+from threading import Event
 
 import pytest
 from django.test import Client
 from django.utils import timezone
 
-from apps.accounts.login import hash_login_code
+from apps.accounts.login import hash_login_code, request_login_code
 from apps.accounts.models import LoginCode, User
 from apps.accounts.tasks import delete_old_login_codes
 from apps.tenancy.models import Invitation
+from tests.conftest import at_once
 
 pytestmark = pytest.mark.django_db
 
@@ -145,6 +147,31 @@ def test_a_company_is_registered_only_with_a_polish_number(api, sms_outbox, make
     a = make_company()
     Invitation.objects.create(location=a["location"], phone_e164=FOREIGN, invited_by=a["manager"])
     assert request_code(api, FOREIGN, purpose="register").status_code == 200
+
+
+def test_codes_abroad_to_invited_numbers_are_capped_per_day(api, sms_outbox, settings, make_company):
+    """Whoever registers a company can invite hundreds of numbers and ask for their codes from many addresses."""
+    settings.INVITED_CODES_ABROAD_PER_DAY = 2
+    a = make_company()
+    numbers = [f"+38050123456{i}" for i in range(4)]
+    for phone in [*numbers, PHONE]:
+        Invitation.objects.create(location=a["location"], phone_e164=phone, invited_by=a["manager"])
+    for phone in numbers[:2]:
+        assert request_code(api, phone).status_code == 200
+
+    capped = request_code(api, numbers[2])
+
+    assert capped.status_code == 429
+    assert capped.json()["detail"] == "Na dziś skończyły się SMS-y z kodem za granicę. Spróbuj jutro."
+    assert len(sms_outbox) == 2
+    # Polish numbers are not held up, and somebody who logs in frees a place: real people hardly ever reach the cap.
+    assert request_code(api, PHONE).status_code == 200
+    assert verify(api, code_from(sms_outbox[:1]), phone=numbers[0]).status_code == 200
+    assert request_code(api, numbers[2]).status_code == 200
+    # The next day everyone starts again.
+    assert request_code(api, numbers[3]).status_code == 429
+    LoginCode.objects.update(created_at=timezone.now() - timedelta(days=1, minutes=1))
+    assert request_code(api, numbers[3]).status_code == 200
 
 
 # --- the code itself ----------------------------------------------------------------------------------
@@ -315,6 +342,36 @@ class BrokenSender:
         raise ConnectionError("gateway down")
 
 
+@pytest.mark.django_db(transaction=True)
+def test_a_silent_gateway_does_not_hold_up_others_on_the_same_wifi(settings):
+    settings.SMS_BACKEND = "tests.test_login.SlowSender"
+    SlowSender.sending, SlowSender.other_served = Event(), Event()
+
+    def other_person():
+        assert SlowSender.sending.wait(5)
+        request_login_code("+48601700801", "register", "10.0.0.7")
+        SlowSender.other_served.set()
+        return "served"
+
+    first, other = at_once(lambda: request_login_code(PHONE, "register", "10.0.0.7").phone_e164, other_person)
+
+    assert (first, other) == (PHONE, "served")
+    assert LoginCode.objects.count() == 2
+
+
+class SlowSender:
+    """A gateway that answers the first person only once the other one on the same address has been served."""
+
+    sending: Event
+    other_served: Event
+
+    def send(self, phone_e164, text):
+        if phone_e164 == PHONE:
+            self.sending.set()
+            if not self.other_served.wait(5):
+                raise TimeoutError("the other person was still waiting")
+
+
 # --- sessions -----------------------------------------------------------------------------------------
 
 
@@ -418,6 +475,33 @@ def test_registering_new_numbers_is_limited_per_address(api, sms_outbox, setting
     # People with an account still get their code from this address.
     assert request_code(api, "+48601700899").status_code == 200
     assert len(sms_outbox) == 3
+
+
+def test_a_new_number_may_ask_again_when_its_address_has_no_more_places(api, sms_outbox, settings):
+    settings.REGISTER_NUMBERS_PER_IP_PER_HOUR = 2
+    assert request_code(api, "+48601700811", purpose="register").status_code == 200
+    assert request_code(api, "+48601700812", purpose="register").status_code == 200
+    age_codes(61)
+
+    assert request_code(api, "+48601700812", purpose="register").status_code == 200  # the first SMS never came
+    assert request_code(api, "+48601700813", purpose="register").status_code == 429
+    assert [phone for phone, _ in sms_outbox] == ["+48601700811", "+48601700812", "+48601700812"]
+
+
+def test_refused_new_numbers_count_against_the_address_limit(api, sms_outbox, settings):
+    """Otherwise the two answers ("innej sieci" and a code) would tell an address, without end, who has an account."""
+    settings.REGISTER_NUMBERS_PER_IP_PER_HOUR = 1
+    settings.LOGIN_CODES_PER_IP_PER_HOUR = 4
+    User.objects.create_user("+48601700899")
+    assert request_code(api, "+48601700811", purpose="register").status_code == 200
+
+    for last in (812, 813, 814):
+        refused = request_code(api, f"+48601700{last}", purpose="register")
+        assert refused.status_code == 429 and "innej sieci" in refused.json()["detail"]
+
+    known = request_code(api, "+48601700899", purpose="register")
+    assert known.status_code == 429 and "innej sieci" not in known.json()["detail"]
+    assert len(sms_outbox) == 1
 
 
 def test_admin_login_is_refused_after_many_failures(client, settings):

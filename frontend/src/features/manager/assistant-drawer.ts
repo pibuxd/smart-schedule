@@ -5,7 +5,7 @@ export type OpenOptions = {
   locationId?: string
   /** The availability period the agreements are for; without it the server picks the newest open one. */
   periodId?: string
-  /** Text put into the message field (never sent by itself). */
+  /** Text put into the message field of `locationId` (never sent by itself). */
   text?: string
 }
 

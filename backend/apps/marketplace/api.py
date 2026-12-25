@@ -11,6 +11,7 @@ from ninja.errors import HttpError
 from ninja.responses import Status
 
 from apps.core.months import month_range
+from apps.core.names import polish_order
 from apps.core.schemas import ErrorOut
 from apps.marketplace import services
 from apps.marketplace.models import ShiftClaim, ShiftOffer
@@ -156,7 +157,8 @@ def available_offers(request, company_id: UUID):
     ctx, profile = employee_context(request, company_id)
     mine = {c.offer_id: c for c in ctx.qs(ShiftClaim).filter(employee=profile)}
     status = {pk: claim.status for pk, claim in mine.items()}
-    offers = [o for o in services.visible_offers_for(profile) if status.get(o.pk) != ShiftClaim.Status.REJECTED]
+    visible = services.with_claims(services.visible_offers_for(profile))
+    offers = [o for o in visible if status.get(o.pk) != ShiftClaim.Status.REJECTED]
     asked = [(o, [profile]) for o in offers if status.get(o.pk) != ShiftClaim.Status.PENDING]
     verdicts = services.check_offers(asked)
     result = []
@@ -429,7 +431,7 @@ def handover_candidates(request, assignment_id: UUID):
         )
         for v in services.manager_candidates(assignment)
     ]
-    result.sort(key=lambda c: (bool(c.problems), not c.wants, not c.here, c.name))
+    result.sort(key=lambda c: (bool(c.problems), not c.wants, not c.here, polish_order(c.name)))
     return result
 
 

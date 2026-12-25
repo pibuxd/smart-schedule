@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { mockApi, renderScreen } from '../../test/render'
@@ -252,6 +252,21 @@ describe('ScheduleScreen', () => {
     expect(heading.closest('summary')).not.toHaveTextContent('wszystkie spełnione')
   })
 
+  it('does not call a rule "bez wyjątków" that the manager overruled kept', async () => {
+    const examples = ['Anna Wróbel ma w tygodniu od 30.11 więcej niż 4 zmiany.']
+    const rules = [
+      { code: 'max_shifts_per_week', label: 'Zmiany w tygodniu', hard: true, percent: 87.5, broken: 1, examples },
+      { code: 'max_hours_per_day', label: 'Godziny pracy w ciągu dnia', hard: true, percent: 100, broken: 0, examples: [] },
+    ]
+    api({ version: { ...version, rules } })
+    show()
+    fireEvent.click(await screen.findByRole('heading', { name: 'Jak grafik trzyma się zasad' }))
+    expect(screen.getByText('Zmiany w tygodniu').closest('li')?.querySelector('summary')).toHaveTextContent(
+      /^Zmiany w tygodniu \(bez wyjątków\)złamana 1×$/,
+    )
+    expect(screen.getByText('Godziny pracy w ciągu dnia').closest('li')).toHaveTextContent(/spełniona$/)
+  })
+
   it('shows only "do Twojej oceny" when the app could not check the requests itself', async () => {
     const unmet_requests = [{ employee_name: 'Anna Wróbel', text: 'Nie chcę zamykać w piątki.', kind: 'unscored', percent_kept: null }]
     api({ version: { ...version, unmet_requests, unmet_request_count: 0 } })
@@ -318,6 +333,25 @@ describe('ScheduleScreen', () => {
       changes: [{ shift_id: 's3', employee_id: 'e2' }],
       force: false,
       remove_clashes: true,
+    })
+  })
+
+  it('leaves a shift empty, asking first when a rule without exceptions objects', async () => {
+    const problem = 'Na zamknięciu 02.12 Ranna 06:00–14:00 brakuje osoby ze stanowiska Zmianowy.'
+    const marek = { ...explanation, shift: version.shifts[1], candidates: [{ ...explanation.candidates[1], current: true, possible: true, problems: [] }] }
+    const calls = api({ explanation: marek, check: { ...fine, ok: false, can_force: true, problems: [problem] } })
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: /Marek Zając/ }))
+    const sheet = await screen.findByRole('dialog')
+    fireEvent.click(await within(sheet).findByRole('button', { name: 'Zostaw bez obsady' }))
+    const question = await within(sheet).findByRole('alertdialog', { name: 'Zostawić zmianę bez obsady mimo to?' })
+    expect(within(question).getByText(problem)).toBeInTheDocument()
+    expect(calls.some((c) => c.method === 'PATCH')).toBe(false)
+    fireEvent.click(within(question).getByRole('button', { name: 'Zostaw bez obsady mimo to' }))
+    await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true))
+    expect(calls.find((c) => c.method === 'PATCH')!.body).toMatchObject({
+      changes: [{ shift_id: version.shifts[1].id, employee_id: null }],
+      force: true,
     })
   })
 
@@ -473,6 +507,17 @@ describe('ScheduleScreen', () => {
     expect(calls.find((c) => c.url.endsWith('/pin'))).toMatchObject({ body: { pinned: true } })
   })
 
+  it('says when the corrections could not be pinned', async () => {
+    api()
+    const answered = globalThis.fetch
+    vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) =>
+      url.endsWith('/pin') ? Promise.resolve(new Response('', { status: 500 })) : answered(url, init)))
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: 'Przypnij poprawki (1)' }))
+    expect(await screen.findByText(/^To błąd po naszej stronie/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Przypnij poprawki (1)' })).toBeEnabled()
+  })
+
   it('deletes the draft after asking, and the period collects availability again', async () => {
     const calls = api()
     show()
@@ -598,6 +643,18 @@ describe('ScheduleScreen', () => {
     expect(screen.queryByText(/Ten grafik widzą pracownicy/)).not.toBeInTheDocument()
   })
 
+  it('does not tell to fix a published schedule before publishing it', async () => {
+    const problem = 'Marek Zając nie pracuje już w tym lokalu (01.12 Ranna 06:00–14:00).'
+    const published = { ...version, status: 'published', editable: false, hard_problems: [problem] }
+    api({ period: { ...period, status: 'published', latest_version_status: 'published' }, version: published })
+    show()
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Złamane zasady:')
+    expect(alert).toHaveTextContent(problem)
+    expect(screen.getByText(/Wybierz „Popraw grafik”, żeby to zmienić\./)).toBeInTheDocument()
+    expect(screen.queryByText(/opublikować|opublikujesz/)).not.toBeInTheDocument()
+  })
+
   it('shows other hours on a published shift and lets the manager change them', async () => {
     const worked = { start_at: '', end_at: '', start_time: '06:00', end_time: '15:00', hours: 9, difference_minutes: 60, by_manager: false }
     const anna = shift('s1', '2026-12-01', ['e1', 'Anna Wróbel'], { assignment_id: 'as1', worked })
@@ -652,6 +709,92 @@ describe('ScheduleScreen', () => {
     expect(
       screen.getByText('Oba zostawiają przypięte zmiany, osoby wpisane mimo przeszkód i minione dni.'),
     ).toBeInTheDocument()
+  })
+
+  it('keeps saying why the schedule could not be arranged, also when the run fails at once', async () => {
+    // The period never has an active run here: the worker ended it before the list was read again.
+    const queued = { id: 'r1', status: 'queued', period_ids: ['p1'], error: '', versions: [], created_at: '2026-11-26T10:00:00+01:00' }
+    const reason = 'W tym okresie nie ma żadnych zmian do obsadzenia. Ustaw obsadę w ustawieniach lokalu.'
+    const calls = mockApi((method, path) => {
+      if (method === 'POST') return [202, [queued]]
+      if (path === '/api/generation-runs/r1') return [200, { ...queued, status: 'failed', error: reason }]
+      return [200, [{ ...period, status: 'collecting', latest_version_id: null, latest_version_status: null }]]
+    })
+    renderScreen(<AsManager><ScheduleScreen locationId="l1" today={new Date(2026, 10, 26)} /></AsManager>)
+    fireEvent.click(await screen.findByRole('button', { name: 'Ułóż grafik' }))
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Ułóż grafik' }))
+    expect(await screen.findByText(reason)).toBeInTheDocument()
+    await waitFor(() => expect(calls.filter((c) => c.url === '/api/locations/l1/periods').length).toBeGreaterThan(1))
+    expect(screen.getByText('Nie udało się ułożyć grafiku.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ułóż grafik' })).toBeEnabled()
+  })
+
+  it('shows the published schedule when someone else published it while this draft was open', async () => {
+    let elsewhere = false
+    mockApi((method, path) => {
+      if (method === 'POST' && path === '/api/versions/v1/publish') {
+        elsewhere = true
+        return [409, { detail: 'Opublikować można tylko najnowszy szkic grafiku.' }]
+      }
+      if (path === '/api/versions/v1') {
+        return [200, elsewhere ? { ...version, status: 'published', published_at: '2026-11-26T09:00:00+01:00', editable: false } : version]
+      }
+      return [200, [elsewhere ? { ...period, status: 'published', published_version_id: 'v1' } : period]]
+    })
+    renderScreen(<AsManager><ScheduleScreen locationId="l1" today={new Date(2026, 10, 26)} /></AsManager>)
+    fireEvent.click(await screen.findByRole('button', { name: 'Opublikuj' }))
+    const sheet = await screen.findByRole('dialog')
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Opublikuj mimo braków' }))
+    expect(await within(sheet).findByText('Opublikować można tylko najnowszy szkic grafiku.')).toBeInTheDocument()
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Zamknij' }))
+    expect(await screen.findByRole('button', { name: 'Popraw grafik' })).toBeInTheDocument()
+    expect(screen.queryByText('Pracownicy jeszcze tego nie widzą.')).not.toBeInTheDocument()
+  })
+
+  it('goes back to the current version when the older one on screen was deleted elsewhere', async () => {
+    const history = [
+      { ...version.history[0], id: 'v2', number: 2 },
+      { ...version.history[0], status: 'superseded' },
+    ]
+    mockApi((_method, path) => {
+      if (path === '/api/versions/v1') return [404, { detail: 'Nie znaleziono.' }]
+      if (path === '/api/versions/v2') return [200, { ...version, id: 'v2', number: 2, history }]
+      return [200, [{ ...period, latest_version_id: 'v2' }]]
+    })
+    renderScreen(<AsManager><ScheduleScreen locationId="l1" today={new Date(2026, 10, 26)} /></AsManager>)
+    fireEvent.change(await screen.findByLabelText('Wersje'), { target: { value: 'v1' } })
+    expect(await screen.findByText('Nie znaleziono.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Spróbuj jeszcze raz' }))
+    expect(await screen.findByRole('heading', { name: 'Wersja 2' })).toBeInTheDocument()
+  })
+
+  it('gives every column room for a name when a hotel has more of them than fit, in a box that scrolls', async () => {
+    let measure = () => {}
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(changed: () => void) {
+        measure = changed
+      }
+      observe() {}
+      disconnect() {}
+    })
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1206)
+    const grid = async (columns: number) => {
+      const places = Array.from({ length: columns }, (_, i) =>
+        shift(`s${i}`, '2026-12-01', ['e1', 'Aleksandra Wiśniewska'], { position_id: `pos${i}`, position_name: `Stanowisko ${i}` }),
+      )
+      api({ version: { ...version, shifts: places } })
+      show()
+      const [name] = await screen.findAllByTitle('Aleksandra Wiśniewska')
+      act(() => measure())
+      const box = name.closest<HTMLElement>('[style*="--grid-min"]')!
+      const { tabIndex, style } = box
+      cleanup()
+      return { scrolls: tabIndex === 0, min: style.getPropertyValue('--grid-min') }
+    }
+
+    expect(await grid(14)).toEqual({ scrolls: true, min: 'calc(7.5rem + 14 * 8.5rem)' }) // 78 px a column before: "Alek…"
+    expect(await grid(6)).toEqual({ scrolls: false, min: '0px' })
+    vi.restoreAllMocks()
   })
 
   it('has an error state', async () => {

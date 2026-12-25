@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { createFileRoute, Link, Navigate, Outlet, useMatch, useNavigate } from '@tanstack/react-router'
 
+import { StaleNotice } from '../components/StaleNotice'
 import { ErrorState, Loading } from '../components/ui/status'
 import { Wordmark } from '../components/Wordmark'
 import { cn } from '../lib/cn'
@@ -144,6 +145,7 @@ function ManagerLayout() {
           </p>
         )}
         <AccessBanner companyId={company.id} />
+        <StaleNotice />
         {/* Room at the bottom, so the end of every screen can scroll clear of the assistant's button. */}
         <main key={company.id} className="mx-auto grid max-w-(--wide) grid-cols-1 gap-6 px-4 pt-5 pb-24">
           {!me.first_name && <ProfileNameForm me={me} />}

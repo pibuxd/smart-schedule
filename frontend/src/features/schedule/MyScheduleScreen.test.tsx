@@ -1,4 +1,5 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { onlineManager } from '@tanstack/react-query'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { mockApi, renderScreen } from '../../test/render'
@@ -168,6 +169,40 @@ describe('MyScheduleScreen', () => {
     expect(screen.getByText('112 godz.')).toBeInTheDocument()
   })
 
+  it('stays true in a tab left open: midnight, and coming back to it', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      vi.setSystemTime(new Date(2026, 10, 12, 22, 0))
+      let status = 200
+      let shifts = [shift]
+      const calls = mockApi((_method, path) =>
+        path === '/api/me/offers' ? [200, []] : [status, { home_location_name: 'Rynek', shifts, months: [] }],
+      )
+      renderScreen(<MyScheduleScreen companyId="c1" />)
+      const next = await screen.findByRole('article', { name: 'Najbliższa zmiana' })
+      expect(next).toHaveTextContent('jutro')
+      await act(() => vi.advanceTimersByTimeAsync(2 * 3_600_000 + 1000))
+      expect(next).toHaveTextContent('dzisiaj')
+
+      // The phone slept: its timers stood still, and the manager moved the shift meanwhile.
+      const back = () => act(async () => { window.dispatchEvent(new Event('visibilitychange', { bubbles: true })) })
+      vi.setSystemTime(new Date(2026, 10, 13, 7, 0))
+      shifts = [{ ...shift, start_time: '07:30', start_at: '2026-11-13T07:30:00+01:00' }]
+      await back()
+      await waitFor(() => expect(next).toHaveTextContent('7:30–14:00'))
+
+      // No internet in the cellar: the schedule stays on the screen.
+      status = 502
+      const asked = calls.length
+      await back()
+      await waitFor(() => expect(calls.length).toBeGreaterThan(asked))
+      await act(() => vi.advanceTimersByTimeAsync(1000))
+      expect(next).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('gives a shift away after explaining that it stays mine until the manager decides', async () => {
     const calls = schedule([shift])
     renderScreen(<MyScheduleScreen companyId="c1" today={new Date(2026, 10, 12)} />)
@@ -177,6 +212,21 @@ describe('MyScheduleScreen', () => {
     fireEvent.click(within(sheet).getByRole('button', { name: 'Oddaj zmianę' }))
     expect(await within(sheet).findByText(/Daliśmy znać 3 osobom: 1 z Twojego lokalu i 2 z innych lokali firmy/)).toBeInTheDocument()
     expect(calls.some((c) => c.method === 'POST' && c.url === '/api/me/shifts/a1/offer')).toBe(true)
+  })
+
+  it('says there is no internet instead of holding the change back', async () => {
+    schedule([shift])
+    renderScreen(<MyScheduleScreen companyId="c1" today={new Date(2026, 10, 12)} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Oddaj tę zmianę' }))
+    onlineManager.setOnline(false)
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch') }))
+    try {
+      fireEvent.click(await screen.findByRole('button', { name: 'Oddaj zmianę' }))
+      expect(await screen.findByRole('alert')).toHaveTextContent('Sprawdź internet')
+      expect(screen.getByRole('button', { name: 'Oddaj zmianę' })).toBeEnabled()
+    } finally {
+      onlineManager.setOnline(true)
+    }
   })
 
   it('tells in the right words that one person can take the shift', async () => {
@@ -229,6 +279,28 @@ describe('MyScheduleScreen', () => {
     expect(calls.some((c) => c.url === '/api/offers/o1/claim')).toBe(false) // one more tap first
     fireEvent.click(within(section).getByRole('button', { name: 'Tak, zgłoś mnie' }))
     await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url === '/api/offers/o1/claim')).toBe(true))
+  })
+
+  it('shows the claim right after the answer, also when the list cannot be read again', async () => {
+    let claimed = false
+    mockApi((method, path) => {
+      if (method === 'POST' && path === '/api/offers/o1/claim') {
+        claimed = true
+        return [201, { ...offer, my_claim_id: 'c1', my_claim_status: 'pending' }]
+      }
+      if (method === 'POST' && path === '/api/claims/c1/withdraw') return [204, null]
+      if (claimed) return [502, null]
+      if (path === '/api/me/offers') return [200, [offer]]
+      return [200, { home_location_name: 'Wieliczka – Rynek', shifts: [shift], months: [{ month: '2026-11', hours: 112 }] }]
+    })
+    renderScreen(<MyScheduleScreen companyId="c1" today={new Date(2026, 10, 12)} />)
+    const section = await openOffers()
+    fireEvent.click(within(section).getByRole('button', { name: 'Weź zmianę' }))
+    fireEvent.click(within(section).getByRole('button', { name: 'Tak, zgłoś mnie' }))
+    expect(await within(section).findByText(/Zgłoszone\. Kierownik musi to zatwierdzić/)).toBeInTheDocument()
+    expect(section.querySelector('summary')).toHaveTextContent('czeka na kierownika: 1')
+    fireEvent.click(within(section).getByRole('button', { name: 'Zrezygnuj' }))
+    expect(await within(section).findByRole('button', { name: 'Weź zmianę' })).toBeInTheDocument()
   })
 
   it('says that someone was faster and takes the dead offer off the list', async () => {
@@ -296,11 +368,12 @@ describe('MyScheduleScreen', () => {
     expect(within(sheet).getByText('Dopóki nikt jej nie weźmie, to nadal Twoja zmiana.')).toBeInTheDocument()
   })
 
-  it('hides giving away in read-only mode', async () => {
+  it('hides giving away in read-only mode and says why', async () => {
     schedule([shift])
     renderScreen(<MyScheduleScreen companyId="c1" readOnly today={new Date(2026, 10, 12)} />)
     await screen.findByRole('article', { name: 'Najbliższa zmiana' })
     expect(screen.queryByRole('button', { name: 'Oddaj tę zmianę' })).not.toBeInTheDocument()
+    expect(screen.getByText(/wstrzymany dostęp do aplikacji, więc nie oddasz zmiany/)).toBeInTheDocument()
   })
 
   it('explains an empty schedule and points to "Kiedy mogę"', async () => {

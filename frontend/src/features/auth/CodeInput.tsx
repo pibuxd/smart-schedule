@@ -47,8 +47,16 @@ export function CodeInput({
         autoComplete="one-time-code"
         autoFocus
         maxLength={6}
-        disabled={disabled}
+        // Not `disabled`: that takes the focus away, so after a wrong code the phone's keyboard would be closed.
+        readOnly={disabled}
         value={value}
+        onPaste={(event) => {
+          // A copied code often comes with a space or the whole message, which `maxLength` would cut before the digits.
+          const pasted = event.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6)
+          if (pasted.length < 6 || disabled) return
+          event.preventDefault()
+          onChange(pasted)
+        }}
         onChange={(event) => onChange(event.target.value.replace(/\D/g, '').slice(0, 6))}
       />
     </div>

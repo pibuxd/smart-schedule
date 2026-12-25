@@ -1,6 +1,7 @@
 import { fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { ReadAgain } from '../../test/ReadAgain'
 import { mockApi, renderScreen } from '../../test/render'
 import { HandoverRule, RulesScreen } from './RulesScreen'
 import { AsManager } from './test-utils'
@@ -57,6 +58,7 @@ describe('RulesScreen', () => {
     const save = await screen.findByRole('button', { name: 'Sprawdź i zapisz' })
     expect(save).toBeDisabled()
     expect(screen.getAllByText('z grupy')).toHaveLength(2)
+    expect(screen.getByRole('button', { name: 'Przeciągnij: Cel godzin' })).toHaveAccessibleDescription(/^Spacja podnosi zasadę/)
 
     fireEvent.click(screen.getByRole('button', { name: 'Wyżej: Cel godzin' }))
     const movedCard = screen.getByText('Cel godzin', { selector: 'b' }).closest('li')!
@@ -79,6 +81,30 @@ describe('RulesScreen', () => {
       'min_rest_between_shifts',
       'max_shifts_per_week',
     ])
+  })
+
+  it('keeps an order that is not saved yet when reading the rules again fails', async () => {
+    let down = false
+    const calls = mockApi((_method, path) => {
+      if (down) return [502, {}]
+      return path.endsWith('/instructions') ? [200, { assistant_enabled: false, items: [], rules: [] }] : [200, rules]
+    })
+    renderScreen(
+      <AsManager>
+        <ReadAgain />
+        <RulesScreen scope="location" scopeId="l1" />
+      </AsManager>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Wyżej: Cel godzin' }))
+    expect(screen.getByRole('button', { name: 'Sprawdź i zapisz' })).toBeEnabled()
+
+    down = true
+    const asked = calls.length
+    fireEvent.click(screen.getByRole('button', { name: 'czytaj' }))
+    await vi.waitFor(() => expect(calls.length).toBeGreaterThan(asked))
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    expect(screen.getByText('zmienione w tym lokalu')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Sprawdź i zapisz' })).toBeEnabled()
   })
 
   it('"bez wyjątków" needs the rule switched on', async () => {

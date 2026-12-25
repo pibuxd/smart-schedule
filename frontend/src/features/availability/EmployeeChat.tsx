@@ -1,12 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { MessageCircle } from 'lucide-react'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 
 import { getMyAvailabilityQueryKey, useMyAvailability } from '../../api/generated/availability/availability'
 import type { AvailabilityPeriodOut, MyAvailabilityOut } from '../../api/generated/model'
 import { AssistantFab } from '../../components/assistant/AssistantFab'
 import { Drawer } from '../../components/ui/drawer'
 import { ErrorState, Loading } from '../../components/ui/status'
+import { failedToRead } from '../../lib/api-error'
 import { cn } from '../../lib/cn'
 import { monthLocative, monthName, parseDate, periodWords, toIsoDate } from '../../lib/dates'
 import { EmployeeChatContext, useEmployeeChat, type ChatScope } from './employee-chat'
@@ -57,9 +58,11 @@ export function EmployeeChatProvider({
   const [asked, setAsked] = useState<ChatScope | null>(null)
   const [screen, setScreen] = useState<ChatScope | null>(null)
   const [drafts, setDrafts] = useState<Record<string, string>>({})
+  const opener = useRef<HTMLElement | null>(null)
   const actions = useMemo(
     () => ({
       openChat: (scope?: ChatScope) => {
+        opener.current = document.activeElement as HTMLElement | null
         setAsked(scope ?? null)
         setOpen(true)
         // The manager may have asked for a period since the app was opened.
@@ -90,13 +93,19 @@ export function EmployeeChatProvider({
   return (
     <EmployeeChatContext.Provider value={value}>
       {children}
-      {!readOnly && !open && (
+      {!readOnly && (
         // On a phone the button is a tab in the bar at the bottom (`EmployeeChatTab`).
-        <AssistantFab label={chatLabel(assistantReads)} className="hidden md:inline-flex" onClick={() => actions.openChat()} />
+        <AssistantFab
+          label={chatLabel(assistantReads)}
+          hidden={open}
+          className="hidden md:inline-flex"
+          onClick={() => actions.openChat()}
+        />
       )}
       <Drawer
         open={open}
         onOpenChange={setOpen}
+        opener={opener}
         title={assistantReads ? 'Asystent' : 'Prośby do kierownika'}
         description={
           (scope && scopeLine(scope, data?.period)) ??
@@ -115,7 +124,7 @@ export function EmployeeChatProvider({
             text={drafts[key] ?? ''}
             onTextChange={(text) => setDrafts((old) => ({ ...old, [key]: text }))}
           />
-        ) : availability.isError ? (
+        ) : failedToRead(availability) ? (
           <div className="p-4">
             <ErrorState onRetry={() => void availability.refetch()}>
               Nie udało się otworzyć rozmowy. Sprawdź internet i spróbuj jeszcze raz.

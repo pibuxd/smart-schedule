@@ -1,6 +1,6 @@
 import * as Dialog from '@radix-ui/react-dialog'
 import { X } from 'lucide-react'
-import type { ReactNode } from 'react'
+import type { ReactNode, RefObject } from 'react'
 
 /**
  * A panel that slides in from the right edge and stays open while the person works on the page behind it
@@ -11,12 +11,18 @@ export function Drawer({
   onOpenChange,
   title,
   description,
+  opener,
   children,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   title: string
   description?: string
+  /**
+   * What had the focus when the panel was asked to open; it gets the focus back. Set it in the click: a button that
+   * hides while the panel is open has already lost the focus when the panel appears.
+   */
+  opener: RefObject<HTMLElement | null>
   children: ReactNode
 }) {
   return (
@@ -24,6 +30,11 @@ export function Drawer({
       <Dialog.Portal>
         <Dialog.Content
           onInteractOutside={(event) => event.preventDefault()}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            // Unless the person already works on the page behind the panel.
+            if (document.activeElement === document.body) opener.current?.focus({ preventScroll: true })
+          }}
           className="drawer-panel fixed inset-y-0 right-0 z-50 flex w-full flex-col border-l border-line bg-surface pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] shadow-drawer sm:w-[420px]"
         >
           <div className="flex shrink-0 items-center justify-between gap-3 border-b border-grid py-1 pr-1 pl-4">

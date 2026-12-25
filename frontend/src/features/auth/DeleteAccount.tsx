@@ -6,7 +6,7 @@ import { useAccountDeletion, useDeleteAccount } from '../../api/generated/auth/a
 import type { AccountDeletionOut } from '../../api/generated/model'
 import { Button } from '../../components/ui/button'
 import { ErrorState, InlineError, Loading } from '../../components/ui/status'
-import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
+import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
 
 /**
  * "Usuń konto" in "Twoje dane" (docs/spec.md, "Usuwanie konta"). Says what goes and what stays, lets an owner pick
@@ -20,7 +20,7 @@ export function DeleteAccount({ onCancel }: { onCancel: () => void }) {
   const [heirs, setHeirs] = useState<Record<string, string>>({})
 
   if (check.isPending) return <Loading>Sprawdzam, co się stanie z Twoimi danymi…</Loading>
-  if (check.isError) {
+  if (failedToRead(check)) {
     return (
       <ErrorState onRetry={() => void check.refetch()}>
         Nie udało się tego sprawdzić. Sprawdź internet i spróbuj jeszcze raz.

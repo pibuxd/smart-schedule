@@ -11,6 +11,7 @@ from ninja import Field, File, Form, Router, Schema, UploadedFile
 from ninja.errors import HttpError
 from ninja.responses import Status
 
+from apps.accounts.login import is_shared_demo
 from apps.accounts.models import is_phone_region
 from apps.billing.models import Subscription
 from apps.billing.services import (
@@ -20,6 +21,7 @@ from apps.billing.services import (
     start_trial,
 )
 from apps.core.http import client_ip
+from apps.core.names import by_surname
 from apps.core.schemas import ErrorOut
 from apps.staffing.models import Position
 from apps.staffing.setup import SetupStep, missing_steps
@@ -174,6 +176,8 @@ def create_company(request, payload: CompanyIn):
     name = payload.name.strip()
     if not name:
         raise HttpError(400, "Podaj nazwę firmy.")
+    if is_shared_demo(user):
+        raise HttpError(400, "To konto ma tylko firmę przykładową. Żeby założyć swoją, zaloguj się swoim numerem.")
     code = payload.code.strip()
 
     subscription = None
@@ -493,8 +497,9 @@ def _period_summary(ctx, location: Location, today: date) -> PeriodSummaryOut | 
         ctx.qs(EmployeeProfile)
         .filter(works_in_q(location), is_active=True)
         .select_related("membership__user")
-        .order_by("membership__user__last_name", "membership__user__first_name")
+        .order_by("pk")
     )
+    people.sort(key=lambda p: by_surname(p.membership.user))
     latest = latest_version(period)
     done = set(ctx.qs(AvailabilitySubmission).filter(period=period).values_list("employee_id", flat=True))
     late = (

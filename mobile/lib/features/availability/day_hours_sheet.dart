@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/dates.dart';
+import '../../ui/beside_button.dart';
 import '../../ui/sheet.dart';
 import '../../ui/theme.dart';
 import 'marks.dart';
@@ -117,7 +118,7 @@ class _DayHoursState extends State<DayHours> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      'To ${hoursCount(spanHours(_from, _to))} godzin: od ${shortTime(_from)} do ${shortTime(_to)} '
+                      'To ${hoursText(spanHours(_from, _to))}: od ${shortTime(_from)} do ${shortTime(_to)} '
                       'następnego dnia. Może godziny są zamienione?',
                       style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.cannot),
                     ),
@@ -223,9 +224,6 @@ class _DayHoursState extends State<DayHours> {
   }
 }
 
-/// "20" or "20,5": the hours of a long night in the warning.
-String hoursCount(num hours) => hours.toString().replaceAll('.', ',');
-
 /// A radio choice with a line of explanation, outlined when chosen.
 class _Option extends StatelessWidget {
   const _Option({required this.chosen, required this.title, this.detail, required this.onTap});
@@ -276,16 +274,9 @@ class _Window extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: _TimeSelect(label: 'Od', value: from, onChanged: onFrom, asEnd: false),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: _TimeSelect(label: 'Do', value: to, onChanged: onTo, asEnd: true),
-        ),
-      ],
+    return FieldPair(
+      _TimeSelect(label: 'Od', value: from, onChanged: onFrom, asEnd: false),
+      _TimeSelect(label: 'Do', value: to, onChanged: onTo, asEnd: true),
     );
   }
 }
@@ -307,7 +298,12 @@ class _TimeSelect extends StatelessWidget {
       isExpanded: true,
       menuMaxHeight: 320,
       decoration: InputDecoration(labelText: label),
-      style: const TextStyle(fontSize: 18, color: AppColors.ink, fontFeatures: [FontFeature.tabularFigures()]),
+      style: const TextStyle(
+        fontFamily: appFont,
+        fontSize: 18,
+        color: AppColors.ink,
+        fontFeatures: [FontFeature.tabularFigures()],
+      ),
       items: [
         for (final time in _timesWith(value))
           DropdownMenuItem(

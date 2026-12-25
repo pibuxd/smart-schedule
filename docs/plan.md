@@ -368,7 +368,7 @@ Założenia:
 1. Czas: zmiana należy do dnia, w którym się zaczyna (także nocna). Długości i przerwy liczone w czasie rzeczywistym (UTC), więc nocka 22–06 w noc zmiany czasu trwa 7 h (marzec) albo 9 h (październik). Godzina, której nie ma (02:30 w marcu), przesuwa się na 03:30; godzina podwójna (02:30 w październiku) to jej pierwsze wystąpienie.
 2. (Nieaktualne od 13.11.2026: typ umowy usunięty, te same sprawdzenia są teraz zasadami z katalogu, patrz "Bez typu umowy i Kodeksu pracy".) Umowa o pracę, uproszczenia zgodne ze spec (doba pracownicza i okres rozliczeniowy później): 11 h odpoczynku między końcem zmiany a początkiem następnej (dokładnie 11 h wystarcza, 10 h 59 min nie); najwyżej 8 h łącznie w zmianach zaczynających się danego dnia kalendarzowego; 35 h nieprzerwanego wolnego w każdym tygodniu kalendarzowym (pon. 00:00 – pon. 00:00 czasu lokalnego), sprawdzane w tygodniach, w których osoba ma zmianę z tego grafiku.
 3. Zmiany stykające się (06–14 i 14–22) nie nachodzą na siebie; to poprawny grafik, chyba że kierownik włączy zasady odpoczynku lub godzin w ciągu dnia.
-4. Zmiany spoza okresu (poprzedni okres, inny lokal) przekazuje warstwa Django jako `ExternalShift`; liczą się do nakładania, odpoczynku, 8 h na dobę i dni z rzędu, nie do godzin miesięcznych.
+4. Zmiany spoza okresu (poprzedni okres, inny lokal) przekazuje warstwa Django jako `ExternalShift`; liczą się do nakładania, odpoczynku, 8 h na dobę, dni z rzędu (także tych po okresie) i zmian w tygodniu, nie do godzin miesięcznych. Dni z rzędu i zmiany w tygodniu liczą je naprawdę dopiero od 25.12.2026 (sekcja 61, runda 2): naruszeniem jest każdy ciąg i tydzień z przekroczonym limitem, w którym jest choć jedna zmiana z tego grafiku.
 5. Dyspozycyjność: wpis bez godzin dotyczy każdej zmiany zaczynającej się tego dnia. Wpis z godzinami: "nie mogę" dotyczy zmian nachodzących na ten zakres (styk się nie liczy), "chętnie" i dzień bez zaznaczenia z godzinami tylko zmian mieszczących się w zakresie.
 6. Prośby z kalendarza (od 13.11.2026 bez "wolę nie", które przeszło do próśb tekstem jako wolne_dni): dni "chętnie" jednej osoby to jedna pozycja o wadze "mile widziane", liczona jako udział dni pracy przypadających na dni "chętnie" (spośród tylu dni, ile się da). Osoba bez zmian nie łamie "chętnie".
 7. Prośby tekstem: unikaj osoby / preferuj osobę = udział zmian prośbodawcy, na których ta druga osoba pracuje w tym samym lokalu w tym samym czasie; typ zmiany = udział zmian innego typu (albo tego typu przy "nie chcę"); limit godzin = nadwyżka / limit; "inne" nie są oceniane. Waga = waga poziomu × korekta menedżera (ważniejsza ×2, mniej ważna ×0,5). Odrzucone prośby nie trafiają do `Problem`.
@@ -420,7 +420,7 @@ Założenia:
 
 ## 13. Etap 7: ekrany menedżera
 
-- Zasada produktowa (Piotr, 12.11.2026, spec.md punkt 6 menedżera): grafik powstaje tylko na świadome polecenie kierownika, po terminie dyspozycji albo przy komplecie. W kodzie nic nie układa grafiku samo; zadania okresowe workera to tylko sprzątanie kodów logowania i oznaczanie zawieszonych generowań jako nieudane.
+- Zasada produktowa (Piotr, 12.11.2026, spec.md punkt 6 menedżera): grafik powstaje tylko na świadome polecenie kierownika, po terminie dyspozycji albo przy komplecie. W kodzie nic nie układa grafiku samo; zadania okresowe workera to tylko sprzątanie (kody logowania, od 25.12.2026 też zakończone zadania i wygasłe sesje) i oznaczanie zawieszonych generowań jako nieudane.
 - Ekrany (`frontend/src/features/manager/`, trasy `/kierownik/...`): "Lokale" (start kierownika: każdy lokal z okresem, terminem, paskiem "wpisali X z Y", listą osób bez dyspozycji, liczbą dni zmienionych po terminie, przyciskiem "Poproś o dyspozycje" / "Przypomnij (N)" i napisem "Można układać grafik", gdy termin minął albo wszyscy wpisali; archiwum lokali), a w lokalu karty "Dyspozycje" (okres i termin, siatka pracownicy × dni z godzinami i znakiem zegara przy zmianach po terminie, prośby tekstem z decyzją kierownika), "Pracownicy" (stanowiska, cel i maksimum godzin, wyłączenie z grafiku, zaproszenia), "Ustawienia lokalu" (dane lokalu, stanowiska, zmiany i godziny, tabela obsady, wyjątki na daty, archiwizacja) i "Zasady" (jedna lista do przeciągania albo strzałkami, przełącznik, "bez wyjątków", parametry, "z grupy" / "zmienione w tym lokalu", podgląd skutku przed zapisem). Zasady grupy: `/kierownik/grupa/{id}/zasady`.
 - Nowe pola: `Location.archived_at`, `SchedulePeriod.availability_deadline` (dzień układania = ostatni dzień dyspozycji; puste = `availability_deadline_days` lokalu) i `SchedulePeriod.availability_requested_at`.
 - Nowe endpointy: `GET /manager/overview?company_id=`, `POST /groups`, `POST /locations`, `GET/PATCH /locations/{id}` (także `archived`), `GET /locations/{id}/setup`, `POST /locations/{id}/positions`, `PATCH/DELETE /positions/{id}`, `POST /locations/{id}/shift-types`, `PATCH/DELETE /shift-types/{id}`, `PUT /locations/{id}/staffing` (cała tabela tygodnia), `POST /locations/{id}/staffing-exceptions`, `DELETE /staffing-exceptions/{id}`, `GET /locations/{id}/employees`, `PATCH /employees/{id}`, `PATCH /periods/{id}` (termin), `POST /periods/{id}/ask-availability`, `GET /periods/{id}/availability`, `GET /periods/{id}/requests`, `PATCH /requests/{id}`, `GET/PUT /scopes/{location|group}/{id}/rules`, `POST /scopes/{location|group}/{id}/rules/preview`.
@@ -447,17 +447,17 @@ Po przeglądzie Prelinta (PR #9): komunikat po "Poproś o dyspozycje" mówi, że
 
 Założenia:
 1. Ręcznie można zmieniać tylko najnowszy szkic okresu (wyjątki: zatwierdzona oddana zmiana z etapu 9, zob. sekcja 18 punkt 4, oraz własne zmiany kierownika w "Oddane zmiany": inna osoba na zmianie i zamiana dwóch osób, zob. sekcja 24; tam kierownik może pominąć zastrzeżenia walidatora i poprawić też dni, które minęły). Opublikowany grafik poprawia się przez "Popraw grafik" (kopia jako nowy szkic), a starsze szkice dostają status "zastąpiony" przy nowym szkicu lub publikacji. Dni, które minęły, też można poprawić w szkicu (niżej); tylko miejsc w obsadzie na takie dni nie da się zmienić (409, sekcja 26).
-2. Ręczna zmiana, która dodaje naruszenie twardej reguły, jest odrzucana (409 z powodem), poza wymogiem doświadczonych, który kierownik może złamać (ostrzeżenie zamiast odmowy; sekcja 26, punkt 7); miękkie skutki (np. ponad cel godzin) są pokazane jako ostrzeżenie, ale dozwolone. Zmieniona ręcznie zmiana traci przypięcie; "Przypnij" trzeba kliknąć osobno. Zmianę bez obsady można przypiąć jako pustą (od PR #25, patrz sekcja 22).
+2. Ręczna zmiana, która dodaje naruszenie twardej reguły, jest odrzucana (409 z powodem), poza wymogiem doświadczonych i celem godzin, które kierownik może złamać (ostrzeżenie zamiast odmowy; sekcja 26, punkt 7, i sekcja 61); miękkie skutki (np. ponad cel godzin) są pokazane jako ostrzeżenie, ale dozwolone. Zmieniona ręcznie zmiana traci przypięcie; "Przypnij" trzeba kliknąć osobno. Zmianę bez obsady można przypiąć jako pustą (od PR #25, patrz sekcja 22).
 3. W edytorze można wpisać tylko osoby z lokalu (z danym stanowiskiem); pożyczanie z innych lokali zostaje dla oddawania zmian (etap 9).
-4. Publikacja jest możliwa z dziurami (kierownik dostaje ostrzeżenie), ale nie z naruszeniem twardej reguły; wyjątek: brak doświadczonych po ręcznej zmianie kierownika (sekcja 26, punkt 7). Historia przypisań (`AssignmentEvent`) jest zapisywana przy publikacji, dla każdej zmienionej względem poprzedniej publikacji zmiany, z powodem "ręcznie" albo "ułożone". Publikacja zapisuje powiadomienie `schedule_published` dla pracowników lokalu (pokazanie to etap 9).
+4. Publikacja jest możliwa z dziurami (kierownik dostaje ostrzeżenie), ale nie z naruszeniem twardej reguły; wyjątki: brak doświadczonych po ręcznej zmianie kierownika (sekcja 26, punkt 7) i cel godzin (sekcja 61). Historia przypisań (`AssignmentEvent`) jest zapisywana przy publikacji, dla każdej zmienionej względem poprzedniej publikacji zmiany, z powodem "ręcznie" albo "ułożone". Publikacja zapisuje powiadomienie `schedule_published` dla pracowników lokalu (pokazanie to etap 9).
 5. Okres próbny dostaje tylko pierwsza firma danej osoby; kolejne firmy bez kodu są od razu tylko do odczytu.
 6. Wyjaśnienie zmiany liczy szybkie sprawdzenie walidatorem dla każdej osoby (ok. 5 ms na osobę). Głębsza analiza ("kto by mógł, gdyby przestawić inne zmiany") wymaga solvera w workerze i zostaje na później.
 7. Raport godzin liczy tylko opublikowane zmiany w lokalach, którymi zarządza kierownik, w podanym miesiącu kalendarzowym (zmiana należy do dnia, w którym się zaczyna). CSV: średniki, przecinek dziesiętny, BOM, żeby Excel otworzył polskie znaki.
 
 
 Swobodna edycja (decyzje Piotra z 18.11.2026; zmieniają punkty 2 i 4 wyżej):
-- Wymuszenie: `PATCH /versions/{id}/assignments` przyjmuje `force: true`. Zmiana, która dodaje twarde naruszenie, bez `force` nadal dostaje 409, a z `force` jest zapisywana z `Assignment.forced = true` i przypięta. `Problem.forced` (slot -> osoba) mówi walidatorowi, żeby naruszenia dotyczące tej osoby na tym slocie (`cannot`, `one_shift`, `experience`, zasada "bez wyjątków") trafiły do `ValidationReport.waived` zamiast `hard`: widać je przy zmianie jako "wpisane mimo przeszkód", ale nie blokują publikacji ani kolejnych poprawek. Stanowisko, przypięcia i dwie zmiany w tym samym czasie (`overlap`) zostają twarde; tę ostatnią kierownik rozwiązuje pytaniem i zdjęciem osoby z tamtej zmiany (sekcja 27). Wyjaśnienie zmiany zwraca przy każdej zablokowanej osobie `can_force`. Wymuszenie kończy się, gdy slot dostaje inną osobę. `POST /versions/{id}/check` zwraca `can_force`.
-- Solver nie modeluje wymuszonych przypisań: przypięte albo z minionego dnia wyjmuje z problemu jako zmiany, które osoba już ma (bez nakładania, z odpoczynkiem), i dokleja do wyniku. Dzięki temu "Ułóż od nowa" działa także wtedy, gdy wymuszenie łamie twardą regułę.
+- Wymuszenie: `PATCH /versions/{id}/assignments` przyjmuje `force: true`. Zmiana, która dodaje twarde naruszenie, bez `force` nadal dostaje 409, a z `force` jest zapisywana z `Assignment.forced = true` i przypięta. `Problem.forced` (slot -> osoba) mówi walidatorowi, żeby naruszenia dotyczące tej osoby na tym slocie (`cannot`, `one_shift`, `experience`, zasada "bez wyjątków") trafiły do `ValidationReport.waived` zamiast `hard`: widać je przy zmianie jako "wpisane mimo przeszkód", ale nie blokują publikacji ani kolejnych poprawek. Stanowisko, przypięcia i dwie zmiany w tym samym czasie (`overlap`) zostają twarde; tę ostatnią kierownik rozwiązuje pytaniem i zdjęciem osoby z tamtej zmiany (sekcja 27). Wyjaśnienie zmiany zwraca przy każdej zablokowanej osobie `can_force`. Wymuszenie kończy się, gdy slot dostaje inną osobę. `POST /versions/{id}/check` zwraca `can_force`. Od 25.12.2026 wymusić można też puste miejsce (nikt nie odpowiada za zamknięcie): `Problem.forced` ma wtedy `None`, a miejsce nie jest przypięte, więc "Ułóż od nowa" może je zapełnić.
+- Solver trzyma wymuszone przypisania i minione zmiany w modelu jak każde inne (od 25.12.2026; wcześniej wyjmował je i doklejał do wyniku, przez co inne zasady liczyły się bez nich). Tam, gdzie same decyzje kierownika przekraczają limit, generator nic już nie dokłada, a zasadę dotyczącą całej zmiany albo lokalu trzyma, o ile nie kosztuje to dziury. Dzięki temu "Ułóż od nowa" działa także wtedy, gdy wymuszenie łamie twardą regułę.
 - Dni, które minęły, można poprawiać w szkicu. Taka poprawka jest przypinana sama, a przypięcie na minionym dniu wygrywa z zamrożeniem (walidator nie zgłasza wtedy `frozen`), więc ponowne układanie zostawia poprawkę także przed publikacją. Godziny liczą się z opublikowanej wersji, więc poprawkę trzeba opublikować.
 - Podświetlanie: `GET /versions/{id}/employees/{employee_id}/fit` zwraca dla każdej zmiany ze stanowiskiem osoby, której ta osoba nie ma: `prefer` / `can` / `cannot` z powodem (tylko kalendarz i nakładanie się zmian, bez pełnej walidacji, żeby odpowiedź była natychmiast). Siatka koloruje kafelki dla osoby wybranej z listy albo przeciąganej (`.avail-prefer`, `.avail-neutral`, `.fit-cannot` + `StateIcon`).
 
@@ -600,7 +600,7 @@ Decyzja Piotra po przeglądzie konkurencji (raport: https://claude.ai/artifact/P
 1. `PositionExperience` (employee, position, level): tylko wyjątki od `EmployeeProfile.experience`. Wiersz równy stopniowi domyślnemu nie jest zapisywany; odznaczenie stanowiska usuwa jego wyjątek. Istniejące dane nie wymagają migracji danych.
 2. `StaffingRule.experienced` i `StaffingException.experienced` (domyślnie 0, nie więcej niż `count`): ile osób z obsady ma być doświadczonych. Wyjątek na datę ma własną wartość; formularz wyjątku zostawiony pusty przyjmuje liczbę ze zwykłej obsady tego dnia (nie więcej niż liczba osób), żeby wymóg nie znikał po cichu. Wolne miejsce z powodu wymogu jest nazwane w wyjaśnieniu zmiany ("obsada wymaga tu doświadczonej osoby").
 3. Silnik: `Employee.experience_by_position` i `Employee.level(position)`; `Slot.needs_experienced` na pierwszych N miejscach grupy (lokal × dzień × typ zmiany × stanowisko). Wymóg liczony na grupę, nie na miejsce: liczba mniej doświadczonych osób w grupie nie może przekroczyć liczby miejsc bez wymogu. Dzięki temu nie ma znaczenia, na którym miejscu grupy stoi doświadczona osoba, a niepełna obsada nie jest błędem, dopóki zostaje miejsce dla doświadczonej.
-4. Walidator: twarde naruszenie `experience` (nie zasada katalogu, bo wynika z obsady). Twarde dla generatora i oddawania zmian; kierownik może je złamać ręcznie i opublikować grafik z ostrzeżeniem (jedyny taki wyjątek, `editing.MANAGER_MAY_BREAK`, sekcja 26, punkt 7). Solver: to samo jako ograniczenie; nigdy nie daje sprzeczności, bo miejsce może zostać luką. Przypięcie, które samo łamie wymóg, zmniejsza go przy ponownym układaniu (od 19.11.2026, sekcja 26, punkt 7; wcześniej było zgłaszane jak inne konflikty przypięć). Dni, które minęły, zachowują opublikowane zmiany; od 19.11.2026 zapisana zmiana pamięta wymóg (`Shift.needs_experienced`).
+4. Walidator: twarde naruszenie `experience` (nie zasada katalogu, bo wynika z obsady). Twarde dla generatora i oddawania zmian; kierownik może je złamać ręcznie i opublikować grafik z ostrzeżeniem (`editing.MANAGER_MAY_BREAK`, sekcja 26, punkt 7; od 25.12.2026 tak samo cel godzin). Solver: to samo jako ograniczenie; nigdy nie daje sprzeczności, bo miejsce może zostać luką. Przypięcie, które samo łamie wymóg, zmniejsza go przy ponownym układaniu (od 19.11.2026, sekcja 26, punkt 7; wcześniej było zgłaszane jak inne konflikty przypięć). Dni, które minęły, zachowują opublikowane zmiany; od 19.11.2026 zapisana zmiana pamięta wymóg (`Shift.needs_experienced`).
 5. `experience_mix` i wyjaśnienia liczą stopień na stanowisku danej zmiany. Osoba pożyczona z innego lokalu ma stopień ze stanowiska o tej samej nazwie.
 6. API: `EmployeeOut.position_experience` (stopień na każdym stanowisku osoby) i `EmployeeIn.position_experience`; komórki obsady i wyjątki mają pole `experienced`. Pracownik nadal nie widzi żadnego stopnia.
 7. Ekrany: w arkuszu pracownika z co najmniej dwoma stanowiskami "Inny stopień na którymś stanowisku"; w obsadzie pole "w tym doświadczonych" przy komórce i przy wyjątku.
@@ -1716,7 +1716,8 @@ Spec: „Aplikacje na iPhone'a i Androida (prośba Piotra z 26.11.2026)”. Inst
   sprawdzany tuż przed każdym żądaniem (także po odświeżeniu tokenu FCM i przy drugim środowisku APNs), bo FCM czyta
   `ttl: 0s` jako „dostarcz teraz”; po terminie `Outcome.EXPIRED`, nic nie idzie. Tekst bierze z `services.push_text` (`notification_text` bez końcówki numeru konta przy `bank_account_set`), a trasę z `services.push_path`. APNs: HTTP/2 (`httpx2`), token
   ES256 z klucza .p8 (`pyjwt`), przy `BadDeviceToken` druga próba w drugim środowisku. FCM HTTP v1: konto usługi →
-  token OAuth. Token nieznany usłudze = telefon usunięty; inne błędy tylko w logu (bez ponawiania, bo dubluje push).
+  token OAuth. Token nieznany usłudze = telefon usunięty; inne błędy tylko w logu (bez ponawiania, bo dubluje push). Usługa, która
+  nie odpowiada na 3 telefony z rzędu, w tym zadaniu nie jest już pytana (`GIVE_UP_AFTER`).
 - Trasy (`push_path`): `/grafik?dzien=<data>` (moja zmiana), `/grafik?oferta=<id>` (zmiana do wzięcia),
   `/kierownik/oddane-zmiany?oferta=<id>`, `/kierownik/lokal/<id>/grafik?okres=<id>`, `/kiedy-moge?miesiac=…`,
   `/kierownik/godziny`, `/kierownik/lokal/<id>/dyspozycje`. Do danych powiadomień o zmianach doszły `location_id`
@@ -1899,7 +1900,7 @@ Założenia etapu 3 („Kiedy mogę”, `lib/features/availability/`):
   po wielu dniach w aplikacji nie ma). Pasek trzech stanów stoi na dole nad zakładkami jak `sticky` na stronie; na
   niskim ekranie (poniżej 800 px) jest niższy i bez linii podpowiedzi.
 - Godziny wybiera się z listy co pół godziny, jak na stronie, razem z zapisaną godziną pomiędzy. Zapisane godziny
-  bez początku albo końca („do 15:00”) otwierają się od albo do północy (na stronie lista pokazałaby 14:00).
+  bez początku albo końca („do 15:00”) otwierają się od albo do północy (od 25.12.2026 na stronie tak samo).
 - Każde stuknięcie zapisuje się samo, po kolei (późniejszy wybór dnia nie wyprzedzi wcześniejszego). Aplikacja nie
   sprawdza sieci telefonu jak strona („Brak internetu…”): po ponowieniach klienta nieudany zapis zostaje na ekranie
   z „Nie zapisano” i „Zapisz jeszcze raz”. Przeciągnięcie w dół odświeża kalendarz tylko, gdy wszystko jest zapisane;
@@ -2184,7 +2185,8 @@ Spec: „Usuwanie konta (decyzja Piotra z 26.11.2026)”. Wymaga go Apple (wytyc
   (`keeps_history`). `delete_account(user, new_owners)` w jednej transakcji: przekazuje firmy (brak kierownika = 409,
   brak wyboru albo zły wybór = 400), usuwa prośby, dyspozycje i wzory dyspozycji osoby, ukrywa jej profile przez
   `staffing.removal.remove_employee` (oddania wycofane, zaplanowane zmiany zostają), usuwa powiadomienia, telefony
-  push i kody logowania oraz zaproszenia na jej numer (także przyjęte: mają numer i nazwisko). Bez żadnej zmiany
+  push i kody logowania oraz zaproszenia na jej numer (także przyjęte: mają numer i nazwisko). Po kodach zostaje na
+  dobę sam adres IP z godziną, żeby zakładanie i usuwanie konta w kółko nie omijało limitu SMS-ów. Bez żadnej zmiany
   w zapisanym grafiku konto znika całe; inaczej zostaje bez danych: „Osoba usunięta”, pusty numer konta, numer telefonu `~<id>` (numer wolny od razu,
   sesje wygasają, bo hash sesji zawiera numer), `is_active=False`, `deleted_at`. Konto administratora: 409.
 - API: `GET /me/account-deletion` (`account_deletion`), `POST /me/delete-account` (`delete_account`, 204 i
@@ -2210,7 +2212,7 @@ Zakres: spec.md, „Test zamknięty w Google Play i bramka SMS”. Instrukcja dl
    `SZYBKISMS_TOKEN` (Bearer), ciało `{"recipients": "+48…", "message": …, "unicode": false}` (bez polskich znaków kod
    mieści się w jednym SMS-ie) i `sender` z `SZYBKISMS_SENDER`, gdy ustawiony. `SZYBKISMS_SANDBOX` = system testowy
    bramki (`/rest-sandbox`). Odpowiedź 200 z `status_code` QUEUED to sukces; REJECTED albo inny kod HTTP podnosi
-   `SmsNotSent` (bez treści wiadomości, bo jest w niej kod), a `login.request_login_code` jak dotąd cofa zapisany kod
+   `SmsNotSent` (bez treści wiadomości, bo jest w niej kod), a `login._send_code` usuwa zapisany kod
    i odpowiada 503. Klient `httpx2` (już w zależnościach), limit czasu 10 s. Ostrzeżenie `accounts.W002` przy
    bramce bez tokenu.
 2. **Lokal testerów.** `apps/tenancy/testers.py`. `TESTERS_LOCATION_ID` (puste = wyłączone; zły albo zarchiwizowany
@@ -2304,7 +2306,7 @@ odpowiadało 429 (60 s między kodami, 5 kodów na godzinę na numer), a kod po 
 1. **Numery z innych krajów w teście** (wybór Piotra na karcie, 3.12.2026). `login.may_receive_code`: przy
    `purpose="login"` i wolnym miejscu nowy numer spoza +48 dostaje `JOINING_TESTERS`, jeśli jest komórką
    (`normalize_phone(..., mobile=True)`, te same typy co zaproszenia). Inny numer z zagranicy, gdy test trwa, słyszy
-   `NOT_MOBILE` (400). `_check_abroad_limit`: kody `for_testers` na numery spoza +48 z ostatnich 24 h, z blokadą
+   `NOT_MOBILE` (400). `_too_many_abroad`: kody `for_testers` na numery spoza +48 z ostatnich 24 h, z blokadą
    doradczą, najwyżej `TESTERS_CODES_ABROAD_PER_DAY` (40; 0 = bez limitu), potem 429 z `TESTERS_ABROAD_FULL`. Limit na
    nowe numery z jednego adresu IP (`REGISTER_NUMBERS_PER_IP_PER_HOUR`) liczy teraz powody `REGISTERING` i
    `JOINING_TESTERS` (to samo co wcześniej „nowy numer”). Rejestracja firmy dalej tylko z +48. Bez testu nowy numer
@@ -2491,6 +2493,115 @@ Zakres: spec.md, „Przegląd całego projektu”. Bez migracji i bez zmian w AP
 Założenia: imiona osób, które usunęły konto, zostają w starych powiadomieniach kierowników (to historia tego, co się
 stało). Dwie zmiany w tym samym czasie, na które kierownik sam się zgodził, trzeba rozdzielić przed następną publikacją.
 
+### Runda 2 (25.12.2026): silnik, panel kierownika, strona pracownika
+
+Też bez migracji i bez zmian w API.
+
+1. **Czy zmiana dodaje problem** (`engine/explain.py`: `added_violations`, `new_waived_violations`). Dotąd porównywaliśmy
+   zdania, więc „ma 40 h” po zabraniu zmiany komuś, kto miał 48 h, było nowym problemem: odmowa, a przy zdejmowaniu nie
+   ma kogo wymusić. Teraz naruszenie ma rozmiar (`Violation.excess`) i liczy się tylko nowe albo większe. `gained` to
+   miejsca, które kogoś dostają: wcześniejsza zgoda kierownika na tę osobę nie obejmuje jej nowej zmiany.
+2. **Fakty.** `Violation.counted`: zmiany, z których wynika przekroczony limit. Gdy wszystkie już się zaczęły, naruszenie
+   nie zatrzymuje ani układania, ani publikacji (`editing.to_fix`).
+3. **Generator** sprawdzony z pełnym przeglądem wszystkich obsad na małych losowych problemach (ponad 13 000) i losowymi
+   ciągami ręcznych zmian (ok. 25 000 bez ślepego zaułka). Znane różnice względem walidatora: „równy podział” jako zwykła
+   zasada przy stanowisku z jedną osobą waży trochę mniej.
+4. **Usunięcie miejsca** liczy się jak każda zmiana (`added_violations`): odmowa tylko wtedy, gdy przybywa problemów.
+5. **Zapis i odczyt na stronie** (`api/query-defaults.ts`). Zmiana idzie do serwera od razu także bez sieci (TanStack
+   Query wstrzymywałby ją po cichu i wysłał kiedyś później); wyjątkiem jest kalendarz „Kiedy mogę”, który czeka na sieć
+   i to mówi. Po 404 albo 409 ekran czyta wszystko od nowa (`reloadWhenOutdated`). Ekran znika pod błędem tylko wtedy, gdy
+   nie ma nic do pokazania (`failedToRead`).
+6. **„Kiedy mogę”**: nieudany zapis próbuje sam jak odczyt (`shouldRetry`); po 2 s czekania („Zmiany jeszcze się nie
+   zapisały”) wyjście pyta. Dni, które kierownik w międzyczasie zamknął (409), aplikacja odkłada i wysyła resztę. To samo
+   w aplikacji na telefon.
+7. **Pliki ekranów**: zakładki pracownika wczytują się z góry (`preload="render"`), więc działają też bez internetu. Plik,
+   którego już nie ma (nowa wersja strony), wczytuje stronę raz od nowa; bez internetu strona zostaje (`ScreenError`).
+8. **Karty przeglądarki** (`lib/other-tabs.ts`): identyfikator zalogowanej osoby w `localStorage` mówi innym kartom, że
+   zalogował się ktoś inny albo nikt; wtedy wczytują się od nowa.
+9. **Siatka grafiku**: przeciąganie palcem po przytrzymaniu 0,3 s, następne dopiero, gdy poprzednie jest zapisane.
+   Czytniki ekranu słyszą polskie zdania (`lib/drag-words.ts`).
+10. **Usunięte stanowisko** zostaje przy osobach w grafikach, w których na nim pracują (`_VersionReader.employees`),
+    i w dodatkach do stawek.
+11. **Noc zmiany czasu**: „teraz” liczymy w czasie lokalu także w powtórzonej godzinie (strona i aplikacja).
+
+### Runda 3 (25.12.2026): logowanie, aplikacja na telefon, drobniejsze zgłoszenia
+
+Bez migracji i bez zmian w API. Punkty 5–8 dotyczą aplikacji, więc przychodzą z następną wersją w sklepach.
+
+1. **Limity kodów** (`apps/accounts/login.py`). Odmowa po limicie też zostawia wiersz, więc liczy się do limitu adresu;
+   numer, który już pytał, nie zajmuje drugiego miejsca wśród nowych numerów adresu. „Usuń konto” kasuje numer i kod,
+   ale adres i czas próśb zostają na dobę (`deletion.py`), bo to z nich liczą się limity.
+   `INVITED_CODES_ABROAD_PER_DAY` (100): kody na numery spoza +48, które nie mają konta; osoba z kontem nigdy na ten
+   limit nie trafi. `docker-compose.yml` przekazuje go i `TESTERS_CODES_ABROAD_PER_DAY` do kontenerów (dotąd nie).
+2. **Konto demo** (`login.is_shared_demo`, `login._has_public_code`): stały kod działa tylko dla konta firmy
+   przykładowej; to konto nie zakłada firm i nie przyjmuje zaproszeń (409). `review_account --reset` najpierw sprawdza
+   numery, potem usuwa, i nie rusza kont innych ludzi, którzy tylko byli w firmie przykładowej.
+3. **Kolejność nazwisk** (`apps/core/names.py`: `polish_order`, `by_surname`): każda lista osób z API.
+4. **Cel godzin** w nowych lokalach (`rules/defaults.py`: wszystkie zasady z `default_enabled`). Generator nie daje wagi
+   celowi, którego nikt nie ma, tak jak ocena. Istniejących lokali nie zmieniamy: nie wiadomo, gdzie kierownik wyłączył
+   zasadę świadomie, więc mówi o tym formularz osoby (`EmployeeForm`, `targetIgnored`).
+5. **Kto jest zalogowany** (`session/session.dart`): `Me.put` przyjmuje to, co serwer właśnie odpowiedział, zamiast
+   czytać jeszcze raz; `Me` sam słucha `sessionEndedProvider` (koniec sesji w innym zapytaniu). Kod, który ma się
+   wykonać po zamknięciu ekranu, bierze `ProviderContainer` przed zapytaniem (`signOut`, `refreshSchedule`).
+6. **Okna** (`ui/sheet.dart`, `closeSheet`): po odpowiedzi zamyka się tylko okno, które jest na wierzchu.
+7. **Czytanie do skutku**: `api/polling.dart` (`readUntilDone`: czat, „Układam grafik…”), `ReadRetries` w
+   `api/errors.dart` (próby liczone na adres i przerwę w sieci), `outdatedProvider` (404 i 409 po zmianie czytają
+   wszystko od nowa), powrót do aplikacji czyta od nowa także `GET /api/me`.
+8. **„Kiedy mogę”** trzyma miesiąc, w którym ktoś zaznacza; dotknięcie powiadomienia otwiera jego ekran za każdym razem
+   (`openLink`). Czytnik ekranu: wybór kraju działa, pole numeru ma nazwę, strzałki miesiąca czytane raz.
+9. **Logi**: `httpx` i `httpx2` od `WARNING`, bo adres zapytania do Apple kończy się tokenem telefonu.
+
+Druga część rundy (testy zasad, awarii, dużego lokalu, małych telefonów, admina i powiadomień):
+
+10. **Wynik układania zapisuje się tylko na tych samych decyzjach** (`generation._decided`): opublikowany grafik oraz
+    przypięcia i zmiany wymuszone najnowszej wersji są czytane przed zbudowaniem zadania i jeszcze raz pod blokadą
+    okresów. Gdy ktoś w tym czasie oddał zmianę albo opublikował poprawkę, układanie kończy się błędem
+    `CHANGED_MEANWHILE` („ułóż jeszcze raz”), a nie szkicem, który po cichu cofa tamtą decyzję.
+11. **SMS z kodem wychodzi po zapisaniu kodu i zwolnieniu blokad** (`login._send_code`); nieudana wysyłka usuwa wiersz,
+    więc nadal nie zużywa limitów. Przedtem trzecia osoba na jednym Wi-Fi czekała 30 s na bramkę, która milczy.
+    API ma po 4 wątki na proces (`WEB_THREADS`): bez nich dwa takie czekania zatrzymywały stronę wszystkim (zmierzone:
+    `/api/health` 9,6–19,8 s, z wątkami 0,0 s). gunicorn z wątkami nie przerywa żądania po 30 s, więc nic w API nie może
+    czekać bez własnego limitu czasu. `solver` i `assistant` dostają 45 s na zatrzymanie, więc wdrożenie nie przerywa
+    układania ani odpowiedzi (sprawdzone na `solver`: po SIGTERM kończy bieżące zadanie i dopiero wtedy wychodzi).
+12. **Podgląd przeciągania** (`editing.check_drops`) liczy najwyżej `DROPS_BUDGET_S` (1,5 s), najbliższe dni najpierw;
+    o brakujące miejsce ekran pyta przy najechaniu. W miesiącu 60 osób jedno złapanie osoby zajmowało proces na 10–12 s.
+13. **Stała liczba zapytań na listach**: okresy lokalu (`scheduling.api._periods_out`: 39 → 14 zapytań), oddane zmiany
+    (`marketplace.services`: ok. 100 → 39). Nowa lista z danymi z kilku tabel ma je czytać razem, nie w pętli.
+14. **Szeroki grafik** (`ScheduleGrid`): kolumna ma najmniejszą szerokość (`COLUMN_WIDTH_REM`), a siatka przewija się w
+    swoim oknie, z przyklejonymi dniami i nagłówkiem. „Dyspozycje” tak samo (`AvailabilityGrid`).
+15. **Odmowa, gdy ktoś był pierwszy**: `useLostChange` (edycja szkicu, który ktoś właśnie opublikował albo usunął) i
+    `useRefusal` + `GoneRefusal` (lista, z której znika wiersz razem ze swoim błędem: oddane zmiany, zgłoszone godziny,
+    zaproszenia, także „Anuluj zaproszenie”, które dotąd przy każdym błędzie milczało); w aplikacji `ui/refusal.dart`.
+    Odmowa 402 (dostęp firmy właśnie się skończył) też czyta wszystko od nowa, więc od razu widać pasek i wyłączone
+    przyciski.
+16. **Zasada „bez wyjątków” złamana za zgodą kierownika** nie jest już opisana jako spełniona (`verdict.ts`,
+    `RulesList`); zdania o zasadach mają polskie końcówki (`validator._shifts_text`).
+17. **Push** (`push.deliver`): po 3 telefonach z rzędu bez odpowiedzi usługi (`GIVE_UP_AFTER`) zadanie zostawia resztę jej
+    telefonów (limit czasu to 10 s na telefon, więc 300 osób blokowało workera na 50 minut). Klucz jednej usługi,
+    którego nie da się odczytać, nie zatrzymuje drugiej.
+18. **Panel administratora**: „Dodaj” bez lokalu albo okresu pyta o brakujące pole zamiast błędu 500
+    (`tenancy/base._fill_company`), listy nie przyjmują wierszy innej firmy (`tenancy.admin_base.CompanyOwnedForm`),
+    numer zaproszenia zapisuje się tak jak numer konta, limit użyć kodu nie zejdzie poniżej już zużytych, a usunięcie
+    firmy z rokiem grafików pokazuje liczby zamiast wypisywać każdy wiersz (`CompanyAdmin.get_deleted_objects`).
+19. **Dostęp** kończy się o godzinie, w której się zaczął, więc ekran „Dostęp” podaje też godzinę.
+20. **Aplikacja na małym telefonie i przy dużym tekście**: `ui/beside_button.dart` (`BesideButton`, `FieldPair`,
+    `widthForText`: to, co się nie mieści obok siebie, stoi jedno pod drugim), `ui/bar_line.dart` (tytuły paska),
+    `ChatColumn` (pole i „Wyślij” zawsze nad klawiaturą). Czytnik ekranu czyta wiersz jako całość: najpierw osoba, potem
+    jej godziny; data „poniedziałek 28 grudnia”, a nie „28”, „pon”.
+21. **Nieudany ponowny odczyt w panelu kierownika.** Każdy ekran pyta o `failedToRead(query)`, nie o `query.isError`
+    (TanStack Query zostawia dane, ale ustawia `isError`), więc wdrożenie albo zerwane połączenie nie zdejmuje już
+    ekranu razem z niezapisaną kolejnością zasad, obsadą czy otwartym oknem. Że dane mogą być stare, mówi
+    `components/StaleNotice.tsx` w układach `/kierownik` i `/zespol`: karta nad dolnym paskiem, bo pasek u góry
+    przesuwałby ekran pod palcem. Szukanie osób i firm porównuje `lib/search.ts` (`searchable`: bez polskich znaków).
+22. **Nocne porządki** (`apps/core/tasks.py`): worker usuwa zadania zakończone ponad 30 dni temu
+    (`KEEP_FINISHED_JOBS_DAYS`) i sesje, które wygasły. Dotąd obie tabele tylko rosły: same zadania uruchamiane co 10
+    minut to 100 tysięcy wierszy rocznie, a każdy trafia też do codziennej kopii bazy.
+
+Nie zmieniamy, do decyzji Piotra: zasada „bez wyjątków” zaostrzona po publikacji blokuje publikację poprawki, dopóki
+stare złamania nie zostaną naprawione albo wpisane mimo to; lokal, który wychodzi z grupy, traci jej zasady (usunięcie
+całej grupy kopiuje je do lokali); 20 próśb o kod na godzinę z jednego adresu to mało, gdy trzydzieści zaproszonych osób
+loguje się pierwszy raz na jednym Wi-Fi (`LOGIN_CODES_PER_IP_PER_HOUR`).
+
 ## 62. Panel zespołu (25.12.2026)
 
 Zakres: spec.md, „Panel zespołu do wdrażania nowych firm”. Rozwija konto zespołu z sekcji 58.
@@ -2499,8 +2610,8 @@ Zakres: spec.md, „Panel zespołu do wdrażania nowych firm”. Rozwija konto z
    `set_company_access`; konto bez `User.is_support` dostaje 403. `overview.py` czyta wszystkie firmy naraz (kilka
    zapytań na całą listę, test sprawdza, że nie rośnie z liczbą firm), więc nie idzie przez `tenant_context` i nie
    zakłada ukrytych członkostw. `next_step`: `add_location` → `set_up_locations` → `invite_owner` (brak widocznego
-   właściciela i czekającego zaproszenia z rolą `owner`) → `first_schedule` (żadna wersja grafiku nie jest
-   `published`) → `null` („Działa”).
+   właściciela i czekającego zaproszenia z rolą `owner`) → `first_schedule` (żadna wersja grafiku czynnego lokalu nie
+   jest `published`) → `null` („Działa”). Firmy są w polskiej kolejności (`polish_order`).
 2. **Gotowość lokalu.** `apps/staffing/setup.py` (`missing_steps`, `STEPS`) liczy brakujące kroki wielu lokali naraz;
    `manager_overview` używa tego samego (bez zapytań na każdy lokal).
 3. **Dostęp.** `Subscription.Source.TEAM`, model `billing.AccessGrant` (billing 0004: koniec, poprzedni koniec,

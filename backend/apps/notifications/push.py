@@ -46,6 +46,9 @@ TITLE = "Grafikomat"
 # Android notification channel the app creates (MainActivity.kt): its name is what the phone's settings show.
 ANDROID_CHANNEL = "grafik"
 TIMEOUT_S = 10
+# A service that does not answer costs `TIMEOUT_S` for every phone. After this many phones in a row the job leaves its
+# other phones alone, so the phones of the other service and the next jobs do not wait behind it.
+GIVE_UP_AFTER = 3
 
 
 @dataclass(frozen=True)
@@ -67,6 +70,7 @@ class Outcome(Enum):
     SENT = "sent"
     GONE = "gone"  # the service does not know the token any more: forget the phone
     FAILED = "failed"
+    NO_ANSWER = "no answer"  # no connection or a timeout
     # The deadline passed before this phone's turn (an earlier phone or a token refresh took the time): not sent.
     EXPIRED = "expired"
 
@@ -122,6 +126,7 @@ def deliver(notification_ids: list[str]) -> int:
     sent = 0
     devices_of: dict = {}
     allowed: dict = {}
+    unanswered = dict.fromkeys(senders, 0)
     for note in rows:
         key = (note.user_id, note.company_id)
         if key not in allowed:
@@ -142,9 +147,10 @@ def deliver(notification_ids: list[str]) -> int:
             devices_of[note.user_id] = _signed_in_devices(note.user_id)
         for device in devices_of[note.user_id]:
             sender = senders.get(device.platform)
-            if sender is None:
+            if sender is None or unanswered[device.platform] >= GIVE_UP_AFTER:
                 continue
             outcome = sender.send(device, message)
+            unanswered[device.platform] = unanswered[device.platform] + 1 if outcome is Outcome.NO_ANSWER else 0
             if outcome is Outcome.SENT:
                 sent += 1
             elif outcome is Outcome.GONE:
@@ -183,21 +189,38 @@ _senders: dict | None = None
 
 
 def configured_senders() -> dict:
-    """{"ios": ApnsSender, "android": FcmSender} for the services with credentials (built once per process)."""
+    """{"ios": ApnsSender, "android": FcmSender} for the services with credentials (built once per process). A key file
+    that cannot be read leaves out its own service only."""
     global _senders
     if _senders is None:
         _senders = {}
-        if settings.PUSH_APNS_KEY_FILE and settings.PUSH_APNS_KEY_ID and settings.PUSH_APNS_TEAM_ID:
-            _senders["ios"] = ApnsSender(
-                key=Path(settings.PUSH_APNS_KEY_FILE).read_text(),
-                key_id=settings.PUSH_APNS_KEY_ID,
-                team_id=settings.PUSH_APNS_TEAM_ID,
-                topic=settings.PUSH_APNS_TOPIC,
-                sandbox=settings.PUSH_APNS_SANDBOX,
-            )
-        if settings.PUSH_FCM_CREDENTIALS_FILE:
-            _senders["android"] = FcmSender(json.loads(Path(settings.PUSH_FCM_CREDENTIALS_FILE).read_text()))
+        for platform, build in (("ios", _apns_sender), ("android", _fcm_sender)):
+            try:
+                sender = build()
+            except (OSError, ValueError, KeyError):
+                logger.exception("push: the credentials for %s cannot be read, its phones get nothing", platform)
+                continue
+            if sender is not None:
+                _senders[platform] = sender
     return _senders
+
+
+def _apns_sender() -> ApnsSender | None:
+    if not (settings.PUSH_APNS_KEY_FILE and settings.PUSH_APNS_KEY_ID and settings.PUSH_APNS_TEAM_ID):
+        return None
+    return ApnsSender(
+        key=Path(settings.PUSH_APNS_KEY_FILE).read_text(),
+        key_id=settings.PUSH_APNS_KEY_ID,
+        team_id=settings.PUSH_APNS_TEAM_ID,
+        topic=settings.PUSH_APNS_TOPIC,
+        sandbox=settings.PUSH_APNS_SANDBOX,
+    )
+
+
+def _fcm_sender() -> FcmSender | None:
+    if not settings.PUSH_FCM_CREDENTIALS_FILE:
+        return None
+    return FcmSender(json.loads(Path(settings.PUSH_FCM_CREDENTIALS_FILE).read_text()))
 
 
 def reset_senders() -> None:
@@ -274,13 +297,17 @@ class ApnsSender:
                     device.save(update_fields=["sandbox"])
         except httpx2.HTTPError as exc:
             logger.warning("push: APNs request failed: %s", exc)
-            return Outcome.FAILED
+            return _no_answer_or_failed(exc)
         if response.status_code == 200:
             return Outcome.SENT
         if response.status_code == 410 or reason in ("BadDeviceToken", "Unregistered", "DeviceTokenNotForTopic"):
             return Outcome.GONE
         logger.warning("push: APNs answered %s %s", response.status_code, reason)
         return Outcome.FAILED
+
+
+def _no_answer_or_failed(exc: httpx2.HTTPError) -> Outcome:
+    return Outcome.NO_ANSWER if isinstance(exc, httpx2.TransportError) else Outcome.FAILED
 
 
 def _apns_reason(response) -> str:
@@ -367,7 +394,7 @@ class FcmSender:
                 response = self._post(device, message, self._access_token(fresh=True))
         except httpx2.HTTPError as exc:
             logger.warning("push: FCM request failed: %s", exc)
-            return Outcome.FAILED
+            return _no_answer_or_failed(exc)
         if response is None:
             return Outcome.EXPIRED
         if response.status_code == 200:

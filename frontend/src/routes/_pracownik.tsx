@@ -111,6 +111,7 @@ function EmployeeLayout() {
               <Link
                 key={to}
                 to={to}
+                preload="render" // the other tabs' files are here before the internet is gone
                 className="relative grid min-h-16 min-w-0 place-items-center gap-0.5 px-0.5 py-2 text-sm font-semibold whitespace-nowrap"
                 inactiveProps={{ className: 'text-ink-muted' }}
                 activeProps={{

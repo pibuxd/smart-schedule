@@ -1,3 +1,5 @@
+import type { QueryClient } from '@tanstack/react-query'
+
 import { ApiError } from '../api/http'
 
 /**
@@ -8,6 +10,8 @@ export function errorMessage(error: unknown, fallback: string): string {
   if (error instanceof ApiError) {
     const body = error.body as { detail?: unknown } | undefined
     if (body && typeof body.detail === 'string') return body.detail
+    // The server's own check of the fields: a list of English notes, not a sentence.
+    if (error.status === 422) return INVALID_DATA
     if (error.status >= 500) return serverProblem(fallback)
   }
   return fallback
@@ -34,6 +38,34 @@ export function shouldRetry(failures: number, error: unknown): boolean {
   if (status === undefined || status === 502 || status === 503 || status === 504) return failures < 4
   return status >= 500 && failures < 1
 }
+
+/**
+ * A change refused with 404 or 409 means the screen is out of date: someone else deleted, published or decided it
+ * meanwhile.
+ */
+export const isOutdated = (error: unknown): boolean => [404, 409].includes(errorStatus(error) ?? 0)
+
+/**
+ * Nothing else would read an outdated screen again, so it would go on offering what is no longer there. The same when
+ * the company's access has ended meanwhile (402): the banner then says so and the buttons go off.
+ */
+export function reloadWhenOutdated(error: unknown, queryClient: QueryClient) {
+  if (isOutdated(error) || errorStatus(error) === 402) void queryClient.invalidateQueries()
+}
+
+/**
+ * Whether a read failed so that the screen has nothing to show. When it only could not be asked again (no internet, the
+ * server restarting), the earlier answer stays, together with whatever the person has not saved yet
+ * (`StaleNotice` says in the panel that it may be out of date). Every screen asks this instead of `isError`.
+ */
+export function failedToRead<Q extends { isError: boolean; error: unknown; data: unknown }>(
+  query: Q,
+): query is Extract<Q, { data: undefined }> {
+  const status = errorStatus(query.error)
+  return query.isError && (query.data === undefined || (status !== undefined && status < 500))
+}
+
+const INVALID_DATA = 'Coś jest źle wypełnione. Popraw dane i spróbuj jeszcze raz.'
 
 export const NETWORK_PROBLEM = 'Nie udało się połączyć z serwerem. Sprawdź internet i spróbuj jeszcze raz.'
 

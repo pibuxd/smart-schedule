@@ -13,10 +13,9 @@ class RuleDefinition:
     code: str
     label: str  # Polish text for the manager
     description: str
-    default_enabled: bool = True
+    default_enabled: bool = True  # switched on in every new location
     default_hard: bool = False
     params: dict[str, Any] = field(default_factory=dict)
-    # True for "good practice" rules that start enabled in every new location.
     good_practice: bool = False
 
 

@@ -29,15 +29,15 @@ import { ConfirmSheet } from '../../components/ui/confirm'
 import { Section, SelectField, Tag, TextField } from '../../components/ui/field'
 import { Sheet } from '../../components/ui/sheet'
 import { EmptyState, ErrorState, InlineError, Loading } from '../../components/ui/status'
-import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
-import { sinceWords } from '../../lib/dates'
+import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
+import { sinceWords, toIsoDate } from '../../lib/dates'
 import { AssistantRulesTable } from './AssistantRulesTable'
 import { AskAvailabilityButton } from './AskAvailabilityButton'
 import { AvailabilityGrid, GridLegend } from './AvailabilityGrid'
 import { useManager } from './ManagerContext'
 import { nextPeriodDates, pickPeriod, useChosenPeriod } from './periods'
 import { Progress } from './OverviewScreen'
-import { daysUntil, deadlineWords, namesList, PERIOD_STATUS, periodTitle, shortDay } from './words'
+import { countWords, daysUntil, deadlineWords, namesList, PERIOD_STATUS, periodTitle, shortDay } from './words'
 
 export function AvailabilityOverviewScreen({ locationId, today = new Date() }: { locationId: string; today?: Date }) {
   const periods = useLocationPeriods(locationId)
@@ -46,7 +46,7 @@ export function AvailabilityOverviewScreen({ locationId, today = new Date() }: {
   const { readOnly } = useManager()
 
   if (periods.isPending) return <Loading>Wczytuję okresy grafiku…</Loading>
-  if (periods.isError) {
+  if (failedToRead(periods)) {
     return (
       <ErrorState onRetry={() => void periods.refetch()}>
         {errorMessage(periods.error, 'Nie udało się wczytać okresów grafiku. Spróbuj jeszcze raz.')}
@@ -102,7 +102,7 @@ function PeriodView({ period, today }: { period: PeriodOut; today: Date }) {
   const grid = useAvailabilityGrid(period.id)
   const { readOnly } = useManager()
   if (grid.isPending) return <Loading>Wczytuję dyspozycje…</Loading>
-  if (grid.isError) {
+  if (failedToRead(grid)) {
     return (
       <ErrorState onRetry={() => void grid.refetch()}>
         {errorMessage(grid.error, 'Nie udało się wczytać dyspozycji. Spróbuj jeszcze raz.')}
@@ -139,7 +139,7 @@ function PeriodView({ period, today }: { period: PeriodOut; today: Date }) {
           )}
           {period.availability_requested_at && (
             <p className="m-0 text-sm text-ink-muted">
-              Prośba wysłana {shortDay(period.availability_requested_at.slice(0, 10))}.
+              Prośba wysłana {shortDay(toIsoDate(new Date(period.availability_requested_at)))}.
             </p>
           )}
         </div>
@@ -171,7 +171,7 @@ function PeriodView({ period, today }: { period: PeriodOut; today: Date }) {
           <ul className="m-0 grid list-none gap-1 p-0">
             {late.map((e) => (
               <li key={e.id}>
-                <b>{e.name}</b>: {e.late_days === 1 ? '1 dzień' : `${e.late_days} dni`}
+                <b>{e.name}</b>: {countWords(e.late_days, ['dzień', 'dni', 'dni'])}
               </li>
             ))}
           </ul>
@@ -249,7 +249,15 @@ function DeadlineEditor({ period, today, disabled }: { period: PeriodOut; today:
           {period.status === 'collecting' && <span className="text-ink-muted"> ({deadlineWords(period.deadline, today)})</span>}
         </span>
         {!disabled && (
-          <Button variant="quiet" size="normal" onClick={() => setEditing(true)}>
+          <Button
+            variant="quiet"
+            size="normal"
+            onClick={() => {
+              setValue(period.deadline)
+              update.reset()
+              setEditing(true)
+            }}
+          >
             Zmień
           </Button>
         )}
@@ -395,7 +403,7 @@ function RequestsSection({ periodId }: { periodId: string }) {
     },
   })
   if (requests.isPending) return <Loading>Wczytuję prośby…</Loading>
-  if (requests.isError) {
+  if (failedToRead(requests)) {
     return (
       <ErrorState onRetry={() => void requests.refetch()}>
         {errorMessage(requests.error, 'Nie udało się wczytać próśb. Spróbuj jeszcze raz.')}
@@ -410,7 +418,7 @@ function RequestsSection({ periodId }: { periodId: string }) {
     >
       {list.length === 0 ? (
         <EmptyState title="Nikt nie napisał prośby">
-          <p className="m-0">Gdy pracownik napisze coś w „Coś jeszcze?”, zobaczysz to tutaj.</p>
+          <p className="m-0">Gdy pracownik napisze prośbę, zobaczysz ją tutaj.</p>
         </EmptyState>
       ) : (
         <ul className="m-0 grid list-none gap-3 p-0 lg:grid-cols-2">

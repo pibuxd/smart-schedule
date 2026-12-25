@@ -27,8 +27,9 @@ import { Button } from '../../components/ui/button'
 import { CheckField, inputClass, Tag } from '../../components/ui/field'
 import { Sheet } from '../../components/ui/sheet'
 import { ErrorState, InlineError, Loading } from '../../components/ui/status'
-import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
+import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
 import { cn } from '../../lib/cn'
+import { dragWords } from '../../lib/drag-words'
 import { useManager } from './ManagerContext'
 import { AssistantRulesTable } from './AssistantRulesTable'
 
@@ -60,7 +61,7 @@ const toPayload = (items: Item[]): RuleItemIn[] =>
 export function RulesScreen({ scope, scopeId }: { scope: Scope; scopeId: string }) {
   const rules = useScopeRules(scope, scopeId)
   if (rules.isPending) return <Loading>Wczytuję zasady…</Loading>
-  if (rules.isError) {
+  if (failedToRead(rules)) {
     return (
       <ErrorState onRetry={() => void rules.refetch()}>
         {errorMessage(rules.error, 'Nie udało się wczytać zasad. Spróbuj jeszcze raz.')}
@@ -101,7 +102,7 @@ export function HandoverRule({ locationId }: { locationId: string }) {
   const queryClient = useQueryClient()
   const [saved, setSaved] = useState(false)
   if (location.isPending) return <Loading>Wczytuję ustawienie oddanych zmian…</Loading>
-  if (location.isError) {
+  if (failedToRead(location)) {
     return (
       <ErrorState onRetry={() => void location.refetch()}>
         {errorMessage(location.error, 'Nie udało się wczytać ustawienia oddanych zmian. Spróbuj jeszcze raz.')}
@@ -264,7 +265,15 @@ function RulesEditor({ data, scope, scopeId }: { data: RulesOut; scope: Scope; s
       </div>
 
       {hardWarning}
-      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+      <DndContext
+        sensors={sensors}
+        collisionDetection={closestCenter}
+        onDragEnd={onDragEnd}
+        accessibility={dragWords(
+          (id) => `${items.findIndex((i) => i.code === id) + 1}, ${items.find((i) => i.code === id)?.label}`,
+          'Spacja podnosi zasadę, strzałki w górę i w dół ją przenoszą, spacja upuszcza, Escape przerywa.',
+        )}
+      >
         <SortableContext items={items.map((i) => i.code)} strategy={verticalListSortingStrategy}>
           <ol className="m-0 grid list-none gap-2 p-0">
             {items.map((item, index) => {
@@ -388,7 +397,10 @@ function RuleCard({
   onChange: (patch: Partial<Item>) => void
   onMove: (from: number, to: number, restore?: boolean) => void
 }) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: item.code })
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: item.code,
+    attributes: { roleDescription: 'uchwyt do przenoszenia' },
+  })
   const lockedHere = scope === 'group' && item.location_only
   const differsFromGroup = scope === 'location' && item.source === 'location'
   const source = scope === 'location' ? SOURCE[item.source] : null

@@ -10,9 +10,9 @@ Every `Violation.message` is a Polish sentence for the manager.
 from __future__ import annotations
 
 import calendar
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, time, timedelta
 from enum import StrEnum
 from types import MappingProxyType
@@ -79,6 +79,11 @@ class Violation:
     slots: tuple[str, ...] = ()
     rule_code: str | None = None
     location: str | None = None
+    # How far over the limit (hours, days, people). The message has the numbers, so every change makes it another one;
+    # this tells whether the same problem got bigger or smaller (`engine.explain.added_violations`).
+    excess: float = 0.0
+    # A problem about a person as a whole (hours, days in a row) has no `slots`; these are the shifts it adds up.
+    counted: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -176,6 +181,14 @@ def _hours_text(hours: float) -> str:
     return f"{whole} h {rest} min" if rest else f"{whole} h"
 
 
+def _shifts_text(count: int) -> str:
+    """After "więcej niż": "1 zmianę", "4 zmiany", "5 zmian"."""
+    if count == 1:
+        return "1 zmianę"
+    few = 2 <= count % 10 <= 4 and not 12 <= count % 100 <= 14
+    return f"{count} {'zmiany' if few else 'zmian'}"
+
+
 def experience_shifts(problem: Problem, rule: RuleConfig) -> dict[tuple[date, str], list[Slot]]:
     """Slots of one shift (day × shift type) of the rule's location, only of `position` when the rule names one."""
     position = rule.params.get("position")
@@ -209,8 +222,12 @@ def position_violation(problem: Problem, slot: Slot, employee_id: str) -> Violat
     employee = problem.employee_by_id[employee_id]
     if slot.position in employee.positions:
         return None
-    position = problem.position_names.get(slot.position, "tym stanowisku")
-    message = f"{employee.name} nie pracuje na stanowisku {position} ({_slot_text(slot, problem)})."
+    position = problem.position_names.get(slot.position)
+    if not employee.positions and not employee.available:
+        what = "nie pracuje już w tym lokalu"  # removed: all their positions went, the schedule keeps their shifts
+    else:
+        what = f"nie pracuje na stanowisku {position}" if position else "nie pracuje na tym stanowisku"
+    message = f"{employee.name} {what} ({_slot_text(slot, problem)})."
     return Violation(Code.POSITION, message, employee=employee_id, slots=(slot.id,))
 
 
@@ -310,9 +327,9 @@ class _Checker:
         return self.p.has_passed(slot) and slot.id in self.p.published and slot.id not in self.p.pinned
 
     def is_waived(self, violation: Violation) -> bool:
-        """The manager forced a person onto one of the violation's slots (or, for a problem about a person or a
-        whole location without slots, onto any slot of that person / location). A waiver only keeps the saved
-        schedule publishable: a later manual change that adds to such a problem is asked about again
+        """The manager forced a person onto one of the violation's slots, or left it empty all the same (for a problem
+        about a person or a whole location without slots: any slot of that person / location). A waiver only keeps
+        the saved schedule publishable: a later manual change that adds to such a problem is asked about again
         (`engine.explain.new_waived_violations`)."""
         if violation.code not in WAIVABLE:
             return False
@@ -424,6 +441,7 @@ class _Checker:
                         "(dyspozycja „albo”), a ma ich więcej.",
                         employee=entry.employee,
                         slots=tuple(s.id for s in own),
+                        excess=len(own) + outside - 1,
                     )
                 )
 
@@ -443,6 +461,7 @@ class _Checker:
                             f"{self.label(earlier)} a {self.label(later)}.",
                             employee=employee.id,
                             slots=tuple(i.slot.id for i in (earlier, later) if i.slot is not None),
+                            excess=(need - gap).total_seconds() / 3600,
                         )
                     )
         return _Measured(instances, _ratio(len(found), instances), tuple(found))
@@ -452,28 +471,34 @@ class _Checker:
         instances = violated = 0
         found = []
         for employee in self.employees_of(rule.location):
-            own_days = {s.date for s in self.slots_of.get(employee.id, ())}
+            own = self.slots_of.get(employee.id, ())
+            own_days = {s.date for s in own}
             if not own_days:
                 continue
-            worked = own_days | {i.date for i in self.intervals_of[employee.id]}
             instances += len(own_days)
-            run_start: date | None = None
-            run = 0
-            for day in sorted(worked):
-                if run_start is not None and day == run_start + timedelta(days=run):
-                    run += 1
+            runs: list[list[date]] = []
+            for day in sorted(own_days | {i.date for i in self.intervals_of[employee.id]}):
+                if runs and day == runs[-1][-1] + timedelta(days=1):
+                    runs[-1].append(day)
                 else:
-                    run_start, run = day, 1
-                if run > limit and day in own_days:
-                    violated += 1
-                    if run == limit + 1:
-                        found.append(
-                            Violation(
-                                Code.RULE,
-                                f"{employee.name} pracuje więcej niż {limit} dni z rzędu (od {run_start:%d.%m}).",
-                                employee=employee.id,
-                            )
-                        )
+                    runs.append([day])
+            for run in runs:
+                # The days over the limit may be elsewhere (another location, the next period): the run is too long
+                # because of this schedule as long as a shift from here is one of its last days.
+                over = sum(any(day - timedelta(days=k) in own_days for k in range(limit + 1)) for day in run[limit:])
+                if not over:
+                    continue
+                violated += over
+                found.append(
+                    Violation(
+                        Code.RULE,
+                        f"{employee.name} pracuje więcej niż {limit} {'dzień' if limit == 1 else 'dni'} z rzędu "
+                        f"(od {run[0]:%d.%m}).",
+                        employee=employee.id,
+                        excess=over,
+                        counted=tuple(s.id for s in own if run[0] <= s.date <= run[-1]),
+                    )
+                )
         return _Measured(instances, _ratio(violated, instances), tuple(found))
 
     def _fairness(self, rule: RuleConfig, counted: Callable[[Slot], bool], what: str) -> _Measured:
@@ -501,9 +526,8 @@ class _Checker:
             total += len(slots)
             if excess:
                 name = self.p.position_names.get(position, "stanowisku")
-                found.append(
-                    Violation(Code.RULE, f"{what} na stanowisku {name} rozłożone nierówno: od {low} do {high}.")
-                )
+                message = f"{what} na stanowisku {name} rozłożone nierówno: od {low} do {high}."
+                found.append(Violation(Code.RULE, message, excess=excess))
         return _Measured(total, weighted / total if total else 0.0, tuple(found))
 
     def rule_fair_weekends(self, rule: RuleConfig) -> _Measured:
@@ -534,10 +558,11 @@ class _Checker:
             total = sum(hours.values()) + sum(elsewhere.get(m, 0.0) for m in shares)
             if attr == "max_hours_month":
                 allowed = monthly * (1 + max_hours_tolerance(rule))
-                excess = sum(
-                    max(0.0, hours.get(m, 0.0) - max(0.0, allowed * share - elsewhere.get(m, 0.0)) - _EPS)
+                over = {
+                    m: max(0.0, hours.get(m, 0.0) - max(0.0, allowed * share - elsewhere.get(m, 0.0)) - _EPS)
                     for m, share in shares.items()
-                )
+                }
+                excess = sum(over.values())
                 degree = min(1.0, excess / expected) if expected else (1.0 if excess > _EPS else 0.0)
                 if excess > _EPS:
                     found.append(
@@ -546,6 +571,10 @@ class _Checker:
                             f"{employee.name} ma {_hours_text(total)}, {_tolerance_text(rule)}więcej niż swoje "
                             f"maksimum ({_hours_text(expected)} w tym okresie).",
                             employee=employee.id,
+                            excess=excess,
+                            counted=tuple(
+                                s.id for s in self.slots_of[employee.id] if over.get((s.date.year, s.date.month))
+                            ),
                         )
                     )
             else:
@@ -560,6 +589,7 @@ class _Checker:
                             Code.RULE,
                             f"{employee.name} ma {_hours_text(total)}, a cel to {_hours_text(expected)} w tym okresie.",
                             employee=employee.id,
+                            excess=deviation,
                         )
                     )
             degree_sum += degree
@@ -608,11 +638,13 @@ class _Checker:
             have = sum(1 for e in people if position in self.p.employee_by_id[e].positions)
             if have < need:
                 name = self.p.position_names.get(position, "wybranego stanowiska")
+                lacks = "brakuje osoby" if need == 1 else f"jest {have} z {need} osób"
                 found.append(
                     Violation(
                         Code.RULE,
-                        f"Na zamknięciu {_slot_text(slots[0], self.p)} brakuje osoby ze stanowiska {name}.",
+                        f"Na zamknięciu {_slot_text(slots[0], self.p)} {lacks} ze stanowiska {name}.",
                         slots=tuple(s.id for s in slots),
+                        excess=need - have,
                     )
                 )
         return _Measured(len(closings), _ratio(len(found), len(closings)), tuple(found))
@@ -630,11 +662,13 @@ class _Checker:
                         Code.RULE,
                         f"Na zmianie {_slot_text(slots[0], self.p)} jest {who}, a doświadczonych tylko {experienced}.",
                         slots=tuple(s.id for s in slots),
+                        excess=beginners - experienced,
                     )
                 )
         return _Measured(len(shifts), _ratio(len(found), len(shifts)), tuple(found))
 
-    def _per_week(self, rule: RuleConfig, broken: Callable[[list[Slot]], bool], message: str) -> _Measured:
+    def _per_week(self, rule: RuleConfig, over: Callable[[str, date, list[Slot]], int], message: str) -> _Measured:
+        """`over`: how far a week of a person goes over the rule (0 or less = kept)."""
         instances, found = 0, []
         for employee in self.employees_of(rule.location):
             weeks: dict[date, list[Slot]] = defaultdict(list)
@@ -642,13 +676,15 @@ class _Checker:
                 weeks[_week_start(slot.date)].append(slot)
             for monday, slots in sorted(weeks.items()):
                 instances += 1
-                if broken(slots):
+                excess = over(employee.id, monday, slots)
+                if excess > 0:
                     found.append(
                         Violation(
                             Code.RULE,
                             message.format(name=employee.name, week=f"{monday:%d.%m}"),
                             employee=employee.id,
                             slots=tuple(s.id for s in slots),
+                            excess=excess,
                         )
                     )
         return _Measured(instances, _ratio(len(found), instances), tuple(found))
@@ -656,14 +692,18 @@ class _Checker:
     def rule_same_shift_type_in_week(self, rule: RuleConfig) -> _Measured:
         return self._per_week(
             rule,
-            lambda slots: len({s.shift_type for s in slots}) > 1,
+            lambda employee, monday, slots: len({s.shift_type for s in slots}) - 1,
             "{name} ma w tygodniu od {week} różne pory zmian.",
         )
 
     def rule_max_shifts_per_week(self, rule: RuleConfig) -> _Measured:
+        """Shifts elsewhere count too: a week cut by the period or shared with another location is still one week."""
         limit = int(rule.params["shifts"])
+        elsewhere = Counter((e.employee, _week_start(e.date)) for e in self.p.external_shifts)
         return self._per_week(
-            rule, lambda slots: len(slots) > limit, f"{{name}} ma w tygodniu od {{week}} więcej niż {limit} zmian."
+            rule,
+            lambda employee, monday, slots: len(slots) + elsewhere[employee, monday] - limit,
+            f"{{name}} ma w tygodniu od {{week}} więcej niż {_shifts_text(limit)}.",
         )
 
     def rule_max_hours_per_day(self, rule: RuleConfig) -> _Measured:
@@ -687,6 +727,7 @@ class _Checker:
                             f"najwyżej {_hours_text(limit)} w ciągu dnia.",
                             employee=employee.id,
                             slots=tuple(i.slot.id for i in intervals if i.slot is not None),
+                            excess=hours - limit,
                         )
                     )
         return _Measured(instances, _ratio(len(found), instances), tuple(found))
@@ -717,6 +758,7 @@ class _Checker:
                             f"{monday:%d.%m}–{sunday:%d.%m} (najdłużej {_hours_text(longest.total_seconds() / 3600)}).",
                             employee=employee.id,
                             slots=tuple(s.id for s in own if _week_start(s.date) == monday),
+                            excess=(need - longest).total_seconds() / 3600,
                         )
                     )
         return _Measured(instances, _ratio(len(found), instances), tuple(found))
@@ -726,10 +768,7 @@ class _Checker:
         for location in self.p.locations:
             for rule in self.p.rules_for(location):
                 measured: _Measured = getattr(self, f"rule_{rule.code}")(rule)
-                violations = tuple(
-                    Violation(v.code, v.message, v.employee, v.slots, rule.code, rule.location)
-                    for v in measured.violations
-                )
+                violations = tuple(replace(v, rule_code=rule.code, location=rule.location) for v in measured.violations)
                 measures.append(
                     RuleMeasure(
                         location=rule.location,
@@ -1046,10 +1085,12 @@ class _Checker:
 
 def is_past(problem: Problem, violation: Violation) -> bool:
     """Only about shifts that have passed. Who worked them cannot be arranged differently any more, so it is no
-    reason to refuse a schedule for the days to come."""
-    if violation.code not in WAIVABLE or not violation.slots:
+    reason to refuse a schedule for the days to come. The same goes for hours or days in a row that somebody has already
+    worked, when the limit was lowered later."""
+    about = violation.slots or violation.counted
+    if violation.code not in WAIVABLE or not about:
         return False
-    slots = [problem.slot_by_id[s] for s in violation.slots]
+    slots = [problem.slot_by_id[s] for s in about]
     if not all(problem.has_passed(s) for s in slots):
         return False
     next_week = _week_start(max(s.date for s in slots)) + timedelta(days=7)

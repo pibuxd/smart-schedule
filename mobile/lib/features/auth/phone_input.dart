@@ -30,6 +30,7 @@ class PhoneInput extends StatelessWidget {
   Widget build(BuildContext context) {
     final country = phoneCountry(region);
     final focus = focusNode;
+    final pick = enabled ? () => _pickCountry(context) : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -64,8 +65,9 @@ class PhoneInput extends StatelessWidget {
                   button: true,
                   label: 'Kraj numeru: ${country?.name ?? 'inny kraj'}',
                   excludeSemantics: true,
+                  onTap: pick,
                   child: InkWell(
-                    onTap: enabled ? () => _pickCountry(context) : null,
+                    onTap: pick,
                     child: Container(
                       color: AppColors.grid,
                       padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -82,24 +84,30 @@ class PhoneInput extends StatelessWidget {
                   ),
                 ),
                 Expanded(
-                  child: TextField(
-                    controller: controller,
-                    focusNode: focusNode,
-                    enabled: enabled,
-                    keyboardType: TextInputType.phone,
-                    textInputAction: TextInputAction.send,
-                    autofillHints: const [AutofillHints.telephoneNumber],
-                    inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[\d\s+\-./()]'))],
-                    onSubmitted: (_) => onSubmitted?.call(),
-                    style: const TextStyle(fontSize: 18, letterSpacing: 0.5),
-                    decoration: InputDecoration(
-                      hintText: country?.example ?? '+ kierunkowy i numer',
-                      border: InputBorder.none,
-                      enabledBorder: InputBorder.none,
-                      focusedBorder: InputBorder.none,
-                      filled: false,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                      semanticCounterText: '',
+                  // Without it a screen reader would call the field by its example, "512 345 678".
+                  child: MergeSemantics(
+                    child: Semantics(
+                      label: 'Numer telefonu',
+                      child: TextField(
+                        controller: controller,
+                        focusNode: focusNode,
+                        enabled: enabled,
+                        keyboardType: TextInputType.phone,
+                        textInputAction: TextInputAction.send,
+                        autofillHints: const [AutofillHints.telephoneNumber],
+                        inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[\d\s+\-./()]'))],
+                        onSubmitted: (_) => onSubmitted?.call(),
+                        style: const TextStyle(fontSize: 18, letterSpacing: 0.5),
+                        decoration: InputDecoration(
+                          hintText: country?.example ?? '+ kierunkowy i numer',
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          filled: false,
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                          semanticCounterText: '',
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -118,6 +126,7 @@ class PhoneInput extends StatelessWidget {
   Future<void> _pickCountry(BuildContext context) async {
     final picked = await showModalBottomSheet<String>(
       context: context,
+      barrierLabel: 'Zamknij okno',
       isScrollControlled: true,
       showDragHandle: true,
       useSafeArea: true,

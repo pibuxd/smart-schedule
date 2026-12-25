@@ -35,7 +35,7 @@ import { ConfirmSheet } from '../../components/ui/confirm'
 import { CheckField, Section, SelectField, Tag, TextField } from '../../components/ui/field'
 import { Sheet } from '../../components/ui/sheet'
 import { EmptyState, ErrorState, InlineError, Loading } from '../../components/ui/status'
-import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
+import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
 import { dayTitle, parseDate, shortTime, spanHours, toIsoDate, WEEKDAY_HEADERS } from '../../lib/dates'
 import { useManager } from './ManagerContext'
 import { PositionForm, RateNow, SupplementsSection } from './PayRates'
@@ -48,14 +48,15 @@ function shiftHours(st: { start_time: string | null; end_time: string | null }):
   return `${shortTime(hhmm(st.start_time))}–${shortTime(hhmm(st.end_time))}`
 }
 
+/** The shift ends on the next morning; 0:00 is midnight, still the same evening. */
 const overnight = (st: { start_time: string | null; end_time: string | null }) =>
-  Boolean(st.start_time && st.end_time && st.end_time < st.start_time)
+  Boolean(st.start_time && st.end_time && st.end_time < st.start_time && hhmm(st.end_time) !== '00:00')
 
 export function LocationSettingsScreen({ locationId }: { locationId: string }) {
   const setup = useLocationSetup(locationId)
   const location = useLocationDetail(locationId)
   if (setup.isPending || location.isPending) return <Loading>Wczytuję ustawienia lokalu…</Loading>
-  if (setup.isError || location.isError) {
+  if (failedToRead(setup) || failedToRead(location)) {
     return (
       <ErrorState
         onRetry={() => {
@@ -80,7 +81,7 @@ export function LocationSettingsScreen({ locationId }: { locationId: string }) {
         </div>
         <ShiftTypesSection locationId={locationId} setup={data} />
       </div>
-      <StaffingSection key={JSON.stringify(data.staffing)} locationId={locationId} setup={data} />
+      <StaffingSection key={`staffing-${locationId}`} locationId={locationId} setup={data} />
       <StaffingCalendar locationId={locationId} setup={data} />
       <ClosuresSection locationId={locationId} setup={data} />
       <ArchiveSection location={info} />
@@ -148,6 +149,7 @@ function LocationForm({ location }: { location: LocationOut }) {
           max={60}
           value={days}
           onChange={(e) => setDays(e.target.value)}
+          required
           hint="Podpowiedź terminu przy nowym grafiku."
         />
         <div className="flex flex-wrap items-center gap-3 md:col-span-2 lg:col-span-4">
@@ -272,12 +274,12 @@ function PositionsSection({ locationId, setup, today = new Date() }: { locationI
               <b>{p.name}</b>
               <span className="text-sm text-ink-muted">{`${p.employees} os.`}</span>
             </span>
-            {pay.isSuccess && <RateNow steps={rates.get(p.id) ?? []} today={day} fallback="bez stawki" />}
+            {pay.data && <RateNow steps={rates.get(p.id) ?? []} today={day} fallback="bez stawki" />}
             <Button
               variant="quiet"
               size="normal"
               aria-label={`Zmień stanowisko ${p.name}`}
-              disabled={readOnly || !pay.isSuccess}
+              disabled={readOnly || !pay.data}
               onClick={() => setEditing(p)}
             >
               Zmień
@@ -285,7 +287,7 @@ function PositionsSection({ locationId, setup, today = new Date() }: { locationI
           </li>
         ))}
       </ul>
-      {pay.isError && (
+      {failedToRead(pay) && (
         <ErrorState onRetry={() => void pay.refetch()}>
           {errorMessage(pay.error, 'Nie udało się wczytać stawek. Spróbuj jeszcze raz.')}
         </ErrorState>
@@ -405,7 +407,7 @@ function ShiftTypeForm({
     else create.mutate({ locationId, data }, { onSuccess: done })
   }
   const error = create.error ?? update.error ?? remove.error
-  const night = start && end && end < start
+  const night = overnight({ start_time: start, end_time: end })
   const length = start && end ? spanHours(start, end) : 0
   // A 23-hour shift is more likely a typo than a plan: ask once before saving.
   const [longConfirmed, setLongConfirmed] = useState(false)
@@ -486,17 +488,30 @@ function ShiftTypeForm({
 type StaffingValues = { count: string; experienced: string; start: string; end: string }
 const emptyStaffing: StaffingValues = { count: '', experienced: '', start: '', end: '' }
 const cellKey = (shift: string, position: string, day: number) => `${shift}|${position}|${day}`
+const staffingValues = (staffing: LocationSetupOut['staffing']): Record<string, StaffingValues> => Object.fromEntries(
+  staffing.map((c) => [cellKey(c.shift_type_id, c.position_id, c.weekday), {
+    count: String(c.count), experienced: String(c.experienced), start: c.start_time ?? '', end: c.end_time ?? '',
+  }]),
+)
+/** What a cell means however it is written: "" = 0, "06:00" = "06:00:00". */
+const meaning = (cell = emptyStaffing) =>
+  [Number(cell.count), Number(cell.experienced), hhmm(cell.start), hhmm(cell.end)].join()
 
 function StaffingSection({ locationId, setup }: { locationId: string; setup: LocationSetupOut }) {
   const { readOnly } = useManager()
   const save = useSaveStaffing()
   const queryClient = useQueryClient()
-  const [cells, setCells] = useState<Record<string, StaffingValues>>(() => Object.fromEntries(
-    setup.staffing.map((c) => [cellKey(c.shift_type_id, c.position_id, c.weekday), {
-      count: String(c.count), experienced: String(c.experienced), start: c.start_time ?? '', end: c.end_time ?? '',
-    }]),
-  ))
+  const [cells, setCells] = useState(() => staffingValues(setup.staffing))
   const [saved, setSaved] = useState(false)
+  // Every change on this page reads the settings again: the new staffing comes in, but what was typed here and not
+  // saved yet stays.
+  const [read, setRead] = useState(setup.staffing)
+  if (read !== setup.staffing) {
+    const before = staffingValues(read)
+    const typed = Object.entries(cells).filter(([key, cell]) => meaning(cell) !== meaning(before[key]))
+    setRead(setup.staffing)
+    setCells({ ...staffingValues(setup.staffing), ...Object.fromEntries(typed) })
+  }
 
   if (!setup.shift_types.length || !setup.positions.length) {
     return (

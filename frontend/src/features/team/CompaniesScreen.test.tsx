@@ -115,6 +115,9 @@ describe('CompaniesScreen', () => {
 
     fireEvent.change(search, { target: { value: 'kazimierz' } })
     expect(rows().map((r) => within(r).getAllByRole('link')[0].textContent)).toEqual(['Piekarnia Pod Lipą'])
+    // Typed on a phone, without the Polish letter.
+    fireEvent.change(search, { target: { value: 'pod lipa' } })
+    expect(rows().map((r) => within(r).getAllByRole('link')[0].textContent)).toEqual(['Piekarnia Pod Lipą'])
     fireEvent.change(search, { target: { value: '602 300' } })
     expect(rows().map((r) => within(r).getAllByRole('link')[0].textContent)).toEqual(['Kawiarnia Nowa'])
     fireEvent.change(search, { target: { value: 'nic takiego' } })

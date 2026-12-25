@@ -59,6 +59,7 @@ FOREIGN_UNKNOWN = (
 TESTERS_ABROAD_FULL = (
     "Na dziś skończyły się SMS-y z kodem za granicę. Spróbuj jutro albo napisz do osoby, która zaprosiła Cię do testów."
 )
+INVITED_ABROAD_FULL = "Na dziś skończyły się SMS-y z kodem za granicę. Spróbuj jutro."
 
 
 @dataclass(frozen=True)
@@ -97,6 +98,24 @@ def review_phone() -> str | None:
         return None
 
 
+def is_shared_demo(user: User) -> bool:
+    """The store reviewers' account in the demo company: many strangers use it, with a code that is public. Never the
+    Grafikomat team's account, nor one the demo was not made for (REVIEW_LOGIN_PHONE is the number of somebody real)."""
+    from apps.core import review_data
+
+    if user.phone_e164 != review_phone() or user.is_staff or user.is_superuser or user.is_support:
+        return False
+    return user.memberships.filter(company_id=review_data.REVIEW_COMPANY).exists()
+
+
+def _has_public_code(phone_e164: str) -> bool:
+    """Whether this number logs in with the fixed code: the demo account, or none yet (`_back_to_demo`)."""
+    if phone_e164 != review_phone():
+        return False
+    user = User.objects.filter(phone_e164=phone_e164).first()
+    return user is None or is_shared_demo(user)
+
+
 def may_receive_code(phone_e164: str, purpose: Purpose) -> str | None:
     """Why this number may get a code (ACCOUNT, INVITED, REGISTERING, JOINING_TESTERS, REVIEWER), or None when it
     may not."""
@@ -118,7 +137,7 @@ def may_receive_code(phone_e164: str, purpose: Purpose) -> str | None:
     if purpose == "register":
         return REGISTERING if polish else None
     # The closed test lets new numbers in from the plain login screen. Since 3.12.2026 from any country (Piotr: the
-    # testing service's testers are in India), but abroad only a mobile, and `_check_abroad_limit` caps the codes.
+    # testing service's testers are in India), but abroad only a mobile, and `_too_many_abroad` caps the codes.
     if testers.may_join() and (polish or _is_mobile(phone_e164)):
         return JOINING_TESTERS
     return None
@@ -143,6 +162,7 @@ def request_login_code(raw_phone: str, purpose: Purpose, ip: str | None) -> Issu
     now = timezone.now()
     hour_ago = now - timedelta(hours=1)
 
+    unsent: tuple[LoginCode, str] | None = None
     with transaction.atomic():
         if ip:
             _lock(f"login-ip:{ip}")
@@ -152,13 +172,14 @@ def request_login_code(raw_phone: str, purpose: Purpose, ip: str | None) -> Issu
         # against it too, so the answer cannot be used to test a long list of numbers.
         reason = may_receive_code(phone, purpose)
         allowed = reason is not None
+        over_limit: str | None = None
         # A new number (no account, no invitation) gets a real SMS nobody vouched for; the demo number gets none.
-        if ip and reason in (REGISTERING, JOINING_TESTERS):
-            _check_new_numbers_limit(ip, hour_ago)
-        if reason == JOINING_TESTERS and not phone.startswith(POLISH_PREFIX):
-            _check_abroad_limit(now)
-        if allowed:
-            _issue_code(phone, ip, for_testers=reason == JOINING_TESTERS, reviewer=phone == review_phone())
+        if ip and reason in (REGISTERING, JOINING_TESTERS) and _too_many_new_numbers(phone, ip, hour_ago):
+            over_limit = TOO_MANY_REGISTRATIONS
+        elif reason in (INVITED, JOINING_TESTERS) and not phone.startswith(POLISH_PREFIX):
+            over_limit = _too_many_abroad(phone, reason, now)
+        if allowed and over_limit is None:
+            unsent = _issue_code(phone, ip, for_testers=reason == JOINING_TESTERS, reviewer=_has_public_code(phone))
         elif ip:
             # A row without a code (empty hash, already "used"): it can never log anyone in.
             LoginCode.objects.create(
@@ -169,8 +190,10 @@ def request_login_code(raw_phone: str, purpose: Purpose, ip: str | None) -> Issu
                 used_at=now,
                 ip=ip,
             )
+    # Raised after the block, so the row above is kept.
+    if over_limit is not None:
+        raise HttpError(429, over_limit)
     if not allowed:
-        # Raised after the block, so the row above is kept.
         polish = phone.startswith(POLISH_PREFIX)
         if purpose == "register" and not polish:
             raise HttpError(400, FOREIGN_REGISTRATION)
@@ -182,25 +205,34 @@ def request_login_code(raw_phone: str, purpose: Purpose, ip: str | None) -> Issu
             if not polish and testers.testers_location() is not None:
                 raise HttpError(400, NOT_MOBILE)  # the test would let it in, but an SMS reaches only a mobile
         raise HttpError(404, UNKNOWN_PHONE if polish else FOREIGN_UNKNOWN)
+    if unsent is not None:
+        _send_code(*unsent)
     return IssuedCode(phone, settings.LOGIN_CODE_TTL_S, settings.LOGIN_CODE_RESEND_AFTER_S)
 
 
-def _check_abroad_limit(now) -> None:
-    """While the closed test lets any country in, codes sent abroad to new numbers are capped per day for the whole
-    server (`TESTERS_CODES_ABROAD_PER_DAY`, 0 = no cap): SMS pumping fraud asks for codes to many foreign numbers
-    from many addresses, which the limit per address does not stop, and nobody logs in with them."""
-    limit = settings.TESTERS_CODES_ABROAD_PER_DAY
+def _too_many_abroad(phone: str, reason: str, now) -> str | None:
+    """Codes sent abroad to numbers without an account are capped per day for the whole server: SMS pumping fraud asks
+    for codes to many foreign numbers from many addresses, which the limit per address does not stop, and nobody logs
+    in with them. Two caps, 0 = none: new numbers while the closed test lets any country in
+    (`TESTERS_CODES_ABROAD_PER_DAY`), and invited ones (`INVITED_CODES_ABROAD_PER_DAY`: whoever registers a company
+    can invite hundreds of numbers at once), where numbers that have logged in no longer count. Returns what to tell
+    the person, or None."""
+    testers = reason == JOINING_TESTERS
+    limit = settings.TESTERS_CODES_ABROAD_PER_DAY if testers else settings.INVITED_CODES_ABROAD_PER_DAY
     if not limit:
-        return
-    _lock("testers-abroad")
+        return None
+    _lock("testers-abroad" if testers else "invited-abroad")
     sent = (
-        LoginCode.objects.filter(for_testers=True, created_at__gt=now - timedelta(days=1))
+        LoginCode.objects.filter(for_testers=testers, created_at__gt=now - timedelta(days=1))
         .exclude(code_hash="")
         .exclude(phone_e164__startswith=POLISH_PREFIX)
-        .count()
     )
-    if sent >= limit:
-        raise HttpError(429, TESTERS_ABROAD_FULL)
+    if testers:
+        return TESTERS_ABROAD_FULL if sent.count() >= limit else None
+    if sent.exclude(phone_e164__in=User.objects.values("phone_e164")).count() < limit:
+        return None
+    logger.warning("the day's limit of login codes abroad for invited numbers is used up (%s)", limit)
+    return INVITED_ABROAD_FULL
 
 
 def _is_new_number(phone: str) -> bool:
@@ -211,30 +243,34 @@ def _is_new_number(phone: str) -> bool:
     )
 
 
-def _check_new_numbers_limit(ip: str, hour_ago) -> None:
+def _too_many_new_numbers(phone: str, ip: str, hour_ago) -> bool:
     """Registering sends an SMS to any +48 number, so one address may do it only a few times an hour
-    (protects the SMS budget and strangers' phones). Numbers that became accounts no longer count."""
+    (protects the SMS budget and strangers' phones). Numbers that became accounts no longer count, and a number that
+    already got a code here may ask for the next one."""
     recent = (
         LoginCode.objects.filter(ip=ip, created_at__gt=hour_ago)
         .exclude(code_hash="")
+        .exclude(phone_e164=phone)
         .exclude(phone_e164__in=User.objects.values("phone_e164"))
         .exclude(phone_e164__in=Invitation.objects.filter(status=InvitationStatus.PENDING).values("phone_e164"))
         .values("phone_e164")
         .distinct()
         .count()
     )
-    if recent >= settings.REGISTER_NUMBERS_PER_IP_PER_HOUR:
-        raise HttpError(429, TOO_MANY_REGISTRATIONS)
+    return recent >= settings.REGISTER_NUMBERS_PER_IP_PER_HOUR
 
 
-def _issue_code(phone: str, ip: str | None, *, for_testers: bool = False, reviewer: bool = False) -> None:
+def _issue_code(
+    phone: str, ip: str | None, *, for_testers: bool = False, reviewer: bool = False
+) -> tuple[LoginCode, str] | None:
+    """Save a code for the number. Returns what `_send_code` sends once it is saved; the demo number gets no SMS."""
     _lock(f"login-phone:{phone}")
     now = timezone.now()
     if reviewer:
         # The demo number is shared (a testing service hands it to a dozen people at once) and its code is fixed and
         # never sent, so there is no SMS to save and no wait between codes; the limit per address still holds.
         _save_code(phone, settings.REVIEW_LOGIN_CODE, ip, now, for_testers=False)
-        return
+        return None
     recent = list(
         LoginCode.objects.filter(phone_e164=phone, created_at__gt=now - timedelta(hours=1))
         .exclude(code_hash="")
@@ -249,17 +285,23 @@ def _issue_code(phone: str, ip: str | None, *, for_testers: bool = False, review
             raise HttpError(429, f"Kod został już wysłany. Kolejny możesz dostać za {wait} s.")
 
     code = f"{secrets.randbelow(10**6):06d}"
-    _save_code(phone, code, ip, now, for_testers=for_testers)
+    return _save_code(phone, code, ip, now, for_testers=for_testers), code
+
+
+def _send_code(login_code: LoginCode, code: str) -> None:
+    """Send the SMS when the code is saved and the locks are gone: a gateway that does not answer for 10 s must not
+    keep the next person on the same Wi-Fi waiting."""
+    text = f"Grafikomat: kod logowania {code}. Ważny 5 minut. Nie podawaj go nikomu."
     try:
-        get_sms_sender().send(phone, f"Grafikomat: kod logowania {code}. Ważny 5 minut. Nie podawaj go nikomu.")
+        get_sms_sender().send(login_code.phone_e164, text)
     except Exception as exc:
-        # Rolls back the row above, so a failed delivery does not use up the person's limit.
         logger.exception("sending the login code failed")
+        login_code.delete()  # a failed delivery does not use up the person's limits
         raise HttpError(503, "Nie udało się wysłać SMS-a z kodem. Spróbuj ponownie za chwilę.") from exc
 
 
-def _save_code(phone: str, code: str, ip: str | None, now, *, for_testers: bool) -> None:
-    LoginCode.objects.create(
+def _save_code(phone: str, code: str, ip: str | None, now, *, for_testers: bool) -> LoginCode:
+    return LoginCode.objects.create(
         phone_e164=phone,
         code_hash=hash_login_code(phone, code),
         created_at=now,
@@ -274,7 +316,7 @@ def verify_login_code(raw_phone: str, raw_code: str) -> User:
     phone = parse_phone(raw_phone, mobile=False)  # codes go only to known numbers (or +48 registering)
     submitted = "".join(ch for ch in str(raw_code) if not ch.isspace())
     # The shared demo code is not used up by one login: people who asked for it at the same time all get in.
-    reviewer = phone == review_phone()
+    reviewer = _has_public_code(phone)
     error: HttpError | None = None
     user: User | None = None
 

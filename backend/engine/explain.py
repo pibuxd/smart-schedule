@@ -15,13 +15,13 @@ A deeper analysis (re-running the solver with the slot forced) is left for later
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 
 from engine.problem import AvailabilityState, Problem, Schedule
 from engine.rules_catalog import RULES_BY_CODE
 from engine.scoring import Scores, score
-from engine.validator import FORCEABLE, Code, ValidationReport, validate
+from engine.validator import FORCEABLE, Code, ValidationReport, Violation, validate
 
 WISH_WORDS = {
     AvailabilityState.PREFER: "chętnie pracuje tego dnia",
@@ -41,6 +41,8 @@ _BLOCK_WORDS = {
 
 # At most this many soft notes per person (the list must stay readable).
 MAX_NOTES = 3
+
+_EPS = 1e-6
 
 
 @dataclass(frozen=True)
@@ -73,11 +75,19 @@ class SlotExplanation:
     candidates: tuple[Candidate, ...]  # the current person first, then those who can, then those who cannot
 
 
+def _few(n: int) -> bool:
+    return 2 <= n % 10 <= 4 and not 12 <= n % 100 <= 14
+
+
 def _people(n: int) -> str:
     if n == 1:
         return "1 osoba"
-    teen = 12 <= n % 100 <= 14
-    return f"{n} {'osoby' if 2 <= n % 10 <= 4 and not teen else 'osób'}"
+    return f"{n} {'osoby' if _few(n) else 'osób'}"
+
+
+def _can(n: int) -> str:
+    """Before `_people`: "może 1 osoba", "mogą 2 osoby", "może 5 osób"."""
+    return "mogą" if _few(n) else "może"
 
 
 def _hours(value: float) -> str:
@@ -98,7 +108,6 @@ def explain_slot(
     slot = problem.slot_by_id[slot_id]
     problem = without_pin(problem, slot_id)
     base = base or validate(problem, schedule)
-    base_messages = {v.message for v in base.hard}
     current = schedule.get(slot_id)
 
     candidates = []
@@ -119,8 +128,8 @@ def explain_slot(
             changed = dict(schedule)
             changed[slot_id] = employee.id
             report = validate(problem, changed)
-            hard = [v for v in report.hard if v.message not in base_messages]
-            hard += new_waived_violations(base, report, {employee.id})
+            gained = {slot_id: employee.id}
+            hard = added_violations(base, report, gained) + new_waived_violations(base, report, gained)
             notes = tuple(new_soft_violations(base, report, employee.id))
             if not hard and current is not None:
                 alternatives[employee.id] = report
@@ -222,8 +231,8 @@ def _summary(problem: Problem, slot_id: str, current: str | None, candidates: li
             parts = [f"{words} ({_people(n)})" for words, n in reasons.most_common()]
             return "Nikt nie mógł wziąć tej zmiany. Powody: " + ", ".join(parts) + "."
         return (
-            f"Tę zmianę może wziąć {_people(len(able))} z listy niżej, ale każda z tych osób jest potrzebna gdzie "
-            "indziej albo złamałaby ważniejsze zasady. Możesz wpisać kogoś ręcznie."
+            f"Tę zmianę {_can(len(able))} wziąć {_people(len(able))} z listy niżej, ale każda z nich jest potrzebna "
+            "gdzie indziej albo złamałaby ważniejsze zasady. Możesz wpisać kogoś ręcznie."
         )
     person = next((c for c in candidates if c.current), None)
     if person is None:  # the person lost the position since; the validator reports it
@@ -233,32 +242,81 @@ def _summary(problem: Problem, slot_id: str, current: str | None, candidates: li
         text += f" (cel na miesiąc: {_hours(person.target_hours)} h)"
     text += "."
     if able:
-        could = "może" if len(able) == 1 else "mogą"
-        text += f" Zamiast tej osoby {could} pracować jeszcze {_people(len(able))}."
+        text += f" Zamiast tej osoby {_can(len(able))} pracować jeszcze {_people(len(able))}."
     else:
         text += " Nikt inny nie mógł wziąć tej zmiany."
     return text
 
 
-def new_waived_violations(base: ValidationReport, after: ValidationReport, receivers: set[str]) -> list:
+def added_violations(base: ValidationReport, after: ValidationReport, gained: Mapping[str, str]) -> list[Violation]:
+    """Hard problems that a change adds or makes worse. Their text does not tell: a shift taken off someone over the
+    maximum turns "ma 48 h" into "ma 40 h", which is less of the same problem and no reason to refuse the change.
+    `gained`: the slots that get a person, and who. What the manager overruled about them earlier does not cover the
+    new shift; about anyone else it is not new when the override ends (the person left the forced shift)."""
+    known: dict[str, float] = {}
+    for v in base.hard:  # two locations of a person may both object, each with its own limit
+        known[v.message] = max(v.excess, known.get(v.message, 0.0))
+    receivers = set(gained.values())
+    ended = [v for v in base.waived if v.employee not in receivers and (v.employee or not v.slots)]
+    before, now = _sizes([*base.hard, *ended]), _sizes(after.hard)
+
+    def is_new(v: Violation) -> bool:
+        if v.message in known:
+            return v.excess > known[v.message] + _EPS
+        if v.employee and v.slots:
+            return _with_gained(v, gained)
+        return not v.excess or _size(v, now) > _size(v, before) + _EPS
+
+    return [v for v in after.hard if is_new(v)]
+
+
+def new_waived_violations(
+    base: ValidationReport, after: ValidationReport, gained: Mapping[str, str]
+) -> list[Violation]:
     """Overruled hard problems that a change adds. An earlier override must not cover a later change silently:
-    a problem that was not waived before counts, and so does a problem about a person as a whole (e.g. hours
-    over the maximum) when the change gives that person (`receivers`) another shift."""
-
+    a problem that was not waived before or got bigger counts, and so does a problem about a person as a whole (e.g.
+    hours over the maximum) when the change gives that person (`gained`) another shift."""
     known = {_key(v) for v in base.waived}
-    return [v for v in after.waived if _key(v) not in known or (not v.slots and v.employee in receivers)]
+    receivers = set(gained.values())
+    before, now = _sizes([*base.hard, *base.waived]), _sizes([*after.hard, *after.waived])
+
+    def is_new(v: Violation) -> bool:
+        if v.employee and v.slots:
+            return _with_gained(v, gained) and _key(v) not in known
+        if v.employee in receivers:
+            return True
+        return _size(v, now) > _size(v, before) + _EPS if v.excess else _key(v) not in known
+
+    return [v for v in after.waived if is_new(v)]
 
 
-def _key(violation) -> tuple:
+def _with_gained(violation: Violation, gained: Mapping[str, str]) -> bool:
+    """A problem about a person's shifts with one they have just got. Without one it is what was there before, or less:
+    losing a shift never makes the days, weeks and rests of a person worse."""
+    return any(gained.get(slot) == violation.employee for slot in violation.slots)
+
+
+def _key(violation: Violation) -> tuple:
     return (violation.code, violation.rule_code, violation.employee, violation.location, violation.slots)
 
 
-def returned_violations(base: ValidationReport, after: ValidationReport, receivers: set[str]) -> set[str]:
-    """Messages of hard problems that are not new although their text is: a problem about a person as a whole
-    that was overruled before and is hard again because the override ended (the person left the forced shift),
-    while the change gives that person nothing."""
-    known = {_key(v) for v in base.waived if not v.slots}
-    return {v.message for v in after.hard if _key(v) in known and v.employee not in receivers}
+def _subjects(violation: Violation) -> list[tuple]:
+    """What a problem is about whatever its numbers: a person, a whole shift (by each of its places, because a change
+    may add or remove one) or the location."""
+    about = [violation.employee] if violation.employee else violation.slots or [None]
+    return [(violation.code, violation.rule_code, violation.location, subject) for subject in about]
+
+
+def _sizes(violations: Iterable[Violation]) -> Counter:
+    sizes: Counter = Counter()
+    for violation in violations:
+        for subject in _subjects(violation):
+            sizes[subject] += violation.excess
+    return sizes
+
+
+def _size(violation: Violation, sizes: Counter) -> float:
+    return max(sizes[subject] for subject in _subjects(violation))
 
 
 def new_soft_violations(base: ValidationReport, after: ValidationReport, employee: str | None = None) -> list[str]:

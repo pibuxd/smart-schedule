@@ -17,7 +17,7 @@ counting of hours (reports, "Mój grafik", the assistant) reads `worked_hours`.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, time, timedelta
 from zoneinfo import ZoneInfo
@@ -628,29 +628,37 @@ def person_got_shift(assignment: Assignment) -> None:
     _expire(_running_into_others(nearby), overlap=True)
 
 
-def hours_conflicts(shift: Shift, employee_ids, *, exclude=()) -> dict[str, str]:
-    """employee id -> a Polish sentence when that person's approved hours on another published shift run into
-    `shift` (taking it would count that time twice). `exclude`: assignments the person gives away at once."""
+def changed_hours(shifts: Sequence[Shift], employee_ids, *, exclude=()) -> list[tuple[Assignment, Worked]]:
+    """Published shifts of these people around `shifts` (of one company) that count with approved other hours.
+    `exclude`: assignments to leave out."""
     ids = [e for e in employee_ids if e]
-    if not ids:
-        return {}
+    if not ids or not shifts:
+        return []
     rows = list(
-        Assignment.objects.for_company(shift.company_id)
+        Assignment.objects.for_company(shifts[0].company_id)
         .filter(
             employee_id__in=ids,
             shift__version__status=ScheduleVersion.Status.PUBLISHED,
-            shift__start_at__lt=shift.end_at + MAX_LENGTH,
-            shift__end_at__gt=shift.start_at - MAX_LENGTH,
+            shift__start_at__lt=max(s.end_at for s in shifts) + MAX_LENGTH,
+            shift__end_at__gt=min(s.start_at for s in shifts) - MAX_LENGTH,
         )
         .exclude(pk__in=list(exclude))
-        .exclude(shift__slot_key=shift.slot_key, shift__version__period_id=shift.version.period_id)
         .select_related("shift__version", "shift__location")
     )
-    result: dict[str, str] = {}
     counted = worked_hours(rows)
-    for row in rows:
-        worked = counted[row.pk]
-        if worked.changed and worked.start_at < shift.end_at and worked.end_at > shift.start_at:
+    return [(row, counted[row.pk]) for row in rows if counted[row.pk].changed]
+
+
+def hours_conflicts(shift: Shift, employee_ids, *, exclude=(), changed=None) -> dict[str, str]:
+    """employee id -> a Polish sentence when that person's approved hours on another published shift run into
+    `shift` (taking it would count that time twice). `exclude`: assignments the person gives away at once.
+    `changed`: `changed_hours` of these people around this shift, when the caller has read them for many shifts."""
+    if changed is None:
+        changed = changed_hours([shift], employee_ids, exclude=exclude)
+    result: dict[str, str] = {}
+    for row, worked in changed:
+        same = row.shift.slot_key == shift.slot_key and row.shift.version.period_id == shift.version.period_id
+        if not same and worked.start_at < shift.end_at and worked.end_at > shift.start_at:
             tz = ZoneInfo(row.shift.location.timezone)
             result.setdefault(
                 str(row.employee_id),

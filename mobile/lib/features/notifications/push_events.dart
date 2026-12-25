@@ -7,14 +7,18 @@ import '../../api/client.dart';
 import '../../native/push.dart';
 import '../../router.dart';
 import '../../session/session.dart';
+import '../auth/invitations_screen.dart';
 import '../availability/availability_data.dart';
+import '../manager/manager_chat.dart';
 import '../manager/manager_data.dart';
+import '../requests/requests_data.dart';
 import '../schedule/schedule_data.dart';
 import 'notifications_data.dart';
 
 /// Push notifications for the whole app: registers the phone once someone is logged in (again after a new login),
 /// opens the screen of a tapped notification in its company, and has the screens read their data again when a
-/// notification comes while the app is open or the person comes back to the app.
+/// notification comes while the app is open, when a change was refused because the screen was out of date, or when the
+/// person comes back to the app.
 class PushEvents extends ConsumerStatefulWidget {
   const PushEvents({super.key, required this.child});
 
@@ -37,11 +41,7 @@ class _PushEventsState extends ConsumerState<PushEvents> {
       onResume: () {
         // Notifications may have been allowed in the phone's settings meanwhile.
         unawaited(push.registerIfAllowed());
-        ref.invalidate(notificationsProvider);
-        // Decisions that came in meanwhile, for the manager's badges.
-        ref.invalidate(managerOffersProvider);
-        ref.invalidate(managerHoursProvider);
-        ref.invalidate(hoursReportProvider);
+        _refresh();
       },
     );
     ref.listenManual<bool>(sessionEndedProvider, (_, ended) {
@@ -50,10 +50,12 @@ class _PushEventsState extends ConsumerState<PushEvents> {
         unawaited(push.disable());
       }
     });
-    ref.listenManual<Session>(sessionProvider, (_, session) {
+    ref.listenManual<int>(outdatedProvider, (_, _) => _refresh());
+    ref.listenManual<Session>(sessionProvider, (before, session) {
       if (session is SessionLoggedOut) _pending = null;
       if (session is SessionReady) {
-        unawaited(push.enable(session.me.id));
+        // Once per login, not whenever `me` is read again: Android would ask someone who has just refused once more.
+        if (before is! SessionReady || before.me.id != session.me.id) unawaited(push.enable(session.me.id));
         final pending = _pending;
         _pending = null;
         if (pending != null) {
@@ -91,7 +93,7 @@ class _PushEventsState extends ConsumerState<PushEvents> {
     final path = target.path;
     final known = !router.configuration.findMatch(Uri.parse(path)).isError;
     if (known) {
-      router.go(path);
+      openLink(router, path);
     } else if (isManagerPath(Uri.parse(path).path)) {
       // A manager's screen of the website ("Grafik", "Dyspozycje"): "Na stronie" opens it in the browser.
       router.go(websiteRoute(path));
@@ -102,14 +104,25 @@ class _PushEventsState extends ConsumerState<PushEvents> {
     }
   }
 
+  /// Everything the screens read from the server, with who is logged in: the company may have its access back, the
+  /// person a new role, company or invitation. Only what is on screen is asked at once, the rest when it is opened.
   void _refresh() {
+    ref.invalidate(meProvider);
+    ref.invalidate(myInvitationsProvider);
     ref.invalidate(notificationsProvider);
     ref.invalidate(myScheduleProvider);
     ref.invalidate(availableOffersProvider);
     ref.invalidate(myAvailabilityProvider);
+    ref.invalidate(myCalendarProvider);
+    ref.invalidate(myRequestsProvider);
     ref.invalidate(managerOffersProvider);
     ref.invalidate(managerHoursProvider);
+    ref.invalidate(managerOverviewProvider);
+    ref.invalidate(handoverShiftsProvider);
+    ref.invalidate(handoverCandidatesProvider);
     ref.invalidate(hoursReportProvider);
+    ref.invalidate(assistantHistoryProvider);
+    ref.invalidate(locationInstructionsProvider);
   }
 
   @override

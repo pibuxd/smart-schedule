@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grafikomat/ui/sheet.dart';
 import 'package:material_ui/material_ui.dart';
@@ -160,6 +162,21 @@ void main() {
     expect(server.sent('POST /api/offers/o1/close'), hasLength(1));
   });
 
+  testWidgets('keeps the screen when the sheet was closed just before the change was saved', (tester) async {
+    final answer = Completer<Reply>();
+    final server = api()..on('POST /api/assignments/a1/reassign', (_) => answer.future);
+    await startManager(tester, server, now: now);
+
+    await tapOn(tester, find.text('Wybierz osobę sam'));
+    await tapOn(tester, find.text('Wpisz mimo to: Jan Wrona'));
+    // A tap above the sheet closes it, and the answer comes while it is still sliding down.
+    await tester.tapAt(const Offset(200, 10));
+    await tester.pump(const Duration(milliseconds: 60));
+    answer.complete(Reply(200, row('a1', 'Jan Wrona')));
+    await settle(tester);
+    expect(find.text('Zatwierdź: Ala Nowak'), findsOneWidget);
+  });
+
   testWidgets('swaps two people from the list of published shifts', (tester) async {
     final server = api();
     await startManager(tester, server, now: now);
@@ -181,6 +198,30 @@ void main() {
     expect(server.sent('POST /api/claims/c1/approve'), hasLength(1));
     // The list is asked again after the decision.
     expect(server.sent('GET /api/manager/offers').length, greaterThan(1));
+  });
+
+  testWidgets('takes a request off the list when someone else has already decided about it', (tester) async {
+    final server = api();
+    await startManager(tester, server, now: now);
+    server
+      ..on('POST /api/claims/c1/approve', (_) => const Reply(409, {'detail': 'Ktoś już zdecydował o tej zmianie.'}))
+      ..on('GET /api/manager/offers', (_) => const Reply(200, {'offers': [], 'waiting': 0}));
+    await tapOn(tester, find.text('Zatwierdź: Ala Nowak'));
+    expect(find.text('Zatwierdź: Ala Nowak'), findsNothing);
+    // Without a word it would look as if the tap had given Ala the shift.
+    expect(find.text('Ktoś już zdecydował o tej zmianie.'), findsOneWidget);
+  });
+
+  testWidgets('switches to read-only when the access of the company ended meanwhile', (tester) async {
+    final server = api();
+    await startManager(tester, server, now: now);
+    server
+      ..on('POST /api/claims/c1/approve', (_) => const Reply(402, {'detail': 'Dostęp firmy wygasł.'}))
+      ..on('GET /api/me', (_) => Reply(200, meJson(companies: [managerCompany(readOnly: true)])));
+    await tapOn(tester, find.text('Zatwierdź: Ala Nowak'));
+    expect(find.text('Dostęp firmy wygasł.'), findsOneWidget);
+    expect(find.text('Grafiki możesz teraz tylko oglądać.'), findsOneWidget);
+    expect(buttonWith(tester, 'Zatwierdź: Ala Nowak').onPressed, isNull);
   });
 
   testWidgets('explains an empty list', (tester) async {

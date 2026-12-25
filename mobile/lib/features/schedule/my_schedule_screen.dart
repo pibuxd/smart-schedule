@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,6 +10,7 @@ import '../../api/generated/exports.dart';
 import '../../session/session.dart';
 import '../../shared/dates.dart';
 import '../../shared/money.dart';
+import '../../ui/beside_button.dart';
 import '../../ui/fold.dart';
 import '../../ui/sheet.dart';
 import '../../ui/status.dart';
@@ -62,19 +64,20 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
 
   void _resumed() {
     setState(() => _now = ref.read(clockProvider)());
-    refreshSchedule(ref);
+    refreshSchedule(ProviderScope.containerOf(context, listen: false));
   }
 
-  /// Wakes the screen when the next shift starts or ends (at the latest in a day), so "Trwa Twoja zmiana" and
+  /// Wakes the screen when the next shift starts or ends and at midnight, so "Trwa Twoja zmiana", "jutro" and
   /// "Minione zmiany" follow the clock while the app stays open.
   void _planTick(List<MyShiftOut> shifts) {
     if (identical(_tickPlannedFor, shifts) && _tick != null) return;
     _tickPlannedFor = shifts;
     _tick?.cancel();
-    var delay = const Duration(days: 1);
+    const after = Duration(milliseconds: 1);
+    var delay = addDays(_now, 1).difference(_now) + after;
     for (final shift in shifts) {
       for (final edge in [countedStart(shift), countedEnd(shift)]) {
-        final until = edge.difference(_now) + const Duration(milliseconds: 1);
+        final until = edge.difference(_now) + after;
         if (!until.isNegative && until < delay) delay = until;
       }
     }
@@ -97,7 +100,7 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
 
   Future<void> _refresh(String companyId) async {
     setState(() => _now = ref.read(clockProvider)());
-    refreshSchedule(ref);
+    refreshSchedule(ProviderScope.containerOf(context, listen: false));
     await ref.read(myScheduleProvider(companyId).future);
   }
 
@@ -164,6 +167,15 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
 
     const gap = SizedBox(height: 20);
     return [
+      // The buttons are gone then: say why, as in "Kiedy mogę".
+      if (readOnly) ...[
+        const Text(
+          'Firma ma teraz wstrzymany dostęp do aplikacji, więc nie oddasz zmiany ani nie zgłosisz innych godzin. Grafik '
+          'nadal widać.',
+          style: TextStyle(color: AppColors.inkMuted),
+        ),
+        gap,
+      ],
       OffersToTake(companyId: companyId, readOnly: readOnly, focus: widget.focusOffer, focusKey: _offerKey),
       if (next != null)
         _NextShift(
@@ -262,34 +274,42 @@ class _MonthTotal extends StatelessWidget {
         border: Border.all(color: AppColors.ink, width: 2),
         borderRadius: BorderRadius.circular(AppRadius.md),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(child: Text('Razem ${inMonth(month.month)}')),
-              Text(
-                hoursText(month.hours),
-                style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800, fontFeatures: _tabular),
-              ),
-            ],
-          ),
-          if (pay != null) ...[
-            const SizedBox(height: 4),
-            Row(
+      child: MergeSemantics(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // The amount goes under its name where both do not fit on a line (large text on a narrow phone).
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 12,
               children: [
-                const Expanded(child: Text('Wypłata brutto')),
+                Text('Razem ${inMonth(month.month)}'),
                 Text(
-                  moneyText(pay),
-                  style: const TextStyle(fontWeight: FontWeight.w800, fontFeatures: _tabular),
+                  hoursText(month.hours),
+                  style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800, fontFeatures: _tabular),
                 ),
               ],
             ),
-            if (supplements > 0) Text('W tym dodatki: ${moneyText(supplements)}.', style: _muted),
-            if (unpriced > 0)
-              Text('Bez ${hoursText(unpriced)}, bo kierownik nie ustawił dla nich stawki.', style: _muted),
+            if (pay != null) ...[
+              const SizedBox(height: 4),
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                spacing: 12,
+                children: [
+                  const Text('Wypłata brutto'),
+                  Text(
+                    moneyText(pay),
+                    style: const TextStyle(fontWeight: FontWeight.w800, fontFeatures: _tabular),
+                  ),
+                ],
+              ),
+              if (supplements > 0) Text('W tym dodatki: ${moneyText(supplements)}.', style: _muted),
+              if (unpriced > 0)
+                Text('Bez ${hoursText(unpriced)}, bo kierownik nie ustawił dla nich stawki.', style: _muted),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -444,7 +464,7 @@ class _NextShift extends StatelessWidget {
       focused: focused,
       child: Semantics(
         container: true,
-        label: 'Najbliższa zmiana',
+        explicitChildNodes: true,
         child: Container(
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
@@ -460,67 +480,98 @@ class _NextShift extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 child: DefaultTextStyle.merge(
                   style: const TextStyle(color: AppColors.accentInk, fontWeight: FontWeight.w600, fontSize: 16),
-                  child: Row(
-                    children: [
-                      Expanded(child: Text(running ? 'Trwa Twoja zmiana' : 'Najbliższa zmiana')),
-                      Text(relativeDay(day, now)),
-                    ],
+                  child: MergeSemantics(
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      spacing: 12,
+                      children: [
+                        Text(running ? 'Trwa Twoja zmiana' : 'Najbliższa zmiana'),
+                        Text(relativeDay(day, now)),
+                      ],
+                    ),
                   ),
                 ),
               ),
               CustomPaint(painter: _TearLine(), size: const Size(double.infinity, 2)),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(minWidth: 84),
-                      child: Column(
-                        children: [
-                          Text(
-                            '${day.day}',
-                            style: const TextStyle(
-                              fontSize: 56,
-                              height: 0.95,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.accent,
-                              fontFeatures: _tabular,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            '${weekdayLong(day)}\n${monthGenitive(day)}',
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.inkMuted,
-                            ),
-                          ),
-                        ],
+                child: LayoutBuilder(
+                  builder: (context, box) {
+                    final number = Text(
+                      '${day.day}',
+                      style: const TextStyle(
+                        fontSize: 56,
+                        height: 0.95,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.accent,
+                        fontFeatures: _tabular,
                       ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
+                    );
+                    final name = Text(
+                      '${weekdayLong(day)}\n${monthGenitive(day)}',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.inkMuted),
+                    );
+                    final details = Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        MergeSemantics(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _timeRange(shift),
+                                style: const TextStyle(
+                                  fontSize: 21,
+                                  fontWeight: FontWeight.w800,
+                                  fontFeatures: _tabular,
+                                ),
+                              ),
+                              _HoursNote(shift: shift),
+                              Text(_shiftLine(shift), style: const TextStyle(fontWeight: FontWeight.w600)),
+                              Text('${shift.locationName}${shift.away ? ' (inny lokal)' : ''}', style: _muted),
+                            ],
+                          ),
+                        ),
+                        if (shift.coworkers.isNotEmpty)
+                          _Coworkers(shift: shift)
+                        else
+                          const Text('Na tej zmianie nie ma nikogo więcej.', style: _muted),
+                      ],
+                    );
+                    // Large text on a narrow phone: the date above the details, which would break in the middle.
+                    if (box.maxWidth < widthForText(context, 220)) {
+                      return Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            _timeRange(shift),
-                            style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800, fontFeatures: _tabular),
+                          _SpokenDay(
+                            day: day,
+                            child: Wrap(
+                              spacing: 12,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [number, name],
+                            ),
                           ),
-                          _HoursNote(shift: shift),
-                          Text(_shiftLine(shift), style: const TextStyle(fontWeight: FontWeight.w600)),
-                          Text('${shift.locationName}${shift.away ? ' (inny lokal)' : ''}', style: _muted),
-                          if (shift.coworkers.isNotEmpty)
-                            _Coworkers(shift: shift)
-                          else
-                            const Text('Na tej zmianie nie ma nikogo więcej.', style: _muted),
+                          const SizedBox(height: 8),
+                          details,
                         ],
-                      ),
-                    ),
-                  ],
+                      );
+                    }
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(minWidth: 84),
+                          child: _SpokenDay(
+                            day: day,
+                            child: Column(children: [number, const SizedBox(height: 4), name]),
+                          ),
+                        ),
+                        const SizedBox(width: 16),
+                        Expanded(child: details),
+                      ],
+                    );
+                  },
                 ),
               ),
               if (onGive != null || report != null)
@@ -568,27 +619,55 @@ class _TearLine extends CustomPainter {
   bool shouldRepaint(_TearLine oldDelegate) => false;
 }
 
+/// A day drawn in pieces ("28", "pon"), which a screen reader says whole: "poniedziałek 28 grudnia".
+class _SpokenDay extends StatelessWidget {
+  const _SpokenDay({required this.day, required this.child});
+
+  final DateTime day;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      Semantics(container: true, label: dayTitle(day), excludeSemantics: true, child: child);
+}
+
+/// The day of a row; without a date (the second shift of a day) only its place.
 class _DateCell extends StatelessWidget {
   const _DateCell({required this.date});
 
-  final DateTime date;
+  final DateTime? date;
+
+  static const _number = TextStyle(
+    fontFamily: appFont,
+    fontSize: 21,
+    height: 1.1,
+    fontWeight: FontWeight.w800,
+    fontFeatures: _tabular,
+  );
+  static const _weekday = TextStyle(
+    fontFamily: appFont,
+    fontSize: 13,
+    fontWeight: FontWeight.w600,
+    color: AppColors.inkMuted,
+  );
 
   @override
   Widget build(BuildContext context) {
+    final date = this.date;
     return SizedBox(
-      width: 52,
-      child: Column(
-        children: [
-          Text(
-            '${date.day}',
-            style: const TextStyle(fontSize: 21, height: 1.1, fontWeight: FontWeight.w800, fontFeatures: _tabular),
-          ),
-          Text(
-            weekdayShort(date),
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.inkMuted),
-          ),
-        ],
-      ),
+      // Wide enough for "28" and "niedz" also in large text.
+      width: math.max(52, math.max(textWidth(context, '28', _number), textWidth(context, 'niedz', _weekday))),
+      child: date == null
+          ? null
+          : _SpokenDay(
+              day: date,
+              child: Column(
+                children: [
+                  Text('${date.day}', style: _number),
+                  Text(weekdayShort(date), style: _weekday),
+                ],
+              ),
+            ),
     );
   }
 }
@@ -701,12 +780,17 @@ class _UpcomingList extends StatelessWidget {
                   row,
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    child: Row(
-                      children: [
-                        _DateCell(date: date),
-                        const SizedBox(width: 12),
-                        const Text('Wolne', style: TextStyle(color: AppColors.inkMuted)),
-                      ],
+                    child: Semantics(
+                      container: true,
+                      label: '${dayTitle(date)}: wolne',
+                      excludeSemantics: true,
+                      child: Row(
+                        children: [
+                          _DateCell(date: date),
+                          const SizedBox(width: 12),
+                          const Text('Wolne', style: TextStyle(color: AppColors.inkMuted)),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -731,12 +815,19 @@ class _ShiftRowView extends StatelessWidget {
     final details = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          _timeRange(shift),
-          style: const TextStyle(fontWeight: FontWeight.w800, fontFeatures: _tabular),
+        MergeSemantics(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                _timeRange(shift),
+                style: const TextStyle(fontWeight: FontWeight.w800, fontFeatures: _tabular),
+              ),
+              _HoursNote(shift: shift),
+              Text('${_shiftLine(shift)}${shift.away ? ', ${shift.locationName}' : ''}', style: _muted),
+            ],
+          ),
         ),
-        _HoursNote(shift: shift),
-        Text('${_shiftLine(shift)}${shift.away ? ', ${shift.locationName}' : ''}', style: _muted),
         if (shift.coworkers.isNotEmpty) _Coworkers(shift: shift, shown: 2),
       ],
     );
@@ -746,7 +837,7 @@ class _ShiftRowView extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          showDate ? _DateCell(date: parseDate(shift.date)) : const SizedBox(width: 52),
+          _DateCell(date: showDate ? parseDate(shift.date) : null),
           const SizedBox(width: 12),
           Expanded(
             child: giving
@@ -758,9 +849,14 @@ class _ShiftRowView extends StatelessWidget {
                       _GiveButton(shift: shift, onGive: onGive),
                     ],
                   )
-                : details,
+                : onGive == null
+                ? details
+                : BesideButton(
+                    room: 170,
+                    button: _GiveButton(shift: shift, onGive: onGive),
+                    child: details,
+                  ),
           ),
-          if (!giving) _GiveButton(shift: shift, onGive: onGive),
         ],
       ),
     );
@@ -786,7 +882,36 @@ class _PastShifts extends StatelessWidget {
         break;
       }
     }
-    final report = onReport;
+    Widget row(MyShiftOut shift) {
+      final details = MergeSemantics(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              _timeRange(shift),
+              style: const TextStyle(fontWeight: FontWeight.w800, fontFeatures: _tabular),
+            ),
+            _HoursNote(shift: shift),
+            Text('${_shiftLine(shift)}${shift.away ? ', ${shift.locationName}' : ''}', style: _muted),
+          ],
+        ),
+      );
+      final report = onReport;
+      if (report == null || !shift.canReport) return details;
+      return BesideButton(
+        room: 208,
+        button: TextButton(
+          style: TextButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            textStyle: const TextStyle(fontFamily: appFont, fontSize: 14, fontWeight: FontWeight.w600),
+          ),
+          onPressed: () => report(shift),
+          child: const Text('Inne godziny'),
+        ),
+        child: details,
+      );
+    }
+
     return Fold(
       title: 'Minione zmiany',
       initiallyOpen: focusId != null,
@@ -810,28 +935,7 @@ class _PastShifts extends StatelessWidget {
                   children: [
                     _DateCell(date: parseDate(shift.date)),
                     const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            _timeRange(shift),
-                            style: const TextStyle(fontWeight: FontWeight.w800, fontFeatures: _tabular),
-                          ),
-                          _HoursNote(shift: shift),
-                          Text('${_shiftLine(shift)}${shift.away ? ', ${shift.locationName}' : ''}', style: _muted),
-                        ],
-                      ),
-                    ),
-                    if (report != null && shift.canReport)
-                      TextButton(
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                          textStyle: const TextStyle(fontFamily: appFont, fontSize: 14, fontWeight: FontWeight.w600),
-                        ),
-                        onPressed: () => report(shift),
-                        child: const Text('Inne godziny'),
-                      ),
+                    Expanded(child: row(shift)),
                   ],
                 ),
               ),

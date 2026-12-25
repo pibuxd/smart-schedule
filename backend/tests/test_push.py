@@ -3,6 +3,7 @@
 opens, and the flow from giving a shift away to the manager's approval (docs/mobile.md)."""
 
 import json
+import logging
 import time
 from datetime import timedelta
 
@@ -267,6 +268,34 @@ def test_a_token_the_service_forgot_is_deleted(make_company, senders):
     assert not PushDevice.objects.exists()
 
 
+def test_a_service_that_does_not_answer_does_not_hold_up_the_others(make_company, senders):
+    # Ten seconds for every phone: a publication to 300 people kept the worker busy for 50 minutes.
+    a = make_company("A")
+    for i in range(8):
+        register(a["manager"], token=f"{i:064x}")
+    register(a["manager"], token=ANDROID_TOKEN, platform="android")
+    tried = []
+
+    def silent(request):
+        tried.append(request)
+        raise httpx2.ConnectTimeout("no answer")
+
+    senders["ios"] = push.ApnsSender(
+        key=ec.generate_private_key(ec.SECP256R1())
+        .private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())
+        .decode(),
+        key_id="KEY",
+        team_id="TEAM",
+        topic="pl.grafikomat.app",
+        client=httpx2.Client(transport=httpx2.MockTransport(silent)),
+    )
+    notify(a["company"].pk, [a["manager"].pk], "bank_account_set", {})
+    assert run_push_jobs() == 1
+    assert [token for token, _ in senders["android"].sent] == [ANDROID_TOKEN]
+    assert len(tried) == push.GIVE_UP_AFTER
+    assert PushDevice.objects.count() == 9  # nobody is unpinned: the next notification tries again
+
+
 def test_without_credentials_nothing_is_sent(make_company, settings):
     shop = make_company()
     register(shop["worker"])
@@ -276,6 +305,21 @@ def test_without_credentials_nothing_is_sent(make_company, settings):
 
     assert run_push_jobs() == 0
     assert PushDevice.objects.exists()  # the phone stays registered for when push is set up
+
+
+@pytest.mark.parametrize("fcm_file", ["missing", "not json", "{}"])
+def test_an_unreadable_key_of_one_service_does_not_stop_the_other(settings, tmp_path, fcm_file):
+    (tmp_path / "apns.p8").write_text("key")
+    if fcm_file != "missing":
+        (tmp_path / "fcm.json").write_text(fcm_file)
+    push.reset_senders()
+    settings.PUSH_APNS_KEY_FILE, settings.PUSH_APNS_KEY_ID = str(tmp_path / "apns.p8"), "KEY"
+    settings.PUSH_APNS_TEAM_ID = "TEAM"
+    settings.PUSH_FCM_CREDENTIALS_FILE = str(tmp_path / "fcm.json")
+    try:
+        assert list(push.configured_senders()) == ["ios"]
+    finally:
+        push.reset_senders()
 
 
 # ----------------------------------------------------------------------------------------------- what a tap opens
@@ -342,7 +386,8 @@ def test_from_giving_a_shift_away_to_the_managers_approval(api, market, senders)
 # ----------------------------------------------------------------------------------------------- the services
 
 
-def test_apns_request_and_answers():
+def test_apns_request_and_answers(caplog):
+    caplog.set_level(logging.INFO)  # as on the server
     key = ec.generate_private_key(ec.SECP256R1())
     pem = key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())
     seen = []
@@ -393,6 +438,8 @@ def test_apns_request_and_answers():
     assert seen[-1].url.host == "api.sandbox.push.apple.com"
     dev.refresh_from_db()
     assert dev.sandbox is True
+    # The address of each request ends with the phone's token: it must not be written to the server's log.
+    assert "/3/device/" not in caplog.text
 
 
 def test_fcm_request_and_answers():

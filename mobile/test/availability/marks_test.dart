@@ -65,6 +65,16 @@ void main() {
     expect(calendarWeeks('2027-01-01', '2027-01-31', from: january), hasLength(5));
   });
 
+  test('knows when every asked day is arranged by another location', () {
+    final all = {for (var d = 1; d <= 31; d++) '2026-12-${'$d'.padLeft(2, '0')}'};
+    const week = (start: '2026-12-28', end: '2027-01-03');
+    expect(nothingToMark(week, '2026-12-01', '2026-12-31', all), isTrue);
+    expect(nothingToMark(week, '2026-12-01', '2026-12-31', all.difference({'2026-12-30'})), isFalse);
+    // Days nobody asks about do not count, and without a period there is nobody to answer.
+    expect(nothingToMark(week, '2026-12-01', '2026-12-31', all.difference({'2026-12-10'})), isTrue);
+    expect(nothingToMark(null, '2026-12-01', '2026-12-31', all), isFalse);
+  });
+
   test('sends a day the way the server takes it', () {
     expect(toDayIn('2026-12-01', const Mark(AvailabilityState.cannot)).toJson(), {
       'date': '2026-12-01',

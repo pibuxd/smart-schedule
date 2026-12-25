@@ -214,7 +214,8 @@ Aktualizator wdraża dokładny SHA z pomyślnym zadaniem CI GitHuba dla danej ga
 gałęzi wdrożeniowej włącz dla niej CI. Publiczne API GitHuba musi być osiągalne z VPS. Weryfikacja obejmuje
 publiczny adres HTTPS i wykonanie krótkiego zadania przez każdą kolejkę. Worker AI ma osobny proces.
 Liczbę procesów HTTP ustawia `WEB_CONCURRENCY`. Dla małej maszyny zacznij od jednego i zmierz pamięć oraz
-opóźnienia w czasie generowania grafiku.
+opóźnienia w czasie generowania grafiku. Każdy proces obsługuje naraz `WEB_THREADS` żądań (domyślnie 4), żeby jedno
+czekające, na przykład na bramkę SMS, nie zatrzymało strony dla innych; każdy wątek ma swoje połączenie z bazą.
 
 Po skopiowaniu kopii poza VPS okresowo odtwórz ją do osobnej, pustej bazy testowej z `psql -v ON_ERROR_STOP=1`.
 Sprawdź liczbę firm, okresów i przydziałów oraz odczyt przykładowego grafiku. Zachowaj działające ustawienia

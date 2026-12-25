@@ -28,6 +28,7 @@ from apps.availability.models import (
     AvailabilitySubmission,
     TextRequest,
 )
+from apps.core.names import by_surname
 from apps.core.schemas import ErrorOut
 from apps.notifications.services import notify, tell_managers_of_request
 from apps.scheduling.models import Assignment, SchedulePeriod, ScheduleVersion
@@ -1248,8 +1249,9 @@ def availability_grid(request, period_id: UUID):
         .filter(works_in_q(period.location), is_active=True)
         .select_related("membership__user")
         .prefetch_related("positions")
-        .order_by("membership__user__last_name", "membership__user__first_name")
+        .order_by("pk")
     )
+    profiles.sort(key=lambda p: by_surname(p.membership.user))
     days: dict = {p.pk: [] for p in profiles}
     cutoff = late_after(period)
     rows = ctx.qs(AvailabilityDay).filter(employee__in=profiles, date__gte=period.start, date__lte=period.end)

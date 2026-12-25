@@ -7,9 +7,10 @@ import { Button } from '../../components/ui/button'
 import { Disclosure } from '../../components/ui/disclosure'
 import { Section } from '../../components/ui/field'
 import { EmptyState, ErrorState, Loading } from '../../components/ui/status'
-import { errorMessage } from '../../lib/api-error'
+import { errorMessage, failedToRead } from '../../lib/api-error'
 import { cn } from '../../lib/cn'
 import {
+  addDays,
   dayAndMonth,
   weekdayGenitive,
   hoursText,
@@ -48,7 +49,8 @@ export function MyScheduleScreen({
   focusDay?: string
   focusOffer?: string
 }) {
-  const schedule = useMySchedule({ company_id: companyId })
+  // A tab may stay open for days: coming back to it asks again, so a corrected schedule is not missed.
+  const schedule = useMySchedule({ company_id: companyId }, { query: { refetchOnWindowFocus: true } })
   const [clock, setClock] = useState(() => new Date())
   const today = fixedTime ?? clock
   const shifts = (schedule.data?.data as MyScheduleOut | undefined)?.shifts
@@ -58,15 +60,22 @@ export function MyScheduleScreen({
     const boundaries = shifts
       .flatMap((s) => [Date.parse(counted(s).start_at), Date.parse(counted(s).end_at)])
       .filter((t) => t > now)
-    const delay = Math.min(86_400_000, Math.min(...boundaries) - now + 1)
-    const timer = window.setTimeout(() => setClock(new Date()), delay)
-    return () => window.clearTimeout(timer)
+    // Midnight as well: "jutro" becomes "dzisiaj".
+    const delay = Math.min(addDays(new Date(now), 1).getTime(), ...boundaries) - now + 1
+    const tick = () => setClock(new Date())
+    const timer = window.setTimeout(tick, delay)
+    // A sleeping phone stops the timer.
+    window.addEventListener('visibilitychange', tick)
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener('visibilitychange', tick)
+    }
   }, [fixedTime, shifts, clock])
   const [giving, setGiving] = useState<string | null>(null)
   const [reporting, setReporting] = useState<string | null>(null)
 
   if (schedule.isPending) return <Loading>Wczytuję Twój grafik…</Loading>
-  if (schedule.isError) {
+  if (failedToRead(schedule)) {
     return (
       <ErrorState onRetry={() => void schedule.refetch()}>
         {errorMessage(schedule.error, 'Nie udało się wczytać grafiku. Sprawdź internet i spróbuj jeszcze raz.')}
@@ -101,6 +110,13 @@ export function MyScheduleScreen({
 
   return (
     <div className="grid gap-5">
+      {readOnly && (
+        // The buttons are gone then: say why, as in "Kiedy mogę".
+        <p className="m-0 text-ink-muted">
+          Firma ma teraz wstrzymany dostęp do aplikacji, więc nie oddasz zmiany ani nie zgłosisz innych godzin. Grafik
+          nadal widać.
+        </p>
+      )}
       <OffersToTake companyId={companyId} readOnly={readOnly} focus={focusOffer} />
       {next ? (
         <NextShift
@@ -174,13 +190,13 @@ function MonthTotal({ month }: { month: MonthHoursOut }) {
   const unpriced = month.unpriced_hours ?? 0
   return (
     <div className="grid gap-1 rounded-md border-2 border-ink bg-surface px-4 py-3.5">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
         <span>Razem {inMonth(month.month)}</span>
         <b className="text-xl tabular-nums">{hoursText(month.hours)}</b>
       </div>
       {month.pay != null && (
         <>
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-x-3">
             <span>Wypłata brutto</span>
             <b className="tabular-nums">{moneyText(month.pay)}</b>
           </div>
@@ -310,11 +326,12 @@ function NextShift({
       aria-current={focused || undefined}
       className={cn('overflow-hidden rounded-lg border border-line bg-surface', focused && FOCUSED)}
     >
-      <div className="flex justify-between border-b-2 border-dashed border-accent-ink/55 bg-accent px-4 py-2 font-semibold text-accent-ink">
+      <div className="flex flex-wrap justify-between gap-x-4 border-b-2 border-dashed border-accent-ink/55 bg-accent px-4 py-2 font-semibold text-accent-ink">
         <span>{Date.parse(shift.start_at) <= today.getTime() ? 'Trwa Twoja zmiana' : 'Najbliższa zmiana'}</span>
         <span>{relativeDay(day, today)}</span>
       </div>
-      <div className="grid grid-cols-[auto_1fr] items-start gap-4 px-4 pt-3.5 pb-4.5">
+      {/* With enlarged text the shift goes under its date instead of off the screen. */}
+      <div className="flex flex-wrap items-start gap-4 px-4 pt-3.5 pb-4.5">
         <div className="min-w-21 text-center">
           <b className="block text-hero font-extrabold tracking-tight text-accent tabular-nums">{day.getDate()}</b>
           <span className="text-sm font-semibold text-ink-muted">
@@ -323,7 +340,7 @@ function NextShift({
             {monthGenitive(day)}
           </span>
         </div>
-        <div className="grid min-w-0 gap-0.5">
+        <div className="grid min-w-0 flex-1 basis-36 gap-0.5 wrap-anywhere">
           <div className="text-xl font-extrabold tabular-nums">{timeRange(shift)}</div>
           <HoursNote shift={shift} />
           <div className="font-semibold">{shiftLine(shift)}</div>

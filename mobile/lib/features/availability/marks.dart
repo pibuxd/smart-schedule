@@ -159,6 +159,19 @@ String firstShownDay(String start, String end, Set<String> locked, String today)
   return today.compareTo(start) >= 0 && today.compareTo(end) <= 0 ? today : start;
 }
 
+/// Another of the person's locations has arranged every asked day of this month ([asked] = first and last day, null
+/// when nobody asks): nothing to mark, but the location that asks still waits for "Wyślij kierownikowi". The website's
+/// `nothingToMark`.
+bool nothingToMark(({String start, String end})? asked, String start, String end, Set<String> locked) {
+  if (asked == null) return false;
+  final last = parseDate(asked.end.compareTo(end) < 0 ? asked.end : end);
+  for (var day = parseDate(asked.start.compareTo(start) > 0 ? asked.start : start); !day.isAfter(last);) {
+    if (!locked.contains(toIsoDate(day))) return false;
+    day = addDays(day, 1);
+  }
+  return true;
+}
+
 /// The first day the calendar shows: the Monday of [from]'s week, or the month's first day.
 String firstGridDay(String start, String from) {
   final day = parseDate(from);

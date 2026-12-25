@@ -145,14 +145,18 @@ public address, never commit server addresses, passwords or keys.
   (SMS User Consent, Firebase check), `AppDelegate.swift`.
 - Login codes: `apps/accounts/login.py`; SMS goes through `settings.SMS_BACKEND` (console by default, on the server
   the szybkisms.pl gateway `sms.SzybkiSmsSender` with `SZYBKISMS_TOKEN`; tests use the `sms_outbox` fixture). Rate
-  limits need the client IP: `apps.core.http.client_ip` + `DJANGO_NUM_PROXIES`. Store test (Piotr, 28.11.2026,
+  limits need the client IP: `apps.core.http.client_ip` + `DJANGO_NUM_PROXIES`. The `LoginCode` rows are the
+  counters, so a refusal is saved too and deleting an account keeps the address and time for a day; the SMS goes out
+  after that transaction (`_send_code`), never while its locks are held; codes abroad to
+  invited numbers without an account are capped a day (`INVITED_CODES_ABROAD_PER_DAY`). Store test (Piotr, 28.11.2026,
   plan.md 53 and 56): while `TESTERS_LOCATION_ID` is set, a new number on the plain login screen (+48, or a foreign
   mobile with `TESTERS_CODES_ABROAD_PER_DAY` capping codes abroad) gets a code (`LoginCode.for_testers`) and its
   first login joins that location as a manager or an employee drawn from the free places (`apps/tenancy/testers.py`,
   3 + 15); `REVIEW_LOGIN_PHONE` logs in with the fixed `REVIEW_LOGIN_CODE`, no SMS, and sees only its demo company
   (`apps/core/review_data.py`, `review_account --reset` before every store submission). That number is shared by
-  many people at once (no per-number limits, the code is not used up), never joins the testers or registers, and
-  after "Usuń konto" comes back in the demo company (`review_data.rejoin`).
+  many people at once (no per-number limits, the code is not used up), never joins the testers, registers or accepts
+  an invitation (`login.is_shared_demo`; the fixed code opens no other account), and after "Usuń konto" comes back in
+  the demo company (`review_data.rejoin`).
   Texts through the gateway lose their Polish marks (`sms.plain`).
 - Inviting many people (`apps/tenancy/people_list.py` reads a pasted list or a CSV/XLSX/PDF file without a model;
   `invitations.check_people` / `invite_people` decide; `Invitation.positions` are given on acceptance). The manager's
@@ -169,6 +173,8 @@ public address, never commit server addresses, passwords or keys.
   to the person like the name: set in "Twoje dane" (`PATCH /me`) or by a manager with the name's rule
   (`staffing.api._changed_account`, `EmployeeOut.other_company`; the person gets `bank_account_set`). Only the person
   and the managers of their locations see it; never put it in the assistant's tool results (`tools.DROPPED_KEYS`).
+- Lists of people the API sends are in the Polish alphabet: sort with `apps/core/names.py` (`by_surname`,
+  `polish_order`), never with the database's or Python's order of characters.
 - A person can work in several locations of a company: `EmployeeProfile.home_location` (main) plus
   `extra_locations`. "People of a location" is `works_in_q(location)` / `profile.works_in(location)`, never
   `home_location=` alone; in the engine `Employee.works_in`. Availability and monthly hours are per person.
@@ -198,16 +204,25 @@ public address, never commit server addresses, passwords or keys.
 - Rules a location can use come only from `engine/rules_catalog.py`; `RuleSetting.rule_code` must be in it.
   Each catalog rule needs a `rule_<code>` method in `engine/validator.py` and a `_rule_<code>` method in
   `engine/solver.py` (hard: a constraint; soft: a penalty matching the validator's degree), checked by a test.
+  `default_enabled` rules start switched on in a new location (`apps/rules/defaults.py`).
 - Engine: the Django layer builds an `engine.problem.Problem`; `engine.validator.validate` checks a schedule and
   `engine.scoring.score` turns the report into the three numbers. Durations always in UTC, dates in local time.
   `engine.solver.solve` (CP-SAT, worker only) builds a schedule; `apps/scheduling/problem_builder.py` reads the
   database into a `Problem`, `apps/scheduling/generation.py` queues, runs and saves generations. A solver result
-  is saved only if the validator finds no hard violation.
+  is saved only if the validator finds no hard violation and nobody changed the published schedule or the pins
+  meanwhile (`_decided`).
   Violation messages are Polish sentences for the manager.
 - Background tasks live in `apps/<app>/tasks.py` (auto-discovered). Solver jobs go to queue `solver`, the rest to `default`.
 - Do not edit generated files: `frontend/src/api/generated/**`, `frontend/src/routeTree.gen.ts`, `mobile/lib/api/generated/**`.
 - Frontend calls the API only through the generated hooks; `src/api/http.ts` adds the session cookie and CSRF token.
-- Every screen has an empty, loading and error state with plain-language Polish text.
+- Every screen has an empty, loading and error state with plain-language Polish text. A failed re-read keeps what is on
+  screen: ask `failedToRead(query)`, never a query's `isError` (`StaleNotice` says in the panels that the data may be
+  old); a change refused with 402/404/409 re-reads everything (`reloadWhenOutdated`), so a row that may go away with its
+  own error is decided through `useRefusal` + `GoneRefusal` (the draft: `useLostChange`). `QUERY_DEFAULTS`
+  (`src/api/query-defaults.ts`) sends changes at once also without internet; only the "Kiedy mogę" calendar waits for it
+  and says so. What must happen after a change also when its screen is gone goes into the hook's own
+  `mutation.onSuccess`, not into `mutate(…, { onSuccess })`. Crashed screens and missing files: `ScreenError`.
+  Another person logging in in another tab reloads this one (`lib/other-tabs.ts`).
 - Keep screens light on text: one short sentence at most under a heading. Longer explanations go in `Section`'s
   `description` (hidden behind the "i" button; add `alwaysExplain` when the text states a consequence); rarely needed
   lists use `<Section collapsible>` (`status` = a few words at the end of the folded heading). Every fold uses
@@ -240,12 +255,16 @@ public address, never commit server addresses, passwords or keys.
 - Schedules are arranged only when the manager asks (after the availability deadline or once everyone has answered);
   never add jobs that generate schedules on a timer or by themselves.
 - To see "Mój grafik" on demo data: publish from "Grafik" in the manager panel, or `generate_schedule --period <id> --publish`.
-- Schedule edits go through `apps/scheduling/editing.py` (only the newest draft is editable, past days included; a change that adds a hard violation is refused unless the manager sends `force`, which saves it as `Assignment.forced` + pinned and the validator reports those problems as `waived`, never blocking; codes in `MANAGER_MAY_BREAK` only become warnings; publishing records `AssignmentEvent` history). Hard rules bind the generator, not the manager; only the position and pins cannot be forced (`validator.FORCEABLE`;
-  a change of the published schedule may overrule the position too, so a saved `forced` waives it: `WAIVABLE`).
+- Schedule edits go through `apps/scheduling/editing.py` (only the newest draft is editable, past days included; a change that adds a hard violation is refused unless the manager sends `force`, which saves it as `Assignment.forced` + pinned and the validator reports those problems as `waived`, never blocking; codes in `MANAGER_MAY_BREAK` (experienced people, the target of hours) only become warnings; publishing records `AssignmentEvent` history). Hard rules bind the generator, not the manager; only the position and pins cannot be forced (`validator.FORCEABLE`;
+  a change of the published schedule may overrule the position too, so a saved `forced` waives it: `WAIVABLE`). An empty
+  place may be forced too (nobody responsible at closing: `Problem.forced` = None, not pinned). Whether a change adds a
+  problem is decided only by `explain.added_violations` / `new_waived_violations` (size `Violation.excess`; `gained` =
+  the slots that get a person), never by comparing messages. The solver keeps forced and past shifts in its model.
   Locks (docs/plan.md 61): company → period (`editing.lock_period`, `_lock_period` in `marketplace` and `worktime`; several
-  in id order) → offer, claim or assignment → person, `no_key=True` for company, period and person; read what decides only
-  after locking. Races are tested with two threads (`at_once` in `tests/conftest.py`, `tests/test_schedule_races.py`).
-  Shifts that have started are facts: `editing.to_fix`, `validator.is_past`, `Problem.started`.
+  in id order) → offer, claim or assignment → person (`removal.lock_person`, read alone, never joined), `no_key=True` for
+  company, period and person; read what decides only after locking. Races are tested with two threads (`at_once` and
+  `behind` in `tests/conftest.py`, `tests/test_schedule_races.py`).
+  Shifts that have started are facts: `editing.to_fix`, `validator.is_past`, `Problem.started`, `Violation.counted`.
   A person put on a shift while they have another one at the same time (here, or another location's draft or published
   schedule) is a clash: it cannot be forced, but `check` lists `clashes`, the screen asks, and `remove_clashes: true`
   takes them off the other one (with `force` too when `can_force_if_removed`). Shift explanations come from `engine/explain.py` (one validator run per candidate).
@@ -357,6 +376,14 @@ public address, never commit server addresses, passwords or keys.
   "Dostęp" (Apple 3.1.1). Tests: `test/manager/manager_helpers.dart` (`managerServer`, `startManager`). The employee's chat is a
   page of its own over the tabs (`features/requests/employee_chat.dart`, `openEmployeeChat`), opened by the last tab
   and by "Twoje prośby"; it follows the month of "Kiedy mogę" while that tab is open (`EmployeeChatMemory.screen`).
+  Unsteady network and closed pages (docs/plan.md 61, round 3): work that ends after a page or a sheet may be gone
+  takes `ProviderScope.containerOf(context, listen: false)` before the request (`refreshSchedule`, `signOut`), a sheet
+  closes through `closeSheet` (`ui/sheet.dart`), a change's own answer is shown at once (`Me.put`, the claimed offer)
+  instead of waiting for the next read, and polling goes through `readUntilDone` (`api/polling.dart`). Failed reads
+  are asked again by `ReadRetries` and a change refused with 402/404/409 re-reads everything (`outdatedProvider`), both
+  in `api/`; `tellIfGone` (`ui/refusal.dart`) says why when the row is gone. Links from notifications open with `openLink`.
+  Small phones and large text: words with a button beside them use `BesideButton`, two short fields `FieldPair`, titles
+  in the top bar `BarLine` (`ui/`); a row that a screen reader should read as one sentence is in `MergeSemantics`.
   Push and the Android SMS code (`lib/native/`): `phone.dart` (`PhoneBridge`) is the only Dart side of the channel
   `pl.grafikomat.app/phone` to `android/.../MainActivity.kt` + `PushMessagingService.kt` and
   `ios/Runner/AppDelegate.swift` (`PhoneChannel`) + `SceneDelegate.swift`; no Flutter push plugins, no Firebase on

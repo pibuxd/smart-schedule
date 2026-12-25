@@ -1,6 +1,7 @@
 """Schedule periods and generating a schedule (the solver runs in the worker; the frontend polls the run)."""
 
-from collections import defaultdict
+from collections import Counter, defaultdict
+from collections.abc import Sequence
 from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Literal
@@ -13,13 +14,14 @@ from ninja import Field, Router, Schema
 from ninja.errors import HttpError
 from ninja.responses import Status
 
+from apps.core.names import polish_order
 from apps.core.schemas import ErrorOut
-from apps.scheduling.editing import manual_changes
+from apps.scheduling.editing import manual_changes_in
 from apps.scheduling.generation import ACTIVE, cancel_generation, request_generation
 from apps.scheduling.models import Assignment, GenerationRun, SchedulePeriod, ScheduleVersion, Shift
 from apps.staffing.me import employee_context
 from apps.staffing.models import EmployeeProfile, Position, ShiftType, works_in_q
-from apps.staffing.shortage import ExperiencedShortOut, experienced_shortage
+from apps.staffing.shortage import ExperiencedShortOut, experienced_shortages
 from apps.tenancy.context import context_for
 from apps.tenancy.models import Location
 from apps.worktime.schemas import WaitingHoursOut, WorkedOut, report_out, worked_out
@@ -125,36 +127,71 @@ class GenerationRunOut(Schema):
 
 
 def _period_out(period: SchedulePeriod) -> PeriodOut:
-    versions = list(period.versions.order_by("-number").values_list("id", "status"))
-    published = next((pk for pk, status in versions if status == ScheduleVersion.Status.PUBLISHED), None)
-    latest = period.versions.order_by("-number").first()
-    active = period.generation_runs.filter(status__in=ACTIVE).order_by("-created_at").values_list("id", flat=True)
-    return PeriodOut(
-        id=period.id,
-        location_id=period.location_id,
-        start=period.start,
-        end=period.end,
-        status=period.status,
-        deadline=period.deadline,
-        availability_requested_at=period.availability_requested_at,
-        published_version_id=published,
-        latest_version_id=versions[0][0] if versions else None,
-        latest_version_status=versions[0][1] if versions else None,
-        active_run_id=active.first(),
-        manual_changes=manual_changes(latest),
-        missing_availability=_missing_availability(period),
-        experienced_short=experienced_shortage(period.company_id, period.location_id, period.start, period.end),
+    return _periods_out([period])[0]
+
+
+def _periods_out(periods: Sequence[SchedulePeriod]) -> list[PeriodOut]:
+    """Periods of one location, everything about them read at once: the list never gets shorter, and a weekly
+    location has 52 of them after a year."""
+    if not periods:
+        return []
+    company_id, location_id = periods[0].company_id, periods[0].location_id
+    versions: dict[UUID, list] = defaultdict(list)
+    for pk, period_id, status in (
+        ScheduleVersion.objects.for_company(company_id)
+        .filter(period__in=periods)
+        .order_by("-number")
+        .values_list("pk", "period_id", "status")
+    ):
+        versions[period_id].append((pk, status))
+    manual = manual_changes_in([rows[0][0] for rows in versions.values()])
+    active = dict(
+        GenerationRun.objects.for_company(company_id)
+        .filter(status__in=ACTIVE, periods__in=periods)
+        .order_by("created_at")
+        .values_list("periods", "pk")
     )
+    missing = _missing_availability(company_id, location_id, periods)
+    short = experienced_shortages(company_id, location_id, [(p.start, p.end) for p in periods])
+    result = []
+    for period, experienced_short in zip(periods, short, strict=True):
+        rows = versions[period.pk]
+        latest_id, latest_status = rows[0] if rows else (None, None)
+        result.append(
+            PeriodOut(
+                id=period.id,
+                location_id=period.location_id,
+                start=period.start,
+                end=period.end,
+                status=period.status,
+                deadline=period.deadline,
+                availability_requested_at=period.availability_requested_at,
+                published_version_id=next(
+                    (pk for pk, status in rows if status == ScheduleVersion.Status.PUBLISHED), None
+                ),
+                latest_version_id=latest_id,
+                latest_version_status=latest_status,
+                active_run_id=active.get(period.pk),
+                manual_changes=manual.get(latest_id, 0),
+                missing_availability=missing[period.pk],
+                experienced_short=experienced_short,
+            )
+        )
+    return result
 
 
-def _missing_availability(period: SchedulePeriod) -> int:
+def _missing_availability(company_id, location_id, periods: Sequence[SchedulePeriod]) -> dict[UUID, int]:
+    """period id -> how many active people of the location have not sent their availability for it."""
     from apps.availability.models import AvailabilitySubmission
 
-    done = AvailabilitySubmission.objects.for_company(period.company_id).filter(period=period).values("employee")
-    people = EmployeeProfile.objects.for_company(period.company_id).filter(
-        works_in_q(period.location_id), is_active=True
+    people = EmployeeProfile.objects.for_company(company_id).filter(works_in_q(location_id), is_active=True)
+    done = Counter(
+        AvailabilitySubmission.objects.for_company(company_id)
+        .filter(period__in=periods, employee__in=people)
+        .values_list("period_id", flat=True)
     )
-    return people.exclude(pk__in=done).count()
+    count = people.count()
+    return {p.pk: count - done[p.pk] for p in periods}
 
 
 def _run_out(run: GenerationRun) -> GenerationRunOut:
@@ -188,7 +225,7 @@ def _run_out(run: GenerationRun) -> GenerationRunOut:
 def location_periods(request, location_id: UUID):
     ctx, location = context_for(request, Location, location_id)
     ctx.require_manager_of(location)
-    return [_period_out(p) for p in ctx.qs(SchedulePeriod).filter(location=location).order_by("-start")]
+    return _periods_out(ctx.qs(SchedulePeriod).filter(location=location).select_related("location").order_by("-start"))
 
 
 @router.post(
@@ -1086,7 +1123,7 @@ def _version_out(ctx, loaded, today: date) -> VersionOut:
             ),
             home_location_name=None if e.home_location == location_id else location_names.get(e.home_location),
         )
-        for e in sorted(problem.employees, key=lambda e: e.name)
+        for e in sorted(problem.employees, key=lambda e: polish_order(e.name))
         if e.works_in(location_id) or shift_count[e.id]
     ]
     notes = list((version.scores or {}).get("notes", []))

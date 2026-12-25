@@ -2,10 +2,13 @@
 
 # ruff: noqa: F811  (the `market` and `shop` fixtures are imported)
 
+import re
+
 import pytest
+from django.test import Client
 from django.utils import timezone
 
-from apps.accounts.models import User
+from apps.accounts.models import LoginCode, User
 from apps.availability.models import TextRequest
 from apps.marketplace.models import ShiftOffer
 from apps.notifications.models import Notification, PushDevice
@@ -13,7 +16,7 @@ from apps.notifications.services import notification_text, notify, push_path
 from apps.scheduling.models import Assignment
 from apps.staffing.models import EmployeeProfile
 from apps.tenancy.models import Invitation, InvitationStatus, Membership, Role
-from tests.conftest import next_phone
+from tests.conftest import at_once, next_phone
 from tests.test_generation import shop  # noqa: F401  (fixture)
 from tests.test_marketplace import market, offer, user_of  # noqa: F401  (fixture)
 
@@ -147,6 +150,38 @@ def test_an_admin_account_is_deleted_only_in_the_admin(api):
 
     assert response.status_code == 409
     assert User.objects.filter(pk=admin.pk).exists()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_deleting_from_two_devices_at_once_deletes_once():
+    """The app and an open website, or a repeated tap: the later one finds the account already gone."""
+    person = User.objects.create_user(next_phone(), first_name="Ola")
+    devices = [Client(), Client(), Client()]
+    for device in devices:
+        device.force_login(person)
+
+    def delete(device):
+        return device.post("/api/me/delete-account", {}, content_type="application/json").status_code
+
+    assert at_once(*[lambda device=device: delete(device) for device in devices]) == [204, 204, 204]
+    assert not User.objects.filter(pk=person.pk).exists()
+
+
+def test_deleting_the_account_does_not_reset_the_sms_limit_of_the_address(api, sms_outbox, settings):
+    """Register, log in, delete, register again...: every turn sends an SMS that somebody pays for."""
+    settings.LOGIN_CODES_PER_IP_PER_HOUR = 3
+    phone = next_phone()
+
+    def turn() -> int:
+        asked = api.post("/api/auth/request-code", {"phone": phone, "purpose": "register"}).status_code
+        if asked == 200:
+            code = re.search(r"\b(\d{6})\b", sms_outbox[-1][1]).group(1)
+            assert api.post("/api/auth/verify-code", {"phone": phone, "code": code}).status_code == 200
+            assert api.post("/api/me/delete-account", {}).status_code == 204
+        return asked
+
+    assert [turn() for _ in range(5)] == [200, 200, 200, 429, 429]
+    assert not LoginCode.objects.filter(phone_e164=phone).exists()  # the number itself does go
 
 
 def test_deleting_needs_a_login(api):

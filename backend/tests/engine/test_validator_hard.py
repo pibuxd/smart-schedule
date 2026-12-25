@@ -36,7 +36,16 @@ def test_wrong_position():
     p = problem([employee("anna")], [slot("s1", DAY, position=BAKER)], position_names={BAKER: "Piekarz"})
     report = validate(p, {"s1": "anna"})
     assert codes(report) == [Code.POSITION]
-    assert "Piekarz" in report.hard[0].message
+    assert "nie pracuje na stanowisku Piekarz" in report.hard[0].message
+
+
+def test_somebody_who_left_the_location_is_not_said_to_have_another_position():
+    gone = replace(employee("anna", positions=()), available=False)
+    report = validate(
+        problem([gone], [slot("s1", DAY, position=BAKER)], position_names={BAKER: "Piekarz"}), {"s1": "anna"}
+    )
+    assert codes(report) == [Code.POSITION]
+    assert "Anna nie pracuje już w tym lokalu (" in report.hard[0].message
 
 
 def test_cannot_day():

@@ -17,7 +17,7 @@ import { Disclosure } from '../../components/ui/disclosure'
 import { Sheet } from '../../components/ui/sheet'
 import { ErrorState, InlineError, Loading } from '../../components/ui/status'
 import { StateIcon } from '../availability/StateIcon'
-import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
+import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
 import { ClashQuestion } from './ClashQuestion'
 import { percent } from './schedule-grid'
 import { differenceText } from '../schedule/hours'
@@ -97,10 +97,12 @@ function ShiftDetails({
   const queryClient = useQueryClient()
   // The chosen person has another shift at the same time: the question waits for the manager's answer.
   const [question, setQuestion] = useState<{ employeeId: string; check: CheckOut } | null>(null)
+  // Leaving the shift empty breaks a rule without exceptions (nobody responsible is left at closing): the same.
+  const [emptying, setEmptying] = useState<string[] | null>(null)
   const { readOnly } = useManager()
 
   if (explanation.isPending) return <Loading>Sprawdzam, kto może wziąć tę zmianę…</Loading>
-  if (explanation.isError) {
+  if (failedToRead(explanation)) {
     return (
       <ErrorState onRetry={() => void explanation.refetch()}>
         {errorMessage(explanation.error, 'Nie udało się sprawdzić tej zmiany. Spróbuj jeszcze raz.')}
@@ -156,6 +158,17 @@ function ShiftDetails({
           const check = response.data as CheckOut
           if (check.clashes.length > 0) setQuestion({ employeeId, check })
           else put(employeeId)
+        },
+      },
+    )
+  const leaveEmpty = () =>
+    checker.mutate(
+      { versionId, data: { changes: [{ shift_id: shift.id, employee_id: null }] } },
+      {
+        onSuccess: (response) => {
+          const check = response.data as CheckOut
+          if (!check.ok && check.can_force) setEmptying(check.problems)
+          else put(null)
         },
       },
     )
@@ -227,9 +240,27 @@ function ShiftDetails({
                 {shift.pinned ? <PinOff aria-hidden="true" size={20} /> : <Pin aria-hidden="true" size={20} />}
                 {shift.pinned ? 'Odepnij' : 'Przypnij tę osobę'}
               </Button>
-              <Button variant="danger" size="normal" disabled={change.isPending} onClick={() => put(null)}>
-                Zostaw bez obsady
-              </Button>
+              {!emptying && (
+                <Button variant="danger" size="normal" disabled={busy} onClick={leaveEmpty}>
+                  Zostaw bez obsady
+                </Button>
+              )}
+            </div>
+          )}
+          {emptying && (
+            <div role="alertdialog" aria-label="Zostawić zmianę bez obsady mimo to?" className="grid gap-2">
+              {emptying.map((problem) => (
+                <InlineError key={problem}>{problem}</InlineError>
+              ))}
+              <div className="flex flex-wrap gap-2">
+                <Button variant="danger" size="normal" disabled={busy} onClick={() => put(null, { force: true })}>
+                  <ShieldAlert aria-hidden="true" size={20} />
+                  Zostaw bez obsady mimo to
+                </Button>
+                <Button variant="secondary" size="normal" disabled={busy} onClick={() => setEmptying(null)}>
+                  Anuluj
+                </Button>
+              </div>
             </div>
           )}
         </div>

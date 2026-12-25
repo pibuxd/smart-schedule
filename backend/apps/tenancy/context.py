@@ -108,6 +108,10 @@ def support_membership(user, company_id: UUID | str) -> Membership | None:
     membership, _ = Membership.objects.get_or_create(  # tenant-ok: the team's access
         company=company, user=user, defaults={"role": Role.OWNER, "hidden": True}
     )
+    if removed_from_company(membership):
+        # Somebody of the team once worked here and was removed: the same row now carries the hidden access.
+        membership.role, membership.hidden = Role.OWNER, True
+        membership.save(update_fields=["role", "hidden"])
     return membership
 
 
@@ -124,7 +128,7 @@ def tenant_context(request, company_id: UUID | str) -> TenantContext:
     if user is None or not user.is_authenticated:
         raise HttpError(401, "Zaloguj się.")
     membership = Membership.objects.select_related("company", "user").filter(user=user, company_id=company_id).first()
-    if membership is None and user.is_support:
+    if user.is_support and not has_access(membership):
         membership = support_membership(user, company_id)
     if not has_access(membership):
         raise HttpError(404, "Nie znaleziono.")
