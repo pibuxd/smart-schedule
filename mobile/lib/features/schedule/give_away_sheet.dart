@@ -106,7 +106,7 @@ class _GiveAwayState extends ConsumerState<_GiveAway> {
                 : () => _run(() async {
                     await api.marketplace.cancelMyOffer(offerId: offerId);
                     refreshSchedule(ref);
-                    if (context.mounted) Navigator.of(context).pop();
+                    if (context.mounted) closeSheet(context);
                   }),
             child: const Text('Jednak nie oddaję'),
           ),

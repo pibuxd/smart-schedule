@@ -511,7 +511,6 @@ class _WorkedHoursFormState extends ConsumerState<_WorkedHoursForm> {
 
   Future<void> _save(String from, String to) async {
     final container = ProviderScope.containerOf(context, listen: false);
-    final navigator = Navigator.of(context);
     setState(() {
       _busy = true;
       _error = null;
@@ -530,7 +529,7 @@ class _WorkedHoursFormState extends ConsumerState<_WorkedHoursForm> {
             ),
           );
       refreshManager(container);
-      if (mounted) navigator.pop();
+      if (mounted) closeSheet(context);
     } catch (error) {
       if (mounted) setState(() => _error = error);
     } finally {

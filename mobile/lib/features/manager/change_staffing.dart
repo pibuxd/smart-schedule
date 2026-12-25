@@ -318,7 +318,6 @@ mixin _SheetChange<T extends ConsumerStatefulWidget> on ConsumerState<T> {
 
   Future<void> change(Future<void> Function() call) async {
     final container = ProviderScope.containerOf(context, listen: false);
-    final navigator = Navigator.of(context);
     setState(() {
       busy = true;
       error = null;
@@ -326,7 +325,7 @@ mixin _SheetChange<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     try {
       await call();
       refreshManager(container);
-      if (mounted) navigator.pop();
+      if (mounted) closeSheet(context);
     } catch (failure) {
       if (mounted) setState(() => error = failure);
     } finally {

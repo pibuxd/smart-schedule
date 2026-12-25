@@ -144,7 +144,7 @@ class _ReportHoursState extends ConsumerState<_ReportHours> {
                       : () => _run(() async {
                           await api.worktime.cancelMyHoursChange(changeId: waiting.id);
                           refreshSchedule(ref);
-                          if (context.mounted) Navigator.of(context).pop();
+                          if (context.mounted) closeSheet(context);
                         }),
                   child: const Text('Wycofaj zgłoszenie'),
                 ),

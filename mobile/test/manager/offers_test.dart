@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grafikomat/ui/sheet.dart';
 import 'package:material_ui/material_ui.dart';
@@ -158,6 +160,21 @@ void main() {
     await startManager(tester, server, now: now);
     await tapOn(tester, find.text('Zakończ oddawanie'));
     expect(server.sent('POST /api/offers/o1/close'), hasLength(1));
+  });
+
+  testWidgets('keeps the screen when the sheet was closed just before the change was saved', (tester) async {
+    final answer = Completer<Reply>();
+    final server = api()..on('POST /api/assignments/a1/reassign', (_) => answer.future);
+    await startManager(tester, server, now: now);
+
+    await tapOn(tester, find.text('Wybierz osobę sam'));
+    await tapOn(tester, find.text('Wpisz mimo to: Jan Wrona'));
+    // A tap above the sheet closes it, and the answer comes while it is still sliding down.
+    await tester.tapAt(const Offset(200, 10));
+    await tester.pump(const Duration(milliseconds: 60));
+    answer.complete(Reply(200, row('a1', 'Jan Wrona')));
+    await settle(tester);
+    expect(find.text('Zatwierdź: Ala Nowak'), findsOneWidget);
   });
 
   testWidgets('swaps two people from the list of published shifts', (tester) async {

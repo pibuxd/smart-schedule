@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grafikomat/router.dart';
@@ -286,6 +288,25 @@ void main() {
     expect(find.text('Ktoś chce wziąć tę zmianę. Teraz decyduje kierownik.'), findsOneWidget);
     await tap(tester, find.text('Jednak nie oddaję'));
     expect(s.sent('POST /api/offers/o9/cancel'), hasLength(1));
+  });
+
+  testWidgets('keeps the screen when the sheet was closed just before its answer', (tester) async {
+    final answer = Completer<Reply>();
+    final s = server(
+      shifts: [
+        withShift({'offer_id': 'o9', 'offer_status': 'claimed'}),
+      ],
+    )..on('POST /api/offers/o9/cancel', (_) => answer.future);
+    await open(tester, s, clock: () => dayBefore);
+
+    await tap(tester, find.text('Oddajesz: czeka na kierownika'));
+    await tap(tester, find.text('Jednak nie oddaję'));
+    // A tap above the sheet closes it, and the answer comes while it is still sliding down.
+    await tester.tapAt(const Offset(200, 10));
+    await tester.pump(const Duration(milliseconds: 60));
+    answer.complete(const Reply(200, {'id': 'o9', 'status': 'cancelled', 'notified': 0, 'at_once': false}));
+    await settle(tester);
+    expect(find.text('Oddajesz: czeka na kierownika'), findsOneWidget);
   });
 
   testWidgets('folds shifts to take under a heading that says how many there are', (tester) async {
