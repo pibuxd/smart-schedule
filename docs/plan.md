@@ -2304,7 +2304,7 @@ odpowiadało 429 (60 s między kodami, 5 kodów na godzinę na numer), a kod po 
 1. **Numery z innych krajów w teście** (wybór Piotra na karcie, 3.12.2026). `login.may_receive_code`: przy
    `purpose="login"` i wolnym miejscu nowy numer spoza +48 dostaje `JOINING_TESTERS`, jeśli jest komórką
    (`normalize_phone(..., mobile=True)`, te same typy co zaproszenia). Inny numer z zagranicy, gdy test trwa, słyszy
-   `NOT_MOBILE` (400). `_check_abroad_limit`: kody `for_testers` na numery spoza +48 z ostatnich 24 h, z blokadą
+   `NOT_MOBILE` (400). `_too_many_abroad`: kody `for_testers` na numery spoza +48 z ostatnich 24 h, z blokadą
    doradczą, najwyżej `TESTERS_CODES_ABROAD_PER_DAY` (40; 0 = bez limitu), potem 429 z `TESTERS_ABROAD_FULL`. Limit na
    nowe numery z jednego adresu IP (`REGISTER_NUMBERS_PER_IP_PER_HOUR`) liczy teraz powody `REGISTERING` i
    `JOINING_TESTERS` (to samo co wcześniej „nowy numer”). Rejestracja firmy dalej tylko z +48. Bez testu nowy numer

@@ -118,7 +118,7 @@ def may_receive_code(phone_e164: str, purpose: Purpose) -> str | None:
     if purpose == "register":
         return REGISTERING if polish else None
     # The closed test lets new numbers in from the plain login screen. Since 3.12.2026 from any country (Piotr: the
-    # testing service's testers are in India), but abroad only a mobile, and `_check_abroad_limit` caps the codes.
+    # testing service's testers are in India), but abroad only a mobile, and `_too_many_abroad` caps the codes.
     if testers.may_join() and (polish or _is_mobile(phone_e164)):
         return JOINING_TESTERS
     return None
@@ -152,12 +152,13 @@ def request_login_code(raw_phone: str, purpose: Purpose, ip: str | None) -> Issu
         # against it too, so the answer cannot be used to test a long list of numbers.
         reason = may_receive_code(phone, purpose)
         allowed = reason is not None
+        over_limit: str | None = None
         # A new number (no account, no invitation) gets a real SMS nobody vouched for; the demo number gets none.
-        if ip and reason in (REGISTERING, JOINING_TESTERS):
-            _check_new_numbers_limit(ip, hour_ago)
-        if reason == JOINING_TESTERS and not phone.startswith(POLISH_PREFIX):
-            _check_abroad_limit(now)
-        if allowed:
+        if ip and reason in (REGISTERING, JOINING_TESTERS) and _too_many_new_numbers(ip, hour_ago):
+            over_limit = TOO_MANY_REGISTRATIONS
+        elif reason == JOINING_TESTERS and not phone.startswith(POLISH_PREFIX) and _too_many_abroad(now):
+            over_limit = TESTERS_ABROAD_FULL
+        if allowed and over_limit is None:
             _issue_code(phone, ip, for_testers=reason == JOINING_TESTERS, reviewer=phone == review_phone())
         elif ip:
             # A row without a code (empty hash, already "used"): it can never log anyone in.
@@ -169,8 +170,10 @@ def request_login_code(raw_phone: str, purpose: Purpose, ip: str | None) -> Issu
                 used_at=now,
                 ip=ip,
             )
+    # Raised after the block, so the row above is kept.
+    if over_limit is not None:
+        raise HttpError(429, over_limit)
     if not allowed:
-        # Raised after the block, so the row above is kept.
         polish = phone.startswith(POLISH_PREFIX)
         if purpose == "register" and not polish:
             raise HttpError(400, FOREIGN_REGISTRATION)
@@ -185,13 +188,13 @@ def request_login_code(raw_phone: str, purpose: Purpose, ip: str | None) -> Issu
     return IssuedCode(phone, settings.LOGIN_CODE_TTL_S, settings.LOGIN_CODE_RESEND_AFTER_S)
 
 
-def _check_abroad_limit(now) -> None:
+def _too_many_abroad(now) -> bool:
     """While the closed test lets any country in, codes sent abroad to new numbers are capped per day for the whole
     server (`TESTERS_CODES_ABROAD_PER_DAY`, 0 = no cap): SMS pumping fraud asks for codes to many foreign numbers
     from many addresses, which the limit per address does not stop, and nobody logs in with them."""
     limit = settings.TESTERS_CODES_ABROAD_PER_DAY
     if not limit:
-        return
+        return False
     _lock("testers-abroad")
     sent = (
         LoginCode.objects.filter(for_testers=True, created_at__gt=now - timedelta(days=1))
@@ -199,8 +202,7 @@ def _check_abroad_limit(now) -> None:
         .exclude(phone_e164__startswith=POLISH_PREFIX)
         .count()
     )
-    if sent >= limit:
-        raise HttpError(429, TESTERS_ABROAD_FULL)
+    return sent >= limit
 
 
 def _is_new_number(phone: str) -> bool:
@@ -211,7 +213,7 @@ def _is_new_number(phone: str) -> bool:
     )
 
 
-def _check_new_numbers_limit(ip: str, hour_ago) -> None:
+def _too_many_new_numbers(ip: str, hour_ago) -> bool:
     """Registering sends an SMS to any +48 number, so one address may do it only a few times an hour
     (protects the SMS budget and strangers' phones). Numbers that became accounts no longer count."""
     recent = (
@@ -223,8 +225,7 @@ def _check_new_numbers_limit(ip: str, hour_ago) -> None:
         .distinct()
         .count()
     )
-    if recent >= settings.REGISTER_NUMBERS_PER_IP_PER_HOUR:
-        raise HttpError(429, TOO_MANY_REGISTRATIONS)
+    return recent >= settings.REGISTER_NUMBERS_PER_IP_PER_HOUR
 
 
 def _issue_code(phone: str, ip: str | None, *, for_testers: bool = False, reviewer: bool = False) -> None:

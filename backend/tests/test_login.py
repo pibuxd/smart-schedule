@@ -420,6 +420,22 @@ def test_registering_new_numbers_is_limited_per_address(api, sms_outbox, setting
     assert len(sms_outbox) == 3
 
 
+def test_refused_new_numbers_count_against_the_address_limit(api, sms_outbox, settings):
+    """Otherwise the two answers ("innej sieci" and a code) would tell an address, without end, who has an account."""
+    settings.REGISTER_NUMBERS_PER_IP_PER_HOUR = 1
+    settings.LOGIN_CODES_PER_IP_PER_HOUR = 4
+    User.objects.create_user("+48601700899")
+    assert request_code(api, "+48601700811", purpose="register").status_code == 200
+
+    for last in (812, 813, 814):
+        refused = request_code(api, f"+48601700{last}", purpose="register")
+        assert refused.status_code == 429 and "innej sieci" in refused.json()["detail"]
+
+    known = request_code(api, "+48601700899", purpose="register")
+    assert known.status_code == 429 and "innej sieci" not in known.json()["detail"]
+    assert len(sms_outbox) == 1
+
+
 def test_admin_login_is_refused_after_many_failures(client, settings):
     from django.core.cache import cache
 
