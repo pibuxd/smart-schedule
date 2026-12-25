@@ -98,10 +98,21 @@ def review_phone() -> str | None:
 
 
 def is_shared_demo(user: User) -> bool:
-    """The store reviewers' account in the demo company: many strangers use it, with a code that is public."""
+    """The store reviewers' account in the demo company: many strangers use it, with a code that is public. Never the
+    Grafikomat team's account, nor one the demo was not made for (REVIEW_LOGIN_PHONE is the number of somebody real)."""
     from apps.core import review_data
 
-    return user.phone_e164 == review_phone() and user.memberships.filter(company_id=review_data.REVIEW_COMPANY).exists()
+    if user.phone_e164 != review_phone() or user.is_staff or user.is_superuser or user.is_support:
+        return False
+    return user.memberships.filter(company_id=review_data.REVIEW_COMPANY).exists()
+
+
+def _has_public_code(phone_e164: str) -> bool:
+    """Whether this number logs in with the fixed code: the demo account, or none yet (`_back_to_demo`)."""
+    if phone_e164 != review_phone():
+        return False
+    user = User.objects.filter(phone_e164=phone_e164).first()
+    return user is None or is_shared_demo(user)
 
 
 def may_receive_code(phone_e164: str, purpose: Purpose) -> str | None:
@@ -166,7 +177,7 @@ def request_login_code(raw_phone: str, purpose: Purpose, ip: str | None) -> Issu
         elif reason == JOINING_TESTERS and not phone.startswith(POLISH_PREFIX) and _too_many_abroad(now):
             over_limit = TESTERS_ABROAD_FULL
         if allowed and over_limit is None:
-            _issue_code(phone, ip, for_testers=reason == JOINING_TESTERS, reviewer=phone == review_phone())
+            _issue_code(phone, ip, for_testers=reason == JOINING_TESTERS, reviewer=_has_public_code(phone))
         elif ip:
             # A row without a code (empty hash, already "used"): it can never log anyone in.
             LoginCode.objects.create(
@@ -284,7 +295,7 @@ def verify_login_code(raw_phone: str, raw_code: str) -> User:
     phone = parse_phone(raw_phone, mobile=False)  # codes go only to known numbers (or +48 registering)
     submitted = "".join(ch for ch in str(raw_code) if not ch.isspace())
     # The shared demo code is not used up by one login: people who asked for it at the same time all get in.
-    reviewer = phone == review_phone()
+    reviewer = _has_public_code(phone)
     error: HttpError | None = None
     user: User | None = None
 

@@ -21,7 +21,7 @@ from apps.rules.models import RuleSetting
 from apps.scheduling.models import Assignment, SchedulePeriod, ScheduleVersion, Shift
 from apps.staffing.models import EmployeeProfile
 from apps.tenancy import testers
-from apps.tenancy.models import Invitation, InvitationStatus, Location, Membership, Role
+from apps.tenancy.models import Company, Invitation, InvitationStatus, Location, Membership, Role
 
 pytestmark = pytest.mark.django_db
 
@@ -539,6 +539,26 @@ def test_the_demo_account_stays_in_the_demo_company(api, sms_outbox, reviewer, m
     assert registered.status_code == 400 and "firmę przykładową" in registered.json()["detail"]
     assert accepted.status_code == 409 and "firmę przykładową" in accepted.json()["detail"]
     assert [c["name"] for c in api.get("/api/me").json()["companies"]] == ["Piekarnia Przykładowa"]
+
+
+@pytest.mark.parametrize("team", [False, True])
+def test_the_public_code_never_opens_a_real_account(api, sms_outbox, settings, make_company, team):
+    """REVIEW_LOGIN_PHONE set to a number somebody uses: they still get their code by SMS, and the published one
+    opens nothing (for the team's account not even when it has looked into the demo company)."""
+    settings.REVIEW_LOGIN_PHONE = "500 900 100"
+    settings.REVIEW_LOGIN_CODE = "246810"
+    company = make_company("Prawdziwa")["company"]
+    user = User.objects.create_user("+48500900100", is_support=team)
+    if team:
+        review_data.create_base("+48500900199")
+        company = Company.objects.get(pk=review_data.REVIEW_COMPANY)
+    Membership.objects.create(company=company, user=user, role=Role.OWNER)
+
+    assert request_code(api, "+48500900100").status_code == 200
+
+    assert [phone for phone, _ in sms_outbox] == ["+48500900100"]
+    assert "246810" not in sms_outbox[0][1]
+    assert verify(api, "+48500900100", "246810").status_code == 400
 
 
 def test_half_set_review_login_is_off_and_warned(api, sms_outbox, settings):

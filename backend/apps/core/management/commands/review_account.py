@@ -39,7 +39,8 @@ class Command(BaseCommand):
         taken = review_data.conflicts(phone)
         if taken:
             raise CommandError(
-                "Te numery należą do ludzi z innych firm, więc recenzent nie może ich użyć: " + ", ".join(taken)
+                "Te numery należą do ludzi z innych firm albo do zespołu Grafikomatu i recenzent nie może ich użyć: "
+                + ", ".join(taken)
             )
         if reset:
             review_data.delete(phone)

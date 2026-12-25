@@ -22,6 +22,7 @@ from datetime import timedelta
 from decimal import Decimal
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 from ninja.errors import HttpError
 
@@ -112,11 +113,11 @@ def rejoin(phone: str) -> User | None:
 
 def conflicts(phone: str) -> list[str]:
     """Numbers the demo needs that belong to someone outside it (the reviewer's number in a real company would let
-    reviewers into that company)."""
-    others = Membership.objects.exclude(company_id=REVIEW_COMPANY).filter(
-        user__phone_e164__in=[phone, *PHONES.values()]
-    )
-    return sorted(set(others.values_list("user__phone_e164", flat=True)))
+    reviewers into that company, and the Grafikomat team's into the admin panel or every company)."""
+    people = User.objects.filter(phone_e164__in=[phone, *PHONES.values()])
+    others = Membership.objects.exclude(company_id=REVIEW_COMPANY).filter(user__in=people)
+    team = people.filter(Q(is_staff=True) | Q(is_superuser=True) | Q(is_support=True))
+    return sorted({*others.values_list("user__phone_e164", flat=True), *team.values_list("phone_e164", flat=True)})
 
 
 @transaction.atomic
