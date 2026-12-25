@@ -1276,7 +1276,8 @@ def _checked_preference(
 
 
 LASTING_WORDS = re.compile(
-    r"\bsta[łl][aey]|\bzawsze|\bnigdy|\bodt[ąa]d|\bod teraz|\bdo odwo[łl]ania|\bka[żz]dym miesi[ąa]c|\bco miesi[ąa]c",
+    r"\bsta[łl][aey]|\bzawsze|\bnigdy|\bodt[ąa]d|\bod teraz|\bdo odwo[łl]ania|\bka[żz]dym miesi[ąa]c|\bco miesi[ąa]c"
+    r"|\bzaczynam\b|\bzaczynaj[ąa] mi",  # "w marcu zaczynam studia, więc w piątki nie mogę"
     re.I,
 )
 

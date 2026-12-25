@@ -230,6 +230,7 @@ class TestWords:
             ("Wolne piątki.", True),
             ("od {month} mam zajęcia w piątki", True),
             ("w {month} i zawsze potem wolne piątki", True),
+            ("w {month} zaczynam studia, więc piątki wolne", True),
         ],
     )
     def test_a_wish_for_a_named_month_is_not_lasting(self, api, ola, monkeypatch, text, lasting):
