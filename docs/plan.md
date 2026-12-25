@@ -2720,3 +2720,16 @@ da się stuknąć, notki podobne do przycisków i ramki kontrolek o kontraście 
 Założenia: poprawione są aplikacja i strona (nie wiadomo, z czego korzysta tata Piotra), oba tym samym językiem.
 Wypukła krawędź jak w GOV.UK zamiast cienia (cień ginie na słabym ekranie). Główny przycisk zostaje niebieski z białym
 napisem, a wszystkie inne niebieskie tła (pasek „Najbliższa zmiana”) zmieniają się na czarne.
+
+## 65. Poprawki po ocenie wyglądu (25.12.2026)
+
+Zakres: spec.md, „Poprawki po ocenie wyglądu”. Sześć zmian, każda w osobnym PR; pierwsza (krawędź przycisków w aplikacji)
+jest w sekcji 64, punkt 7.
+
+1. **Menu kierownika** (`features/manager/ManagerMenu.tsx`). `ManagerTabs` to jedna `<nav>`: od `md` rząd zakładek pod
+   nagłówkiem, na telefonie pasek na dole (`fixed`, przy telefonie położonym poziomo u góry strony, jak u pracownika).
+   Wygląd zakładki jest w `panel-tab.ts` (wspólny z `AssistantTab`). „Lokale” ma `aria-current="true"` na ekranach
+   lokalu i grupy, a `page` tylko na samej liście. `ManagerAccount` (komputer) i `ManagerMenuButton` (telefon, okno
+   „Menu”) otwierają „Twoje dane” przez `MyDataSheet`. Okrągły przycisk asystenta jest dopiero od `md`.
+   Paski trzymające się dołu ekranu (zapis zasad, przeciąganie w grafiku) używają `ABOVE_BOTTOM_BAR`
+   (`components/ui/bottom-bar.ts`), żeby stać nad zakładkami. Testy: `ManagerMenu.test.tsx` (cały panel pod adresem).

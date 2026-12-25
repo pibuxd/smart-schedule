@@ -8,15 +8,17 @@ import { Button } from '../../components/ui/button'
 import { Drawer } from '../../components/ui/drawer'
 import { EmptyState, ErrorState, Loading } from '../../components/ui/status'
 import { errorMessage, failedToRead } from '../../lib/api-error'
+import { cn } from '../../lib/cn'
 import { AssistantPanel } from './Assistant'
 import { AssistantDrawerContext, useAssistantDrawer, type OpenOptions } from './assistant-drawer'
 import { useManager } from './ManagerContext'
+import { PANEL_TAB } from './panel-tab'
 
 type Chat = OpenOptions & { visit: number }
 
 /**
- * One assistant chat for the whole manager panel: the "Asystent" button in the bottom right corner opens it on
- * every screen, and it slides in from the right over whatever is open, so the manager can agree a rule and watch
+ * One assistant chat for the whole manager panel: the "Asystent" button in the bottom right corner (on a phone the
+ * last tab at the bottom) opens it on every screen, and it slides in from the right over whatever is open, so the manager can agree a rule and watch
  * it land in the period's agreements without leaving the screen. The chat is about one location: the one on screen,
  * otherwise the last one (or the only one); with several and none chosen yet, the manager picks one first.
  */
@@ -56,7 +58,10 @@ export function AssistantDrawerProvider({ children }: { children: ReactNode }) {
     <AssistantDrawerContext.Provider value={api}>
       {/* On a wide screen the page moves aside, so the agreements stay visible next to the chat. */}
       <div className={open ? 'min-w-0 xl:pr-[420px]' : 'min-w-0'}>{children}</div>
-      {!readOnly && <AssistantFab nameFrom="wide" hidden={open} onClick={() => api.openChat()} />}
+      {!readOnly && (
+        // On a phone the button is a tab in the bar at the bottom (`AssistantTab`).
+        <AssistantFab nameFrom="wide" hidden={open} className="hidden md:inline-flex" onClick={() => api.openChat()} />
+      )}
       <Drawer
         open={open}
         onOpenChange={setOpen}
@@ -164,6 +169,19 @@ function LocationChat({
         ))}
       </ul>
     </div>
+  )
+}
+
+/** The assistant as the last tab of the bar at the bottom of a phone, where a round button would cover the page. */
+export function AssistantTab() {
+  const { readOnly } = useManager()
+  const drawer = useAssistantDrawer()
+  if (readOnly || !drawer) return null
+  return (
+    <button type="button" onClick={() => drawer.openChat()} className={cn(PANEL_TAB, 'text-ink-muted md:hidden')}>
+      <MessageCircle aria-hidden="true" className="size-6.5" />
+      Asystent
+    </button>
   )
 }
 
