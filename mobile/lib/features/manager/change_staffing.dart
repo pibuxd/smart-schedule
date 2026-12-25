@@ -98,18 +98,14 @@ class Tag extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      // No frame and no blue words: a framed pill is taken for a button.
       decoration: BoxDecoration(
         color: accent ? AppColors.accentSoft : AppColors.paper,
-        borderRadius: BorderRadius.circular(99),
-        border: Border.all(color: accent ? AppColors.accent : AppColors.line),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
       ),
       child: Text(
         text,
-        style: TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.w600,
-          color: accent ? AppColors.accent : AppColors.inkMuted,
-        ),
+        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: accent ? AppColors.ink : AppColors.inkMuted),
       ),
     );
   }
@@ -477,9 +473,7 @@ class _CandidateList extends StatelessWidget {
                 for (final problem in c.problems) Text(problem, style: _problem),
                 const SizedBox(height: 8),
                 FilledButton(
-                  style: c.problems.isEmpty
-                      ? null
-                      : FilledButton.styleFrom(backgroundColor: AppColors.cannot, foregroundColor: AppColors.accentInk),
+                  style: c.problems.isEmpty ? null : AppButtons.dangerFilled(),
                   onPressed: busy ? null : () => onPut(c),
                   child: Text('${c.problems.isEmpty ? 'Wpisz' : 'Wpisz mimo to'}: ${c.name}'),
                 ),
@@ -633,12 +627,7 @@ class _SwapPickerState extends ConsumerState<_SwapPicker> with _SheetChange {
                   if (problems != null) ...[
                     const SizedBox(height: 8),
                     FilledButton(
-                      style: problems.isEmpty
-                          ? null
-                          : FilledButton.styleFrom(
-                              backgroundColor: AppColors.cannot,
-                              foregroundColor: AppColors.accentInk,
-                            ),
+                      style: problems.isEmpty ? null : AppButtons.dangerFilled(),
                       onPressed: busy
                           ? null
                           : () => change(

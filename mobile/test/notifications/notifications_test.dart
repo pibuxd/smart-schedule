@@ -244,6 +244,20 @@ void main() {
       expect(api.sent('DELETE /api/me/notifications').single.query, {'company_id': 'c1'});
     });
 
+    testWidgets('opens from a tap on its words, and only the X removes it', (tester) async {
+      final api = server(list: () => [published])
+        ..on('GET /api/me/schedule', (_) => Reply(200, scheduleJson()))
+        ..on('DELETE /api/me/notifications/n2', (_) => const Reply(503));
+      final container = await start(tester, api);
+      await tester.tap(find.byTooltip('Usuń powiadomienie'));
+      await settle(tester);
+      expect(location(container), '/powiadomienia');
+      await tester.tap(find.textContaining('Jest nowy grafik'));
+      await settle(tester);
+      expect(location(container), startsWith('/grafik'));
+      expect(api.sent('DELETE /api/me/notifications/n2'), hasLength(1));
+    });
+
     testWidgets('brings a notification back and says so when it could not be removed', (tester) async {
       final api = server(list: () => [published])..on('DELETE /api/me/notifications/n2', (_) => const Reply(503));
       await start(tester, api);

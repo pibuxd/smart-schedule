@@ -1,6 +1,7 @@
 """Removing things for good: people from a location, notifications, groups, locations and periods."""
 
 from datetime import datetime, time, timedelta
+from decimal import Decimal
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -9,7 +10,7 @@ from django.utils import timezone
 from apps.accounts.models import User
 from apps.assistant.models import ManagerInstruction
 from apps.notifications.models import Notification
-from apps.rules.models import RuleSetting
+from apps.rules.models import RuleSetting, WeightProfile
 from apps.scheduling.models import Assignment, SchedulePeriod, ScheduleVersion, Shift
 from apps.staffing import removal
 from apps.staffing.models import EmployeeProfile
@@ -196,6 +197,65 @@ class TestDeleteGroup:
         membership.locations.add(shop["location"])
         assert api.login(boss).client.delete(url).status_code == 403
         assert LocationGroup.objects.filter(pk=group.pk).exists()
+
+
+class TestLeaveGroup:
+    """Until 25.12.2026 a location that left its group lost the group's rules, while deleting the group kept them."""
+
+    @pytest.fixture
+    def bakeries(self, shop):
+        group = LocationGroup.objects.create(company=shop["company"], name="Piekarnie")
+        location = shop["location"]
+        location.group = group
+        location.save()
+        RuleSetting.objects.create(group=group, rule_code="min_rest_between_shifts", position=1, params={"hours": 12})
+        RuleSetting.objects.create(group=group, rule_code="fair_weekends", position=2, is_hard=True)
+        RuleSetting.objects.create(group=group, rule_code="max_consecutive_days", position=3, params={"days": 5})
+        RuleSetting.objects.create(location=location, rule_code="max_consecutive_days", position=1, params={"days": 3})
+        WeightProfile.objects.create(group=group, manager_share=Decimal("0.70"))
+        return group
+
+    def _rules(self, api, location):
+        items = api.get(f"/api/scopes/location/{location.pk}/rules").json()["items"]
+        return [(i["code"], i["enabled"], i["is_hard"], i["params"]) for i in items if i["enabled"]]
+
+    def test_the_location_keeps_the_groups_rules_and_gives_them_back(self, api, shop, bakeries):
+        location, url = shop["location"], f"/api/locations/{shop['location'].pk}"
+        api.login(shop["manager"])
+        before = self._rules(api, location)
+        assert len(before) == 3
+
+        assert api.patch(url, {"group_id": None}).status_code == 200
+        assert self._rules(api, location) == before
+        assert WeightProfile.objects.get(location=location).manager_share == Decimal("0.70")
+        assert RuleSetting.objects.filter(group=bakeries).count() == 3
+
+        # Back in the group its rules are the group's again, only the location's own one stays.
+        assert api.patch(url, {"group_id": str(bakeries.pk)}).status_code == 200
+        assert self._rules(api, location) == before
+        assert [row.rule_code for row in RuleSetting.objects.filter(location=location)] == ["max_consecutive_days"]
+        assert not WeightProfile.objects.filter(location=location).exists()  # the group's weights count again
+
+    def test_the_locations_own_weights_stay_its_own(self, api, shop, bakeries):
+        WeightProfile.objects.create(location=shop["location"], manager_share=Decimal("0.90"))
+        api.login(shop["manager"])
+        for group in (None, str(bakeries.pk)):
+            url = f"/api/locations/{shop['location'].pk}"
+            assert api.patch(url, {"group_id": group}).status_code == 200
+        assert WeightProfile.objects.get(location=shop["location"]).manager_share == Decimal("0.90")
+
+    def test_another_group_brings_its_own_rules(self, api, shop, bakeries):
+        cafes = LocationGroup.objects.create(company=shop["company"], name="Kawiarnie")
+        RuleSetting.objects.create(group=cafes, rule_code="fair_closings", position=1)
+        api.login(shop["manager"])
+
+        assert api.patch(f"/api/locations/{shop['location'].pk}", {"group_id": str(cafes.pk)}).status_code == 200
+        assert {code for code, *_ in self._rules(api, shop["location"])} == {"max_consecutive_days", "fair_closings"}
+
+    def test_other_changes_leave_the_rules_alone(self, api, shop, bakeries):
+        api.login(shop["manager"])
+        assert api.patch(f"/api/locations/{shop['location'].pk}", {"address": "Rynek 1"}).status_code == 200
+        assert RuleSetting.objects.filter(location=shop["location"]).count() == 1
 
 
 class TestDeleteLocation:

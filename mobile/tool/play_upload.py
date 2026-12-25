@@ -2,17 +2,19 @@
 """Sends an Android App Bundle to a Google Play track through the Play Developer API (docs/mobile.md, "Publikacja").
 
 The key is a Google Cloud service account (project grafikomat-7c6e5, `play-publisher@…`) that Play Console lists under
-"Użytkownicy i uprawnienia" with the right to release to testing tracks. Its JSON key file stays outside the
+"Użytkownicy i uprawnienia" with the right to release to testing tracks (production needs the right to release to
+production too). Its JSON key file stays outside the
 repository (default `~/grafikomat-keys/play-publisher-grafikomat-7c6e5.json`, or `GRAFIKOMAT_PLAY_KEY`).
 
   python3 tool/play_upload.py --check                                   # can the key see the app? lists the tracks
   python3 tool/play_upload.py --aab build/app/outputs/bundle/release/app-release.aab \\
-      --track alpha --notes "Pierwsza wersja Grafikomatu na telefon z Androidem."     # a draft release on the track
-  python3 tool/play_upload.py --aab … --track alpha --send                  # the release goes to Google for review
+      --track alpha                                                         # a draft release on the track
+  python3 tool/play_upload.py --aab … --track production --send             # the release goes to Google for review
 
 Without --send the release is saved as a draft, which Play Console shows on the track and in "Przegląd publikowanych
 zmian"; --send makes it a full rollout that goes to review at once. The release is named "x.y.z (build)": the
-version from pubspec.yaml and the build number Google read from the bundle. Only the standard library and the
+version from pubspec.yaml and the build number Google read from the bundle. What is new comes from `release_notes` in
+store/listing.md; --notes "…" gives another text, --notes "" none. Only the standard library and the
 `openssl` command (it signs the token request).
 """
 
@@ -34,6 +36,8 @@ PACKAGE = "pl.grafikomat.app"
 API = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications"
 UPLOAD = "https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications"
 SCOPE = "https://www.googleapis.com/auth/androidpublisher"
+NOTES_LIMIT = 500
+MOBILE = Path(__file__).resolve().parent.parent
 DEFAULT_KEY = Path.home() / "grafikomat-keys" / "play-publisher-grafikomat-7c6e5.json"
 
 
@@ -44,11 +48,15 @@ def parse_args():
     parser.add_argument("--check", action="store_true", help="only check access and list the tracks")
     parser.add_argument("--aab", type=Path, help="the bundle to send")
     parser.add_argument("--track", default="alpha", help="alpha = the closed test, internal, beta, production")
-    parser.add_argument("--notes", default="", help="what is new, in Polish (pl-PL)")
+    parser.add_argument("--notes", help="what is new, in Polish (pl-PL); by default from store/listing.md")
     parser.add_argument("--send", action="store_true", help="roll the release out (goes to review), not a draft")
     args = parser.parse_args()
     if not args.check and not args.aab:
         parser.error("give --aab, or --check")
+    if args.notes is None:
+        args.notes = listing_notes()
+    if len(args.notes) > NOTES_LIMIT:
+        parser.error(f"the notes have {len(args.notes)} characters, Google Play takes {NOTES_LIMIT}")
     return args
 
 
@@ -113,6 +121,7 @@ def main():
         print("Dostęp do API Google Play działa.")
         return
 
+    print(f"Co nowego: {args.notes or 'brak opisu'}")
     print(f"Wysyłam {args.aab} ({args.aab.stat().st_size / 1e6:.1f} MB)…", flush=True)
     bundle = call(
         "POST",
@@ -136,9 +145,18 @@ def main():
 
 def pubspec_version() -> str:
     """The x.y.z part of `version:` in pubspec.yaml."""
-    text = (Path(__file__).resolve().parent.parent / "pubspec.yaml").read_text()
+    text = (MOBILE / "pubspec.yaml").read_text()
     found = re.search(r"^version:\s*([0-9.]+)", text, re.MULTILINE)
     return found.group(1) if found else "?"
+
+
+def listing_notes() -> str:
+    """The text between the `release_notes` marks of store/listing.md, the same for both stores."""
+    text = (MOBILE / "store" / "listing.md").read_text()
+    found = re.search(r"<!-- release_notes -->\n(.*?)\n<!-- /release_notes -->", text, re.DOTALL)
+    if not found:
+        sys.exit("store/listing.md has no release_notes; give --notes")
+    return found.group(1).strip()
 
 
 if __name__ == "__main__":

@@ -490,17 +490,14 @@ class _ManagerAssistantChatState extends ConsumerState<ManagerAssistantChat> {
           sending: _sending != null,
           waiting: waiting,
         ),
+        const SizedBox(height: 8),
         Align(
           alignment: Alignment.centerLeft,
-          child: TextButton(
-            style: TextButton.styleFrom(
-              foregroundColor: AppColors.inkMuted,
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              minimumSize: const Size(0, touch),
-              textStyle: const TextStyle(fontFamily: appFont, fontSize: 13, fontWeight: FontWeight.w600),
-            ),
+          // A quiet button with an "i", not small grey words that read as a footnote.
+          child: TextButton.icon(
+            icon: const Icon(Icons.info_outline, size: 20),
             onPressed: () => showAboutManagerAssistant(context),
-            child: const Text('Jak działa asystent'),
+            label: const Text('Jak działa asystent'),
           ),
         ),
       ],
@@ -868,7 +865,7 @@ class _Proposal extends StatelessWidget {
                           decoration: const BoxDecoration(color: AppColors.accentSoft, shape: BoxShape.circle),
                           child: Text(
                             '${i + 1}',
-                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.accent),
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.ink),
                           ),
                         ),
                       ),
@@ -969,7 +966,7 @@ class _RunProgressState extends ConsumerState<RunProgress> {
                         : data?.status == GenerationRunOutStatus.running
                         ? 'Układam grafik…'
                         : 'Grafik czeka w kolejce…',
-                    style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.accent),
+                    style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                 ),
               ),

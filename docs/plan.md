@@ -2596,10 +2596,25 @@ Druga część rundy (testy zasad, awarii, dużego lokalu, małych telefonów, a
     (`KEEP_FINISHED_JOBS_DAYS`) i sesje, które wygasły. Dotąd obie tabele tylko rosły: same zadania uruchamiane co 10
     minut to 100 tysięcy wierszy rocznie, a każdy trafia też do codziennej kopii bazy.
 
-Nie zmieniamy, do decyzji Piotra: zasada „bez wyjątków” zaostrzona po publikacji blokuje publikację poprawki, dopóki
-stare złamania nie zostaną naprawione albo wpisane mimo to; lokal, który wychodzi z grupy, traci jej zasady (usunięcie
-całej grupy kopiuje je do lokali); 20 próśb o kod na godzinę z jednego adresu to mało, gdy trzydzieści zaproszonych osób
-loguje się pierwszy raz na jednym Wi-Fi (`LOGIN_CODES_PER_IP_PER_HOUR`).
+### Dokończenie (25.12.2026): to, co przegląd najpierw tylko opisał
+
+1. **Limit kodów z jednego adresu** (`login._too_many_from`) nie liczy kodów, którymi ktoś się zalogował. Dotąd 21. osoba z
+   załogi na jednym Wi-Fi (albo za wspólnym adresem sieci komórkowej) czekała godzinę. Sprawdzanie cudzych numerów i kody,
+   których nikt nie użył, liczą się jak dotąd. Liczą się też konto usunięte zaraz po logowaniu (jego wiersze tracą kod) i
+   numer konta demo (jego kod jest publiczny). Wszystkich próśb razem, także z logowaniem, może być najwyżej 5 razy tyle
+   (`CREW_ALLOWANCE`, 100 na godzinę): bez tego ktoś, kto czyta kody wynajętych numerów, wysyłałby SMS-y bez końca.
+2. **Lokal wyjęty z grupy** (`PATCH /locations/{id}` z `group_id: null`, `tenancy.api._leave_group`) dostaje zasady i wagi
+   grupy jako własne, tak jak przy usuwaniu grupy. Przy wejściu do grupy (`_join_group`) zasady ustawione tak samo i na tym
+   samym miejscu, a także takie same wagi, znów idą za grupą, więc wyjęcie przez pomyłkę da się cofnąć.
+3. **Publikacja poprawki** (`editing.stops_publishing`): problem, który ma już opublikowany grafik i który kierownik może
+   pominąć (`FORCEABLE`), jest ostrzeżeniem (`accepted_problems`). Blokują: to, co poprawka dodaje albo pogarsza
+   (`explain.added_violations` względem opublikowanego grafiku; zmiana tej samej osoby w innych godzinach jest nowa),
+   osoba, która odeszła albo zmieniła stanowisko, i dwie zmiany naraz. Pierwsza publikacja działa jak dotąd.
+4. **Zaproszenie do drugiej firmy**: po przyjęciu strona i aplikacja przełączają się na tę firmę (`onJoined`). Kto został w
+   niej pracownikiem, trafia do „Mojego grafiku”, także gdy gdzie indziej jest kierownikiem.
+5. **Konta usunięte przed poprawką z rundy 1**: migracja `tenancy.0007` usuwa przyjęte i odrzucone zaproszenia z numerem, którego nie
+   ma żadne konto (numer i nazwisko osoby, która poprosiła o usunięcie danych). Żaden ekran ich nie pokazuje, ale lista
+   zaproszeń lokalu (`location_invitations`, czyta ją też asystent kierownika) dalej je oddawała.
 
 ## 62. Panel zespołu (25.12.2026)
 
@@ -2658,3 +2673,46 @@ Zakres: spec.md, „Przegląd asystenta” (druga lista). Migracja `availability
 Założenia: osobna liczba na tydzień wygrywa też wtedy, gdy ogólną napisano później; wyjątek napisany na miesiąc nie robi
 przerwy w okresie, który zaczyna się przed tym miesiącem (jak dotąd zakończenie). „Zakończ” w „Twoich prośbach” nadal
 kończy prośbę na dobre.
+
+## 64. Przyciski odróżnione od tekstu (25.12.2026)
+
+Zakres: spec.md, „Przyciski odróżnione od tekstu”. Analiza (trzy przeglądy: aplikacja, strona w szerokości telefonu,
+badania) znalazła ~70 miejsc w aplikacji i ~200 przycisków na stronie, z czego najwięcej kłopotu robiły: przyciski
+z samych słów (`TextButton`, wariant `quiet`), zwijane nagłówki wyglądające jak tytuły, niebieskie napisy, których nie
+da się stuknąć, notki podobne do przycisków i ramki kontrolek o kontraście 1,4:1.
+
+1. **Kolory.** Nowe `control #737D8B` (ramki kontrolek: 4,2:1 z białym, 3,8:1 z tłem), `accentEdge #0E1F5B` i
+   `cannotEdge #6E140F` (dolne krawędzie). `line` zostaje tylko dla kart i podziałów. To samo w
+   `frontend/src/styles/tokens.css` (`--color-control`, `--color-accent-edge`, `--color-cannot-edge`) i w
+   `mobile/lib/ui/theme.dart` (`AppColors`).
+2. **Aplikacja Flutter.** `RaisedBorder` (`ui/theme.dart`) rysuje pudełko na krawędzi `buttonEdge` (3 px), które przy
+   wciśnięciu schodzi w dół (`sunk`); `raisedShape()` daje je każdemu przyciskowi motywu (wyłączony przycisk jest
+   płaski). `TextButton` ma białe tło i ramkę `control` 2 px, bez podkreślenia; podkreślony jest tylko
+   `AppButtons.link()`. Też `AppButtons.dangerFilled()`, `dangerOutlined()` i `icon()` (ikona w ramce). `RaisedBox`
+   (`ui/raised.dart`) to samo pudełko dla dowolnej treści: nagłówki `Fold` i `InlineFold` ze strzałką po prawej i
+   kafelki wyboru (`state_look.dart`). `NoteBox` (`ui/status.dart`) to notka z paskiem z lewej i ikoną (`Notice`,
+   „Zgłoszone…”, okres dyspozycji). „Twoje dane”, „Zmień” i „Usuń” mają słowo obok ikony (kierownik z grafikiem ma
+   w pasku samą ikonę w ramce, bo nie zmieściłby tytułu). Karta powiadomienia otwiera link stuknięciem w całość.
+3. **Strona.** `buttonVariants` i `buttonLook` w `components/ui/button-look.ts`: każdy wariant ma cień-krawędź
+   (`shadow-edge`, `shadow-edge-accent`, `shadow-edge-main`, `shadow-edge-cannot`) i `active:translate-y-[3px]`;
+   `quiet` ma ramkę `control` zamiast podkreślenia. Klasa `.choice` (tokens.css) robi to samo z kafelkami wyboru
+   (wciśnięty, gdy `aria-pressed` albo zaznaczony). `Disclosure` w ramce `control` jak przycisk; `Note`
+   (`components/ui/status.tsx`) jak `NoteBox`; `Tag` bez ramki; zakładki lokalu (`LocationLayout`) jako przyciski;
+   „Zamknij” w `Sheet` i `Drawer` jako cichy przycisk ze słowem.
+4. **Niebieski tylko do stukania.** Pasek „Najbliższa zmiana” jest czarny, liczby, stany i „Nowe” są czarne albo
+   w kolorze stanu.
+5. **Testy.** `mobile/test/ui/raised_test.dart` (każdy rodzaj przycisku wypukły, wciśnięty i wyłączony płaski; cichy
+   z ramką bez podkreślenia, link odwrotnie; kontrast `control` ≥ 3:1, `line` poniżej), `layout_test.dart` (pasek
+   pracownika z całym tytułem i „Twoje dane” na 320/360 px przy tekście 1,0/1,3/2,0),
+   `frontend/src/components/ui/button.test.tsx`.
+6. **Po review (25.12.2026).** Aplikacja: `raisedLabel()` trzyma napis na płycie przycisku (dwie linie wchodziły na
+   ramkę); „Twoje dane” zmienia się w ikonę w ramce, gdy przy słowach tytuł musiałby zmaleć o ponad 15%
+   (`_wordsFit` w `employee_shell.dart`); przyciski obok siebie mają 8 px odstępu. Strona: `SMALL_BUTTON`
+   (`button-look.ts`) dla nagłówków, menu kierownika i zespołu, skrótów na karcie lokalu i „Spróbuj ponownie” w zdaniu,
+   które były jeszcze podkreślonymi słowami; wciśnięty przycisk trzyma kliknięcie z górnej krawędzi
+   (`active:before:*`); przycisk karty powiadomienia nie schodzi w dół, bo jego obszar przestawał obejmować kartę i
+   stuknięcie w tekst ginęło; „Z Tobą” ma własny wiersz pod „Oddaj”.
+
+Założenia: poprawione są aplikacja i strona (nie wiadomo, z czego korzysta tata Piotra), oba tym samym językiem.
+Wypukła krawędź jak w GOV.UK zamiast cienia (cień ginie na słabym ekranie). Główny przycisk zostaje niebieski z białym
+napisem, a wszystkie inne niebieskie tła (pasek „Najbliższa zmiana”) zmieniają się na czarne.

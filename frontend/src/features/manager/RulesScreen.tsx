@@ -141,7 +141,7 @@ export function HandoverRule({ locationId }: { locationId: string }) {
           onChange={(e) => toggle(e.target.checked)}
         />
         {saved && (
-          <p role="status" className="m-0 text-accent">
+          <p role="status" className="m-0 font-semibold text-ink">
             Zapisane.
           </p>
         )}
@@ -243,9 +243,11 @@ function RulesEditor({ data, scope, scopeId }: { data: RulesOut; scope: Scope; s
             aria-expanded={explained}
             aria-controls={explanationId}
             onClick={() => setExplained((open) => !open)}
-            className="grid min-h-(--touch) min-w-(--touch) shrink-0 cursor-pointer place-items-center rounded-full text-accent hover:bg-accent-soft"
+            className="grid min-h-(--touch) min-w-(--touch) shrink-0 cursor-pointer place-items-center rounded-full text-accent"
           >
-            <Info aria-hidden="true" size={18} />
+            <span className="grid size-8 place-items-center rounded-full border-2 border-control bg-surface hover:bg-accent-soft">
+              <Info aria-hidden="true" size={18} />
+            </span>
           </button>
         </div>
         <p className="m-0 max-w-[75ch] text-ink-muted">Im wyżej, tym ważniejsza zasada.</p>

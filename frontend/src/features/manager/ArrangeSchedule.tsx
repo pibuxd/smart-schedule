@@ -274,7 +274,7 @@ export function RunProgress({ runId, locationId, compact }: { runId: string; loc
     return (
       <div className="grid justify-items-start gap-1">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <p role="status" className="m-0 flex items-center gap-2 font-semibold text-accent">
+          <p role="status" className="m-0 flex items-center gap-2 font-semibold text-ink">
             <span className="inline-block size-3 animate-pulse rounded-full bg-accent" aria-hidden="true" />
             {cancel.isPending
               ? 'Anuluję…'

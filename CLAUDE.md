@@ -91,7 +91,7 @@ flutter build ipa --release --dart-define-from-file=config/local.json        # A
 node tool/app_icons.mjs                                   # icons and launch screens from the Wordmark mark
 node tool/store_graphic.mjs                               # Google Play feature graphic (store/google-play-feature.jpg)
 python3 tool/store_lengths.py                             # store texts in store/listing.md within the stores' limits
-python3 tool/play_upload.py --aab build/app/outputs/bundle/release/app-release.aab [--send]  # Google Play closed test through the API (key outside the repo)
+python3 tool/play_upload.py --aab build/app/outputs/bundle/release/app-release.aab [--track production] [--send]  # Google Play through the API, "Co nowego" from store/listing.md (key outside the repo)
 python3 tool/tour.py --device <simulator UDID|emulator-5554> [--manager] [--rotate] [--screen 1080x1920]  # screenshots of the main screens (server with seed_demo on :8080; --screen: Android only)
 # version: `version:` in pubspec.yaml (x.y.z+build; the build number grows with every store upload)
 ```
@@ -146,7 +146,9 @@ public address, never commit server addresses, passwords or keys.
 - Login codes: `apps/accounts/login.py`; SMS goes through `settings.SMS_BACKEND` (console by default, on the server
   the szybkisms.pl gateway `sms.SzybkiSmsSender` with `SZYBKISMS_TOKEN`; tests use the `sms_outbox` fixture). Rate
   limits need the client IP: `apps.core.http.client_ip` + `DJANGO_NUM_PROXIES`. The `LoginCode` rows are the
-  counters, so a refusal is saved too and deleting an account keeps the address and time for a day; the SMS goes out
+  counters, so a refusal is saved too and deleting an account keeps the address and time for a day; codes that ended
+  with a login do not count for the address (`login._too_many_from`; all together at most `CREW_ALLOWANCE` times the
+  limit), so a whole crew fits on one Wi-Fi; the SMS goes out
   after that transaction (`_send_code`), never while its locks are held; codes abroad to
   invited numbers without an account are capped a day (`INVITED_CODES_ABROAD_PER_DAY`). Store test (Piotr, 28.11.2026,
   plan.md 53 and 56): while `TESTERS_LOCATION_ID` is set, a new number on the plain login screen (+48, or a foreign
@@ -238,6 +240,13 @@ public address, never commit server addresses, passwords or keys.
   Control sizes: `min-h-(--touch)` (44 px, 36 px with a mouse) and `min-h-(--touch-main)` (48 px / 40 px). Body text is 16 px;
   spacing is in `rem`, so it follows the body size. No purple gradients, glass, emoji icons.
   Availability states always use colour + icon + pattern (`.avail-<state>` + `StateIcon`).
+- Buttons never look like text and text never looks like a button (spec.md "Przyciski odróżnione od tekstu", plan.md 64):
+  every button is a raised box on a 3 px darker bottom edge that sinks when pressed (web: `buttonLook` from
+  `components/ui/button-look.ts`, `SMALL_BUTTON` for a row of them, `shadow-edge*`, `.choice` for picked tiles; app:
+  the theme's `raisedShape` and `raisedLabel`,
+  `RaisedBox` for other tappable boxes); control frames use `control` (≥3:1), `line` only for cards and dividers;
+  underline only for links in running text (`AppButtons.link()` in the app); blue only for what can be tapped; notes are
+  `Note` / `NoteBox` (stripe + icon), tags have no frame.
 - Frontend layout: screens in `src/features/<area>/`, shadcn/ui-style building blocks in `src/components/ui/`
   (`Button`, `Sheet`, `Loading`/`ErrorState`/`EmptyState`), route files in `src/routes/` only wire them up.
   Employee screens get the company from `useEmployee()`; component tests use `renderScreen` and `mockApi` from `src/test/render.tsx`.
@@ -269,6 +278,8 @@ public address, never commit server addresses, passwords or keys.
   company, period and person; read what decides only after locking. Races are tested with two threads (`at_once` and
   `behind` in `tests/conftest.py`, `tests/test_schedule_races.py`).
   Shifts that have started are facts: `editing.to_fix`, `validator.is_past`, `Problem.started`, `Violation.counted`.
+  What stops a publication is `editing.stops_publishing`: a draft that corrects a published schedule may keep the
+  `FORCEABLE` problems that schedule already has.
   A person put on a shift while they have another one at the same time (here, or another location's draft or published
   schedule) is a clash: it cannot be forced, but `check` lists `clashes`, the screen asks, and `remove_clashes: true`
   takes them off the other one (with `force` too when `can_force_if_removed`). Shift explanations come from `engine/explain.py` (one validator run per candidate).

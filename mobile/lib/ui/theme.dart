@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -27,6 +28,177 @@ abstract final class AppColors {
   static const can = Color(0xFF2F7D55);
   static const canLine = Color(0xFF9FCFB3);
   static const canSoft = Color(0xFFEDF8F0);
+
+  /// The frame of what can be tapped (a quiet button, a field, a fold, a tile to choose): 4.2:1 on white and 3.8:1 on
+  /// [paper], where [line] (1.5:1) is not seen by everyone (WCAG 1.4.11). [line] stays for cards and dividers.
+  static const control = Color(0xFF737D8B);
+
+  /// The darker edge under a main (filled) button and a red one.
+  static const accentEdge = Color(0xFF0E1F5B);
+  static const cannotEdge = Color(0xFF6E140F);
+}
+
+/// How tall the edge under a button is: it stands on it like a key, and sinks into it under the finger.
+const double buttonEdge = 3;
+
+/// The shape of every button and of everything else that can be tapped ([RaisedBox]): a rounded box standing on a darker
+/// edge along its bottom, which sinks into it while pressed ([sunk] 1). Older people took flat blue words for text
+/// (Piotr's father, 25.12.2026, docs/spec.md "Przyciski odróżnione od tekstu"). The box keeps its whole height, so
+/// nothing around it moves.
+class RaisedBorder extends OutlinedBorder {
+  const RaisedBorder({super.side, this.edgeColor = AppColors.control, this.sunk = 0, this.radius = AppRadius.md});
+
+  final Color edgeColor;
+
+  /// 0 standing on the edge, 1 pressed all the way down.
+  final double sunk;
+  final double radius;
+
+  Rect _face(Rect rect) => Rect.fromLTRB(
+    rect.left,
+    rect.top + buttonEdge * sunk,
+    rect.right,
+    math.max(rect.top + buttonEdge * sunk, rect.bottom - buttonEdge * (1 - sunk)),
+  );
+
+  RRect _round(Rect rect) => RRect.fromRectAndRadius(rect, Radius.circular(radius));
+
+  @override
+  EdgeInsetsGeometry get dimensions => EdgeInsets.all(side.strokeInset);
+
+  @override
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
+      Path()..addRRect(_round(_face(rect)).deflate(side.strokeInset));
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) => Path()..addRRect(_round(_face(rect)));
+
+  @override
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
+    final face = _face(rect);
+    if (sunk < 1 && edgeColor.a > 0) {
+      // Where the face would be when pressed, less where it is now: a crescent along the bottom.
+      final down = Rect.fromLTRB(rect.left, rect.top + buttonEdge, rect.right, rect.bottom);
+      final edge = Path.combine(
+        PathOperation.difference,
+        Path()..addRRect(_round(down)),
+        Path()..addRRect(_round(face)),
+      );
+      canvas.drawPath(edge, Paint()..color = edgeColor);
+    }
+    if (side.style != BorderStyle.none) {
+      RoundedRectangleBorder(side: side, borderRadius: BorderRadius.circular(radius)).paint(canvas, face);
+    }
+  }
+
+  @override
+  RaisedBorder copyWith({BorderSide? side, Color? edgeColor, double? sunk}) => RaisedBorder(
+    side: side ?? this.side,
+    edgeColor: edgeColor ?? this.edgeColor,
+    sunk: sunk ?? this.sunk,
+    radius: radius,
+  );
+
+  @override
+  ShapeBorder scale(double t) =>
+      RaisedBorder(side: side.scale(t), edgeColor: edgeColor, sunk: sunk, radius: radius * t);
+
+  @override
+  ShapeBorder? lerpFrom(ShapeBorder? a, double t) {
+    if (a is RaisedBorder) {
+      return RaisedBorder(
+        side: BorderSide.lerp(a.side, side, t),
+        edgeColor: Color.lerp(a.edgeColor, edgeColor, t)!,
+        sunk: lerpDouble(a.sunk, sunk, t)!,
+        radius: lerpDouble(a.radius, radius, t)!,
+      );
+    }
+    return super.lerpFrom(a, t);
+  }
+
+  @override
+  ShapeBorder? lerpTo(ShapeBorder? b, double t) {
+    if (b is RaisedBorder) return b.lerpFrom(this, t);
+    return super.lerpTo(b, t);
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is RaisedBorder &&
+      other.side == side &&
+      other.edgeColor == edgeColor &&
+      other.sunk == sunk &&
+      other.radius == radius;
+
+  @override
+  int get hashCode => Object.hash(side, edgeColor, sunk, radius);
+}
+
+/// [RaisedBorder] for a button's states: down while pressed, flat (no edge) while it cannot be used.
+WidgetStateProperty<OutlinedBorder> raisedShape({Color edge = AppColors.control}) {
+  return WidgetStateProperty.resolveWith((states) {
+    if (states.contains(WidgetState.disabled)) return const RaisedBorder(edgeColor: Color(0x00000000));
+    return RaisedBorder(edgeColor: edge, sunk: states.contains(WidgetState.pressed) ? 1 : 0);
+  });
+}
+
+/// Keeps a button's words on its face: [RaisedBorder] takes the edge off the box, which the button's padding does not
+/// know, so a label of two lines would run into the frame. They go down with the face ([sunk]: a chosen tile's).
+ButtonLayerBuilder raisedLabel({bool sunk = false}) => (context, states, child) {
+  final down = sunk || (states.contains(WidgetState.pressed) && !states.contains(WidgetState.disabled));
+  return Padding(
+    padding: EdgeInsets.only(top: down ? 4 + buttonEdge : 4, bottom: down ? 4 : 4 + buttonEdge),
+    child: child,
+  );
+};
+
+/// The look of the three kinds of buttons, for a screen that changes one of their colours (a red button) or puts the
+/// quiet look on another widget.
+abstract final class AppButtons {
+  /// A red main button ("Usuń konto"): the filled button with a dark red edge.
+  static ButtonStyle dangerFilled() => FilledButton.styleFrom(
+    backgroundColor: AppColors.cannot,
+    foregroundColor: AppColors.accentInk,
+  ).copyWith(shape: raisedShape(edge: AppColors.cannotEdge));
+
+  /// A red framed button.
+  static ButtonStyle dangerOutlined() => OutlinedButton.styleFrom(
+    foregroundColor: AppColors.cannot,
+    side: const BorderSide(color: AppColors.cannot, width: 2),
+  ).copyWith(shape: raisedShape(edge: AppColors.cannot));
+
+  /// A button with only an arrow ("Poprzedni miesiąc"): the quiet button's frame and edge around the icon.
+  static ButtonStyle icon() =>
+      IconButton.styleFrom(
+        foregroundColor: AppColors.accent,
+        backgroundColor: AppColors.surface,
+        disabledBackgroundColor: AppColors.surface,
+        minimumSize: const Size.square(touch),
+        animationDuration: const Duration(milliseconds: 80),
+      ).copyWith(
+        shape: raisedShape(),
+        side: WidgetStateProperty.resolveWith(
+          (states) =>
+              BorderSide(color: states.contains(WidgetState.disabled) ? AppColors.line : AppColors.control, width: 2),
+        ),
+      );
+
+  /// A link in the run of text that opens another page ("Polityka prywatności"): underlined words, the only thing
+  /// that may look so. Never for an action on this screen.
+  static ButtonStyle link({Color color = AppColors.accent}) => TextButton.styleFrom(
+    foregroundColor: color,
+    backgroundColor: const Color(0x00000000),
+    side: BorderSide.none,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.sm)),
+    padding: const EdgeInsets.symmetric(horizontal: 4),
+    foregroundBuilder: (_, _, child) => child!,
+    textStyle: const TextStyle(
+      fontFamily: appFont,
+      fontSize: 16,
+      fontWeight: FontWeight.w600,
+      decoration: TextDecoration.underline,
+    ),
+  );
 }
 
 /// Every control is at least [touch] tall, the main action of a screen [touchMain].
@@ -128,8 +300,9 @@ ThemeData appTheme() {
     surfaceContainerLow: AppColors.paper,
     surfaceContainer: AppColors.paper,
     surfaceContainerHigh: AppColors.grid,
-    outline: AppColors.line,
-    outlineVariant: AppColors.grid,
+    // `outline` is for edges that tell what can be tapped, `outlineVariant` only for decoration.
+    outline: AppColors.control,
+    outlineVariant: AppColors.line,
   );
   final base = ThemeData(colorScheme: scheme, useMaterial3: true, fontFamily: appFont);
   final text = base.textTheme
@@ -143,8 +316,10 @@ ThemeData appTheme() {
         bodySmall: base.textTheme.bodySmall?.copyWith(fontSize: 14, height: 1.4, color: AppColors.inkMuted),
         labelLarge: base.textTheme.labelLarge?.copyWith(fontSize: 16, fontWeight: FontWeight.w600),
       );
-  final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md));
   const buttonSize = Size(64, touchMain);
+  const buttonText = TextStyle(fontFamily: appFont, fontSize: 16, fontWeight: FontWeight.w600);
+  // A shape change (pressing) takes this long; Material's default is a slow 200 ms.
+  const press = Duration(milliseconds: 80);
   return base.copyWith(
     scaffoldBackgroundColor: AppColors.paper,
     textTheme: text,
@@ -157,35 +332,55 @@ ThemeData appTheme() {
       systemOverlayStyle: SystemUiOverlayStyle.dark,
       titleTextStyle: TextStyle(fontFamily: appFont, fontSize: 21, fontWeight: FontWeight.w800, color: AppColors.ink),
     ),
+    // Three kinds of buttons, all boxes on an edge (docs/spec.md "Przyciski odróżnione od tekstu"): the main one
+    // filled, a framed one, and a quiet one with a grey frame (a TextButton, once only underlined words).
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         minimumSize: buttonSize,
-        shape: shape,
-        textStyle: const TextStyle(fontFamily: appFont, fontSize: 16, fontWeight: FontWeight.w600),
-      ),
+        textStyle: buttonText,
+        animationDuration: press,
+        foregroundBuilder: raisedLabel(),
+      ).copyWith(shape: raisedShape(edge: AppColors.accentEdge)),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
-      style: OutlinedButton.styleFrom(
-        minimumSize: buttonSize,
-        shape: shape,
-        foregroundColor: AppColors.accent,
-        backgroundColor: AppColors.surface,
-        side: const BorderSide(color: AppColors.accent, width: 2),
-        textStyle: const TextStyle(fontFamily: appFont, fontSize: 16, fontWeight: FontWeight.w600),
-      ),
+      style:
+          OutlinedButton.styleFrom(
+            minimumSize: buttonSize,
+            foregroundColor: AppColors.accent,
+            backgroundColor: AppColors.surface,
+            textStyle: buttonText,
+            animationDuration: press,
+            foregroundBuilder: raisedLabel(),
+          ).copyWith(
+            shape: raisedShape(edge: AppColors.accent),
+            side: WidgetStateProperty.resolveWith(
+              (states) => BorderSide(
+                color: states.contains(WidgetState.disabled) ? AppColors.line : AppColors.accent,
+                width: 2,
+              ),
+            ),
+          ),
     ),
     textButtonTheme: TextButtonThemeData(
-      style: TextButton.styleFrom(
-        minimumSize: const Size(48, touch),
-        shape: shape,
-        foregroundColor: AppColors.accent,
-        textStyle: const TextStyle(
-          fontFamily: appFont,
-          fontSize: 16,
-          fontWeight: FontWeight.w600,
-          decoration: TextDecoration.underline,
-        ),
-      ),
+      style:
+          TextButton.styleFrom(
+            minimumSize: const Size(48, touch),
+            foregroundColor: AppColors.accent,
+            backgroundColor: AppColors.surface,
+            disabledBackgroundColor: AppColors.surface,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            textStyle: buttonText,
+            animationDuration: press,
+            foregroundBuilder: raisedLabel(),
+          ).copyWith(
+            shape: raisedShape(),
+            side: WidgetStateProperty.resolveWith(
+              (states) => BorderSide(
+                color: states.contains(WidgetState.disabled) ? AppColors.line : AppColors.control,
+                width: 2,
+              ),
+            ),
+          ),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
@@ -193,11 +388,11 @@ ThemeData appTheme() {
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(AppRadius.sm),
-        borderSide: const BorderSide(color: AppColors.line),
+        borderSide: const BorderSide(color: AppColors.control),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(AppRadius.sm),
-        borderSide: const BorderSide(color: AppColors.line),
+        borderSide: const BorderSide(color: AppColors.control),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(AppRadius.sm),

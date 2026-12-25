@@ -271,7 +271,8 @@ class _MonthTotal extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        border: Border.all(color: AppColors.ink, width: 2),
+        // A thin line: a thick frame is what a button or a tile to choose has.
+        border: Border.all(color: AppColors.line),
         borderRadius: BorderRadius.circular(AppRadius.md),
       ),
       child: MergeSemantics(
@@ -396,9 +397,11 @@ class _Coworkers extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final summary = Text('Z Tobą: ${coworkersText(shift.coworkers, shown: shown)}', style: _muted);
+    final text = 'Z Tobą: ${coworkersText(shift.coworkers, shown: shown)}';
     final people = shift.coworkerShifts ?? const <CoworkerOut>[];
-    if (people.isEmpty) return summary;
+    if (people.isEmpty) return Text(text, style: _muted);
+    // In the fold's frame the words are black: grey ones read as a caption under the shift.
+    final summary = Text(text, style: const TextStyle(fontSize: 14));
     return InlineFold(
       summary: summary,
       child: Padding(
@@ -475,8 +478,9 @@ class _NextShift extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              // Dark, not blue: a blue bar with white words is what a button looks like.
               Container(
-                color: AppColors.accent,
+                color: AppColors.ink,
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 child: DefaultTextStyle.merge(
                   style: const TextStyle(color: AppColors.accentInk, fontWeight: FontWeight.w600, fontSize: 16),
@@ -503,7 +507,6 @@ class _NextShift extends StatelessWidget {
                         fontSize: 56,
                         height: 0.95,
                         fontWeight: FontWeight.w800,
-                        color: AppColors.accent,
                         fontFeatures: _tabular,
                       ),
                     );
@@ -608,7 +611,7 @@ class _NextShift extends StatelessWidget {
 class _TearLine extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size, Paint()..color = AppColors.accent);
+    canvas.drawRect(Offset.zero & size, Paint()..color = AppColors.ink);
     final dash = Paint()..color = AppColors.accentInk.withValues(alpha: 0.55);
     for (var x = 0.0; x < size.width; x += 8) {
       canvas.drawRect(Rect.fromLTWH(x, 0, 4, size.height), dash);

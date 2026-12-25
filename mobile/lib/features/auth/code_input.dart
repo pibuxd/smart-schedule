@@ -61,7 +61,9 @@ class _CodeInputState extends State<CodeInput> {
                           width: 2,
                           color: widget.invalid
                               ? AppColors.cannot
-                              : (widget.enabled && _focus.hasFocus && i == active ? AppColors.accent : AppColors.line),
+                              : (widget.enabled && _focus.hasFocus && i == active
+                                    ? AppColors.accent
+                                    : AppColors.control),
                         ),
                       ),
                       child: Text(

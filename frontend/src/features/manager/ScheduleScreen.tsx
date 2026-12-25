@@ -59,6 +59,7 @@ import {
 } from '../../api/generated/scheduling/scheduling'
 import { useLocationDetail } from '../../api/generated/tenancy/tenancy'
 import { Button } from '../../components/ui/button'
+import { buttonLook } from '../../components/ui/button-look'
 import { ConfirmSheet } from '../../components/ui/confirm'
 import { Disclosure } from '../../components/ui/disclosure'
 import { Section, SelectField, Tag } from '../../components/ui/field'
@@ -467,7 +468,7 @@ function DeleteDraft({ data, current, onDeleted }: { data: VersionOut; current: 
         onClick={() => setOpen(true)}
         aria-label="Usuń szkic"
         title="Usuń szkic"
-        className="inline-flex min-h-(--touch) min-w-(--touch) cursor-pointer items-center justify-center rounded-md text-cannot hover:bg-cannot-soft"
+        className={cn(buttonLook({ variant: 'danger', size: 'normal' }), 'min-w-(--touch) px-2')}
       >
         <Trash2 aria-hidden="true" size={22} />
       </button>
@@ -899,7 +900,7 @@ function ScheduleGrid({ data }: { data: VersionOut }) {
                           disabled={addSeat.isPending}
                           onClick={() => addPlace(row.date, column)}
                           aria-label={`Dodaj miejsce: ${column.shiftTypeName} · ${column.positionName}, ${weekdayShort(day)} ${dayAndMonth(day)}`}
-                          className="flex min-h-(--touch) w-full cursor-pointer items-center justify-center rounded-sm border-2 border-dashed border-line text-ink-muted hover:border-accent hover:text-accent disabled:opacity-50"
+                          className="flex min-h-(--touch) w-full cursor-pointer items-center justify-center rounded-sm border-2 border-dashed border-control text-ink-muted hover:border-accent hover:text-accent disabled:opacity-50"
                         >
                           <Plus aria-hidden="true" size={18} />
                         </button>
@@ -1060,7 +1061,7 @@ function ShiftChip({
               ? 'border-dashed border-cannot bg-cannot-soft font-semibold text-cannot'
               : bad
                 ? 'border-cannot bg-surface'
-                : 'border-line bg-surface hover:border-accent',
+                : 'border-control bg-surface hover:border-accent',
           shift.past && !fit && 'opacity-70',
           draggable.isDragging && 'opacity-40',
           droppable.isOver && dragging && 'border-accent ring-3 ring-accent-soft',
@@ -1220,7 +1221,7 @@ function RulesList({ data }: { data: VersionOut }) {
             </span>
           )
           return (
-            <li key={rule.code} className="rounded-sm border border-line bg-paper px-3">
+            <li key={rule.code} className="rounded-sm border border-line bg-paper p-2">
               {rule.examples.length > 0 ? (
                 <Disclosure summary={head}>
                   <ul className="mt-0 mb-2 grid gap-0.5 pl-5 text-sm text-ink-muted">
@@ -1231,8 +1232,8 @@ function RulesList({ data }: { data: VersionOut }) {
                 </Disclosure>
               ) : (
                 // Nothing to unfold: the same line without a chevron, the label still in line with the others.
-                <div className="flex min-h-(--touch) items-center gap-2">
-                  <span aria-hidden="true" className="size-[1.2em] shrink-0" />
+                <div className="flex min-h-(--touch) items-center gap-2 px-3.5">
+                  <span aria-hidden="true" className="size-6 shrink-0" />
                   {head}
                 </div>
               )}

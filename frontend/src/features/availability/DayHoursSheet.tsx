@@ -75,7 +75,7 @@ export function DayHoursSheet({
               <label
                 key={String(option)}
                 className={cn(
-                  'flex min-h-(--touch) cursor-pointer items-center gap-3 rounded-md border-2 border-line bg-surface px-3 py-2',
+                  'choice flex min-h-(--touch) cursor-pointer items-center gap-3 rounded-md border-2 border-control bg-surface px-3 py-2',
                   limited === option && 'border-accent bg-accent-soft',
                 )}
               >
@@ -148,7 +148,7 @@ export function DayHoursSheet({
                     <label
                       key={String(option)}
                       className={cn(
-                        'flex min-h-(--touch) cursor-pointer items-center gap-3 rounded-md border-2 border-line bg-surface px-3 py-2',
+                        'choice flex min-h-(--touch) cursor-pointer items-center gap-3 rounded-md border-2 border-control bg-surface px-3 py-2',
                         oneShift === option && 'border-accent bg-accent-soft',
                       )}
                     >

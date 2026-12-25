@@ -131,7 +131,7 @@ function LocationForm({ location }: { location: LocationOut }) {
           <SelectField label="Grupa lokali" value={groupId} disabled={readOnly} onChange={(e) => setGroupId(e.target.value)}
             hint={groupId === (location.group_id ?? '') ? undefined : groupId
               ? 'Po zapisaniu lokal będzie korzystać z zasad wybranej grupy. Własne ustawienia lokalu nadal mają pierwszeństwo.'
-              : 'Po zapisaniu przestaną obowiązywać zasady dziedziczone z grupy. Zostaną zasady ustawione w tym lokalu.'}>
+              : 'Po zapisaniu lokal zachowa zasady z grupy jako własne.'}>
             <option value="">Bez grupy</option>
             {groups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
           </SelectField>
@@ -156,7 +156,7 @@ function LocationForm({ location }: { location: LocationOut }) {
           <Button type="submit" size="normal" disabled={update.isPending || readOnly}>
             Zapisz dane lokalu
           </Button>
-          {saved && <span role="status" className="text-accent">Zapisane.</span>}
+          {saved && <span role="status" className="font-semibold text-ink">Zapisane.</span>}
           {update.isError && <InlineError>{errorMessage(update.error, NETWORK_PROBLEM)}</InlineError>}
         </div>
       </form>
@@ -594,12 +594,12 @@ function StaffingSection({ locationId, setup }: { locationId: string; setup: Loc
                 )
               })}
             </div>
-            <Button type="button" variant="quiet" size="normal" onClick={() => copyMonday(st.id, pos.id)}>Cały tydzień jak pon.</Button>
+            <Button type="button" variant="quiet" size="normal" className="mt-3" onClick={() => copyMonday(st.id, pos.id)}>Cały tydzień jak pon.</Button>
           </fieldset>
         )))}
         <div className="flex flex-wrap items-center gap-3">
           <Button type="submit" disabled={save.isPending || readOnly}>Zapisz obsadę</Button>
-          {saved && <span role="status" className="text-accent">Obsada zapisana.</span>}
+          {saved && <span role="status" className="font-semibold text-ink">Obsada zapisana.</span>}
           {save.isError && <InlineError>{errorMessage(save.error, NETWORK_PROBLEM)}</InlineError>}
         </div>
       </form>

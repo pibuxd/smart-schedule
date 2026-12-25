@@ -55,18 +55,20 @@ export function LocationLayout({ locationId }: { locationId: string }) {
           {!readOnly && !data.archived && <OpenAssistantButton locationId={locationId} />}
         </div>
       </div>
-      <nav aria-label="Ekrany lokalu" className="flex min-w-0 flex-wrap gap-1 border-b border-line">
+      {/* Tabs drawn as buttons: grey words with a line under one of them read as a line of text on a phone, where
+          they break into rows and nothing tints under a finger. The open one is filled. */}
+      <nav aria-label="Ekrany lokalu" className="flex min-w-0 flex-wrap gap-x-2 gap-y-2.5 pb-1">
         {TABS.map((tab) => (
           <Link
             key={tab.to}
             to={tab.to}
             params={{ locationId }}
-            className="inline-flex min-h-(--touch) shrink-0 items-center border-b-2 px-3 text-sm font-semibold no-underline transition-colors"
+            className="inline-flex min-h-(--touch) shrink-0 items-center rounded-md border-2 px-3 text-sm font-semibold no-underline transition-colors"
             inactiveProps={{
-              className: 'border-transparent text-ink-muted hover:text-accent',
+              className: 'border-control bg-surface text-accent shadow-edge hover:bg-accent-soft active:translate-y-[3px] active:shadow-none',
             }}
             activeProps={{
-              className: 'border-accent text-accent',
+              className: 'border-accent bg-accent text-accent-ink',
               'aria-current': 'page',
             }}
           >

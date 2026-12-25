@@ -2,6 +2,9 @@ import * as Dialog from '@radix-ui/react-dialog'
 import { X } from 'lucide-react'
 import { useRef, type ReactNode } from 'react'
 
+import { cn } from '../../lib/cn'
+import { buttonLook } from './button-look'
+
 /**
  * A panel that slides up from the bottom on a phone and sits in the middle on a computer
  * (shadcn/ui "sheet" built on Radix Dialog). Always has a visible "Zamknij" button: no hidden gestures.
@@ -50,9 +53,7 @@ export function Sheet({
                 <Dialog.Description className="sr-only">{title}</Dialog.Description>
               )}
             </div>
-            <Dialog.Close
-              className="inline-flex min-h-(--touch) min-w-(--touch) cursor-pointer items-center justify-center gap-1 rounded-md text-sm font-semibold text-accent hover:bg-accent-soft"
-            >
+            <Dialog.Close className={cn(buttonLook({ variant: 'quiet', size: 'normal' }), 'shrink-0 gap-1 px-3')}>
               <X aria-hidden="true" size={18} />
               Zamknij
             </Dialog.Close>

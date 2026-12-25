@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 /// Words with a button at their right edge. Where the two do not fit ([room] is the width they need at the normal
 /// text size: a narrow phone, large text), the button goes under the words, which would break in the middle beside it.
 class BesideButton extends StatelessWidget {
-  const BesideButton({super.key, required this.room, required this.button, required this.child, this.gap = 0});
+  const BesideButton({super.key, required this.room, required this.button, required this.child, this.gap = 8});
 
   final double room;
   final double gap;

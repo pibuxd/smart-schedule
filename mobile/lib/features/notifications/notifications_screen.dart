@@ -191,25 +191,23 @@ class _NotificationsListState extends ConsumerState<NotificationsList> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (_error != null) ...[InlineError(_error!), const SizedBox(height: 8)],
-        if (data.unread > 0)
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton(
-              onPressed: _markingAll ? null : _markAllRead,
-              child: const Text('Oznacz wszystkie jako przeczytane'),
-            ),
-          ),
         Align(
           alignment: Alignment.centerRight,
-          child: TextButton(
-            onPressed: _dismissingAll ? null : _dismissAll,
-            style: TextButton.styleFrom(
-              foregroundColor: AppColors.inkMuted,
-              textStyle: const TextStyle(fontFamily: appFont, fontSize: 16, fontWeight: FontWeight.w600),
-            ),
-            child: const Text('Usuń wszystkie'),
+          child: Wrap(
+            alignment: WrapAlignment.end,
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              if (data.unread > 0)
+                TextButton(
+                  onPressed: _markingAll ? null : _markAllRead,
+                  child: const Text('Oznacz wszystkie jako przeczytane'),
+                ),
+              TextButton(onPressed: _dismissingAll ? null : _dismissAll, child: const Text('Usuń wszystkie')),
+            ],
           ),
         ),
+        const SizedBox(height: 8),
         const SizedBox(height: 4),
         for (final notification in data.notifications) ...[
           _NotificationCard(
@@ -236,67 +234,85 @@ class _NotificationCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final link = notificationLink(notification);
     final fresh = !notification.read;
-    return Container(
-      padding: EdgeInsets.fromLTRB(fresh ? 12 : 16, 8, 4, link == null ? 12 : 4),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: fresh
-            ? const Border(
-                left: BorderSide(color: AppColors.accent, width: 8),
-                top: BorderSide(color: AppColors.accent),
-                right: BorderSide(color: AppColors.accent),
-                bottom: BorderSide(color: AppColors.accent),
-              )
-            : Border.all(color: AppColors.line),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    final open = link == null ? null : () => openLink(GoRouter.of(context), link.to);
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppRadius.lg),
+      side: const BorderSide(color: AppColors.line),
+    );
+    // A card with a link opens with a tap anywhere on it: people tap the message, not only the button under it.
+    return Material(
+      color: AppColors.surface,
+      shape: shape,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: open,
+        // The button under the text says the same to a screen reader.
+        excludeFromSemantics: true,
+        child: Container(
+          padding: EdgeInsets.fromLTRB(fresh ? 12 : 16, 8, 4, 12),
+          decoration: fresh
+              ? const BoxDecoration(
+                  border: Border(left: BorderSide(color: AppColors.accent, width: 6)),
+                )
+              : null,
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Wrap(
-                        spacing: 12,
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            whenText(notification.createdAt, now),
-                            style: const TextStyle(fontSize: 14, color: AppColors.inkMuted),
+                          Wrap(
+                            spacing: 12,
+                            children: [
+                              Text(
+                                whenText(notification.createdAt, now),
+                                style: const TextStyle(fontSize: 14, color: AppColors.inkMuted),
+                              ),
+                              // Black, not blue: blue is what can be tapped.
+                              if (fresh)
+                                const Text('Nowe', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                            ],
                           ),
-                          if (fresh)
-                            const Text(
-                              'Nowe',
-                              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.accent),
-                            ),
+                          const SizedBox(height: 8),
+                          Text(notification.text),
                         ],
                       ),
-                      const SizedBox(height: 8),
-                      Text(notification.text),
-                    ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Usuń powiadomienie',
+                    onPressed: onDismiss,
+                    color: AppColors.inkMuted,
+                    icon: const Icon(Icons.close),
+                  ),
+                ],
+              ),
+              if (open != null) ...[
+                const SizedBox(height: 8),
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: TextButton(
+                    onPressed: open,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(child: Text(link!.label)),
+                        const SizedBox(width: 4),
+                        const Icon(Icons.chevron_right, size: 22),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              IconButton(
-                tooltip: 'Usuń powiadomienie',
-                onPressed: onDismiss,
-                color: AppColors.inkMuted,
-                icon: const Icon(Icons.close),
-              ),
+              ],
             ],
           ),
-          if (link != null)
-            TextButton(
-              onPressed: () => openLink(GoRouter.of(context), link.to),
-              style: TextButton.styleFrom(padding: EdgeInsets.zero, alignment: Alignment.centerLeft),
-              child: Text(link.label),
-            ),
-        ],
+        ),
       ),
     );
   }

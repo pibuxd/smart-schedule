@@ -8,7 +8,7 @@ import { z } from 'zod'
 import { getMeQueryKey, useRequestCode, useVerifyCode } from '../../api/generated/auth/auth'
 import type { RequestCodeOut } from '../../api/generated/model'
 import { Button } from '../../components/ui/button'
-import { InlineError } from '../../components/ui/status'
+import { InlineError, Note } from '../../components/ui/status'
 import { Wordmark } from '../../components/Wordmark'
 import { CodeInput } from './CodeInput'
 import { POLAND, phoneProblem, phoneToSend, prettyPhone } from './phone'
@@ -106,9 +106,7 @@ function PhoneStep({ purpose, onSent }: { purpose: Purpose; onSent: (sent: Reque
             : 'Wpisz swój numer telefonu. Wyślemy Ci SMS z kodem.'}
         </p>
         {sessionEnded && (
-          <p role="status" className="m-0 rounded-md bg-accent-soft px-3 py-2 font-semibold">
-            Sesja wygasła. Zaloguj się jeszcze raz. To, co już zapisane, zostało.
-          </p>
+          <Note role="status">Sesja wygasła. Zaloguj się jeszcze raz. To, co już zapisane, zostało.</Note>
         )}
       </div>
       <div className="grid gap-2">
