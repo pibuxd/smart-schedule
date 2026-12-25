@@ -150,7 +150,8 @@ class _StateIconPainter extends CustomPainter {
 }
 
 /// Three big buttons, one per state; the chosen one is outlined in the accent colour (the website's `StatePicker`).
-/// [compact] puts the icon beside the word, for the bar at the bottom of a short screen.
+/// [compact] puts the icon beside the word, for the bar at the bottom of a short screen, unless a word would not fit
+/// there whole (a narrow phone, large text).
 class StateButtons extends StatelessWidget {
   const StateButtons({super.key, required this.value, required this.onChanged, this.compact = false});
 
@@ -158,44 +159,55 @@ class StateButtons extends StatelessWidget {
   final ValueChanged<AvailabilityState> onChanged;
   final bool compact;
 
+  static const _word = TextStyle(fontFamily: appFont, fontSize: 14, fontWeight: FontWeight.w600);
+  static const double _gap = 6;
+  static const double _icon = 24;
+  static const double _padding = 4;
+
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        for (final (i, state) in AvailabilityState.values.indexed) ...[
-          if (i > 0) const SizedBox(width: 6),
-          Expanded(
-            child: ChoiceBox(
-              chosen: value == state,
-              onTap: () => onChanged(state),
-              minHeight: compact ? touch : 64,
-              child: Flex(
-                direction: compact ? Axis.horizontal : Axis.vertical,
-                mainAxisAlignment: MainAxisAlignment.center,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  StateBox(
-                    state: state,
-                    child: SizedBox.square(
-                      dimension: 24,
-                      child: Center(child: StateIcon(state: state, size: 16)),
-                    ),
+    return LayoutBuilder(
+      builder: (context, box) {
+        final room = (box.maxWidth - 2 * _gap) / AvailabilityState.values.length - 2 * _padding;
+        final beside =
+            compact && AvailabilityState.values.every((s) => _icon + _gap + textWidth(context, s.label, _word) <= room);
+        return Row(
+          children: [
+            for (final (i, state) in AvailabilityState.values.indexed) ...[
+              if (i > 0) const SizedBox(width: _gap),
+              Expanded(
+                child: ChoiceBox(
+                  chosen: value == state,
+                  onTap: () => onChanged(state),
+                  minHeight: beside ? touch : 64,
+                  padding: const EdgeInsets.symmetric(horizontal: _padding, vertical: 6),
+                  child: Flex(
+                    direction: beside ? Axis.horizontal : Axis.vertical,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      StateBox(
+                        state: state,
+                        child: SizedBox.square(
+                          dimension: _icon,
+                          child: Center(child: StateIcon(state: state, size: 16)),
+                        ),
+                      ),
+                      SizedBox(width: beside ? _gap : 0, height: beside ? 0 : 4),
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(state.label, maxLines: 1, style: _word),
+                        ),
+                      ),
+                    ],
                   ),
-                  SizedBox(width: compact ? 6 : 0, height: compact ? 0 : 4),
-                  Flexible(
-                    child: Text(
-                      state.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                ],
+                ),
               ),
-            ),
-          ),
-        ],
-      ],
+            ],
+          ],
+        );
+      },
     );
   }
 }
