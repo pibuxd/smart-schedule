@@ -252,6 +252,21 @@ describe('ScheduleScreen', () => {
     expect(heading.closest('summary')).not.toHaveTextContent('wszystkie spełnione')
   })
 
+  it('does not call a rule "bez wyjątków" that the manager overruled kept', async () => {
+    const examples = ['Anna Wróbel ma w tygodniu od 30.11 więcej niż 4 zmiany.']
+    const rules = [
+      { code: 'max_shifts_per_week', label: 'Zmiany w tygodniu', hard: true, percent: 87.5, broken: 1, examples },
+      { code: 'max_hours_per_day', label: 'Godziny pracy w ciągu dnia', hard: true, percent: 100, broken: 0, examples: [] },
+    ]
+    api({ version: { ...version, rules } })
+    show()
+    fireEvent.click(await screen.findByRole('heading', { name: 'Jak grafik trzyma się zasad' }))
+    expect(screen.getByText('Zmiany w tygodniu').closest('li')?.querySelector('summary')).toHaveTextContent(
+      /^Zmiany w tygodniu \(bez wyjątków\)złamana 1×$/,
+    )
+    expect(screen.getByText('Godziny pracy w ciągu dnia').closest('li')).toHaveTextContent(/spełniona$/)
+  })
+
   it('shows only "do Twojej oceny" when the app could not check the requests itself', async () => {
     const unmet_requests = [{ employee_name: 'Anna Wróbel', text: 'Nie chcę zamykać w piątki.', kind: 'unscored', percent_kept: null }]
     api({ version: { ...version, unmet_requests, unmet_request_count: 0 } })

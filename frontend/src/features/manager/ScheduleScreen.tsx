@@ -1138,6 +1138,7 @@ function RulesList({ data }: { data: VersionOut }) {
     <Section title="Jak grafik trzyma się zasad" collapsible status={<RulesStatus rules={data.rules} />}>
       <ul className="m-0 grid list-none gap-1 p-0">
         {data.rules.map((rule) => {
+          const kept = rule.hard ? rule.broken === 0 && 'spełniona' : rule.percent !== null && percent(rule.percent)
           const head = (
             <span className="flex flex-1 flex-wrap justify-between gap-x-2 py-1">
               <span className="font-semibold">
@@ -1145,8 +1146,9 @@ function RulesList({ data }: { data: VersionOut }) {
                 {rule.hard && <span className="font-normal text-ink-muted"> (bez wyjątków)</span>}
               </span>
               <span className={cn(rule.broken > 0 ? 'text-prefer-not' : 'text-ink-muted')}>
-                {rule.percent === null ? 'nic do oceny' : rule.hard ? 'spełniona' : percent(rule.percent)}
-                {rule.broken > 0 && ` · złamana ${rule.broken}×`}
+                {rule.percent === null
+                  ? 'nic do oceny'
+                  : [kept, rule.broken > 0 && `złamana ${rule.broken}×`].filter(Boolean).join(' · ')}
               </span>
             </span>
           )

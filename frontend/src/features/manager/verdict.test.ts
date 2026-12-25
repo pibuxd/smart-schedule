@@ -56,9 +56,14 @@ describe('verdict', () => {
     expect(verdict(data)).toBe('Wszystkie zmiany obsadzone. Do sprawdzenia: 3 rzeczy, opisane niżej.')
   })
 
+  it('does not call a rule the manager overruled "spełniona"', () => {
+    const data = make({ rules: [{ hard: true, broken: 1, percent: 87.5 }, { hard: true, broken: 0, percent: 95 }] })
+    expect(verdict(data)).toBe('Wszystkie zmiany obsadzone. Do sprawdzenia: 1 rzecz, opisana niżej.')
+  })
+
   it('does not call a partly kept rule "spełniona"', () => {
     const data = make({ rules: [{ hard: false, broken: 0, percent: 95 }, { hard: false, broken: 0, percent: null }] })
-    expect(verdict(data)).toBe('Wszystkie zmiany obsadzone. Do sprawdzenia: 1 rzecz, opisane niżej.')
+    expect(verdict(data)).toBe('Wszystkie zmiany obsadzone. Do sprawdzenia: 1 rzecz, opisana niżej.')
   })
 
   it('counts every unmet request, not only the listed ones', () => {
