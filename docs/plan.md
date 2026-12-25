@@ -2596,10 +2596,23 @@ Druga część rundy (testy zasad, awarii, dużego lokalu, małych telefonów, a
     (`KEEP_FINISHED_JOBS_DAYS`) i sesje, które wygasły. Dotąd obie tabele tylko rosły: same zadania uruchamiane co 10
     minut to 100 tysięcy wierszy rocznie, a każdy trafia też do codziennej kopii bazy.
 
-Nie zmieniamy, do decyzji Piotra: zasada „bez wyjątków” zaostrzona po publikacji blokuje publikację poprawki, dopóki
-stare złamania nie zostaną naprawione albo wpisane mimo to; lokal, który wychodzi z grupy, traci jej zasady (usunięcie
-całej grupy kopiuje je do lokali); 20 próśb o kod na godzinę z jednego adresu to mało, gdy trzydzieści zaproszonych osób
-loguje się pierwszy raz na jednym Wi-Fi (`LOGIN_CODES_PER_IP_PER_HOUR`).
+### Dokończenie (25.12.2026): to, co przegląd najpierw tylko opisał
+
+1. **Limit kodów z jednego adresu** (`login._asked_from`) nie liczy kodów, którymi ktoś się zalogował. Dotąd 21. osoba z
+   załogi na jednym Wi-Fi (albo za wspólnym adresem sieci komórkowej) czekała godzinę. Sprawdzanie cudzych numerów i kody,
+   których nikt nie użył, liczą się jak dotąd. Liczą się też konto usunięte zaraz po logowaniu (jego wiersze tracą kod) i
+   numer konta demo (jego kod jest publiczny).
+2. **Lokal wyjęty z grupy** (`PATCH /locations/{id}` z `group_id: null`, `tenancy.api._leave_group`) dostaje zasady i wagi
+   grupy jako własne, tak jak przy usuwaniu grupy. Przy wejściu do grupy (`_join_group`) zasady ustawione tak samo i na tym
+   samym miejscu znów idą za grupą, więc wyjęcie przez pomyłkę da się cofnąć.
+3. **Publikacja poprawki** (`editing.stops_publishing`): problem, który ma już opublikowany grafik i który kierownik może
+   pominąć (`FORCEABLE`), jest ostrzeżeniem (`accepted_problems`). Blokują: to, co poprawka dodaje albo pogarsza
+   (`explain.added_violations` względem opublikowanego grafiku), osoba, która odeszła albo zmieniła stanowisko, i dwie
+   zmiany naraz. Pierwsza publikacja działa jak dotąd.
+4. **Zaproszenie do drugiej firmy**: po przyjęciu strona i aplikacja przełączają się na tę firmę (`onJoined`).
+5. **Konta usunięte przed poprawką z rundy 1**: migracja `tenancy.0007` usuwa przyjęte zaproszenia z numerem, którego nie
+   ma żadne konto (numer i nazwisko osoby, która poprosiła o usunięcie danych). Żaden ekran ich nie pokazuje, ale lista
+   zaproszeń lokalu (`location_invitations`, czyta ją też asystent kierownika) dalej je oddawała.
 
 ## 62. Panel zespołu (25.12.2026)
 
