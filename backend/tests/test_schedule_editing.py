@@ -776,6 +776,85 @@ def test_hours_already_worked_do_not_stop_a_correction(api, shop, draft, monkeyp
     assert api.post(url(draft, "/publish")).status_code == 200
 
 
+def test_a_rule_tightened_after_publishing_does_not_stop_a_correction(api, shop, draft):
+    """People work by the published schedule already, so what it breaks since then is a warning, not a reason to hold
+    back a correction about something else. Until 25.12.2026 every old break had to be fixed or forced first."""
+
+    def tighten():
+        RuleSetting.objects.create(
+            location=shop["location"], rule_code="max_shifts_per_week", position=1, is_hard=True, params={"shifts": 3}
+        )
+
+    api.login(shop["manager"])
+    rows = Assignment.objects.filter(shift__version=draft).order_by("shift__date", "shift__slot_key")
+    for n, row in enumerate(rows):  # 12 places for 3 people: everybody has 4 shifts in the week
+        Assignment.objects.filter(pk=row.pk).update(employee=shop["people"][n % 3])
+    tighten()
+    body = api.get(url(draft)).json()
+    assert len(body["hard_problems"]) == 3 and body["accepted_problems"] == []
+    assert api.post(url(draft, "/publish")).status_code == 409  # nobody works by it yet
+
+    RuleSetting.objects.all().delete()
+    assert api.post(url(draft, "/publish")).status_code == 200
+    tighten()
+    assert len(api.get(url(draft)).json()["hard_problems"]) == 3  # "Złamane zasady" of the published schedule
+    correction = ScheduleVersion.objects.get(pk=api.post(url(draft, "/draft")).json()["id"])
+    body = api.get(url(correction)).json()
+    assert body["hard_problems"] == [] and len(body["accepted_problems"]) == 3
+
+    # One more shift for somebody makes an old problem worse: still only with "Wpisz mimo to".
+    taken, busier = shift_of(correction, MON), free_person(shop, correction, MON)
+    more = {"changes": [{"shift_id": str(taken.shift_id), "employee_id": str(busier.pk)}]}
+    assert api.patch(url(correction, "/assignments"), more).status_code == 409
+    Assignment.objects.filter(pk=taken.pk).update(employee=busier)
+    body = api.get(url(correction)).json()
+    assert len(body["hard_problems"]) == 1 and len(body["accepted_problems"]) == 1
+    refused = api.post(url(correction, "/publish"))
+    assert refused.status_code == 409 and body["hard_problems"][0] in refused.json()["detail"]
+
+    Assignment.objects.filter(pk=taken.pk).update(employee=taken.employee)
+    off = {"changes": [{"shift_id": str(taken.shift_id), "employee_id": None}]}
+    assert api.patch(url(correction, "/assignments"), off).status_code == 200
+    assert api.post(url(correction, "/publish")).status_code == 200
+
+
+def test_a_shift_moved_to_other_hours_is_not_an_old_problem(api, shop, draft):
+    """The day's hours changed and the schedule was arranged again: the same person on the same place works at another
+    time, so too short a rest is new, even though the published schedule has them there too."""
+    api.login(shop["manager"])
+    tuesday = MON + timedelta(days=1)
+    monday = shift_of(draft, MON)
+    if shift_of(draft, tuesday, monday.employee) is None:
+        Assignment.objects.filter(pk=shift_of(draft, tuesday).pk).update(employee=monday.employee)
+    RuleSetting.objects.all().delete()
+    RuleSetting.objects.create(
+        location=shop["location"], rule_code="min_rest_between_shifts", position=1, is_hard=True, params={"hours": 11}
+    )
+    assert api.post(url(draft, "/publish")).status_code == 200
+    correction = ScheduleVersion.objects.get(pk=api.post(url(draft, "/draft")).json()["id"])
+    moved = shift_of(correction, MON, monday.employee).shift
+    Shift.objects.filter(pk=moved.pk).update(
+        start_at=moved.start_at + timedelta(hours=8), end_at=moved.end_at + timedelta(hours=8)
+    )
+
+    body = api.get(url(correction)).json()
+    assert len(body["hard_problems"]) == 1 and body["accepted_problems"] == []
+    assert api.post(url(correction, "/publish")).status_code == 409
+
+
+def test_two_shifts_at_once_stop_a_correction_even_when_published(api, shop, draft):
+    """Nobody can work both, so it is a mistake to correct, also when the published schedule has it."""
+    api.login(shop["manager"])
+    assert api.post(url(draft, "/publish")).status_code == 200
+    a, b = Assignment.objects.filter(shift__version=draft, shift__date=MON).order_by("shift__slot_key")
+    Shift.objects.filter(pk=a.shift_id).update(start_at=a.shift.start_at + timedelta(hours=1))
+    Assignment.objects.filter(pk=a.pk).update(employee=b.employee)
+    correction = ScheduleVersion.objects.get(pk=api.post(url(draft, "/draft")).json()["id"])
+
+    assert api.get(url(correction)).json()["hard_problems"]
+    assert api.post(url(correction, "/publish")).status_code == 409
+
+
 def test_override_ends_when_someone_else_takes_the_shift(api, shop, draft):
     api.login(shop["manager"])
     taken = shift_of(draft, MON)

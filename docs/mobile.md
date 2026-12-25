@@ -75,7 +75,8 @@ flutter build ipa --release --dart-define-from-file=config/local.json
   (`--build-name 1.0.1 --build-number 3`). Numeracja zaczęła się od `1.0.0+2`: 2, bo aplikacja z Capacitora miała
   numer 1, a sklep nie przyjmie kompilacji o tym samym numerze. 2.12.2026 z main `fe7b78c` poszły 1.0.0 (4) do
   Google Play i 1.0.1 (4) do App Store: Apple zamyka wersję po zatwierdzeniu, a 1.0.0 (3) było zatwierdzone z kodem
-  sprzed main. Następna kompilacja musi mieć wyższą wersję i numer w obu sklepach.
+  sprzed main. 2.12.2026 do testu zamkniętego Google Play poszło 1.0.2 (5), a 24.12.2026 ta sama kompilacja
+  trafiła na produkcję (Polska, Ukraina). Następna jest 1.0.3 (6), w obu sklepach.
 - **Ikony i ekrany startowe** powstają ze znaku z `Wordmark.tsx`: `node tool/app_icons.mjs` w `mobile/`
   (potrzebuje globalnie zainstalowanego Playwrighta). Wynik jest w repozytorium: ikony Androida (zwykła, okrągła
   i warstwa ikony adaptacyjnej na tle koloru papieru), znak na ekranie startowym (Android do 11 i iOS; Android 12+
@@ -234,6 +235,11 @@ tylko kluczem przesyłania.
    dla recenzenta, bezpieczeństwo danych z usuwaniem konta). Testerzy niczego nie instalują z pliku: lista ich
    adresów Gmail w Konsoli Play, link „Zostań testerem” i instalacja ze Sklepu Play na telefonie z Androidem.
    Po 14 dniach: Panel → „Zgłoś do produkcji” (ankieta w trzech częściach, odpowiedź zwykle w ciągu 7 dni).
+   Grafikomat przeszedł to w grudniu 2026: dostęp do produkcji jest, a 1.0.2 (5) jest w sklepie od 24.12.2026.
+   Następne wersje idą od razu na produkcję: `python3 tool/play_upload.py --aab
+   build/app/outputs/bundle/release/app-release.aab --track production --send` (konto usługi musi mieć prawo do wersji
+   produkcyjnych; bez niego `--track alpha`, a potem w Konsoli Play „Promuj wersję” → Produkcyjna). Bez `--send`
+   zostaje wersja robocza. „Co nowego” narzędzie bierze z `store/listing.md`.
 
 #### Lokal testerów (Piotr, 28.11.2026)
 
@@ -358,10 +364,12 @@ lokalizacji, aparatu. Dane aplikacji nie trafiają do kopii zapasowej Androida (
 4. iOS: App Store Connect → wybór kompilacji z TestFlight → Submit for Review. Android: z testów do Produkcji
    (najlepiej stopniowo, np. 20%).
 5. Android przez API (bez wgrywania w przeglądarce, plik ma ponad 50 MB): `python3 tool/play_upload.py --aab
-   build/app/outputs/bundle/release/app-release.aab --track alpha --notes "…"` zapisuje wersję roboczą na teście
-   zamkniętym, `--send` od razu wysyła ją do sprawdzenia, `--check` tylko sprawdza dostęp. Klucz to konto usługi
+   build/app/outputs/bundle/release/app-release.aab --track alpha` zapisuje wersję roboczą na teście
+   zamkniętym (`--track production`: na produkcji), `--send` od razu wysyła ją do sprawdzenia dla wszystkich (wydanie
+   stopniowe ustawia się tylko w Konsoli Play), `--check` tylko sprawdza dostęp. „Co nowego” bierze z
+   `store/listing.md`, chyba że podasz `--notes "…"`. Klucz to konto usługi
    `play-publisher@` z projektu Google Cloud „Grafikomat” (ten sam co Firebase), dodane w Play Console → Użytkownicy
-   i uprawnienia z prawem do wersji testowych; plik JSON leży poza repozytorium (`~/grafikomat-keys/`,
+   i uprawnienia z prawem do wersji testowych (do wydań na produkcji potrzebne jest też prawo do nich); plik JSON leży poza repozytorium (`~/grafikomat-keys/`,
    albo `GRAFIKOMAT_PLAY_KEY`).
 
 ## Zanim aplikacje trafią do sklepów (otwarte)

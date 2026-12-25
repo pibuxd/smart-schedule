@@ -38,7 +38,9 @@ class _PrivacyLinkState extends ConsumerState<PrivacyLink> {
       children: [
         TextButton(
           onPressed: _open,
-          style: TextButton.styleFrom(foregroundColor: AppColors.inkMuted),
+          // It opens a page in the browser: a link, the only thing underlined (docs/spec.md "Przyciski odróżnione od
+          // tekstu").
+          style: AppButtons.link(),
           child: Text(widget.label),
         ),
         if (_failed) ...[

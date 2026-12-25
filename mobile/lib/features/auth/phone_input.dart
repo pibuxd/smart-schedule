@@ -43,7 +43,7 @@ class PhoneInput extends StatelessWidget {
                 ? AppColors.cannot
                 : (focus?.hasFocus ?? false)
                 ? AppColors.accent
-                : AppColors.line;
+                : AppColors.control;
             final shape = BorderRadius.circular(AppRadius.md);
             return Container(
               constraints: const BoxConstraints(minHeight: touchMain),

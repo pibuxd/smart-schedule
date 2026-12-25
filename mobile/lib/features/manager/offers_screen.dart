@@ -207,7 +207,15 @@ class _OfferCardState extends ConsumerState<_OfferCard> {
         decoration: BoxDecoration(
           color: AppColors.surface,
           borderRadius: BorderRadius.circular(AppRadius.lg),
-          border: Border.all(color: waiting ? AppColors.accent : AppColors.line, width: waiting ? 2 : 1),
+          // A waiting offer has a stripe at the left in the colour of "czeka"; a blue frame is what a button has.
+          border: waiting
+              ? const Border(
+                  left: BorderSide(color: AppColors.preferNot, width: 6),
+                  top: BorderSide(color: AppColors.preferNot),
+                  right: BorderSide(color: AppColors.preferNot),
+                  bottom: BorderSide(color: AppColors.preferNot),
+                )
+              : Border.all(color: AppColors.line),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -222,7 +230,7 @@ class _OfferCardState extends ConsumerState<_OfferCard> {
             const SizedBox(height: 6),
             Text(
               _status(offer),
-              style: TextStyle(fontWeight: FontWeight.w600, color: waiting ? AppColors.accent : AppColors.inkMuted),
+              style: TextStyle(fontWeight: FontWeight.w600, color: waiting ? AppColors.preferNot : AppColors.inkMuted),
             ),
             for (final claim in pending) ...[
               const SizedBox(height: 12),

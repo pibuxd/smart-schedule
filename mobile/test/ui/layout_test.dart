@@ -345,6 +345,45 @@ void main() {
     });
   }
 
+  for (final (width, scale) in [(320.0, 1.0), (360.0, 1.3), (320.0, 2.0)]) {
+    testWidgets(
+      'an employee\'s bar has "Twoje dane" and the title in its own size on a $width wide phone, text × $scale',
+      (tester) async {
+        phone(tester, width, height: 800, scale: scale);
+        final server = FakeServer()
+          ..on('GET /api/me', (_) => Reply(200, meJson()))
+          ..on('GET /api/me/schedule', (_) => Reply(200, scheduleJson()))
+          ..on('GET /api/me/invitations', (_) => const Reply(200, []))
+          ..on('GET /api/notifications', (_) => const Reply(200, []));
+        final container = await pumpApp(
+          tester,
+          server,
+          stored: {Prefs.sessionKey: 'k'},
+          clock: () => DateTime(2026, 12, 17, 9),
+        );
+        for (final (at, title) in [
+          ('/grafik', 'Mój grafik'),
+          ('/powiadomienia', 'Powiadomienia'),
+          ('/kiedy-moge', 'Kiedy mogę pracować'),
+        ]) {
+          container.read(routerProvider).go(at);
+          await settle(tester);
+          final bar = find.byType(AppBar);
+          final line = find.descendant(of: bar, matching: find.text(title));
+          expect(line, findsOneWidget);
+          expect(badlyBroken(tester, bar), isEmpty, reason: at);
+          // In words where they leave the title room, else its icon in a frame.
+          final words = find.descendant(of: bar, matching: find.text('Twoje dane')).evaluate().length;
+          final icon = find.descendant(of: bar, matching: find.byTooltip('Twoje dane')).evaluate().length;
+          expect(words + icon, 1, reason: at);
+          if (at == '/grafik' && scale < 2) expect(words, 1);
+          final shrunk = tester.getRect(line).height / tester.getSize(line).height;
+          expect(shrunk, greaterThan(0.75), reason: at); // the longest one, × 2.0 on 320 points: still 22 points
+        }
+      },
+    );
+  }
+
   for (final (width, scale) in [(360.0, 1.3), (320.0, 2.0)]) {
     testWidgets('an invitation breaks no word on a $width wide phone, text × $scale', (tester) async {
       phone(tester, width, height: 1600, scale: scale);

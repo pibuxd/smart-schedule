@@ -130,7 +130,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
         const SizedBox(height: 24),
         FilledButton(
           onPressed: ready && !_deleting ? () => _delete(check) : null,
-          style: FilledButton.styleFrom(backgroundColor: AppColors.cannot, foregroundColor: AppColors.accentInk),
+          style: AppButtons.dangerFilled(),
           child: Text(_deleting ? 'Usuwam konto…' : 'Usuń konto na zawsze'),
         ),
         const SizedBox(height: 8),

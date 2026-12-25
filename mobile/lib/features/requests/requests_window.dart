@@ -321,13 +321,14 @@ class _RequestsWindowState extends ConsumerState<RequestsWindow> {
                               onLasting: (lasting) => _update(request, RequestChangeIn(lasting: lasting)),
                               // The question and its two answers need the whole width of a phone.
                               side: editable && _removing != request.id
-                                  ? Row(
-                                      mainAxisSize: MainAxisSize.min,
+                                  ? Wrap(
+                                      spacing: 8,
+                                      runSpacing: 8,
                                       children: [
-                                        IconButton(
-                                          tooltip: 'Edytuj prośbę',
+                                        TextButton.icon(
                                           onPressed: () => _edit(request),
                                           icon: const Icon(Icons.edit_outlined, size: 20),
+                                          label: const Text('Zmień', semanticsLabel: 'Zmień prośbę'),
                                         ),
                                         RemoveControl(
                                           asking: false,
@@ -487,7 +488,7 @@ class _Saved extends StatelessWidget {
   final bool busy;
   final ValueChanged<bool> onLasting;
 
-  /// Edit and remove, beside the words; [below] takes the whole width (the question before removing).
+  /// Edit and remove, under the words; [below] takes the whole width (the question before removing).
   final Widget? side;
   final Widget? below;
 
@@ -507,24 +508,10 @@ class _Saved extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.only(top: 2),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(request.text),
-                    Text(note, style: _muted),
-                  ],
-                ),
-              ),
-            ),
-            ?side,
-          ],
-        ),
+        Text(request.text),
+        Text(note, style: _muted),
+        // Under the words, where "Zmień" and "Usuń" have room for their words.
+        if (side != null) ...[const SizedBox(height: 8), Align(alignment: Alignment.centerLeft, child: side)],
         if (editable && request.canLast) ...[
           const SizedBox(height: 8),
           LastingChoice(lasting: request.lasting, only: only, disabled: busy, onChanged: onLasting),
@@ -587,6 +574,8 @@ class _EndControl extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!asking) return TextButton(onPressed: onAsk, child: const Text('Zakończ'));
     return Wrap(
+      spacing: 8,
+      runSpacing: 8,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         Text('Zakończyć $since?', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),

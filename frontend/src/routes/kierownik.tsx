@@ -2,9 +2,9 @@ import { useEffect } from 'react'
 import { createFileRoute, Link, Navigate, Outlet, useMatch, useNavigate } from '@tanstack/react-router'
 
 import { StaleNotice } from '../components/StaleNotice'
+import { SMALL_BUTTON } from '../components/ui/button-look'
 import { ErrorState, Loading } from '../components/ui/status'
 import { Wordmark } from '../components/Wordmark'
-import { cn } from '../lib/cn'
 import { LoginRedirect } from '../features/auth/LoginRedirect'
 import { MyDataButton } from '../features/auth/MyData'
 import { ProfileNameForm } from '../features/auth/ProfileNameForm'
@@ -17,9 +17,6 @@ import { isManagerRole, ManagerContext } from '../features/manager/ManagerContex
 import { useWaitingClaims } from '../features/manager/waiting-claims'
 import { useWaitingHours } from '../features/manager/waiting-hours'
 import { useUnreadNotifications } from '../features/notifications/unread'
-
-const MENU_LINK =
-  'inline-flex min-h-(--touch) shrink-0 items-center gap-1.5 rounded-sm px-2 font-semibold text-accent underline underline-offset-4 hover:bg-accent-soft'
 
 export const Route = createFileRoute('/kierownik')({
   component: ManagerLayout,
@@ -77,7 +74,7 @@ function ManagerLayout() {
     >
       <AssistantDrawerProvider key={company.id}>
         <header className="border-b border-line bg-surface">
-          <div className="mx-auto flex max-w-(--wide) flex-wrap items-center justify-between gap-x-4 px-4 pt-2 sm:py-2">
+          <div className="mx-auto flex max-w-(--wide) flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 pt-2 sm:gap-y-2 sm:py-2">
             <Link to="/kierownik" className="text-ink no-underline">
               <Wordmark />
             </Link>
@@ -86,7 +83,7 @@ function ManagerLayout() {
               {managed.length > 1 ? (
                 <select
                   aria-label="Firma"
-                  className="min-h-(--touch) max-w-48 rounded-sm border border-line bg-surface px-2 text-base"
+                  className="min-h-(--touch) max-w-48 rounded-sm border-2 border-control bg-surface px-2 text-base"
                   value={company.id}
                   onChange={(event) => {
                     const id = event.target.value
@@ -104,7 +101,7 @@ function ManagerLayout() {
                 <span className="truncate font-semibold text-ink">{company.name}</span>
               )}
               {me.support && (
-                <Link to="/zespol" className="shrink-0 font-semibold text-accent underline underline-offset-4">
+                <Link to="/zespol" className={SMALL_BUTTON}>
                   Panel zespołu
                 </Link>
               )}
@@ -112,27 +109,27 @@ function ManagerLayout() {
             {/* On a phone the menu is one row that scrolls sideways, so it does not push the screen down. */}
             <nav
               aria-label="Menu kierownika"
-              className="-mx-4 flex w-[calc(100%+2rem)] gap-x-1 overflow-x-auto px-2 text-base whitespace-nowrap sm:mx-0 sm:w-auto sm:flex-wrap sm:overflow-visible sm:px-0"
+              className="-mx-4 flex w-[calc(100%+2rem)] gap-2 overflow-x-auto px-4 pt-1 pb-2.5 text-base whitespace-nowrap sm:mx-0 sm:w-auto sm:flex-wrap sm:overflow-visible sm:p-0 sm:pb-1"
             >
-              <Link to="/kierownik" activeOptions={{ exact: true }} className={MENU_LINK}>
+              <Link to="/kierownik" activeOptions={{ exact: true }} className={SMALL_BUTTON}>
                 Lokale
               </Link>
-              <Link to="/kierownik/pracownicy" className={MENU_LINK}>
+              <Link to="/kierownik/pracownicy" className={SMALL_BUTTON}>
                 Pracownicy
               </Link>
               <OffersLink companyId={company.id} />
               <NotificationsLink companyId={company.id} />
               <HoursLink companyId={company.id} />
-              <Link to="/kierownik/dostep" className={MENU_LINK}>
+              <Link to="/kierownik/dostep" className={SMALL_BUTTON}>
                 Dostęp
               </Link>
               {company.works_shifts && (
-                <Link to="/grafik" className={MENU_LINK}>
+                <Link to="/grafik" className={SMALL_BUTTON}>
                   Mój grafik
                 </Link>
               )}
-              <MyDataButton me={me} className={cn(MENU_LINK, 'cursor-pointer')} />
-              <button type="button" onClick={signOut.run} className={cn(MENU_LINK, 'cursor-pointer')}>
+              <MyDataButton me={me} className={SMALL_BUTTON} />
+              <button type="button" onClick={signOut.run} className={SMALL_BUTTON}>
                 Wyloguj
               </button>
             </nav>
@@ -140,7 +137,7 @@ function ManagerLayout() {
         </header>
         <SignOutFailed signOut={signOut} />
         {company.support && (
-          <p className="m-0 border-b border-line bg-accent-soft px-4 py-2 text-center text-accent">
+          <p className="m-0 border-b border-line bg-accent-soft px-4 py-2 text-center text-ink">
             Jesteś tu jako zespół Grafikomatu, niewidoczny dla ludzi tej firmy.
           </p>
         )}
@@ -160,7 +157,7 @@ function ManagerLayout() {
 function OffersLink({ companyId }: { companyId: string }) {
   const waiting = useWaitingClaims(companyId)
   return (
-    <Link to="/kierownik/oddane-zmiany" className={MENU_LINK}>
+    <Link to="/kierownik/oddane-zmiany" className={SMALL_BUTTON}>
       Oddane zmiany
       {waiting > 0 && (
         <span className="rounded-full bg-accent px-2 text-sm text-accent-ink no-underline" aria-label={`czeka: ${waiting}`}>
@@ -175,7 +172,7 @@ function OffersLink({ companyId }: { companyId: string }) {
 function HoursLink({ companyId }: { companyId: string }) {
   const waiting = useWaitingHours(companyId)
   return (
-    <Link to="/kierownik/godziny" className={MENU_LINK}>
+    <Link to="/kierownik/godziny" className={SMALL_BUTTON}>
       Godziny
       {waiting > 0 && (
         <span className="rounded-full bg-accent px-2 text-sm text-accent-ink no-underline" aria-label={`czeka: ${waiting}`}>
@@ -190,7 +187,7 @@ function HoursLink({ companyId }: { companyId: string }) {
 function NotificationsLink({ companyId }: { companyId: string }) {
   const unread = useUnreadNotifications(companyId)
   return (
-    <Link to="/kierownik/powiadomienia" className={MENU_LINK}>
+    <Link to="/kierownik/powiadomienia" className={SMALL_BUTTON}>
       Powiadomienia
       {unread > 0 && (
         <span className="rounded-full bg-accent px-2 text-sm text-accent-ink no-underline" aria-label={`nowe: ${unread}`}>

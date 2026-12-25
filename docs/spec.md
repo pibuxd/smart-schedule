@@ -11,6 +11,28 @@ do miejsca w Unii Europejskiej. Odczytać ją może tylko Piotr, bo klucza do od
 Kopie znikają najpóźniej po 14 dniach. Gdy kopia nie dotrze, Piotr dostaje wiadomość pod ten sam adres co przy nieudanym
 wdrożeniu.
 
+## Przyciski odróżnione od tekstu (prośba Piotra z 25.12.2026)
+
+Piotr: „obsługując apkę na telefonie mój tata zgłaszał, że często nie rozróżnia przycisków od tekstu”. Przyczyna:
+część przycisków to były same niebieskie słowa (podkreślone albo nie), a część zwykłego tekstu, ramek i pasków miała
+wygląd przycisku. Od teraz w aplikacji i na stronie obowiązują te zasady:
+
+- **Każdy przycisk to wypukłe pudełko** z ciemniejszą krawędzią u dołu, które wciska się pod palcem. Są trzy rodzaje:
+  główny (niebieski, najwyżej jeden na ekranie), zwykły (niebieska ramka) i cichy (szara ramka, niebieskie słowa;
+  wcześniej podkreślony napis). Nie ma przycisków z samych słów.
+- **Podkreślenie znaczy link** do innej strony w treści zdania (np. „Polityka prywatności”). Przycisk nigdy nie jest
+  podkreślony.
+- **Niebieski znaczy „da się stuknąć”.** Napisy, których nie da się stuknąć (stany, etykiety, pasek „Najbliższa
+  zmiana”), są czarne albo w kolorze stanu, nigdy niebieskie ani niebieskie z białym tekstem.
+- **Ramki kontrolek widać:** przyciski, pola, kafelki do wyboru i zwijane nagłówki mają ramkę o kontraście co najmniej
+  3:1 z tłem (WCAG 1.4.11). Jasna linia zostaje tylko dla kart i podziałów, których się nie stuka.
+- **Zwijane sekcje wyglądają jak przyciski:** nagłówek w ramce, ze strzałką po prawej, cały do stuknięcia.
+- **Informacja nie wygląda jak przycisk:** notki mają pasek z lewej i ikonę, etykiety są bez ramki, karty bez
+  niebieskiej ramki.
+- **Ikona bez słowa** zostaje tylko tam, gdzie znaczenie jest oczywiste (zamknięcie X, strzałki miesięcy w ramce);
+  „Twoje dane”, „Zmień” i „Usuń” mają słowo („Twoje dane” w aplikacji tylko wtedy, gdy mieści się obok tytułu).
+- Powiadomienie z linkiem otwiera się stuknięciem w całą kartę.
+
 ## Przegląd całego projektu (prośba Piotra z 24.12.2026)
 
 Piotr: „zrób wielkie code review projektu (…) przygotuj wszystko na produkcje”. Przegląd nie zmienia zakresu, ale kilka
@@ -56,6 +78,13 @@ rzeczy działa odtąd inaczej:
   znikała i wyglądało to jak udana decyzja. Tak samo, gdy drugi kierownik w tym czasie opublikował albo usunął szkic:
   „Twoja ostatnia zmiana się nie zapisała”.
 - **Zasada „bez wyjątków” złamana za zgodą kierownika** jest pokazana jako złamana, a nie spełniona.
+- **Poprawka opublikowanego grafiku nie musi naprawiać tego, co było w nim wcześniej.** Gdy kierownik zaostrzy zasadę po
+  publikacji, stare złamania są ostrzeżeniem, a nie blokadą. Blokuje tylko to, co poprawka dodaje, osoba, która odeszła,
+  i dwie zmiany w tym samym czasie.
+- **Lokal wyjęty z grupy** zachowuje jej zasady jako własne, tak jak po usunięciu całej grupy.
+- **Cała załoga loguje się na jednym Wi-Fi.** Kody, którymi ktoś się zalogował, nie liczą się do limitu 20 próśb na
+  godzinę z jednego adresu. Razem z nimi może ich być najwyżej 100.
+- **Przyjęte zaproszenie do drugiej firmy** od razu pokazuje tę firmę, a nie poprzednią.
 - **Duży lokal** (kilkanaście kolumn w grafiku, 60 osób): nazwiska są czytelne, grafik i „Dyspozycje” przewijają się w
   swoim oknie, a złapanie osoby nie zatrzymuje strony innym.
 - **Kod logowania** jednej osoby nie czeka na SMS drugiej, także gdy bramka SMS nie odpowiada.
@@ -920,7 +949,7 @@ Firma -> grupa lokali (opcjonalna) -> lokal. Jeden menedżer może prowadzić wi
 8. Usuwanie (prośba Piotra z 18.11.2026): kierownik może usunąć każdą rzecz, którą dodał, a historia grafików i godzin zostaje.
    - Osoba: "Usuń z lokalu" w formularzu pracownika (obok wyłączenia z grafiku), po potwierdzeniu. Osoba bez żadnej zmiany w grafikach znika całkiem. Osoba ze zmianami w zapisanych grafikach znika z list i traci dostęp do firmy, ale jej dawne zmiany i godziny zostają; wraca tylko przez nowe zaproszenie. Kierownik usunięty z listy pracowników dalej jest kierownikiem.
    - Stanowisko: zawsze da się usunąć. Gdy jest w zapisanym grafiku, znika z ustawień, obsady i od ludzi, a dawne grafiki dalej pokazują jego nazwę.
-   - Grupa lokali (właściciel): lokale zostają bez grupy i zachowują zasady grupy jako własne.
+   - Grupa lokali (właściciel): lokale zostają bez grupy i zachowują zasady grupy jako własne. Tak samo lokal, który właściciel wyjmuje z grupy w ustawieniach (od 25.12.2026; wcześniej tracił jej zasady). Gdy wraca do grupy, zasady takie same jak w niej znów idą za grupą.
    - Lokal (właściciel): usunąć można tylko lokal bez pracowników i bez okresów grafiku (dodany przez pomyłkę); lokal, który działał, przenosi się do archiwum.
    - Okres grafiku: można usunąć, dopóki grafik nie był opublikowany (np. złe daty); znika ze szkicami i prośbami pracowników na ten okres, dyspozycje w kalendarzu zostają.
    - Szkic grafiku (prośba Piotra z 22.11.2026): czerwona ikona kosza ("Usuń szkic") przy szkicu w zakładce "Grafik", po potwierdzeniu, bo tego nie da się cofnąć. Znika wersja, którą kierownik właśnie ogląda (bieżący szkic albo starsza nieopublikowana wersja wybrana w "Wersje"), z ręcznymi poprawkami i przypięciami (poprawka 22.11.2026: wcześniej znikały też starsze szkice). Usunięcie starszej wersji nie zmienia bieżącego grafiku. Po usunięciu bieżącego szkicu bieżąca jest znów wersja sprzed niego: wcześniejszy szkic (np. sprzed "Ułóż od nowa") wraca do edycji, a przy poprawkach opublikowanego grafiku wraca on sam. Gdy nie zostaje żadna wersja, okres wraca do zbierania dyspozycji (pracownicy znów mogą je zmieniać, "Ułóż grafik" działa jak przed pierwszym układaniem). Wersji, która była kiedyś opublikowana, nie da się usunąć. Bieżącego szkicu nie da się usunąć w trakcie układania (najpierw "Anuluj"). Okno potwierdzenia mówi, która wersja wraca, i że obsada dni oraz zmiany w grafikach innych lokali (zdjęcie osoby po potwierdzonym konflikcie) zostają.
@@ -961,7 +990,7 @@ j) "Wszystko bardzo ważne" (problem zgłoszony przez Piotra) jest niemożliwe z
 - Kody wysyłamy tylko na numery, które mają konto albo oczekujące zaproszenie, oraz przy rejestracji nowego menedżera. Nową firmę zakłada się tylko numerem +48 (to jedyny SMS na numer, za który nikt nie ręczy; SMS za granicę kosztuje więcej i jest celem oszustw SMS); numer z innego kraju dostaje kod po zaproszeniu od kierownika albo gdy ma już konto. Limity: kilka kodów na numer na godzinę i limit na adres IP.
 - Lokalnie kod wypisywany w konsoli. Prawdziwa bramka SMS za wymienialnym interfejsem: od 28.11.2026 szybkisms.pl (sekcja „Test zamknięty w Google Play i bramka SMS” na początku).
 - Menedżer zaprasza pracownika po numerze telefonu: wiersz w tabeli invitations ze statusem (oczekuje / przyjęte / odrzucone / anulowane), unikalne oczekujące zaproszenie na parę (placówka, numer). SMS z zaproszeniem NIE jest wysyłany. Pracownik po zalogowaniu widzi zaproszenie: Akceptuj / Odrzuć; akceptacja w jednej transakcji. Kto ma już konto, widzi nowe zaproszenie od razu.
-- Limity dokładnie: kolejny kod najwcześniej po 60 s, najwyżej 5 kodów na numer na godzinę i 20 próśb o kod z jednego adresu IP na godzinę (liczą się też prośby dla nieznanych numerów). Nowy kod unieważnia poprzedni. W bazie jest tylko skrót kodu. Od 25.12.2026 także: kody SMS na zagraniczne numery osób zaproszonych, które jeszcze się nie zalogowały, najwyżej 100 na dobę we wszystkich firmach razem (`INVITED_CODES_ABROAD_PER_DAY`, 0 = bez limitu; ktoś mógłby zaprosić setki obcych numerów, a każdy SMS płaci serwis), a usunięcie konta nie kasuje licznika próśb o kod z adresu IP.
+- Limity dokładnie: kolejny kod najwcześniej po 60 s, najwyżej 5 kodów na numer na godzinę i 20 próśb o kod z jednego adresu IP na godzinę (liczą się też prośby dla nieznanych numerów, a od 25.12.2026 nie liczą się kody, którymi ktoś się zalogował: cała załoga może wejść po kolei na jednym Wi-Fi; wszystkich razem najwyżej 100). Nowy kod unieważnia poprzedni. W bazie jest tylko skrót kodu. Od 25.12.2026 także: kody SMS na zagraniczne numery osób zaproszonych, które jeszcze się nie zalogowały, najwyżej 100 na dobę we wszystkich firmach razem (`INVITED_CODES_ABROAD_PER_DAY`, 0 = bez limitu; ktoś mógłby zaprosić setki obcych numerów, a każdy SMS płaci serwis), a usunięcie konta nie kasuje licznika próśb o kod z adresu IP.
 - Nieznany numer przy logowaniu dostaje jasną odpowiedź ("Nie znamy tego numeru. Poproś kierownika o zaproszenie…"), a nie udawane wysłanie kodu: dla osób niechętnych technologii czekanie na SMS, który nie przyjdzie, jest gorsze niż ryzyko, że ktoś sprawdzi, czy numer ma konto (to ryzyko ogranicza limit na adres IP).
 - Zapraszając, menedżer może od razu wpisać imię i nazwisko; trafiają na konto przy akceptacji, jeśli konto nie ma jeszcze imienia. Wiele osób naraz zaprasza z wklejonej listy albo pliku (sekcja „Zapraszanie wielu osób naraz” na początku); takie zaproszenie może mieć stanowiska, które osoba dostaje po akceptacji. Pracownika zaprasza menedżer lokalu, menedżera zaprasza tylko właściciel firmy, a właściciela tylko zespół Grafikomatu (sekcja „Konto zespołu Grafikomatu do ustawiania firm” na początku). Akceptacja zaproszenia pracownika tworzy członkostwo w firmie i profil pracownika z tym lokalem jako głównym. Osoba, która już pracuje w firmie, po akceptacji zaproszenia do kolejnego lokalu dostaje go jako lokal dodatkowy (lokal główny się nie zmienia). Kierownik lokalu dodatkowego ustawia jej stanowiska w swoim lokalu; stopień, godziny i wyłączenie z grafiku są wspólne i ustawia je kierownik lokalu głównego.
 - Kierownik, który sam pracuje na zmianach, dodaje siebie do grafiku lokalu jednym przyciskiem w zakładce "Pracownicy" (bez zaproszenia); dostaje wszystkie stanowiska lokalu i może je potem zawęzić (prośba Piotra z 13.11.2026).
@@ -997,6 +1026,7 @@ j) "Wszystko bardzo ważne" (problem zgłoszony przez Piotra) jest niemożliwe z
 - Bez generycznego wyglądu: żadnych fioletowych gradientów, szklanych efektów, emoji jako ikon, kart w kartach ani pulpitu pełnego kafelków ze statystykami. Jeden kolor akcentu, krój pisma z charakterem i dobrą czytelnością polskich znaków, spokojne tło.
 - Pracownik ma dwa ekrany: "Mój grafik" i "Kiedy mogę". Elementy dotykowe min. 44 px na ekranie dotykowym (36 px przy myszce; zmniejszone 18.11.2026 na prośbę Piotra, wcześniej 48 px), tekst podstawowy 16 px (wcześniej 18 px; treść, główne przyciski, nawigacja i nagłówek; 14 px tylko dla podpisów pomocniczych pod tytułem lub przyciskiem oraz etykiet czterech stanów w pasku pędzla, które muszą się zmieścić obok siebie na telefonie 360 px; 13 px tylko dla nazw dni tygodnia nad kalendarzem, etykiet tygodni i godzin w kafelku dnia, które widać też w pełnym rozmiarze w liście „Dni z godzinami”), wysoki kontrast, zwykłe słowa, brak ukrytych gestów, każdą pomyłkę da się poprawić od ręki (dzień zmienia się jednym stuknięciem, bez osobnego przycisku "Cofnij"), natychmiastowa reakcja na dotknięcie.
 - Stany dyspozycyjności odróżnia nie tylko kolor, ale też ikona lub wzór i podpis.
+- Przycisk od tekstu odróżnia kształt, a nie tylko kolor: przycisk to wypukłe pudełko w ramce, link jest podkreślony, a niebieski jest tylko dla tego, co da się stuknąć (sekcja „Przyciski odróżnione od tekstu”, 25.12.2026).
 - Każdy ekran ma zaprojektowany stan pusty, stan ładowania i stan błędu, z tekstami w ludzkim języku.
 - Dane przykładowe i teksty mają być prawdziwe: polskie imiona, realne godziny zmian, realne stanowiska.
 - Po każdym etapie z ekranami dołącz do pull requesta zrzuty ekranu w szerokości telefonu i komputera.

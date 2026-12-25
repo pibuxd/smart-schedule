@@ -189,7 +189,7 @@ function preparingText(preparing: PreparingOut[], home: string): string {
 function MonthTotal({ month }: { month: MonthHoursOut }) {
   const unpriced = month.unpriced_hours ?? 0
   return (
-    <div className="grid gap-1 rounded-md border-2 border-ink bg-surface px-4 py-3.5">
+    <div className="grid gap-1 rounded-md border border-line bg-surface px-4 py-3.5">
       <div className="flex flex-wrap items-center justify-between gap-x-3">
         <span>Razem {inMonth(month.month)}</span>
         <b className="text-xl tabular-nums">{hoursText(month.hours)}</b>
@@ -267,7 +267,7 @@ function GiveButton({ shift, onGive, wide }: { shift: MyShiftOut; onGive?: (shif
       variant={shift.offer_status || wide ? 'secondary' : 'quiet'}
       size="normal"
       wide={wide}
-      className={wide ? '' : 'px-2 text-sm no-underline'}
+      className={wide ? '' : 'px-2 text-sm'}
       onClick={() => onGive(shift)}
     >
       {label}
@@ -284,8 +284,8 @@ function Coworkers({ shift, shown }: { shift: MyShiftOut; shown?: number }) {
   const people = shift.coworker_shifts ?? []
   if (people.length === 0) return <div className="text-sm text-ink-muted">{summary}</div>
   return (
-    <Disclosure summary={<span className="py-1">{summary}</span>} summaryClassName="text-sm text-ink-muted">
-      <ul aria-label="Na zmianie z Tobą" className="m-0 grid list-none gap-1 p-0 pb-1 pl-[calc(1.2em+0.5rem)] text-sm">
+    <Disclosure summary={<span className="min-w-0 py-1 [overflow-wrap:anywhere]">{summary}</span>} className="mt-1" summaryClassName="text-sm font-normal">
+      <ul aria-label="Na zmianie z Tobą" className="m-0 grid list-none gap-1 p-0 pb-1 pl-3 text-sm">
         {people.map((person, i) => (
           <li key={i}>
             <span className="font-semibold">{person.name}</span>
@@ -326,14 +326,15 @@ function NextShift({
       aria-current={focused || undefined}
       className={cn('overflow-hidden rounded-lg border border-line bg-surface', focused && FOCUSED)}
     >
-      <div className="flex flex-wrap justify-between gap-x-4 border-b-2 border-dashed border-accent-ink/55 bg-accent px-4 py-2 font-semibold text-accent-ink">
+      {/* Dark, not blue: a blue bar with white words is what a button looks like. */}
+      <div className="flex flex-wrap justify-between gap-x-4 border-b-2 border-dashed border-accent-ink/55 bg-ink px-4 py-2 font-semibold text-accent-ink">
         <span>{Date.parse(shift.start_at) <= today.getTime() ? 'Trwa Twoja zmiana' : 'Najbliższa zmiana'}</span>
         <span>{relativeDay(day, today)}</span>
       </div>
       {/* With enlarged text the shift goes under its date instead of off the screen. */}
       <div className="flex flex-wrap items-start gap-4 px-4 pt-3.5 pb-4.5">
         <div className="min-w-21 text-center">
-          <b className="block text-hero font-extrabold tracking-tight text-accent tabular-nums">{day.getDate()}</b>
+          <b className="block text-hero font-extrabold tracking-tight tabular-nums">{day.getDate()}</b>
           <span className="text-sm font-semibold text-ink-muted">
             {weekdayLong(day)}
             <br />
@@ -456,14 +457,18 @@ function UpcomingList({
                   {shiftLine(row.shift)}
                   {row.shift.away && `, ${row.shift.location_name}`}
                 </div>
-                {row.shift.coworkers.length > 0 && <Coworkers shift={row.shift} shown={2} />}
               </div>
-              {row.shift.offer_status ? (
+              {!row.shift.offer_status && <GiveButton shift={row.shift} onGive={onGive} />}
+              {/* Under the hours and the button: beside "Oddaj" the frame has no room for names in large text. */}
+              {row.shift.coworkers.length > 0 && (
+                <div className="col-start-2 -col-end-1 min-w-0">
+                  <Coworkers shift={row.shift} shown={2} />
+                </div>
+              )}
+              {row.shift.offer_status && (
                 <div className="col-start-2">
                   <GiveButton shift={row.shift} onGive={onGive} />
                 </div>
-              ) : (
-                <GiveButton shift={row.shift} onGive={onGive} />
               )}
             </li>
           ),
@@ -515,7 +520,7 @@ function PastShifts({
               </div>
             </div>
             {onReport && shift.can_report ? (
-              <Button variant="quiet" size="normal" className="px-2 text-sm no-underline" onClick={() => onReport(shift)}>
+              <Button variant="quiet" size="normal" className="px-2 text-sm" onClick={() => onReport(shift)}>
                 Inne godziny
               </Button>
             ) : (

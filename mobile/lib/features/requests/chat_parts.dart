@@ -53,8 +53,9 @@ class AssistantMark extends StatelessWidget {
       child: Container(
         width: size,
         height: size,
-        decoration: BoxDecoration(color: AppColors.accent, borderRadius: BorderRadius.circular(AppRadius.md)),
-        child: Icon(Icons.chat_bubble_outline, size: large ? 28 : 18, color: AppColors.accentInk),
+        // Pale, not a blue square with a white icon, which is what a button looks like.
+        decoration: BoxDecoration(color: AppColors.accentSoft, borderRadius: BorderRadius.circular(AppRadius.md)),
+        child: Icon(Icons.chat_bubble_outline, size: large ? 28 : 18, color: AppColors.accentStrong),
       ),
     );
   }

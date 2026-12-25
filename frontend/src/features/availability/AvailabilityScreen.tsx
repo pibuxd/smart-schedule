@@ -1,5 +1,5 @@
 import { Link, useBlocker } from '@tanstack/react-router'
-import { Check, ChevronLeft, ChevronRight, Clock } from 'lucide-react'
+import { CalendarDays, Check, ChevronLeft, ChevronRight, Clock } from 'lucide-react'
 import { onlineManager, useIsMutating, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 
@@ -13,7 +13,7 @@ import {
 import type { AvailabilityPeriodOut, MyAvailabilityOut, MyCalendarOut } from '../../api/generated/model'
 import { Button } from '../../components/ui/button'
 import { Sheet } from '../../components/ui/sheet'
-import { ErrorState, InlineError, Loading } from '../../components/ui/status'
+import { ErrorState, InlineError, Loading, Note } from '../../components/ui/status'
 import { errorMessage, failedToRead, NETWORK_PROBLEM, shouldRetry } from '../../lib/api-error'
 import { cn } from '../../lib/cn'
 import {
@@ -245,7 +245,12 @@ function PeriodNote({
         </>
       )
   }
-  return <p className="m-0 rounded-md bg-accent-soft px-3.5 py-2.5 text-sm">{text}</p>
+  // A note with a stripe: a pale blue box looked like a button that says "Zaznacz…".
+  return (
+    <Note icon={CalendarDays} className="text-sm">
+      {text}
+    </Note>
+  )
 }
 
 function MonthPager({
@@ -260,7 +265,8 @@ function MonthPager({
   canGoForward: boolean
 }) {
   const arrow =
-    'grid size-(--touch) flex-none cursor-pointer place-items-center rounded-md border-2 border-line bg-surface text-accent disabled:cursor-default disabled:opacity-40'
+    'grid size-(--touch) flex-none cursor-pointer place-items-center rounded-md border-2 border-control bg-surface text-accent shadow-edge ' +
+    'active:translate-y-[3px] active:shadow-none disabled:cursor-default disabled:opacity-40 disabled:shadow-none'
   return (
     <div className="flex items-center justify-between gap-2">
       <button
@@ -572,7 +578,7 @@ function AvailabilityEditor({
             aria-pressed={tool === 'hours'}
             onClick={() => setTool(tool === 'hours' ? 'cannot' : 'hours')}
             className={cn(
-              'flex min-h-(--touch-main) cursor-pointer items-center gap-2.5 rounded-md border-2 border-line bg-surface px-3 text-left font-semibold',
+              'choice flex min-h-(--touch-main) cursor-pointer items-center gap-2.5 rounded-md border-2 border-control bg-surface px-3 text-left font-semibold',
               tool === 'hours' && 'border-accent bg-accent-soft ring-3 ring-accent-soft',
             )}
           >
@@ -707,7 +713,7 @@ function ToolBar({ tool, onChange }: { tool: Tool; onChange: (tool: Tool) => voi
             aria-pressed={tool === t}
             onClick={() => onChange(t)}
             className={cn(
-              'grid min-h-16 min-w-0 cursor-pointer place-items-center gap-0.5 rounded-md border-2 border-line bg-surface px-0.5 py-1.5 text-sm font-semibold',
+              'choice grid min-h-16 min-w-0 cursor-pointer place-items-center gap-0.5 rounded-md border-2 border-control bg-surface px-0.5 py-1.5 text-sm font-semibold',
               '[@media(max-height:800px)]:flex [@media(max-height:800px)]:min-h-(--touch) [@media(max-height:800px)]:justify-center [@media(max-height:800px)]:gap-1.5 [@media(max-height:800px)]:py-1',
               tool === t && 'border-accent bg-accent-soft ring-3 ring-accent-soft',
             )}

@@ -122,7 +122,7 @@ function OfferCard({ offer, readOnly, focused, watch }: { offer: ManagerOfferOut
     <li
       ref={focused ? scrollTo : undefined}
       aria-current={focused || undefined}
-      className={cn('grid gap-3 rounded-lg border bg-surface p-4', waiting ? 'border-2 border-accent' : 'border-line', focused && FOCUSED)}
+      className={cn('grid gap-3 rounded-lg border bg-surface p-4', waiting ? 'border-prefer-not border-l-[6px]' : 'border-line', focused && FOCUSED)}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div className="grid gap-0.5">
@@ -135,7 +135,7 @@ function OfferCard({ offer, readOnly, focused, watch }: { offer: ManagerOfferOut
           </span>
           <span className="text-sm text-ink-muted">Oddaje: {offer.offered_by_name}</span>
         </div>
-        <span className={`font-semibold ${waiting ? 'text-accent' : 'text-ink-muted'}`}>
+        <span className={`font-semibold ${waiting ? 'text-ink' : 'text-ink-muted'}`}>
           {offer.auto_approved ? 'Wzięta bez zatwierdzania' : STATUS[offer.status]}
         </span>
       </div>

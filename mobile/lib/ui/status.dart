@@ -79,7 +79,8 @@ class EmptyView extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        border: Border.all(color: AppColors.line, width: 2),
+        // A thin line: a thick grey frame is a tile to choose.
+        border: Border.all(color: AppColors.line),
         borderRadius: BorderRadius.circular(AppRadius.md),
       ),
       child: Column(
@@ -112,7 +113,8 @@ class InlineError extends StatelessWidget {
   }
 }
 
-/// A note in the accent colour at the top of a screen ("Sesja wygasła…").
+/// A note at the top of a screen ("Sesja wygasła…"): an "i" and a stripe at the left, plain words. Not a pale blue
+/// box with bold words, which looked like a button (docs/spec.md "Przyciski odróżnione od tekstu").
 class Notice extends StatelessWidget {
   const Notice(this.text, {super.key});
 
@@ -120,12 +122,42 @@ class Notice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      liveRegion: true,
+    return Semantics(liveRegion: true, child: NoteBox(child: Text(text)));
+  }
+}
+
+/// The look of a note: a light box with a stripe and an "i" at the left. For a note in a card too.
+class NoteBox extends StatelessWidget {
+  const NoteBox({super.key, required this.child, this.icon = Icons.info_outline, this.color = AppColors.accent});
+
+  final Widget child;
+  final IconData icon;
+
+  /// The stripe's and the icon's colour.
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    // A border with one side cannot have round corners, so the corners are cut around it.
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AppRadius.sm),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(color: AppColors.accentSoft, borderRadius: BorderRadius.circular(AppRadius.md)),
-        child: Text(text, style: const TextStyle(fontWeight: FontWeight.w600)),
+        padding: const EdgeInsets.fromLTRB(10, 8, 12, 8),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          border: Border(left: BorderSide(color: color, width: 4)),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: ExcludeSemantics(child: Icon(icon, size: 20, color: color)),
+            ),
+            const SizedBox(width: 8),
+            Expanded(child: child),
+          ],
+        ),
       ),
     );
   }

@@ -4,12 +4,14 @@ import { useState } from 'react'
 import type { HoursReportOut } from '../../api/generated/model'
 import { getHoursReportCsvUrl, useHoursReport } from '../../api/generated/reports/reports'
 import { Button } from '../../components/ui/button'
+import { buttonLook } from '../../components/ui/button-look'
 import { EmptyState, ErrorState, Loading } from '../../components/ui/status'
 import { errorMessage, failedToRead } from '../../lib/api-error'
 import { monthInText, monthName, shiftMonth } from '../../lib/dates'
 import { moneyText } from '../../lib/money'
 import { useManager } from './ManagerContext'
 import { ChangeHours, HoursReports } from './WorkedHours'
+import { cn } from '../../lib/cn'
 
 const hours = (value: number) => value.toLocaleString('pl-PL', { maximumFractionDigits: 2 })
 
@@ -64,8 +66,7 @@ export function HoursScreen({ today = new Date(), linkedMonth, onMonthChange }: 
 }
 
 function CsvButton({ url }: { url: string }) {
-  const look =
-    'inline-flex min-h-(--touch) items-center gap-2 rounded-md border-2 border-accent bg-surface px-5 font-semibold text-accent hover:bg-accent-soft'
+  const look = cn(buttonLook({ variant: 'secondary', size: 'normal' }), 'px-5 no-underline')
   return (
     <a href={url} download className={look}>
       <Download aria-hidden="true" size={20} />

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'raised.dart';
 import 'theme.dart';
 
 /// A section folded under its heading, like the website's `<Section collapsible>`: the heading with a few words of
@@ -42,36 +43,29 @@ class _FoldState extends State<Fold> {
           button: true,
           expanded: _open,
           header: true,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(AppRadius.sm),
+          // A heading in a frame, with the arrow at the right: it looks like what it is, a button that opens the
+          // list (once it looked like the plain headings around it).
+          child: RaisedBox(
             onTap: () => setState(() => _open = !_open),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: touch),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text.rich(
-                        TextSpan(
-                          children: [
-                            TextSpan(text: widget.title, style: heading),
-                            if (widget.status != null) ...[
-                              const TextSpan(text: '  '),
-                              TextSpan(style: const TextStyle(fontSize: 14), children: [widget.status!]),
-                            ],
-                          ],
-                        ),
-                      ),
+            padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(text: widget.title, style: heading),
+                        if (widget.status != null) ...[
+                          const TextSpan(text: '  '),
+                          TextSpan(style: const TextStyle(fontSize: 14), children: [widget.status!]),
+                        ],
+                      ],
                     ),
-                    AnimatedRotation(
-                      turns: _open ? 0.5 : 0,
-                      duration: const Duration(milliseconds: 150),
-                      child: const Icon(Icons.expand_more, color: AppColors.inkMuted),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
+                const SizedBox(width: 4),
+                _Chevron(open: _open, size: 28),
+              ],
             ),
           ),
         ),
@@ -99,9 +93,8 @@ class _FoldState extends State<Fold> {
   }
 }
 
-/// A fold in the flow of text, the website's plain `Disclosure`: [summary] with a chevron after it that turns when open
-/// (as in [Fold], so the text stays in line with the text above), a tint under the finger or pointer, and [child]
-/// under it only while open.
+/// A smaller fold inside a card, the website's plain `Disclosure`: [summary] in a frame with a chevron after it that
+/// turns when open, and [child] under it only while open.
 class InlineFold extends StatefulWidget {
   const InlineFold({super.key, required this.summary, required this.child});
 
@@ -125,27 +118,16 @@ class _InlineFoldState extends State<InlineFold> {
           container: true,
           button: true,
           expanded: _open,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(AppRadius.sm),
-            hoverColor: AppColors.accentSoft,
-            highlightColor: AppColors.accentSoft,
+          // Framed like a quiet button: grey words with an arrow read as a caption.
+          child: RaisedBox(
             onTap: () => setState(() => _open = !_open),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: touch),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(
-                  children: [
-                    Expanded(child: widget.summary),
-                    const SizedBox(width: 4),
-                    AnimatedRotation(
-                      turns: _open ? 0.5 : 0,
-                      duration: const Duration(milliseconds: 150),
-                      child: const Icon(Icons.expand_more, size: 22, color: AppColors.accent),
-                    ),
-                  ],
-                ),
-              ),
+            padding: const EdgeInsets.fromLTRB(10, 4, 4, 4),
+            child: Row(
+              children: [
+                Expanded(child: widget.summary),
+                const SizedBox(width: 4),
+                _Chevron(open: _open, size: 24),
+              ],
             ),
           ),
         ),
@@ -155,6 +137,23 @@ class _InlineFoldState extends State<InlineFold> {
           child: _open ? widget.child : const SizedBox(width: double.infinity),
         ),
       ],
+    );
+  }
+}
+
+/// The arrow of a fold: down while closed, up while open, in the colour of what can be tapped.
+class _Chevron extends StatelessWidget {
+  const _Chevron({required this.open, required this.size});
+
+  final bool open;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedRotation(
+      turns: open ? 0.5 : 0,
+      duration: const Duration(milliseconds: 150),
+      child: Icon(Icons.expand_more, size: size, color: AppColors.accent),
     );
   }
 }

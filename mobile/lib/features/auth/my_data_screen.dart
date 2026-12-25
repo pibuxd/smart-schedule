@@ -16,7 +16,7 @@ import 'privacy_link.dart';
 import 'profile_name_form.dart';
 import 'sign_out_button.dart';
 
-/// "Twoje dane", opened from the person icon at the top of every tab: name, the bank account number for pay
+/// "Twoje dane", opened from its button at the top of every tab: name, the bank account number for pay
 /// (optional), the company the screens show (when there are several), the website's manager panel (for a manager),
 /// withdrawing the assistant's consent (once given), "Wyloguj", "Usuń konto" and the privacy policy.
 class MyDataScreen extends ConsumerWidget {

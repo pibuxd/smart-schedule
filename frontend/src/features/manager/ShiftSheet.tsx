@@ -295,7 +295,7 @@ function ShiftDetails({
           <ul className="m-0 grid gap-1 pl-5 text-sm">
             <li>usunąć to miejsce (przycisk niżej),</li>
             <li>
-              <Link to="/kierownik/lokal/$locationId/zasady" params={{ locationId }} className="font-semibold text-accent">
+              <Link to="/kierownik/lokal/$locationId/zasady" params={{ locationId }} className="font-semibold text-accent underline underline-offset-4">
                 zmienić zasadę
               </Link>{' '}
               z „bez wyjątków” na zwykłą,
@@ -332,7 +332,7 @@ function ShiftDetails({
       )}
 
       {blocked.length > 0 && (
-        <Disclosure summary={`Nie mogą wziąć tej zmiany (${blocked.length})`} summaryClassName="font-semibold text-accent">
+        <Disclosure summary={`Nie mogą wziąć tej zmiany (${blocked.length})`} summaryClassName="font-semibold">
           <ul className="m-0 mt-2 grid list-none gap-2 p-0">
             {blocked.map((candidate) => (
               <li key={candidate.employee_id} className="grid gap-1 rounded-md border border-dashed border-line bg-surface p-3">

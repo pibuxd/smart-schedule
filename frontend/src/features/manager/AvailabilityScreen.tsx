@@ -130,10 +130,10 @@ function PeriodView({ period, today }: { period: PeriodOut; today: Date }) {
         <div className="grid content-start gap-2">
           <Progress done={total - missing.length} total={total} />
           {collecting && total > 0 && missing.length === 0 && (
-            <p className="m-0 font-semibold text-accent">Wszyscy wysłali dyspozycje. Możesz układać grafik.</p>
+            <p className="m-0 font-semibold text-ink">Wszyscy wysłali dyspozycje. Możesz układać grafik.</p>
           )}
           {collecting && passed && missing.length > 0 && (
-            <p className="m-0 font-semibold text-accent">
+            <p className="m-0 font-semibold text-ink">
               Termin minął. Możesz układać grafik. Kto nie wysłał, może dostać zmianę w każdy dzień.
             </p>
           )}
@@ -570,10 +570,10 @@ export function RequestCard({ request, periodId }: { request: ManagerRequestOut;
               aria-pressed={request.manager_priority === p.value}
               onClick={() => change({ manager_priority: p.value })}
               className={
-                'min-h-(--touch) cursor-pointer rounded-sm border-2 px-3 text-sm font-semibold ' +
+                'choice min-h-(--touch) cursor-pointer rounded-sm border-2 px-3 text-sm font-semibold ' +
                 (request.manager_priority === p.value
                   ? 'border-accent bg-accent text-accent-ink'
-                  : 'border-line bg-surface text-ink hover:border-accent')
+                  : 'border-control bg-surface text-ink hover:border-accent')
               }
             >
               {p.label}

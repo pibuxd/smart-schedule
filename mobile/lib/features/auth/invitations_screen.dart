@@ -117,11 +117,13 @@ class _InvitationCardState extends ConsumerState<_InvitationCard> {
   Future<void> _answer({required bool accept}) async {
     final container = ProviderScope.containerOf(context, listen: false);
     final messenger = ScaffoldMessenger.of(context);
+    final router = GoRouter.of(context);
     setState(() {
       _busy = true;
       _error = null;
     });
     final tenancy = ref.read(apiProvider).tenancy;
+    final before = {for (final company in container.read(meProvider).value?.companies ?? <MyCompanyOut>[]) company.id};
     try {
       if (accept) {
         await tenancy.acceptInvitation(invitationId: widget.invitation.id);
@@ -130,9 +132,15 @@ class _InvitationCardState extends ConsumerState<_InvitationCard> {
       }
       container.invalidate(myInvitationsProvider);
       container.invalidate(meProvider);
-      if (accept && mounted) {
-        await container.read(meProvider.future);
-        if (mounted) context.go('/');
+      if (accept) {
+        final me = await container.read(meProvider.future);
+        // Not asked of this card: the invitations may be read first, and it is gone with them. Someone who has gone back
+        // to the schedule meanwhile stays there.
+        if (router.state.matchedLocation != '/zaproszenia') return;
+        // Someone who works elsewhere too sees the company they have just joined, not the one before.
+        final joined = me?.companies.where((company) => !before.contains(company.id)).firstOrNull;
+        if (joined != null) container.read(companyChoiceProvider.notifier).choose(joined.id);
+        router.go('/');
       }
     } catch (error) {
       if (mounted) setState(() => _error = errorMessage(error, networkProblem));
@@ -197,10 +205,7 @@ class _InvitationCardState extends ConsumerState<_InvitationCard> {
                   ),
                   const SizedBox(height: 12),
                   OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.cannot,
-                      side: const BorderSide(color: AppColors.cannot, width: 2),
-                    ),
+                    style: AppButtons.dangerOutlined(),
                     onPressed: _busy ? null : () => _answer(accept: false),
                     child: const Text('Tak, odrzucam'),
                   ),
