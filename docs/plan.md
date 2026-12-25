@@ -2731,19 +2731,20 @@ aplikacje działają bez zmian.
    `DataAgreement.test.tsx` liczy skrót całego tekstu strony: zmiana choćby słowa wymaga nowej wersji i nowego skrótu
    w tym samym commicie. Poprzednie teksty są w historii gita.
 3. **Dane.** `tenancy.DataAgreementAcceptance`: `version`, `accepted_by` (SET_NULL), `accepted_by_name`,
-   `company_name`, `nip`, `accepted_at`; jedna na firmę i wersję. W adminie tylko do odczytu i usunięcia. Bez numeru
+   `company_name`, `accepted_at`; jedna na firmę i wersję. W adminie tylko do odczytu i usunięcia. Bez numeru
    telefonu i adresu IP: numer jest przy koncie, a po jego usunięciu do dowodu wystarczy imię i nazwisko.
-4. **API** (`apps/tenancy/api.py`). `POST /companies` przyjmuje `agreement_version` i `nip`: bez nich 400, z inną wersją
-   409, i nic nie powstaje (także kod dostępu się nie zużywa). Konto zespołu ich nie podaje i nie zostawia zapisu.
+4. **API** (`apps/tenancy/api.py`). `POST /companies` przyjmuje `agreement_version`: bez niej 400, z inną wersją 409, i nic
+   nie powstaje (także kod dostępu się nie zużywa). Konto zespołu jej nie podaje i nie zostawia zapisu.
    `GET/POST /companies/{id}/data-agreement`: tylko właściciel (inni 403, inne firmy 404); POST od zespołu 403; bez
    `require_writable`, bo to nie jest zmiana danych firmy, a umowa jest potrzebna także przy danych tylko do odczytu.
    Drugi POST tej samej wersji zwraca pierwszy zapis. `MyCompanyOut.agreement_needed` jest `true` tylko dla
    właściciela (nie zespołu) firmy bez zapisu bieżącej wersji.
-5. **Strona.** `RegisterCompanyScreen` (NIP, `CheckField` z linkiem), `features/manager/CompanyAgreement.tsx`:
+5. **Strona.** `RegisterCompanyScreen` (`CheckField` z linkiem), `features/manager/CompanyAgreement.tsx`:
    prośba w układzie `/kierownik` i sekcja w „Dostęp” (`AccessScreen`).
 6. **Asystent.** `OPENROUTER_PROVIDER["ignore"] = ["google-vertex"]`: przy `zdr: true` OpenRouter domyślnie dopuszcza też
    punkty z „Safety Retention” (dokumentacja „Zero Data Retention”, sprawdzone 25.12.2026; dla naszego modelu jeden
    punkt na 139). To samo dla całego konta: „ZDR only” w ustawieniach prywatności OpenRouter.
 
-Założenia: NIP jest wymagany, bo bez niego nie wiadomo, kto zawarł umowę. Rejestrów (biała lista, CEIDG, KRS) nie
-pytamy. Klient, który chce umowę na papierze albo własny wzór, dostaje ją poza aplikacją.
+Bez NIP-u firmy (decyzja Piotra z 25.12.2026; RODO go nie wymaga). Kto zawarł umowę, mówi nazwa firmy, imię i nazwisko
+właściciela oraz numer telefonu jego konta. Założenie: klient, który chce umowę na papierze albo własny wzór, dostaje ją
+poza aplikacją.

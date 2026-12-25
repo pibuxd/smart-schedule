@@ -10,9 +10,9 @@ from apps.accounts.deletion import delete_account
 from apps.accounts.models import User
 from apps.billing.codes import generate_code, hash_code
 from apps.billing.models import AccessCode, CodeRedemption
-from apps.tenancy.data_agreement import CURRENT_VERSION, normalize_nip
+from apps.tenancy.data_agreement import CURRENT_VERSION
 from apps.tenancy.models import Company, DataAgreementAcceptance, Membership, Role
-from tests.agreement import AGREEMENT, NIP, OTHER_NIP, REGISTRATION
+from tests.agreement import AGREEMENT, REGISTRATION
 from tests.conftest import next_phone
 
 pytestmark = pytest.mark.django_db
@@ -47,24 +47,6 @@ def test_the_website_shows_the_version_the_server_records():
     assert shown == CURRENT_VERSION
 
 
-# --- NIP ----------------------------------------------------------------------------------------------
-
-
-@pytest.mark.parametrize(
-    "written", ["1234563218", "123-456-32-18", " 123 456 32 18 ", "PL1234563218", "pl 123-456-32-18"]
-)
-def test_a_nip_is_read_however_it_is_written(written):
-    assert normalize_nip(written) == "1234563218"
-
-
-@pytest.mark.parametrize(
-    "wrong", ["", "1234563219", "123456321", "12345632184", "0000000000", "123456321a", "DE1234563218"]
-)
-def test_a_wrong_nip_is_refused(wrong):
-    with pytest.raises(ValueError, match="NIP"):
-        normalize_nip(wrong)
-
-
 # --- "Załóż firmę" --------------------------------------------------------------------------------------
 
 
@@ -79,7 +61,6 @@ def test_registering_a_company_records_who_accepted_which_version_for_whom(api):
             "first_name": "Marta",
             "last_name": "Zając",
             "agreement_version": CURRENT_VERSION,
-            "nip": "123-456-32-18",
         },
     )
 
@@ -89,7 +70,6 @@ def test_registering_a_company_records_who_accepted_which_version_for_whom(api):
     assert acceptance.accepted_by == user
     assert acceptance.accepted_by_name == "Marta Zając"
     assert acceptance.company_name == "Piekarnia Pod Lipą"
-    assert acceptance.nip == "1234563218"
     assert needed(api) == [False]
 
 
@@ -98,8 +78,6 @@ def test_registering_a_company_records_who_accepted_which_version_for_whom(api):
     [
         ({"agreement_version": ""}, 400, "Zaakceptuj umowę powierzenia danych"),
         ({"agreement_version": "2020-01-01"}, 409, "Odśwież stronę"),
-        ({"nip": ""}, 400, "NIP"),
-        ({"nip": "1234563219"}, 400, "NIP"),
         ({"last_name": " "}, 400, "imię i nazwisko"),
     ],
 )
@@ -143,18 +121,17 @@ def test_the_owner_of_an_existing_company_is_asked_and_accepts_once(api, a):
     assert before.status_code == 200
     assert before.json() == {"current_version": CURRENT_VERSION, "needed": True, "acceptance": None}
 
-    accepted = api.post(url(a), {"version": CURRENT_VERSION, "nip": NIP})
+    accepted = api.post(url(a), {"version": CURRENT_VERSION})
 
     assert accepted.status_code == 200
     body = accepted.json()
     assert body["needed"] is False
     assert body["acceptance"]["accepted_by_name"] == "Marta Zając"
     assert body["acceptance"]["company_name"] == "A"
-    assert body["acceptance"]["nip"] == NIP
     assert needed(api) == [False]
 
     # A second click (or another tab) keeps the first record.
-    again = api.post(url(a), {"version": CURRENT_VERSION, "nip": OTHER_NIP})
+    again = api.post(url(a), {"version": CURRENT_VERSION})
     assert again.status_code == 200
     assert again.json() == body
     assert DataAgreementAcceptance.objects.count() == 1
@@ -167,7 +144,6 @@ def test_a_new_version_asks_again_and_keeps_the_old_acceptance(api, a):
         accepted_by=a["manager"],
         accepted_by_name="M",
         company_name="A",
-        nip=NIP,
     )
     api.login(a["manager"])
 
@@ -176,20 +152,16 @@ def test_a_new_version_asks_again_and_keeps_the_old_acceptance(api, a):
     assert state["acceptance"]["version"] == "2020-01-01"
     assert needed(api) == [True]
 
-    assert api.post(url(a), {"version": "2020-01-01", "nip": NIP}).status_code == 409
-    accepted = api.post(url(a), {"version": CURRENT_VERSION, "nip": NIP}).json()
+    assert api.post(url(a), {"version": "2020-01-01"}).status_code == 409
+    accepted = api.post(url(a), {"version": CURRENT_VERSION}).json()
     assert accepted["acceptance"]["version"] == CURRENT_VERSION
     assert DataAgreementAcceptance.objects.filter(pk=old.pk).exists()
 
 
-def test_accepting_needs_a_right_nip_and_the_persons_full_name(api, a):
+def test_accepting_needs_the_persons_full_name(api, a):
     api.login(a["manager"])
-    wrong = api.post(url(a), {"version": CURRENT_VERSION, "nip": "123"})
-    assert wrong.status_code == 400
-    assert "NIP" in wrong.json()["detail"]
-
     User.objects.filter(pk=a["manager"].pk).update(last_name="")
-    unnamed = api.post(url(a), {"version": CURRENT_VERSION, "nip": NIP})
+    unnamed = api.post(url(a), {"version": CURRENT_VERSION})
     assert unnamed.status_code == 400
     assert "Twoje dane" in unnamed.json()["detail"]
     assert not DataAgreementAcceptance.objects.exists()
@@ -199,7 +171,7 @@ def test_the_owner_accepts_also_after_the_access_has_expired(api, a, subscribe):
     subscribe(a["company"], days=-3)
     api.login(a["manager"])
 
-    assert api.post(url(a), {"version": CURRENT_VERSION, "nip": NIP}).status_code == 200
+    assert api.post(url(a), {"version": CURRENT_VERSION}).status_code == 200
 
 
 def test_only_the_owner_sees_and_accepts_the_agreement(api, a, team):
@@ -209,12 +181,12 @@ def test_only_the_owner_sees_and_accepts_the_agreement(api, a, team):
         api.login(person)
         assert needed(api) == [False]
         assert api.get(url(a)).status_code == 403
-        assert api.post(url(a), {"version": CURRENT_VERSION, "nip": NIP}).status_code == 403
+        assert api.post(url(a), {"version": CURRENT_VERSION}).status_code == 403
 
     # The Grafikomat team reads the state, but never signs for a company.
     api.login(team)
     assert api.get(url(a)).status_code == 200
-    assert api.post(url(a), {"version": CURRENT_VERSION, "nip": NIP}).status_code == 403
+    assert api.post(url(a), {"version": CURRENT_VERSION}).status_code == 403
     assert not DataAgreementAcceptance.objects.exists()
 
 
@@ -223,7 +195,7 @@ def test_another_companys_agreement_does_not_exist_for_an_owner(api, a, make_com
     api.login(b["manager"])
 
     assert api.get(url(a)).status_code == 404
-    assert api.post(url(a), {"version": CURRENT_VERSION, "nip": NIP}).status_code == 404
+    assert api.post(url(a), {"version": CURRENT_VERSION}).status_code == 404
     assert not DataAgreementAcceptance.objects.exists()
 
 
@@ -237,7 +209,6 @@ def test_deleting_the_account_keeps_the_acceptance_as_proof(a):
         accepted_by=a["manager"],
         accepted_by_name="Marta Zając",
         company_name="A",
-        nip=NIP,
     )
     Membership.objects.filter(user=a["worker"]).update(role=Role.OWNER)
 
@@ -250,7 +221,7 @@ def test_deleting_the_account_keeps_the_acceptance_as_proof(a):
 
 def test_the_admin_shows_an_acceptance_but_does_not_change_it(client, a):
     acceptance = DataAgreementAcceptance.objects.create(
-        company=a["company"], version=CURRENT_VERSION, accepted_by_name="Marta Zając", company_name="A", nip=NIP
+        company=a["company"], version=CURRENT_VERSION, accepted_by_name="Marta Zając", company_name="A"
     )
     client.force_login(User.objects.create_superuser("+48500999999", "haslo-testowe-123"))
     change = f"/api/admin/tenancy/dataagreementacceptance/{acceptance.pk}/change/"

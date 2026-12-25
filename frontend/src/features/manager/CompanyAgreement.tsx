@@ -15,8 +15,6 @@ import { ErrorState, InlineError, Loading, Note } from '../../components/ui/stat
 import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
 import { cn } from '../../lib/cn'
 import { fullDate } from '../../lib/dates'
-import { nipText } from '../../lib/nip'
-import { NipField } from '../legal/NipField'
 import { agreementDate, DATA_AGREEMENT_VERSION } from '../legal/operator'
 import { useManager } from './ManagerContext'
 
@@ -84,7 +82,7 @@ function AgreementState({ agreement, support }: { agreement: DataAgreementOut; s
     <>
       <p className="m-0 font-semibold">{`Zaakceptowana ${fullDate(new Date(acceptance.accepted_at))}.`}</p>
       <p className="m-0">
-        {`${acceptance.accepted_by_name} w imieniu firmy „${acceptance.company_name}”, NIP ${nipText(acceptance.nip)}. Wersja z ${agreementDate(acceptance.version)}.`}
+        {`${acceptance.accepted_by_name} w imieniu firmy „${acceptance.company_name}”. Wersja z ${agreementDate(acceptance.version)}.`}
       </p>
       <ReadLink />
     </>
@@ -114,7 +112,6 @@ function AgreementForm({
 }) {
   const { companyId, companyName } = useManager()
   const queryClient = useQueryClient()
-  const [nip, setNip] = useState(nipText(previous?.nip ?? ''))
   const accept = useAcceptDataAgreement({
     mutation: {
       onSuccess: (response) => {
@@ -128,7 +125,7 @@ function AgreementForm({
       className="grid gap-3"
       onSubmit={(event) => {
         event.preventDefault()
-        accept.mutate({ companyId, data: { version: DATA_AGREEMENT_VERSION, nip } }, { onSuccess: onAccepted })
+        accept.mutate({ companyId, data: { version: DATA_AGREEMENT_VERSION } }, { onSuccess: onAccepted })
       }}
     >
       <p className="m-0">
@@ -137,10 +134,9 @@ function AgreementForm({
           : `Przechowujemy dane Twoich pracowników, więc RODO wymaga umowy między ${companyName ? `firmą „${companyName}”` : 'firmą'} a Grafikomatem.`}
       </p>
       <ReadLink />
-      <NipField value={nip} onChange={setNip} />
       {accept.isError && <InlineError>{errorMessage(accept.error, NETWORK_PROBLEM)}</InlineError>}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <Button type="submit" size="normal" disabled={accept.isPending || !nip.trim()}>
+        <Button type="submit" size="normal" disabled={accept.isPending}>
           {accept.isPending ? 'Zapisuję…' : 'Akceptuję umowę'}
         </Button>
         {onLater && (

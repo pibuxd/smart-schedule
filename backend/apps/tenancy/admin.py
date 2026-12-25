@@ -74,12 +74,12 @@ class InvitationAdmin(CompanyOwnedAdmin):
 
 @admin.register(DataAgreementAcceptance)
 class DataAgreementAcceptanceAdmin(CompanyOwnedAdmin):
-    """The proof that a company accepted the data processing agreement, so not edited. Deleting one (a wrong NIP) makes
+    """The proof that a company accepted the data processing agreement, so not edited. Deleting one makes
     the owner accept again."""
 
-    list_display = ("company_name", "nip", "version", "accepted_by_name", "accepted_at")
+    list_display = ("company_name", "version", "accepted_by_name", "accepted_at")
     list_filter = ("version",)
-    search_fields = ("company_name", "nip", "accepted_by_name")
+    search_fields = ("company_name", "accepted_by_name")
 
     def has_add_permission(self, request):
         return False

@@ -39,7 +39,6 @@ class Migration(migrations.Migration):
                     "company_name",
                     models.CharField(max_length=200, verbose_name="nazwa firmy"),
                 ),
-                ("nip", models.CharField(max_length=10, verbose_name="NIP")),
                 (
                     "accepted_at",
                     models.DateTimeField(

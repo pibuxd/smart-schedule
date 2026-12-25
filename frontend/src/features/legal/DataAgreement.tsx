@@ -27,7 +27,7 @@ export function DataAgreement() {
       <LegalSection id="strony" title="1. Strony">
         <LegalList>
           <li>
-            <strong>Firma</strong>: przedsiębiorca, którego NIP podał właściciel przy akceptacji umowy. W klauzulach to
+            <strong>Firma</strong>: przedsiębiorca, w którego imieniu właściciel zaakceptował umowę. W klauzulach to
             „administrator”.
           </li>
           <li>
@@ -44,8 +44,8 @@ export function DataAgreement() {
             Akceptując, potwierdza, że może ją zawrzeć w imieniu firmy.
           </li>
           <li>
-            To forma elektroniczna (art. 28 ust. 9 RODO). Zastępuje podpisy w załączniku I. Zapisujemy nazwę i NIP firmy,
-            imię i nazwisko osoby, która zaakceptowała umowę, czas i wersję. Właściciel widzi je w panelu kierownika, w
+            To forma elektroniczna (art. 28 ust. 9 RODO). Zastępuje podpisy w załączniku I. Zapisujemy nazwę firmy, imię i
+            nazwisko osoby, która zaakceptowała umowę, czas i wersję. Właściciel widzi je w panelu kierownika, w
             „Dostęp”.
           </li>
           <li>
@@ -200,8 +200,8 @@ export function DataAgreement() {
           <strong>Administrator</strong>
         </p>
         <LegalList>
-          <li>Nazwa i NIP: zapisane przy akceptacji umowy.</li>
-          <li>Adres: podany dla tego NIP-u w CEIDG albo KRS.</li>
+          <li>Nazwa: zapisana przy akceptacji umowy.</li>
+          <li>Adres: adresy lokali, które firma wpisała w Grafikomacie.</li>
           <li>
             Osoba do kontaktów: właściciel, który zaakceptował umowę (imię i nazwisko zapisane przy akceptacji, numer telefonu z
             jego konta).

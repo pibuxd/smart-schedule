@@ -10693,12 +10693,6 @@
             "maxLength": 10,
             "title": "Agreement Version",
             "type": "string"
-          },
-          "nip": {
-            "default": "",
-            "maxLength": 20,
-            "title": "Nip",
-            "type": "string"
           }
         },
         "required": [
@@ -10725,18 +10719,13 @@
           "company_name": {
             "title": "Company Name",
             "type": "string"
-          },
-          "nip": {
-            "title": "Nip",
-            "type": "string"
           }
         },
         "required": [
           "version",
           "accepted_at",
           "accepted_by_name",
-          "company_name",
-          "nip"
+          "company_name"
         ],
         "title": "DataAgreementAcceptanceOut",
         "type": "object"
@@ -10776,16 +10765,10 @@
             "maxLength": 10,
             "title": "Version",
             "type": "string"
-          },
-          "nip": {
-            "maxLength": 20,
-            "title": "Nip",
-            "type": "string"
           }
         },
         "required": [
-          "version",
-          "nip"
+          "version"
         ],
         "title": "DataAgreementIn",
         "type": "object"

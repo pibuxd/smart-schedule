@@ -7,7 +7,6 @@ class CompanyIn {
     this.lastName = "",
     this.code = "",
     this.agreementVersion = "",
-    this.nip = "",
     this.additionalProperties = const {},
   });
 
@@ -17,7 +16,6 @@ class CompanyIn {
     lastName: json.containsKey("last_name") ? json["last_name"] as String : "",
     code: json.containsKey("code") ? json["code"] as String : "",
     agreementVersion: json.containsKey("agreement_version") ? json["agreement_version"] as String : "",
-    nip: json.containsKey("nip") ? json["nip"] as String : "",
     additionalProperties: {
       for (final entry in json.entries)
         if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
@@ -34,9 +32,7 @@ class CompanyIn {
 
   final String agreementVersion;
 
-  final String nip;
-
-  static const _knownKeys = <String>{"name", "first_name", "last_name", "code", "agreement_version", "nip"};
+  static const _knownKeys = <String>{"name", "first_name", "last_name", "code", "agreement_version"};
 
   final Map<String, Object?> additionalProperties;
 
@@ -48,6 +44,5 @@ class CompanyIn {
     "last_name": this.lastName,
     "code": this.code,
     "agreement_version": this.agreementVersion,
-    "nip": this.nip,
   };
 }

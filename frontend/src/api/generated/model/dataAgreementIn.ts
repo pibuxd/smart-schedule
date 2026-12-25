@@ -8,6 +8,4 @@
 export interface DataAgreementIn {
   /** @maxLength 10 */
   version: string;
-  /** @maxLength 20 */
-  nip: string;
 }

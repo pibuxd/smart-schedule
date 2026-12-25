@@ -6,7 +6,6 @@ class DataAgreementAcceptanceOut {
     required this.acceptedAt,
     required this.acceptedByName,
     required this.companyName,
-    required this.nip,
     this.additionalProperties = const {},
   });
 
@@ -15,7 +14,6 @@ class DataAgreementAcceptanceOut {
     acceptedAt: DateTime.parse(json["accepted_at"] as String).toUtc(),
     acceptedByName: json["accepted_by_name"] as String,
     companyName: json["company_name"] as String,
-    nip: json["nip"] as String,
     additionalProperties: {
       for (final entry in json.entries)
         if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
@@ -30,9 +28,7 @@ class DataAgreementAcceptanceOut {
 
   final String companyName;
 
-  final String nip;
-
-  static const _knownKeys = <String>{"version", "accepted_at", "accepted_by_name", "company_name", "nip"};
+  static const _knownKeys = <String>{"version", "accepted_at", "accepted_by_name", "company_name"};
 
   final Map<String, Object?> additionalProperties;
 
@@ -43,6 +39,5 @@ class DataAgreementAcceptanceOut {
     "accepted_at": this.acceptedAt.toUtc().toIso8601String(),
     "accepted_by_name": this.acceptedByName,
     "company_name": this.companyName,
-    "nip": this.nip,
   };
 }

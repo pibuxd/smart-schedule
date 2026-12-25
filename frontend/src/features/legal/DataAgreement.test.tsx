@@ -9,7 +9,7 @@ import { STANDARD_CLAUSES } from './standard-clauses'
 
 /** The text of each version, as a fingerprint: companies accepted exactly these words. */
 const TEXTS: Record<string, string> = {
-  '2026-12-25': '5221f32e7144057a073b34ce0b3d48cdb8147a04aba97ffa0d56570c92d7f188',
+  '2026-12-25': '1b6c2da7e78e2724b982dddc7a8583eb04fd7f3cf1121ecd2380ee345cb06ef0',
 }
 
 test('the text of the agreement changes only together with its version', async () => {

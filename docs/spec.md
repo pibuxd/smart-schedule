@@ -257,16 +257,16 @@ stronie, a właściciel akceptuje ją przy zakładaniu firmy („dobra. zgoda. z
   Zmiana, która dotyka tego, co umowa opisuje (nowy podmiot, nowy rodzaj danych, inne zabezpieczenie), to nowa wersja
   umowy. Kopia bazy poza serwerem (Cloudflare R2, wybór Piotra z 25.12.2026) jest na liście podmiotów z dopiskiem, że
   korzystamy z niej dopiero od dnia uruchomienia.
-- **Załóż firmę**: pod nazwą i nazwiskiem jest NIP firmy i pole wyboru „Akceptuję umowę powierzenia danych w imieniu
-  firmy” z linkiem do umowy. Bez nich firma nie powstanie. NIP mówi, kto jest stroną umowy (nazwa w aplikacji bywa
-  nazwą lokalu); sprawdzamy sumę kontrolną, nic nie pobieramy z rejestrów. Do umowy potrzebne jest też imię i nazwisko.
+- **Załóż firmę**: na dole jest pole wyboru „Akceptuję umowę powierzenia danych w imieniu firmy” z linkiem do umowy. Bez
+  niego firma nie powstanie. Do umowy potrzebne jest też imię i nazwisko właściciela. O NIP nie pytamy (Piotr,
+  25.12.2026): RODO go nie wymaga.
 - **Zapis**: Grafikomat zapisuje, kto zaakceptował (konto oraz imię i nazwisko z tej chwili), w imieniu jakiej firmy
-  (nazwa i NIP z tej chwili), kiedy i którą wersję. Zapisu nie da się zmienić w aplikacji ani w panelu admina (admin
-  może go tylko usunąć, np. przy błędnym NIP; wtedy właściciel akceptuje umowę jeszcze raz).
+  (nazwa z tej chwili), kiedy i którą wersję. Zapisu nie da się zmienić w aplikacji ani w panelu admina (admin może go
+  tylko usunąć; wtedy właściciel akceptuje umowę jeszcze raz).
 - **Firmy, które już mają konto**, i firmy założone przez zespół Grafikomatu: właściciel widzi u góry panelu kierownika
-  prośbę o akceptację (NIP i przycisk „Akceptuję umowę”). „Później” chowa ją do następnego wejścia; niczego nie
-  blokuje, także układania grafiku. Akceptować można też po wygaśnięciu dostępu.
-- **Dostęp**: właściciel widzi tu zawsze stan umowy: kto, kiedy, NIP i wersja, albo przycisk akceptacji.
+  prośbę o akceptację (przycisk „Akceptuję umowę”). „Później” chowa ją do następnego wejścia; niczego nie blokuje, także
+  układania grafiku. Akceptować można też po wygaśnięciu dostępu.
+- **Dostęp**: właściciel widzi tu zawsze stan umowy: kto, kiedy i która wersja, albo przycisk akceptacji.
 - **Kto akceptuje**: tylko właściciel. Kierownik lokalu i pracownik nic nie widzą ani nie akceptują. Zespół
   Grafikomatu nigdy nie akceptuje za firmę (widzi stan w „Dostęp” i w panelu admina).
 - **Nowa wersja** umowy prosi właściciela o akceptację jeszcze raz; do tego czasu obowiązuje poprzednia.

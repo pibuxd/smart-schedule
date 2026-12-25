@@ -12,7 +12,6 @@ async function fill({ agree = true } = {}) {
   fireEvent.change(await screen.findByLabelText('Nazwa firmy'), { target: { value: 'Pod Lipą' } })
   fireEvent.change(screen.getByLabelText('Twoje imię'), { target: { value: 'Ewa' } })
   fireEvent.change(screen.getByLabelText('Nazwisko'), { target: { value: 'Lis' } })
-  fireEvent.change(screen.getByLabelText('NIP firmy'), { target: { value: '123-456-32-18' } })
   if (agree) fireEvent.click(screen.getByRole('checkbox'))
 }
 
@@ -37,7 +36,6 @@ describe('RegisterCompanyScreen', () => {
         first_name: 'Ewa',
         last_name: 'Lis',
         code: '',
-        nip: '123-456-32-18',
         agreement_version: DATA_AGREEMENT_VERSION,
       },
     })
@@ -61,7 +59,6 @@ describe('RegisterCompanyScreen', () => {
     const onCreated = vi.fn()
     renderScreen(<RegisterCompanyScreen me={{ ...me, support: true }} onCreated={onCreated} />)
     fireEvent.change(await screen.findByLabelText('Nazwa firmy'), { target: { value: 'Pod Lipą' } })
-    expect(screen.queryByLabelText('NIP firmy')).not.toBeInTheDocument()
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Załóż firmę' }))
     await waitFor(() => expect(onCreated).toHaveBeenCalledWith('c9'))

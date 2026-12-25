@@ -13,7 +13,6 @@ import { Wordmark } from '../../components/Wordmark'
 import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
 import { cn } from '../../lib/cn'
 import { SignOutButton } from '../auth/SignOutButton'
-import { NipField } from '../legal/NipField'
 import { DATA_AGREEMENT_VERSION } from '../legal/operator'
 
 /**
@@ -29,7 +28,6 @@ export function RegisterCompanyScreen({ me, onCreated }: { me: MeOut; onCreated:
   const [firstName, setFirstName] = useState(me.first_name)
   const [lastName, setLastName] = useState(me.last_name)
   const [code, setCode] = useState('')
-  const [nip, setNip] = useState('')
   const [agreed, setAgreed] = useState(false)
   // The Grafikomat team sets companies up for others, so each one it registers gets the trial, and
   // it is the invited owner who accepts the data processing agreement (docs/plan.md, section 66).
@@ -37,7 +35,7 @@ export function RegisterCompanyScreen({ me, onCreated }: { me: MeOut; onCreated:
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault()
-    const agreement = me.support ? {} : { nip, agreement_version: agreed ? DATA_AGREEMENT_VERSION : '' }
+    const agreement = me.support ? {} : { agreement_version: agreed ? DATA_AGREEMENT_VERSION : '' }
     create.mutate(
       { data: { name, first_name: firstName, last_name: lastName, code, ...agreement } },
       {
@@ -91,7 +89,6 @@ export function RegisterCompanyScreen({ me, onCreated }: { me: MeOut; onCreated:
             maxLength={120}
           />
         </div>
-        {!me.support && <NipField value={nip} onChange={setNip} />}
         <TextField
           label="Kod dostępu (jeśli masz)"
           value={code}

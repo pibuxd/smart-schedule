@@ -152,7 +152,7 @@ class Invitation(CompanyOwnedModel):
 
 class DataAgreementAcceptance(CompanyOwnedModel):
     """An owner accepted the data processing agreement (GDPR art. 28) for the company: the proof of who, when, which
-    version and for which business. The names and the NIP are copies from that moment, and the row outlives the
+    version and for which business. The names are copies from that moment, and the row outlives the
     person's account. Written only by `apps/tenancy/data_agreement.py`, never changed."""
 
     version = models.CharField("wersja umowy", max_length=10)
@@ -165,7 +165,6 @@ class DataAgreementAcceptance(CompanyOwnedModel):
     )
     accepted_by_name = models.CharField("kto zaakceptował", max_length=201)
     company_name = models.CharField("nazwa firmy", max_length=200)
-    nip = models.CharField("NIP", max_length=10)
     accepted_at = models.DateTimeField("kiedy", default=timezone.now)
 
     class Meta:

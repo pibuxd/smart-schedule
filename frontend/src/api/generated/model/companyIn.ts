@@ -19,6 +19,4 @@ export interface CompanyIn {
   code?: string;
   /** @maxLength 10 */
   agreement_version?: string;
-  /** @maxLength 20 */
-  nip?: string;
 }

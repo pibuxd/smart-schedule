@@ -266,7 +266,7 @@ public address, never commit server addresses, passwords or keys.
   never reworded). It is a contract, so it may only say what is true today: a new processor, kind of data or a changed
   safeguard means a new text. Any changed word needs a new `DATA_AGREEMENT_VERSION` (`operator.ts`) = `CURRENT_VERSION`
   (`apps/tenancy/data_agreement.py`) and a fingerprint in `DataAgreement.test.tsx`; every owner is then asked again.
-  Only the owner accepts (`POST /companies` with `agreement_version` and `nip`, or `POST /companies/{id}/data-agreement`
+  Only the owner accepts (`POST /companies` with `agreement_version`, or `POST /companies/{id}/data-agreement`
   from `CompanyAgreement.tsx`), never the Grafikomat team; `DataAgreementAcceptance` is the proof and is never changed.
 - Deleting one's own account ("Twoje dane" → "Usuń konto"): only `apps/accounts/deletion.py`. A person with shifts in
   saved schedules stays as "Osoba usunięta" (`User.deleted_at`, phone `~<id>` so the number is free, no name or bank

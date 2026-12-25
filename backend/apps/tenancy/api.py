@@ -53,10 +53,9 @@ class CompanyIn(Schema):
     # Optional free-access code; without it the company gets a trial (the person's first company only),
     # and after that it is read-only until a code is entered.
     code: str = Field("", max_length=40)
-    # The data processing agreement accepted on the form: the version shown there and the company's NIP. Required from
-    # everybody but the Grafikomat team (docs/plan.md, section 66).
+    # The version of the data processing agreement accepted on the form. Required from everybody but the Grafikomat
+    # team (docs/plan.md, section 66).
     agreement_version: str = Field("", max_length=10)
-    nip: str = Field("", max_length=20)
 
 
 class CompanyOut(Schema):
@@ -71,7 +70,6 @@ class CompanyOut(Schema):
 class DataAgreementIn(Schema):
     # The version the person read (the date of the text).
     version: str = Field(max_length=10)
-    nip: str = Field(max_length=20)
 
 
 class DataAgreementAcceptanceOut(Schema):
@@ -79,7 +77,6 @@ class DataAgreementAcceptanceOut(Schema):
     accepted_at: datetime
     accepted_by_name: str
     company_name: str
-    nip: str
 
 
 class DataAgreementOut(Schema):
@@ -215,10 +212,11 @@ def create_company(request, payload: CompanyIn):
         raise HttpError(400, "To konto ma tylko firmę przykładową. Żeby założyć swoją, zaloguj się swoim numerem.")
     code = payload.code.strip()
     # The team registers companies for others, so it accepts nothing: the owner it invites will be asked.
-    nip = None if user.is_support else data_agreement.checked_nip(payload.agreement_version, payload.nip)
+    if not user.is_support:
+        data_agreement.check_version(payload.agreement_version)
     first_name = user.first_name or payload.first_name.strip()
     last_name = user.last_name or payload.last_name.strip()
-    if nip and not (first_name and last_name):
+    if not user.is_support and not (first_name and last_name):
         raise HttpError(400, "Podaj swoje imię i nazwisko. Zapisujemy je przy umowie powierzenia danych.")
 
     subscription = None
@@ -232,8 +230,8 @@ def create_company(request, payload: CompanyIn):
             if (first_name, last_name) != (user.first_name, user.last_name):
                 user.first_name, user.last_name = first_name, last_name
                 user.save(update_fields=["first_name", "last_name"])
-            if nip:
-                data_agreement.accept(company, user, nip)
+            if not user.is_support:
+                data_agreement.accept(company, user)
     except CodeRejected as exc:
         raise HttpError(400, str(exc)) from exc
 
@@ -279,10 +277,10 @@ def accept_data_agreement(request, company_id: UUID, payload: DataAgreementIn):
     ctx = _owner_context(request, company_id)
     if ctx.is_support:
         raise HttpError(403, "Umowę akceptuje właściciel firmy, nie zespół Grafikomatu.")
-    nip = data_agreement.checked_nip(payload.version, payload.nip)
+    data_agreement.check_version(payload.version)
     if not (ctx.user.first_name and ctx.user.last_name):
         raise HttpError(400, "Najpierw uzupełnij imię i nazwisko w „Twoje dane”. Zapisujemy je przy umowie.")
-    data_agreement.accept(ctx.company, ctx.user, nip)
+    data_agreement.accept(ctx.company, ctx.user)
     return _data_agreement_out(ctx)
 
 

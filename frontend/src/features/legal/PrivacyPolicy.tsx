@@ -62,7 +62,7 @@ export function PrivacyPolicy() {
             prośby, oddawane i brane zmiany, godziny pracy, stawki i wypłaty brutto, powiadomienia.
           </li>
           <li>
-            <strong>Akceptacja umowy powierzenia</strong> (tylko właściciel firmy): Twoje imię i nazwisko, data, nazwa i NIP
+            <strong>Akceptacja umowy powierzenia</strong> (tylko właściciel firmy): Twoje imię i nazwisko, data i nazwa
             firmy, jako dowód, że umowa została zawarta.
           </li>
           <li>

@@ -15,14 +15,13 @@ const accepted = {
     accepted_at: '2026-12-28T10:00:00+01:00',
     accepted_by_name: 'Marta Zając',
     company_name: 'Pod Lipą',
-    nip: '1234563218',
   },
 }
 
 describe('AgreementPrompt', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it('asks the owner for the NIP and one click, then says where the agreement is', async () => {
+  it('asks the owner for one click, then says where the agreement is', async () => {
     const calls = mockApi((method) => [200, method === 'POST' ? accepted : waiting])
     renderScreen(
       <AsManager>
@@ -30,13 +29,12 @@ describe('AgreementPrompt', () => {
       </AsManager>,
     )
     expect(await screen.findByRole('link', { name: 'Przeczytaj umowę' })).toHaveAttribute('href', '/umowa-powierzenia')
-    fireEvent.change(screen.getByLabelText('NIP firmy'), { target: { value: '123 456 32 18' } })
     fireEvent.click(screen.getByRole('button', { name: 'Akceptuję umowę' }))
 
     expect(await screen.findByRole('status')).toHaveTextContent('Umowa zaakceptowana. Znajdziesz ją w „Dostęp”.')
     expect(calls.find((c) => c.method === 'POST')).toMatchObject({
       url: '/api/companies/c1/data-agreement',
-      body: { version: DATA_AGREEMENT_VERSION, nip: '123 456 32 18' },
+      body: { version: DATA_AGREEMENT_VERSION },
     })
   })
 
@@ -52,15 +50,14 @@ describe('AgreementPrompt', () => {
   })
 
   it('shows why the agreement was not accepted', async () => {
-    mockApi((method) => (method === 'POST' ? [400, { detail: 'Sprawdź NIP firmy.' }] : [200, waiting]))
+    mockApi((method) => (method === 'POST' ? [400, { detail: 'Najpierw uzupełnij imię i nazwisko.' }] : [200, waiting]))
     renderScreen(
       <AsManager>
         <AgreementPrompt needed />
       </AsManager>,
     )
-    fireEvent.change(await screen.findByLabelText('NIP firmy'), { target: { value: '1' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Akceptuję umowę' }))
-    expect(await screen.findByText('Sprawdź NIP firmy.')).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: 'Akceptuję umowę' }))
+    expect(await screen.findByText('Najpierw uzupełnij imię i nazwisko.')).toBeInTheDocument()
   })
 
   it('stays away when nothing is needed', async () => {
@@ -89,12 +86,12 @@ describe('AgreementSection', () => {
     )
     expect(await screen.findByText('Zaakceptowana 28 grudnia 2026.')).toBeInTheDocument()
     expect(
-      screen.getByText('Marta Zając w imieniu firmy „Pod Lipą”, NIP 123-456-32-18. Wersja z 25 grudnia 2026.'),
+      screen.getByText('Marta Zając w imieniu firmy „Pod Lipą”. Wersja z 25 grudnia 2026.'),
     ).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Akceptuję umowę' })).not.toBeInTheDocument()
   })
 
-  it('lets the owner accept a new version and starts from the NIP given before', async () => {
+  it('lets the owner accept a new version', async () => {
     const calls = mockApi((method) => [
       200,
       method === 'POST'
@@ -107,7 +104,6 @@ describe('AgreementSection', () => {
       </AsManager>,
     )
     expect(await screen.findByText(/Umowa ma nową wersję/)).toBeInTheDocument()
-    expect(screen.getByLabelText('NIP firmy')).toHaveValue('123-456-32-18')
     fireEvent.click(screen.getByRole('button', { name: 'Akceptuję umowę' }))
     await waitFor(() => expect(calls.some((c) => c.method === 'POST')).toBe(true))
     expect(await screen.findByText('Zaakceptowana 28 grudnia 2026.')).toBeInTheDocument()

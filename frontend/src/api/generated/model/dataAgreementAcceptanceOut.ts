@@ -10,5 +10,4 @@ export interface DataAgreementAcceptanceOut {
   accepted_at: string;
   accepted_by_name: string;
   company_name: string;
-  nip: string;
 }
