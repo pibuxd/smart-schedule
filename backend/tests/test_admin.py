@@ -28,6 +28,17 @@ def test_all_admin_pages_open(superadmin_client):
             assert superadmin_client.get(change).status_code == 200, change
 
 
+def test_adding_without_the_required_fields_asks_for_them(superadmin_client):
+    # Company-owned rows take their company from a parent (a location, a person): an empty one was an error 500.
+    for model in admin.site._registry:
+        meta = model._meta
+        add = reverse(f"admin:{meta.app_label}_{meta.model_name}_add")
+        if superadmin_client.get(add).status_code == 200:
+            assert superadmin_client.post(add, {"_save": "1"}).status_code == 200, add
+    response = superadmin_client.post(reverse("admin:tenancy_invitation_add"), {"phone_e164": "+48601222333"})
+    assert response.context["adminform"].form.errors["location"] == ["To pole jest wymagane."]
+
+
 def test_superadmin_can_add_user_with_normalized_phone(superadmin_client):
     response = superadmin_client.post(
         reverse("admin:accounts_user_add"),
