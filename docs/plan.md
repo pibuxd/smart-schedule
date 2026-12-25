@@ -1716,7 +1716,8 @@ Spec: „Aplikacje na iPhone'a i Androida (prośba Piotra z 26.11.2026)”. Inst
   sprawdzany tuż przed każdym żądaniem (także po odświeżeniu tokenu FCM i przy drugim środowisku APNs), bo FCM czyta
   `ttl: 0s` jako „dostarcz teraz”; po terminie `Outcome.EXPIRED`, nic nie idzie. Tekst bierze z `services.push_text` (`notification_text` bez końcówki numeru konta przy `bank_account_set`), a trasę z `services.push_path`. APNs: HTTP/2 (`httpx2`), token
   ES256 z klucza .p8 (`pyjwt`), przy `BadDeviceToken` druga próba w drugim środowisku. FCM HTTP v1: konto usługi →
-  token OAuth. Token nieznany usłudze = telefon usunięty; inne błędy tylko w logu (bez ponawiania, bo dubluje push).
+  token OAuth. Token nieznany usłudze = telefon usunięty; inne błędy tylko w logu (bez ponawiania, bo dubluje push). Usługa, która
+  nie odpowiada na 3 telefony z rzędu, w tym zadaniu nie jest już pytana (`GIVE_UP_AFTER`).
 - Trasy (`push_path`): `/grafik?dzien=<data>` (moja zmiana), `/grafik?oferta=<id>` (zmiana do wzięcia),
   `/kierownik/oddane-zmiany?oferta=<id>`, `/kierownik/lokal/<id>/grafik?okres=<id>`, `/kiedy-moge?miesiac=…`,
   `/kierownik/godziny`, `/kierownik/lokal/<id>/dyspozycje`. Do danych powiadomień o zmianach doszły `location_id`
@@ -2211,7 +2212,7 @@ Zakres: spec.md, „Test zamknięty w Google Play i bramka SMS”. Instrukcja dl
    `SZYBKISMS_TOKEN` (Bearer), ciało `{"recipients": "+48…", "message": …, "unicode": false}` (bez polskich znaków kod
    mieści się w jednym SMS-ie) i `sender` z `SZYBKISMS_SENDER`, gdy ustawiony. `SZYBKISMS_SANDBOX` = system testowy
    bramki (`/rest-sandbox`). Odpowiedź 200 z `status_code` QUEUED to sukces; REJECTED albo inny kod HTTP podnosi
-   `SmsNotSent` (bez treści wiadomości, bo jest w niej kod), a `login.request_login_code` jak dotąd cofa zapisany kod
+   `SmsNotSent` (bez treści wiadomości, bo jest w niej kod), a `login._send_code` usuwa zapisany kod
    i odpowiada 503. Klient `httpx2` (już w zależnościach), limit czasu 10 s. Ostrzeżenie `accounts.W002` przy
    bramce bez tokenu.
 2. **Lokal testerów.** `apps/tenancy/testers.py`. `TESTERS_LOCATION_ID` (puste = wyłączone; zły albo zarchiwizowany
@@ -2549,3 +2550,45 @@ Bez migracji i bez zmian w API. Punkty 5–8 dotyczą aplikacji, więc przychodz
 8. **„Kiedy mogę”** trzyma miesiąc, w którym ktoś zaznacza; dotknięcie powiadomienia otwiera jego ekran za każdym razem
    (`openLink`). Czytnik ekranu: wybór kraju działa, pole numeru ma nazwę, strzałki miesiąca czytane raz.
 9. **Logi**: `httpx` i `httpx2` od `WARNING`, bo adres zapytania do Apple kończy się tokenem telefonu.
+
+Druga część rundy (testy zasad, awarii, dużego lokalu, małych telefonów, admina i powiadomień):
+
+10. **Wynik układania zapisuje się tylko na tych samych decyzjach** (`generation._decided`): opublikowany grafik oraz
+    przypięcia i zmiany wymuszone najnowszej wersji są czytane przed zbudowaniem zadania i jeszcze raz pod blokadą
+    okresów. Gdy ktoś w tym czasie oddał zmianę albo opublikował poprawkę, układanie kończy się błędem
+    `CHANGED_MEANWHILE` („ułóż jeszcze raz”), a nie szkicem, który po cichu cofa tamtą decyzję.
+11. **SMS z kodem wychodzi po zapisaniu kodu i zwolnieniu blokad** (`login._send_code`); nieudana wysyłka usuwa wiersz,
+    więc nadal nie zużywa limitów. Przedtem trzecia osoba na jednym Wi-Fi czekała 30 s na bramkę, która milczy.
+    API ma po 4 wątki na proces (`WEB_THREADS`): bez nich dwa takie czekania zatrzymywały stronę wszystkim (zmierzone:
+    `/api/health` 9,6–19,8 s, z wątkami 0,0 s). gunicorn z wątkami nie przerywa żądania po 30 s, więc nic w API nie może
+    czekać bez własnego limitu czasu. `solver` i `assistant` dostają 45 s na zatrzymanie, więc wdrożenie nie przerywa
+    układania ani odpowiedzi (sprawdzone na `solver`: po SIGTERM kończy bieżące zadanie i dopiero wtedy wychodzi).
+12. **Podgląd przeciągania** (`editing.check_drops`) liczy najwyżej `DROPS_BUDGET_S` (1,5 s), najbliższe dni najpierw;
+    o brakujące miejsce ekran pyta przy najechaniu. W miesiącu 60 osób jedno złapanie osoby zajmowało proces na 10–12 s.
+13. **Stała liczba zapytań na listach**: okresy lokalu (`scheduling.api._periods_out`: 39 → 14 zapytań), oddane zmiany
+    (`marketplace.services`: ok. 100 → 39). Nowa lista z danymi z kilku tabel ma je czytać razem, nie w pętli.
+14. **Szeroki grafik** (`ScheduleGrid`): kolumna ma najmniejszą szerokość (`COLUMN_WIDTH_REM`), a siatka przewija się w
+    swoim oknie, z przyklejonymi dniami i nagłówkiem. „Dyspozycje” tak samo (`AvailabilityGrid`).
+15. **Odmowa, gdy ktoś był pierwszy**: `useLostChange` (edycja szkicu, który ktoś właśnie opublikował albo usunął) i
+    `useRefusal` + `GoneRefusal` (lista, z której znika wiersz razem ze swoim błędem: oddane zmiany, zgłoszone godziny,
+    zaproszenia); w aplikacji `ui/refusal.dart`. Odmowa 402 (dostęp firmy właśnie się skończył) też czyta wszystko od
+    nowa, więc od razu widać pasek i wyłączone przyciski.
+16. **Zasada „bez wyjątków” złamana za zgodą kierownika** nie jest już opisana jako spełniona (`verdict.ts`,
+    `RulesList`); zdania o zasadach mają polskie końcówki (`validator._shifts_text`).
+17. **Push** (`push.deliver`): po 3 telefonach z rzędu bez odpowiedzi usługi (`GIVE_UP_AFTER`) zadanie zostawia resztę jej
+    telefonów (limit czasu to 10 s na telefon, więc 300 osób blokowało workera na 50 minut). Klucz jednej usługi,
+    którego nie da się odczytać, nie zatrzymuje drugiej.
+18. **Panel administratora**: „Dodaj” bez lokalu albo okresu pyta o brakujące pole zamiast błędu 500
+    (`tenancy/base._fill_company`), listy nie przyjmują wierszy innej firmy (`tenancy.admin_base.CompanyOwnedForm`),
+    numer zaproszenia zapisuje się tak jak numer konta, limit użyć kodu nie zejdzie poniżej już zużytych, a usunięcie
+    firmy z rokiem grafików pokazuje liczby zamiast wypisywać każdy wiersz (`CompanyAdmin.get_deleted_objects`).
+19. **Dostęp** kończy się o godzinie, w której się zaczął, więc ekran „Dostęp” podaje też godzinę.
+20. **Aplikacja na małym telefonie i przy dużym tekście**: `ui/beside_button.dart` (`BesideButton`, `FieldPair`,
+    `widthForText`: to, co się nie mieści obok siebie, stoi jedno pod drugim), `ui/bar_line.dart` (tytuły paska),
+    `ChatColumn` (pole i „Wyślij” zawsze nad klawiaturą). Czytnik ekranu czyta wiersz jako całość: najpierw osoba, potem
+    jej godziny; data „poniedziałek 28 grudnia”, a nie „28”, „pon”.
+
+Nie zmieniamy, do decyzji Piotra: zasada „bez wyjątków” zaostrzona po publikacji blokuje publikację poprawki, dopóki
+stare złamania nie zostaną naprawione albo wpisane mimo to; lokal, który wychodzi z grupy, traci jej zasady (usunięcie
+całej grupy kopiuje je do lokali); 20 próśb o kod na godzinę z jednego adresu to mało, gdy trzydzieści zaproszonych osób
+loguje się pierwszy raz na jednym Wi-Fi (`LOGIN_CODES_PER_IP_PER_HOUR`).

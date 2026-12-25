@@ -41,6 +41,19 @@ rzeczy działa odtąd inaczej:
 - **Wspólne konto demo** (stały kod dla recenzentów sklepów) otwiera tylko firmę przykładową: nie zakłada firm, nie
   przyjmuje zaproszeń, a stały kod nie działa dla żadnego innego konta.
 - **Listy osób** są w polskiej kolejności alfabetycznej (Ł po L, Ż na końcu).
+- **Zmiana oddana w trakcie układania** nie przepada. Gdy podczas układania ktoś wziął zmianę z opublikowanego grafiku
+  albo kierownik opublikował poprawkę, aplikacja nie zapisuje wyniku i prosi, żeby ułożyć jeszcze raz.
+- **Gdy ktoś inny zdecydował pierwszy,** ekran to mówi. Dotąd karta oddanej zmiany, zgłoszonych godzin albo zaproszenia
+  znikała i wyglądało to jak udana decyzja. Tak samo, gdy drugi kierownik w tym czasie opublikował albo usunął szkic:
+  „Twoja ostatnia zmiana się nie zapisała”.
+- **Zasada „bez wyjątków” złamana za zgodą kierownika** jest pokazana jako złamana, a nie spełniona.
+- **Duży lokal** (kilkanaście kolumn w grafiku, 60 osób): nazwiska są czytelne, grafik i „Dyspozycje” przewijają się w
+  swoim oknie, a złapanie osoby nie zatrzymuje strony innym.
+- **Kod logowania** jednej osoby nie czeka na SMS drugiej, także gdy bramka SMS nie odpowiada.
+- **Koniec dostępu** jest podany z godziną, a gdy dostęp skończy się w trakcie pracy, przyciski wyłączają się od razu
+  po pierwszej odmowie. „Mój grafik” mówi wtedy, dlaczego nie można oddać zmiany.
+- **Aplikacja na małym telefonie i z dużym tekstem** (od następnej wersji w sklepie): słowa i godziny nie łamią się w
+  środku, pole czatu i „Wyślij” zostają nad klawiaturą, a czytnik ekranu czyta każdą zmianę jednym zdaniem.
 - **Aplikacja na telefon przy słabym internecie** bierze to, co serwer właśnie odpowiedział: po wylogowaniu nie zostaje
   na ekranie cudzy grafik, zamknięcie okna w trakcie zapisu nie psuje ekranu, a „Myślę…” czeka na odpowiedź do skutku.
   Po powrocie do aplikacji ekrany czytają wszystko od nowa. Te poprawki przychodzą z następną wersją w sklepie.

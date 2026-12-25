@@ -143,7 +143,8 @@ public address, never commit server addresses, passwords or keys.
 - Login codes: `apps/accounts/login.py`; SMS goes through `settings.SMS_BACKEND` (console by default, on the server
   the szybkisms.pl gateway `sms.SzybkiSmsSender` with `SZYBKISMS_TOKEN`; tests use the `sms_outbox` fixture). Rate
   limits need the client IP: `apps.core.http.client_ip` + `DJANGO_NUM_PROXIES`. The `LoginCode` rows are the
-  counters, so a refusal is saved too and deleting an account keeps the address and time for a day; codes abroad to
+  counters, so a refusal is saved too and deleting an account keeps the address and time for a day; the SMS goes out
+  after that transaction (`_send_code`), never while its locks are held; codes abroad to
   invited numbers without an account are capped a day (`INVITED_CODES_ABROAD_PER_DAY`). Store test (Piotr, 28.11.2026,
   plan.md 53 and 56): while `TESTERS_LOCATION_ID` is set, a new number on the plain login screen (+48, or a foreign
   mobile with `TESTERS_CODES_ABROAD_PER_DAY` capping codes abroad) gets a code (`LoginCode.for_testers`) and its
@@ -205,13 +206,15 @@ public address, never commit server addresses, passwords or keys.
   `engine.scoring.score` turns the report into the three numbers. Durations always in UTC, dates in local time.
   `engine.solver.solve` (CP-SAT, worker only) builds a schedule; `apps/scheduling/problem_builder.py` reads the
   database into a `Problem`, `apps/scheduling/generation.py` queues, runs and saves generations. A solver result
-  is saved only if the validator finds no hard violation.
+  is saved only if the validator finds no hard violation and nobody changed the published schedule or the pins
+  meanwhile (`_decided`).
   Violation messages are Polish sentences for the manager.
 - Background tasks live in `apps/<app>/tasks.py` (auto-discovered). Solver jobs go to queue `solver`, the rest to `default`.
 - Do not edit generated files: `frontend/src/api/generated/**`, `frontend/src/routeTree.gen.ts`, `mobile/lib/api/generated/**`.
 - Frontend calls the API only through the generated hooks; `src/api/http.ts` adds the session cookie and CSRF token.
 - Every screen has an empty, loading and error state with plain-language Polish text. A failed re-read keeps what is on
-  screen (`failedToRead`); a change refused with 404/409 re-reads everything (`reloadWhenOutdated`). `QUERY_DEFAULTS`
+  screen (`failedToRead`); a change refused with 402/404/409 re-reads everything (`reloadWhenOutdated`), so a row that may
+  go away with its own error is decided through `useRefusal` + `GoneRefusal` (the draft: `useLostChange`). `QUERY_DEFAULTS`
   (`src/api/query-defaults.ts`) sends changes at once also without internet; only the "Kiedy mogę" calendar waits for it
   and says so. What must happen after a change also when its screen is gone goes into the hook's own
   `mutation.onSuccess`, not into `mutate(…, { onSuccess })`. Crashed screens and missing files: `ScreenError`.
@@ -373,8 +376,10 @@ public address, never commit server addresses, passwords or keys.
   takes `ProviderScope.containerOf(context, listen: false)` before the request (`refreshSchedule`, `signOut`), a sheet
   closes through `closeSheet` (`ui/sheet.dart`), a change's own answer is shown at once (`Me.put`, the claimed offer)
   instead of waiting for the next read, and polling goes through `readUntilDone` (`api/polling.dart`). Failed reads
-  are asked again by `ReadRetries` and a change refused with 404/409 re-reads everything (`outdatedProvider`), both in
-  `api/`. Links from notifications open with `openLink`.
+  are asked again by `ReadRetries` and a change refused with 402/404/409 re-reads everything (`outdatedProvider`), both
+  in `api/`; `tellIfGone` (`ui/refusal.dart`) says why when the row is gone. Links from notifications open with `openLink`.
+  Small phones and large text: words with a button beside them use `BesideButton`, two short fields `FieldPair`, titles
+  in the top bar `BarLine` (`ui/`); a row that a screen reader should read as one sentence is in `MergeSemantics`.
   Push and the Android SMS code (`lib/native/`): `phone.dart` (`PhoneBridge`) is the only Dart side of the channel
   `pl.grafikomat.app/phone` to `android/.../MainActivity.kt` + `PushMessagingService.kt` and
   `ios/Runner/AppDelegate.swift` (`PhoneChannel`) + `SceneDelegate.swift`; no Flutter push plugins, no Firebase on

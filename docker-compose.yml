@@ -126,6 +126,8 @@ services:
     logging: *logging
     environment: *backend-env
     command: python manage.py procrastinate worker --queues assistant --concurrency 1
+    # A deploy lets the answer being written finish (the worker ends its job after the stop signal, then exits).
+    stop_grace_period: 45s
     depends_on:
       api:
         condition: service_healthy
