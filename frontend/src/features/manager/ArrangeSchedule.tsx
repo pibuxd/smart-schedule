@@ -8,7 +8,7 @@ import { useCancelGenerationRun, useGenerateSchedule, useGenerationRun } from '.
 import { Button } from '../../components/ui/button'
 import { Sheet } from '../../components/ui/sheet'
 import { InlineError } from '../../components/ui/status'
-import { errorMessage, errorStatus, NETWORK_PROBLEM } from '../../lib/api-error'
+import { errorMessage, errorStatus, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
 import { useAssistantDrawer } from './assistant-drawer'
 import { useManager } from './ManagerContext'
 import { people, shifts, shortDay } from './words'
@@ -266,7 +266,8 @@ export function RunProgress({ runId, locationId, compact }: { runId: string; loc
     if (finished) void queryClient.invalidateQueries({ predicate: (q) => !String(q.queryKey[0]).includes('generation-runs') })
   }, [finished, queryClient])
 
-  if (run.isError) return <InlineError>{errorMessage(run.error, 'Nie udało się sprawdzić, czy grafik jest już ułożony.')}</InlineError>
+  // One failed read in between does not mean that arranging failed: the progress and "Anuluj" stay, the next read tells.
+  if (failedToRead(run)) return <InlineError>{errorMessage(run.error, 'Nie udało się sprawdzić, czy grafik jest już ułożony.')}</InlineError>
   if (!data || data.status === 'queued' || data.status === 'running') {
     // A 409 means the run ended a moment ago: the next poll shows its result, so it is not an error to show.
     const cancelFailed = cancel.isError && errorStatus(cancel.error) !== 409
