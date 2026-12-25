@@ -5,6 +5,7 @@ shared availability, and shifts in one location counted when arranging and editi
 from datetime import timedelta
 
 import pytest
+from django.utils import timezone
 
 from apps.accounts.models import User
 from apps.availability.models import AvailabilitySubmission
@@ -212,6 +213,19 @@ def test_add_myself_in_a_second_location_makes_it_an_extra_location(api, two):
     assert profile.home_location == two["location"]
     assert set(profile.extra_locations.all()) == {two["market"]}
     assert response.json()["position_ids"] == [str(two["market_seller"].pk)]
+
+
+def test_kiedy_moge_opens_on_the_location_whose_deadline_is_still_ahead(api, two):
+    kasia, today = two["kasia"], timezone.localdate()
+    company = str(two["company"].id)
+    api.login(kasia.membership.user)
+
+    for passed, ahead in ((two["period"], two["market_period"]), (two["market_period"], two["period"])):
+        passed.availability_deadline, ahead.availability_deadline = today - timedelta(days=1), today
+        passed.save()
+        ahead.save()
+        opened = api.get(f"/api/me/availability?company_id={company}").json()["period"]
+        assert opened["id"] == str(ahead.pk)
 
 
 def test_employee_marks_availability_once_for_all_their_locations(api, two):

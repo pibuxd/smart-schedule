@@ -119,12 +119,14 @@ def push_path(kind: str, payload: dict) -> str:
             if p.get("location_id"):
                 return f"/kierownik/lokal/{q(p['location_id'])}/dyspozycje"
             return "/kierownik"
-        case "shift_emptied":
+        case "shift_emptied" | "account_deleted":
             if p.get("location_id") and p.get("period_id"):
                 return f"/kierownik/lokal/{q(p['location_id'])}/grafik?okres={q(p['period_id'])}"
             return "/kierownik"
         case "borrowed":
             return "/kierownik/oddane-zmiany"
+        case "company_taken_over":
+            return "/kierownik"
     if kind in OFFER_KINDS:
         return (
             f"/kierownik/oddane-zmiany?oferta={q(p['offer_id'])}" if p.get("offer_id") else "/kierownik/oddane-zmiany"
@@ -385,6 +387,17 @@ def notification_text(kind: str, payload: dict) -> str:
             return (
                 f"{p.get('employee_name') or 'Ktoś'} pracuje w tym czasie w lokalu {p.get('moved_to', '')}, "
                 f"więc zmiana {shift} jest pusta. Znajdź kogoś na nią w „Grafik”."
+            )
+        case "account_deleted":
+            count = int(p.get("count") or 1)
+            shifts = "zmianę" if count == 1 else f"zmiany ({count}), najbliższą"
+            return (
+                f"Ktoś z lokalu {p.get('location_name', '')} usunął konto, a ma jeszcze {shifts} "
+                f"{_day(p.get('date'))}. W „Grafik” zobaczysz tam „Osoba usunięta”. Wpisz kogoś innego."
+            )
+        case "company_taken_over":
+            return (
+                f"Firma „{p.get('company_name', '')}” należy teraz do Ciebie, bo dotychczasowy właściciel usunął konto."
             )
         case "bank_account_set":
             if not p.get("ending"):

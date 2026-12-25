@@ -2,14 +2,19 @@ import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@ta
 import { createRouter, RouterProvider } from '@tanstack/react-router'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { config as configureZod } from 'zod'
 
 import '@fontsource-variable/atkinson-hyperlegible-next'
 import './index.css'
 import { errorStatus, shouldRetry } from './lib/api-error'
 import { noteUnauthorized, rememberSession } from './lib/session-ended'
 import { getLogoutMutationKey, getMeQueryKey } from './api/generated/auth/auth'
+import { returnSearch } from './features/auth/return-path'
 import { payrollSearch } from './features/manager/payroll-search'
 import { routeTree } from './routeTree.gen'
+
+// The server's Content-Security-Policy (deploy/Caddyfile) allows no code made from text, so Zod should not try.
+configureZod({ jitless: true })
 
 /** The session ended (logged out elsewhere, expired): go to the login screen instead of showing errors. */
 function onApiError(error: unknown) {
@@ -19,7 +24,11 @@ function onApiError(error: unknown) {
   const hadSession = Boolean(queryClient.getQueryData(getMeQueryKey()))
   queryClient.clear()
   noteUnauthorized(hadSession)
-  const search = path === '/kierownik/godziny' ? payrollSearch(Object.fromEntries(new URLSearchParams(window.location.search))) : {}
+  // The app's link to the hours of one company and month carries both through the login screen.
+  const report = path === '/kierownik/godziny'
+    ? payrollSearch(Object.fromEntries(new URLSearchParams(window.location.search)))
+    : {}
+  const search = report.firma ?? report.miesiac ? report : returnSearch(path + window.location.search)
   void router.navigate({ to: '/logowanie', search, replace: true })
 }
 

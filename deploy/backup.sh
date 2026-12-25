@@ -13,7 +13,20 @@ mkdir -p "$BACKUP_DIR"
 exec 8>"$BACKUP_DIR/.backup.lock"
 flock 8
 temp_dir="$(mktemp -d "$BACKUP_DIR/.backup-XXXXXXXX")"
-trap 'rm -rf "$temp_dir"' EXIT
+
+# DEPLOY_ALERT_URL in .env (the same as in deploy/auto-update.sh) gets a message when a backup fails.
+finish() {
+  code=$?
+  rm -rf "$temp_dir"
+  [ "$code" -eq 0 ] && exit 0
+  echo "$(date -Iseconds) BACKUP FAILED" >&2
+  url="$(sed -n 's/^DEPLOY_ALERT_URL=//p' .env 2>/dev/null | head -n 1)"
+  [ -z "$url" ] || curl -fsS --max-time 15 -H "Title: Grafikomat" \
+    -d "Kopia bazy nie udała się. Sprawdź serwer: tail -n 20 /var/log/grafikomat-backup.log" "$url" >/dev/null 2>&1 ||
+    echo "The alert could not be sent." >&2
+  exit "$code"
+}
+trap finish EXIT
 trap 'exit 1' HUP INT TERM
 target="$BACKUP_DIR/grafikomat-$(date +%Y%m%d-%H%M%S)-${temp_dir##*-}.sql.gz"
 

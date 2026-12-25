@@ -68,6 +68,8 @@ def resolve(shift: Shift, start: time, end: time) -> tuple[datetime, datetime]:
     """Wall-clock hours of the location -> moments. The start is the day with that hour nearest to the planned
     start (a night shift may start before midnight or after it); the end is the first such hour after the start,
     so an end before the start is the next day, as in the location's shift settings."""
+    if start == end and shift.end_at - shift.start_at < timedelta(hours=23):
+        raise HttpError(400, "Początek i koniec są takie same. Popraw jedną z godzin.")
     tz = ZoneInfo(shift.location.timezone)
     planned = shift.start_at.astimezone(tz)
     candidates = [datetime.combine(planned.date() + timedelta(days=d), start, tzinfo=tz) for d in (-1, 0, 1)]

@@ -4,6 +4,7 @@ import {
   type DragOverEvent,
   DragOverlay,
   type DragStartEvent,
+  pointerWithin,
   PointerSensor,
   useDraggable,
   useDroppable,
@@ -754,6 +755,8 @@ function ScheduleGrid({ data }: { data: VersionOut }) {
       )}
       <DndContext
         sensors={sensors}
+        // What is under the pointer, not under the middle of the dragged card (the card is wider than a cell).
+        collisionDetection={pointerWithin}
         onDragStart={onDragStart}
         onDragOver={onDragOver}
         onDragEnd={onDragEnd}
