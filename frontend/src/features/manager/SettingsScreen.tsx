@@ -131,7 +131,7 @@ function LocationForm({ location }: { location: LocationOut }) {
           <SelectField label="Grupa lokali" value={groupId} disabled={readOnly} onChange={(e) => setGroupId(e.target.value)}
             hint={groupId === (location.group_id ?? '') ? undefined : groupId
               ? 'Po zapisaniu lokal będzie korzystać z zasad wybranej grupy. Własne ustawienia lokalu nadal mają pierwszeństwo.'
-              : 'Po zapisaniu przestaną obowiązywać zasady dziedziczone z grupy. Zostaną zasady ustawione w tym lokalu.'}>
+              : 'Po zapisaniu lokal zachowa zasady z grupy jako własne.'}>
             <option value="">Bez grupy</option>
             {groups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
           </SelectField>

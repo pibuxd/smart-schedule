@@ -661,14 +661,14 @@ def update_location(request, location_id: UUID, payload: LocationUpdateIn):
     ctx, location = context_for(request, Location, location_id)
     ctx.require_manager_of(location)
     ctx.require_writable()
-    sent = payload.model_fields_set
+    group_sent = "group_id" in payload.model_fields_set
     if payload.name is not None:
         location.name = payload.name.strip()
         if not location.name:
             raise HttpError(400, "Podaj nazwę lokalu.")
     if payload.address is not None:
         location.address = payload.address.strip()
-    if "group_id" in sent:
+    if group_sent:
         _require_owner(ctx)
         location.group = _group_or_400(ctx, payload.group_id)
     if payload.schedule_period is not None:
@@ -683,47 +683,71 @@ def update_location(request, location_id: UUID, payload: LocationUpdateIn):
             location.archived_at = timezone.now()
         elif not payload.archived:
             location.archived_at = None
-    _save_unique(location, "Lokal o tej nazwie już jest w firmie.")
+    with transaction.atomic():
+        if group_sent:
+            # Locked, so two saves at once do not both copy the rules.
+            before = ctx.qs(Location).select_for_update(no_key=True).get(pk=location.pk).group
+            if before is not None and location.group is None:
+                _leave_group(ctx, location, before)
+            elif location.group is not None and location.group != before:
+                _join_group(ctx, location)
+        _save_unique(location, "Lokal o tej nazwie już jest w firmie.")
     return _location_out(location)
+
+
+def _leave_group(ctx, location: Location, group: LocationGroup) -> None:
+    """Without the group the location keeps working as before: the group's rules and weights it was using become its
+    own."""
+    from apps.rules.models import RuleSetting, WeightProfile
+
+    own = ctx.qs(RuleSetting).filter(location=location).values("rule_code")
+    for rule in ctx.qs(RuleSetting).filter(group=group).exclude(rule_code__in=own):
+        RuleSetting(
+            company=ctx.company,
+            location=location,
+            rule_code=rule.rule_code,
+            enabled=rule.enabled,
+            is_hard=rule.is_hard,
+            position=rule.position,
+            # An inherited rule came after the location's own rules on the same place; keep that order.
+            position_tiebreak=1000,
+            params=rule.params,
+        ).save()
+    weights = ctx.qs(WeightProfile).filter(group=group).first()
+    if weights is not None and not ctx.qs(WeightProfile).filter(location=location).exists():
+        WeightProfile(
+            company=ctx.company,
+            location=location,
+            manager_share=weights.manager_share,
+            level_weights=weights.level_weights,
+            rank_decay=weights.rank_decay,
+            stability_penalty=weights.stability_penalty,
+        ).save()
+
+
+def _join_group(ctx, location: Location) -> None:
+    """A rule set exactly like in the new group, also its place, follows the group (as on the rules screen). So a
+    location that left its group by mistake and comes back has the rules it had."""
+    from apps.rules.models import RuleSetting
+    from apps.rules.services import same_setting
+
+    shared = {rule.rule_code: rule for rule in ctx.qs(RuleSetting).filter(group=location.group)}
+    for own in ctx.qs(RuleSetting).filter(location=location, rule_code__in=shared):
+        rule = shared[own.rule_code]
+        if same_setting(rule, own) and rule.position == own.position:
+            own.delete()
 
 
 @router.delete("/groups/{group_id}", response={204: None, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut})
 def delete_group(request, group_id: UUID):
     """Delete a location group (owner only). Its locations stay, without a group, and keep working as before:
     each one gets the group's rules and weights it was using as its own."""
-    from apps.rules.models import RuleSetting, WeightProfile
-
     ctx, group = context_for(request, LocationGroup, group_id)
     _require_owner(ctx)
     ctx.require_writable()
     with transaction.atomic():
-        locations = list(ctx.qs(Location).select_for_update().filter(group=group))
-        shared = list(ctx.qs(RuleSetting).filter(group=group))
-        weights = ctx.qs(WeightProfile).filter(group=group).first()
-        for location in locations:
-            own = set(ctx.qs(RuleSetting).filter(location=location).values_list("rule_code", flat=True))
-            for rule in shared:
-                if rule.rule_code not in own:
-                    RuleSetting(
-                        company=ctx.company,
-                        location=location,
-                        rule_code=rule.rule_code,
-                        enabled=rule.enabled,
-                        is_hard=rule.is_hard,
-                        position=rule.position,
-                        # An inherited rule came after the location's own rules on the same place; keep that order.
-                        position_tiebreak=1000,
-                        params=rule.params,
-                    ).save()
-            if weights is not None and not ctx.qs(WeightProfile).filter(location=location).exists():
-                WeightProfile(
-                    company=ctx.company,
-                    location=location,
-                    manager_share=weights.manager_share,
-                    level_weights=weights.level_weights,
-                    rank_decay=weights.rank_decay,
-                    stability_penalty=weights.stability_penalty,
-                ).save()
+        for location in ctx.qs(Location).select_for_update().filter(group=group):
+            _leave_group(ctx, location, group)
         group.delete()  # locations: group -> NULL; the group's own rules and weights go with it
     return Status(204, None)
 
