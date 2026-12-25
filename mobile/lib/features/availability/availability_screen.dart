@@ -32,6 +32,10 @@ const _monthsAhead = 3;
 /// How far a notification may open the calendar (the server takes marks up to a year ahead).
 const _linkMonthsAhead = 12;
 
+/// Why marks on days closed meanwhile were let go.
+const _arrangedMeanwhile = 'Grafik na te dni jest już ułożony. Jeśli coś się zmieniło, powiedz kierownikowi.';
+const _overMeanwhile = 'Dni, które już minęły, nie da się zmienić.';
+
 /// "Kiedy mogę", the website's `AvailabilityScreen`: always open, the employee marks days month by month, also before
 /// the manager asks. When the manager has asked for a period, the screen opens on it and shows the deadline and
 /// "Wyślij kierownikowi". [month] ("2026-12", from a notification) opens that month instead.
@@ -263,16 +267,11 @@ class _EditorState extends ConsumerState<_Editor> {
   @override
   void initState() {
     super.initState();
+    _marks = Map.of(widget.pendingDays.marks);
+    _failed.addAll(_marks);
+    if (_failed.isNotEmpty) _status = _SaveStatus.failed;
     _load(widget.initial);
-    final restored = widget.pendingDays.marks;
-    if (restored.isNotEmpty) {
-      _marks.addAll(restored);
-      _failed.addAll(restored);
-      _status = _SaveStatus.failed;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _resendFailed();
-      });
-    }
+    _resendAfterFrame();
     _lifecycle = AppLifecycleListener(onResume: _resume);
   }
 
@@ -295,6 +294,13 @@ class _EditorState extends ConsumerState<_Editor> {
     _resendFailed();
   }
 
+  void _resendAfterFrame() {
+    if (_failed.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _resendFailed();
+    });
+  }
+
   void _resendFailed() {
     if (widget.readOnly) return;
     if (_status == _SaveStatus.failed && _pending == 0 && _failed.isNotEmpty) _send(Map.of(_failed));
@@ -308,18 +314,42 @@ class _EditorState extends ConsumerState<_Editor> {
 
   /// What the server has, except the days still on their way or not saved: those keep what the employee chose.
   void _load(MyCalendarOut initial) {
+    _locked = initial.locked.toSet();
+    _letGoOfClosedDays();
     final kept = {
       for (final date in {..._failed.keys, ..._sending.keys}) date: markOf(_marks, date),
     };
     _marks = {...marksFromServer(initial.days), ...?_resumeMarks, ...kept};
     _resumeMarks = null;
     _submittedAt = initial.submittedAt;
-    _locked = initial.locked.toSet();
     _unpublished = (initial.unpublished ?? const []).toSet();
     _dates = [
       for (var day = parseDate(initial.start); !day.isAfter(parseDate(initial.end)); day = addDays(day, 1))
         toIsoDate(day),
     ];
+  }
+
+  /// Days closed meanwhile (the manager has arranged them): the server would refuse their marks every time, so they go
+  /// back to what it has, and the rest is saved.
+  void _letGoOfClosedDays() {
+    final closed = {
+      for (final mark in _failed.entries)
+        if (_locked.contains(mark.key)) mark.key: mark.value,
+    };
+    if (closed.isEmpty) return;
+    for (final date in closed.keys) {
+      _failed.remove(date);
+      _resumeMarks?.remove(date);
+    }
+    widget.pendingDays.discard(closed).ignore();
+    final today = toIsoDate(widget.today);
+    _letGo = closed.keys.any((date) => date.compareTo(today) >= 0) ? _arrangedMeanwhile : _overMeanwhile;
+    if (_pending > 0) return;
+    if (_failed.isEmpty) {
+      _status = _SaveStatus.saved;
+    } else {
+      _resendAfterFrame();
+    }
   }
 
   /// What a tap marks; [_hoursTool] = a tap opens the day's hours instead ("Godziny dnia").
@@ -328,6 +358,9 @@ class _EditorState extends ConsumerState<_Editor> {
 
   _SaveStatus _status = _SaveStatus.saved;
   String? _saveError;
+
+  /// Why the last marks were let go: their days got closed before they were saved.
+  String? _letGo;
   int _pending = 0;
   final Marks _failed = {};
   // Days with a write on its way (how many), kept like [_failed] when the calendar is read again meanwhile.
@@ -368,6 +401,11 @@ class _EditorState extends ConsumerState<_Editor> {
           _failed[date] = markOf(_marks, date);
         }
         _saveError = errorMessage(error, networkProblem);
+        // Refused as out of date: the manager has arranged these days meanwhile.
+        if (errorStatus(error) == 409 && mounted) {
+          ref.invalidate(myAvailabilityProvider(company));
+          ref.invalidate(myCalendarProvider((companyId: company, month: widget.month)));
+        }
       } finally {
         for (final date in changes.keys) {
           final left = (_sending[date] ?? 1) - 1;
@@ -387,7 +425,10 @@ class _EditorState extends ConsumerState<_Editor> {
 
   void _apply(String date, Mark mark) {
     _resumeMarks?[date] = mark;
-    setState(() => _marks = {..._marks, date: mark});
+    setState(() {
+      _marks = {..._marks, date: mark};
+      _letGo = null;
+    });
     _send({date: mark});
   }
 
@@ -532,7 +573,10 @@ class _EditorState extends ConsumerState<_Editor> {
           gap,
           _PeriodNote(period: period, readOnly: widget.readOnly, today: widget.today),
         ],
-        if (editable) ...[const SizedBox(height: 8), _SaveIndicator(status: _status)],
+        if (editable) ...[
+          const SizedBox(height: 8),
+          _SaveIndicator(status: _letGo != null && _status == _SaveStatus.saved ? _SaveStatus.failed : _status),
+        ],
         if (initial.locationNames.length > 1) ...[
           gap,
           Text(
@@ -558,6 +602,7 @@ class _EditorState extends ConsumerState<_Editor> {
             style: muted,
           ),
         ],
+        if (_letGo case final reason?) ...[gap, InlineError(reason)],
         if (_status == _SaveStatus.failed) ...[
           gap,
           InlineError(_saveError ?? networkProblem),

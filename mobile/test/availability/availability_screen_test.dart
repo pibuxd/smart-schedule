@@ -343,6 +343,49 @@ void main() {
     expect(store.values.keys.where((key) => key.startsWith('grafikomat.pending-days.')), isEmpty);
   });
 
+  testWidgets('lets go of a mark on a day the manager arranged meanwhile', (tester) async {
+    const refusal = 'Grafik na te dni jest już ułożony. Jeśli coś się zmieniło, powiedz kierownikowi.';
+    final locked = <String>[];
+    final api = server(days: const [], locked: locked);
+    api.on('PUT /api/me/calendar', (_) {
+      locked.add('2026-12-01');
+      return const Reply(409, {'detail': refusal});
+    });
+    final store = MemoryStore({Prefs.sessionKey: 'k'});
+    await open(tester, api, storage: store);
+    await tap(tester, day('wtorek 1 grudnia: mogę'));
+    expect(find.text('Nie zapisano'), findsOneWidget);
+    expect(find.text(refusal), findsOneWidget);
+    expect(find.text('Zapisz jeszcze raz'), findsNothing);
+    expect(day('wtorek 1 grudnia: mogę, nie da się zmienić'), findsOneWidget);
+    expect(store.values.keys.where((key) => key.startsWith('grafikomat.pending-days.')), isEmpty);
+
+    // The next mark is saved and the message goes away.
+    api.on('PUT /api/me/calendar', (_) => const Reply(204));
+    await tap(tester, day('środa 2 grudnia: mogę'));
+    expect(find.text('Zapisane'), findsOneWidget);
+    expect(find.text(refusal), findsNothing);
+  });
+
+  testWidgets('saves the rest when some of the marks kept on the phone are on days closed since then', (tester) async {
+    final store = MemoryStore({Prefs.sessionKey: 'k'});
+    final offline = server(days: const [])..on('PUT /api/me/calendar', (_) => const Reply(503, {}));
+    await open(tester, offline, storage: store);
+    await tap(tester, day('wtorek 1 grudnia: mogę'));
+    await tap(tester, day('środa 2 grudnia: mogę'));
+    await tester.pumpWidget(const SizedBox());
+
+    final online = server(days: const [], locked: const ['2026-12-01']);
+    await open(tester, online, storage: store);
+    expect(written(online), [
+      {'date': '2026-12-02', 'state': 'cannot', 'one_shift': false},
+    ]);
+    expect(day('wtorek 1 grudnia: mogę, nie da się zmienić'), findsOneWidget);
+    expect(day('środa 2 grudnia: nie mogę'), findsOneWidget);
+    expect(find.textContaining('Grafik na te dni jest już ułożony'), findsOneWidget);
+    expect(store.values.keys.where((key) => key.startsWith('grafikomat.pending-days.')), isEmpty);
+  });
+
   testWidgets('refreshes other days and the deadline on resume while retrying the pending day', (tester) async {
     final asked = Map.of(period);
     final days = <Object?>[];

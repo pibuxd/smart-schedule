@@ -56,6 +56,9 @@ const MONTHS_AHEAD = 3
 const LINK_MONTHS_AHEAD = 12
 /** A save usually takes a moment; one still on its way after this long may fail, so leaving the calendar asks first. */
 const SLOW_SAVE_MS = 2000
+/** Why marks on days closed meanwhile were let go. */
+const ARRANGED = 'Grafik na te dni jest już ułożony. Jeśli coś się zmieniło, powiedz kierownikowi.'
+const OVER = 'Dni, które już minęły, nie da się zmienić.'
 
 const monthOf = (iso: string) => iso.slice(0, 7)
 
@@ -312,6 +315,7 @@ function AvailabilityEditor({
   today: Date
 }) {
   const period = initial.period
+  const today = toIsoDate(now)
   const [submitted, setSubmitted] = useState<{ period: string; at: string | null } | null>(null)
   const submittedAt = submitted && submitted.period === period?.id ? submitted.at : initial.submitted_at
   const online = useSyncExternalStore(
@@ -330,8 +334,8 @@ function AvailabilityEditor({
   const [openDay, setOpenDay] = useState<string | null>(null)
   const [status, setStatus] = useState<SaveStatus>('saved')
   const [saveError, setSaveError] = useState<string | null>(null)
-  /** Marks were dropped, because their days got closed meanwhile; `saveError` says why. */
-  const [dropped, setDropped] = useState(false)
+  /** Why the last marks were let go: their days got closed before they were saved. */
+  const [dropped, setDropped] = useState<string | null>(null)
   const pending = useRef(0)
   /** Days with a save on its way (how many). */
   const sending = useRef<Record<string, number>>({})
@@ -356,6 +360,7 @@ function AvailabilityEditor({
   const apply = (changes: Marks) => {
     marksRef.current = { ...marksRef.current, ...changes }
     setMarks(marksRef.current)
+    setDropped(null)
   }
 
   const send = useCallback(
@@ -365,7 +370,6 @@ function AvailabilityEditor({
       pending.current += 1
       for (const date of changed) sending.current[date] = (sending.current[date] ?? 0) + 1
       setStatus('saving')
-      setDropped(false)
       void save({ data: { company_id: companyId, days: changed.map((date) => toDayIn(date, changes[date])) } })
         .then(() => {
           for (const date of changed) delete failed.current[date]
@@ -399,10 +403,10 @@ function AvailabilityEditor({
     marksRef.current = fresh
     setMarks(fresh)
     if (closed.length === 0) return
+    setDropped(closed.some((date) => date >= today) ? ARRANGED : OVER)
     if (Object.keys(failed.current).length > 0) send({ ...failed.current })
     else if (pending.current === 0) setStatus('saved')
-    setDropped(true)
-  }, [initial.days, initial.locked, readAt, send])
+  }, [initial.days, initial.locked, readAt, send, today])
 
   useEffect(() => {
     if (status === 'failed') onUnsaved({ retry: () => send({ ...failed.current }) })
@@ -444,7 +448,6 @@ function AvailabilityEditor({
 
   const open = dates.filter((date) => !locked.has(date))
   const counts = countStates(marks, open)
-  const today = toIsoDate(now)
   // The calendar starts at the first day that can still be marked (the requested period, or today).
   const from = firstShownDay(initial.start, initial.end, locked, today)
   const shown = dates.filter((date) => date >= firstGridDay(initial.start, from))
@@ -488,14 +491,13 @@ function AvailabilityEditor({
         </p>
       )}
 
-      {(status === 'failed' || dropped) && (
+      {dropped && <InlineError>{dropped}</InlineError>}
+      {status === 'failed' && (
         <div className="grid gap-2">
           <InlineError>{saveError ?? NETWORK_PROBLEM}</InlineError>
-          {status === 'failed' && (
-            <Button variant="secondary" size="normal" onClick={() => send({ ...failed.current })}>
-              Zapisz jeszcze raz
-            </Button>
-          )}
+          <Button variant="secondary" size="normal" onClick={() => send({ ...failed.current })}>
+            Zapisz jeszcze raz
+          </Button>
         </div>
       )}
 
