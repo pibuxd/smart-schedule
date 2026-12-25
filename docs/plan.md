@@ -2712,6 +2712,10 @@ da się stuknąć, notki podobne do przycisków i ramki kontrolek o kontraście 
    które były jeszcze podkreślonymi słowami; wciśnięty przycisk trzyma kliknięcie z górnej krawędzi
    (`active:before:*`); przycisk karty powiadomienia nie schodzi w dół, bo jego obszar przestawał obejmować kartę i
    stuknięcie w tekst ginęło; „Z Tobą” ma własny wiersz pod „Oddaj”.
+7. **Krawędź, której nie było widać (ocena wyglądu, 25.12.2026).** W aplikacji `OutlinedButton` i `TextButton` („Oddaj”,
+   „Zmień”, „Usuń wszystkie”) były płaskie: przycisk z `foregroundBuilder` (`raisedLabel()`) Material przycina do
+   obrysu kształtu, a `RaisedBorder.getOuterPath` nie obejmował krawędzi. Teraz obejmuje (wyłączony przycisk nadal
+   tylko płytę). `raised_test.dart` sprawdza to na narysowanym obrazie każdego rodzaju przycisku, nie tylko w stylu.
 
 Założenia: poprawione są aplikacja i strona (nie wiadomo, z czego korzysta tata Piotra), oba tym samym językiem.
 Wypukła krawędź jak w GOV.UK zamiast cienia (cień ginie na słabym ekranie). Główny przycisk zostaje niebieski z białym
