@@ -351,7 +351,10 @@ class _Builder:
             soft = [r for r in self.p.rules_for(location) if not r.hard]
             for place, rule in enumerate(soft, start=1):
                 weights[(location, rule.code)] = self.p.weights.rule_weight(place)
-        total = sum(weights.values()) + sum(r.weight for r in self.baseline.requests if r.by_manager)
+        # A target of hours that nobody has measures nothing in any schedule, so it takes no share (as in scoring).
+        idle = {(m.location, m.code) for m in self.baseline.rules if m.code == "target_hours" and not m.instances}
+        total = sum(w for key, w in weights.items() if key not in idle)
+        total += sum(r.weight for r in self.baseline.requests if r.by_manager)
         if not total:
             return {}
         self.instruction_points = self.share * 100 / total

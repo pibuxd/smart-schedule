@@ -606,6 +606,16 @@ def test_hours_target_is_met_when_possible():
     assert report.hours["ewa"] == pytest.approx(40)
 
 
+def test_hours_target_nobody_has_takes_no_weight_from_the_other_rules():
+    # The rule is on in every new location; until a person has a target, it must not change the schedule.
+    slots = [slot("a0", day(0), "14:00", "22:00"), slot("m1", day(1), "06:00", "14:00")]
+    rest = RuleConfig("min_rest_between_shifts", LOC, rank=1)  # broken either way: Anna is alone
+    without, _ = solved(problem([employee("anna")], slots, rules=[rest]))
+    beside, _ = solved(problem([employee("anna")], slots, rules=[rest, RuleConfig("target_hours", LOC, rank=2)]))
+    assert without.objective > 0
+    assert beside.objective == pytest.approx(without.objective)
+
+
 def test_avoid_person_request_is_kept():
     people = [employee("anna"), employee("ewa"), employee("ola")]
     slots = [slot(f"m{d}.{k}", day(d)) for d in range(3) for k in range(2)]

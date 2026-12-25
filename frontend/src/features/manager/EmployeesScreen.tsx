@@ -2,8 +2,18 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Pencil, Trash2, UserPlus } from 'lucide-react'
 import { useId, useState } from 'react'
 
-import type { EmployeeIn, EmployeeOut, InvitationInRole, InvitationOut, LocationSetupOut, MeOut, PositionOut } from '../../api/generated/model'
+import type {
+  EmployeeIn,
+  EmployeeOut,
+  InvitationInRole,
+  InvitationOut,
+  LocationSetupOut,
+  MeOut,
+  PositionOut,
+  RulesOut,
+} from '../../api/generated/model'
 import { useMe } from '../../api/generated/auth/auth'
+import { useScopeRules } from '../../api/generated/rules/rules'
 import {
   useAddMyselfAsEmployee,
   useLocationEmployees,
@@ -259,6 +269,10 @@ function EmployeeForm({
   const shared = employee.is_home !== false
   // The account is shared with another company: only the person changes their name and bank account number.
   const ownData = Boolean(employee.other_company)
+  // A target counts only while its rule is on, so a switched-off rule is said where the target is typed.
+  const rules = useScopeRules('location', locationId, { query: { enabled: shared && target !== '' } })
+  const listed = (rules.data?.data as RulesOut | undefined)?.items ?? []
+  const targetIgnored = target !== '' && listed.some((rule) => rule.code === 'target_hours' && !rule.enabled)
 
   return (
     <div className="grid gap-5">
@@ -364,7 +378,11 @@ function EmployeeForm({
               max={400}
               value={target}
               onChange={(e) => setTarget(e.target.value)}
-              hint="Puste = bez celu."
+              hint={
+                targetIgnored
+                  ? 'W tym lokalu generator go nie liczy: włącz „Cel godzin” w zakładce „Zasady”.'
+                  : 'Puste = bez celu.'
+              }
             />
             <TextField
               label="Najwyżej godzin w miesiącu"

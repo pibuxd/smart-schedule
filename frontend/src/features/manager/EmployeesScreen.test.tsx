@@ -53,6 +53,30 @@ describe('EmployeesScreen', () => {
     expect((patch.body as { experience: number }).experience).toBe(2)
   })
 
+  it.each([
+    [false, 'W tym lokalu generator go nie liczy: włącz „Cel godzin” w zakładce „Zasady”.'],
+    [true, 'Puste = bez celu.'],
+  ])('says whether a target counts here (rule switched on: %s)', async (enabled, hint) => {
+    mockApi((_method, path) => {
+      if (path.endsWith('/employees')) return [200, [{ ...person('e1', 'Ala', 1), target_hours_month: 120 }]]
+      if (path.endsWith('/setup')) return [200, setup]
+      if (path.endsWith('/invitations')) return [200, []]
+      if (path.endsWith('/scopes/location/l1/rules')) return [200, { items: [{ code: 'target_hours', enabled }] }]
+      return [404, { detail: 'Nie ma' }]
+    })
+    renderScreen(
+      <AsManager>
+        <EmployeesScreen locationId="l1" />
+      </AsManager>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Zmień: Ala Nowak' }))
+    const target = await screen.findByLabelText('Cel godzin w miesiącu')
+    await vi.waitFor(() => expect(target).toHaveAccessibleDescription(hint))
+    // Without a target there is nothing to count.
+    fireEvent.change(target, { target: { value: '' } })
+    expect(target).toHaveAccessibleDescription('Puste = bez celu.')
+  })
+
   it('invites a number from another country', async () => {
     const calls = mockApi((method, path) => {
       if (path.endsWith('/employees')) return [200, []]

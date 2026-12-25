@@ -93,6 +93,7 @@ class TestOverviewAndLocations:
             "fair_weekends",
             "fair_closings",
             "experience_mix",
+            "target_hours",  # a target typed at a person counts from the start
             "personal_max_hours",
             "max_hours_per_day",
             "min_weekly_rest",
