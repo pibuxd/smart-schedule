@@ -37,6 +37,29 @@ def test_a_request_opens_without_the_requests_of_everybody_else(superadmin_clien
     assert "Prośba kogoś innego" not in page.content.decode()
 
 
+def test_deleting_a_company_counts_its_rows_instead_of_listing_them(superadmin_client, django_assert_max_num_queries):
+    from django.contrib.auth.models import Permission
+
+    from apps.core.demo_data import BAKERY_COMPANY_ID, CAFE_COMPANY_ID
+    from apps.staffing.models import EmployeeProfile
+    from apps.tenancy.models import Company
+
+    delete = reverse("admin:tenancy_company_delete", args=[BAKERY_COMPANY_ID])
+    people = EmployeeProfile.objects.for_company(BAKERY_COMPANY_ID).count()
+    with django_assert_max_num_queries(60):  # it was a few for every row: a minute for a year of schedules
+        page = superadmin_client.get(delete)
+    assert f"Pracownicy: {people}" in page.content.decode()
+    assert superadmin_client.post(delete, {"post": "yes"}).status_code == 302
+    assert [str(pk) for pk in Company.objects.values_list("pk", flat=True)] == [str(CAFE_COMPANY_ID)]
+
+    # A staff account that may delete companies, but not what is in them, is refused as before.
+    helper = User.objects.create_user("+48500999998", is_staff=True)
+    helper.user_permissions.set(Permission.objects.filter(codename__in=("view_company", "delete_company")))
+    superadmin_client.force_login(helper)
+    delete = reverse("admin:tenancy_company_delete", args=[CAFE_COMPANY_ID])
+    assert superadmin_client.post(delete, {"post": "yes"}).status_code == 403
+
+
 def test_adding_without_the_required_fields_asks_for_them(superadmin_client):
     # Company-owned rows take their company from a parent (a location, a person): an empty one was an error 500.
     for model in admin.site._registry:
