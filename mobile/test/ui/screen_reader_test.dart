@@ -185,4 +185,21 @@ void main() {
     expect(tester.getSemantics(find.text('Na stałe')), isSemantics(isButton: true, isSelected: false));
     semantics.dispose();
   });
+
+  testWidgets('the code from the text message has one field, with a name', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final server = FakeServer()
+      ..on('GET /api/me', (_) => const Reply(401))
+      ..on(
+        'POST /api/auth/request-code',
+        (_) => const Reply(200, {'phone': '+48511200002', 'expires_in_s': 600, 'resend_after_s': 60}),
+      );
+    await pumpApp(tester, server);
+    await tester.enterText(find.byType(TextField), '511200002');
+    await tester.tap(find.text('Wyślij kod SMS'));
+    await settle(tester);
+    expect(readAloud(tester), contains('Kod z SMS-a, 6 cyfr'));
+    expectNames(tester);
+    semantics.dispose();
+  });
 }
