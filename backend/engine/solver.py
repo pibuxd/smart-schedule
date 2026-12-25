@@ -161,7 +161,7 @@ class _Builder:
 
         self.fixed = _fixed(problem)
         # Slots of the manager's overrides (`Problem.forced`) that stay as they are, and who works them.
-        self.forced = {s: e for s, e in problem.forced.items() if self.fixed.get(s) == e}
+        self.forced = {s: e for s, e in problem.forced.items() if s in self.fixed and self.fixed[s] == e}
         self.externals = defaultdict(list)
         for ext in problem.external_shifts:
             self.externals[ext.employee].append(ext)

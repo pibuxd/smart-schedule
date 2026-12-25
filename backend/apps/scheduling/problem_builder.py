@@ -438,7 +438,7 @@ class _Reader:
         if pinned_only:
             rows = rows.filter(pinned=True)  # a pinned hole stays empty
         if forced_only:
-            rows = rows.filter(forced=True, employee__isnull=False)
+            rows = rows.filter(forced=True)  # an empty place too: left so knowingly
         return {
             key: str(employee) if employee else None
             for key, employee in rows.values_list("shift__slot_key", "employee")
@@ -719,18 +719,18 @@ class _Reader:
             stability_penalty=float(profile.stability_penalty),
         )
 
-    def forced(self, slots: Sequence[Slot], published: dict, pinned: dict) -> dict[str, str]:
+    def forced(self, slots: Sequence[Slot], published: dict, pinned: dict) -> dict[str, str | None]:
         """The manager's overrides that still stand when arranging again: on a pinned slot (newest version) or
         on a shift that has passed or started (published version), as long as that person keeps the slot."""
         keys = {s.id for s in slots}
         passed = [s.id for s in slots if s.date < self.today or s.id in self.started]
         fixed = {key: published[key] for key in passed if key in published}
         fixed.update(pinned)
-        marked: dict[str, str] = {}
+        marked: dict[str, str | None] = {}
         for period in self.periods:
             marked.update(self.assignments(self.published.get(period.id), keys, forced_only=True))
             marked.update(self.assignments(self.latest.get(period.id), keys, pinned_only=True, forced_only=True))
-        return {key: employee for key, employee in marked.items() if fixed.get(key) == employee}
+        return {key: employee for key, employee in marked.items() if key in fixed and fixed[key] == employee}
 
     def _drop_empty_pins(
         self, slots: Sequence[Slot], pinned: dict, forced: dict, employees: Sequence[Employee]
@@ -819,7 +819,7 @@ class _VersionReader(_Reader):
         by_day = self._published_slots(self.version)
         return [slot for day in sorted(by_day) for slot in by_day[day]]
 
-    def forced(self, slots: Sequence[Slot], published: dict, pinned: dict) -> dict[str, str]:
+    def forced(self, slots: Sequence[Slot], published: dict, pinned: dict) -> dict[str, str | None]:
         return self.assignments(self.version, {s.id for s in slots}, forced_only=True)
 
     def employees(self, referenced: set[str]) -> list[Employee]:

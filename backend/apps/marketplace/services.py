@@ -39,7 +39,7 @@ from apps.scheduling.problem_builder import build_problem_for_version
 from apps.staffing.models import EmployeeProfile, Position, works_in_q
 from apps.staffing.removal import lock_person
 from apps.worktime.services import hours_conflicts, person_got_shift, person_left_shift
-from engine.explain import new_waived_violations, returned_violations, without_pin
+from engine.explain import added_violations, new_waived_violations, without_pin
 from engine.problem import Problem
 from engine.scoring import score
 from engine.validator import ValidationReport, validate
@@ -144,13 +144,12 @@ def _people_with_position(assignment: Assignment, among=None, also_location: boo
     return list(people)
 
 
-def _added(before: ValidationReport, after: ValidationReport, receivers: set[str]) -> tuple[str, ...]:
+def _added(before: ValidationReport, after: ValidationReport, gained: dict[str, str]) -> tuple[str, ...]:
     """Hard problems that a change adds, as the schedule editor counts them (`editing._check`): the manager's earlier
     override covers that one shift, not another shift of the same person; and when it ends, it blocks nobody else.
-    `receivers`: the ids of the people who get a shift."""
-    known = {v.message for v in before.hard} | returned_violations(before, after, receivers)
-    overruled = new_waived_violations(before, after, receivers)
-    return tuple(dict.fromkeys(v.message for v in (*after.hard, *overruled) if v.message not in known))
+    `gained`: the slot of every shift that goes to someone, and the id of that person."""
+    added = [*added_violations(before, after, gained), *new_waived_violations(before, after, gained)]
+    return tuple(dict.fromkeys(v.message for v in added))
 
 
 def _verdicts(assignment: Assignment, candidates, problem: Problem, schedule, plain=None) -> list[Verdict]:
@@ -163,8 +162,8 @@ def _verdicts(assignment: Assignment, candidates, problem: Problem, schedule, pl
     hours = hours_conflicts(assignment.shift, [p.pk for p in candidates])
     verdicts = []
     for person in candidates:
-        report = validate(unpinned, {**schedule, key: str(person.pk)})
-        problems = _added(before, report, {str(person.pk)})
+        gained = {key: str(person.pk)}
+        problems = _added(before, validate(unpinned, {**schedule, **gained}), gained)
         if str(person.pk) in hours:
             problems = (*problems, hours[str(person.pk)])
         verdicts.append(Verdict(person, problems))
@@ -595,9 +594,8 @@ def swap_problems(first: Assignment, second: Assignment) -> tuple[str, ...]:
     built, schedule = build_problem_for_version(first.shift.version)
     keys = (first.shift.slot_key, second.shift.slot_key)
     problem = without_pin(without_pin(built.problem, keys[0]), keys[1])
-    swapped = {**schedule, keys[0]: str(second.employee_id), keys[1]: str(first.employee_id)}
-    receivers = {str(first.employee_id), str(second.employee_id)}
-    problems = _added(validate(problem, schedule), validate(problem, swapped), receivers)
+    gained = {keys[0]: str(second.employee_id), keys[1]: str(first.employee_id)}
+    problems = _added(validate(problem, schedule), validate(problem, {**schedule, **gained}), gained)
     gets_first = hours_conflicts(first.shift, [second.employee_id], exclude=[second.pk])
     gets_second = hours_conflicts(second.shift, [first.employee_id], exclude=[first.pk])
     return (*problems, *gets_first.values(), *gets_second.values())

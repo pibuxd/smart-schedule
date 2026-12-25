@@ -321,6 +321,25 @@ describe('ScheduleScreen', () => {
     })
   })
 
+  it('leaves a shift empty, asking first when a rule without exceptions objects', async () => {
+    const problem = 'Na zamknięciu 02.12 Ranna 06:00–14:00 brakuje osoby ze stanowiska Zmianowy.'
+    const marek = { ...explanation, shift: version.shifts[1], candidates: [{ ...explanation.candidates[1], current: true, possible: true, problems: [] }] }
+    const calls = api({ explanation: marek, check: { ...fine, ok: false, can_force: true, problems: [problem] } })
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: /Marek Zając/ }))
+    const sheet = await screen.findByRole('dialog')
+    fireEvent.click(await within(sheet).findByRole('button', { name: 'Zostaw bez obsady' }))
+    const question = await within(sheet).findByRole('alertdialog', { name: 'Zostawić zmianę bez obsady mimo to?' })
+    expect(within(question).getByText(problem)).toBeInTheDocument()
+    expect(calls.some((c) => c.method === 'PATCH')).toBe(false)
+    fireEvent.click(within(question).getByRole('button', { name: 'Zostaw bez obsady mimo to' }))
+    await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true))
+    expect(calls.find((c) => c.method === 'PATCH')!.body).toMatchObject({
+      changes: [{ shift_id: version.shifts[1].id, employee_id: null }],
+      force: true,
+    })
+  })
+
   it('takes a person off their other shift and saves anyway with one answer', async () => {
     const left = 'Marek Zając ma zaznaczone „nie mogę” (02.12 Ranna 06:00–14:00).'
     const check = { ...clashCheck(), ok_if_removed: false, problems_if_removed: [left], can_force_if_removed: true }

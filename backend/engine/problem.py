@@ -615,9 +615,10 @@ class Problem:
     frozen_before: date | None = None
     started: frozenset[str] = frozenset()
     # slot id -> employee id the manager put there knowingly against a hard rule ("nie mogę", another shift at
-    # that time, a "no exceptions" rule). While that person holds the slot, the validator reports those problems
-    # as `waived` instead of `hard`, and the solver leaves the slot alone when it is pinned or a day that passed.
-    forced: Mapping[str, str] = field(default_factory=dict)
+    # that time, a "no exceptions" rule), or None where they left a hole knowingly (nobody responsible at closing).
+    # While it stays so, the validator reports those problems as `waived` instead of `hard`, and the solver leaves
+    # the slot alone when it is pinned or a day that passed.
+    forced: Mapping[str, str | None] = field(default_factory=dict)
     external_shifts: tuple[ExternalShift, ...] = ()
     # Display names for messages (position id -> name); ids are used where a name is missing.
     position_names: Mapping[str, str] = field(default_factory=dict)
@@ -660,7 +661,7 @@ class Problem:
             if slot_id not in self.slot_by_id or (employee_id is not None and employee_id not in known):
                 raise ProblemError(f"Pin on {slot_id} refers to an unknown slot or employee")
         for slot_id, employee_id in self.forced.items():
-            if slot_id not in self.slot_by_id or employee_id not in known:
+            if slot_id not in self.slot_by_id or (employee_id is not None and employee_id not in known):
                 raise ProblemError(f"Forced assignment on {slot_id} refers to an unknown slot or employee")
 
     @cached_property

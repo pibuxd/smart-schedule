@@ -13,7 +13,14 @@ from apps.notifications.models import Notification
 from apps.rules.models import RuleSetting
 from apps.scheduling.generation import request_generation, run_generation
 from apps.scheduling.models import Assignment, AssignmentEvent, SchedulePeriod, ScheduleVersion, Shift
-from apps.staffing.models import EmployeeProfile, LocationClosure, Position, StaffingException, StaffingRule
+from apps.staffing.models import (
+    EmployeeProfile,
+    LocationClosure,
+    Position,
+    ShiftType,
+    StaffingException,
+    StaffingRule,
+)
 from tests.test_generation import FAST, MON, _ctx, shop  # noqa: F401  (fixture)
 
 pytestmark = pytest.mark.django_db
@@ -611,6 +618,131 @@ def test_an_override_does_not_cover_a_later_change_silently(api, shop, draft):
     assert api.post(url(draft, "/check"), off).json()["ok"] is True
 
 
+def test_shifts_come_off_someone_over_the_maximum_one_by_one(api, shop, draft):
+    """The maximum went down after the schedule was arranged. Every shift less is better, though the sentence about the
+    hours is a new one each time; a shift more is still refused."""
+    api.login(shop["manager"])
+    person = shop["people"][0]
+    person.max_hours_month = 8
+    person.save(update_fields=["max_hours_month"])
+    RuleSetting.objects.update_or_create(
+        location=shop["location"],
+        rule_code="personal_max_hours",
+        defaults={"enabled": True, "is_hard": True, "position": 1},
+    )
+    rows = Assignment.objects.filter(shift__version=draft).order_by("shift__date")
+    first, second = rows.filter(employee=person)[:2]
+    other = rows.exclude(shift__date__in=rows.filter(employee=person).values("shift__date"))[0]
+    put = lambda a, e: {"changes": [{"shift_id": str(a.shift_id), "employee_id": e and str(e.pk)}]}  # noqa: E731
+
+    assert api.patch(url(draft, "/assignments"), put(other, person)).status_code == 409
+    for row in (first, second):
+        assert api.patch(url(draft, "/assignments"), put(row, None)).status_code == 200
+
+
+def someone_responsible(shop, *people):
+    """ "Ktoś odpowiedzialny na zamknięciu" without exceptions, on every shift; only `people` count as responsible."""
+    lead = Position.objects.create(location=shop["location"], name="Zmianowy")
+    for person in people:
+        person.positions.add(lead)
+    ShiftType.objects.filter(pk=shop["shift_type"].pk).update(is_closing=True)
+    RuleSetting.objects.create(
+        location=shop["location"],
+        rule_code="min_position_on_closing",
+        position=1,
+        is_hard=True,
+        params={"position": str(lead.pk), "count": 1},
+    )
+
+
+def test_the_manager_may_leave_a_closing_without_anyone_responsible(api, shop, draft):
+    """Somebody fell ill: the rule holds for the generator, the manager says it once and may publish."""
+    someone_responsible(shop, *shop["people"])
+    api.login(shop["manager"])
+    first, last = Assignment.objects.filter(shift__version=draft, shift__date=MON).order_by("shift__slot_key")
+    off = lambda row, **more: {"changes": [{"shift_id": str(row.shift_id), "employee_id": None}], **more}  # noqa: E731
+    assert api.patch(url(draft, "/assignments"), off(first)).status_code == 200  # the other one is still there
+
+    check = api.post(url(draft, "/check"), off(last)).json()
+    refused = api.patch(url(draft, "/assignments"), off(last))
+    assert (check["ok"], check["can_force"], refused.status_code) == (False, True, 409)
+    assert "brakuje osoby ze stanowiska Zmianowy" in refused.json()["detail"]
+
+    assert api.patch(url(draft, "/assignments"), off(last, force=True)).status_code == 200
+    assert api.get(url(draft)).json()["hard_problems"] == []
+    last.refresh_from_db()
+    assert (last.employee_id, last.forced, last.pinned) == (None, True, False)
+    assert api.post(url(draft, "/publish")).status_code == 200
+
+    run = run_generation(request_generation(_ctx(shop), [shop["period"]])[0].pk, **FAST)
+    again = Assignment.objects.filter(shift__version=run.versions.get(), shift__date=MON)
+    assert not again.filter(employee__isnull=True).exists()  # arranging again looks for someone
+
+
+def test_moving_the_only_responsible_person_away_can_be_forced(api, shop, draft):
+    on_monday = Assignment.objects.filter(shift__version=draft, shift__date=MON).order_by("shift__slot_key")
+    keeps, moves = (row.employee for row in on_monday)
+    someone_responsible(shop, *(p for p in shop["people"] if p.pk != keeps.pk))
+    api.login(shop["manager"])
+    source = on_monday.get(employee=moves)
+    free_days = Assignment.objects.filter(shift__version=draft).exclude(
+        shift__date__in=Assignment.objects.filter(shift__version=draft, employee=moves).values("shift__date")
+    )
+    target = free_days.first()
+    Assignment.objects.filter(pk=target.pk).update(employee=None)
+    changes = [
+        {"shift_id": str(target.shift_id), "employee_id": str(moves.pk)},
+        {"shift_id": str(source.shift_id), "employee_id": None},
+    ]
+
+    check = api.post(url(draft, "/check"), {"changes": changes}).json()
+    saved = api.patch(url(draft, "/assignments"), {"changes": changes, "force": True})
+
+    assert check["ok"] is False and check["can_force"] is True
+    assert saved.status_code == 200
+    source.refresh_from_db()
+    target.refresh_from_db()
+    assert source.forced and not target.forced  # the closing is what was overruled, not the shift that gets them
+
+
+def test_the_target_of_hours_never_stops_the_manager(api, shop, draft):
+    """Whoever loses a shift falls below the target, and there is no shift to put them on "anyway"."""
+    api.login(shop["manager"])
+    taken = shift_of(draft, MON)
+    hours = 8 * Assignment.objects.filter(shift__version=draft, employee=taken.employee_id).count()
+    EmployeeProfile.objects.filter(pk=taken.employee_id).update(target_hours_month=round(hours * 28 / 7))
+    RuleSetting.objects.create(location=shop["location"], rule_code="target_hours", position=1, is_hard=True)
+    off = {"changes": [{"shift_id": str(taken.shift_id), "employee_id": None}]}
+
+    check = api.post(url(draft, "/check"), off).json()
+    assert check["ok"] is True and "a cel to" in check["warnings"][0]
+    assert api.patch(url(draft, "/assignments"), off).status_code == 200
+    body = api.get(url(draft)).json()
+    assert body["hard_problems"] == [] and "a cel to" in body["accepted_problems"][0]
+    assert api.post(url(draft, "/publish")).status_code == 200
+
+
+def test_hours_already_worked_do_not_stop_a_correction(api, shop, draft, monkeypatch, subscribe):
+    """The maximum was lowered in the middle of the month, below what the person has already worked."""
+    person = shop["people"][0]
+    Assignment.objects.filter(shift__version=draft, employee=person, shift__date__gt=MON + timedelta(days=3)).update(
+        employee=None
+    )
+    EmployeeProfile.objects.filter(pk=person.pk).update(max_hours_month=8)
+    RuleSetting.objects.create(location=shop["location"], rule_code="personal_max_hours", position=1, is_hard=True)
+    api.login(shop["manager"])
+    [problem] = api.get(url(draft)).json()["hard_problems"]
+    assert "maksimum" in problem
+
+    friday = timezone.make_aware(datetime.combine(MON + timedelta(days=4), time(3)))
+    monkeypatch.setattr(timezone, "now", lambda: friday)
+    subscribe(shop["company"])
+    api.login(shop["manager"])
+
+    assert api.get(url(draft)).json()["hard_problems"] == []
+    assert api.post(url(draft, "/publish")).status_code == 200
+
+
 def test_override_ends_when_someone_else_takes_the_shift(api, shop, draft):
     api.login(shop["manager"])
     taken = shift_of(draft, MON)
@@ -844,11 +976,9 @@ def test_places_cannot_change_on_closed_or_past_days_or_in_a_published_schedule(
 def test_removing_a_place_is_refused_when_it_breaks_a_hard_rule(api, shop, draft):
     api.login(shop["manager"])
     taken = shift_of(draft, MON)
-    hours = 8 * Assignment.objects.filter(shift__version=draft, employee=taken.employee_id).count()
-    # The person's hours goal becomes a rule without exceptions, met exactly by the shifts they have now.
-    EmployeeProfile.objects.filter(pk=taken.employee_id).update(target_hours_month=round(hours * 31 / 7))
-    RuleSetting.objects.create(location=shop["location"], rule_code="target_hours", position=1, is_hard=True)
-    assert api.get(url(draft)).json()["hard_problems"] == []
+    # The other person of that shift is the only one who may not close the location alone.
+    other = Assignment.objects.filter(shift__version=draft, shift__date=MON).exclude(pk=taken.pk).get().employee
+    someone_responsible(shop, *(p for p in shop["people"] if p.pk != other.pk))
 
     refused = api.client.delete(url(draft, f"/shifts/{taken.shift_id}"))
 

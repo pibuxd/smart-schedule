@@ -416,6 +416,30 @@ def test_a_past_shift_that_breaks_one_rule_still_counts_in_the_others():
     assert result.schedule == {"m0": "anna", "a1": "ewa", "m2": "anna"}
 
 
+@pytest.mark.parametrize(
+    ("code", "params"), [("personal_max_hours", {"tolerance_pct": 0}), ("max_consecutive_days", {"days": 3})]
+)
+def test_a_limit_lowered_after_it_was_used_up_leaves_the_rest_of_the_month(code, params):
+    """Anna has worked four days in a row, 32 hours; on Friday the manager lowers the limit to three days, 24 hours.
+    What she has worked is a fact: she gets nothing more that would count, and the schedule can still be arranged."""
+    slots = [slot(f"m{n}", day(n)) for n in range(5)]
+    p = problem(
+        [employee("anna", max_hours_month=24), employee("ewa")],
+        slots,
+        rules=[RuleConfig(code, LOC, rank=1, hard=True, params=params)],
+        published={**{f"m{n}": "anna" for n in range(4)}, "m4": None},
+        frozen_before=day(4),
+        availability=[Availability("anna", day(4), "prefer")],
+        start=date(2026, 11, 1),
+        end=date(2026, 11, 30),
+    )
+    result, report = solved(p)
+    assert result.schedule["m4"] == "ewa"
+    assert [v.rule_code for v in report.waived] == [code]
+    more = validate(p, {**result.schedule, "m4": "anna"})
+    assert [v.rule_code for v in more.hard] == [code]  # one shift more would be a decision
+
+
 def test_impossible_hard_rule_is_named():
     # Target hours "no exceptions" for someone who can work only one 8 h shift: impossible.
     p = problem(

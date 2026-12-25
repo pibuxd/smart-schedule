@@ -256,7 +256,7 @@ function VersionView({ versionId, onShowVersion }: { versionId: string; onShowVe
       )}
       {data.accepted_problems.length > 0 && (
         <div className="grid gap-1 rounded-md border-l-4 border-prefer-not bg-prefer-not-soft px-3 py-2">
-          <span className="font-semibold">Ręczne zmiany są niezgodne z obsadą. Możesz tak opublikować:</span>
+          <span className="font-semibold">Grafik odbiega od ustawień lokalu. Możesz go tak opublikować:</span>
           {data.accepted_problems.map((p) => (
             <span key={p}>{p}</span>
           ))}
