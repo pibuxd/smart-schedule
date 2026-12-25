@@ -3,12 +3,24 @@
 {$SITE_ADDRESS::8080} {
 	encode zstd gzip
 
+	# Browsers that came over HTTPS once never try plain HTTP again (ignored on http://localhost).
+	header Strict-Transport-Security "max-age=31536000"
+
 	# Server-only additions (e.g. a page only this server has): *.caddy files in deploy/local/ on the VPS.
 	# That folder is git-ignored, so `git pull` in the auto-update never stops on a local change.
 	import /etc/caddy/local/*.caddy
 
 	handle /api/* {
-		reverse_proxy api:8000
+		# The API refuses files over 2 MB with a sentence for the user; far bigger ones do not even reach it.
+		request_body {
+			max_size 5MB
+		}
+		# While a new version starts there is no API for up to a minute: a request waits for it instead of failing.
+		# Only a request that never reached the API is tried again.
+		reverse_proxy api:8000 {
+			lb_try_duration 60s
+			lb_try_interval 500ms
+		}
 	}
 
 	handle_path /static/* {
@@ -18,6 +30,14 @@
 
 	handle {
 		root * /srv/app
+		# The site loads nothing from other addresses and cannot be shown inside another site. Styles set by
+		# components (drag and drop, panels) need 'unsafe-inline' for styles only.
+		header {
+			Content-Security-Policy "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+			X-Content-Type-Options nosniff
+			X-Frame-Options DENY
+			Referrer-Policy strict-origin-when-cross-origin
+		}
 		# Built files have a hash in their name, so they never change; index.html must be checked on every visit,
 		# or a browser keeps the old app after a deploy.
 		@hashed path /assets/*

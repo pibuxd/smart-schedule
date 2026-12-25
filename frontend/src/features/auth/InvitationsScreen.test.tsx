@@ -32,6 +32,13 @@ describe('InvitationsScreen', () => {
     await waitFor(() => expect(calls.some((c) => c.url === '/api/invitations/i1/decline')).toBe(true))
   })
 
+  it('tells an owner or a manager what they will do, not when they can work', async () => {
+    mockApi(() => [200, [{ ...invitation, role: 'owner' }]])
+    renderScreen(<InvitationsScreen me={halina} />)
+    expect(await screen.findByText(/ułożysz grafik i zaprosisz pracowników/)).toBeInTheDocument()
+    expect(screen.queryByText(/kiedy możesz pracować/)).not.toBeInTheDocument()
+  })
+
   it('has an empty state that names the number and has no way back to a schedule without a company', async () => {
     mockApi(() => [200, []])
     renderScreen(<InvitationsScreen me={me} />)

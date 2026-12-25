@@ -9,7 +9,7 @@ from apps.accounts.models import User
 from apps.availability.models import TextRequest
 from apps.marketplace.models import ShiftOffer
 from apps.notifications.models import Notification, PushDevice
-from apps.notifications.services import notify
+from apps.notifications.services import notification_text, notify, push_path
 from apps.scheduling.models import Assignment
 from apps.staffing.models import EmployeeProfile
 from apps.tenancy.models import Invitation, InvitationStatus, Membership, Role
@@ -72,6 +72,11 @@ def test_shifts_stay_in_history_as_a_deleted_person(api, market):
     assert ShiftOffer.objects.get(offered_by=giver).status == "cancelled"
     # The manager's screens show the shift under the new name; the old number is free.
     api.login(m["manager"])
+    [note] = Notification.objects.filter(user=m["manager"], kind="account_deleted")
+    text = notification_text(note.kind, note.payload)
+    assert "usunął konto" in text and m["location"].name in text and "„Osoba usunięta”" in text
+    assert "zmianę" in text if note.payload["count"] == 1 else f"zmiany ({note.payload['count']})" in text
+    assert push_path(note.kind, note.payload) == f"/kierownik/lokal/{m['location'].pk}/grafik?okres={m['period'].pk}"
     assert user.phone_e164 not in api.get(f"/api/locations/{m['location'].pk}/employees").content.decode()
     assert User.objects.create_user(old_phone).is_active
 
@@ -96,6 +101,9 @@ def test_an_owner_hands_the_company_to_a_manager(api, make_company):
     assert api.post("/api/me/delete-account", chosen).status_code == 204
 
     assert Membership.objects.get(user=deputy).role == Role.OWNER
+    note = Notification.objects.get(user=deputy)
+    assert shop["company"].name in notification_text(note.kind, note.payload)
+    assert push_path(note.kind, note.payload) == "/kierownik"
     assert not User.objects.filter(pk=owner.pk).exists()
 
 

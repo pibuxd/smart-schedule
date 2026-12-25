@@ -2414,6 +2414,31 @@ Założenia: prośba o dni z opublikowanym grafikiem powiadamia kierowników, bo
 już nie zagląda. Wyjątek od prośby na stałe na jeden miesiąc nadal ją kończy (nie ma „przerwy” w prośbie), ale
 aplikacja to mówi. Otwarte: brak pieniędzy albo zły klucz w OpenRouter (401, 402) nikogo dziś nie powiadamia.
 
+## 60. Przygotowanie do produkcji: poprawki po testach (24.12.2026)
+
+Prośba Piotra: „przygotuj wszystko na produkcje i odpal subagentów żeby wszystko testowali”. Aplikacja na Androida jest
+od tego dnia publiczna w Google Play. Testy objęły stronę pracownika, kierownika i bezpieczeństwo.
+Błędy, które blokowały publikowanie grafiku, i czytanie plików XLSX opisuje sekcja o przeglądzie całego kodu.
+
+1. **Dane, których API nie przyjmie, dostają zdanie, a nie błąd 500**: znak NUL w tekście (`config.api.CleanTextParser`),
+   JSON ponad 2,5 MB (413), miesiąc oddalony o ponad 5 lat w `GET /me/requests`. Te same godziny
+   początku i końca w „Zmień godziny sam” to pomyłka, nie doba.
+2. **Strona.** „Kiedy mogę”: gdy zaznaczenia się nie zapisały, wyjście z ekranu albo zmiana miesiąca pyta, co zrobić (jak
+   w aplikacji). „Weź zmianę” po odmowie odświeża listę i mówi dlaczego (też w aplikacji). Przeciąganie w grafiku
+   trafia w zmianę pod kursorem (`pointerWithin`). Link otwarty bez zalogowania (np. z powiadomienia) otwiera po
+   zalogowaniu ten sam ekran: `/logowanie?powrot=…`, tylko adresy aplikacji (`features/auth/return-path.ts`).
+3. **Serwer.** Caddy: HSTS, CSP i zakaz osadzania strony (Zod bez `new Function`, `jitless` w `main.tsx`), zapytania do API najwyżej 5 MB. Logi kontenerów najwyżej 50 MB
+   każdy. Po wdrożeniu znika pamięć podręczna obrazów nieużywana od tygodnia. Nieudana kopia bazy wysyła wiadomość na
+   `DEPLOY_ALERT_URL`. `DEPLOY_WINDOW=1-5` (opcjonalnie) wpuszcza nowe wersje tylko w nocy. Przy wdrożeniu startuje
+   najpierw samo API, stare Caddy pokazuje stronę, a zapytania czekają do 60 s na nowe API: w próbie na kopii serwera
+   338 zapytań bez błędu, najdłuższe 13 s (wcześniej strona znikała na 35 s).
+4. **Druga tura testów (nowa firma od zera, aplikacja na telefon).** Usunięcie konta z przyszłymi zmianami w
+   opublikowanym grafiku powiadamia kierowników lokalu (`account_deleted`, bez nazwiska), a przejęcie firmy nowego
+   właściciela (`company_taken_over`). „Kiedy mogę” osoby z dwóch lokali otwiera okres, którego termin jeszcze trwa, gdy
+   oba zaczynają się tego samego dnia. „Zrezygnuj” ze zgłoszenia już rozpatrzonego odświeża listę. Zaproszenie
+   kierownika i właściciela mówi o układaniu grafiku. W firmie tylko do odczytu „Nowy okres grafiku” jest nieaktywny, a
+   komunikat prowadzi do „Dostęp”.
+
 ## 61. Przegląd kodu (24.12.2026)
 
 Zakres: spec.md, „Przegląd całego projektu”. Bez migracji i bez zmian w API. (Sekcja 60: przygotowanie produkcji.)

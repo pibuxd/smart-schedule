@@ -200,9 +200,11 @@ class _InvitationCardState extends ConsumerState<_InvitationCard> {
               ),
             )
           else ...[
-            const Text(
-              'Gdy przyjmiesz zaproszenie, zobaczysz swój grafik i zaznaczysz, kiedy możesz pracować.',
-              style: TextStyle(color: AppColors.inkMuted),
+            Text(
+              invitation.role == MyInvitationOutRole.employee
+                  ? 'Gdy przyjmiesz zaproszenie, zobaczysz swój grafik i zaznaczysz, kiedy możesz pracować.'
+                  : 'Gdy przyjmiesz zaproszenie, ułożysz grafik i zaprosisz pracowników.',
+              style: const TextStyle(color: AppColors.inkMuted),
             ),
             const SizedBox(height: 12),
             FilledButton(

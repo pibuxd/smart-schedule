@@ -24,30 +24,29 @@ docker compose build api
 docker compose build
 # Validate the new production settings while the old containers still serve traffic.
 docker compose run --rm --no-deps -T api python manage.py check
-# `up` starts the workers, the solver and Caddy only once the new API is healthy. If the API takes even longer than
-# its healthcheck allows, `up` gives up on them: wait for the API below and start them then, so they never stay stopped
-# after a slow start (14.12.2026).
-started=1
-docker compose up -d --remove-orphans || started=0
+# The API first, with the old Caddy still running: it shows the website and lets requests wait for the new API
+# (`lb_try_duration` in deploy/Caddyfile). The workers stop before that, so old code never meets the new tables.
+docker compose stop worker assistant solver
+docker compose up -d api || echo "Starting the API failed; checking whether it answers anyway." >&2
 
-# The update counts only when the API answers again.
+# The update counts only when the API answers again. Right after a build the small server may need minutes
+# (14.12.2026: over 2), and `up` would give up on the other containers, so they start only after this wait.
 tries=0
 until docker compose exec -T api python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')" >/dev/null 2>&1; do
   tries=$((tries + 1))
-  if [ "$tries" -gt 36 ]; then
+  if [ "$tries" -gt 180 ]; then
     echo "The API did not come back after the update. Check: docker compose logs api" >&2
     exit 1
   fi
-  sleep 5
+  sleep 2
 done
-if [ "$started" = 0 ]; then
-  echo "The API was slow to start; starting the other containers now."
-  docker compose up -d --remove-orphans
-fi
+docker compose up -d --remove-orphans
 
 sh deploy/check-health.sh
 
 docker image prune -f >/dev/null
+# Layers no build has used for a week: the cache grew to 8 GB on a 20 GB disk (24.12.2026).
+docker builder prune -f --filter until=168h >/dev/null || echo "The build cache could not be cleaned." >&2
 # Remember what is running, for deploy/auto-update.sh.
 git rev-parse HEAD > .deployed-commit
 docker compose ps

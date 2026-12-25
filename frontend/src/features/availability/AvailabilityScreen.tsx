@@ -1,4 +1,4 @@
-import { Link } from '@tanstack/react-router'
+import { Link, useBlocker } from '@tanstack/react-router'
 import { Check, ChevronLeft, ChevronRight, Clock } from 'lucide-react'
 import { onlineManager, useIsMutating } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
@@ -11,6 +11,7 @@ import {
 } from '../../api/generated/availability/availability'
 import type { AvailabilityPeriodOut, MyAvailabilityOut, MyCalendarOut } from '../../api/generated/model'
 import { Button } from '../../components/ui/button'
+import { Sheet } from '../../components/ui/sheet'
 import { ErrorState, InlineError, Loading } from '../../components/ui/status'
 import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
 import { cn } from '../../lib/cn'
@@ -45,6 +46,8 @@ import { StateIcon } from './StateIcon'
 
 type Tool = AvailabilityState | 'hours'
 type SaveStatus = 'saved' | 'saving' | 'failed'
+/** Marks the server did not take, with a way to send them again; null when everything is saved. */
+type Unsaved = { retry: () => void } | null
 
 /** How many months ahead of the current one the calendar reaches. */
 const MONTHS_AHEAD = 3
@@ -83,6 +86,15 @@ export function AvailabilityScreen({
   const query = useMyAvailability({ company_id: companyId }, { query: { gcTime: 0 } })
   const saving = useIsMutating({ predicate: (mutation) => mutation.options.scope?.id === `availability:${companyId}` }) > 0
   const [chosen, setChosen] = useState<string | null>(null)
+  // Days the server did not take: leaving the calendar (another tab, another month) would drop them.
+  const [unsaved, setUnsaved] = useState<Unsaved>(null)
+  const [otherMonth, setOtherMonth] = useState<string | null>(null)
+  const leaving = useBlocker({
+    // The login screen after a session that ended must still open.
+    shouldBlockFn: ({ next }) => unsaved !== null && next.pathname !== '/logowanie',
+    enableBeforeUnload: false,
+    withResolver: true,
+  })
   const thisMonth = monthOf(toIsoDate(today))
   // A notification about a later period (March while December is still open) links past the usual reach:
   // the month opens when the employee has an open period there, else the screen falls back as usual.
@@ -123,7 +135,7 @@ export function AvailabilityScreen({
       <h1 className="m-0 text-xl font-extrabold">Kiedy mogę pracować</h1>
       <MonthPager
         month={month}
-        onChange={setChosen}
+        onChange={unsaved ? setOtherMonth : setChosen}
         canGoBack={!saving && month > thisMonth}
         canGoForward={!saving && month < lastMonth}
       />
@@ -134,7 +146,43 @@ export function AvailabilityScreen({
         readOnly={readOnly}
         today={today}
         assistantReads={data.assistant_reads ?? false}
+        onUnsaved={setUnsaved}
       />
+      <Sheet
+        open={leaving.status === 'blocked' || otherMonth !== null}
+        onOpenChange={(open) => {
+          if (open) return
+          setOtherMonth(null)
+          leaving.reset?.()
+        }}
+        title="Zmiany się nie zapisały"
+      >
+        <div className="grid gap-4">
+          <p className="m-0">Jeśli stąd wyjdziesz, te zaznaczenia przepadną.</p>
+          <Button
+            wide
+            onClick={() => {
+              setOtherMonth(null)
+              leaving.reset?.()
+              unsaved?.retry()
+            }}
+          >
+            Zapisz jeszcze raz
+          </Button>
+          <Button
+            variant="secondary"
+            wide
+            onClick={() => {
+              setUnsaved(null)
+              if (otherMonth) setChosen(otherMonth)
+              setOtherMonth(null)
+              leaving.proceed?.()
+            }}
+          >
+            Wyjdź bez zapisu
+          </Button>
+        </div>
+      </Sheet>
     </div>
   )
 }
@@ -215,6 +263,7 @@ function MonthEditor(props: {
   readOnly: boolean
   today: Date
   assistantReads: boolean
+  onUnsaved: (unsaved: Unsaved) => void
 }) {
   const { start, end } = monthBounds(props.month)
   const calendar = useMyCalendar({ company_id: props.companyId, start, end }, { query: { gcTime: 0 } })
@@ -239,12 +288,14 @@ function AvailabilityEditor({
   companyId,
   readOnly,
   assistantReads,
+  onUnsaved,
   initial,
   today: now,
 }: {
   companyId: string
   readOnly: boolean
   assistantReads: boolean
+  onUnsaved: (unsaved: Unsaved) => void
   initial: MyCalendarOut
   today: Date
 }) {
@@ -306,6 +357,11 @@ function AvailabilityEditor({
     },
     [companyId, save],
   )
+
+  useEffect(() => {
+    onUnsaved(status === 'failed' ? { retry: () => send({ ...failed.current }) } : null)
+    return () => onUnsaved(null)
+  }, [status, onUnsaved, send])
 
   const paint = useCallback(
     (date: string) => {

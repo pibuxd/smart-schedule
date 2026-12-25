@@ -178,6 +178,7 @@ void main() {
       );
     await pumpApp(tester, server, stored: {Prefs.sessionKey: 'k'});
     expect(find.text('właściciel firmy'), findsOneWidget);
+    expect(find.textContaining('ułożysz grafik i zaprosisz pracowników'), findsOneWidget);
     expect(find.text('Zespół Grafikomatu'), findsOneWidget);
   });
 

@@ -43,6 +43,7 @@ export function AvailabilityOverviewScreen({ locationId, today = new Date() }: {
   const periods = useLocationPeriods(locationId)
   const [chosen, setChosen] = useChosenPeriod(locationId)
   const [adding, setAdding] = useState(false)
+  const { readOnly } = useManager()
 
   if (periods.isPending) return <Loading>Wczytuję okresy grafiku…</Loading>
   if (periods.isError) {
@@ -76,7 +77,7 @@ export function AvailabilityOverviewScreen({ locationId, today = new Date() }: {
         ) : (
           <span />
         )}
-        <Button variant="secondary" size="normal" onClick={() => setAdding(true)}>
+        <Button variant="secondary" size="normal" disabled={readOnly} onClick={() => setAdding(true)}>
           <CalendarPlus aria-hidden="true" size={20} />
           Nowy okres grafiku
         </Button>
@@ -89,7 +90,7 @@ export function AvailabilityOverviewScreen({ locationId, today = new Date() }: {
           <p className="m-0">
             Ustal daty grafiku i termin dyspozycji.
           </p>
-          <Button onClick={() => setAdding(true)}>Ustal daty grafiku</Button>
+          <Button disabled={readOnly} onClick={() => setAdding(true)}>Ustal daty grafiku</Button>
         </EmptyState>
       )}
       <NewPeriodSheet open={adding} onOpenChange={setAdding} locationId={locationId} periods={list} onCreated={setChosen} />
