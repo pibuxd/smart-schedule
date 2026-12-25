@@ -107,6 +107,10 @@ export function PrivacyPolicy() {
         <p className="m-0">Tylko firmom, które pomagają nam prowadzić Grafikomat, i tylko tyle, ile potrzebują:</p>
         <LegalList>
           <li>dostawca serwera, na którym działa Grafikomat i jego baza danych;</li>
+          <li>
+            Cloudflare, Inc.: zaszyfrowane kopie zapasowe bazy, przechowywane w Unii Europejskiej. Klucz do ich odczytania
+            mamy tylko my;
+          </li>
           <li>bramka SMS szybkisms.pl: numer telefonu i treść SMS-a z kodem logowania;</li>
           <li>
             Apple (iPhone) i Google (Android): treść powiadomień push, czyli to samo, co widzisz w „Powiadomieniach”, bez
@@ -143,7 +147,7 @@ export function PrivacyPolicy() {
             Grafik i godziny: dopóki firma korzysta z Grafikomatu, bo są jej potrzebne do rozliczeń. Gdy usuniesz konto,
             przy Twoich zmianach zostaje „Osoba usunięta”.
           </li>
-          <li>Kody logowania: do doby. Kopie zapasowe bazy: 14 dni.</li>
+          <li>Kody logowania: do doby. Kopie zapasowe bazy: najdłużej 14 dni.</li>
           <li>
             Dane firmy, której dostęp wygasł, zostają, żeby mogła wrócić do swoich grafików. Usuwamy je na prośbę
             firmy.

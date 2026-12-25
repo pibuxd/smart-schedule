@@ -562,7 +562,7 @@ Założenia:
 1. Bez własnej domeny serwis działa pod nazwą `<ip>.sslip.io` z certyfikatem pobranym przez Caddy, bo logowanie wymaga HTTPS (ciasteczko sesji tylko po szyfrowanym połączeniu). Własna domena to zmiana trzech wartości w `.env`. Od 1.12.2026 produkcja działa pod `grafikomat.app` i tylko tego adresu używamy (decyzja Piotra); stara nazwa sslip.io działa tymczasowo, aż kompilację aplikacji w recenzji Apple zastąpi nowa (`docs/deploy.md`, „Produkcja: grafikomat.app”).
 2. Bramka SMS nadal niepodłączona: kody logowania są w logu serwera, więc do czasu jej podłączenia serwis jest do testów Piotra, nie dla pracowników.
 3. Wdrożenie nowej wersji jest automatyczne (decyzja Piotra z 13.11.2026: „chcę, żeby wszystko szło samo”): serwer co 5 minut sprawdza gałąź `main` i sam uruchamia `deploy/update.sh` (`deploy/auto-update.sh` z crona). Serwer pobiera kod sam, więc w GitHubie nie ma klucza do serwera. Każdy merge do `main` trafia od razu na serwis; warunek przejścia na kontrolowane wdrożenia (ręczne albo z gałęzi wydań): zanim zostanie podłączona bramka SMS, razem z kopią bazy poza serwerem (z przeglądu PR #16). Nieudane wdrożenie jest ponawiane raz; po drugiej porażce serwer może wysłać wiadomość na adres z `DEPLOY_ALERT_URL` (opcjonalne, np. ntfy).
-4. Kopie bazy leżą na tym samym serwerze; kopia poza serwerem to osobny krok przed pilotażem.
+4. Kopie bazy leżą na tym samym serwerze, a od 25.12.2026 nocna kopia idzie też zaszyfrowana do Cloudflare R2 (sekcja 65).
 5. `SOLVER_WORKERS=2` na serwerze (2 rdzenie), limit 30 s bez zmian.
 
 ## 20. Etap 10: asystent (Claude; od 21.11.2026 także OpenRouter, sekcja 30) i przyjęte założenia
@@ -2658,3 +2658,20 @@ Zakres: spec.md, „Przegląd asystenta” (druga lista). Migracja `availability
 Założenia: osobna liczba na tydzień wygrywa też wtedy, gdy ogólną napisano później; wyjątek napisany na miesiąc nie robi
 przerwy w okresie, który zaczyna się przed tym miesiącem (jak dotąd zakończenie). „Zakończ” w „Twoich prośbach” nadal
 kończy prośbę na dobre.
+
+## 65. Kopia bazy poza serwerem (25.12.2026)
+
+Decyzja Piotra: Cloudflare R2 (do 10 GB za darmo), bucket w jurysdykcji UE. Zakres: spec.md, „Kopia bazy poza serwerem”;
+ustawienie i odtwarzanie: `docs/deploy.md`, sekcja 4.
+
+1. `deploy/backup.sh` po zapisaniu zrzutu szyfruje go kluczem publicznym (`age`, pakiet Debiana) i wysyła do R2 samym
+   `curl --aws-sigv4`, bez biblioteki S3. Sumę `Content-MD5` sprawdza R2. Klucz idzie do curl przez standardowe
+   wejście, więc nie widać go na liście procesów. Do pięciu ponowień.
+2. Bez ustawień `BACKUP_*` skrypt działa jak dotąd. Gdy są niepełne albo wysyłka się nie uda: kopia na serwerze zostaje, kod
+   wyjścia 1 i wiadomość na `DEPLOY_ALERT_URL`. `deploy/update.sh` nie wysyła (`GRAFIKOMAT_OFFSITE=0`), żeby wdrożenie nie
+   czekało na Cloudflare i nie zależało od niego.
+3. R2 nie ma klucza tylko do dodawania plików (Backblaze B2, pierwszy wybór, ma). Kasowaniu i nadpisywaniu zapobiega Bucket
+   lock na 12 dni, a usuwa reguła bucketu po 13 dniach (Cloudflare wykonuje ją w ciągu doby), razem najwyżej 14 dni.
+4. Kopie na serwerze też znikają, zanim skończą 14 dni (`-mtime +12`; wcześniej znikały dzień lub dwa później), bo
+   tyle podaje polityka prywatności.
+5. Polityka prywatności wymienia Cloudflare. Testy: `backend/tests/test_offsite_backup.py` (udawane R2 samo liczy podpis).

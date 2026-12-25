@@ -256,7 +256,7 @@ konto demo (niżej).
    Kierownika lub pracownika, który odpadł, usuwa się w aplikacji jak każdego (zwalnia miejsce).
 5. **Przed pierwszym testerem**: strona `/sms-logs` na serwerze wyłączona (pokazuje kody każdemu), a zgodnie z
    [plan.md](plan.md) (sekcja 19, punkt 3) wdrażanie tylko na Twoje polecenie zamiast automatu z `main` i kopia bazy
-   poza serwerem. Popsute logowanie w środku testu przerywa 14 dni, których wymaga Google.
+   poza serwerem ([deploy.md](deploy.md), sekcja 4). Popsute logowanie w środku testu przerywa 14 dni, których wymaga Google.
 6. **Przed publikacją dla wszystkich** usuń `TESTERS_LOCATION_ID` z `.env` (każde polecenie `manage.py` ostrzega
    `accounts.W003`, dopóki jest ustawione). Testerzy zostają w swojej firmie testowej z tym, co w niej zrobili; kto
    chce, usuwa konto w „Twoje dane” → „Usuń konto”, a firmę testerów usuniesz w panelu admina.

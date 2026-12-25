@@ -25,7 +25,7 @@ say() { printf '\n==> %s\n' "$*"; }
 say "Installing packages"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
-apt-get install -y -qq ca-certificates curl git openssl cron util-linux python3 >/dev/null
+apt-get install -y -qq ca-certificates curl git openssl cron util-linux python3 age >/dev/null
 
 if ! command -v docker >/dev/null 2>&1; then
   say "Installing Docker"
