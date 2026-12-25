@@ -155,7 +155,7 @@ function InviteMany({
             maxLength={40_000}
             onChange={(event) => setText(event.target.value)}
             placeholder={'Anna Kowalska 512 345 678 Kasa\nJan Nowak 600 100 200'}
-            className="min-h-32 w-full rounded-sm border-2 border-line bg-surface px-3 py-2 text-base text-ink focus:border-accent"
+            className="min-h-32 w-full rounded-sm border-2 border-control bg-surface px-3 py-2 text-base text-ink focus:border-accent"
           />
           <p className="m-0 text-sm text-ink-muted">Jedna osoba w wierszu: imię, nazwisko i numer. Może być stanowisko.</p>
         </div>
@@ -209,7 +209,7 @@ function InviteMany({
   return (
     <div className="grid gap-4">
       {invited > 0 && (
-        <p role="status" className="m-0 rounded-sm bg-accent-soft px-3 py-2 text-accent">
+        <p role="status" className="m-0 rounded-sm bg-accent-soft px-3 py-2 text-ink">
           {`Zaproszono ${persons(invited)}. Nie wysyłamy SMS-ów, więc powiedz im, żeby zalogowały się w Grafikomacie swoim numerem.`}
         </p>
       )}

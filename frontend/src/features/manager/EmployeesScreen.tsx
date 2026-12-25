@@ -343,7 +343,7 @@ function EmployeeForm({
                 <label key={p.id} className="grid gap-1 sm:grid-cols-[1fr_minmax(200px,auto)] sm:items-center">
                   <span>{p.name}</span>
                   <select
-                    className="min-h-(--touch) rounded-md border border-line bg-surface px-3 text-base text-ink"
+                    className="min-h-(--touch) rounded-md border-2 border-control bg-surface px-3 text-base text-ink"
                     aria-label={`Stopień na stanowisku ${p.name}`}
                     value={levels[p.id] ?? ''}
                     onChange={(event) => {
@@ -597,7 +597,7 @@ function InvitationsSection({ locationId, positions }: { locationId: string; pos
           />
         )}
         {sent && (
-          <p role="status" className="m-0 rounded-sm bg-accent-soft px-3 py-2 text-accent md:col-span-4">
+          <p role="status" className="m-0 rounded-sm bg-accent-soft px-3 py-2 text-ink md:col-span-4">
             {sent}
           </p>
         )}

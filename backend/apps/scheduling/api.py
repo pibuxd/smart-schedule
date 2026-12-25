@@ -791,7 +791,8 @@ class VersionOut(Schema):
     employees: list[VersionEmployeeOut]
     positions: list[PositionNameOut]
     hard_problems: list[str]  # stop publishing
-    # Hard rules the manager broke by hand and may keep (e.g. fewer experienced people than the staffing asks).
+    # Hard rules that may stay broken: the manager's own choice (e.g. fewer experienced people than the staffing asks)
+    # or, in a correction, something the published schedule already has.
     accepted_problems: list[str]
     rules: list[RuleResultOut]
     # The manager's unmet instructions in full, then at most UNMET_LISTED employee requests, then the unscored ones.
@@ -1096,7 +1097,7 @@ def _history(version: ScheduleVersion) -> list[VersionSummaryOut]:
 
 def _version_out(ctx, loaded, today: date) -> VersionOut:
     from apps.billing.services import subscription_state
-    from apps.scheduling.editing import accepted, blocking, changed_people, is_editable, restore_refusal, to_fix
+    from apps.scheduling.editing import changed_people, is_editable, restore_refusal, stops_publishing, to_fix
 
     version, problem = loaded.version, loaded.problem
     period = version.period
@@ -1129,7 +1130,7 @@ def _version_out(ctx, loaded, today: date) -> VersionOut:
     notes = list((version.scores or {}).get("notes", []))
     position_ids = {str(s.position) for s in problem.slots}
     unmet, unmet_count = _unmet_requests(loaded)
-    problems = to_fix(loaded)
+    stopping = stops_publishing(loaded)
     return VersionOut(
         id=version.id,
         number=version.number,
@@ -1147,8 +1148,8 @@ def _version_out(ctx, loaded, today: date) -> VersionOut:
             (PositionNameOut(id=pk, name=name) for pk, name in problem.position_names.items() if pk in position_ids),
             key=lambda p: p.name,
         ),
-        hard_problems=[v.message for v in blocking(problems)],
-        accepted_problems=[v.message for v in accepted(problems)],
+        hard_problems=[v.message for v in stopping],
+        accepted_problems=[v.message for v in to_fix(loaded) if v not in stopping],
         rules=_rule_results(loaded),
         unmet_requests=unmet,
         unmet_request_count=unmet_count,

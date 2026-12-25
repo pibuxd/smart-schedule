@@ -182,6 +182,7 @@ class TabScreen extends ConsumerWidget {
               if (companyName != null) Text(companyName, style: companyStyle),
             ],
           );
+    final crowded = (manager && company != null && company.worksShifts) || !_wordsFit(context, title, contentWidth);
     final appBar = AppBar(
       toolbarHeight: low ? 44 : null,
       centerTitle: wide ? false : null,
@@ -198,11 +199,25 @@ class TabScreen extends ConsumerWidget {
           BarButton(
             child: TextButton(onPressed: () => context.go('/grafik'), child: const Text('Mój grafik')),
           ),
-        IconButton(
-          tooltip: 'Twoje dane',
-          icon: const Icon(Icons.account_circle_outlined),
-          onPressed: () => context.push('/twoje-dane'),
-        ),
+        // With words where there is room: a lone icon was not seen as a button. Beside "Mój grafik" (a manager who
+        // also works shifts) and beside a title that would have to shrink ("Kiedy mogę pracować" on a narrow phone or
+        // in large text) the icon is framed.
+        if (crowded)
+          IconButton(
+            tooltip: 'Twoje dane',
+            style: AppButtons.icon(),
+            icon: const Icon(Icons.account_circle_outlined),
+            onPressed: () => context.push('/twoje-dane'),
+          )
+        else
+          BarButton(
+            child: TextButton.icon(
+              icon: const Icon(Icons.account_circle_outlined, size: 22),
+              onPressed: () => context.push('/twoje-dane'),
+              label: const Text('Twoje dane'),
+            ),
+          ),
+        const SizedBox(width: 8),
       ],
     );
     final refreshing = onRefresh == null ? list : RefreshIndicator.adaptive(onRefresh: onRefresh!, child: list);
@@ -241,4 +256,16 @@ class TabScreen extends ConsumerWidget {
     }
     return Scaffold(appBar: appBar, body: body);
   }
+}
+
+/// Whether [title] keeps its size, or nearly (a little smaller is not seen), with "Twoje dane" in words beside it on a
+/// bar of [width]. Both grow with the phone's text only as far as the bar lets them (1.34, as in [BarButton]).
+bool _wordsFit(BuildContext context, String title, double width) {
+  final scaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.34);
+  final theme = Theme.of(context);
+  final words = theme.appBarTheme.titleTextStyle ?? const TextStyle();
+  final button = theme.textButtonTheme.style?.textStyle?.resolve({}) ?? const TextStyle();
+  // The icon with its gap (30), the button's padding (24), the end of the bar (8) and the title's sides.
+  final taken = textWidth(context, 'Twoje dane', button, scaler: scaler) + 30 + 24 + 8 + 2 * gutter;
+  return textWidth(context, title, words, scaler: scaler) * 0.85 + taken <= width;
 }

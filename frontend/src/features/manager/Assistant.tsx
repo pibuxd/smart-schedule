@@ -28,6 +28,7 @@ import {
   ChatTyping,
 } from "../../components/assistant/Chat";
 import { Button } from "../../components/ui/button";
+import { SMALL_BUTTON } from "../../components/ui/button-look";
 import { Disclosure } from "../../components/ui/disclosure";
 import { InlineError, Loading } from "../../components/ui/status";
 import { errorMessage, failedToRead, NETWORK_PROBLEM } from "../../lib/api-error";
@@ -301,7 +302,7 @@ export function AssistantPanel({
                     onClick={() =>
                       text ? draft(text) : fileRef.current?.click()
                     }
-                    className="group flex min-h-(--touch-main) cursor-pointer items-center gap-3 rounded-md border border-grid bg-surface p-3 text-left transition-colors hover:border-accent hover:bg-accent-soft disabled:cursor-not-allowed disabled:opacity-60"
+                    className="group choice flex min-h-(--touch-main) cursor-pointer items-center gap-3 rounded-md border-2 border-control bg-surface p-3 text-left transition-colors hover:border-accent hover:bg-accent-soft disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     <Icon
                       size={22}
@@ -411,7 +412,7 @@ export function AssistantPanel({
             Nie udało się sprawdzić dostępności asystenta.{" "}
             <button
               type="button"
-              className="min-h-(--touch) cursor-pointer underline"
+              className={SMALL_BUTTON}
               onClick={() => void instructions.refetch()}
             >
               Spróbuj ponownie
@@ -495,7 +496,7 @@ export function AssistantPanel({
           }
         />
         <Disclosure
-          className="text-xs text-ink-muted"
+          className="mt-2 text-xs text-ink-muted"
           summary="Jak działa asystent"
         >
           <p className="mt-0 mb-2">

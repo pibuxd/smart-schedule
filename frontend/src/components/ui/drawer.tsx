@@ -2,6 +2,9 @@ import * as Dialog from '@radix-ui/react-dialog'
 import { X } from 'lucide-react'
 import type { ReactNode, RefObject } from 'react'
 
+import { cn } from '../../lib/cn'
+import { buttonLook } from './button-look'
+
 /**
  * A panel that slides in from the right edge and stays open while the person works on the page behind it
  * (Radix Dialog, not modal). Full width on a phone. Closes with "Zamknij" or Escape, never by a tap outside.
@@ -46,7 +49,7 @@ export function Drawer({
                 <Dialog.Description className="sr-only">{title}</Dialog.Description>
               )}
             </div>
-            <Dialog.Close className="inline-flex min-h-(--touch) shrink-0 cursor-pointer items-center justify-center gap-1 rounded-md px-3 text-sm font-semibold text-accent hover:bg-accent-soft">
+            <Dialog.Close className={cn(buttonLook({ variant: 'quiet', size: 'normal' }), 'my-1 shrink-0 gap-1 px-3')}>
               <X aria-hidden="true" size={20} />
               Zamknij
             </Dialog.Close>

@@ -247,6 +247,19 @@ def test_the_same_sentence_about_a_worse_problem_is_new():
     assert added_violations(three, four, {"3": "anna"}) and not added_violations(four, three, {})
 
 
+def test_two_people_with_the_same_name_do_not_hide_each_others_problems():
+    """Nobody has typed their names yet, so the sentences about both are the same."""
+    p = problem(
+        [employee("x", name="Pracownik bez imienia"), employee("y", name="Pracownik bez imienia")],
+        [slot(f"{who}{day}", MON + timedelta(days=day)) for who in "xy" for day in range(3)],
+        rules=(RuleConfig("max_shifts_per_week", LOC, rank=1, hard=True, params={"shifts": 2}),),
+    )
+    one = {"x0": "x", "x1": "x", "x2": "x", "y0": "y", "y1": "y"}
+    before, after = validate(p, one), validate(p, {**one, "y2": "y"})
+    assert len(after.hard) == 2 and len(messages(after.hard)) == 1
+    assert [v.employee for v in added_violations(before, after, {"y2": "y"})] == ["y"]
+
+
 def test_a_place_left_empty_on_purpose_is_overruled():
     p = problem(
         [employee("anna")],

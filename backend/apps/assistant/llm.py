@@ -114,7 +114,7 @@ OPENROUTER_EFFORT_LEVELS = ("none", "minimal", "low", "medium", "high", "xhigh")
 # OpenRouter sends a request to one of many providers of the model. Only those that accept every parameter sent here
 # (tools, tool_choice, reasoning) and neither keep nor train on prompts: messages carry people's names and schedules.
 # Google Vertex passes as "zdr" unless the account says "ZDR only", though it may keep flagged prompts for up to 90 days
-# ("Safety Retention", docs/plan.md section 64), and the data processing agreement promises that nobody keeps them.
+# ("Safety Retention", docs/plan.md section 66), and the data processing agreement promises that nobody keeps them.
 OPENROUTER_PROVIDER = {
     "require_parameters": True,
     "data_collection": "deny",

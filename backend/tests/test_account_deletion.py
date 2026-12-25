@@ -3,8 +3,10 @@
 # ruff: noqa: F811  (the `market` and `shop` fixtures are imported)
 
 import re
+from importlib import import_module
 
 import pytest
+from django.apps import apps
 from django.test import Client
 from django.utils import timezone
 
@@ -48,6 +50,22 @@ def test_someone_who_never_worked_a_shift_is_gone_for_good(api, make_company):
     # Logged out, and the number can start again.
     assert api.get("/api/me").status_code == 401
     assert User.objects.create_user(phone).pk != worker.pk
+
+
+def test_invitations_of_accounts_deleted_earlier_go_too(make_company):
+    """Until 25.12.2026 a deleted account left its answered invitations, with the number and the name."""
+    shop = make_company()
+    accepted = {"location": shop["location"], "status": InvitationStatus.ACCEPTED, "decided_at": timezone.now()}
+    declined = {**accepted, "status": InvitationStatus.DECLINED}
+    Invitation.objects.create(phone_e164=next_phone(), first_name="Ola", **accepted)
+    Invitation.objects.create(phone_e164=next_phone(), first_name="Iga", **declined)
+    works = Invitation.objects.create(phone_e164=shop["worker"].phone_e164, **accepted)
+    refused = Invitation.objects.create(phone_e164=shop["manager"].phone_e164, **declined)
+    waits = Invitation.objects.create(phone_e164=next_phone(), location=shop["location"])
+
+    import_module("apps.tenancy.migrations.0007_forget_deleted_accounts").forget_deleted_accounts(apps, None)
+
+    assert set(Invitation.objects.all()) == {works, refused, waits}
 
 
 def test_shifts_stay_in_history_as_a_deleted_person(api, market):

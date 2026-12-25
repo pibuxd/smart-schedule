@@ -6,19 +6,19 @@ import { useState } from 'react'
 import type { AccessGrantOut, AccessOut, SupportCompanyDetailOut, SupportLocationOut } from '../../api/generated/model'
 import { useSetCompanyAccess, useSupportCompany } from '../../api/generated/support/support'
 import { Button } from '../../components/ui/button'
+import { SMALL_BUTTON } from '../../components/ui/button-look'
 import { Disclosure } from '../../components/ui/disclosure'
 import { Section, Tag, TextField } from '../../components/ui/field'
 import { EmptyState, ErrorState, InlineError, Loading } from '../../components/ui/status'
 import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
+import { cn } from '../../lib/cn'
 import { addDays, toIsoDate } from '../../lib/dates'
 import { prettyPhone } from '../auth/phone'
 import { PERIOD_STATUS, people, periodTitle } from '../manager/words'
 import { type CompanyPlace, useTeam } from './TeamContext'
 import { accessWords, dayWords, nextStepWords } from './words'
 
-const LINK_BUTTON =
-  'inline-flex min-h-(--touch) w-fit cursor-pointer items-center rounded-sm px-1 text-left font-semibold text-accent ' +
-  'underline underline-offset-4 hover:bg-accent-soft'
+const LINK_BUTTON = cn(SMALL_BUTTON, 'w-fit')
 
 /** One company in the team's panel: its locations step by step, its owner and its access. */
 export function CompanySetupScreen({ companyId, today = new Date() }: { companyId: string; today?: Date }) {
@@ -312,7 +312,7 @@ function AccessSection({
           </Button>
         </form>
         {save.isError && <InlineError>{errorMessage(save.error, NETWORK_PROBLEM)}</InlineError>}
-        <p role="status" className="m-0 font-semibold text-accent empty:hidden">
+        <p role="status" className="m-0 font-semibold text-ink empty:hidden">
           {saved ? `Zapisane. Dostęp do ${dayWords(until, today)}.` : ''}
         </p>
         {history.length > 0 && (

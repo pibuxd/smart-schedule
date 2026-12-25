@@ -1,4 +1,4 @@
-"""The data processing agreement (GDPR art. 28) between a company and Grafikomat (docs/plan.md, section 64).
+"""The data processing agreement (GDPR art. 28) between a company and Grafikomat (docs/plan.md, section 66).
 
 The text is a public page of the website, `frontend/src/features/legal/DataAgreement.tsx`. The owner accepts it for the
 company when registering it or later in the manager's panel, and one row per company and version says who, when and

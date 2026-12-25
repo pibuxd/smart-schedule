@@ -70,7 +70,7 @@ class _OffersToTakeState extends ConsumerState<OffersToTake> {
             children: [
               TextSpan(
                 text: shiftsWord(list.length),
-                style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.accent),
+                style: const TextStyle(fontWeight: FontWeight.w600),
               ),
               if (waiting > 0) ...[
                 const TextSpan(
@@ -124,8 +124,9 @@ class _TakenNote extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: AppColors.accentSoft,
-          border: Border.all(color: AppColors.accent, width: 2),
+          color: AppColors.preferSoft,
+          // A card, not a button: a thin frame in the colour of the news.
+          border: Border.all(color: AppColors.prefer),
           borderRadius: BorderRadius.circular(AppRadius.lg),
         ),
         child: Column(
@@ -231,7 +232,8 @@ class _OfferCardState extends ConsumerState<_OfferCard> {
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: AppColors.surface,
-          border: Border.all(color: AppColors.accent, width: 2),
+          // A thin line: a blue frame is what a button has.
+          border: Border.all(color: AppColors.line),
           borderRadius: BorderRadius.circular(AppRadius.lg),
         ),
         child: Column(
@@ -255,18 +257,13 @@ class _OfferCardState extends ConsumerState<_OfferCard> {
             if (waiting) ...[
               Semantics(
                 liveRegion: true,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: AppColors.accentSoft,
-                    borderRadius: BorderRadius.circular(AppRadius.sm),
-                  ),
-                  child: const Text(
-                    'Zgłoszone. Kierownik musi to zatwierdzić. Damy Ci znać.',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
+                child: const NoteBox(
+                  icon: Icons.hourglass_top,
+                  color: AppColors.preferNot,
+                  child: Text('Zgłoszone. Kierownik musi to zatwierdzić. Damy Ci znać.'),
                 ),
               ),
+              const SizedBox(height: 8),
               TextButton(
                 onPressed: _busy || widget.readOnly || claimId == null
                     ? null

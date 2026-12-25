@@ -50,7 +50,7 @@ class MyCompanyOut(Schema):
     works_shifts: bool = False
     # Here as the Grafikomat team: an owner nobody in the company sees (docs/plan.md, section 58).
     support: bool = False
-    # I own this company and nobody has accepted the current data processing agreement for it (section 64).
+    # I own this company and nobody has accepted the current data processing agreement for it (section 66).
     agreement_needed: bool = False
 
 

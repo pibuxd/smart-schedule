@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { Plus, Trash2 } from 'lucide-react'
+import { ChevronRight, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 
 import type { GenerationRunOut, LocationSummaryOut, ManagerOverviewOut } from '../../api/generated/model'
@@ -12,6 +12,7 @@ import {
   useUpdateLocation,
 } from '../../api/generated/tenancy/tenancy'
 import { Button } from '../../components/ui/button'
+import { SMALL_BUTTON } from '../../components/ui/button-look'
 import { ConfirmSheet } from '../../components/ui/confirm'
 import { SelectField, Tag, TextField } from '../../components/ui/field'
 import { Sheet } from '../../components/ui/sheet'
@@ -182,17 +183,17 @@ function LocationRow({
   const period = location.period
   const endedRun = useEndedRun(period)
   const ready = readiness(location, today)
-  const linkClass =
-    'inline-flex min-h-(--touch) items-center rounded-sm px-2 font-semibold text-accent underline underline-offset-4 hover:bg-accent-soft'
   return (
     <li className="grid gap-4 rounded-md border border-line bg-surface p-4 lg:grid-cols-[minmax(200px,1.1fr)_minmax(220px,1.2fr)_minmax(240px,1.5fr)_auto]">
       <div className="grid content-start gap-1">
         <Link
           to="/kierownik/lokal/$locationId/dyspozycje"
           params={{ locationId: location.id }}
-          className="text-lg font-extrabold text-ink underline-offset-4 hover:underline"
+          // Underlined in blue with an arrow, as a link: black words read as a plain heading.
+          className="inline-flex w-fit items-center gap-1 text-lg font-extrabold text-accent underline underline-offset-4"
         >
           {location.name}
+          <ChevronRight aria-hidden="true" size={20} className="shrink-0" />
         </Link>
         {location.address && <span className="text-sm text-ink-muted">{location.address}</span>}
         <span className="text-sm text-ink-muted">
@@ -245,7 +246,7 @@ function LocationRow({
                 <Tag tone="warn">Zmiany po terminie: {countWords(period.late_days, ['dzień', 'dni', 'dni'])}</Tag>
               </span>
             )}
-            {ready && <span className="font-semibold text-accent">{ready.text}</span>}
+            {ready && <span className="font-semibold">{ready.text}</span>}
           </>
         )}
         {period?.active_run_id && <RunProgress runId={period.active_run_id} locationId={location.id} compact />}
@@ -274,22 +275,22 @@ function LocationRow({
             disabled={readOnly}
           />
         )}
-        <div className="flex flex-wrap gap-x-1 lg:justify-end">
+        <div className="flex flex-wrap gap-2 pb-1 lg:justify-end">
           {period?.latest_version_id && (
-            <Link to="/kierownik/lokal/$locationId/grafik" params={{ locationId: location.id }} className={linkClass}>
+            <Link to="/kierownik/lokal/$locationId/grafik" params={{ locationId: location.id }} className={SMALL_BUTTON}>
               Grafik
             </Link>
           )}
-          <Link to="/kierownik/lokal/$locationId/dyspozycje" params={{ locationId: location.id }} className={linkClass}>
+          <Link to="/kierownik/lokal/$locationId/dyspozycje" params={{ locationId: location.id }} className={SMALL_BUTTON}>
             Dyspozycje
           </Link>
-          <Link to="/kierownik/lokal/$locationId/pracownicy" params={{ locationId: location.id }} className={linkClass}>
+          <Link to="/kierownik/lokal/$locationId/pracownicy" params={{ locationId: location.id }} className={SMALL_BUTTON}>
             Pracownicy
           </Link>
-          <Link to="/kierownik/lokal/$locationId/ustawienia" params={{ locationId: location.id }} className={linkClass}>
+          <Link to="/kierownik/lokal/$locationId/ustawienia" params={{ locationId: location.id }} className={SMALL_BUTTON}>
             Ustawienia
           </Link>
-          <Link to="/kierownik/lokal/$locationId/zasady" params={{ locationId: location.id }} className={linkClass}>
+          <Link to="/kierownik/lokal/$locationId/zasady" params={{ locationId: location.id }} className={SMALL_BUTTON}>
             Zasady
           </Link>
         </div>

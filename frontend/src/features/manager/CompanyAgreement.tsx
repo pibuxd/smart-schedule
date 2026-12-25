@@ -10,15 +10,17 @@ import {
   useCompanyDataAgreement,
 } from '../../api/generated/tenancy/tenancy'
 import { Button } from '../../components/ui/button'
-import { ErrorState, InlineError, Loading } from '../../components/ui/status'
+import { buttonLook } from '../../components/ui/button-look'
+import { ErrorState, InlineError, Loading, Note } from '../../components/ui/status'
 import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
+import { cn } from '../../lib/cn'
 import { fullDate } from '../../lib/dates'
 import { nipText } from '../../lib/nip'
 import { NipField } from '../legal/NipField'
 import { agreementDate, DATA_AGREEMENT_VERSION } from '../legal/operator'
 import { useManager } from './ManagerContext'
 
-// The data processing agreement (GDPR art. 28) of a company that already has an account (docs/plan.md, section 64):
+// The data processing agreement (GDPR art. 28) of a company that already has an account (docs/plan.md, section 66):
 // only its owner sees it and accepts it, here or on "Załóż firmę".
 
 const BOX = 'grid gap-3 rounded-md border border-line bg-surface p-4'
@@ -35,9 +37,9 @@ export function AgreementPrompt({ needed }: { needed: boolean }) {
   if (acceptedAt !== null) {
     if (acceptedAt !== pathname) return null
     return (
-      <p role="status" className="m-0 rounded-md border border-accent bg-accent-soft px-4 py-3 font-semibold text-accent">
+      <Note role="status">
         Umowa zaakceptowana. Znajdziesz ją w „Dostęp”.
-      </p>
+      </Note>
     )
   }
   if (!needed || later || state.isPending) return null
@@ -94,7 +96,7 @@ function ReadLink() {
     <Link
       to="/umowa-powierzenia"
       target="_blank"
-      className="inline-flex min-h-(--touch) items-center justify-self-start font-semibold text-accent underline underline-offset-4"
+      className={cn(buttonLook({ variant: 'quiet', size: 'normal' }), 'justify-self-start no-underline')}
     >
       Przeczytaj umowę
     </Link>

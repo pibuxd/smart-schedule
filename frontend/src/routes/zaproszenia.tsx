@@ -12,5 +12,5 @@ function InvitationsPage() {
   const session = useSession()
   if (session.state === 'loading') return <Loading>Otwieram Grafikomat…</Loading>
   if (session.state !== 'ready') return <Navigate to="/logowanie" replace />
-  return <InvitationsScreen me={session.me} />
+  return <InvitationsScreen me={session.me} onJoined={session.chooseCompany} />
 }

@@ -5,7 +5,8 @@
  *
  *   paper    calm, slightly cool background         ink        main text (7:1+ on white)
  *   surface  cards and fields                       ink-muted  secondary text (7:1 on white)
- *   line     borders, grid  light squared paper     accent     the one accent colour ("ballpoint blue")
+ *   line     borders, grid  light squared paper     accent     the one accent colour ("ballpoint blue"), only for
+ *   control  frames of what can be tapped                       what can be tapped
  *
  * Availability states differ by colour, icon AND pattern (see `.avail-*` below), never by colour alone.
  */
@@ -34,6 +35,12 @@
   --color-can: #2f7d55;
   --color-can-line: #9fcfb3;
   --color-can-soft: #edf8f0;
+  /* The frame of what can be tapped (a quiet button, a field, a fold, a tile to choose): 4.2:1 on white and 3.8:1 on
+     paper (WCAG 1.4.11), where `line` (1.5:1) is not seen by everyone. `line` stays for cards and dividers. */
+  --color-control: #737d8b;
+  /* The darker edge under a main button and a red one. */
+  --color-accent-edge: #0e1f5b;
+  --color-cannot-edge: #6e140f;
 
   --font-*: initial;
   --font-sans: 'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible', 'Segoe UI', Roboto, system-ui, sans-serif;
@@ -70,6 +77,13 @@
   --shadow-chat: 0 8px 30px -18px rgb(23 33 47 / 0.18);
   --shadow-drawer: -16px 0 40px -20px rgb(23 33 47 / 0.4);
   --shadow-fab: 0 8px 24px -8px rgb(23 33 47 / 0.5);
+  /* Every button stands on a darker edge and sinks into it while pressed (`Button`): flat blue words were taken for
+     text (Piotr's father, 25.12.2026, spec "Przyciski odróżnione od tekstu"). The app draws the same edge. */
+  --shadow-edge: 0 3px 0 var(--color-control);
+  --shadow-edge-accent: 0 3px 0 var(--color-accent);
+  --shadow-edge-main: 0 3px 0 var(--color-accent-edge);
+  --shadow-edge-cannot: 0 3px 0 var(--color-cannot);
+  --shadow-edge-cannot-main: 0 3px 0 var(--color-cannot-edge);
 }
 
 :root {
@@ -97,7 +111,8 @@
     font-family: var(--font-sans);
     font-size: var(--text-base);
     line-height: 1.45;
-    -webkit-tap-highlight-color: transparent;
+    /* A touch tints what was tapped, as the app does: a phone has no hover. */
+    -webkit-tap-highlight-color: rgb(30 68 184 / 0.15);
   }
   body {
     margin: 0;
@@ -122,6 +137,31 @@
 }
 
 @layer components {
+  /* A tile to choose (an aria-pressed button, a label with a radio): it stands on the quiet button's edge, and stays
+     pressed in while chosen. Its frame is `border-control` in the element's own classes. */
+  .choice {
+    box-shadow: var(--shadow-edge);
+    transition:
+      translate 75ms,
+      box-shadow 75ms;
+  }
+  .choice:active,
+  .choice[aria-pressed='true'],
+  .choice:has(:checked) {
+    box-shadow: none;
+    translate: 0 3px;
+  }
+  /* Pressed, the tile leaves the pointer that caught its top edge; this strip keeps the click on it. */
+  .choice:active::before {
+    content: '';
+    position: absolute;
+    inset: -8px -2px auto;
+    height: 8px;
+  }
+  .choice:disabled {
+    box-shadow: none;
+    translate: none;
+  }
   /* The panel that slides in from the right edge (assistant chat). */
   .drawer-panel {
     animation: drawer-in 200ms ease-out;

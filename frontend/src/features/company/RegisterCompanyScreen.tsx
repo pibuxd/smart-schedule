@@ -6,17 +6,20 @@ import { getMeQueryKey } from '../../api/generated/auth/auth'
 import type { CompanyOut, MeOut } from '../../api/generated/model'
 import { useCreateCompany } from '../../api/generated/tenancy/tenancy'
 import { Button } from '../../components/ui/button'
+import { buttonLook } from '../../components/ui/button-look'
 import { CheckField, TextField } from '../../components/ui/field'
 import { InlineError } from '../../components/ui/status'
 import { Wordmark } from '../../components/Wordmark'
 import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
+import { cn } from '../../lib/cn'
 import { SignOutButton } from '../auth/SignOutButton'
 import { NipField } from '../legal/NipField'
 import { DATA_AGREEMENT_VERSION } from '../legal/operator'
 
 /**
  * Registering a company, after the phone number is confirmed: its name, the manager's name and (if they have one)
- * an access code, and the data processing agreement, which its owner accepts for it. Without a code the company gets 30 days to try everything (decision of 13.11.2026).
+ * an access code, and the data processing agreement, which its owner accepts for it. Without a code the company gets
+ * 30 days to try everything (decision of 13.11.2026).
  */
 export function RegisterCompanyScreen({ me, onCreated }: { me: MeOut; onCreated: (companyId: string) => void }) {
   const create = useCreateCompany()
@@ -29,7 +32,7 @@ export function RegisterCompanyScreen({ me, onCreated }: { me: MeOut; onCreated:
   const [nip, setNip] = useState('')
   const [agreed, setAgreed] = useState(false)
   // The Grafikomat team sets companies up for others, so each one it registers gets the trial, and
-  // it is the invited owner who accepts the data processing agreement (docs/plan.md, section 64).
+  // it is the invited owner who accepts the data processing agreement (docs/plan.md, section 66).
   const firstCompany = me.support || !me.companies.some((c) => c.role === 'owner')
 
   const submit = (event: React.FormEvent) => {
@@ -131,7 +134,7 @@ export function RegisterCompanyScreen({ me, onCreated }: { me: MeOut; onCreated:
           </Button>
           <Link
             to="/"
-            className="inline-flex min-h-(--touch) items-center justify-center font-semibold text-accent underline underline-offset-4"
+            className={cn(buttonLook({ variant: 'quiet', size: 'normal' }), 'no-underline')}
           >
             Nie teraz
           </Link>

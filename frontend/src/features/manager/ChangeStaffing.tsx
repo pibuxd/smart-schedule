@@ -206,7 +206,7 @@ function PersonPicker({ target, onSwap, onDone }: { target: ShiftTarget; onSwap:
             // Open at once when there is nobody else to pick.
             <Disclosure
               open={here.length === 0 || undefined}
-              summaryClassName="font-semibold text-accent"
+              summaryClassName="font-semibold"
               summary={
                 <span className="flex flex-wrap items-center gap-2">
                   Z innych lokali ({away.length})

@@ -98,7 +98,7 @@ function RedeemForm({ companyId }: { companyId: string }) {
       />
       {redeem.isError && <InlineError>{errorMessage(redeem.error, NETWORK_PROBLEM)}</InlineError>}
       {done && (
-        <p role="status" className="m-0 font-semibold text-accent">
+        <p role="status" className="m-0 font-semibold text-ink">
           {done}
         </p>
       )}

@@ -10,6 +10,7 @@ import {
 } from '../../api/generated/assistant/assistant'
 import type { AgreedRuleOut } from '../../api/generated/model'
 import { Button } from '../../components/ui/button'
+import { SMALL_BUTTON } from '../../components/ui/button-look'
 import { Disclosure } from '../../components/ui/disclosure'
 import { Tag } from '../../components/ui/field'
 import { InlineError, Loading } from '../../components/ui/status'
@@ -78,7 +79,7 @@ export function AssistantRulesTable({
     return (
       <InlineError>
         Nie udało się wczytać ustaleń.{' '}
-        <button type="button" className="min-h-(--touch) cursor-pointer underline" onClick={() => void query.refetch()}>
+        <button type="button" className={SMALL_BUTTON} onClick={() => void query.refetch()}>
           Spróbuj ponownie
         </button>
       </InlineError>
@@ -269,7 +270,6 @@ export function AssistantRulesTable({
         <Disclosure
           className="text-sm"
           summary={`Pozostałe zasady lokalu w tym okresie (${inherited.length})`}
-          summaryClassName="text-ink-muted"
         >
           <ul className="mt-0 mb-1 grid list-none gap-1 p-0">
             {inherited.map((rule) => (

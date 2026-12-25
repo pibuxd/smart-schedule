@@ -10,7 +10,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("tenancy", "0006_support_access"),
+        ("tenancy", "0007_forget_deleted_accounts"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 

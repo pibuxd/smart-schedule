@@ -9,7 +9,7 @@ const linkClass = 'font-semibold text-accent underline underline-offset-4'
 const DECISION_URL = 'https://eur-lex.europa.eu/legal-content/PL/TXT/?uri=CELEX:32021D0915'
 
 /**
- * "Umowa powierzenia przetwarzania danych" (`/umowa-powierzenia`, docs/plan.md section 64): what a company accepts so
+ * "Umowa powierzenia przetwarzania danych" (`/umowa-powierzenia`, docs/plan.md section 66): what a company accepts so
  * that Grafikomat may keep its people's data (GDPR art. 28). Our short terms, the Commission's clauses word for word,
  * four annexes. It is a contract: every sentence has to be true about the app and the server today, and any change of
  * the text needs a new `DATA_AGREEMENT_VERSION` (a test keeps the fingerprint of the text).

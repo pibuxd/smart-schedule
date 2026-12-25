@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
+import { Hourglass } from 'lucide-react'
 import { useState } from 'react'
 
 import {
@@ -9,9 +10,10 @@ import {
   useWithdrawMyClaim,
 } from '../../api/generated/marketplace/marketplace'
 import type { AvailableOfferOut } from '../../api/generated/model'
+
 import { Button } from '../../components/ui/button'
 import { Section } from '../../components/ui/field'
-import { InlineError } from '../../components/ui/status'
+import { InlineError, Note } from '../../components/ui/status'
 import { errorMessage, failedToRead, isOutdated, NETWORK_PROBLEM } from '../../lib/api-error'
 import { cn } from '../../lib/cn'
 import { dayTitle, parseDate, shortTime } from '../../lib/dates'
@@ -59,7 +61,7 @@ export function OffersToTake({ companyId, readOnly, focus }: { companyId: string
         title="Zmiany do wzięcia"
         status={
           <>
-            <span className="font-semibold text-accent">{shiftsWord(list.length)}</span>
+            <span className="font-semibold">{shiftsWord(list.length)}</span>
             {waiting > 0 && (
               <>
                 <span className="text-ink-muted"> · </span>
@@ -90,7 +92,7 @@ export function OffersToTake({ companyId, readOnly, focus }: { companyId: string
 /** Shown in place of the list after a shift became mine at once (the card itself is gone from the list). */
 function TakenNote({ onClose }: { onClose: () => void }) {
   return (
-    <div role="status" className="grid gap-2 rounded-lg border-2 border-accent bg-accent-soft p-4">
+    <div role="status" className="grid gap-2 rounded-lg border border-prefer bg-prefer-soft p-4">
       <b className="text-lg">Zmiana jest Twoja.</b>
       <p className="m-0">Masz ją już w swoim grafiku. Przyjdź do pracy o tej godzinie.</p>
       <Button variant="secondary" size="normal" onClick={onClose}>
@@ -137,7 +139,7 @@ function OfferCard({
     <li
       ref={focused ? scrollTo : undefined}
       aria-current={focused || undefined}
-      className={cn('grid gap-3 rounded-lg border-2 border-accent bg-surface p-4', focused && FOCUSED)}
+      className={cn('grid gap-3 rounded-lg border border-line bg-surface p-4', focused && FOCUSED)}
     >
       <div className="grid gap-0.5">
         <b className="text-lg">{dayTitle(parseDate(shift.date))}</b>
@@ -155,9 +157,9 @@ function OfferCard({
       </div>
       {waiting ? (
         <>
-          <p role="status" className="m-0 rounded-sm bg-accent-soft px-3 py-2 font-semibold">
+          <Note role="status" tone="wait" icon={Hourglass}>
             Zgłoszone. Kierownik musi to zatwierdzić. Damy Ci znać.
-          </p>
+          </Note>
           <Button
             variant="quiet"
             size="normal"

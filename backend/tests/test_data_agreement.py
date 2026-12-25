@@ -1,4 +1,4 @@
-"""The data processing agreement (GDPR art. 28, docs/plan.md section 64): the owner accepts it for the company, once
+"""The data processing agreement (GDPR art. 28, docs/plan.md section 66): the owner accepts it for the company, once
 per version, when the company is registered or later in the manager's panel."""
 
 import re

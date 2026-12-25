@@ -238,27 +238,69 @@ class ChoiceBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final shape = BorderRadius.circular(AppRadius.md);
     return Semantics(
       button: !radio,
       selected: chosen,
       checked: radio ? chosen : null,
       inMutuallyExclusiveGroup: radio ? true : null,
-      child: Material(
-        color: chosen ? AppColors.accentSoft : AppColors.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: shape,
-          side: BorderSide(color: chosen ? AppColors.accent : AppColors.line, width: 2),
-        ),
-        child: InkWell(
-          borderRadius: shape,
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: minHeight),
-            child: Padding(
-              padding: padding,
-              child: Align(alignment: alignment, child: child),
-            ),
+      // A key that stands on its edge, and stays pressed down while chosen.
+      child: _ChoiceFace(
+        chosen: chosen,
+        onTap: onTap,
+        minHeight: minHeight,
+        padding: padding,
+        alignment: alignment,
+        child: child,
+      ),
+    );
+  }
+}
+
+class _ChoiceFace extends StatefulWidget {
+  const _ChoiceFace({
+    required this.chosen,
+    required this.onTap,
+    required this.minHeight,
+    required this.padding,
+    required this.alignment,
+    required this.child,
+  });
+
+  final bool chosen;
+  final VoidCallback onTap;
+  final double minHeight;
+  final EdgeInsetsGeometry padding;
+  final AlignmentGeometry alignment;
+  final Widget child;
+
+  @override
+  State<_ChoiceFace> createState() => _ChoiceFaceState();
+}
+
+class _ChoiceFaceState extends State<_ChoiceFace> {
+  bool _down = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final chosen = widget.chosen;
+    final shape = RaisedBorder(
+      side: BorderSide(color: chosen ? AppColors.accent : AppColors.control, width: 2),
+      edgeColor: AppColors.control,
+      sunk: chosen || _down ? 1 : 0,
+    );
+    return Material(
+      color: chosen ? AppColors.accentSoft : AppColors.surface,
+      shape: shape,
+      animationDuration: const Duration(milliseconds: 80),
+      child: InkWell(
+        customBorder: shape,
+        onTap: widget.onTap,
+        onHighlightChanged: (down) => setState(() => _down = down),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: widget.minHeight),
+          child: Padding(
+            padding: widget.padding,
+            child: Align(alignment: widget.alignment, child: widget.child),
           ),
         ),
       ),
