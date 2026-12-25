@@ -744,6 +744,7 @@ def test_lists_of_offers_cost_as_many_queries_for_many_offers_as_for_two(api, ma
     m = market
     Location.objects.update(handover_without_approval=True)
     rows = Assignment.objects.filter(shift__version=m["version"], shift__date__gt=MON).exclude(employee=m["free"])
+    rows = rows.order_by("shift__start_at", "pk")  # sliced below
 
     def give_away(some, claimed=False):
         for row in some:
