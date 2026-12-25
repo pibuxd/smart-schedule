@@ -122,6 +122,7 @@ class _InvitationCardState extends ConsumerState<_InvitationCard> {
       _error = null;
     });
     final tenancy = ref.read(apiProvider).tenancy;
+    final before = {for (final company in container.read(meProvider).value?.companies ?? <MyCompanyOut>[]) company.id};
     try {
       if (accept) {
         await tenancy.acceptInvitation(invitationId: widget.invitation.id);
@@ -131,7 +132,10 @@ class _InvitationCardState extends ConsumerState<_InvitationCard> {
       container.invalidate(myInvitationsProvider);
       container.invalidate(meProvider);
       if (accept && mounted) {
-        await container.read(meProvider.future);
+        final me = await container.read(meProvider.future);
+        // Someone who works elsewhere too sees the company they have just joined, not the one before.
+        final joined = me?.companies.where((company) => !before.contains(company.id)).firstOrNull;
+        if (joined != null) container.read(companyChoiceProvider.notifier).choose(joined.id);
         if (mounted) context.go('/');
       }
     } catch (error) {

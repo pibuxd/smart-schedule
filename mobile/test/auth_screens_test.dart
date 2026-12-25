@@ -206,6 +206,45 @@ void main() {
     expect(find.text('Mój grafik'), findsWidgets);
   });
 
+  testWidgets('someone who works elsewhere too sees the company they have just joined', (tester) async {
+    var joined = false;
+    const invitation = {
+      'id': 'i1',
+      'company_name': 'Kawiarnia Ratuszowa',
+      'location_name': 'Ratusz',
+      'location_address': '',
+      'role': 'employee',
+      'invited_by_name': '',
+      'created_at': '2026-11-27T10:00:00Z',
+    };
+    final works = {'id': 'c1', 'name': 'Piekarnia Pod Lipą', 'role': 'employee', 'read_only': false};
+    final server = FakeServer()
+      ..on(
+        'GET /api/me',
+        (_) => Reply(
+          200,
+          meJson(
+            companies: [
+              works,
+              if (joined) {...works, 'id': 'c2', 'name': 'Kawiarnia Ratuszowa'},
+            ],
+            pendingInvitations: joined ? 0 : 1,
+          ),
+        ),
+      )
+      ..on('GET /api/me/invitations', (_) => Reply(200, [if (!joined) invitation]))
+      ..on('POST /api/invitations/i1/accept', (_) {
+        joined = true;
+        return const Reply(200, invitation);
+      });
+    final container = await pumpApp(tester, server, stored: {Prefs.sessionKey: 'k'});
+    await tester.ensureVisible(find.text('Przyjmij zaproszenie'));
+    await tester.tap(find.text('Przyjmij zaproszenie'));
+    await settle(tester);
+    expect((container.read(sessionProvider) as SessionReady).company?.id, 'c2');
+    expect(find.text('Mój grafik'), findsWidgets);
+  });
+
   testWidgets('an invitation taken back meanwhile goes away with a reason', (tester) async {
     var cancelled = false;
     final server = FakeServer()
