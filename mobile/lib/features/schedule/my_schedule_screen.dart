@@ -165,6 +165,15 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
 
     const gap = SizedBox(height: 20);
     return [
+      // The buttons are gone then: say why, as in "Kiedy mogę".
+      if (readOnly) ...[
+        const Text(
+          'Firma ma teraz wstrzymany dostęp do aplikacji, więc nie oddasz zmiany ani nie zgłosisz innych godzin. Grafik '
+          'nadal widać.',
+          style: TextStyle(color: AppColors.inkMuted),
+        ),
+        gap,
+      ],
       OffersToTake(companyId: companyId, readOnly: readOnly, focus: widget.focusOffer, focusKey: _offerKey),
       if (next != null)
         _NextShift(

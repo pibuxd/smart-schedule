@@ -475,10 +475,11 @@ void main() {
     expect(find.text('Dopóki nikt jej nie weźmie, to nadal Twoja zmiana.'), findsOneWidget);
   });
 
-  testWidgets('hides giving away in read-only mode', (tester) async {
+  testWidgets('hides giving away in read-only mode and says why', (tester) async {
     await open(tester, server(), clock: () => dayBefore, readOnly: true);
     expect(find.text('Najbliższa zmiana'), findsOneWidget);
     expect(find.text('Oddaj tę zmianę'), findsNothing);
+    expect(find.textContaining('wstrzymany dostęp do aplikacji, więc nie oddasz zmiany'), findsOneWidget);
   });
 
   testWidgets('offers giving away again when the company got its access back while the app was away', (tester) async {
