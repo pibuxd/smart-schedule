@@ -318,7 +318,7 @@ class _RequestsChatState extends ConsumerState<RequestsChat> {
                         foregroundColor: AppColors.inkMuted,
                         padding: const EdgeInsets.symmetric(horizontal: 4),
                         minimumSize: const Size(0, touch),
-                        textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                        textStyle: const TextStyle(fontFamily: appFont, fontSize: 13, fontWeight: FontWeight.w600),
                       ),
                       onPressed: () => showAboutRequests(
                         context,

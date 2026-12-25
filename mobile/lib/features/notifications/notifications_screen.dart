@@ -205,7 +205,7 @@ class _NotificationsListState extends ConsumerState<NotificationsList> {
             onPressed: _dismissingAll ? null : _dismissAll,
             style: TextButton.styleFrom(
               foregroundColor: AppColors.inkMuted,
-              textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+              textStyle: const TextStyle(fontFamily: appFont, fontSize: 16, fontWeight: FontWeight.w600),
             ),
             child: const Text('Usuń wszystkie'),
           ),

@@ -210,7 +210,7 @@ class LastingChoice extends StatelessWidget {
             side: BorderSide(color: chosen ? AppColors.accent : AppColors.line, width: 2),
             minimumSize: const Size(0, touch),
             padding: const EdgeInsets.symmetric(horizontal: 12),
-            textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+            textStyle: const TextStyle(fontFamily: appFont, fontSize: 14, fontWeight: FontWeight.w600),
           ),
           onPressed: disabled ? null : () => chosen ? null : onChanged(value),
           child: Text(label),

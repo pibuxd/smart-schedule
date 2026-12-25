@@ -304,7 +304,12 @@ class _TimeSelect extends StatelessWidget {
       isExpanded: true,
       menuMaxHeight: 320,
       decoration: InputDecoration(labelText: label),
-      style: const TextStyle(fontSize: 18, color: AppColors.ink, fontFeatures: [FontFeature.tabularFigures()]),
+      style: const TextStyle(
+        fontFamily: appFont,
+        fontSize: 18,
+        color: AppColors.ink,
+        fontFeatures: [FontFeature.tabularFigures()],
+      ),
       items: [
         for (final time in _timesWith(value))
           DropdownMenuItem(

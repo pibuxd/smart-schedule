@@ -512,7 +512,7 @@ class _ManagerAssistantChatState extends ConsumerState<ManagerAssistantChat> {
                         foregroundColor: AppColors.inkMuted,
                         padding: const EdgeInsets.symmetric(horizontal: 4),
                         minimumSize: const Size(0, touch),
-                        textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                        textStyle: const TextStyle(fontFamily: appFont, fontSize: 13, fontWeight: FontWeight.w600),
                       ),
                       onPressed: () => showAboutManagerAssistant(context),
                       child: const Text('Jak działa asystent'),
