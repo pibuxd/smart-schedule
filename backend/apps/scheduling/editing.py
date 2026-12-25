@@ -21,8 +21,8 @@
 
 from __future__ import annotations
 
-from collections import defaultdict
-from collections.abc import Mapping
+from collections import Counter, defaultdict
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from functools import partial
@@ -1046,13 +1046,13 @@ def _notify_published(version: ScheduleVersion, *, first: bool) -> None:
 
 def manual_changes(version: ScheduleVersion | None) -> int:
     """Manual changes that arranging the schedule again would drop (not pinned)."""
-    if version is None:
-        return 0
-    return (
-        Assignment.objects.for_company(version.company_id)
-        .filter(shift__version=version, manual=True, pinned=False)
-        .count()
-    )
+    return manual_changes_in([version.pk]).get(version.pk, 0) if version is not None else 0
+
+
+def manual_changes_in(version_ids: Sequence) -> dict:
+    """version id -> its `manual_changes`, for those that have any (one query for a whole list of periods)."""
+    rows = Assignment.objects.filter(shift__version__in=version_ids, manual=True, pinned=False)
+    return Counter(rows.values_list("shift__version_id", flat=True))
 
 
 __all__ = [
@@ -1068,6 +1068,7 @@ __all__ = [
     "latest_version",
     "load_version",
     "manual_changes",
+    "manual_changes_in",
     "publish",
     "remove_seat",
     "set_pinned",
