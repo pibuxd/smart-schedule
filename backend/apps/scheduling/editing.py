@@ -115,6 +115,33 @@ def to_fix(loaded: LoadedVersion) -> list[Violation]:
     return [v for v in loaded.report.hard if not is_fact(v)]
 
 
+def published_version(version: ScheduleVersion) -> ScheduleVersion | None:
+    """The published schedule of the same period: what people see now."""
+    return (
+        ScheduleVersion.objects.for_company(version.company_id)
+        .select_related("period__location")
+        .filter(period_id=version.period_id, status=ScheduleVersion.Status.PUBLISHED)
+        .first()
+    )
+
+
+def stops_publishing(loaded: LoadedVersion) -> list[Violation]:
+    """The problems of `to_fix` this schedule cannot be published with. A correction may keep what the manager can
+    overrule and the published schedule has too (a rule became "bez wyjątków" since, somebody marked another day):
+    people work by that schedule already, so it is a warning and no reason to hold back a change about somebody else.
+    Someone who left or two shifts at once still have to be dealt with."""
+    problems = blocking(to_fix(loaded))
+    if loaded.version.status != ScheduleVersion.Status.DRAFT or not any(v.code in FORCEABLE for v in problems):
+        return problems
+    published = published_version(loaded.version)
+    if published is None:
+        return problems
+    now = load_version(published)
+    gained = {slot: person for slot, person in loaded.schedule.items() if person and now.schedule.get(slot) != person}
+    added = added_violations(now.report, loaded.report, gained)
+    return [v for v in problems if v.code not in FORCEABLE or v in added]
+
+
 def save_scores(version: ScheduleVersion, scores: Scores) -> None:
     notes = (version.scores or {}).get("notes", [])
     version.scores = {**scores.as_dict(), "notes": notes}
@@ -904,22 +931,19 @@ def delete_draft(version: ScheduleVersion) -> SchedulePeriod:
 
 def publish(version: ScheduleVersion, user, *, notify: bool = True) -> ScheduleVersion:
     """Make the draft the published schedule of its period. Holes are allowed (the screen warns); hard problems
-    are not. The previous published version and older drafts become history."""
+    are not, unless the published schedule has them already (`stops_publishing`). The previous published version and
+    older drafts become history."""
     with transaction.atomic():
         version = _locked(version)
         if not is_editable(version):
             raise HttpError(409, "Opublikować można tylko najnowszy szkic grafiku.")
         loaded = load_version(version)
-        problems = blocking(to_fix(loaded))
+        problems = stops_publishing(loaded)
         if problems:
             reasons = " ".join(v.message for v in problems[:5])
             raise HttpError(409, "Grafiku nie można opublikować, bo łamie reguły: " + reasons)
         period = version.period
-        previous = (
-            ScheduleVersion.objects.for_company(version.company_id)
-            .filter(period=period, status=ScheduleVersion.Status.PUBLISHED)
-            .first()
-        )
+        previous = published_version(version)
         _record_history(version, previous, user)
         ScheduleVersion.objects.for_company(version.company_id).filter(
             period=period, status=ScheduleVersion.Status.PUBLISHED
@@ -1000,18 +1024,13 @@ def changed_people(loaded: LoadedVersion) -> list[str]:
     version = loaded.version
     if version.status != ScheduleVersion.Status.DRAFT:
         return []
-    published = (
-        ScheduleVersion.objects.for_company(version.company_id)
-        .filter(period_id=version.period_id, status=ScheduleVersion.Status.PUBLISHED)
-        .values_list("pk", flat=True)
-        .first()
-    )
+    published = published_version(version)
     if published is None:
         return []
     before = {
         key: str(employee) if employee else None
         for key, employee in Assignment.objects.for_company(version.company_id)
-        .filter(shift__version_id=published)
+        .filter(shift__version=published)
         .values_list("shift__slot_key", "employee")
     }
     affected: set[str] = set()
@@ -1070,8 +1089,10 @@ __all__ = [
     "manual_changes",
     "manual_changes_in",
     "publish",
+    "published_version",
     "remove_seat",
     "set_pinned",
     "start_draft",
+    "stops_publishing",
     "to_fix",
 ]

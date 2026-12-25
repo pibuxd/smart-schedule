@@ -8,7 +8,7 @@ import pytest
 from django.test import Client
 from django.utils import timezone
 
-from apps.accounts.login import hash_login_code, request_login_code
+from apps.accounts.login import TOO_MANY_FROM_ADDRESS, hash_login_code, request_login_code
 from apps.accounts.models import LoginCode, User
 from apps.accounts.tasks import delete_old_login_codes
 from apps.tenancy.models import Invitation
@@ -317,6 +317,25 @@ def test_limit_per_ip_address_counts_also_refused_numbers(api, sms_outbox, setti
     assert request_code(api, "+48601700805", purpose="register", REMOTE_ADDR="10.0.0.9").status_code == 200
 
 
+def test_people_who_logged_in_do_not_use_up_the_limit_of_their_address(api, sms_outbox, settings):
+    """A crew invited together logs in on the venue's Wi-Fi: until 25.12.2026 the 21st person waited an hour."""
+    settings.LOGIN_CODES_PER_IP_PER_HOUR = 2
+    crew = [f"+4860170081{n}" for n in range(6)]
+    for phone in crew:
+        User.objects.create_user(phone)
+
+    for phone in crew[:4]:
+        assert request_code(api, phone).status_code == 200
+        assert verify(api, code_from(sms_outbox), phone).status_code == 200
+
+    # Codes nobody used and refused numbers still count.
+    assert request_code(api, crew[4]).status_code == 200
+    assert request_code(api, "+48601700899").status_code == 404
+    refused = request_code(api, crew[5])
+    assert refused.status_code == 429 and refused.json()["detail"] == TOO_MANY_FROM_ADDRESS
+    assert len(sms_outbox) == 5
+
+
 def test_client_address_comes_from_the_trusted_proxy(api, settings):
     settings.NUM_PROXIES = 1
 
@@ -500,7 +519,7 @@ def test_refused_new_numbers_count_against_the_address_limit(api, sms_outbox, se
         assert refused.status_code == 429 and "innej sieci" in refused.json()["detail"]
 
     known = request_code(api, "+48601700899", purpose="register")
-    assert known.status_code == 429 and "innej sieci" not in known.json()["detail"]
+    assert known.status_code == 429 and known.json()["detail"] == TOO_MANY_FROM_ADDRESS
     assert len(sms_outbox) == 1
 
 

@@ -133,6 +133,7 @@ LOGIN_CODE_TTL_S = 5 * 60
 LOGIN_CODE_MAX_ATTEMPTS = 5
 LOGIN_CODE_RESEND_AFTER_S = int(env("LOGIN_CODE_RESEND_AFTER_S", "60"))
 LOGIN_CODES_PER_PHONE_PER_HOUR = int(env("LOGIN_CODES_PER_PHONE_PER_HOUR", "5"))
+# Without the codes that ended with a login, so a whole crew can log in on one Wi-Fi.
 LOGIN_CODES_PER_IP_PER_HOUR = int(env("LOGIN_CODES_PER_IP_PER_HOUR", "20"))
 # New numbers (no account, no invitation) one address may send a registration code to per hour.
 REGISTER_NUMBERS_PER_IP_PER_HOUR = int(env("REGISTER_NUMBERS_PER_IP_PER_HOUR", "5"))
@@ -141,11 +142,11 @@ REGISTER_NUMBERS_PER_IP_PER_HOUR = int(env("REGISTER_NUMBERS_PER_IP_PER_HOUR", "
 INVITED_CODES_ABROAD_PER_DAY = int(env("INVITED_CODES_ABROAD_PER_DAY", "100"))
 # The szybkisms.pl gateway (SMS_BACKEND=apps.accounts.sms.SzybkiSmsSender): the API token made in its panel, the
 # sender name (empty = the account's default) and its sandbox, which sends nothing (Piotr, 28.11.2026).
-# Address that gets a short message when something only the operator can fix stops working (apps/core/alerts.py).
-DEPLOY_ALERT_URL = env("DEPLOY_ALERT_URL", "").strip()
 SZYBKISMS_TOKEN = env("SZYBKISMS_TOKEN", "").strip()
 SZYBKISMS_SENDER = env("SZYBKISMS_SENDER", "").strip()
 SZYBKISMS_SANDBOX = env_bool("SZYBKISMS_SANDBOX", False)
+# Address that gets a short message when something only the operator can fix stops working (apps/core/alerts.py).
+DEPLOY_ALERT_URL = env("DEPLOY_ALERT_URL", "").strip()
 # The closed test of the phone apps (apps/tenancy/testers.py): a new number that logs in (Polish, or a mobile from
 # another country) joins this location as a manager or an employee, drawn from the places still free. Empty = off;
 # turn it off before everyone may sign up.

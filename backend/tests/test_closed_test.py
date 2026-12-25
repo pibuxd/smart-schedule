@@ -461,7 +461,9 @@ def test_many_people_share_the_reviewers_number_at_once(client_factory, sms_outb
 def test_the_limit_per_address_still_holds_for_the_reviewers_number(client_factory, sms_outbox, reviewer, settings):
     settings.LOGIN_CODES_PER_IP_PER_HOUR = 3
     for _ in range(3):
-        assert request_code(client_factory(), reviewer).status_code == 200
+        phone = client_factory()
+        assert request_code(phone, reviewer).status_code == 200
+        assert verify(phone, reviewer, "246810").status_code == 200  # its code is public, so a login proves nothing
 
     assert request_code(client_factory(), reviewer).status_code == 429
 

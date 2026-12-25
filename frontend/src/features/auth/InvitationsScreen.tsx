@@ -30,7 +30,7 @@ const ROLE_WORDS: Record<MyInvitationOut['role'], string> = {
  * Invitations waiting for this phone number. Also the screen of a person with no company yet, so it has its own
  * "Wyloguj" (someone who logged in with the wrong number must be able to try another one).
  */
-export function InvitationsScreen({ me }: { me: MeOut }) {
+export function InvitationsScreen({ me, onJoined }: { me: MeOut; onJoined?: (companyId: string) => void }) {
   const invitations = useMyInvitations()
   const waiting = (invitations.data?.data as MyInvitationOut[] | undefined) ?? []
   const { refusal, watch } = useRefusal(waiting.map((invitation) => invitation.id))
@@ -72,7 +72,13 @@ export function InvitationsScreen({ me }: { me: MeOut }) {
       ) : (
         <>
           {waiting.map((invitation) => (
-            <InvitationCard key={invitation.id} invitation={invitation} answer={watch(invitation.id)} />
+            <InvitationCard
+              key={invitation.id}
+              invitation={invitation}
+              answer={watch(invitation.id)}
+              me={me}
+              onJoined={onJoined}
+            />
           ))}
           <BackToSchedule me={me} />
         </>
@@ -94,7 +100,17 @@ function BackToSchedule({ me }: { me: MeOut }) {
   )
 }
 
-function InvitationCard({ invitation, answer }: { invitation: MyInvitationOut; answer: RowOptions }) {
+function InvitationCard({
+  invitation,
+  answer,
+  me,
+  onJoined,
+}: {
+  invitation: MyInvitationOut
+  answer: RowOptions
+  me: MeOut
+  onJoined?: (companyId: string) => void
+}) {
   const [confirmDecline, setConfirmDecline] = useState(false)
   const queryClient = useQueryClient()
   const navigate = useNavigate()
@@ -162,7 +178,13 @@ function InvitationCard({ invitation, answer }: { invitation: MyInvitationOut; a
                   {
                     onSuccess: async () => {
                       await refresh()
-                      await navigate({ to: '/' })
+                      // Someone who works elsewhere too sees the company they have just joined, not the one before.
+                      const now = queryClient.getQueryData<{ data: MeOut }>(getMeQueryKey())?.data
+                      const joined = now?.companies.find((c) => !me.companies.some((before) => before.id === c.id))
+                      if (joined) onJoined?.(joined.id)
+                      // "/" opens the panel of anyone who manages a company, also after joining another as an employee.
+                      const asEmployee = joined?.role === 'employee' && now?.pending_invitations === 0
+                      await navigate({ to: asEmployee ? '/grafik' : '/' })
                     },
                   },
                 )
