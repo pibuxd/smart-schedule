@@ -75,7 +75,8 @@ flutter build ipa --release --dart-define-from-file=config/local.json
   (`--build-name 1.0.1 --build-number 3`). Numeracja zaczęła się od `1.0.0+2`: 2, bo aplikacja z Capacitora miała
   numer 1, a sklep nie przyjmie kompilacji o tym samym numerze. 2.12.2026 z main `fe7b78c` poszły 1.0.0 (4) do
   Google Play i 1.0.1 (4) do App Store: Apple zamyka wersję po zatwierdzeniu, a 1.0.0 (3) było zatwierdzone z kodem
-  sprzed main. Następna kompilacja musi mieć wyższą wersję i numer w obu sklepach.
+  sprzed main. 2.12.2026 do testu zamkniętego Google Play poszło 1.0.2 (5), a 24.12.2026 ta sama kompilacja
+  trafiła na produkcję (Polska, Ukraina). Następna jest 1.0.3 (6), w obu sklepach.
 - **Ikony i ekrany startowe** powstają ze znaku z `Wordmark.tsx`: `node tool/app_icons.mjs` w `mobile/`
   (potrzebuje globalnie zainstalowanego Playwrighta). Wynik jest w repozytorium: ikony Androida (zwykła, okrągła
   i warstwa ikony adaptacyjnej na tle koloru papieru), znak na ekranie startowym (Android do 11 i iOS; Android 12+
@@ -234,6 +235,9 @@ tylko kluczem przesyłania.
    dla recenzenta, bezpieczeństwo danych z usuwaniem konta). Testerzy niczego nie instalują z pliku: lista ich
    adresów Gmail w Konsoli Play, link „Zostań testerem” i instalacja ze Sklepu Play na telefonie z Androidem.
    Po 14 dniach: Panel → „Zgłoś do produkcji” (ankieta w trzech częściach, odpowiedź zwykle w ciągu 7 dni).
+   Grafikomat przeszedł to w grudniu 2026: dostęp do produkcji jest, a 1.0.2 (5) jest w sklepie od 24.12.2026.
+   Następne wersje idą od razu na produkcję: `tool/play_upload.py --track production` (konto usługi musi mieć
+   prawo do wersji produkcyjnych; bez niego `--track alpha`, a potem w Konsoli Play „Promuj wersję” → Produkcyjna).
 
 #### Lokal testerów (Piotr, 28.11.2026)
 

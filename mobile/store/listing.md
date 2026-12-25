@@ -71,10 +71,10 @@ Zaznacz, kiedy możesz pracować, a asystentowi AI przekaż indywidualne prośby
 zmiany,dyspozycje,piekarnia,kawiarnia,restauracja,hotel,zespół,godziny,nadgodziny,kierownik,dyżur
 <!-- /keywords -->
 
-### Co nowego w tej wersji (1.0.1)
+### Co nowego w tej wersji (1.0.3)
 
 <!-- release_notes -->
-Pierwsza wersja Grafikomatu na iPhone'a i iPada.
+Przyciski wyraźnie odróżniają się od tekstu: każdy ma ramkę, a zwijane sekcje i powiadomienia łatwiej stuknąć. Na małym telefonie i z dużym tekstem słowa i godziny już się nie łamią, a „Wyślij” nie chowa się pod klawiaturą. Nowy kod dostępu, rola albo zaproszenie widać od razu, bez zamykania aplikacji. Aplikacja lepiej znosi przerwy w internecie i lepiej współpracuje z czytnikiem ekranu.
 <!-- /release_notes -->
 
 ### Pozostałe pola
@@ -114,9 +114,9 @@ PAYMENTS: Grafikomat is sold directly to businesses for their own staff (guideli
 Grafik zmian, który układa się sam. AI zamienia prośby zespołu w dyspozycje.
 <!-- /short_description -->
 
-### Informacje o wersji (1.0.0)
+### Informacje o wersji (1.0.3)
 
-Jak „Co nowego” w App Store, z „na telefon z Androidem” zamiast „na iPhone'a i iPada”.
+Jak „Co nowego” w App Store (1.0.2 miała: „Pierwsza wersja Grafikomatu na telefon z Androidem.”).
 
 ### Pozostałe pola
 
