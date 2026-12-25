@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/dates.dart';
+import '../../ui/beside_button.dart';
 import '../../ui/sheet.dart';
 import '../../ui/theme.dart';
 import 'marks.dart';
@@ -273,16 +274,9 @@ class _Window extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: _TimeSelect(label: 'Od', value: from, onChanged: onFrom, asEnd: false),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: _TimeSelect(label: 'Do', value: to, onChanged: onTo, asEnd: true),
-        ),
-      ],
+    return FieldPair(
+      _TimeSelect(label: 'Od', value: from, onChanged: onFrom, asEnd: false),
+      _TimeSelect(label: 'Do', value: to, onChanged: onTo, asEnd: true),
     );
   }
 }

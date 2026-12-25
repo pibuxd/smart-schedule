@@ -32,5 +32,35 @@ class BesideButton extends StatelessWidget {
   }
 }
 
+/// Two short fields next to each other ("Od" and "Do"), or one under the other where large text has no room.
+class FieldPair extends StatelessWidget {
+  const FieldPair(this.first, this.second, {super.key});
+
+  final Widget first;
+  final Widget second;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, box) {
+        if (box.maxWidth < widthForText(context, 240)) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [first, const SizedBox(height: 12), second],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: first),
+            const SizedBox(width: 12),
+            Expanded(child: second),
+          ],
+        );
+      },
+    );
+  }
+}
+
 /// [width], needed at the normal text size, at the phone's text size.
 double widthForText(BuildContext context, double width) => width * MediaQuery.textScalerOf(context).scale(16) / 16;

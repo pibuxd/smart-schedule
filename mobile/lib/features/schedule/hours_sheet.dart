@@ -6,6 +6,7 @@ import '../../api/client.dart';
 import '../../api/errors.dart';
 import '../../api/generated/exports.dart';
 import '../../shared/dates.dart';
+import '../../ui/beside_button.dart';
 import '../../ui/sheet.dart';
 import '../../ui/status.dart';
 import '../../ui/theme.dart';
@@ -154,18 +155,7 @@ class _ReportHoursState extends ConsumerState<_ReportHours> {
           ),
           const SizedBox(height: 16),
         ],
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: TimeField(label: 'Od', controller: _start),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: TimeField(label: 'Do', controller: _end),
-            ),
-          ],
-        ),
+        FieldPair(TimeField(label: 'Od', controller: _start), TimeField(label: 'Do', controller: _end)),
         if (running) ...[
           const SizedBox(height: 12),
           Align(

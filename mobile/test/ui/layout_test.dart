@@ -6,6 +6,7 @@ import 'package:grafikomat/features/availability/availability_calendar.dart';
 import 'package:grafikomat/features/availability/state_look.dart';
 import 'package:grafikomat/features/manager/change_staffing.dart';
 import 'package:grafikomat/features/manager/worked_hours.dart';
+import 'package:grafikomat/features/schedule/hours_sheet.dart';
 import 'package:grafikomat/features/schedule/my_schedule_screen.dart';
 import 'package:grafikomat/router.dart';
 import 'package:grafikomat/session/prefs.dart';
@@ -147,6 +148,74 @@ void main() {
         expect(badlyBroken(tester, find.byType(AvailabilityCalendar)), isEmpty);
       });
     }
+  });
+
+  testWidgets('the times in "Od" and "Do" stay whole in large text', (tester) async {
+    phone(tester, 320, height: 1800, scale: 2);
+    const waiting = {
+      'id': 'h1',
+      'start_time': '13:30',
+      'end_time': '23:45',
+      'hours': 10.25,
+      'difference_minutes': 90,
+      'reason': '',
+    };
+    final server = FakeServer()
+      ..on('GET /api/me', (_) => Reply(200, meJson()))
+      ..on(
+        'GET /api/me/schedule',
+        (_) => Reply(
+          200,
+          scheduleJson(
+            shifts: [
+              shift('a1', '2026-12-18', {'report': waiting}),
+            ],
+          ),
+        ),
+      )
+      ..on(
+        'GET /api/me/calendar',
+        (_) => const Reply(200, {
+          'start': '2026-12-01',
+          'end': '2026-12-31',
+          'days': [
+            {
+              'date': '2026-12-20',
+              'state': 'neutral',
+              'from_time': '06:00:00',
+              'to_time': '10:30:00',
+              'from_time_2': '16:30:00',
+              'to_time_2': '22:45:00',
+              'one_shift': false,
+            },
+          ],
+          'locked': [],
+          'unpublished': [],
+          'period': null,
+          'submitted_at': null,
+          'location_names': ['Rynek'],
+        }),
+      );
+    final container = await pumpApp(
+      tester,
+      server,
+      stored: {Prefs.sessionKey: 'k'},
+      clock: () => DateTime(2026, 12, 18, 15),
+    );
+    container.read(routerProvider).go('/grafik');
+    await settle(tester);
+    await tapOn(tester, find.text('Zgłoszone inne godziny: zmień albo wycofaj'));
+    expect(find.byType(TimeField), findsNWidgets(2));
+    expect(badlyBroken(tester, find.byType(TimeField)), isEmpty);
+    Navigator.of(tester.element(find.byType(TimeField).first)).pop();
+    await settle(tester);
+    container.read(routerProvider).go('/kiedy-moge');
+    await settle(tester);
+    await tapOn(tester, find.text('Godziny dnia'));
+    await tapOn(tester, find.text('20').first);
+    final times = find.byType(DropdownButtonFormField<String>);
+    expect(times, findsNWidgets(4));
+    expect(badlyBroken(tester, times), isEmpty);
   });
 
   for (final (width, scale) in [(320.0, 1.3), (360.0, 1.6), (360.0, 2.0)]) {

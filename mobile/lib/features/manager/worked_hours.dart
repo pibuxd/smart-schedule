@@ -592,18 +592,7 @@ class _WorkedHoursFormState extends ConsumerState<_WorkedHoursForm> {
           ),
         ],
         const SizedBox(height: 16),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: TimeField(label: 'Od', controller: _start),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: TimeField(label: 'Do', controller: _end),
-            ),
-          ],
-        ),
+        FieldPair(TimeField(label: 'Od', controller: _start), TimeField(label: 'Do', controller: _end)),
         const SizedBox(height: 16),
         TextField(
           controller: _reason,
