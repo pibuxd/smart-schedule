@@ -16,7 +16,7 @@ from apps.tenancy.models import Location
 from tests.test_assistant import question, reading
 from tests.test_assistant import shop as shop
 from tests.test_assistant import with_key as with_key
-from tests.test_assistant_questions import Model, my_requests, write
+from tests.test_assistant_questions import Model, manager_requests, my_requests, write
 
 
 @pytest.fixture
@@ -57,6 +57,43 @@ class TestPublishedSchedule:
         assert row.reply == services.PUBLISHED_REPLY  # not "Zapisałem wolne."
         [notice] = Notification.objects.filter(kind="request_for_manager")
         assert notice.user_id == ola["manager"].pk and notice.payload["text"] == "Dziesiątego nie mogę."
+
+    def test_from_another_months_chat_the_managers_get_the_published_part(self, api, ola, monkeypatch):
+        """24.12.2026, live: "nie mogę 31 stycznia" in the February chat was sent to mark a published January."""
+        out = published_month(ola)
+        later = out + timedelta(days=45)  # nothing published there yet
+        model = Model(monkeypatch, reading(weekdays=[], dates=[str(out), str(later)], cannot=True, answer=""))
+        row = write(api, ola, "Pierwszego i w połowie następnego nie mogę.")
+        assert "Poza okresem tej wiadomości grafik jest już opublikowany" in model.seen[0][1]
+        assert row.status == "needs_manager"
+        assert Notification.objects.filter(kind="request_for_manager").count() == 1
+        assert services.PUBLISHED_NOTE.format(days=readings._date_words([out])) in row.reply
+        assert services.OTHER_MONTH_NOTE.format(days=readings._date_words([later])) in row.reply
+
+    def test_an_offer_to_work_is_not_told_how_to_give_a_shift_away(self, api, ola, monkeypatch):
+        month = published_month(ola)
+        Model(monkeypatch, reading(type="chce_pracowac", weekdays=[], dates=[str(month)], answer="Zapisałem."))
+        row = write_for_month(api, ola, month, "Pierwszego mogę przyjść, jakby kogoś brakowało.")
+        assert row.status == "needs_manager" and row.reply == services.PUBLISHED_OFFER_REPLY
+        assert Notification.objects.filter(kind="request_for_manager").count() == 1
+
+    @pytest.mark.parametrize("failure", ["unreadable", "service"])
+    def test_a_message_nobody_could_read_reaches_them_too(self, api, ola, monkeypatch, failure):
+        month = published_month(ola)
+        if failure == "service":
+            Model(monkeypatch, llm.AssistantError("503"))
+        else:
+            Model(monkeypatch, reading(type="limit_godzin", weekdays=[], max_hours=None))
+        row = write_for_month(api, ola, month, "Pierwszego jakoś mniej.")
+        assert row.status == "needs_manager"
+        assert Notification.objects.filter(kind="request_for_manager").count() == 1
+
+    def test_a_wish_left_to_the_manager_reaches_them(self, api, ola, monkeypatch):
+        month = published_month(ola)
+        Model(monkeypatch, question("Grafik jest już gotowy.").model_copy(update={"leave_to_manager": True}))
+        row = write_for_month(api, ola, month, "Mam za dużo zamknięć.")
+        assert row.status == "needs_manager"
+        assert Notification.objects.filter(kind="request_for_manager").count() == 1
 
     def test_a_lasting_wish_is_saved_for_the_next_months(self, api, ola, monkeypatch):
         month = published_month(ola)
@@ -185,6 +222,76 @@ class TestCorrectionsAcrossChats:
 
 
 class TestWords:
+    @pytest.mark.parametrize(
+        ("text", "lasting"),
+        [
+            ("w {month} wolałabym wolne piątki", False),
+            ("na {month} poproszę wolne piątki", False),
+            ("Wolne piątki.", True),
+            ("od {month} mam zajęcia w piątki", True),
+            ("w {month} i zawsze potem wolne piątki", True),
+            ("w {month} zaczynam studia, więc piątki wolne", True),
+        ],
+    )
+    def test_a_wish_for_a_named_month_is_not_lasting(self, api, ola, monkeypatch, text, lasting):
+        Model(monkeypatch, reading(lasting=True))
+        month = "lutym" if text.startswith("w ") else "luty" if text.startswith("na ") else "lutego"
+        assert write(api, ola, text.format(month=month)).lasting is lasting
+
+    def test_the_answer_does_not_call_a_wish_for_one_month_lasting(self, api, ola, monkeypatch):
+        words = "Zapisałem wolne piątki. Ta prośba jest na stałe, więc działa też w kolejnych miesiącach."
+        Model(monkeypatch, reading(lasting=True, answer=words))
+        assert write(api, ola, "W lutym wolne piątki.").reply == "Zapisałem wolne piątki."
+
+    @pytest.mark.parametrize("words", ["wolne srody", "w środę wolne", "wolne śr.", "środy i 24.12 wolne"])
+    def test_a_weekday_is_the_one_the_person_wrote(self, api, ola, monkeypatch, words):
+        """Live, 24.12.2026: "wolne srody" was once saved as Thursdays while the answer said "środy"."""
+        Model(monkeypatch, reading(weekdays=[4], answer="Zapisuję wolne środy."))
+        assert write(api, ola, words).interpretation["weekdays"] == [2]
+
+    def test_a_weekday_the_answer_explains_is_meant(self, api, ola, monkeypatch):
+        Model(monkeypatch, reading(weekdays=[4], answer="Zapisuję wolne czwartki."))
+        assert write(api, ola, "Po nocce w środę chcę wolne.").interpretation["weekdays"] == [3]
+
+    def test_the_days_left_by_a_correction_stay(self, api, ola, monkeypatch):
+        corrected = reading(weekdays=[1], answer="W środy możesz pracować.", replaces_request=1)
+        Model(monkeypatch, reading(weekdays=[1, 3]), corrected)
+        write(api, ola, "Poniedziałki i środy wolne.")
+        assert write(api, ola, "W środy jednak mogę.").interpretation["weekdays"] == [0]
+
+    def test_other_weekdays_than_written_are_asked_about(self, api, ola, monkeypatch):
+        Model(monkeypatch, reading(weekdays=[1, 5]))
+        row = write(api, ola, "Wolne środy i czwartki.")
+        assert row.status == "answered" and row.question.startswith("Czy dobrze rozumiem")
+
+    def test_a_complaint_about_the_manager_never_reaches_them(self, api, ola, monkeypatch):
+        words = "Przykro mi. Nie przekazuję tej wiadomości kierownikowi, pomogą kadry. Zapisuję wolne środy."
+        Model(monkeypatch, reading(weekdays=[3], answer=words, leave_to_manager=True))
+        row = write(api, ola, "Kierownik mnie obraża. I chcę wolne środy.")
+        assert row.status == "answered" and row.interpretation is None
+        kept = "Przykro mi. Nie przekazuję tej wiadomości kierownikowi, pomogą kadry."
+        assert row.reply == f"{kept} {services.COMPLAINT_NOTE}"
+        assert manager_requests(api, ola) == []
+
+    def test_nothing_more_is_not_said_above_a_button_to_press(self, api, ola, monkeypatch):
+        words = "Zapisałem prośbę na 14–17.02. Nic więcej nie trzeba, kalendarz masz w „Kiedy mogę”."
+        Model(monkeypatch, reading(cannot=True, answer=words))
+        row = write(api, ola, "Nie mogę w piątki.")
+        assert row.reply == "Zapisałem prośbę na 14–17.02. Kalendarz masz w „Kiedy mogę”."
+
+    def test_only_promises_about_the_generator_are_left_out(self):
+        text = "Generator spróbuje dać Ci wolne. Grafik układa generator, gdy kierownik o to poprosi."
+        assert services.without_promises(text) == "Grafik układa generator, gdy kierownik o to poprosi."
+
+    def test_a_shift_the_person_always_has_is_no_wish(self, api, ola, monkeypatch):
+        shift, name = ShiftType.objects.get(location=ola["location"]), "Ranna"
+        StaffingRule.objects.create(
+            location=ola["location"], shift_type=shift, position=ola["position"], weekday=0, count=1
+        )
+        Model(monkeypatch, reading(type="typ_zmiany", shift_type=name, weekdays=[], rather=True))
+        [note] = write(api, ola, "Jak najwięcej rannych.").interpretation["notes"]
+        assert note == f"Na Twoim stanowisku są tylko zmiany „{name}”, więc ta prośba niczego nie zmieni."
+
     def test_the_apps_own_question_is_not_preceded_by_a_promise(self, api, ola, monkeypatch):
         words = "Zapisałem Twoją prośbę. W piątek masz zmianę 6:00–14:00."
         Model(monkeypatch, reading(confidence=0.4, answer=words))
@@ -217,6 +324,29 @@ class TestWords:
         )
         assert "nie da się spełnić" in write(api, ola, "Tylko nocki.").interpretation["notes"][0]
         assert "niczego nie zmieni" in write(api, ola, "Bez nocek.").interpretation["notes"][0]
+
+
+@pytest.mark.parametrize(
+    "wish",
+    [
+        {"type": "typ_zmiany", "rather": True},
+        {"type": "chce_pracowac"},  # live 24.12.2026: the days are missing, the shift is the whole wish
+    ],
+)
+def test_as_many_nights_as_possible_is_a_wish_for_the_shift(api, ola, monkeypatch, wish):
+    name = ShiftType.objects.get(location=ola["location"]).name
+    Model(monkeypatch, reading(shift_type=name, weekdays=[], level="mile_widziane", **wish))
+    ShiftType.objects.create(location=ola["location"], name="Nocna", start_time=time(22), end_time=time(6))
+    row = write(api, ola, "Chcę jak najwięcej takich zmian.")
+    assert row.status == "interpreted"
+    assert row.interpretation["summary"] == f"Chętniej zmiana „{name}” (inne też mogą być)."
+    assert row.interpretation["type"] == "typ_zmiany" and row.interpretation["avoid"] is False
+
+
+def test_a_shift_not_wanted_is_never_saved_as_wanted(api, ola, monkeypatch):
+    name = ShiftType.objects.get(location=ola["location"]).name
+    Model(monkeypatch, reading(type="chce_pracowac", shift_type=name, weekdays=[], avoid_shift_type=True))
+    assert write(api, ola, "Nie chcę takich zmian.").status == "needs_manager"
 
 
 def test_a_shift_wish_counts_in_the_second_location_by_the_name_of_the_shift(api, ola, monkeypatch):

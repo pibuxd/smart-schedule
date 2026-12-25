@@ -7,6 +7,8 @@ those hours times the rate of each shift on its day, plus supplements (`apps.pay
 import csv
 import io
 from collections import defaultdict
+from datetime import date
+from typing import Any
 from uuid import UUID
 
 from django.db.models import Max
@@ -18,7 +20,7 @@ from apps.core.months import month_range
 from apps.core.schemas import ErrorOut
 from apps.pay.services import Pay, PayRules, amounts_total
 from apps.scheduling.models import Assignment, ScheduleVersion
-from apps.tenancy.context import tenant_context
+from apps.tenancy.context import TenantContext, tenant_context
 from apps.worktime.services import worked_hours
 
 router = Router(tags=["reports"])
@@ -73,12 +75,9 @@ class HoursReportOut(Schema):
     latest_month: str | None
 
 
-def _report(request, company_id: UUID, month: str) -> HoursReportOut:
-    ctx = tenant_context(request, company_id)
-    ctx.require_manager()
-    first, nxt = month_range(month)
-    locations = list(ctx.managed_locations().order_by("name"))
-    rows = (
+def _staffed_assignments(ctx: TenantContext, locations: list, first: date, nxt: date) -> list[Assignment]:
+    """Staffed shifts of published schedules in these locations, from `first` to the day before `nxt`."""
+    return list(
         ctx.qs(Assignment)
         .filter(
             employee__isnull=False,
@@ -95,7 +94,67 @@ def _report(request, company_id: UUID, month: str) -> HoursReportOut:
             "employee__home_location",
         )
     )
-    rows = list(rows)
+
+
+def parts_between(ctx: TenantContext, first: date, nxt: date, daily: str | None = None) -> dict[str, Any]:
+    """The same hours and pay as the report from `first` to the day before `nxt`, added up per location, per position
+    of a location (what a shift was for, not what else the person can do), for the location with id `daily` also per
+    day, and per position of each person (`by_person`: employee id -> rows). For the assistant's `hours_report`."""
+    ctx.require_manager()
+    locations = list(ctx.managed_locations().order_by("name"))
+    rows = _staffed_assignments(ctx, locations, first, nxt)
+    worked, rules = worked_hours(rows), PayRules(rows)
+    # Each part keeps its people apart: the report rounds per person, and these sums must equal its own.
+    parts: dict[tuple[str, ...], dict[Any, tuple[Pay, list[float]]]] = defaultdict(
+        lambda: defaultdict(lambda: (Pay(), []))
+    )
+    for assignment in rows:
+        shift, counted = assignment.shift, worked[assignment.pk]
+        keys = [
+            ("location", shift.location.name),
+            ("position", shift.location.name, shift.position.name),
+            ("person", str(assignment.employee_id), shift.position.name),
+        ]
+        if str(shift.location_id) == daily:
+            keys.append(("date", shift.date.isoformat()))
+        for key in keys:
+            pay, seconds = parts[key][assignment.employee_id]
+            rules.add(pay, assignment, counted)
+            seconds.append(counted.seconds)
+
+    def sums(key: tuple[str, ...]) -> dict[str, Any]:
+        people = parts[key].values()
+        return {
+            "shifts": sum(len(seconds) for _, seconds in people),
+            "hours": round(sum(round(sum(seconds) / 3600, 2) for _, seconds in people), 2),
+            "pay": amounts_total(pay.amount for pay, _ in people),
+            "supplements_pay": amounts_total(pay.supplements for pay, _ in people),
+            "unpriced_hours": round(sum(pay.unpriced_seconds for pay, _ in people) / 3600, 2),
+        }
+
+    by_person: dict[str, list[dict]] = defaultdict(list)
+    for key in sorted(k for k in parts if k[0] == "person"):
+        by_person[key[1]].append({"position": key[2], **sums(key)})
+    return {
+        "by_location": [{"location": key[1], **sums(key)} for key in sorted(parts) if key[0] == "location"],
+        "by_position": [
+            {"location": key[1], "position": key[2], **sums(key)} for key in sorted(parts) if key[0] == "position"
+        ],
+        "by_day": [{"date": key[1], **sums(key)} for key in sorted(parts) if key[0] == "date"],
+        "by_person": dict(by_person),
+    }
+
+
+def _report(request, company_id: UUID, month: str) -> HoursReportOut:
+    ctx = tenant_context(request, company_id)
+    return report_between(ctx, *month_range(month))
+
+
+def report_between(ctx: TenantContext, first: date, nxt: date) -> HoursReportOut:
+    """The report of the days from `first` to the day before `nxt` (`month`: the one of the first day)."""
+    ctx.require_manager()
+    locations = list(ctx.managed_locations().order_by("name"))
+    rows = _staffed_assignments(ctx, locations, first, nxt)
     worked = worked_hours(rows)
     rules = PayRules(rows)
     pay: dict = defaultdict(Pay)

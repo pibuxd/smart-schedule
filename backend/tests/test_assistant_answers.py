@@ -170,7 +170,8 @@ class TestTools:
         box = tools.manager_toolbox(shop["manager"], shop["company"].pk, shop["location"].pk)
         text, error = box.run("hours_report", {"month": api_month, "employee_name": "Kasia"})
         assert error and text == (
-            "Błąd: nieznany parametr employee_name. To narzędzie przyjmuje: month, person, position."
+            "Błąd: nieznany parametr employee_name. To narzędzie przyjmuje: month, date_from, date_to, "
+            "person, position."
         )
         assert box.run("hours_report", {"person": "Kasia"}) == ("Błąd: brakuje parametru month.", True)
         assert box.run("hours_report", {"month": 11}) == ("Błąd: parametr month musi być typu string.", True)

@@ -284,9 +284,14 @@ public address, never commit server addresses, passwords or keys.
   "pokazano N z M" note (docs/plan.md 51). People reach the
   model by full name (`readings.labels`, Piotr 28.11.2026); `readings.find_person` takes any name that fits one person.
   Answers made only of words are checked against what was read (`tools.check_answer`, docs/plan.md 59): only money and
-  hours-report figures the data does not have can stop one, after the model got one chance to correct it. Passing
+  hours-report figures the data does not have can stop one, after the model got one chance to correct it (then the app
+  shows its own report). Sums come from the app: `hours_report` takes any `date_from`/`date_to` and gives totals per
+  location, position, day and person (`reports.api.parts_between`), so never ask the model to add up. Passing
   failures of the service are retried (`llm.may_retry`). Names in tool calls go through `tools.chosen_names` /
-  `chosen_people`. A wish about days whose schedule is published goes to the managers with a notification.
+  `chosen_people`. A wish about days whose schedule is published (of any month) goes to the managers with a notification.
+  The app corrects what the model tends to get wrong: weekdays must be the ones written (`readings.weekdays_as_written`),
+  a wish that names one month is never lasting (`services._one_month_only`), and a complaint about the manager is only
+  answered, with nothing saved, because managers see the text of saved requests (`_kept_from_the_manager`).
   Off-topic messages get application-owned copy; mixed messages are answered and their preferences saved. When unsure (day, person, shift, how much) the employee's
   assistant asks one question (`EmployeeReply.question`, or the app's own about a namesake, an unknown person or
   shift, or a reading below `ASSISTANT_MIN_CONFIDENCE`; saved as `TextRequest.question` on an `answered` row, nothing
@@ -300,7 +305,8 @@ public address, never commit server addresses, passwords or keys.
   topic classification (`app|unrelated`; `unrelated` only for things clearly not about work: holidays in Poland
   (`apps/core/holidays.py`, a context line) and labour-law basics are `app`). A correction may supersede one earlier request in the same employee/scope,
   atomically and only against an unchanged snapshot. `answered` and `superseded` requests never reach the solver; extra
-  preferences of one message live in `interpretation["more"]`. An invalid part blocks the entire manager plan;
+  preferences of one message live in `interpretation["more"]`. An invalid part blocks the entire manager plan (except a
+  switched-off person and arranging a period that has no schedule yet: left out with a note);
   informational replies are not misses. Limits on writing to the assistant are off by default (0 = no limit):
   `ASSISTANT_COMMANDS_MONTHLY_LIMIT`, `TEXT_REQUESTS_PER_PERIOD`, `ASSISTANT_MESSAGES_PER_DAY`; when set, the request
   limit per period counts only `new`/`interpreted`/`needs_manager`.
