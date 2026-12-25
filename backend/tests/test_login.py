@@ -420,6 +420,17 @@ def test_registering_new_numbers_is_limited_per_address(api, sms_outbox, setting
     assert len(sms_outbox) == 3
 
 
+def test_a_new_number_may_ask_again_when_its_address_has_no_more_places(api, sms_outbox, settings):
+    settings.REGISTER_NUMBERS_PER_IP_PER_HOUR = 2
+    assert request_code(api, "+48601700811", purpose="register").status_code == 200
+    assert request_code(api, "+48601700812", purpose="register").status_code == 200
+    age_codes(61)
+
+    assert request_code(api, "+48601700812", purpose="register").status_code == 200  # the first SMS never came
+    assert request_code(api, "+48601700813", purpose="register").status_code == 429
+    assert [phone for phone, _ in sms_outbox] == ["+48601700811", "+48601700812", "+48601700812"]
+
+
 def test_refused_new_numbers_count_against_the_address_limit(api, sms_outbox, settings):
     """Otherwise the two answers ("innej sieci" and a code) would tell an address, without end, who has an account."""
     settings.REGISTER_NUMBERS_PER_IP_PER_HOUR = 1

@@ -154,7 +154,7 @@ def request_login_code(raw_phone: str, purpose: Purpose, ip: str | None) -> Issu
         allowed = reason is not None
         over_limit: str | None = None
         # A new number (no account, no invitation) gets a real SMS nobody vouched for; the demo number gets none.
-        if ip and reason in (REGISTERING, JOINING_TESTERS) and _too_many_new_numbers(ip, hour_ago):
+        if ip and reason in (REGISTERING, JOINING_TESTERS) and _too_many_new_numbers(phone, ip, hour_ago):
             over_limit = TOO_MANY_REGISTRATIONS
         elif reason == JOINING_TESTERS and not phone.startswith(POLISH_PREFIX) and _too_many_abroad(now):
             over_limit = TESTERS_ABROAD_FULL
@@ -213,12 +213,14 @@ def _is_new_number(phone: str) -> bool:
     )
 
 
-def _too_many_new_numbers(ip: str, hour_ago) -> bool:
+def _too_many_new_numbers(phone: str, ip: str, hour_ago) -> bool:
     """Registering sends an SMS to any +48 number, so one address may do it only a few times an hour
-    (protects the SMS budget and strangers' phones). Numbers that became accounts no longer count."""
+    (protects the SMS budget and strangers' phones). Numbers that became accounts no longer count, and a number that
+    already got a code here may ask for the next one."""
     recent = (
         LoginCode.objects.filter(ip=ip, created_at__gt=hour_ago)
         .exclude(code_hash="")
+        .exclude(phone_e164=phone)
         .exclude(phone_e164__in=User.objects.values("phone_e164"))
         .exclude(phone_e164__in=Invitation.objects.filter(status=InvitationStatus.PENDING).values("phone_e164"))
         .values("phone_e164")
