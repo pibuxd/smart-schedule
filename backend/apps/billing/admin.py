@@ -7,7 +7,7 @@ from django.urls import path
 from django.utils import timezone
 
 from apps.billing.codes import PREFIX_LENGTH, format_code, generate_code, hash_code
-from apps.billing.models import AccessCode, CodeAttempt, CodeRedemption, Subscription
+from apps.billing.models import AccessCode, AccessGrant, CodeAttempt, CodeRedemption, Subscription
 from apps.tenancy.admin_base import CompanyOwnedAdmin
 
 
@@ -113,3 +113,17 @@ class CodeAttemptAdmin(admin.ModelAdmin):
 @admin.register(Subscription)
 class SubscriptionAdmin(CompanyOwnedAdmin):
     list_display = ("company", "ends_at", "source", "status_label")
+
+
+@admin.register(AccessGrant)
+class AccessGrantAdmin(CompanyOwnedAdmin):
+    """What the Grafikomat team set in its panel ("Dostęp do"); kept as history, so not edited here."""
+
+    list_display = ("company", "ends_at", "previous_ends_at", "granted_by", "note", "created_at")
+    list_select_related = ("company", "granted_by")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False

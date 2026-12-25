@@ -68,6 +68,8 @@ class Subscription(CompanyOwnedModel):
     class Source(models.TextChoices):
         CODE = "code", "kod"
         TRIAL = "trial", "okres próbny"
+        # Set by the Grafikomat team in its panel (a payment outside the app, a longer trial), without a code.
+        TEAM = "team", "zespół Grafikomatu"
         STRIPE = "stripe", "Stripe"
 
     # One subscription per company (the unique constraint below); next codes extend `ends_at`.
@@ -91,3 +93,24 @@ class Subscription(CompanyOwnedModel):
     @property
     def status_label(self) -> str:
         return "aktywna" if self.is_active else "wygasła"
+
+
+class AccessGrant(CompanyOwnedModel):
+    """Access set by the Grafikomat team in its panel, without a code: until when, what it was before, and who set it.
+    The company itself sees only the new end date (`Subscription`)."""
+
+    ends_at = models.DateTimeField("dostęp do")
+    previous_ends_at = models.DateTimeField("wcześniej do", null=True, blank=True)
+    note = models.CharField("notatka", max_length=200, blank=True)
+    granted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+", verbose_name="ustawił"
+    )
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        verbose_name = "dostęp od zespołu"
+        verbose_name_plural = "dostępy od zespołu"
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return f"{self.company} do {self.ends_at:%Y-%m-%d}"

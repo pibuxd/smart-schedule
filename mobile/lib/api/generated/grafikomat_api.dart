@@ -16,6 +16,7 @@ import 'exports.dart'
         RulesClient,
         SchedulingClient,
         StaffingClient,
+        SupportClient,
         SystemClient,
         TenancyClient,
         WorktimeClient;
@@ -46,6 +47,7 @@ final class GrafikomatApi {
   late final clients.RulesClient rules = clients.RulesClient(_client);
   late final clients.SchedulingClient scheduling = clients.SchedulingClient(_client);
   late final clients.StaffingClient staffing = clients.StaffingClient(_client);
+  late final clients.SupportClient support = clients.SupportClient(_client);
   late final clients.SystemClient system = clients.SystemClient(_client);
   late final clients.TenancyClient tenancy = clients.TenancyClient(_client);
   late final clients.WorktimeClient worktime = clients.WorktimeClient(_client);
