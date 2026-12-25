@@ -19,7 +19,7 @@ from django.utils import timezone
 from ninja.errors import HttpError
 
 from apps.accounts.models import LoginCode, User
-from apps.tenancy.models import Company, Invitation, InvitationStatus, Membership, Role
+from apps.tenancy.models import Company, Invitation, Membership, Role
 
 DELETED_FIRST_NAME = "Osoba"
 DELETED_LAST_NAME = "usunięta"
@@ -147,9 +147,8 @@ def delete_account(user: User, new_owners: dict[str, str]) -> bool:
     Notification.objects.filter(user=user).delete()  # tenant-ok: own notifications
     PushDevice.objects.filter(user=user).delete()
     LoginCode.objects.filter(phone_e164=user.phone_e164).delete()
-    Invitation.objects.filter(phone_e164=user.phone_e164, status=InvitationStatus.PENDING).update(  # tenant-ok
-        status=InvitationStatus.CANCELLED, decided_at=timezone.now()
-    )
+    # Answered ones too: they keep the number and the name the manager typed.
+    Invitation.objects.filter(phone_e164=user.phone_e164).delete()  # tenant-ok: own invitations
 
     if not Membership.objects.filter(user=user).exists():  # tenant-ok: nothing kept
         user.delete()

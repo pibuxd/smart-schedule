@@ -1,9 +1,13 @@
 """The manager's screens (stage 7): locations, settings, employees, availability overview, requests, rules."""
 
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, time, timedelta
+from threading import Barrier
 from zoneinfo import ZoneInfo
 
 import pytest
+from django.db import connections
+from django.test import Client
 from django.utils import timezone
 
 from apps.accounts.models import User
@@ -715,6 +719,28 @@ class TestRules:
         body = put(api, url, {"items": [{"code": "fair_closings", "enabled": True}]}).json()
         assert [i["code"] for i in body["items"] if i["source"] == "group"] == ["fair_closings"]
         assert list(RuleSetting.objects.filter(group=group).values_list("rule_code", flat=True)) == ["fair_closings"]
+
+    @pytest.mark.django_db(transaction=True)
+    def test_the_first_list_of_a_group_saved_twice_at_the_same_moment(self, shop):
+        group = LocationGroup.objects.create(company=shop["company"], name="Kawiarnie")
+        shop["location"].group = group
+        shop["location"].save()
+        start = Barrier(2, timeout=10)
+
+        def save(code):
+            try:
+                client = Client(raise_request_exception=False)
+                client.force_login(shop["manager"])
+                items = [{"code": rule.code, "enabled": rule.code == code} for rule in RULES]
+                start.wait()
+                url = f"/api/scopes/group/{group.pk}/rules"
+                return client.put(url, {"items": items}, content_type="application/json").status_code
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            assert list(pool.map(save, ["fair_closings", "fair_weekends"])) == [200, 200]
+        assert RuleSetting.objects.filter(group=group, enabled=True).count() == 1
 
     def test_preview_without_a_schedule(self, api, shop, group):
         as_manager(api, shop)

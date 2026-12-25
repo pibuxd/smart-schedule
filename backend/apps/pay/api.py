@@ -313,6 +313,15 @@ def _pay_terms(values: dict) -> tuple:
             values["all_positions"], positions)  # fmt: skip
 
 
+def _locked_supplement(ctx: TenantContext, supplement: PaySupplement) -> PaySupplement:
+    """The supplement as it is now, locked: two changes at the same moment wait for each other, so the second one
+    sees the end the first one set instead of starting a second supplement for the same days (paid twice)."""
+    locked = ctx.qs(PaySupplement).select_for_update().filter(pk=supplement.pk).first()
+    if locked is None:
+        raise HttpError(404, "Nie znaleziono.")
+    return locked
+
+
 def _save_supplement(supplement: PaySupplement, values: dict) -> PaySupplement:
     for field, value in values.items():
         if field != "positions":
@@ -348,17 +357,18 @@ def update_supplement(request, supplement_id: UUID, payload: SupplementChangeIn)
     ctx, supplement, location = _manage(request, PaySupplement, supplement_id)
     ctx.require_writable()
     values = _supplement_values(ctx, location, payload)
-    now = {
-        "start_time": supplement.start_time,
-        "end_time": supplement.end_time,
-        "weekdays": supplement.weekdays,
-        "kind": supplement.kind,
-        "value": supplement.value,
-        "all_positions": supplement.all_positions,
-        "positions": [] if supplement.all_positions else list(supplement.positions.all()),
-    }
     day = payload.change_from
     with transaction.atomic():
+        supplement = _locked_supplement(ctx, supplement)
+        now = {
+            "start_time": supplement.start_time,
+            "end_time": supplement.end_time,
+            "weekdays": supplement.weekdays,
+            "kind": supplement.kind,
+            "value": supplement.value,
+            "all_positions": supplement.all_positions,
+            "positions": [] if supplement.all_positions else list(supplement.positions.all()),
+        }
         if _pay_terms(values) == _pay_terms(now):
             supplement.name = values["name"]
             supplement.save(update_fields=["name"])
@@ -382,9 +392,11 @@ def end_supplement(request, supplement_id: UUID, end_from: date | None = None):
     day or later, the supplement is deleted."""
     ctx, supplement, _ = _manage(request, PaySupplement, supplement_id)
     ctx.require_writable()
-    if end_from is None or (supplement.valid_from is not None and end_from <= supplement.valid_from):
-        supplement.delete()
-    elif supplement.valid_until is None or end_from <= supplement.valid_until:
-        supplement.valid_until = end_from - timedelta(days=1)
-        supplement.save(update_fields=["valid_until"])
+    with transaction.atomic():
+        supplement = _locked_supplement(ctx, supplement)
+        if end_from is None or (supplement.valid_from is not None and end_from <= supplement.valid_from):
+            supplement.delete()
+        elif supplement.valid_until is None or end_from <= supplement.valid_until:
+            supplement.valid_until = end_from - timedelta(days=1)
+            supplement.save(update_fields=["valid_until"])
     return Status(204, None)

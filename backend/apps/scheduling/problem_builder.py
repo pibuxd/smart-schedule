@@ -298,6 +298,7 @@ class _Reader:
         self.today = today or timezone.localdate(timezone=self.tz)
         self.notes: list[str] = []
         self.sources: dict[str, SlotSource] = {}
+        self.started: set[str] = set()  # today's slots that keep their published people
 
         versions = ScheduleVersion.objects.for_company(self.company_id).filter(period__in=self.periods)
         self.published = {v.period_id: v for v in versions.filter(status=ScheduleVersion.Status.PUBLISHED)}
@@ -320,12 +321,19 @@ class _Reader:
                 frozen_days = {day for day in _days(self.start, self.end) if day < self.today}
                 by_day = self._published_slots(published)
                 slots += [slot for day in sorted(frozen_days) for slot in by_day.get(day, [])]
+                # So do today's shifts that have started, without the places the manager removed since.
+                begun = [slot for slot in by_day.get(self.today, []) if slot.start <= timezone.now()]
+                newest = self.assignments(self.latest[period.id], {slot.id for slot in begun})
+                begun = [slot for slot in begun if slot.id in newest]
+                slots += begun
+                self.started |= {slot.id for slot in begun}
             closed = set(
                 self.qs(LocationClosure)
                 .filter(location=period.location, date__range=(self.start, self.end))
                 .values_list("date", flat=True)
             )
-            slots += self._staffing_slots(period.location, frozen_days | closed)
+            planned = self._staffing_slots(period.location, frozen_days | closed)
+            slots += [slot for slot in planned if slot.id not in self.started]
         return slots
 
     def _published_slots(self, version: ScheduleVersion) -> dict[date, list[Slot]]:
@@ -713,15 +721,42 @@ class _Reader:
 
     def forced(self, slots: Sequence[Slot], published: dict, pinned: dict) -> dict[str, str]:
         """The manager's overrides that still stand when arranging again: on a pinned slot (newest version) or
-        on a day that has passed (published version), as long as that person keeps the slot."""
+        on a shift that has passed or started (published version), as long as that person keeps the slot."""
         keys = {s.id for s in slots}
-        fixed = {s.id: published[s.id] for s in slots if s.date < self.today and s.id in published}
+        passed = [s.id for s in slots if s.date < self.today or s.id in self.started]
+        fixed = {key: published[key] for key in passed if key in published}
         fixed.update(pinned)
         marked: dict[str, str] = {}
         for period in self.periods:
             marked.update(self.assignments(self.published.get(period.id), keys, forced_only=True))
             marked.update(self.assignments(self.latest.get(period.id), keys, pinned_only=True, forced_only=True))
         return {key: employee for key, employee in marked.items() if fixed.get(key) == employee}
+
+    def _drop_empty_pins(
+        self, slots: Sequence[Slot], pinned: dict, forced: dict, employees: Sequence[Employee]
+    ) -> None:
+        """Forget the pins of people who cannot have that shift any more: removed from the location, or moved to
+        another position (without the manager's override). Nobody can keep such a pin, so arranging would fail until
+        the manager found and undid each one. The notes of the new draft say whose they were."""
+        gone = {
+            str(pk)
+            for pk in self.qs(EmployeeProfile)
+            .filter(pk__in={e for e in pinned.values() if e}, removed_at__isnull=False)
+            .values_list("pk", flat=True)
+        }
+        by_id = {e.id: e for e in employees}
+        days: dict[str, list[date]] = defaultdict(list)
+        for slot in slots:
+            person = pinned.get(slot.id)
+            if person is None or slot.date < self.today or slot.id in self.started:
+                continue  # who worked a shift that has passed is a fact
+            if person in gone or (slot.position not in by_id[person].positions and slot.id not in forced):
+                del pinned[slot.id]
+                forced.pop(slot.id, None)
+                days[person].append(slot.date)
+        for person, dates in days.items():
+            when = ", ".join(f"{day:%d.%m}" for day in sorted(set(dates)))
+            self.notes.append(f"{by_id[person].name} nie pracuje już na tym stanowisku, więc przypięcie znika: {when}.")
 
     def position_names(self) -> dict[str, str]:
         return {
@@ -741,7 +776,9 @@ class _Reader:
             pinned.update(self.assignments(self.latest.get(period.id), keys, pinned_only=True))
         referenced = {e for e in (*published.values(), *pinned.values()) if e}
         employees = self.employees(referenced)
+        forced = self.forced(slots, published, pinned)
         if self.arranging:
+            self._drop_empty_pins(slots, pinned, forced, employees)
             slots = _keep_pinned_beginners(slots, pinned, {e.id: e for e in employees})
         employee_ids = [e.id for e in employees]
         problem = Problem(
@@ -757,7 +794,8 @@ class _Reader:
             pinned=pinned,
             published=published,
             frozen_before=self.today,
-            forced=self.forced(slots, published, pinned),
+            started=frozenset(self.started),
+            forced=forced,
             external_shifts=tuple(self.external_shifts(employee_ids)),
             position_names=self.position_names(),
         )

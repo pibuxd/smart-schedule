@@ -4,6 +4,24 @@
 Plan techniczny (architektura, modele, endpointy, ekrany, etapy): [plan.md](plan.md).
 Założenia przyjęte przy planowaniu są w sekcji "Założenia" na końcu planu.
 
+## Przegląd całego projektu (prośba Piotra z 24.12.2026)
+
+Piotr: „zrób wielkie code review projektu (…) przygotuj wszystko na produkcje”. Przegląd nie zmienia zakresu, ale kilka
+rzeczy działa odtąd inaczej:
+
+- **Zmiana, która już się zaczęła, jest faktem.** „Ułóż od nowa” i „Ułóż inaczej” nie przepisują nikomu dzisiejszej
+  zmiany, która trwa albo się skończyła, tak jak dni przed dzisiejszym. Zmiany przepracowane przez osobę, która potem
+  odeszła albo zmieniła stanowisko, nie blokują ani publikacji poprawki, ani układania reszty miesiąca.
+- **Decyzja kierownika jest pamiętana.** „Wpisz mimo to” na opublikowanym grafiku nie blokuje już następnej poprawki,
+  także gdy osoba nie ma stanowiska tej zmiany. Dotyczy tylko tej jednej zmiany: przy następnej Grafikomat znów pyta.
+- **Przypięcie osoby, która odeszła albo nie ma już stanowiska,** znika przy układaniu od nowa, a szkic mówi, czyje.
+- **„Popraw grafik”** zaczyna zawsze od najnowszego opublikowanego grafiku, także gdy ktoś inny opublikował go chwilę
+  wcześniej.
+- **Dwie osoby naraz** (dwóch kierowników, kierownik i pracownik, podwójne kliknięcie) nie psują sobie nawzajem pracy:
+  druga zmiana czeka na pierwszą i widzi jej wynik.
+- **„Biorę” do zmiany, która się zaczęła,** nie czeka już na decyzję kierownika.
+- **Usunięcie konta** usuwa też przyjęte zaproszenia (był w nich numer i nazwisko).
+
 ## Przegląd asystenta (prośba Piotra z 24.12.2026)
 
 Piotr: „zrób wielkie code review projektu. czy asystent dobrze odpowiada”. Przegląd znalazł miejsca, w których asystent

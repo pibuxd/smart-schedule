@@ -2,7 +2,7 @@
 """The manager's schedule: a version with scores, explanations, manual changes checked by the validator,
 pins, publishing with history, and correcting a published schedule."""
 
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 
 import pytest
 from django.db import models
@@ -13,7 +13,7 @@ from apps.notifications.models import Notification
 from apps.rules.models import RuleSetting
 from apps.scheduling.generation import request_generation, run_generation
 from apps.scheduling.models import Assignment, AssignmentEvent, SchedulePeriod, ScheduleVersion, Shift
-from apps.staffing.models import EmployeeProfile, LocationClosure, StaffingException, StaffingRule
+from apps.staffing.models import EmployeeProfile, LocationClosure, Position, StaffingException, StaffingRule
 from tests.test_generation import FAST, MON, _ctx, shop  # noqa: F401  (fixture)
 
 pytestmark = pytest.mark.django_db
@@ -293,6 +293,23 @@ def test_correcting_a_published_schedule_starts_a_draft_copy(api, shop, draft):
     assert Notification.objects.filter(kind="schedule_published", payload__changed=True).exists()
 
 
+def test_correcting_from_an_old_screen_copies_the_newest_publication(api, shop, draft):
+    """Two managers: one has the first publication on the screen while the other publishes a correction of it."""
+    api.login(shop["manager"])
+    assert api.post(url(draft, "/publish")).status_code == 200
+    correction = ScheduleVersion.objects.get(pk=api.post(url(draft, "/draft")).json()["id"])
+    taken, free = shift_of(correction, MON), free_person(shop, correction, MON)
+    change = [{"shift_id": str(taken.shift_id), "employee_id": str(free.pk)}]
+    assert api.patch(url(correction, "/assignments"), {"changes": change}).status_code == 200
+    assert api.post(url(correction, "/publish")).status_code == 200
+
+    from_old_screen = api.post(url(draft, "/draft"))
+
+    assert from_old_screen.status_code == 201 and from_old_screen.json()["number"] == 3
+    copied = Assignment.objects.get(shift__version=from_old_screen.json()["id"], shift__slot_key=taken.shift.slot_key)
+    assert copied.employee == free
+
+
 def test_deleting_a_draft_brings_back_the_attempt_before_it(api, shop, draft):
     api.login(shop["manager"])
     newer = run_generation(request_generation(_ctx(shop), [shop["period"]])[0].pk, **FAST).versions.get()
@@ -487,6 +504,37 @@ def test_days_that_have_passed_can_be_corrected_and_the_correction_stays(api, sh
     assert hours == {was: 0, free.pk: 1}
 
 
+def test_arranging_again_leaves_shifts_that_have_started_today(api, shop, draft, monkeypatch, subscribe):
+    """Someone is working this morning's shift: arranging the rest of the week again must not give it (and its hours)
+    to somebody else, bring back a place the manager removed since, or undo the manager's correction of it."""
+    assert api.login(shop["manager"]).post(url(draft, "/publish")).status_code == 200
+    today, noon = MON + timedelta(days=2), timezone.make_aware(datetime.combine(MON + timedelta(days=2), time(12)))
+    monkeypatch.setattr(timezone, "now", lambda: noon)
+    subscribe(shop["company"])
+    works, other = Assignment.objects.filter(shift__version=draft, shift__date=today).order_by("shift__slot_key")
+    AvailabilityDay.objects.create(employee=works.employee, date=today, state="cannot")
+
+    def arranged(**kwargs):
+        run = run_generation(request_generation(_ctx(shop), [shop["period"]], **kwargs)[0].pk, **FAST)
+        assert run.status == "succeeded", run.error
+        version = run.versions.get()
+        rows = Assignment.objects.filter(shift__version=version, shift__date=today).order_by("shift__slot_key")
+        return version, [row.employee for row in rows]
+
+    again, people = arranged(different=True)
+    assert people == [works.employee, other.employee]
+
+    free = free_person(shop, again, today)
+    change = [{"shift_id": str(shift_of(again, today, other.employee).shift_id), "employee_id": str(free.pk)}]
+    assert api.login(shop["manager"]).patch(url(again, "/assignments"), {"changes": change}).status_code == 200
+    corrected, people = arranged()
+    assert people == [works.employee, free]
+
+    gone = shift_of(corrected, today, works.employee).shift_id
+    assert api.login(shop["manager"]).client.delete(url(corrected, f"/shifts/{gone}")).status_code == 204
+    assert arranged()[1] == [free]
+
+
 def test_manager_can_force_a_person_who_cannot_work(api, shop, draft):
     api.login(shop["manager"])
     taken = shift_of(draft, MON)
@@ -658,6 +706,25 @@ def test_person_from_another_company_cannot_be_put_in(api, shop, draft, make_com
     assert response.status_code == 404
 
 
+def test_person_who_left_the_location_meanwhile_gets_a_sentence_not_a_server_error(api, shop, draft):
+    """The editor is open in one tab, the person is switched off or removed in another."""
+    api.login(shop["manager"])
+    person = free_person(shop, draft, MON)
+    Assignment.objects.filter(shift__version=draft, employee=person).update(employee=None)
+    person.is_active = False
+    person.save()
+    body = {"changes": [{"shift_id": str(shift_of(draft, MON).shift_id), "employee_id": str(person.pk)}]}
+
+    answers = [
+        api.post(url(draft, "/check"), body),
+        api.patch(url(draft, "/assignments"), body),
+        api.patch(url(draft, "/assignments"), {**body, "force": True}),
+    ]
+
+    assert [a.status_code for a in answers] == [404] * 3
+    assert {a.json()["detail"] for a in answers} == {"Tej osoby nie ma już w tym lokalu. Odśwież stronę."}
+
+
 def test_employee_cannot_see_the_draft(api, shop, draft):
     api.login(shop["worker"])
 
@@ -717,6 +784,25 @@ def test_removing_a_place_keeps_the_other_person_and_the_numbering(api, shop, dr
     # Back to the usual two people: the date no longer differs from other Mondays.
     assert api.post(url(draft, "/seats"), seat(shop, MON)).status_code == 201
     assert not StaffingException.objects.exists()
+
+
+@pytest.mark.parametrize("removed", ["the other person", "the forced person"])
+def test_the_override_goes_with_its_person_when_a_place_is_removed(api, shop, draft, removed):
+    """The person from the last place moves to the number that is freed, with the manager's override (or without it)."""
+    api.login(shop["manager"])
+    first, last = Assignment.objects.filter(shift__version=draft, shift__date=MON).order_by("shift__slot_key")
+    forced_at = last if removed == "the other person" else first
+    free = free_person(shop, draft, MON)
+    AvailabilityDay.objects.create(employee=free, date=MON, state="cannot")
+    change = {"changes": [{"shift_id": str(forced_at.shift_id), "employee_id": str(free.pk)}], "force": True}
+    assert api.patch(url(draft, "/assignments"), change).status_code == 200
+
+    response = api.client.delete(url(draft, f"/shifts/{first.shift_id}"))
+
+    assert response.status_code == 204, response.json()
+    [left] = Assignment.objects.filter(shift__version=draft, shift__date=MON)
+    stays = free if removed == "the other person" else last.employee
+    assert left.employee == stays and left.forced is (stays == free)
 
 
 def test_removed_place_of_a_published_schedule_is_in_the_history(api, shop, draft):
@@ -805,3 +891,73 @@ def test_manager_may_keep_fewer_experienced_people_than_the_staffing_asks(api, s
     assert api.client.delete(url(version, f"/shifts/{first.pk}")).status_code == 204
     [left] = Shift.objects.filter(version=version, date=MON)
     assert left.slot_key.endswith("/1") and left.needs_experienced is True
+
+
+@pytest.fixture
+def running(api, shop):
+    """A published week with today in the middle of it."""
+    today = timezone.localdate()
+    period = SchedulePeriod.objects.create(
+        location=shop["location"], start=today - timedelta(days=3), end=today + timedelta(days=3)
+    )
+    run = run_generation(request_generation(_ctx(shop), [period])[0].pk, today=period.start, **FAST)
+    version = run.versions.get()
+    assert api.login(shop["manager"]).post(url(version, "/publish")).status_code == 200
+    return version
+
+
+@pytest.mark.parametrize("change", ["left", "moved to another position"])
+def test_the_month_goes_on_after_someone_leaves(api, shop, running, change):
+    """The shifts a person worked before leaving are facts: they stay with them (the hours!) and stop neither
+    publishing a correction nor arranging the days that are left."""
+    today = timezone.localdate()
+    worked = shift_of(running, today - timedelta(days=2))
+    person = worked.employee
+    if change == "left":
+        assert api.client.delete(f"/api/employees/{person.pk}").status_code == 204
+    else:
+        cashier = Position.objects.create(location=shop["location"], name="Kasjer")
+        moved = api.patch(f"/api/employees/{person.pk}", {"position_ids": [str(cashier.pk)]})
+        assert moved.status_code == 200
+    draft = ScheduleVersion.objects.get(pk=api.post(url(running, "/draft")).json()["id"])
+    ahead = Assignment.objects.filter(shift__version=draft, employee=person, shift__date__gte=today)
+    empty = [{"shift_id": str(row.shift_id), "employee_id": None} for row in ahead]
+
+    if empty:
+        refused = api.post(url(draft, "/publish"))
+        assert refused.status_code == 409 and f"{today - timedelta(days=2):%d.%m}" not in refused.json()["detail"]
+        assert api.patch(url(draft, "/assignments"), {"changes": empty}).status_code == 200
+    body = api.get(url(draft)).json()
+    assert body["hard_problems"] == [] and all(s["problems"] == [] for s in body["shifts"])
+    assert api.post(url(draft, "/publish")).status_code == 200
+
+    again = run_generation(request_generation(_ctx(shop), [draft.period])[0].pk, **FAST)
+
+    assert again.status == "succeeded", again.error
+    for version in (draft, again.versions.get()):
+        assert shift_of(version, worked.shift.date, person).shift.slot_key == worked.shift.slot_key
+        assert not Assignment.objects.filter(shift__version=version, shift__date__gte=today, employee=person).exists()
+
+
+@pytest.mark.parametrize("change", ["left", "moved to another position"])
+def test_a_pin_of_someone_who_left_does_not_stop_arranging(api, shop, running, change):
+    """Nobody can keep such a pin: the place goes to someone else, and the new draft says so."""
+    today = timezone.localdate()
+    draft = ScheduleVersion.objects.get(pk=api.post(url(running, "/draft")).json()["id"])
+    ahead = shift_of(draft, today + timedelta(days=2))
+    assert api.post(url(draft, f"/shifts/{ahead.shift_id}/pin"), {"pinned": True}).status_code == 200
+    person = ahead.employee
+    if change == "left":
+        assert api.client.delete(f"/api/employees/{person.pk}").status_code == 204
+    else:
+        cashier = Position.objects.create(location=shop["location"], name="Kasjer")
+        assert api.patch(f"/api/employees/{person.pk}", {"position_ids": [str(cashier.pk)]}).status_code == 200
+
+    again = run_generation(request_generation(_ctx(shop), [draft.period])[0].pk, **FAST)
+
+    assert again.status == "succeeded", again.error
+    version = again.versions.get()
+    assert not Assignment.objects.filter(shift__version=version, shift__date__gt=today, employee=person).exists()
+    notes = version.scores["notes"]
+    assert any(f"{ahead.shift.date:%d.%m}" in note and "przypięcie znika" in note for note in notes), notes
+    assert api.post(url(version, "/publish")).status_code == 200

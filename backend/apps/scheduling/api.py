@@ -912,13 +912,14 @@ def _local_times(shift_start: datetime, shift_end: datetime, tz: ZoneInfo) -> tu
 
 def _shift_rows(loaded, today: date) -> dict[str, VersionShiftOut]:
     """slot key -> the shift as the grid shows it."""
+    from apps.scheduling.editing import to_fix
     from engine.problem import AvailabilityState
 
     problem = loaded.problem
     tz = problem.tz
     names = {e.id: e.name for e in problem.employees}
     problems_by_slot: dict[str, list[str]] = defaultdict(list)
-    for violation in loaded.report.hard:
+    for violation in to_fix(loaded):
         for slot_id in violation.slots:
             problems_by_slot[slot_id].append(violation.message)
     overridden_by_slot: dict[str, list[str]] = defaultdict(list)
@@ -1058,7 +1059,7 @@ def _history(version: ScheduleVersion) -> list[VersionSummaryOut]:
 
 def _version_out(ctx, loaded, today: date) -> VersionOut:
     from apps.billing.services import subscription_state
-    from apps.scheduling.editing import accepted, blocking, changed_people, is_editable, restore_refusal
+    from apps.scheduling.editing import accepted, blocking, changed_people, is_editable, restore_refusal, to_fix
 
     version, problem = loaded.version, loaded.problem
     period = version.period
@@ -1091,6 +1092,7 @@ def _version_out(ctx, loaded, today: date) -> VersionOut:
     notes = list((version.scores or {}).get("notes", []))
     position_ids = {str(s.position) for s in problem.slots}
     unmet, unmet_count = _unmet_requests(loaded)
+    problems = to_fix(loaded)
     return VersionOut(
         id=version.id,
         number=version.number,
@@ -1108,8 +1110,8 @@ def _version_out(ctx, loaded, today: date) -> VersionOut:
             (PositionNameOut(id=pk, name=name) for pk, name in problem.position_names.items() if pk in position_ids),
             key=lambda p: p.name,
         ),
-        hard_problems=[v.message for v in blocking(loaded.report.hard)],
-        accepted_problems=[v.message for v in accepted(loaded.report.hard)],
+        hard_problems=[v.message for v in blocking(problems)],
+        accepted_problems=[v.message for v in accepted(problems)],
         rules=_rule_results(loaded),
         unmet_requests=unmet,
         unmet_request_count=unmet_count,

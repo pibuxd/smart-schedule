@@ -183,26 +183,26 @@ def invite_people(
     ctx, default: Location, people: list[Person], region: str = "PL"
 ) -> tuple[list[Invitation], list[Person]]:
     """Invite everyone on the list who can be invited; the rest come back with their `problem`."""
-    invited, skipped = [], []
-    for person in check_people(ctx, default, people, region):
-        if person.problem is None:
-            try:
-                invited.append(
-                    create_invitation(
-                        person.location,
-                        person.phone_e164,
-                        person.role,
-                        ctx.user,
-                        person.first_name,
-                        person.last_name,
-                        person.position_ids,
-                    )
-                )
-                continue
-            except HttpError as exc:
-                person.problem = exc.message
-        skipped.append(person)
-    return invited, skipped
+    checked = check_people(ctx, default, people, region)
+    made: dict[int, Invitation] = {}
+    # Everyone invites in the same order: two lists with the same numbers sent at once would otherwise wait for
+    # each other in a circle.
+    fine = [i for i, person in enumerate(checked) if person.problem is None]
+    for i in sorted(fine, key=lambda i: (str(checked[i].location.pk), checked[i].phone_e164)):
+        person = checked[i]
+        try:
+            made[i] = create_invitation(
+                person.location,
+                person.phone_e164,
+                person.role,
+                ctx.user,
+                person.first_name,
+                person.last_name,
+                person.position_ids,
+            )
+        except HttpError as exc:
+            person.problem = exc.message
+    return [made[i] for i in sorted(made)], [person for i, person in enumerate(checked) if i not in made]
 
 
 def _decide(invitation_id, status: str, **lookup) -> Invitation:
@@ -227,6 +227,8 @@ def _decide(invitation_id, status: str, **lookup) -> Invitation:
 def accept_invitation(invitation_id, user) -> Invitation:
     """Join the company in one transaction: membership, and for an employee the profile in the invited location.
     An owner's invitation (only the Grafikomat team sends one) makes the person an owner, whatever they were."""
+    # Two invitations accepted at once wait for each other, so the second one finds the profile the first one made.
+    User.objects.select_for_update(no_key=True).filter(pk=user.pk).first()
     invitation = _decide(invitation_id, InvitationStatus.ACCEPTED, phone_e164=user.phone_e164)
     location = invitation.location
 

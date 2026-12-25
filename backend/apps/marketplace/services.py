@@ -21,11 +21,13 @@
 
 from __future__ import annotations
 
+from collections import defaultdict
+from collections.abc import Sequence
 from dataclasses import dataclass
 from zoneinfo import ZoneInfo
 
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Prefetch, Q
 from django.utils import timezone
 from ninja.errors import HttpError
 
@@ -35,10 +37,12 @@ from apps.scheduling.editing import save_scores
 from apps.scheduling.models import Assignment, AssignmentEvent, SchedulePeriod, ScheduleVersion, Shift
 from apps.scheduling.problem_builder import build_problem_for_version
 from apps.staffing.models import EmployeeProfile, Position, works_in_q
+from apps.staffing.removal import lock_person
 from apps.worktime.services import hours_conflicts, person_got_shift, person_left_shift
-from engine.explain import without_pin
+from engine.explain import new_waived_violations, returned_violations, without_pin
+from engine.problem import Problem
 from engine.scoring import score
-from engine.validator import validate
+from engine.validator import ValidationReport, validate
 
 ACTIVE = (ShiftOffer.Status.OPEN, ShiftOffer.Status.CLAIMED)
 GONE = "Tej zmiany nie można już wziąć: oddanie jest zakończone albo grafik się zmienił."
@@ -80,11 +84,30 @@ def offer_query(company_id):
     )
 
 
+def with_claims(offers):
+    """The offers with their volunteers read at once (`offer.claims.all()` asks nothing more)."""
+    people = ShiftClaim.objects.select_related("employee__membership__user", "employee__home_location")
+    return offers.prefetch_related(Prefetch("claims", queryset=people))
+
+
+def _lock_period(company_id, **assignment) -> None:
+    """Lock the schedule period of the assignment(s) before reading anything that decides. Edits and publishing
+    start the same way (`editing.lock_period`), so what is read afterwards stays true until the end, and an offer,
+    its volunteers and a publication never wait for each other in a circle."""
+    rows = Assignment.objects.for_company(company_id).filter(**assignment)
+    for period_id in sorted(set(rows.values_list("shift__version__period_id", flat=True))):
+        SchedulePeriod.objects.select_for_update(no_key=True).filter(pk=period_id).first()
+
+
 def expire_started(company_id) -> None:
-    """Offers of shifts that have already started cannot be taken any more."""
-    ShiftOffer.objects.for_company(company_id).filter(
-        status__in=ACTIVE, assignment__shift__start_at__lte=timezone.now()
-    ).update(status=ShiftOffer.Status.EXPIRED, decided_at=timezone.now())
+    """Offers of shifts that have already started cannot be taken any more, and nobody waits for a decision on them."""
+    now = timezone.now()
+    ShiftOffer.objects.for_company(company_id).filter(status__in=ACTIVE, assignment__shift__start_at__lte=now).update(
+        status=ShiftOffer.Status.EXPIRED, decided_at=now
+    )
+    ShiftClaim.objects.for_company(company_id).filter(
+        status=ShiftClaim.Status.PENDING, offer__status=ShiftOffer.Status.EXPIRED
+    ).update(status=ShiftClaim.Status.WITHDRAWN, decided_at=now)
 
 
 # ----------------------------------------------------------------------------------------------- who can take it
@@ -121,32 +144,66 @@ def _people_with_position(assignment: Assignment, among=None, also_location: boo
     return list(people)
 
 
-def check_assignment(assignment: Assignment, people=None, also_location: bool = False) -> list[Verdict]:
-    """For each person (default: everyone with the position), the hard problems if they took this shift instead
-    of the person who has it, in its schedule as it is now. Problems the schedule already had do not count."""
-    candidates = _people_with_position(assignment, people, also_location)
-    if not candidates:
-        return []
-    version = assignment.shift.version
-    built, schedule = build_problem_for_version(version, extra_employees=[str(p.pk) for p in candidates])
+def _added(before: ValidationReport, after: ValidationReport, receivers: set[str]) -> tuple[str, ...]:
+    """Hard problems that a change adds, as the schedule editor counts them (`editing._check`): the manager's earlier
+    override covers that one shift, not another shift of the same person; and when it ends, it blocks nobody else.
+    `receivers`: the ids of the people who get a shift."""
+    known = {v.message for v in before.hard} | returned_violations(before, after, receivers)
+    overruled = new_waived_violations(before, after, receivers)
+    return tuple(dict.fromkeys(v.message for v in (*after.hard, *overruled) if v.message not in known))
+
+
+def _verdicts(assignment: Assignment, candidates, problem: Problem, schedule, plain=None) -> list[Verdict]:
+    """`check_assignment` for people already chosen, in a schedule already read. `plain`: the report of that schedule
+    as it is, when the caller has it."""
     key = assignment.shift.slot_key
-    problem = without_pin(built.problem, key)
-    known = {v.message for v in validate(problem, schedule).hard}
+    unpinned = without_pin(problem, key)
+    before = plain if plain is not None and unpinned is problem else validate(unpinned, schedule)
     # Approved other hours of a candidate's neighbouring shift that run into this one would count twice.
     hours = hours_conflicts(assignment.shift, [p.pk for p in candidates])
     verdicts = []
     for person in candidates:
-        report = validate(problem, {**schedule, key: str(person.pk)})
-        problems = tuple(v.message for v in report.hard if v.message not in known)
+        report = validate(unpinned, {**schedule, key: str(person.pk)})
+        problems = _added(before, report, {str(person.pk)})
         if str(person.pk) in hours:
             problems = (*problems, hours[str(person.pk)])
         verdicts.append(Verdict(person, problems))
     return verdicts
 
 
+def check_assignment(assignment: Assignment, people=None, also_location: bool = False) -> list[Verdict]:
+    """For each person (default: everyone with the position), the hard problems if they took this shift instead
+    of the person who has it, in its schedule as it is now. Problems the schedule already had do not count."""
+    candidates = _people_with_position(assignment, people, also_location)
+    if not candidates:
+        return []
+    ids = [str(p.pk) for p in candidates]
+    built, schedule = build_problem_for_version(assignment.shift.version, extra_employees=ids)
+    return _verdicts(assignment, candidates, built.problem, schedule)
+
+
 def check_people(offer: ShiftOffer, people=None) -> list[Verdict]:
     """Who can take the offered shift instead of the giver (see `check_assignment`)."""
     return check_assignment(offer.assignment, people)
+
+
+def check_offers(asked: Sequence[tuple[ShiftOffer, Sequence[EmployeeProfile]]]) -> dict:
+    """offer id -> `check_people` of that offer and those people. For lists: each schedule is read once, however many
+    of its shifts are given away (reading a month of a big location takes a quarter of a second)."""
+    found = {offer.pk: _people_with_position(offer.assignment, people) for offer, people in asked}
+    by_version: dict = defaultdict(list)
+    for offer, _ in asked:
+        if found[offer.pk]:
+            by_version[offer.assignment.shift.version_id].append(offer)
+    result: dict = {pk: [] for pk in found}
+    for offers in by_version.values():
+        ids = {str(person.pk) for offer in offers for person in found[offer.pk]}
+        version = offers[0].assignment.shift.version
+        built, schedule = build_problem_for_version(version, extra_employees=sorted(ids))
+        plain = validate(built.problem, schedule)
+        for offer in offers:
+            result[offer.pk] = _verdicts(offer.assignment, found[offer.pk], built.problem, schedule, plain)
+    return result
 
 
 def _require_current(offer: ShiftOffer) -> None:
@@ -170,6 +227,7 @@ def offer_shift(assignment: Assignment, profile: EmployeeProfile, by_manager=Non
     in the shift's own location (the giver wants to know whether colleagues or people from elsewhere can come).
     `by_manager`: the manager's user who looks for someone on the employee's behalf (the employee is told)."""
     with transaction.atomic():
+        _lock_period(profile.company_id, pk=assignment.pk)
         assignment = (
             Assignment.objects.for_company(profile.company_id)
             .select_for_update(of=("self",))
@@ -202,6 +260,7 @@ def offer_shift(assignment: Assignment, profile: EmployeeProfile, by_manager=Non
 def cancel_offer(offer: ShiftOffer, profile: EmployeeProfile) -> ShiftOffer:
     """The giver keeps the shift after all (only before the manager approves someone)."""
     with transaction.atomic():
+        _lock_period(offer.company_id, offers=offer.pk)
         offer = offer_query(offer.company_id).select_for_update(of=("self",)).get(pk=offer.pk)
         if offer.offered_by_id != profile.pk:
             raise HttpError(404, "Nie znaleziono.")
@@ -224,6 +283,7 @@ def claim_offer(offer: ShiftOffer, profile: EmployeeProfile) -> ShiftClaim:
     """'Biorę': allowed only to someone who can take the shift now; the managers decide, or with the location's
     rule "bez zatwierdzania" the shift is the taker's at once (the returned claim is then approved)."""
     with transaction.atomic():
+        _lock_period(offer.company_id, offers=offer.pk)
         offer = offer_query(offer.company_id).select_for_update(of=("self",)).get(pk=offer.pk)
         _require_current(offer)
         if offer.offered_by_id == profile.pk:
@@ -235,9 +295,7 @@ def claim_offer(offer: ShiftOffer, profile: EmployeeProfile) -> ShiftClaim:
             raise HttpError(409, "Kierownik już nie zatwierdził Ci tej zmiany.")
         auto = takes_without_approval(offer)
         if auto:
-            # Same lock as the manager's approval: no schedule edit or publication between the check and the move.
-            SchedulePeriod.objects.select_for_update().filter(pk=offer.assignment.shift.version.period_id).first()
-            profile = EmployeeProfile.objects.for_company(offer.company_id).select_for_update().get(pk=profile.pk)
+            profile = lock_person(profile)
         verdicts = check_people(offer, [profile])
         if not verdicts:
             raise HttpError(409, "Nie pracujesz na tym stanowisku, więc nie możesz wziąć tej zmiany.")
@@ -278,6 +336,7 @@ def _reopen_if_nobody_waits(offer: ShiftOffer) -> None:
 
 def withdraw_claim(claim: ShiftClaim, profile: EmployeeProfile) -> ShiftClaim:
     with transaction.atomic():
+        _lock_period(claim.company_id, offers__claims=claim.pk)
         claim = ShiftClaim.objects.for_company(claim.company_id).select_for_update().get(pk=claim.pk)
         if claim.employee_id != profile.pk:
             raise HttpError(404, "Nie znaleziono.")
@@ -294,23 +353,23 @@ def withdraw_claim(claim: ShiftClaim, profile: EmployeeProfile) -> ShiftClaim:
 # ----------------------------------------------------------------------------------------------- the manager
 
 
-def _move(assignment: Assignment, to: EmployeeProfile, pinned: bool = True) -> None:
+def _move(assignment: Assignment, to: EmployeeProfile, pinned: bool = True, forced: bool = False) -> None:
     assignment.employee = to
     assignment.borrowed = not to.works_in(assignment.shift.location_id)
     assignment.manual = True
     # The new person was agreed on: arranging the period again keeps them there.
     assignment.pinned = pinned
-    assignment.forced = False  # an earlier override was about the person who had the shift
+    assignment.forced = forced  # an earlier override was about the person who had the shift
     assignment.save(update_fields=["employee", "borrowed", "manual", "pinned", "forced"])
 
 
-def _transfer(published: Assignment, taker: EmployeeProfile, reason: str, by, now, pinned: bool = True) -> None:
+def _transfer(published: Assignment, taker: EmployeeProfile, reason: str, by, now, forced: bool = False) -> None:
     """Move a published shift (and the newest draft's copy, when it still has the same person) to `taker`, with
     a history row; the person before loses their other hours of it (`worktime.person_left_shift`). The caller
-    holds the locks and saves the scores afterwards (`_rescore`)."""
+    holds the locks and saves the scores afterwards (`_rescore`). `forced`: the manager overruled the validator."""
     shift = published.shift
     before = published.employee_id
-    _move(published, taker, pinned)
+    _move(published, taker, pinned=not forced, forced=forced)
     newest = (
         ScheduleVersion.objects.for_company(published.company_id)
         .filter(period_id=shift.version.period_id)
@@ -325,7 +384,7 @@ def _transfer(published: Assignment, taker: EmployeeProfile, reason: str, by, no
             .first()
         )
         if draft_row is not None:
-            _move(draft_row, taker, pinned)
+            _move(draft_row, taker, pinned=not forced, forced=forced)
     AssignmentEvent.objects.create(
         company_id=published.company_id,
         location_id=shift.location_id,
@@ -391,18 +450,13 @@ def _hand_over(offer: ShiftOffer, claim: ShiftClaim, taker: EmployeeProfile, by,
 def approve_claim(claim: ShiftClaim, user) -> ShiftOffer:
     """The taker gets the shift in the published schedule (checked again now)."""
     with transaction.atomic():
+        _lock_period(claim.company_id, offers__claims=claim.pk)
         claim = ShiftClaim.objects.for_company(claim.company_id).select_for_update().get(pk=claim.pk)
         offer = offer_query(claim.company_id).select_for_update(of=("self",)).get(pk=claim.offer_id)
-        SchedulePeriod.objects.select_for_update().filter(pk=offer.assignment.shift.version.period_id).first()
         if claim.status != ShiftClaim.Status.PENDING:
             raise HttpError(409, "O tej osobie już zdecydowano.")
         _require_current(offer)
-        taker = (
-            EmployeeProfile.objects.for_company(claim.company_id)
-            .select_for_update(of=("self",))
-            .select_related("membership__user", "home_location")
-            .get(pk=claim.employee_id)
-        )
+        taker = lock_person(claim.employee)
         verdicts = check_people(offer, [taker]) if taker.is_active else []
         if not verdicts or not verdicts[0].possible:
             reasons = " ".join(verdicts[0].problems) if verdicts else "Ta osoba nie pracuje już na tym stanowisku."
@@ -414,6 +468,7 @@ def approve_claim(claim: ShiftClaim, user) -> ShiftOffer:
 
 def reject_claim(claim: ShiftClaim, user) -> ShiftClaim:
     with transaction.atomic():
+        _lock_period(claim.company_id, offers__claims=claim.pk)
         claim = ShiftClaim.objects.for_company(claim.company_id).select_for_update().get(pk=claim.pk)
         if claim.status != ShiftClaim.Status.PENDING:
             raise HttpError(409, "O tej osobie już zdecydowano.")
@@ -437,15 +492,17 @@ def reject_claim(claim: ShiftClaim, user) -> ShiftClaim:
 #
 # The manager decides alone, without anyone's "Biorę": puts another person on a published shift, swaps two
 # people, looks for someone on an employee's behalf, or ends an offer. The validator still checks every change,
-# but the manager may overrule it (`force`): the change is then saved unpinned, because a pinned shift that
-# breaks a hard rule would make arranging the period again impossible. Shifts that have already started can be
-# changed too, so that the schedule (and the hours counted from it) says who really worked.
+# but the manager may overrule it (`force`): the change is then saved as `forced` (a correction of this schedule
+# can still be published) and unpinned (arranging the period again may put someone else there). Shifts that have
+# already started can be changed too, so that the schedule (and the hours counted from it) says who really worked.
 
 NOT_PUBLISHED = "Tak można zmieniać tylko opublikowany grafik. Szkic popraw w „Grafik”."
 
 
 def _locked_published(company_id, assignment_ids) -> list[Assignment]:
-    """Published assignments locked for a change, in the order given, with their period locked like an edit."""
+    """Published assignments locked for a change, in the order given, with their period locked like an edit (first:
+    a schedule published a moment ago must not take this change into its previous version)."""
+    _lock_period(company_id, pk__in=assignment_ids)
     rows = {
         a.pk: a
         for a in Assignment.objects.for_company(company_id)
@@ -457,8 +514,6 @@ def _locked_published(company_id, assignment_ids) -> list[Assignment]:
     found = [rows[pk] for pk in assignment_ids if pk in rows]
     if len(found) != len(assignment_ids):
         raise HttpError(404, "Nie znaleziono.")
-    for period_id in sorted({a.shift.version.period_id for a in found}):
-        SchedulePeriod.objects.select_for_update().filter(pk=period_id).first()
     if any(a.shift.version.status != ScheduleVersion.Status.PUBLISHED for a in found):
         raise HttpError(409, NOT_PUBLISHED)
     return found
@@ -502,14 +557,8 @@ def manager_reassign(assignment: Assignment, taker: EmployeeProfile, user, force
     """The manager puts `taker` on a published shift instead of the person who has it (or on an empty one)."""
     with transaction.atomic():
         (assignment,) = _locked_published(assignment.company_id, [assignment.pk])
-        taker = (
-            EmployeeProfile.objects.for_company(assignment.company_id)
-            .select_for_update(of=("self",))
-            .select_related("membership__user", "home_location")
-            .filter(pk=taker.pk, is_active=True)
-            .first()
-        )
-        if taker is None:
+        taker = lock_person(taker)
+        if not taker.is_active:
             raise HttpError(409, "Ta osoba nie pracuje już w firmie.")
         if assignment.employee_id == taker.pk:
             raise HttpError(409, "Ta osoba już ma tę zmianę.")
@@ -520,7 +569,7 @@ def manager_reassign(assignment: Assignment, taker: EmployeeProfile, user, force
         now = timezone.now()
         shift = assignment.shift
         before = assignment.employee
-        _transfer(assignment, taker, AssignmentEvent.Reason.MANUAL, user, now, pinned=not problems)
+        _transfer(assignment, taker, AssignmentEvent.Reason.MANUAL, user, now, forced=bool(problems))
         person_got_shift(assignment)
         _rescore(shift.version)
         _end_offer_after_change(assignment, taker, user, now)
@@ -546,9 +595,9 @@ def swap_problems(first: Assignment, second: Assignment) -> tuple[str, ...]:
     built, schedule = build_problem_for_version(first.shift.version)
     keys = (first.shift.slot_key, second.shift.slot_key)
     problem = without_pin(without_pin(built.problem, keys[0]), keys[1])
-    known = {v.message for v in validate(problem, schedule).hard}
     swapped = {**schedule, keys[0]: str(second.employee_id), keys[1]: str(first.employee_id)}
-    problems = tuple(v.message for v in validate(problem, swapped).hard if v.message not in known)
+    receivers = {str(first.employee_id), str(second.employee_id)}
+    problems = _added(validate(problem, schedule), validate(problem, swapped), receivers)
     gets_first = hours_conflicts(first.shift, [second.employee_id], exclude=[second.pk])
     gets_second = hours_conflicts(second.shift, [first.employee_id], exclude=[first.pk])
     return (*problems, *gets_first.values(), *gets_second.values())
@@ -569,8 +618,8 @@ def manager_swap(first: Assignment, second: Assignment, user, force: bool = Fals
             .filter(pk__in=[first.employee_id, second.employee_id])
         }
         one, two = people[first.employee_id], people[second.employee_id]
-        _transfer(first, two, AssignmentEvent.Reason.SWAP, user, now, pinned=not problems)
-        _transfer(second, one, AssignmentEvent.Reason.SWAP, user, now, pinned=not problems)
+        _transfer(first, two, AssignmentEvent.Reason.SWAP, user, now, forced=bool(problems))
+        _transfer(second, one, AssignmentEvent.Reason.SWAP, user, now, forced=bool(problems))
         person_got_shift(first)
         person_got_shift(second)
         _rescore(first.shift.version)
@@ -584,6 +633,7 @@ def manager_swap(first: Assignment, second: Assignment, user, force: bool = Fals
 def manager_close_offer(offer: ShiftOffer, user) -> ShiftOffer:
     """The manager ends an offer: the shift stays with the giver, the volunteers are turned down."""
     with transaction.atomic():
+        _lock_period(offer.company_id, offers=offer.pk)
         offer = offer_query(offer.company_id).select_for_update(of=("self",)).get(pk=offer.pk)
         if offer.status not in ACTIVE:
             raise HttpError(409, "To oddanie jest już zakończone.")

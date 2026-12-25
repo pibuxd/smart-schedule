@@ -155,16 +155,16 @@ def available_offers(request, company_id: UUID):
     """'Zmiany do wzięcia': shifts given away in the company that I can take now (or already said 'Biorę' to)."""
     ctx, profile = employee_context(request, company_id)
     mine = {c.offer_id: c for c in ctx.qs(ShiftClaim).filter(employee=profile)}
+    status = {pk: claim.status for pk, claim in mine.items()}
+    offers = [o for o in services.visible_offers_for(profile) if status.get(o.pk) != ShiftClaim.Status.REJECTED]
+    asked = [(o, [profile]) for o in offers if status.get(o.pk) != ShiftClaim.Status.PENDING]
+    verdicts = services.check_offers(asked)
     result = []
-    for offer in services.visible_offers_for(profile):
+    for offer in offers:
         claim = mine.get(offer.pk)
-        if claim is not None and claim.status == ShiftClaim.Status.REJECTED:
-            continue
-        if claim is None or claim.status != ShiftClaim.Status.PENDING:
-            verdicts = services.check_people(offer, [profile])
-            if not verdicts or not verdicts[0].possible:
-                continue
         waiting = claim is not None and claim.status == ShiftClaim.Status.PENDING
+        if not waiting and not any(v.possible for v in verdicts[offer.pk]):
+            continue
         result.append(
             AvailableOfferOut(
                 id=offer.pk,
@@ -213,13 +213,17 @@ def withdraw_my_claim(request, claim_id: UUID):
 # --- The manager ---------------------------------------------------------------------------------------------
 
 
-def _claims_out(offer: ShiftOffer, check: bool) -> list[ClaimOut]:
-    claims = list(offer.claims.select_related("employee__membership__user", "employee__home_location"))
-    pending = [c.employee for c in claims if c.status == ShiftClaim.Status.PENDING]
+def _waiting(offer: ShiftOffer) -> list[EmployeeProfile]:
+    return [c.employee for c in offer.claims.all() if c.status == ShiftClaim.Status.PENDING]
+
+
+def _claims_out(offer: ShiftOffer, verdicts: list[services.Verdict] | None) -> list[ClaimOut]:
+    """`verdicts`: of the people who wait for a decision (None: the offer has ended, nobody is checked)."""
+    claims = list(offer.claims.all())
     problems: dict = {}
-    if check and pending:
-        problems = {p.pk: ["Ta osoba nie pracuje już na tym stanowisku."] for p in pending}
-        problems.update({v.employee.pk: list(v.problems) for v in services.check_people(offer, pending)})
+    if verdicts is not None:
+        problems = {p.pk: ["Ta osoba nie pracuje już na tym stanowisku."] for p in _waiting(offer)}
+        problems.update({v.employee.pk: list(v.problems) for v in verdicts})
     order = {"pending": 0, "approved": 1, "rejected": 2, "withdrawn": 3}
     claims.sort(key=lambda c: (order[c.status], c.created_at))
     return [
@@ -243,9 +247,12 @@ def manager_offers(request, company_id: UUID):
     ctx.require_manager()
     services.expire_started(ctx.company.pk)
     since = timezone.now() - timedelta(days=RECENT_DAYS)
-    rows = services.offer_query(ctx.company.pk).filter(assignment__shift__location__in=ctx.managed_locations())
+    rows = services.with_claims(
+        services.offer_query(ctx.company.pk).filter(assignment__shift__location__in=ctx.managed_locations())
+    )
     active = list(rows.filter(status__in=services.ACTIVE).order_by("assignment__shift__start_at"))
     recent = list(rows.exclude(status__in=services.ACTIVE).filter(decided_at__gte=since).order_by("-decided_at")[:50])
+    verdicts = services.check_offers([(o, _waiting(o)) for o in active if o.status == ShiftOffer.Status.CLAIMED])
     offers = [
         ManagerOfferOut(
             id=o.pk,
@@ -255,7 +262,7 @@ def manager_offers(request, company_id: UUID):
             offered_by_name=services.person_name(o.offered_by),
             created_at=o.created_at,
             decided_at=o.decided_at,
-            claims=_claims_out(o, check=o.status == ShiftOffer.Status.CLAIMED),
+            claims=_claims_out(o, verdicts.get(o.pk)),
             auto_approved=any(c.auto_approved for c in o.claims.all()),
         )
         for o in active + recent
