@@ -2761,3 +2761,7 @@ jest w sekcji 64, punkt 7.
    Poniżej `lg` siatka pokazuje jeden wiersz (`max-lg:hidden` na pozostałych, więc przeciąganie i zapytania są te
    same), a `DayStrip` (logika w `day-strip.ts`) wybiera dzień. Na tablecie zmiany dnia są w dwóch kolumnach.
    Testy: `day-strip.test.ts`, „shows one day on a phone”.
+4. **Obsada** (`StaffingTable.tsx`, wydzielone z `SettingsScreen.tsx`). Jedna siatka CSS dla wszystkich wierszy (`ROW`);
+   poniżej `lg` nazwa stanowiska stoi nad siedmioma polami, które mieszczą się obok siebie od 320 px. W danych
+   przykładowych jest 63 pól zamiast 126, a ustawienia lokalu na telefonie mają ok. 4 000 px zamiast 10 400.
+   Zapis (`PUT /locations/{id}/staffing`) i zachowywanie wpisanych, a niezapisanych liczb bez zmian.

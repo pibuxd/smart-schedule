@@ -57,6 +57,10 @@ zmiana:
   otwiera się na pierwszym dniu z brakami, opublikowany grafik na dzisiaj. „Następny dzień bez pełnej obsady” pod
   dniem prowadzi po kolei przez braki. Przeciąganie na telefonie działa więc w obrębie jednego dnia; osobę na inny
   dzień wpisuje się po stuknięciu zmiany. Zakładki lokalu mieszczą się na telefonie w dwóch rzędach.
+- **Obsada w ustawieniach lokalu to jedna tabela:** zmiany i stanowiska w wierszach, dni tygodnia w kolumnach, także na
+  telefonie. Rzadsze pola pokazują się tylko tam, gdzie są potrzebne: „w tym doświadczonych”, gdy coś jest w nich
+  wpisane albo po „Ustaw, ilu ma być doświadczonych”; godziny tylko przy zmianach bez stałych godzin i tylko w dni, w
+  które ktoś ma pracować; „Cały tydzień jak pon.”, gdy któryś dzień różni się od poniedziałku.
 
 ## Przegląd całego projektu (prośba Piotra z 24.12.2026)
 
