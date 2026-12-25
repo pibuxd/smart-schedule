@@ -92,6 +92,28 @@ def test_superadmin_may_add_a_foreign_number_that_is_not_called_a_mobile(superad
     assert sms_outbox[-1][0] == "+4930901820"
 
 
+def test_a_person_invited_in_the_admin_can_log_in(superadmin_client, api, sms_outbox):
+    from apps.tenancy.models import Invitation, Location
+
+    form = {
+        "location": Location.objects.first().pk,
+        "phone_e164": "601 222 333",
+        "role": "employee",
+        "status": "pending",
+        "invited_by": User.objects.get(is_superuser=True).pk,
+        "created_at_0": "2026-12-01",
+        "created_at_1": "10:00",
+    }
+    add = reverse("admin:tenancy_invitation_add")
+    response = superadmin_client.post(add, {**form, "phone_e164": "601 222"})
+    assert response.context["adminform"].form.errors["phone_e164"]
+    assert superadmin_client.post(add, form).status_code == 302
+    # The number was kept as typed, so the login screen did not know the invited person.
+    assert Invitation.objects.filter(phone_e164="+48601222333").exists()
+    assert api.post("/api/auth/request-code", {"phone": "601 222 333", "purpose": "login"}).status_code == 200
+    assert sms_outbox[-1][0] == "+48601222333"
+
+
 def test_location_added_in_admin_gets_company_from_form(superadmin_client):
     from apps.core.demo_data import CAFE_COMPANY_ID
     from apps.tenancy.models import Location
