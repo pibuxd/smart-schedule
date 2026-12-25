@@ -12,6 +12,7 @@ Future<T?> showAppSheet<T>(
 }) {
   return showModalBottomSheet<T>(
     context: context,
+    barrierLabel: 'Zamknij okno',
     isScrollControlled: true,
     // Over the tab bar too, like sheets in other apps.
     useRootNavigator: true,

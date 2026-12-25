@@ -126,6 +126,7 @@ class PhoneInput extends StatelessWidget {
   Future<void> _pickCountry(BuildContext context) async {
     final picked = await showModalBottomSheet<String>(
       context: context,
+      barrierLabel: 'Zamknij okno',
       isScrollControlled: true,
       showDragHandle: true,
       useSafeArea: true,

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:grafikomat/features/requests/request_status.dart';
 import 'package:grafikomat/router.dart';
 import 'package:grafikomat/session/prefs.dart';
+import 'package:grafikomat/ui/sheet.dart';
 import 'package:grafikomat/ui/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -200,6 +201,28 @@ void main() {
     await settle(tester);
     expect(readAloud(tester), contains('Kod z SMS-a, 6 cyfr'));
     expectNames(tester);
+    semantics.dispose();
+  });
+
+  testWidgets('what is behind a sheet says that it closes it', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('pl'),
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        supportedLocales: const [Locale('pl')],
+        theme: appTheme(),
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showAppSheet<void>(context, title: 'Oddaj zmianę', builder: (_) => const Text('Treść')),
+            child: const Text('Otwórz'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Otwórz'));
+    await tester.pumpAndSettle();
+    expect(readAloud(tester), ['Zamknij', 'Oddaj zmianę', 'Treść', 'Zamknij okno']);
     semantics.dispose();
   });
 }
