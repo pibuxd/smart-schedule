@@ -133,7 +133,7 @@ LOGIN_CODE_TTL_S = 5 * 60
 LOGIN_CODE_MAX_ATTEMPTS = 5
 LOGIN_CODE_RESEND_AFTER_S = int(env("LOGIN_CODE_RESEND_AFTER_S", "60"))
 LOGIN_CODES_PER_PHONE_PER_HOUR = int(env("LOGIN_CODES_PER_PHONE_PER_HOUR", "5"))
-# Without the codes that ended with a login, so a whole crew can log in on one Wi-Fi.
+# Without the codes that ended with a login, so a whole crew can log in on one Wi-Fi (`login.CREW_ALLOWANCE` caps all).
 LOGIN_CODES_PER_IP_PER_HOUR = int(env("LOGIN_CODES_PER_IP_PER_HOUR", "20"))
 # New numbers (no account, no invitation) one address may send a registration code to per hour.
 REGISTER_NUMBERS_PER_IP_PER_HOUR = int(env("REGISTER_NUMBERS_PER_IP_PER_HOUR", "5"))

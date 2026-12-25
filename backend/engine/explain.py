@@ -253,16 +253,16 @@ def added_violations(base: ValidationReport, after: ValidationReport, gained: Ma
     maximum turns "ma 48 h" into "ma 40 h", which is less of the same problem and no reason to refuse the change.
     `gained`: the slots that get a person, and who. What the manager overruled about them earlier does not cover the
     new shift; about anyone else it is not new when the override ends (the person left the forced shift)."""
-    known: dict[str, float] = {}
+    known: dict[tuple[str | None, str], float] = {}  # with the person: two people may have the same name
     for v in base.hard:  # two locations of a person may both object, each with its own limit
-        known[v.message] = max(v.excess, known.get(v.message, 0.0))
+        known[v.employee, v.message] = max(v.excess, known.get((v.employee, v.message), 0.0))
     receivers = set(gained.values())
     ended = [v for v in base.waived if v.employee not in receivers and (v.employee or not v.slots)]
     before, now = _sizes([*base.hard, *ended]), _sizes(after.hard)
 
     def is_new(v: Violation) -> bool:
-        if v.message in known:
-            return v.excess > known[v.message] + _EPS
+        if (v.employee, v.message) in known:
+            return v.excess > known[v.employee, v.message] + _EPS
         if v.employee and v.slots:
             return _with_gained(v, gained)
         return not v.excess or _size(v, now) > _size(v, before) + _EPS

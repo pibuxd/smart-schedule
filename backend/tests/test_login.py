@@ -336,6 +336,21 @@ def test_people_who_logged_in_do_not_use_up_the_limit_of_their_address(api, sms_
     assert len(sms_outbox) == 5
 
 
+def test_codes_somebody_logs_in_with_have_a_ceiling_too(api, sms_outbox, settings):
+    """Who can read the codes of many (rented) numbers must not send SMS without end: each one costs the service."""
+    settings.LOGIN_CODES_PER_IP_PER_HOUR = 1
+    numbers = [f"+4860170082{n}" for n in range(6)]
+    for phone in numbers:
+        User.objects.create_user(phone)
+
+    for phone in numbers[:5]:
+        assert request_code(api, phone).status_code == 200
+        assert verify(api, code_from(sms_outbox), phone).status_code == 200
+    refused = request_code(api, numbers[5])
+    assert refused.status_code == 429 and refused.json()["detail"] == TOO_MANY_FROM_ADDRESS
+    assert request_code(api, numbers[5], REMOTE_ADDR="10.0.0.9").status_code == 200
+
+
 def test_client_address_comes_from_the_trusted_proxy(api, settings):
     settings.NUM_PROXIES = 1
 

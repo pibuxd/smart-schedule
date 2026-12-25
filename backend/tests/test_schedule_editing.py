@@ -818,6 +818,30 @@ def test_a_rule_tightened_after_publishing_does_not_stop_a_correction(api, shop,
     assert api.post(url(correction, "/publish")).status_code == 200
 
 
+def test_a_shift_moved_to_other_hours_is_not_an_old_problem(api, shop, draft):
+    """The day's hours changed and the schedule was arranged again: the same person on the same place works at another
+    time, so too short a rest is new, even though the published schedule has them there too."""
+    api.login(shop["manager"])
+    tuesday = MON + timedelta(days=1)
+    monday = shift_of(draft, MON)
+    if shift_of(draft, tuesday, monday.employee) is None:
+        Assignment.objects.filter(pk=shift_of(draft, tuesday).pk).update(employee=monday.employee)
+    RuleSetting.objects.all().delete()
+    RuleSetting.objects.create(
+        location=shop["location"], rule_code="min_rest_between_shifts", position=1, is_hard=True, params={"hours": 11}
+    )
+    assert api.post(url(draft, "/publish")).status_code == 200
+    correction = ScheduleVersion.objects.get(pk=api.post(url(draft, "/draft")).json()["id"])
+    moved = shift_of(correction, MON, monday.employee).shift
+    Shift.objects.filter(pk=moved.pk).update(
+        start_at=moved.start_at + timedelta(hours=8), end_at=moved.end_at + timedelta(hours=8)
+    )
+
+    body = api.get(url(correction)).json()
+    assert len(body["hard_problems"]) == 1 and body["accepted_problems"] == []
+    assert api.post(url(correction, "/publish")).status_code == 409
+
+
 def test_two_shifts_at_once_stop_a_correction_even_when_published(api, shop, draft):
     """Nobody can work both, so it is a mistake to correct, also when the published schedule has it."""
     api.login(shop["manager"])

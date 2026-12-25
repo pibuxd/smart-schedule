@@ -147,7 +147,8 @@ public address, never commit server addresses, passwords or keys.
   the szybkisms.pl gateway `sms.SzybkiSmsSender` with `SZYBKISMS_TOKEN`; tests use the `sms_outbox` fixture). Rate
   limits need the client IP: `apps.core.http.client_ip` + `DJANGO_NUM_PROXIES`. The `LoginCode` rows are the
   counters, so a refusal is saved too and deleting an account keeps the address and time for a day; codes that ended
-  with a login do not count for the address (`login._asked_from`), so a whole crew fits on one Wi-Fi; the SMS goes out
+  with a login do not count for the address (`login._too_many_from`; all together at most `CREW_ALLOWANCE` times the
+  limit), so a whole crew fits on one Wi-Fi; the SMS goes out
   after that transaction (`_send_code`), never while its locks are held; codes abroad to
   invited numbers without an account are capped a day (`INVITED_CODES_ABROAD_PER_DAY`). Store test (Piotr, 28.11.2026,
   plan.md 53 and 56): while `TESTERS_LOCATION_ID` is set, a new number on the plain login screen (+48, or a foreign

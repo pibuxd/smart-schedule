@@ -137,7 +137,13 @@ def stops_publishing(loaded: LoadedVersion) -> list[Violation]:
     if published is None:
         return problems
     now = load_version(published)
-    gained = {slot: person for slot, person in loaded.schedule.items() if person and now.schedule.get(slot) != person}
+    # Somebody's shift with other hours (the day's staffing changed and the schedule was arranged again) is a new one.
+    had = {(s.id, s.start_utc, s.end_utc): now.schedule.get(s.id) for s in now.problem.slots}
+    gained = {
+        s.id: person
+        for s in loaded.problem.slots
+        if (person := loaded.schedule.get(s.id)) and had.get((s.id, s.start_utc, s.end_utc)) != person
+    }
     added = added_violations(now.report, loaded.report, gained)
     return [v for v in problems if v.code not in FORCEABLE or v in added]
 

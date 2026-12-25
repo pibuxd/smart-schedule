@@ -87,6 +87,8 @@ def hash_login_code(phone_e164: str, code: str) -> str:
 
 # Why a number may get a code (`may_receive_code`).
 ACCOUNT, INVITED, REGISTERING, JOINING_TESTERS = "account", "invited", "registering", "joining_testers"
+CREW_ALLOWANCE = 5  # all requests from one address: this many times the limit of those without a login
+
 REVIEWER = "reviewer"  # the shared demo number while its account is gone (someone tapped "Usuń konto")
 
 
@@ -170,7 +172,7 @@ def request_login_code(raw_phone: str, purpose: Purpose, ip: str | None) -> Issu
     with transaction.atomic():
         if ip:
             _lock(f"login-ip:{ip}")
-            if _asked_from(ip, hour_ago) >= settings.LOGIN_CODES_PER_IP_PER_HOUR:
+            if _too_many_from(ip, hour_ago):
                 raise HttpError(429, TOO_MANY_FROM_ADDRESS)
         # The IP limit is checked before we say whether a number is known, and refused numbers count
         # against it too, so the answer cannot be used to test a long list of numbers.
@@ -214,13 +216,17 @@ def request_login_code(raw_phone: str, purpose: Purpose, ip: str | None) -> Issu
     return IssuedCode(phone, settings.LOGIN_CODE_TTL_S, settings.LOGIN_CODE_RESEND_AFTER_S)
 
 
-def _asked_from(ip: str, hour_ago) -> int:
-    """How many requests count against the limit of an address: those that did not end with a login. It is there against
-    testing a list of numbers (refused ones count) and codes sent to strangers' phones (nobody uses them), not against a
-    crew logging in on the venue's Wi-Fi or people behind one address of a mobile network. Registering and deleting the
-    account in turns still counts (its rows lose the code), and so does the demo number, whose code is public."""
+def _too_many_from(ip: str, hour_ago) -> bool:
+    """Whether an address has used up its limit. Requests that ended with a login do not count: the limit is there
+    against testing a list of numbers (refused ones count) and codes sent to strangers' phones (nobody uses them), not
+    against a crew logging in on the venue's Wi-Fi or people behind one address of a mobile network. Registering and
+    deleting the account in turns still counts (its rows lose the code), and so does the demo number, whose code is
+    public. All requests together have a higher ceiling (`CREW_ALLOWANCE`): somebody who can read the codes, of numbers
+    they rent, would otherwise send as many SMS as they like."""
+    limit = settings.LOGIN_CODES_PER_IP_PER_HOUR
+    asked = LoginCode.objects.filter(ip=ip, created_at__gt=hour_ago)
     logged_in = Q(used_at__isnull=False) & ~Q(code_hash="") & ~Q(phone_e164=review_phone())
-    return LoginCode.objects.filter(ip=ip, created_at__gt=hour_ago).exclude(logged_in).count()
+    return asked.exclude(logged_in).count() >= limit or asked.count() >= limit * CREW_ALLOWANCE
 
 
 def _too_many_abroad(phone: str, reason: str, now) -> str | None:

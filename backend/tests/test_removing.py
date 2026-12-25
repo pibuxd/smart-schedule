@@ -234,6 +234,15 @@ class TestLeaveGroup:
         assert api.patch(url, {"group_id": str(bakeries.pk)}).status_code == 200
         assert self._rules(api, location) == before
         assert [row.rule_code for row in RuleSetting.objects.filter(location=location)] == ["max_consecutive_days"]
+        assert not WeightProfile.objects.filter(location=location).exists()  # the group's weights count again
+
+    def test_the_locations_own_weights_stay_its_own(self, api, shop, bakeries):
+        WeightProfile.objects.create(location=shop["location"], manager_share=Decimal("0.90"))
+        api.login(shop["manager"])
+        for group in (None, str(bakeries.pk)):
+            url = f"/api/locations/{shop['location'].pk}"
+            assert api.patch(url, {"group_id": group}).status_code == 200
+        assert WeightProfile.objects.get(location=shop["location"]).manager_share == Decimal("0.90")
 
     def test_another_group_brings_its_own_rules(self, api, shop, bakeries):
         cafes = LocationGroup.objects.create(company=shop["company"], name="Kawiarnie")

@@ -2598,20 +2598,21 @@ Druga część rundy (testy zasad, awarii, dużego lokalu, małych telefonów, a
 
 ### Dokończenie (25.12.2026): to, co przegląd najpierw tylko opisał
 
-1. **Limit kodów z jednego adresu** (`login._asked_from`) nie liczy kodów, którymi ktoś się zalogował. Dotąd 21. osoba z
+1. **Limit kodów z jednego adresu** (`login._too_many_from`) nie liczy kodów, którymi ktoś się zalogował. Dotąd 21. osoba z
    załogi na jednym Wi-Fi (albo za wspólnym adresem sieci komórkowej) czekała godzinę. Sprawdzanie cudzych numerów i kody,
    których nikt nie użył, liczą się jak dotąd. Liczą się też konto usunięte zaraz po logowaniu (jego wiersze tracą kod) i
-   numer konta demo (jego kod jest publiczny).
+   numer konta demo (jego kod jest publiczny). Wszystkich próśb razem, także z logowaniem, może być najwyżej 5 razy tyle
+   (`CREW_ALLOWANCE`, 100 na godzinę): bez tego ktoś, kto czyta kody wynajętych numerów, wysyłałby SMS-y bez końca.
 2. **Lokal wyjęty z grupy** (`PATCH /locations/{id}` z `group_id: null`, `tenancy.api._leave_group`) dostaje zasady i wagi
    grupy jako własne, tak jak przy usuwaniu grupy. Przy wejściu do grupy (`_join_group`) zasady ustawione tak samo i na tym
-   samym miejscu znów idą za grupą, więc wyjęcie przez pomyłkę da się cofnąć.
+   samym miejscu, a także takie same wagi, znów idą za grupą, więc wyjęcie przez pomyłkę da się cofnąć.
 3. **Publikacja poprawki** (`editing.stops_publishing`): problem, który ma już opublikowany grafik i który kierownik może
    pominąć (`FORCEABLE`), jest ostrzeżeniem (`accepted_problems`). Blokują: to, co poprawka dodaje albo pogarsza
-   (`explain.added_violations` względem opublikowanego grafiku), osoba, która odeszła albo zmieniła stanowisko, i dwie
-   zmiany naraz. Pierwsza publikacja działa jak dotąd.
+   (`explain.added_violations` względem opublikowanego grafiku; zmiana tej samej osoby w innych godzinach jest nowa),
+   osoba, która odeszła albo zmieniła stanowisko, i dwie zmiany naraz. Pierwsza publikacja działa jak dotąd.
 4. **Zaproszenie do drugiej firmy**: po przyjęciu strona i aplikacja przełączają się na tę firmę (`onJoined`). Kto został w
    niej pracownikiem, trafia do „Mojego grafiku”, także gdy gdzie indziej jest kierownikiem.
-5. **Konta usunięte przed poprawką z rundy 1**: migracja `tenancy.0007` usuwa przyjęte zaproszenia z numerem, którego nie
+5. **Konta usunięte przed poprawką z rundy 1**: migracja `tenancy.0007` usuwa przyjęte i odrzucone zaproszenia z numerem, którego nie
    ma żadne konto (numer i nazwisko osoby, która poprosiła o usunięcie danych). Żaden ekran ich nie pokazuje, ale lista
    zaproszeń lokalu (`location_invitations`, czyta ją też asystent kierownika) dalej je oddawała.
 

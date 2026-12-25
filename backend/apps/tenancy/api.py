@@ -727,8 +727,8 @@ def _leave_group(ctx, location: Location, group: LocationGroup) -> None:
 
 def _join_group(ctx, location: Location) -> None:
     """A rule set exactly like in the new group, also its place, follows the group (as on the rules screen). So a
-    location that left its group by mistake and comes back has the rules it had."""
-    from apps.rules.models import RuleSetting
+    location that left its group by mistake and comes back has the rules it had. The same goes for its weights."""
+    from apps.rules.models import RuleSetting, WeightProfile
     from apps.rules.services import same_setting
 
     shared = {rule.rule_code: rule for rule in ctx.qs(RuleSetting).filter(group=location.group)}
@@ -736,6 +736,10 @@ def _join_group(ctx, location: Location) -> None:
         rule = shared[own.rule_code]
         if same_setting(rule, own) and rule.position == own.position:
             own.delete()
+    weights = ("manager_share", "level_weights", "rank_decay", "stability_penalty")
+    group_weights = ctx.qs(WeightProfile).filter(group=location.group).values(*weights).first()
+    if group_weights is not None:
+        ctx.qs(WeightProfile).filter(location=location, **group_weights).delete()
 
 
 @router.delete("/groups/{group_id}", response={204: None, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut})
