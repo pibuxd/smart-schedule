@@ -141,7 +141,10 @@ sekund, najwyżej 60; `lb_try_duration` w `deploy/Caddyfile`), zamiast dostać b
 - Powiadomienie o nieudanym wdrożeniu (opcjonalne): wpisz w `/opt/grafikomat/.env` adres w `DEPLOY_ALERT_URL`.
   Po drugiej porażce serwer wysyła tam krótką wiadomość (HTTP POST). Najprościej: darmowa aplikacja ntfy na telefonie
   i własny, trudny do zgadnięcia temat, np. `DEPLOY_ALERT_URL=https://ntfy.sh/grafikomat-<losowe-znaki>`.
-  Bez tego ślad zostaje tylko w logu. Pod ten sam adres przychodzi wiadomość, gdy nie uda się kopia bazy.
+  Bez tego ślad zostaje tylko w logu. Pod ten sam adres przychodzi wiadomość, gdy nie uda się kopia bazy
+  i gdy OpenRouter odmawia asystentowi (brak środków, zły klucz, limit klucza), najwyżej raz na 6 godzin. Po wpisaniu
+  adresu uruchom `docker compose up -d`, bo asystent czyta go przy starcie. Sprawdzenie, czy wiadomości dochodzą:
+  `docker compose exec api python manage.py shell -c "from apps.core.alerts import alert; print(alert('test', 'Test'))"`.
 - Wdrożenia tylko w nocy (zalecane, odkąd z aplikacji korzystają prawdziwi ludzie): `DEPLOY_WINDOW=1-5` w `.env`. Nowa
   wersja wchodzi wtedy między 1:00 a 4:59 czasu serwera (`timedatectl`). Pilną poprawkę wdróż ręcznie.
 - Ręcznie, bez czekania: `/opt/grafikomat/deploy/update.sh`.

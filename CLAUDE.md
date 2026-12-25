@@ -201,6 +201,10 @@ public address, never commit server addresses, passwords or keys.
 - Schedules arranged but not published (period status `draft`) lock their days in "Kiedy mogę" (`unpublished`) and
   are named in "Mój grafik" (`preparing`); employees only ever see published shifts. "Mój grafik" says "Wolne" only
   inside published periods (`MyScheduleOut.published`); other days read "grafiku jeszcze nie ma".
+- A limit or target for fewer days takes the general one's place there (`engine.problem.with_exceptions`, filled in by
+  `problem_builder.requests`).
+- What only the operator can fix (the model's service refuses: no credit, a bad key) goes through `apps/core/alerts.py`
+  to `DEPLOY_ALERT_URL`, without personal data; tests read it from the `alerts` fixture.
 - Rules a location can use come only from `engine/rules_catalog.py`; `RuleSetting.rule_code` must be in it.
   Each catalog rule needs a `rule_<code>` method in `engine/validator.py` and a `_rule_<code>` method in
   `engine/solver.py` (hard: a constraint; soft: a penalty matching the validator's degree), checked by a test.
@@ -234,7 +238,7 @@ public address, never commit server addresses, passwords or keys.
   Control sizes: `min-h-(--touch)` (44 px, 36 px with a mouse) and `min-h-(--touch-main)` (48 px / 40 px). Body text is 16 px;
   spacing is in `rem`, so it follows the body size. No purple gradients, glass, emoji icons.
   Availability states always use colour + icon + pattern (`.avail-<state>` + `StateIcon`).
-- Buttons never look like text and text never looks like a button (spec.md "Przyciski odróżnione od tekstu", plan.md 63):
+- Buttons never look like text and text never looks like a button (spec.md "Przyciski odróżnione od tekstu", plan.md 64):
   every button is a raised box on a 3 px darker bottom edge that sinks when pressed (web: `buttonLook` from
   `components/ui/button-look.ts`, `shadow-edge*`, `.choice` for picked tiles; app: the theme's `raisedShape`,
   `RaisedBox` for other tappable boxes); control frames use `control` (≥3:1), `line` only for cards and dividers;
@@ -354,9 +358,11 @@ public address, never commit server addresses, passwords or keys.
   Employee requests may be lasting (`TextRequest.lasting`, Piotr 22.11.2026): they count in later periods
   (`TextRequest.lasting_from`, part of `for_periods`) until ended from a period or month (`ends_from`); only their
   undated parts with `lasting` carry over, they never move to another chat, and a correction from a later month ends
-  the old one instead of superseding it.
+  the old one instead of superseding it; an exception for one month only pauses it (`TextRequest.pauses`,
+  docs/plan.md 63).
   Agreements belong to one availability period (`apps/assistant/agreements.py`): a new period starts empty and the
-  manager copies chosen ones from the previous period (`copy_from_previous`); nothing carries over by itself. An
+  manager copies chosen ones from the previous period (`copy_from_previous`); nothing carries over by itself. Before publication a set holds only the rules changed in the chat, the rest are the
+  location's current ones (`rule_items`); publishing stores the whole list. An
   employee may forward a rejected message to the manager (`unread_reason="rejected"`); it is never scored.
   Costs (Piotr 22.11.2026): every model call in `services` runs inside `with llm.tracking(usage)` and is saved by
   `costs.record` as one `AssistantUsage` row (company, location, person, kind, tokens, dollars from OpenRouter's

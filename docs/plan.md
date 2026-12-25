@@ -9,7 +9,9 @@ Zatwierdzone ustalenia dotyczą jednego okresu zbierania dyspozycji. Domyślnie 
 
 Publikacja oznacza zestaw jako wykorzystany i usuwa go z domyślnej listy aktywnej, bez kasowania rozmowy, zasad lub poleceń. Regeneracja i korekty tego samego okresu używają jego zachowanego zestawu; nowy okres nie przejmuje wykorzystanych ustaleń. Nieudane generowanie, szkic ani samo rozpoczęcie układania nie zużywają zestawu. Tabela przy dyspozycjach pokazuje zasady i polecenia dla wybranego okresu.
 
-Technicznie `AssistantRuleSet` przechowuje migawkę zasad katalogowych, zmienione kody, lokal, opcjonalny okres oraz datę wykorzystania. Polecenia o osobach i wiadomości wskazują zestaw. Stałe zasady lokalu/grupy pozostają bazą nowych zestawów; rozmowa zmienia wyłącznie zestaw okresu. Migracja zachowuje wcześniejsze polecenia i przypisuje wykorzystane do ostatniej publikacji po ich utworzeniu, a pozostałe do otwartego zbierania dyspozycji lub kolejki oczekującej. Wszystkie zapisy serializują się z publikacją przez blokadę firmy. Zakres firmy, lokalu i wybranego okresu sprawdzany jest na serwerze.
+Od 25.12.2026 okres pamięta tylko zasady zmienione w rozmowie, każdą na jej miejscu na liście. Pozostałe bierze na bieżąco z „Zasad” lokalu/grupy, więc późniejsza zmiana tam od razu działa w otwartym okresie (dotąd pierwsze zatwierdzone ustalenie kopiowało wszystkie zasady). Publikacja zapisuje całą listę, z którą grafik wyszedł.
+
+Technicznie `AssistantRuleSet` przechowuje listę zasad z rozmowy, zmienione kody, lokal, opcjonalny okres oraz datę wykorzystania. Polecenia o osobach i wiadomości wskazują zestaw. Rozmowa zmienia wyłącznie zestaw okresu. Migracja zachowuje wcześniejsze polecenia i przypisuje wykorzystane do ostatniej publikacji po ich utworzeniu, a pozostałe do otwartego zbierania dyspozycji lub kolejki oczekującej. Wszystkie zapisy serializują się z publikacją przez blokadę firmy. Zakres firmy, lokalu i wybranego okresu sprawdzany jest na serwerze.
 
 ## Kopiowanie ustaleń i przekazanie odrzuconej prośby (18.11.2026)
 
@@ -1319,7 +1321,7 @@ Prośba Piotra (spec.md, „Prośby na stałe”): prośba pracownika może obow
   wiadomość jest na stałe, gdy którakolwiek część jest. `context.prior_requests` dokłada prośby na stałe
   z wcześniejszych miesięcy, a `request_history` oznacza je `from_earlier_month`; korekta takiej prośby
   (`replaces_request`) nie zastępuje jej, tylko kończy od okresu nowej wiadomości (`ends_from`, `ended_by` =
-  pracownik) i łączy przez `supersedes`. Nowa treść czytana od nowa ustawia `lasting` z odczytu; odpowiedź
+  pracownik; prośba tylko na ten okres robi przerwę, sekcja 63) i łączy przez `supersedes`. Nowa treść czytana od nowa ustawia `lasting` z odczytu; odpowiedź
   i odrzucenie nie są na stałe.
 - API pracownika: `MyRequestOut.lasting`, `can_last` (zapisana i nie tylko o konkretnych dniach), `carried_from`
   (pierwszy dzień okresu/miesiąca, na który ją napisano, gdy jest z wcześniejszego), `ends_from`, `ended_by`
@@ -2434,14 +2436,11 @@ Zakres: spec.md, „Przegląd asystenta”. Tylko backend, bez zmian w API i bez
    - `validator`: osoba na dwóch miejscach jednej zmiany „zajmuje już miejsce na tej samej zmianie” zamiast „ma dwie
      zmiany w tym samym czasie: X i X”.
 
-Znane ograniczenia: zatwierdzone ustalenie zapisuje zasady lokalu dla tego okresu, więc późniejsza zmiana w „Zasadach”
-już do niego nie dojdzie; „najwyżej 3 zmiany w tygodniu, ale w ostatnim nawet 6” zapisuje się jako dwa limity, z których
-niższy obowiązuje cały czas; sprawdzanie liczb nie pilnuje, czy suma podana przy lokalu jest sumą tego lokalu;
+Znane ograniczenia (dwa pierwsze zniknęły w sekcji 63): sprawdzanie liczb nie pilnuje, czy suma podana przy lokalu jest sumą tego lokalu;
 „28 lutego albo 1 marca” (dwa okresy) idzie do kierownika.
 
 Założenia: prośba o dni z opublikowanym grafikiem powiadamia kierowników, bo do „Dyspozycji” zamkniętego okresu nikt
-już nie zagląda. Wyjątek od prośby na stałe na jeden miesiąc nadal ją kończy (nie ma „przerwy” w prośbie), ale
-aplikacja to mówi. Otwarte: brak pieniędzy albo zły klucz w OpenRouter (401, 402) nikogo dziś nie powiadamia.
+już nie zagląda.
 
 ## 60. Przygotowanie do produkcji: poprawki po testach (24.12.2026)
 
@@ -2628,7 +2627,39 @@ Założenia: dostęp bez kodu ustawia każde konto zespołu (jak zaproszenie wł
 Lokal bez własnego kierownika jest w porządku, gdy firma ma właściciela („Prowadzi właściciel”). Panel nie ma asystenta
 (nie dotyczy jednej firmy), a koszty asystenta zostają tylko w adminie.
 
-## 63. Przyciski odróżnione od tekstu (25.12.2026)
+## 63. Cztery decyzje po przeglądzie asystenta (25.12.2026)
+
+Zakres: spec.md, „Przegląd asystenta” (druga lista). Migracja `availability` 0017; bez zmian w API.
+
+1. **Zasady okresu** (`agreements.rule_items`). `AssistantRuleSet.rules` liczy się przed publikacją tylko dla
+   `changed_codes`: każda taka zasada wchodzi na swoje miejsce z zapisanej listy między bieżące zasady lokalu
+   (`base_items`). Same polecenia o osobach niczego nie kopiują (`rules` zostaje puste). `consume` przy publikacji zapisuje
+   całą listę, więc „Ułóż inaczej” i poprawki opublikowanego okresu liczą te same zasady. Otwarte okresy sprzed zmiany
+   też biorą teraz resztę z „Zasad”.
+2. **Wiadomość do Piotra** (`apps/core/alerts.py`, wołane z `llm._tell_operator`): POST z tekstem na `DEPLOY_ALERT_URL`
+   (nagłówek `Title`, jak `deploy/auto-update.sh`), przy 401, 402, 404 i 403 z `limit_source`. Bez wiadomości: 402
+   z `openrouter_in_flight_budget` (mija samo) i 403 bez `limit_source` (jedna wiadomość zatrzymana przez moderację).
+   Ten sam kłopot najwyżej raz na 6 godzin na proces, a gdy adres nie odpowiada, próba co 10 minut; błąd wysyłki
+   trafia tylko do logu, bez adresu. Pusty adres = tylko log. Testy łapią wiadomości fixturą `alerts`.
+3. **Liczba na wybrany tydzień** (`engine.problem.with_exceptions`, wołane w `problem_builder.requests`): `limit_zmian`,
+   `limit_godzin` i `cel_godzin` tej samej osoby, od tej samej strony (pracownik albo kierownik w tym lokalu), o tym
+   samym (zmiana, zamknięcia). Wersja na mniej dni trafia do `Request.excepted` ogólnej, a `Request.windows` pomija dni
+   i tygodnie, których wszystkie dni w okresie tam są. Solver i walidator czytają te same okna. Limit dzienny ma wyjątek
+   tylko od dziennego, limit na cały okres nie ma wyjątków. Obie liczby mogą być w jednej prośbie albo w dwóch;
+   w jednej `readings.weeks_with_own_number` dopisuje zdanie, w których dniach liczy się osobna.
+4. **Przerwa w prośbie na stałe** (`TextRequest.pauses`): prośba tylko na swój okres, która poprawia prośbę na stałe
+   z wcześniejszego miesiąca, wskazuje ją zamiast ustawiać `ends_from`. `lasting_from` pomija prośbę, na którą wskazuje
+   zapisana i nieodrzucona prośba tego okresu (miesiąca), więc usunięcie wyjątku przywraca ją bez dodatkowego kroku, a na
+   listach tego miesiąca jest tylko wyjątek. Wyjątek przełączony na „Na stałe” zajmuje jej miejsce od swojego miesiąca.
+   Korekta wyjątku przejmuje `pauses`; korekta prośby na stałe w jej miesiącu przepina na siebie jej wyjątki.
+   `EmployeeReply.only_pauses`: sama przerwa bez nowego życzenia, zapisana jako odczyt typu `przerwa`
+   (`TextRequest.PAUSE`), którego generator nie ocenia i który nie może być na stałe.
+
+Założenia: osobna liczba na tydzień wygrywa też wtedy, gdy ogólną napisano później; wyjątek napisany na miesiąc nie robi
+przerwy w okresie, który zaczyna się przed tym miesiącem (jak dotąd zakończenie). „Zakończ” w „Twoich prośbach” nadal
+kończy prośbę na dobre.
+
+## 64. Przyciski odróżnione od tekstu (25.12.2026)
 
 Zakres: spec.md, „Przyciski odróżnione od tekstu”. Analiza (trzy przeglądy: aplikacja, strona w szerokości telefonu,
 badania) znalazła ~70 miejsc w aplikacji i ~200 przycisków na stronie, z czego najwięcej kłopotu robiły: przyciski

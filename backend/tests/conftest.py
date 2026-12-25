@@ -56,6 +56,23 @@ def no_assistant_key(settings):
 
 
 @pytest.fixture(autouse=True)
+def alerts(settings, monkeypatch):
+    """Messages to the operator "sent" during a test, as texts; none leaves the computer."""
+    from apps.core import alerts
+
+    sent = []
+
+    def post(url, *, content, headers, timeout):
+        sent.append(content.decode())
+        return alerts.httpx2.Response(200, request=alerts.httpx2.Request("POST", url))
+
+    settings.DEPLOY_ALERT_URL = "https://alerts.example/topic"
+    monkeypatch.setattr(alerts.httpx2, "post", post)
+    monkeypatch.setattr(alerts, "_quiet_until", {})
+    return sent
+
+
+@pytest.fixture(autouse=True)
 def no_waiting_between_tries(monkeypatch):
     """A failed model call is sent again at once in tests."""
     from apps.assistant import llm

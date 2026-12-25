@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, time, timedelta
 from enum import StrEnum
 from functools import cached_property
@@ -323,17 +323,21 @@ class Request:
     rank: int = 1
     weekly_hours: bool = False  # hours_limit / shifts_limit / hours_target counted in each week (Monday–Sunday)
     daily_hours: bool = False  # hours_limit / shifts_limit / hours_target counted on each day (wins over weekly)
+    # A daily or weekly limit or target: days with one of their own ("najwyżej 3 zmiany w tygodniu, ale w ostatnim
+    # nawet 6"), filled in by `with_exceptions`. A day or week with only such days is not counted here.
+    excepted: frozenset[date] = frozenset()
     # The location the request belongs to (its period's, or the instruction's). None: a request for a month or a
     # lasting one, about the person wherever they work; it counts in their main location in this problem.
     location: str | None = None
 
     def windows(self, problem: Problem) -> list[tuple[date, date]]:
-        """Inclusive bounds a limit is counted in: each day, each Monday–Sunday week, or the whole period."""
+        """Inclusive bounds a limit is counted in: each day, each Monday–Sunday week, or the whole period; without
+        the days and weeks that have a limit of their own (`excepted`)."""
         if self.daily_hours:
             result = []
             day = problem.period_start
             while day <= problem.period_end:
-                if self.covers(day):
+                if self.covers(day) and day not in self.excepted:
                     result.append((day, day))
                 day += timedelta(days=1)
             return result
@@ -343,10 +347,29 @@ class Request:
         result = []
         while monday <= problem.period_end:
             sunday = monday + timedelta(days=6)
-            if not self.dates or any(monday <= day <= sunday for day in self.dates):
+            if (not self.dates or any(monday <= day <= sunday for day in self.dates)) and not self._is_excepted(
+                max(monday, problem.period_start), min(sunday, problem.period_end)
+            ):
                 result.append((monday, sunday))
             monday += timedelta(days=7)
         return result
+
+    def _is_excepted(self, first: date, last: date) -> bool:
+        days = {first + timedelta(days=n) for n in range((last - first).days + 1)}
+        counted = {day for day in days if self.covers(day)}
+        return bool(counted) and counted <= self.excepted
+
+    def _makes_exception_to(self, other: Request) -> bool:
+        """Whether this limit (target) takes the place of `other` on its days: the same person, who said it and what
+        is counted, for fewer days. In a week also one number for those days together."""
+        same = ("employee", "type", "by_manager", "shift_type", "closing")
+        return (
+            bool(self.dates)
+            and (not other.dates or self.dates < other.dates)
+            and all(getattr(self, name) == getattr(other, name) for name in same)
+            and (not self.by_manager or self.location == other.location)
+            and (self.daily_hours if other.daily_hours else other.weekly_hours and not self.daily_hours)
+        )
 
     def _external(self, problem: Problem, first: date, last: date) -> list[ExternalShift]:
         return [
@@ -518,6 +541,20 @@ class Request:
     def wanted_days(self) -> int:
         """want_work: how many of the request's days should be worked (at least 1, at most all of them)."""
         return max(1, min(self.min_days or len(self.dates), len(self.dates)))
+
+
+COUNTED_TYPES = (RequestType.HOURS_LIMIT, RequestType.SHIFTS_LIMIT, RequestType.HOURS_TARGET)
+
+
+def with_exceptions(requests: list[Request]) -> list[Request]:
+    """The requests with `excepted` filled in: a number for one week stands instead of the general one there, whether
+    it is higher or lower. Until 25.12.2026 both counted, so the lower one always won."""
+    limits = [r for r in requests if r.type in COUNTED_TYPES]
+    result = []
+    for request in requests:
+        days = [r.dates for r in limits if r._makes_exception_to(request)] if request.type in COUNTED_TYPES else []
+        result.append(replace(request, excepted=frozenset().union(*days)) if days else request)
+    return result
 
 
 @dataclass(frozen=True)

@@ -55,6 +55,7 @@ from engine.problem import (
     Slot,
     WeightProfile,
     shift_bounds,
+    with_exceptions,
 )
 
 # How far around the period published shifts of the same people are read (rest, days in a row, weekly rest).
@@ -611,11 +612,13 @@ class _Reader:
                     if number > 1:
                         request = replace(request, id=f"{row.pk}:{number}")
                     result.append(request)
-        return result + self.instructions(employee_ids)
+        return with_exceptions(result + self.instructions(employee_ids))
 
     def _text_request(self, row: TextRequest, data: dict, interpreted: bool, employee_ids: set[str]) -> Request | None:
-        if interpreted and readings.calendar_only(data):
-            return None  # "nie mogę od 9 do 11": only marked in the calendar ("mogę" outside those hours)
+        if interpreted and (readings.calendar_only(data) or data.get("type") == TextRequest.PAUSE):
+            # "nie mogę od 9 do 11": only marked in the calendar ("mogę" outside those hours). A pause of a lasting
+            # request: that one is left out already.
+            return None
         employee_id = str(row.employee_id)
         kind = REQUEST_TYPES.get(str(data.get("type")), RequestType.OTHER) if interpreted else RequestType.OTHER
         subject = data.get("subject_employee")
