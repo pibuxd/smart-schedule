@@ -26,6 +26,8 @@ import type {
 import type {
   CompanyIn,
   CompanyOut,
+  DataAgreementIn,
+  DataAgreementOut,
   ErrorOut,
   GroupIn,
   GroupOut,
@@ -75,6 +77,11 @@ export type createCompanyResponse400 = {
   status: 400
 }
 
+export type createCompanyResponse409 = {
+  data: ErrorOut
+  status: 409
+}
+
 export type createCompanyResponse429 = {
   data: ErrorOut
   status: 429
@@ -83,7 +90,7 @@ export type createCompanyResponse429 = {
 export type createCompanyResponseSuccess = (createCompanyResponse201) & {
   headers: Headers;
 };
-export type createCompanyResponseError = (createCompanyResponse400 | createCompanyResponse429) & {
+export type createCompanyResponseError = (createCompanyResponse400 | createCompanyResponse409 | createCompanyResponse429) & {
   headers: Headers;
 };
 
@@ -99,7 +106,7 @@ export const getCreateCompanyUrl = () => {
 
 /**
  * Register a company; the logged-in person becomes its owner (the Grafikomat team: a hidden one, until it
- * invites the real owner). A wrong code creates nothing.
+ * invites the real owner). Without the data processing agreement, or with a wrong code, nothing is created.
  * @summary Create Company
  */
 export const createCompany = async (companyIn: CompanyIn, options?: Parameters<typeof apiFetch>[1]): Promise<createCompanyResponse> => {
@@ -167,7 +174,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     /**
  * Register a company; the logged-in person becomes its owner (the Grafikomat team: a hidden one, until it
- * invites the real owner). A wrong code creates nothing.
+ * invites the real owner). Without the data processing agreement, or with a wrong code, nothing is created.
  * @summary Create Company
  */
 export const useCreateCompany = <TError = ErrorOut,
@@ -179,6 +186,269 @@ export const useCreateCompany = <TError = ErrorOut,
         TContext
       > => {
       return useMutation(getCreateCompanyMutationOptions(options), queryClient);
+    }
+    export type companyDataAgreementResponse200 = {
+  data: DataAgreementOut
+  status: 200
+}
+
+export type companyDataAgreementResponse403 = {
+  data: ErrorOut
+  status: 403
+}
+
+export type companyDataAgreementResponse404 = {
+  data: ErrorOut
+  status: 404
+}
+
+export type companyDataAgreementResponseSuccess = (companyDataAgreementResponse200) & {
+  headers: Headers;
+};
+export type companyDataAgreementResponseError = (companyDataAgreementResponse403 | companyDataAgreementResponse404) & {
+  headers: Headers;
+};
+
+export type companyDataAgreementResponse = (companyDataAgreementResponseSuccess | companyDataAgreementResponseError)
+
+export const getCompanyDataAgreementUrl = (companyId: string,) => {
+
+
+
+
+  return `/api/companies/${companyId}/data-agreement`
+}
+
+/**
+ * Who accepted the data processing agreement for the company, when and which version (the owner's screen).
+ * @summary Company Data Agreement
+ */
+export const companyDataAgreement = async (companyId: string, options?: Parameters<typeof apiFetch>[1]): Promise<companyDataAgreementResponse> => {
+
+  return apiFetch<companyDataAgreementResponse>(getCompanyDataAgreementUrl(companyId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getCompanyDataAgreementQueryKey = (companyId: string,) => {
+    return [
+    `/api/companies/${companyId}/data-agreement`
+    ] as const;
+    }
+
+
+export const getCompanyDataAgreementQueryOptions = <TData = Awaited<ReturnType<typeof companyDataAgreement>>, TError = ErrorOut>(companyId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof companyDataAgreement>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getCompanyDataAgreementQueryKey(companyId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof companyDataAgreement>>> = ({ signal }) => companyDataAgreement(companyId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: companyId !== null && companyId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof companyDataAgreement>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type CompanyDataAgreementQueryResult = NonNullable<Awaited<ReturnType<typeof companyDataAgreement>>>
+export type CompanyDataAgreementQueryError = ErrorOut
+
+
+/**
+ * Who accepted the data processing agreement for the company, when and which version (the owner's screen).
+ * @summary Company Data Agreement
+ */
+export function useCompanyDataAgreement<TData = Awaited<ReturnType<typeof companyDataAgreement>>, TError = ErrorOut>(
+ companyId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof companyDataAgreement>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof companyDataAgreement>>,
+          TError,
+          Awaited<ReturnType<typeof companyDataAgreement>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Who accepted the data processing agreement for the company, when and which version (the owner's screen).
+ * @summary Company Data Agreement
+ */
+export function useCompanyDataAgreement<TData = Awaited<ReturnType<typeof companyDataAgreement>>, TError = ErrorOut>(
+ companyId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof companyDataAgreement>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof companyDataAgreement>>,
+          TError,
+          Awaited<ReturnType<typeof companyDataAgreement>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Who accepted the data processing agreement for the company, when and which version (the owner's screen).
+ * @summary Company Data Agreement
+ */
+export function useCompanyDataAgreement<TData = Awaited<ReturnType<typeof companyDataAgreement>>, TError = ErrorOut>(
+ companyId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof companyDataAgreement>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Who accepted the data processing agreement for the company, when and which version (the owner's screen).
+ * @summary Company Data Agreement
+ */
+export function useCompanyDataAgreement<TData = Awaited<ReturnType<typeof companyDataAgreement>>, TError = ErrorOut>(
+ companyId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof companyDataAgreement>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getCompanyDataAgreementQueryOptions(companyId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export type acceptDataAgreementResponse200 = {
+  data: DataAgreementOut
+  status: 200
+}
+
+export type acceptDataAgreementResponse400 = {
+  data: ErrorOut
+  status: 400
+}
+
+export type acceptDataAgreementResponse403 = {
+  data: ErrorOut
+  status: 403
+}
+
+export type acceptDataAgreementResponse404 = {
+  data: ErrorOut
+  status: 404
+}
+
+export type acceptDataAgreementResponse409 = {
+  data: ErrorOut
+  status: 409
+}
+
+export type acceptDataAgreementResponseSuccess = (acceptDataAgreementResponse200) & {
+  headers: Headers;
+};
+export type acceptDataAgreementResponseError = (acceptDataAgreementResponse400 | acceptDataAgreementResponse403 | acceptDataAgreementResponse404 | acceptDataAgreementResponse409) & {
+  headers: Headers;
+};
+
+export type acceptDataAgreementResponse = (acceptDataAgreementResponseSuccess | acceptDataAgreementResponseError)
+
+export const getAcceptDataAgreementUrl = (companyId: string,) => {
+
+
+
+
+  return `/api/companies/${companyId}/data-agreement`
+}
+
+/**
+ * Accept the data processing agreement for the company. Works also when the access has expired: the company's
+ * data is still kept, so it still needs the agreement.
+ * @summary Accept Data Agreement
+ */
+export const acceptDataAgreement = async (companyId: string,
+    dataAgreementIn: DataAgreementIn, options?: Parameters<typeof apiFetch>[1]): Promise<acceptDataAgreementResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<acceptDataAgreementResponse>(getAcceptDataAgreementUrl(companyId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(dataAgreementIn)
+  }
+);}
+
+
+
+
+
+export const getAcceptDataAgreementMutationKey = () => ['acceptDataAgreement'] as const;
+
+export const getAcceptDataAgreementMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof acceptDataAgreement>>, TError,AcceptDataAgreementMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof acceptDataAgreement>>, TError,AcceptDataAgreementMutationVariables, TContext> => {
+
+const mutationKey = getAcceptDataAgreementMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof acceptDataAgreement>>, AcceptDataAgreementMutationVariables> = (props) => {
+          const {companyId,data} = props ?? {};
+
+          return  acceptDataAgreement(companyId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AcceptDataAgreementMutationResult = NonNullable<Awaited<ReturnType<typeof acceptDataAgreement>>>
+    export type AcceptDataAgreementMutationBody = DataAgreementIn
+    export type AcceptDataAgreementMutationError = ErrorOut
+    export type AcceptDataAgreementMutationVariables = {companyId: string;data: DataAgreementIn}
+
+    /**
+ * Accept the data processing agreement for the company. Works also when the access has expired: the company's
+ * data is still kept, so it still needs the agreement.
+ * @summary Accept Data Agreement
+ */
+export const useAcceptDataAgreement = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof acceptDataAgreement>>, TError,AcceptDataAgreementMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof acceptDataAgreement>>,
+        TError,
+        AcceptDataAgreementMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAcceptDataAgreementMutationOptions(options), queryClient);
     }
     export type myInvitationsResponse200 = {
   data: MyInvitationOut[]

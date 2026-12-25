@@ -5,7 +5,14 @@ from django.contrib.auth import get_permission_codename
 from apps.accounts.admin import PhoneCleanMixin
 from apps.tenancy.admin_base import CompanyOwnedAdmin, CompanyOwnedForm
 from apps.tenancy.base import is_company_owned
-from apps.tenancy.models import Company, Invitation, Location, LocationGroup, Membership
+from apps.tenancy.models import (
+    Company,
+    DataAgreementAcceptance,
+    Invitation,
+    Location,
+    LocationGroup,
+    Membership,
+)
 
 
 @admin.register(Company)
@@ -63,3 +70,19 @@ class InvitationAdmin(CompanyOwnedAdmin):
     list_select_related = ("company", "location")
     search_fields = ("phone_e164",)
     raw_id_fields = ("invited_by",)
+
+
+@admin.register(DataAgreementAcceptance)
+class DataAgreementAcceptanceAdmin(CompanyOwnedAdmin):
+    """The proof that a company accepted the data processing agreement, so not edited. Deleting one (a wrong NIP) makes
+    the owner accept again."""
+
+    list_display = ("company_name", "nip", "version", "accepted_by_name", "accepted_at")
+    list_filter = ("version",)
+    search_fields = ("company_name", "nip", "accepted_by_name")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False

@@ -2658,3 +2658,34 @@ Zakres: spec.md, „Przegląd asystenta” (druga lista). Migracja `availability
 Założenia: osobna liczba na tydzień wygrywa też wtedy, gdy ogólną napisano później; wyjątek napisany na miesiąc nie robi
 przerwy w okresie, który zaczyna się przed tym miesiącem (jak dotąd zakończenie). „Zakończ” w „Twoich prośbach” nadal
 kończy prośbę na dobre.
+
+## 64. Umowa powierzenia danych (25.12.2026)
+
+Zakres: spec.md, „Umowa powierzenia danych”. Migracja `tenancy` 0007; nowe pola w API są dodatkowe, więc wydane
+aplikacje działają bez zmian.
+
+1. **Treść** (`frontend/src/features/legal/`). `DataAgreement.tsx` to strona `/umowa-powierzenia`: nasze ustalenia i
+   załączniki I–IV. `standard-clauses.ts` to klauzule z załącznika do decyzji 2021/915 (Dz.U. L 199 z 7.6.2021, tekst
+   polski z publications.europa.eu) z wybranymi opcjami: RODO, a w 7.7 lit. a) ogólna zgoda z terminem 14 dni; klauzula 5
+   (fakultatywna) nie jest używana, numeracja zostaje. Klauzul się nie poprawia, także stylu (klauzula 2).
+2. **Wersja** to data ISO: `DATA_AGREEMENT_VERSION` w `features/legal/operator.ts` i `CURRENT_VERSION` w
+   `apps/tenancy/data_agreement.py`; test w `tests/test_data_agreement.py` pilnuje, że są równe. Test
+   `DataAgreement.test.tsx` liczy skrót całego tekstu strony: zmiana choćby słowa wymaga nowej wersji i nowego skrótu
+   w tym samym commicie. Poprzednie teksty są w historii gita.
+3. **Dane.** `tenancy.DataAgreementAcceptance`: `version`, `accepted_by` (SET_NULL), `accepted_by_name`,
+   `company_name`, `nip`, `accepted_at`; jedna na firmę i wersję. W adminie tylko do odczytu i usunięcia. Bez numeru
+   telefonu i adresu IP: numer jest przy koncie, a po jego usunięciu do dowodu wystarczy imię i nazwisko.
+4. **API** (`apps/tenancy/api.py`). `POST /companies` przyjmuje `agreement_version` i `nip`: bez nich 400, z inną wersją
+   409, i nic nie powstaje (także kod dostępu się nie zużywa). Konto zespołu ich nie podaje i nie zostawia zapisu.
+   `GET/POST /companies/{id}/data-agreement`: tylko właściciel (inni 403, inne firmy 404); POST od zespołu 403; bez
+   `require_writable`, bo to nie jest zmiana danych firmy, a umowa jest potrzebna także przy danych tylko do odczytu.
+   Drugi POST tej samej wersji zwraca pierwszy zapis. `MyCompanyOut.agreement_needed` jest `true` tylko dla
+   właściciela (nie zespołu) firmy bez zapisu bieżącej wersji.
+5. **Strona.** `RegisterCompanyScreen` (NIP, `CheckField` z linkiem), `features/manager/CompanyAgreement.tsx`:
+   prośba w układzie `/kierownik` i sekcja w „Dostęp” (`AccessScreen`).
+6. **Asystent.** `OPENROUTER_PROVIDER["ignore"] = ["google-vertex"]`: przy `zdr: true` OpenRouter domyślnie dopuszcza też
+   punkty z „Safety Retention” (dokumentacja „Zero Data Retention”, sprawdzone 25.12.2026; dla naszego modelu jeden
+   punkt na 139). To samo dla całego konta: „ZDR only” w ustawieniach prywatności OpenRouter.
+
+Założenia: NIP jest wymagany, bo bez niego nie wiadomo, kto zawarł umowę. Rejestrów (biała lista, CEIDG, KRS) nie
+pytamy. Klient, który chce umowę na papierze albo własny wzór, dostaje ją poza aplikacją.

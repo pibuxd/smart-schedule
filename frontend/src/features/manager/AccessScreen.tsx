@@ -9,12 +9,13 @@ import { Tag, TextField } from '../../components/ui/field'
 import { ErrorState, InlineError, Loading } from '../../components/ui/status'
 import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
 import { dayAndMonth } from '../../lib/dates'
+import { AgreementSection } from './CompanyAgreement'
 import { useManager } from './ManagerContext'
 import { statusWords } from './words'
 
-/** "Dostęp": how long the company can use Grafikomat, and entering a code. */
+/** "Dostęp": how long the company can use Grafikomat, entering a code, and the owner's data processing agreement. */
 export function AccessScreen() {
-  const { companyId } = useManager()
+  const { companyId, role } = useManager()
   const subscription = useSubscription(companyId)
   if (subscription.isPending) return <Loading>Sprawdzam dostęp…</Loading>
   if (failedToRead(subscription)) {
@@ -35,6 +36,7 @@ export function AccessScreen() {
         <p className="m-0">{explanation(data)}</p>
       </section>
       <RedeemForm companyId={companyId} />
+      {role === 'owner' && <AgreementSection />}
     </div>
   )
 }

@@ -26,9 +26,18 @@ from apps.core.schemas import ErrorOut
 from apps.staffing.models import Position
 from apps.staffing.setup import SetupStep, missing_steps
 from apps.staffing.shortage import ExperiencedShortOut, experienced_shortage
-from apps.tenancy import invitations, people_list
+from apps.tenancy import data_agreement, invitations, people_list
 from apps.tenancy.context import context_for, tenant_context
-from apps.tenancy.models import Company, Invitation, InvitationStatus, Location, LocationGroup, Membership, Role
+from apps.tenancy.models import (
+    Company,
+    DataAgreementAcceptance,
+    Invitation,
+    InvitationStatus,
+    Location,
+    LocationGroup,
+    Membership,
+    Role,
+)
 
 router = Router(tags=["tenancy"])
 
@@ -44,6 +53,10 @@ class CompanyIn(Schema):
     # Optional free-access code; without it the company gets a trial (the person's first company only),
     # and after that it is read-only until a code is entered.
     code: str = Field("", max_length=40)
+    # The data processing agreement accepted on the form: the version shown there and the company's NIP. Required from
+    # everybody but the Grafikomat team (docs/plan.md, section 64).
+    agreement_version: str = Field("", max_length=10)
+    nip: str = Field("", max_length=20)
 
 
 class CompanyOut(Schema):
@@ -53,6 +66,28 @@ class CompanyOut(Schema):
     subscription_ends_at: datetime | None
     # True when access comes from the free trial (no code entered).
     trial: bool
+
+
+class DataAgreementIn(Schema):
+    # The version the person read (the date of the text).
+    version: str = Field(max_length=10)
+    nip: str = Field(max_length=20)
+
+
+class DataAgreementAcceptanceOut(Schema):
+    version: str
+    accepted_at: datetime
+    accepted_by_name: str
+    company_name: str
+    nip: str
+
+
+class DataAgreementOut(Schema):
+    current_version: str
+    # The current version still waits for the owner.
+    needed: bool
+    # The newest acceptance, possibly of an earlier version.
+    acceptance: DataAgreementAcceptanceOut | None
 
 
 class MyInvitationOut(Schema):
@@ -168,10 +203,10 @@ def _listed_out(person: invitations.Person, unknown_positions: list[str] | None 
     )
 
 
-@router.post("/companies", response={201: CompanyOut, 400: ErrorOut, 429: ErrorOut})
+@router.post("/companies", response={201: CompanyOut, 400: ErrorOut, 409: ErrorOut, 429: ErrorOut})
 def create_company(request, payload: CompanyIn):
     """Register a company; the logged-in person becomes its owner (the Grafikomat team: a hidden one, until it
-    invites the real owner). A wrong code creates nothing."""
+    invites the real owner). Without the data processing agreement, or with a wrong code, nothing is created."""
     user = request.user
     name = payload.name.strip()
     if not name:
@@ -179,6 +214,12 @@ def create_company(request, payload: CompanyIn):
     if is_shared_demo(user):
         raise HttpError(400, "To konto ma tylko firmę przykładową. Żeby założyć swoją, zaloguj się swoim numerem.")
     code = payload.code.strip()
+    # The team registers companies for others, so it accepts nothing: the owner it invites will be asked.
+    nip = None if user.is_support else data_agreement.checked_nip(payload.agreement_version, payload.nip)
+    first_name = user.first_name or payload.first_name.strip()
+    last_name = user.last_name or payload.last_name.strip()
+    if nip and not (first_name and last_name):
+        raise HttpError(400, "Podaj swoje imię i nazwisko. Zapisujemy je przy umowie powierzenia danych.")
 
     subscription = None
     try:
@@ -188,15 +229,11 @@ def create_company(request, payload: CompanyIn):
                 company=company, user=user, role=Role.OWNER, hidden=user.is_support
             )
             subscription = redeem_code(company, user, code) if code else start_trial(company, user)
-            changed = []
-            if payload.first_name.strip() and not user.first_name:
-                user.first_name = payload.first_name.strip()
-                changed.append("first_name")
-            if payload.last_name.strip() and not user.last_name:
-                user.last_name = payload.last_name.strip()
-                changed.append("last_name")
-            if changed:
-                user.save(update_fields=changed)
+            if (first_name, last_name) != (user.first_name, user.last_name):
+                user.first_name, user.last_name = first_name, last_name
+                user.save(update_fields=["first_name", "last_name"])
+            if nip:
+                data_agreement.accept(company, user, nip)
     except CodeRejected as exc:
         raise HttpError(400, str(exc)) from exc
 
@@ -208,6 +245,45 @@ def create_company(request, payload: CompanyIn):
         trial=subscription is not None and subscription.source == Subscription.Source.TRIAL,
     )
     return Status(201, out)
+
+
+def _owner_context(request, company_id: UUID):
+    ctx = tenant_context(request, company_id)
+    if ctx.role != Role.OWNER:
+        raise HttpError(403, "Umowę powierzenia danych widzi i akceptuje właściciel firmy.")
+    return ctx
+
+
+def _data_agreement_out(ctx) -> DataAgreementOut:
+    newest = ctx.qs(DataAgreementAcceptance).order_by("-version").first()
+    return DataAgreementOut(
+        current_version=data_agreement.CURRENT_VERSION,
+        needed=newest is None or newest.version != data_agreement.CURRENT_VERSION,
+        acceptance=newest and DataAgreementAcceptanceOut.from_orm(newest),
+    )
+
+
+@router.get("/companies/{company_id}/data-agreement", response={200: DataAgreementOut, 403: ErrorOut, 404: ErrorOut})
+def company_data_agreement(request, company_id: UUID):
+    """Who accepted the data processing agreement for the company, when and which version (the owner's screen)."""
+    return _data_agreement_out(_owner_context(request, company_id))
+
+
+@router.post(
+    "/companies/{company_id}/data-agreement",
+    response={200: DataAgreementOut, 400: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut},
+)
+def accept_data_agreement(request, company_id: UUID, payload: DataAgreementIn):
+    """Accept the data processing agreement for the company. Works also when the access has expired: the company's
+    data is still kept, so it still needs the agreement."""
+    ctx = _owner_context(request, company_id)
+    if ctx.is_support:
+        raise HttpError(403, "Umowę akceptuje właściciel firmy, nie zespół Grafikomatu.")
+    nip = data_agreement.checked_nip(payload.version, payload.nip)
+    if not (ctx.user.first_name and ctx.user.last_name):
+        raise HttpError(400, "Najpierw uzupełnij imię i nazwisko w „Twoje dane”. Zapisujemy je przy umowie.")
+    data_agreement.accept(ctx.company, ctx.user, nip)
+    return _data_agreement_out(ctx)
 
 
 @router.get("/me/invitations", response=list[MyInvitationOut])

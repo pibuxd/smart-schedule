@@ -366,8 +366,7 @@ lokalizacji, aparatu. Dane aplikacji nie trafiają do kopii zapasowej Androida (
 
 ## Zanim aplikacje trafią do sklepów (otwarte)
 
-- **Polityka prywatności** i strona o usuwaniu konta są od 30.11.2026 (wyżej, „Prywatność”); tekst warto dać do
-  przeczytania prawnikowi przed publikacją dla wszystkich.
+- **Polityka prywatności** i strona o usuwaniu konta są od 30.11.2026 (wyżej, „Prywatność”).
 - **Zgoda na asystenta** jest od 30.11.2026 (wyżej, „Prywatność”).
 - **Konto dla recenzentów** i **bramka SMS** są od 30.11.2026 (`REVIEW_LOGIN_*`, `SzybkiSmsSender`, sekcja „Lokal
   testerów”); trzeba je tylko ustawić w `.env` serwera. Dla podpowiedzi kodu na Androidzie SMS musi przyjść od

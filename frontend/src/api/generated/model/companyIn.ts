@@ -17,4 +17,8 @@ export interface CompanyIn {
   last_name?: string;
   /** @maxLength 40 */
   code?: string;
+  /** @maxLength 10 */
+  agreement_version?: string;
+  /** @maxLength 20 */
+  nip?: string;
 }

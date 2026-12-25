@@ -360,6 +360,16 @@
               }
             }
           },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
           "429": {
             "description": "Too Many Requests",
             "content": {
@@ -371,7 +381,7 @@
             }
           }
         },
-        "description": "Register a company; the logged-in person becomes its owner (the Grafikomat team: a hidden one, until it\ninvites the real owner). A wrong code creates nothing.",
+        "description": "Register a company; the logged-in person becomes its owner (the Grafikomat team: a hidden one, until it\ninvites the real owner). Without the data processing agreement, or with a wrong code, nothing is created.",
         "tags": [
           "tenancy"
         ],
@@ -380,6 +390,152 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/CompanyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/companies/{company_id}/data-agreement": {
+      "get": {
+        "operationId": "company_data_agreement",
+        "summary": "Company Data Agreement",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataAgreementOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Who accepted the data processing agreement for the company, when and which version (the owner's screen).",
+        "tags": [
+          "tenancy"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "accept_data_agreement",
+        "summary": "Accept Data Agreement",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataAgreementOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Accept the data processing agreement for the company. Works also when the access has expired: the company's\ndata is still kept, so it still needs the agreement.",
+        "tags": [
+          "tenancy"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DataAgreementIn"
               }
             }
           },
@@ -10283,6 +10439,11 @@
             "default": false,
             "title": "Support",
             "type": "boolean"
+          },
+          "agreement_needed": {
+            "default": false,
+            "title": "Agreement Needed",
+            "type": "boolean"
           }
         },
         "required": [
@@ -10526,12 +10687,107 @@
             "maxLength": 40,
             "title": "Code",
             "type": "string"
+          },
+          "agreement_version": {
+            "default": "",
+            "maxLength": 10,
+            "title": "Agreement Version",
+            "type": "string"
+          },
+          "nip": {
+            "default": "",
+            "maxLength": 20,
+            "title": "Nip",
+            "type": "string"
           }
         },
         "required": [
           "name"
         ],
         "title": "CompanyIn",
+        "type": "object"
+      },
+      "DataAgreementAcceptanceOut": {
+        "properties": {
+          "version": {
+            "title": "Version",
+            "type": "string"
+          },
+          "accepted_at": {
+            "format": "date-time",
+            "title": "Accepted At",
+            "type": "string"
+          },
+          "accepted_by_name": {
+            "title": "Accepted By Name",
+            "type": "string"
+          },
+          "company_name": {
+            "title": "Company Name",
+            "type": "string"
+          },
+          "nip": {
+            "title": "Nip",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "accepted_at",
+          "accepted_by_name",
+          "company_name",
+          "nip"
+        ],
+        "title": "DataAgreementAcceptanceOut",
+        "type": "object"
+      },
+      "DataAgreementOut": {
+        "properties": {
+          "current_version": {
+            "title": "Current Version",
+            "type": "string"
+          },
+          "needed": {
+            "title": "Needed",
+            "type": "boolean"
+          },
+          "acceptance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DataAgreementAcceptanceOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "current_version",
+          "needed",
+          "acceptance"
+        ],
+        "title": "DataAgreementOut",
+        "type": "object"
+      },
+      "DataAgreementIn": {
+        "properties": {
+          "version": {
+            "maxLength": 10,
+            "title": "Version",
+            "type": "string"
+          },
+          "nip": {
+            "maxLength": 20,
+            "title": "Nip",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "nip"
+        ],
+        "title": "DataAgreementIn",
         "type": "object"
       },
       "MyInvitationOut": {

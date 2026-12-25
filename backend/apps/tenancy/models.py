@@ -148,3 +148,31 @@ class Invitation(CompanyOwnedModel):
 
     def __str__(self) -> str:
         return f"{self.phone_e164} → {self.location} ({self.get_status_display()})"
+
+
+class DataAgreementAcceptance(CompanyOwnedModel):
+    """An owner accepted the data processing agreement (GDPR art. 28) for the company: the proof of who, when, which
+    version and for which business. The names and the NIP are copies from that moment, and the row outlives the
+    person's account. Written only by `apps/tenancy/data_agreement.py`, never changed."""
+
+    version = models.CharField("wersja umowy", max_length=10)
+    accepted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="+",
+        verbose_name="konto, które zaakceptowało",
+    )
+    accepted_by_name = models.CharField("kto zaakceptował", max_length=201)
+    company_name = models.CharField("nazwa firmy", max_length=200)
+    nip = models.CharField("NIP", max_length=10)
+    accepted_at = models.DateTimeField("kiedy", default=timezone.now)
+
+    class Meta:
+        verbose_name = "akceptacja umowy powierzenia"
+        verbose_name_plural = "akceptacje umowy powierzenia"
+        ordering = ["-accepted_at"]
+        constraints = [models.UniqueConstraint(fields=["company", "version"], name="data_agreement_once_per_version")]
+
+    def __str__(self) -> str:
+        return f"{self.company_name}, wersja {self.version}"

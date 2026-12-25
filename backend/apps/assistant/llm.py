@@ -113,7 +113,14 @@ OPENROUTER_URL = "https://openrouter.ai/api/v1"
 OPENROUTER_EFFORT_LEVELS = ("none", "minimal", "low", "medium", "high", "xhigh")
 # OpenRouter sends a request to one of many providers of the model. Only those that accept every parameter sent here
 # (tools, tool_choice, reasoning) and neither keep nor train on prompts: messages carry people's names and schedules.
-OPENROUTER_PROVIDER = {"require_parameters": True, "data_collection": "deny", "zdr": True}
+# Google Vertex passes as "zdr" unless the account says "ZDR only", though it may keep flagged prompts for up to 90 days
+# ("Safety Retention", docs/plan.md section 64), and the data processing agreement promises that nobody keeps them.
+OPENROUTER_PROVIDER = {
+    "require_parameters": True,
+    "data_collection": "deny",
+    "zdr": True,
+    "ignore": ["google-vertex"],
+}
 # On OpenRouter the structured answer is a call of this tool. A JSON response format next to tools does not work
 # there: providers constrain every round to the JSON, so the model can never call a tool (checked with DeepSeek V4.1
 # Flash on 21.11.2026: it planned a `my_schedule` call and answered with an empty JSON instead).
