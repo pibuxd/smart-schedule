@@ -200,20 +200,22 @@ class LastingChoice extends StatelessWidget {
   Widget build(BuildContext context) {
     Widget option(bool value, String label) {
       final chosen = lasting == value;
-      return Semantics(
-        selected: chosen,
-        button: true,
-        child: OutlinedButton(
-          style: OutlinedButton.styleFrom(
-            backgroundColor: chosen ? AppColors.accent : AppColors.surface,
-            foregroundColor: chosen ? AppColors.accentInk : AppColors.ink,
-            side: BorderSide(color: chosen ? AppColors.accent : AppColors.line, width: 2),
-            minimumSize: const Size(0, touch),
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            textStyle: const TextStyle(fontFamily: appFont, fontSize: 14, fontWeight: FontWeight.w600),
+      // One stop of a screen reader with the name and whether it is chosen.
+      return MergeSemantics(
+        child: Semantics(
+          selected: chosen,
+          child: OutlinedButton(
+            style: OutlinedButton.styleFrom(
+              backgroundColor: chosen ? AppColors.accent : AppColors.surface,
+              foregroundColor: chosen ? AppColors.accentInk : AppColors.ink,
+              side: BorderSide(color: chosen ? AppColors.accent : AppColors.line, width: 2),
+              minimumSize: const Size(0, touch),
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              textStyle: const TextStyle(fontFamily: appFont, fontSize: 14, fontWeight: FontWeight.w600),
+            ),
+            onPressed: disabled ? null : () => chosen ? null : onChanged(value),
+            child: Text(label),
           ),
-          onPressed: disabled ? null : () => chosen ? null : onChanged(value),
-          child: Text(label),
         ),
       );
     }

@@ -1,6 +1,9 @@
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:grafikomat/features/requests/request_status.dart';
 import 'package:grafikomat/router.dart';
 import 'package:grafikomat/session/prefs.dart';
+import 'package:grafikomat/ui/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../helpers.dart';
@@ -153,6 +156,33 @@ void main() {
         'Zmień godziny: Jan Kos',
       ]),
     );
+    semantics.dispose();
+  });
+
+  /// Everything that can be tapped, chosen or written in has a name.
+  void expectNames(WidgetTester tester) {
+    for (final node in tester.semantics.simulatedAccessibilityTraversal()) {
+      final data = node.getSemanticsData();
+      final flags = data.flagsCollection;
+      if (!flags.isButton && !flags.isTextField && !data.hasAction(SemanticsAction.tap)) continue;
+      expect(data.label + data.tooltip, isNotEmpty, reason: '$data');
+    }
+  }
+
+  testWidgets('says which of "Tylko w styczniu" and "Na stałe" is chosen', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: appTheme(),
+        home: Material(
+          child: LastingChoice(lasting: false, only: 'w styczniu', disabled: false, onChanged: (_) {}),
+        ),
+      ),
+    );
+    expect(readAloud(tester), ['Jak długo obowiązuje prośba', 'Tylko w styczniu', 'Na stałe']);
+    expectNames(tester);
+    expect(tester.getSemantics(find.text('Tylko w styczniu')), isSemantics(isButton: true, isSelected: true));
+    expect(tester.getSemantics(find.text('Na stałe')), isSemantics(isButton: true, isSelected: false));
     semantics.dispose();
   });
 }
