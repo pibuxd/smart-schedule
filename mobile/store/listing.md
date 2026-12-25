@@ -74,7 +74,7 @@ zmiany,dyspozycje,piekarnia,kawiarnia,restauracja,hotel,zespół,godziny,nadgodz
 ### Co nowego w tej wersji (1.0.3)
 
 <!-- release_notes -->
-Przyciski są wyraźniejsze, więc łatwiej odróżnić je od zwykłego tekstu. Na małym telefonie i z dużym tekstem słowa i godziny już się nie łamią, a „Wyślij” nie chowa się pod klawiaturą. Nowy kod dostępu, rola albo zaproszenie widać od razu, bez zamykania aplikacji. Aplikacja lepiej znosi przerwy w internecie i lepiej współpracuje z czytnikiem ekranu.
+Przyciski wyraźnie odróżniają się od tekstu: każdy ma ramkę, a zwijane sekcje i powiadomienia łatwiej stuknąć. Na małym telefonie i z dużym tekstem słowa i godziny już się nie łamią, a „Wyślij” nie chowa się pod klawiaturą. Nowy kod dostępu, rola albo zaproszenie widać od razu, bez zamykania aplikacji. Aplikacja lepiej znosi przerwy w internecie i lepiej współpracuje z czytnikiem ekranu.
 <!-- /release_notes -->
 
 ### Pozostałe pola
