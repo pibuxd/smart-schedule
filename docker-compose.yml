@@ -16,11 +16,14 @@ x-backend-env: &backend-env
   TESTERS_LOCATION_ID: ${TESTERS_LOCATION_ID:-}
   TESTERS_MANAGERS: ${TESTERS_MANAGERS:-3}
   TESTERS_EMPLOYEES: ${TESTERS_EMPLOYEES:-15}
+  TESTERS_CODES_ABROAD_PER_DAY: ${TESTERS_CODES_ABROAD_PER_DAY:-40}
   REVIEW_LOGIN_PHONE: ${REVIEW_LOGIN_PHONE:-}
   REVIEW_LOGIN_CODE: ${REVIEW_LOGIN_CODE:-}
   # Login code limits (raise them in .env only for a test session with many accounts from one address).
   LOGIN_CODES_PER_IP_PER_HOUR: ${LOGIN_CODES_PER_IP_PER_HOUR:-20}
   LOGIN_CODES_PER_PHONE_PER_HOUR: ${LOGIN_CODES_PER_PHONE_PER_HOUR:-5}
+  # Codes sent abroad per day to invited numbers without an account (SMS fraud protection; 0 = no cap).
+  INVITED_CODES_ABROAD_PER_DAY: ${INVITED_CODES_ABROAD_PER_DAY:-100}
   POSTGRES_DB: ${POSTGRES_DB:-grafikomat}
   POSTGRES_USER: ${POSTGRES_USER:-grafikomat}
   POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}

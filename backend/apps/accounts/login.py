@@ -59,6 +59,7 @@ FOREIGN_UNKNOWN = (
 TESTERS_ABROAD_FULL = (
     "Na dziś skończyły się SMS-y z kodem za granicę. Spróbuj jutro albo napisz do osoby, która zaprosiła Cię do testów."
 )
+INVITED_ABROAD_FULL = "Na dziś skończyły się SMS-y z kodem za granicę. Spróbuj jutro."
 
 
 @dataclass(frozen=True)
@@ -174,8 +175,8 @@ def request_login_code(raw_phone: str, purpose: Purpose, ip: str | None) -> Issu
         # A new number (no account, no invitation) gets a real SMS nobody vouched for; the demo number gets none.
         if ip and reason in (REGISTERING, JOINING_TESTERS) and _too_many_new_numbers(phone, ip, hour_ago):
             over_limit = TOO_MANY_REGISTRATIONS
-        elif reason == JOINING_TESTERS and not phone.startswith(POLISH_PREFIX) and _too_many_abroad(now):
-            over_limit = TESTERS_ABROAD_FULL
+        elif reason in (INVITED, JOINING_TESTERS) and not phone.startswith(POLISH_PREFIX):
+            over_limit = _too_many_abroad(phone, reason, now)
         if allowed and over_limit is None:
             _issue_code(phone, ip, for_testers=reason == JOINING_TESTERS, reviewer=_has_public_code(phone))
         elif ip:
@@ -206,21 +207,29 @@ def request_login_code(raw_phone: str, purpose: Purpose, ip: str | None) -> Issu
     return IssuedCode(phone, settings.LOGIN_CODE_TTL_S, settings.LOGIN_CODE_RESEND_AFTER_S)
 
 
-def _too_many_abroad(now) -> bool:
-    """While the closed test lets any country in, codes sent abroad to new numbers are capped per day for the whole
-    server (`TESTERS_CODES_ABROAD_PER_DAY`, 0 = no cap): SMS pumping fraud asks for codes to many foreign numbers
-    from many addresses, which the limit per address does not stop, and nobody logs in with them."""
-    limit = settings.TESTERS_CODES_ABROAD_PER_DAY
+def _too_many_abroad(phone: str, reason: str, now) -> str | None:
+    """Codes sent abroad to numbers without an account are capped per day for the whole server: SMS pumping fraud asks
+    for codes to many foreign numbers from many addresses, which the limit per address does not stop, and nobody logs
+    in with them. Two caps, 0 = none: new numbers while the closed test lets any country in
+    (`TESTERS_CODES_ABROAD_PER_DAY`), and invited ones (`INVITED_CODES_ABROAD_PER_DAY`: whoever registers a company
+    can invite hundreds of numbers at once), where numbers that have logged in no longer count. Returns what to tell
+    the person, or None."""
+    testers = reason == JOINING_TESTERS
+    limit = settings.TESTERS_CODES_ABROAD_PER_DAY if testers else settings.INVITED_CODES_ABROAD_PER_DAY
     if not limit:
-        return False
-    _lock("testers-abroad")
+        return None
+    _lock("testers-abroad" if testers else "invited-abroad")
     sent = (
-        LoginCode.objects.filter(for_testers=True, created_at__gt=now - timedelta(days=1))
+        LoginCode.objects.filter(for_testers=testers, created_at__gt=now - timedelta(days=1))
         .exclude(code_hash="")
         .exclude(phone_e164__startswith=POLISH_PREFIX)
-        .count()
     )
-    return sent >= limit
+    if testers:
+        return TESTERS_ABROAD_FULL if sent.count() >= limit else None
+    if sent.exclude(phone_e164__in=User.objects.values("phone_e164")).count() < limit:
+        return None
+    logger.warning("the day's limit of login codes abroad for invited numbers is used up (%s)", limit)
+    return INVITED_ABROAD_FULL
 
 
 def _is_new_number(phone: str) -> bool:

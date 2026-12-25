@@ -147,6 +147,31 @@ def test_a_company_is_registered_only_with_a_polish_number(api, sms_outbox, make
     assert request_code(api, FOREIGN, purpose="register").status_code == 200
 
 
+def test_codes_abroad_to_invited_numbers_are_capped_per_day(api, sms_outbox, settings, make_company):
+    """Whoever registers a company can invite hundreds of numbers and ask for their codes from many addresses."""
+    settings.INVITED_CODES_ABROAD_PER_DAY = 2
+    a = make_company()
+    numbers = [f"+38050123456{i}" for i in range(4)]
+    for phone in [*numbers, PHONE]:
+        Invitation.objects.create(location=a["location"], phone_e164=phone, invited_by=a["manager"])
+    for phone in numbers[:2]:
+        assert request_code(api, phone).status_code == 200
+
+    capped = request_code(api, numbers[2])
+
+    assert capped.status_code == 429
+    assert capped.json()["detail"] == "Na dziś skończyły się SMS-y z kodem za granicę. Spróbuj jutro."
+    assert len(sms_outbox) == 2
+    # Polish numbers are not held up, and somebody who logs in frees a place: real people hardly ever reach the cap.
+    assert request_code(api, PHONE).status_code == 200
+    assert verify(api, code_from(sms_outbox[:1]), phone=numbers[0]).status_code == 200
+    assert request_code(api, numbers[2]).status_code == 200
+    # The next day everyone starts again.
+    assert request_code(api, numbers[3]).status_code == 429
+    LoginCode.objects.update(created_at=timezone.now() - timedelta(days=1, minutes=1))
+    assert request_code(api, numbers[3]).status_code == 200
+
+
 # --- the code itself ----------------------------------------------------------------------------------
 
 
