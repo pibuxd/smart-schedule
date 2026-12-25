@@ -274,40 +274,42 @@ class _MonthTotal extends StatelessWidget {
         border: Border.all(color: AppColors.ink, width: 2),
         borderRadius: BorderRadius.circular(AppRadius.md),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // The amount goes under its name where both do not fit on a line (large text on a narrow phone).
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 12,
-            children: [
-              Text('Razem ${inMonth(month.month)}'),
-              Text(
-                hoursText(month.hours),
-                style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800, fontFeatures: _tabular),
-              ),
-            ],
-          ),
-          if (pay != null) ...[
-            const SizedBox(height: 4),
+      child: MergeSemantics(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // The amount goes under its name where both do not fit on a line (large text on a narrow phone).
             Wrap(
               alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
               spacing: 12,
               children: [
-                const Text('Wypłata brutto'),
+                Text('Razem ${inMonth(month.month)}'),
                 Text(
-                  moneyText(pay),
-                  style: const TextStyle(fontWeight: FontWeight.w800, fontFeatures: _tabular),
+                  hoursText(month.hours),
+                  style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800, fontFeatures: _tabular),
                 ),
               ],
             ),
-            if (supplements > 0) Text('W tym dodatki: ${moneyText(supplements)}.', style: _muted),
-            if (unpriced > 0)
-              Text('Bez ${hoursText(unpriced)}, bo kierownik nie ustawił dla nich stawki.', style: _muted),
+            if (pay != null) ...[
+              const SizedBox(height: 4),
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                spacing: 12,
+                children: [
+                  const Text('Wypłata brutto'),
+                  Text(
+                    moneyText(pay),
+                    style: const TextStyle(fontWeight: FontWeight.w800, fontFeatures: _tabular),
+                  ),
+                ],
+              ),
+              if (supplements > 0) Text('W tym dodatki: ${moneyText(supplements)}.', style: _muted),
+              if (unpriced > 0)
+                Text('Bez ${hoursText(unpriced)}, bo kierownik nie ustawił dla nich stawki.', style: _muted),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -462,7 +464,7 @@ class _NextShift extends StatelessWidget {
       focused: focused,
       child: Semantics(
         container: true,
-        label: 'Najbliższa zmiana',
+        explicitChildNodes: true,
         child: Container(
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
@@ -478,10 +480,15 @@ class _NextShift extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 child: DefaultTextStyle.merge(
                   style: const TextStyle(color: AppColors.accentInk, fontWeight: FontWeight.w600, fontSize: 16),
-                  child: Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    spacing: 12,
-                    children: [Text(running ? 'Trwa Twoja zmiana' : 'Najbliższa zmiana'), Text(relativeDay(day, now))],
+                  child: MergeSemantics(
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      spacing: 12,
+                      children: [
+                        Text(running ? 'Trwa Twoja zmiana' : 'Najbliższa zmiana'),
+                        Text(relativeDay(day, now)),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -508,13 +515,24 @@ class _NextShift extends StatelessWidget {
                     final details = Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          _timeRange(shift),
-                          style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800, fontFeatures: _tabular),
+                        MergeSemantics(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _timeRange(shift),
+                                style: const TextStyle(
+                                  fontSize: 21,
+                                  fontWeight: FontWeight.w800,
+                                  fontFeatures: _tabular,
+                                ),
+                              ),
+                              _HoursNote(shift: shift),
+                              Text(_shiftLine(shift), style: const TextStyle(fontWeight: FontWeight.w600)),
+                              Text('${shift.locationName}${shift.away ? ' (inny lokal)' : ''}', style: _muted),
+                            ],
+                          ),
                         ),
-                        _HoursNote(shift: shift),
-                        Text(_shiftLine(shift), style: const TextStyle(fontWeight: FontWeight.w600)),
-                        Text('${shift.locationName}${shift.away ? ' (inny lokal)' : ''}', style: _muted),
                         if (shift.coworkers.isNotEmpty)
                           _Coworkers(shift: shift)
                         else
@@ -526,7 +544,14 @@ class _NextShift extends StatelessWidget {
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Wrap(spacing: 12, crossAxisAlignment: WrapCrossAlignment.center, children: [number, name]),
+                          _SpokenDay(
+                            day: day,
+                            child: Wrap(
+                              spacing: 12,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [number, name],
+                            ),
+                          ),
                           const SizedBox(height: 8),
                           details,
                         ],
@@ -537,7 +562,10 @@ class _NextShift extends StatelessWidget {
                       children: [
                         ConstrainedBox(
                           constraints: const BoxConstraints(minWidth: 84),
-                          child: Column(children: [number, const SizedBox(height: 4), name]),
+                          child: _SpokenDay(
+                            day: day,
+                            child: Column(children: [number, const SizedBox(height: 4), name]),
+                          ),
                         ),
                         const SizedBox(width: 16),
                         Expanded(child: details),
@@ -591,6 +619,18 @@ class _TearLine extends CustomPainter {
   bool shouldRepaint(_TearLine oldDelegate) => false;
 }
 
+/// A day drawn in pieces ("28", "pon"), which a screen reader says whole: "poniedziałek 28 grudnia".
+class _SpokenDay extends StatelessWidget {
+  const _SpokenDay({required this.day, required this.child});
+
+  final DateTime day;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      Semantics(container: true, label: dayTitle(day), excludeSemantics: true, child: child);
+}
+
 /// The day of a row; without a date (the second shift of a day) only its place.
 class _DateCell extends StatelessWidget {
   const _DateCell({required this.date});
@@ -619,11 +659,14 @@ class _DateCell extends StatelessWidget {
       width: math.max(52, math.max(textWidth(context, '28', _number), textWidth(context, 'niedz', _weekday))),
       child: date == null
           ? null
-          : Column(
-              children: [
-                Text('${date.day}', style: _number),
-                Text(weekdayShort(date), style: _weekday),
-              ],
+          : _SpokenDay(
+              day: date,
+              child: Column(
+                children: [
+                  Text('${date.day}', style: _number),
+                  Text(weekdayShort(date), style: _weekday),
+                ],
+              ),
             ),
     );
   }
@@ -737,12 +780,17 @@ class _UpcomingList extends StatelessWidget {
                   row,
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    child: Row(
-                      children: [
-                        _DateCell(date: date),
-                        const SizedBox(width: 12),
-                        const Text('Wolne', style: TextStyle(color: AppColors.inkMuted)),
-                      ],
+                    child: Semantics(
+                      container: true,
+                      label: '${dayTitle(date)}: wolne',
+                      excludeSemantics: true,
+                      child: Row(
+                        children: [
+                          _DateCell(date: date),
+                          const SizedBox(width: 12),
+                          const Text('Wolne', style: TextStyle(color: AppColors.inkMuted)),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -767,12 +815,19 @@ class _ShiftRowView extends StatelessWidget {
     final details = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          _timeRange(shift),
-          style: const TextStyle(fontWeight: FontWeight.w800, fontFeatures: _tabular),
+        MergeSemantics(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                _timeRange(shift),
+                style: const TextStyle(fontWeight: FontWeight.w800, fontFeatures: _tabular),
+              ),
+              _HoursNote(shift: shift),
+              Text('${_shiftLine(shift)}${shift.away ? ', ${shift.locationName}' : ''}', style: _muted),
+            ],
+          ),
         ),
-        _HoursNote(shift: shift),
-        Text('${_shiftLine(shift)}${shift.away ? ', ${shift.locationName}' : ''}', style: _muted),
         if (shift.coworkers.isNotEmpty) _Coworkers(shift: shift, shown: 2),
       ],
     );
@@ -828,16 +883,18 @@ class _PastShifts extends StatelessWidget {
       }
     }
     Widget row(MyShiftOut shift) {
-      final details = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            _timeRange(shift),
-            style: const TextStyle(fontWeight: FontWeight.w800, fontFeatures: _tabular),
-          ),
-          _HoursNote(shift: shift),
-          Text('${_shiftLine(shift)}${shift.away ? ', ${shift.locationName}' : ''}', style: _muted),
-        ],
+      final details = MergeSemantics(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              _timeRange(shift),
+              style: const TextStyle(fontWeight: FontWeight.w800, fontFeatures: _tabular),
+            ),
+            _HoursNote(shift: shift),
+            Text('${_shiftLine(shift)}${shift.away ? ', ${shift.locationName}' : ''}', style: _muted),
+          ],
+        ),
       );
       final report = onReport;
       if (report == null || !shift.canReport) return details;
