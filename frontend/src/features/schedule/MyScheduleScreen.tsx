@@ -190,13 +190,13 @@ function MonthTotal({ month }: { month: MonthHoursOut }) {
   const unpriced = month.unpriced_hours ?? 0
   return (
     <div className="grid gap-1 rounded-md border-2 border-ink bg-surface px-4 py-3.5">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
         <span>Razem {inMonth(month.month)}</span>
         <b className="text-xl tabular-nums">{hoursText(month.hours)}</b>
       </div>
       {month.pay != null && (
         <>
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-x-3">
             <span>Wypłata brutto</span>
             <b className="tabular-nums">{moneyText(month.pay)}</b>
           </div>
@@ -326,11 +326,12 @@ function NextShift({
       aria-current={focused || undefined}
       className={cn('overflow-hidden rounded-lg border border-line bg-surface', focused && FOCUSED)}
     >
-      <div className="flex justify-between border-b-2 border-dashed border-accent-ink/55 bg-accent px-4 py-2 font-semibold text-accent-ink">
+      <div className="flex flex-wrap justify-between gap-x-4 border-b-2 border-dashed border-accent-ink/55 bg-accent px-4 py-2 font-semibold text-accent-ink">
         <span>{Date.parse(shift.start_at) <= today.getTime() ? 'Trwa Twoja zmiana' : 'Najbliższa zmiana'}</span>
         <span>{relativeDay(day, today)}</span>
       </div>
-      <div className="grid grid-cols-[auto_1fr] items-start gap-4 px-4 pt-3.5 pb-4.5">
+      {/* With enlarged text the shift goes under its date instead of off the screen. */}
+      <div className="flex flex-wrap items-start gap-4 px-4 pt-3.5 pb-4.5">
         <div className="min-w-21 text-center">
           <b className="block text-hero font-extrabold tracking-tight text-accent tabular-nums">{day.getDate()}</b>
           <span className="text-sm font-semibold text-ink-muted">
@@ -339,7 +340,7 @@ function NextShift({
             {monthGenitive(day)}
           </span>
         </div>
-        <div className="grid min-w-0 gap-0.5">
+        <div className="grid min-w-0 flex-1 basis-36 gap-0.5 wrap-anywhere">
           <div className="text-xl font-extrabold tabular-nums">{timeRange(shift)}</div>
           <HoursNote shift={shift} />
           <div className="font-semibold">{shiftLine(shift)}</div>
