@@ -4,6 +4,42 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../ui/theme.dart';
 
+/// The conversation with the panel to write in under it. The panel takes at most what the screen has: with the keyboard
+/// open on a phone on its side, or a long message on a small one, it scrolls to the line being written.
+class ChatColumn extends StatelessWidget {
+  const ChatColumn({super.key, required this.feed, required this.panel});
+
+  final Widget feed;
+  final List<Widget> panel;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, box) => Column(
+        children: [
+          Expanded(child: feed),
+          ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: box.maxHeight),
+            child: DecoratedBox(
+              decoration: const BoxDecoration(
+                color: AppColors.surface,
+                border: Border(top: BorderSide(color: AppColors.grid)),
+              ),
+              child: SafeArea(
+                top: false,
+                child: SingleChildScrollView(
+                  padding: columnPadding(context, top: 12, bottom: 8),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: panel),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// The assistant's square sign next to its messages.
 class AssistantMark extends StatelessWidget {
   const AssistantMark({super.key, this.large = false});

@@ -351,7 +351,7 @@ class _ManagerAssistantChatState extends ConsumerState<ManagerAssistantChat> {
 
     final Widget feed;
     if (rows == null) {
-      feed = Padding(
+      feed = SingleChildScrollView(
         padding: columnPadding(context, top: gutter, bottom: gutter),
         child: history.hasError
             ? ErrorView(
@@ -440,87 +440,67 @@ class _ManagerAssistantChatState extends ConsumerState<ManagerAssistantChat> {
       );
     }
 
-    return Column(
-      children: [
-        Expanded(child: feed),
-        DecoratedBox(
-          decoration: const BoxDecoration(
-            color: AppColors.surface,
-            border: Border(top: BorderSide(color: AppColors.grid)),
-          ),
-          child: SafeArea(
-            top: false,
-            child: Padding(
-              padding: columnPadding(context, top: 12, bottom: 4),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (_sendError != null) ...[
-                    InlineError('${errorMessage(_sendError, networkProblem)} Tekst pozostał w polu wiadomości.'),
-                    const SizedBox(height: 8),
-                  ],
-                  if (instructions.hasError && data == null) ...[
-                    const InlineError('Nie udało się sprawdzić dostępności asystenta.'),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: TextButton(
-                        onPressed: () => ref.invalidate(locationInstructionsProvider(widget.locationId)),
-                        child: const Text('Spróbuj ponownie'),
-                      ),
-                    ),
-                  ],
-                  if (data != null && !enabled) ...[
-                    const Text(
-                      'Asystent jest wyłączony. Możesz przejrzeć rozmowę, a zasady zmienić na stronie.',
-                      style: _muted,
-                    ),
-                    const SizedBox(height: 8),
-                  ],
-                  if (readOnly) ...[
-                    Text(
-                      data?.closed ?? false
-                          ? 'Te ustalenia wykorzystano w opublikowanym grafiku. Zachowano je dla korekt tego okresu.'
-                          : 'Masz dostęp tylko do odczytu.',
-                      style: _muted,
-                    ),
-                    const SizedBox(height: 8),
-                  ],
-                  if (data != null) ...[
-                    Text(
-                      data.periodRequested
-                          ? 'Zasady na ${data.periodLabel}'
-                          : 'Jeszcze bez okresu. Ustalenia zadziałają, gdy na stronie klikniesz „Poproś o dyspozycje”.',
-                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-                    ),
-                    const SizedBox(height: 8),
-                  ],
-                  ChatComposer(
-                    controller: widget.draft,
-                    focusNode: _field,
-                    onSend: _send,
-                    label: 'Twoja wiadomość',
-                    sendLabel: 'Wyślij',
-                    placeholder: 'Zapytaj albo opisz zasadę…',
-                    disabled: readOnly || !enabled || rows == null,
-                    sending: _sending != null,
-                    waiting: waiting,
-                  ),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton(
-                      style: TextButton.styleFrom(
-                        foregroundColor: AppColors.inkMuted,
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        minimumSize: const Size(0, touch),
-                        textStyle: const TextStyle(fontFamily: appFont, fontSize: 13, fontWeight: FontWeight.w600),
-                      ),
-                      onPressed: () => showAboutManagerAssistant(context),
-                      child: const Text('Jak działa asystent'),
-                    ),
-                  ),
-                ],
-              ),
+    return ChatColumn(
+      feed: feed,
+      panel: [
+        if (_sendError != null) ...[
+          InlineError('${errorMessage(_sendError, networkProblem)} Tekst pozostał w polu wiadomości.'),
+          const SizedBox(height: 8),
+        ],
+        if (instructions.hasError && data == null) ...[
+          const InlineError('Nie udało się sprawdzić dostępności asystenta.'),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: () => ref.invalidate(locationInstructionsProvider(widget.locationId)),
+              child: const Text('Spróbuj ponownie'),
             ),
+          ),
+        ],
+        if (data != null && !enabled) ...[
+          const Text('Asystent jest wyłączony. Możesz przejrzeć rozmowę, a zasady zmienić na stronie.', style: _muted),
+          const SizedBox(height: 8),
+        ],
+        if (readOnly) ...[
+          Text(
+            data?.closed ?? false
+                ? 'Te ustalenia wykorzystano w opublikowanym grafiku. Zachowano je dla korekt tego okresu.'
+                : 'Masz dostęp tylko do odczytu.',
+            style: _muted,
+          ),
+          const SizedBox(height: 8),
+        ],
+        if (data != null) ...[
+          Text(
+            data.periodRequested
+                ? 'Zasady na ${data.periodLabel}'
+                : 'Jeszcze bez okresu. Ustalenia zadziałają, gdy na stronie klikniesz „Poproś o dyspozycje”.',
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 8),
+        ],
+        ChatComposer(
+          controller: widget.draft,
+          focusNode: _field,
+          onSend: _send,
+          label: 'Twoja wiadomość',
+          sendLabel: 'Wyślij',
+          placeholder: 'Zapytaj albo opisz zasadę…',
+          disabled: readOnly || !enabled || rows == null,
+          sending: _sending != null,
+          waiting: waiting,
+        ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.inkMuted,
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              minimumSize: const Size(0, touch),
+              textStyle: const TextStyle(fontFamily: appFont, fontSize: 13, fontWeight: FontWeight.w600),
+            ),
+            onPressed: () => showAboutManagerAssistant(context),
+            child: const Text('Jak działa asystent'),
           ),
         ),
       ],

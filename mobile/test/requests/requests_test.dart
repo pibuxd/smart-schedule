@@ -1469,4 +1469,16 @@ void main() {
       expect(chatTab('Asystent'), findsOneWidget);
     });
   });
+
+  testWidgets('the chat keeps the field and "Wyślij" above the keyboard of a phone on its side', (tester) async {
+    await open(tester, server(rows: () => [], assistantReads: true));
+    await openChat(tester);
+    final message = field('Twoja wiadomość');
+    await tester.showKeyboard(message);
+    await turnPhone(tester, const Size(844, 390), keyboard: 200);
+    expectAboveKeyboard(tester, message);
+    await tester.enterText(message, List.filled(6, 'Wolę ranne zmiany').join('\n'));
+    await settle(tester);
+    expectAboveKeyboard(tester, find.widgetWithText(FilledButton, 'Wyślij'));
+  });
 }

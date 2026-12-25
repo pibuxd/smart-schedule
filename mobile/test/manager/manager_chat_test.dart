@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grafikomat/features/requests/chat_parts.dart';
 import 'package:material_ui/material_ui.dart';
@@ -463,6 +465,46 @@ void main() {
       await startManager(tester, chatApi(readOnly: true), now: now);
       expect(find.text('Oddane zmiany'), findsWidgets);
       expect(find.text('Asystent'), findsNothing);
+    });
+  });
+
+  group('On a small screen', () {
+    testWidgets('the field and "Wyślij" stay above the keyboard of a phone on its side', (tester) async {
+      final server = chatApi(locations: [place('l1', 'Rynek'), place('l2', 'Dworzec')]);
+      await openChat(tester, server);
+      await tapOn(tester, find.text('Rynek'));
+      await tester.showKeyboard(field);
+      await turnPhone(tester, const Size(844, 390), keyboard: 200);
+      expectAboveKeyboard(tester, find.widgetWithText(FilledButton, 'Wyślij'));
+      expectAboveKeyboard(tester, field);
+      await tester.enterText(field, 'Ania i Kasia nie razem');
+      await settle(tester);
+      await tester.tap(find.text('Wyślij'));
+      await settle(tester);
+      expect(posts(server), hasLength(1));
+    });
+
+    testWidgets('a long message leaves "Wyślij" above the keyboard of a small phone', (tester) async {
+      await openChat(tester, chatApi());
+      await tester.showKeyboard(field);
+      await turnPhone(tester, const Size(320, 568), keyboard: 260);
+      await tester.enterText(field, List.filled(6, 'Ania i Kasia nie razem').join('\n'));
+      await settle(tester);
+      expectAboveKeyboard(tester, find.widgetWithText(FilledButton, 'Wyślij'));
+    });
+
+    testWidgets('waiting for the conversation and trying again fit a phone on its side', (tester) async {
+      final answer = Completer<Reply>();
+      final server = chatApi()..on('GET /api/locations/l1/assistant-commands', (_) => answer.future);
+      await openChat(tester, server);
+      expect(find.text('Wczytuję rozmowę…'), findsOneWidget);
+      await turnPhone(tester, const Size(740, 340));
+      expect(tester.takeException(), isNull);
+      server.on('GET /api/locations/l1/assistant-commands', (_) => const Reply(200, []));
+      answer.complete(const Reply(500));
+      await settle(tester);
+      await tapOn(tester, find.text('Spróbuj jeszcze raz'));
+      expect(find.text('W czym mogę pomóc?'), findsOneWidget);
     });
   });
 }

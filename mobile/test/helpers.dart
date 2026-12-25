@@ -323,3 +323,21 @@ Future<void> comeBack(WidgetTester tester) async {
   }
   await settle(tester);
 }
+
+/// Turns the phone to [size] points, with a keyboard of [keyboard] points at the bottom.
+Future<void> turnPhone(WidgetTester tester, Size size, {double keyboard = 0}) async {
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = size;
+  tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
+  addTearDown(tester.view.reset);
+  await settle(tester);
+}
+
+/// The app's screen shows the whole of [finder] above the keyboard.
+void expectAboveKeyboard(WidgetTester tester, Finder finder) {
+  final keyboard = tester.view.physicalSize.height - tester.view.viewInsets.bottom;
+  final place = tester.getRect(finder);
+  expect(place.top, greaterThanOrEqualTo(0), reason: '$finder');
+  expect(place.bottom, lessThanOrEqualTo(keyboard), reason: '$finder');
+  expect(finder.hitTestable(), findsOneWidget);
+}
