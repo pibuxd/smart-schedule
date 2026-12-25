@@ -26,6 +26,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from functools import partial
+from time import monotonic
 from zoneinfo import ZoneInfo
 
 from django.db import transaction
@@ -425,14 +426,21 @@ def check_changes(
     return _check(loaded, by_key, manages=manages, clashes=True), by_key
 
 
+# How long the checks of one drag may take. A month of a location with 60 people and 300 requests needs ten seconds, and
+# every drag asks again: two of them would keep both processes that serve the website busy, for every company.
+DROPS_BUDGET_S = 1.5
+
+
 def check_drops(loaded: LoadedVersion, shift_id: str, manages: set[str] | None = None) -> dict[str, CheckResult]:
     """What dropping the person of `shift_id` on every other shift would do (a swap, or a move onto an empty
     shift), by the id of the shift dropped on. One answer for the whole drag, so the screen has the result of
     each drop before the manager gets there. Shifts of the same person are left out; days that have passed are
     in, because a draft can correct them. One validator run per shift (about 5 ms each on a month of one
-    location), none for a shift of a position the person does not have: that is never possible. Other shifts at
-    the same time (`clashes`) are looked up only for drops that put someone on two shifts at once, here or in
-    another location's draft or published schedule (read once). Nothing is saved."""
+    location), none for a shift of a position the person does not have: that is never possible. The nearest days go
+    first: what does not fit in `DROPS_BUDGET_S` is left out, and the screen checks such a shift when the manager
+    gets there. Other shifts at the same time (`clashes`) are looked up only for drops that put someone on two shifts
+    at once, here or in another location's draft or published schedule (read once). Nothing is saved."""
+    until = monotonic() + DROPS_BUDGET_S
     around = _around(loaded)
     keys = {pk: key for key, pk in around.shift_ids.items()}
     if shift_id not in keys:
@@ -463,15 +471,19 @@ def check_drops(loaded: LoadedVersion, shift_id: str, manages: set[str] | None =
         )
 
     results = {}
-    for target_id, target in keys.items():
+    day = slots[source].date
+    targets = [(target_id, target) for target_id, target in keys.items() if target in slots]
+    for target_id, target in sorted(targets, key=lambda t: abs(slots[t[1]].date - day)):
         other = loaded.schedule.get(target)
-        if other == person or target not in slots:
+        if other == person:
             continue
         by_key = {target: person, source: other}
         wrong = [position_violation(loaded.problem, slots[k], e) for k, e in by_key.items() if e]
         if any(wrong):
             problems = [v.message for v in wrong if v]
             results[target_id] = CheckResult(False, problems, [], now, now, problems_if_removed=problems)
+            continue
+        if monotonic() > until:
             continue
         before_drop = None if target in pinned else before
         results[target_id] = _check(

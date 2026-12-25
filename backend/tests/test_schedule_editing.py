@@ -11,6 +11,7 @@ from django.utils import timezone
 from apps.availability.models import AvailabilityDay
 from apps.notifications.models import Notification
 from apps.rules.models import RuleSetting
+from apps.scheduling import editing
 from apps.scheduling.generation import request_generation, run_generation
 from apps.scheduling.models import Assignment, AssignmentEvent, SchedulePeriod, ScheduleVersion, Shift
 from apps.staffing.models import (
@@ -212,6 +213,24 @@ def test_drop_checks_skip_empty_shifts_and_cover_days_that_have_passed(api, shop
     past = {str(pk) for pk, day in days if day < MON + timedelta(days=2)}
     drops = api.get(url(draft, f"/shifts/{taken.shift_id}/drops")).json()
     assert drops and past & {d["shift_id"] for d in drops}
+
+
+def test_drop_checks_of_a_big_schedule_stop_in_time_and_start_with_the_nearest_days(api, shop, draft, monkeypatch):
+    """With 60 people the answer for every shift took ten seconds of the server, at every drag. The screen checks the
+    shifts that are left out one by one, when the manager gets there."""
+    api.login(shop["manager"])
+    taken = shift_of(draft, MON + timedelta(days=2))
+    everything = {d["shift_id"]: d for d in api.get(url(draft, f"/shifts/{taken.shift_id}/drops")).json()}
+    clock = iter(range(1000))  # each look at the clock is a second later
+    monkeypatch.setattr(editing, "monotonic", lambda: next(clock))
+    monkeypatch.setattr(editing, "DROPS_BUDGET_S", 4)
+
+    some = {d["shift_id"]: d for d in api.get(url(draft, f"/shifts/{taken.shift_id}/drops")).json()}
+
+    assert len(some) == 4 < len(everything)
+    assert some == {pk: everything[pk] for pk in some}
+    days = {str(pk): abs(day - taken.shift.date) for pk, day in Shift.objects.values_list("pk", "date")}
+    assert max(days[pk] for pk in some) <= min(days[pk] for pk in everything if pk not in some)
 
 
 def test_leaving_a_shift_empty_makes_a_hole(api, shop, draft):
