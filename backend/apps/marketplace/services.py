@@ -38,7 +38,7 @@ from apps.scheduling.models import Assignment, AssignmentEvent, SchedulePeriod, 
 from apps.scheduling.problem_builder import build_problem_for_version
 from apps.staffing.models import EmployeeProfile, Position, works_in_q
 from apps.staffing.removal import lock_person
-from apps.worktime.services import hours_conflicts, person_got_shift, person_left_shift
+from apps.worktime.services import changed_hours, hours_conflicts, person_got_shift, person_left_shift
 from engine.explain import added_violations, new_waived_violations, without_pin
 from engine.problem import Problem
 from engine.scoring import score
@@ -152,14 +152,16 @@ def _added(before: ValidationReport, after: ValidationReport, gained: dict[str, 
     return tuple(dict.fromkeys(v.message for v in added))
 
 
-def _verdicts(assignment: Assignment, candidates, problem: Problem, schedule, plain=None) -> list[Verdict]:
+def _verdicts(
+    assignment: Assignment, candidates, problem: Problem, schedule, plain=None, changed=None
+) -> list[Verdict]:
     """`check_assignment` for people already chosen, in a schedule already read. `plain`: the report of that schedule
-    as it is, when the caller has it."""
+    as it is, `changed`: their `changed_hours`, when the caller has them."""
     key = assignment.shift.slot_key
     unpinned = without_pin(problem, key)
     before = plain if plain is not None and unpinned is problem else validate(unpinned, schedule)
     # Approved other hours of a candidate's neighbouring shift that run into this one would count twice.
-    hours = hours_conflicts(assignment.shift, [p.pk for p in candidates])
+    hours = hours_conflicts(assignment.shift, [p.pk for p in candidates], changed=changed)
     verdicts = []
     for person in candidates:
         gained = {key: str(person.pk)}
@@ -186,10 +188,27 @@ def check_people(offer: ShiftOffer, people=None) -> list[Verdict]:
     return check_assignment(offer.assignment, people)
 
 
+def _with_position(asked: Sequence[tuple[ShiftOffer, Sequence[EmployeeProfile]]]) -> dict:
+    """offer id -> which of the people asked `_people_with_position` would find, for a whole list at once."""
+    ids = {person.pk for _, people in asked for person in people}
+    names: dict = defaultdict(set)
+    rows = EmployeeProfile.positions.through.objects.filter(employeeprofile__in=ids, employeeprofile__is_active=True)
+    for person_id, name in rows.values_list("employeeprofile_id", "position__name"):
+        names[person_id].add(name.upper())
+    found = {}
+    for offer, people in asked:
+        assignment = offer.assignment
+        name = assignment.shift.position.name.upper()
+        found[offer.pk] = [p for p in people if name in names[p.pk] and p.pk != assignment.employee_id]
+    return found
+
+
 def check_offers(asked: Sequence[tuple[ShiftOffer, Sequence[EmployeeProfile]]]) -> dict:
     """offer id -> `check_people` of that offer and those people. For lists: each schedule is read once, however many
-    of its shifts are given away (reading a month of a big location takes a quarter of a second)."""
-    found = {offer.pk: _people_with_position(offer.assignment, people) for offer, people in asked}
+    of its shifts are given away (reading a month of a big location takes a quarter of a second); so are the people."""
+    found = _with_position(asked)
+    everyone = {person.pk for people in found.values() for person in people}
+    changed = changed_hours([offer.assignment.shift for offer, _ in asked], everyone)
     by_version: dict = defaultdict(list)
     for offer, _ in asked:
         if found[offer.pk]:
@@ -201,7 +220,7 @@ def check_offers(asked: Sequence[tuple[ShiftOffer, Sequence[EmployeeProfile]]]) 
         built, schedule = build_problem_for_version(version, extra_employees=sorted(ids))
         plain = validate(built.problem, schedule)
         for offer in offers:
-            result[offer.pk] = _verdicts(offer.assignment, found[offer.pk], built.problem, schedule, plain)
+            result[offer.pk] = _verdicts(offer.assignment, found[offer.pk], built.problem, schedule, plain, changed)
     return result
 
 
@@ -324,7 +343,7 @@ def takes_without_approval(offer: ShiftOffer) -> bool:
     (someone who said 'Biorę' before the rule was switched on keeps their place in the queue)."""
     if not offer.assignment.shift.location.handover_without_approval:
         return False
-    return not offer.claims.filter(status=ShiftClaim.Status.PENDING).exists()
+    return not any(claim.status == ShiftClaim.Status.PENDING for claim in offer.claims.all())
 
 
 def _reopen_if_nobody_waits(offer: ShiftOffer) -> None:

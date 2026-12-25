@@ -157,7 +157,8 @@ def available_offers(request, company_id: UUID):
     ctx, profile = employee_context(request, company_id)
     mine = {c.offer_id: c for c in ctx.qs(ShiftClaim).filter(employee=profile)}
     status = {pk: claim.status for pk, claim in mine.items()}
-    offers = [o for o in services.visible_offers_for(profile) if status.get(o.pk) != ShiftClaim.Status.REJECTED]
+    visible = services.with_claims(services.visible_offers_for(profile))
+    offers = [o for o in visible if status.get(o.pk) != ShiftClaim.Status.REJECTED]
     asked = [(o, [profile]) for o in offers if status.get(o.pk) != ShiftClaim.Status.PENDING]
     verdicts = services.check_offers(asked)
     result = []

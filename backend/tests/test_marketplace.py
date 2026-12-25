@@ -4,6 +4,8 @@
 from datetime import timedelta
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from apps.availability.models import AvailabilityDay
@@ -734,3 +736,36 @@ def test_lists_of_offers_read_each_schedule_once(api, market, django_assert_max_
     assert body["waiting"] == 6
     problems = {o["id"]: o["claims"][0]["problems"] for o in body["offers"]}
     assert problems == {str(o.pk): list(services.check_people(o, [m["free"]])[0].problems) for o in offers}
+
+
+def test_lists_of_offers_cost_as_many_queries_for_many_offers_as_for_two(api, market):
+    """The manager's list is behind the badge on every screen and is read again every minute; each given-away shift took
+    four or five more queries (95 with 40 of them), and so did each one on the employee's "Mój grafik"."""
+    m = market
+    Location.objects.update(handover_without_approval=True)
+    rows = Assignment.objects.filter(shift__version=m["version"], shift__date__gt=MON).exclude(employee=m["free"])
+
+    def give_away(some, claimed=False):
+        for row in some:
+            offer = ShiftOffer.objects.create(
+                assignment=row, offered_by=row.employee, status="claimed" if claimed else "open"
+            )
+            if claimed:
+                ShiftClaim.objects.create(offer=offer, employee=m["free"])
+
+    def asked(user, path):
+        api.login(user)
+        api.get(path)  # the first request of the day also saves when the person was here
+        with CaptureQueriesContext(connection) as queries:
+            assert api.get(path).status_code == 200
+        return len(queries)
+
+    for user, path, claimed in (
+        (user_of(m["free"]), f"/api/me/offers?company_id={m['company'].pk}", False),
+        (m["manager"], f"/api/manager/offers?company_id={m['company'].pk}", True),
+    ):
+        ShiftOffer.objects.all().delete()
+        give_away(rows[:2], claimed)
+        two = asked(user, path)
+        give_away(rows[2:6], claimed)
+        assert asked(user, path) == two
