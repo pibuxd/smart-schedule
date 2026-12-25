@@ -63,12 +63,14 @@ class _ReportHoursState extends ConsumerState<_ReportHours> {
   }
 
   Future<void> _run(Future<void> Function() action) async {
+    final container = ProviderScope.containerOf(context, listen: false);
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
       await action();
+      refreshSchedule(container);
     } catch (error) {
       if (mounted) setState(() => _error = error);
     } finally {
@@ -143,7 +145,6 @@ class _ReportHoursState extends ConsumerState<_ReportHours> {
                       ? null
                       : () => _run(() async {
                           await api.worktime.cancelMyHoursChange(changeId: waiting.id);
-                          refreshSchedule(ref);
                           if (context.mounted) closeSheet(context);
                         }),
                   child: const Text('Wycofaj zgłoszenie'),
@@ -217,7 +218,6 @@ class _ReportHoursState extends ConsumerState<_ReportHours> {
                     ),
                   );
                   if (mounted) setState(() => _sent = true);
-                  refreshSchedule(ref);
                 }),
           child: Text(_busy ? 'Wysyłam…' : 'Wyślij kierownikowi'),
         ),

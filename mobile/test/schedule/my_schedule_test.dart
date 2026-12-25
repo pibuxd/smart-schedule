@@ -309,6 +309,23 @@ void main() {
     expect(find.text('Oddajesz: czeka na kierownika'), findsOneWidget);
   });
 
+  testWidgets('shows a shift as given away when the sheet was closed before the answer', (tester) async {
+    final answer = Completer<Reply>();
+    final s = server()..on('POST /api/me/shifts/a1/offer', (_) => answer.future);
+    await open(tester, s, clock: () => dayBefore);
+    await tap(tester, find.text('Oddaj tę zmianę'));
+    await tap(tester, find.text('Oddaj zmianę'));
+    await tester.tapAt(const Offset(200, 10));
+    await settle(tester);
+
+    final givenAway = withShift({'offer_id': 'o9', 'offer_status': 'open'});
+    s.on('GET /api/me/schedule', (_) => Reply(200, scheduleJson(shifts: [givenAway])));
+    answer.complete(const Reply(201, {'id': 'o9', 'status': 'open', 'at_once': false, 'notified': 3}));
+    await settle(tester);
+    expect(find.text('Oddaj tę zmianę'), findsNothing);
+    expect(find.text('Oddajesz, jeszcze nikt się nie zgłosił'), findsOneWidget);
+  });
+
   testWidgets('folds shifts to take under a heading that says how many there are', (tester) async {
     final pending = {...offer, 'id': 'o2', 'my_claim_id': 'c2', 'my_claim_status': 'pending'};
     await open(tester, server(offers: [offer, pending]), clock: () => dayBefore);
@@ -553,6 +570,37 @@ void main() {
       expect(rich('Czeka na kierownika: 6:00–16:00 (nadgodziny: +2 h)'), findsOneWidget);
       await tap(tester, find.text('Wycofaj zgłoszenie'));
       expect(s.sent('POST /api/hours-changes/h1/cancel'), hasLength(1));
+    });
+
+    testWidgets('shows the reported hours when the sheet was closed before the answer', (tester) async {
+      final answer = Completer<Reply>();
+      final s = server(
+        shifts: [
+          withShift({'can_report': true}),
+        ],
+      )..on('POST /api/me/hours-changes', (_) => answer.future);
+      await open(tester, s, clock: () => shiftStart.add(const Duration(hours: 5, minutes: 15)));
+      await tap(tester, find.text('Zgłoś inne godziny'));
+      await tap(tester, find.text('Wychodzę teraz'));
+      await tap(tester, find.text('Wyślij kierownikowi'));
+      await tester.tapAt(const Offset(200, 10));
+      await settle(tester);
+
+      final reported = withShift({
+        'can_report': true,
+        'report': {
+          'id': 'h9',
+          'start_time': '06:00',
+          'end_time': '11:15',
+          'hours': 5.25,
+          'difference_minutes': -165,
+          'reason': '',
+        },
+      });
+      s.on('GET /api/me/schedule', (_) => Reply(200, scheduleJson(shifts: [reported])));
+      answer.complete(const Reply(201, hoursChange));
+      await settle(tester);
+      expect(find.text('Zgłoszone 6:00–11:15: czeka na kierownika'), findsOneWidget);
     });
 
     testWidgets('offers other hours for past shifts and not for a shift next week', (tester) async {

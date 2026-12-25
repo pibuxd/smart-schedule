@@ -62,7 +62,7 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
 
   void _resumed() {
     setState(() => _now = ref.read(clockProvider)());
-    refreshSchedule(ref);
+    refreshSchedule(ProviderScope.containerOf(context, listen: false));
   }
 
   /// Wakes the screen when the next shift starts or ends (at the latest in a day), so "Trwa Twoja zmiana" and
@@ -97,7 +97,7 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
 
   Future<void> _refresh(String companyId) async {
     setState(() => _now = ref.read(clockProvider)());
-    refreshSchedule(ref);
+    refreshSchedule(ProviderScope.containerOf(context, listen: false));
     await ref.read(myScheduleProvider(companyId).future);
   }
 

@@ -191,6 +191,7 @@ class _OfferCardState extends ConsumerState<_OfferCard> {
 
   /// Someone was faster, the manager has decided or the offer has ended: say so and show the list as it is now.
   Future<void> _refreshIfRefused(Future<void> Function() action) async {
+    final container = ProviderScope.containerOf(context, listen: false);
     widget.onRefused(null);
     try {
       await action();
@@ -198,7 +199,7 @@ class _OfferCardState extends ConsumerState<_OfferCard> {
       if (!const [404, 409].contains(errorStatus(error))) rethrow;
       widget.onRefused(errorMessage(error, networkProblem));
     }
-    refreshSchedule(ref);
+    refreshSchedule(container);
   }
 
   @override

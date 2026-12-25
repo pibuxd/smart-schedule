@@ -38,12 +38,14 @@ class _GiveAwayState extends ConsumerState<_GiveAway> {
   bool _busy = false;
 
   Future<void> _run(Future<void> Function() action) async {
+    final container = ProviderScope.containerOf(context, listen: false);
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
       await action();
+      refreshSchedule(container);
     } catch (error) {
       if (mounted) setState(() => _error = error);
     } finally {
@@ -105,7 +107,6 @@ class _GiveAwayState extends ConsumerState<_GiveAway> {
                 ? null
                 : () => _run(() async {
                     await api.marketplace.cancelMyOffer(offerId: offerId);
-                    refreshSchedule(ref);
                     if (context.mounted) closeSheet(context);
                   }),
             child: const Text('Jednak nie oddaję'),
@@ -131,7 +132,6 @@ class _GiveAwayState extends ConsumerState<_GiveAway> {
               : () => _run(() async {
                   final made = await api.marketplace.offerMyShift(assignmentId: shift.id);
                   if (mounted) setState(() => _sent = made);
-                  refreshSchedule(ref);
                 }),
           child: const Text('Oddaj zmianę'),
         ),
