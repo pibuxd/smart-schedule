@@ -231,6 +231,43 @@ describe('MyScheduleScreen', () => {
     await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url === '/api/offers/o1/claim')).toBe(true))
   })
 
+  it('says that someone was faster and takes the dead offer off the list', async () => {
+    let gone = false
+    mockApi((method, path) => {
+      if (path === '/api/me/offers') return [200, gone ? [] : [offer]]
+      if (method === 'POST' && path === '/api/offers/o1/claim') {
+        gone = true
+        return [409, { detail: 'Tej zmiany nie można już wziąć.' }]
+      }
+      return [200, { home_location_name: 'Wieliczka – Rynek', shifts: [shift], months: [{ month: '2026-11', hours: 112 }] }]
+    })
+    renderScreen(<MyScheduleScreen companyId="c1" today={new Date(2026, 10, 12)} />)
+    const section = await openOffers()
+    fireEvent.click(within(section).getByRole('button', { name: 'Weź zmianę' }))
+    fireEvent.click(within(section).getByRole('button', { name: 'Tak, zgłoś mnie' }))
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Zmiany do wzięcia' })).not.toBeInTheDocument())
+    expect(screen.getByText('Tej zmiany nie można już wziąć.')).toBeInTheDocument()
+  })
+
+  it('shows the list as it is now when the manager has already decided about a claim', async () => {
+    let decided = false
+    mockApi((method, path) => {
+      if (path === '/api/me/offers') {
+        return [200, decided ? [] : [{ ...offer, my_claim_id: 'c1', my_claim_status: 'pending' }]]
+      }
+      if (method === 'POST' && path === '/api/claims/c1/withdraw') {
+        decided = true
+        return [409, { detail: 'Kierownik już zdecydował w sprawie tej zmiany.' }]
+      }
+      return [200, { home_location_name: 'Wieliczka – Rynek', shifts: [shift], months: [{ month: '2026-11', hours: 112 }] }]
+    })
+    renderScreen(<MyScheduleScreen companyId="c1" today={new Date(2026, 10, 12)} />)
+    const section = await openOffers()
+    fireEvent.click(within(section).getByRole('button', { name: 'Zrezygnuj' }))
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Zmiany do wzięcia' })).not.toBeInTheDocument())
+    expect(screen.getByText('Kierownik już zdecydował w sprawie tej zmiany.')).toBeInTheDocument()
+  })
+
   it('takes a shift at once when the location hands shifts over without approval', async () => {
     let taken = false
     const calls = mockApi((method, path) => {

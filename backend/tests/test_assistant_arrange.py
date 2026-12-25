@@ -70,14 +70,26 @@ def test_arranging_again_alone_keeps_the_agreements_as_they_are(api, drafted, wi
     assert AssistantCommand.objects.get(pk=body["id"]).rule_set.rules is None  # the location's rules still apply
 
 
-def test_a_period_without_a_schedule_blocks_the_whole_plan(api, shop, with_key, monkeypatch):
+def test_before_the_first_arranging_the_rest_of_the_plan_is_saved(api, shop, with_key, monkeypatch):
+    """ "Ułóż luty, tylko niech Adam ma 2 wolne weekendy" was refused whole with "napisz jeszcze raz" (24.12.2026):
+    the first arranging is the manager's button, and what it should keep in mind can be saved before."""
     api.login(shop["manager"])
-    body = run(api, shop, monkeypatch, plan(new_instructions=[instruction()], arrange="different"))
+    body = run(api, shop, monkeypatch, plan(new_instructions=[instruction()], arrange="again"))
 
-    assert not body["can_apply"] and body["lines"] == []
-    assert any("nie jest jeszcze ułożony" in note for note in body["notes"])
-    assert api.post(f"/api/assistant-commands/{body['id']}/apply").status_code == 409
-    assert not ManagerInstruction.objects.exists() and not GenerationRun.objects.exists()
+    first = services.FIRST_ARRANGE.format(label=label(shop["period"]))
+    assert body["can_apply"] and not body["arranges"] and len(body["lines"]) == 1
+    assert body["reply"] == f"{services.CHANGES_REPLY} {first}"
+    assert api.post(f"/api/assistant-commands/{body['id']}/apply").status_code == 200
+    assert ManagerInstruction.objects.count() == 1 and not GenerationRun.objects.exists()
+
+
+def test_when_arranging_is_impossible_the_answer_to_a_question_stays(api, shop, with_key, monkeypatch):
+    api.login(shop["manager"])
+    asked = plan(arrange="again")
+    asked.reply = "W lokalu są 2 osoby. Po zatwierdzeniu ułożę grafik od nowa."
+    body = run(api, shop, monkeypatch, asked, text="Ilu mam ludzi? I ułóż grafik.")
+    assert body["reply"] == f"W lokalu są 2 osoby. {services.FIRST_ARRANGE.format(label=label(shop['period']))}"
+    assert not body["can_apply"]
 
 
 def test_agreements_waiting_for_a_period_cannot_arrange(api, drafted, with_key, monkeypatch):
@@ -88,7 +100,7 @@ def test_agreements_waiting_for_a_period_cannot_arrange(api, drafted, with_key, 
     body = run(api, shop, monkeypatch, plan(arrange="different"))
 
     assert not body["can_apply"]
-    assert services.ARRANGE_NO_PERIOD in body["notes"]
+    assert body["reply"] == services.ARRANGE_NO_PERIOD  # the reason is the answer, not "sprawdź uwagi"
 
 
 def test_a_published_schedule_is_arranged_differently_with_the_button_not_the_chat(api, drafted, with_key, monkeypatch):
@@ -100,7 +112,7 @@ def test_a_published_schedule_is_arranged_differently_with_the_button_not_the_ch
     body = run(api, shop, monkeypatch, plan(arrange="different"), text="Ułóż inny grafik.")
 
     assert not body["can_apply"] and body["lines"] == []
-    assert services.ARRANGE_PUBLISHED.format(label=label(shop["period"])) in body["notes"]
+    assert body["reply"] == services.ARRANGE_PUBLISHED.format(label=label(shop["period"]))
 
 
 def test_arranging_already_under_way_blocks_the_plan(api, drafted, with_key, monkeypatch):
@@ -110,7 +122,7 @@ def test_arranging_already_under_way_blocks_the_plan(api, drafted, with_key, mon
     api.login(shop["manager"])
     body = run(api, shop, monkeypatch, plan(arrange="different"))
 
-    assert not body["can_apply"] and services.ARRANGE_BUSY in body["notes"]
+    assert not body["can_apply"] and body["reply"] == services.ARRANGE_BUSY and body["notes"] == []
 
 
 def test_when_arranging_cannot_start_on_acceptance_nothing_is_saved(api, drafted, with_key, monkeypatch):

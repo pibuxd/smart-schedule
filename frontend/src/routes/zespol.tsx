@@ -3,6 +3,7 @@ import { createFileRoute, Link, Navigate, Outlet, useNavigate } from '@tanstack/
 import { ErrorState, Loading } from '../components/ui/status'
 import { Wordmark } from '../components/Wordmark'
 import { cn } from '../lib/cn'
+import { LoginRedirect } from '../features/auth/LoginRedirect'
 import { MyDataButton } from '../features/auth/MyData'
 import { useSession } from '../features/auth/session'
 import { SignOutFailed } from '../features/auth/SignOutButton'
@@ -26,7 +27,7 @@ function TeamLayout() {
   const navigate = useNavigate()
 
   if (session.state === 'loading') return <Loading>Otwieram panel zespołu…</Loading>
-  if (session.state === 'logged-out') return <Navigate to="/logowanie" replace />
+  if (session.state === 'logged-out') return <LoginRedirect />
   if (session.state === 'error') {
     return (
       <main className="mx-auto max-w-(--column) px-4 py-10">

@@ -1271,7 +1271,8 @@ dawało prawie ten sam grafik (kara stabilności liczy się tylko względem opub
   koszu i ma „Napisz asystentowi, co ma być inaczej” (`openChat` z okresem i tekstem „Ułóż inny grafik, żeby ”).
 - Asystent: `llm.CommandPlan.arrange` (`no` / `again` / `different`, domyślnie `no`), opis w `COMMAND_SYSTEM`
   (punkt 4) i w przewodniku kierownika. `services._checked_arrange` w `check_plan`: tylko okres ustaleń, który ma
-  wersję, lokal nie w archiwum, bez trwającego układania; inaczej uwaga i cały plan zablokowany. Plan dostaje
+  wersję, lokal nie w archiwum, bez trwającego układania; inaczej uwaga i cały plan zablokowany (od 24.12.2026 okres
+  bez wersji nie blokuje reszty planu, sekcja 59). Plan dostaje
   `arrange = {period_id, different}`, ostatni punkt „Po zatwierdzeniu ułożę nowy grafik na okres …, wyraźnie inny
   niż obecny.” / „… ułożę grafik na okres … od nowa.” i uwagę o przypięciach, ręcznych poprawkach i koszu.
   `has_changes` liczy `arranges(plan)`. `apply_command` po ustaleniach i godzinach woła `_apply_arrange` →
@@ -2370,10 +2371,12 @@ Zakres: spec.md, „Przegląd asystenta”. Tylko backend, bez zmian w API i bez
 
 1. **Sprawdzanie odpowiedzi** (`tools.check_answer`, `verified_answer`). Każdy odczyt zostawia `ReadEvidence` (kwoty,
    godziny, daty, osoby z ich liczbami). Odpowiedź z samych słów jest sprawdzana tak: kwota musi być w danych, w
-   raporcie godzin przy właściwej osobie; suma podanych liczb też jest w porządku. Najpierw `Toolbox.review` odsyła
-   ją raz do modelu z powodem, dopiero potem aplikacja pokazuje raport albo `NO_VERIFIED_DATA`. Inne liczby i godziny
-   tylko odsyłają do modelu, nigdy nie zastępują odpowiedzi. Pytania ogólne nie wymagają odczytu. Odpowiedź wysłana
-   razem z odczytami czeka na ich wyniki.
+   raporcie godzin przy właściwej osobie; suma i różnica podanych liczb też jest w porządku. Najpierw `Toolbox.review`
+   odsyła ją raz do modelu z powodem, dopiero potem aplikacja pokazuje raport (`UNSURE_FIGURES`) albo, gdy kwoty nie
+   ma skąd wziąć, `NO_VERIFIED_DATA`. Inne liczby i godziny tylko odsyłają do modelu, nigdy nie zastępują odpowiedzi.
+   Pytania ogólne nie wymagają odczytu. Odpowiedź wysłana razem z odczytami czeka na ich wyniki.
+   `ReadEvidence` zbiera kilka odczytów naraz: w raporcie godzin osobno dla miesiąca (`ReportFigures`: osoby, sumy,
+   lokale, stanowiska, dni). Zdania dzieli `_pieces`; zdanie bez imienia należy do osób z poprzedniego.
 2. **Ponawianie** (`llm.may_retry`, `RETRY_DELAYS`): połączenie, 408, 429, 5xx, błąd dostawcy w odpowiedzi 200 i nie-JSON;
    nigdy 401, 402 i 404. Każda płatna próba liczy się w kosztach.
 3. **Numery** (`people_list.number_spans`, `privacy.redact_text`): data, zakres dat i godziny to nie telefon; liczba bez
@@ -2402,10 +2405,59 @@ Zakres: spec.md, „Przegląd asystenta”. Tylko backend, bez zmian w API i bez
 7. **Nazwy w narzędziach** (`tools.chosen_names`, `chosen_people`): najpierw ta sama nazwa („Piekarz”, nie „Pomocnik
    piekarza”; „I zmiana”, nie „II zmiana”), potem te same słowa w innej formie, na końcu podobne. Osoba w dowolnej
    kolejności i odmianie. Gdy nikogo takiego nie ma w wyniku, model dostaje o tym zdanie zamiast samej pustej listy.
+8. **Po testach na prawdziwym modelu** (24.12.2026):
+   - `hours_report` ma `date_from`/`date_to` (dowolny zakres) i sumy `by_location`, `by_position`, `by_day`,
+     `by_person` z `reports.api.parts_between` (te same zaokrąglenia co raport; to wynik narzędzia, nie endpoint).
+     Zawężenie do stanowiska liczy tylko zmiany na nim. Nadgodziny nazywają się w wyniku `nadgodziny` i
+     `krócej_niż_grafik`.
+   - `readings.weekdays_as_written`: dzień tygodnia odczytu musi paść w wiadomości albo w odpowiedzi; jeden pomylony
+     dzień aplikacja poprawia sama, inaczej pyta. `tools.right_weekdays` usuwa z odpowiedzi dzień tygodnia, który nie
+     pasuje do daty obok (listy i zakresy dni zostawia).
+   - `services._one_month_only`: „w lutym…” bez „na stałe”, „zawsze” i podobnych (`LASTING_WORDS`) nie jest na stałe.
+   - `chce_pracowac` ze zmianą i bez dni staje się `typ_zmiany` z `rather` (chętniej ta zmiana).
+   - `_kept_from_the_manager`: gdy odpowiedź mówi, że nie przekazuje wiadomości kierownikowi (`NOT_PASSED_ON`), nic
+     się nie zapisuje i nie ma pytania, bo z prośbą kierownik zobaczyłby całą treść.
+   - `OFFERS`, `PUBLISHED_OFFER_REPLY`: chęć pracy w opublikowane dni kieruje do „Zmian do wzięcia”. Dni z innego
+     opublikowanego miesiąca idą do kierownika z powiadomieniem jak dni z tego okresu.
+   - `check_plan`: osoba z `is_active=False` jest pomijana z `SWITCHED_OFF_NOTE` (plan, który przy tym usuwa inne
+     ustalenia, jest zablokowany). `_never_arranged`: okres bez wersji grafiku nie blokuje reszty planu, a uwaga
+     `FIRST_ARRANGE` wskazuje przycisk (dotąd punkt „Asystent” sekcji o „Ułóż inaczej” blokował cały plan).
+   - `validator`: osoba na dwóch miejscach jednej zmiany „zajmuje już miejsce na tej samej zmianie” zamiast „ma dwie
+     zmiany w tym samym czasie: X i X”.
+
+Znane ograniczenia: zatwierdzone ustalenie zapisuje zasady lokalu dla tego okresu, więc późniejsza zmiana w „Zasadach”
+już do niego nie dojdzie; „najwyżej 3 zmiany w tygodniu, ale w ostatnim nawet 6” zapisuje się jako dwa limity, z których
+niższy obowiązuje cały czas; sprawdzanie liczb nie pilnuje, czy suma podana przy lokalu jest sumą tego lokalu;
+„28 lutego albo 1 marca” (dwa okresy) idzie do kierownika.
 
 Założenia: prośba o dni z opublikowanym grafikiem powiadamia kierowników, bo do „Dyspozycji” zamkniętego okresu nikt
 już nie zagląda. Wyjątek od prośby na stałe na jeden miesiąc nadal ją kończy (nie ma „przerwy” w prośbie), ale
 aplikacja to mówi. Otwarte: brak pieniędzy albo zły klucz w OpenRouter (401, 402) nikogo dziś nie powiadamia.
+
+## 60. Przygotowanie do produkcji: poprawki po testach (24.12.2026)
+
+Prośba Piotra: „przygotuj wszystko na produkcje i odpal subagentów żeby wszystko testowali”. Aplikacja na Androida jest
+od tego dnia publiczna w Google Play. Testy objęły stronę pracownika, kierownika i bezpieczeństwo.
+Błędy, które blokowały publikowanie grafiku, i czytanie plików XLSX opisuje sekcja o przeglądzie całego kodu.
+
+1. **Dane, których API nie przyjmie, dostają zdanie, a nie błąd 500**: znak NUL w tekście (`config.api.CleanTextParser`),
+   JSON ponad 2,5 MB (413), miesiąc oddalony o ponad 5 lat w `GET /me/requests`. Te same godziny
+   początku i końca w „Zmień godziny sam” to pomyłka, nie doba.
+2. **Strona.** „Kiedy mogę”: gdy zaznaczenia się nie zapisały, wyjście z ekranu albo zmiana miesiąca pyta, co zrobić (jak
+   w aplikacji). „Weź zmianę” po odmowie odświeża listę i mówi dlaczego (też w aplikacji). Przeciąganie w grafiku
+   trafia w zmianę pod kursorem (`pointerWithin`). Link otwarty bez zalogowania (np. z powiadomienia) otwiera po
+   zalogowaniu ten sam ekran: `/logowanie?powrot=…`, tylko adresy aplikacji (`features/auth/return-path.ts`).
+3. **Serwer.** Caddy: HSTS, CSP i zakaz osadzania strony (Zod bez `new Function`, `jitless` w `main.tsx`), zapytania do API najwyżej 5 MB. Logi kontenerów najwyżej 50 MB
+   każdy. Po wdrożeniu znika pamięć podręczna obrazów nieużywana od tygodnia. Nieudana kopia bazy wysyła wiadomość na
+   `DEPLOY_ALERT_URL`. `DEPLOY_WINDOW=1-5` (opcjonalnie) wpuszcza nowe wersje tylko w nocy. Przy wdrożeniu startuje
+   najpierw samo API, stare Caddy pokazuje stronę, a zapytania czekają do 60 s na nowe API: w próbie na kopii serwera
+   338 zapytań bez błędu, najdłuższe 13 s (wcześniej strona znikała na 35 s).
+4. **Druga tura testów (nowa firma od zera, aplikacja na telefon).** Usunięcie konta z przyszłymi zmianami w
+   opublikowanym grafiku powiadamia kierowników lokalu (`account_deleted`, bez nazwiska), a przejęcie firmy nowego
+   właściciela (`company_taken_over`). „Kiedy mogę” osoby z dwóch lokali otwiera okres, którego termin jeszcze trwa, gdy
+   oba zaczynają się tego samego dnia. „Zrezygnuj” ze zgłoszenia już rozpatrzonego odświeża listę. Zaproszenie
+   kierownika i właściciela mówi o układaniu grafiku. W firmie tylko do odczytu „Nowy okres grafiku” jest nieaktywny, a
+   komunikat prowadzi do „Dostęp”.
 
 ## 62. Panel zespołu (25.12.2026)
 

@@ -5,7 +5,7 @@ Used for an employee's text request (`TextRequest.interpretation`) and for a man
 limit_zmian, cel_godzin, wolne_dni, chce_pracowac, inne), subject_employee (id), shift_type (id; for unikaj_osoby /
 preferuj_osobe it narrows the pair to that shift: "nie razem na zamknięciu"), positions (stanowisko: the ids of one
 position name among the person's positions, one per location) with position_name, avoid (typ_zmiany, stanowisko: not
-this one), rather (stanowisko: rather this one, the others stay fine), max_hours, max_shifts, target_hours
+this one), rather (typ_zmiany, stanowisko: rather this one, the others stay fine), max_hours, max_shifts, target_hours
 (cel_godzin: about this many hours, "chcę wyrobić 30 godzin"; with at_least: true at least this many, "co najmniej
 30 godzin"), hours_period (day, week, period: the window of
 limit_godzin, limit_zmian and cel_godzin), prefer_weekdays (cel_godzin: the hours rather on these weekdays,
@@ -33,7 +33,7 @@ anything that cannot be checked makes the reading unusable (`clean` returns None
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import date, timedelta
 from typing import Any
 
@@ -179,6 +179,38 @@ def legacy_hours_notice(data: dict | None, text: str) -> str:
     return ""
 
 
+_WRITTEN_WEEKDAYS = (
+    r"pon(?:iedzia[łl]\w*|\b)",
+    r"wt(?:or(?:ek|k\w+)|\b)",
+    r"[śs]r(?:[oó]d(?:a|y|ę|e|zie|ach|om)?\b|\b)",
+    r"czw(?:art(?:ek|k\w+)|\b)",
+    r"(?:pi[ąa]t(?:ek|k\w+)|pt\b)",
+    r"sob(?:ot\w*|[óo]t\b|\b)",
+    r"(?:niedziel\w*|niedz\b|nd\b)",
+)
+
+
+def _written_weekdays(text: str) -> set[int]:
+    return {n for n, word in enumerate(_WRITTEN_WEEKDAYS, start=1) if re.search(rf"(?<!\w){word}", text, re.I)}
+
+
+def weekdays_as_written(items: Sequence[Any], text: str, answer: str) -> bool:
+    """Whether the model read other weekdays than the person wrote: once "wolne środy" came back as Thursdays while
+    its answer said "środy" (live test of 24.12.2026). One such weekday is put right here; True: the caller should
+    ask. An answer that names the day read means it was meant ("po nocce w środę wolne": Thursdays). `items`:
+    preferences or instructions with `weekdays` 1–7."""
+    named, said = _written_weekdays(text), _written_weekdays(answer)
+    read = {day for item in items for day in item.weekdays}
+    others = re.search(r"\b(?:tylko|wyłącznie|jedynie|oprócz|prócz|poza)\b", text, re.I)  # "mogę tylko w środy"
+    if not named or not read or read & (named | said) or others:
+        return False
+    if len(named) == 1 and len(read) == 1 and said == named:
+        for item in items:
+            item.weekdays = sorted(named) if item.weekdays else []
+        return False
+    return True
+
+
 def clean(
     *,
     type: str,
@@ -222,6 +254,10 @@ def clean(
         return None
     if type == "typ_zmiany" and closing and avoid and not shift_type:
         type, avoid, max_shifts, hours_period = "limit_zmian", False, 0, "period"  # "nie chcę zamykać", any closing
+    no_days = not (list(dates) or list(weekdays) or min_days or (shifts_per_day or 1) > 1)
+    if type == "chce_pracowac" and shift_type and no_days and not avoid:
+        # "chcę jak najwięcej nocek": the shift is the whole wish, and the others stay fine
+        type, avoid, rather = "typ_zmiany", False, True
     # A field of another type filled with "nothing" (0, 1 shift a day) or with a flag that only repeats this type is
     # no reason to lose the whole message.
     if type != "limit_godzin":
@@ -241,7 +277,7 @@ def clean(
         avoid, avoid_position = False, avoid_position or avoid
     elif type in ("unikaj_osoby", "wolne_dni", "po_zmianie", "nie_sam", "wolne_weekendy", "wolne_z_rzedu"):
         avoid = False  # the type says it already
-    rather = rather and type in ("stanowisko", "lokal")  # every wish is soft anyway
+    rather = rather and type in ("typ_zmiany", "stanowisko", "lokal")  # every wish is soft anyway
     same_day = same_day and type in ("unikaj_osoby", "preferuj_osobe") and not (shift_type or closing)
     closing = closing and not (type in ("typ_zmiany", "chce_pracowac") and shift_type)  # the shift says more
     weekdays = list(weekdays)
@@ -300,6 +336,8 @@ def clean(
             return None
         data["shift_type"] = found
         data["avoid"] = bool(avoid)
+        if rather and not avoid:
+            data["rather"] = True  # "jak najwięcej nocek": the other shifts stay fine
     elif type == "stanowisko":
         ids = _lookup(position, positions or {})
         if not ids:
@@ -732,6 +770,8 @@ def describe(data: Mapping[str, Any], who: str, people: Mapping[str, str], shift
             return f"{who} i {other}: razem na zmianie{when}"
         case "typ_zmiany":
             name = shift_types.get(str(data.get("shift_type")), "?")
+            if data.get("rather"):
+                return f"{who}: chętniej zmiana „{name}”{when} (inne też mogą być)"
             return f"{who}: bez zmiany „{name}”{when}" if data.get("avoid") else f"{who}: tylko zmiana „{name}”{when}"
         case "stanowisko":
             name = data.get("position_name") or "?"

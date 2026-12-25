@@ -1,6 +1,10 @@
+import json
+
 from django.conf import settings
+from django.core.exceptions import RequestDataTooBig
 from ninja import NinjaAPI
-from ninja.errors import AuthenticationError
+from ninja.errors import AuthenticationError, HttpError
+from ninja.parser import Parser
 from ninja.security import django_auth
 
 from apps.accounts.api import router as accounts_router
@@ -20,6 +24,33 @@ from apps.tenancy.api import router as tenancy_router
 from apps.worktime.api import router as worktime_router
 
 
+class CleanTextParser(Parser):
+    """Refuses text with a NUL character: PostgreSQL cannot store it, so it would end as an error 500."""
+
+    def parse_body(self, request):
+        data = json.loads(request.body)
+        if b"\\u0000" in request.body and _has_nul(data):
+            raise HttpError(400, NUL_TEXT)
+        return data
+
+    def parse_querydict(self, data, list_fields, request):
+        result = super().parse_querydict(data, list_fields, request)
+        if _has_nul(result):
+            raise HttpError(400, NUL_TEXT)
+        return result
+
+
+NUL_TEXT = "W tekście jest niedozwolony znak. Usuń go i spróbuj jeszcze raz."
+
+
+def _has_nul(value) -> bool:
+    if isinstance(value, str):
+        return "\0" in value
+    if isinstance(value, dict):
+        return any(_has_nul(part) for item in value.items() for part in item)
+    return isinstance(value, list) and any(_has_nul(item) for item in value)
+
+
 class GrafikomatAPI(NinjaAPI):
     def get_openapi_operation_id(self, operation) -> str:
         # Short, stable ids so the generated frontend client reads well (e.g. `useHealth`).
@@ -33,6 +64,7 @@ api = GrafikomatAPI(
     version="0.1.0",
     urls_namespace="api",
     auth=django_auth,
+    parser=CleanTextParser(),
     docs_url="/docs" if settings.DEBUG else None,
     openapi_url="/openapi.json" if settings.DEBUG else None,
 )
@@ -56,3 +88,17 @@ api.add_router("/", support_router)
 @api.exception_handler(AuthenticationError)
 def not_logged_in(request, exc):
     return api.create_response(request, {"detail": "Zaloguj się."}, status=401)
+
+
+@api.exception_handler(HttpError)
+def http_error(request, exc):
+    # Ninja wraps whatever the parser raises into its own English "Cannot parse request body".
+    if str(exc).startswith("Cannot parse request body") and isinstance(exc.__cause__, HttpError):
+        exc = exc.__cause__
+    return api.create_response(request, {"detail": str(exc)}, status=exc.status_code)
+
+
+@api.exception_handler(RequestDataTooBig)
+def too_much_data(request, exc):
+    detail = "To za dużo danych naraz. Podziel je na mniejsze części."
+    return api.create_response(request, {"detail": detail}, status=413)

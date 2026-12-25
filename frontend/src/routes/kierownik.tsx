@@ -4,6 +4,7 @@ import { createFileRoute, Link, Navigate, Outlet, useMatch, useNavigate } from '
 import { ErrorState, Loading } from '../components/ui/status'
 import { Wordmark } from '../components/Wordmark'
 import { cn } from '../lib/cn'
+import { LoginRedirect } from '../features/auth/LoginRedirect'
 import { MyDataButton } from '../features/auth/MyData'
 import { ProfileNameForm } from '../features/auth/ProfileNameForm'
 import { useSession } from '../features/auth/session'
@@ -42,7 +43,9 @@ function ManagerLayout() {
   }, [session, target])
 
   if (session.state === 'loading') return <Loading>Otwieram panel kierownika…</Loading>
-  if (session.state === 'logged-out') return <Navigate to="/logowanie" search={linked ? report : {}} replace />
+  if (session.state === 'logged-out') {
+    return linked ? <Navigate to="/logowanie" search={report} replace /> : <LoginRedirect />
+  }
   if (session.state === 'error') {
     return (
       <main className="mx-auto max-w-(--column) px-4 py-10">

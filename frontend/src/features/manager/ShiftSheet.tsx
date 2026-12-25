@@ -97,6 +97,7 @@ function ShiftDetails({
   const queryClient = useQueryClient()
   // The chosen person has another shift at the same time: the question waits for the manager's answer.
   const [question, setQuestion] = useState<{ employeeId: string; check: CheckOut } | null>(null)
+  const { readOnly } = useManager()
 
   if (explanation.isPending) return <Loading>Sprawdzam, kto może wziąć tę zmianę…</Loading>
   if (explanation.isError) {
@@ -176,7 +177,9 @@ function ShiftDetails({
         <p className="m-0 text-ink-muted">
           {editable
             ? 'Ten dzień już minął. Popraw, jeśli pracował ktoś inny, żeby godziny się zgadzały.'
-            : 'Ten dzień już minął. Żeby go poprawić, naciśnij „Popraw grafik”.'}
+            : readOnly
+              ? 'Ten dzień już minął.'
+              : 'Ten dzień już minął. Żeby go poprawić, naciśnij „Popraw grafik”.'}
         </p>
       )}
       <section className="grid gap-2" aria-label="Wyjaśnienie przydziału">

@@ -15,14 +15,12 @@ from apps.billing.codes import hash_code, normalize_code
 from apps.billing.models import AccessCode, AccessGrant, CodeAttempt, CodeRedemption, Subscription
 from apps.tenancy.models import Company
 
-EXPIRED_MESSAGE = (
-    "Dostęp tej firmy wygasł, więc dane można tylko oglądać. Kierownik może wpisać nowy kod w ustawieniach."
-)
+EXPIRED_MESSAGE = "Dostęp tej firmy wygasł, więc dane można tylko oglądać. Kierownik może wpisać nowy kod w „Dostęp”."
 TRIAL_ENDED_MESSAGE = (
-    "Okres próbny tej firmy minął, więc dane można tylko oglądać. Kierownik może wpisać kod dostępu w ustawieniach."
+    "Okres próbny tej firmy minął, więc dane można tylko oglądać. Kierownik może wpisać kod w „Dostęp”."
 )
 NOT_STARTED_MESSAGE = (
-    "Ta firma nie ma jeszcze kodu dostępu, więc niczego nie można zmieniać. Kierownik wpisuje kod w ustawieniach."
+    "Ta firma nie ma jeszcze kodu dostępu, więc niczego nie można zmieniać. Kierownik wpisuje kod w „Dostęp”."
 )
 
 
