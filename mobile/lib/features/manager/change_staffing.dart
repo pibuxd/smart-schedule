@@ -263,12 +263,15 @@ class _ShiftRow extends StatelessWidget {
             child: const Text('Zmień'),
           ),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(who, style: const TextStyle(fontWeight: FontWeight.w700)),
-            Text('$hours, ${row.shift.positionName}${row.offerId != null ? ' · oddawana' : ''}', style: _small),
-          ],
+        // Read as one: a line shorter than the name would otherwise be read before it.
+        child: MergeSemantics(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(who, style: const TextStyle(fontWeight: FontWeight.w700)),
+              Text('$hours, ${row.shift.positionName}${row.offerId != null ? ' · oddawana' : ''}', style: _small),
+            ],
+          ),
         ),
       ),
     );

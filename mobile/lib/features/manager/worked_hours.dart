@@ -459,22 +459,24 @@ class _MonthShiftsState extends ConsumerState<_MonthShifts> {
                   child: const Text('Zmień godziny'),
                 ),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(s.employeeName, style: const TextStyle(fontWeight: FontWeight.w700)),
-                  Text(
-                    '${s.worked != null ? '${timeRange(s.worked!.startTime, s.worked!.endTime)} '
-                              '(w grafiku ${timeRange(s.shift.startTime, s.shift.endTime)})' : timeRange(s.shift.startTime, s.shift.endTime)}'
-                    ', ${s.shift.positionName}',
-                    style: _small,
-                  ),
-                  if (s.hoursReport != null)
+              child: MergeSemantics(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(s.employeeName, style: const TextStyle(fontWeight: FontWeight.w700)),
                     Text(
-                      'Zgłasza ${timeRange(s.hoursReport!.startTime, s.hoursReport!.endTime)}: czeka na decyzję',
-                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.preferNot),
+                      '${s.worked != null ? '${timeRange(s.worked!.startTime, s.worked!.endTime)} '
+                                '(w grafiku ${timeRange(s.shift.startTime, s.shift.endTime)})' : timeRange(s.shift.startTime, s.shift.endTime)}'
+                      ', ${s.shift.positionName}',
+                      style: _small,
                     ),
-                ],
+                    if (s.hoursReport != null)
+                      Text(
+                        'Zgłasza ${timeRange(s.hoursReport!.startTime, s.hoursReport!.endTime)}: czeka na decyzję',
+                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.preferNot),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
