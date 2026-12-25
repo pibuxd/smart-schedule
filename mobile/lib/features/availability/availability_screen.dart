@@ -186,7 +186,7 @@ class _MonthPager extends StatelessWidget {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
         minimumSize: const Size.square(touch),
       ),
-      icon: Icon(icon, size: 26, semanticLabel: label),
+      icon: Icon(icon, size: 26),
     );
     return Row(
       children: [

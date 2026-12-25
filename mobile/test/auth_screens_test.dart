@@ -97,6 +97,17 @@ void main() {
     expect((frame().border! as Border).left.color, AppColors.accent);
   });
 
+  testWidgets('the number and its country can be found and used with a screen reader', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await pumpApp(tester, FakeServer()..on('GET /api/me', (_) => const Reply(401)));
+    // By its name, not only by the example inside it ("512 345 678").
+    expect(find.bySemanticsLabel(RegExp('^Numer telefonu\n')), findsOneWidget);
+    tester.semantics.tap(find.semantics.byLabel('Kraj numeru: Polska'));
+    await settle(tester);
+    expect(find.text('Ukraina +380'), findsOneWidget);
+    semantics.dispose();
+  });
+
   testWidgets('a wrong code says what the server said', (tester) async {
     final server = FakeServer()
       ..on('GET /api/me', (_) => const Reply(401))

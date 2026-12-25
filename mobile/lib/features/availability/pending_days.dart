@@ -71,8 +71,14 @@ final pendingDaysProvider = FutureProvider.family<PendingDays, CalendarOwner>((r
   final prefs = ref.watch(prefsProvider);
   final key = 'grafikomat.pending-days.${owner.person}.${owner.company}.${owner.month}';
   final stored = await prefs.readStored(key);
-  final days = stored == null
-      ? <AvailabilityDayOut>[]
-      : [for (final day in jsonDecode(stored) as List) AvailabilityDayOut.fromJson(day as Map<String, dynamic>)];
+  var days = <AvailabilityDayOut>[];
+  if (stored != null) {
+    try {
+      days = [for (final day in jsonDecode(stored) as List) AvailabilityDayOut.fromJson(day as Map<String, dynamic>)];
+    } catch (_) {
+      // Damaged, or written by another version of the app: trying again would never open the calendar.
+      prefs.set(key, null);
+    }
+  }
   return PendingDays(prefs, key, marksFromServer(days));
 });

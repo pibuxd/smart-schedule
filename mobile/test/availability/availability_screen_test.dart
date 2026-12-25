@@ -578,6 +578,17 @@ void main() {
     expect(written(api).last, {'date': '2026-12-01', 'state': 'cannot', 'one_shift': false});
   });
 
+  testWidgets('opens the calendar when the unsent marks on the phone cannot be read', (tester) async {
+    const key = 'grafikomat.pending-days.u1.c1.2026-12';
+    for (final damaged in ['[{"date":', '{"date": "2026-12-01"}', '[{"day": 1}]']) {
+      final store = MemoryStore({Prefs.sessionKey: 'k', key: damaged});
+      await open(tester, server(), storage: store);
+      expect(day('wtorek 1 grudnia: mogę'), findsOneWidget, reason: damaged);
+      expect(store.values[key], isNull);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
   testWidgets('warns plainly that "chętnie" with hours blocks other shifts that day', (tester) async {
     await open(tester, server());
     await tap(tester, find.text('Godziny dnia'));
