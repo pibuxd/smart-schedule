@@ -281,6 +281,28 @@ describe('MyScheduleScreen', () => {
     await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url === '/api/offers/o1/claim')).toBe(true))
   })
 
+  it('shows the claim right after the answer, also when the list cannot be read again', async () => {
+    let claimed = false
+    mockApi((method, path) => {
+      if (method === 'POST' && path === '/api/offers/o1/claim') {
+        claimed = true
+        return [201, { ...offer, my_claim_id: 'c1', my_claim_status: 'pending' }]
+      }
+      if (method === 'POST' && path === '/api/claims/c1/withdraw') return [204, null]
+      if (claimed) return [502, null]
+      if (path === '/api/me/offers') return [200, [offer]]
+      return [200, { home_location_name: 'Wieliczka – Rynek', shifts: [shift], months: [{ month: '2026-11', hours: 112 }] }]
+    })
+    renderScreen(<MyScheduleScreen companyId="c1" today={new Date(2026, 10, 12)} />)
+    const section = await openOffers()
+    fireEvent.click(within(section).getByRole('button', { name: 'Weź zmianę' }))
+    fireEvent.click(within(section).getByRole('button', { name: 'Tak, zgłoś mnie' }))
+    expect(await within(section).findByText(/Zgłoszone\. Kierownik musi to zatwierdzić/)).toBeInTheDocument()
+    expect(section.querySelector('summary')).toHaveTextContent('czeka na kierownika: 1')
+    fireEvent.click(within(section).getByRole('button', { name: 'Zrezygnuj' }))
+    expect(await within(section).findByRole('button', { name: 'Weź zmianę' })).toBeInTheDocument()
+  })
+
   it('says that someone was faster and takes the dead offer off the list', async () => {
     let gone = false
     mockApi((method, path) => {

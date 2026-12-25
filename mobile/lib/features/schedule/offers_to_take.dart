@@ -32,7 +32,8 @@ class OffersToTake extends ConsumerStatefulWidget {
 }
 
 class _OffersToTakeState extends ConsumerState<OffersToTake> {
-  bool _taken = false;
+  /// The offer that has just become mine; its card goes at once, not when the list is read again.
+  String? _taken;
 
   /// Why a shift could not be taken any more: its card may be gone from the refreshed list, so the list says it.
   String? _refused;
@@ -41,15 +42,15 @@ class _OffersToTakeState extends ConsumerState<OffersToTake> {
   Widget build(BuildContext context) {
     final offers = ref.watch(availableOffersProvider(widget.companyId));
     // Space under it only when it shows something, so an empty list leaves no gap at the top of the screen.
-    final note = _taken
+    final note = _taken != null
         ? Padding(
             padding: const EdgeInsets.only(bottom: 20),
-            child: _TakenNote(onClose: () => setState(() => _taken = false)),
+            child: _TakenNote(onClose: () => setState(() => _taken = null)),
           )
         : _refused != null
         ? Padding(padding: const EdgeInsets.only(bottom: 20), child: InlineError(_refused!))
         : null;
-    final list = offers.value;
+    final list = offers.value?.where((offer) => offer.id != _taken).toList();
     if (list == null) {
       if (offers.hasError) {
         return InlineError(errorMessage(offers.error, 'Nie udało się sprawdzić, czy są zmiany do wzięcia.'));
@@ -92,7 +93,9 @@ class _OffersToTakeState extends ConsumerState<OffersToTake> {
                   offer: offer,
                   readOnly: widget.readOnly,
                   focused: offer.id == widget.focus,
-                  onTaken: () => setState(() => _taken = true),
+                  onTaken: () {
+                    if (mounted) setState(() => _taken = offer.id);
+                  },
                   onRefused: (reason) {
                     if (mounted) setState(() => _refused = reason);
                   },
@@ -170,6 +173,16 @@ class _OfferCardState extends ConsumerState<_OfferCard> {
   bool _busy = false;
   Object? _error;
 
+  /// My claim as the server has just answered (`id` null = withdrawn), until the list is read again: on a slow network
+  /// the card would go on offering "Weź zmianę" for a shift already asked for.
+  ({String? id})? _claim;
+
+  @override
+  void didUpdateWidget(_OfferCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.offer, widget.offer)) _claim = null;
+  }
+
   Future<void> _run(Future<void> Function() action) async {
     setState(() {
       _busy = true;
@@ -207,9 +220,10 @@ class _OfferCardState extends ConsumerState<_OfferCard> {
     final offer = widget.offer;
     final shift = offer.shift;
     final api = ref.read(apiProvider);
-    final waiting = offer.myClaimStatus == AvailableOfferOutMyClaimStatus.pending;
+    final claim = _claim;
+    final claimId = claim == null ? offer.myClaimId : claim.id;
+    final waiting = claim == null ? offer.myClaimStatus == AvailableOfferOutMyClaimStatus.pending : claimId != null;
     final kind = shift.shiftTypeName.isEmpty ? '' : ', ${shift.shiftTypeName.toLowerCase()}';
-    final claimId = offer.myClaimId;
 
     return FocusOutline(
       focused: widget.focused,
@@ -256,7 +270,12 @@ class _OfferCardState extends ConsumerState<_OfferCard> {
               TextButton(
                 onPressed: _busy || widget.readOnly || claimId == null
                     ? null
-                    : () => _run(() => _refreshIfRefused(() => api.marketplace.withdrawMyClaim(claimId: claimId))),
+                    : () => _run(
+                        () => _refreshIfRefused(() async {
+                          await api.marketplace.withdrawMyClaim(claimId: claimId);
+                          if (mounted) setState(() => _claim = (id: null));
+                        }),
+                      ),
                 child: const Text('Zrezygnuj'),
               ),
             ] else if (_asking) ...[
@@ -273,7 +292,11 @@ class _OfferCardState extends ConsumerState<_OfferCard> {
                     : () => _run(
                         () => _refreshIfRefused(() async {
                           final claimed = await api.marketplace.claimOffer(offerId: offer.id);
-                          if (claimed.myClaimStatus == AvailableOfferOutMyClaimStatus.approved) widget.onTaken();
+                          if (claimed.myClaimStatus == AvailableOfferOutMyClaimStatus.approved) {
+                            widget.onTaken();
+                          } else if (mounted) {
+                            setState(() => _claim = (id: claimed.myClaimId));
+                          }
                         }),
                       ),
                 child: Text(offer.atOnce ? 'Tak, biorę' : 'Tak, zgłoś mnie'),

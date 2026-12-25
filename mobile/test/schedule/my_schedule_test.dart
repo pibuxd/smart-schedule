@@ -150,6 +150,17 @@ void main() {
     expect(find.text('Wypłata brutto'), findsNothing);
   });
 
+  testWidgets('says "dzisiaj" about the shift when the app stays open past midnight', (tester) async {
+    var now = DateTime(2026, 11, 12, 23, 50);
+    await open(tester, server(), clock: () => now);
+    expect(find.text('jutro'), findsOneWidget);
+    now = DateTime(2026, 11, 13, 0, 0, 1);
+    await tester.pump(const Duration(minutes: 11));
+    await settle(tester);
+    expect(find.text('jutro'), findsNothing);
+    expect(find.text('dzisiaj'), findsOneWidget);
+  });
+
   testWidgets('opens "Z Tobą" to everyone on the shift with their position and hours', (tester) async {
     // Piotr, 30.11.2026: "chcę funkcję, żeby móc zobaczyć wszystkie osoby".
     const names = ['Anna Wróbel', 'Ewa Bąk', 'Jan Kos', 'Marek Zając', 'Zofia Adamska'];
@@ -363,6 +374,26 @@ void main() {
     expect(s.sent('POST /api/offers/o1/claim'), hasLength(1));
   });
 
+  testWidgets('shows the claim right after the answer, before the list is read again', (tester) async {
+    var claimed = false;
+    final s = server()
+      ..on('GET /api/me/offers', (_) => claimed ? Completer<Reply>().future : Reply(200, [offer]))
+      ..on('POST /api/offers/o1/claim', (_) {
+        claimed = true;
+        return Reply(201, {...offer, 'my_claim_id': 'c1', 'my_claim_status': 'pending'});
+      })
+      ..on('POST /api/claims/c1/withdraw', (_) => const Reply(204));
+    await open(tester, s, clock: () => dayBefore);
+    await tap(tester, rich('Zmiany do wzięcia'));
+    await tap(tester, find.text('Weź zmianę'));
+    await tap(tester, find.text('Tak, zgłoś mnie'));
+    expect(find.text('Zgłoszone. Kierownik musi to zatwierdzić. Damy Ci znać.'), findsOneWidget);
+    expect(find.text('Weź zmianę'), findsNothing);
+    await tap(tester, find.text('Zrezygnuj'));
+    expect(s.sent('POST /api/claims/c1/withdraw'), hasLength(1));
+    expect(find.text('Weź zmianę'), findsOneWidget);
+  });
+
   testWidgets('says that someone was faster and takes the dead offer off the list', (tester) async {
     var gone = false;
     final s = server()
@@ -409,14 +440,12 @@ void main() {
     final s = server()
       ..on(
         'GET /api/me/offers',
-        (_) => Reply(
-          200,
-          taken
-              ? []
-              : [
-                  {...offer, 'at_once': true},
-                ],
-        ),
+        // The list is slow to come after the claim: the shift that is mine now must not be offered meanwhile.
+        (_) => taken
+            ? Completer<Reply>().future
+            : Reply(200, [
+                {...offer, 'at_once': true},
+              ]),
       )
       ..on('POST /api/offers/o1/claim', (_) {
         taken = true;
@@ -428,6 +457,7 @@ void main() {
     expect(rich('Od razu będzie Twoja'), findsOneWidget);
     await tap(tester, find.text('Tak, biorę'));
     expect(find.text('Zmiana jest Twoja.'), findsOneWidget);
+    expect(rich('Zmiany do wzięcia'), findsNothing);
   });
 
   testWidgets('says the first taker gets my shift when the location needs no approval', (tester) async {

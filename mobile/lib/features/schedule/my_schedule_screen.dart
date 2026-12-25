@@ -65,16 +65,17 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
     refreshSchedule(ProviderScope.containerOf(context, listen: false));
   }
 
-  /// Wakes the screen when the next shift starts or ends (at the latest in a day), so "Trwa Twoja zmiana" and
+  /// Wakes the screen when the next shift starts or ends and at midnight, so "Trwa Twoja zmiana", "jutro" and
   /// "Minione zmiany" follow the clock while the app stays open.
   void _planTick(List<MyShiftOut> shifts) {
     if (identical(_tickPlannedFor, shifts) && _tick != null) return;
     _tickPlannedFor = shifts;
     _tick?.cancel();
-    var delay = const Duration(days: 1);
+    const after = Duration(milliseconds: 1);
+    var delay = addDays(_now, 1).difference(_now) + after;
     for (final shift in shifts) {
       for (final edge in [countedStart(shift), countedEnd(shift)]) {
-        final until = edge.difference(_now) + const Duration(milliseconds: 1);
+        final until = edge.difference(_now) + after;
         if (!until.isNegative && until < delay) delay = until;
       }
     }

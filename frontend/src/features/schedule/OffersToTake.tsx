@@ -1,7 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 
-import { useAvailableOffers, useClaimOffer, useWithdrawMyClaim } from '../../api/generated/marketplace/marketplace'
+import {
+  type availableOffersResponse,
+  getAvailableOffersQueryKey,
+  useAvailableOffers,
+  useClaimOffer,
+  useWithdrawMyClaim,
+} from '../../api/generated/marketplace/marketplace'
 import type { AvailableOfferOut } from '../../api/generated/model'
 import { Button } from '../../components/ui/button'
 import { Section } from '../../components/ui/field'
@@ -25,6 +31,15 @@ export function OffersToTake({ companyId, readOnly, focus }: { companyId: string
   const [taken, setTaken] = useState(false)
   // Why a shift could not be taken any more: its card may be gone from the refreshed list, so the list says it.
   const [refused, setRefused] = useState<string | null>(null)
+  const queryClient = useQueryClient()
+  // What the server has just answered about one offer shows at once: until the list is read again (a slow network) the
+  // card would go on offering "Weź zmianę" for a shift already asked for.
+  const answered = (now: AvailableOfferOut) =>
+    queryClient.setQueryData<availableOffersResponse>(getAvailableOffersQueryKey({ company_id: companyId }), (old) => {
+      if (old?.status !== 200) return old
+      const rest = old.data.map((offer) => (offer.id === now.id ? now : offer))
+      return { ...old, data: rest.filter((offer) => offer.my_claim_status !== 'approved') }
+    })
   const note = taken
     ? <TakenNote onClose={() => setTaken(false)} />
     : refused && <InlineError>{refused}</InlineError>
@@ -61,6 +76,7 @@ export function OffersToTake({ companyId, readOnly, focus }: { companyId: string
               offer={offer}
               readOnly={readOnly}
               focused={offer.id === focus}
+              onAnswer={answered}
               onTaken={() => setTaken(true)}
               onRefused={setRefused}
             />
@@ -88,12 +104,14 @@ function OfferCard({
   offer,
   readOnly,
   focused,
+  onAnswer,
   onTaken,
   onRefused,
 }: {
   offer: AvailableOfferOut
   readOnly: boolean
   focused: boolean
+  onAnswer: (now: AvailableOfferOut) => void
   onTaken: () => void
   onRefused: (reason: string | null) => void
 }) {
@@ -146,7 +164,16 @@ function OfferCard({
             disabled={withdraw.isPending || readOnly}
             onClick={() => {
               onRefused(null)
-              withdraw.mutate({ claimId: offer.my_claim_id! }, { onSuccess: refresh, onError: showAsItIsNow(withdraw) })
+              withdraw.mutate(
+                { claimId: offer.my_claim_id! },
+                {
+                  onSuccess: () => {
+                    onAnswer({ ...offer, my_claim_id: null, my_claim_status: null })
+                    refresh()
+                  },
+                  onError: showAsItIsNow(withdraw),
+                },
+              )
             }}
           >
             Zrezygnuj
@@ -168,7 +195,9 @@ function OfferCard({
                 { offerId: offer.id },
                 {
                   onSuccess: (response) => {
-                    if ((response.data as AvailableOfferOut).my_claim_status === 'approved') onTaken()
+                    const now = response.data as AvailableOfferOut
+                    if (now.my_claim_status === 'approved') onTaken()
+                    onAnswer(now)
                     refresh()
                   },
                   onError: showAsItIsNow(claim),
