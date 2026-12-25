@@ -165,6 +165,28 @@ describe('AvailabilityScreen', () => {
     expect(screen.getByText(/Na szare dni grafik jest już opublikowany/)).toBeInTheDocument()
   })
 
+  it('lets a person answer when another location has already arranged every asked day', async () => {
+    // Otherwise the manager who asks waits for them for good and "Przypomnij" keeps sending reminders.
+    const december = Array.from({ length: 31 }, (_, i) => `2026-12-${String(i + 1).padStart(2, '0')}`)
+    const week = { ...period, start: '2026-12-28', end: '2027-01-03' }
+    const calls = api({ period: week, locked: december, location_names: ['Rynek', 'Dworcowa'] })
+    show()
+    expect(await screen.findByText(/na szare dni grafik jest już ułożony\. Wyślij mu odpowiedź bez zaznaczania/)).toBeInTheDocument()
+    expect(screen.queryByText(/Zaznacz, kiedy możesz pracować/)).not.toBeInTheDocument()
+    expect(screen.queryByText('Wybierz, a potem zaznacz dni:')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Wyślij kierownikowi' }))
+    await waitFor(() => expect(calls.some((c) => c.url.endsWith('/api/me/availability/submit'))).toBe(true))
+  })
+
+  it('says only that the answer was sent when none of the asked days can change', async () => {
+    const december = Array.from({ length: 31 }, (_, i) => `2026-12-${String(i + 1).padStart(2, '0')}`)
+    api({ locked: december, submitted_at: '2026-11-13T10:00:00Z' })
+    show()
+    expect(await screen.findByText('Wysłane do kierownika 13 listopada.')).toBeInTheDocument()
+    expect(screen.queryByText(/możesz jeszcze coś zmienić/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/bez zaznaczania/)).not.toBeInTheDocument()
+  })
+
   it('starts at the first day of the asked period when the days before it are arranged', async () => {
     // Piotr, 30.11.2026: the calendar shows from the moment availability is collected for, else from today.
     const first = Array.from({ length: 14 }, (_, i) => `2026-12-${String(i + 1).padStart(2, '0')}`)

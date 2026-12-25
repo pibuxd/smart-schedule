@@ -200,13 +200,32 @@ export function AvailabilityScreen({
 }
 
 /** What the manager is waiting for, if anything. */
-function PeriodNote({ period, readOnly, today }: { period: AvailabilityPeriodOut | null; readOnly: boolean; today: Date }) {
+function PeriodNote({
+  period,
+  readOnly,
+  today,
+  onlyAnswer,
+  sent,
+}: {
+  period: AvailabilityPeriodOut | null
+  readOnly: boolean
+  today: Date
+  onlyAnswer: boolean
+  sent: boolean
+}) {
   let text: React.ReactNode
   if (readOnly) {
     text = 'Firma ma teraz wstrzymany dostęp do aplikacji, więc nic nie zaznaczysz. Grafik nadal widać.'
   } else if (!period) {
     // Nothing to say before the manager asks: marking days needs no explanation (Piotr, 30.11.2026).
     return null
+  } else if (onlyAnswer) {
+    text = (
+      <>
+        Kierownik pyta, kiedy możesz pracować {periodWords(period.start, period.end)}, ale na szare dni grafik jest już
+        ułożony.{!sent && ' Wyślij mu odpowiedź bez zaznaczania.'}
+      </>
+    )
   } else {
     // One sentence: the deadline is what the person needs.
     const deadline = parseDate(period.deadline)
@@ -288,12 +307,19 @@ function MonthEditor(props: {
     )
   }
   const initial = calendar.data!.data as MyCalendarOut
-  return (
-    <>
-      <PeriodNote period={initial.period} readOnly={props.readOnly} today={props.today} />
-      <AvailabilityEditor {...props} initial={initial} readAt={calendar.dataUpdatedAt} />
-    </>
-  )
+  return <AvailabilityEditor {...props} initial={initial} readAt={calendar.dataUpdatedAt} />
+}
+
+/** Another of my locations has arranged every asked day on this screen: nothing to mark, but the one that asks still
+ *  waits for "Wyślij kierownikowi". */
+function nothingToMark({ period, start, end, locked }: MyCalendarOut): boolean {
+  if (!period) return false
+  const closed = new Set(locked)
+  const last = parseDate(period.end < end ? period.end : end)
+  for (let d = parseDate(period.start > start ? period.start : start); d <= last; d = addDays(d, 1)) {
+    if (!closed.has(toIsoDate(d))) return false
+  }
+  return true
 }
 
 function AvailabilityEditor({
@@ -328,6 +354,7 @@ function AvailabilityEditor({
   // Days of a schedule the manager has arranged but not published yet: "Mój grafik" does not show them.
   const unpublished = useMemo(() => new Set(initial.unpublished ?? []), [initial.unpublished])
   const editable = !readOnly && locked.size < dates.length
+  const onlyAnswer = !readOnly && nothingToMark(initial)
   const [marks, setMarks] = useState<Marks>(() => marksFromServer(initial.days))
   const marksRef = useRef(marks)
   const [tool, setTool] = useState<Tool>('cannot')
@@ -456,6 +483,14 @@ function AvailabilityEditor({
 
   return (
     <div className="grid gap-4">
+      <PeriodNote
+        period={period}
+        readOnly={readOnly}
+        today={now}
+        onlyAnswer={onlyAnswer}
+        sent={Boolean(submittedAt)}
+      />
+
       {editable && (
         <div className="flex justify-end">
           {!online && status === 'saving'
@@ -549,40 +584,45 @@ function AvailabilityEditor({
               </span>
             </span>
           </button>
-          {!period ? (
-            <p className="m-0 text-sm text-ink-muted">
-              Wszystko zapisuje się samo. Dni, których nie ruszysz, zostają jako „Mogę”.
-            </p>
-          ) : submittedAt ? (
-            <p className="m-0 flex items-start gap-2 rounded-md border-2 border-prefer bg-prefer-soft px-3.5 py-3 text-prefer">
-              <Check aria-hidden="true" size={22} className="mt-0.5 flex-none" />
-              <span>
-                Wysłane do kierownika {dayAndMonth(new Date(submittedAt))}. Dopóki kierownik nie ułoży grafiku, możesz
-                jeszcze coś zmienić. Zapisuje się samo.
-              </span>
-            </p>
-          ) : (
-            <div className="grid gap-2">
-              <Button
-                wide
-                disabled={submit.isPending || status !== 'saved'}
-                onClick={() =>
-                  submit.mutate(
-                    { data: { company_id: companyId, period_id: period.id } },
-                    { onSuccess: (r) => setSubmitted({ period: period.id, at: (r.data as MyAvailabilityOut).submitted_at ?? null }) },
-                  )
-                }
-              >
-                Wyślij kierownikowi
-              </Button>
+        </>
+      )}
+
+      {(editable || onlyAnswer) &&
+        (!period ? (
+          <p className="m-0 text-sm text-ink-muted">
+            Wszystko zapisuje się samo. Dni, których nie ruszysz, zostają jako „Mogę”.
+          </p>
+        ) : submittedAt ? (
+          <p className="m-0 flex items-start gap-2 rounded-md border-2 border-prefer bg-prefer-soft px-3.5 py-3 text-prefer">
+            <Check aria-hidden="true" size={22} className="mt-0.5 flex-none" />
+            <span>
+              Wysłane do kierownika {dayAndMonth(new Date(submittedAt))}.
+              {!onlyAnswer &&
+                ' Dopóki kierownik nie ułoży grafiku, możesz jeszcze coś zmienić. Zapisuje się samo.'}
+            </span>
+          </p>
+        ) : (
+          <div className="grid gap-2">
+            <Button
+              wide
+              disabled={submit.isPending || status !== 'saved'}
+              onClick={() =>
+                submit.mutate(
+                  { data: { company_id: companyId, period_id: period.id } },
+                  { onSuccess: (r) => setSubmitted({ period: period.id, at: (r.data as MyAvailabilityOut).submitted_at ?? null }) },
+                )
+              }
+            >
+              Wyślij kierownikowi
+            </Button>
+            {editable && (
               <p className="m-0 text-sm text-ink-muted">
                 Wszystko zapisuje się samo. Dni, których nie ruszysz, zostają jako „Mogę”.
               </p>
-              {submit.isError && <InlineError>{errorMessage(submit.error, NETWORK_PROBLEM)}</InlineError>}
-            </div>
-          )}
-        </>
-      )}
+            )}
+            {submit.isError && <InlineError>{errorMessage(submit.error, NETWORK_PROBLEM)}</InlineError>}
+          </div>
+        ))}
 
       {period && period.start <= initial.end && period.end >= initial.start ? (
         <RequestsSection
