@@ -350,7 +350,9 @@ class TestManagerChat:
 
         same, _ = ask(api, b, monkeypatch, manager_plan(hours_changes=[set_hours("Pracownik", b["today"], "06:00")]))
         assert same["lines"] == [] and not same["can_apply"]
-        assert same["notes"] == [f"To już jest ustawione: godziny osoby Pracownik w {day_words(b['today'])}."]
+        assert same["notes"] == [
+            f"To już jest ustawione: godziny osoby Pracownik w {day_words(b['today'])} to 06:00–14:00."
+        ]
 
         tomorrow = b["today"] + timedelta(days=1)
         blocked, _ = ask(

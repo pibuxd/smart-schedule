@@ -69,6 +69,12 @@ def test_overlapping_shifts():
     assert Code.OVERLAP in codes(report)
 
 
+def test_two_places_of_one_shift_are_named_as_such():
+    report = validate(problem([employee("anna")], [slot("s1", DAY), slot("s2", DAY)]), {"s1": "anna", "s2": "anna"})
+    [violation] = [v for v in report.hard if v.code == Code.OVERLAP]
+    assert "zajmuje już miejsce na tej samej zmianie" in violation.message
+
+
 def test_touching_shifts_do_not_overlap():
     p = problem([employee("anna")], [slot("s1", DAY, "06:00", "14:00"), slot("s2", DAY, "14:00", "22:00")])
     assert validate(p, {"s1": "anna", "s2": "anna"}).ok
@@ -212,6 +218,8 @@ def test_less_experienced_people_may_not_take_the_experienced_place():
     assert codes(report) == [Code.EXPERIENCE]
     assert "ma być doświadczona osoba" in report.hard[0].message
     assert "Ola" in report.hard[0].message and "Nowa" in report.hard[0].message
+    both = validate(_pair(need=2), {"s1": "ola"})
+    assert "potrzebne są doświadczone osoby: 2" in both.hard[0].message
 
 
 def test_it_does_not_matter_which_place_the_experienced_person_stands_on():

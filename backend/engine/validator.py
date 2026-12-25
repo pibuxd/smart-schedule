@@ -379,12 +379,12 @@ class _Checker:
             if len(others) <= len(slots) - need:
                 continue
             position = p.position_names.get(slots[0].position, "tym stanowisku")
-            wanted = "doświadczona osoba" if need == 1 else f"doświadczone osoby: {need}"
+            wanted = "ma być doświadczona osoba" if need == 1 else f"potrzebne są doświadczone osoby: {need}"
             names = ", ".join(self.name(e) for _, e in others)
             self.hard.append(
                 Violation(
                     Code.EXPERIENCE,
-                    f"Na zmianie {_slot_text(slots[0], p)} na stanowisku {position} ma być {wanted}, "
+                    f"Na zmianie {_slot_text(slots[0], p)} na stanowisku {position} {wanted}, "
                     f"a miejsca zajmują: {names}.",
                     slots=tuple(s.id for s, _ in others),
                 )
@@ -398,11 +398,14 @@ class _Checker:
                         break
                     if first.slot is None and second.slot is None:
                         continue
+                    one, other = self.label(first), self.label(second)
+                    both = f"ma dwie zmiany w tym samym czasie: {one} i {other}"
+                    if one == other:  # two places of one shift
+                        both = f"zajmuje już miejsce na tej samej zmianie: {one}"
                     self.hard.append(
                         Violation(
                             Code.OVERLAP,
-                            f"{self.name(employee_id)} ma dwie zmiany w tym samym czasie: "
-                            f"{self.label(first)} i {self.label(second)}.",
+                            f"{self.name(employee_id)} {both}.",
                             employee=employee_id,
                             slots=tuple(i.slot.id for i in (first, second) if i.slot is not None),
                         )

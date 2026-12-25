@@ -389,7 +389,7 @@ class TestRequests:
         assert data["subject_employee"] == str(shop["kasia"].pk) and data["type"] == "unikaj_osoby"
 
     def test_employee_says_it_was_misunderstood_or_rewrites(self, api, shop, with_key, monkeypatch):
-        monkeypatch.setattr(llm, "read_request", lambda text, context, toolbox=None: reading())
+        monkeypatch.setattr(llm, "read_request", lambda text, *_: reading(weekdays=[6 if "sobot" in text else 5]))
         api.login(shop["worker"])
         request_id = send_request(api, shop).json()["id"]
         services.interpret_request(request_id)

@@ -47,6 +47,25 @@ ukrywał dobrą odpowiedź albo zapisywał coś innego, niż człowiek napisał.
   jedno polecenie może mieć do 30 zmian jednego rodzaju (dotąd 12); „Napisz asystentowi, co ma być inaczej” działa
   też przy grafiku ułożonym bez proszenia o dyspozycje.
 
+Tego samego dnia sprawdziliśmy asystenta na prawdziwym modelu i danych testowych (kilkaset wiadomości, trzech
+niezależnych testerów). Doszło:
+
+- **Godziny i wypłaty:** kierownik może zapytać o dowolny zakres dni, kilka miesięcy naraz, jeden lokal, stanowisko
+  albo dzień, a sumy liczy aplikacja, nie model. Porównania („o ile więcej w grudniu niż w styczniu”) przechodzą. Gdy
+  liczby nie zgadzają się z danymi także po poprawce, kierownik dostaje raport z aplikacji, nie odmowę.
+- **Dzień tygodnia jest taki, jak napisał człowiek.** „Wolne środy” nie zapiszą się jako czwartki. Gdy odczyt nie
+  zgadza się z wiadomością, aplikacja pyta. W odpowiedzi znika dzień tygodnia, który nie pasuje do daty.
+- **Prośba o jeden miesiąc** („w lutym wolę popołudnia”) nigdy nie staje się prośbą na stałe.
+- **„Jak najwięcej nocek”, „więcej popołudniówek niż rannych”** zapisują się jako życzenie: generator chętniej da takie
+  zmiany, inne też mogą być.
+- **Skarga na kierownika** dostaje tylko odpowiedź. Kierownik jej nie zobaczy, dlatego z takiej wiadomości nic się nie
+  zapisuje, a prośbę do grafiku trzeba napisać osobno.
+- **Kto chce przyjść** w dni z opublikowanym grafikiem, słyszy o „Zmianach do wzięcia”, nie o „Oddaj zmianę”. Prośba
+  o opublikowane dni z innego miesiąca też idzie do kierownika z powiadomieniem.
+- **Kierownik:** osoba wyłączona z grafiku jest pomijana i nazwana, a reszta planu zostaje; gdy grafiku jeszcze nikt
+  nie układał, „ułóż grafik” zapisuje resztę ustaleń i wskazuje przycisk „Ułóż grafik” (wcześniej blokowało cały
+  plan); na pytanie o zastępstwo asystent mówi, kogo można wpisać od razu, a kogo mimo przeszkód i jakich.
+
 ## Konto zespołu Grafikomatu do ustawiania firm (prośba Piotra z 14.12.2026)
 
 Przy wdrożeniu w nowych lokalach zespół Grafikomatu chce najpierw sam wszystko ustawić. Potrzebuje do tego jednego

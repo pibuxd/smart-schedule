@@ -11,7 +11,7 @@ from apps.assistant.models import AssistantCommand, ManagerInstruction
 from apps.availability.models import AvailabilityDay
 from apps.scheduling.models import Assignment, SchedulePeriod, ScheduleVersion
 from apps.staffing.models import LocationClosure, StaffingRule
-from tests.test_assistant import instruction, plan, rule_change, run
+from tests.test_assistant import add_worker, instruction, plan, rule_change, run
 from tests.test_assistant import shop as shop
 from tests.test_assistant import with_key as with_key
 from tests.test_assistant_answers import add_shift
@@ -125,6 +125,85 @@ class TestRules:
         accept(api, boss, monkeypatch, plan(rule_changes=turned))
         rules = agreements.current(boss["location"]).rules
         assert [r["code"] for r in rules[:4]] == [codes[3], codes[2], codes[1], codes[0]]
+
+
+def test_a_person_switched_off_is_skipped_and_named(api, boss, monkeypatch):
+    """ "Daj wszystkim sprzedawcom wolne w walentynki" was refused whole because of one person off the schedule."""
+    boss["kasia"].is_active = False
+    boss["kasia"].save()
+    note = services.SWITCHED_OFF_NOTE.format(name="Kasia")
+    body = accept(api, boss, monkeypatch, plan(new_instructions=[days_off(1), days_off(1, "Kasia")]))
+    assert body["lines"] == ["Nowe polecenie: Anna: wolne w poniedziałki."] and note in body["notes"]
+    alone = run(api, boss, monkeypatch, plan(new_instructions=[days_off(1, "Kasia")]), "Kasia wolne w poniedziałki.")
+    assert not alone["can_apply"] and note in alone["notes"]
+
+
+def test_a_namesake_is_asked_about_although_another_one_is_switched_off(api, boss, monkeypatch):
+    for last_name in ("Nowak", "Kowalska"):
+        add_worker(boss, "Ola", last_name)
+    off = add_worker(boss, "Ola", "Zając")
+    off.is_active = False
+    off.save()
+    both = plan(new_instructions=[days_off(1), days_off(5, "Ola")])
+    body = run(api, boss, monkeypatch, both, "Anna wolne poniedziałki, Ola piątki.")
+    assert not body["can_apply"]
+    assert any("Ola Nowak" in note and "Ola Kowalska" in note for note in body["notes"])
+
+
+def test_correcting_an_instruction_about_a_person_switched_off_does_not_delete_it(api, boss, monkeypatch):
+    accept(api, boss, monkeypatch, plan(new_instructions=[days_off(1, "Kasia")]))
+    boss["kasia"].is_active = False
+    boss["kasia"].save()
+    change = plan(remove_instructions=[1], new_instructions=[days_off(3, "Kasia")])
+    assert not run(api, boss, monkeypatch, change, "Kasia jednak środy.")["can_apply"]
+    assert saved(boss) == [1]
+
+
+def test_the_second_person_of_an_instruction_may_be_switched_off_too(api, boss, monkeypatch):
+    boss["kasia"].is_active = False
+    boss["kasia"].save()
+    apart = instruction(type="unikaj_osoby", person="Anna", other_person="Kasia", place=None)
+    body = run(api, boss, monkeypatch, plan(new_instructions=[days_off(1), apart]), "Polecenie")
+    assert body["can_apply"] and services.SWITCHED_OFF_NOTE.format(name="Kasia") in body["notes"]
+
+
+def test_an_empty_reply_next_to_a_question_is_no_error(api, boss, monkeypatch):
+    asking = plan(question="Który okres?")
+    asking.reply = ""
+    body = run(api, boss, monkeypatch, asking, "Zmień to.")
+    assert body["question"] == "Który okres?"
+    assert "error" not in AssistantCommand.objects.get(pk=body["id"]).assistant_answer
+
+
+@pytest.mark.parametrize(
+    ("said", "shown"),
+    [
+        ("Pominąłem [TEL1] i [TEL2], bo już pracują.", "Pominąłem te numery, bo już pracują."),
+        ("Zapraszam: Jan Testowy, [TEL1], Sprzedawca.", "Zapraszam: Jan Testowy, Sprzedawca."),
+        ("Jan (Sprzedawca, [TEL1]) i Ewa ([TEL2]).", "Jan (Sprzedawca) i Ewa."),
+    ],
+)
+def test_marks_of_phone_numbers_are_not_shown(said, shown):
+    assert services.without_phone_marks(said) == shown
+
+
+def test_words_of_a_reply_are_the_apps_own():
+    said = "Naciśnij „Wyślij kierownikiem”. Obsadę zmieniasz sam w „Oddane zmiany” → „Zmień obsadę sam”."
+    right = "Naciśnij „Wyślij kierownikowi”. Obsadę zmieniasz w „Oddane zmiany” → „Zmień obsadę sam”."
+    assert services.right_words(said) == right
+
+
+def test_advice_about_the_rules_of_the_location_stays():
+    advice = "Stały limit zapiszesz w „Zasadach” lokalu."
+    assert services.SAVED_IN_RULES.sub("", advice) == advice
+
+
+def test_rule_changes_are_said_to_go_to_the_agreements(api, boss, monkeypatch):
+    change = plan(rule_changes=[rule_change("max_consecutive_days", number=5)])
+    change.reply = "Ustawię limit 5 dni. Po zatwierdzeniu zapiszę to w „Zasadach” lokalu."
+    assert run(api, boss, monkeypatch, change, "Najwyżej 5 dni z rzędu.")["reply"] == (
+        "Ustawię limit 5 dni. Po zatwierdzeniu zapiszę to w „Ustaleniach” okresu."
+    )
 
 
 def test_a_question_that_says_there_is_none_does_not_stop_the_plan(api, boss, monkeypatch):

@@ -2,6 +2,7 @@
 """Pay next to the hours: rates of positions and people's own rates, each from a day on, supplements for hours at a
 time of day, the employee's month in "Mój grafik", the manager's "Godziny" report and its CSV, and who may set them."""
 
+import json
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from decimal import Decimal
@@ -53,6 +54,50 @@ def csv_lines(api, b, day):
     text = api.get(f"/api/reports/hours.csv?company_id={b['company'].id}&month={day:%Y-%m}").content
     header, *lines = text.decode("utf-8-sig").strip().splitlines()
     return header, {line.split(";")[0]: line.split(";") for line in lines}
+
+
+def test_the_assistant_reads_sums_per_location_and_position(api, bakery):
+    """Each shift counts for what it was: a person with two positions does not move the hours of both to each."""
+    from apps.assistant import tools
+
+    b = bakery
+    first, tenth, _, saturday, _ = days(b)
+    cook = Position.objects.create(location=b["location"], name="Kucharz")
+    b["ola"].positions.add(cook)
+    rate(b["position"], "30")
+    rate(cook, "40")
+    b["shift"](b["ola"], first)
+    b["shift"](b["ola"], tenth, position=cook)
+    b["shift"](b["ewa"], saturday)
+    box = tools.manager_toolbox(b["manager"], b["company"].pk, b["location"].pk)
+
+    def read(**narrow):
+        text, error = box.run("hours_report", {"month": f"{first:%Y-%m}", "person": None, "position": None, **narrow})
+        assert not error
+        return json.loads(text)
+
+    body = read()
+    [place] = body["by_location"]
+    assert (place["location"], place["shifts"], place["hours"], place["pay"]) == (b["location"].name, 3, 24, 800)
+    assert {p["position"]: (p["hours"], p["pay"]) for p in body["by_position"]} == {
+        "Kucharz": (8, 320),
+        b["position"].name: (16, 480),
+    }
+    kitchen = read(position="kucharz")
+    assert [p["position"] for p in kitchen["by_position"]] == ["Kucharz"] and "by_location" not in kitchen
+    assert (kitchen["total"], kitchen["pay"]) == (8, 320)  # only the shifts on the position, also in the rows
+    assert [(row["total"], row["pay"], row["shifts"]) for row in kitchen["rows"]] == [(8, 320, 1)]
+    [ola] = [row for row in body["rows"] if len(row["positions"]) > 1]
+    assert {p["position"]: p["hours"] for p in ola["by_position"]} == {"Kucharz": 8, b["position"].name: 8}
+    some = read(date_from=str(tenth), date_to=str(tenth))
+    assert (some["date_from"], some["total"], some["pay"], len(some["rows"])) == (str(tenth), 8, 320, 1)
+    assert [d["date"] for d in some["by_day"]] == [str(tenth)] and some["by_location"][0]["hours"] == 8
+    assert [(d["date"], d["hours"], d["pay"]) for d in body["by_day"]] == sorted(
+        [(str(first), 8, 240), (str(tenth), 8, 320), (str(saturday), 8, 240)]
+    )
+    assert "by_day" not in kitchen
+    assert read(position="null") == body  # a missing value written as a word
+    assert "by_position" not in read(person=b["ola"].membership.user.full_name)
 
 
 # --------------------------------------------------------------------------------------------- rates from a day

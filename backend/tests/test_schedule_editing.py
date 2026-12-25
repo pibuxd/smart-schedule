@@ -72,7 +72,7 @@ def test_explanation_lists_who_could_take_the_shift(api, shop, draft):
     # Monday needs 2 of 3 sellers: one other person is free, the other already works that morning.
     assert sorted(c["possible"] for c in others) == [False, True]
     blocked = next(c for c in others if not c["possible"])
-    assert "dwie zmiany" in blocked["problems"][0]
+    assert "na tej samej zmianie" in blocked["problems"][0]
     assert body["summary"]
 
 
@@ -105,8 +105,8 @@ def test_change_that_breaks_a_hard_rule_is_refused_with_the_reason(api, shop, dr
     check = api.post(url(draft, "/check"), change).json()
     refused = api.patch(url(draft, "/assignments"), change)
 
-    assert check["ok"] is False and "dwie zmiany" in check["problems"][0]
-    assert refused.status_code == 409 and "dwie zmiany" in refused.json()["detail"]
+    assert check["ok"] is False and "na tej samej zmianie" in check["problems"][0]
+    assert refused.status_code == 409 and "na tej samej zmianie" in refused.json()["detail"]
     a.refresh_from_db()
     assert a.employee_id != b.employee_id and a.manual is False
 
@@ -573,7 +573,7 @@ def test_two_shifts_at_the_same_time_cannot_be_forced(api, shop, draft):
     refused = api.patch(url(draft, "/assignments"), change)
 
     assert check["ok"] is False and check["can_force"] is False
-    assert refused.status_code == 409 and "dwie zmiany" in refused.json()["detail"]
+    assert refused.status_code == 409 and "na tej samej zmianie" in refused.json()["detail"]
     a.refresh_from_db()
     assert a.employee_id != b.employee_id and a.forced is False
     explained = api.get(url(draft, f"/shifts/{a.shift_id}/explain")).json()
