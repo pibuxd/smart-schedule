@@ -1,6 +1,7 @@
 """The store reviewers' demo company (`manage.py review_account`, apps/core/review_data.py): sample data only, a
 published schedule with the reviewer's own shifts, and a rebuild after the account was deleted in a review."""
 
+from datetime import timedelta
 from io import StringIO
 
 import pytest
@@ -11,7 +12,8 @@ from apps.accounts.deletion import delete_account
 from apps.accounts.models import User
 from apps.core import review_data
 from apps.marketplace.models import ShiftOffer
-from apps.scheduling.models import Assignment, SchedulePeriod, ScheduleVersion
+from apps.scheduling.models import Assignment, SchedulePeriod, ScheduleVersion, Shift
+from apps.staffing.models import EmployeeProfile
 from apps.tenancy.models import Company, Membership, Role
 
 pytestmark = pytest.mark.django_db
@@ -134,6 +136,33 @@ def test_a_refused_reset_keeps_the_demo(review_login, make_company):
         run("--reset")
 
     assert Membership.objects.filter(user=reviewer, company_id=review_data.REVIEW_COMPANY).exists()
+
+
+def test_delete_keeps_the_accounts_of_real_people(review_login, api):
+    """The Grafikomat team looks into the demo (a hidden membership), and reviewers invite their own numbers."""
+    built = review_data.create_base(PHONE)
+    team = User.objects.create_user("+48601700871", is_support=True, is_staff=True, is_superuser=True)
+    assert api.login(team).get(f"/api/manager/overview?company_id={review_data.REVIEW_COMPANY}").status_code == 200
+    invited = User.objects.create_user("+48601700872")
+    Membership.objects.create(company_id=review_data.REVIEW_COMPANY, user=invited, role=Role.EMPLOYEE)
+    version = ScheduleVersion.objects.create(period=built.published, number=1)
+    own = EmployeeProfile.objects.get(membership__user=built.reviewer)
+    start = timezone.now()
+    shift = Shift.objects.create(
+        version=version,
+        location=own.home_location,
+        position=own.positions.get(),
+        date=timezone.localdate(),
+        start_at=start,
+        end_at=start + timedelta(hours=8),
+    )
+    Assignment.objects.create(shift=shift, employee=own)
+    delete_account(built.reviewer, {})  # "Usuń konto" in the demo leaves "Osoba usunięta" with its shifts
+    assert User.objects.filter(deleted_at__isnull=False).exists()
+
+    review_data.delete(PHONE)
+
+    assert set(User.objects.all()) == {team, invited}
 
 
 def test_delete_removes_only_the_demo(review_login, make_company):
