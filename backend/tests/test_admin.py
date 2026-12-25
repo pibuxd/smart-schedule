@@ -114,6 +114,31 @@ def test_a_person_invited_in_the_admin_can_log_in(superadmin_client, api, sms_ou
     assert sms_outbox[-1][0] == "+48601222333"
 
 
+def test_a_row_of_another_company_in_a_list_is_an_error_of_the_form(superadmin_client):
+    from apps.core.demo_data import BAKERY_COMPANY_ID, CAFE_COMPANY_ID
+    from apps.tenancy.models import Location, Membership, Role
+
+    boss = User.objects.create_user("+48500999996")
+    manager = Membership.objects.create(company_id=BAKERY_COMPANY_ID, user=boss, role=Role.MANAGER)
+    own = Location.objects.for_company(BAKERY_COMPANY_ID).first()
+    foreign = Location.objects.for_company(CAFE_COMPANY_ID).first()
+    form = {
+        "company": str(BAKERY_COMPANY_ID),
+        "user": boss.pk,
+        "role": "manager",
+        "created_at_0": "2026-12-01",
+        "created_at_1": "10:00",
+    }
+    change = reverse("admin:tenancy_membership_change", args=[manager.pk])
+    other = {**form, "user": User.objects.create_user("+48500999997").pk}
+    for url, data in ((change, form), (reverse("admin:tenancy_membership_add"), other)):
+        response = superadmin_client.post(url, {**data, "locations": [own.pk, foreign.pk]})
+        assert response.context["adminform"].form.errors["locations"] == ["Ten obiekt należy do innej firmy."]
+    assert not manager.locations.exists()
+    assert superadmin_client.post(change, {**form, "locations": [own.pk]}).status_code == 302
+    assert set(manager.locations.all()) == {own}
+
+
 def test_location_added_in_admin_gets_company_from_form(superadmin_client):
     from apps.core.demo_data import CAFE_COMPANY_ID
     from apps.tenancy.models import Location

@@ -1,10 +1,9 @@
-from django import forms
 from django.apps import apps
 from django.contrib import admin
 from django.contrib.auth import get_permission_codename
 
 from apps.accounts.admin import PhoneCleanMixin
-from apps.tenancy.admin_base import CompanyOwnedAdmin
+from apps.tenancy.admin_base import CompanyOwnedAdmin, CompanyOwnedForm
 from apps.tenancy.base import is_company_owned
 from apps.tenancy.models import Company, Invitation, Location, LocationGroup, Membership
 
@@ -52,7 +51,7 @@ class MembershipAdmin(CompanyOwnedAdmin):
     filter_horizontal = ("locations",)
 
 
-class InvitationForm(PhoneCleanMixin, forms.ModelForm):
+class InvitationForm(PhoneCleanMixin, CompanyOwnedForm):
     """The number as an account has it (+48600100200): the invited person is looked up by it at login."""
 
 
