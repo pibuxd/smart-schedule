@@ -85,10 +85,12 @@ services:
     # `exec`: gunicorn takes over from the shell, so it gets Docker's stop signal and ends at once (under a plain
     # `sh -c` Docker waited 10 s and killed it, and that much longer nothing answered during a deploy).
     # `--no-control-socket`: nobody uses `gunicornc`, and its socket needs a home folder the `app` user lacks.
+    # `--threads`: a request that waits (the SMS gateway may take 10 s to give up) must not stop the website for
+    # everybody else; without threads two of them did.
     command: >
       sh -c "python manage.py migrate --noinput &&
              python manage.py collectstatic --noinput &&
-             exec gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers ${WEB_CONCURRENCY:-2} --no-control-socket --access-logfile -"
+             exec gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers ${WEB_CONCURRENCY:-2} --threads ${WEB_THREADS:-4} --no-control-socket --access-logfile -"
     volumes:
       - django-static:/app/staticfiles
     depends_on:
@@ -135,6 +137,8 @@ services:
     environment: *backend-env
     # Generating schedules is CPU-heavy: one job at a time by default (at most 2), each up to SOLVER_TIME_LIMIT_S.
     command: python manage.py procrastinate worker --queues solver --concurrency ${SOLVER_CONCURRENCY:-1}
+    # A deploy lets the schedule being arranged finish (Docker's 10 s would kill it halfway).
+    stop_grace_period: 45s
     depends_on:
       api:
         condition: service_healthy
