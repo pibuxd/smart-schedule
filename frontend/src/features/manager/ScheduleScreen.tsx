@@ -64,7 +64,7 @@ import { Disclosure } from '../../components/ui/disclosure'
 import { Section, SelectField, Tag } from '../../components/ui/field'
 import { Sheet } from '../../components/ui/sheet'
 import { EmptyState, ErrorState, InlineError, Loading } from '../../components/ui/status'
-import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
+import { errorMessage, errorStatus, NETWORK_PROBLEM } from '../../lib/api-error'
 import { cn } from '../../lib/cn'
 import { StateIcon } from '../availability/StateIcon'
 import { dayAndMonth, parseDate, weekdayIndex, weekdayShort } from '../../lib/dates'
@@ -152,10 +152,34 @@ export function ScheduleScreen({
   )
 }
 
+/**
+ * True after a change of the draft was refused because someone else had just published, deleted or arranged it again.
+ * The screen then reads the new version, and the sheet or the grid that asked is gone together with its own message:
+ * it would look exactly like a change that was saved. Any later answer from the server ends it.
+ */
+function useLostChange({ latest_version_id: latest, latest_version_status: status }: PeriodOut): boolean {
+  const mutations = useQueryClient().getMutationCache()
+  const [refused, setRefused] = useState<string | null>(null)
+  const draft = status === 'draft' ? latest : null
+  useEffect(
+    () =>
+      mutations.subscribe((event) => {
+        if (event.type !== 'updated' || !['success', 'error'].includes(event.action.type)) return
+        const { error, variables } = event.mutation.state
+        const outdated = [404, 409].includes(errorStatus(error) ?? 0)
+        const versionId = (variables as { versionId?: string } | undefined)?.versionId
+        setRefused(outdated && versionId === draft ? draft : null)
+      }),
+    [mutations, draft],
+  )
+  return refused !== null && refused !== draft
+}
+
 function PeriodSchedule({ period, locationId, today }: { period: PeriodOut; locationId: string; today: Date }) {
   const { readOnly } = useManager()
   const [viewing, setViewing] = useState<string | null>(null)
   const endedRun = useEndedRun(period)
+  const lostChange = useLostChange(period)
   const [, setStarted] = useState(0)
   const onStarted = (runs: GenerationRunOut[]) => {
     noteRuns(runs, [period])
@@ -238,6 +262,14 @@ function PeriodSchedule({ period, locationId, today }: { period: PeriodOut; loca
             </p>
           </EmptyState>
         )
+      )}
+
+      {lostChange && (
+        // At the bottom of the screen, like the grid's own messages (the assistant's button is in the right corner).
+        <p role="alert" className="sticky bottom-0 z-20 m-0 rounded-sm bg-cannot-soft py-3 pr-20 pl-3 text-cannot shadow-sheet">
+          Twoja ostatnia zmiana się nie zapisała. W tym czasie ten grafik został opublikowany, usunięty albo ułożony od
+          nowa. Widzisz już aktualną wersję.
+        </p>
       )}
     </div>
   )

@@ -200,4 +200,27 @@ describe('dragging people on the schedule', () => {
     await screen.findByRole('dialog')
     expect(screen.queryByText(problem)).not.toBeInTheDocument()
   })
+
+  // Two managers on one draft. The refusal makes the screen read the new version, and the grid that asked is gone.
+  it('says that a change was not saved when someone else has just published the schedule', async () => {
+    server([])
+    await open()
+    const answered = globalThis.fetch
+    let published = false
+    vi.stubGlobal('fetch', vi.fn((url: string, init: RequestInit = {}) => {
+      const reply = (body: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(body), { status }))
+      if (init.method?.toUpperCase() === 'PATCH') {
+        published = true
+        return reply({ detail: 'Ten grafik jest już opublikowany albo jest starszą wersją.' }, 409)
+      }
+      const now = { status: 'published', latest_version_status: 'published', published_version_id: 'v1' }
+      if (published && url.split('?')[0].endsWith('/periods')) return reply([{ ...period, ...now }])
+      if (published && url === '/api/versions/v1') return reply({ ...version(), status: 'published', editable: false })
+      return answered(url, init)
+    }))
+    await drag('Anna Wróbel', 'Marek Zając')
+    expect(await screen.findByText(/^Twoja ostatnia zmiana się nie zapisała/)).toHaveRole('alert')
+    expect(screen.getByText('Opublikowany')).toBeInTheDocument()
+    expect(held).toEqual({ s1: 'e1', s2: 'e2', s3: 'e3' })
+  })
 })
