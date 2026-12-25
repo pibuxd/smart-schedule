@@ -360,3 +360,32 @@ class TestTextRequests:
         request = Request("r", "anna", "hours_limit", max_hours=8, level="bardzo_wazne", manager_priority="lower")
         report = validate(problem(self.people, self.slots, requests=(request,)), {})
         assert report.requests[0].weight == 4.5
+
+
+class TestSentences:
+    """The manager reads these: Polish forms after a number, and how many people a closing shift lacks."""
+
+    @pytest.mark.parametrize(("limit", "words"), [(1, "1 zmianę"), (2, "2 zmiany"), (4, "4 zmiany"), (5, "5 zmian")])
+    def test_shifts_in_a_week(self, limit, words):
+        slots = [slot(f"s{i}", day(i)) for i in range(limit + 1)]
+        p = problem([employee("anna")], slots, rules=(rule("max_shifts_per_week", shifts=limit),))
+        [broken] = measure(validate(p, {s.id: "anna" for s in slots}), "max_shifts_per_week").violations
+        assert broken.message.endswith(f" więcej niż {words}.")
+
+    @pytest.mark.parametrize(("limit", "words"), [(1, "1 dzień"), (2, "2 dni")])
+    def test_days_in_a_row(self, limit, words):
+        slots = [slot(f"s{i}", day(i)) for i in range(limit + 1)]
+        p = problem([employee("anna")], slots, rules=(rule("max_consecutive_days", days=limit),))
+        [broken] = measure(validate(p, {s.id: "anna" for s in slots}), "max_consecutive_days").violations
+        assert f" więcej niż {words} z rzędu (od " in broken.message
+
+    @pytest.mark.parametrize(
+        ("need", "words"), [(1, "brakuje osoby ze"), (2, "jest 0 z 2 osób ze"), (3, "jest 1 z 3 osób ze")]
+    )
+    def test_people_missing_on_a_closing(self, need, words):
+        people = [employee("anna"), employee("szef", positions=(SALES, "lead"))]
+        slots = [slot(f"c{i}", MON, "14:00", "22:00", closing=True, shift_type="close") for i in range(2)]
+        p = problem(people, slots, rules=(rule("min_position_on_closing", position="lead", count=need),))
+        schedule = {"c0": "anna", "c1": "szef" if need == 3 else None}
+        [broken] = measure(validate(p, schedule), "min_position_on_closing").violations
+        assert f" {words} stanowiska " in broken.message

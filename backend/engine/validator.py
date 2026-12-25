@@ -181,6 +181,14 @@ def _hours_text(hours: float) -> str:
     return f"{whole} h {rest} min" if rest else f"{whole} h"
 
 
+def _shifts_text(count: int) -> str:
+    """After "więcej niż": "1 zmianę", "4 zmiany", "5 zmian"."""
+    if count == 1:
+        return "1 zmianę"
+    few = 2 <= count % 10 <= 4 and not 12 <= count % 100 <= 14
+    return f"{count} {'zmiany' if few else 'zmian'}"
+
+
 def experience_shifts(problem: Problem, rule: RuleConfig) -> dict[tuple[date, str], list[Slot]]:
     """Slots of one shift (day × shift type) of the rule's location, only of `position` when the rule names one."""
     position = rule.params.get("position")
@@ -484,7 +492,8 @@ class _Checker:
                 found.append(
                     Violation(
                         Code.RULE,
-                        f"{employee.name} pracuje więcej niż {limit} dni z rzędu (od {run[0]:%d.%m}).",
+                        f"{employee.name} pracuje więcej niż {limit} {'dzień' if limit == 1 else 'dni'} z rzędu "
+                        f"(od {run[0]:%d.%m}).",
                         employee=employee.id,
                         excess=over,
                         counted=tuple(s.id for s in own if run[0] <= s.date <= run[-1]),
@@ -629,10 +638,11 @@ class _Checker:
             have = sum(1 for e in people if position in self.p.employee_by_id[e].positions)
             if have < need:
                 name = self.p.position_names.get(position, "wybranego stanowiska")
+                lacks = "brakuje osoby" if need == 1 else f"jest {have} z {need} osób"
                 found.append(
                     Violation(
                         Code.RULE,
-                        f"Na zamknięciu {_slot_text(slots[0], self.p)} brakuje osoby ze stanowiska {name}.",
+                        f"Na zamknięciu {_slot_text(slots[0], self.p)} {lacks} ze stanowiska {name}.",
                         slots=tuple(s.id for s in slots),
                         excess=need - have,
                     )
@@ -693,7 +703,7 @@ class _Checker:
         return self._per_week(
             rule,
             lambda employee, monday, slots: len(slots) + elsewhere[employee, monday] - limit,
-            f"{{name}} ma w tygodniu od {{week}} więcej niż {limit} zmian.",
+            f"{{name}} ma w tygodniu od {{week}} więcej niż {_shifts_text(limit)}.",
         )
 
     def rule_max_hours_per_day(self, rule: RuleConfig) -> _Measured:

@@ -8,7 +8,7 @@ import pytest
 from engine.explain import added_violations, explain_slot, new_waived_violations
 from engine.problem import Availability, AvailabilityState, Request, RuleConfig
 from engine.validator import validate
-from tests.engine.factory import BAKER, LOC, SALES, employee, problem, slot
+from tests.engine.factory import BAKER, LOC, employee, problem, slot
 
 MON = date(2026, 11, 2)
 TUE = date(2026, 11, 3)
@@ -236,15 +236,15 @@ def test_the_target_of_hours_gets_worse_when_a_shift_is_taken_away():
 
 
 def test_the_same_sentence_about_a_worse_problem_is_new():
-    """ "Na zamknięciu … brakuje osoby" says nothing about how many are missing."""
+    """ "… więcej niż 2 zmiany" says nothing about how many more."""
     p = problem(
-        [employee(name, positions=(SALES, BAKER)) for name in ("anna", "ewa")],
-        [slot("a", MON, "14:00", "22:00", closing=True), slot("b", MON, "14:00", "22:00", closing=True)],
-        rules=(RuleConfig("min_position_on_closing", LOC, rank=1, hard=True, params={"position": BAKER, "count": 3}),),
+        [employee("anna")],
+        [slot(f"{day}", MON + timedelta(days=day)) for day in range(4)],
+        rules=(RuleConfig("max_shifts_per_week", LOC, rank=1, hard=True, params={"shifts": 2}),),
     )
-    two, one = validate(p, {"a": "anna", "b": "ewa"}), validate(p, {"a": "anna"})
-    assert messages(two.hard) == messages(one.hard)
-    assert added_violations(two, one, {}) and not added_violations(one, two, {"b": "ewa"})
+    three, four = (validate(p, {f"{day}": "anna" for day in range(n)}) for n in (3, 4))
+    assert messages(three.hard) == messages(four.hard)
+    assert added_violations(three, four, {"3": "anna"}) and not added_violations(four, three, {})
 
 
 def test_a_place_left_empty_on_purpose_is_overruled():
