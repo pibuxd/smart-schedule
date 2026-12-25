@@ -28,6 +28,15 @@ def test_all_admin_pages_open(superadmin_client):
             assert superadmin_client.get(change).status_code == 200, change
 
 
+def test_a_request_opens_without_the_requests_of_everybody_else(superadmin_client):
+    from apps.availability.models import TextRequest
+
+    request, other = TextRequest.objects.all()[:2]
+    TextRequest.objects.filter(pk=other.pk).update(text="Prośba kogoś innego")
+    page = superadmin_client.get(reverse("admin:availability_textrequest_change", args=[request.pk]))
+    assert "Prośba kogoś innego" not in page.content.decode()
+
+
 def test_adding_without_the_required_fields_asks_for_them(superadmin_client):
     # Company-owned rows take their company from a parent (a location, a person): an empty one was an error 500.
     for model in admin.site._registry:
