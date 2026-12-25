@@ -49,7 +49,45 @@ class AvailabilityTab extends ConsumerStatefulWidget {
 }
 
 class _AvailabilityTabState extends ConsumerState<AvailabilityTab> {
-  String? _chosen;
+  /// The month chosen with the arrows or begun to be marked, in this company: another period asked about meanwhile
+  /// must not turn the page under the person's finger.
+  ({String company, String month})? _chosen;
+
+  /// The month a notification opened.
+  late String? _linked = widget.month;
+
+  /// The day the two are for: the tab lives as long as the app, and next week it should open on what is asked then.
+  late String _day = toIsoDate(ref.read(clockProvider)());
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onResume: _resumed);
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  void _resumed() {
+    final day = toIsoDate(ref.read(clockProvider)());
+    if (day == _day) return;
+    _day = day;
+    final session = ref.read(sessionProvider);
+    final chosen = _chosen;
+    if (chosen != null && session is SessionReady) {
+      // Marks that did not save stay in view.
+      final owner = (person: session.me.id, company: chosen.company, month: chosen.month);
+      if (ref.read(pendingDaysProvider(owner)).value?.marks.isNotEmpty ?? false) return;
+    }
+    setState(() {
+      _chosen = null;
+      _linked = null;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -58,7 +96,7 @@ class _AvailabilityTabState extends ConsumerState<AvailabilityTab> {
     if (session is! SessionReady || company == null) return const TabScreen(title: _title, children: []);
     final today = ref.read(clockProvider)();
     final thisMonth = monthOf(toIsoDate(today));
-    final wanted = widget.month;
+    final wanted = _linked;
     // A notification about a later period (March while December is still open) links past the usual reach: the
     // month opens when the employee has an open period there, else the screen falls back as usual.
     final far =
@@ -97,7 +135,10 @@ class _AvailabilityTabState extends ConsumerState<AvailabilityTab> {
     final linked = wanted != null && wanted.compareTo(thisMonth) >= 0 && wanted.compareTo(lastMonth) <= 0
         ? wanted
         : null;
-    final month = _chosen ?? linked ?? requested ?? thisMonth;
+    final chosen = _chosen;
+    final month = chosen != null && chosen.company == company.id && chosen.month.compareTo(thisMonth) >= 0
+        ? chosen.month
+        : linked ?? requested ?? thisMonth;
 
     return _MonthEditor(
       key: ValueKey('${session.me.id}:${company.id}:$month'),
@@ -107,11 +148,12 @@ class _AvailabilityTabState extends ConsumerState<AvailabilityTab> {
       readOnly: company.readOnly,
       today: today,
       assistantReads: data.assistantReads,
+      onUsed: () => _chosen = (company: company.id, month: month),
       pager: ({required bool busy, Future<bool> Function()? leave}) => _MonthPager(
         month: month,
         onChange: (month) async {
           if (leave != null && !await leave()) return;
-          if (mounted) setState(() => _chosen = month);
+          if (mounted) setState(() => _chosen = (company: company.id, month: month));
         },
         canGoBack: !busy && month.compareTo(thisMonth) > 0,
         canGoForward: !busy && month.compareTo(lastMonth) < 0,
@@ -175,6 +217,7 @@ class _MonthEditor extends ConsumerWidget {
     required this.readOnly,
     required this.today,
     required this.assistantReads,
+    required this.onUsed,
     required this.pager,
   });
 
@@ -184,6 +227,9 @@ class _MonthEditor extends ConsumerWidget {
   final bool readOnly;
   final DateTime today;
   final bool assistantReads;
+
+  /// The person marks or sends something in this month, or writes in "Twoje prośby": the screen stays on it.
+  final VoidCallback onUsed;
   final _PagerBuilder pager;
 
   @override
@@ -221,6 +267,7 @@ class _MonthEditor extends ConsumerWidget {
       today: today,
       assistantReads: assistantReads,
       initial: initial,
+      onUsed: onUsed,
       pager: pager,
     );
   }
@@ -237,6 +284,7 @@ class _Editor extends ConsumerStatefulWidget {
     required this.today,
     required this.assistantReads,
     required this.initial,
+    required this.onUsed,
     required this.pager,
   });
 
@@ -246,6 +294,7 @@ class _Editor extends ConsumerStatefulWidget {
   final DateTime today;
   final bool assistantReads;
   final MyCalendarOut initial;
+  final VoidCallback onUsed;
   final PendingDays pendingDays;
   final _PagerBuilder pager;
 
@@ -424,6 +473,7 @@ class _EditorState extends ConsumerState<_Editor> {
   }
 
   void _apply(String date, Mark mark) {
+    widget.onUsed();
     _resumeMarks?[date] = mark;
     setState(() {
       _marks = {..._marks, date: mark};
@@ -444,12 +494,14 @@ class _EditorState extends ConsumerState<_Editor> {
   }
 
   Future<void> _openDay(String date) async {
+    widget.onUsed();
     final mark = await showDayHoursSheet(context, date: date, mark: markOf(_marks, date));
     if (mark == null || !mounted || mark == markOf(_marks, date)) return;
     _apply(date, mark);
   }
 
   Future<void> _submit(AvailabilityPeriodOut period) async {
+    widget.onUsed();
     setState(() {
       _submitting = true;
       _submitError = null;
@@ -698,7 +750,7 @@ class _EditorState extends ConsumerState<_Editor> {
           ],
         ],
         const SizedBox(height: 24),
-        _requests(period, todayIso),
+        Listener(onPointerDown: (_) => widget.onUsed(), child: _requests(period, todayIso)),
       ],
     );
   }

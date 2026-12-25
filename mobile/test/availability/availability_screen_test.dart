@@ -78,12 +78,30 @@ FakeServer server({
     );
 }
 
+/// The calendar of whatever month is asked about, with the period [asked] names at that moment.
+FakeServer everyMonth(Map<String, Object?> Function() asked) => server()
+  ..on('GET /api/me/availability', (_) => Reply(200, {'period': asked(), 'days': [], 'submitted_at': null}))
+  ..on(
+    'GET /api/me/calendar',
+    (sent) => Reply(200, {
+      'start': sent.query['start'],
+      'end': sent.query['end'],
+      'days': [],
+      'locked': [],
+      'unpublished': [],
+      'period': asked(),
+      'submitted_at': null,
+      'location_names': ['Rynek'],
+    }),
+  );
+
 /// "Kiedy mogę" on a phone-sized screen (the bar of states at the bottom shows its line of help there).
 Future<ProviderContainer> open(
   WidgetTester tester,
   FakeServer server, {
   String link = '/kiedy-moge',
   DateTime? now,
+  DateTime Function()? clock,
   KeyValueStore? storage,
 }) async {
   tester.view.physicalSize = const Size(1170, 2532);
@@ -94,7 +112,7 @@ Future<ProviderContainer> open(
     server,
     storage: storage,
     stored: {Prefs.sessionKey: 'k'},
-    clock: () => now ?? today,
+    clock: clock ?? () => now ?? today,
   );
   container.read(routerProvider).go(link);
   await settle(tester);
@@ -199,6 +217,39 @@ void main() {
     expect(find.text('Grudzień 2026'), findsOneWidget);
     expect(rich('Zaznacz, kiedy możesz pracować w grudniu, do wtorku 24 listopada.'), findsOneWidget);
     expect(find.text('Wyślij kierownikowi'), findsOneWidget);
+  });
+
+  testWidgets('stays on the month being marked when the manager asks about another one', (tester) async {
+    var asked = {...period, 'id': 'p2', 'start': '2027-02-01', 'end': '2027-02-28'};
+    await open(tester, everyMonth(() => asked));
+    expect(find.text('Luty 2027'), findsOneWidget);
+    await tap(tester, day('poniedziałek 1 lutego: mogę'));
+    // Another location asks about January while the person looks something up in another app.
+    asked = {...period, 'start': '2027-01-01', 'end': '2027-01-31'};
+    await comeBack(tester);
+    expect(find.text('Luty 2027'), findsOneWidget);
+    expect(find.text('Styczeń 2027'), findsNothing);
+  });
+
+  testWidgets('opens on the month the manager asks about again on another day', (tester) async {
+    var now = today;
+    final api = everyMonth(() => period);
+    await open(tester, api, clock: () => now);
+    await tap(tester, find.byTooltip('Następny miesiąc'));
+    await comeBack(tester);
+    expect(find.text('Styczeń 2027'), findsOneWidget);
+    now = today.add(const Duration(days: 1));
+    await comeBack(tester);
+    expect(find.text('Grudzień 2026'), findsOneWidget);
+
+    // Marks that did not save stay in view until they are saved.
+    api.on('PUT /api/me/calendar', (_) => const Reply(503, {}));
+    await tap(tester, find.byTooltip('Następny miesiąc'));
+    await tap(tester, day('piątek 1 stycznia: mogę'));
+    now = today.add(const Duration(days: 2));
+    await comeBack(tester);
+    expect(find.text('Styczeń 2027'), findsOneWidget);
+    expect(find.text('Nie zapisano'), findsOneWidget);
   });
 
   testWidgets('sends the marks to the manager and says when', (tester) async {
