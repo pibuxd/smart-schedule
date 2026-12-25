@@ -30,7 +30,8 @@ class SessionInterceptor extends Interceptor {
   /// number changed by the superadmin).
   final void Function() onSessionEnded;
 
-  /// A change was refused with 404 or 409: the screen shows something that someone else has changed meanwhile.
+  /// A change was refused with 404 or 409 (the screen shows something that someone else has changed meanwhile) or 402
+  /// (the company's access has ended meanwhile).
   final void Function() onOutdated;
 
   @override
@@ -65,7 +66,7 @@ class SessionInterceptor extends Interceptor {
         _prefs.set(Prefs.sessionKey, null);
         onSessionEnded();
       }
-      if (err.requestOptions.method != 'GET' && const [404, 409].contains(response.statusCode)) onOutdated();
+      if (err.requestOptions.method != 'GET' && const [402, 404, 409].contains(response.statusCode)) onOutdated();
     }
     handler.next(err);
   }
@@ -97,8 +98,9 @@ class SessionEnded extends Notifier<bool> {
 final sessionEndedProvider = NotifierProvider<SessionEnded, bool>(SessionEnded.new);
 
 /// Counts the changes the server refused with 404 or 409 (the shift is no longer mine, someone else has decided, the
-/// period has closed). What the screens show is out of date then, so everything is read again (`PushEvents`), like the
-/// website's `reloadWhenOutdated`; otherwise they would go on offering what is no longer there.
+/// period has closed) or 402 (the company's access has ended). What the screens show is out of date then, so everything
+/// is read again (`PushEvents`), like the website's `reloadWhenOutdated`; otherwise they would go on offering what is no
+/// longer there.
 class Outdated extends Notifier<int> {
   @override
   int build() => 0;

@@ -189,21 +189,38 @@ _senders: dict | None = None
 
 
 def configured_senders() -> dict:
-    """{"ios": ApnsSender, "android": FcmSender} for the services with credentials (built once per process)."""
+    """{"ios": ApnsSender, "android": FcmSender} for the services with credentials (built once per process). A key file
+    that cannot be read leaves out its own service only."""
     global _senders
     if _senders is None:
         _senders = {}
-        if settings.PUSH_APNS_KEY_FILE and settings.PUSH_APNS_KEY_ID and settings.PUSH_APNS_TEAM_ID:
-            _senders["ios"] = ApnsSender(
-                key=Path(settings.PUSH_APNS_KEY_FILE).read_text(),
-                key_id=settings.PUSH_APNS_KEY_ID,
-                team_id=settings.PUSH_APNS_TEAM_ID,
-                topic=settings.PUSH_APNS_TOPIC,
-                sandbox=settings.PUSH_APNS_SANDBOX,
-            )
-        if settings.PUSH_FCM_CREDENTIALS_FILE:
-            _senders["android"] = FcmSender(json.loads(Path(settings.PUSH_FCM_CREDENTIALS_FILE).read_text()))
+        for platform, build in (("ios", _apns_sender), ("android", _fcm_sender)):
+            try:
+                sender = build()
+            except (OSError, ValueError, KeyError):
+                logger.exception("push: the credentials for %s cannot be read, its phones get nothing", platform)
+                continue
+            if sender is not None:
+                _senders[platform] = sender
     return _senders
+
+
+def _apns_sender() -> ApnsSender | None:
+    if not (settings.PUSH_APNS_KEY_FILE and settings.PUSH_APNS_KEY_ID and settings.PUSH_APNS_TEAM_ID):
+        return None
+    return ApnsSender(
+        key=Path(settings.PUSH_APNS_KEY_FILE).read_text(),
+        key_id=settings.PUSH_APNS_KEY_ID,
+        team_id=settings.PUSH_APNS_TEAM_ID,
+        topic=settings.PUSH_APNS_TOPIC,
+        sandbox=settings.PUSH_APNS_SANDBOX,
+    )
+
+
+def _fcm_sender() -> FcmSender | None:
+    if not settings.PUSH_FCM_CREDENTIALS_FILE:
+        return None
+    return FcmSender(json.loads(Path(settings.PUSH_FCM_CREDENTIALS_FILE).read_text()))
 
 
 def reset_senders() -> None:

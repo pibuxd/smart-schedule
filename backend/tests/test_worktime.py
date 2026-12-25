@@ -111,7 +111,7 @@ def test_employee_reports_overtime_and_the_manager_approves(api, bakery):
     yesterday = b["today"] - timedelta(days=1)
     row = b["shift"](b["ola"], yesterday)
 
-    sent = report(api, b, row, "06:00", "15:30", "Inwentaryzacja")
+    sent = report(api, b, row, "06:00", "15:30", "Inwentaryzacja.")
 
     assert sent.status_code == 201, sent.json()
     body = sent.json()
@@ -125,7 +125,7 @@ def test_employee_reports_overtime_and_the_manager_approves(api, bakery):
     [told] = notes("hours_reported")
     assert told.user_id == b["manager"].pk
     text = notification_text(told.kind, told.payload)
-    assert "nadgodziny: +1 h 30 min" in text and "Inwentaryzacja" in text and "„Godziny”" in text
+    assert "nadgodziny: +1 h 30 min" in text and "Powód: „Inwentaryzacja”. Zatwierdź" in text and "„Godziny”" in text
     assert hours_of(api, b, yesterday, "Pracownik")["total"] == 8  # waiting: the plan still counts
 
     api.login(user_of(b["ola"]))
@@ -136,7 +136,7 @@ def test_employee_reports_overtime_and_the_manager_approves(api, bakery):
     api.login(b["manager"])
     listing = api.get(f"/api/manager/hours-changes?company_id={b['company'].id}").json()
     assert listing["waiting"] == 1 and listing["pending"][0]["assignment_id"] == str(row.pk)
-    assert listing["pending"][0]["employee_name"] == "Pracownik" and listing["pending"][0]["reason"] == "Inwentaryzacja"
+    assert listing["pending"][0]["employee_name"] == "Pracownik" and listing["pending"][0]["reason"] == "Inwentaryzacja."
 
     approved = api.post(f"/api/hours-changes/{body['id']}/approve")
 

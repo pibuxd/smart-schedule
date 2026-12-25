@@ -307,6 +307,21 @@ def test_without_credentials_nothing_is_sent(make_company, settings):
     assert PushDevice.objects.exists()  # the phone stays registered for when push is set up
 
 
+@pytest.mark.parametrize("fcm_file", ["missing", "not json", "{}"])
+def test_an_unreadable_key_of_one_service_does_not_stop_the_other(settings, tmp_path, fcm_file):
+    (tmp_path / "apns.p8").write_text("key")
+    if fcm_file != "missing":
+        (tmp_path / "fcm.json").write_text(fcm_file)
+    push.reset_senders()
+    settings.PUSH_APNS_KEY_FILE, settings.PUSH_APNS_KEY_ID = str(tmp_path / "apns.p8"), "KEY"
+    settings.PUSH_APNS_TEAM_ID = "TEAM"
+    settings.PUSH_FCM_CREDENTIALS_FILE = str(tmp_path / "fcm.json")
+    try:
+        assert list(push.configured_senders()) == ["ios"]
+    finally:
+        push.reset_senders()
+
+
 # ----------------------------------------------------------------------------------------------- what a tap opens
 
 

@@ -64,7 +64,7 @@ import { Disclosure } from '../../components/ui/disclosure'
 import { Section, SelectField, Tag } from '../../components/ui/field'
 import { Sheet } from '../../components/ui/sheet'
 import { EmptyState, ErrorState, InlineError, Loading } from '../../components/ui/status'
-import { errorMessage, errorStatus, NETWORK_PROBLEM } from '../../lib/api-error'
+import { errorMessage, isOutdated, NETWORK_PROBLEM } from '../../lib/api-error'
 import { cn } from '../../lib/cn'
 import { StateIcon } from '../availability/StateIcon'
 import { dayAndMonth, parseDate, weekdayIndex, weekdayShort } from '../../lib/dates'
@@ -166,9 +166,8 @@ function useLostChange({ latest_version_id: latest, latest_version_status: statu
       mutations.subscribe((event) => {
         if (event.type !== 'updated' || !['success', 'error'].includes(event.action.type)) return
         const { error, variables } = event.mutation.state
-        const outdated = [404, 409].includes(errorStatus(error) ?? 0)
         const versionId = (variables as { versionId?: string } | undefined)?.versionId
-        setRefused(outdated && versionId === draft ? draft : null)
+        setRefused(isOutdated(error) && versionId === draft ? draft : null)
       }),
     [mutations, draft],
   )

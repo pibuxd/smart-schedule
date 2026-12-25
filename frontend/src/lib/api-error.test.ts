@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { QueryClient } from '@tanstack/react-query'
+import { describe, expect, it, vi } from 'vitest'
 
 import { ApiError } from '../api/http'
-import { errorMessage, NETWORK_PROBLEM, SERVER_PROBLEM, shouldRetry } from './api-error'
+import { errorMessage, NETWORK_PROBLEM, reloadWhenOutdated, SERVER_PROBLEM, shouldRetry } from './api-error'
 
 describe('errorMessage', () => {
   const fallback = 'Nie udało się wczytać grafiku. Sprawdź internet i spróbuj jeszcze raz.'
@@ -22,6 +23,24 @@ describe('errorMessage', () => {
 
   it('keeps the network hint when there was no answer at all', () => {
     expect(errorMessage(new TypeError('Failed to fetch'), fallback)).toBe(fallback)
+  })
+})
+
+describe('reloadWhenOutdated', () => {
+  const reloads = (error: unknown) => {
+    const queryClient = new QueryClient()
+    const reload = vi.spyOn(queryClient, 'invalidateQueries')
+    reloadWhenOutdated(error, queryClient)
+    return reload.mock.calls.length === 1
+  }
+
+  it('reads everything again when someone was first or the access of the company has ended', () => {
+    for (const status of [402, 404, 409]) expect(reloads(new ApiError(status, { detail: 'Nie.' }))).toBe(true)
+  })
+
+  it('leaves the screen alone after other refusals and lost connections', () => {
+    for (const status of [400, 403, 500]) expect(reloads(new ApiError(status, { detail: 'Nie.' }))).toBe(false)
+    expect(reloads(new TypeError('Failed to fetch'))).toBe(false)
   })
 })
 

@@ -45,9 +45,12 @@ export function shouldRetry(failures: number, error: unknown): boolean {
  */
 export const isOutdated = (error: unknown): boolean => [404, 409].includes(errorStatus(error) ?? 0)
 
-/** Nothing else would read an outdated screen again, so it would go on offering what is no longer there. */
+/**
+ * Nothing else would read an outdated screen again, so it would go on offering what is no longer there. The same when
+ * the company's access has ended meanwhile (402): the banner then says so and the buttons go off.
+ */
 export function reloadWhenOutdated(error: unknown, queryClient: QueryClient) {
-  if (isOutdated(error)) void queryClient.invalidateQueries()
+  if (isOutdated(error) || errorStatus(error) === 402) void queryClient.invalidateQueries()
 }
 
 /**

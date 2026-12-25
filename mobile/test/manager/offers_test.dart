@@ -212,6 +212,18 @@ void main() {
     expect(find.text('Ktoś już zdecydował o tej zmianie.'), findsOneWidget);
   });
 
+  testWidgets('switches to read-only when the access of the company ended meanwhile', (tester) async {
+    final server = api();
+    await startManager(tester, server, now: now);
+    server
+      ..on('POST /api/claims/c1/approve', (_) => const Reply(402, {'detail': 'Dostęp firmy wygasł.'}))
+      ..on('GET /api/me', (_) => Reply(200, meJson(companies: [managerCompany(readOnly: true)])));
+    await tapOn(tester, find.text('Zatwierdź: Ala Nowak'));
+    expect(find.text('Dostęp firmy wygasł.'), findsOneWidget);
+    expect(find.text('Grafiki możesz teraz tylko oglądać.'), findsOneWidget);
+    expect(buttonWith(tester, 'Zatwierdź: Ala Nowak').onPressed, isNull);
+  });
+
   testWidgets('explains an empty list', (tester) async {
     await startManager(tester, managerServer(), now: now);
     expect(find.text('Nikt nie oddaje teraz zmian'), findsOneWidget);

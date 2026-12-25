@@ -12,7 +12,7 @@ import type { AvailableOfferOut } from '../../api/generated/model'
 import { Button } from '../../components/ui/button'
 import { Section } from '../../components/ui/field'
 import { InlineError } from '../../components/ui/status'
-import { errorMessage, errorStatus, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
+import { errorMessage, failedToRead, isOutdated, NETWORK_PROBLEM } from '../../lib/api-error'
 import { cn } from '../../lib/cn'
 import { dayTitle, parseDate, shortTime } from '../../lib/dates'
 import { FOCUSED, useScrollIntoViewOnce } from '../../lib/focus'
@@ -127,7 +127,7 @@ function OfferCard({
   const [asking, setAsking] = useState(false)
   // Someone was faster, the manager has decided or the offer has ended: say so and show the list as it is now.
   const showAsItIsNow = (request: { reset: () => void }) => (error: unknown) => {
-    if (![404, 409].includes(errorStatus(error) ?? 0)) return
+    if (!isOutdated(error)) return
     onRefused(errorMessage(error, NETWORK_PROBLEM))
     request.reset()
     refresh()
