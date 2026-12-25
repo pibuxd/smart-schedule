@@ -525,6 +525,8 @@ function UnpinnedChanges({ data }: { data: VersionOut }) {
       for (const shift of unpinned) {
         await pin.mutateAsync({ versionId: data.id, shiftId: shift.id, data: { pinned: true } })
       }
+    } catch {
+      // `pin.isError` says it below; the shifts pinned so far stay pinned.
     } finally {
       setPinning(false)
       void queryClient.invalidateQueries()

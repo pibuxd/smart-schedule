@@ -507,6 +507,17 @@ describe('ScheduleScreen', () => {
     expect(calls.find((c) => c.url.endsWith('/pin'))).toMatchObject({ body: { pinned: true } })
   })
 
+  it('says when the corrections could not be pinned', async () => {
+    api()
+    const answered = globalThis.fetch
+    vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) =>
+      url.endsWith('/pin') ? Promise.resolve(new Response('', { status: 500 })) : answered(url, init)))
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: 'Przypnij poprawki (1)' }))
+    expect(await screen.findByText(/^To błąd po naszej stronie/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Przypnij poprawki (1)' })).toBeEnabled()
+  })
+
   it('deletes the draft after asking, and the period collects availability again', async () => {
     const calls = api()
     show()
