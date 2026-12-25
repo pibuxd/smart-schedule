@@ -368,11 +368,12 @@ describe('MyScheduleScreen', () => {
     expect(within(sheet).getByText('Dopóki nikt jej nie weźmie, to nadal Twoja zmiana.')).toBeInTheDocument()
   })
 
-  it('hides giving away in read-only mode', async () => {
+  it('hides giving away in read-only mode and says why', async () => {
     schedule([shift])
     renderScreen(<MyScheduleScreen companyId="c1" readOnly today={new Date(2026, 10, 12)} />)
     await screen.findByRole('article', { name: 'Najbliższa zmiana' })
     expect(screen.queryByRole('button', { name: 'Oddaj tę zmianę' })).not.toBeInTheDocument()
+    expect(screen.getByText(/wstrzymany dostęp do aplikacji, więc nie oddasz zmiany/)).toBeInTheDocument()
   })
 
   it('explains an empty schedule and points to "Kiedy mogę"', async () => {

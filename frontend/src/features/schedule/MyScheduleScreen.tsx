@@ -110,6 +110,13 @@ export function MyScheduleScreen({
 
   return (
     <div className="grid gap-5">
+      {readOnly && (
+        // The buttons are gone then: say why, as in "Kiedy mogę".
+        <p className="m-0 text-ink-muted">
+          Firma ma teraz wstrzymany dostęp do aplikacji, więc nie oddasz zmiany ani nie zgłosisz innych godzin. Grafik
+          nadal widać.
+        </p>
+      )}
       <OffersToTake companyId={companyId} readOnly={readOnly} focus={focusOffer} />
       {next ? (
         <NextShift
