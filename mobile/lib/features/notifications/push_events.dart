@@ -93,7 +93,7 @@ class _PushEventsState extends ConsumerState<PushEvents> {
     final path = target.path;
     final known = !router.configuration.findMatch(Uri.parse(path)).isError;
     if (known) {
-      router.go(path);
+      openLink(router, path);
     } else if (isManagerPath(Uri.parse(path).path)) {
       // A manager's screen of the website ("Grafik", "Dyspozycje"): "Na stronie" opens it in the browser.
       router.go(websiteRoute(path));

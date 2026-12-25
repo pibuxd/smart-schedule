@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../api/client.dart';
 import '../../api/errors.dart';
 import '../../api/generated/exports.dart';
+import '../../router.dart';
 import '../../session/session.dart';
 import '../../ui/status.dart';
 import '../../ui/theme.dart';
@@ -291,7 +292,7 @@ class _NotificationCard extends StatelessWidget {
           ),
           if (link != null)
             TextButton(
-              onPressed: () => context.go(link.to),
+              onPressed: () => openLink(GoRouter.of(context), link.to),
               style: TextButton.styleFrom(padding: EdgeInsets.zero, alignment: Alignment.centerLeft),
               child: Text(link.label),
             ),

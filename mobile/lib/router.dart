@@ -71,6 +71,12 @@ String? searchMonth(String? value) => value != null && _isoMonth.hasMatch(value)
 /// `?oferta=<id>`, `?okres=<id>`
 String? searchId(String? value) => value != null && _id.hasMatch(value) ? value : null;
 
+int _opened = 0;
+
+/// Opens what a notification is about, every time afresh: a second reminder about January has the address of the
+/// first one, and by then the person may be looking at February.
+void openLink(GoRouter router, String path) => router.go(path, extra: ++_opened);
+
 /// Tells the router to look again when the session changes (logged in, logged out, invitation accepted).
 class _SessionListenable extends ChangeNotifier {
   void changed() => notifyListeners();
@@ -104,7 +110,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                   final day = searchDay(state.uri.queryParameters['dzien']);
                   final offer = searchId(state.uri.queryParameters['oferta']);
                   // A new notification opens the screen afresh on what it is about.
-                  return ScheduleTab(key: ValueKey('${day ?? ''}/${offer ?? ''}'), focusDay: day, focusOffer: offer);
+                  return ScheduleTab(key: ValueKey((state.extra, day, offer)), focusDay: day, focusOffer: offer);
                 },
               ),
             ],
@@ -115,7 +121,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                 path: '/kiedy-moge',
                 builder: (context, state) {
                   final month = searchMonth(state.uri.queryParameters['miesiac']);
-                  return AvailabilityTab(key: ValueKey(month ?? ''), month: month);
+                  return AvailabilityTab(key: ValueKey((state.extra, month)), month: month);
                 },
               ),
             ],
@@ -138,7 +144,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                 path: '/kierownik/oddane-zmiany',
                 builder: (context, state) {
                   final offer = searchId(state.uri.queryParameters['oferta']);
-                  return OffersTab(key: ValueKey(offer ?? ''), focusOffer: offer);
+                  return OffersTab(key: ValueKey((state.extra, offer)), focusOffer: offer);
                 },
               ),
             ],
