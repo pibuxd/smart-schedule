@@ -126,6 +126,40 @@ void main() {
     expect(find.text('Wyślij kod jeszcze raz'), findsOneWidget);
   });
 
+  testWidgets('touching the boxes after a wrong code does not send it again', (tester) async {
+    final server = FakeServer()
+      ..on('GET /api/me', (_) => const Reply(401))
+      ..on(
+        'POST /api/auth/request-code',
+        (_) => const Reply(200, {'phone': '+48511200002', 'expires_in_s': 300, 'resend_after_s': 60}),
+      )
+      ..on(
+        'POST /api/auth/verify-code',
+        (_) => const Reply(400, {'detail': 'Ten kod jest nieprawidłowy. Pozostało prób: 4.'}),
+      );
+    await pumpApp(tester, server);
+    await tester.enterText(find.byType(TextField), '511 200 002');
+    await tester.tap(find.text('Wyślij kod SMS'));
+    await settle(tester);
+    await tester.enterText(find.byType(TextField), '123456');
+    await settle(tester);
+
+    // Putting the cursor where the wrong digit is: every touch used up one of the five tries.
+    final boxes = tester.getRect(find.byType(TextField));
+    for (final x in [10.0, 40.0, 10.0]) {
+      await tester.tapAt(Offset(boxes.left + x, boxes.center.dy));
+      await tester.pump(const Duration(milliseconds: 400));
+      await settle(tester);
+    }
+    expect(server.sent('POST /api/auth/verify-code'), hasLength(1));
+    expect(find.textContaining('Pozostało prób: 4'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), '12345');
+    await tester.enterText(find.byType(TextField), '123457');
+    await settle(tester);
+    expect(server.sent('POST /api/auth/verify-code').last.body, {'phone': '+48511200002', 'code': '123457'});
+  });
+
   testWidgets('an ended session sends the person to login and says why', (tester) async {
     final server = FakeServer()..on('GET /api/me', (_) => const Reply(401, {'detail': 'Zaloguj się.'}));
     await pumpApp(tester, server, stored: {Prefs.sessionKey: 'expired'});
