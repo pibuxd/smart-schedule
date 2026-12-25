@@ -88,6 +88,35 @@ describe('Assistant button on every manager screen', () => {
     expect(within(chat).queryByRole('button', { name: 'Zmień lokal' })).not.toBeInTheDocument()
   })
 
+  it('keeps what was typed when the drawer is closed, and empties the field once it was sent', async () => {
+    api()
+    show()
+    const openChat = async () => {
+      fireEvent.click(await screen.findByRole('button', { name: 'Asystent' }))
+      return screen.findByLabelText('Twoja wiadomość')
+    }
+    fireEvent.change(await openChat(), { target: { value: 'Ola nie zamyka' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Zamknij' }))
+    expect(await openChat()).toHaveValue('Ola nie zamyka')
+
+    // Sent, and closed before the answer came.
+    let finish!: () => void
+    const slow = new Promise<void>((resolve) => { finish = resolve })
+    const respond = globalThis.fetch
+    const row = { id: 'c1', text: 'Ola nie zamyka', status: 'queued', created_at: '2026-12-01T10:00:00Z' }
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
+      if (init.method !== 'POST') return respond(url, init)
+      await slow
+      return new Response(JSON.stringify(row), { status: 201 })
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Wyślij wiadomość' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Zamknij' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    finish()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(await openChat()).toHaveValue('')
+  })
+
   it('has no button while the company has no access', async () => {
     api()
     show(<p>Pracownicy firmy</p>, true)

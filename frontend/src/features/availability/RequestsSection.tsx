@@ -1120,7 +1120,15 @@ export function RequestsChat({
   // Lasting requests from earlier months belong to those months' chats ("Twoje prośby" lists them here too).
   const list = scoped.list.filter((r) => !isCarried(r));
   const queryClient = useQueryClient();
-  const create = useCreateMyRequest({ mutation: { onSuccess: refresh } });
+  const create = useCreateMyRequest({
+    mutation: {
+      onSuccess: () => {
+        // Here, not in `mutate`: the field empties also when the chat was closed before the answer came.
+        onTextChange("");
+        return refresh();
+      },
+    },
+  });
   const remove = useDeleteMyRequest({ mutation: { onSuccess: refresh } });
   const [removing, setRemoving] = useState<string | null>(null);
   const update = useUpdateMyRequest({ mutation: { onSuccess: refresh } });
@@ -1304,10 +1312,7 @@ export function RequestsChat({
             onSend={() => {
               if (!text.trim() || create.isPending) return;
               follow.current = true;
-              create.mutate(
-                { data: { ...params, text: text.trim() } },
-                { onSuccess: () => onTextChange("") },
-              );
+              create.mutate({ data: { ...params, text: text.trim() } });
             }}
             footer={assistantReads ? undefined : "Wiadomość dla kierownika."}
           />

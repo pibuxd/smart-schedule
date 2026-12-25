@@ -28,10 +28,14 @@ export function AssistantDrawerProvider({ children }: { children: ReactNode }) {
   const [chosen, setChosen] = useState<string | null>(null)
   // A new draft or period remounts the chat (`visit`), so the prefilled text is never stale.
   const [chat, setChat] = useState<Chat>({ visit: 0 })
+  // What was typed about each location and not sent: closing the drawer to look at the screen must not lose it.
+  const [drafts, setDrafts] = useState<Record<string, string>>({})
   const api = useMemo(
     () => ({
       openChat: (options: OpenOptions = {}) => {
-        if (options.locationId) setChosen(options.locationId)
+        const { locationId, text } = options
+        if (locationId) setChosen(locationId)
+        if (locationId && text) setDrafts((old) => ({ ...old, [locationId]: text }))
         setChat((old) =>
           options.text || options.periodId !== old.periodId || options.locationId !== old.locationId
             ? { ...options, visit: old.visit + 1 }
@@ -52,7 +56,14 @@ export function AssistantDrawerProvider({ children }: { children: ReactNode }) {
       <div className={open ? 'min-w-0 xl:pr-[420px]' : 'min-w-0'}>{children}</div>
       {!readOnly && !open && <AssistantFab nameFrom="wide" onClick={() => api.openChat()} />}
       <Drawer open={open} onOpenChange={setOpen} title="Asystent" description="Ustal zasadę w rozmowie i zatwierdź ją.">
-        <LocationChat onScreen={onScreen} chosen={chosen} onChoose={setChosen} chat={chat} />
+        <LocationChat
+          onScreen={onScreen}
+          chosen={chosen}
+          onChoose={setChosen}
+          chat={chat}
+          drafts={drafts}
+          onDraft={(locationId, text) => setDrafts((old) => ({ ...old, [locationId]: text }))}
+        />
       </Drawer>
     </AssistantDrawerContext.Provider>
   )
@@ -67,11 +78,15 @@ function LocationChat({
   chosen,
   onChoose,
   chat,
+  drafts,
+  onDraft,
 }: {
   onScreen: string | null
   chosen: string | null
   onChoose: (locationId: string | null) => void
   chat: Chat
+  drafts: Record<string, string>
+  onDraft: (locationId: string, text: string) => void
 }) {
   const { companyId } = useManager()
   const overview = useManagerOverview({ company_id: companyId })
@@ -95,9 +110,10 @@ function LocationChat({
         <AssistantPanel
           key={`${locationId}:${chat.visit}`}
           locationId={locationId}
-          // A period and a draft belong to the location they were opened for.
+          // A period belongs to the location it was opened for.
           periodId={!chat.locationId || chat.locationId === locationId ? chat.periodId : undefined}
-          initialText={!chat.locationId || chat.locationId === locationId ? chat.text : undefined}
+          initialText={drafts[locationId]}
+          onText={(text) => onDraft(locationId, text)}
         />
       </>
     )

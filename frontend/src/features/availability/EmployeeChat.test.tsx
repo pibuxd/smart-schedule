@@ -68,6 +68,29 @@ describe('Assistant button on every employee screen', () => {
     expect(screen.getByText('Prośby na styczeń 2027.')).toBeInTheDocument()
   })
 
+  it('empties the field of a sent message also when the chat was closed before the answer came', async () => {
+    let finish!: () => void
+    const slow = new Promise<void>((resolve) => { finish = resolve })
+    api(period)
+    const respond = globalThis.fetch
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
+      if (init.method === 'POST') await slow
+      return respond(url, init)
+    })
+    show()
+    const openChat = async () => {
+      fireEvent.click((await screen.findAllByRole('button', { name: 'Asystent' })).at(-1)!)
+      return screen.findByLabelText('Twoja wiadomość')
+    }
+    fireEvent.change(await openChat(), { target: { value: 'Wolę rano' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Wyślij' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Zamknij' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    finish()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(await openChat()).toHaveValue('')
+  })
+
   it('has no button while the company has no access', async () => {
     api(period)
     show(<p>Mój grafik</p>, true)
