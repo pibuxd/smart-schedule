@@ -368,7 +368,7 @@ Założenia:
 1. Czas: zmiana należy do dnia, w którym się zaczyna (także nocna). Długości i przerwy liczone w czasie rzeczywistym (UTC), więc nocka 22–06 w noc zmiany czasu trwa 7 h (marzec) albo 9 h (październik). Godzina, której nie ma (02:30 w marcu), przesuwa się na 03:30; godzina podwójna (02:30 w październiku) to jej pierwsze wystąpienie.
 2. (Nieaktualne od 13.11.2026: typ umowy usunięty, te same sprawdzenia są teraz zasadami z katalogu, patrz "Bez typu umowy i Kodeksu pracy".) Umowa o pracę, uproszczenia zgodne ze spec (doba pracownicza i okres rozliczeniowy później): 11 h odpoczynku między końcem zmiany a początkiem następnej (dokładnie 11 h wystarcza, 10 h 59 min nie); najwyżej 8 h łącznie w zmianach zaczynających się danego dnia kalendarzowego; 35 h nieprzerwanego wolnego w każdym tygodniu kalendarzowym (pon. 00:00 – pon. 00:00 czasu lokalnego), sprawdzane w tygodniach, w których osoba ma zmianę z tego grafiku.
 3. Zmiany stykające się (06–14 i 14–22) nie nachodzą na siebie; to poprawny grafik, chyba że kierownik włączy zasady odpoczynku lub godzin w ciągu dnia.
-4. Zmiany spoza okresu (poprzedni okres, inny lokal) przekazuje warstwa Django jako `ExternalShift`; liczą się do nakładania, odpoczynku, 8 h na dobę, dni z rzędu (także tych po okresie) i zmian w tygodniu, nie do godzin miesięcznych.
+4. Zmiany spoza okresu (poprzedni okres, inny lokal) przekazuje warstwa Django jako `ExternalShift`; liczą się do nakładania, odpoczynku, 8 h na dobę, dni z rzędu (także tych po okresie) i zmian w tygodniu, nie do godzin miesięcznych. Dni z rzędu i zmiany w tygodniu liczą je naprawdę dopiero od 25.12.2026 (sekcja 61, runda 2): naruszeniem jest każdy ciąg i tydzień z przekroczonym limitem, w którym jest choć jedna zmiana z tego grafiku.
 5. Dyspozycyjność: wpis bez godzin dotyczy każdej zmiany zaczynającej się tego dnia. Wpis z godzinami: "nie mogę" dotyczy zmian nachodzących na ten zakres (styk się nie liczy), "chętnie" i dzień bez zaznaczenia z godzinami tylko zmian mieszczących się w zakresie.
 6. Prośby z kalendarza (od 13.11.2026 bez "wolę nie", które przeszło do próśb tekstem jako wolne_dni): dni "chętnie" jednej osoby to jedna pozycja o wadze "mile widziane", liczona jako udział dni pracy przypadających na dni "chętnie" (spośród tylu dni, ile się da). Osoba bez zmian nie łamie "chętnie".
 7. Prośby tekstem: unikaj osoby / preferuj osobę = udział zmian prośbodawcy, na których ta druga osoba pracuje w tym samym lokalu w tym samym czasie; typ zmiany = udział zmian innego typu (albo tego typu przy "nie chcę"); limit godzin = nadwyżka / limit; "inne" nie są oceniane. Waga = waga poziomu × korekta menedżera (ważniejsza ×2, mniej ważna ×0,5). Odrzucone prośby nie trafiają do `Problem`.
@@ -447,17 +447,17 @@ Po przeglądzie Prelinta (PR #9): komunikat po "Poproś o dyspozycje" mówi, że
 
 Założenia:
 1. Ręcznie można zmieniać tylko najnowszy szkic okresu (wyjątki: zatwierdzona oddana zmiana z etapu 9, zob. sekcja 18 punkt 4, oraz własne zmiany kierownika w "Oddane zmiany": inna osoba na zmianie i zamiana dwóch osób, zob. sekcja 24; tam kierownik może pominąć zastrzeżenia walidatora i poprawić też dni, które minęły). Opublikowany grafik poprawia się przez "Popraw grafik" (kopia jako nowy szkic), a starsze szkice dostają status "zastąpiony" przy nowym szkicu lub publikacji. Dni, które minęły, też można poprawić w szkicu (niżej); tylko miejsc w obsadzie na takie dni nie da się zmienić (409, sekcja 26).
-2. Ręczna zmiana, która dodaje naruszenie twardej reguły, jest odrzucana (409 z powodem), poza wymogiem doświadczonych, który kierownik może złamać (ostrzeżenie zamiast odmowy; sekcja 26, punkt 7); miękkie skutki (np. ponad cel godzin) są pokazane jako ostrzeżenie, ale dozwolone. Zmieniona ręcznie zmiana traci przypięcie; "Przypnij" trzeba kliknąć osobno. Zmianę bez obsady można przypiąć jako pustą (od PR #25, patrz sekcja 22).
+2. Ręczna zmiana, która dodaje naruszenie twardej reguły, jest odrzucana (409 z powodem), poza wymogiem doświadczonych i celem godzin, które kierownik może złamać (ostrzeżenie zamiast odmowy; sekcja 26, punkt 7, i sekcja 61); miękkie skutki (np. ponad cel godzin) są pokazane jako ostrzeżenie, ale dozwolone. Zmieniona ręcznie zmiana traci przypięcie; "Przypnij" trzeba kliknąć osobno. Zmianę bez obsady można przypiąć jako pustą (od PR #25, patrz sekcja 22).
 3. W edytorze można wpisać tylko osoby z lokalu (z danym stanowiskiem); pożyczanie z innych lokali zostaje dla oddawania zmian (etap 9).
-4. Publikacja jest możliwa z dziurami (kierownik dostaje ostrzeżenie), ale nie z naruszeniem twardej reguły; wyjątek: brak doświadczonych po ręcznej zmianie kierownika (sekcja 26, punkt 7). Historia przypisań (`AssignmentEvent`) jest zapisywana przy publikacji, dla każdej zmienionej względem poprzedniej publikacji zmiany, z powodem "ręcznie" albo "ułożone". Publikacja zapisuje powiadomienie `schedule_published` dla pracowników lokalu (pokazanie to etap 9).
+4. Publikacja jest możliwa z dziurami (kierownik dostaje ostrzeżenie), ale nie z naruszeniem twardej reguły; wyjątki: brak doświadczonych po ręcznej zmianie kierownika (sekcja 26, punkt 7) i cel godzin (sekcja 61). Historia przypisań (`AssignmentEvent`) jest zapisywana przy publikacji, dla każdej zmienionej względem poprzedniej publikacji zmiany, z powodem "ręcznie" albo "ułożone". Publikacja zapisuje powiadomienie `schedule_published` dla pracowników lokalu (pokazanie to etap 9).
 5. Okres próbny dostaje tylko pierwsza firma danej osoby; kolejne firmy bez kodu są od razu tylko do odczytu.
 6. Wyjaśnienie zmiany liczy szybkie sprawdzenie walidatorem dla każdej osoby (ok. 5 ms na osobę). Głębsza analiza ("kto by mógł, gdyby przestawić inne zmiany") wymaga solvera w workerze i zostaje na później.
 7. Raport godzin liczy tylko opublikowane zmiany w lokalach, którymi zarządza kierownik, w podanym miesiącu kalendarzowym (zmiana należy do dnia, w którym się zaczyna). CSV: średniki, przecinek dziesiętny, BOM, żeby Excel otworzył polskie znaki.
 
 
 Swobodna edycja (decyzje Piotra z 18.11.2026; zmieniają punkty 2 i 4 wyżej):
-- Wymuszenie: `PATCH /versions/{id}/assignments` przyjmuje `force: true`. Zmiana, która dodaje twarde naruszenie, bez `force` nadal dostaje 409, a z `force` jest zapisywana z `Assignment.forced = true` i przypięta. `Problem.forced` (slot -> osoba) mówi walidatorowi, żeby naruszenia dotyczące tej osoby na tym slocie (`cannot`, `one_shift`, `experience`, zasada "bez wyjątków") trafiły do `ValidationReport.waived` zamiast `hard`: widać je przy zmianie jako "wpisane mimo przeszkód", ale nie blokują publikacji ani kolejnych poprawek. Stanowisko, przypięcia i dwie zmiany w tym samym czasie (`overlap`) zostają twarde; tę ostatnią kierownik rozwiązuje pytaniem i zdjęciem osoby z tamtej zmiany (sekcja 27). Wyjaśnienie zmiany zwraca przy każdej zablokowanej osobie `can_force`. Wymuszenie kończy się, gdy slot dostaje inną osobę. `POST /versions/{id}/check` zwraca `can_force`.
-- Solver nie modeluje wymuszonych przypisań: przypięte albo z minionego dnia wyjmuje z problemu jako zmiany, które osoba już ma (bez nakładania, z odpoczynkiem), i dokleja do wyniku. Dzięki temu "Ułóż od nowa" działa także wtedy, gdy wymuszenie łamie twardą regułę.
+- Wymuszenie: `PATCH /versions/{id}/assignments` przyjmuje `force: true`. Zmiana, która dodaje twarde naruszenie, bez `force` nadal dostaje 409, a z `force` jest zapisywana z `Assignment.forced = true` i przypięta. `Problem.forced` (slot -> osoba) mówi walidatorowi, żeby naruszenia dotyczące tej osoby na tym slocie (`cannot`, `one_shift`, `experience`, zasada "bez wyjątków") trafiły do `ValidationReport.waived` zamiast `hard`: widać je przy zmianie jako "wpisane mimo przeszkód", ale nie blokują publikacji ani kolejnych poprawek. Stanowisko, przypięcia i dwie zmiany w tym samym czasie (`overlap`) zostają twarde; tę ostatnią kierownik rozwiązuje pytaniem i zdjęciem osoby z tamtej zmiany (sekcja 27). Wyjaśnienie zmiany zwraca przy każdej zablokowanej osobie `can_force`. Wymuszenie kończy się, gdy slot dostaje inną osobę. `POST /versions/{id}/check` zwraca `can_force`. Od 25.12.2026 wymusić można też puste miejsce (nikt nie odpowiada za zamknięcie): `Problem.forced` ma wtedy `None`, a miejsce nie jest przypięte, więc "Ułóż od nowa" może je zapełnić.
+- Solver trzyma wymuszone przypisania i minione zmiany w modelu jak każde inne (od 25.12.2026; wcześniej wyjmował je i doklejał do wyniku, przez co inne zasady liczyły się bez nich). Tam, gdzie same decyzje kierownika przekraczają limit, generator nic już nie dokłada, a zasadę dotyczącą całej zmiany albo lokalu trzyma, o ile nie kosztuje to dziury. Dzięki temu "Ułóż od nowa" działa także wtedy, gdy wymuszenie łamie twardą regułę.
 - Dni, które minęły, można poprawiać w szkicu. Taka poprawka jest przypinana sama, a przypięcie na minionym dniu wygrywa z zamrożeniem (walidator nie zgłasza wtedy `frozen`), więc ponowne układanie zostawia poprawkę także przed publikacją. Godziny liczą się z opublikowanej wersji, więc poprawkę trzeba opublikować.
 - Podświetlanie: `GET /versions/{id}/employees/{employee_id}/fit` zwraca dla każdej zmiany ze stanowiskiem osoby, której ta osoba nie ma: `prefer` / `can` / `cannot` z powodem (tylko kalendarz i nakładanie się zmian, bez pełnej walidacji, żeby odpowiedź była natychmiast). Siatka koloruje kafelki dla osoby wybranej z listy albo przeciąganej (`.avail-prefer`, `.avail-neutral`, `.fit-cannot` + `StateIcon`).
 
@@ -600,7 +600,7 @@ Decyzja Piotra po przeglądzie konkurencji (raport: https://claude.ai/artifact/P
 1. `PositionExperience` (employee, position, level): tylko wyjątki od `EmployeeProfile.experience`. Wiersz równy stopniowi domyślnemu nie jest zapisywany; odznaczenie stanowiska usuwa jego wyjątek. Istniejące dane nie wymagają migracji danych.
 2. `StaffingRule.experienced` i `StaffingException.experienced` (domyślnie 0, nie więcej niż `count`): ile osób z obsady ma być doświadczonych. Wyjątek na datę ma własną wartość; formularz wyjątku zostawiony pusty przyjmuje liczbę ze zwykłej obsady tego dnia (nie więcej niż liczba osób), żeby wymóg nie znikał po cichu. Wolne miejsce z powodu wymogu jest nazwane w wyjaśnieniu zmiany ("obsada wymaga tu doświadczonej osoby").
 3. Silnik: `Employee.experience_by_position` i `Employee.level(position)`; `Slot.needs_experienced` na pierwszych N miejscach grupy (lokal × dzień × typ zmiany × stanowisko). Wymóg liczony na grupę, nie na miejsce: liczba mniej doświadczonych osób w grupie nie może przekroczyć liczby miejsc bez wymogu. Dzięki temu nie ma znaczenia, na którym miejscu grupy stoi doświadczona osoba, a niepełna obsada nie jest błędem, dopóki zostaje miejsce dla doświadczonej.
-4. Walidator: twarde naruszenie `experience` (nie zasada katalogu, bo wynika z obsady). Twarde dla generatora i oddawania zmian; kierownik może je złamać ręcznie i opublikować grafik z ostrzeżeniem (jedyny taki wyjątek, `editing.MANAGER_MAY_BREAK`, sekcja 26, punkt 7). Solver: to samo jako ograniczenie; nigdy nie daje sprzeczności, bo miejsce może zostać luką. Przypięcie, które samo łamie wymóg, zmniejsza go przy ponownym układaniu (od 19.11.2026, sekcja 26, punkt 7; wcześniej było zgłaszane jak inne konflikty przypięć). Dni, które minęły, zachowują opublikowane zmiany; od 19.11.2026 zapisana zmiana pamięta wymóg (`Shift.needs_experienced`).
+4. Walidator: twarde naruszenie `experience` (nie zasada katalogu, bo wynika z obsady). Twarde dla generatora i oddawania zmian; kierownik może je złamać ręcznie i opublikować grafik z ostrzeżeniem (`editing.MANAGER_MAY_BREAK`, sekcja 26, punkt 7; od 25.12.2026 tak samo cel godzin). Solver: to samo jako ograniczenie; nigdy nie daje sprzeczności, bo miejsce może zostać luką. Przypięcie, które samo łamie wymóg, zmniejsza go przy ponownym układaniu (od 19.11.2026, sekcja 26, punkt 7; wcześniej było zgłaszane jak inne konflikty przypięć). Dni, które minęły, zachowują opublikowane zmiany; od 19.11.2026 zapisana zmiana pamięta wymóg (`Shift.needs_experienced`).
 5. `experience_mix` i wyjaśnienia liczą stopień na stanowisku danej zmiany. Osoba pożyczona z innego lokalu ma stopień ze stanowiska o tej samej nazwie.
 6. API: `EmployeeOut.position_experience` (stopień na każdym stanowisku osoby) i `EmployeeIn.position_experience`; komórki obsady i wyjątki mają pole `experienced`. Pracownik nadal nie widzi żadnego stopnia.
 7. Ekrany: w arkuszu pracownika z co najmniej dwoma stanowiskami "Inny stopień na którymś stanowisku"; w obsadzie pole "w tym doświadczonych" przy komórce i przy wyjątku.
@@ -1899,7 +1899,7 @@ Założenia etapu 3 („Kiedy mogę”, `lib/features/availability/`):
   po wielu dniach w aplikacji nie ma). Pasek trzech stanów stoi na dole nad zakładkami jak `sticky` na stronie; na
   niskim ekranie (poniżej 800 px) jest niższy i bez linii podpowiedzi.
 - Godziny wybiera się z listy co pół godziny, jak na stronie, razem z zapisaną godziną pomiędzy. Zapisane godziny
-  bez początku albo końca („do 15:00”) otwierają się od albo do północy (na stronie lista pokazałaby 14:00).
+  bez początku albo końca („do 15:00”) otwierają się od albo do północy (od 25.12.2026 na stronie tak samo).
 - Każde stuknięcie zapisuje się samo, po kolei (późniejszy wybór dnia nie wyprzedzi wcześniejszego). Aplikacja nie
   sprawdza sieci telefonu jak strona („Brak internetu…”): po ponowieniach klienta nieudany zapis zostaje na ekranie
   z „Nie zapisano” i „Zapisz jeszcze raz”. Przeciągnięcie w dół odświeża kalendarz tylko, gdy wszystko jest zapisane;
@@ -2490,3 +2490,34 @@ Zakres: spec.md, „Przegląd całego projektu”. Bez migracji i bez zmian w AP
 
 Założenia: imiona osób, które usunęły konto, zostają w starych powiadomieniach kierowników (to historia tego, co się
 stało). Dwie zmiany w tym samym czasie, na które kierownik sam się zgodził, trzeba rozdzielić przed następną publikacją.
+
+### Runda 2 (25.12.2026): silnik, panel kierownika, strona pracownika
+
+Też bez migracji i bez zmian w API.
+
+1. **Czy zmiana dodaje problem** (`engine/explain.py`: `added_violations`, `new_waived_violations`). Dotąd porównywaliśmy
+   zdania, więc „ma 40 h” po zabraniu zmiany komuś, kto miał 48 h, było nowym problemem: odmowa, a przy zdejmowaniu nie
+   ma kogo wymusić. Teraz naruszenie ma rozmiar (`Violation.excess`) i liczy się tylko nowe albo większe. `gained` to
+   miejsca, które kogoś dostają: wcześniejsza zgoda kierownika na tę osobę nie obejmuje jej nowej zmiany.
+2. **Fakty.** `Violation.counted`: zmiany, z których wynika przekroczony limit. Gdy wszystkie już się zaczęły, naruszenie
+   nie zatrzymuje ani układania, ani publikacji (`editing.to_fix`).
+3. **Generator** sprawdzony z pełnym przeglądem wszystkich obsad na małych losowych problemach (ponad 13 000) i losowymi
+   ciągami ręcznych zmian (ok. 25 000 bez ślepego zaułka). Znane różnice względem walidatora: „równy podział” jako zwykła
+   zasada przy stanowisku z jedną osobą waży trochę mniej.
+4. **Usunięcie miejsca** liczy się jak każda zmiana (`added_violations`): odmowa tylko wtedy, gdy przybywa problemów.
+5. **Zapis i odczyt na stronie** (`api/query-defaults.ts`). Zmiana idzie do serwera od razu także bez sieci (TanStack
+   Query wstrzymywałby ją po cichu i wysłał kiedyś później); wyjątkiem jest kalendarz „Kiedy mogę”, który czeka na sieć
+   i to mówi. Po 404 albo 409 ekran czyta wszystko od nowa (`reloadWhenOutdated`). Ekran znika pod błędem tylko wtedy, gdy
+   nie ma nic do pokazania (`failedToRead`).
+6. **„Kiedy mogę”**: nieudany zapis próbuje sam jak odczyt (`shouldRetry`); po 2 s czekania („Zmiany jeszcze się nie
+   zapisały”) wyjście pyta. Dni, które kierownik w międzyczasie zamknął (409), aplikacja odkłada i wysyła resztę. To samo
+   w aplikacji na telefon.
+7. **Pliki ekranów**: zakładki pracownika wczytują się z góry (`preload="render"`), więc działają też bez internetu. Plik,
+   którego już nie ma (nowa wersja strony), wczytuje stronę raz od nowa; bez internetu strona zostaje (`ScreenError`).
+8. **Karty przeglądarki** (`lib/other-tabs.ts`): identyfikator zalogowanej osoby w `localStorage` mówi innym kartom, że
+   zalogował się ktoś inny albo nikt; wtedy wczytują się od nowa.
+9. **Siatka grafiku**: przeciąganie palcem po przytrzymaniu 0,3 s, następne dopiero, gdy poprzednie jest zapisane.
+   Czytniki ekranu słyszą polskie zdania (`lib/drag-words.ts`).
+10. **Usunięte stanowisko** zostaje przy osobach w grafikach, w których na nim pracują (`_VersionReader.employees`),
+    i w dodatkach do stawek.
+11. **Noc zmiany czasu**: „teraz” liczymy w czasie lokalu także w powtórzonej godzinie (strona i aplikacja).

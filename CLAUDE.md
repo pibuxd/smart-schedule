@@ -204,7 +204,12 @@ public address, never commit server addresses, passwords or keys.
 - Background tasks live in `apps/<app>/tasks.py` (auto-discovered). Solver jobs go to queue `solver`, the rest to `default`.
 - Do not edit generated files: `frontend/src/api/generated/**`, `frontend/src/routeTree.gen.ts`, `mobile/lib/api/generated/**`.
 - Frontend calls the API only through the generated hooks; `src/api/http.ts` adds the session cookie and CSRF token.
-- Every screen has an empty, loading and error state with plain-language Polish text.
+- Every screen has an empty, loading and error state with plain-language Polish text. A failed re-read keeps what is on
+  screen (`failedToRead`); a change refused with 404/409 re-reads everything (`reloadWhenOutdated`). `QUERY_DEFAULTS`
+  (`src/api/query-defaults.ts`) sends changes at once also without internet; only the "Kiedy mogę" calendar waits for it
+  and says so. What must happen after a change also when its screen is gone goes into the hook's own
+  `mutation.onSuccess`, not into `mutate(…, { onSuccess })`. Crashed screens and missing files: `ScreenError`.
+  Another person logging in in another tab reloads this one (`lib/other-tabs.ts`).
 - Keep screens light on text: one short sentence at most under a heading. Longer explanations go in `Section`'s
   `description` (hidden behind the "i" button; add `alwaysExplain` when the text states a consequence); rarely needed
   lists use `<Section collapsible>` (`status` = a few words at the end of the folded heading). Every fold uses
@@ -237,12 +242,16 @@ public address, never commit server addresses, passwords or keys.
 - Schedules are arranged only when the manager asks (after the availability deadline or once everyone has answered);
   never add jobs that generate schedules on a timer or by themselves.
 - To see "Mój grafik" on demo data: publish from "Grafik" in the manager panel, or `generate_schedule --period <id> --publish`.
-- Schedule edits go through `apps/scheduling/editing.py` (only the newest draft is editable, past days included; a change that adds a hard violation is refused unless the manager sends `force`, which saves it as `Assignment.forced` + pinned and the validator reports those problems as `waived`, never blocking; codes in `MANAGER_MAY_BREAK` only become warnings; publishing records `AssignmentEvent` history). Hard rules bind the generator, not the manager; only the position and pins cannot be forced (`validator.FORCEABLE`;
-  a change of the published schedule may overrule the position too, so a saved `forced` waives it: `WAIVABLE`).
+- Schedule edits go through `apps/scheduling/editing.py` (only the newest draft is editable, past days included; a change that adds a hard violation is refused unless the manager sends `force`, which saves it as `Assignment.forced` + pinned and the validator reports those problems as `waived`, never blocking; codes in `MANAGER_MAY_BREAK` (experienced people, the target of hours) only become warnings; publishing records `AssignmentEvent` history). Hard rules bind the generator, not the manager; only the position and pins cannot be forced (`validator.FORCEABLE`;
+  a change of the published schedule may overrule the position too, so a saved `forced` waives it: `WAIVABLE`). An empty
+  place may be forced too (nobody responsible at closing: `Problem.forced` = None, not pinned). Whether a change adds a
+  problem is decided only by `explain.added_violations` / `new_waived_violations` (size `Violation.excess`; `gained` =
+  the slots that get a person), never by comparing messages. The solver keeps forced and past shifts in its model.
   Locks (docs/plan.md 61): company → period (`editing.lock_period`, `_lock_period` in `marketplace` and `worktime`; several
-  in id order) → offer, claim or assignment → person, `no_key=True` for company, period and person; read what decides only
-  after locking. Races are tested with two threads (`at_once` in `tests/conftest.py`, `tests/test_schedule_races.py`).
-  Shifts that have started are facts: `editing.to_fix`, `validator.is_past`, `Problem.started`.
+  in id order) → offer, claim or assignment → person (`removal.lock_person`, read alone, never joined), `no_key=True` for
+  company, period and person; read what decides only after locking. Races are tested with two threads (`at_once` and
+  `behind` in `tests/conftest.py`, `tests/test_schedule_races.py`).
+  Shifts that have started are facts: `editing.to_fix`, `validator.is_past`, `Problem.started`, `Violation.counted`.
   A person put on a shift while they have another one at the same time (here, or another location's draft or published
   schedule) is a clash: it cannot be forced, but `check` lists `clashes`, the screen asks, and `remove_clashes: true`
   takes them off the other one (with `force` too when `can_force_if_removed`). Shift explanations come from `engine/explain.py` (one validator run per candidate).
