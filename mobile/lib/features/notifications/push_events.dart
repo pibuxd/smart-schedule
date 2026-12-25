@@ -7,6 +7,7 @@ import '../../api/client.dart';
 import '../../native/push.dart';
 import '../../router.dart';
 import '../../session/session.dart';
+import '../auth/invitations_screen.dart';
 import '../availability/availability_data.dart';
 import '../manager/manager_chat.dart';
 import '../manager/manager_data.dart';
@@ -40,11 +41,7 @@ class _PushEventsState extends ConsumerState<PushEvents> {
       onResume: () {
         // Notifications may have been allowed in the phone's settings meanwhile.
         unawaited(push.registerIfAllowed());
-        ref.invalidate(notificationsProvider);
-        // Decisions that came in meanwhile, for the manager's badges.
-        ref.invalidate(managerOffersProvider);
-        ref.invalidate(managerHoursProvider);
-        ref.invalidate(hoursReportProvider);
+        _refresh();
       },
     );
     ref.listenManual<bool>(sessionEndedProvider, (_, ended) {
@@ -54,10 +51,11 @@ class _PushEventsState extends ConsumerState<PushEvents> {
       }
     });
     ref.listenManual<int>(outdatedProvider, (_, _) => _refresh());
-    ref.listenManual<Session>(sessionProvider, (_, session) {
+    ref.listenManual<Session>(sessionProvider, (before, session) {
       if (session is SessionLoggedOut) _pending = null;
       if (session is SessionReady) {
-        unawaited(push.enable(session.me.id));
+        // Once per login, not whenever `me` is read again: Android would ask someone who has just refused once more.
+        if (before is! SessionReady || before.me.id != session.me.id) unawaited(push.enable(session.me.id));
         final pending = _pending;
         _pending = null;
         if (pending != null) {
@@ -106,8 +104,11 @@ class _PushEventsState extends ConsumerState<PushEvents> {
     }
   }
 
-  /// Everything the screens read from the server. Only what is on screen is asked at once, the rest when it is opened.
+  /// Everything the screens read from the server, with who is logged in: the company may have its access back, the
+  /// person a new role, company or invitation. Only what is on screen is asked at once, the rest when it is opened.
   void _refresh() {
+    ref.invalidate(meProvider);
+    ref.invalidate(myInvitationsProvider);
     ref.invalidate(notificationsProvider);
     ref.invalidate(myScheduleProvider);
     ref.invalidate(availableOffersProvider);

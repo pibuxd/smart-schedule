@@ -451,6 +451,15 @@ void main() {
     expect(find.text('Oddaj tę zmianę'), findsNothing);
   });
 
+  testWidgets('offers giving away again when the company got its access back while the app was away', (tester) async {
+    final s = server();
+    await open(tester, s, clock: () => dayBefore, readOnly: true);
+    expect(find.text('Oddaj tę zmianę'), findsNothing);
+    s.on('GET /api/me', (_) => Reply(200, meJson()));
+    await comeBack(tester);
+    expect(find.text('Oddaj tę zmianę'), findsOneWidget);
+  });
+
   testWidgets('explains an empty schedule and points to "Kiedy mogę"', (tester) async {
     final api = server(shifts: [])
       ..on('GET /api/me/availability', (_) => const Reply(200, {'period': null, 'days': [], 'submitted_at': null}))

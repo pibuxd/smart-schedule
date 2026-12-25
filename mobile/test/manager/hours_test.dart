@@ -116,18 +116,7 @@ void main() {
     final calls = server.sent('GET /api/reports/hours');
     expect(calls.last.query['month'], '2026-10');
     final before = calls.length;
-    for (final state in [
-      AppLifecycleState.inactive,
-      AppLifecycleState.hidden,
-      AppLifecycleState.paused,
-      AppLifecycleState.hidden,
-      AppLifecycleState.inactive,
-      AppLifecycleState.resumed,
-    ]) {
-      tester.binding.handleAppLifecycleStateChanged(state);
-      await tester.pump();
-    }
-    await settle(tester);
+    await comeBack(tester);
     expect(calls.length, greaterThan(before));
     expect(calls.last.query['month'], '2026-10');
     final afterResume = calls.length;

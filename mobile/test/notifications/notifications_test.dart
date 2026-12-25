@@ -501,5 +501,17 @@ void main() {
       expect(registered.body, {'platform': 'ios', 'token': 'phone-token'});
       expect(registered.headers['X-Grafikomat-Session'], 'k');
     });
+
+    testWidgets('asks a person who refused only once, also when they come back to the app', (tester) async {
+      // Android still lets the app ask after the first refusal ("notAsked").
+      final phone = FakePhone(available: true, permission: PushPermission.notAsked, answer: PushPermission.notAsked);
+      final api = server(list: () => []);
+      await start(tester, api, phone: phone);
+      expect(phone.calls.where((call) => call == 'askPushPermission'), hasLength(1));
+      final reads = api.sent('GET /api/me').length;
+      await comeBack(tester);
+      expect(api.sent('GET /api/me').length, greaterThan(reads));
+      expect(phone.calls.where((call) => call == 'askPushPermission'), hasLength(1));
+    });
   });
 }
