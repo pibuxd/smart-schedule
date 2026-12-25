@@ -16,6 +16,7 @@ import unicodedata
 import zipfile
 from collections.abc import Iterator
 from dataclasses import dataclass, field
+from itertools import islice
 from xml.etree import ElementTree
 
 from ninja.errors import HttpError
@@ -24,6 +25,7 @@ MAX_FILE_BYTES = 2 * 1024 * 1024
 # Characters of text kept from one file or paste, and lines (rows) read from it.
 MAX_TEXT = 40_000
 MAX_LINES = 400
+MAX_ROW = 1_000  # characters: a longer row is a page of text, not a person
 MAX_PDF_PAGES = 30
 # What one packed page of a PDF may unpack to: bytes, and words of its drawing language (the library keeps them all).
 MAX_PDF_STREAM = 10 * 1024 * 1024
@@ -34,6 +36,8 @@ MAX_PDF_SECONDS = 8
 MAX_XLSX_PART = 20 * 1024 * 1024
 # XML elements of one row (or one shared text) kept in memory at a time; the widest sheet has 16,384 columns.
 MAX_XLSX_ELEMENTS = 100_000
+# The cells of a sheet, together: one long shared text may stand in thousands of them.
+MAX_XLSX_TEXT = 200_000
 
 UNREADABLE = "Nie umiem przeczytać tego pliku. Wgraj CSV, XLSX albo PDF albo wklej listę."
 TOO_BIG = "Plik jest za duży. Najwyżej 2 MB: podziel listę na mniejsze części."
@@ -194,6 +198,7 @@ def _first_sheet(book: zipfile.ZipFile) -> list[list[str]]:
         for item in _elements(book, "xl/sharedStrings.xml", "si")
     ]
     rows: list[list[str]] = []
+    letters = 0
     for row in _elements(book, sheets[0], "row"):
         cells: dict[int, str] = {}
         for position, cell in enumerate(row.iterfind("{*}c")):
@@ -208,6 +213,9 @@ def _first_sheet(book: zipfile.ZipFile) -> list[list[str]]:
                     value = shared[index] if index < len(shared) else ""
                 elif kind == "n" and re.fullmatch(r"\d+\.0+", value):
                     value = value.split(".")[0]  # 512345678.0 → 512345678
+            letters += len(value)
+            if letters > MAX_XLSX_TEXT:
+                raise HttpError(400, INCOMPLETE)
             column = _column(cell.get("r", "")) if cell.get("r") else position
             if value.strip() and column >= 50:
                 raise HttpError(400, INCOMPLETE)
@@ -234,6 +242,9 @@ def as_text(rows: list[list[str]]) -> str:
 # line. `number_spans` finds the number itself in it (a date or an amount may stand right next to it).
 PHONE_LIKE = re.compile(r"(?<![\w+])(?:\+|00)?\(?\d(?:[ \t\u00a0\-./()]{0,2}\d){6,}(?![\w])")
 MAX_PHONE_DIGITS = 15
+# So many groups of digits are looked at when a number is searched in a run, so a line of a thousand numbers takes a
+# second, not minutes.
+_GROUPS_AHEAD = 20
 
 
 # A group of digits inside a PHONE_LIKE match.
@@ -273,6 +284,20 @@ def is_calendar(raw: str) -> bool:
     return len(groups) > 1
 
 
+def _number_in(text: str, start: int, groups: list[re.Match]) -> tuple[int, int] | None:
+    """The longest phone number that can be read from the groups (the first of those), as its start and end."""
+    # A number with its country code starts at the "+": what follows may only be cut off its end.
+    coded = text[start : groups[0].end()].lstrip("(").startswith(("+", "00"))
+    for size in range(min(len(groups) - 1, MAX_PHONE_DIGITS), 0, -1):
+        for n in range(1 if coded else len(groups) - size + 1):
+            first = start if n == 0 else groups[n].start()
+            last = groups[n + size - 1].end()
+            digits = sum(len(g.group()) for g in groups[n : n + size])
+            if 7 <= digits <= MAX_PHONE_DIGITS and _e164(text[first:last]) is not None:
+                return first, last
+    return None
+
+
 def number_spans(text: str) -> list[NumberSpan]:
     """Every phone-like number of a text, without what only stands next to it: in "1. 600 100 200 30 zł" only
     "600 100 200" is the phone. Dates, hours and lists of days are no numbers."""
@@ -282,27 +307,37 @@ def number_spans(text: str) -> list[NumberSpan]:
         spans.append(NumberSpan(start, end, text[start:end], phone))
 
     def split(start: int, end: int) -> None:
-        raw = text[start:end]
-        groups = list(_DIGITS.finditer(raw))
-        if sum(len(g.group()) for g in groups) < 7 or is_calendar(raw):
-            return
-        if _e164(raw) is not None:
-            return add(start, end, True)
-        if leading := _LEADING_DATE.match(raw):
-            return split(start + leading.end(), end)
-        # A number with its country code starts at the "+": what follows may only be cut off its end.
-        coded = raw.lstrip("(").startswith(("+", "00"))
-        for size in range(min(len(groups) - 1, MAX_PHONE_DIGITS), 0, -1):
-            for n in range(1 if coded else len(groups) - size + 1):
-                first = 0 if n == 0 else groups[n].start()
-                last = groups[n + size - 1].end()
-                digits = sum(len(g.group()) for g in groups[n : n + size])
-                if 7 <= digits <= MAX_PHONE_DIGITS and _e164(raw[first:last]) is not None:
-                    split(start, start + first)
-                    add(start + first, start + last, True)
-                    return split(start + last, end)
-        # One unbroken run of 10 digits or more without "+" is a PESEL or an account, not a mistyped phone.
-        add(start, end, not (len(groups) == 1 and len(groups[0].group()) >= 10 and raw.strip()[0] not in "+0"))
+        """Read the run from its start: the best number among the groups ahead, then go on behind it."""
+        while True:
+            groups = list(islice(_DIGITS.finditer(text, start, end), _GROUPS_AHEAD + 1))
+            whole = len(groups) <= _GROUPS_AHEAD
+            groups = groups[:_GROUPS_AHEAD]
+            stop = end if whole else groups[-1].end()
+            raw = text[start:stop]
+            if whole and sum(len(g.group()) for g in groups) < 7:
+                return
+            if is_calendar(raw):
+                if whole:
+                    return
+                start = groups[-MAX_PHONE_DIGITS].start()
+                continue
+            if _e164(raw) is not None:
+                add(start, stop, True)
+            elif leading := _LEADING_DATE.match(raw):
+                stop = start + leading.end()
+            elif found := _number_in(text, start, groups):
+                split(start, found[0])
+                add(*found, True)
+                stop = found[1]
+            elif whole:
+                # One unbroken run of 10 digits or more without "+" is a PESEL or an account, not a mistyped phone.
+                unbroken = len(groups) == 1 and len(groups[0].group()) >= 10 and raw.strip()[0] not in "+0"
+                return add(start, stop, not unbroken)
+            else:  # no number starts in the first groups; one may start in the last ones
+                stop = groups[-MAX_PHONE_DIGITS].start()
+                if not is_calendar(text[start:stop]):
+                    add(start, stop, True)
+            start = stop
 
     for match in PHONE_LIKE.finditer(text):
         split(match.start(), match.end())
@@ -514,6 +549,9 @@ def find_people(
     header: dict[str, int] | None = None
     for row in rows:
         if not any(cell.strip() for cell in row):
+            continue
+        if sum(map(len, row)) > MAX_ROW:
+            skipped += 1
             continue
         if header is None and not people:
             found = _header(row)

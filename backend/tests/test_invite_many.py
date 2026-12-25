@@ -265,6 +265,14 @@ def test_a_few_kilobytes_cannot_unpack_to_a_full_memory(book):
         people_list.file_lines("lista.xlsx", book)
 
 
+def test_a_long_text_shared_by_thousands_of_cells_is_refused_at_once():
+    """50 kB on disk, 12 GB once every cell has its own copy."""
+    row = "<row>" + '<c t="s"><v>0</v></c>' * 50 + "</row>"
+    book = workbook(sheet_xml(row * 400), f"<sst {NS}><si><t>{'512 345 678 ' * 50_000}</t></si></sst>")
+    with pytest.raises(HttpError, match="limit odczytu"):
+        people_list.file_lines("lista.xlsx", book)
+
+
 def test_a_sheet_formatted_far_down_is_read_row_by_row():
     book = workbook(sheet_xml(ANNA + '<row s="1" customFormat="1"/>' * 200_000))
     tracemalloc.start()
@@ -477,6 +485,24 @@ def test_phone_mask_hides_numbers_but_not_dates():
     assert not mask.only_in_file("[TEL2]") and mask.only_in_file("[TEL3]")
     # The same nine digits after another country's code are another number.
     assert mask.hide("Olena +380 600 100 200") == "Olena [TEL4]"
+
+
+def test_a_line_of_a_thousand_numbers_is_read_in_a_moment(monkeypatch):
+    """300 numbers in one line took 16 s of the API process, a thousand of them over a minute and an error 500."""
+    tried, real = [], people_list._e164
+    monkeypatch.setattr(people_list, "_e164", lambda *args: tried.append(args) or real(*args))
+    line = "512 345 678 " * 1000
+
+    assert [s.raw.strip() for s in people_list.number_spans(line)] == ["512 345 678"] * 1000
+    assert len(tried) < 50 * 1000
+    # Such a line is a page of text, not a person.
+    assert people_list.find_people([["Anna Lis 600 100 200"], ["Jan Lis", line]], {})[1] == 1
+
+
+def test_all_days_of_a_month_in_a_row_are_not_a_phone_number():
+    days = " ".join(str(day) for day in range(1, 32))
+    assert people_list.number_spans(f"mogę {days} grudnia") == []
+    assert [s.raw for s in people_list.number_spans(f"{days}, 600 100 200")] == ["600 100 200"]
 
 
 @pytest.mark.django_db(transaction=True)
