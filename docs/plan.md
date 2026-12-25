@@ -2571,8 +2571,9 @@ Druga część rundy (testy zasad, awarii, dużego lokalu, małych telefonów, a
     swoim oknie, z przyklejonymi dniami i nagłówkiem. „Dyspozycje” tak samo (`AvailabilityGrid`).
 15. **Odmowa, gdy ktoś był pierwszy**: `useLostChange` (edycja szkicu, który ktoś właśnie opublikował albo usunął) i
     `useRefusal` + `GoneRefusal` (lista, z której znika wiersz razem ze swoim błędem: oddane zmiany, zgłoszone godziny,
-    zaproszenia); w aplikacji `ui/refusal.dart`. Odmowa 402 (dostęp firmy właśnie się skończył) też czyta wszystko od
-    nowa, więc od razu widać pasek i wyłączone przyciski.
+    zaproszenia, także „Anuluj zaproszenie”, które dotąd przy każdym błędzie milczało); w aplikacji `ui/refusal.dart`.
+    Odmowa 402 (dostęp firmy właśnie się skończył) też czyta wszystko od nowa, więc od razu widać pasek i wyłączone
+    przyciski.
 16. **Zasada „bez wyjątków” złamana za zgodą kierownika** nie jest już opisana jako spełniona (`verdict.ts`,
     `RulesList`); zdania o zasadach mają polskie końcówki (`validator._shifts_text`).
 17. **Push** (`push.deliver`): po 3 telefonach z rzędu bez odpowiedzi usługi (`GIVE_UP_AFTER`) zadanie zostawia resztę jej

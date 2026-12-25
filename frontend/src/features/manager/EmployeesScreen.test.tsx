@@ -53,6 +53,37 @@ describe('EmployeesScreen', () => {
     expect((patch.body as { experience: number }).experience).toBe(2)
   })
 
+  it('says why an invitation was not cancelled, also once it is gone from the list', async () => {
+    const invitation = (id: string, phone: string) => ({
+      id, phone, first_name: '', last_name: '', role: 'employee', status: 'pending', position_ids: [],
+    })
+    let waiting = [invitation('i1', '+48601000001'), invitation('i2', '+48601000002')]
+    let refusal: [number, unknown] = [500, {}]
+    mockApi((method, path) => {
+      if (method === 'POST') return refusal
+      if (path.endsWith('/employees')) return [200, [person('e1', 'Ala', 1)]]
+      if (path.endsWith('/setup')) return [200, setup]
+      if (path.endsWith('/invitations')) return [200, waiting]
+      return [404, { detail: 'Nie ma' }]
+    })
+    renderScreen(
+      <AsManager>
+        <EmployeesScreen locationId="l1" />
+      </AsManager>,
+    )
+    const row = (await screen.findByText('+48 601 000 001')).closest('li')!
+    fireEvent.click(within(row).getByRole('button', { name: 'Anuluj zaproszenie' }))
+    expect(await within(row).findByText(/To błąd po naszej stronie/)).toBeInTheDocument()
+
+    // Accepted a moment ago: the list is read again without it.
+    refusal = [409, { detail: 'To zaproszenie nie jest już aktualne.' }]
+    waiting = [waiting[1]]
+    fireEvent.click(within(row).getByRole('button', { name: 'Anuluj zaproszenie' }))
+    await vi.waitFor(() => expect(screen.queryByText('+48 601 000 001')).not.toBeInTheDocument())
+    expect(screen.getByText('To zaproszenie nie jest już aktualne.')).toBeInTheDocument()
+    expect(screen.getByText('+48 601 000 002')).toBeInTheDocument()
+  })
+
   it.each([
     [false, 'W tym lokalu generator go nie liczy: włącz „Cel godzin” w zakładce „Zasady”.'],
     [true, 'Puste = bez celu.'],
