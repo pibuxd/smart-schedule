@@ -1,5 +1,6 @@
 import type { AccessOut, SupportCompanyOut } from '../../api/generated/model'
 import { dayAndMonth, parseDate } from '../../lib/dates'
+import { searchable } from '../../lib/search'
 
 /** The next thing to do before a company runs on its own. */
 export const NEXT_STEP: Record<NonNullable<SupportCompanyOut['next_step']>, string> = {
@@ -27,10 +28,10 @@ export function accessWords(access: AccessOut, today: Date = new Date()): string
 
 /** Typed words or digits of a phone number match the company, its locations, owners and invited owners. */
 export function matches(company: SupportCompanyOut, query: string): boolean {
-  const words = query.trim().toLowerCase()
+  const words = searchable(query)
   if (!words) return true
   const people = [...company.owners, ...company.owner_invitations]
-  const text = [company.name, ...company.location_names, ...people.map((p) => p.name)].join('\n').toLowerCase()
+  const text = searchable([company.name, ...company.location_names, ...people.map((p) => p.name)].join('\n'))
   if (text.includes(words)) return true
   const digits = words.replace(/\D/g, '')
   return digits.length >= 3 && people.some((p) => p.phone.replace(/\D/g, '').includes(digits))
