@@ -34,6 +34,7 @@ from openai.types.chat import ChatCompletion
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
 from apps.assistant.privacy import redact_text
+from apps.core.alerts import alert
 
 if TYPE_CHECKING:
     from apps.assistant.tools import Toolbox
@@ -1032,6 +1033,33 @@ def output_config(output: type[BaseModel]) -> dict:
     return config
 
 
+# Refusals that last until somebody pays, changes the key or picks another model. OpenRouter also says 403 to a single
+# message its moderation stops, and then names no `limit_source`.
+OPERATOR_PROBLEMS = {
+    401: "{service} nie przyjmuje klucza. Sprawdź go w .env na serwerze.",
+    402: "na koncie {service} skończyły się środki albo limit klucza. Doładuj konto albo podnieś limit.",
+    403: "limit wydatków klucza {service} jest wyczerpany. Podnieś limit.",
+    404: "{service} nie ma modelu {model} albo dostawcy, który spełnia nasze ustawienia prywatności.",
+}
+
+
+def _tell_operator(service: str, model: str, exc: openai.APIStatusError | anthropic.APIStatusError) -> None:
+    """One message to the operator when every next call will be refused too: until 25.12.2026 only the log knew."""
+    body = exc.body if isinstance(exc.body, dict) else {}
+    error = body.get("error") if isinstance(body.get("error"), dict) else body
+    metadata = error.get("metadata") if isinstance(error.get("metadata"), dict) else {}
+    limit = metadata.get("limit_source")
+    # Money held for calls under way comes back by itself.
+    if limit == "openrouter_in_flight_budget" or (exc.status_code == 403 and not limit):
+        return
+    if why := OPERATOR_PROBLEMS.get(exc.status_code):
+        words = why.format(service=service, model=model)
+        alert(
+            f"assistant-{exc.status_code}",
+            f"Asystent nie odpowiada: {words} Do tego czasu prośby pracowników czytają sami kierownicy.",
+        )
+
+
 def _anthropic_response(client: anthropic.Anthropic, request: dict, started: float):
     attempt = 0
     while True:
@@ -1045,6 +1073,7 @@ def _anthropic_response(client: anthropic.Anthropic, request: dict, started: flo
             logger.error("assistant call failed: %s %s", exc.status_code, exc.message)
             problem, cause = f"status {exc.status_code}", exc
             if exc.status_code < 500:
+                _tell_operator("Anthropic", settings.ANTHROPIC_MODEL, exc)
                 raise AssistantError(problem) from cause
         if not may_retry(attempt, started):
             raise AssistantError(problem) from cause
@@ -1271,6 +1300,7 @@ def _openrouter_response(client: openai.OpenAI, request: dict, started: float, u
             logger.error("assistant call failed: %s %s", exc.status_code, exc.message)
             problem, cause = f"status {exc.status_code}", exc
             if exc.status_code < 500 and exc.status_code != 408:
+                _tell_operator("OpenRouter", settings.OPENROUTER_MODEL, exc)
                 raise AssistantError(problem) from cause
         except (openai.OpenAIError, ValueError) as exc:  # a 200 response that is not JSON
             problem, cause = "unreadable response", exc

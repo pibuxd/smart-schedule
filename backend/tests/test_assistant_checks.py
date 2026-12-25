@@ -367,6 +367,55 @@ def test_a_rejected_key_or_no_credit_is_not_tried_again(server, status):
     assert len(sent) == 1
 
 
+NO_CREDIT = (402, {"error": {"message": "x", "metadata": {"limit_source": "openrouter_credits"}}})
+
+
+@pytest.mark.parametrize(
+    ("refusal", "words"),
+    [
+        ((401, ERROR), "nie przyjmuje klucza"),
+        (NO_CREDIT, "skończyły się środki"),
+        ((403, {"error": {"message": "x", "metadata": {"limit_source": "openrouter_key_limit"}}}), "limit wydatków"),
+        ((404, ERROR), "nie ma modelu"),
+    ],
+)
+def test_the_operator_hears_once_that_the_assistant_is_refused(server, alerts, refusal, words):
+    server(refusal)
+    for _ in range(2):
+        with pytest.raises(llm.AssistantError):
+            llm.read_request("Pytanie Anny", "")
+    assert len(alerts) == 1 and words in alerts[0] and "Anny" not in alerts[0]
+
+
+@pytest.mark.parametrize(
+    "refusal",
+    [
+        (400, ERROR),
+        (403, ERROR),  # one message stopped by moderation
+        (402, {"error": {"message": "x", "metadata": {"limit_source": "openrouter_in_flight_budget"}}}),
+        (503, ERROR),
+    ],
+)
+def test_the_operator_does_not_hear_about_one_refused_message(server, alerts, refusal):
+    server(refusal)
+    with pytest.raises(llm.AssistantError):
+        llm.read_request("Pytanie", "")
+    assert alerts == []
+
+
+def test_an_alert_that_cannot_be_sent_changes_nothing(server, monkeypatch, caplog):
+    from apps.core import alerts as module
+
+    def post(url, **kwargs):
+        raise module.httpx2.ConnectError("https://alerts.example/topic is down")
+
+    monkeypatch.setattr(module.httpx2, "post", post)
+    server(NO_CREDIT)
+    with pytest.raises(llm.AssistantError, match="402"):
+        llm.read_request("Pytanie", "")
+    assert "could not be sent" in caplog.text and "alerts.example" not in caplog.text
+
+
 def test_three_failures_give_up(server):
     sent = server((503, ERROR))
     with pytest.raises(llm.AssistantError, match="503"):

@@ -24,7 +24,9 @@ class AssistantRuleSet(CompanyOwnedModel):
     company_from = "location"
     location = models.ForeignKey(Location, on_delete=models.CASCADE, related_name="assistant_rule_sets")
     period = models.OneToOneField("scheduling.SchedulePeriod", on_delete=models.CASCADE, null=True, blank=True)
-    # None until the first approval, or for legacy sets whose original snapshot is unknown.
+    # The rule list as it was when a rule was last changed in the chat (None: never). While the period is open only
+    # the settings and places of `changed_codes` count, the rest come from the location; publishing stores the whole
+    # list the schedule was published with (`agreements.rule_items`, `agreements.consume`).
     rules = models.JSONField(null=True, blank=True)
     changed_codes = models.JSONField(default=list)
     consumed_at = models.DateTimeField(null=True, blank=True)

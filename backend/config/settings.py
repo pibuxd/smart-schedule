@@ -138,6 +138,8 @@ LOGIN_CODES_PER_IP_PER_HOUR = int(env("LOGIN_CODES_PER_IP_PER_HOUR", "20"))
 REGISTER_NUMBERS_PER_IP_PER_HOUR = int(env("REGISTER_NUMBERS_PER_IP_PER_HOUR", "5"))
 # The szybkisms.pl gateway (SMS_BACKEND=apps.accounts.sms.SzybkiSmsSender): the API token made in its panel, the
 # sender name (empty = the account's default) and its sandbox, which sends nothing (Piotr, 28.11.2026).
+# Address that gets a short message when something only the operator can fix stops working (apps/core/alerts.py).
+DEPLOY_ALERT_URL = env("DEPLOY_ALERT_URL", "").strip()
 SZYBKISMS_TOKEN = env("SZYBKISMS_TOKEN", "").strip()
 SZYBKISMS_SENDER = env("SZYBKISMS_SENDER", "").strip()
 SZYBKISMS_SANDBOX = env_bool("SZYBKISMS_SANDBOX", False)

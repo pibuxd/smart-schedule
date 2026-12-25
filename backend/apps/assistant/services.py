@@ -2955,9 +2955,6 @@ def _apply_agreements(
     if locked.rule_set_id is None:
         raise HttpError(409, "Ten plan nie ma przypisanego zestawu zasad. Wyślij polecenie ponownie.")
     agreements.require_open(locked.rule_set)
-    if locked.rule_set.rules is None:
-        locked.rule_set.rules = agreements.base_items(location)
-        locked.rule_set.save(update_fields=["rules"])
     removed = set(plan.get("remove_instructions") or [])
     existing = {
         str(pk)
