@@ -144,7 +144,6 @@ class _PhonePushSwitchState extends ConsumerState<PhonePushSwitch> {
               alignment: Alignment.centerLeft,
               child: TextButton(
                 onPressed: () => unawaited(ref.read(pushProvider).bridge.openNotificationSettings()),
-                style: TextButton.styleFrom(padding: EdgeInsets.zero),
                 child: Text('Otwórz ustawienia ${tablet ? 'urządzenia' : 'telefonu'}'),
               ),
             ),

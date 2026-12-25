@@ -14,7 +14,8 @@ import { accessWords, type CompanyFilter, dayWords, FILTERS, inFilter, matches, 
 
 export const PRIMARY_LINK =
   'inline-flex min-h-(--touch-main) items-center justify-center gap-2 rounded-md border-2 border-accent bg-accent px-4 ' +
-  'font-semibold text-accent-ink no-underline hover:border-accent-strong hover:bg-accent-strong'
+  'font-semibold text-accent-ink no-underline shadow-edge-main hover:border-accent-strong hover:bg-accent-strong ' +
+  'active:translate-y-[3px] active:shadow-none'
 
 /** The team's start screen: every company, what its setup still lacks and its access. */
 export function CompaniesScreen({ today = new Date() }: { today?: Date }) {

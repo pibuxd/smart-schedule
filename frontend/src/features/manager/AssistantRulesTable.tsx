@@ -269,7 +269,6 @@ export function AssistantRulesTable({
         <Disclosure
           className="text-sm"
           summary={`Pozostałe zasady lokalu w tym okresie (${inherited.length})`}
-          summaryClassName="text-ink-muted"
         >
           <ul className="mt-0 mb-1 grid list-none gap-1 p-0">
             {inherited.map((rule) => (

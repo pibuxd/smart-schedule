@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { X } from 'lucide-react'
+import { ChevronRight, X } from 'lucide-react'
 import { useEffect } from 'react'
 
 import type { NotificationOut, NotificationsOut } from '../../api/generated/model'
@@ -12,8 +12,10 @@ import {
   useMyNotifications,
 } from '../../api/generated/notifications/notifications'
 import { Button } from '../../components/ui/button'
+import { buttonLook } from '../../components/ui/button-look'
 import { EmptyState, ErrorState, InlineError, Loading } from '../../components/ui/status'
 import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
+import { cn } from '../../lib/cn'
 import { NOTIFICATIONS_REFRESH_MS, whenText } from './unread'
 
 const LINKS = {
@@ -140,17 +142,20 @@ function NotificationItem({
 }) {
   const link = notification.link === 'none' ? null : LINKS[notification.link]
   return (
+    // A card with a link opens with a tap anywhere on it (the link's area covers the card): people tap the message.
     <li
       className={
-        'grid gap-2 rounded-lg border bg-surface p-4 ' +
-        (notification.read ? 'border-line' : 'border-l-8 border-accent')
+        'relative grid gap-2 rounded-lg border bg-surface p-4 ' +
+        (link ? 'hover:bg-accent-soft/40 ' : '') +
+        (notification.read ? 'border-line' : 'border-line border-l-8 border-l-accent')
       }
     >
       <div className="flex items-start justify-between gap-3">
         <div className="grid gap-2">
           <div className="flex items-baseline gap-3 text-sm text-ink-muted">
             <span>{whenText(new Date(notification.created_at), now)}</span>
-            {!notification.read && <b className="text-accent">Nowe</b>}
+            {/* Black, not blue: blue is what can be tapped. */}
+            {!notification.read && <b className="text-ink">Nowe</b>}
           </div>
           <p className="m-0 text-base">{notification.text}</p>
         </div>
@@ -159,7 +164,7 @@ function NotificationItem({
           onClick={onDismiss}
           aria-label="Usuń powiadomienie"
           title="Usuń powiadomienie"
-          className="-mt-2 -mr-2 inline-flex min-h-(--touch) min-w-(--touch) shrink-0 cursor-pointer items-center justify-center rounded-md text-ink-muted hover:bg-accent-soft hover:text-ink"
+          className="relative z-10 -mt-2 -mr-2 inline-flex min-h-(--touch) min-w-(--touch) shrink-0 cursor-pointer items-center justify-center rounded-md text-ink-muted hover:bg-accent-soft hover:text-ink"
         >
           <X aria-hidden="true" size={22} />
         </button>
@@ -169,9 +174,10 @@ function NotificationItem({
           to={link.to}
           // A request for availability opens "Kiedy mogę" on its month, not on today's.
           search={notification.link === 'availability' && notification.month ? { miesiac: notification.month } : {}}
-          className="min-h-(--touch) content-center font-semibold text-accent underline underline-offset-4"
+          className={cn(buttonLook({ variant: 'quiet', size: 'normal' }), 'justify-self-start after:absolute after:inset-0')}
         >
           {link.label}
+          <ChevronRight aria-hidden="true" size={20} />
         </Link>
       )}
     </li>

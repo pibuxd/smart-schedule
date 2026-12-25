@@ -234,6 +234,12 @@ public address, never commit server addresses, passwords or keys.
   Control sizes: `min-h-(--touch)` (44 px, 36 px with a mouse) and `min-h-(--touch-main)` (48 px / 40 px). Body text is 16 px;
   spacing is in `rem`, so it follows the body size. No purple gradients, glass, emoji icons.
   Availability states always use colour + icon + pattern (`.avail-<state>` + `StateIcon`).
+- Buttons never look like text and text never looks like a button (spec.md "Przyciski odróżnione od tekstu", plan.md 63):
+  every button is a raised box on a 3 px darker bottom edge that sinks when pressed (web: `buttonLook` from
+  `components/ui/button-look.ts`, `shadow-edge*`, `.choice` for picked tiles; app: the theme's `raisedShape`,
+  `RaisedBox` for other tappable boxes); control frames use `control` (≥3:1), `line` only for cards and dividers;
+  underline only for links in running text (`AppButtons.link()` in the app); blue only for what can be tapped; notes are
+  `Note` / `NoteBox` (stripe + icon), tags have no frame.
 - Frontend layout: screens in `src/features/<area>/`, shadcn/ui-style building blocks in `src/components/ui/`
   (`Button`, `Sheet`, `Loading`/`ErrorState`/`EmptyState`), route files in `src/routes/` only wire them up.
   Employee screens get the company from `useEmployee()`; component tests use `renderScreen` and `mockApi` from `src/test/render.tsx`.

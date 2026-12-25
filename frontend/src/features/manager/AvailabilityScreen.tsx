@@ -570,10 +570,10 @@ export function RequestCard({ request, periodId }: { request: ManagerRequestOut;
               aria-pressed={request.manager_priority === p.value}
               onClick={() => change({ manager_priority: p.value })}
               className={
-                'min-h-(--touch) cursor-pointer rounded-sm border-2 px-3 text-sm font-semibold ' +
+                'choice min-h-(--touch) cursor-pointer rounded-sm border-2 px-3 text-sm font-semibold ' +
                 (request.manager_priority === p.value
                   ? 'border-accent bg-accent text-accent-ink'
-                  : 'border-line bg-surface text-ink hover:border-accent')
+                  : 'border-control bg-surface text-ink hover:border-accent')
               }
             >
               {p.label}

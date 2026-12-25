@@ -8,7 +8,8 @@ export function AssistantMark({ large = false }: { large?: boolean }) {
     <span
       aria-hidden="true"
       className={cn(
-        'inline-flex shrink-0 items-center justify-center rounded-md bg-accent text-accent-ink',
+        // Pale, not a blue square with a white icon, which is what a button looks like.
+        'inline-flex shrink-0 items-center justify-center rounded-md bg-accent-soft text-accent-strong',
         large ? 'h-14 w-14' : 'h-8 w-8',
       )}
     >

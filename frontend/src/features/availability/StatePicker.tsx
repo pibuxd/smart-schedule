@@ -23,7 +23,7 @@ export function StatePicker({
           aria-pressed={value === state}
           onClick={() => onChange(state)}
           className={cn(
-            'grid min-h-(--touch-main) min-w-0 cursor-pointer place-items-center gap-1 rounded-md border-2 border-line bg-surface px-1 py-2 text-center font-semibold',
+            'grid min-h-(--touch-main) min-w-0 cursor-pointer place-items-center gap-1 choice rounded-md border-2 border-control bg-surface px-1 py-2 text-center font-semibold',
             value === state && 'border-accent bg-accent-soft ring-3 ring-accent-soft',
           )}
         >

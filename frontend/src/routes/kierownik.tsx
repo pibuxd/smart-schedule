@@ -140,7 +140,7 @@ function ManagerLayout() {
         </header>
         <SignOutFailed signOut={signOut} />
         {company.support && (
-          <p className="m-0 border-b border-line bg-accent-soft px-4 py-2 text-center text-accent">
+          <p className="m-0 border-b border-line bg-accent-soft px-4 py-2 text-center text-ink">
             Jesteś tu jako zespół Grafikomatu, niewidoczny dla ludzi tej firmy.
           </p>
         )}

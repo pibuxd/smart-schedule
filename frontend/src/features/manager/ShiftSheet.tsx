@@ -332,7 +332,7 @@ function ShiftDetails({
       )}
 
       {blocked.length > 0 && (
-        <Disclosure summary={`Nie mogą wziąć tej zmiany (${blocked.length})`} summaryClassName="font-semibold text-accent">
+        <Disclosure summary={`Nie mogą wziąć tej zmiany (${blocked.length})`} summaryClassName="font-semibold">
           <ul className="m-0 mt-2 grid list-none gap-2 p-0">
             {blocked.map((candidate) => (
               <li key={candidate.employee_id} className="grid gap-1 rounded-md border border-dashed border-line bg-surface p-3">

@@ -179,13 +179,7 @@ class _MonthPager extends StatelessWidget {
     Widget arrow(IconData icon, String label, bool enabled, int by) => IconButton.outlined(
       tooltip: label,
       onPressed: enabled ? () => onChange(addMonths(month, by)) : null,
-      style: IconButton.styleFrom(
-        foregroundColor: AppColors.accent,
-        backgroundColor: AppColors.surface,
-        side: const BorderSide(color: AppColors.line, width: 2),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
-        minimumSize: const Size.square(touch),
-      ),
+      style: AppButtons.icon(),
       icon: Icon(icon, size: 26),
     );
     return Row(
@@ -840,9 +834,9 @@ class _PeriodNote extends StatelessWidget {
               ],
             );
     }
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(color: AppColors.accentSoft, borderRadius: BorderRadius.circular(AppRadius.md)),
+    // A note with a stripe: a pale blue box looked like a button that says "Zaznacz…".
+    return NoteBox(
+      icon: Icons.event_outlined,
       child: Text.rich(text, style: const TextStyle(fontSize: 14)),
     );
   }

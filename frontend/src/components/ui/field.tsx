@@ -8,7 +8,7 @@ import { Disclosure } from './disclosure'
 // Form building blocks for the manager's screens, styled only with the Grafikomat tokens.
 
 export const inputClass =
-  'min-h-(--touch) w-full rounded-sm border-2 border-line bg-surface px-3 text-base text-ink ' +
+  'min-h-(--touch) w-full rounded-sm border-2 border-control bg-surface px-3 text-base text-ink ' +
   'focus:border-accent disabled:bg-paper disabled:text-ink-muted'
 
 /** A labelled input. The label is always visible (no placeholder-only fields). */
@@ -79,16 +79,19 @@ export function CheckField({
   )
 }
 
-/** Small label next to a name: "z grupy", "po terminie"… Never colour alone: it always has words. */
+/**
+ * Small label next to a name: "z grupy", "po terminie"… Never colour alone: it always has words. No frame and no blue
+ * words, which are what a button has (spec "Przyciski odróżnione od tekstu").
+ */
 export function Tag({ children, tone = 'muted' }: { children: ReactNode; tone?: 'muted' | 'accent' | 'warn' | 'bad' }) {
   const tones = {
-    muted: 'border-line bg-paper text-ink-muted',
-    accent: 'border-accent bg-accent-soft text-accent',
-    warn: 'border-prefer-not bg-prefer-not-soft text-prefer-not',
-    bad: 'border-cannot bg-cannot-soft text-cannot',
+    muted: 'bg-grid text-ink-muted',
+    accent: 'bg-accent-soft text-ink',
+    warn: 'bg-prefer-not-soft text-prefer-not',
+    bad: 'bg-cannot-soft text-cannot',
   }
   return (
-    <span className={cn('inline-flex items-center gap-1 rounded-sm border px-2 py-0.5 text-sm font-semibold', tones[tone])}>
+    <span className={cn('inline-flex items-center gap-1 rounded-sm px-2 py-0.5 text-sm font-semibold', tones[tone])}>
       {children}
     </span>
   )
@@ -154,9 +157,12 @@ export function Section({
                 aria-expanded={explained}
                 aria-controls={descriptionId}
                 onClick={() => setExplained((open) => !open)}
-                className="grid min-h-(--touch) min-w-(--touch) shrink-0 cursor-pointer place-items-center rounded-full text-accent hover:bg-accent-soft"
+                className="grid min-h-(--touch) min-w-(--touch) shrink-0 cursor-pointer place-items-center text-accent"
               >
-                <Info aria-hidden="true" size={18} />
+                {/* A ring around the "i": a bare icon was not seen as a button. */}
+                <span className="grid size-8 place-items-center rounded-full border-2 border-control bg-surface hover:bg-accent-soft [button:active>&]:bg-accent-soft">
+                  <Info aria-hidden="true" size={18} />
+                </span>
               </button>
             )}
           </div>

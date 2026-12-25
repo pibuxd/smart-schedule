@@ -247,10 +247,10 @@ function LastingChoice({
           aria-pressed={lasting === option.value}
           onClick={() => lasting !== option.value && onChange(option.value)}
           className={
-            "min-h-(--touch) cursor-pointer rounded-sm border-2 px-3 text-sm font-semibold " +
+            "choice min-h-(--touch) cursor-pointer rounded-sm border-2 px-3 text-sm font-semibold " +
             (lasting === option.value
               ? "border-accent bg-accent text-accent-ink"
-              : "border-line bg-surface text-ink hover:border-accent")
+              : "border-control bg-surface text-ink hover:border-accent")
           }
         >
           {option.label}

@@ -197,10 +197,7 @@ class _InvitationCardState extends ConsumerState<_InvitationCard> {
                   ),
                   const SizedBox(height: 12),
                   OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.cannot,
-                      side: const BorderSide(color: AppColors.cannot, width: 2),
-                    ),
+                    style: AppButtons.dangerOutlined(),
                     onPressed: _busy ? null : () => _answer(accept: false),
                     child: const Text('Tak, odrzucam'),
                   ),

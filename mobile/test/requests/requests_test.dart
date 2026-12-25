@@ -680,7 +680,7 @@ void main() {
       await openChat(tester);
       expect(find.textContaining('Ta prośba została zastąpiona'), findsOneWidget);
       expect(find.text('Historia prośby'), findsOneWidget);
-      expect(find.byTooltip('Edytuj prośbę'), findsNothing);
+      expect(find.text('Zmień'), findsNothing);
       expect(find.text('Nie o to mi chodziło'), findsNothing);
     });
 
@@ -881,7 +881,7 @@ void main() {
         });
       await open(tester, api);
       await openChat(tester);
-      await tap(tester, find.byTooltip('Usuń prośbę'));
+      await tap(tester, find.text('Usuń'));
       expect(api.sent('DELETE /api/me/requests/r1'), isEmpty);
       await tap(tester, find.text('Tak, usuń'));
       expect(api.sent('DELETE /api/me/requests/r1'), hasLength(1));
@@ -994,7 +994,7 @@ void main() {
       final api = server(rows: () => [request()], assistantReads: true)
         ..on('PATCH /api/me/requests/r1', (_) => Reply(200, request()));
       await open(tester, api);
-      await tap(tester, find.byTooltip('Edytuj prośbę'));
+      await tap(tester, find.text('Zmień'));
       expect(
         find.textContaining('Po zmianie tekstu zewnętrzny asystent AI przeczyta prośbę ponownie.'),
         findsOneWidget,
@@ -1008,7 +1008,7 @@ void main() {
     testWidgets('removes a saved request after a confirmation', (tester) async {
       final api = server(rows: () => [request()])..on('DELETE /api/me/requests/r1', (_) => const Reply(204));
       await open(tester, api);
-      await tap(tester, find.byTooltip('Usuń prośbę'));
+      await tap(tester, find.text('Usuń'));
       expect(find.text('Usunąć tę prośbę?'), findsOneWidget);
       expect(api.sent('DELETE /api/me/requests/r1'), isEmpty);
       await tap(tester, find.text('Tak, usuń'));
@@ -1018,8 +1018,8 @@ void main() {
     testWidgets('offers no edits once the period is closed', (tester) async {
       await open(tester, server(asked: {...december, 'editable': false}, rows: () => [request()]));
       expect(find.text('Asystent zrozumiał: Wolne w piątki, jeśli się da.'), findsOneWidget);
-      expect(find.byTooltip('Edytuj prośbę'), findsNothing);
-      expect(find.byTooltip('Usuń prośbę'), findsNothing);
+      expect(find.text('Zmień'), findsNothing);
+      expect(find.text('Usuń'), findsNothing);
       expect(find.text('Pokaż rozmowę'), findsOneWidget);
       await tap(tester, find.text('Pokaż rozmowę'));
       expect(find.textContaining('Prośby na ten okres są już zamknięte.'), findsOneWidget);
@@ -1230,7 +1230,7 @@ void main() {
       await open(tester, api);
       expect(find.textContaining(RegExp(r'^Na stałe od grudnia\. Asystent zrozumiał')), findsOneWidget);
       // It belongs to December: here it can only be ended, not edited or removed.
-      expect(find.byTooltip('Edytuj prośbę'), findsNothing);
+      expect(find.text('Zmień'), findsNothing);
       await tap(tester, find.text('Zakończ'));
       expect(find.text('Zakończyć od stycznia?'), findsOneWidget);
       await tap(tester, find.text('Tak, zakończ'));

@@ -11,6 +11,12 @@ import 'package:material_ui/material_ui.dart';
 
 import 'helpers.dart';
 
+/// "Twoje dane" at the top right: a button with the words (an icon only beside a manager's "Mój grafik").
+final myDataButton = find.ancestor(
+  of: find.text('Twoje dane'),
+  matching: find.byWidgetPredicate((widget) => widget is ButtonStyleButton),
+);
+
 void main() {
   testWidgets('logs in with the phone number and the SMS code, then opens "Mój grafik"', (tester) async {
     var loggedIn = false;
@@ -299,7 +305,7 @@ void main() {
       ..on('GET /api/me', (_) => Reply(200, meJson(bankAccount: '12 3456')))
       ..on('PATCH /api/me', (sent) => Reply(200, meJson(firstName: 'Aleksandra', bankAccount: '12 3456')));
     await pumpApp(tester, server, stored: {Prefs.sessionKey: 'k'});
-    await tester.tap(find.byTooltip('Twoje dane'));
+    await tester.tap(myDataButton);
     await settle(tester);
     expect(find.text('Logujesz się numerem +48 511 200 002.'), findsOneWidget);
     await tester.enterText(find.widgetWithText(TextField, 'Imię'), 'Aleksandra');
@@ -312,7 +318,7 @@ void main() {
   testWidgets('"Twoje dane" withdraws the consent to the assistant on this phone', (tester) async {
     final server = FakeServer()..on('GET /api/me', (_) => Reply(200, meJson()));
     final container = await pumpApp(tester, server, stored: {Prefs.sessionKey: 'k'});
-    await tester.tap(find.byTooltip('Twoje dane'));
+    await tester.tap(myDataButton);
     await settle(tester);
     final withdraw = find.text('Wycofaj zgodę na asystenta');
     await tester.scrollUntilVisible(withdraw, 200, scrollable: find.byType(Scrollable).first);
@@ -327,7 +333,7 @@ void main() {
   testWidgets('"Twoje dane" says nothing about the assistant before the person agreed to it', (tester) async {
     final server = FakeServer()..on('GET /api/me', (_) => Reply(200, meJson()));
     await pumpApp(tester, server, stored: {Prefs.sessionKey: 'k'}, aiConsent: false);
-    await tester.tap(find.byTooltip('Twoje dane'));
+    await tester.tap(myDataButton);
     await settle(tester);
     expect(find.text('Wycofaj zgodę na asystenta'), findsNothing);
   });
@@ -347,7 +353,7 @@ void main() {
     final phone = FakePhone()..browser = false;
     final server = FakeServer()..on('GET /api/me', (_) => Reply(200, meJson()));
     await pumpApp(tester, server, stored: {Prefs.sessionKey: 'k'}, phone: phone);
-    await tester.tap(find.byTooltip('Twoje dane'));
+    await tester.tap(myDataButton);
     await settle(tester);
     final link = find.text('Polityka prywatności');
     await tester.scrollUntilVisible(link, 200, scrollable: find.byType(Scrollable).first);
@@ -372,7 +378,7 @@ void main() {
       FakeServer()..on('GET /api/me', (_) => Reply(200, meJson())),
       stored: {Prefs.sessionKey: 'k'},
     );
-    await tester.tap(find.byTooltip('Twoje dane'));
+    await tester.tap(myDataButton);
     await settle(tester);
     // A phone keeps the usual margin; an iPad 13" (1032 × 1376 points) the website's 560 px column.
     expect(await nameField(const Size(1170, 2532), 3), (16, 358));
@@ -385,7 +391,7 @@ void main() {
       ..on('GET /api/me', (_) => Reply(200, meJson()))
       ..on('POST /api/auth/logout', (_) => const Reply(503));
     await pumpApp(tester, server, stored: {Prefs.sessionKey: 'k'});
-    await tester.tap(find.byTooltip('Twoje dane'));
+    await tester.tap(myDataButton);
     await settle(tester);
     await tester.tap(find.text('Wyloguj'));
     await settle(tester);
@@ -402,7 +408,7 @@ void main() {
         return const Reply(204, null, {'X-Grafikomat-Session': ''});
       });
     final container = await pumpApp(tester, server, stored: {Prefs.sessionKey: 'k'});
-    await tester.tap(find.byTooltip('Twoje dane'));
+    await tester.tap(myDataButton);
     await settle(tester);
     await tester.tap(find.text('Wyloguj'));
     await settle(tester);
@@ -422,7 +428,7 @@ void main() {
     await pumpApp(tester, server, stored: {Prefs.sessionKey: 'k'}, phone: phone);
     expect(server.sent('POST /api/me/push-devices').single.body, {'platform': 'android', 'token': 'phone-token'});
 
-    await tester.tap(find.byTooltip('Twoje dane'));
+    await tester.tap(myDataButton);
     await settle(tester);
     await tester.tap(find.text('Wyloguj'));
     await settle(tester);
@@ -473,7 +479,7 @@ void main() {
           return const Reply(204, null, {'X-Grafikomat-Session': ''});
         });
       await pumpApp(tester, server, stored: {Prefs.sessionKey: 'k'});
-      await tester.tap(find.byTooltip('Twoje dane'));
+      await tester.tap(myDataButton);
       await settle(tester);
       await tester.tap(find.text('Wyloguj'));
       await settle(tester);
@@ -495,7 +501,7 @@ void main() {
     testWidgets('and logs out also when the person went back before the answer', (tester) async {
       final server = unsteady()..on('POST /api/auth/logout', (_) => answer.future);
       await pumpApp(tester, server, stored: {Prefs.sessionKey: 'k'});
-      await tester.tap(find.byTooltip('Twoje dane'));
+      await tester.tap(myDataButton);
       await settle(tester);
       await tester.tap(find.text('Wyloguj'));
       await settle(tester);
@@ -512,7 +518,7 @@ void main() {
         ..on('GET /api/me/account-deletion', (_) => const Reply(200, {'keeps_history': false, 'handovers': []}))
         ..on('POST /api/me/delete-account', (_) => answer.future);
       await pumpApp(tester, server, stored: {Prefs.sessionKey: 'k'});
-      await tester.tap(find.byTooltip('Twoje dane'));
+      await tester.tap(myDataButton);
       await settle(tester);
       await tester.ensureVisible(find.text('Usuń konto'));
       await settle(tester);
@@ -530,7 +536,7 @@ void main() {
     testWidgets('and shows the saved data also when the person went back before the answer', (tester) async {
       final server = unsteady()..on('PATCH /api/me', (_) => answer.future);
       await pumpApp(tester, server, stored: {Prefs.sessionKey: 'k'});
-      await tester.tap(find.byTooltip('Twoje dane'));
+      await tester.tap(myDataButton);
       await settle(tester);
       await tester.enterText(find.widgetWithText(TextField, 'Numer konta do wypłaty'), '1111 2222');
       await tester.ensureVisible(find.text('Zapisz dane'));
@@ -541,7 +547,7 @@ void main() {
       online = false;
       answer.complete(Reply(200, meJson(bankAccount: '1111 2222')));
       await settle(tester);
-      await tester.tap(find.byTooltip('Twoje dane'));
+      await tester.tap(myDataButton);
       await settle(tester);
       expect(find.widgetWithText(TextField, '1111 2222'), findsOneWidget);
     });
@@ -589,7 +595,7 @@ void main() {
   });
 
   Future<void> openDeletion(WidgetTester tester) async {
-    await tester.tap(find.byTooltip('Twoje dane'));
+    await tester.tap(myDataButton);
     await settle(tester);
     await tester.ensureVisible(find.text('Usuń konto'));
     await settle(tester);

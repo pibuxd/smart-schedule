@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { Plus, Trash2 } from 'lucide-react'
+import { ChevronRight, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 
 import type { GenerationRunOut, LocationSummaryOut, ManagerOverviewOut } from '../../api/generated/model'
@@ -190,9 +190,11 @@ function LocationRow({
         <Link
           to="/kierownik/lokal/$locationId/dyspozycje"
           params={{ locationId: location.id }}
-          className="text-lg font-extrabold text-ink underline-offset-4 hover:underline"
+          // Underlined in blue with an arrow, as a link: black words read as a plain heading.
+          className="inline-flex w-fit items-center gap-1 text-lg font-extrabold text-accent underline underline-offset-4"
         >
           {location.name}
+          <ChevronRight aria-hidden="true" size={20} className="shrink-0" />
         </Link>
         {location.address && <span className="text-sm text-ink-muted">{location.address}</span>}
         <span className="text-sm text-ink-muted">
@@ -245,7 +247,7 @@ function LocationRow({
                 <Tag tone="warn">Zmiany po terminie: {countWords(period.late_days, ['dzień', 'dni', 'dni'])}</Tag>
               </span>
             )}
-            {ready && <span className="font-semibold text-accent">{ready.text}</span>}
+            {ready && <span className="font-semibold">{ready.text}</span>}
           </>
         )}
         {period?.active_run_id && <RunProgress runId={period.active_run_id} locationId={location.id} compact />}

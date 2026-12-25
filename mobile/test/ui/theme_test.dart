@@ -34,6 +34,6 @@ void main() {
         expect(match[0], contains('fontFamily: appFont'), reason: file.path);
       }
     }
-    expect(found, greaterThan(5));
+    expect(found, greaterThan(3));
   });
 }

@@ -4,6 +4,28 @@
 Plan techniczny (architektura, modele, endpointy, ekrany, etapy): [plan.md](plan.md).
 Założenia przyjęte przy planowaniu są w sekcji "Założenia" na końcu planu.
 
+## Przyciski odróżnione od tekstu (prośba Piotra z 25.12.2026)
+
+Piotr: „obsługując apkę na telefonie mój tata zgłaszał, że często nie rozróżnia przycisków od tekstu”. Przyczyna:
+część przycisków to były same niebieskie słowa (podkreślone albo nie), a część zwykłego tekstu, ramek i pasków miała
+wygląd przycisku. Od teraz w aplikacji i na stronie obowiązują te zasady:
+
+- **Każdy przycisk to wypukłe pudełko** z ciemniejszą krawędzią u dołu, które wciska się pod palcem. Są trzy rodzaje:
+  główny (niebieski, najwyżej jeden na ekranie), zwykły (niebieska ramka) i cichy (szara ramka, niebieskie słowa;
+  wcześniej podkreślony napis). Nie ma przycisków z samych słów.
+- **Podkreślenie znaczy link** do innej strony w treści zdania (np. „Polityka prywatności”). Przycisk nigdy nie jest
+  podkreślony.
+- **Niebieski znaczy „da się stuknąć”.** Napisy, których nie da się stuknąć (stany, etykiety, pasek „Najbliższa
+  zmiana”), są czarne albo w kolorze stanu, nigdy niebieskie ani niebieskie z białym tekstem.
+- **Ramki kontrolek widać:** przyciski, pola, kafelki do wyboru i zwijane nagłówki mają ramkę o kontraście co najmniej
+  3:1 z tłem (WCAG 1.4.11). Jasna linia zostaje tylko dla kart i podziałów, których się nie stuka.
+- **Zwijane sekcje wyglądają jak przyciski:** nagłówek w ramce, ze strzałką po prawej, cały do stuknięcia.
+- **Informacja nie wygląda jak przycisk:** notki mają pasek z lewej i ikonę, etykiety są bez ramki, karty bez
+  niebieskiej ramki.
+- **Ikona bez słowa** zostaje tylko tam, gdzie znaczenie jest oczywiste (zamknięcie X, strzałki miesięcy w ramce);
+  „Twoje dane”, „Zmień” i „Usuń” mają słowo.
+- Powiadomienie z linkiem otwiera się stuknięciem w całą kartę.
+
 ## Przegląd całego projektu (prośba Piotra z 24.12.2026)
 
 Piotr: „zrób wielkie code review projektu (…) przygotuj wszystko na produkcje”. Przegląd nie zmienia zakresu, ale kilka
@@ -974,6 +996,7 @@ j) "Wszystko bardzo ważne" (problem zgłoszony przez Piotra) jest niemożliwe z
 - Bez generycznego wyglądu: żadnych fioletowych gradientów, szklanych efektów, emoji jako ikon, kart w kartach ani pulpitu pełnego kafelków ze statystykami. Jeden kolor akcentu, krój pisma z charakterem i dobrą czytelnością polskich znaków, spokojne tło.
 - Pracownik ma dwa ekrany: "Mój grafik" i "Kiedy mogę". Elementy dotykowe min. 44 px na ekranie dotykowym (36 px przy myszce; zmniejszone 18.11.2026 na prośbę Piotra, wcześniej 48 px), tekst podstawowy 16 px (wcześniej 18 px; treść, główne przyciski, nawigacja i nagłówek; 14 px tylko dla podpisów pomocniczych pod tytułem lub przyciskiem oraz etykiet czterech stanów w pasku pędzla, które muszą się zmieścić obok siebie na telefonie 360 px; 13 px tylko dla nazw dni tygodnia nad kalendarzem, etykiet tygodni i godzin w kafelku dnia, które widać też w pełnym rozmiarze w liście „Dni z godzinami”), wysoki kontrast, zwykłe słowa, brak ukrytych gestów, każdą pomyłkę da się poprawić od ręki (dzień zmienia się jednym stuknięciem, bez osobnego przycisku "Cofnij"), natychmiastowa reakcja na dotknięcie.
 - Stany dyspozycyjności odróżnia nie tylko kolor, ale też ikona lub wzór i podpis.
+- Przycisk od tekstu odróżnia kształt, a nie tylko kolor: przycisk to wypukłe pudełko w ramce, link jest podkreślony, a niebieski jest tylko dla tego, co da się stuknąć (sekcja „Przyciski odróżnione od tekstu”, 25.12.2026).
 - Każdy ekran ma zaprojektowany stan pusty, stan ładowania i stan błędu, z tekstami w ludzkim języku.
 - Dane przykładowe i teksty mają być prawdziwe: polskie imiona, realne godziny zmian, realne stanowiska.
 - Po każdym etapie z ekranami dołącz do pull requesta zrzuty ekranu w szerokości telefonu i komputera.

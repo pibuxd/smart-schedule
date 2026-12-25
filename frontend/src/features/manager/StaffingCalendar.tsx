@@ -217,7 +217,7 @@ function DayForm({ locationId, setup, date, closure, arranged, exceptions, onDon
                     // From what the day had at first: following the fields, it would close under the cursor.
                     open={(now[key]?.experienced ?? 0) > 0 || !!now[key]?.start || (st.kind === 'flexible' && !st.start_time)}
                     summary="Doświadczeni i inne godziny"
-                    summaryClassName="w-fit text-sm font-semibold text-accent"
+                    summaryClassName="w-fit text-sm"
                   >
                     <div className="grid grid-cols-3 gap-2">
                       <TextField label="Doświadczeni" aria-label={`W tym doświadczonych: ${name}`} type="number" inputMode="numeric" min={0} max={cell.count}
@@ -251,7 +251,7 @@ function StepButton({ label, disabled, onClick, children }: { label: string; dis
   return (
     <button
       type="button" aria-label={label} disabled={disabled} onClick={onClick}
-      className="inline-flex min-h-(--touch) min-w-(--touch) cursor-pointer items-center justify-center rounded-sm border-2 border-accent bg-surface text-accent hover:bg-accent-soft disabled:cursor-not-allowed disabled:opacity-50"
+      className="inline-flex min-h-(--touch) min-w-(--touch) cursor-pointer items-center justify-center rounded-sm border-2 border-accent bg-surface text-accent shadow-edge-accent hover:bg-accent-soft active:translate-y-[3px] active:shadow-none disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
     >
       {children}
     </button>

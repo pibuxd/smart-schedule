@@ -1,6 +1,7 @@
 import { createFileRoute, Link, Navigate, Outlet } from '@tanstack/react-router'
 import { Bell, CalendarCheck, CalendarDays } from 'lucide-react'
 
+import { buttonLook } from '../components/ui/button-look'
 import { ErrorState, Loading } from '../components/ui/status'
 import { EmployeeContext } from '../features/auth/EmployeeContext'
 import { LoginRedirect } from '../features/auth/LoginRedirect'
@@ -81,7 +82,7 @@ function EmployeeLayout() {
             {isManagerRole(company.role) && (
               <Link
                 to="/kierownik"
-                className="rounded-md border-2 border-accent bg-surface px-3.5 py-2.5 font-semibold text-accent"
+                className={buttonLook({ variant: 'secondary', size: 'normal' })}
               >
                 Przejdź do panelu kierownika
               </Link>
@@ -89,7 +90,7 @@ function EmployeeLayout() {
             {me.pending_invitations > 0 && (
               <Link
                 to="/zaproszenia"
-                className="rounded-md border-2 border-accent bg-accent-soft px-3.5 py-2.5 font-semibold text-accent"
+                className={buttonLook({ variant: 'secondary', size: 'normal' })}
               >
                 Masz nowe zaproszenie do pracy. Zobacz
               </Link>

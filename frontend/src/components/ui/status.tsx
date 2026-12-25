@@ -1,5 +1,7 @@
+import { Info, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 
+import { cn } from '../../lib/cn'
 import { useScrollIntoViewOnce } from '../../lib/focus'
 import { Button } from './button'
 
@@ -33,6 +35,32 @@ export function EmptyState({ title, children }: { title: string; children: React
       <h2 className="m-0 text-lg font-extrabold">{title}</h2>
       <div className="grid gap-3 text-ink-muted">{children}</div>
     </div>
+  )
+}
+
+/**
+ * A note, not a button: a light box with a stripe and an icon at the left, plain words. A pale blue box with bold words
+ * looked like a button (spec "Przyciski odróżnione od tekstu"). The app's `NoteBox`.
+ */
+export function Note({
+  children,
+  icon: Icon = Info,
+  tone = 'accent',
+  role,
+  className,
+}: {
+  children: ReactNode
+  icon?: LucideIcon
+  tone?: 'accent' | 'wait'
+  role?: 'status'
+  className?: string
+}) {
+  const color = tone === 'wait' ? 'border-l-prefer-not text-prefer-not' : 'border-l-accent text-accent'
+  return (
+    <p role={role} className={cn('m-0 flex items-start gap-2 rounded-sm border-l-4 bg-surface px-3 py-2', color, className)}>
+      <Icon aria-hidden="true" size={20} className="mt-0.5 shrink-0" />
+      <span className="text-ink">{children}</span>
+    </p>
   )
 }
 

@@ -301,16 +301,12 @@ class _RequestsChatState extends ConsumerState<RequestsChat> {
         // Who reads the messages stays one tap away under the field, as on the website.
         Align(
           alignment: Alignment.centerLeft,
-          child: TextButton(
-            style: TextButton.styleFrom(
-              foregroundColor: AppColors.inkMuted,
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              minimumSize: const Size(0, touch),
-              textStyle: const TextStyle(fontFamily: appFont, fontSize: 13, fontWeight: FontWeight.w600),
-            ),
+          // A quiet button with an "i", not small grey words that read as a footnote.
+          child: TextButton.icon(
+            icon: const Icon(Icons.info_outline, size: 20),
             onPressed: () =>
                 showAboutRequests(context, assistantReads: assistantReads, month: widget.scope.periodId == null),
-            child: const Text('O prośbach i Twoich danych'),
+            label: const Text('O prośbach i Twoich danych'),
           ),
         ),
       ],

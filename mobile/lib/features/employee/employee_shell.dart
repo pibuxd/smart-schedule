@@ -198,11 +198,24 @@ class TabScreen extends ConsumerWidget {
           BarButton(
             child: TextButton(onPressed: () => context.go('/grafik'), child: const Text('Mój grafik')),
           ),
-        IconButton(
-          tooltip: 'Twoje dane',
-          icon: const Icon(Icons.account_circle_outlined),
-          onPressed: () => context.push('/twoje-dane'),
-        ),
+        // With words where there is room: a lone icon was not seen as a button. Beside "Mój grafik" (a manager who
+        // also works shifts) the icon is framed, so the title keeps room on a narrow phone.
+        if (manager && company != null && company.worksShifts)
+          IconButton(
+            tooltip: 'Twoje dane',
+            style: AppButtons.icon(),
+            icon: const Icon(Icons.account_circle_outlined),
+            onPressed: () => context.push('/twoje-dane'),
+          )
+        else
+          BarButton(
+            child: TextButton.icon(
+              icon: const Icon(Icons.account_circle_outlined, size: 22),
+              onPressed: () => context.push('/twoje-dane'),
+              label: const Text('Twoje dane'),
+            ),
+          ),
+        const SizedBox(width: 8),
       ],
     );
     final refreshing = onRefresh == null ? list : RefreshIndicator.adaptive(onRefresh: onRefresh!, child: list);

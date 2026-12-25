@@ -364,6 +364,7 @@ class MonthSwitch extends StatelessWidget {
       children: [
         IconButton(
           tooltip: before,
+          style: AppButtons.icon(),
           onPressed: () => onChange(addMonths(month, -1)),
           icon: const Icon(Icons.chevron_left),
         ),
@@ -378,6 +379,7 @@ class MonthSwitch extends StatelessWidget {
         ),
         IconButton(
           tooltip: after,
+          style: AppButtons.icon(),
           onPressed: () => onChange(addMonths(month, 1)),
           icon: const Icon(Icons.chevron_right),
         ),

@@ -122,7 +122,7 @@ function OfferCard({ offer, readOnly, focused, watch }: { offer: ManagerOfferOut
     <li
       ref={focused ? scrollTo : undefined}
       aria-current={focused || undefined}
-      className={cn('grid gap-3 rounded-lg border bg-surface p-4', waiting ? 'border-2 border-accent' : 'border-line', focused && FOCUSED)}
+      className={cn('grid gap-3 rounded-lg border bg-surface p-4', waiting ? 'border-prefer-not border-l-[6px]' : 'border-line', focused && FOCUSED)}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div className="grid gap-0.5">

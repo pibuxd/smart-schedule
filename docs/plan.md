@@ -2627,3 +2627,39 @@ Zakres: spec.md, „Panel zespołu do wdrażania nowych firm”. Rozwija konto z
 Założenia: dostęp bez kodu ustawia każde konto zespołu (jak zaproszenie właściciela), bo zespół to ludzie Piotra.
 Lokal bez własnego kierownika jest w porządku, gdy firma ma właściciela („Prowadzi właściciel”). Panel nie ma asystenta
 (nie dotyczy jednej firmy), a koszty asystenta zostają tylko w adminie.
+
+## 63. Przyciski odróżnione od tekstu (25.12.2026)
+
+Zakres: spec.md, „Przyciski odróżnione od tekstu”. Analiza (trzy przeglądy: aplikacja, strona w szerokości telefonu,
+badania) znalazła ~70 miejsc w aplikacji i ~200 przycisków na stronie, z czego najwięcej kłopotu robiły: przyciski
+z samych słów (`TextButton`, wariant `quiet`), zwijane nagłówki wyglądające jak tytuły, niebieskie napisy, których nie
+da się stuknąć, notki podobne do przycisków i ramki kontrolek o kontraście 1,4:1.
+
+1. **Kolory.** Nowe `control #737D8B` (ramki kontrolek: 4,2:1 z białym, 3,8:1 z tłem), `accentEdge #0E1F5B` i
+   `cannotEdge #6E140F` (dolne krawędzie). `line` zostaje tylko dla kart i podziałów. To samo w
+   `frontend/src/styles/tokens.css` (`--color-control`, `--color-accent-edge`, `--color-cannot-edge`) i w
+   `mobile/lib/ui/theme.dart` (`AppColors`).
+2. **Aplikacja Flutter.** `RaisedBorder` (`ui/theme.dart`) rysuje pudełko na krawędzi `buttonEdge` (3 px), które przy
+   wciśnięciu schodzi w dół (`sunk`); `raisedShape()` daje je każdemu przyciskowi motywu (wyłączony przycisk jest
+   płaski). `TextButton` ma białe tło i ramkę `control` 2 px, bez podkreślenia; podkreślony jest tylko
+   `AppButtons.link()`. Też `AppButtons.dangerFilled()`, `dangerOutlined()` i `icon()` (ikona w ramce). `RaisedBox`
+   (`ui/raised.dart`) to samo pudełko dla dowolnej treści: nagłówki `Fold` i `InlineFold` ze strzałką po prawej i
+   kafelki wyboru (`state_look.dart`). `NoteBox` (`ui/status.dart`) to notka z paskiem z lewej i ikoną (`Notice`,
+   „Zgłoszone…”, okres dyspozycji). „Twoje dane”, „Zmień” i „Usuń” mają słowo obok ikony (kierownik z grafikiem ma
+   w pasku samą ikonę w ramce, bo nie zmieściłby tytułu). Karta powiadomienia otwiera link stuknięciem w całość.
+3. **Strona.** `buttonVariants` i `buttonLook` w `components/ui/button-look.ts`: każdy wariant ma cień-krawędź
+   (`shadow-edge`, `shadow-edge-accent`, `shadow-edge-main`, `shadow-edge-cannot`) i `active:translate-y-[3px]`;
+   `quiet` ma ramkę `control` zamiast podkreślenia. Klasa `.choice` (tokens.css) robi to samo z kafelkami wyboru
+   (wciśnięty, gdy `aria-pressed` albo zaznaczony). `Disclosure` w ramce `control` jak przycisk; `Note`
+   (`components/ui/status.tsx`) jak `NoteBox`; `Tag` bez ramki; zakładki lokalu (`LocationLayout`) jako przyciski;
+   „Zamknij” w `Sheet` i `Drawer` jako cichy przycisk ze słowem.
+4. **Niebieski tylko do stukania.** Pasek „Najbliższa zmiana” jest czarny, liczby, stany i „Nowe” są czarne albo
+   w kolorze stanu.
+5. **Testy.** `mobile/test/ui/raised_test.dart` (każdy rodzaj przycisku wypukły, wciśnięty i wyłączony płaski; cichy
+   z ramką bez podkreślenia, link odwrotnie; kontrast `control` ≥ 3:1, `line` poniżej), `layout_test.dart` (pasek
+   pracownika z całym tytułem i „Twoje dane” na 320/360 px przy tekście 1,0/1,3/2,0),
+   `frontend/src/components/ui/button.test.tsx`.
+
+Założenia: poprawione są aplikacja i strona (nie wiadomo, z czego korzysta tata Piotra), oba tym samym językiem.
+Wypukła krawędź jak w GOV.UK zamiast cienia (cień ginie na słabym ekranie). Główny przycisk zostaje niebieski z białym
+napisem, a wszystkie inne niebieskie tła (pasek „Najbliższa zmiana”) zmieniają się na czarne.
