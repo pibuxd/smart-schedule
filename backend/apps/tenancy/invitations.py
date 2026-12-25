@@ -19,6 +19,8 @@ from apps.tenancy.models import Invitation, InvitationStatus, Location, Membersh
 ALREADY_DECIDED = "To zaproszenie nie jest już aktualne."
 ALREADY_PENDING = "Ten numer ma już oczekujące zaproszenie do tego lokalu."
 ALREADY_OWNER = "Ta osoba jest już właścicielem tej firmy."
+# Not "wyżej na liście": the first one may be invited already and gone from the screen.
+REPEATED = "Ten numer powtarza się na liście."
 # People invited at once from one list (the screen and the assistant).
 MAX_PEOPLE = 300
 
@@ -115,7 +117,7 @@ SHORT_PROBLEMS = {
     "Ta osoba już zarządza tym lokalem.": "już zarządza tym lokalem",
     ALREADY_PENDING: "ma już zaproszenie",
     "Brak numeru telefonu.": "brak numeru",
-    "Ten numer jest już wyżej na liście.": "numer powtarza się na liście",
+    REPEATED: "numer powtarza się na liście",
     "Nie zarządzasz tym lokalem.": "nie zarządzasz tym lokalem",
     "Kierownika zaprasza tylko właściciel firmy.": "kierownika zaprasza tylko właściciel firmy",
 }
@@ -172,7 +174,7 @@ def check_people(ctx, default: Location, people: list[Person], region: str = "PL
             continue
         key = (person.location.pk, person.phone_e164)
         if key in seen:
-            person.problem = "Ten numer jest już wyżej na liście."
+            person.problem = REPEATED
             continue
         seen.add(key)
         person.problem = invitation_problem(person.location, person.phone_e164, person.role)

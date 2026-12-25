@@ -418,7 +418,7 @@ function RequestsSection({ periodId }: { periodId: string }) {
     >
       {list.length === 0 ? (
         <EmptyState title="Nikt nie napisał prośby">
-          <p className="m-0">Gdy pracownik napisze coś w „Coś jeszcze?”, zobaczysz to tutaj.</p>
+          <p className="m-0">Gdy pracownik napisze prośbę, zobaczysz ją tutaj.</p>
         </EmptyState>
       ) : (
         <ul className="m-0 grid list-none gap-3 p-0 lg:grid-cols-2">
