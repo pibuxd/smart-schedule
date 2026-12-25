@@ -16,11 +16,14 @@ export function AskAvailabilityButton({
   periodId,
   missing,
   asked,
+  secondary = false,
   disabled,
 }: {
   periodId: string
   missing: number
   asked: boolean
+  /** Beside a main button of its own. */
+  secondary?: boolean
   disabled?: boolean
 }) {
   const ask = useAskForAvailability()
@@ -47,7 +50,7 @@ export function AskAvailabilityButton({
 
   return (
     <div className="grid content-start gap-2">
-      <Button variant={remind ? 'secondary' : 'primary'} size="normal" onClick={send} disabled={disabled || ask.isPending}>
+      <Button variant={remind || secondary ? 'secondary' : 'primary'} size="normal" onClick={send} disabled={disabled || ask.isPending}>
         <BellRing aria-hidden="true" size={20} />
         {remind ? `Przypomnij (${missing})` : 'Poproś o dyspozycje'}
       </Button>

@@ -111,9 +111,13 @@ describe('OverviewScreen', () => {
   })
 
   it('warns before the deadline and about unpinned manual changes', async () => {
+    const draft = { ...location.period, deadline: '2026-11-20', latest_version_id: 'v1', latest_version_status: 'draft', manual_changes: 3 }
     const early = {
       ...overview,
-      locations: [{ ...location, period: { ...location.period, deadline: '2026-11-20', latest_version_id: 'v1', latest_version_status: 'draft', manual_changes: 3 } }],
+      locations: [
+        { ...location, period: draft },
+        { ...location, id: 'l2', name: 'Skawina', period: { ...draft, id: 'p2', manual_changes: 0 } },
+      ],
     }
     mockApi(() => [200, early])
     renderScreen(
@@ -121,10 +125,67 @@ describe('OverviewScreen', () => {
         <OverviewScreen today={new Date(2026, 10, 12)} />
       </AsManager>,
     )
-    fireEvent.click(await screen.findByRole('button', { name: 'Ułóż od nowa' }))
-    expect(await screen.findByText(/Termin dyspozycji jeszcze nie minął. Czekasz jeszcze na: 2 osoby/)).toBeInTheDocument()
-    expect(screen.getByText(/Stracisz ręczne poprawki bez przypięcia: 3/)).toBeInTheDocument()
-    expect(screen.getByText('Pracownicy jeszcze nie widzą grafiku')).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: 'Ułóż dla wszystkich' }))
+    expect(await screen.findByText(/W 2 lokalach termin jeszcze nie minął/)).toBeInTheDocument()
+    expect(screen.getByText(/Stracisz ręczne poprawki bez przypięcia: Wieliczka – Rynek: 3/)).toBeInTheDocument()
+  })
+
+  describe('has one main button for a location, decided by its stage', () => {
+    const show = async (change: object, period: object | null = {}) => {
+      const one = { ...location, ...change, period: period && { ...location.period, ...period } }
+      mockApi(() => [200, { ...overview, locations: [one] }])
+      renderScreen(<AsManager><OverviewScreen today={new Date(2026, 10, 12)} /></AsManager>)
+      const card = (await screen.findByRole('link', { name: 'Wieliczka – Rynek' })).closest('li')!
+      const names = [...card.querySelectorAll('a, button')].map((el) => el.textContent)
+      expect(names.shift()).toBe('Wieliczka – Rynek')
+      return { card, names }
+    }
+
+    it('asks for availability first', async () => {
+      const { names } = await show({}, { deadline: '2026-11-20', availability_requested_at: null })
+      expect(names).toEqual(['Poproś o dyspozycje'])
+    })
+
+    it('reminds until the deadline', async () => {
+      const { names } = await show({}, { deadline: '2026-11-20' })
+      expect(names).toEqual(['Przypomnij (2)'])
+    })
+
+    it('arranges after the deadline, with a reminder beside it', async () => {
+      const { card, names } = await show({}, {})
+      expect(names).toEqual(['Ułóż grafik', 'Przypomnij (2)'])
+      expect(within(card).getByRole('button', { name: 'Ułóż grafik' })).toHaveClass('bg-accent')
+      expect(within(card).getByRole('button', { name: 'Przypomnij (2)' })).not.toHaveClass('bg-accent')
+    })
+
+    it('has only one filled button also when nobody was asked before the deadline', async () => {
+      const { card, names } = await show({}, { availability_requested_at: null })
+      expect(names).toEqual(['Ułóż grafik', 'Poproś o dyspozycje'])
+      expect(within(card).getByRole('button', { name: 'Poproś o dyspozycje' })).not.toHaveClass('bg-accent')
+    })
+
+    it('opens a draft to check and publish', async () => {
+      const { card, names } = await show({}, { status: 'draft', latest_version_id: 'v1', latest_version_status: 'draft' })
+      expect(names).toEqual(['Sprawdź i opublikuj'])
+      expect(within(card).getByRole('link', { name: 'Sprawdź i opublikuj' })).toHaveAttribute('href', '/kierownik/lokal/l1/grafik')
+      expect(within(card).getByText('Pracownicy jeszcze nie widzą grafiku')).toBeInTheDocument()
+    })
+
+    it('has nothing filled once the schedule is published', async () => {
+      const { card, names } = await show({}, { status: 'published', latest_version_id: 'v1', latest_version_status: 'published' })
+      expect(names).toEqual(['Zobacz grafik'])
+      expect(within(card).getByRole('link', { name: 'Zobacz grafik' })).not.toHaveClass('bg-accent')
+    })
+
+    it('leads to the dates when there are none yet', async () => {
+      const { card } = await show({}, null)
+      expect(within(card).getByRole('link', { name: 'Wybierz dni grafiku' })).toHaveAttribute('href', '/kierownik/lokal/l1/dyspozycje')
+    })
+
+    it('leads to invitations when nobody works there', async () => {
+      const { names } = await show({ employees: 0 }, { missing: [], submitted: 0 })
+      expect(names).toEqual(['Zaproś pracowników'])
+    })
   })
 
   it('leads a new location step by step to its first schedule', async () => {
