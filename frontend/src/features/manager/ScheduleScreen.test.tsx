@@ -617,6 +617,18 @@ describe('ScheduleScreen', () => {
     expect(screen.queryByText(/Ten grafik widzą pracownicy/)).not.toBeInTheDocument()
   })
 
+  it('does not tell to fix a published schedule before publishing it', async () => {
+    const problem = 'Marek Zając nie pracuje już w tym lokalu (01.12 Ranna 06:00–14:00).'
+    const published = { ...version, status: 'published', editable: false, hard_problems: [problem] }
+    api({ period: { ...period, status: 'published', latest_version_status: 'published' }, version: published })
+    show()
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Złamane zasady:')
+    expect(alert).toHaveTextContent(problem)
+    expect(screen.getByText(/Wybierz „Popraw grafik”, żeby to zmienić\./)).toBeInTheDocument()
+    expect(screen.queryByText(/opublikować|opublikujesz/)).not.toBeInTheDocument()
+  })
+
   it('shows other hours on a published shift and lets the manager change them', async () => {
     const worked = { start_at: '', end_at: '', start_time: '06:00', end_time: '15:00', hours: 9, difference_minutes: 60, by_manager: false }
     const anna = shift('s1', '2026-12-01', ['e1', 'Anna Wróbel'], { assignment_id: 'as1', worked })

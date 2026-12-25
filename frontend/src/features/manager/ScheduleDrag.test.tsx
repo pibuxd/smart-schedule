@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ScheduleScreen } from './ScheduleScreen'
@@ -43,7 +43,7 @@ type Change = { shift_id: string; employee_id: string | null }
 let waiting: { what: string; answer: () => void }[]
 let sent: { what: string; changes: Change[] }[]
 
-function server(held_back: string[]) {
+function server(held_back: string[], checked: object = fine) {
   waiting = []
   sent = []
   vi.stubGlobal('fetch', vi.fn((url: string, init: RequestInit = {}) => {
@@ -54,7 +54,7 @@ function server(held_back: string[]) {
       let body: unknown = []
       if (path.endsWith('/periods')) body = [period]
       else if (path === '/api/versions/v1') body = version()
-      else if (path.endsWith('/check')) body = fine
+      else if (path.endsWith('/check')) body = checked
       else if (path.endsWith('/assignments')) {
         for (const c of (JSON.parse(String(init.body)) as { changes: Change[] }).changes) held[c.shift_id] = c.employee_id!
         body = fine
@@ -168,5 +168,36 @@ describe('dragging people on the schedule', () => {
     await drag('Julia Lis', 'Marek Zając')
     while (waiting.length > 0) await answer('check')
     await waitFor(() => expect(held).toEqual({ s1: 'e2', s2: 'e1', s3: 'e3' }))
+  })
+
+  // A month is several screens long: what a drop asks or answers must not stay above the part on screen.
+  it('asks in a window when the dropped person has another shift at that time', async () => {
+    const clash = { kind: 'draft', shift_id: 's9', text: 'Anna Wróbel ma w tym czasie inną zmianę: śr. 02.12.', can_remove: true, reason: '' }
+    server([], { ...fine, ok: false, clashes: [clash] })
+    await open()
+    await drag('Anna Wróbel', 'Marek Zając')
+    const sheet = await screen.findByRole('dialog', { name: 'Przenieść tę osobę?' })
+    expect(within(sheet).getByText(clash.text)).toBeInTheDocument()
+    expect(sent.some((s) => s.what === 'PATCH')).toBe(false)
+    await act(async () => { await new Promise((r) => setTimeout(r, 60)) }) // dnd-kit lets no click through for 50 ms
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Tak, przenieś tutaj' }))
+    await waitFor(() => expect(sent.some((s) => s.what === 'PATCH')).toBe(true))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it('keeps the answer to a drop in sight at the bottom of the screen', async () => {
+    const problem = 'Anna Wróbel nie pracuje na stanowisku Sprzedawca (02.12 Ranna 06:00–14:00).'
+    server([], { ...fine, ok: false, problems: [problem] })
+    await open()
+    await drag('Anna Wróbel', 'Marek Zając')
+    const message = await screen.findByText(problem)
+    expect(message).toHaveClass('sticky')
+    expect(chip('Julia Lis').compareDocumentPosition(message)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+
+    // The next thing the manager does is about something else, so the old answer goes.
+    await act(async () => { await new Promise((r) => setTimeout(r, 60)) }) // dnd-kit lets no click through for 50 ms
+    fireEvent.click(chip('Julia Lis'))
+    await screen.findByRole('dialog')
+    expect(screen.queryByText(problem)).not.toBeInTheDocument()
   })
 })

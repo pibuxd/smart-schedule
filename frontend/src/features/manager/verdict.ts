@@ -12,10 +12,14 @@ function things(n: number): string {
 export function verdict(data: VersionOut): string {
   const { scores } = data
   if (data.hard_problems.length > 0) {
-    return 'Ten grafik łamie zasady bez wyjątków. Popraw je, zanim go opublikujesz.'
+    const broken = 'Ten grafik łamie zasady bez wyjątków.'
+    if (data.editable) return `${broken} Popraw go, zanim go opublikujesz.`
+    // The button is there only while no newer draft is open.
+    const correctable = data.status === 'published' && data.history[0]?.id === data.id
+    return correctable ? `${broken} Wybierz „Popraw grafik”, żeby to zmienić.` : broken
   }
   if (scores.holes > 0) {
-    return `Brakuje ludzi: ${shifts(scores.holes)} bez obsady. Sprawdź je w tabeli poniżej.`
+    return `Brakuje ludzi: ${shifts(scores.holes)} bez obsady. Sprawdź ${scores.holes === 1 ? 'ją' : 'je'} w tabeli poniżej.`
   }
   // A soft rule kept only in part (an hours target at 95 %) is not "spełniona", even without a counted break.
   const broken = data.rules.filter((r) => !r.hard && (r.broken > 0 || (r.percent != null && r.percent < 100))).length

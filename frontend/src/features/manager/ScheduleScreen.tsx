@@ -268,7 +268,9 @@ function VersionView({ versionId, onShowVersion }: { versionId: string; onShowVe
       <Scores scores={data.scores} />
       {data.hard_problems.length > 0 && (
         <div role="alert" className="grid gap-1 rounded-md border border-cannot bg-cannot-soft p-3 text-cannot">
-          <span className="font-semibold">Tego grafiku nie można opublikować, bo łamie zasady:</span>
+          <span className="font-semibold">
+            {data.editable ? 'Tego grafiku nie można opublikować, bo łamie zasady:' : 'Złamane zasady:'}
+          </span>
           {data.hard_problems.map((p) => (
             <span key={p}>{p}</span>
           ))}
@@ -283,7 +285,8 @@ function VersionView({ versionId, onShowVersion }: { versionId: string; onShowVe
         </div>
       )}
       {data.editable && <UnpinnedChanges data={data} />}
-      <ScheduleGrid data={data} />
+      {/* Published on this screen: what the grid last said was about the draft. */}
+      <ScheduleGrid key={data.status} data={data} />
       <div className="grid gap-6 lg:grid-cols-2">
         <PeopleHours data={data} />
         <div className="grid content-start gap-6">
@@ -765,25 +768,6 @@ function ScheduleGrid({ data }: { data: VersionOut }) {
         </SelectField>
       )}
       <Legend person={!!personId} hours={data.shifts.some((s) => s.worked || s.hours_report)} />
-      {message && (
-        <p role="status" className={cn('m-0 rounded-sm px-3 py-2', message.bad ? 'bg-cannot-soft text-cannot' : 'bg-accent-soft')}>
-          {message.text}
-        </p>
-      )}
-      {question && (
-        <ClashQuestion
-          check={question.check}
-          busy={change.isPending}
-          onMove={(force) =>
-            save(
-              question.changes,
-              `${question.done} ${question.check.clashes.length > 1 ? 'Tamte zmiany są teraz puste.' : 'Tamta zmiana jest teraz pusta.'}`,
-              { force, removeClashes: true },
-            )
-          }
-          onCancel={() => setQuestion(null)}
-        />
-      )}
       <DndContext
         sensors={sensors}
         // What is under the pointer, not under the middle of the dragged card (the card is wider than a cell).
@@ -864,7 +848,10 @@ function ScheduleGrid({ data }: { data: VersionOut }) {
                           settling={settling}
                           dragging={dragging}
                           fit={fitByShift.get(shift.id)}
-                          onOpen={() => setOpen(shift)}
+                          onOpen={() => {
+                            setMessage(null)
+                            setOpen(shift)
+                          }}
                         />
                       ))}
                     </div>
@@ -876,6 +863,19 @@ function ScheduleGrid({ data }: { data: VersionOut }) {
         </div>
         <DragOverlay dropAnimation={null}>{dragging && <DragCard dragging={dragging} target={target} check={check} />}</DragOverlay>
       </DndContext>
+      {message && (
+        // A month is several screens long, so the answer to a tap or a drop stays at the bottom of the screen
+        // (on the left: the assistant's button is in the right corner).
+        <p
+          role="status"
+          className={cn(
+            'sticky bottom-0 z-20 m-0 rounded-sm py-3 pr-20 pl-3 shadow-sheet',
+            message.bad ? 'bg-cannot-soft text-cannot' : 'bg-accent-soft',
+          )}
+        >
+          {message.text}
+        </p>
+      )}
       <ShiftSheet
         versionId={data.id}
         locationId={data.location_id}
@@ -884,6 +884,22 @@ function ScheduleGrid({ data }: { data: VersionOut }) {
         published={data.status === 'published'}
         onClose={() => setOpen(null)}
       />
+      <Sheet open={question !== null} onOpenChange={(o) => !o && setQuestion(null)} title="Przenieść tę osobę?">
+        {question && (
+          <ClashQuestion
+            check={question.check}
+            busy={change.isPending}
+            onMove={(force) =>
+              save(
+                question.changes,
+                `${question.done} ${question.check.clashes.length > 1 ? 'Tamte zmiany są teraz puste.' : 'Tamta zmiana jest teraz pusta.'}`,
+                { force, removeClashes: true },
+              )
+            }
+            onCancel={() => setQuestion(null)}
+          />
+        )}
+      </Sheet>
       <Sheet open={override !== null} onOpenChange={(o) => !o && setOverride(null)} title="Zapisać mimo to?">
         {override && (
           <div className="grid gap-4">
