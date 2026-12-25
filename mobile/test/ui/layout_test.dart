@@ -1,6 +1,7 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:grafikomat/features/auth/invitations_screen.dart';
 import 'package:grafikomat/features/availability/availability_calendar.dart';
 import 'package:grafikomat/features/availability/state_look.dart';
 import 'package:grafikomat/features/manager/change_staffing.dart';
@@ -271,6 +272,34 @@ void main() {
       await settle(tester);
       expect(find.text('Ustal zasadę w rozmowie i zatwierdź ją.'), findsOneWidget);
       expect(badlyBroken(tester, find.byType(AppBar)), isEmpty);
+    });
+  }
+
+  for (final (width, scale) in [(360.0, 1.3), (320.0, 2.0)]) {
+    testWidgets('an invitation breaks no word on a $width wide phone, text × $scale', (tester) async {
+      phone(tester, width, height: 1600, scale: scale);
+      final invitation = {
+        'id': 'i1',
+        'company_name': 'Piekarnia Pod Lipą',
+        'location_name': 'Wieliczka – Rynek',
+        'location_address': 'ul. Dembowskiego 12, 32-020 Wieliczka',
+        'invited_by_name': 'Aleksandra Nowakowska',
+        'role': 'employee',
+        'created_at': '2026-12-17T10:00:00Z',
+      };
+      final server = FakeServer()
+        ..on('GET /api/me', (_) => Reply(200, meJson(pendingInvitations: 1)))
+        ..on('GET /api/me/invitations', (_) => Reply(200, [invitation]))
+        ..on('GET /api/me/schedule', (_) => Reply(200, scheduleJson()));
+      final container = await pumpApp(tester, server, stored: {Prefs.sessionKey: 'k'});
+      container.read(routerProvider).go('/zaproszenia');
+      await settle(tester);
+      expect(badlyBroken(tester, find.byType(InvitationsScreen)), isEmpty);
+      final (label, name) = (find.text('Zaprasza'), find.text('Aleksandra Nowakowska'));
+      final words = tester.renderObject<RenderParagraph>(find.descendant(of: label, matching: find.byType(RichText)));
+      final gap =
+          tester.getTopLeft(name).dx - (tester.getTopLeft(label).dx + words.getMaxIntrinsicWidth(double.infinity));
+      expect(gap > 6 || tester.getTopLeft(name).dy >= tester.getBottomLeft(label).dy, isTrue, reason: 'gap $gap');
     });
   }
 }

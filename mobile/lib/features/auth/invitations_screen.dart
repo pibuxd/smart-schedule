@@ -8,6 +8,7 @@ import '../../api/generated/exports.dart';
 import '../../session/session.dart';
 import '../../shared/phone.dart';
 import '../../ui/bar_line.dart';
+import '../../ui/beside_button.dart';
 import '../../ui/status.dart';
 import '../../ui/theme.dart';
 import 'profile_name_form.dart';
@@ -160,17 +161,22 @@ class _InvitationCardState extends ConsumerState<_InvitationCard> {
           for (final (label, value) in rows)
             Padding(
               padding: const EdgeInsets.only(bottom: 6),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(
-                    width: 88,
-                    child: Text(label, style: const TextStyle(color: AppColors.inkMuted)),
-                  ),
-                  Expanded(
-                    child: Text(value, style: const TextStyle(fontWeight: FontWeight.w600)),
-                  ),
-                ],
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  final name = Text(label, style: const TextStyle(color: AppColors.inkMuted));
+                  final words = Text(value, style: const TextStyle(fontWeight: FontWeight.w600));
+                  final column = widthForText(context, 88);
+                  // Large text: the name of the row above the words, which need the whole width.
+                  return box.maxWidth < column + widthForText(context, 150)
+                      ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [name, words])
+                      : Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            SizedBox(width: column, child: name),
+                            Expanded(child: words),
+                          ],
+                        );
+                },
               ),
             ),
           const SizedBox(height: 10),
