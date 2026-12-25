@@ -200,6 +200,16 @@ void main() {
     expect(server.sent('GET /api/manager/offers').length, greaterThan(1));
   });
 
+  testWidgets('takes a request off the list when someone else has already decided about it', (tester) async {
+    final server = api();
+    await startManager(tester, server, now: now);
+    server
+      ..on('POST /api/claims/c1/approve', (_) => const Reply(409, {'detail': 'Ktoś już zdecydował o tej zmianie.'}))
+      ..on('GET /api/manager/offers', (_) => const Reply(200, {'offers': [], 'waiting': 0}));
+    await tapOn(tester, find.text('Zatwierdź: Ala Nowak'));
+    expect(find.text('Zatwierdź: Ala Nowak'), findsNothing);
+  });
+
   testWidgets('explains an empty list', (tester) async {
     await startManager(tester, managerServer(), now: now);
     expect(find.text('Nikt nie oddaje teraz zmian'), findsOneWidget);

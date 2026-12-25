@@ -326,6 +326,22 @@ void main() {
     expect(find.text('Oddajesz, jeszcze nikt się nie zgłosił'), findsOneWidget);
   });
 
+  testWidgets('shows the schedule as it is now when a shift to give away is no longer mine', (tester) async {
+    final s = server();
+    await open(tester, s, clock: () => dayBefore);
+    await tap(tester, find.text('Oddaj tę zmianę'));
+    // The manager gave the shift to someone else after this screen was read.
+    s
+      ..on('POST /api/me/shifts/a1/offer', (_) => const Reply(404, {'detail': 'Nie znaleziono.'}))
+      ..on('GET /api/me/schedule', (_) => Reply(200, scheduleJson()));
+    await tap(tester, find.text('Oddaj zmianę'));
+    expect(find.text('Nie znaleziono.'), findsOneWidget);
+    await tester.tapAt(const Offset(200, 10));
+    await settle(tester);
+    expect(find.text('Oddaj tę zmianę'), findsNothing);
+    expect(find.text('Najbliższa zmiana'), findsNothing);
+  });
+
   testWidgets('folds shifts to take under a heading that says how many there are', (tester) async {
     final pending = {...offer, 'id': 'o2', 'my_claim_id': 'c2', 'my_claim_status': 'pending'};
     await open(tester, server(offers: [offer, pending]), clock: () => dayBefore);

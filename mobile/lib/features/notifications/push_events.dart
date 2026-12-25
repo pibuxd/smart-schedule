@@ -8,13 +8,16 @@ import '../../native/push.dart';
 import '../../router.dart';
 import '../../session/session.dart';
 import '../availability/availability_data.dart';
+import '../manager/manager_chat.dart';
 import '../manager/manager_data.dart';
+import '../requests/requests_data.dart';
 import '../schedule/schedule_data.dart';
 import 'notifications_data.dart';
 
 /// Push notifications for the whole app: registers the phone once someone is logged in (again after a new login),
 /// opens the screen of a tapped notification in its company, and has the screens read their data again when a
-/// notification comes while the app is open or the person comes back to the app.
+/// notification comes while the app is open, when a change was refused because the screen was out of date, or when the
+/// person comes back to the app.
 class PushEvents extends ConsumerStatefulWidget {
   const PushEvents({super.key, required this.child});
 
@@ -50,6 +53,7 @@ class _PushEventsState extends ConsumerState<PushEvents> {
         unawaited(push.disable());
       }
     });
+    ref.listenManual<int>(outdatedProvider, (_, _) => _refresh());
     ref.listenManual<Session>(sessionProvider, (_, session) {
       if (session is SessionLoggedOut) _pending = null;
       if (session is SessionReady) {
@@ -102,14 +106,22 @@ class _PushEventsState extends ConsumerState<PushEvents> {
     }
   }
 
+  /// Everything the screens read from the server. Only what is on screen is asked at once, the rest when it is opened.
   void _refresh() {
     ref.invalidate(notificationsProvider);
     ref.invalidate(myScheduleProvider);
     ref.invalidate(availableOffersProvider);
     ref.invalidate(myAvailabilityProvider);
+    ref.invalidate(myCalendarProvider);
+    ref.invalidate(myRequestsProvider);
     ref.invalidate(managerOffersProvider);
     ref.invalidate(managerHoursProvider);
+    ref.invalidate(managerOverviewProvider);
+    ref.invalidate(handoverShiftsProvider);
+    ref.invalidate(handoverCandidatesProvider);
     ref.invalidate(hoursReportProvider);
+    ref.invalidate(assistantHistoryProvider);
+    ref.invalidate(locationInstructionsProvider);
   }
 
   @override
