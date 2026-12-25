@@ -9,6 +9,7 @@ import 'package:grafikomat/features/manager/worked_hours.dart';
 import 'package:grafikomat/features/schedule/my_schedule_screen.dart';
 import 'package:grafikomat/router.dart';
 import 'package:grafikomat/session/prefs.dart';
+import 'package:grafikomat/ui/status.dart';
 import 'package:grafikomat/ui/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -302,4 +303,16 @@ void main() {
       expect(gap > 6 || tester.getTopLeft(name).dy >= tester.getBottomLeft(label).dy, isTrue, reason: 'gap $gap');
     });
   }
+
+  testWidgets('"Usuń konto" keeps to the column on an iPad', (tester) async {
+    phone(tester, 1180, height: 820);
+    final server = FakeServer()
+      ..on('GET /api/me', (_) => Reply(200, meJson()))
+      ..on('GET /api/me/schedule', (_) => Reply(200, scheduleJson()))
+      ..on('GET /api/me/deletion', (_) => const Reply(500));
+    final container = await pumpApp(tester, server, stored: {Prefs.sessionKey: 'k'});
+    container.read(routerProvider).go('/twoje-dane/usun-konto');
+    await settle(tester);
+    expect(tester.getSize(find.byType(ErrorView)).width, lessThanOrEqualTo(560));
+  });
 }

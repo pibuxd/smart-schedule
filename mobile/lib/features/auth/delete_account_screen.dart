@@ -65,7 +65,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
       body: switch (check) {
         AsyncData(:final value) => _body(context, value),
         AsyncError() => Padding(
-          padding: const EdgeInsets.all(gutter),
+          padding: columnPadding(context, top: gutter, bottom: gutter),
           child: ErrorView(
             'Nie udało się tego sprawdzić. Sprawdź internet i spróbuj jeszcze raz.',
             onRetry: () => ref.invalidate(accountDeletionProvider),
@@ -80,7 +80,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
     final blocked = check.handovers.any((h) => h.candidates.isEmpty);
     final ready = !blocked && check.handovers.every((h) => _heirs[h.companyId] != null);
     return ListView(
-      padding: const EdgeInsets.fromLTRB(gutter, 8, gutter, 32),
+      padding: columnPadding(context, top: 8, bottom: 32),
       children: [
         Semantics(header: true, child: Text('Usunąć konto na zawsze?', style: Theme.of(context).textTheme.titleLarge)),
         const SizedBox(height: 8),
