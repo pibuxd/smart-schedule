@@ -232,6 +232,20 @@ def test_keeps_pinned_and_frozen_assignments():
     assert result.schedule["m2"] == "ewa"
 
 
+def test_shifts_that_have_passed_never_stop_arranging_the_days_to_come():
+    """Since then Ewa has left, and a rule about the hours of one day became "no exceptions"."""
+    p = problem(
+        [employee("anna"), employee("ola"), employee("ewa", positions=(), available=False)],
+        [slot("m0", day(0)), slot("a0", day(0), "14:00", "22:00"), slot("m1", day(1)), slot("m2", day(2))],
+        rules=[RuleConfig("max_hours_per_day", LOC, rank=1, hard=True, params={"max_hours": 10})],
+        published={"m0": "anna", "a0": "anna", "m1": "ewa", "m2": "ewa"},
+        frozen_before=day(2),
+    )
+    result, _ = solved(p)
+    assert result.schedule == {"m0": "anna", "a0": "anna", "m1": "ewa", "m2": result.schedule["m2"]}
+    assert result.schedule["m2"] in ("anna", "ola")
+
+
 def test_pinned_person_who_cannot_work_is_reported_not_solved():
     p = problem(
         [employee("anna"), employee("ewa")],
@@ -804,6 +818,22 @@ def test_pinned_shifts_and_days_that_have_passed_stay_and_are_not_compared():
     changed, total = changed_shifts(p, before, second.schedule)
     assert total == 3  # day 1 and the morning of day 2
     assert changed >= 2
+
+
+def test_shifts_of_today_that_have_started_stay_with_their_people():
+    # Anna works this morning although she marked the day "nie mogę" since; the afternoon can still go to Ewa.
+    slots = [slot("m0.0", day(0)), slot("a0.0", day(0), "14:00", "22:00")]
+    before = {"m0.0": "anna", "a0.0": "anna"}
+    p = problem(
+        [employee("anna"), employee("ewa")],
+        slots,
+        availability=[Availability("anna", day(0), AvailabilityState.CANNOT)],
+        published=before,
+        frozen_before=day(0),
+        started={"m0.0"},
+    )
+    result, _ = solved(p)
+    assert result.schedule == {"m0.0": "anna", "a0.0": "ewa"}
 
 
 def test_arranging_differently_again_does_not_bring_back_the_one_before():

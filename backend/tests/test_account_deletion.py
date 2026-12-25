@@ -3,6 +3,7 @@
 # ruff: noqa: F811  (the `market` and `shop` fixtures are imported)
 
 import pytest
+from django.utils import timezone
 
 from apps.accounts.models import User
 from apps.availability.models import TextRequest
@@ -25,7 +26,10 @@ def test_someone_who_never_worked_a_shift_is_gone_for_good(api, make_company):
     phone = worker.phone_e164
     notify(shop["company"].pk, [worker.pk], "bank_account_set", {"ending": "1234"})
     PushDevice.objects.create(user=worker, platform="ios", token="a" * 64, session_key="x")
-    Invitation.objects.create(location=shop["location"], phone_e164=phone, invited_by=shop["manager"])
+    # The one the person came with, and one that still waits.
+    named = {"location": shop["location"], "phone_e164": phone, "first_name": "Ola", "last_name": "Zielińska"}
+    Invitation.objects.create(**named, status=InvitationStatus.ACCEPTED, decided_at=timezone.now())
+    Invitation.objects.create(**named, invited_by=shop["manager"])
     api.login(worker)
 
     check = api.get("/api/me/account-deletion").json()
@@ -36,7 +40,8 @@ def test_someone_who_never_worked_a_shift_is_gone_for_good(api, make_company):
     assert not User.objects.filter(pk=worker.pk).exists()
     assert not EmployeeProfile.objects.filter(pk=shop["employee"].pk).exists()
     assert not Notification.objects.exists() and not PushDevice.objects.exists()
-    assert Invitation.objects.get(phone_e164=phone).status == InvitationStatus.CANCELLED
+    # Invitations carry the number and the name too.
+    assert not Invitation.objects.filter(phone_e164=phone).exists()
     # Logged out, and the number can start again.
     assert api.get("/api/me").status_code == 401
     assert User.objects.create_user(phone).pk != worker.pk

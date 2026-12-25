@@ -11,9 +11,12 @@ from __future__ import annotations
 import csv
 import io
 import re
+import time
 import unicodedata
 import zipfile
+from collections.abc import Iterator
 from dataclasses import dataclass, field
+from itertools import islice
 from xml.etree import ElementTree
 
 from ninja.errors import HttpError
@@ -22,13 +25,24 @@ MAX_FILE_BYTES = 2 * 1024 * 1024
 # Characters of text kept from one file or paste, and lines (rows) read from it.
 MAX_TEXT = 40_000
 MAX_LINES = 400
+MAX_ROW = 1_000  # characters: a longer row is a page of text, not a person
 MAX_PDF_PAGES = 30
+# What one packed page of a PDF may unpack to: bytes, and words of its drawing language (the library keeps them all).
+MAX_PDF_STREAM = 10 * 1024 * 1024
+MAX_PDF_TOKENS = 200_000
+# A normal list takes under a second; a page made to be slow takes about one, and there can be 30 of them.
+MAX_PDF_SECONDS = 8
 # Bytes of one XML part of an .xlsx read after unpacking (a small file can unpack to gigabytes).
 MAX_XLSX_PART = 20 * 1024 * 1024
+# XML elements of one row (or one shared text) kept in memory at a time; the widest sheet has 16,384 columns.
+MAX_XLSX_ELEMENTS = 100_000
+# The cells of a sheet, together: one long shared text may stand in thousands of them.
+MAX_XLSX_TEXT = 200_000
 
 UNREADABLE = "Nie umiem przeczytać tego pliku. Wgraj CSV, XLSX albo PDF albo wklej listę."
 TOO_BIG = "Plik jest za duży. Najwyżej 2 MB: podziel listę na mniejsze części."
 OLD_EXCEL = "To stary plik Excela (.xls). Zapisz go jako .xlsx albo CSV i wgraj jeszcze raz."
+LOCKED_XLSX = "Ten plik Excela jest zabezpieczony hasłem. Zdejmij hasło albo wgraj CSV."
 INCOMPLETE = "Lista przekracza limit odczytu. Podziel ją na mniejsze pliki i wyślij ponownie."
 SCANNED_PDF = "W tym PDF-ie nie ma tekstu, pewnie to skan. Wgraj CSV albo XLSX albo wklej listę."
 LOCKED_PDF = "Ten PDF jest zabezpieczony hasłem. Zdejmij hasło albo wgraj CSV."
@@ -48,10 +62,11 @@ def file_lines(name: str, data: bytes) -> list[list[str]]:
             return _xlsx_rows(data)
         raise HttpError(400, UNREADABLE)
     if suffix in ("xls",) or data.startswith(b"\xd0\xcf\x11\xe0"):
-        raise HttpError(400, OLD_EXCEL)
+        # Excel keeps an .xlsx with a password in the container of the old .xls.
+        raise HttpError(400, LOCKED_XLSX if suffix in ("xlsx", "xlsm") else OLD_EXCEL)
     if suffix not in ("csv", "txt", "tsv", ""):
         raise HttpError(400, UNREADABLE)
-    if b"\x00" in data[:4096]:
+    if b"\x00" in data:
         raise HttpError(400, UNREADABLE)
     return text_lines(decode(data))
 
@@ -92,42 +107,62 @@ def text_lines(text: str) -> list[list[str]]:
 
 
 def _pdf_text(data: bytes) -> str:
-    from pypdf import PdfReader
-    from pypdf.errors import PyPdfError
+    from pypdf import PdfReader, apply_configuration
 
+    limits = {"zlib_maximum_output_length": MAX_PDF_STREAM, "stream_parsing_work_maximum_count": MAX_PDF_TOKENS}
     try:
-        reader = PdfReader(io.BytesIO(data))
-        if reader.is_encrypted and not reader.decrypt(""):
-            raise HttpError(400, LOCKED_PDF)
-        parts = []
-        if len(reader.pages) > MAX_PDF_PAGES:
-            raise HttpError(400, INCOMPLETE)
-        for page in reader.pages:
-            parts.append(page.extract_text() or "")
-            if sum(map(len, parts)) > MAX_TEXT:
+        with apply_configuration(**limits):
+            reader = PdfReader(io.BytesIO(data))
+            if reader.is_encrypted and not reader.decrypt(""):
+                raise HttpError(400, LOCKED_PDF)
+            parts = []
+            if len(reader.pages) > MAX_PDF_PAGES:
                 raise HttpError(400, INCOMPLETE)
+            started = time.monotonic()
+            for page in reader.pages:
+                parts.append(page.extract_text() or "")
+                if sum(map(len, parts)) > MAX_TEXT or time.monotonic() - started > MAX_PDF_SECONDS:
+                    raise HttpError(400, INCOMPLETE)
     except HttpError:
         raise
-    except (PyPdfError, ValueError, KeyError, TypeError, OSError) as exc:
+    except Exception as exc:  # the library fails in many ways on a damaged file or an unknown kind of protection
         raise HttpError(400, "Nie udało się przeczytać tego PDF-a. Wgraj CSV albo XLSX albo wklej listę.") from exc
-    text = "\n".join(parts)
+    text = "\n".join(parts).replace("\x00", "")
     if not text.strip():
         raise HttpError(400, SCANNED_PDF)
     return text
 
 
-def _xml(book: zipfile.ZipFile, part: str) -> ElementTree.Element | None:
+def _elements(book: zipfile.ZipFile, part: str, name: str) -> Iterator[ElementTree.Element]:
+    """The part's elements called `name`, one at a time, each forgotten after use: a few kilobytes can unpack to
+    millions of elements, which kept together would take the server's whole memory. Nothing when there is no such
+    part."""
     try:
         with book.open(part) as stream:
             raw = stream.read(MAX_XLSX_PART + 1)
     except KeyError:
-        return None
+        return
     if len(raw) > MAX_XLSX_PART:
         raise HttpError(400, TOO_BIG)
-    # Spreadsheet parts never declare a DTD; refusing one rules out entity tricks in a crafted file.
-    if b"<!DOCTYPE" in raw or b"<!ENTITY" in raw:
+    # Spreadsheet parts are UTF-8 and never declare a DTD; refusing one (and UTF-16, which would hide it from this
+    # check) rules out entity tricks in a crafted file.
+    if b"\x00" in raw or b"<!DOCTYPE" in raw or b"<!ENTITY" in raw:
         raise HttpError(400, UNREADABLE)
-    return ElementTree.fromstring(raw)  # noqa: S314  # no DTD (checked above), so no entity expansion
+    around: list[tuple[ElementTree.Element, int]] = []  # open elements, each with how many were kept with it
+    kept = 0
+    for event, element in ElementTree.iterparse(io.BytesIO(raw), events=("start", "end")):  # noqa: S314  # no DTD
+        if event == "start":
+            kept += 1
+            if kept > MAX_XLSX_ELEMENTS:
+                raise HttpError(400, TOO_BIG)
+            around.append((element, kept))
+            continue
+        around.pop()
+        if element.tag.rpartition("}")[2] == name:
+            yield element
+            if around:
+                parent, kept = around[-1]
+                parent.clear()
 
 
 def _column(ref: str) -> int:
@@ -143,26 +178,28 @@ def _column(ref: str) -> int:
 def _xlsx_rows(data: bytes) -> list[list[str]]:
     """The first sheet of an .xlsx file, read with the standard library (cells as text, no formulas)."""
     try:
-        book = zipfile.ZipFile(io.BytesIO(data))
-    except zipfile.BadZipFile as exc:
+        with zipfile.ZipFile(io.BytesIO(data)) as book:
+            return _first_sheet(book)
+    except HttpError:
+        raise
+    except Exception as exc:  # damaged, cut or with a password: `zipfile`, `zlib` and the XML parser fail in many ways
         raise HttpError(400, UNREADABLE) from exc
-    with book:
-        names = book.namelist()
-        sheets = sorted(
-            (n for n in names if re.fullmatch(r"xl/worksheets/sheet\d+\.xml", n)),
-            key=lambda n: int(re.sub(r"\D", "", n.rsplit("/", 1)[-1]) or 0),
-        )
-        if not sheets:
-            raise HttpError(400, UNREADABLE)
-        shared: list[str] = []
-        strings = _xml(book, "xl/sharedStrings.xml")
-        if strings is not None:
-            shared = ["".join(t.text or "" for t in item.iterfind(".//{*}t")) for item in strings.iterfind(".//{*}si")]
-        sheet = _xml(book, sheets[0])
-    if sheet is None:
+
+
+def _first_sheet(book: zipfile.ZipFile) -> list[list[str]]:
+    sheets = sorted(
+        (n for n in book.namelist() if re.fullmatch(r"xl/worksheets/sheet\d+\.xml", n)),
+        key=lambda n: int(re.sub(r"\D", "", n.rsplit("/", 1)[-1]) or 0),
+    )
+    if not sheets:
         raise HttpError(400, UNREADABLE)
+    shared = [
+        "".join(t.text or "" for t in item.iterfind(".//{*}t"))
+        for item in _elements(book, "xl/sharedStrings.xml", "si")
+    ]
     rows: list[list[str]] = []
-    for row in sheet.iterfind(".//{*}row"):
+    letters = 0
+    for row in _elements(book, sheets[0], "row"):
         cells: dict[int, str] = {}
         for position, cell in enumerate(row.iterfind("{*}c")):
             kind = cell.get("t", "n")
@@ -176,6 +213,9 @@ def _xlsx_rows(data: bytes) -> list[list[str]]:
                     value = shared[index] if index < len(shared) else ""
                 elif kind == "n" and re.fullmatch(r"\d+\.0+", value):
                     value = value.split(".")[0]  # 512345678.0 → 512345678
+            letters += len(value)
+            if letters > MAX_XLSX_TEXT:
+                raise HttpError(400, INCOMPLETE)
             column = _column(cell.get("r", "")) if cell.get("r") else position
             if value.strip() and column >= 50:
                 raise HttpError(400, INCOMPLETE)
@@ -202,6 +242,9 @@ def as_text(rows: list[list[str]]) -> str:
 # line. `number_spans` finds the number itself in it (a date or an amount may stand right next to it).
 PHONE_LIKE = re.compile(r"(?<![\w+])(?:\+|00)?\(?\d(?:[ \t\u00a0\-./()]{0,2}\d){6,}(?![\w])")
 MAX_PHONE_DIGITS = 15
+# So many groups of digits are looked at when a number is searched in a run, so a line of a thousand numbers takes a
+# second, not minutes.
+_GROUPS_AHEAD = 20
 
 
 # A group of digits inside a PHONE_LIKE match.
@@ -241,6 +284,20 @@ def is_calendar(raw: str) -> bool:
     return len(groups) > 1
 
 
+def _number_in(text: str, start: int, groups: list[re.Match]) -> tuple[int, int] | None:
+    """The longest phone number that can be read from the groups (the first of those), as its start and end."""
+    # A number with its country code starts at the "+": what follows may only be cut off its end.
+    coded = text[start : groups[0].end()].lstrip("(").startswith(("+", "00"))
+    for size in range(min(len(groups) - 1, MAX_PHONE_DIGITS), 0, -1):
+        for n in range(1 if coded else len(groups) - size + 1):
+            first = start if n == 0 else groups[n].start()
+            last = groups[n + size - 1].end()
+            digits = sum(len(g.group()) for g in groups[n : n + size])
+            if 7 <= digits <= MAX_PHONE_DIGITS and _e164(text[first:last]) is not None:
+                return first, last
+    return None
+
+
 def number_spans(text: str) -> list[NumberSpan]:
     """Every phone-like number of a text, without what only stands next to it: in "1. 600 100 200 30 zł" only
     "600 100 200" is the phone. Dates, hours and lists of days are no numbers."""
@@ -250,27 +307,37 @@ def number_spans(text: str) -> list[NumberSpan]:
         spans.append(NumberSpan(start, end, text[start:end], phone))
 
     def split(start: int, end: int) -> None:
-        raw = text[start:end]
-        groups = list(_DIGITS.finditer(raw))
-        if sum(len(g.group()) for g in groups) < 7 or is_calendar(raw):
-            return
-        if _e164(raw) is not None:
-            return add(start, end, True)
-        if leading := _LEADING_DATE.match(raw):
-            return split(start + leading.end(), end)
-        # A number with its country code starts at the "+": what follows may only be cut off its end.
-        coded = raw.lstrip("(").startswith(("+", "00"))
-        for size in range(min(len(groups) - 1, MAX_PHONE_DIGITS), 0, -1):
-            for n in range(1 if coded else len(groups) - size + 1):
-                first = 0 if n == 0 else groups[n].start()
-                last = groups[n + size - 1].end()
-                digits = sum(len(g.group()) for g in groups[n : n + size])
-                if 7 <= digits <= MAX_PHONE_DIGITS and _e164(raw[first:last]) is not None:
-                    split(start, start + first)
-                    add(start + first, start + last, True)
-                    return split(start + last, end)
-        # One unbroken run of 10 digits or more without "+" is a PESEL or an account, not a mistyped phone.
-        add(start, end, not (len(groups) == 1 and len(groups[0].group()) >= 10 and raw.strip()[0] not in "+0"))
+        """Read the run from its start: the best number among the groups ahead, then go on behind it."""
+        while True:
+            groups = list(islice(_DIGITS.finditer(text, start, end), _GROUPS_AHEAD + 1))
+            whole = len(groups) <= _GROUPS_AHEAD
+            groups = groups[:_GROUPS_AHEAD]
+            stop = end if whole else groups[-1].end()
+            raw = text[start:stop]
+            if whole and sum(len(g.group()) for g in groups) < 7:
+                return
+            if is_calendar(raw):
+                if whole:
+                    return
+                start = groups[-MAX_PHONE_DIGITS].start()
+                continue
+            if _e164(raw) is not None:
+                add(start, stop, True)
+            elif leading := _LEADING_DATE.match(raw):
+                stop = start + leading.end()
+            elif found := _number_in(text, start, groups):
+                split(start, found[0])
+                add(*found, True)
+                stop = found[1]
+            elif whole:
+                # One unbroken run of 10 digits or more without "+" is a PESEL or an account, not a mistyped phone.
+                unbroken = len(groups) == 1 and len(groups[0].group()) >= 10 and raw.strip()[0] not in "+0"
+                return add(start, stop, not unbroken)
+            else:  # no number starts in the first groups; one may start in the last ones
+                stop = groups[-MAX_PHONE_DIGITS].start()
+                if not is_calendar(text[start:stop]):
+                    add(start, stop, True)
+            start = stop
 
     for match in PHONE_LIKE.finditer(text):
         split(match.start(), match.end())
@@ -482,6 +549,9 @@ def find_people(
     header: dict[str, int] | None = None
     for row in rows:
         if not any(cell.strip() for cell in row):
+            continue
+        if sum(map(len, row)) > MAX_ROW:
+            skipped += 1
             continue
         if header is None and not people:
             found = _header(row)

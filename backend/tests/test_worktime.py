@@ -2,13 +2,18 @@
 manager's own change, how hours are counted, and who may do what."""
 
 from datetime import date, datetime, time, timedelta
+from threading import Thread
+from time import sleep
 from zoneinfo import ZoneInfo
 
 import pytest
+from django.db import connections
+from django.test import Client
 from django.utils import timezone
 
 from apps.notifications.models import Notification
 from apps.notifications.services import notification_text
+from apps.scheduling import editing
 from apps.scheduling.editing import publish, start_draft
 from apps.scheduling.models import Assignment, SchedulePeriod, ScheduleVersion, Shift
 from apps.staffing.models import Position
@@ -375,6 +380,43 @@ def test_a_correction_that_gives_the_shift_to_someone_else_ends_the_report(api, 
     publish(back, b["manager"], notify=False)
     assert hours_of(api, b, day, "Pracownik")["total"] == 8
     assert len(notes("hours_lost")) == 2
+
+
+@pytest.mark.django_db(transaction=True)
+def test_hours_set_while_a_correction_is_being_published(api, bakery, monkeypatch):
+    """The manager's hours for a shift the correction takes from the person wait for it and are refused: no
+    deadlock (a 500 for one of the two), and no hours left on a shift the person no longer has."""
+    b = bakery
+    row = b["shift"](b["ola"], b["today"] - timedelta(days=1))
+    api.login(b["manager"])
+    path, body = f"/api/assignments/{row.pk}/hours", {"employee_id": str(b["ola"].pk), "start_time": "06:00"}
+    assert api.post(path, {**body, "end_time": "15:00"}).status_code == 200
+    draft = start_draft(b["version"], b["manager"])
+    Assignment.objects.filter(shift__version=draft).update(employee=b["ewa"])
+    codes = []
+
+    def set_hours():
+        try:
+            client = Client(raise_request_exception=False)
+            client.force_login(b["manager"])
+            codes.append(client.post(path, {**body, "end_time": "16:00"}, content_type="application/json").status_code)
+        finally:
+            connections.close_all()
+
+    other = Thread(target=set_hours)
+    tell_people = editing._notify_published
+
+    def meanwhile(version, *, first):  # called just before the end of publishing, with everything locked
+        other.start()
+        sleep(0.5)
+        tell_people(version, first=first)
+
+    monkeypatch.setattr(editing, "_notify_published", meanwhile)
+    publish(draft, b["manager"])
+    other.join(10)
+
+    assert codes == [409]
+    assert set(HoursChange.objects.values_list("status", flat=True)) == {"expired"}
 
 
 def test_a_change_in_place_ends_the_report_and_says_the_hours_stop_counting(api, bakery):

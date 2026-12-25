@@ -779,7 +779,7 @@ def update_employee(request, employee_id: UUID, payload: EmployeeIn):
     """Name, positions, experience level, monthly maximum and target, or switching the person off
     (history stays)."""
     ctx, profile = context_for(request, EmployeeProfile, employee_id)
-    profile = ctx.qs(EmployeeProfile).select_for_update().select_related("home_location").get(pk=profile.pk)
+    profile = removal.lock_person(profile)
     location = profile.home_location
     if payload.location_id is not None and payload.location_id != location.pk:
         location = ctx.get(Location, pk=payload.location_id)
@@ -867,10 +867,5 @@ def remove_employee(request, employee_id: UUID, location_id: UUID | None = None)
     location = ctx.get(Location, pk=location_id) if location_id else profile.home_location
     ctx.require_manager_of(location)
     ctx.require_writable()
-    if profile.removed_at is not None or not profile.works_in(location):
-        raise HttpError(404, "Nie znaleziono.")
-    if profile.extra_locations.exists():
-        removal.leave_location(profile, location)
-    else:
-        removal.remove_employee(profile)
+    removal.remove_from_location(profile, location)
     return Status(204, None)

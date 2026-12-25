@@ -4,13 +4,16 @@ import re
 from datetime import timedelta
 
 import pytest
+from django.db import transaction
 from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.models import User
+from apps.billing import services
 from apps.billing.codes import ALPHABET, format_code, generate_code, hash_code, normalize_code
 from apps.billing.models import AccessCode, CodeAttempt, CodeRedemption, Subscription
 from apps.tenancy.models import Company, Invitation, Membership, Role
+from tests.conftest import at_once
 
 pytestmark = pytest.mark.django_db
 
@@ -312,6 +315,17 @@ def test_only_the_first_company_of_a_person_gets_a_trial(api):
     assert response.json()["read_only"] is True
     assert response.json()["trial"] is False
     assert response.json()["subscription_ends_at"] is None
+
+
+@pytest.mark.django_db(transaction=True)
+def test_two_companies_registered_at_once_get_one_trial():
+    user = User.objects.create_user("+48603500600")
+
+    def register():
+        with transaction.atomic():
+            return services.start_trial(Company.objects.create(name="Kawiarnia", created_by=user), user) is not None
+
+    assert sorted(at_once(register, register)) == [False, True]
 
 
 def test_after_the_trial_the_company_is_read_only_until_a_code(api):

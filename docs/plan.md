@@ -393,7 +393,7 @@ Założenia:
 2. Każdy lokal generujemy osobno: `POST /periods/generate` z kilkoma okresami zakłada osobne zlecenie dla każdego (każde liczy się do limitu). Lokale mają wtedy własne zasady i profil wag, a okresy mogą mieć różne daty. Silnik nadal umie ułożyć kilka lokali w jednym modelu, na wypadek gdyby kierownik w poleceniu powiązał lokale (etap 10).
 3. Kolejność zasad lokalu: zasady grupy i lokalu w jednej liście według pola "miejsce na liście"; przy tym samym miejscu zasada lokalu jest wyżej; ustawienie lokalu dla tej samej zasady zastępuje ustawienie grupy, a wyłączone zasady wypadają. Profil wag: własny profil lokalu, a bez niego profil grupy, a bez obu wartości domyślne.
 4. Prośby tekstem: tylko zinterpretowane trafiają do generatora jako swój typ; nowe, niejasne ("do decyzji menedżera") i dotyczące osoby spoza grafiku są typu "inne" (liczone jako "do oceny przez kierownika"); odrzucone pomijamy.
-5. Ponowne generowanie, gdy okres ma opublikowaną wersję: dni przed dzisiejszym są zamrożone i biorą zmiany z opublikowanej wersji (także gdy ustawienia obsady się zmieniły); dalsze dni układamy z obecnej obsady z karą za każdą zmianę względem opublikowanej. Przypięcia bierzemy z najnowszej wersji okresu (szkicu albo opublikowanej).
+5. Ponowne generowanie, gdy okres ma opublikowaną wersję: dni przed dzisiejszym są zamrożone i biorą zmiany z opublikowanej wersji (także gdy ustawienia obsady się zmieniły). Tak samo dzisiejsze zmiany, które już się zaczęły (24.12.2026): ktoś na nich pracuje, więc "Ułóż od nowa" nie może przepisać ich i ich godzin na kogoś innego. Dalsze zmiany układamy z obecnej obsady z karą za każdą zmianę względem opublikowanej. Przypięcia bierzemy z najnowszej wersji okresu (szkicu albo opublikowanej).
 6. Osoba wyłączona (`is_active = false`) albo pożyczona z innego lokalu zachowuje tylko swoje przypięte i minione zmiany; generator nie daje jej nowych. Opublikowane zmiany tych samych osób w innych okresach i lokalach (7 dni wokół okresu) liczą się do odpoczynku, nakładania i dni z rzędu.
 7. Wynik zapisujemy jako nową wersję szkicu (numer o 1 większy) dla każdego lokalu; okres "zbieranie dyspozycji" przechodzi w "szkic". Historię przypisań (`AssignmentEvent`) zapisujemy dopiero przy publikacji (etap 8), żeby kolejne szkice jej nie zaśmiecały.
 8. Limitu generowań nie ma (usunięty 22.11.2026, sekcja 39). Zlecenia jednej firmy przechodzą po kolei (blokada na wierszu firmy), a drugie zlecenie dla okresu, który już się układa, dostaje 409.
@@ -761,6 +761,8 @@ Decyzje i założenia:
    od razu otwarta.
 2. Zmiana zgodna z zasadami jest przypięta (jak zatwierdzone oddanie). Zmiana wbrew zasadom nie jest przypinana,
    bo przypięcie łamiące twardą zasadę uniemożliwia ponowne ułożenie okresu (solver zgłasza sprzeczność).
+   Dostaje za to znacznik `forced`, jak zmiana wymuszona w edytorze (24.12.2026): bez niego poprawiony grafik nie
+   dawał się potem opublikować.
 3. Na liście są osoby z tym stanowiskiem z całej firmy oraz wszyscy z lokalu zmiany (brak stanowiska to zastrzeżenie).
 4. Zmiany, które już się zaczęły albo minęły, też można poprawić (ale nie wystawić do wzięcia). Powiadomienie ma
    wtedy treść "Kierownik poprawił grafik".
@@ -796,7 +798,10 @@ zapisane grafiki i godziny nie giną, więc tam, gdzie baza blokuje usunięcie (
   (`components/ui/confirm.tsx`).
 
 Założenia: usunięcie osoby nie zmienia zapisanych grafików, więc jej przyszłe zmiany kierownik przenosi ręcznie albo
-układa grafik od nowa (tak samo jak przy wyłączeniu z grafiku). Działało już wcześniej i zostało bez zmian: usuwanie
+układa grafik od nowa (tak samo jak przy wyłączeniu z grafiku). Zmiany, które ta osoba już przepracowała, są faktem
+(poprawka po przeglądzie z 24.12.2026): brak stanowiska, „nie mogę” albo zasada włączona później nie zatrzymują przez nie
+ani publikacji poprawki (`editing.to_fix`: zmiany, które już się zaczęły), ani układania reszty okresu
+(`engine.validator.is_past`: dni przed dzisiejszym). Dwie zmiany w tym samym czasie nadal trzeba poprawić. Działało już wcześniej i zostało bez zmian: usuwanie
 zmian (typów zmian), dni zamknięcia, wyjątków w obsadzie, poleceń kierownika i próśb pracownika.
 ## 26. Obsada wybranego dnia w kalendarzu i miejsca w edycji grafiku (18.11.2026)
 
@@ -1401,8 +1406,10 @@ Prośba Piotra (spec.md, „Zapraszanie wielu osób naraz”): zaprosić wielu p
 - `apps/tenancy/people_list.py` (bez modelu językowego, nic nie zapisuje): `file_lines(name, data)` czyta plik w
   pamięci: CSV/TXT/TSV (UTF-8, inaczej Windows-1250 jak z polskiego Excela; separator: tabulator, średnik, pionowa
   kreska albo przecinek, ten, który ma większość wierszy), XLSX (pierwszy arkusz, biblioteka standardowa: `zipfile`
-  i ElementTree, bez formuł; część XML ponad 20 MB po rozpakowaniu albo z DTD jest odrzucana) i PDF z tekstem
-  (`pypdf`, do 30 stron; skan bez tekstu i PDF z hasłem dostają zdanie dla kierownika). Stary `.xls`, `.docx` i inne
+  i ElementTree, bez formuł; część XML ponad 20 MB po rozpakowaniu albo z DTD jest odrzucana, a arkusz czytany jest
+  wiersz po wierszu, bo plik na 38 kB potrafił zająć 840 MB pamięci) i PDF z tekstem
+  (`pypdf`, do 30 stron, z limitem pracy na stronę i 8 s na plik; skan bez tekstu i PDF z hasłem dostają zdanie dla
+  kierownika). Stary `.xls`, `.docx` i inne
   dostają 400 z prośbą o CSV, XLSX albo PDF. Limit 2 MB, 40 000 znaków, 400 wierszy.
   `find_people(rows, positions, locations)`: wiersz nagłówków (pierwszy bez numeru, z co najmniej dwiema znanymi
   nazwami kolumn albo z „Telefon”) mówi, gdzie są imię, nazwisko, „imię i nazwisko” (albo „nazwisko i imię”), telefon,
@@ -2177,8 +2184,8 @@ Spec: „Usuwanie konta (decyzja Piotra z 26.11.2026)”. Wymaga go Apple (wytyc
   (`keeps_history`). `delete_account(user, new_owners)` w jednej transakcji: przekazuje firmy (brak kierownika = 409,
   brak wyboru albo zły wybór = 400), usuwa prośby, dyspozycje i wzory dyspozycji osoby, ukrywa jej profile przez
   `staffing.removal.remove_employee` (oddania wycofane, zaplanowane zmiany zostają), usuwa powiadomienia, telefony
-  push i kody logowania, anuluje zaproszenia na jej numer. Bez żadnej zmiany w zapisanym grafiku konto znika całe;
-  inaczej zostaje bez danych: „Osoba usunięta”, pusty numer konta, numer telefonu `~<id>` (numer wolny od razu,
+  push i kody logowania oraz zaproszenia na jej numer (także przyjęte: mają numer i nazwisko). Bez żadnej zmiany
+  w zapisanym grafiku konto znika całe; inaczej zostaje bez danych: „Osoba usunięta”, pusty numer konta, numer telefonu `~<id>` (numer wolny od razu,
   sesje wygasają, bo hash sesji zawiera numer), `is_active=False`, `deleted_at`. Konto administratora: 409.
 - API: `GET /me/account-deletion` (`account_deletion`), `POST /me/delete-account` (`delete_account`, 204 i
   wylogowanie; w aplikacji middleware oddaje pusty klucz sesji).
@@ -2458,3 +2465,28 @@ Błędy, które blokowały publikowanie grafiku, i czytanie plików XLSX opisuje
    oba zaczynają się tego samego dnia. „Zrezygnuj” ze zgłoszenia już rozpatrzonego odświeża listę. Zaproszenie
    kierownika i właściciela mówi o układaniu grafiku. W firmie tylko do odczytu „Nowy okres grafiku” jest nieaktywny, a
    komunikat prowadzi do „Dostęp”.
+
+## 61. Przegląd kodu (24.12.2026)
+
+Zakres: spec.md, „Przegląd całego projektu”. Bez migracji i bez zmian w API. (Sekcja 60: przygotowanie produkcji.)
+
+1. **Kolejność blokad**, wszędzie ta sama: firma → okres (kilka: według id) → oddana zmiana i zgłoszenie albo
+   przypisanie → osoba. Zaczyna ją `editing.lock_period` (edycja, przypięcie, miejsca, publikacja, usuwanie szkicu,
+   zapis wyniku układania), a w oddawaniu zmian i w godzinach `_lock_period` (sam okres). Dane, od których zależy
+   decyzja, czytamy dopiero po blokadzie. Blokady firmy, okresu i osoby są `no_key=True` (`FOR NO KEY UPDATE`), więc nie
+   czekają na nie wiersze, które tylko na nie wskazują. Testy z dwoma wątkami: `tests/test_schedule_races.py`
+   (`at_once` w `conftest.py`).
+2. **Zmiany, które się zaczęły.** `Problem.started` zamraża dzisiejsze opublikowane zmiany, które się zaczęły;
+   `editing.to_fix` (publikacja) i `validator.is_past` (układanie) pomijają problemy dotyczące tylko minionych zmian,
+   oprócz dwóch zmian naraz. Kierownik, który poprawia zmianę po jej rozpoczęciu, przypina ją (`apply_changes`).
+3. **Wymuszenia.** `validator.FORCEABLE`: co edytor pozwala wymusić; `validator.WAIVABLE`: co walidator uznaje za
+   zdecydowane przez kierownika, czyli także stanowisko (wymusza je tylko zmiana na opublikowanym grafiku,
+   `manager_reassign` i `manager_swap`, i zapisuje `Assignment.forced`).
+4. **Puste przypięcia** (`problem_builder._drop_empty_pins`): przypięcie na przyszły dzień osoby, której nie ma w lokalu
+   albo która nie ma stanowiska, nie trafia do układania; notatka w szkicu.
+5. **Duży lokal** (60 osób, 620 zmian): podgląd przeciągania 18 s → 1,8 s (walidator pisze zdania dopiero, gdy są
+   potrzebne, a tygodnie i weekendy liczy raz; `editing._around` czyta inne grafiki raz), listy oddanych zmian czytają
+   każdy grafik raz (`marketplace.services.check_offers`).
+
+Założenia: imiona osób, które usunęły konto, zostają w starych powiadomieniach kierowników (to historia tego, co się
+stało). Dwie zmiany w tym samym czasie, na które kierownik sam się zgodził, trzeba rozdzielić przed następną publikacją.

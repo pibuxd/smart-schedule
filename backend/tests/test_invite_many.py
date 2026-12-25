@@ -2,15 +2,21 @@
 a preview, and only the people the manager sends are invited (docs/plan.md, section 40)."""
 
 import io
+import tracemalloc
 import zipfile
+import zlib
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
+from ninja.errors import HttpError
 
 from apps.accounts.models import WRONG_PHONE
 from apps.staffing.models import EmployeeProfile, Position
 from apps.tenancy import people_list
+from apps.tenancy.context import TenantContext
+from apps.tenancy.invitations import Person, invite_people
 from apps.tenancy.models import Invitation, InvitationStatus, Location, Membership, Role
+from tests.conftest import at_once
 
 pytestmark = pytest.mark.django_db
 
@@ -221,6 +227,138 @@ def test_xlsx_with_a_dtd_is_refused():
         people_list.file_lines("x.xlsx", out.getvalue())
 
 
+NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
+
+
+def workbook(sheet: str | bytes, shared: str | None = None, *, method=zipfile.ZIP_DEFLATED) -> bytes:
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", method) as book:
+        book.writestr("xl/worksheets/sheet1.xml", sheet)
+        if shared is not None:
+            book.writestr("xl/sharedStrings.xml", shared)
+    return out.getvalue()
+
+
+def sheet_xml(data: str) -> str:
+    return f"<worksheet {NS}><sheetData>{data}</sheetData></worksheet>"
+
+
+ANNA = "<row><c><v>512345678</v></c></row>"
+
+
+@pytest.mark.parametrize(
+    "book",
+    [
+        workbook(sheet_xml("<a/>" * 1_000_000)),
+        workbook(sheet_xml("<row>" + "<c/>" * 1_000_000 + "</row>")),
+        workbook(sheet_xml(ANNA), f"<sst {NS}>" + "<a/>" * 1_000_000 + "</sst>"),
+        workbook(sheet_xml("<a>" * 200_000 + "</a>" * 200_000)),
+        workbook(sheet_xml(("<a>" * 50_000 + ANNA) * 4 + "</a>" * 200_000)),
+        workbook(f"<worksheet {NS}>" + ("<a/>" * 50_000 + f"<b>{ANNA}</b>") * 4 + "</worksheet>"),
+    ],
+    ids=["elements", "one row", "shared strings", "nested", "nested around rows", "elements around rows"],
+)
+def test_a_few_kilobytes_cannot_unpack_to_a_full_memory(book):
+    """20 MB of tiny elements in a 19 kB file took 490 MB of memory in the API process (840 MB in two parts)."""
+    assert len(book) < 20_000
+    with pytest.raises(HttpError, match="za duży"):
+        people_list.file_lines("lista.xlsx", book)
+
+
+def test_a_long_text_shared_by_thousands_of_cells_is_refused_at_once():
+    """50 kB on disk, 12 GB once every cell has its own copy."""
+    row = "<row>" + '<c t="s"><v>0</v></c>' * 50 + "</row>"
+    book = workbook(sheet_xml(row * 400), f"<sst {NS}><si><t>{'512 345 678 ' * 50_000}</t></si></sst>")
+    with pytest.raises(HttpError, match="limit odczytu"):
+        people_list.file_lines("lista.xlsx", book)
+
+
+def test_a_sheet_formatted_far_down_is_read_row_by_row():
+    book = workbook(sheet_xml(ANNA + '<row s="1" customFormat="1"/>' * 200_000))
+    tracemalloc.start()
+    try:
+        assert people_list.file_lines("lista.xlsx", book) == [["512345678"]]
+        assert tracemalloc.get_traced_memory()[1] < 20_000_000  # the whole tree took 50 MB
+    finally:
+        tracemalloc.stop()
+
+
+def _damaged(book: bytes) -> bytes:
+    start = book.index(b"sheet1.xml") + 20
+    return book[:start] + bytes(b ^ 0xFF for b in book[start : start + 30]) + book[start + 30 :]
+
+
+def _zip_header(book: bytes, offset: int, value: int) -> bytes:
+    """The same two-byte field of a zip entry in its local header and in the central directory."""
+    data = bytearray(book)
+    data[offset] = value
+    data[data.index(b"PK\x01\x02") + offset + 2] = value
+    return bytes(data)
+
+
+DTD = '<!DOCTYPE x [<!ENTITY a "' + "a" * 5000 + '">]>'
+
+
+@pytest.mark.parametrize(
+    "book",
+    [
+        workbook(f"<worksheet {NS}><sheetData><row><c>"),
+        workbook(sheet_xml(ANNA), "<sst><si>"),
+        _damaged(workbook(sheet_xml(ANNA * 200))),
+        _zip_header(workbook(sheet_xml(ANNA)), 6, 1),
+        _zip_header(workbook(sheet_xml(ANNA)), 8, 99),
+        workbook(sheet_xml('<row><c t="s"><v>²</v></c></row>'), f"<sst {NS}/>"),
+        workbook(('<?xml version="1.0" encoding="UTF-16"?>' + DTD + sheet_xml(ANNA)).encode("utf-16")),
+    ],
+    ids=["cut sheet", "cut strings", "damaged zip", "password", "unknown compression", "odd index", "dtd in utf-16"],
+)
+def test_a_damaged_workbook_gets_a_plain_answer(api, a, book):
+    """Each of them was an error 500 ("Coś poszło nie tak") instead of a word about the file."""
+    api.login(a["manager"])
+    response = read(api, a["location"], file=SimpleUploadedFile("lista.xlsx", book))
+    assert response.status_code == 400
+    assert response.json()["detail"] == people_list.UNREADABLE
+
+
+def test_an_xlsx_with_a_password_is_not_called_an_old_excel_file():
+    """Excel keeps a password-protected .xlsx in the container of the old .xls."""
+    with pytest.raises(HttpError, match="hasłem"):
+        people_list.file_lines("lista.xlsx", b"\xd0\xcf\x11\xe0rest")
+
+
+def test_a_pdf_the_library_cannot_open_gets_a_plain_answer(api, a):
+    pdf = make_pdf(["Anna Kowalska 512 345 678"]).replace(
+        b"/Root 1 0 R", b"/Root 1 0 R /Encrypt << /Filter /Standard /V 9 /R 9 /O (a) /U (b) /P -4 >> /ID [(a)(b)]"
+    )
+    api.login(a["manager"])
+    response = read(api, a["location"], file=SimpleUploadedFile("lista.pdf", pdf))
+    assert response.status_code == 400
+    assert "Nie udało się przeczytać tego PDF-a" in response.json()["detail"]
+
+
+def test_a_small_pdf_with_millions_of_operations_is_refused():
+    """A 10 kB file took 12 seconds and 350 MB."""
+    content = zlib.compress(b"BT /F1 12 Tf " + b"1 0 Td () Tj\n" * 100_000 + b"ET", 9)
+    pdf = make_pdf(["x"])
+    start, end = pdf.index(b"<< /Length"), pdf.index(b"endstream")
+    big = b"<< /Length %d /Filter /FlateDecode >>\nstream\n" % len(content) + content + b"\n"
+    with pytest.raises(HttpError, match="Nie udało się przeczytać tego PDF-a"):
+        people_list.file_lines("lista.pdf", pdf[:start] + big + pdf[end:])
+
+
+def test_reading_a_pdf_stops_after_a_few_seconds(monkeypatch):
+    """30 pages of drawing without any text took 27 seconds, almost all the time the server gives a request."""
+    monkeypatch.setattr(people_list, "MAX_PDF_SECONDS", 0)
+    with pytest.raises(HttpError, match="limit odczytu"):
+        people_list.file_lines("lista.pdf", make_pdf(["Anna Kowalska 512 345 678"]))
+
+
+def test_text_with_a_nul_character_is_not_a_list():
+    """The database refuses such text, so the assistant's copy of the file failed with an error 500."""
+    with pytest.raises(HttpError, match="Nie umiem"):
+        people_list.file_lines("lista.csv", b"Anna;512345678\n" * 300 + b"Ewa\x00;513345678\n")
+
+
 def test_another_managed_location_named_in_the_row(api, a):
     other = Location.objects.create(company=a["company"], name="Piekarnia Wieliczka")
     api.login(a["manager"])
@@ -347,3 +485,37 @@ def test_phone_mask_hides_numbers_but_not_dates():
     assert not mask.only_in_file("[TEL2]") and mask.only_in_file("[TEL3]")
     # The same nine digits after another country's code are another number.
     assert mask.hide("Olena +380 600 100 200") == "Olena [TEL4]"
+
+
+def test_a_line_of_a_thousand_numbers_is_read_in_a_moment(monkeypatch):
+    """300 numbers in one line took 16 s of the API process, a thousand of them over a minute and an error 500."""
+    tried, real = [], people_list._e164
+    monkeypatch.setattr(people_list, "_e164", lambda *args: tried.append(args) or real(*args))
+    line = "512 345 678 " * 1000
+
+    assert [s.raw.strip() for s in people_list.number_spans(line)] == ["512 345 678"] * 1000
+    assert len(tried) < 50 * 1000
+    # Such a line is a page of text, not a person.
+    assert people_list.find_people([["Anna Lis 600 100 200"], ["Jan Lis", line]], {})[1] == 1
+
+
+def test_all_days_of_a_month_in_a_row_are_not_a_phone_number():
+    days = " ".join(str(day) for day in range(1, 32))
+    assert people_list.number_spans(f"mogę {days} grudnia") == []
+    assert [s.raw for s in people_list.number_spans(f"{days}, 600 100 200")] == ["600 100 200"]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_two_lists_with_the_same_people_sent_at_once(make_company, subscribe):
+    """In another order each: they used to wait for each other in a circle, and one manager got a server error."""
+    data = make_company("Złoty Kłos")
+    subscribe(data["company"])
+    phones = [f"+4860177{n:04d}" for n in range(40)]
+
+    def invite(numbers):
+        ctx = TenantContext(data["company"], Membership.objects.get(user=data["manager"]))
+        invited, skipped = invite_people(ctx, data["location"], [Person(phone) for phone in numbers])
+        assert [p.phone for p in skipped] == [n for n in numbers if n in {p.phone for p in skipped}]  # the list's order
+        return len(invited)
+
+    assert sorted(at_once(lambda: invite(phones), lambda: invite(phones[::-1]))) == [0, 40]

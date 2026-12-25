@@ -70,7 +70,7 @@ def request_generation(
 
     with transaction.atomic():
         # The company row serialises generations of one company (the "already running" check).
-        Company.objects.select_for_update().get(pk=ctx.company.pk)
+        Company.objects.select_for_update(no_key=True).get(pk=ctx.company.pk)
         busy = ctx.qs(GenerationRun).filter(status__in=ACTIVE, periods__in=periods).exists()
         if busy:
             raise HttpError(409, "Grafik dla tego okresu już się układa. Poczekaj na wynik.")
@@ -288,7 +288,8 @@ def _save_versions(
     people = problem.employee_by_id
     versions = []
     for period in built.periods:
-        SchedulePeriod.objects.select_for_update().filter(pk=period.pk).first()  # numbers versions one at a time
+        # Numbers versions one at a time.
+        SchedulePeriod.objects.select_for_update(no_key=True).filter(pk=period.pk).first()
         location_id = str(period.location_id)
         last = ScheduleVersion.objects.for_company(period.company_id).filter(period=period).aggregate(n=Max("number"))
         scores = score(problem, report, location=location_id)

@@ -39,7 +39,7 @@ from apps.staffing.models import EmployeeProfile, LocationClosure, Position, Shi
 from engine.explain import new_soft_violations, new_waived_violations, returned_violations, without_pin
 from engine.problem import Problem, shift_bounds
 from engine.scoring import Scores, score
-from engine.validator import Code, ValidationReport, Violation, validate
+from engine.validator import FORCEABLE, WAIVABLE, Code, ValidationReport, Violation, position_violation, validate
 
 # Hard rules the manager may break by hand (docs/plan.md, section 26, point 7): the generator always keeps them,
 # but a manual change, a removed place or publishing is not refused; the manager sees them as a warning.
@@ -95,6 +95,18 @@ def is_editable(version: ScheduleVersion) -> bool:
     return newest is not None and newest.pk == version.pk
 
 
+def to_fix(loaded: LoadedVersion) -> list[Violation]:
+    """The hard problems of a saved schedule without those only about shifts that have already started. Who worked them
+    is a fact: someone removed from the location or moved to another position since still worked there, and a
+    correction has to be published for the hours to count."""
+    now, slots = timezone.now(), loaded.problem.slot_by_id
+    return [
+        v
+        for v in loaded.report.hard
+        if v.code not in WAIVABLE or not v.slots or any(slots[s].start_utc > now for s in v.slots)
+    ]
+
+
 def save_scores(version: ScheduleVersion, scores: Scores) -> None:
     notes = (version.scores or {}).get("notes", [])
     version.scores = {**scores.as_dict(), "notes": notes}
@@ -129,7 +141,7 @@ class CheckResult:
 
 
 def _resolve(loaded: LoadedVersion, changes: Mapping[str, str | None]) -> dict[str, str | None]:
-    """shift id -> employee id, translated to slot keys; refuses unknown shifts."""
+    """shift id -> employee id, translated to slot keys; refuses unknown shifts and people."""
     shifts = dict(
         (str(pk), key)
         for pk, key in Shift.objects.for_company(loaded.version.company_id)
@@ -140,6 +152,9 @@ def _resolve(loaded: LoadedVersion, changes: Mapping[str, str | None]) -> dict[s
     for shift_id, employee_id in changes.items():
         if shift_id not in shifts:
             raise HttpError(404, "Nie ma takiej zmiany w tym grafiku.")
+        if employee_id is not None and employee_id not in loaded.problem.employee_by_id:
+            # Switched off or removed while this screen was open.
+            raise HttpError(404, "Tej osoby nie ma już w tym lokalu. Odśwież stronę.")
         result[shifts[shift_id]] = employee_id
     return result
 
@@ -155,6 +170,7 @@ class Clash:
     employee: str
     shift_id: str
     version_id: str
+    period_id: str
     location_id: str
     location_name: str
     kind: str  # "here", "draft" or "published"
@@ -193,8 +209,37 @@ def _other_version_ids(version: ScheduleVersion) -> list:
     return [v for kept in other_versions.values() for v in kept.values()]
 
 
+@dataclass(frozen=True)
+class _Around:
+    """What clashes are looked up in, read once for all the drops of a drag."""
+
+    shift_ids: Mapping[str, str]  # slot key -> shift id, in this schedule
+    elsewhere: list[Assignment]  # people's shifts in the other schedules on the days of this one
+
+
+def _around(loaded: LoadedVersion, people: set[str] | None = None) -> _Around:
+    """`people`: only their shifts elsewhere (None: everyone's)."""
+    version, day = loaded.version, timedelta(days=1)
+    shifts = Shift.objects.for_company(version.company_id).filter(version=version)
+    rows = (
+        Assignment.objects.for_company(version.company_id)
+        .filter(
+            shift__version__in=_other_version_ids(version),
+            shift__date__range=(version.period.start - day, version.period.end + day),
+            employee__isnull=False,
+        )
+        .select_related("shift__location", "shift__version")
+    )
+    if people is not None:
+        rows = rows.filter(employee__in=people)
+    return _Around({key: str(pk) for pk, key in shifts.values_list("pk", "slot_key")}, list(rows))
+
+
 def find_clashes(
-    loaded: LoadedVersion, by_key: Mapping[str, str | None], manages: set[str] | None = None
+    loaded: LoadedVersion,
+    by_key: Mapping[str, str | None],
+    manages: set[str] | None = None,
+    around: _Around | None = None,
 ) -> list[Clash]:
     """Shifts at the same time as the new assignments in `by_key` (slot key -> employee). `manages`: the ids of the
     locations the manager runs (None: all); only their schedules can be changed from here."""
@@ -207,6 +252,7 @@ def find_clashes(
     }
     if not wanted:
         return []
+    around = around or _around(loaded, set(wanted.values()))
     names = {e.id: e.name for e in problem.employees}
     after = {**loaded.schedule, **by_key}
     result: list[Clash] = []
@@ -222,11 +268,6 @@ def find_clashes(
         and slots[other].start_utc < slots[key].end_utc
         and slots[key].start_utc < slots[other].end_utc
     }
-    shift_ids = dict(
-        Shift.objects.for_company(version.company_id)
-        .filter(version=version, slot_key__in=list(here_keys))
-        .values_list("slot_key", "pk")
-    )
     location = version.period.location
     for other in here_keys:
         slot = slots[other]
@@ -234,8 +275,9 @@ def find_clashes(
         result.append(
             Clash(
                 employee=employee,
-                shift_id=str(shift_ids[other]),
+                shift_id=around.shift_ids[other],
                 version_id=str(version.pk),
+                period_id=str(version.period_id),
                 location_id=str(location.pk),
                 location_name=location.name,
                 kind="here",
@@ -247,11 +289,8 @@ def find_clashes(
                 slot_key=other,
             )
         )
-    rows = (
-        Assignment.objects.for_company(version.company_id)
-        .filter(employee__in=set(wanted.values()), shift__version__in=_other_version_ids(version))
-        .select_related("shift__location", "shift__version")
-    )
+    people = set(wanted.values())
+    rows = [row for row in around.elsewhere if str(row.employee_id) in people]
     now = timezone.now()
     elsewhere: dict[tuple, Clash] = {}  # (period, slot, person): the published shift wins over its draft copy
     for row in sorted(rows, key=lambda r: r.shift.version.status != ScheduleVersion.Status.PUBLISHED):
@@ -274,6 +313,7 @@ def find_clashes(
                     employee=employee,
                     shift_id=str(shift.pk),
                     version_id=str(shift.version_id),
+                    period_id=str(shift.version.period_id),
                     location_id=str(shift.location_id),
                     location_name=shift.location.name,
                     kind="draft" if draft else "published",
@@ -300,7 +340,7 @@ def _without_clashes(problem: Problem, clashes: list[Clash]) -> Problem:
 def _forcing(problem: Problem, standing, by_key, schedule, known: set[str], new, location: str):
     """Slot keys whose `forced` mark overrules every problem in `new` (empty when that is not enough), and the scores
     then. First only the changed slots the problems are about; if that is not enough, every changed slot."""
-    if not new:
+    if not new or not all(v.code in FORCEABLE for v in new):
         return frozenset(), None
     filled = {k for k, e in by_key.items() if e is not None}
     touched = {k for k in filled if any(k in v.slots or (not v.slots and v.employee == by_key[k]) for v in new)}
@@ -321,6 +361,7 @@ def _check(
     *,
     manages: set[str] | None = None,
     clashes: bool = False,
+    around: _Around | None = None,
 ) -> CheckResult:
     """The result of putting `by_key` (slot key -> employee id or None) into the schedule of `loaded`. With
     `clashes`, also the person's other shifts at the same time and what is left once they are taken off them."""
@@ -331,7 +372,8 @@ def _check(
     after_schedule = {**loaded.schedule, **by_key}
     # An earlier override was about the person who held the slot; the new one needs the manager's word again.
     standing = {k: v for k, v in problem.forced.items() if by_key.get(k, v) == v}
-    problem = replace(problem, forced=standing)
+    if standing != problem.forced:
+        problem = replace(problem, forced=standing)
     after = validate(problem, after_schedule)
     known = {v.message for v in before.hard}
     receivers = {e for k, e in by_key.items() if e is not None and loaded.schedule.get(k) != e}
@@ -342,7 +384,7 @@ def _check(
     warnings = [v.message for v in accepted(after.hard) if v.message not in known] + new_soft_violations(before, after)
     forced, after_forced = _forcing(problem, standing, by_key, after_schedule, known, new, loaded.location_id)
 
-    found = find_clashes(loaded, by_key, manages) if clashes else []
+    found = find_clashes(loaded, by_key, manages, around) if clashes else []
     problems_if_removed = [v.message for v in new]
     can_force_if_removed = bool(forced)
     if found:
@@ -382,17 +424,14 @@ def check_drops(loaded: LoadedVersion, shift_id: str, manages: set[str] | None =
     shift), by the id of the shift dropped on. One answer for the whole drag, so the screen has the result of
     each drop before the manager gets there. Shifts of the same person are left out; days that have passed are
     in, because a draft can correct them. One validator run per shift (about 5 ms each on a month of one
-    location). Other shifts at the same time (`clashes`) are looked up only for drops that put someone on two
-    shifts at once, here or in another location's draft or published schedule (read once). Nothing is saved."""
-    shifts = {
-        str(pk): (key, day)
-        for pk, key, day in Shift.objects.for_company(loaded.version.company_id)
-        .filter(version=loaded.version)
-        .values_list("pk", "slot_key", "date")
-    }
-    if shift_id not in shifts:
+    location), none for a shift of a position the person does not have: that is never possible. Other shifts at
+    the same time (`clashes`) are looked up only for drops that put someone on two shifts at once, here or in
+    another location's draft or published schedule (read once). Nothing is saved."""
+    around = _around(loaded)
+    keys = {pk: key for key, pk in around.shift_ids.items()}
+    if shift_id not in keys:
         raise HttpError(404, "Nie ma takiej zmiany w tym grafiku.")
-    source, _ = shifts[shift_id]
+    source = keys[shift_id]
     person = loaded.schedule.get(source)
     if person is None:
         return {}
@@ -400,18 +439,14 @@ def check_drops(loaded: LoadedVersion, shift_id: str, manages: set[str] | None =
     # so one "before" serves every target that is not pinned itself.
     pinned = loaded.problem.pinned
     before = validate(without_pin(loaded.problem, source), loaded.schedule)
+    now = score(loaded.problem, before, location=loaded.location_id)
     slots = loaded.problem.slot_by_id
     busy: dict[str, list] = defaultdict(list)  # person -> (start, end, slot key here or None) of their shifts
     for key, employee in loaded.schedule.items():
         if employee and key in slots:
             busy[employee].append((slots[key].start_utc, slots[key].end_utc, key))
-    elsewhere = (
-        Assignment.objects.for_company(loaded.version.company_id)
-        .filter(shift__version__in=_other_version_ids(loaded.version), employee__isnull=False)
-        .values_list("employee_id", "shift__start_at", "shift__end_at")
-    )
-    for employee, start, end in elsewhere:
-        busy[str(employee)].append((start, end, None))
+    for row in around.elsewhere:
+        busy[str(row.employee_id)].append((row.shift.start_at, row.shift.end_at, None))
 
     def clashing(by_key) -> bool:
         return any(
@@ -422,13 +457,20 @@ def check_drops(loaded: LoadedVersion, shift_id: str, manages: set[str] | None =
         )
 
     results = {}
-    for target_id, (target, _) in shifts.items():
+    for target_id, target in keys.items():
         other = loaded.schedule.get(target)
-        if other == person:
+        if other == person or target not in slots:
             continue
         by_key = {target: person, source: other}
+        wrong = [position_violation(loaded.problem, slots[k], e) for k, e in by_key.items() if e]
+        if any(wrong):
+            problems = [v.message for v in wrong if v]
+            results[target_id] = CheckResult(False, problems, [], now, now, problems_if_removed=problems)
+            continue
         before_drop = None if target in pinned else before
-        results[target_id] = _check(loaded, by_key, before_drop, manages=manages, clashes=clashing(by_key))
+        results[target_id] = _check(
+            loaded, by_key, before_drop, manages=manages, clashes=clashing(by_key), around=around
+        )
     return results
 
 
@@ -447,7 +489,7 @@ def apply_changes(
     the same time (the manager confirmed it), here and in other locations the manager runs."""
     today = today or timezone.localdate()
     with transaction.atomic():
-        version = ScheduleVersion.objects.select_for_update().get(pk=version.pk)
+        version = _locked(version)
         if not is_editable(version):
             raise HttpError(409, NOT_EDITABLE)
         loaded = load_version(version)
@@ -493,8 +535,9 @@ def apply_changes(
             assignment.forced = assignment.shift.slot_key in forced
             # A new person (or a hole) is not pinned until the manager pins it, as check_changes assumed. Two
             # kinds stay through arranging again by themselves: an override (the generator would never repeat
-            # it) and a correction of a day that has passed (it records what really happened).
-            assignment.pinned = assignment.forced or assignment.shift.date < today
+            # it) and a correction of a shift that has passed or started (it records what really happened).
+            started = assignment.shift.date < today or assignment.shift.start_at <= timezone.now()
+            assignment.pinned = assignment.forced or started
             assignment.save(update_fields=["employee", "manual", "borrowed", "pinned", "forced"])
         save_scores(version, result.after_forced if forced and result.after_forced else result.after)
     return result
@@ -507,6 +550,7 @@ def take_off_published(clash: Clash, user, *, moved_to) -> None:
     from apps.marketplace.services import ACTIVE, expire_offer, offer_query
     from apps.notifications.services import location_manager_ids, notify
 
+    _locked(ScheduleVersion(pk=clash.version_id, company_id=moved_to.company_id, period_id=clash.period_id))
     row = (
         Assignment.objects.select_for_update(of=("self",))
         .select_related("shift__location", "shift__position", "shift__version", "employee__membership__user")
@@ -572,14 +616,12 @@ def _newest_draft_rows(shift: Shift, employee) -> list[Assignment]:
 def set_pinned(version: ScheduleVersion, shift_id: str, pinned: bool) -> Assignment:
     """Pin a person to a slot, or keep an empty slot empty: arranging the schedule again keeps it as it is."""
     from apps.scheduling.generation import ACTIVE
-    from apps.tenancy.models import Company
 
     with transaction.atomic():
         # Serialize with request_generation before checking both the job and the draft.
-        Company.objects.select_for_update().get(pk=version.company_id)
+        version = _locked(version)
         if version.period.generation_runs.filter(status__in=ACTIVE).exists():
             raise HttpError(409, "Trwa układanie grafiku. Przypnij zmianę po zakończeniu.")
-        version = ScheduleVersion.objects.select_for_update().get(pk=version.pk)
         if not is_editable(version):
             raise HttpError(409, NOT_EDITABLE)
         assignment = (
@@ -619,7 +661,7 @@ def _mark_experienced(version, location, day, shift_type, position, seats: list[
 def add_seat(version: ScheduleVersion, day: date, shift_type: ShiftType, position: Position) -> Shift:
     """One more place (empty) on this shift and position that day, in the draft and in the date's staffing."""
     with transaction.atomic():
-        version = ScheduleVersion.objects.select_for_update().select_related("period__location").get(pk=version.pk)
+        version = _locked(version)
         if not is_editable(version):
             raise HttpError(409, NOT_EDITABLE)
         period, location = version.period, version.period.location
@@ -665,7 +707,7 @@ def remove_seat(version: ScheduleVersion, shift_id: str) -> None:
     and their numbers stay 1…n, as arranging the schedule again would number them. Refused (409) when the
     schedule would break a hard rule it kept before (e.g. a beginner left without an experienced person)."""
     with transaction.atomic():
-        version = ScheduleVersion.objects.select_for_update().select_related("period__location").get(pk=version.pk)
+        version = _locked(version)
         if not is_editable(version):
             raise HttpError(409, NOT_EDITABLE)
         shift = Shift.objects.for_company(version.company_id).filter(version=version, pk=shift_id).first()
@@ -678,9 +720,9 @@ def remove_seat(version: ScheduleVersion, shift_id: str) -> None:
         last = seats[-1]
         if last.pk != shift.pk:
             kept, removed = last.assignment, next(s for s in seats if s.pk == shift.pk).assignment
-            for name in ("employee_id", "pinned", "manual", "borrowed"):
+            for name in ("employee_id", "pinned", "manual", "borrowed", "forced"):
                 setattr(removed, name, getattr(kept, name))
-            removed.save(update_fields=["employee", "pinned", "manual", "borrowed"])
+            removed.save(update_fields=["employee", "pinned", "manual", "borrowed", "forced"])
         last.delete()
         if shift.shift_type is not None:  # a deleted shift type has no staffing to change
             day_staffing.set_day_count(
@@ -701,21 +743,33 @@ def remove_seat(version: ScheduleVersion, shift_id: str) -> None:
 
 def lock_period(version: ScheduleVersion) -> None:
     """Lock the company row, then the period. Generation also locks the company first, so publishing while a
-    schedule is being queued waits instead of deadlocking (same lock order everywhere)."""
+    schedule is being queued waits instead of deadlocking (same lock order everywhere). `no_key`: rows that only
+    point at the company or the period (the shifts of a new version, a volunteer) are saved without waiting for it."""
     from apps.tenancy.models import Company
 
-    Company.objects.select_for_update().filter(pk=version.company_id).first()
-    SchedulePeriod.objects.select_for_update().filter(pk=version.period_id).first()
+    Company.objects.select_for_update(no_key=True).filter(pk=version.company_id).first()
+    SchedulePeriod.objects.select_for_update(no_key=True).filter(pk=version.period_id).first()
+
+
+def _locked(version: ScheduleVersion) -> ScheduleVersion:
+    """The version as it is once nobody else is changing this schedule: an edit, a pin, publishing, deleting and
+    the result of arranging wait for each other. 404 when someone has just deleted it."""
+    lock_period(version)
+    fresh = ScheduleVersion.objects.select_related("period__location").filter(pk=version.pk).first()
+    if fresh is None:
+        raise HttpError(404, "Tej wersji grafiku już nie ma.")
+    return fresh
 
 
 def start_draft(version: ScheduleVersion, user) -> ScheduleVersion:
-    """A new draft copy of `version` to correct (the newest draft itself when there already is one)."""
+    """A new draft copy of the published schedule to correct (the newest draft itself when there already is one).
+    `version` may come from a screen opened before someone else published: the copy is of the newest one, so the
+    people from before that publication do not come back."""
     with transaction.atomic():
-        lock_period(version)
-        newest = latest_version(version.period)
-        if newest is not None and newest.status == ScheduleVersion.Status.DRAFT:
+        newest = latest_version(_locked(version).period)
+        if newest.status == ScheduleVersion.Status.DRAFT:
             return newest
-        return _copy_version(version, (newest.number if newest else 0) + 1, user)
+        return _copy_version(newest, newest.number + 1, user)
 
 
 def restore_version(version: ScheduleVersion, user) -> ScheduleVersion:
@@ -723,8 +777,7 @@ def restore_version(version: ScheduleVersion, user) -> ScheduleVersion:
     manual changes; the current draft becomes history, so every attempt stays on the list. Only drafts made after the
     last publication: the days of a published schedule that have passed really happened."""
     with transaction.atomic():
-        lock_period(version)
-        version = ScheduleVersion.objects.select_related("period").get(pk=version.pk)
+        version = _locked(version)
         reason = restore_refusal(version)
         if reason:
             raise HttpError(409, reason)
@@ -810,8 +863,7 @@ def delete_draft(version: ScheduleVersion) -> SchedulePeriod:
     draft, a published schedule stays as it is. An older attempt from the history just disappears. With no version
     left, the period goes back to collecting availability, as before the first arranging."""
     with transaction.atomic():
-        lock_period(version)
-        version = ScheduleVersion.objects.select_related("period").get(pk=version.pk)
+        version = _locked(version)
         if version.published_at is not None:
             raise HttpError(409, "Opublikowanego grafiku nie da się usunąć. Usunąć można tylko szkic.")
         period = version.period
@@ -836,13 +888,13 @@ def publish(version: ScheduleVersion, user, *, notify: bool = True) -> ScheduleV
     """Make the draft the published schedule of its period. Holes are allowed (the screen warns); hard problems
     are not. The previous published version and older drafts become history."""
     with transaction.atomic():
-        lock_period(version)
-        version = ScheduleVersion.objects.select_related("period__location").get(pk=version.pk)
+        version = _locked(version)
         if not is_editable(version):
             raise HttpError(409, "Opublikować można tylko najnowszy szkic grafiku.")
         loaded = load_version(version)
-        if blocking(loaded.report.hard):
-            reasons = " ".join(v.message for v in blocking(loaded.report.hard)[:5])
+        problems = blocking(to_fix(loaded))
+        if problems:
+            reasons = " ".join(v.message for v in problems[:5])
             raise HttpError(409, "Grafiku nie można opublikować, bo łamie reguły: " + reasons)
         period = version.period
         previous = (
@@ -1002,4 +1054,5 @@ __all__ = [
     "remove_seat",
     "set_pinned",
     "start_draft",
+    "to_fix",
 ]

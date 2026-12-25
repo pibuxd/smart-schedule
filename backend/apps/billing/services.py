@@ -11,6 +11,7 @@ from django.db import connection, transaction
 from django.utils import timezone
 from ninja.errors import HttpError
 
+from apps.accounts.models import User
 from apps.billing.codes import hash_code, normalize_code
 from apps.billing.models import AccessCode, CodeAttempt, CodeRedemption, Subscription
 from apps.tenancy.models import Company
@@ -68,6 +69,8 @@ def start_trial(company: Company, user, now: datetime | None = None) -> Subscrip
     """
     if settings.TRIAL_DAYS <= 0:
         return None
+    # Two companies registered at once wait for each other, so only one of them is the first.
+    User.objects.select_for_update(no_key=True).filter(pk=user.pk).first()
     earlier = Company.objects.filter(created_by=user).exclude(pk=company.pk)  # tenant-ok: the person's own companies
     if earlier.exists() and not user.is_support:
         return None
