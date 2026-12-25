@@ -26,7 +26,7 @@ import {
   SquarePen,
   Trash2,
 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 
 import type {
@@ -641,6 +641,24 @@ type Change = { shift_id: string; employee_id: string | null }
 /** A change that breaks a hard rule, waiting for the manager's "save anyway". */
 type Override = { changes: Change[]; problems: string[]; done: string }
 
+const DAY_WIDTH_REM = 7.5
+/** The narrowest column that still shows a first name and the beginning of a surname. */
+const COLUMN_WIDTH_REM = 8.5
+
+const remPixels = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+
+/** The width of an element as it changes (unlimited until it is known). */
+function useWidth(): [(element: HTMLElement | null) => (() => void) | undefined, number] {
+  const [width, setWidth] = useState(Infinity)
+  const ref = useCallback((element: HTMLElement | null) => {
+    if (!element) return
+    const observer = new ResizeObserver(() => setWidth(element.clientWidth))
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
+  return [ref, width]
+}
+
 /** How long the answers for one dragged person are reused; every saved change marks them stale anyway. */
 const DROPS_FRESH_MS = 30_000
 
@@ -684,7 +702,15 @@ function ScheduleGrid({ data }: { data: VersionOut }) {
     () => new Map(personId && fit.data ? (fit.data.data as ShiftFitOut[]).map((f) => [f.shift_id, f]) : []),
     [fit.data, personId],
   )
-  const template = `120px repeat(${columns.length}, minmax(0, 1fr))`
+  // A hotel has fourteen columns and more. Below this width nobody could tell the people apart ("Krzy…", "Alek…"), so
+  // the grid then scrolls in its own box, where the headings and the days stay in view.
+  const minWidth = `calc(${DAY_WIDTH_REM}rem + ${columns.length} * ${COLUMN_WIDTH_REM}rem)`
+  const [box, boxWidth] = useWidth()
+  const wide = (DAY_WIDTH_REM + columns.length * COLUMN_WIDTH_REM) * remPixels() > boxWidth
+  const gridStyle = {
+    '--grid-cols': `${DAY_WIDTH_REM}rem repeat(${columns.length}, minmax(0, 1fr))`,
+    '--grid-min': wide ? minWidth : '0px',
+  } as React.CSSProperties
 
   // When a drag starts, one request works out every possible drop, so hovering over a shift needs no request.
   const drops = useShiftDropChecks(data.id, dragging?.id ?? '', {
@@ -818,14 +844,21 @@ function ScheduleGrid({ data }: { data: VersionOut }) {
           return shift ? `${shift.employee_name || 'bez obsady'}, ${shortDay(shift.date)}, ${shift.start_time}` : ''
         })}
       >
-        <div className="rounded-md border border-line bg-surface">
+        <div
+          ref={box}
+          className={cn('rounded-md border border-line bg-surface', wide && 'lg:max-h-[85dvh] lg:overflow-auto')}
+          tabIndex={wide ? 0 : undefined}
+          style={gridStyle}
+        >
           <div
-            className="sticky top-[env(safe-area-inset-top)] z-10 hidden border-b-2 border-ink bg-surface lg:grid lg:grid-cols-(--grid-cols)"
-            style={{ '--grid-cols': template } as React.CSSProperties}
+            className={cn(
+              'sticky z-20 hidden min-w-(--grid-min) border-b-2 border-ink bg-surface lg:grid lg:grid-cols-(--grid-cols)',
+              wide ? 'top-0' : 'top-[env(safe-area-inset-top)]',
+            )}
           >
-            <span className="px-3 py-2 text-sm font-semibold text-ink-muted">Dzień</span>
+            <span className="sticky left-0 bg-surface px-3 py-2 text-sm font-semibold text-ink-muted">Dzień</span>
             {columns.map((c) => (
-              <span key={c.key} className="grid px-2 py-2">
+              <span key={c.key} className="grid min-w-0 content-start px-2 py-2 wrap-anywhere">
                 <span className="font-semibold">
                   {c.shiftTypeName || 'Zmiana'} · {c.positionName}
                 </span>
@@ -842,12 +875,11 @@ function ScheduleGrid({ data }: { data: VersionOut }) {
               <div
                 key={row.date}
                 className={cn(
-                  'grid gap-1 border-b border-grid p-2 lg:grid-cols-(--grid-cols) lg:gap-0 lg:p-0',
-                  weekend && 'bg-paper',
+                  'grid gap-1 border-b border-grid p-2 last:rounded-b-md lg:min-w-(--grid-min) lg:grid-cols-(--grid-cols) lg:gap-0 lg:p-0',
+                  weekend ? 'bg-paper' : 'bg-surface',
                 )}
-                style={{ '--grid-cols': template } as React.CSSProperties}
               >
-                <span className="px-1 pt-1 font-semibold lg:px-3 lg:py-2">
+                <span className="bg-inherit px-1 pt-1 font-semibold lg:sticky lg:left-0 lg:z-10 lg:px-3 lg:py-2">
                   {weekdayShort(day)} {dayAndMonth(day)}
                 </span>
                 {columns.map((column) => {
@@ -1044,7 +1076,9 @@ function ShiftChip({
         ) : (
           hole && <AlertTriangle aria-hidden="true" size={18} className="shrink-0" />
         )}
-        <span className="min-w-0 flex-1 truncate">{label}</span>
+        <span className="line-clamp-3 min-w-0 flex-1 leading-tight wrap-anywhere" title={label}>
+          {label}
+        </span>
         {otherHours && (
           <span className="shrink-0 text-sm text-ink-muted">
             {shift.start_time}–{shift.end_time}

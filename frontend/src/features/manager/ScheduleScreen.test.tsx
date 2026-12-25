@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { mockApi, renderScreen } from '../../test/render'
@@ -766,6 +766,35 @@ describe('ScheduleScreen', () => {
     expect(await screen.findByText('Nie znaleziono.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Spróbuj jeszcze raz' }))
     expect(await screen.findByRole('heading', { name: 'Wersja 2' })).toBeInTheDocument()
+  })
+
+  it('gives every column room for a name when a hotel has more of them than fit, in a box that scrolls', async () => {
+    let measure = () => {}
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(changed: () => void) {
+        measure = changed
+      }
+      observe() {}
+      disconnect() {}
+    })
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1206)
+    const grid = async (columns: number) => {
+      const places = Array.from({ length: columns }, (_, i) =>
+        shift(`s${i}`, '2026-12-01', ['e1', 'Aleksandra Wiśniewska'], { position_id: `pos${i}`, position_name: `Stanowisko ${i}` }),
+      )
+      api({ version: { ...version, shifts: places } })
+      show()
+      const [name] = await screen.findAllByTitle('Aleksandra Wiśniewska')
+      act(() => measure())
+      const box = name.closest<HTMLElement>('[style*="--grid-min"]')!
+      const { tabIndex, style } = box
+      cleanup()
+      return { scrolls: tabIndex === 0, min: style.getPropertyValue('--grid-min') }
+    }
+
+    expect(await grid(14)).toEqual({ scrolls: true, min: 'calc(7.5rem + 14 * 8.5rem)' }) // 78 px a column before: "Alek…"
+    expect(await grid(6)).toEqual({ scrolls: false, min: '0px' })
+    vi.restoreAllMocks()
   })
 
   it('has an error state', async () => {
