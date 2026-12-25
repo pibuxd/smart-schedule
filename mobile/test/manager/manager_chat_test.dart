@@ -280,6 +280,22 @@ void main() {
       expect(buttonWith(tester, 'Wyślij').onPressed, isNull);
     });
 
+    testWidgets('goes on waiting for the answer when the server was away for a while', (tester) async {
+      final queued = command({'status': 'queued', 'created_at': at(const Duration(seconds: -10))});
+      final server = chatApi(history: [queued]);
+      await openChat(tester, server);
+      server.on('GET /api/locations/l1/assistant-commands', (_) => const Reply(503, {}));
+      await tester.pump(const Duration(seconds: 2));
+      await settle(tester);
+      expect(find.text('Myślę…'), findsOneWidget);
+
+      server.on('GET /api/locations/l1/assistant-commands', (_) => Reply(200, [command()]));
+      await tester.pump(const Duration(seconds: 10));
+      await settle(tester);
+      expect(find.text('Myślę…'), findsNothing);
+      expect(find.text('Proponuję osobne zmiany.'), findsOneWidget);
+    });
+
     testWidgets('offers to ask for a late answer again without sending the message again', (tester) async {
       final server = chatApi(
         history: [
@@ -381,7 +397,8 @@ void main() {
           (_) => Reply(200, {...plan, 'status': 'applied', 'can_apply': false, 'run_id': 'r1'}),
         )
         ..on('GET /api/generation-runs/r1', (_) {
-          final run = {
+          if (status == 'away') return const Reply(503, {});
+          return Reply(200, {
             'id': 'r1',
             'status': status,
             'different': true,
@@ -393,15 +410,19 @@ void main() {
             'time_ms': null,
             'error': '',
             'versions': [],
-          };
-          status = 'succeeded';
-          return Reply(200, run);
+          });
         });
       await openChat(tester, server, phone: phone);
       await tapOn(tester, find.text('Zatwierdź zmiany'));
       expect(find.text('Układam grafik…'), findsOneWidget);
       expect(find.textContaining('Zapisane'), findsNothing);
+      // The server away for a while does not end the waiting.
+      status = 'away';
       await tester.pump(const Duration(seconds: 2));
+      await settle(tester);
+      expect(find.text('Układam grafik…'), findsOneWidget);
+      status = 'succeeded';
+      await tester.pump(const Duration(seconds: 10));
       await settle(tester);
       expect(find.text('Grafik ułożony.'), findsOneWidget);
       await tapOn(tester, find.text('Zobacz szkic na stronie'));

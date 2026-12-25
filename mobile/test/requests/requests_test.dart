@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grafikomat/api/client.dart';
@@ -321,6 +322,34 @@ void main() {
       expect(find.text('Myślę…'), findsNothing);
       expect(rich('Tak to zrozumieliśmy'), findsOneWidget);
       expect(find.text('Zapisane w Twoich prośbach'), findsOneWidget);
+    });
+
+    testWidgets('goes on waiting for the answer when there was no network for a while', (tester) async {
+      var reading = true;
+      var offline = false;
+      final api = server(
+        assistantReads: true,
+        rows: () {
+          if (offline) throw DioException.connectionError(requestOptions: RequestOptions(), reason: 'no network');
+          final sent = {'created_at': today.toUtc().toIso8601String()};
+          return [
+            reading ? request({'status': 'new', 'summary': null, ...sent}) : request(sent),
+          ];
+        },
+      );
+      await open(tester, api);
+      await openChat(tester);
+      offline = true;
+      await tester.pump(const Duration(seconds: 2));
+      await settle(tester);
+      expect(find.text('Myślę…'), findsOneWidget);
+
+      offline = false;
+      reading = false;
+      await tester.pump(const Duration(seconds: 10));
+      await settle(tester);
+      expect(find.text('Myślę…'), findsNothing);
+      expect(rich('Tak to zrozumieliśmy'), findsOneWidget);
     });
 
     testWidgets('says when the answer takes longer than usual and looks again on request', (tester) async {

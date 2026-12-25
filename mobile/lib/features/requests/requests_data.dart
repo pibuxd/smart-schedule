@@ -1,9 +1,8 @@
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../api/client.dart';
 import '../../api/generated/exports.dart';
+import '../../api/polling.dart';
 import '../availability/availability_data.dart';
 import '../schedule/schedule_data.dart';
 
@@ -44,18 +43,16 @@ const readingTime = Duration(seconds: 60);
 /// My messages of one conversation, oldest first. While the assistant is still reading a fresh one, the list is
 /// asked again every 2 seconds (as long as a screen shows it).
 final myRequestsProvider = FutureProvider.autoDispose.family<List<MyRequestOut>, RequestsKey>((ref, key) async {
-  final list = await ref
-      .watch(apiProvider)
-      .availability
-      .myRequests(companyId: key.companyId, periodId: key.periodId, month: key.month);
+  final availability = ref.watch(apiProvider).availability;
+  final list = await readUntilDone(
+    ref,
+    () => availability.myRequests(companyId: key.companyId, periodId: key.periodId, month: key.month),
+  );
   final now = ref.read(clockProvider)();
   final reading = list.any(
     (request) => request.status == MyRequestOutStatus.new2 && now.difference(request.createdAt) < readingTime,
   );
-  if (reading) {
-    final timer = Timer(const Duration(seconds: 2), ref.invalidateSelf);
-    ref.onDispose(timer.cancel);
-  }
+  if (reading) askAgainIn(ref, const Duration(seconds: 2));
   return list;
 });
 

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../api/client.dart';
 import '../../api/errors.dart';
 import '../../api/generated/exports.dart';
+import '../../api/polling.dart';
 import '../../session/session.dart';
 import '../../shared/dates.dart';
 import '../../shared/chat_draft.dart';
@@ -89,15 +90,13 @@ class AssistantHistory extends AsyncNotifier<List<AssistantCommandOut>> {
 
   @override
   Future<List<AssistantCommandOut>> build() async {
-    final rows = await ref.watch(apiProvider).assistant.assistantHistory(locationId: locationId);
+    final assistant = ref.watch(apiProvider).assistant;
+    final rows = await readUntilDone(ref, () => assistant.assistantHistory(locationId: locationId));
     final now = ref.read(clockProvider)();
     final preparing = rows.any(
       (row) => row.status == AssistantCommandOutStatus.queued && now.difference(row.createdAt) < waitFor(row),
     );
-    if (preparing) {
-      final timer = Timer(const Duration(milliseconds: 1500), ref.invalidateSelf);
-      ref.onDispose(timer.cancel);
-    }
+    if (preparing) askAgainIn(ref, const Duration(milliseconds: 1500));
     return rows;
   }
 
@@ -110,10 +109,7 @@ class AssistantHistory extends AsyncNotifier<List<AssistantCommandOut>> {
     ]..sort((a, b) => a.createdAt.compareTo(b.createdAt));
     state = AsyncData(rows.length > 50 ? rows.sublist(rows.length - 50) : rows);
     // A queued answer is asked for again.
-    if (row.status == AssistantCommandOutStatus.queued) {
-      final timer = Timer(const Duration(milliseconds: 1500), ref.invalidateSelf);
-      ref.onDispose(timer.cancel);
-    }
+    if (row.status == AssistantCommandOutStatus.queued) askAgainIn(ref, const Duration(milliseconds: 1500));
   }
 }
 
@@ -923,11 +919,9 @@ class _Proposal extends StatelessWidget {
 const _slowRun = Duration(minutes: 2);
 
 final _generationRunProvider = FutureProvider.autoDispose.family<GenerationRunOut, String>((ref, runId) async {
-  final run = await ref.watch(apiProvider).scheduling.generationRun(runId: runId);
-  if (!_ended(run)) {
-    final timer = Timer(const Duration(milliseconds: 1500), ref.invalidateSelf);
-    ref.onDispose(timer.cancel);
-  }
+  final scheduling = ref.watch(apiProvider).scheduling;
+  final run = await readUntilDone(ref, () => scheduling.generationRun(runId: runId));
+  if (!_ended(run)) askAgainIn(ref, const Duration(milliseconds: 1500));
   return run;
 });
 
