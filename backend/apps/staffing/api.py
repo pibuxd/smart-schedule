@@ -16,6 +16,7 @@ from ninja.errors import HttpError
 from ninja.responses import Status
 
 from apps.accounts.models import bank_account_ending, normalize_bank_account
+from apps.core.names import by_surname
 from apps.core.schemas import ErrorOut
 from apps.notifications.services import notify
 from apps.rules.models import RuleSetting
@@ -638,8 +639,9 @@ def location_employees(request, location_id: UUID):
         .filter(works_in_q(location), removed_at__isnull=True)
         .select_related("membership__user", "home_location")
         .prefetch_related("extra_locations")
-        .order_by("-is_active", "membership__user__last_name", "membership__user__first_name")
+        .order_by("pk")
     )
+    profiles.sort(key=lambda p: (not p.is_active, by_surname(p.membership.user)))
     positions = _position_ids(profiles)
     levels = _position_levels(profiles)
     drafts = _upcoming_shifts(ctx, profiles, ScheduleVersion.Status.DRAFT)

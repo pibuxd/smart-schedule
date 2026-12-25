@@ -214,8 +214,12 @@ def position_violation(problem: Problem, slot: Slot, employee_id: str) -> Violat
     employee = problem.employee_by_id[employee_id]
     if slot.position in employee.positions:
         return None
-    position = problem.position_names.get(slot.position, "tym stanowisku")
-    message = f"{employee.name} nie pracuje na stanowisku {position} ({_slot_text(slot, problem)})."
+    position = problem.position_names.get(slot.position)
+    if not employee.positions and not employee.available:
+        what = "nie pracuje już w tym lokalu"  # removed: all their positions went, the schedule keeps their shifts
+    else:
+        what = f"nie pracuje na stanowisku {position}" if position else "nie pracuje na tym stanowisku"
+    message = f"{employee.name} {what} ({_slot_text(slot, problem)})."
     return Violation(Code.POSITION, message, employee=employee_id, slots=(slot.id,))
 
 

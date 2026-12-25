@@ -21,6 +21,7 @@ from apps.billing.services import (
     start_trial,
 )
 from apps.core.http import client_ip
+from apps.core.names import by_surname
 from apps.core.schemas import ErrorOut
 from apps.staffing.models import Position
 from apps.staffing.shortage import ExperiencedShortOut, experienced_shortage
@@ -498,8 +499,9 @@ def _period_summary(ctx, location: Location, today: date) -> PeriodSummaryOut | 
         ctx.qs(EmployeeProfile)
         .filter(works_in_q(location), is_active=True)
         .select_related("membership__user")
-        .order_by("membership__user__last_name", "membership__user__first_name")
+        .order_by("pk")
     )
+    people.sort(key=lambda p: by_surname(p.membership.user))
     latest = latest_version(period)
     done = set(ctx.qs(AvailabilitySubmission).filter(period=period).values_list("employee_id", flat=True))
     late = (

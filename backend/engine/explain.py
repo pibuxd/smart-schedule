@@ -75,11 +75,19 @@ class SlotExplanation:
     candidates: tuple[Candidate, ...]  # the current person first, then those who can, then those who cannot
 
 
+def _few(n: int) -> bool:
+    return 2 <= n % 10 <= 4 and not 12 <= n % 100 <= 14
+
+
 def _people(n: int) -> str:
     if n == 1:
         return "1 osoba"
-    teen = 12 <= n % 100 <= 14
-    return f"{n} {'osoby' if 2 <= n % 10 <= 4 and not teen else 'osób'}"
+    return f"{n} {'osoby' if _few(n) else 'osób'}"
+
+
+def _can(n: int) -> str:
+    """Before `_people`: "może 1 osoba", "mogą 2 osoby", "może 5 osób"."""
+    return "mogą" if _few(n) else "może"
 
 
 def _hours(value: float) -> str:
@@ -223,8 +231,8 @@ def _summary(problem: Problem, slot_id: str, current: str | None, candidates: li
             parts = [f"{words} ({_people(n)})" for words, n in reasons.most_common()]
             return "Nikt nie mógł wziąć tej zmiany. Powody: " + ", ".join(parts) + "."
         return (
-            f"Tę zmianę może wziąć {_people(len(able))} z listy niżej, ale każda z tych osób jest potrzebna gdzie "
-            "indziej albo złamałaby ważniejsze zasady. Możesz wpisać kogoś ręcznie."
+            f"Tę zmianę {_can(len(able))} wziąć {_people(len(able))} z listy niżej, ale każda z nich jest potrzebna "
+            "gdzie indziej albo złamałaby ważniejsze zasady. Możesz wpisać kogoś ręcznie."
         )
     person = next((c for c in candidates if c.current), None)
     if person is None:  # the person lost the position since; the validator reports it
@@ -234,8 +242,7 @@ def _summary(problem: Problem, slot_id: str, current: str | None, candidates: li
         text += f" (cel na miesiąc: {_hours(person.target_hours)} h)"
     text += "."
     if able:
-        could = "może" if len(able) == 1 else "mogą"
-        text += f" Zamiast tej osoby {could} pracować jeszcze {_people(len(able))}."
+        text += f" Zamiast tej osoby {_can(len(able))} pracować jeszcze {_people(len(able))}."
     else:
         text += " Nikt inny nie mógł wziąć tej zmiany."
     return text

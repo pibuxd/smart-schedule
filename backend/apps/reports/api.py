@@ -17,6 +17,7 @@ from ninja import Router, Schema
 
 from apps.accounts.models import bank_account_text
 from apps.core.months import month_range
+from apps.core.names import polish_order
 from apps.core.schemas import ErrorOut
 from apps.pay.services import Pay, PayRules, amounts_total
 from apps.scheduling.models import Assignment, ScheduleVersion
@@ -213,7 +214,7 @@ def report_between(ctx: TenantContext, first: date, nxt: date) -> HoursReportOut
                 bank_account=profile.membership.user.bank_account,
             )
         )
-    result.sort(key=lambda r: (r.home_location_name, r.name))
+    result.sort(key=lambda r: (polish_order(r.home_location_name), polish_order(r.name)))
     latest = (
         ctx.qs(Assignment)
         .filter(

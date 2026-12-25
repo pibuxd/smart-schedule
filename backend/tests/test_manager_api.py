@@ -319,6 +319,25 @@ class TestSettings:
 
 
 class TestEmployees:
+    def test_people_are_listed_in_the_polish_alphabet(self, api, shop):
+        """The database puts Ł, Ć and Ż after Z."""
+        shop["worker"].last_name = "Adamska"
+        shop["worker"].save()
+        for name in ("Zieliński", "Łuczak", "Malinowska", "Żak", "Ćwikła", "Lis"):
+            user = User.objects.create_user(next_phone(), first_name="Jan", last_name=name)
+            membership = Membership.objects.create(company=shop["company"], user=user)
+            EmployeeProfile.objects.create(membership=membership, home_location=shop["location"])
+        expected = ["Adamska", "Ćwikła", "Lis", "Łuczak", "Malinowska", "Zieliński", "Żak"]
+
+        as_manager(api, shop)
+        people = api.get(f"/api/locations/{shop['location'].pk}/employees").json()
+        grid = api.get(f"/api/periods/{shop['period'].pk}/availability").json()["employees"]
+        [location] = api.get(f"/api/manager/overview?company_id={shop['company'].pk}").json()["locations"]
+
+        assert [p["last_name"] for p in people] == expected
+        assert [p["name"].split()[-1] for p in grid] == expected
+        assert [name.split()[-1] for name in location["period"]["missing"]] == expected
+
     def test_stale_employee_form_cannot_remove_a_new_limit(self, api, shop):
         employee = shop["employee"]
         employees = as_manager(api, shop).get(f"/api/locations/{shop['location'].pk}/employees").json()

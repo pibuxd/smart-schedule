@@ -139,7 +139,8 @@ class Employee:
     # Levels that differ from `experience` on single positions (position id -> level).
     experience_by_position: Mapping[str, int] = field(default_factory=dict)
     # False for someone switched off (or borrowed from another location) who only keeps the shifts they already
-    # have in this problem (pins, past days): the generator gives them nothing new. The validator ignores it.
+    # have in this problem (pins, past days): the generator gives them nothing new. The validator only words a
+    # message with it.
     available: bool = True
     # Other locations where the person also works (the generator may put them there too); `home_location` is the
     # main one.

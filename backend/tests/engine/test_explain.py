@@ -63,6 +63,14 @@ def test_assigned_slot_lists_the_person_first_and_who_else_could_work():
     assert "jeszcze 2 osoby" in explanation.summary
 
 
+@pytest.mark.parametrize(
+    ("n", "words"), [(1, "może wziąć 1 osoba"), (2, "mogą wziąć 2 osoby"), (5, "może wziąć 5 osób")]
+)
+def test_the_verb_agrees_with_the_number_of_people(n, words):
+    p = problem([employee(f"e{i}") for i in range(n)], [slot("a", MON)])
+    assert f"Tę zmianę {words} z listy niżej" in explain_slot(p, {"a": None}, "a").summary
+
+
 def test_a_pinned_slot_does_not_block_other_people():
     p = problem([employee("anna"), employee("ewa")], [slot("a", MON)], pinned={"a": "anna"})
 

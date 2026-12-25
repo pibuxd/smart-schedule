@@ -11,6 +11,7 @@ from ninja.errors import HttpError
 from ninja.responses import Status
 
 from apps.core.months import month_range
+from apps.core.names import polish_order
 from apps.core.schemas import ErrorOut
 from apps.marketplace import services
 from apps.marketplace.models import ShiftClaim, ShiftOffer
@@ -429,7 +430,7 @@ def handover_candidates(request, assignment_id: UUID):
         )
         for v in services.manager_candidates(assignment)
     ]
-    result.sort(key=lambda c: (bool(c.problems), not c.wants, not c.here, c.name))
+    result.sort(key=lambda c: (bool(c.problems), not c.wants, not c.here, polish_order(c.name)))
     return result
 
 

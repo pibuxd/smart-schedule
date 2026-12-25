@@ -13,6 +13,7 @@ from ninja import Field, Router, Schema
 from ninja.errors import HttpError
 from ninja.responses import Status
 
+from apps.core.names import polish_order
 from apps.core.schemas import ErrorOut
 from apps.scheduling.editing import manual_changes
 from apps.scheduling.generation import ACTIVE, cancel_generation, request_generation
@@ -1086,7 +1087,7 @@ def _version_out(ctx, loaded, today: date) -> VersionOut:
             ),
             home_location_name=None if e.home_location == location_id else location_names.get(e.home_location),
         )
-        for e in sorted(problem.employees, key=lambda e: e.name)
+        for e in sorted(problem.employees, key=lambda e: polish_order(e.name))
         if e.works_in(location_id) or shift_count[e.id]
     ]
     notes = list((version.scores or {}).get("notes", []))
