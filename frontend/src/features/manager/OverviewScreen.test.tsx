@@ -145,6 +145,17 @@ describe('OverviewScreen', () => {
     expect(screen.getByRole('link', { name: 'Ustal, na jakie dni układasz grafik' })).toBeInTheDocument()
   })
 
+  it('says why an archived location was not brought back', async () => {
+    mockApi((method) =>
+      method === 'PATCH'
+        ? [409, { detail: 'Masz już lokal o tej nazwie.' }]
+        : [200, { ...overview, archived: [{ id: 'l2', name: 'Kiosk' }] }],
+    )
+    renderScreen(<AsManager><OverviewScreen today={new Date(2026, 10, 12)} /></AsManager>)
+    fireEvent.click(await screen.findByRole('button', { name: 'Przywróć' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Masz już lokal o tej nazwie.')
+  })
+
   it('has an empty state and an error state', async () => {
     mockApi(() => [200, { ...overview, locations: [] }])
     const { unmount } = renderScreen(

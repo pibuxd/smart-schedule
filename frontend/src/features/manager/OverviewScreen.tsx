@@ -21,7 +21,7 @@ import { ArrangeButton, RunFailure, RunProgress } from './ArrangeSchedule'
 import { AskAvailabilityButton } from './AskAvailabilityButton'
 import { useManager } from './ManagerContext'
 import { arrangeTarget, noteRuns, useEndedRun } from './periods'
-import { daysUntil, deadlineWords, namesList, PERIOD_STATUS, people, periodTitle, shortDay } from './words'
+import { countWords, daysUntil, deadlineWords, namesList, PERIOD_STATUS, people, periodTitle, shortDay } from './words'
 
 /** The manager's start screen: every location in one list, where its availability collection stands. */
 export function OverviewScreen({ today = new Date() }: { today?: Date }) {
@@ -242,7 +242,7 @@ function LocationRow({
             )}
             {period.late_days > 0 && (
               <span>
-                <Tag tone="warn">Zmiany po terminie: {period.late_days} dni</Tag>
+                <Tag tone="warn">Zmiany po terminie: {countWords(period.late_days, ['dzień', 'dni', 'dni'])}</Tag>
               </span>
             )}
             {ready && <span className="font-semibold text-accent">{ready.text}</span>}
@@ -397,6 +397,7 @@ function ArchivedList({ data }: { data: ManagerOverviewOut }) {
           </li>
         ))}
       </ul>
+      {update.isError && <InlineError>{errorMessage(update.error, NETWORK_PROBLEM)}</InlineError>}
     </section>
   )
 }

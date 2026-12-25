@@ -143,6 +143,8 @@ describe('EmployeesScreen', () => {
 
     await vi.waitFor(() => expect(calls.some((c) => c.method === 'POST')).toBe(true))
     expect((calls.find((c) => c.method === 'POST')!.body as { role: string }).role).toBe('owner')
+    // The next person is not invited as an owner by a box left ticked.
+    await vi.waitFor(() => expect(screen.getByRole('checkbox', { name: /Jako właściciela firmy/ })).not.toBeChecked())
     // The team does not work shifts, so it is not offered to add itself.
     expect(screen.queryByRole('button', { name: 'Dodaj mnie jako pracownika' })).not.toBeInTheDocument()
   })

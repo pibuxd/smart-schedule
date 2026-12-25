@@ -15,6 +15,11 @@ describe('errorMessage', () => {
     expect(errorMessage(new ApiError(502, undefined), NETWORK_PROBLEM)).toBe(SERVER_PROBLEM)
   })
 
+  it('does not blame the internet when the server refused badly filled data', () => {
+    const refused = new ApiError(422, { detail: [{ loc: ['body', 'payload', 'phone'], msg: 'Field required' }] })
+    expect(errorMessage(refused, NETWORK_PROBLEM)).toBe('Coś jest źle wypełnione. Popraw dane i spróbuj jeszcze raz.')
+  })
+
   it('keeps the network hint when there was no answer at all', () => {
     expect(errorMessage(new TypeError('Failed to fetch'), fallback)).toBe(fallback)
   })

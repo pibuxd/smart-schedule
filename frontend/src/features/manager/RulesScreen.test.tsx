@@ -57,6 +57,7 @@ describe('RulesScreen', () => {
     const save = await screen.findByRole('button', { name: 'Sprawdź i zapisz' })
     expect(save).toBeDisabled()
     expect(screen.getAllByText('z grupy')).toHaveLength(2)
+    expect(screen.getByRole('button', { name: 'Przeciągnij: Cel godzin' })).toHaveAccessibleDescription(/^Spacja podnosi zasadę/)
 
     fireEvent.click(screen.getByRole('button', { name: 'Wyżej: Cel godzin' }))
     const movedCard = screen.getByText('Cel godzin', { selector: 'b' }).closest('li')!

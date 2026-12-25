@@ -10,6 +10,8 @@ export function errorMessage(error: unknown, fallback: string): string {
   if (error instanceof ApiError) {
     const body = error.body as { detail?: unknown } | undefined
     if (body && typeof body.detail === 'string') return body.detail
+    // The server's own check of the fields: a list of English notes, not a sentence.
+    if (error.status === 422) return INVALID_DATA
     if (error.status >= 500) return serverProblem(fallback)
   }
   return fallback
@@ -53,6 +55,8 @@ export function failedToRead(query: { isError: boolean; error: unknown; data: un
   const status = errorStatus(query.error)
   return query.isError && (query.data === undefined || (status !== undefined && status < 500))
 }
+
+const INVALID_DATA = 'Coś jest źle wypełnione. Popraw dane i spróbuj jeszcze raz.'
 
 export const NETWORK_PROBLEM = 'Nie udało się połączyć z serwerem. Sprawdź internet i spróbuj jeszcze raz.'
 

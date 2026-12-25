@@ -68,6 +68,7 @@ import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
 import { cn } from '../../lib/cn'
 import { StateIcon } from '../availability/StateIcon'
 import { dayAndMonth, parseDate, weekdayIndex, weekdayShort } from '../../lib/dates'
+import { dragWords } from '../../lib/drag-words'
 import { ArrangeButton, RunFailure, RunProgress } from './ArrangeSchedule'
 import { useManager } from './ManagerContext'
 import { noteRuns, pickPeriod, useChosenPeriod, useEndedRun } from './periods'
@@ -76,7 +77,7 @@ import { type DropCheck, dropWords, isDropTarget } from './drop-preview'
 import { buildGrid, type GridColumn, percent, swapChanges } from './schedule-grid'
 import { ShiftSheet } from './ShiftSheet'
 import { verdict } from './verdict'
-import { countWords, daysUntil, PERIOD_STATUS, periodTitle, shifts as shiftsWord } from './words'
+import { countWords, daysUntil, PERIOD_STATUS, periodTitle, shifts as shiftsWord, shortDay } from './words'
 
 const VERSION_STATUS: Record<VersionOut['status'], string> = {
   draft: 'Szkic',
@@ -794,6 +795,10 @@ function ScheduleGrid({ data }: { data: VersionOut }) {
           setDragging(null)
           setOverId(null)
         }}
+        accessibility={dragWords((id) => {
+          const shift = byId.get(String(id))
+          return shift ? `${shift.employee_name || 'bez obsady'}, ${shortDay(shift.date)}, ${shift.start_time}` : ''
+        })}
       >
         <div className="rounded-md border border-line bg-surface">
           <div
@@ -962,7 +967,8 @@ function ShiftChip({
       <button
         ref={draggable.setNodeRef}
         type="button"
-        {...(canDrag ? { ...draggable.listeners, ...draggable.attributes } : {})}
+        // Without dnd-kit's `attributes`: they call it "draggable" in English and tell to use keys that do nothing here.
+        {...(canDrag ? draggable.listeners : {})}
         onClick={onOpen}
         aria-label={describe}
         className={cn(

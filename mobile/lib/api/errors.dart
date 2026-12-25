@@ -8,6 +8,8 @@ const networkProblem = 'Nie udało się połączyć z serwerem. Sprawdź interne
 
 const serverProblem = 'To błąd po naszej stronie, nie Twojego internetu. Spróbuj za chwilę jeszcze raz.';
 
+const _invalidData = 'Coś jest źle wypełnione. Popraw dane i spróbuj jeszcze raz.';
+
 /// The HTTP status the server answered with, or null when there was no answer (no internet, timeout).
 int? errorStatus(Object? error) => error is DioException ? error.response?.statusCode : null;
 
@@ -18,6 +20,8 @@ String errorMessage(Object? error, String fallback) {
   if (error is DioException && error.response != null) {
     final body = error.response!.data;
     if (body is Map && body['detail'] is String) return body['detail'] as String;
+    // The server's own check of the fields: a list of English notes, not a sentence.
+    if (error.response!.statusCode == 422) return _invalidData;
     if ((error.response!.statusCode ?? 0) >= 500) return _serverProblem(fallback);
   }
   return fallback;

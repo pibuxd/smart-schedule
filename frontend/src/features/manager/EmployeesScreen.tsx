@@ -521,6 +521,8 @@ function InvitationsSection({ locationId, positions }: { locationId: string; pos
           setRegion(POLAND.region)
           setFirst('')
           setLast('')
+          // The next person is most likely an employee: a box left ticked would give them the whole panel.
+          setInvitedRole('employee')
           void queryClient.invalidateQueries()
         },
       },
