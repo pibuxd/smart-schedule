@@ -97,6 +97,13 @@ def review_phone() -> str | None:
         return None
 
 
+def is_shared_demo(user: User) -> bool:
+    """The store reviewers' account in the demo company: many strangers use it, with a code that is public."""
+    from apps.core import review_data
+
+    return user.phone_e164 == review_phone() and user.memberships.filter(company_id=review_data.REVIEW_COMPANY).exists()
+
+
 def may_receive_code(phone_e164: str, purpose: Purpose) -> str | None:
     """Why this number may get a code (ACCOUNT, INVITED, REGISTERING, JOINING_TESTERS, REVIEWER), or None when it
     may not."""

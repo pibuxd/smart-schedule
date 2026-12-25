@@ -32,9 +32,7 @@ class Command(BaseCommand):
             raise CommandError(
                 "Ustaw w .env REVIEW_LOGIN_PHONE (numer) i REVIEW_LOGIN_CODE (6 cyfr), potem uruchom ponownie."
             )
-        if reset:
-            review_data.delete(phone)
-        elif review_data.exists():
+        if not reset and review_data.exists():
             raise CommandError(
                 "Firma przykładowa już jest. Użyj --reset, żeby utworzyć ją od nowa z dzisiejszymi datami."
             )
@@ -43,6 +41,8 @@ class Command(BaseCommand):
             raise CommandError(
                 "Te numery należą do ludzi z innych firm, więc recenzent nie może ich użyć: " + ", ".join(taken)
             )
+        if reset:
+            review_data.delete(phone)
 
         self.stdout.write("Tworzę firmę przykładową i układam grafik (do pół minuty)…")
         built = review_data.build(phone, seconds=seconds)

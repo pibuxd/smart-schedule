@@ -10,6 +10,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 from ninja.errors import HttpError
 
+from apps.accounts.login import is_shared_demo
 from apps.accounts.models import NOT_MOBILE, User, normalize_phone
 from apps.staffing.models import EmployeeProfile, Position
 from apps.staffing.removal import restore_employee
@@ -230,6 +231,9 @@ def accept_invitation(invitation_id, user) -> Invitation:
     # Two invitations accepted at once wait for each other, so the second one finds the profile the first one made.
     User.objects.select_for_update(no_key=True).filter(pk=user.pk).first()
     invitation = _decide(invitation_id, InvitationStatus.ACCEPTED, phone_e164=user.phone_e164)
+    if is_shared_demo(user) and not user.memberships.filter(company_id=invitation.company_id).exists():
+        # Whoever knows the public code would see a real company and its people.
+        raise HttpError(409, "To konto ma tylko firmę przykładową. Nie może dołączyć do innej.")
     location = invitation.location
 
     membership, _ = Membership.objects.get_or_create(

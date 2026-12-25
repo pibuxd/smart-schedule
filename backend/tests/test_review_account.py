@@ -116,6 +116,17 @@ def test_reviewer_number_of_a_real_company_is_refused(review_login, make_company
     assert not Company.objects.filter(pk=review_data.REVIEW_COMPANY).exists()
 
 
+def test_a_refused_reset_keeps_the_demo(review_login, make_company):
+    review_data.create_base(PHONE)
+    reviewer = User.objects.get(phone_e164=PHONE)
+    Membership.objects.create(company=make_company()["company"], user=reviewer, role=Role.OWNER)
+
+    with pytest.raises(CommandError, match=r"\+48500900100"):
+        run("--reset")
+
+    assert Membership.objects.filter(user=reviewer, company_id=review_data.REVIEW_COMPANY).exists()
+
+
 def test_delete_removes_only_the_demo(review_login, make_company):
     company = make_company()["company"]
     run()

@@ -523,6 +523,24 @@ def test_reviewer_sees_made_up_people_only(reviewer, closed_test, client_factory
     assert people == {reviewer, *review_data.PHONES.values()}
 
 
+def test_the_demo_account_stays_in_the_demo_company(api, sms_outbox, reviewer, make_company, subscribe):
+    """Its code is public: a company it registers or joins would be open to everybody who knows the code."""
+    real = make_company("Prawdziwa")
+    subscribe(real["company"])
+    invited = api.login(real["manager"]).post(
+        f"/api/locations/{real['location'].pk}/invitations", {"phone": reviewer, "role": "manager"}
+    )
+    assert request_code(api, reviewer).status_code == 200
+    assert verify(api, reviewer, "246810").status_code == 200
+
+    registered = api.post("/api/companies", {"name": "Firma recenzenta"})
+    accepted = api.post(f"/api/invitations/{invited.json()['id']}/accept")
+
+    assert registered.status_code == 400 and "firmę przykładową" in registered.json()["detail"]
+    assert accepted.status_code == 409 and "firmę przykładową" in accepted.json()["detail"]
+    assert [c["name"] for c in api.get("/api/me").json()["companies"]] == ["Piekarnia Przykładowa"]
+
+
 def test_half_set_review_login_is_off_and_warned(api, sms_outbox, settings):
     settings.REVIEW_LOGIN_PHONE = "500 900 100"
     settings.REVIEW_LOGIN_CODE = "12345"  # 5 digits

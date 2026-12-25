@@ -11,6 +11,7 @@ from ninja import Field, File, Form, Router, Schema, UploadedFile
 from ninja.errors import HttpError
 from ninja.responses import Status
 
+from apps.accounts.login import is_shared_demo
 from apps.accounts.models import is_phone_region
 from apps.billing.models import Subscription
 from apps.billing.services import (
@@ -173,6 +174,8 @@ def create_company(request, payload: CompanyIn):
     name = payload.name.strip()
     if not name:
         raise HttpError(400, "Podaj nazwę firmy.")
+    if is_shared_demo(user):
+        raise HttpError(400, "To konto ma tylko firmę przykładową. Żeby założyć swoją, zaloguj się swoim numerem.")
     code = payload.code.strip()
 
     subscription = None
