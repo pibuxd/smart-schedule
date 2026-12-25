@@ -95,12 +95,22 @@ String _weekLabel(DateTime monday, DateTime sunday) {
   return 'Tydzień ${dayAndMonth(monday)} – ${dayAndMonth(sunday)}';
 }
 
-/// "Anna Wróbel, Marek Zając i 4 inne osoby": a few names are enough to know who is around.
-String coworkersText(List<String> names, {int shown = 3}) {
-  if (names.length <= shown + 1) return names.join(', ');
-  final rest = names.length - shown;
+const _named = 3;
+
+/// "Anna Wróbel, Ewa Bąk, Marek Zając i 4 inne osoby": a few names are enough to know who is around.
+String coworkersText(List<String> names) {
+  if (names.length <= _named + 1) return names.join(', ');
+  final rest = names.length - _named;
   final few = rest % 10 >= 2 && rest % 10 <= 4 && (rest % 100 < 12 || rest % 100 > 14);
-  return '${names.take(shown).join(', ')} i $rest ${few ? 'inne osoby' : 'innych osób'}';
+  return '${names.take(_named).join(', ')} i $rest ${few ? 'inne osoby' : 'innych osób'}';
+}
+
+/// "7 osób" for the later days, where names would drown the hours. One person is named: that is as short.
+String coworkersCount(List<String> names) {
+  final n = names.length;
+  if (n == 1) return names.first;
+  final few = n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14);
+  return '$n ${few ? 'osoby' : 'osób'}';
 }
 
 /// "1 zmiana", "3 zmiany", "5 zmian"

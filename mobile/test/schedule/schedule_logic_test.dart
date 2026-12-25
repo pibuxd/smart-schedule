@@ -83,6 +83,9 @@ void main() {
       expect(coworkersText(['Anna', 'Marek']), 'Anna, Marek');
       expect(coworkersText(['A', 'B', 'C', 'D', 'E']), 'A, B, C i 2 inne osoby');
       expect(coworkersText(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']), 'A, B, C i 5 innych osób');
+      expect(coworkersCount(['Anna Wróbel']), 'Anna Wróbel');
+      expect(coworkersCount(['A', 'B']), '2 osoby');
+      expect(coworkersCount(['A', 'B', 'C', 'D', 'E']), '5 osób');
       expect(shiftsWord(1), '1 zmiana');
       expect(shiftsWord(3), '3 zmiany');
       expect(shiftsWord(12), '12 zmian');

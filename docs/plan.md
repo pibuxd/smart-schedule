@@ -2765,3 +2765,7 @@ jest w sekcji 64, punkt 7.
    poniżej `lg` nazwa stanowiska stoi nad siedmioma polami, które mieszczą się obok siebie od 320 px. W danych
    przykładowych jest 63 pól zamiast 126, a ustawienia lokalu na telefonie mają ok. 4 000 px zamiast 10 400.
    Zapis (`PUT /locations/{id}/staffing`) i zachowywanie wpisanych, a niezapisanych liczb bez zmian.
+5. **„Mój grafik”.** Na stronie `Coworkers brief`, w aplikacji `_Coworkers(brief: true)` z `InlineFold(brief: true)`
+   (ramka tak szeroka jak słowa): `coworkersCount` zamiast `coworkersText`, który zawsze podaje trzy nazwiska. W
+   aplikacji lista osób jest teraz pod przyciskiem „Oddaj”, jak na stronie, więc ma całą szerokość karty, a czytnik
+   ekranu czyta „Oddaj” przed „Z Tobą”.

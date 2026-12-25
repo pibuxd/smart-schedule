@@ -29,7 +29,7 @@ import { GiveAwaySheet } from './GiveAwaySheet'
 import { differenceText } from './hours'
 import { HoursSheet } from './HoursSheet'
 import { OffersToTake } from './OffersToTake'
-import { buildRows, coworkersText } from './rows'
+import { buildRows, coworkersCount, coworkersText } from './rows'
 
 /**
  * "Mój grafik". A tapped push notification opens it on what it is about: `focusDay` (a shift's day, or the first
@@ -276,15 +276,15 @@ function GiveButton({ shift, onGive, wide }: { shift: MyShiftOut; onGive?: (shif
 }
 
 /**
- * "Z Tobą: Anna Wróbel, Marek Zając i 6 innych osób" opens to everyone on the shift with their position and hours
- * (Piotr, 30.11.2026: he wanted to see all of them).
+ * "Z Tobą: Anna Wróbel, Ewa Bąk, Marek Zając i 6 innych osób" opens to everyone on the shift with their position and
+ * hours (Piotr, 30.11.2026: he wanted to see all of them). `brief` is the later days' small "Z Tobą: 9 osób".
  */
-function Coworkers({ shift, shown }: { shift: MyShiftOut; shown?: number }) {
-  const summary = `Z Tobą: ${coworkersText(shift.coworkers, shown)}`
+function Coworkers({ shift, brief = false }: { shift: MyShiftOut; brief?: boolean }) {
+  const summary = `Z Tobą: ${brief ? coworkersCount(shift.coworkers) : coworkersText(shift.coworkers)}`
   const people = shift.coworker_shifts ?? []
   if (people.length === 0) return <div className="text-sm text-ink-muted">{summary}</div>
   return (
-    <Disclosure summary={<span className="min-w-0 py-1 [overflow-wrap:anywhere]">{summary}</span>} className="mt-1" summaryClassName="text-sm font-normal">
+    <Disclosure summary={<span className="min-w-0 py-1 [overflow-wrap:anywhere]">{summary}</span>} className="mt-1" summaryClassName={cn('text-sm font-normal', brief && 'w-fit')}>
       <ul aria-label="Na zmianie z Tobą" className="m-0 grid list-none gap-1 p-0 pb-1 pl-3 text-sm">
         {people.map((person, i) => (
           <li key={i}>
@@ -451,7 +451,7 @@ function UpcomingList({
             >
               {row.showDate ? <DateCell date={parseDate(row.shift.date)} /> : <span />}
               <div className="min-w-0">
-                <div className="font-extrabold tabular-nums">{timeRange(row.shift)}</div>
+                <div className="text-lg font-extrabold tabular-nums">{timeRange(row.shift)}</div>
                 <HoursNote shift={row.shift} />
                 <div className="text-sm text-ink-muted">
                   {shiftLine(row.shift)}
@@ -459,10 +459,10 @@ function UpcomingList({
                 </div>
               </div>
               {!row.shift.offer_status && <GiveButton shift={row.shift} onGive={onGive} />}
-              {/* Under the hours and the button: beside "Oddaj" the frame has no room for names in large text. */}
+              {/* Under the hours and the button: beside "Oddaj" the open list has no room for names in large text. */}
               {row.shift.coworkers.length > 0 && (
                 <div className="col-start-2 -col-end-1 min-w-0">
-                  <Coworkers shift={row.shift} shown={2} />
+                  <Coworkers shift={row.shift} brief />
                 </div>
               )}
               {row.shift.offer_status && (
