@@ -3,12 +3,16 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grafikomat/features/availability/availability_calendar.dart';
 import 'package:grafikomat/features/availability/state_look.dart';
+import 'package:grafikomat/features/manager/change_staffing.dart';
+import 'package:grafikomat/features/manager/worked_hours.dart';
+import 'package:grafikomat/features/schedule/my_schedule_screen.dart';
 import 'package:grafikomat/router.dart';
 import 'package:grafikomat/session/prefs.dart';
 import 'package:grafikomat/ui/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../helpers.dart';
+import '../manager/manager_helpers.dart';
 
 // Narrow phones (320 points wide) and large system text: no word or number is cut or breaks in the middle, and the
 // bars do not run over their space. With the app's own typeface: the tests' usual one is far wider.
@@ -55,6 +59,34 @@ List<String> badlyBroken(WidgetTester tester, Finder where) {
     painter.dispose();
   }
   return bad;
+}
+
+Map<String, Object?> shift(String id, String date, [Map<String, Object?> over = const {}]) => {
+  'id': id,
+  'date': date,
+  'start_at': '${date}T13:30:00+01:00',
+  'end_at': '${date}T22:15:00+01:00',
+  'start_time': '13:30',
+  'end_time': '22:15',
+  'hours': 8.75,
+  'location_name': 'Wieliczka – Rynek',
+  'position_name': 'Sprzedawca-kasjer',
+  'shift_type_name': 'Popołudniowa',
+  'away': false,
+  'coworkers': ['Aleksandra Krzyżanowska', 'Marek Zając'],
+  'can_report': true,
+  ...over,
+};
+
+/// Opens what is folded on the screen.
+Future<void> openFolds(WidgetTester tester) async {
+  final folded = find.byWidgetPredicate((w) => w is Semantics && w.properties.expanded == false);
+  while (folded.evaluate().isNotEmpty) {
+    await tester.ensureVisible(folded.first);
+    await tester.pump();
+    await tester.tap(folded.first);
+    await settle(tester);
+  }
 }
 
 void main() {
@@ -114,4 +146,95 @@ void main() {
       });
     }
   });
+
+  for (final (width, scale) in [(320.0, 1.3), (360.0, 1.6), (360.0, 2.0)]) {
+    testWidgets('"Mój grafik" breaks no word on a $width wide phone, text × $scale', (tester) async {
+      phone(tester, width, height: 3000, scale: scale);
+      const waiting = {
+        'id': 'h1',
+        'start_time': '13:30',
+        'end_time': '23:45',
+        'hours': 10.25,
+        'difference_minutes': 90,
+        'reason': '',
+      };
+      final server = FakeServer()
+        ..on('GET /api/me', (_) => Reply(200, meJson()))
+        ..on(
+          'GET /api/me/schedule',
+          (_) => Reply(
+            200,
+            scheduleJson(
+              shifts: [
+                shift('a1', '2026-12-18', {'report': waiting}),
+                shift('a2', '2026-12-20'),
+              ],
+              recent: [
+                shift('p1', '2026-12-16', {'report': waiting}),
+              ],
+              months: [
+                {'month': '2026-10', 'hours': 172.5, 'unpriced_hours': 0, 'pay': 12345.67},
+              ],
+              publishedUntil: '2026-12-23',
+            ),
+          ),
+        );
+      final container = await pumpApp(
+        tester,
+        server,
+        stored: {Prefs.sessionKey: 'k'},
+        clock: () => DateTime(2026, 12, 17, 9),
+      );
+      container.read(routerProvider).go('/grafik');
+      await settle(tester);
+      await openFolds(tester);
+      expect(find.text('Oddaj'), findsOneWidget);
+      expect(find.text('Inne godziny'), findsOneWidget);
+      expect(badlyBroken(tester, find.byType(ScheduleTab)), isEmpty);
+    });
+  }
+
+  for (final (width, scale) in [(320.0, 1.3), (360.0, 1.3), (360.0, 2.0)]) {
+    testWidgets('the manager reads whole names beside the buttons on a $width wide phone, text × $scale', (
+      tester,
+    ) async {
+      phone(tester, width, height: 3000, scale: scale);
+      final row = {
+        'id': 'a1',
+        'version_id': 'v1',
+        'shift': {
+          'date': '2026-12-17',
+          'start_time': '13:30',
+          'end_time': '22:15',
+          'hours': 8.75,
+          'location_id': 'l1',
+          'location_name': 'Rynek',
+          'position_name': 'Sprzedawca-kasjer',
+          'shift_type_name': 'Ranna',
+        },
+        'employee_id': 'e1',
+        'employee_name': 'Aleksandra Krzyżanowska',
+        'started': false,
+        'offer_id': null,
+        'worked': null,
+        'hours_report': null,
+      };
+      final server = managerServer()..on('GET /api/locations/l1/handover-shifts', (_) => Reply(200, [row]));
+      final container = await pumpApp(
+        tester,
+        server,
+        stored: {Prefs.sessionKey: 'k'},
+        clock: () => DateTime(2026, 12, 17, 9),
+      );
+      container.read(routerProvider).go('/kierownik/oddane-zmiany');
+      await settle(tester);
+      expect(find.text('Aleksandra Krzyżanowska'), findsOneWidget);
+      expect(badlyBroken(tester, find.byType(ChangeStaffing)), isEmpty);
+      container.read(routerProvider).go('/kierownik/godziny');
+      await settle(tester);
+      await openFolds(tester);
+      expect(find.text('Aleksandra Krzyżanowska'), findsOneWidget);
+      expect(badlyBroken(tester, find.byType(ChangeHours)), isEmpty);
+    });
+  }
 }

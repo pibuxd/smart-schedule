@@ -5,6 +5,7 @@ import '../../api/client.dart';
 import '../../api/errors.dart';
 import '../../api/generated/exports.dart';
 import '../../shared/dates.dart';
+import '../../ui/beside_button.dart';
 import '../../ui/fold.dart';
 import '../../ui/sheet.dart';
 import '../../ui/status.dart';
@@ -427,37 +428,34 @@ class _MonthShiftsState extends ConsumerState<_MonthShifts> {
               borderRadius: BorderRadius.circular(AppRadius.md),
               border: Border.all(color: AppColors.line),
             ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(s.employeeName, style: const TextStyle(fontWeight: FontWeight.w700)),
-                      Text(
-                        '${s.worked != null ? '${timeRange(s.worked!.startTime, s.worked!.endTime)} '
-                                  '(w grafiku ${timeRange(s.shift.startTime, s.shift.endTime)})' : timeRange(s.shift.startTime, s.shift.endTime)}'
-                        ', ${s.shift.positionName}',
-                        style: _small,
-                      ),
-                      if (s.hoursReport != null)
-                        Text(
-                          'Zgłasza ${timeRange(s.hoursReport!.startTime, s.hoursReport!.endTime)}: czeka na decyzję',
-                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.preferNot),
-                        ),
-                    ],
-                  ),
+            child: BesideButton(
+              room: 280,
+              gap: 8,
+              button: OutlinedButton(
+                onPressed: widget.readOnly ? null : () => showWorkedHoursSheet(context, HoursTarget.of(s)),
+                child: Semantics(
+                  label: 'Zmień godziny: ${s.employeeName}',
+                  excludeSemantics: true,
+                  child: const Text('Zmień godziny'),
                 ),
-                const SizedBox(width: 8),
-                OutlinedButton(
-                  onPressed: widget.readOnly ? null : () => showWorkedHoursSheet(context, HoursTarget.of(s)),
-                  child: Semantics(
-                    label: 'Zmień godziny: ${s.employeeName}',
-                    excludeSemantics: true,
-                    child: const Text('Zmień godziny'),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(s.employeeName, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  Text(
+                    '${s.worked != null ? '${timeRange(s.worked!.startTime, s.worked!.endTime)} '
+                              '(w grafiku ${timeRange(s.shift.startTime, s.shift.endTime)})' : timeRange(s.shift.startTime, s.shift.endTime)}'
+                    ', ${s.shift.positionName}',
+                    style: _small,
                   ),
-                ),
-              ],
+                  if (s.hoursReport != null)
+                    Text(
+                      'Zgłasza ${timeRange(s.hoursReport!.startTime, s.hoursReport!.endTime)}: czeka na decyzję',
+                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.preferNot),
+                    ),
+                ],
+              ),
             ),
           ),
           const SizedBox(height: 8),

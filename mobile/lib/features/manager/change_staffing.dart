@@ -5,6 +5,7 @@ import '../../api/client.dart';
 import '../../api/errors.dart';
 import '../../api/generated/exports.dart';
 import '../../shared/dates.dart';
+import '../../ui/beside_button.dart';
 import '../../ui/fold.dart';
 import '../../ui/sheet.dart';
 import '../../ui/status.dart';
@@ -251,27 +252,24 @@ class _ShiftRow extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(color: AppColors.line),
       ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(who, style: const TextStyle(fontWeight: FontWeight.w700)),
-                Text('$hours, ${row.shift.positionName}${row.offerId != null ? ' · oddawana' : ''}', style: _small),
-              ],
-            ),
+      child: BesideButton(
+        room: 230,
+        gap: 8,
+        button: OutlinedButton(
+          onPressed: readOnly ? null : () => showShiftChangeSheet(context, ShiftTarget.of(row)),
+          child: Semantics(
+            label: 'Zmień: ${row.employeeName.isEmpty ? 'bez obsady' : row.employeeName}, $hours',
+            excludeSemantics: true,
+            child: const Text('Zmień'),
           ),
-          const SizedBox(width: 8),
-          OutlinedButton(
-            onPressed: readOnly ? null : () => showShiftChangeSheet(context, ShiftTarget.of(row)),
-            child: Semantics(
-              label: 'Zmień: ${row.employeeName.isEmpty ? 'bez obsady' : row.employeeName}, $hours',
-              excludeSemantics: true,
-              child: const Text('Zmień'),
-            ),
-          ),
-        ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(who, style: const TextStyle(fontWeight: FontWeight.w700)),
+            Text('$hours, ${row.shift.positionName}${row.offerId != null ? ' · oddawana' : ''}', style: _small),
+          ],
+        ),
       ),
     );
   }
