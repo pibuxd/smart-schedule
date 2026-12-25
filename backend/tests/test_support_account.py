@@ -2,6 +2,7 @@
 owner to set it up, and nobody in the company sees it."""
 
 import pytest
+from django.utils import timezone
 
 from apps.accounts.models import SUPPORT_NAME, User
 from apps.billing.models import Subscription
@@ -190,6 +191,25 @@ def test_the_team_account_joining_for_real_becomes_visible(api, team, a):
     membership = Membership.objects.get(user=team, company=a["company"])
     assert not membership.hidden and membership.role == Role.EMPLOYEE
     assert EmployeeProfile.objects.filter(membership=membership).exists()
+
+
+def test_the_team_opens_a_company_that_once_removed_its_person(api, team, a):
+    """Somebody of the team worked there and was removed; the membership stayed for the schedule history."""
+    membership = Membership.objects.create(company=a["company"], user=team, role=Role.EMPLOYEE)
+    profile = EmployeeProfile.objects.create(
+        membership=membership, home_location=a["location"], is_active=False, removed_at=timezone.now()
+    )
+    api.login(team)
+    assert [(c["name"], c["role"], c["support"]) for c in api.get("/api/me").json()["companies"]] == [
+        ("A", "owner", True)
+    ]
+
+    assert api.get(f"/api/manager/overview?company_id={a['company'].pk}").status_code == 200
+
+    membership.refresh_from_db()
+    assert (membership.role, membership.hidden) == (Role.OWNER, True)
+    profile.refresh_from_db()
+    assert profile.removed_at is not None  # still off the schedule
 
 
 def test_changes_by_the_team_are_signed_as_the_team(api, team, a):
