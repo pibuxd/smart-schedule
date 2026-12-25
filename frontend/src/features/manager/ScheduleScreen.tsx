@@ -26,7 +26,7 @@ import {
   SquarePen,
   Trash2,
 } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 
 import type {
@@ -63,18 +63,20 @@ import { Button } from '../../components/ui/button'
 import { buttonLook } from '../../components/ui/button-look'
 import { ConfirmSheet } from '../../components/ui/confirm'
 import { Disclosure } from '../../components/ui/disclosure'
-import { Section, SelectField, Tag } from '../../components/ui/field'
+import { inputClass, Section, SelectField, Tag } from '../../components/ui/field'
 import { Sheet } from '../../components/ui/sheet'
 import { EmptyState, ErrorState, InlineError, Loading } from '../../components/ui/status'
 import { errorMessage, failedToRead, isOutdated, NETWORK_PROBLEM } from '../../lib/api-error'
 import { cn } from '../../lib/cn'
 import { StateIcon } from '../availability/StateIcon'
-import { dayAndMonth, parseDate, weekdayIndex, weekdayShort } from '../../lib/dates'
+import { dayAndMonth, parseDate, shortTime, weekdayIndex, weekdayShort } from '../../lib/dates'
 import { dragWords } from '../../lib/drag-words'
 import { ArrangeButton, RunFailure, RunProgress } from './ArrangeSchedule'
 import { useManager } from './ManagerContext'
 import { noteRuns, pickPeriod, useChosenPeriod, useEndedRun } from './periods'
 import { ClashQuestion } from './ClashQuestion'
+import { DayStrip } from './DayStrip'
+import { firstDay, nextHole, type StripDay } from './day-strip'
 import { type DropCheck, dropWords, isDropTarget } from './drop-preview'
 import { buildGrid, type GridColumn, percent, swapChanges } from './schedule-grid'
 import { ShiftSheet } from './ShiftSheet'
@@ -86,6 +88,9 @@ const VERSION_STATUS: Record<VersionOut['status'], string> = {
   published: 'Opublikowany',
   superseded: 'Starsza wersja',
 }
+
+/** A list in the card at the top; its options say what it is about, so the label is only for screen readers. */
+const PICKER = cn(inputClass, 'w-auto max-w-full min-w-0 max-sm:flex-1')
 
 /** "Grafik" of one location: arrange it, look at the result with its scores, correct it and publish it. */
 export function ScheduleScreen({
@@ -129,28 +134,33 @@ export function ScheduleScreen({
   }
 
   return (
-    <div className="grid gap-6">
-      {list.length > 1 && (
-        <SelectField
-          label="Okres grafiku"
-          value={period.id}
-          onChange={(e) => {
-            setLinked(undefined)
-            setChosen(e.target.value)
-          }}
-          className="max-w-sm"
-        >
-          {[...list]
-            .sort((a, b) => b.start.localeCompare(a.start))
-            .map((p) => (
-              <option key={p.id} value={p.id}>
-                {periodTitle(p.start, p.end)} ({PERIOD_STATUS[p.status].toLowerCase()})
-              </option>
-            ))}
-        </SelectField>
-      )}
-      <PeriodSchedule key={period.id} period={period} locationId={locationId} today={today} />
-    </div>
+    <PeriodSchedule
+      key={period.id}
+      period={period}
+      locationId={locationId}
+      today={today}
+      picker={
+        list.length > 1 && (
+          <select
+            aria-label="Okres grafiku"
+            value={period.id}
+            onChange={(e) => {
+              setLinked(undefined)
+              setChosen(e.target.value)
+            }}
+            className={PICKER}
+          >
+            {[...list]
+              .sort((a, b) => b.start.localeCompare(a.start))
+              .map((p) => (
+                <option key={p.id} value={p.id}>
+                  {periodTitle(p.start, p.end)} ({PERIOD_STATUS[p.status].toLowerCase()})
+                </option>
+              ))}
+          </select>
+        )
+      }
+    />
   )
 }
 
@@ -176,7 +186,61 @@ function useLostChange({ latest_version_id: latest, latest_version_status: statu
   return refused !== null && refused !== draft
 }
 
-function PeriodSchedule({ period, locationId, today }: { period: PeriodOut; locationId: string; today: Date }) {
+/** What the card at the top shows whichever version is on screen. */
+type Head = { period: PeriodOut; picker: ReactNode; arrange: ReactNode }
+
+/**
+ * The card at the top of "Grafik", kept short so that the people are in view without scrolling: which schedule this
+ * is and its lists in the first row, what it is worth and what to do with it in the second.
+ */
+function HeadCard({
+  head,
+  tags,
+  versions,
+  actions,
+  children,
+}: {
+  head: Head
+  tags?: ReactNode
+  versions?: ReactNode
+  actions?: ReactNode
+  children?: ReactNode
+}) {
+  return (
+    <section className="grid gap-3 rounded-md border border-line bg-surface p-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <h2 className="m-0 text-xl font-extrabold">Grafik {periodTitle(head.period.start, head.period.end)}</h2>
+          {tags}
+        </div>
+        <div className="flex min-w-0 flex-wrap gap-2 empty:hidden max-sm:w-full">
+          {head.picker}
+          {versions}
+        </div>
+      </div>
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <div className="grid max-w-[75ch] gap-1 empty:hidden">{children}</div>
+        <div className="flex flex-wrap gap-2 pb-[3px] max-sm:w-full sm:ml-auto sm:justify-end">
+          {/* On a phone without their icons, so that both fit in one row. */}
+          <div className="contents max-sm:[&_button>svg]:hidden">{head.arrange}</div>
+          {actions}
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function PeriodSchedule({
+  period,
+  locationId,
+  today,
+  picker,
+}: {
+  period: PeriodOut
+  locationId: string
+  today: Date
+  picker: ReactNode
+}) {
   const { readOnly } = useManager()
   const [viewing, setViewing] = useState<string | null>(null)
   const endedRun = useEndedRun(period)
@@ -203,49 +267,37 @@ function PeriodSchedule({ period, locationId, today }: { period: PeriodOut; loca
     experiencedShort: period.experienced_short,
   }
 
+  const head: Head = {
+    period,
+    picker,
+    arrange: period.active_run_id ? (
+      <RunProgress runId={period.active_run_id} />
+    ) : (
+      <>
+        <ArrangeButton
+          targets={[target]}
+          disabled={readOnly}
+          variant={period.latest_version_id ? 'secondary' : 'primary'}
+          onStarted={onStarted}
+        />
+        {period.latest_version_id && (
+          <ArrangeButton targets={[target]} disabled={readOnly} variant="secondary" different onStarted={onStarted} />
+        )}
+      </>
+    ),
+  }
+
   return (
-    <div className="grid gap-6">
-      <section className="flex flex-wrap items-start justify-between gap-4 rounded-md border border-line bg-surface p-4">
-        <div className="grid gap-1">
-          <h2 className="m-0 text-xl font-extrabold">Grafik {periodTitle(period.start, period.end)}</h2>
-          <span>
-            <Tag tone={period.status === 'published' ? 'accent' : 'muted'}>{PERIOD_STATUS[period.status]}</Tag>
-          </span>
+    <div className="grid gap-5">
+      {!versionId && (
+        <HeadCard head={head} tags={<Tag tone="muted">{PERIOD_STATUS[period.status]}</Tag>}>
           {period.status === 'collecting' && (
             <p className="m-0 text-sm text-ink-muted">
               Dyspozycji nie wysłało jeszcze: {period.missing_availability}.
             </p>
           )}
-        </div>
-        <div className="grid justify-items-start gap-2 sm:justify-items-end">
-          {period.active_run_id ? (
-            <RunProgress runId={period.active_run_id} />
-          ) : (
-            <div className="flex flex-wrap gap-2 sm:justify-end">
-              <ArrangeButton
-                targets={[target]}
-                disabled={readOnly}
-                variant={period.latest_version_id ? 'secondary' : 'primary'}
-                onStarted={onStarted}
-              />
-              {period.latest_version_id && (
-                <ArrangeButton
-                  targets={[target]}
-                  disabled={readOnly}
-                  variant="secondary"
-                  different
-                  onStarted={onStarted}
-                />
-              )}
-            </div>
-          )}
-          {period.latest_version_id && !period.active_run_id && (
-            <span className="max-w-[44ch] text-sm text-ink-muted sm:text-right">
-              Oba zostawiają przypięte zmiany, osoby wpisane mimo przeszkód i minione dni.
-            </span>
-          )}
-        </div>
-      </section>
+        </HeadCard>
+      )}
 
       {endedRun && <RunFailure runId={endedRun} />}
 
@@ -253,6 +305,7 @@ function PeriodSchedule({ period, locationId, today }: { period: PeriodOut; loca
         <VersionView
           key={versionId}
           versionId={versionId}
+          head={head}
           onShowVersion={(id) => setViewing(id && id !== period.latest_version_id ? id : null)}
         />
       ) : (
@@ -276,29 +329,46 @@ function PeriodSchedule({ period, locationId, today }: { period: PeriodOut; loca
   )
 }
 
-function VersionView({ versionId, onShowVersion }: { versionId: string; onShowVersion: (id: string | null) => void }) {
+function VersionView({
+  versionId,
+  head,
+  onShowVersion,
+}: {
+  versionId: string
+  head: Head
+  onShowVersion: (id: string | null) => void
+}) {
   const version = useScheduleVersion(versionId)
   const queryClient = useQueryClient()
-  if (version.isPending) return <Loading>Wczytuję grafik…</Loading>
+  if (version.isPending) {
+    return (
+      <>
+        {/* Without the buttons: a window opened from one would close as soon as the schedule is here. */}
+        <HeadCard head={{ ...head, arrange: null }} />
+        <Loading>Wczytuję grafik…</Loading>
+      </>
+    )
+  }
   if (failedToRead(version)) {
     return (
-      // Another manager may have deleted this version: back to the current one, with the list read again.
-      <ErrorState
-        onRetry={() => {
-          onShowVersion(null)
-          void queryClient.invalidateQueries()
-        }}
-      >
-        {errorMessage(version.error, 'Nie udało się wczytać grafiku. Spróbuj jeszcze raz.')}
-      </ErrorState>
+      <>
+        <HeadCard head={head} />
+        {/* Another manager may have deleted this version: back to the current one, with the list read again. */}
+        <ErrorState
+          onRetry={() => {
+            onShowVersion(null)
+            void queryClient.invalidateQueries()
+          }}
+        >
+          {errorMessage(version.error, 'Nie udało się wczytać grafiku. Spróbuj jeszcze raz.')}
+        </ErrorState>
+      </>
     )
   }
   const data = version.data.data as VersionOut
   return (
-    <div className="grid gap-6">
-      <VersionHeader data={data} onShowVersion={onShowVersion} />
-      <p className="m-0 text-lg font-semibold">{verdict(data)}</p>
-      <Scores scores={data.scores} />
+    <div className="grid gap-5">
+      <VersionHeader data={data} head={head} onShowVersion={onShowVersion} />
       {data.hard_problems.length > 0 && (
         <div role="alert" className="grid gap-1 rounded-md border border-cannot bg-cannot-soft p-3 text-cannot">
           <span className="font-semibold">
@@ -344,7 +414,15 @@ function VersionView({ versionId, onShowVersion }: { versionId: string; onShowVe
   )
 }
 
-function VersionHeader({ data, onShowVersion }: { data: VersionOut; onShowVersion: (id: string | null) => void }) {
+function VersionHeader({
+  data,
+  head,
+  onShowVersion,
+}: {
+  data: VersionOut
+  head: Head
+  onShowVersion: (id: string | null) => void
+}) {
   const { readOnly } = useManager()
   const correct = useStartCorrecting()
   const restore = useRestoreVersion()
@@ -354,90 +432,110 @@ function VersionHeader({ data, onShowVersion }: { data: VersionOut; onShowVersio
   const isNewest = newest?.id === data.id
 
   return (
-    <section className="flex flex-wrap items-end justify-between gap-4">
-      <div className="grid gap-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 className="m-0 text-lg font-extrabold">Wersja {data.number}</h2>
+    <HeadCard
+      head={head}
+      tags={
+        <>
           <Tag tone={data.status === 'published' ? 'accent' : data.status === 'draft' ? 'warn' : 'muted'}>
             {VERSION_STATUS[data.status]}
           </Tag>
-        </div>
-        {data.status !== 'published' && (
           <span className="text-sm text-ink-muted">
-            {data.status === 'draft'
-              ? 'Pracownicy jeszcze tego nie widzą.'
-              : data.restorable
-                ? 'Starsza wersja. Możesz do niej wrócić.'
-                : 'Starsza wersja, tylko do podglądu.'}
+            {/* With more versions the list beside it says which one this is. */}
+            {[
+              data.history.length === 1 && `Wersja ${data.number}`,
+              data.status === 'draft'
+                ? 'Pracownicy jeszcze tego nie widzą.'
+                : data.status === 'superseded' && (data.restorable ? 'Możesz do niej wrócić.' : 'Tylko do podglądu.'),
+            ]
+              .filter(Boolean)
+              .join('. ')}
           </span>
-        )}
-      </div>
-      <div className="flex flex-wrap items-end gap-2">
-        {data.history.length > 1 && (
-          <SelectField label="Wersje" value={data.id} onChange={(e) => onShowVersion(e.target.value)}>
+        </>
+      }
+      versions={
+        data.history.length > 1 && (
+          <select
+            aria-label="Wersje"
+            value={data.id}
+            onChange={(e) => onShowVersion(e.target.value)}
+            className={PICKER}
+          >
             {data.history.map((v) => (
               <option key={v.id} value={v.id}>
                 {`Wersja ${v.number}: ${VERSION_STATUS[v.status].toLowerCase()}${versionOrigin(v)}`}
               </option>
             ))}
-          </SelectField>
-        )}
-        {data.restorable && !readOnly && (
-          <Button
-            variant="secondary"
-            size="normal"
-            disabled={restore.isPending}
-            onClick={() =>
-              restore.mutate(
-                { versionId: data.id },
-                {
-                  onSuccess: () => {
-                    void queryClient.invalidateQueries()
-                    onShowVersion(null)
+          </select>
+        )
+      }
+      actions={
+        <>
+          {data.restorable && !readOnly && (
+            <Button
+              variant="secondary"
+              size="normal"
+              disabled={restore.isPending}
+              onClick={() =>
+                restore.mutate(
+                  { versionId: data.id },
+                  {
+                    onSuccess: () => {
+                      void queryClient.invalidateQueries()
+                      onShowVersion(null)
+                    },
                   },
-                },
-              )
-            }
-          >
-            <RotateCcw aria-hidden="true" size={20} />
-            Wróć do tej wersji
-          </Button>
-        )}
-        {!data.published_at && !readOnly && !(isNewest && data.period.active_run_id) && (
-          <DeleteDraft data={data} current={isNewest} onDeleted={() => onShowVersion(null)} />
-        )}
-        {data.editable && (
-          <Button size="normal" onClick={() => setPublishing(true)} disabled={data.hard_problems.length > 0}>
-            <Send aria-hidden="true" size={20} />
-            Opublikuj
-          </Button>
-        )}
-        {data.status === 'published' && isNewest && !readOnly && (
-          <Button
-            variant="secondary"
-            size="normal"
-            disabled={correct.isPending}
-            onClick={() =>
-              correct.mutate(
-                { versionId: data.id },
-                {
-                  onSuccess: () => {
-                    void queryClient.invalidateQueries()
-                    onShowVersion(null)
+                )
+              }
+            >
+              <RotateCcw aria-hidden="true" size={20} />
+              Wróć do tej wersji
+            </Button>
+          )}
+          {!data.published_at && !readOnly && !(isNewest && data.period.active_run_id) && (
+            <DeleteDraft data={data} current={isNewest} onDeleted={() => onShowVersion(null)} />
+          )}
+          {data.editable && (
+            <Button
+              size="normal"
+              className="max-sm:order-first max-sm:w-full"
+              onClick={() => setPublishing(true)}
+              disabled={data.hard_problems.length > 0}
+            >
+              <Send aria-hidden="true" size={20} />
+              Opublikuj
+            </Button>
+          )}
+          {data.status === 'published' && isNewest && !readOnly && (
+            <Button
+              variant="secondary"
+              size="normal"
+              className="max-sm:order-first max-sm:w-full"
+              disabled={correct.isPending}
+              onClick={() =>
+                correct.mutate(
+                  { versionId: data.id },
+                  {
+                    onSuccess: () => {
+                      void queryClient.invalidateQueries()
+                      onShowVersion(null)
+                    },
                   },
-                },
-              )
-            }
-          >
-            <SquarePen aria-hidden="true" size={20} />
-            Popraw grafik
-          </Button>
-        )}
-      </div>
+                )
+              }
+            >
+              <SquarePen aria-hidden="true" size={20} />
+              Popraw grafik
+            </Button>
+          )}
+        </>
+      }
+    >
+      <p className="m-0 font-semibold">{verdict(data)}</p>
+      <Scores scores={data.scores} />
       {correct.isError && <InlineError>{errorMessage(correct.error, NETWORK_PROBLEM)}</InlineError>}
       {restore.isError && <InlineError>{errorMessage(restore.error, NETWORK_PROBLEM)}</InlineError>}
       <PublishSheet data={data} open={publishing} onOpenChange={setPublishing} />
-    </section>
+    </HeadCard>
   )
 }
 
@@ -596,42 +694,30 @@ function PublishSheet({ data, open, onOpenChange }: { data: VersionOut; open: bo
 /** The three numbers: unfilled shifts, manager's rules, employees' requests. An incomplete schedule never looks good. */
 function Scores({ scores }: { scores: ScoresOut }) {
   const incomplete = scores.holes > 0
+  const rest = incomplete ? 'text-ink-muted' : 'text-ink'
   return (
-    <section aria-label="Ocena grafiku" className="grid gap-3 sm:grid-cols-3">
-      <div
-        className={cn(
-          'grid content-start gap-0.5 rounded-md border-2 px-3 py-2',
-          incomplete ? 'border-cannot bg-cannot-soft text-cannot' : 'border-line bg-surface',
-        )}
-      >
-        <span className="text-sm font-semibold">Zmiany bez obsady</span>
-        <span className="text-xl font-extrabold">
-          {scores.holes} <span className="text-base font-semibold">z {scores.slots}</span>
-        </span>
-        <span className="text-sm">{incomplete ? 'Nie wszystkie zmiany są obsadzone.' : 'Wszystkie zmiany obsadzone.'}</span>
-      </div>
-      <ScoreBox
-        label="Zasady kierownika"
-        value={scores.manager_rules}
-        muted={incomplete}
-        note={scores.unmeasured_rules > 0 ? `Zasady bez niczego do oceny: ${scores.unmeasured_rules}.` : undefined}
-      />
-      <ScoreBox
-        label="Prośby pracowników"
-        value={scores.employee_requests}
-        muted={incomplete}
-        note={scores.unscored_requests > 0 ? `Do Twojej oceny: ${scores.unscored_requests}.` : undefined}
-      />
+    <section aria-label="Ocena grafiku">
+      <dl className="m-0 flex flex-wrap gap-x-5 gap-y-0.5 text-sm">
+        <Score label="Zmiany bez obsady" className={incomplete ? 'text-cannot' : 'text-ink'}>
+          {incomplete && <AlertTriangle aria-hidden="true" size={16} className="shrink-0 self-center" />}
+          {scores.holes} z {scores.slots}
+        </Score>
+        <Score label="Zasady kierownika" className={rest}>
+          {percent(scores.manager_rules)}
+        </Score>
+        <Score label="Prośby pracowników" className={rest}>
+          {percent(scores.employee_requests)}
+        </Score>
+      </dl>
     </section>
   )
 }
 
-function ScoreBox({ label, value, muted, note }: { label: string; value: number; muted: boolean; note?: string }) {
+function Score({ label, className, children }: { label: string; className: string; children: ReactNode }) {
   return (
-    <div className="grid content-start gap-0.5 rounded-md border-2 border-line bg-surface px-3 py-2">
-      <span className="text-sm font-semibold text-ink-muted">{label}</span>
-      <span className={cn('text-xl font-extrabold', muted ? 'text-ink-muted' : 'text-ink')}>{percent(value)}</span>
-      {note && <span className="text-sm text-ink-muted">{note}</span>}
+    <div className="flex items-baseline gap-1.5">
+      <dt className="text-ink-muted">{label}</dt>
+      <dd className={cn('m-0 flex items-baseline gap-1 text-base font-extrabold', className)}>{children}</dd>
     </div>
   )
 }
@@ -693,6 +779,15 @@ function ScheduleGrid({ data }: { data: VersionOut }) {
     useSensor(TouchSensor, { activationConstraint: { delay: 300, tolerance: 8 } }),
   )
   const editable = data.editable
+  // A phone shows one day; the strip above it chooses which.
+  const days = useMemo<StripDay[]>(
+    () => rows.map((row) => ({ date: row.date, holes: Object.values(row.cells).flat().filter((s) => !s.employee_id).length })),
+    [rows],
+  )
+  const [picking, setDay] = useState<string | null>(null)
+  const day = picking ?? firstDay(days, data.today, editable)
+  const following = nextHole(days, day)
+  const top = useRef<HTMLElement>(null)
   // The person whose calendar colours the grid: the one being dragged, else the one picked from the list.
   const personId = dragging?.employee_id ?? picked
   // While dragged, the person leaves their shift, so it does not block other shifts at that time.
@@ -812,23 +907,35 @@ function ScheduleGrid({ data }: { data: VersionOut }) {
   }
 
   return (
-    <section className="grid gap-3" aria-label="Grafik">
-      {editable && (
-        <SelectField
-          label="Pokaż, kiedy ta osoba chce i może pracować"
-          value={picked}
-          onChange={(e) => setPicked(e.target.value)}
-          className="max-w-sm"
-        >
-          <option value="">Nikt nie jest wybrany</option>
-          {data.employees.map((e) => (
-            <option key={e.id} value={e.id}>
-              {e.name}
-            </option>
-          ))}
-        </SelectField>
-      )}
-      <Legend person={!!personId} hours={data.shifts.some((s) => s.worked || s.hours_report)} />
+    <section ref={top} className="grid scroll-mt-2 grid-cols-1 gap-3" aria-label="Grafik">
+      {/* On a phone under the day, so that the people come first. */}
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 max-lg:order-1">
+        {editable && (
+          <SelectField
+            label="Pokaż, kiedy ta osoba chce i może pracować"
+            value={picked}
+            onChange={(e) => setPicked(e.target.value)}
+            className="max-w-sm"
+          >
+            <option value="">Nikt nie jest wybrany</option>
+            {data.employees.map((e) => (
+              <option key={e.id} value={e.id}>
+                {e.name}
+              </option>
+            ))}
+          </SelectField>
+        )}
+        <Legend person={!!personId} hours={data.shifts.some((s) => s.worked || s.hours_report)} />
+      </div>
+      <DayStrip
+        days={days}
+        selected={day}
+        onSelect={setDay}
+        className={
+          // Stays in view while the day scrolls; a phone lying on its side has no room for that.
+          'sticky top-0 z-20 -mx-4 bg-paper px-4 pt-[calc(8px+env(safe-area-inset-top))] pb-1 lg:hidden [@media(max-height:500px)]:static'
+        }
+      />
       <DndContext
         sensors={sensors}
         // What is under the pointer, not under the middle of the dragged card (the card is wider than a cell).
@@ -853,46 +960,47 @@ function ScheduleGrid({ data }: { data: VersionOut }) {
         >
           <div
             className={cn(
-              'sticky z-20 hidden min-w-(--grid-min) border-b-2 border-ink bg-surface lg:grid lg:grid-cols-(--grid-cols)',
+              'sticky z-20 hidden min-w-(--grid-min) rounded-t-md border-b-2 border-ink bg-surface lg:grid lg:grid-cols-(--grid-cols)',
               wide ? 'top-0' : 'top-[env(safe-area-inset-top)]',
             )}
           >
-            <span className="sticky left-0 bg-surface px-3 py-2 text-sm font-semibold text-ink-muted">Dzień</span>
+            <span className="sticky left-0 rounded-tl-md bg-surface px-3 py-2 text-sm font-semibold text-ink-muted">Dzień</span>
             {columns.map((c) => (
               <span key={c.key} className="grid min-w-0 content-start px-2 py-2 wrap-anywhere">
                 <span className="font-semibold">
                   {c.shiftTypeName || 'Zmiana'} · {c.positionName}
                 </span>
                 <span className="text-sm text-ink-muted">
-                  {c.start}–{c.end}
+                  {shortTime(c.start)}–{shortTime(c.end)}
                 </span>
               </span>
             ))}
           </div>
           {rows.map((row) => {
-            const day = parseDate(row.date)
-            const weekend = weekdayIndex(day) >= 5
+            const date = parseDate(row.date)
+            const weekend = weekdayIndex(date) >= 5
             return (
               <div
                 key={row.date}
                 className={cn(
-                  'grid gap-1 border-b border-grid p-2 last:rounded-b-md lg:min-w-(--grid-min) lg:grid-cols-(--grid-cols) lg:gap-0 lg:p-0',
-                  weekend ? 'bg-paper' : 'bg-surface',
+                  'grid gap-3 rounded-md border-grid p-3 sm:max-lg:grid-cols-2 lg:rounded-none lg:min-w-(--grid-min) lg:grid-cols-(--grid-cols) lg:gap-0 lg:border-b lg:p-0 lg:last:rounded-b-md',
+                  weekend ? 'lg:bg-paper' : 'bg-surface',
+                  row.date !== day && 'max-lg:hidden',
                 )}
               >
-                <span className="bg-inherit px-1 pt-1 font-semibold lg:sticky lg:left-0 lg:z-10 lg:px-3 lg:py-2">
-                  {weekdayShort(day)} {dayAndMonth(day)}
+                <span className="sticky left-0 z-10 bg-inherit px-3 py-2 font-semibold max-lg:hidden">
+                  {weekdayShort(date)} {dayAndMonth(date)}
                 </span>
                 {columns.map((column) => {
                   const cell = row.cells[column.key] ?? []
                   return (
                     <div
                       key={column.key}
-                      className={cn('grid min-w-0 content-start gap-1 px-1 lg:p-1.5', cell.length === 0 && 'hidden lg:grid')}
+                      className={cn('grid min-w-0 content-start gap-1 lg:p-1.5', cell.length === 0 && 'hidden lg:grid')}
                     >
                       {cell.length > 0 && (
                         <span className="text-sm text-ink-muted lg:hidden">
-                          {column.shiftTypeName || 'Zmiana'} · {column.positionName}
+                          {column.shiftTypeName || 'Zmiana'} · {column.positionName}, {shortTime(column.start)}–{shortTime(column.end)}
                         </span>
                       )}
                       {cell.length === 0 && editable && column.shiftTypeId && row.date >= data.today && (
@@ -900,7 +1008,7 @@ function ScheduleGrid({ data }: { data: VersionOut }) {
                           type="button"
                           disabled={addSeat.isPending}
                           onClick={() => addPlace(row.date, column)}
-                          aria-label={`Dodaj miejsce: ${column.shiftTypeName} · ${column.positionName}, ${weekdayShort(day)} ${dayAndMonth(day)}`}
+                          aria-label={`Dodaj miejsce: ${column.shiftTypeName} · ${column.positionName}, ${weekdayShort(date)} ${dayAndMonth(date)}`}
                           className="flex min-h-(--touch) w-full cursor-pointer items-center justify-center rounded-sm border-2 border-dashed border-control text-ink-muted hover:border-accent hover:text-accent disabled:opacity-50"
                         >
                           <Plus aria-hidden="true" size={18} />
@@ -927,16 +1035,33 @@ function ScheduleGrid({ data }: { data: VersionOut }) {
               </div>
             )
           })}
+          {!days.some((d) => d.date === day && columns.some((c) => rows.find((r) => r.date === day)?.cells[c.key])) && (
+            <p className="m-0 p-3 text-ink-muted lg:hidden">Tego dnia nie ma zmian.</p>
+          )}
         </div>
         <DragOverlay dropAnimation={null}>{dragging && <DragCard dragging={dragging} target={target} check={check} />}</DragOverlay>
       </DndContext>
+      {following && (
+        <Button
+          variant="secondary"
+          size="normal"
+          className="lg:hidden"
+          onClick={() => {
+            setDay(following)
+            top.current?.scrollIntoView?.()
+          }}
+        >
+          <AlertTriangle aria-hidden="true" size={20} />
+          Następny dzień bez pełnej obsady
+        </Button>
+      )}
       {message && (
         // A month is several screens long, so the answer to a tap or a drop stays at the bottom of the screen
         // (on the left: the assistant's button is in the right corner).
         <p
           role="status"
           className={cn(
-            'sticky z-20 m-0 rounded-sm p-3 shadow-sheet md:pr-20',
+            'sticky z-20 order-2 m-0 rounded-sm p-3 shadow-sheet md:pr-20',
             ABOVE_BOTTOM_BAR,
             message.bad ? 'bg-cannot-soft text-cannot' : 'bg-accent-soft',
           )}
@@ -1083,7 +1208,7 @@ function ShiftChip({
         </span>
         {otherHours && (
           <span className="shrink-0 text-sm text-ink-muted">
-            {shift.start_time}–{shift.end_time}
+            {shortTime(shift.start_time)}–{shortTime(shift.end_time)}
           </span>
         )}
         {(shift.worked || shift.hours_report) && (

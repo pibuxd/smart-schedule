@@ -633,8 +633,9 @@ Przewodnik po aplikacji kierownika:
 - Zakładki lokalu: „Dyspozycje” (siatka kto co zaznaczył, kto nie wysłał, „Poproś o dyspozycje” i
   „Przypomnij”, prośby pracowników: ważniejsza, mniej ważna, odrzuć), „Grafik” („Ułóż grafik”, „Ułóż od nowa”,
   „Ułóż inaczej” (nowy grafik wyraźnie inny niż ostatnie wersje: inne osoby na mniej więcej co trzeciej
-  zmianie), oceny, przeciąganie osób, przypinanie, „Dodaj miejsce”/„Usuń miejsce” przy zmianie, wyjaśnienie po
-  kliknięciu zmiany, „Opublikuj”, „Usuń szkic”; opublikowany grafik zmienia się przez „Popraw grafik” i ponowną
+  zmianie; na telefonie widać jeden dzień, wybiera się go na pasku dni), oceny, przeciąganie osób,
+  przypinanie, „Dodaj miejsce”/„Usuń miejsce” przy zmianie, wyjaśnienie po kliknięciu zmiany,
+  „Opublikuj”, „Usuń szkic”; opublikowany grafik zmienia się przez „Popraw grafik” i ponowną
   publikację), „Ustalenia” (to, co zatwierdzono w rozmowie z asystentem dla okresu; kopiowanie z poprzedniego
   okresu), „Pracownicy”
   (zaproszenie po numerze telefonu, także z innego kraju: kraj wybiera się przed numerem albo numer zaczyna od +

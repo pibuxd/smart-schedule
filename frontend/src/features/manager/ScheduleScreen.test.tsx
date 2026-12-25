@@ -214,10 +214,12 @@ describe('ScheduleScreen', () => {
   it('shows the three scores, an incomplete schedule, the grid and what is left to the manager', async () => {
     api()
     show()
-    expect(await screen.findByText('Wersja 1')).toBeInTheDocument()
-    expect(screen.getByText('Nie wszystkie zmiany są obsadzone.')).toBeInTheDocument()
-    expect(screen.getByText('91,3 %')).toBeInTheDocument()
-    expect(screen.getByText('Do Twojej oceny: 2.')).toBeInTheDocument()
+    expect(await screen.findByText('Wersja 1. Pracownicy jeszcze tego nie widzą.')).toBeInTheDocument()
+    expect(screen.getByText(/^Brakuje ludzi: 1 zmiana bez obsady/)).toBeInTheDocument()
+    const marks = within(screen.getByRole('region', { name: 'Ocena grafiku' }))
+    expect(marks.getByText('1 z 3')).toHaveClass('text-cannot')
+    expect(marks.getByText('91,3 %')).toBeInTheDocument()
+    expect(marks.getByText('88 %')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^Anna Wróbel, 06:00–14:00, przypięta/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Marek Zając.*zmieniona ręcznie/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^Bez obsady/ })).toBeInTheDocument()
@@ -476,7 +478,7 @@ describe('ScheduleScreen', () => {
   it('does not offer new places on days that have passed', async () => {
     api({ version: { ...version, shifts: version.shifts.slice(0, 2), today: '2026-12-03' } })
     show()
-    expect(await screen.findByText('Wersja 1')).toBeInTheDocument()
+    expect(await screen.findByText(/^Wersja 1/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Dodaj miejsce/ })).not.toBeInTheDocument()
   })
 
@@ -588,7 +590,7 @@ describe('ScheduleScreen', () => {
       },
     })
     show()
-    expect(await screen.findByText('Starsza wersja. Możesz do niej wrócić.')).toBeInTheDocument()
+    expect(await screen.findByText('Możesz do niej wrócić.')).toBeInTheDocument()
     expect(screen.getByRole('option', { name: 'Wersja 3: szkic, jak wersja 2' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Wróć do tej wersji' }))
     await waitFor(() =>
@@ -705,10 +707,35 @@ describe('ScheduleScreen', () => {
     api()
     show()
     expect(await screen.findByRole('button', { name: 'Ułóż od nowa' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Ułóż inaczej' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Ułóż inaczej' }))
     expect(
-      screen.getByText('Oba zostawiają przypięte zmiany, osoby wpisane mimo przeszkód i minione dni.'),
+      await screen.findByText('Przypięte zmiany, osoby wpisane mimo przeszkód i minione dni zostaną bez zmian.'),
     ).toBeInTheDocument()
+  })
+
+  it('shows one day on a phone, first the one with an empty shift, chosen on the strip', async () => {
+    api()
+    show()
+    const anna = await screen.findByRole('button', { name: /^Anna Wróbel/ })
+    const hole = screen.getByRole('button', { name: /^Bez obsady/ })
+    const hidden = (chip: HTMLElement) => chip.closest('[class*="max-lg:hidden"]') !== null
+    expect([hidden(anna), hidden(hole)]).toEqual([true, false])
+    const strip = within(screen.getByRole('group', { name: 'Dni tygodnia' }))
+    // The week of a period that begins on Tuesday: only its own days can be chosen.
+    expect(strip.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([
+      'wt 1 grudnia',
+      'śr 2 grudnia, bez obsady: 1',
+    ])
+    expect(strip.getByRole('button', { name: /^śr 2/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByRole('button', { name: 'Następny dzień bez pełnej obsady' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Następny dzień' })).toBeDisabled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Poprzedni dzień' }))
+    expect([hidden(anna), hidden(hole)]).toEqual([false, true])
+    fireEvent.click(screen.getByRole('button', { name: 'Następny dzień bez pełnej obsady' }))
+    expect([hidden(anna), hidden(hole)]).toEqual([true, false])
+    fireEvent.change(screen.getByLabelText('Dzień'), { target: { value: '2026-12-01' } })
+    expect([hidden(anna), hidden(hole)]).toEqual([false, true])
   })
 
   it('keeps saying why the schedule could not be arranged, also when the run fails at once', async () => {
@@ -765,7 +792,7 @@ describe('ScheduleScreen', () => {
     fireEvent.change(await screen.findByLabelText('Wersje'), { target: { value: 'v1' } })
     expect(await screen.findByText('Nie znaleziono.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Spróbuj jeszcze raz' }))
-    expect(await screen.findByRole('heading', { name: 'Wersja 2' })).toBeInTheDocument()
+    expect(await screen.findByRole('option', { name: 'Wersja 2: szkic', selected: true })).toBeInTheDocument()
   })
 
   it('gives every column room for a name when a hotel has more of them than fit, in a box that scrolls', async () => {

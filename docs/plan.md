@@ -2755,3 +2755,9 @@ jest w sekcji 64, punkt 7.
    przycisk na karcie (`AskAvailabilityButton` ma `secondary`, gdy obok jest „Ułóż grafik”). Usuwanie grupy przeniesione
    do `DeleteGroup.tsx` na `/kierownik/grupa/{id}/zasady`. Testy: „has one main button for a location”,
    `DeleteGroup.test.tsx`.
+3. **Grafik** (`ScheduleScreen.tsx`). `HeadCard` to jedna karta u góry: tytuł, stan, listy okresów i wersji w pierwszym
+   wierszu, ocena (`verdict`, `Scores`) i przyciski w drugim. Pierwsza osoba w siatce na 1440×900: 582 px od góry
+   (było ok. 835), na telefonie 390 px cały ekran grafiku ma ok. 3 000 px (było 18 000–24 000).
+   Poniżej `lg` siatka pokazuje jeden wiersz (`max-lg:hidden` na pozostałych, więc przeciąganie i zapytania są te
+   same), a `DayStrip` (logika w `day-strip.ts`) wybiera dzień. Na tablecie zmiany dnia są w dwóch kolumnach.
+   Testy: `day-strip.test.ts`, „shows one day on a phone”.

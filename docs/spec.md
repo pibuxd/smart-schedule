@@ -49,6 +49,14 @@ zmiana:
   opublikuj” przy szkicu, „Zobacz grafik” po publikacji, „Wybierz dni grafiku” i „Zaproś pracowników”, gdy ich brakuje.
   Reszta ekranów lokalu jest po stuknięciu w jego nazwę. „Ułóż od nowa” i układanie przed terminem są tylko w zakładce
   „Grafik”. „Nowy lokal” i „Nowa grupa” są pod listą, a „Usuń grupę” na ekranie zasad grupy, bo to rzadkie rzeczy.
+- **Grafik: ludzie widoczni od razu.** Na komputerze nazwa lokalu, ocena grafiku i przyciski zajmują jedną kartę
+  zamiast pięciu rzędów, więc pierwsze nazwiska są w połowie ekranu, a nie przy jego dolnej krawędzi. Trzy liczby oceny
+  stoją w jednym wierszu. Zdanie o tym, co zostaje przy „Ułóż od nowa” i „Ułóż inaczej”, jest w oknie przed ułożeniem.
+- **Grafik na telefonie pokazuje jeden dzień,** nie cały miesiąc jeden pod drugim. Nad nim jest pasek dni: siedem dni
+  tygodnia (czerwona liczba = zmiany bez obsady), strzałki do sąsiedniego dnia i lista wszystkich dni pod datą. Szkic
+  otwiera się na pierwszym dniu z brakami, opublikowany grafik na dzisiaj. „Następny dzień bez pełnej obsady” pod
+  dniem prowadzi po kolei przez braki. Przeciąganie na telefonie działa więc w obrębie jednego dnia; osobę na inny
+  dzień wpisuje się po stuknięciu zmiany. Zakładki lokalu mieszczą się na telefonie w dwóch rzędach.
 
 ## Przegląd całego projektu (prośba Piotra z 24.12.2026)
 

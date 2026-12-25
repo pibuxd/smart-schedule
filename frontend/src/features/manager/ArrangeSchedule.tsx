@@ -148,7 +148,6 @@ function ArrangeSheet({
           <p className="m-0 rounded-sm border-l-4 border-cannot bg-cannot-soft px-3 py-2 text-ink">
             Stracisz ręczne poprawki bez przypięcia:{' '}
             {manual.map((t) => (one ? t.manualChanges : `${t.locationName}: ${t.manualChanges}`)).join(', ')}.
-            Przypięte zmiany zostaną.
           </p>
         )}
         {short.length > 0 && (
@@ -169,6 +168,9 @@ function ArrangeSheet({
               „Ustawienia lokalu”.
             </p>
           </div>
+        )}
+        {targets.some((t) => t.hasVersion) && (
+          <p className="m-0">Przypięte zmiany, osoby wpisane mimo przeszkód i minione dni zostaną bez zmian.</p>
         )}
         <p className="m-0 text-sm text-ink-muted">
           Dostaniesz szkic do poprawek. Pracownicy zobaczą grafik dopiero, gdy go opublikujesz.
