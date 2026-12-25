@@ -127,6 +127,22 @@ void main() {
       expect(locationClockTime(moment, summer), '12:15');
     });
 
+    test('follows the clock that changes during a night shift', () {
+      MyShiftOut night(String date, String startAt, String endAt) => MyShiftOut.fromJson({
+        ...shift(date).toJson(),
+        'start_time': '22:00:00',
+        'end_time': '06:00:00',
+        'start_at': startAt,
+        'end_at': endAt,
+      });
+      final october = night('2027-10-30', '2027-10-30T22:00:00+02:00', '2027-10-31T06:00:00+01:00');
+      expect(locationClockTime(DateTime.utc(2027, 10, 31, 0, 30), october), '02:30'); // still summer time
+      expect(locationClockTime(DateTime.utc(2027, 10, 31, 3, 30), october), '04:30');
+      final march = night('2027-03-27', '2027-03-27T22:00:00+01:00', '2027-03-28T06:00:00+02:00');
+      expect(locationClockTime(DateTime.utc(2027, 3, 28, 0, 30), march), '01:30');
+      expect(locationClockTime(DateTime.utc(2027, 3, 28, 2, 30), march), '04:30');
+    });
+
     test('puts the colon into a time typed on the number keyboard', () {
       expect(formatTimeDigits('1530'), '15:30');
       expect(formatTimeDigits('153'), '15:3');
