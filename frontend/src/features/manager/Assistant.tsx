@@ -30,7 +30,7 @@ import {
 import { Button } from "../../components/ui/button";
 import { Disclosure } from "../../components/ui/disclosure";
 import { InlineError, Loading } from "../../components/ui/status";
-import { errorMessage, NETWORK_PROBLEM } from "../../lib/api-error";
+import { errorMessage, failedToRead, NETWORK_PROBLEM } from "../../lib/api-error";
 import { RunProgress } from "./ArrangeSchedule";
 import { useManager } from "./ManagerContext";
 
@@ -77,10 +77,13 @@ export function AssistantPanel({
   locationId,
   periodId,
   initialText = "",
+  onText,
 }: {
   locationId: string;
   periodId?: string;
   initialText?: string;
+  /** Hears what is typed, so the drawer can bring it back after it was closed. */
+  onText?: (text: string) => void;
 }) {
   const { readOnly: accountReadOnly } = useManager();
   const queryClient = useQueryClient();
@@ -103,13 +106,43 @@ export function AssistantPanel({
       },
     },
   });
-  const send = useSendAssistantCommand();
-  const sendFile = useSendAssistantFile();
-  const sending = send.isPending || sendFile.isPending;
-  const [text, setText] = useState(initialText);
+  const [text, setOwnText] = useState(initialText);
+  const setText = (value: string) => {
+    setOwnText(value);
+    onText?.(value);
+  };
   // A file to send with the next message (a list of people to invite).
   const [file, setFile] = useState<File | null>(null);
   const [fileProblem, setFileProblem] = useState<string | null>(null);
+  const remember = async (row: AssistantCommandOut) => {
+    const queryKey = getAssistantHistoryQueryKey(locationId);
+    await queryClient.cancelQueries({ queryKey });
+    queryClient.setQueryData<assistantHistoryResponse>(queryKey, (old) => ({
+      status: 200,
+      headers: old?.headers ?? new Headers(),
+      data: [
+        ...(old?.status === 200 ? old.data : []).filter((r) => r.id !== row.id),
+        row,
+      ]
+        .sort((a, b) => a.created_at.localeCompare(b.created_at))
+        .slice(-50),
+    }));
+    void queryClient.invalidateQueries();
+  };
+  const sent = {
+    mutation: {
+      // Here, not in `mutate`: the field empties also when the drawer was closed before the answer came.
+      onSuccess: async (response: { status: number; data: unknown }) => {
+        if (response.status !== 201) return;
+        await remember(response.data as AssistantCommandOut);
+        setText("");
+        setFile(null);
+      },
+    },
+  };
+  const send = useSendAssistantCommand(sent);
+  const sendFile = useSendAssistantFile(sent);
+  const sending = send.isPending || sendFile.isPending;
   const fileRef = useRef<HTMLInputElement>(null);
   const [now, setNow] = useState(Date.now);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -170,21 +203,6 @@ export function AssistantPanel({
     };
   }, [changeKey, sending]);
 
-  const remember = async (row: AssistantCommandOut) => {
-    const queryKey = getAssistantHistoryQueryKey(locationId);
-    await queryClient.cancelQueries({ queryKey });
-    queryClient.setQueryData<assistantHistoryResponse>(queryKey, (old) => ({
-      status: 200,
-      headers: old?.headers ?? new Headers(),
-      data: [
-        ...(old?.status === 200 ? old.data : []).filter((r) => r.id !== row.id),
-        row,
-      ]
-        .sort((a, b) => a.created_at.localeCompare(b.created_at))
-        .slice(-50),
-    }));
-    void queryClient.invalidateQueries();
-  };
   const draft = (value: string) => {
     setText(value);
     requestAnimationFrame(() => inputRef.current?.focus());
@@ -205,12 +223,8 @@ export function AssistantPanel({
     if (readOnly || !enabled || sending || waiting || !(text.trim() || file))
       return;
     follow.current = true;
-    const sent = {
-      onSuccess: async (response: { status: number; data: unknown }) => {
-        if (response.status !== 201) return;
-        await remember(response.data as AssistantCommandOut);
-        setText("");
-        setFile(null);
+    const writeOn = {
+      onSuccess: () => {
         requestAnimationFrame(() => inputRef.current?.focus());
       },
     };
@@ -220,12 +234,12 @@ export function AssistantPanel({
           locationId,
           data: { file, text: text.trim(), period_id: periodId },
         },
-        sent,
+        writeOn,
       );
     } else {
       send.mutate(
         { locationId, data: { text: text.trim(), period_id: periodId } },
-        sent,
+        writeOn,
       );
     }
   };
@@ -250,7 +264,7 @@ export function AssistantPanel({
         aria-relevant="additions text"
       >
         {history.isPending && <Loading>Wczytuję rozmowę…</Loading>}
-        {history.isError && (
+        {failedToRead(history) && (
           <div className="grid gap-3">
             <InlineError>
               {errorMessage(history.error, "Nie udało się wczytać rozmowy.")}
@@ -265,7 +279,7 @@ export function AssistantPanel({
           </div>
         )}
         {!history.isPending &&
-          !history.isError &&
+          !failedToRead(history) &&
           rows.length === 0 &&
           !sending && (
             <div className="flex min-h-full flex-col justify-center gap-4">
@@ -392,7 +406,7 @@ export function AssistantPanel({
             <InlineError>{fileProblem}</InlineError>
           </div>
         )}
-        {instructions.isError && (
+        {failedToRead(instructions) && (
           <InlineError>
             Nie udało się sprawdzić dostępności asystenta.{" "}
             <button
@@ -442,7 +456,7 @@ export function AssistantPanel({
           waiting={waiting}
           inputRef={inputRef}
           disabled={
-            readOnly || !enabled || history.isPending || history.isError
+            readOnly || !enabled || history.isPending || failedToRead(history)
           }
           placeholder={
             file ? "Co zrobić z tym plikiem? (nieobowiązkowo)" : "Zapytaj albo opisz zasadę…"

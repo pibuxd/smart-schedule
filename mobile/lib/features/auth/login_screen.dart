@@ -219,6 +219,7 @@ class _CodeStep extends ConsumerStatefulWidget {
 
 class _CodeStepState extends ConsumerState<_CodeStep> {
   final _code = TextEditingController();
+  String _typedCode = '';
   Timer? _timer;
   late int _left = widget.sent.resendAfterS;
   bool _checking = false;
@@ -249,27 +250,30 @@ class _CodeStepState extends ConsumerState<_CodeStep> {
   }
 
   void _typed() {
+    // The field also reports a moved cursor: touching the boxes after a wrong code must not send it again.
+    if (_code.text == _typedCode) return;
+    _typedCode = _code.text;
     // A new digit starts a new try: the old "wrong code" message would only confuse.
     if (_verifyError != null && _code.text.length < 6) setState(() => _verifyError = null);
     if (_code.text.length == 6 && !_checking) _verify(_code.text);
   }
 
   Future<void> _verify(String code) async {
+    final container = ProviderScope.containerOf(context, listen: false);
     setState(() {
       _checking = true;
       _verifyError = null;
     });
     try {
-      await ref
+      final me = await ref
           .read(apiProvider)
           .auth
           .verifyCode(
             body: VerifyCodeIn(phone: widget.sent.phone, code: code),
           );
       // The server handed over the session key; who is logged in decides where the router goes.
-      if (!mounted) return;
-      ref.read(prefsProvider).set(Prefs.challengeKey, null);
-      ref.invalidate(meProvider);
+      container.read(prefsProvider).set(Prefs.challengeKey, null);
+      container.read(meProvider.notifier).put(me);
     } catch (error) {
       if (mounted) setState(() => _verifyError = errorMessage(error, networkProblem));
     } finally {

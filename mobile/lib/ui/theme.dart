@@ -69,6 +69,31 @@ EdgeInsets columnPadding(BuildContext context, {double top = 0, double bottom = 
   return EdgeInsets.fromLTRB(side, top, side, bottom);
 }
 
+/// Width of [text] on one line in [style], as a `Text` at [context] draws it; without [scaler] at the phone's text size.
+double textWidth(BuildContext context, String text, TextStyle style, {TextScaler? scaler}) {
+  final painter = TextPainter(
+    // With what it inherits (the theme's letter spacing).
+    text: TextSpan(text: text, style: DefaultTextStyle.of(context).style.merge(style)),
+    textDirection: TextDirection.ltr,
+    textScaler: scaler ?? MediaQuery.textScalerOf(context),
+    maxLines: 1,
+  )..layout();
+  final width = painter.width;
+  painter.dispose();
+  return width;
+}
+
+/// The phone's text size, but only as far as the widest of [words] in [style] still fits [room], so that none breaks
+/// in the middle. On a very narrow phone they may get a little smaller than normal rather than be cut.
+TextScaler scalerThatFits(BuildContext context, Iterable<String> words, TextStyle style, double room) {
+  final widest = words.fold(0.0, (max, word) {
+    return math.max(max, textWidth(context, word, style, scaler: TextScaler.noScaling));
+  });
+  final scaler = MediaQuery.textScalerOf(context);
+  if (widest == 0) return scaler;
+  return scaler.clamp(minScaleFactor: 0.85, maxScaleFactor: math.max(0.85, room / widest));
+}
+
 abstract final class AppRadius {
   static const sm = 8.0;
   static const md = 10.0;

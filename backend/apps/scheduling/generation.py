@@ -5,7 +5,8 @@
   without a job). Locations are independent, so each is arranged on its own.
 - `run_generation` is what the worker does: build the `Problem`, solve it within the time limit, check the result
   with the independent validator and save one draft `ScheduleVersion` per location. A schedule that breaks a hard
-  rule is never saved. It is safe to run twice: only a queued run is started.
+  rule is never saved, nor is one built from people who have changed since (`_decided`: a shift handed over, a
+  correction published). It is safe to run twice: only a queued run is started.
 - `cancel_generation` stops a queued or running run when the manager asks: the run is marked cancelled at once,
   the worker's solver notices within about a second and nothing is saved.
 - A `different` run ("Ułóż inaczej", docs/plan.md section 36) asks the solver to give at least `DIFFERENT_SHARE`
@@ -23,7 +24,7 @@ from datetime import date, timedelta
 
 from django.conf import settings
 from django.db import connection, transaction
-from django.db.models import Max
+from django.db.models import Max, Q
 from django.utils import timezone
 from ninja.errors import HttpError
 
@@ -48,6 +49,10 @@ INVALID_RESULT = (
 )
 NO_SLOTS = "W tym okresie nie ma żadnych zmian do obsadzenia. Ustaw obsadę w ustawieniach lokalu."
 STALE = "Układanie grafiku zostało przerwane. Spróbuj ponownie."
+CHANGED_MEANWHILE = (
+    "W czasie układania ktoś zmienił ten grafik, np. przejął zmianę. Nowy szkic by tego nie uwzględnił, więc go nie "
+    "zapisaliśmy. Ułóż grafik jeszcze raz."
+)
 # "Ułóż inaczej": the share of person-shifts that should get someone else, compared with this many newest versions
 # (more than one, so arranging differently again does not bring back the schedule from a moment ago).
 DIFFERENT_SHARE = 0.3
@@ -163,6 +168,7 @@ def run_generation(
     started = timezone.now()
     try:
         periods = list(run.periods.select_related("location"))
+        decided = _decided(periods)
         built = build_problem(periods, today=today)
         if not built.problem.slots:
             return _fail(run, NO_SLOTS)
@@ -193,6 +199,10 @@ def run_generation(
             if not _still_active(run):  # cancelled while the result was being checked
                 run.refresh_from_db()
                 return run
+            for period in periods:  # also numbers versions one at a time
+                SchedulePeriod.objects.select_for_update(no_key=True).filter(pk=period.pk).first()
+            if _decided(periods) != decided:
+                raise BuildError(CHANGED_MEANWHILE)
             locations = {period.pk: str(period.location_id) for period in periods}
             notes = {
                 pk: _difference_notes(
@@ -212,6 +222,19 @@ def run_generation(
         logger.exception("generation run %s failed", run.pk)
         run.time_ms = round((timezone.now() - started).total_seconds() * 1000)
         return _fail(run, INTERNAL_ERROR)
+
+
+def _decided(periods: Sequence[SchedulePeriod]) -> list[tuple]:
+    """What the new schedule is built around: the people of the published version, and who is pinned or put there
+    anyway in the newest one. Handing a shift over or publishing goes on while a schedule is being arranged, so this is
+    read before building the problem and again (periods locked) before saving the result."""
+    versions = ScheduleVersion.objects.filter(period__in=periods)  # the run's own periods
+    newest = versions.order_by("period_id", "-number").distinct("period_id").values("pk")
+    rows = Assignment.objects.filter(
+        Q(shift__version__in=versions.filter(status=ScheduleVersion.Status.PUBLISHED))
+        | Q(Q(pinned=True) | Q(forced=True), shift__version__in=newest)
+    )
+    return sorted(rows.values_list("shift", "employee", "pinned", "forced"), key=str)
 
 
 def _earlier_versions(periods: Sequence[SchedulePeriod]) -> dict:
@@ -288,8 +311,6 @@ def _save_versions(
     people = problem.employee_by_id
     versions = []
     for period in built.periods:
-        # Numbers versions one at a time.
-        SchedulePeriod.objects.select_for_update(no_key=True).filter(pk=period.pk).first()
         location_id = str(period.location_id)
         last = ScheduleVersion.objects.for_company(period.company_id).filter(period=period).aggregate(n=Max("number"))
         scores = score(problem, report, location=location_id)

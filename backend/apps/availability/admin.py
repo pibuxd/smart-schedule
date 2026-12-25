@@ -57,4 +57,5 @@ class TextRequestAdmin(CompanyOwnedAdmin):
     readonly_fields = ("assistant_answer",)
     list_select_related = ("company", "employee__membership__user")
     search_fields = ("text", *EMPLOYEE_SEARCH)
-    raw_id_fields = ("employee", "period")
+    # Selects of other requests would hold every message of every company.
+    raw_id_fields = ("employee", "period", "answer_to", "supersedes", "ended_by")

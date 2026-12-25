@@ -21,6 +21,44 @@ rzeczy działa odtąd inaczej:
   druga zmiana czeka na pierwszą i widzi jej wynik.
 - **„Biorę” do zmiany, która się zaczęła,** nie czeka już na decyzję kierownika.
 - **Usunięcie konta** usuwa też przyjęte zaproszenia (był w nich numer i nazwisko).
+- **Kierownik może zdjąć osobę z każdej zmiany.** Zabranie zmiany komuś, kto i tak ma za dużo godzin, nie jest nowym
+  problemem. Zamknięcie może zostać bez osoby odpowiedzialnej: aplikacja pyta raz („Zostawić zmianę bez obsady mimo
+  to?”). Cel godzin „bez wyjątków” kierownika tylko ostrzega; generator nadal go trzyma.
+- **Jedno „Wpisz mimo to” nie zatrzymuje układania reszty miesiąca** i nie pozwala generatorowi złamać innej zasady.
+  To, co już przepracowane, zanim kierownik obniżył limit, też niczego nie zatrzymuje.
+- **„Zmiany w tygodniu” i „Dni pracy z rzędu” liczą też inne lokale i sąsiednie okresy,** jak dotąd odpoczynek.
+- **Zaznaczenia w „Kiedy mogę” nie przepadają.** Przy słabym internecie ekran mówi, że jeszcze zapisuje, i pyta przed
+  wyjściem. Dni, na które kierownik w międzyczasie ułożył grafik, wracają do zapisanych, z jednym zdaniem dlaczego.
+- **Bez internetu ekran zostaje** z tym, co już wczytał, a nie znika pod komunikatem o błędzie. W panelu kierownika
+  zostaje też to, czego ktoś jeszcze nie zapisał (kolejność zasad, obsada), a karta na dole mówi: „Nie udało się
+  odświeżyć danych. Widzisz wcześniejsze.” i ma przycisk „Odśwież”.
+- **Grafik na telefonie:** przesunięcie palcem przewija, a osobę przenosi się dopiero po przytrzymaniu.
+- **Wspólny komputer:** gdy w jednej karcie zaloguje się inna osoba, pozostałe karty zaczynają od nowa.
+- **Tekst pisany do asystenta** zostaje po zamknięciu okna i znika dopiero po wysłaniu.
+- **Na prośbę o dyspozycje zawsze da się odpowiedzieć.** Gdy wszystkie dni, o które pyta drugi lokal, są już w
+  opublikowanym grafiku pierwszego, ekran mówi, dlaczego nie ma czego zaznaczyć, a „Wyślij kierownikowi” zostaje.
+- **Zgłoszenie „Weź zmianę”** widać od razu po odpowiedzi serwera, także gdy zaraz potem zniknie internet.
+- **Cel godzin osoby** liczy się w nowym lokalu od początku (zasada „Cel godzin” startuje włączona). Tam, gdzie kierownik
+  ją wyłączył, formularz pracownika mówi, że generator nie liczy celu i gdzie to włączyć.
+- **Wspólne konto demo** (stały kod dla recenzentów sklepów) otwiera tylko firmę przykładową: nie zakłada firm, nie
+  przyjmuje zaproszeń, a stały kod nie działa dla żadnego innego konta.
+- **Listy osób** są w polskiej kolejności alfabetycznej (Ł po L, Ż na końcu).
+- **Zmiana oddana w trakcie układania** nie przepada. Gdy podczas układania ktoś wziął zmianę z opublikowanego grafiku
+  albo kierownik opublikował poprawkę, aplikacja nie zapisuje wyniku i prosi, żeby ułożyć jeszcze raz.
+- **Gdy ktoś inny zdecydował pierwszy,** ekran to mówi. Dotąd karta oddanej zmiany, zgłoszonych godzin albo zaproszenia
+  znikała i wyglądało to jak udana decyzja. Tak samo, gdy drugi kierownik w tym czasie opublikował albo usunął szkic:
+  „Twoja ostatnia zmiana się nie zapisała”.
+- **Zasada „bez wyjątków” złamana za zgodą kierownika** jest pokazana jako złamana, a nie spełniona.
+- **Duży lokal** (kilkanaście kolumn w grafiku, 60 osób): nazwiska są czytelne, grafik i „Dyspozycje” przewijają się w
+  swoim oknie, a złapanie osoby nie zatrzymuje strony innym.
+- **Kod logowania** jednej osoby nie czeka na SMS drugiej, także gdy bramka SMS nie odpowiada.
+- **Koniec dostępu** jest podany z godziną, a gdy dostęp skończy się w trakcie pracy, przyciski wyłączają się od razu
+  po pierwszej odmowie. „Mój grafik” mówi wtedy, dlaczego nie można oddać zmiany.
+- **Aplikacja na małym telefonie i z dużym tekstem** (od następnej wersji w sklepie): słowa i godziny nie łamią się w
+  środku, pole czatu i „Wyślij” zostają nad klawiaturą, a czytnik ekranu czyta każdą zmianę jednym zdaniem.
+- **Aplikacja na telefon przy słabym internecie** bierze to, co serwer właśnie odpowiedział: po wylogowaniu nie zostaje
+  na ekranie cudzy grafik, zamknięcie okna w trakcie zapisu nie psuje ekranu, a „Myślę…” czeka na odpowiedź do skutku.
+  Po powrocie do aplikacji ekrany czytają wszystko od nowa. Te poprawki przychodzą z następną wersją w sklepie.
 
 ## Przegląd asystenta (prośba Piotra z 24.12.2026)
 
@@ -99,7 +137,8 @@ Piotr: „przygotuj panel […] do administrowania lokalami dla mnie, żebym mó
   przyciskiem w panelu zespołu.
 - „Firmy”: wszystkie firmy, każda z następnym krokiem wdrożenia („Dodaj lokal”, „Ustaw lokale”, „Zaproś właściciela”,
   „Czeka na pierwszy grafik”, „Działa”), liczbą gotowych lokali, osób w grafiku i czekających zaproszeń, właścicielem
-  (albo zaproszonym właścicielem) i dostępem. Szukanie po nazwie firmy i lokalu, po właścicielu i po numerze telefonu.
+  (albo zaproszonym właścicielem) i dostępem. Szukanie po nazwie firmy i lokalu, po właścicielu i po numerze telefonu,
+  także bez polskich liter („lipa” znajdzie „Lipą”). Grafik zarchiwizowanego lokalu się nie liczy.
   „Pokaż”: wszystkie, do wdrożenia, działające, bez dostępu.
 - „Wdrożenie” jednej firmy: każdy lokal krok po kroku (stanowiska, zmiany, obsada, ludzie, daty grafiku, opublikowany
   grafik) z kierownikiem lokalu, potem właściciel i dostęp. Brakujący krok to przycisk, który otwiera właściwy ekran
@@ -867,11 +906,11 @@ Firma -> grupa lokali (opcjonalna) -> lokal. Jeden menedżer może prowadzić wi
 ## Reguły (bez typu umowy)
 
 Decyzja Piotra z 13.11.2026: aplikacja nie zna typu umowy i nie wbudowuje ograniczeń umowy o pracę ani Kodeksu pracy. Nie ingeruje w to; kierownik sam ustawia wszystko w zasadach lokalu i może pisać prośby tekstem (np. "doświadczony kelner zawsze z niedoświadczonym").
-- Zawsze twarde są tylko: "nie mogę", właściwe stanowisko, brak nakładających się zmian, zmiany przypięte ręcznie, dni, które minęły, i zasady kierownika oznaczone "bez wyjątków". Wymóg "w tym doświadczonych" z obsady generator spełnia zawsze, ale kierownik może go złamać ręczną zmianą i tak opublikować grafik (ostrzeżenie zamiast blokady; decyzja Piotra z 19.11.2026: kierownik ma władzę absolutną).
-- Twarde reguły wiążą generator, nie kierownika (decyzja Piotra z 18.11.2026: "kierownik ma władzę absolutną i Grafikomat nie powinien mu nic blokować"). Przy ręcznej edycji kierownik może wpisać osobę mimo "nie mogę" albo zasady "bez wyjątków": aplikacja pokazuje powód i pyta raz "Zapisać mimo to?". Taka zmiana jest oznaczona "wpisane mimo przeszkód", przypięta (ponowne układanie jej nie cofa) i nie blokuje publikacji. Nie da się tylko wpisać osoby bez właściwego stanowiska (stanowisko dodaje się w "Pracownicy"). Dwie zmiany jednej osoby w tym samym czasie nie zostają w grafiku: aplikacja pyta "Na pewno chcesz to zmienić?" i po potwierdzeniu zdejmuje osobę z tamtej zmiany, także w innym lokalu (decyzja Piotra z 18.11.2026). Jeśli zmiana łamie też "nie mogę" albo zasadę, jedno potwierdzenie obejmuje oba.
+- Zawsze twarde są tylko: "nie mogę", właściwe stanowisko, brak nakładających się zmian, zmiany przypięte ręcznie, dni, które minęły, i zasady kierownika oznaczone "bez wyjątków". Wymóg "w tym doświadczonych" z obsady generator spełnia zawsze, ale kierownik może go złamać ręczną zmianą i tak opublikować grafik (ostrzeżenie zamiast blokady; decyzja Piotra z 19.11.2026: kierownik ma władzę absolutną). Tak samo działa cel godzin oznaczony "bez wyjątków" (od 25.12.2026): kto traci zmianę, spada poniżej celu, a nie ma już zmiany, na którą można by go wpisać "mimo to".
+- Twarde reguły wiążą generator, nie kierownika (decyzja Piotra z 18.11.2026: "kierownik ma władzę absolutną i Grafikomat nie powinien mu nic blokować"). Przy ręcznej edycji kierownik może wpisać osobę mimo "nie mogę" albo zasady "bez wyjątków": aplikacja pokazuje powód i pyta raz "Zapisać mimo to?". Taka zmiana jest oznaczona "wpisane mimo przeszkód", przypięta (ponowne układanie jej nie cofa) i nie blokuje publikacji. Tak samo może zostawić puste miejsce, które łamie zasadę (nikt nie odpowiada za zamknięcie); przy ponownym układaniu generator może takie miejsce zapełnić. Nie da się tylko wpisać osoby bez właściwego stanowiska (stanowisko dodaje się w "Pracownicy"). Dwie zmiany jednej osoby w tym samym czasie nie zostają w grafiku: aplikacja pyta "Na pewno chcesz to zmienić?" i po potwierdzeniu zdejmuje osobę z tamtej zmiany, także w innym lokalu (decyzja Piotra z 18.11.2026). Jeśli zmiana łamie też "nie mogę" albo zasadę, jedno potwierdzenie obejmuje oba.
 - Kierownik może poprawiać także dni, które minęły (decyzja Piotra z 18.11.2026: gdy ktoś zamieni się w ostatniej chwili poza aplikacją, grafik trzeba poprawić, żeby godziny były policzone tak, jak było naprawdę). Poprawka przeszłości idzie tą samą drogą co każda inna ("Popraw grafik" -> szkic -> "Opublikuj") i jest przypięta sama. Generator nadal nie zmienia dni, które minęły. Ekran "Godziny" mówi kierownikowi, że zamianę poza aplikacją poprawia w grafiku i publikuje, a godziny się przeliczą (zamiast dawnego "to plan, a nie ewidencja").
 - Przy ręcznej edycji kierownik wybiera osobę (z listy albo łapiąc jej kafelek) i siatka pokazuje jej dyspozycje na każdej zmianie jej stanowiska: zielono "chętnie" (pełna zieleń) i "może" (jasna zieleń), żółto "nie może" ("nie mogę", które kierownik może wpisać mimo to, albo inna zmiana w tym czasie, której nie da się obejść). Kolory i znaki są te same co w kalendarzu pracownika.
-- Osobiste maksimum godzin to zasada "bez wyjątków" z zapasem w procentach, domyślnie 10% (decyzja Piotra z 15.11.2026 po audycie: osoba z maksimum 180 h może dostać najwyżej 198 h); kierownik może zmienić zapas (0–50%) albo zrobić z niej zwykłą zasadę. Cel godzin jest miękki, chyba że kierownik oznaczy go "bez wyjątków".
+- Osobiste maksimum godzin to zasada "bez wyjątków" z zapasem w procentach, domyślnie 10% (decyzja Piotra z 15.11.2026 po audycie: osoba z maksimum 180 h może dostać najwyżej 198 h); kierownik może zmienić zapas (0–50%) albo zrobić z niej zwykłą zasadę. Cel godzin jest miękki, chyba że kierownik oznaczy go "bez wyjątków"; od 25.12.2026 jest włączony w każdym nowym lokalu (dopóki nikt nie ma celu, nic nie zmienia).
 - Zasady dobrej praktyki: miękkie, włączone domyślnie, kierownik może każdą wyłączyć albo zamienić na twardą: min. 11 h między zmianami, max 6 dni pracy z rzędu, równy podział weekendów i zmian zamykających. Na ekranie zasad nie mają osobnego znacznika (decyzja Piotra z 20.11.2026).
 - Zasady czasu pracy w katalogu: "Godziny pracy w ciągu dnia" (domyślnie najwyżej 8 h) i "Wolne w tygodniu" (domyślnie co najmniej 35 h bez przerwy). Decyzja Piotra z 13.11.2026: są dobrą praktyką, czyli włączone jako miękkie w nowych i istniejących lokalach; kierownik może je wyłączyć albo oznaczyć "bez wyjątków". Dotyczą wszystkich osób lokalu. Odpoczynek dobowy to zasada "Odpoczynek między zmianami".
 - Odpowiedzialność za zgodność grafiku z prawem pracy spoczywa na kierowniku; aplikacja tego nie sprawdza.
@@ -899,7 +938,7 @@ j) "Wszystko bardzo ważne" (problem zgłoszony przez Piotra) jest niemożliwe z
 - Kody wysyłamy tylko na numery, które mają konto albo oczekujące zaproszenie, oraz przy rejestracji nowego menedżera. Nową firmę zakłada się tylko numerem +48 (to jedyny SMS na numer, za który nikt nie ręczy; SMS za granicę kosztuje więcej i jest celem oszustw SMS); numer z innego kraju dostaje kod po zaproszeniu od kierownika albo gdy ma już konto. Limity: kilka kodów na numer na godzinę i limit na adres IP.
 - Lokalnie kod wypisywany w konsoli. Prawdziwa bramka SMS za wymienialnym interfejsem: od 28.11.2026 szybkisms.pl (sekcja „Test zamknięty w Google Play i bramka SMS” na początku).
 - Menedżer zaprasza pracownika po numerze telefonu: wiersz w tabeli invitations ze statusem (oczekuje / przyjęte / odrzucone / anulowane), unikalne oczekujące zaproszenie na parę (placówka, numer). SMS z zaproszeniem NIE jest wysyłany. Pracownik po zalogowaniu widzi zaproszenie: Akceptuj / Odrzuć; akceptacja w jednej transakcji. Kto ma już konto, widzi nowe zaproszenie od razu.
-- Limity dokładnie: kolejny kod najwcześniej po 60 s, najwyżej 5 kodów na numer na godzinę i 20 próśb o kod z jednego adresu IP na godzinę (liczą się też prośby dla nieznanych numerów). Nowy kod unieważnia poprzedni. W bazie jest tylko skrót kodu.
+- Limity dokładnie: kolejny kod najwcześniej po 60 s, najwyżej 5 kodów na numer na godzinę i 20 próśb o kod z jednego adresu IP na godzinę (liczą się też prośby dla nieznanych numerów). Nowy kod unieważnia poprzedni. W bazie jest tylko skrót kodu. Od 25.12.2026 także: kody SMS na zagraniczne numery osób zaproszonych, które jeszcze się nie zalogowały, najwyżej 100 na dobę we wszystkich firmach razem (`INVITED_CODES_ABROAD_PER_DAY`, 0 = bez limitu; ktoś mógłby zaprosić setki obcych numerów, a każdy SMS płaci serwis), a usunięcie konta nie kasuje licznika próśb o kod z adresu IP.
 - Nieznany numer przy logowaniu dostaje jasną odpowiedź ("Nie znamy tego numeru. Poproś kierownika o zaproszenie…"), a nie udawane wysłanie kodu: dla osób niechętnych technologii czekanie na SMS, który nie przyjdzie, jest gorsze niż ryzyko, że ktoś sprawdzi, czy numer ma konto (to ryzyko ogranicza limit na adres IP).
 - Zapraszając, menedżer może od razu wpisać imię i nazwisko; trafiają na konto przy akceptacji, jeśli konto nie ma jeszcze imienia. Wiele osób naraz zaprasza z wklejonej listy albo pliku (sekcja „Zapraszanie wielu osób naraz” na początku); takie zaproszenie może mieć stanowiska, które osoba dostaje po akceptacji. Pracownika zaprasza menedżer lokalu, menedżera zaprasza tylko właściciel firmy, a właściciela tylko zespół Grafikomatu (sekcja „Konto zespołu Grafikomatu do ustawiania firm” na początku). Akceptacja zaproszenia pracownika tworzy członkostwo w firmie i profil pracownika z tym lokalem jako głównym. Osoba, która już pracuje w firmie, po akceptacji zaproszenia do kolejnego lokalu dostaje go jako lokal dodatkowy (lokal główny się nie zmienia). Kierownik lokalu dodatkowego ustawia jej stanowiska w swoim lokalu; stopień, godziny i wyłączenie z grafiku są wspólne i ustawia je kierownik lokalu głównego.
 - Kierownik, który sam pracuje na zmianach, dodaje siebie do grafiku lokalu jednym przyciskiem w zakładce "Pracownicy" (bez zaproszenia); dostaje wszystkie stanowiska lokalu i może je potem zawęzić (prośba Piotra z 13.11.2026).

@@ -1,17 +1,18 @@
 """Generating a schedule: reading the database into a Problem, the API, the worker job, limits and stability."""
 
 import math
-from datetime import date, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 
 import pytest
-from django.db import transaction
+from django.db import connection, transaction
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from procrastinate.contrib.django import app
 from procrastinate.contrib.django.models import ProcrastinateJob
 
 from apps.accounts.models import User
-from apps.availability.models import AvailabilityDay, TextRequest
+from apps.availability.models import AvailabilityDay, AvailabilitySubmission, TextRequest
 from apps.rules.models import RuleSetting, WeightProfile
 from apps.scheduling.generation import (
     DIFFERENT_SHARE,
@@ -446,6 +447,63 @@ def test_worker_arranges_the_schedule_and_saves_a_draft_version(api, shop, setti
     assert shop["period"].status == SchedulePeriod.Status.DRAFT
     periods = api.get(f"/api/locations/{shop['location'].id}/periods").json()
     assert periods[0]["latest_version_id"] == version["id"]
+
+
+@pytest.mark.django_db
+def test_a_long_list_of_periods_costs_as_many_queries_as_a_short_one(api, shop):
+    """A location with weekly schedules has 52 periods after a year, and each of them took eight more queries."""
+    location, people = shop["location"], shop["people"]
+    StaffingRule.objects.filter(weekday=2).update(experienced=1)  # nobody here is experienced
+    api.login(shop["manager"])
+
+    def periods():
+        with CaptureQueriesContext(connection) as asked:
+            rows = api.get(f"/api/locations/{location.id}/periods").json()
+        return rows, len(asked)
+
+    def add(week):
+        start = MON + timedelta(days=7 * week)
+        return SchedulePeriod.objects.create(location=location, start=start, end=start + timedelta(days=6))
+
+    AvailabilitySubmission.objects.create(employee=people[0], period=shop["period"])
+    corrected = add(1)
+    published = ScheduleVersion.objects.create(period=corrected, number=1, status="published")
+    draft = ScheduleVersion.objects.create(period=corrected, number=2, status="draft")
+    for version in (published, draft):
+        for place in range(3):
+            shift = Shift.objects.create(
+                version=version,
+                location=location,
+                date=corrected.start,
+                shift_type=shop["shift_type"],
+                position=shop["position"],
+                start_at=datetime(2026, 1, 1, 6, tzinfo=UTC),
+                end_at=datetime(2026, 1, 1, 14, tzinfo=UTC),
+                slot_key=f"{place}",
+            )
+            Assignment.objects.create(shift=shift, employee=people[place], manual=True, pinned=place == 0)
+    busy = add(2)
+    old, run = (GenerationRun.objects.create(location=location, status=s) for s in ("failed", "queued"))
+    for each in (old, run):
+        each.periods.set([busy])
+    few, asked = periods()
+    for week in range(3, 12):
+        add(week)
+    many, asked_for_many = periods()
+
+    assert len(many) == len(few) + 9 == 12 and asked_for_many <= asked
+    assert many[-3:] == few  # newest first
+    by_id = {p["id"]: p for p in many}
+    assert by_id[str(shop["period"].pk)]["missing_availability"] == len(people) - 1
+    second = by_id[str(corrected.pk)]
+    assert (second["published_version_id"], second["latest_version_id"]) == (str(published.pk), str(draft.pk))
+    assert (second["latest_version_status"], second["manual_changes"]) == ("draft", 2)
+    assert (second["active_run_id"], second["missing_availability"]) == (None, len(people))
+    assert by_id[str(busy.pk)]["active_run_id"] == str(run.pk)
+    assert by_id[str(busy.pk)]["latest_version_id"] is None and by_id[str(busy.pk)]["manual_changes"] == 0
+    for period in many:
+        wednesday = date.fromisoformat(period["start"]) + timedelta(days=2)
+        assert [short["day"] for short in period["experienced_short"]] == [wednesday.isoformat()]
 
 
 @pytest.mark.django_db

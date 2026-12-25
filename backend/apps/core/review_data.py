@@ -22,6 +22,7 @@ from datetime import timedelta
 from decimal import Decimal
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 from ninja.errors import HttpError
 
@@ -76,15 +77,16 @@ def exists() -> bool:
 
 
 def delete(phone: str | None) -> bool:
-    """Remove the demo company, its made-up people and the reviewer's account (with its login codes)."""
+    """Remove the demo company, its made-up people and the reviewer's account (with its login codes). Real people who
+    were in the demo (the Grafikomat team, someone a reviewer invited) only leave it."""
     found = exists()
-    user_ids = set(Membership.objects.filter(company_id=REVIEW_COMPANY).values_list("user_id", flat=True))
+    # "Osoba usunięta": demo accounts deleted in the app, kept only for their shifts here.
+    anonymous = set(User.objects.filter(deleted_at__isnull=False, memberships__company_id=REVIEW_COMPANY))
     Company.objects.filter(pk=REVIEW_COMPANY).delete()
-    sample = User.objects.filter(phone_e164__in=PHONES.values())
-    User.objects.filter(id__in=user_ids, memberships__isnull=True).delete()
-    sample.filter(memberships__isnull=True).delete()
+    demo = Q(pk__in=[user.pk for user in anonymous]) | Q(phone_e164__in=[*PHONES.values(), phone or ""])
+    team = Q(is_staff=True) | Q(is_superuser=True) | Q(is_support=True)
+    User.objects.filter(demo, memberships__isnull=True).exclude(team).delete()
     if phone:
-        User.objects.filter(phone_e164=phone, memberships__isnull=True, is_staff=False).delete()
         LoginCode.objects.filter(phone_e164=phone).delete()
     return found
 
@@ -112,11 +114,11 @@ def rejoin(phone: str) -> User | None:
 
 def conflicts(phone: str) -> list[str]:
     """Numbers the demo needs that belong to someone outside it (the reviewer's number in a real company would let
-    reviewers into that company)."""
-    others = Membership.objects.exclude(company_id=REVIEW_COMPANY).filter(
-        user__phone_e164__in=[phone, *PHONES.values()]
-    )
-    return sorted(set(others.values_list("user__phone_e164", flat=True)))
+    reviewers into that company, and the Grafikomat team's into the admin panel or every company)."""
+    people = User.objects.filter(phone_e164__in=[phone, *PHONES.values()])
+    others = Membership.objects.exclude(company_id=REVIEW_COMPANY).filter(user__in=people)
+    team = people.filter(Q(is_staff=True) | Q(is_superuser=True) | Q(is_support=True))
+    return sorted({*others.values_list("user__phone_e164", flat=True), *team.values_list("phone_e164", flat=True)})
 
 
 @transaction.atomic

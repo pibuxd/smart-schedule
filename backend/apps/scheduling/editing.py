@@ -21,10 +21,12 @@
 
 from __future__ import annotations
 
-from collections import defaultdict
-from collections.abc import Mapping
+from collections import Counter, defaultdict
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
+from functools import partial
+from time import monotonic
 from zoneinfo import ZoneInfo
 
 from django.db import transaction
@@ -36,24 +38,29 @@ from apps.scheduling.models import Assignment, AssignmentEvent, GenerationRun, S
 from apps.scheduling.problem_builder import BuiltProblem, build_problem_for_version, slot_key
 from apps.staffing import day_staffing
 from apps.staffing.models import EmployeeProfile, LocationClosure, Position, ShiftType, works_in_q
-from engine.explain import new_soft_violations, new_waived_violations, returned_violations, without_pin
+from engine.explain import added_violations, new_soft_violations, new_waived_violations, without_pin
 from engine.problem import Problem, shift_bounds
 from engine.scoring import Scores, score
 from engine.validator import FORCEABLE, WAIVABLE, Code, ValidationReport, Violation, position_violation, validate
 
 # Hard rules the manager may break by hand (docs/plan.md, section 26, point 7): the generator always keeps them,
-# but a manual change, a removed place or publishing is not refused; the manager sees them as a warning.
-MANAGER_MAY_BREAK = frozenset({Code.EXPERIENCE})
+# but a manual change, a removed place or publishing is not refused; the manager sees them as a warning. The target of
+# hours is one of them, because whoever loses a shift falls below it and has no shift to be put on "anyway".
+MANAGER_MAY_BREAK = frozenset({Code.EXPERIENCE, "target_hours"})
+
+
+def _may_keep(violation: Violation) -> bool:
+    return violation.code in MANAGER_MAY_BREAK or violation.rule_code in MANAGER_MAY_BREAK
 
 
 def blocking(violations) -> list[Violation]:
     """Hard problems that stop a manual change or publishing."""
-    return [v for v in violations if v.code not in MANAGER_MAY_BREAK]
+    return [v for v in violations if not _may_keep(v)]
 
 
 def accepted(violations) -> list[Violation]:
     """Hard problems the manager is allowed to keep (shown as a warning, never refused)."""
-    return [v for v in violations if v.code in MANAGER_MAY_BREAK]
+    return [v for v in violations if _may_keep(v)]
 
 
 NOT_EDITABLE = "Ten grafik jest już opublikowany albo jest starszą wersją. Zacznij poprawki od najnowszej wersji."
@@ -100,11 +107,12 @@ def to_fix(loaded: LoadedVersion) -> list[Violation]:
     is a fact: someone removed from the location or moved to another position since still worked there, and a
     correction has to be published for the hours to count."""
     now, slots = timezone.now(), loaded.problem.slot_by_id
-    return [
-        v
-        for v in loaded.report.hard
-        if v.code not in WAIVABLE or not v.slots or any(slots[s].start_utc > now for s in v.slots)
-    ]
+
+    def is_fact(v: Violation) -> bool:
+        about = v.slots or v.counted
+        return v.code in WAIVABLE and bool(about) and all(slots[s].start_utc <= now for s in about)
+
+    return [v for v in loaded.report.hard if not is_fact(v)]
 
 
 def save_scores(version: ScheduleVersion, scores: Scores) -> None:
@@ -337,19 +345,20 @@ def _without_clashes(problem: Problem, clashes: list[Clash]) -> Problem:
     return replace(problem, external_shifts=kept)
 
 
-def _forcing(problem: Problem, standing, by_key, schedule, known: set[str], new, location: str):
+def _forcing(problem: Problem, standing, by_key, schedule, before: ValidationReport, gained, new, location: str):
     """Slot keys whose `forced` mark overrules every problem in `new` (empty when that is not enough), and the scores
-    then. First only the changed slots the problems are about; if that is not enough, every changed slot."""
+    then. First only the changed slots the problems are about (a place left empty too: nobody responsible is left at
+    closing); if that is not enough, every slot that gets a person, and at last every changed slot."""
     if not new or not all(v.code in FORCEABLE for v in new):
         return frozenset(), None
+    touched = {k for k, e in by_key.items() if any(k in v.slots or (not v.slots and v.employee == e) for v in new)}
     filled = {k for k, e in by_key.items() if e is not None}
-    touched = {k for k in filled if any(k in v.slots or (not v.slots and v.employee == by_key[k]) for v in new)}
-    for keys in (touched, filled):
+    for keys in (touched, filled, set(by_key)):
         if not keys:
             continue
         trial = replace(problem, forced={**standing, **{k: by_key[k] for k in keys}})
         report = validate(trial, schedule)
-        if all(v.message in known for v in blocking(report.hard)):
+        if not blocking(added_violations(before, report, gained)):
             return frozenset(keys), score(trial, report, location=location)
     return frozenset(), None
 
@@ -375,14 +384,13 @@ def _check(
     if standing != problem.forced:
         problem = replace(problem, forced=standing)
     after = validate(problem, after_schedule)
-    known = {v.message for v in before.hard}
-    receivers = {e for k, e in by_key.items() if e is not None and loaded.schedule.get(k) != e}
-    known |= returned_violations(before, after, receivers)
-    new = [v for v in blocking(after.hard) if v.message not in known]
+    gained = {k: e for k, e in by_key.items() if e is not None and loaded.schedule.get(k) != e}
+    added = added_violations(before, after, gained)
     # An earlier override does not cover this change: what it would newly waive needs the manager's word too.
-    new += blocking(new_waived_violations(before, after, receivers))
-    warnings = [v.message for v in accepted(after.hard) if v.message not in known] + new_soft_violations(before, after)
-    forced, after_forced = _forcing(problem, standing, by_key, after_schedule, known, new, loaded.location_id)
+    new = blocking([*added, *new_waived_violations(before, after, gained)])
+    warnings = [v.message for v in accepted(added)] + new_soft_violations(before, after)
+    force = partial(_forcing, standing=standing, by_key=by_key, before=before, gained=gained)
+    forced, after_forced = force(problem, schedule=after_schedule, new=new, location=loaded.location_id)
 
     found = find_clashes(loaded, by_key, manages, around) if clashes else []
     problems_if_removed = [v.message for v in new]
@@ -391,10 +399,9 @@ def _check(
         freed = _without_clashes(problem, found)
         moved = {**after_schedule, **{c.slot_key: None for c in found if c.kind == "here"}}
         removed = validate(freed, moved)
-        left = [v for v in blocking(removed.hard) if v.message not in known]
-        left += blocking(new_waived_violations(before, removed, receivers))
+        left = blocking([*added_violations(before, removed, gained), *new_waived_violations(before, removed, gained)])
         problems_if_removed = [v.message for v in left]
-        can_force_if_removed = bool(_forcing(freed, standing, by_key, moved, known, left, loaded.location_id)[0])
+        can_force_if_removed = bool(force(freed, schedule=moved, new=left, location=loaded.location_id)[0])
     return CheckResult(
         ok=not new,
         problems=[v.message for v in new],
@@ -419,14 +426,21 @@ def check_changes(
     return _check(loaded, by_key, manages=manages, clashes=True), by_key
 
 
+# How long the checks of one drag may take. A month of a location with 60 people and 300 requests needs ten seconds, and
+# every drag asks again: two of them would keep both processes that serve the website busy, for every company.
+DROPS_BUDGET_S = 1.5
+
+
 def check_drops(loaded: LoadedVersion, shift_id: str, manages: set[str] | None = None) -> dict[str, CheckResult]:
     """What dropping the person of `shift_id` on every other shift would do (a swap, or a move onto an empty
     shift), by the id of the shift dropped on. One answer for the whole drag, so the screen has the result of
     each drop before the manager gets there. Shifts of the same person are left out; days that have passed are
     in, because a draft can correct them. One validator run per shift (about 5 ms each on a month of one
-    location), none for a shift of a position the person does not have: that is never possible. Other shifts at
-    the same time (`clashes`) are looked up only for drops that put someone on two shifts at once, here or in
-    another location's draft or published schedule (read once). Nothing is saved."""
+    location), none for a shift of a position the person does not have: that is never possible. The nearest days go
+    first: what does not fit in `DROPS_BUDGET_S` is left out, and the screen checks such a shift when the manager
+    gets there. Other shifts at the same time (`clashes`) are looked up only for drops that put someone on two shifts
+    at once, here or in another location's draft or published schedule (read once). Nothing is saved."""
+    until = monotonic() + DROPS_BUDGET_S
     around = _around(loaded)
     keys = {pk: key for key, pk in around.shift_ids.items()}
     if shift_id not in keys:
@@ -457,15 +471,19 @@ def check_drops(loaded: LoadedVersion, shift_id: str, manages: set[str] | None =
         )
 
     results = {}
-    for target_id, target in keys.items():
+    day = slots[source].date
+    targets = [(target_id, target) for target_id, target in keys.items() if target in slots]
+    for target_id, target in sorted(targets, key=lambda t: abs(slots[t[1]].date - day)):
         other = loaded.schedule.get(target)
-        if other == person or target not in slots:
+        if other == person:
             continue
         by_key = {target: person, source: other}
         wrong = [position_violation(loaded.problem, slots[k], e) for k, e in by_key.items() if e]
         if any(wrong):
             problems = [v.message for v in wrong if v]
             results[target_id] = CheckResult(False, problems, [], now, now, problems_if_removed=problems)
+            continue
+        if monotonic() > until:
             continue
         before_drop = None if target in pinned else before
         results[target_id] = _check(
@@ -534,10 +552,10 @@ def apply_changes(
             )
             assignment.forced = assignment.shift.slot_key in forced
             # A new person (or a hole) is not pinned until the manager pins it, as check_changes assumed. Two
-            # kinds stay through arranging again by themselves: an override (the generator would never repeat
-            # it) and a correction of a shift that has passed or started (it records what really happened).
+            # kinds stay through arranging again by themselves: a person put there anyway (the generator would never
+            # repeat it) and a correction of a shift that has passed or started (it records what really happened).
             started = assignment.shift.date < today or assignment.shift.start_at <= timezone.now()
-            assignment.pinned = assignment.forced or started
+            assignment.pinned = started or (assignment.forced and employee_id is not None)
             assignment.save(update_fields=["employee", "manual", "borrowed", "pinned", "forced"])
         save_scores(version, result.after_forced if forced and result.after_forced else result.after)
     return result
@@ -715,7 +733,7 @@ def remove_seat(version: ScheduleVersion, shift_id: str) -> None:
             raise HttpError(404, "Nie ma takiej zmiany w tym grafiku.")
         if shift.date < timezone.localdate():
             raise HttpError(409, DAY_PASSED)
-        known = {v.message for v in load_version(version).report.hard}
+        before = load_version(version).report
         seats = _seats(version, shift.slot_key.rsplit("/", 1)[0] + "/")
         last = seats[-1]
         if last.pk != shift.pk:
@@ -732,7 +750,7 @@ def remove_seat(version: ScheduleVersion, shift_id: str) -> None:
                 version, version.period.location, shift.date, shift.shift_type, shift.position, seats[:-1]
             )
         loaded = load_version(version)
-        problems = [v.message for v in blocking(loaded.report.hard) if v.message not in known]
+        problems = [v.message for v in blocking(added_violations(before, loaded.report, {}))]
         if problems:  # like any manual change; raising here undoes the removal
             raise HttpError(409, "Tego miejsca nie można usunąć: " + " ".join(problems))
         save_scores(version, loaded.scores)
@@ -1028,13 +1046,13 @@ def _notify_published(version: ScheduleVersion, *, first: bool) -> None:
 
 def manual_changes(version: ScheduleVersion | None) -> int:
     """Manual changes that arranging the schedule again would drop (not pinned)."""
-    if version is None:
-        return 0
-    return (
-        Assignment.objects.for_company(version.company_id)
-        .filter(shift__version=version, manual=True, pinned=False)
-        .count()
-    )
+    return manual_changes_in([version.pk]).get(version.pk, 0) if version is not None else 0
+
+
+def manual_changes_in(version_ids: Sequence) -> dict:
+    """version id -> its `manual_changes`, for those that have any (one query for a whole list of periods)."""
+    rows = Assignment.objects.filter(shift__version__in=version_ids, manual=True, pinned=False)
+    return Counter(rows.values_list("shift__version_id", flat=True))
 
 
 __all__ = [
@@ -1050,6 +1068,7 @@ __all__ = [
     "latest_version",
     "load_version",
     "manual_changes",
+    "manual_changes_in",
     "publish",
     "remove_seat",
     "set_pinned",

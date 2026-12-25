@@ -78,12 +78,30 @@ FakeServer server({
     );
 }
 
+/// The calendar of whatever month is asked about, with the period [asked] names at that moment.
+FakeServer everyMonth(Map<String, Object?> Function() asked) => server()
+  ..on('GET /api/me/availability', (_) => Reply(200, {'period': asked(), 'days': [], 'submitted_at': null}))
+  ..on(
+    'GET /api/me/calendar',
+    (sent) => Reply(200, {
+      'start': sent.query['start'],
+      'end': sent.query['end'],
+      'days': [],
+      'locked': [],
+      'unpublished': [],
+      'period': asked(),
+      'submitted_at': null,
+      'location_names': ['Rynek'],
+    }),
+  );
+
 /// "Kiedy mogę" on a phone-sized screen (the bar of states at the bottom shows its line of help there).
 Future<ProviderContainer> open(
   WidgetTester tester,
   FakeServer server, {
   String link = '/kiedy-moge',
   DateTime? now,
+  DateTime Function()? clock,
   KeyValueStore? storage,
 }) async {
   tester.view.physicalSize = const Size(1170, 2532);
@@ -94,7 +112,7 @@ Future<ProviderContainer> open(
     server,
     storage: storage,
     stored: {Prefs.sessionKey: 'k'},
-    clock: () => now ?? today,
+    clock: clock ?? () => now ?? today,
   );
   container.read(routerProvider).go(link);
   await settle(tester);
@@ -201,6 +219,39 @@ void main() {
     expect(find.text('Wyślij kierownikowi'), findsOneWidget);
   });
 
+  testWidgets('stays on the month being marked when the manager asks about another one', (tester) async {
+    var asked = {...period, 'id': 'p2', 'start': '2027-02-01', 'end': '2027-02-28'};
+    await open(tester, everyMonth(() => asked));
+    expect(find.text('Luty 2027'), findsOneWidget);
+    await tap(tester, day('poniedziałek 1 lutego: mogę'));
+    // Another location asks about January while the person looks something up in another app.
+    asked = {...period, 'start': '2027-01-01', 'end': '2027-01-31'};
+    await comeBack(tester);
+    expect(find.text('Luty 2027'), findsOneWidget);
+    expect(find.text('Styczeń 2027'), findsNothing);
+  });
+
+  testWidgets('opens on the month the manager asks about again on another day', (tester) async {
+    var now = today;
+    final api = everyMonth(() => period);
+    await open(tester, api, clock: () => now);
+    await tap(tester, find.byTooltip('Następny miesiąc'));
+    await comeBack(tester);
+    expect(find.text('Styczeń 2027'), findsOneWidget);
+    now = today.add(const Duration(days: 1));
+    await comeBack(tester);
+    expect(find.text('Grudzień 2026'), findsOneWidget);
+
+    // Marks that did not save stay in view until they are saved.
+    api.on('PUT /api/me/calendar', (_) => const Reply(503, {}));
+    await tap(tester, find.byTooltip('Następny miesiąc'));
+    await tap(tester, day('piątek 1 stycznia: mogę'));
+    now = today.add(const Duration(days: 2));
+    await comeBack(tester);
+    expect(find.text('Styczeń 2027'), findsOneWidget);
+    expect(find.text('Nie zapisano'), findsOneWidget);
+  });
+
   testWidgets('sends the marks to the manager and says when', (tester) async {
     final api = server();
     await open(tester, api);
@@ -217,6 +268,26 @@ void main() {
     expect(day('wtorek 1 grudnia: mogę, nie da się zmienić'), findsOneWidget);
     expect(api.sent('PUT /api/me/calendar'), isEmpty);
     expect(rich('Na szare dni grafik jest już opublikowany'), findsOneWidget);
+  });
+
+  testWidgets('lets a person answer when another location has already arranged every asked day', (tester) async {
+    // Otherwise the manager who asks waits for them for good and "Przypomnij" keeps sending reminders.
+    final december = [for (var d = 1; d <= 31; d++) '2026-12-${'$d'.padLeft(2, '0')}'];
+    final api = server(
+      asked: {...period, 'start': '2026-12-28', 'end': '2027-01-03'},
+      locked: december,
+      locationNames: const ['Rynek', 'Dworcowa'],
+    );
+    await open(tester, api);
+    expect(rich('na szare dni grafik jest już ułożony. Wyślij mu odpowiedź bez zaznaczania.'), findsOneWidget);
+    expect(rich('Zaznacz, kiedy możesz pracować'), findsNothing);
+    expect(find.byType(StateBar), findsNothing);
+    expect(rich('Wszystko zapisuje się samo'), findsNothing);
+    await tap(tester, find.text('Wyślij kierownikowi'));
+    expect(api.sent('POST /api/me/availability/submit').single.body, {'company_id': 'c1', 'period_id': 'p1'});
+    expect(find.text('Wysłane do kierownika 13 listopada.'), findsOneWidget);
+    expect(rich('Wyślij mu odpowiedź'), findsNothing);
+    expect(rich('możesz jeszcze coś zmienić'), findsNothing);
   });
 
   testWidgets('starts at the first day of the asked period when the days before it are arranged', (tester) async {
@@ -343,6 +414,49 @@ void main() {
     expect(store.values.keys.where((key) => key.startsWith('grafikomat.pending-days.')), isEmpty);
   });
 
+  testWidgets('lets go of a mark on a day the manager arranged meanwhile', (tester) async {
+    const refusal = 'Grafik na te dni jest już ułożony. Jeśli coś się zmieniło, powiedz kierownikowi.';
+    final locked = <String>[];
+    final api = server(days: const [], locked: locked);
+    api.on('PUT /api/me/calendar', (_) {
+      locked.add('2026-12-01');
+      return const Reply(409, {'detail': refusal});
+    });
+    final store = MemoryStore({Prefs.sessionKey: 'k'});
+    await open(tester, api, storage: store);
+    await tap(tester, day('wtorek 1 grudnia: mogę'));
+    expect(find.text('Nie zapisano'), findsOneWidget);
+    expect(find.text(refusal), findsOneWidget);
+    expect(find.text('Zapisz jeszcze raz'), findsNothing);
+    expect(day('wtorek 1 grudnia: mogę, nie da się zmienić'), findsOneWidget);
+    expect(store.values.keys.where((key) => key.startsWith('grafikomat.pending-days.')), isEmpty);
+
+    // The next mark is saved and the message goes away.
+    api.on('PUT /api/me/calendar', (_) => const Reply(204));
+    await tap(tester, day('środa 2 grudnia: mogę'));
+    expect(find.text('Zapisane'), findsOneWidget);
+    expect(find.text(refusal), findsNothing);
+  });
+
+  testWidgets('saves the rest when some of the marks kept on the phone are on days closed since then', (tester) async {
+    final store = MemoryStore({Prefs.sessionKey: 'k'});
+    final offline = server(days: const [])..on('PUT /api/me/calendar', (_) => const Reply(503, {}));
+    await open(tester, offline, storage: store);
+    await tap(tester, day('wtorek 1 grudnia: mogę'));
+    await tap(tester, day('środa 2 grudnia: mogę'));
+    await tester.pumpWidget(const SizedBox());
+
+    final online = server(days: const [], locked: const ['2026-12-01']);
+    await open(tester, online, storage: store);
+    expect(written(online), [
+      {'date': '2026-12-02', 'state': 'cannot', 'one_shift': false},
+    ]);
+    expect(day('wtorek 1 grudnia: mogę, nie da się zmienić'), findsOneWidget);
+    expect(day('środa 2 grudnia: nie mogę'), findsOneWidget);
+    expect(find.textContaining('Grafik na te dni jest już ułożony'), findsOneWidget);
+    expect(store.values.keys.where((key) => key.startsWith('grafikomat.pending-days.')), isEmpty);
+  });
+
   testWidgets('refreshes other days and the deadline on resume while retrying the pending day', (tester) async {
     final asked = Map.of(period);
     final days = <Object?>[];
@@ -464,6 +578,17 @@ void main() {
     expect(written(api).last, {'date': '2026-12-01', 'state': 'cannot', 'one_shift': false});
   });
 
+  testWidgets('opens the calendar when the unsent marks on the phone cannot be read', (tester) async {
+    const key = 'grafikomat.pending-days.u1.c1.2026-12';
+    for (final damaged in ['[{"date":', '{"date": "2026-12-01"}', '[{"day": 1}]']) {
+      final store = MemoryStore({Prefs.sessionKey: 'k', key: damaged});
+      await open(tester, server(), storage: store);
+      expect(day('wtorek 1 grudnia: mogę'), findsOneWidget, reason: damaged);
+      expect(store.values[key], isNull);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
   testWidgets('warns plainly that "chętnie" with hours blocks other shifts that day', (tester) async {
     await open(tester, server());
     await tap(tester, find.text('Godziny dnia'));
@@ -523,9 +648,12 @@ void main() {
     await tap(tester, find.text('Mogę tylko w tych godzinach'));
     await pickTime(tester, 'Od', '20:00');
     await pickTime(tester, 'Do', '16:00');
-    expect(find.textContaining('To 20 godzin: od 20:00 do 16:00 następnego dnia'), findsOneWidget);
+    expect(find.textContaining('To 20 godz.: od 20:00 do 16:00 następnego dnia'), findsOneWidget);
+    await pickTime(tester, 'Do', '8:30');
+    expect(find.textContaining('To 12,5 godz.: od 20:00 do 8:30 następnego dnia'), findsOneWidget);
+    await pickTime(tester, 'Do', '16:00');
     await tap(tester, find.text('Zamień: od 16:00 do 20:00'));
-    expect(find.textContaining('To 20 godzin'), findsNothing);
+    expect(find.textContaining('następnego dnia. Może godziny są zamienione?'), findsNothing);
     expect(find.text('Zapisz ten dzień'), findsOneWidget);
   });
 

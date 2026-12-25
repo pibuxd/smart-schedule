@@ -16,10 +16,11 @@ final availableOffersProvider = FutureProvider.autoDispose.family<List<Available
   (ref, companyId) => ref.watch(apiProvider).marketplace.availableOffers(companyId: companyId),
 );
 
-/// After giving away, taking or reporting hours, both lists are asked again (one change touches both).
-void refreshSchedule(WidgetRef ref) {
-  ref.invalidate(myScheduleProvider);
-  ref.invalidate(availableOffersProvider);
+/// After giving away, taking or reporting hours, both lists are asked again (one change touches both). Through the
+/// app's container, taken before the change was sent, so it also works after the sheet that sent it was closed.
+void refreshSchedule(ProviderContainer container) {
+  container.invalidate(myScheduleProvider);
+  container.invalidate(availableOffersProvider);
 }
 
 /// The hours that count: approved other hours, else the schedule's.

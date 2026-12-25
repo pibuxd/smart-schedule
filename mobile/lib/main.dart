@@ -20,6 +20,10 @@ Future<void> main() async {
   });
   final prefs = await Prefs.load(const SecureStore());
   runApp(
-    ProviderScope(overrides: [prefsProvider.overrideWithValue(prefs)], retry: retryDelay, child: const GrafikomatApp()),
+    ProviderScope(
+      overrides: [prefsProvider.overrideWithValue(prefs)],
+      retry: ReadRetries().call,
+      child: const GrafikomatApp(),
+    ),
   );
 }

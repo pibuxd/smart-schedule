@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -5,7 +7,9 @@ import '../../api/client.dart';
 import '../../api/errors.dart';
 import '../../api/generated/exports.dart';
 import '../../shared/dates.dart';
+import '../../ui/beside_button.dart';
 import '../../ui/fold.dart';
+import '../../ui/refusal.dart';
 import '../../ui/sheet.dart';
 import '../../ui/status.dart';
 import '../../ui/theme.dart';
@@ -57,7 +61,13 @@ class HoursReports extends ConsumerWidget {
             const Text('Nikt nie czeka na decyzję o godzinach.', style: TextStyle(color: AppColors.inkMuted))
           else
             for (final change in data.pending) ...[
-              _PendingReport(key: ValueKey(change.id), change: change, showLocation: many, readOnly: readOnly),
+              _PendingReport(
+                key: ValueKey(change.id),
+                companyId: companyId,
+                change: change,
+                showLocation: many,
+                readOnly: readOnly,
+              ),
               const SizedBox(height: 8),
             ],
           if (data.recent.isNotEmpty) ...[
@@ -132,8 +142,15 @@ class HoursReports extends ConsumerWidget {
 }
 
 class _PendingReport extends ConsumerStatefulWidget {
-  const _PendingReport({super.key, required this.change, required this.showLocation, required this.readOnly});
+  const _PendingReport({
+    super.key,
+    required this.companyId,
+    required this.change,
+    required this.showLocation,
+    required this.readOnly,
+  });
 
+  final String companyId;
   final HoursChangeOut change;
   final bool showLocation;
   final bool readOnly;
@@ -148,6 +165,7 @@ class _PendingReportState extends ConsumerState<_PendingReport> {
 
   Future<void> _decide(Future<void> Function() call) async {
     final container = ProviderScope.containerOf(context, listen: false);
+    final messenger = ScaffoldMessenger.of(context);
     setState(() {
       _busy = true;
       _error = null;
@@ -157,6 +175,9 @@ class _PendingReportState extends ConsumerState<_PendingReport> {
       refreshManager(container);
     } catch (error) {
       if (mounted) setState(() => _error = error);
+      unawaited(
+        tellIfGone(messenger, this, error, () => container.read(managerHoursProvider(widget.companyId).future)),
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -287,27 +308,30 @@ class _LocationMonths extends ConsumerStatefulWidget {
 }
 
 class _LocationMonthsState extends ConsumerState<_LocationMonths> {
-  late final String _today = toIsoDate(ref.read(clockProvider)());
-  late String _month = monthOf(_today);
+  /// The month picked with the arrows; null = this month (see `HoursTab`).
+  String? _picked;
 
   @override
   Widget build(BuildContext context) {
+    final today = toIsoDate(ref.read(clockProvider)());
+    final thisMonth = monthOf(today);
+    final month = _picked ?? thisMonth;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         MonthSwitch(
-          month: _month,
-          onChange: (month) => setState(() => _month = month),
+          month: month,
+          onChange: (value) => setState(() => _picked = value == thisMonth ? null : value),
           before: 'Zmiany z poprzedniego miesiąca',
           after: 'Zmiany z następnego miesiąca',
           small: true,
         ),
         const SizedBox(height: 8),
         _MonthShifts(
-          key: ValueKey(_month),
+          key: ValueKey(month),
           locationId: widget.locationId,
-          month: _month,
-          today: _today,
+          month: month,
+          today: today,
           readOnly: widget.readOnly,
         ),
       ],
@@ -424,37 +448,36 @@ class _MonthShiftsState extends ConsumerState<_MonthShifts> {
               borderRadius: BorderRadius.circular(AppRadius.md),
               border: Border.all(color: AppColors.line),
             ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(s.employeeName, style: const TextStyle(fontWeight: FontWeight.w700)),
+            child: BesideButton(
+              room: 280,
+              gap: 8,
+              button: OutlinedButton(
+                onPressed: widget.readOnly ? null : () => showWorkedHoursSheet(context, HoursTarget.of(s)),
+                child: Semantics(
+                  label: 'Zmień godziny: ${s.employeeName}',
+                  excludeSemantics: true,
+                  child: const Text('Zmień godziny'),
+                ),
+              ),
+              child: MergeSemantics(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(s.employeeName, style: const TextStyle(fontWeight: FontWeight.w700)),
+                    Text(
+                      '${s.worked != null ? '${timeRange(s.worked!.startTime, s.worked!.endTime)} '
+                                '(w grafiku ${timeRange(s.shift.startTime, s.shift.endTime)})' : timeRange(s.shift.startTime, s.shift.endTime)}'
+                      ', ${s.shift.positionName}',
+                      style: _small,
+                    ),
+                    if (s.hoursReport != null)
                       Text(
-                        '${s.worked != null ? '${timeRange(s.worked!.startTime, s.worked!.endTime)} '
-                                  '(w grafiku ${timeRange(s.shift.startTime, s.shift.endTime)})' : timeRange(s.shift.startTime, s.shift.endTime)}'
-                        ', ${s.shift.positionName}',
-                        style: _small,
+                        'Zgłasza ${timeRange(s.hoursReport!.startTime, s.hoursReport!.endTime)}: czeka na decyzję',
+                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.preferNot),
                       ),
-                      if (s.hoursReport != null)
-                        Text(
-                          'Zgłasza ${timeRange(s.hoursReport!.startTime, s.hoursReport!.endTime)}: czeka na decyzję',
-                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.preferNot),
-                        ),
-                    ],
-                  ),
+                  ],
                 ),
-                const SizedBox(width: 8),
-                OutlinedButton(
-                  onPressed: widget.readOnly ? null : () => showWorkedHoursSheet(context, HoursTarget.of(s)),
-                  child: Semantics(
-                    label: 'Zmień godziny: ${s.employeeName}',
-                    excludeSemantics: true,
-                    child: const Text('Zmień godziny'),
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
           const SizedBox(height: 8),
@@ -511,7 +534,6 @@ class _WorkedHoursFormState extends ConsumerState<_WorkedHoursForm> {
 
   Future<void> _save(String from, String to) async {
     final container = ProviderScope.containerOf(context, listen: false);
-    final navigator = Navigator.of(context);
     setState(() {
       _busy = true;
       _error = null;
@@ -530,7 +552,7 @@ class _WorkedHoursFormState extends ConsumerState<_WorkedHoursForm> {
             ),
           );
       refreshManager(container);
-      if (mounted) navigator.pop();
+      if (mounted) closeSheet(context);
     } catch (error) {
       if (mounted) setState(() => _error = error);
     } finally {
@@ -570,18 +592,7 @@ class _WorkedHoursFormState extends ConsumerState<_WorkedHoursForm> {
           ),
         ],
         const SizedBox(height: 16),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: TimeField(label: 'Od', controller: _start),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: TimeField(label: 'Do', controller: _end),
-            ),
-          ],
-        ),
+        FieldPair(TimeField(label: 'Od', controller: _start), TimeField(label: 'Do', controller: _end)),
         const SizedBox(height: 16),
         TextField(
           controller: _reason,

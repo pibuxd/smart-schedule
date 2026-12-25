@@ -27,17 +27,21 @@ export function AssistantFab({
   label = 'Asystent',
   nameFrom = 'lg',
   onClick,
+  hidden,
   className,
 }: {
   label?: string
   nameFrom?: keyof typeof WITH_NAME
   onClick: () => void
+  /** While the chat covers the corner. The button stays in the page, so the focus can come back to it. */
+  hidden?: boolean
   className?: string
 }) {
   const wide = WITH_NAME[nameFrom]
   return (
     <button
       type="button"
+      hidden={hidden}
       onClick={onClick}
       aria-label={label}
       title={label}

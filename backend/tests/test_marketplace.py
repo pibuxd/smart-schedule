@@ -4,11 +4,14 @@
 from datetime import timedelta
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from apps.availability.models import AvailabilityDay
 from apps.marketplace import services
 from apps.marketplace.models import ShiftClaim, ShiftOffer
+from apps.notifications import api as notifications_api
 from apps.notifications.models import Notification
 from apps.notifications.services import notification_text
 from apps.rules.models import RuleSetting
@@ -299,6 +302,23 @@ def test_notifications_list_and_mark_read(api, market):
     assert api.get(url).json()["unread"] == 0
     # Someone else's notifications are not touched.
     assert Notification.objects.filter(user=user_of(m["elsewhere"]), read_at__isnull=True).count() == 1
+
+
+def test_the_badge_counts_only_notifications_the_list_shows(api, market):
+    """The list shows the newest 50 and marks those as seen: older unread ones must not keep the badge lit for good."""
+    m = market
+    person = user_of(m["free"])
+    Notification.objects.filter(user=person).delete()
+    for _ in range(notifications_api.LIMIT + 3):
+        Notification.objects.create(company=m["company"], user=person, kind="offer_withdrawn", payload={})
+    api.login(person)
+    url = f"/api/me/notifications?company_id={m['company'].id}"
+
+    body = api.get(url).json()
+    assert (len(body["notifications"]), body["unread"]) == (notifications_api.LIMIT, notifications_api.LIMIT)
+    shown = [note["id"] for note in body["notifications"]]
+    api.post("/api/me/notifications/read", {"company_id": str(m["company"].id), "ids": shown})
+    assert api.get(url).json()["unread"] == 0
 
 
 def test_home_manager_learns_about_borrowing(api, market):
@@ -716,3 +736,37 @@ def test_lists_of_offers_read_each_schedule_once(api, market, django_assert_max_
     assert body["waiting"] == 6
     problems = {o["id"]: o["claims"][0]["problems"] for o in body["offers"]}
     assert problems == {str(o.pk): list(services.check_people(o, [m["free"]])[0].problems) for o in offers}
+
+
+def test_lists_of_offers_cost_as_many_queries_for_many_offers_as_for_two(api, market):
+    """The manager's list is behind the badge on every screen and is read again every minute; each given-away shift took
+    four or five more queries (95 with 40 of them), and so did each one on the employee's "Mój grafik"."""
+    m = market
+    Location.objects.update(handover_without_approval=True)
+    rows = Assignment.objects.filter(shift__version=m["version"], shift__date__gt=MON).exclude(employee=m["free"])
+    rows = rows.order_by("shift__start_at", "pk")  # sliced below
+
+    def give_away(some, claimed=False):
+        for row in some:
+            offer = ShiftOffer.objects.create(
+                assignment=row, offered_by=row.employee, status="claimed" if claimed else "open"
+            )
+            if claimed:
+                ShiftClaim.objects.create(offer=offer, employee=m["free"])
+
+    def asked(user, path):
+        api.login(user)
+        api.get(path)  # the first request of the day also saves when the person was here
+        with CaptureQueriesContext(connection) as queries:
+            assert api.get(path).status_code == 200
+        return len(queries)
+
+    for user, path, claimed in (
+        (user_of(m["free"]), f"/api/me/offers?company_id={m['company'].pk}", False),
+        (m["manager"], f"/api/manager/offers?company_id={m['company'].pk}", True),
+    ):
+        ShiftOffer.objects.all().delete()
+        give_away(rows[:2], claimed)
+        two = asked(user, path)
+        give_away(rows[2:6], claimed)
+        assert asked(user, path) == two

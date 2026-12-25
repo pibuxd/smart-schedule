@@ -39,6 +39,19 @@ describe('AccessScreen', () => {
     expect(await screen.findByText('Kod przyjęty. Dostęp aktywny: zostały 44 dni.')).toBeInTheDocument()
   })
 
+  it.each([
+    [trial, 'Do 26 listopada, do godz. 10:00, możesz używać wszystkiego.'],
+    [{ ...trial, source: 'code', trial: false }, 'Masz dostęp do 26 listopada, do godz. 10:00.'],
+  ])('says at what hour access ends: on its last day it may be over in the morning', async (state, words) => {
+    mockApi(() => [200, { ...state, ends_at: '2026-11-26T10:00:00' }]) // local time, wherever the tests run
+    renderScreen(
+      <AsManager>
+        <AccessScreen />
+      </AsManager>,
+    )
+    expect(await screen.findByText(words, { exact: false })).toBeInTheDocument()
+  })
+
   it('has an error state', async () => {
     mockApi(() => [500, { detail: 'Błąd serwera.' }])
     renderScreen(

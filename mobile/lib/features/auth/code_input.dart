@@ -41,6 +41,8 @@ class _CodeInputState extends State<CodeInput> {
     final active = value.length.clamp(0, 5);
     return GestureDetector(
       onTap: () => _focus.requestFocus(),
+      // The field itself is what a screen reader finds.
+      excludeFromSemantics: true,
       child: Stack(
         children: [
           ExcludeSemantics(

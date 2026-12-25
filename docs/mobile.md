@@ -268,7 +268,9 @@ loguje się stałym kodem bez SMS-a i widzi tylko firmę przykładową „Piekar
 na ten miesiąc, dyspozycje na następny, oddana zmiana do decyzji; `apps/core/review_data.py`).
 
 1. W `.env` serwera `REVIEW_LOGIN_PHONE` (numer, który nie pracuje w żadnej firmie w Grafikomacie, np. Twój zapasowy;
-   SMS-ów i tak nie dostaje) i `REVIEW_LOGIN_CODE` (6 cyfr), potem `deploy/update.sh`.
+   SMS-ów i tak nie dostaje) i `REVIEW_LOGIN_CODE` (6 cyfr), potem `deploy/update.sh`. Stały kod otwiera tylko konto
+   firmy przykładowej: numer z innej firmy albo z zespołu Grafikomatu dostaje zwykły kod SMS-em, a polecenie z punktu 2
+   go odrzuci.
 2. `docker compose exec api python manage.py review_account` tworzy firmę przykładową i konto (Alicja Nowicka,
    kierowniczka, która też pracuje na zmianach) i wypisuje gotowy tekst do formularzy po angielsku.
 3. App Store Connect → aplikacja → App Review Information → Sign-in required: numer i kod (pole „User name” = numer,

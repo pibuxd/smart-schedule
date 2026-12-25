@@ -39,18 +39,19 @@ class _ProfileNameFormState extends ConsumerState<ProfileNameForm> {
   }
 
   Future<void> _save() async {
+    final container = ProviderScope.containerOf(context, listen: false);
     setState(() {
       _saving = true;
       _error = null;
     });
     try {
-      await ref
+      final me = await ref
           .read(apiProvider)
           .auth
           .updateMe(
             body: MeIn(firstName: _first.text.trim(), lastName: _last.text.trim()),
           );
-      ref.invalidate(meProvider);
+      container.read(meProvider.notifier).put(me);
     } catch (error) {
       if (mounted) setState(() => _error = errorMessage(error, networkProblem));
     } finally {

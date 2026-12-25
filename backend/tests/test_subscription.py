@@ -12,6 +12,7 @@ from apps.accounts.models import User
 from apps.billing import services
 from apps.billing.codes import ALPHABET, format_code, generate_code, hash_code, normalize_code
 from apps.billing.models import AccessCode, CodeAttempt, CodeRedemption, Subscription
+from apps.billing.services import redeem_code
 from apps.tenancy.models import Company, Invitation, Membership, Role
 from tests.conftest import at_once
 
@@ -410,6 +411,23 @@ def test_generate_form_rejects_bad_values(client, superadmin):
 
     assert response.status_code == 200
     assert not AccessCode.objects.exists()
+
+
+def test_superadmin_stops_a_code_by_lowering_its_limit(client, superadmin, api, make_company):
+    plain = make_code(max_uses=5)
+    for company in (make_company("A"), make_company("B")):
+        with transaction.atomic():
+            redeem_code(company["company"], company["manager"], plain)
+    code = AccessCode.objects.get()
+    client.force_login(superadmin)
+    url = f"/api/admin/billing/accesscode/{code.pk}/change/"
+    response = client.post(url, {"max_uses": 1, "valid_until_0": "", "valid_until_1": "", "note": ""})
+    assert response.status_code == 200  # the database refuses fewer than the uses so far
+    assert "Dotychczasowe użycia: 2" in response.content.decode()
+    response = client.post(url, {"max_uses": 2, "valid_until_0": "", "valid_until_1": "", "note": ""})
+    assert response.status_code == 302
+    code.refresh_from_db()
+    assert (code.uses, code.max_uses) == (2, 2)
 
 
 def test_generate_page_is_only_for_the_superadmin(client, make_company):

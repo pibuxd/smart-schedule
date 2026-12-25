@@ -1,5 +1,5 @@
 import { MessageCircle } from 'lucide-react'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 
 import type { ManagerOverviewOut } from '../../api/generated/model'
 import { useManagerOverview } from '../../api/generated/tenancy/tenancy'
@@ -7,7 +7,7 @@ import { AssistantFab } from '../../components/assistant/AssistantFab'
 import { Button } from '../../components/ui/button'
 import { Drawer } from '../../components/ui/drawer'
 import { EmptyState, ErrorState, Loading } from '../../components/ui/status'
-import { errorMessage } from '../../lib/api-error'
+import { errorMessage, failedToRead } from '../../lib/api-error'
 import { AssistantPanel } from './Assistant'
 import { AssistantDrawerContext, useAssistantDrawer, type OpenOptions } from './assistant-drawer'
 import { useManager } from './ManagerContext'
@@ -28,10 +28,16 @@ export function AssistantDrawerProvider({ children }: { children: ReactNode }) {
   const [chosen, setChosen] = useState<string | null>(null)
   // A new draft or period remounts the chat (`visit`), so the prefilled text is never stale.
   const [chat, setChat] = useState<Chat>({ visit: 0 })
+  // What was typed about each location and not sent: closing the drawer to look at the screen must not lose it.
+  const [drafts, setDrafts] = useState<Record<string, string>>({})
+  const opener = useRef<HTMLElement | null>(null)
   const api = useMemo(
     () => ({
       openChat: (options: OpenOptions = {}) => {
-        if (options.locationId) setChosen(options.locationId)
+        const { locationId, text } = options
+        opener.current = document.activeElement as HTMLElement | null
+        if (locationId) setChosen(locationId)
+        if (locationId && text) setDrafts((old) => ({ ...old, [locationId]: text }))
         setChat((old) =>
           options.text || options.periodId !== old.periodId || options.locationId !== old.locationId
             ? { ...options, visit: old.visit + 1 }
@@ -50,9 +56,22 @@ export function AssistantDrawerProvider({ children }: { children: ReactNode }) {
     <AssistantDrawerContext.Provider value={api}>
       {/* On a wide screen the page moves aside, so the agreements stay visible next to the chat. */}
       <div className={open ? 'min-w-0 xl:pr-[420px]' : 'min-w-0'}>{children}</div>
-      {!readOnly && !open && <AssistantFab nameFrom="wide" onClick={() => api.openChat()} />}
-      <Drawer open={open} onOpenChange={setOpen} title="Asystent" description="Ustal zasadę w rozmowie i zatwierdź ją.">
-        <LocationChat onScreen={onScreen} chosen={chosen} onChoose={setChosen} chat={chat} />
+      {!readOnly && <AssistantFab nameFrom="wide" hidden={open} onClick={() => api.openChat()} />}
+      <Drawer
+        open={open}
+        onOpenChange={setOpen}
+        opener={opener}
+        title="Asystent"
+        description="Ustal zasadę w rozmowie i zatwierdź ją."
+      >
+        <LocationChat
+          onScreen={onScreen}
+          chosen={chosen}
+          onChoose={setChosen}
+          chat={chat}
+          drafts={drafts}
+          onDraft={(locationId, text) => setDrafts((old) => ({ ...old, [locationId]: text }))}
+        />
       </Drawer>
     </AssistantDrawerContext.Provider>
   )
@@ -67,11 +86,15 @@ function LocationChat({
   chosen,
   onChoose,
   chat,
+  drafts,
+  onDraft,
 }: {
   onScreen: string | null
   chosen: string | null
   onChoose: (locationId: string | null) => void
   chat: Chat
+  drafts: Record<string, string>
+  onDraft: (locationId: string, text: string) => void
 }) {
   const { companyId } = useManager()
   const overview = useManagerOverview({ company_id: companyId })
@@ -95,9 +118,10 @@ function LocationChat({
         <AssistantPanel
           key={`${locationId}:${chat.visit}`}
           locationId={locationId}
-          // A period and a draft belong to the location they were opened for.
+          // A period belongs to the location it was opened for.
           periodId={!chat.locationId || chat.locationId === locationId ? chat.periodId : undefined}
-          initialText={!chat.locationId || chat.locationId === locationId ? chat.text : undefined}
+          initialText={drafts[locationId]}
+          onText={(text) => onDraft(locationId, text)}
         />
       </>
     )
@@ -110,7 +134,7 @@ function LocationChat({
     : undefined
   const locationId = live ? current?.id : chosen
   if (locationId) return chatAbout(locationId, true)
-  if (overview.isError) {
+  if (failedToRead(overview)) {
     return (
       <div className="p-4">
         <ErrorState onRetry={() => void overview.refetch()}>

@@ -6,6 +6,7 @@ import '../../api/client.dart';
 import '../../api/errors.dart';
 import '../../api/generated/exports.dart';
 import '../../shared/dates.dart';
+import '../../ui/beside_button.dart';
 import '../../ui/sheet.dart';
 import '../../ui/status.dart';
 import '../../ui/theme.dart';
@@ -63,12 +64,14 @@ class _ReportHoursState extends ConsumerState<_ReportHours> {
   }
 
   Future<void> _run(Future<void> Function() action) async {
+    final container = ProviderScope.containerOf(context, listen: false);
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
       await action();
+      refreshSchedule(container);
     } catch (error) {
       if (mounted) setState(() => _error = error);
     } finally {
@@ -143,8 +146,7 @@ class _ReportHoursState extends ConsumerState<_ReportHours> {
                       ? null
                       : () => _run(() async {
                           await api.worktime.cancelMyHoursChange(changeId: waiting.id);
-                          refreshSchedule(ref);
-                          if (context.mounted) Navigator.of(context).pop();
+                          if (context.mounted) closeSheet(context);
                         }),
                   child: const Text('Wycofaj zgłoszenie'),
                 ),
@@ -153,18 +155,7 @@ class _ReportHoursState extends ConsumerState<_ReportHours> {
           ),
           const SizedBox(height: 16),
         ],
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: TimeField(label: 'Od', controller: _start),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: TimeField(label: 'Do', controller: _end),
-            ),
-          ],
-        ),
+        FieldPair(TimeField(label: 'Od', controller: _start), TimeField(label: 'Do', controller: _end)),
         if (running) ...[
           const SizedBox(height: 12),
           Align(
@@ -217,7 +208,6 @@ class _ReportHoursState extends ConsumerState<_ReportHours> {
                     ),
                   );
                   if (mounted) setState(() => _sent = true);
-                  refreshSchedule(ref);
                 }),
           child: Text(_busy ? 'Wysyłam…' : 'Wyślij kierownikowi'),
         ),

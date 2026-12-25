@@ -6,9 +6,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../api/client.dart';
 import '../../api/errors.dart';
 import '../../api/generated/exports.dart';
+import '../../api/polling.dart';
 import '../../session/session.dart';
 import '../../shared/dates.dart';
 import '../../shared/chat_draft.dart';
+import '../../ui/bar_line.dart';
 import '../../ui/fold.dart';
 import '../../ui/sheet.dart';
 import '../../ui/status.dart';
@@ -89,15 +91,13 @@ class AssistantHistory extends AsyncNotifier<List<AssistantCommandOut>> {
 
   @override
   Future<List<AssistantCommandOut>> build() async {
-    final rows = await ref.watch(apiProvider).assistant.assistantHistory(locationId: locationId);
+    final assistant = ref.watch(apiProvider).assistant;
+    final rows = await readUntilDone(ref, () => assistant.assistantHistory(locationId: locationId));
     final now = ref.read(clockProvider)();
     final preparing = rows.any(
       (row) => row.status == AssistantCommandOutStatus.queued && now.difference(row.createdAt) < waitFor(row),
     );
-    if (preparing) {
-      final timer = Timer(const Duration(milliseconds: 1500), ref.invalidateSelf);
-      ref.onDispose(timer.cancel);
-    }
+    if (preparing) askAgainIn(ref, const Duration(milliseconds: 1500));
     return rows;
   }
 
@@ -110,10 +110,7 @@ class AssistantHistory extends AsyncNotifier<List<AssistantCommandOut>> {
     ]..sort((a, b) => a.createdAt.compareTo(b.createdAt));
     state = AsyncData(rows.length > 50 ? rows.sublist(rows.length - 50) : rows);
     // A queued answer is asked for again.
-    if (row.status == AssistantCommandOutStatus.queued) {
-      final timer = Timer(const Duration(milliseconds: 1500), ref.invalidateSelf);
-      ref.onDispose(timer.cancel);
-    }
+    if (row.status == AssistantCommandOutStatus.queued) askAgainIn(ref, const Duration(milliseconds: 1500));
   }
 }
 
@@ -249,8 +246,8 @@ class _ManagerChatPageState extends ConsumerState<ManagerChatPage> {
         title: const Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Asystent'),
-            Text(
+            BarLine('Asystent'),
+            BarLine(
               'Ustal zasadę w rozmowie i zatwierdź ją.',
               style: TextStyle(fontSize: 14, fontWeight: FontWeight.w400, color: AppColors.inkMuted),
             ),
@@ -354,7 +351,7 @@ class _ManagerAssistantChatState extends ConsumerState<ManagerAssistantChat> {
 
     final Widget feed;
     if (rows == null) {
-      feed = Padding(
+      feed = SingleChildScrollView(
         padding: columnPadding(context, top: gutter, bottom: gutter),
         child: history.hasError
             ? ErrorView(
@@ -443,87 +440,67 @@ class _ManagerAssistantChatState extends ConsumerState<ManagerAssistantChat> {
       );
     }
 
-    return Column(
-      children: [
-        Expanded(child: feed),
-        DecoratedBox(
-          decoration: const BoxDecoration(
-            color: AppColors.surface,
-            border: Border(top: BorderSide(color: AppColors.grid)),
-          ),
-          child: SafeArea(
-            top: false,
-            child: Padding(
-              padding: columnPadding(context, top: 12, bottom: 4),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (_sendError != null) ...[
-                    InlineError('${errorMessage(_sendError, networkProblem)} Tekst pozostał w polu wiadomości.'),
-                    const SizedBox(height: 8),
-                  ],
-                  if (instructions.hasError && data == null) ...[
-                    const InlineError('Nie udało się sprawdzić dostępności asystenta.'),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: TextButton(
-                        onPressed: () => ref.invalidate(locationInstructionsProvider(widget.locationId)),
-                        child: const Text('Spróbuj ponownie'),
-                      ),
-                    ),
-                  ],
-                  if (data != null && !enabled) ...[
-                    const Text(
-                      'Asystent jest wyłączony. Możesz przejrzeć rozmowę, a zasady zmienić na stronie.',
-                      style: _muted,
-                    ),
-                    const SizedBox(height: 8),
-                  ],
-                  if (readOnly) ...[
-                    Text(
-                      data?.closed ?? false
-                          ? 'Te ustalenia wykorzystano w opublikowanym grafiku. Zachowano je dla korekt tego okresu.'
-                          : 'Masz dostęp tylko do odczytu.',
-                      style: _muted,
-                    ),
-                    const SizedBox(height: 8),
-                  ],
-                  if (data != null) ...[
-                    Text(
-                      data.periodRequested
-                          ? 'Zasady na ${data.periodLabel}'
-                          : 'Jeszcze bez okresu. Ustalenia zadziałają, gdy na stronie klikniesz „Poproś o dyspozycje”.',
-                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-                    ),
-                    const SizedBox(height: 8),
-                  ],
-                  ChatComposer(
-                    controller: widget.draft,
-                    focusNode: _field,
-                    onSend: _send,
-                    label: 'Twoja wiadomość',
-                    sendLabel: 'Wyślij',
-                    placeholder: 'Zapytaj albo opisz zasadę…',
-                    disabled: readOnly || !enabled || rows == null,
-                    sending: _sending != null,
-                    waiting: waiting,
-                  ),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton(
-                      style: TextButton.styleFrom(
-                        foregroundColor: AppColors.inkMuted,
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        minimumSize: const Size(0, touch),
-                        textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                      ),
-                      onPressed: () => showAboutManagerAssistant(context),
-                      child: const Text('Jak działa asystent'),
-                    ),
-                  ),
-                ],
-              ),
+    return ChatColumn(
+      feed: feed,
+      panel: [
+        if (_sendError != null) ...[
+          InlineError('${errorMessage(_sendError, networkProblem)} Tekst pozostał w polu wiadomości.'),
+          const SizedBox(height: 8),
+        ],
+        if (instructions.hasError && data == null) ...[
+          const InlineError('Nie udało się sprawdzić dostępności asystenta.'),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: () => ref.invalidate(locationInstructionsProvider(widget.locationId)),
+              child: const Text('Spróbuj ponownie'),
             ),
+          ),
+        ],
+        if (data != null && !enabled) ...[
+          const Text('Asystent jest wyłączony. Możesz przejrzeć rozmowę, a zasady zmienić na stronie.', style: _muted),
+          const SizedBox(height: 8),
+        ],
+        if (readOnly) ...[
+          Text(
+            data?.closed ?? false
+                ? 'Te ustalenia wykorzystano w opublikowanym grafiku. Zachowano je dla korekt tego okresu.'
+                : 'Masz dostęp tylko do odczytu.',
+            style: _muted,
+          ),
+          const SizedBox(height: 8),
+        ],
+        if (data != null) ...[
+          Text(
+            data.periodRequested
+                ? 'Zasady na ${data.periodLabel}'
+                : 'Jeszcze bez okresu. Ustalenia zadziałają, gdy na stronie klikniesz „Poproś o dyspozycje”.',
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 8),
+        ],
+        ChatComposer(
+          controller: widget.draft,
+          focusNode: _field,
+          onSend: _send,
+          label: 'Twoja wiadomość',
+          sendLabel: 'Wyślij',
+          placeholder: 'Zapytaj albo opisz zasadę…',
+          disabled: readOnly || !enabled || rows == null,
+          sending: _sending != null,
+          waiting: waiting,
+        ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.inkMuted,
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              minimumSize: const Size(0, touch),
+              textStyle: const TextStyle(fontFamily: appFont, fontSize: 13, fontWeight: FontWeight.w600),
+            ),
+            onPressed: () => showAboutManagerAssistant(context),
+            child: const Text('Jak działa asystent'),
           ),
         ),
       ],
@@ -923,11 +900,9 @@ class _Proposal extends StatelessWidget {
 const _slowRun = Duration(minutes: 2);
 
 final _generationRunProvider = FutureProvider.autoDispose.family<GenerationRunOut, String>((ref, runId) async {
-  final run = await ref.watch(apiProvider).scheduling.generationRun(runId: runId);
-  if (!_ended(run)) {
-    final timer = Timer(const Duration(milliseconds: 1500), ref.invalidateSelf);
-    ref.onDispose(timer.cancel);
-  }
+  final scheduling = ref.watch(apiProvider).scheduling;
+  final run = await readUntilDone(ref, () => scheduling.generationRun(runId: runId));
+  if (!_ended(run)) askAgainIn(ref, const Duration(milliseconds: 1500));
   return run;
 });
 

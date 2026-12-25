@@ -10,6 +10,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 from ninja.errors import HttpError
 
+from apps.accounts.login import is_shared_demo
 from apps.accounts.models import NOT_MOBILE, User, normalize_phone
 from apps.staffing.models import EmployeeProfile, Position
 from apps.staffing.removal import restore_employee
@@ -18,6 +19,8 @@ from apps.tenancy.models import Invitation, InvitationStatus, Location, Membersh
 ALREADY_DECIDED = "To zaproszenie nie jest już aktualne."
 ALREADY_PENDING = "Ten numer ma już oczekujące zaproszenie do tego lokalu."
 ALREADY_OWNER = "Ta osoba jest już właścicielem tej firmy."
+# Not "wyżej na liście": the first one may be invited already and gone from the screen.
+REPEATED = "Ten numer powtarza się na liście."
 # People invited at once from one list (the screen and the assistant).
 MAX_PEOPLE = 300
 
@@ -114,7 +117,7 @@ SHORT_PROBLEMS = {
     "Ta osoba już zarządza tym lokalem.": "już zarządza tym lokalem",
     ALREADY_PENDING: "ma już zaproszenie",
     "Brak numeru telefonu.": "brak numeru",
-    "Ten numer jest już wyżej na liście.": "numer powtarza się na liście",
+    REPEATED: "numer powtarza się na liście",
     "Nie zarządzasz tym lokalem.": "nie zarządzasz tym lokalem",
     "Kierownika zaprasza tylko właściciel firmy.": "kierownika zaprasza tylko właściciel firmy",
 }
@@ -171,7 +174,7 @@ def check_people(ctx, default: Location, people: list[Person], region: str = "PL
             continue
         key = (person.location.pk, person.phone_e164)
         if key in seen:
-            person.problem = "Ten numer jest już wyżej na liście."
+            person.problem = REPEATED
             continue
         seen.add(key)
         person.problem = invitation_problem(person.location, person.phone_e164, person.role)
@@ -230,6 +233,9 @@ def accept_invitation(invitation_id, user) -> Invitation:
     # Two invitations accepted at once wait for each other, so the second one finds the profile the first one made.
     User.objects.select_for_update(no_key=True).filter(pk=user.pk).first()
     invitation = _decide(invitation_id, InvitationStatus.ACCEPTED, phone_e164=user.phone_e164)
+    if is_shared_demo(user) and not user.memberships.filter(company_id=invitation.company_id).exists():
+        # Whoever knows the public code would see a real company and its people.
+        raise HttpError(409, "To konto ma tylko firmę przykładową. Nie może dołączyć do innej.")
     location = invitation.location
 
     membership, _ = Membership.objects.get_or_create(

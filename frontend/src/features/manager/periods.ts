@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
-import type { LocationOut, LocationSummaryOut, PeriodOut } from '../../api/generated/model'
+import type { GenerationRunOut, LocationOut, LocationSummaryOut, PeriodOut } from '../../api/generated/model'
 import { addDays, parseDate, toIsoDate } from '../../lib/dates'
 import type { ArrangeTarget } from './ArrangeSchedule'
 import { daysUntil } from './words'
@@ -24,6 +24,32 @@ export function useChosenPeriod(locationId: string): [string | null, (periodId: 
     rerender((n) => n + 1)
   }
   return [chosenPeriods.get(locationId) ?? null, choose]
+}
+
+type RunPeriod = Pick<PeriodOut, 'id' | 'active_run_id' | 'latest_version_id'>
+
+// The last arranging started or seen for each period (until the page is reloaded), with the newest version at that
+// time. A failed run is not the period's active run any more, so without this the reason would vanish with the
+// progress line, or never show when the run fails at once (e.g. no staffing yet).
+const lastRuns = new Map<string, { runId: string; version: string | null }>()
+
+/** Notes the runs an "Ułóż grafik" started for these periods. */
+export function noteRuns(runs: GenerationRunOut[], periods: RunPeriod[]) {
+  for (const run of runs) {
+    for (const period of periods.filter((p) => run.period_ids.includes(p.id))) {
+      lastRuns.set(period.id, { runId: run.id, version: period.latest_version_id })
+    }
+  }
+}
+
+/** The period's last run that is over and gave no new version; null while one is going on. For `RunFailure`. */
+export function useEndedRun(period: RunPeriod | null | undefined): string | null {
+  const { id, active_run_id: active, latest_version_id: version } = period ?? {}
+  useEffect(() => {
+    if (id && active) lastRuns.set(id, { runId: active, version: version ?? null })
+  }, [id, active, version])
+  const last = id && !active ? lastRuns.get(id) : undefined
+  return last && last.version === version ? last.runId : null
 }
 
 /** Dates for a new period: right after the last one, a month or a week long as the location is set up. */

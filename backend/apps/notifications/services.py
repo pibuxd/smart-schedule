@@ -350,7 +350,8 @@ def notification_text(kind: str, payload: dict) -> str:
                 "Sprawdź „Mój grafik”."
             )
         case "hours_reported":
-            reason = f" Powód: „{p['reason']}”." if p.get("reason") else ""
+            # The full stop comes after the closing quotation mark, so not also the person's own before it.
+            reason = f" Powód: „{p['reason'].strip().removesuffix('.')}”." if p.get("reason") else ""
             where = f" ({p['location_name']})" if p.get("location_name") else ""
             return (
                 f"{p.get('employee_name') or 'Pracownik'} zgłasza inne godziny{where}: {hours_words(p)}.{reason} "

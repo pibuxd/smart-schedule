@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 
+import { ReadAgain } from '../../test/ReadAgain'
 import { mockApi, renderScreen } from '../../test/render'
 import { LocationSettingsScreen } from './SettingsScreen'
 import { StaffingCalendar } from './StaffingCalendar'
@@ -31,6 +32,114 @@ it('keeps each weekday’s hours and experience quota when saving the staffing f
   fireEvent.click(screen.getByRole('button', { name: 'Zapisz obsadę' }))
   await waitFor(() => expect(calls.filter((c) => c.method === 'PUT')[1]?.body)
     .toEqual({ cells: [monday, { ...saturday, experienced: 1 }] }))
+})
+
+it('says that the staffing is saved, and keeps numbers typed but not saved when a position is removed', async () => {
+  const cell = { shift_type_id: 's', experienced: 0, start_time: null, end_time: null }
+  let setup = {
+    positions: [{ id: 'p', name: 'Kasa', employees: 1 }, { id: 'q', name: 'Piec', employees: 0 }],
+    shift_types: [{ id: 's', name: 'Ranna', kind: 'fixed', start_time: '06:00:00', end_time: '14:00:00' }],
+    staffing: [{ ...cell, position_id: 'q', weekday: 0, count: 1 }], closures: [], exceptions: [], arranged: [],
+  }
+  mockApi((method, path, body) => {
+    if (method === 'PUT') setup = { ...setup, staffing: (body as { cells: typeof setup.staffing }).cells }
+    if (method === 'DELETE') {
+      setup = { ...setup, positions: [setup.positions[0]], staffing: setup.staffing.filter((c) => c.position_id !== 'q') }
+      return [204, null]
+    }
+    if (path.endsWith('/setup') || path.endsWith('/staffing')) return [200, setup]
+    if (path.endsWith('/overview')) return [200, { groups: [] }]
+    if (path.endsWith('/pay-settings')) return [200, { positions: [], supplements: [] }]
+    return [200, { id: 'l', name: 'Lokal', address: '', schedule_period: 'month', availability_deadline_days: 7 }]
+  })
+  renderScreen(<AsManager><LocationSettingsScreen locationId="l" /></AsManager>)
+
+  const people = (day: string) => screen.getByRole('spinbutton', { name: `Ranna, Kasa, ${day}` })
+  fireEvent.change(await screen.findByRole('spinbutton', { name: 'Ranna, Kasa, pon' }), { target: { value: '2' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Zapisz obsadę' }))
+  // The calendar below shows the new number once the settings are read again.
+  await waitFor(() => expect(screen.getAllByRole('button', { name: /^poniedziałek .*: 3 os\./ }).length).toBeGreaterThan(0))
+  expect(screen.getByText('Obsada zapisana.')).toBeInTheDocument()
+
+  fireEvent.change(people('wt'), { target: { value: '4' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Zmień stanowisko Piec' }))
+  const sheet = await screen.findByRole('dialog', { name: 'Piec' })
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Usuń to stanowisko' }))
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Tak, usuń stanowisko' }))
+  await waitFor(() => expect(screen.queryByRole('spinbutton', { name: 'Ranna, Piec, pon' })).not.toBeInTheDocument())
+  expect(people('pon')).toHaveValue(2)
+  expect(people('wt')).toHaveValue(4)
+})
+
+it('keeps numbers typed but not saved when reading the settings again fails', async () => {
+  let down = false
+  const calls = mockApi((_method, path) => {
+    if (down) return [503, {}]
+    if (path.endsWith('/setup')) {
+      return [200, {
+        positions: [{ id: 'p', name: 'Kasa', employees: 1 }],
+        shift_types: [{ id: 's', name: 'Ranna', kind: 'fixed', start_time: '06:00:00', end_time: '14:00:00' }],
+        staffing: [], closures: [], exceptions: [], arranged: [],
+      }]
+    }
+    if (path.endsWith('/overview')) return [200, { groups: [] }]
+    if (path.endsWith('/pay-settings')) return [200, { positions: [], supplements: [] }]
+    return [200, { id: 'l', name: 'Lokal', address: '', schedule_period: 'month', availability_deadline_days: 7 }]
+  })
+  renderScreen(<AsManager><ReadAgain /><LocationSettingsScreen locationId="l" /></AsManager>)
+  fireEvent.change(await screen.findByRole('spinbutton', { name: 'Ranna, Kasa, pon' }), { target: { value: '2' } })
+
+  down = true
+  const asked = calls.length
+  fireEvent.click(screen.getByRole('button', { name: 'czytaj' }))
+  await waitFor(() => expect(calls.length).toBeGreaterThan(asked))
+  await new Promise((resolve) => setTimeout(resolve, 30))
+  expect(screen.getByRole('spinbutton', { name: 'Ranna, Kasa, pon' })).toHaveValue(2)
+  expect(screen.getByRole('button', { name: 'Zmień stanowisko Kasa' })).toBeEnabled()
+})
+
+it('asks for the availability deadline instead of saving an empty field as 0 days', async () => {
+  mockApi((_method, path) => {
+    if (path.endsWith('/setup')) {
+      return [200, { positions: [], shift_types: [], staffing: [], closures: [], exceptions: [], arranged: [] }]
+    }
+    if (path.endsWith('/overview')) return [200, { groups: [] }]
+    if (path.endsWith('/pay-settings')) return [200, { positions: [], supplements: [] }]
+    return [200, { id: 'l', name: 'Lokal', address: '', schedule_period: 'month', availability_deadline_days: 7 }]
+  })
+  renderScreen(<AsManager><LocationSettingsScreen locationId="l" /></AsManager>)
+
+  const days = await screen.findByLabelText('Termin dyspozycji (dni przed okresem)')
+  expect(days).toBeValid()
+  fireEvent.change(days, { target: { value: '' } })
+  expect(days).toBeInvalid()
+})
+
+it('does not say that a shift until midnight lasts till the morning', async () => {
+  mockApi((_method, path) => {
+    if (path.endsWith('/setup')) {
+      return [200, {
+        positions: [], staffing: [], closures: [], exceptions: [], arranged: [],
+        shift_types: [
+          { id: 's', name: 'Wieczorna', kind: 'fixed', start_time: '16:00:00', end_time: '00:00:00' },
+          { id: 't', name: 'Nocna', kind: 'fixed', start_time: '22:00:00', end_time: '06:00:00' },
+        ],
+      }]
+    }
+    if (path.endsWith('/overview')) return [200, { groups: [] }]
+    if (path.endsWith('/pay-settings')) return [200, { positions: [], supplements: [] }]
+    return [200, { id: 'l', name: 'Lokal', address: '', schedule_period: 'month', availability_deadline_days: 7 }]
+  })
+  renderScreen(<AsManager><LocationSettingsScreen locationId="l" /></AsManager>)
+
+  const evening = (await screen.findByText('Wieczorna')).closest('li')!
+  expect(evening).not.toHaveTextContent('do rana')
+  expect(screen.getByText('Nocna').closest('li')).toHaveTextContent('do rana')
+  fireEvent.click(within(evening).getByRole('button', { name: 'Zmień' }))
+  const sheet = await screen.findByRole('dialog', { name: 'Wieczorna' })
+  expect(within(sheet).queryByText(/następnego dnia/)).not.toBeInTheDocument()
+  fireEvent.change(within(sheet).getByLabelText('Do'), { target: { value: '02:00' } })
+  expect(within(sheet).getByText(/następnego dnia/)).toBeInTheDocument()
 })
 
 it('shows each day’s staffing in a calendar and saves one day with other numbers', async () => {
@@ -65,6 +174,24 @@ it('shows each day’s staffing in a calendar and saves one day with other numbe
   fireEvent.click(screen.getByRole('button', { name: 'czwartek 24 grudnia: 1 os., inaczej niż zwykle' }))
   fireEvent.click(await screen.findByRole('button', { name: 'Wróć do zwykłej obsady' }))
   await waitFor(() => expect(calls.filter((c) => c.method === 'PUT')[1]?.body).toEqual({ cells: [], note: '' }))
+})
+
+it('keeps “Doświadczeni i inne godziny” open while a number in it is being changed', async () => {
+  const setup = {
+    positions: [{ id: 'p', name: 'Kasa', employees: 1 }],
+    shift_types: [{ id: 's', name: 'Ranna', kind: 'fixed', start_time: '06:00:00', end_time: '14:00:00' }],
+    staffing: [0, 1, 2, 3, 4].map((weekday) => ({
+      shift_type_id: 's', position_id: 'p', weekday, count: 3, experienced: 1, start_time: null, end_time: null,
+    })),
+    exceptions: [], closures: [], arranged: [],
+  }
+  renderScreen(<AsManager><StaffingCalendar locationId="l" setup={setup as never} today={new Date(2026, 11, 1)} /></AsManager>)
+
+  fireEvent.click(await screen.findByRole('button', { name: 'środa 23 grudnia: 3 os.' }))
+  const experienced = await screen.findByLabelText('W tym doświadczonych: Ranna, Kasa')
+  expect(experienced.closest('details')).toHaveAttribute('open')
+  fireEvent.change(experienced, { target: { value: '' } })
+  expect(experienced.closest('details')).toHaveAttribute('open')
 })
 
 it('shows each position’s rate in “Stanowiska i stawki” and changes it behind one “Zmień”', async () => {

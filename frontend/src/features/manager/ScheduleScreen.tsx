@@ -4,14 +4,15 @@ import {
   type DragOverEvent,
   DragOverlay,
   type DragStartEvent,
+  MouseSensor,
   pointerWithin,
-  PointerSensor,
+  TouchSensor,
   useDraggable,
   useDroppable,
   useSensor,
   useSensors,
 } from '@dnd-kit/core'
-import { useQueryClient } from '@tanstack/react-query'
+import { useIsFetching, useQueryClient } from '@tanstack/react-query'
 import {
   AlertTriangle,
   CalendarPlus,
@@ -25,12 +26,13 @@ import {
   SquarePen,
   Trash2,
 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 
 import type {
   CheckOut,
   DropCheckOut,
+  GenerationRunOut,
   LocationOut,
   PeriodOut,
   ScoresOut,
@@ -41,6 +43,7 @@ import type {
 } from '../../api/generated/model'
 import {
   getLocationPeriodsQueryKey,
+  getScheduleVersionQueryKey,
   useAddScheduleSeat,
   useChangeAssignments,
   useCheckScheduleChanges,
@@ -61,19 +64,20 @@ import { Disclosure } from '../../components/ui/disclosure'
 import { Section, SelectField, Tag } from '../../components/ui/field'
 import { Sheet } from '../../components/ui/sheet'
 import { EmptyState, ErrorState, InlineError, Loading } from '../../components/ui/status'
-import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
+import { errorMessage, failedToRead, isOutdated, NETWORK_PROBLEM } from '../../lib/api-error'
 import { cn } from '../../lib/cn'
 import { StateIcon } from '../availability/StateIcon'
 import { dayAndMonth, parseDate, weekdayIndex, weekdayShort } from '../../lib/dates'
-import { ArrangeButton, RunProgress } from './ArrangeSchedule'
+import { dragWords } from '../../lib/drag-words'
+import { ArrangeButton, RunFailure, RunProgress } from './ArrangeSchedule'
 import { useManager } from './ManagerContext'
-import { pickPeriod, useChosenPeriod } from './periods'
+import { noteRuns, pickPeriod, useChosenPeriod, useEndedRun } from './periods'
 import { ClashQuestion } from './ClashQuestion'
 import { type DropCheck, dropWords, isDropTarget } from './drop-preview'
 import { buildGrid, type GridColumn, percent, swapChanges } from './schedule-grid'
 import { ShiftSheet } from './ShiftSheet'
 import { verdict } from './verdict'
-import { countWords, daysUntil, PERIOD_STATUS, periodTitle, shifts as shiftsWord } from './words'
+import { countWords, daysUntil, PERIOD_STATUS, periodTitle, shifts as shiftsWord, shortDay } from './words'
 
 const VERSION_STATUS: Record<VersionOut['status'], string> = {
   draft: 'Szkic',
@@ -97,7 +101,7 @@ export function ScheduleScreen({
   const [linked, setLinked] = useState(periodId)
 
   if (periods.isPending) return <Loading>Wczytuję okresy grafiku…</Loading>
-  if (periods.isError) {
+  if (failedToRead(periods)) {
     return (
       <ErrorState onRetry={() => void periods.refetch()}>
         {errorMessage(periods.error, 'Nie udało się wczytać okresów grafiku. Spróbuj jeszcze raz.')}
@@ -148,9 +152,39 @@ export function ScheduleScreen({
   )
 }
 
+/**
+ * True after a change of the draft was refused because someone else had just published, deleted or arranged it again.
+ * The screen then reads the new version, and the sheet or the grid that asked is gone together with its own message:
+ * it would look exactly like a change that was saved. Any later answer from the server ends it.
+ */
+function useLostChange({ latest_version_id: latest, latest_version_status: status }: PeriodOut): boolean {
+  const mutations = useQueryClient().getMutationCache()
+  const [refused, setRefused] = useState<string | null>(null)
+  const draft = status === 'draft' ? latest : null
+  useEffect(
+    () =>
+      mutations.subscribe((event) => {
+        if (event.type !== 'updated' || !['success', 'error'].includes(event.action.type)) return
+        const { error, variables } = event.mutation.state
+        const versionId = (variables as { versionId?: string } | undefined)?.versionId
+        setRefused(isOutdated(error) && versionId === draft ? draft : null)
+      }),
+    [mutations, draft],
+  )
+  return refused !== null && refused !== draft
+}
+
 function PeriodSchedule({ period, locationId, today }: { period: PeriodOut; locationId: string; today: Date }) {
   const { readOnly } = useManager()
   const [viewing, setViewing] = useState<string | null>(null)
+  const endedRun = useEndedRun(period)
+  const lostChange = useLostChange(period)
+  const [, setStarted] = useState(0)
+  const onStarted = (runs: GenerationRunOut[]) => {
+    noteRuns(runs, [period])
+    setStarted((n) => n + 1) // a run that fails at once changes nothing else on this screen
+    setViewing(null)
+  }
   const versionId = viewing ?? period.latest_version_id
   // Read by the location's layout already, so no extra request.
   const location = useLocationDetail(locationId)
@@ -190,7 +224,7 @@ function PeriodSchedule({ period, locationId, today }: { period: PeriodOut; loca
                 targets={[target]}
                 disabled={readOnly}
                 variant={period.latest_version_id ? 'secondary' : 'primary'}
-                onStarted={() => setViewing(null)}
+                onStarted={onStarted}
               />
               {period.latest_version_id && (
                 <ArrangeButton
@@ -198,7 +232,7 @@ function PeriodSchedule({ period, locationId, today }: { period: PeriodOut; loca
                   disabled={readOnly}
                   variant="secondary"
                   different
-                  onStarted={() => setViewing(null)}
+                  onStarted={onStarted}
                 />
               )}
             </div>
@@ -210,6 +244,8 @@ function PeriodSchedule({ period, locationId, today }: { period: PeriodOut; loca
           )}
         </div>
       </section>
+
+      {endedRun && <RunFailure runId={endedRun} />}
 
       {versionId ? (
         <VersionView
@@ -226,16 +262,31 @@ function PeriodSchedule({ period, locationId, today }: { period: PeriodOut; loca
           </EmptyState>
         )
       )}
+
+      {lostChange && (
+        // At the bottom of the screen, like the grid's own messages (the assistant's button is in the right corner).
+        <p role="alert" className="sticky bottom-0 z-20 m-0 rounded-sm bg-cannot-soft py-3 pr-20 pl-3 text-cannot shadow-sheet">
+          Twoja ostatnia zmiana się nie zapisała. W tym czasie ten grafik został opublikowany, usunięty albo ułożony od
+          nowa. Widzisz już aktualną wersję.
+        </p>
+      )}
     </div>
   )
 }
 
 function VersionView({ versionId, onShowVersion }: { versionId: string; onShowVersion: (id: string | null) => void }) {
   const version = useScheduleVersion(versionId)
+  const queryClient = useQueryClient()
   if (version.isPending) return <Loading>Wczytuję grafik…</Loading>
-  if (version.isError) {
+  if (failedToRead(version)) {
     return (
-      <ErrorState onRetry={() => void version.refetch()}>
+      // Another manager may have deleted this version: back to the current one, with the list read again.
+      <ErrorState
+        onRetry={() => {
+          onShowVersion(null)
+          void queryClient.invalidateQueries()
+        }}
+      >
         {errorMessage(version.error, 'Nie udało się wczytać grafiku. Spróbuj jeszcze raz.')}
       </ErrorState>
     )
@@ -248,7 +299,9 @@ function VersionView({ versionId, onShowVersion }: { versionId: string; onShowVe
       <Scores scores={data.scores} />
       {data.hard_problems.length > 0 && (
         <div role="alert" className="grid gap-1 rounded-md border border-cannot bg-cannot-soft p-3 text-cannot">
-          <span className="font-semibold">Tego grafiku nie można opublikować, bo łamie zasady:</span>
+          <span className="font-semibold">
+            {data.editable ? 'Tego grafiku nie można opublikować, bo łamie zasady:' : 'Złamane zasady:'}
+          </span>
           {data.hard_problems.map((p) => (
             <span key={p}>{p}</span>
           ))}
@@ -256,14 +309,15 @@ function VersionView({ versionId, onShowVersion }: { versionId: string; onShowVe
       )}
       {data.accepted_problems.length > 0 && (
         <div className="grid gap-1 rounded-md border-l-4 border-prefer-not bg-prefer-not-soft px-3 py-2">
-          <span className="font-semibold">Ręczne zmiany są niezgodne z obsadą. Możesz tak opublikować:</span>
+          <span className="font-semibold">Grafik odbiega od ustawień lokalu. Możesz go tak opublikować:</span>
           {data.accepted_problems.map((p) => (
             <span key={p}>{p}</span>
           ))}
         </div>
       )}
       {data.editable && <UnpinnedChanges data={data} />}
-      <ScheduleGrid data={data} />
+      {/* Published on this screen: what the grid last said was about the draft. */}
+      <ScheduleGrid key={data.status} data={data} />
       <div className="grid gap-6 lg:grid-cols-2">
         <PeopleHours data={data} />
         <div className="grid content-start gap-6">
@@ -470,6 +524,8 @@ function UnpinnedChanges({ data }: { data: VersionOut }) {
       for (const shift of unpinned) {
         await pin.mutateAsync({ versionId: data.id, shiftId: shift.id, data: { pinned: true } })
       }
+    } catch {
+      // `pin.isError` says it below; the shifts pinned so far stay pinned.
     } finally {
       setPinning(false)
       void queryClient.invalidateQueries()
@@ -584,6 +640,24 @@ type Change = { shift_id: string; employee_id: string | null }
 /** A change that breaks a hard rule, waiting for the manager's "save anyway". */
 type Override = { changes: Change[]; problems: string[]; done: string }
 
+const DAY_WIDTH_REM = 7.5
+/** The narrowest column that still shows a first name and the beginning of a surname. */
+const COLUMN_WIDTH_REM = 8.5
+
+const remPixels = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+
+/** The width of an element as it changes (unlimited until it is known). */
+function useWidth(): [(element: HTMLElement | null) => (() => void) | undefined, number] {
+  const [width, setWidth] = useState(Infinity)
+  const ref = useCallback((element: HTMLElement | null) => {
+    if (!element) return
+    const observer = new ResizeObserver(() => setWidth(element.clientWidth))
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
+  return [ref, width]
+}
+
 /** How long the answers for one dragged person are reused; every saved change marks them stale anyway. */
 const DROPS_FRESH_MS = 30_000
 
@@ -601,10 +675,21 @@ function ScheduleGrid({ data }: { data: VersionOut }) {
   // Dropped on a shift while the person works elsewhere at the same time: the question waits for the manager.
   const [question, setQuestion] = useState<{ changes: Change[]; done: string; check: CheckOut } | null>(null)
   const checker = useCheckScheduleChanges()
+  // Its own request: the answer about a drop must not be lost when the next drag asks about other shifts.
+  const dropChecker = useCheckScheduleChanges()
   const change = useChangeAssignments()
   const addSeat = useAddScheduleSeat()
   const queryClient = useQueryClient()
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }))
+  // Until a drop is checked, saved and read back, the grid shows the people from before it. A drag started in that
+  // second would write them back over the first change, and somebody would lose a shift without a word.
+  const reloading = useIsFetching({ queryKey: getScheduleVersionQueryKey(data.id) }) > 0
+  const settling = dropChecker.isPending || change.isPending || reloading
+  // On a phone the chips fill the screen's width: a swipe that starts on one scrolls the page, and only a finger
+  // held still picks the person up. Otherwise scrolling through the month would swap people.
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 8 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 300, tolerance: 8 } }),
+  )
   const editable = data.editable
   // The person whose calendar colours the grid: the one being dragged, else the one picked from the list.
   const personId = dragging?.employee_id ?? picked
@@ -616,7 +701,15 @@ function ScheduleGrid({ data }: { data: VersionOut }) {
     () => new Map(personId && fit.data ? (fit.data.data as ShiftFitOut[]).map((f) => [f.shift_id, f]) : []),
     [fit.data, personId],
   )
-  const template = `120px repeat(${columns.length}, minmax(0, 1fr))`
+  // A hotel has fourteen columns and more. Below this width nobody could tell the people apart ("Krzy…", "Alek…"), so
+  // the grid then scrolls in its own box, where the headings and the days stay in view.
+  const minWidth = `calc(${DAY_WIDTH_REM}rem + ${columns.length} * ${COLUMN_WIDTH_REM}rem)`
+  const [box, boxWidth] = useWidth()
+  const wide = (DAY_WIDTH_REM + columns.length * COLUMN_WIDTH_REM) * remPixels() > boxWidth
+  const gridStyle = {
+    '--grid-cols': `${DAY_WIDTH_REM}rem repeat(${columns.length}, minmax(0, 1fr))`,
+    '--grid-min': wide ? minWidth : '0px',
+  } as React.CSSProperties
 
   // When a drag starts, one request works out every possible drop, so hovering over a shift needs no request.
   const drops = useShiftDropChecks(data.id, dragging?.id ?? '', {
@@ -684,7 +777,7 @@ function ScheduleGrid({ data }: { data: VersionOut }) {
       else setMessage({ text: result.problems[0] ?? 'Tej zmiany nie można zapisać.', bad: true })
     }
     if (known) return decide(known)
-    checker.mutate(
+    dropChecker.mutate(
       { versionId: data.id, data: { changes } },
       {
         onSuccess: (response) => decide(response.data as CheckOut),
@@ -734,25 +827,6 @@ function ScheduleGrid({ data }: { data: VersionOut }) {
         </SelectField>
       )}
       <Legend person={!!personId} hours={data.shifts.some((s) => s.worked || s.hours_report)} />
-      {message && (
-        <p role="status" className={cn('m-0 rounded-sm px-3 py-2', message.bad ? 'bg-cannot-soft text-cannot' : 'bg-accent-soft')}>
-          {message.text}
-        </p>
-      )}
-      {question && (
-        <ClashQuestion
-          check={question.check}
-          busy={change.isPending}
-          onMove={(force) =>
-            save(
-              question.changes,
-              `${question.done} ${question.check.clashes.length > 1 ? 'Tamte zmiany są teraz puste.' : 'Tamta zmiana jest teraz pusta.'}`,
-              { force, removeClashes: true },
-            )
-          }
-          onCancel={() => setQuestion(null)}
-        />
-      )}
       <DndContext
         sensors={sensors}
         // What is under the pointer, not under the middle of the dragged card (the card is wider than a cell).
@@ -764,15 +838,26 @@ function ScheduleGrid({ data }: { data: VersionOut }) {
           setDragging(null)
           setOverId(null)
         }}
+        accessibility={dragWords((id) => {
+          const shift = byId.get(String(id))
+          return shift ? `${shift.employee_name || 'bez obsady'}, ${shortDay(shift.date)}, ${shift.start_time}` : ''
+        })}
       >
-        <div className="rounded-md border border-line bg-surface">
+        <div
+          ref={box}
+          className={cn('rounded-md border border-line bg-surface', wide && 'lg:max-h-[85dvh] lg:overflow-auto')}
+          tabIndex={wide ? 0 : undefined}
+          style={gridStyle}
+        >
           <div
-            className="sticky top-[env(safe-area-inset-top)] z-10 hidden border-b-2 border-ink bg-surface lg:grid lg:grid-cols-(--grid-cols)"
-            style={{ '--grid-cols': template } as React.CSSProperties}
+            className={cn(
+              'sticky z-20 hidden min-w-(--grid-min) border-b-2 border-ink bg-surface lg:grid lg:grid-cols-(--grid-cols)',
+              wide ? 'top-0' : 'top-[env(safe-area-inset-top)]',
+            )}
           >
-            <span className="px-3 py-2 text-sm font-semibold text-ink-muted">Dzień</span>
+            <span className="sticky left-0 bg-surface px-3 py-2 text-sm font-semibold text-ink-muted">Dzień</span>
             {columns.map((c) => (
-              <span key={c.key} className="grid px-2 py-2">
+              <span key={c.key} className="grid min-w-0 content-start px-2 py-2 wrap-anywhere">
                 <span className="font-semibold">
                   {c.shiftTypeName || 'Zmiana'} · {c.positionName}
                 </span>
@@ -789,12 +874,11 @@ function ScheduleGrid({ data }: { data: VersionOut }) {
               <div
                 key={row.date}
                 className={cn(
-                  'grid gap-1 border-b border-grid p-2 lg:grid-cols-(--grid-cols) lg:gap-0 lg:p-0',
-                  weekend && 'bg-paper',
+                  'grid gap-1 border-b border-grid p-2 last:rounded-b-md lg:min-w-(--grid-min) lg:grid-cols-(--grid-cols) lg:gap-0 lg:p-0',
+                  weekend ? 'bg-paper' : 'bg-surface',
                 )}
-                style={{ '--grid-cols': template } as React.CSSProperties}
               >
-                <span className="px-1 pt-1 font-semibold lg:px-3 lg:py-2">
+                <span className="bg-inherit px-1 pt-1 font-semibold lg:sticky lg:left-0 lg:z-10 lg:px-3 lg:py-2">
                   {weekdayShort(day)} {dayAndMonth(day)}
                 </span>
                 {columns.map((column) => {
@@ -826,9 +910,13 @@ function ScheduleGrid({ data }: { data: VersionOut }) {
                           shift={shift}
                           column={column}
                           editable={editable}
+                          settling={settling}
                           dragging={dragging}
                           fit={fitByShift.get(shift.id)}
-                          onOpen={() => setOpen(shift)}
+                          onOpen={() => {
+                            setMessage(null)
+                            setOpen(shift)
+                          }}
                         />
                       ))}
                     </div>
@@ -840,6 +928,19 @@ function ScheduleGrid({ data }: { data: VersionOut }) {
         </div>
         <DragOverlay dropAnimation={null}>{dragging && <DragCard dragging={dragging} target={target} check={check} />}</DragOverlay>
       </DndContext>
+      {message && (
+        // A month is several screens long, so the answer to a tap or a drop stays at the bottom of the screen
+        // (on the left: the assistant's button is in the right corner).
+        <p
+          role="status"
+          className={cn(
+            'sticky bottom-0 z-20 m-0 rounded-sm py-3 pr-20 pl-3 shadow-sheet',
+            message.bad ? 'bg-cannot-soft text-cannot' : 'bg-accent-soft',
+          )}
+        >
+          {message.text}
+        </p>
+      )}
       <ShiftSheet
         versionId={data.id}
         locationId={data.location_id}
@@ -848,6 +949,22 @@ function ScheduleGrid({ data }: { data: VersionOut }) {
         published={data.status === 'published'}
         onClose={() => setOpen(null)}
       />
+      <Sheet open={question !== null} onOpenChange={(o) => !o && setQuestion(null)} title="Przenieść tę osobę?">
+        {question && (
+          <ClashQuestion
+            check={question.check}
+            busy={change.isPending}
+            onMove={(force) =>
+              save(
+                question.changes,
+                `${question.done} ${question.check.clashes.length > 1 ? 'Tamte zmiany są teraz puste.' : 'Tamta zmiana jest teraz pusta.'}`,
+                { force, removeClashes: true },
+              )
+            }
+            onCancel={() => setQuestion(null)}
+          />
+        )}
+      </Sheet>
       <Sheet open={override !== null} onOpenChange={(o) => !o && setOverride(null)} title="Zapisać mimo to?">
         {override && (
           <div className="grid gap-4">
@@ -890,6 +1007,7 @@ function ShiftChip({
   shift,
   column,
   editable,
+  settling,
   dragging,
   fit,
   onOpen,
@@ -897,12 +1015,14 @@ function ShiftChip({
   shift: VersionShiftOut
   column: { start: string; end: string }
   editable: boolean
+  /** The last drop is not on screen yet: no new drag for a moment. */
+  settling: boolean
   dragging: VersionShiftOut | null
   /** How the picked (or dragged) person fits this shift; absent when nobody is picked or it is not their position. */
   fit?: ShiftFitOut
   onOpen: () => void
 }) {
-  const canDrag = editable && !!shift.employee_id
+  const canDrag = editable && !settling && !!shift.employee_id
   const draggable = useDraggable({ id: shift.id, disabled: !canDrag })
   const droppable = useDroppable({ id: shift.id, disabled: !editable })
   const hole = !shift.employee_id
@@ -928,7 +1048,8 @@ function ShiftChip({
       <button
         ref={draggable.setNodeRef}
         type="button"
-        {...(canDrag ? { ...draggable.listeners, ...draggable.attributes } : {})}
+        // Without dnd-kit's `attributes`: they call it "draggable" in English and tell to use keys that do nothing here.
+        {...(canDrag ? draggable.listeners : {})}
         onClick={onOpen}
         aria-label={describe}
         className={cn(
@@ -943,7 +1064,8 @@ function ShiftChip({
           shift.past && !fit && 'opacity-70',
           draggable.isDragging && 'opacity-40',
           droppable.isOver && dragging && 'border-accent ring-3 ring-accent-soft',
-          canDrag && 'touch-none',
+          canDrag && 'touch-manipulation select-none [-webkit-touch-callout:none]',
+          settling && 'cursor-progress',
         )}
       >
         {fit ? (
@@ -953,7 +1075,9 @@ function ShiftChip({
         ) : (
           hole && <AlertTriangle aria-hidden="true" size={18} className="shrink-0" />
         )}
-        <span className="min-w-0 flex-1 truncate">{label}</span>
+        <span className="line-clamp-3 min-w-0 flex-1 leading-tight wrap-anywhere" title={label}>
+          {label}
+        </span>
         {otherHours && (
           <span className="shrink-0 text-sm text-ink-muted">
             {shift.start_time}–{shift.end_time}
@@ -1081,6 +1205,7 @@ function RulesList({ data }: { data: VersionOut }) {
     <Section title="Jak grafik trzyma się zasad" collapsible status={<RulesStatus rules={data.rules} />}>
       <ul className="m-0 grid list-none gap-1 p-0">
         {data.rules.map((rule) => {
+          const kept = rule.hard ? rule.broken === 0 && 'spełniona' : rule.percent !== null && percent(rule.percent)
           const head = (
             <span className="flex flex-1 flex-wrap justify-between gap-x-2 py-1">
               <span className="font-semibold">
@@ -1088,8 +1213,9 @@ function RulesList({ data }: { data: VersionOut }) {
                 {rule.hard && <span className="font-normal text-ink-muted"> (bez wyjątków)</span>}
               </span>
               <span className={cn(rule.broken > 0 ? 'text-prefer-not' : 'text-ink-muted')}>
-                {rule.percent === null ? 'nic do oceny' : rule.hard ? 'spełniona' : percent(rule.percent)}
-                {rule.broken > 0 && ` · złamana ${rule.broken}×`}
+                {rule.percent === null
+                  ? 'nic do oceny'
+                  : [kept, rule.broken > 0 && `złamana ${rule.broken}×`].filter(Boolean).join(' · ')}
               </span>
             </span>
           )

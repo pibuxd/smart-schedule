@@ -127,6 +127,27 @@ describe('HoursScreen: other hours', () => {
     expect(await screen.findByText('Odrzucone (Menedżer)')).toBeInTheDocument()
   })
 
+  it('says that someone else decided first when the report is gone from the list', async () => {
+    let decided = false
+    mockApi((_, path) => {
+      if (path === '/api/hours-changes/h1/reject') {
+        decided = true
+        return [409, { detail: 'O tym zgłoszeniu ktoś już zdecydował.' }]
+      }
+      if (path === '/api/manager/hours-changes') {
+        const recent = [change({ status: 'approved', decided_by_name: 'Drugi Kierownik' })]
+        return [200, decided ? { pending: [], recent, waiting: 0 } : { pending: [change()], recent: [], waiting: 1 }]
+      }
+      if (path === '/api/reports/hours') return [200, report([row()], null, '2026-11')]
+      if (path === '/api/manager/overview') return [200, { locations: [{ id: 'l1', name: 'Rynek' }] }]
+      return [200, []]
+    })
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: 'Odrzuć: Anna Wróbel' }))
+    expect(await screen.findByText('Nikt nie czeka na decyzję o godzinach.')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('O tym zgłoszeniu ktoś już zdecydował.')
+  })
+
   it('says when nobody waits and shows overtime in the table only when there is some', async () => {
     api({ pending: [] })
     show()
@@ -172,6 +193,13 @@ describe('HoursScreen: other hours', () => {
     api({ pending: [], rows: [row({ longer: 0, pay: 2559.1 })], pay: 2559.1, month: '2026-10' })
     show()
     expect(await screen.findByRole('columnheader', { name: 'Wypłata brutto' })).toBeInTheDocument()
+    expect(screen.queryByText(/Miesiąc jeszcze trwa/)).not.toBeInTheDocument()
+  })
+
+  it('does not say that a month still ahead is under way', async () => {
+    api({ pending: [], rows: [row({ longer: 0, pay: 2559.1 })], pay: 2559.1, month: '2026-12' })
+    show()
+    expect(await screen.findByText(/Ten miesiąc jeszcze się nie zaczął: wypłata liczy zmiany/)).toBeInTheDocument()
     expect(screen.queryByText(/Miesiąc jeszcze trwa/)).not.toBeInTheDocument()
   })
 

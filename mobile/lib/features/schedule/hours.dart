@@ -48,15 +48,29 @@ String differenceSentence(int minutes) {
 
 String _pad(int value) => value.toString().padLeft(2, '0');
 
-/// The wall-clock time of [moment] where the shift is ("Wychodzę teraz"), whatever zone the phone is in. The
-/// location's offset is the difference between the shift's start on its clock (`start_time`) and in UTC (`start_at`).
+/// The wall-clock time of [moment] where the shift is ("Wychodzę teraz"), whatever zone the phone is in. A night shift
+/// may begin in summer time and end in winter time: then the end's offset counts from the change on.
 String locationClockTime(DateTime moment, MyShiftOut shift) {
-  final start = shift.startAt.toUtc();
-  var offset = _minutesOfDay(shortTimeOf(shift.startTime)) - (start.hour * 60 + start.minute);
-  if (offset > 14 * 60) offset -= 24 * 60;
-  if (offset < -12 * 60) offset += 24 * 60;
+  final offset = moment.isBefore(_clockChange(shift.startAt))
+      ? _offsetMinutes(shift.startTime, shift.startAt)
+      : _offsetMinutes(shift.endTime, shift.endAt);
   final there = moment.toUtc().add(Duration(minutes: offset));
   return '${_pad(there.hour)}:${_pad(there.minute)}';
+}
+
+/// How many minutes the location is ahead of UTC when its clock shows [time] ("06:00:00") at the moment [at].
+int _offsetMinutes(String time, DateTime at) {
+  final utc = at.toUtc();
+  final offset = _minutesOfDay(shortTimeOf(time)) - (utc.hour * 60 + utc.minute);
+  if (offset > 14 * 60) return offset - 24 * 60;
+  return offset < -12 * 60 ? offset + 24 * 60 : offset;
+}
+
+/// In the EU the clocks change at 1:00 UTC: the first such moment after [start].
+DateTime _clockChange(DateTime start) {
+  final utc = start.toUtc();
+  final change = DateTime.utc(utc.year, utc.month, utc.day, 1);
+  return change.isAfter(utc) ? change : change.add(const Duration(days: 1));
 }
 
 /// "06:00:00" -> "06:00" (the seconds dropped, for [isTime]).

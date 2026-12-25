@@ -36,6 +36,15 @@ class GenerateCodesForm(forms.Form):
         return valid_until
 
 
+class AccessCodeForm(forms.ModelForm):
+    def clean_max_uses(self):
+        """`uses` is read-only on the page, so Django leaves comparing the two to the database (an error 500)."""
+        max_uses, uses = self.cleaned_data["max_uses"], self.instance.uses
+        if max_uses < uses:
+            raise forms.ValidationError(f"Dotychczasowe użycia: {uses}. Wpisz {uses}, a nikt więcej nie użyje kodu.")
+        return max_uses
+
+
 @admin.register(AccessCode)
 class AccessCodeAdmin(admin.ModelAdmin):
     """Codes are created only through "Dodaj" → the generate page, which shows the plain codes once."""
@@ -43,6 +52,7 @@ class AccessCodeAdmin(admin.ModelAdmin):
     list_display = ("prefix", "days", "uses", "max_uses", "valid_until", "note", "created_by", "created_at")
     list_filter = ("days",)
     search_fields = ("prefix", "note")
+    form = AccessCodeForm
     # The length of access stays as generated; the note, the limit of uses and the deadline can be corrected.
     readonly_fields = ("prefix", "days", "uses", "created_by", "created_at")
 

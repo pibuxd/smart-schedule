@@ -192,7 +192,7 @@ class _RequestsChatState extends ConsumerState<RequestsChat> {
 
     final Widget feed;
     if (all == null) {
-      feed = Padding(
+      feed = SingleChildScrollView(
         padding: columnPadding(context, top: gutter, bottom: gutter),
         child: requests.hasError
             ? ErrorView(
@@ -271,66 +271,46 @@ class _RequestsChatState extends ConsumerState<RequestsChat> {
       );
     }
 
-    return Column(
-      children: [
-        Expanded(child: feed),
-        DecoratedBox(
-          decoration: const BoxDecoration(
-            color: AppColors.surface,
-            border: Border(top: BorderSide(color: AppColors.grid)),
+    return ChatColumn(
+      feed: feed,
+      panel: [
+        if (_error != null) ...[InlineError(errorMessage(_error, networkProblem)), const SizedBox(height: 8)],
+        if (editable)
+          ChatComposer(
+            controller: _text,
+            onSend: _send,
+            label: assistantReads ? 'Twoja wiadomość' : 'Twoja prośba',
+            sendLabel: 'Wyślij',
+            placeholder: asking
+                ? 'Odpowiedz asystentowi…'
+                : assistantReads
+                ? 'Zapytaj albo opisz prośbę…'
+                : 'Opisz swoją prośbę…',
+            disabled: all == null,
+            sending: _creating,
+            footer: assistantReads ? null : 'Wiadomość dla kierownika.',
+          )
+        else
+          Text(
+            widget.readOnly
+                ? 'Firma ma teraz wstrzymany dostęp do aplikacji, więc nie napiszesz nowej prośby. Jeśli coś '
+                      'się zmieniło, porozmawiaj z kierownikiem.'
+                : 'Prośby na ten okres są już zamknięte. Jeśli coś się zmieniło, porozmawiaj z kierownikiem.',
+            style: _muted,
           ),
-          child: SafeArea(
-            top: false,
-            child: Padding(
-              padding: columnPadding(context, top: 12, bottom: 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (_error != null) ...[InlineError(errorMessage(_error, networkProblem)), const SizedBox(height: 8)],
-                  if (editable)
-                    ChatComposer(
-                      controller: _text,
-                      onSend: _send,
-                      label: assistantReads ? 'Twoja wiadomość' : 'Twoja prośba',
-                      sendLabel: 'Wyślij',
-                      placeholder: asking
-                          ? 'Odpowiedz asystentowi…'
-                          : assistantReads
-                          ? 'Zapytaj albo opisz prośbę…'
-                          : 'Opisz swoją prośbę…',
-                      disabled: all == null,
-                      sending: _creating,
-                      footer: assistantReads ? null : 'Wiadomość dla kierownika.',
-                    )
-                  else
-                    Text(
-                      widget.readOnly
-                          ? 'Firma ma teraz wstrzymany dostęp do aplikacji, więc nie napiszesz nowej prośby. Jeśli coś '
-                                'się zmieniło, porozmawiaj z kierownikiem.'
-                          : 'Prośby na ten okres są już zamknięte. Jeśli coś się zmieniło, porozmawiaj z kierownikiem.',
-                      style: _muted,
-                    ),
-                  // Who reads the messages stays one tap away under the field, as on the website.
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton(
-                      style: TextButton.styleFrom(
-                        foregroundColor: AppColors.inkMuted,
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        minimumSize: const Size(0, touch),
-                        textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                      ),
-                      onPressed: () => showAboutRequests(
-                        context,
-                        assistantReads: assistantReads,
-                        month: widget.scope.periodId == null,
-                      ),
-                      child: const Text('O prośbach i Twoich danych'),
-                    ),
-                  ),
-                ],
-              ),
+        // Who reads the messages stays one tap away under the field, as on the website.
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.inkMuted,
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              minimumSize: const Size(0, touch),
+              textStyle: const TextStyle(fontFamily: appFont, fontSize: 13, fontWeight: FontWeight.w600),
             ),
+            onPressed: () =>
+                showAboutRequests(context, assistantReads: assistantReads, month: widget.scope.periodId == null),
+            child: const Text('O prośbach i Twoich danych'),
           ),
         ),
       ],

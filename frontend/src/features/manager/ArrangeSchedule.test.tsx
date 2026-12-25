@@ -53,6 +53,35 @@ describe('RunProgress', () => {
     expect(await screen.findByText('Układam grafik…')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Anuluj' })).not.toBeInTheDocument()
   })
+
+  it('goes on showing the progress when the run cannot be read again for a moment', async () => {
+    let reads = 0
+    mockApi(() => {
+      reads += 1
+      return reads === 1 ? [200, run] : [500, null]
+    })
+    renderScreen(
+      <AsManager>
+        <RunProgress runId="r1" />
+      </AsManager>,
+    )
+    expect(await screen.findByText('Układam grafik…')).toBeInTheDocument()
+    // The third read starts a good while after the second one failed, so the screen has had time to react.
+    await waitFor(() => expect(reads).toBeGreaterThan(2), { timeout: 8000 })
+    expect(screen.getByText('Układam grafik…')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Anuluj' })).toBeEnabled()
+    expect(screen.queryByText(/^To błąd po naszej stronie/)).not.toBeInTheDocument()
+  }, 10_000)
+
+  it('says so when it cannot read at all how the arranging goes', async () => {
+    mockApi(() => [500, null])
+    renderScreen(
+      <AsManager>
+        <RunProgress runId="r1" />
+      </AsManager>,
+    )
+    expect(await screen.findByText(/^To błąd po naszej stronie/)).toBeInTheDocument()
+  })
 })
 
 describe('ArrangeButton', () => {

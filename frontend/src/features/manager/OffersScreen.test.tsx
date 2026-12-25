@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { ReadAgain } from '../../test/ReadAgain'
 import { mockApi, renderScreen } from '../../test/render'
 import { OffersScreen } from './OffersScreen'
 import { AsManager } from './test-utils'
@@ -199,6 +200,45 @@ describe('OffersScreen', () => {
     expect(within(card).getByRole('button', { name: 'Zatwierdź: Jan Wrona' })).toBeDisabled()
     fireEvent.click(within(card).getByRole('button', { name: 'Zatwierdź: Ala Nowak' }))
     await waitFor(() => expect(calls.some((c) => c.url === '/api/claims/c1/approve')).toBe(true))
+  })
+
+  it('says that someone else decided first when the card is gone from the list', async () => {
+    let decided = false
+    mockApi((method, path) => {
+      if (path === '/api/claims/c1/approve') {
+        decided = true
+        return [409, { detail: 'O tej osobie już zdecydowano.' }]
+      }
+      if (path === '/api/manager/offers' && decided) return [200, { offers: [], waiting: 0 }]
+      return api(method, path)
+    })
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: 'Zatwierdź: Ala Nowak' }))
+    expect(await screen.findByText('Nikt nie oddaje teraz zmian')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('O tej osobie już zdecydowano.')
+  })
+
+  it('keeps the list and an open sheet when asking again fails', async () => {
+    let down = false
+    const calls = mockApi((method, path) => (down ? [502, {}] : api(method, path)))
+    renderScreen(
+      <AsManager>
+        <ReadAgain />
+        <OffersScreen />
+      </AsManager>,
+    )
+    const again = await screen.findByText('czytaj')
+    fireEvent.click(await screen.findByRole('button', { name: 'Wybierz osobę sam' }))
+    const sheet = await screen.findByRole('dialog')
+    expect(await within(sheet).findByText('chce wziąć')).toBeInTheDocument()
+
+    down = true
+    const asked = calls.length
+    fireEvent.click(again)
+    await waitFor(() => expect(calls.length).toBeGreaterThan(asked))
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    expect(within(screen.getByRole('dialog')).getByText('chce wziąć')).toBeInTheDocument()
+    expect(screen.queryByText(/Nie udało się wczytać/)).not.toBeInTheDocument()
   })
 
   it('explains an empty list', async () => {

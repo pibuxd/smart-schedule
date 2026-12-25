@@ -3,7 +3,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../session/prefs.dart';
-import '../session/session.dart';
 import 'config.dart';
 import 'generated/grafikomat_api.dart';
 
@@ -23,13 +22,17 @@ String clientPlatform() {
 }
 
 class SessionInterceptor extends Interceptor {
-  SessionInterceptor(this._prefs, {required this.onSessionEnded});
+  SessionInterceptor(this._prefs, {required this.onSessionEnded, required this.onOutdated});
 
   final Prefs _prefs;
 
   /// A request made with a session key was refused with 401: the session ended (logged out elsewhere, expired,
   /// number changed by the superadmin).
-  final void Function(String path) onSessionEnded;
+  final void Function() onSessionEnded;
+
+  /// A change was refused with 404 or 409 (the screen shows something that someone else has changed meanwhile) or 402
+  /// (the company's access has ended meanwhile).
+  final void Function() onOutdated;
 
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
@@ -61,8 +64,9 @@ class SessionInterceptor extends Interceptor {
       if (response.statusCode == 401 && err.requestOptions.headers[sessionHeader] != null) {
         // The key is worth nothing now, even if the server did not say so in the header.
         _prefs.set(Prefs.sessionKey, null);
-        onSessionEnded(err.requestOptions.path);
+        onSessionEnded();
       }
+      if (err.requestOptions.method != 'GET' && const [402, 404, 409].contains(response.statusCode)) onOutdated();
     }
     handler.next(err);
   }
@@ -79,7 +83,8 @@ class SessionInterceptor extends Interceptor {
 /// The values read from secure storage at start (`main.dart` overrides it).
 final prefsProvider = Provider<Prefs>((ref) => throw UnimplementedError('Prefs are loaded in main()'));
 
-/// Set when a request found the session ended, so the login screen can say why the person is there.
+/// Set when a request found the session ended: nobody is logged in any more (`meProvider`), and the login screen says
+/// why the person is there.
 class SessionEnded extends Notifier<bool> {
   @override
   bool build() => false;
@@ -91,6 +96,19 @@ class SessionEnded extends Notifier<bool> {
 }
 
 final sessionEndedProvider = NotifierProvider<SessionEnded, bool>(SessionEnded.new);
+
+/// Counts the changes the server refused with 404 or 409 (the shift is no longer mine, someone else has decided, the
+/// period has closed) or 402 (the company's access has ended). What the screens show is out of date then, so everything
+/// is read again (`PushEvents`), like the website's `reloadWhenOutdated`; otherwise they would go on offering what is no
+/// longer there.
+class Outdated extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void mark() => state++;
+}
+
+final outdatedProvider = NotifierProvider<Outdated, int>(Outdated.new);
 
 /// The server's address (built into the app; tests give their own).
 final apiOriginProvider = Provider<String>((ref) => apiOrigin());
@@ -109,12 +127,9 @@ final Provider<Dio> dioProvider = Provider<Dio>((ref) {
   dio.interceptors.add(
     SessionInterceptor(
       ref.watch(prefsProvider),
-      onSessionEnded: (path) {
-        ref.read(sessionEndedProvider.notifier).mark();
-        // Ask again who is logged in: nobody, so the router opens the login screen. Not from inside the very read
-        // of who is logged in (it answers "nobody" by itself), and not in the middle of another provider's work.
-        if (path != '/api/me') Future.microtask(() => ref.invalidate(meProvider));
-      },
+      // `meProvider` listens to it: nobody is logged in, so the router opens the login screen.
+      onSessionEnded: () => ref.read(sessionEndedProvider.notifier).mark(),
+      onOutdated: () => ref.read(outdatedProvider.notifier).mark(),
     ),
   );
   final adapter = ref.watch(httpAdapterProvider);

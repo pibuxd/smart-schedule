@@ -5,6 +5,7 @@ import '../../api/generated/exports.dart';
 import '../../session/session.dart';
 import '../../shared/dates.dart';
 import '../../shared/chat_draft.dart';
+import '../../ui/bar_line.dart';
 import '../../ui/status.dart';
 import '../../ui/theme.dart';
 import '../availability/availability_data.dart';
@@ -91,8 +92,8 @@ class EmployeeChatPage extends ConsumerWidget {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(assistantReads ? 'Asystent' : 'Prośby do kierownika'),
-            Text(
+            BarLine(assistantReads ? 'Asystent' : 'Prośby do kierownika'),
+            BarLine(
               subtitle,
               style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w400, color: AppColors.inkMuted),
             ),

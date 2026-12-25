@@ -150,6 +150,25 @@ def test_a_company_the_team_registers_goes_step_by_step(api, team):
     assert rows(api)["Kawiarnia Nowa"]["next_step"] is None
 
 
+def test_a_schedule_of_an_archived_location_does_not_count(api, team, a, make_company):
+    staff(a)
+    old = Location.objects.create(company=a["company"], name="Zamknięty", archived_at=timezone.now())
+    publish(old, date(2026, 11, 1), date(2026, 11, 30))
+
+    row = rows(api.login(team))["A"]
+
+    assert row["location_names"] == ["A – lokal"]
+    assert row["published_until"] is None
+    assert row["next_step"] == "first_schedule"
+
+
+def test_companies_are_in_the_polish_alphabet(api, team, make_company):
+    for name in ["Zajazd", "Łąka", "Lipa", "Świt", "Mak", "Ćma"]:
+        make_company(name)
+
+    assert list(rows(api.login(team))) == ["Ćma", "Lipa", "Łąka", "Mak", "Świt", "Zajazd"]
+
+
 def test_the_list_reads_all_companies_in_the_same_few_queries(api, team, make_company):
     api.login(team)
     make_company("A")

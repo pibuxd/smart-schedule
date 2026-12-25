@@ -3,8 +3,8 @@ import { useState } from 'react'
 import { Button } from '../../components/ui/button'
 import { Sheet } from '../../components/ui/sheet'
 import { cn } from '../../lib/cn'
-import { dayTitle, parseDate, shortTime, spanHours } from '../../lib/dates'
-import { type AvailabilityState, type Mark, overnight } from './marks'
+import { dayTitle, hoursText, parseDate, shortTime, spanHours } from '../../lib/dates'
+import { type AvailabilityState, hasHours, type Mark, overnight } from './marks'
 import { StatePicker } from './StatePicker'
 
 // Every half hour; "00:00" as an end means midnight.
@@ -35,9 +35,10 @@ export function DayHoursSheet({
   onSave: (mark: Mark) => void
 }) {
   const [state, setState] = useState<AvailabilityState>(mark.state)
-  const [limited, setLimited] = useState(mark.from !== null || mark.to !== null)
-  const [from, setFrom] = useState(mark.from ?? '14:00')
-  const [to, setTo] = useState(mark.to ?? '22:00')
+  const [limited, setLimited] = useState(hasHours(mark))
+  // Hours saved with one end only ("do 15:00") run from or to midnight.
+  const [from, setFrom] = useState(mark.from ?? (hasHours(mark) ? '00:00' : '14:00'))
+  const [to, setTo] = useState(mark.to ?? (hasHours(mark) ? '00:00' : '22:00'))
   const [second, setSecond] = useState(Boolean(mark.from2 && mark.to2))
   const [from2, setFrom2] = useState(mark.from2 ?? '18:00')
   const [to2, setTo2] = useState(mark.to2 ?? '22:00')
@@ -106,7 +107,7 @@ export function DayHoursSheet({
             {longNight ? (
               <div role="alert" className="grid gap-2 rounded-md border-2 border-cannot bg-cannot-soft px-3 py-2">
                 <p className="m-0 font-semibold text-cannot">
-                  To {spanHours(from, to)} godzin: od {shortTime(from)} do {shortTime(to)} następnego dnia. Może godziny
+                  To {hoursText(spanHours(from, to))}: od {shortTime(from)} do {shortTime(to)} następnego dnia. Może godziny
                   są zamienione?
                 </p>
                 <Button

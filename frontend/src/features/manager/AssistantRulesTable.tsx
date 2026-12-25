@@ -13,7 +13,7 @@ import { Button } from '../../components/ui/button'
 import { Disclosure } from '../../components/ui/disclosure'
 import { Tag } from '../../components/ui/field'
 import { InlineError, Loading } from '../../components/ui/status'
-import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
+import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
 import { useAssistantDrawer } from './assistant-drawer'
 import { OpenAssistantButton } from './AssistantDrawer'
 import { useManager } from './ManagerContext'
@@ -74,7 +74,7 @@ export function AssistantRulesTable({
   const [confirming, setConfirming] = useState<string | null>(null)
 
   if (query.isPending) return <Loading>Wczytuję ustalenia…</Loading>
-  if (query.isError)
+  if (failedToRead(query))
     return (
       <InlineError>
         Nie udało się wczytać ustaleń.{' '}

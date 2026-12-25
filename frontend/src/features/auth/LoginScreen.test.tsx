@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { mockApi, renderScreen } from '../../test/render'
@@ -49,6 +49,29 @@ describe('LoginScreen', () => {
     expect(screen.getByLabelText('Kod z SMS-a, 6 cyfr')).toHaveValue('123456')
     fireEvent.change(screen.getByLabelText('Kod z SMS-a, 6 cyfr'), { target: { value: '12345' } })
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('takes a pasted code with a space or the whole SMS, and stays ready to type after a wrong one', async () => {
+    const calls = mockApi((_method, path) =>
+      path.endsWith('request-code')
+        ? [200, { phone: '+48512345678', expires_in_s: 300, resend_after_s: 60 }]
+        : [400, { detail: 'Ten kod jest nieprawidłowy.' }],
+    )
+    renderScreen(<LoginScreen />)
+    fireEvent.change(await screen.findByLabelText('Numer telefonu'), { target: { value: '512345678' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Wyślij kod SMS' }))
+    const field = await screen.findByLabelText('Kod z SMS-a, 6 cyfr')
+    const paste = (text: string) => fireEvent.paste(field, { clipboardData: { getData: () => text } })
+
+    paste(' 123456')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ten kod jest nieprawidłowy.')
+    expect(calls.at(-1)?.body).toEqual({ phone: '+48512345678', code: '123456' })
+    expect(field).toHaveFocus()
+
+    // It replaces the wrong code that is still in the field.
+    paste('Grafikomat: kod logowania 654321. Ważny 5 minut. Nie podawaj go nikomu.')
+    await waitFor(() => expect(calls.at(-1)?.body).toEqual({ phone: '+48512345678', code: '654321' }))
+    expect(field).toHaveValue('654321')
   })
 
   it('sends a number from another country with its code', async () => {

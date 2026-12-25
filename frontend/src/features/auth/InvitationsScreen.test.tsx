@@ -39,6 +39,19 @@ describe('InvitationsScreen', () => {
     expect(screen.queryByText(/kiedy możesz pracować/)).not.toBeInTheDocument()
   })
 
+  it('says why the invitation could not be accepted when it is gone', async () => {
+    let withdrawn = false
+    mockApi((method) => {
+      if (method === 'GET') return [200, withdrawn ? [] : [invitation]]
+      withdrawn = true
+      return [409, { detail: 'To zaproszenie nie jest już aktualne.' }]
+    })
+    renderScreen(<InvitationsScreen me={halina} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Przyjmij zaproszenie' }))
+    expect(await screen.findByText('Nie masz żadnych zaproszeń')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('To zaproszenie nie jest już aktualne.')
+  })
+
   it('has an empty state that names the number and has no way back to a schedule without a company', async () => {
     mockApi(() => [200, []])
     renderScreen(<InvitationsScreen me={me} />)
@@ -53,6 +66,17 @@ describe('InvitationsScreen', () => {
     renderScreen(<InvitationsScreen me={{ ...halina, companies: [company] }} />)
     expect(await screen.findByRole('link', { name: 'Wróć do grafiku' })).toBeInTheDocument()
     expect(screen.getByText('Halina Olszewska')).toBeInTheDocument()
+  })
+
+  it('lets someone who already works somewhere decide later', async () => {
+    mockApi(() => [200, [invitation]])
+    // "/" would lead straight back here while the invitation waits.
+    const { unmount } = renderScreen(<InvitationsScreen me={{ ...halina, companies: [company], pending_invitations: 1 }} />)
+    expect(await screen.findByRole('link', { name: 'Wróć do grafiku' })).toHaveAttribute('href', '/grafik')
+    unmount()
+    const manager = { ...halina, companies: [company, { ...company, id: 'c2', role: 'manager' as const }], pending_invitations: 1 }
+    renderScreen(<InvitationsScreen me={manager} />)
+    expect(await screen.findByRole('link', { name: 'Wróć do grafiku' })).toHaveAttribute('href', '/kierownik')
   })
 
   it('logs out without a company', async () => {

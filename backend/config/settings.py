@@ -136,6 +136,9 @@ LOGIN_CODES_PER_PHONE_PER_HOUR = int(env("LOGIN_CODES_PER_PHONE_PER_HOUR", "5"))
 LOGIN_CODES_PER_IP_PER_HOUR = int(env("LOGIN_CODES_PER_IP_PER_HOUR", "20"))
 # New numbers (no account, no invitation) one address may send a registration code to per hour.
 REGISTER_NUMBERS_PER_IP_PER_HOUR = int(env("REGISTER_NUMBERS_PER_IP_PER_HOUR", "5"))
+# Codes sent abroad to invited numbers that have no account yet, per day for the whole server (SMS fraud protection;
+# 0 = no cap). Numbers that logged in no longer count, so real people hardly ever reach it.
+INVITED_CODES_ABROAD_PER_DAY = int(env("INVITED_CODES_ABROAD_PER_DAY", "100"))
 # The szybkisms.pl gateway (SMS_BACKEND=apps.accounts.sms.SzybkiSmsSender): the API token made in its panel, the
 # sender name (empty = the account's default) and its sandbox, which sends nothing (Piotr, 28.11.2026).
 SZYBKISMS_TOKEN = env("SZYBKISMS_TOKEN", "").strip()
@@ -218,4 +221,7 @@ LOGGING = {
     "formatters": {"plain": {"format": "%(asctime)s %(levelname)s %(name)s %(message)s"}},
     "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "plain"}},
     "root": {"handlers": ["console"], "level": env("LOG_LEVEL", "INFO")},
+    # Their INFO line per request holds the whole address, and an address of Apple's push service ends with the token
+    # of somebody's phone.
+    "loggers": {"httpx": {"level": "WARNING"}, "httpx2": {"level": "WARNING"}},
 }

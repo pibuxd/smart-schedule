@@ -116,18 +116,7 @@ void main() {
     final calls = server.sent('GET /api/reports/hours');
     expect(calls.last.query['month'], '2026-10');
     final before = calls.length;
-    for (final state in [
-      AppLifecycleState.inactive,
-      AppLifecycleState.hidden,
-      AppLifecycleState.paused,
-      AppLifecycleState.hidden,
-      AppLifecycleState.inactive,
-      AppLifecycleState.resumed,
-    ]) {
-      tester.binding.handleAppLifecycleStateChanged(state);
-      await tester.pump();
-    }
-    await settle(tester);
+    await comeBack(tester);
     expect(calls.length, greaterThan(before));
     expect(calls.last.query['month'], '2026-10');
     final afterResume = calls.length;
@@ -161,6 +150,21 @@ void main() {
     expect(find.text('Odrzucone (Menedżer)'), findsNothing);
     await tapOn(tester, find.textContaining('Ostatnie decyzje', findRichText: true));
     expect(find.text('Odrzucone (Menedżer)'), findsOneWidget);
+  });
+
+  testWidgets('says that someone else has decided about the hours meanwhile', (tester) async {
+    final server = api();
+    await show(tester, server);
+    server
+      ..on(
+        'POST /api/hours-changes/h1/reject',
+        (_) => const Reply(409, {'detail': 'To zgłoszenie jest już rozpatrzone.'}),
+      )
+      ..on('GET /api/manager/hours-changes', (_) => const Reply(200, {'pending': [], 'recent': [], 'waiting': 0}));
+    await tapOn(tester, find.bySemanticsLabel('Odrzuć: Anna Wróbel'));
+    expect(find.bySemanticsLabel('Odrzuć: Anna Wróbel'), findsNothing);
+    // The card is gone; without a word it would look as if the tap had turned the hours down.
+    expect(find.text('To zgłoszenie jest już rozpatrzone.'), findsOneWidget);
   });
 
   testWidgets('says when nobody waits and shows overtime only when there is some', (tester) async {
@@ -231,6 +235,35 @@ void main() {
     );
     expect(find.text('Wypłata brutto: 2559,10 zł'), findsNWidgets(2));
     expect(find.textContaining('Miesiąc jeszcze trwa'), findsNothing);
+  });
+
+  testWidgets('does not say that a month still ahead is under way', (tester) async {
+    final rows = [
+      row({'longer': 0, 'pay': 2559.1}),
+    ];
+    await show(tester, api(pending: [], rows: rows, pay: 2559.1, month: '2026-12'));
+    expect(find.textContaining('Ten miesiąc jeszcze się nie zaczął: wypłata liczy zmiany'), findsOneWidget);
+    expect(find.textContaining('Miesiąc jeszcze trwa'), findsNothing);
+  });
+
+  testWidgets('goes on to the new month when the app has been open since the last one', (tester) async {
+    var now = DateTime(2026, 11, 30, 20);
+    final server = api(pending: []);
+    await startManager(tester, server, at: '/kierownik/godziny', clock: () => now);
+    expect(find.text('Listopad 2026'), findsOneWidget);
+    // Picked with the arrows and then back on this month: still "this month".
+    await tapOn(tester, find.byTooltip('Poprzedni miesiąc'));
+    await tapOn(tester, find.byTooltip('Następny miesiąc'));
+    now = DateTime(2026, 12, 1, 8);
+    await comeBack(tester);
+    expect(find.text('Grudzień 2026'), findsOneWidget);
+    expect(server.sent('GET /api/reports/hours').last.query['month'], '2026-12');
+    await tapOn(tester, find.text('Zmień godziny sam'));
+    expect(find.text('Grudzień 2026'), findsNWidgets(2));
+    // A month picked by hand stays.
+    await tapOn(tester, find.byTooltip('Poprzedni miesiąc'));
+    await comeBack(tester);
+    expect(find.text('Listopad 2026'), findsOneWidget);
   });
 
   testWidgets('says where to set rates when no shift has one', (tester) async {

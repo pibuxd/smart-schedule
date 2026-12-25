@@ -121,6 +121,8 @@ class _InlineFoldState extends State<InlineFold> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Semantics(
+          // Its own stop for a screen reader: otherwise it swallows the text it stands in.
+          container: true,
           button: true,
           expanded: _open,
           child: InkWell(

@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
   createMemoryHistory,
   createRootRoute,
@@ -10,9 +10,19 @@ import { render } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { vi } from 'vitest'
 
+import { QUERY_DEFAULTS } from '../api/query-defaults'
+import { reloadWhenOutdated } from '../lib/api-error'
+
 /** Render a screen inside a router and a fresh query client (components use <Link> and API hooks). */
 export function renderScreen(ui: ReactNode) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+  const queryClient: QueryClient = new QueryClient({
+    defaultOptions: {
+      queries: { ...QUERY_DEFAULTS.queries, retry: false },
+      mutations: { ...QUERY_DEFAULTS.mutations, retry: false, retryDelay: 0 },
+    },
+    // As in main.tsx.
+    mutationCache: new MutationCache({ onError: (error) => reloadWhenOutdated(error, queryClient) }),
+  })
   const root = createRootRoute()
   const page = createRoute({ getParentRoute: () => root, path: '/', component: () => <>{ui}</> })
   const other = [

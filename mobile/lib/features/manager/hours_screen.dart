@@ -36,32 +36,32 @@ class HoursTab extends ConsumerStatefulWidget {
 }
 
 class _HoursTabState extends ConsumerState<HoursTab> {
-  late final String _thisMonth = monthOf(toIsoDate(ref.read(clockProvider)()));
-  late String _month = _thisMonth;
+  /// The month picked with the arrows; null = this month. The tab lives as long as the app, so on 1 December "this
+  /// month" must not stay November.
+  String? _picked;
 
   @override
   Widget build(BuildContext context) {
     const title = 'Godziny';
     final company = managedCompany(ref.watch(sessionProvider));
     if (company == null) return const TabScreen(title: title, manager: true, children: []);
-    final key = (companyId: company.id, month: _month);
+    final thisMonth = monthOf(toIsoDate(ref.read(clockProvider)()));
+    final month = _picked ?? thisMonth;
+    void showMonth(String value) => setState(() => _picked = value == thisMonth ? null : value);
+    final key = (companyId: company.id, month: month);
     final report = ref.watch(hoursReportProvider(key));
     final data = report.value;
 
-    final Widget month;
+    final Widget hours;
     if (data == null) {
-      month = report.hasError
+      hours = report.hasError
           ? ErrorView(
               errorMessage(report.error, 'Nie udało się policzyć godzin. Spróbuj jeszcze raz.'),
               onRetry: () => ref.invalidate(hoursReportProvider(key)),
             )
           : const LoadingView('Liczę godziny…');
     } else {
-      month = _HoursList(
-        data: data,
-        open: data.month.compareTo(_thisMonth) >= 0,
-        onShowMonth: (value) => setState(() => _month = value),
-      );
+      hours = _HoursList(data: data, thisMonth: thisMonth, onShowMonth: showMonth);
     }
 
     return TabScreen(
@@ -83,14 +83,14 @@ class _HoursTabState extends ConsumerState<HoursTab> {
           style: _small,
         ),
         const SizedBox(height: 8),
-        MonthSwitch(month: _month, onChange: (value) => setState(() => _month = value)),
+        MonthSwitch(month: month, onChange: showMonth),
         const SizedBox(height: 8),
-        month,
+        hours,
         const SizedBox(height: 24),
         const Text('Plik CSV do wypłat zapiszesz na stronie, w „Godzinach”.', style: _small),
         const SizedBox(height: 8),
         WebsiteButton(
-          path: Uri(path: '/kierownik/godziny', queryParameters: {'firma': company.id, 'miesiac': _month}).toString(),
+          path: Uri(path: '/kierownik/godziny', queryParameters: {'firma': company.id, 'miesiac': month}).toString(),
           label: 'Otwórz „Godziny” na stronie',
         ),
       ],
@@ -100,12 +100,10 @@ class _HoursTabState extends ConsumerState<HoursTab> {
 
 /// The month's hours per person, as cards instead of the website's wide table.
 class _HoursList extends StatelessWidget {
-  const _HoursList({required this.data, required this.open, required this.onShowMonth});
+  const _HoursList({required this.data, required this.thisMonth, required this.onShowMonth});
 
   final HoursReportOut data;
-
-  /// The month has not ended: its pay also counts published shifts still ahead.
-  final bool open;
+  final String thisMonth;
   final ValueChanged<String> onShowMonth;
 
   @override
@@ -132,6 +130,8 @@ class _HoursList extends StatelessWidget {
     final other = data.rows.any((row) => row.longer > 0 || row.shorter > 0);
     // Only once some shift of the month has a rate (positions in the location settings).
     final pay = data.pay != null;
+    // The month has not ended: its pay also counts published shifts still ahead.
+    final open = pay && data.month.compareTo(thisMonth) >= 0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -218,11 +218,14 @@ class _HoursList extends StatelessWidget {
             ],
           ),
         ),
-        if (open && pay || other) ...[
+        if (open || other) ...[
           const SizedBox(height: 8),
           Text(
             [
-              if (open && pay) 'Miesiąc jeszcze trwa: wypłata liczy też zmiany, które dopiero będą.',
+              if (open)
+                data.month == thisMonth
+                    ? 'Miesiąc jeszcze trwa: wypłata liczy też zmiany, które dopiero będą.'
+                    : 'Ten miesiąc jeszcze się nie zaczął: wypłata liczy zmiany, które dopiero będą.',
               if (other)
                 'Nadgodziny to tu godziny ponad grafik, nie nadgodziny z Kodeksu pracy. Do wypłaty sprawdź normy czasu '
                     'pracy.',

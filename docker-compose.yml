@@ -16,11 +16,14 @@ x-backend-env: &backend-env
   TESTERS_LOCATION_ID: ${TESTERS_LOCATION_ID:-}
   TESTERS_MANAGERS: ${TESTERS_MANAGERS:-3}
   TESTERS_EMPLOYEES: ${TESTERS_EMPLOYEES:-15}
+  TESTERS_CODES_ABROAD_PER_DAY: ${TESTERS_CODES_ABROAD_PER_DAY:-40}
   REVIEW_LOGIN_PHONE: ${REVIEW_LOGIN_PHONE:-}
   REVIEW_LOGIN_CODE: ${REVIEW_LOGIN_CODE:-}
   # Login code limits (raise them in .env only for a test session with many accounts from one address).
   LOGIN_CODES_PER_IP_PER_HOUR: ${LOGIN_CODES_PER_IP_PER_HOUR:-20}
   LOGIN_CODES_PER_PHONE_PER_HOUR: ${LOGIN_CODES_PER_PHONE_PER_HOUR:-5}
+  # Codes sent abroad per day to invited numbers without an account (SMS fraud protection; 0 = no cap).
+  INVITED_CODES_ABROAD_PER_DAY: ${INVITED_CODES_ABROAD_PER_DAY:-100}
   POSTGRES_DB: ${POSTGRES_DB:-grafikomat}
   POSTGRES_USER: ${POSTGRES_USER:-grafikomat}
   POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
@@ -82,10 +85,12 @@ services:
     # `exec`: gunicorn takes over from the shell, so it gets Docker's stop signal and ends at once (under a plain
     # `sh -c` Docker waited 10 s and killed it, and that much longer nothing answered during a deploy).
     # `--no-control-socket`: nobody uses `gunicornc`, and its socket needs a home folder the `app` user lacks.
+    # `--threads`: a request that waits (the SMS gateway may take 10 s to give up) must not stop the website for
+    # everybody else; without threads two of them did.
     command: >
       sh -c "python manage.py migrate --noinput &&
              python manage.py collectstatic --noinput &&
-             exec gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers ${WEB_CONCURRENCY:-2} --no-control-socket --access-logfile -"
+             exec gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers ${WEB_CONCURRENCY:-2} --threads ${WEB_THREADS:-4} --no-control-socket --access-logfile -"
     volumes:
       - django-static:/app/staticfiles
     depends_on:
@@ -121,6 +126,8 @@ services:
     logging: *logging
     environment: *backend-env
     command: python manage.py procrastinate worker --queues assistant --concurrency 1
+    # A deploy lets the answer being written finish (the worker ends its job after the stop signal, then exits).
+    stop_grace_period: 45s
     depends_on:
       api:
         condition: service_healthy
@@ -132,6 +139,8 @@ services:
     environment: *backend-env
     # Generating schedules is CPU-heavy: one job at a time by default (at most 2), each up to SOLVER_TIME_LIMIT_S.
     command: python manage.py procrastinate worker --queues solver --concurrency ${SOLVER_CONCURRENCY:-1}
+    # A deploy lets the schedule being arranged finish (Docker's 10 s would kill it halfway).
+    stop_grace_period: 45s
     depends_on:
       api:
         condition: service_healthy

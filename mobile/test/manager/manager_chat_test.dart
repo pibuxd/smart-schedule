@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grafikomat/features/requests/chat_parts.dart';
 import 'package:material_ui/material_ui.dart';
@@ -280,6 +282,22 @@ void main() {
       expect(buttonWith(tester, 'Wyślij').onPressed, isNull);
     });
 
+    testWidgets('goes on waiting for the answer when the server was away for a while', (tester) async {
+      final queued = command({'status': 'queued', 'created_at': at(const Duration(seconds: -10))});
+      final server = chatApi(history: [queued]);
+      await openChat(tester, server);
+      server.on('GET /api/locations/l1/assistant-commands', (_) => const Reply(503, {}));
+      await tester.pump(const Duration(seconds: 2));
+      await settle(tester);
+      expect(find.text('Myślę…'), findsOneWidget);
+
+      server.on('GET /api/locations/l1/assistant-commands', (_) => Reply(200, [command()]));
+      await tester.pump(const Duration(seconds: 10));
+      await settle(tester);
+      expect(find.text('Myślę…'), findsNothing);
+      expect(find.text('Proponuję osobne zmiany.'), findsOneWidget);
+    });
+
     testWidgets('offers to ask for a late answer again without sending the message again', (tester) async {
       final server = chatApi(
         history: [
@@ -381,7 +399,8 @@ void main() {
           (_) => Reply(200, {...plan, 'status': 'applied', 'can_apply': false, 'run_id': 'r1'}),
         )
         ..on('GET /api/generation-runs/r1', (_) {
-          final run = {
+          if (status == 'away') return const Reply(503, {});
+          return Reply(200, {
             'id': 'r1',
             'status': status,
             'different': true,
@@ -393,15 +412,19 @@ void main() {
             'time_ms': null,
             'error': '',
             'versions': [],
-          };
-          status = 'succeeded';
-          return Reply(200, run);
+          });
         });
       await openChat(tester, server, phone: phone);
       await tapOn(tester, find.text('Zatwierdź zmiany'));
       expect(find.text('Układam grafik…'), findsOneWidget);
       expect(find.textContaining('Zapisane'), findsNothing);
+      // The server away for a while does not end the waiting.
+      status = 'away';
       await tester.pump(const Duration(seconds: 2));
+      await settle(tester);
+      expect(find.text('Układam grafik…'), findsOneWidget);
+      status = 'succeeded';
+      await tester.pump(const Duration(seconds: 10));
       await settle(tester);
       expect(find.text('Grafik ułożony.'), findsOneWidget);
       await tapOn(tester, find.text('Zobacz szkic na stronie'));
@@ -442,6 +465,46 @@ void main() {
       await startManager(tester, chatApi(readOnly: true), now: now);
       expect(find.text('Oddane zmiany'), findsWidgets);
       expect(find.text('Asystent'), findsNothing);
+    });
+  });
+
+  group('On a small screen', () {
+    testWidgets('the field and "Wyślij" stay above the keyboard of a phone on its side', (tester) async {
+      final server = chatApi(locations: [place('l1', 'Rynek'), place('l2', 'Dworzec')]);
+      await openChat(tester, server);
+      await tapOn(tester, find.text('Rynek'));
+      await tester.showKeyboard(field);
+      await turnPhone(tester, const Size(844, 390), keyboard: 200);
+      expectAboveKeyboard(tester, find.widgetWithText(FilledButton, 'Wyślij'));
+      expectAboveKeyboard(tester, field);
+      await tester.enterText(field, 'Ania i Kasia nie razem');
+      await settle(tester);
+      await tester.tap(find.text('Wyślij'));
+      await settle(tester);
+      expect(posts(server), hasLength(1));
+    });
+
+    testWidgets('a long message leaves "Wyślij" above the keyboard of a small phone', (tester) async {
+      await openChat(tester, chatApi());
+      await tester.showKeyboard(field);
+      await turnPhone(tester, const Size(320, 568), keyboard: 260);
+      await tester.enterText(field, List.filled(6, 'Ania i Kasia nie razem').join('\n'));
+      await settle(tester);
+      expectAboveKeyboard(tester, find.widgetWithText(FilledButton, 'Wyślij'));
+    });
+
+    testWidgets('waiting for the conversation and trying again fit a phone on its side', (tester) async {
+      final answer = Completer<Reply>();
+      final server = chatApi()..on('GET /api/locations/l1/assistant-commands', (_) => answer.future);
+      await openChat(tester, server);
+      expect(find.text('Wczytuję rozmowę…'), findsOneWidget);
+      await turnPhone(tester, const Size(740, 340));
+      expect(tester.takeException(), isNull);
+      server.on('GET /api/locations/l1/assistant-commands', (_) => const Reply(200, []));
+      answer.complete(const Reply(500));
+      await settle(tester);
+      await tapOn(tester, find.text('Spróbuj jeszcze raz'));
+      expect(find.text('W czym mogę pomóc?'), findsOneWidget);
     });
   });
 }

@@ -8,7 +8,7 @@ import { useCancelGenerationRun, useGenerateSchedule, useGenerationRun } from '.
 import { Button } from '../../components/ui/button'
 import { Sheet } from '../../components/ui/sheet'
 import { InlineError } from '../../components/ui/status'
-import { errorMessage, errorStatus, NETWORK_PROBLEM } from '../../lib/api-error'
+import { errorMessage, errorStatus, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
 import { useAssistantDrawer } from './assistant-drawer'
 import { useManager } from './ManagerContext'
 import { people, shifts, shortDay } from './words'
@@ -211,6 +211,34 @@ const POLL_MS = 1500
 
 const ENDED = ['succeeded', 'failed', 'cancelled']
 
+/** A generation run, read again and again until it ends. */
+const useRunUntilEnd = (runId: string) =>
+  useGenerationRun(runId, {
+    query: {
+      refetchInterval: (query) => {
+        const data = query.state.data?.data as GenerationRunOut | undefined
+        return data && ENDED.includes(data.status) ? false : POLL_MS
+      },
+    },
+  })
+
+function Failure({ error }: { error: string }) {
+  return (
+    <div role="alert" className="grid gap-1 rounded-sm bg-cannot-soft px-3 py-2 text-cannot">
+      <span className="font-semibold">Nie udało się ułożyć grafiku.</span>
+      {error.split('\n').map((line) => (
+        <span key={line}>{line}</span>
+      ))}
+    </div>
+  )
+}
+
+/** Why the last arranging gave no schedule, for as long as nothing newer was arranged (`useEndedRun`). */
+export function RunFailure({ runId }: { runId: string }) {
+  const data = useRunUntilEnd(runId).data?.data as GenerationRunOut | undefined
+  return data?.status === 'failed' ? <Failure error={data.error} /> : null
+}
+
 /** How a generation is going, with "Anuluj"; polls until it ends, then refreshes the screen's data. */
 // Arranging usually takes under half a minute; after this long the screen says so instead of waiting silently.
 const SLOW_RUN_MS = 2 * 60 * 1000
@@ -230,14 +258,7 @@ export function RunProgress({ runId, locationId, compact }: { runId: string; loc
   const queryClient = useQueryClient()
   const { readOnly } = useManager()
   const cancel = useCancelGenerationRun()
-  const run = useGenerationRun(runId, {
-    query: {
-      refetchInterval: (query) => {
-        const data = query.state.data?.data as GenerationRunOut | undefined
-        return data && ENDED.includes(data.status) ? false : POLL_MS
-      },
-    },
-  })
+  const run = useRunUntilEnd(runId)
   const data = run.data?.data as GenerationRunOut | undefined
   const finished = data !== undefined && ENDED.includes(data.status)
   const slow = useTookLong(data && !finished ? data.created_at : null)
@@ -245,7 +266,8 @@ export function RunProgress({ runId, locationId, compact }: { runId: string; loc
     if (finished) void queryClient.invalidateQueries({ predicate: (q) => !String(q.queryKey[0]).includes('generation-runs') })
   }, [finished, queryClient])
 
-  if (run.isError) return <InlineError>{errorMessage(run.error, 'Nie udało się sprawdzić, czy grafik jest już ułożony.')}</InlineError>
+  // One failed read in between does not mean that arranging failed: the progress and "Anuluj" stay, the next read tells.
+  if (failedToRead(run)) return <InlineError>{errorMessage(run.error, 'Nie udało się sprawdzić, czy grafik jest już ułożony.')}</InlineError>
   if (!data || data.status === 'queued' || data.status === 'running') {
     // A 409 means the run ended a moment ago: the next poll shows its result, so it is not an error to show.
     const cancelFailed = cancel.isError && errorStatus(cancel.error) !== 409
@@ -290,16 +312,7 @@ export function RunProgress({ runId, locationId, compact }: { runId: string; loc
       </p>
     )
   }
-  if (data.status === 'failed') {
-    return (
-      <div role="alert" className="grid gap-1 rounded-sm bg-cannot-soft px-3 py-2 text-cannot">
-        <span className="font-semibold">Nie udało się ułożyć grafiku.</span>
-        {data.error.split('\n').map((line) => (
-          <span key={line}>{line}</span>
-        ))}
-      </div>
-    )
-  }
+  if (data.status === 'failed') return <Failure error={data.error} />
   const version = data.versions[0]
   return (
     <p role="status" className="m-0 font-semibold">

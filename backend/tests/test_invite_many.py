@@ -397,7 +397,7 @@ def test_invite_many_invites_the_ready_ones_and_returns_the_rest(api, a):
     assert [i["phone"] for i in body["invited"]] == ["+48512345678", "+48600100200"]
     assert body["invited"][0]["position_ids"] == [str(a["position"].id)]
     assert [(s["first_name"], s["problem"]) for s in body["skipped"]] == [
-        ("Anna again", "Ten numer jest już wyżej na liście."),
+        ("Anna again", "Ten numer powtarza się na liście."),
         ("Zły numer", WRONG_PHONE),
         ("", "Ta osoba już pracuje w tym lokalu."),
     ]

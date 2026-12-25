@@ -31,73 +31,121 @@ class AvailabilityCalendar extends StatelessWidget {
   final Set<String> locked;
   final ValueChanged<String> onTapDay;
 
+  static const double _gap = 3;
+  static const _headers = TextStyle(fontFamily: appFont, fontSize: 12, fontWeight: FontWeight.w600);
+
   @override
   Widget build(BuildContext context) {
     return Semantics(
       label: 'Kalendarz dni',
       container: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ExcludeSemantics(
-            child: Row(
-              children: [
-                for (final (i, name) in weekdayHeaders.indexed)
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.only(bottom: 2),
-                      child: Text(
-                        name,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: i > 4 ? AppColors.ink : AppColors.inkMuted,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          for (final week in calendarWeeks(start, end, from: from))
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: IntrinsicHeight(
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final weeks = calendarWeeks(start, end, from: from);
+          final cell = (box.maxWidth - 6 * _gap) / 7 - 1;
+          final headers = scalerThatFits(context, weekdayHeaders, _headers, cell);
+          final numbers = scalerThatFits(context, const ['28'], _DayCell.numberStyle, cell);
+          // The hours grow with the phone's text size, but only as far as "13:30–" still fits a day.
+          final hours = scalerThatFits(
+            context,
+            [
+              for (final date in weeks.expand((week) => week).nonNulls)
+                ...(cellHours(markOf(marks, date)) ?? '').split(RegExp('(?<=[–/])')),
+            ],
+            _DayCell.hoursStyle,
+            cell,
+          );
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ExcludeSemantics(
                 child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    for (final (i, date) in week.indexed) ...[
-                      if (i > 0) const SizedBox(width: 3),
+                    for (final (i, name) in weekdayHeaders.indexed) ...[
+                      if (i > 0) const SizedBox(width: _gap),
                       Expanded(
-                        child: date == null
-                            ? const SizedBox.shrink()
-                            : _DayCell(
-                                key: ValueKey(date),
-                                date: date,
-                                mark: markOf(marks, date),
-                                disabled: disabled || locked.contains(date),
-                                onTap: () => onTapDay(date),
-                              ),
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: 2),
+                          child: Text(
+                            name,
+                            textAlign: TextAlign.center,
+                            textScaler: headers,
+                            style: _headers.copyWith(color: i > 4 ? AppColors.ink : AppColors.inkMuted),
+                          ),
+                        ),
                       ),
                     ],
                   ],
                 ),
               ),
-            ),
-        ],
+              for (final week in weeks)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (final (i, date) in week.indexed) ...[
+                          if (i > 0) const SizedBox(width: _gap),
+                          Expanded(
+                            child: date == null
+                                ? const SizedBox.shrink()
+                                : _DayCell(
+                                    key: ValueKey(date),
+                                    date: date,
+                                    mark: markOf(marks, date),
+                                    disabled: disabled || locked.contains(date),
+                                    numberScaler: numbers,
+                                    hoursScaler: hours,
+                                    onTap: () => onTapDay(date),
+                                  ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
       ),
     );
   }
 }
 
 class _DayCell extends StatelessWidget {
-  const _DayCell({super.key, required this.date, required this.mark, required this.disabled, required this.onTap});
+  const _DayCell({
+    super.key,
+    required this.date,
+    required this.mark,
+    required this.disabled,
+    required this.numberScaler,
+    required this.hoursScaler,
+    required this.onTap,
+  });
 
   final String date;
   final Mark mark;
   final bool disabled;
+  final TextScaler numberScaler;
+  final TextScaler hoursScaler;
   final VoidCallback onTap;
+
+  static const numberStyle = TextStyle(
+    fontFamily: appFont,
+    fontSize: 16,
+    height: 1.2,
+    fontWeight: FontWeight.w800,
+    color: AppColors.ink,
+    fontFeatures: [FontFeature.tabularFigures()],
+  );
+  static const hoursStyle = TextStyle(
+    fontFamily: appFont,
+    fontSize: 12,
+    height: 1,
+    fontWeight: FontWeight.w600,
+    fontFeatures: [FontFeature.tabularFigures()],
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -125,28 +173,15 @@ class _DayCell extends StatelessWidget {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      '${day.day}',
-                      style: const TextStyle(
-                        fontSize: 16,
-                        height: 1.2,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.ink,
-                        fontFeatures: [FontFeature.tabularFigures()],
-                      ),
-                    ),
+                    Text('${day.day}', textScaler: numberScaler, style: numberStyle),
                     StateIcon(state: mark.state, size: hours == null ? 20 : 16),
                     if (hours != null)
                       Text(
-                        hours,
+                        // Two windows ("6–10/16–22") may go on two lines.
+                        hours.replaceAll('/', '/\u200b'),
                         textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 12,
-                          height: 1,
-                          fontWeight: FontWeight.w600,
-                          color: StateLook.of(mark.state).ink,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
+                        textScaler: hoursScaler,
+                        style: hoursStyle.copyWith(color: StateLook.of(mark.state).ink),
                       )
                     else
                       const SizedBox(height: 2),

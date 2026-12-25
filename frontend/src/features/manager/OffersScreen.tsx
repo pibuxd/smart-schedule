@@ -4,11 +4,12 @@ import { useState } from 'react'
 import { useApproveClaim, useCloseOffer, useManagerOffers, useRejectClaim } from '../../api/generated/marketplace/marketplace'
 import type { ClaimOut, ManagerOfferOut, ManagerOffersOut } from '../../api/generated/model'
 import { Button } from '../../components/ui/button'
-import { EmptyState, ErrorState, InlineError, Loading } from '../../components/ui/status'
-import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
+import { EmptyState, ErrorState, GoneRefusal, InlineError, Loading } from '../../components/ui/status'
+import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
 import { cn } from '../../lib/cn'
 import { shortTime } from '../../lib/dates'
 import { FOCUSED, useScrollIntoViewOnce } from '../../lib/focus'
+import { type RowOptions, useRefusal } from '../../lib/refusal'
 import { ChangeStaffing, ShiftChangeSheet } from './ChangeStaffing'
 import { useManager } from './ManagerContext'
 import { OFFERS_REFRESH_MS } from './waiting-claims'
@@ -40,6 +41,8 @@ const CLAIM_STATUS: Record<ClaimOut['status'], string> = {
 export function OffersScreen({ focusOffer }: { focusOffer?: string }) {
   const { companyId, readOnly } = useManager()
   const offers = useManagerOffers({ company_id: companyId }, { query: { refetchInterval: OFFERS_REFRESH_MS } })
+  const list = (offers.data?.data as ManagerOffersOut | undefined)?.offers ?? []
+  const { refusal, watch } = useRefusal(list.filter(isActive).flatMap((o) => [o.id, ...pendingClaims(o).map((c) => c.id)]))
 
   return (
     <div className="grid gap-6">
@@ -49,35 +52,41 @@ export function OffersScreen({ focusOffer }: { focusOffer?: string }) {
           Gdy ktoś zgłosi się po oddaną zmianę, decydujesz tutaj.
         </p>
       </div>
+      {refusal && <GoneRefusal>{refusal}</GoneRefusal>}
       {offers.isPending ? (
         <Loading>Wczytuję oddane zmiany…</Loading>
-      ) : offers.isError ? (
+      ) : failedToRead(offers) ? (
         <ErrorState onRetry={() => void offers.refetch()}>
           {errorMessage(offers.error, 'Nie udało się wczytać oddanych zmian. Spróbuj jeszcze raz.')}
         </ErrorState>
-      ) : (offers.data.data as ManagerOffersOut).offers.length === 0 ? (
+      ) : list.length === 0 ? (
         <EmptyState title="Nikt nie oddaje teraz zmian">
           <p className="m-0">
             Gdy pracownik odda zmianę, zobaczysz ją tutaj razem z osobami, które chcą ją wziąć.
           </p>
         </EmptyState>
       ) : (
-        <OfferList offers={(offers.data.data as ManagerOffersOut).offers} readOnly={readOnly} focus={focusOffer} />
+        <OfferList offers={list} readOnly={readOnly} focus={focusOffer} watch={watch} />
       )}
       <ChangeStaffing />
     </div>
   )
 }
 
-function OfferList({ offers, readOnly, focus }: { offers: ManagerOfferOut[]; readOnly: boolean; focus?: string }) {
-  const active = offers.filter((o) => o.status === 'open' || o.status === 'claimed')
-  const done = offers.filter((o) => o.status !== 'open' && o.status !== 'claimed')
+const isActive = (offer: ManagerOfferOut) => offer.status === 'open' || offer.status === 'claimed'
+const pendingClaims = (offer: ManagerOfferOut) => offer.claims.filter((c) => c.status === 'pending')
+
+type Watch = (row: string) => RowOptions
+
+function OfferList({ offers, readOnly, focus, watch }: { offers: ManagerOfferOut[]; readOnly: boolean; focus?: string; watch: Watch }) {
+  const active = offers.filter(isActive)
+  const done = offers.filter((o) => !isActive(o))
   return (
     <>
       {active.length > 0 ? (
         <ul className="m-0 grid list-none gap-4 p-0">
           {active.map((offer) => (
-            <OfferCard key={offer.id} offer={offer} readOnly={readOnly} focused={offer.id === focus} />
+            <OfferCard key={offer.id} offer={offer} readOnly={readOnly} focused={offer.id === focus} watch={watch} />
           ))}
         </ul>
       ) : (
@@ -90,7 +99,7 @@ function OfferList({ offers, readOnly, focus }: { offers: ManagerOfferOut[]; rea
           </h2>
           <ul className="m-0 grid list-none gap-3 p-0">
             {done.map((offer) => (
-              <OfferCard key={offer.id} offer={offer} readOnly focused={offer.id === focus} />
+              <OfferCard key={offer.id} offer={offer} readOnly focused={offer.id === focus} watch={watch} />
             ))}
           </ul>
         </section>
@@ -99,15 +108,15 @@ function OfferList({ offers, readOnly, focus }: { offers: ManagerOfferOut[]; rea
   )
 }
 
-function OfferCard({ offer, readOnly, focused = false }: { offer: ManagerOfferOut; readOnly: boolean; focused?: boolean }) {
+function OfferCard({ offer, readOnly, focused, watch }: { offer: ManagerOfferOut; readOnly: boolean; focused: boolean; watch: Watch }) {
   const scrollTo = useScrollIntoViewOnce()
   const { shift } = offer
-  const pending = offer.claims.filter((c) => c.status === 'pending')
+  const pending = pendingClaims(offer)
   const decided = offer.claims.filter((c) => c.status !== 'pending')
   const waiting = offer.status === 'claimed'
-  const active = offer.status === 'open' || offer.status === 'claimed'
+  const active = isActive(offer)
   const [choosing, setChoosing] = useState(false)
-  const close = useCloseOffer()
+  const close = useCloseOffer({ mutation: watch(offer.id) })
   const queryClient = useQueryClient()
   return (
     <li
@@ -133,7 +142,7 @@ function OfferCard({ offer, readOnly, focused = false }: { offer: ManagerOfferOu
       {pending.length > 0 && (
         <ul className="m-0 grid list-none gap-2 p-0">
           {pending.map((claim) => (
-            <ClaimRow key={claim.id} claim={claim} location={shift.location_name} readOnly={readOnly} />
+            <ClaimRow key={claim.id} claim={claim} location={shift.location_name} readOnly={readOnly} watch={watch} />
           ))}
         </ul>
       )}
@@ -161,7 +170,7 @@ function OfferCard({ offer, readOnly, focused = false }: { offer: ManagerOfferOu
           </Button>
         </div>
       )}
-      {close.error && <InlineError>{errorMessage(close.error, NETWORK_PROBLEM)}</InlineError>}
+      {close.isError && <InlineError>{errorMessage(close.error, NETWORK_PROBLEM)}</InlineError>}
       {choosing && (
         <ShiftChangeSheet
           target={{
@@ -178,9 +187,9 @@ function OfferCard({ offer, readOnly, focused = false }: { offer: ManagerOfferOu
   )
 }
 
-function ClaimRow({ claim, location, readOnly }: { claim: ClaimOut; location: string; readOnly: boolean }) {
-  const approve = useApproveClaim()
-  const reject = useRejectClaim()
+function ClaimRow({ claim, location, readOnly, watch }: { claim: ClaimOut; location: string; readOnly: boolean; watch: Watch }) {
+  const approve = useApproveClaim({ mutation: watch(claim.id) })
+  const reject = useRejectClaim({ mutation: watch(claim.id) })
   const queryClient = useQueryClient()
   const refresh = () => void queryClient.invalidateQueries()
   const busy = approve.isPending || reject.isPending
@@ -216,7 +225,7 @@ function ClaimRow({ claim, location, readOnly }: { claim: ClaimOut; location: st
           Odrzuć
         </Button>
       </div>
-      {error && <InlineError>{errorMessage(error, NETWORK_PROBLEM)}</InlineError>}
+      {Boolean(error) && <InlineError>{errorMessage(error, NETWORK_PROBLEM)}</InlineError>}
     </li>
   )
 }

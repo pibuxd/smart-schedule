@@ -53,6 +53,61 @@ describe('EmployeesScreen', () => {
     expect((patch.body as { experience: number }).experience).toBe(2)
   })
 
+  it('says why an invitation was not cancelled, also once it is gone from the list', async () => {
+    const invitation = (id: string, phone: string) => ({
+      id, phone, first_name: '', last_name: '', role: 'employee', status: 'pending', position_ids: [],
+    })
+    let waiting = [invitation('i1', '+48601000001'), invitation('i2', '+48601000002')]
+    let refusal: [number, unknown] = [500, {}]
+    mockApi((method, path) => {
+      if (method === 'POST') return refusal
+      if (path.endsWith('/employees')) return [200, [person('e1', 'Ala', 1)]]
+      if (path.endsWith('/setup')) return [200, setup]
+      if (path.endsWith('/invitations')) return [200, waiting]
+      return [404, { detail: 'Nie ma' }]
+    })
+    renderScreen(
+      <AsManager>
+        <EmployeesScreen locationId="l1" />
+      </AsManager>,
+    )
+    const row = (await screen.findByText('+48 601 000 001')).closest('li')!
+    fireEvent.click(within(row).getByRole('button', { name: 'Anuluj zaproszenie' }))
+    expect(await within(row).findByText(/To błąd po naszej stronie/)).toBeInTheDocument()
+
+    // Accepted a moment ago: the list is read again without it.
+    refusal = [409, { detail: 'To zaproszenie nie jest już aktualne.' }]
+    waiting = [waiting[1]]
+    fireEvent.click(within(row).getByRole('button', { name: 'Anuluj zaproszenie' }))
+    await vi.waitFor(() => expect(screen.queryByText('+48 601 000 001')).not.toBeInTheDocument())
+    expect(screen.getByText('To zaproszenie nie jest już aktualne.')).toBeInTheDocument()
+    expect(screen.getByText('+48 601 000 002')).toBeInTheDocument()
+  })
+
+  it.each([
+    [false, 'W tym lokalu generator go nie liczy: włącz „Cel godzin” w zakładce „Zasady”.'],
+    [true, 'Puste = bez celu.'],
+  ])('says whether a target counts here (rule switched on: %s)', async (enabled, hint) => {
+    mockApi((_method, path) => {
+      if (path.endsWith('/employees')) return [200, [{ ...person('e1', 'Ala', 1), target_hours_month: 120 }]]
+      if (path.endsWith('/setup')) return [200, setup]
+      if (path.endsWith('/invitations')) return [200, []]
+      if (path.endsWith('/scopes/location/l1/rules')) return [200, { items: [{ code: 'target_hours', enabled }] }]
+      return [404, { detail: 'Nie ma' }]
+    })
+    renderScreen(
+      <AsManager>
+        <EmployeesScreen locationId="l1" />
+      </AsManager>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Zmień: Ala Nowak' }))
+    const target = await screen.findByLabelText('Cel godzin w miesiącu')
+    await vi.waitFor(() => expect(target).toHaveAccessibleDescription(hint))
+    // Without a target there is nothing to count.
+    fireEvent.change(target, { target: { value: '' } })
+    expect(target).toHaveAccessibleDescription('Puste = bez celu.')
+  })
+
   it('invites a number from another country', async () => {
     const calls = mockApi((method, path) => {
       if (path.endsWith('/employees')) return [200, []]
@@ -143,6 +198,8 @@ describe('EmployeesScreen', () => {
 
     await vi.waitFor(() => expect(calls.some((c) => c.method === 'POST')).toBe(true))
     expect((calls.find((c) => c.method === 'POST')!.body as { role: string }).role).toBe('owner')
+    // The next person is not invited as an owner by a box left ticked.
+    await vi.waitFor(() => expect(screen.getByRole('checkbox', { name: /Jako właściciela firmy/ })).not.toBeChecked())
     // The team does not work shifts, so it is not offered to add itself.
     expect(screen.queryByRole('button', { name: 'Dodaj mnie jako pracownika' })).not.toBeInTheDocument()
   })

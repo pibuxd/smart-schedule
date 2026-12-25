@@ -13,7 +13,7 @@ import {
 } from '../../api/generated/notifications/notifications'
 import { Button } from '../../components/ui/button'
 import { EmptyState, ErrorState, InlineError, Loading } from '../../components/ui/status'
-import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
+import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
 import { NOTIFICATIONS_REFRESH_MS, whenText } from './unread'
 
 const LINKS = {
@@ -74,7 +74,7 @@ export function NotificationsScreen({
   }, [companyId, unseenKey])
 
   if (notifications.isPending) return <Loading>Wczytuję powiadomienia…</Loading>
-  if (notifications.isError || !data) {
+  if (failedToRead(notifications) || !data) {
     return (
       <ErrorState onRetry={() => void notifications.refetch()}>
         {errorMessage(notifications.error, 'Nie udało się wczytać powiadomień. Sprawdź internet i spróbuj jeszcze raz.')}

@@ -106,7 +106,9 @@ def delete_account(user: User, new_owners: dict[str, str]) -> bool:
     from apps.staffing.models import EmployeeProfile
     from apps.staffing.removal import remove_employee
 
-    user = User.objects.select_for_update().get(pk=user.pk)
+    user = User.objects.select_for_update().filter(pk=user.pk, deleted_at__isnull=True).first()
+    if user is None:
+        return True  # the same person tapped it on another device a moment ago
     if user.is_staff or user.is_superuser:
         raise HttpError(409, "Konto administratora usuwa się w panelu admina.")
 
@@ -146,7 +148,9 @@ def delete_account(user: User, new_owners: dict[str, str]) -> bool:
     ManagerInstruction.objects.filter(created_by=user).update(source_text="")
     Notification.objects.filter(user=user).delete()  # tenant-ok: own notifications
     PushDevice.objects.filter(user=user).delete()
-    LoginCode.objects.filter(phone_e164=user.phone_e164).delete()
+    # The number and the code go; the rows still count towards the SMS limit of the address (the task
+    # `delete_old_login_codes` removes them after a day).
+    LoginCode.objects.filter(phone_e164=user.phone_e164).update(phone_e164="", code_hash="")
     # Answered ones too: they keep the number and the name the manager typed.
     Invitation.objects.filter(phone_e164=user.phone_e164).delete()  # tenant-ok: own invitations
 

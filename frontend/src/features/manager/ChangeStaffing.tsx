@@ -17,7 +17,7 @@ import { Disclosure } from '../../components/ui/disclosure'
 import { SelectField, Tag } from '../../components/ui/field'
 import { Sheet } from '../../components/ui/sheet'
 import { ErrorState, InlineError, Loading } from '../../components/ui/status'
-import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
+import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
 import { shortTime, toIsoDate } from '../../lib/dates'
 import { useManager } from './ManagerContext'
 import { shortDay } from './words'
@@ -48,7 +48,7 @@ function daysOf(shifts: ManagerShiftOut[], today = toIsoDate(new Date())) {
 export function ChangeStaffing() {
   const { companyId, readOnly } = useManager()
   const overview = useManagerOverview({ company_id: companyId })
-  const locations = overview.isSuccess ? (overview.data.data as ManagerOverviewOut).locations : []
+  const locations = overview.data ? (overview.data.data as ManagerOverviewOut).locations : []
   const [chosen, setChosen] = useState('')
   const locationId = chosen || locations[0]?.id || ''
 
@@ -64,7 +64,7 @@ export function ChangeStaffing() {
       </div>
       {overview.isPending ? (
         <Loading>Wczytuję lokale…</Loading>
-      ) : overview.isError ? (
+      ) : failedToRead(overview) ? (
         <ErrorState onRetry={() => void overview.refetch()}>
           {errorMessage(overview.error, 'Nie udało się wczytać lokali. Spróbuj jeszcze raz.')}
         </ErrorState>
@@ -93,7 +93,7 @@ function LocationShifts({ locationId, readOnly }: { locationId: string; readOnly
   const [day, setDay] = useState('')
   const [target, setTarget] = useState<ManagerShiftOut | null>(null)
   if (shifts.isPending) return <Loading>Wczytuję zmiany…</Loading>
-  if (shifts.isError) {
+  if (failedToRead(shifts)) {
     return (
       <ErrorState onRetry={() => void shifts.refetch()}>
         {errorMessage(shifts.error, 'Nie udało się wczytać zmian. Spróbuj jeszcze raz.')}
@@ -173,7 +173,7 @@ function PersonPicker({ target, onSwap, onDone }: { target: ShiftTarget; onSwap:
   const busy = reassign.isPending || offer.isPending
   const error = reassign.error ?? offer.error
   const canOffer = !!target.employee_name && !target.started && !target.offer_id
-  const all = candidates.isSuccess ? (candidates.data.data as HandoverCandidateOut[]) : []
+  const all = candidates.data ? (candidates.data.data as HandoverCandidateOut[]) : []
   // The server's order (can come, wants it, name) holds inside each group.
   const here = all.filter((c) => c.here)
   const away = all.filter((c) => !c.here)
@@ -188,7 +188,7 @@ function PersonPicker({ target, onSwap, onDone }: { target: ShiftTarget; onSwap:
     <div className="grid gap-4">
       {candidates.isPending ? (
         <Loading>Sprawdzam, kto może przyjść…</Loading>
-      ) : candidates.isError ? (
+      ) : failedToRead(candidates) ? (
         <ErrorState onRetry={() => void candidates.refetch()}>
           {errorMessage(candidates.error, 'Nie udało się sprawdzić osób. Spróbuj jeszcze raz.')}
         </ErrorState>
@@ -291,7 +291,7 @@ function SwapPicker({ target, onBack, onDone }: { target: ShiftTarget; onBack: (
   const [day, setDay] = useState('')
   const [other, setOther] = useState<ManagerShiftOut | null>(null)
   if (shifts.isPending) return <Loading>Wczytuję zmiany…</Loading>
-  if (shifts.isError) {
+  if (failedToRead(shifts)) {
     return (
       <ErrorState onRetry={() => void shifts.refetch()}>
         {errorMessage(shifts.error, 'Nie udało się wczytać zmian. Spróbuj jeszcze raz.')}

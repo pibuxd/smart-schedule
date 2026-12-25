@@ -9,7 +9,7 @@ import { Button } from '../../components/ui/button'
 import { Disclosure } from '../../components/ui/disclosure'
 import { Section, Tag, TextField } from '../../components/ui/field'
 import { EmptyState, ErrorState, InlineError, Loading } from '../../components/ui/status'
-import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
+import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
 import { addDays, toIsoDate } from '../../lib/dates'
 import { prettyPhone } from '../auth/phone'
 import { PERIOD_STATUS, people, periodTitle } from '../manager/words'
@@ -26,7 +26,7 @@ export function CompanySetupScreen({ companyId, today = new Date() }: { companyI
   const { openCompany } = useTeam()
 
   if (detail.isPending) return <Loading>Wczytuję firmę…</Loading>
-  if (detail.isError) {
+  if (failedToRead(detail)) {
     return (
       <div className="grid gap-4">
         <BackLink />

@@ -6,6 +6,7 @@ on that position. Availability and days off are not looked at, so no warning is 
 """
 
 from collections import defaultdict
+from collections.abc import Sequence
 from datetime import date, timedelta
 from uuid import UUID
 
@@ -22,6 +23,8 @@ from apps.staffing.models import (
     works_in_q,
 )
 
+Span = tuple[date, date]
+
 
 class ExperiencedShortOut(Schema):
     position_id: UUID
@@ -34,8 +37,8 @@ class ExperiencedShortOut(Schema):
     shift_name: str
 
 
-def _needed(company_id, location_id, start: date, end: date) -> dict[UUID, tuple[int, date, UUID]]:
-    """Position -> the largest experienced requirement on one shift of the period, with its first day and shift."""
+def _needed(company_id, location_id, spans: Sequence[Span]) -> list[dict[UUID, tuple[int, date, UUID]]]:
+    """For each period: position -> the largest experienced requirement on one shift, with its first day and shift."""
     weekly: dict[int, dict[tuple, int]] = defaultdict(dict)
     for weekday, shift_type, position, count, experienced in (
         StaffingRule.objects.for_company(company_id)
@@ -46,55 +49,69 @@ def _needed(company_id, location_id, start: date, end: date) -> dict[UUID, tuple
     exceptions: dict[date, dict[tuple, int]] = defaultdict(dict)
     for day, shift_type, position, count, experienced in (
         StaffingException.objects.for_company(company_id)
-        .filter(location=location_id, date__range=(start, end))
+        .filter(location=location_id, date__range=(min(s for s, _ in spans), max(e for _, e in spans)))
         .values_list("date", "shift_type_id", "position_id", "count", "experienced")
     ):
         exceptions[day][(shift_type, position)] = min(count, experienced)
 
-    needed: dict[UUID, tuple[int, date, UUID]] = {}
-    for i in range((end - start).days + 1):
-        day = start + timedelta(days=i)
-        # A date exception replaces the weekday's staffing of that shift and position, as in the generator.
-        demand = {**weekly.get(day.weekday(), {}), **exceptions.get(day, {})}
-        for (shift_type, position), experienced in sorted(demand.items(), key=str):
-            if experienced > needed.get(position, (0,))[0]:
-                needed[position] = (experienced, day, shift_type)
-    return needed
+    result = []
+    for start, end in spans:
+        needed: dict[UUID, tuple[int, date, UUID]] = {}
+        for i in range((end - start).days + 1):
+            day = start + timedelta(days=i)
+            # A date exception replaces the weekday's staffing of that shift and position, as in the generator.
+            demand = {**weekly.get(day.weekday(), {}), **exceptions.get(day, {})}
+            for (shift_type, position), experienced in sorted(demand.items(), key=str):
+                if experienced > needed.get(position, (0,))[0]:
+                    needed[position] = (experienced, day, shift_type)
+        result.append(needed)
+    return result
 
 
 def experienced_shortage(company_id, location_id, start: date, end: date) -> list[ExperiencedShortOut]:
-    needed = _needed(company_id, location_id, start, end)
-    if not needed:
+    return experienced_shortages(company_id, location_id, [(start, end)])[0]
+
+
+def experienced_shortages(company_id, location_id, spans: Sequence[Span]) -> list[list[ExperiencedShortOut]]:
+    """`experienced_shortage` of several periods (first and last day of each) of one location, read at once."""
+    if not spans:
         return []
+    needed_in = _needed(company_id, location_id, spans)
+    positions = {position for needed in needed_in for position in needed}
+    if not positions:
+        return [[] for _ in spans]
     people = EmployeeProfile.objects.for_company(company_id).filter(works_in_q(location_id), is_active=True)
     default = dict(people.values_list("pk", "experience"))
     own = {
         (employee, position): level
         for employee, position, level in PositionExperience.objects.for_company(company_id)
-        .filter(employee__in=default, position__in=needed)
+        .filter(employee__in=default, position__in=positions)
         .values_list("employee_id", "position_id", "level")
     }
     available: dict[UUID, int] = defaultdict(int)
     for employee, position in EmployeeProfile.positions.through.objects.filter(
-        employeeprofile_id__in=default, position_id__in=needed
+        employeeprofile_id__in=default, position_id__in=positions
     ).values_list("employeeprofile_id", "position_id"):
         if own.get((employee, position), default[employee]) == Experience.EXPERIENCED:
             available[position] += 1
-    names = dict(Position.objects.for_company(company_id).filter(pk__in=needed).values_list("pk", "name"))
+    names = dict(Position.objects.for_company(company_id).filter(pk__in=positions).values_list("pk", "name"))
     shifts = dict(
         ShiftType.objects.for_company(company_id)
-        .filter(pk__in=[shift_type for _n, _day, shift_type in needed.values()])
+        .filter(pk__in={shift_type for needed in needed_in for _n, _day, shift_type in needed.values()})
         .values_list("pk", "name")
     )
     return [
-        ExperiencedShortOut(
-            position_id=position,
-            position_name=names[position],
-            needed=n,
-            available=available[position],
-            day=day,
-            shift_name=shifts[shift_type],
-        )
-        for position, (n, day, shift_type) in sorted(needed.items(), key=lambda item: names[item[0]].casefold())
-        if available[position] < n
+        [
+            ExperiencedShortOut(
+                position_id=position,
+                position_name=names[position],
+                needed=n,
+                available=available[position],
+                day=day,
+                shift_name=shifts[shift_type],
+            )
+            for position, (n, day, shift_type) in sorted(needed.items(), key=lambda item: names[item[0]].casefold())
+            if available[position] < n
+        ]
+        for needed in needed_in
     ]
