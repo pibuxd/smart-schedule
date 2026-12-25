@@ -1,6 +1,6 @@
 import { onlineManager } from '@tanstack/react-query'
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ScreenError } from './ScreenError'
@@ -57,7 +57,10 @@ describe('ScreenError', () => {
     expect(reload).not.toHaveBeenCalled()
 
     onlineManager.setOnline(true)
-    fireEvent.click(await screen.findByRole('button', { name: 'Spróbuj jeszcze raz' }))
-    expect(reload).toHaveBeenCalledOnce()
+    // The first try is drawing the screen anew, so the button may be replaced under the click.
+    await waitFor(() => {
+      fireEvent.click(screen.getByRole('button', { name: 'Spróbuj jeszcze raz' }))
+      expect(reload).toHaveBeenCalledOnce()
+    })
   })
 })

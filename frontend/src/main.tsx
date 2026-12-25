@@ -1,4 +1,4 @@
-import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MutationCache, onlineManager, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createRouter, RouterProvider } from '@tanstack/react-router'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -41,10 +41,11 @@ function onApiError(error: unknown) {
   void router.navigate({ to: '/logowanie', search, replace: true })
 }
 
-// After a deploy, an open tab asks for screen files that no longer exist: load the new version instead of failing.
+// A screen's file did not load. When it is gone (a new version went live), the router loads the page again, once.
+// Without internet that would end on the browser's error page, with the marks still waiting to be saved lost, so the
+// page stays and `ScreenError` asks to check the internet.
 window.addEventListener('vite:preloadError', (event) => {
-  event.preventDefault()
-  window.location.reload()
+  if (!onlineManager.isOnline()) event.preventDefault()
 })
 
 const queryClient = new QueryClient({
