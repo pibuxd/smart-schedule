@@ -21,6 +21,16 @@ latest="$(git rev-parse "origin/$branch")"
 deployed="$(cat .deployed-commit)"
 [ "$latest" = "$deployed" ] && exit 0
 
+# Optional: DEPLOY_WINDOW=1-5 in .env lets new versions in only from 1:00 to 4:59 (server time), when nobody is at work.
+# Empty = at any time. A fix that cannot wait: run deploy/update.sh by hand.
+window="$(sed -n 's/^DEPLOY_WINDOW=//p' .env | head -n 1)"
+if [ -n "$window" ]; then
+  hour="$(date +%-H)"
+  if [ "$hour" -lt "${window%-*}" ] || [ "$hour" -ge "${window#*-}" ]; then
+    exit 0
+  fi
+fi
+
 if ! python3 deploy/ci-ready.py "$(git remote get-url origin)" "$branch" "$latest"; then
   echo "Waiting for successful CI on $latest."
   exit 0

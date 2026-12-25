@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -320,5 +321,50 @@ describe('AvailabilityScreen', () => {
     expect(await screen.findByText(/wstrzymany dostęp/)).toBeInTheDocument()
     expect(await screen.findByRole('grid')).toBeInTheDocument()
     expect(screen.queryByText('Wybierz, a potem zaznacz dni:')).not.toBeInTheDocument()
+  })
+
+  it('asks before leaving when the last marks were not saved', async () => {
+    let down = true
+    const calls = mockApi((method, path) => {
+      if (path === '/api/me/requests') return [200, []]
+      if (path === '/api/me/calendar' && method === 'GET') {
+        return [
+          200,
+          { start: '2026-12-01', end: '2026-12-31', days: [], locked: [], unpublished: [], period, submitted_at: null, location_names: ['Rynek'] },
+        ]
+      }
+      if (path === '/api/me/calendar') return down ? [500, {}] : [204, null]
+      return [200, { period, days: [], submitted_at: null }]
+    })
+    renderScreen(
+      <EmployeeChatProvider companyId="c1" readOnly={false}>
+        <Link to="/grafik">Mój grafik</Link>
+        <AvailabilityScreen companyId="c1" readOnly={false} today={TODAY} />
+      </EmployeeChatProvider>,
+    )
+    await screen.findByText('Wybierz, a potem zaznacz dni:')
+    fireEvent.click(screen.getByRole('button', { name: 'Nie mogę' }))
+    fireEvent.click(screen.getByRole('button', { name: 'czwartek 10 grudnia: mogę' }), { detail: 0 })
+    expect(await screen.findByText('Nie zapisano')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Następny miesiąc' }))
+    expect(await screen.findByRole('dialog', { name: 'Zmiany się nie zapisały' })).toBeInTheDocument()
+    expect(screen.getByText(/^grudzień 2026$/i)).toBeInTheDocument()
+
+    // The same for another screen.
+    fireEvent.click(screen.getByRole('button', { name: 'Zamknij' }))
+    fireEvent.click(screen.getByRole('link', { name: 'Mój grafik' }))
+    expect(await screen.findByRole('dialog', { name: 'Zmiany się nie zapisały' })).toBeInTheDocument()
+
+    // Staying keeps the marks and tries once more by itself.
+    down = false
+    fireEvent.click(screen.getByRole('button', { name: 'Zapisz jeszcze raz' }))
+    expect(await screen.findByText('Zapisane')).toBeInTheDocument()
+    const saves = calls.filter((c) => c.method === 'PUT' && c.url === '/api/me/calendar')
+    expect(saves.at(-1)?.body).toMatchObject({ days: [{ date: '2026-12-10', state: 'cannot' }] })
+    fireEvent.click(screen.getByRole('button', { name: 'Następny miesiąc' }))
+    expect(await screen.findByText(/^styczeń 2027$/i)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('link', { name: 'Mój grafik' }))
+    await waitFor(() => expect(screen.queryByText('Kiedy mogę pracować')).not.toBeInTheDocument())
   })
 })

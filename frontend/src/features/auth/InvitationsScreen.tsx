@@ -132,7 +132,9 @@ function InvitationCard({ invitation }: { invitation: MyInvitationOut }) {
       ) : (
         <>
           <p className="m-0 text-ink-muted">
-            Gdy przyjmiesz zaproszenie, zobaczysz swój grafik i zaznaczysz, kiedy możesz pracować.
+            {invitation.role === 'employee'
+              ? 'Gdy przyjmiesz zaproszenie, zobaczysz swój grafik i zaznaczysz, kiedy możesz pracować.'
+              : 'Gdy przyjmiesz zaproszenie, ułożysz grafik i zaprosisz pracowników.'}
           </p>
           <div className="grid gap-2">
             <Button

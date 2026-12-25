@@ -64,6 +64,37 @@ def check(user: User) -> DeletionCheck:
     return DeletionCheck(handovers=handovers, keeps_history=keeps_history)
 
 
+def _tell_managers(profile, user: User) -> None:
+    """The person's shifts still ahead in published schedules stay under "Osoba usunięta": the managers of each
+    location learn that someone else has to take them. No name: the person asked to be forgotten."""
+    from apps.notifications.services import location_manager_ids, notify
+    from apps.scheduling.models import Assignment, ScheduleVersion
+
+    ahead = (
+        Assignment.objects.for_company(profile.company_id)
+        .filter(
+            employee=profile,
+            shift__version__status=ScheduleVersion.Status.PUBLISHED,
+            shift__start_at__gt=timezone.now(),
+        )
+        .select_related("shift__location", "shift__version")
+        .order_by("shift__start_at")
+    )
+    shifts = {}
+    for assignment in ahead:
+        shifts.setdefault(assignment.shift.version.period_id, []).append(assignment.shift)
+    for period_id, mine in shifts.items():
+        location = mine[0].location
+        payload = {
+            "count": len(mine),
+            "date": mine[0].date.isoformat(),
+            "location_name": location.name,
+            "location_id": str(location.pk),
+            "period_id": str(period_id),
+        }
+        notify(profile.company_id, set(location_manager_ids(location)) - {user.pk}, "account_deleted", payload)
+
+
 @transaction.atomic
 def delete_account(user: User, new_owners: dict[str, str]) -> bool:
     """Delete the account; `new_owners` maps company id -> user id of the manager who takes it over.
@@ -71,6 +102,7 @@ def delete_account(user: User, new_owners: dict[str, str]) -> bool:
     from apps.assistant.models import AssistantCommand, ManagerInstruction
     from apps.availability.models import AvailabilityDay, AvailabilityPattern, AvailabilitySubmission, TextRequest
     from apps.notifications.models import Notification, PushDevice
+    from apps.notifications.services import notify
     from apps.staffing.models import EmployeeProfile
     from apps.staffing.removal import remove_employee
 
@@ -90,10 +122,12 @@ def delete_account(user: User, new_owners: dict[str, str]) -> bool:
                 )
             raise HttpError(400, f"Wybierz kierownika, który przejmie firmę „{handover.company.name}”.")
         Membership.objects.filter(company=handover.company, user=heir).update(role=Role.OWNER)  # tenant-ok: handover
+        notify(handover.company.pk, [heir.pk], "company_taken_over", {"company_name": handover.company.name})
 
     for membership in Membership.objects.filter(user=user).select_related("company"):  # tenant-ok: own memberships
         profile = getattr(membership, "employee_profile", None)
         if profile is not None:
+            _tell_managers(profile, user)
             # The person's own words and plans; shifts and hours stay.
             for model in (TextRequest, AvailabilityDay, AvailabilityPattern, AvailabilitySubmission):
                 model.objects.filter(employee=profile).delete()  # tenant-ok: own profile
