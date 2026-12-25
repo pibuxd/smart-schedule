@@ -5,7 +5,7 @@ Rules (docs/spec.md, "Logowanie i zaproszenia"):
   a company with a Polish (+48) number; numbers from other countries work once a manager invites them (or, during the
   closed test, join the testers' location from any country);
 - the code lives 5 minutes and allows 5 wrong tries; only its hash is stored;
-- a few codes per phone number per hour and a limit per IP address.
+- a few codes per phone number per hour and a limit per IP address, where codes that ended with a login do not count.
 
 Two switches for the store test (Piotr, 28.11.2026; docs/plan.md sections 53 and 56): while the closed test is on
 (`apps/tenancy/testers.py`) a new number may log in and joins the test location (a Polish one from the start, any
@@ -24,6 +24,7 @@ from typing import Literal
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import connection, transaction
+from django.db.models import Q
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare, salted_hmac
 from ninja.errors import HttpError
@@ -45,6 +46,9 @@ FOREIGN_REGISTRATION = (
     "Grafikomatu, żeby dodał Twój numer, a potem załóż firmę. Pracujesz w lokalu? Poproś kierownika o zaproszenie."
 )
 TOO_MANY_CODES = "Za dużo kodów w krótkim czasie. Spróbuj ponownie za godzinę."
+TOO_MANY_FROM_ADDRESS = (
+    "Z tej sieci było za dużo próśb o kod. Spróbuj później albo z innej sieci, na przykład z internetu w telefonie."
+)
 TOO_MANY_REGISTRATIONS = (
     "Z tej sieci w ostatniej godzinie zakładano już kilka nowych kont. "
     "Spróbuj za godzinę albo z innej sieci, na przykład z internetu w telefonie."
@@ -166,8 +170,8 @@ def request_login_code(raw_phone: str, purpose: Purpose, ip: str | None) -> Issu
     with transaction.atomic():
         if ip:
             _lock(f"login-ip:{ip}")
-            if LoginCode.objects.filter(ip=ip, created_at__gt=hour_ago).count() >= settings.LOGIN_CODES_PER_IP_PER_HOUR:
-                raise HttpError(429, TOO_MANY_CODES)
+            if _asked_from(ip, hour_ago) >= settings.LOGIN_CODES_PER_IP_PER_HOUR:
+                raise HttpError(429, TOO_MANY_FROM_ADDRESS)
         # The IP limit is checked before we say whether a number is known, and refused numbers count
         # against it too, so the answer cannot be used to test a long list of numbers.
         reason = may_receive_code(phone, purpose)
@@ -208,6 +212,15 @@ def request_login_code(raw_phone: str, purpose: Purpose, ip: str | None) -> Issu
     if unsent is not None:
         _send_code(*unsent)
     return IssuedCode(phone, settings.LOGIN_CODE_TTL_S, settings.LOGIN_CODE_RESEND_AFTER_S)
+
+
+def _asked_from(ip: str, hour_ago) -> int:
+    """How many requests count against the limit of an address: those that did not end with a login. It is there against
+    testing a list of numbers (refused ones count) and codes sent to strangers' phones (nobody uses them), not against a
+    crew logging in on the venue's Wi-Fi or people behind one address of a mobile network. Registering and deleting the
+    account in turns still counts (its rows lose the code), and so does the demo number, whose code is public."""
+    logged_in = Q(used_at__isnull=False) & ~Q(code_hash="") & ~Q(phone_e164=review_phone())
+    return LoginCode.objects.filter(ip=ip, created_at__gt=hour_ago).exclude(logged_in).count()
 
 
 def _too_many_abroad(phone: str, reason: str, now) -> str | None:
