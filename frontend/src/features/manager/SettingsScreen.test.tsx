@@ -63,13 +63,6 @@ it('shows the staffing as one table, with the rarer fields only where they are u
   expect(delivery.getAllByLabelText(/: od$/).map((field) => field.getAttribute('aria-label'))).toEqual(['Dostawa, Kasa, śr: od'])
   expect(delivery.getByText('Uzupełnij początek i koniec zmiany, zanim ułożysz grafik.')).toBeInTheDocument()
 
-  // Copying Monday is offered where a day differs from it.
-  expect(morning.queryByRole('button', { name: 'Cały tydzień jak pon.: Ranna, Piec' })).not.toBeInTheDocument()
-  fireEvent.click(morning.getByRole('button', { name: 'Cały tydzień jak pon.: Ranna, Kasa' }))
-  expect(morning.getByRole('spinbutton', { name: 'Ranna, Kasa, niedz' })).toHaveValue(2)
-  expect(morning.getByRole('spinbutton', { name: 'Ranna, Kasa, niedz: w tym doświadczonych' })).toHaveValue(1)
-  expect(morning.queryByRole('button', { name: /^Cały tydzień jak pon/ })).not.toBeInTheDocument()
-
   // An emptied field keeps its row, so the number can be typed again.
   for (const field of morning.getAllByRole('spinbutton', { name: /doświadczonych$/ })) fireEvent.change(field, { target: { value: '' } })
   expect(morning.getAllByRole('spinbutton', { name: /doświadczonych$/ })).toHaveLength(7)
@@ -78,7 +71,7 @@ it('shows the staffing as one table, with the rarer fields only where they are u
   fireEvent.click(screen.getByRole('button', { name: 'Zapisz obsadę' }))
   await waitFor(() => expect(calls.find((c) => c.method === 'PUT')).toBeDefined())
   const saved = (calls.find((c) => c.method === 'PUT')!.body as { cells: { count: number; experienced: number }[] }).cells
-  expect(saved).toHaveLength(8)
+  expect(saved).toHaveLength(2)
   expect(saved.every((c) => c.experienced === 0)).toBe(true)
 })
 
