@@ -10,6 +10,7 @@ class MyCompanyOut {
     required this.readOnly,
     this.worksShifts = false,
     this.support = false,
+    this.agreementNeeded = false,
     this.additionalProperties = const {},
   });
 
@@ -20,6 +21,7 @@ class MyCompanyOut {
     readOnly: json["read_only"] as bool,
     worksShifts: json.containsKey("works_shifts") ? json["works_shifts"] as bool : false,
     support: json.containsKey("support") ? json["support"] as bool : false,
+    agreementNeeded: json.containsKey("agreement_needed") ? json["agreement_needed"] as bool : false,
     additionalProperties: {
       for (final entry in json.entries)
         if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
@@ -38,7 +40,9 @@ class MyCompanyOut {
 
   final bool support;
 
-  static const _knownKeys = <String>{"id", "name", "role", "read_only", "works_shifts", "support"};
+  final bool agreementNeeded;
+
+  static const _knownKeys = <String>{"id", "name", "role", "read_only", "works_shifts", "support", "agreement_needed"};
 
   final Map<String, Object?> additionalProperties;
 
@@ -51,5 +55,6 @@ class MyCompanyOut {
     "read_only": this.readOnly,
     "works_shifts": this.worksShifts,
     "support": this.support,
+    "agreement_needed": this.agreementNeeded,
   };
 }

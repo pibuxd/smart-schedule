@@ -108,7 +108,13 @@ def test_tool_results_and_reasoning_go_back_before_the_answer(fake_openrouter, s
     assert first["tool_choice"] == "required"
     assert first["reasoning"] == {"effort": "low"}
     # Only providers that take every parameter sent and do not keep prompts: messages carry names and schedules.
-    assert first["provider"] == {"require_parameters": True, "data_collection": "deny", "zdr": True}
+    # Google Vertex may keep flagged prompts for 90 days and still counts as "zdr" there, so it is left out.
+    assert first["provider"] == {
+        "require_parameters": True,
+        "data_collection": "deny",
+        "zdr": True,
+        "ignore": ["google-vertex"],
+    }
     assert "response_format" not in first  # with tools it would force JSON on every round
     assert first["messages"][0]["role"] == "system" and llm.ANSWER_TOOL in first["messages"][0]["content"]
     assert "Kiedy pracuję?" in first["messages"][1]["content"]

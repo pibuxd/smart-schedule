@@ -6,15 +6,19 @@ import { getMeQueryKey } from '../../api/generated/auth/auth'
 import type { CompanyOut, MeOut } from '../../api/generated/model'
 import { useCreateCompany } from '../../api/generated/tenancy/tenancy'
 import { Button } from '../../components/ui/button'
-import { TextField } from '../../components/ui/field'
+import { buttonLook } from '../../components/ui/button-look'
+import { CheckField, TextField } from '../../components/ui/field'
 import { InlineError } from '../../components/ui/status'
 import { Wordmark } from '../../components/Wordmark'
 import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
+import { cn } from '../../lib/cn'
 import { SignOutButton } from '../auth/SignOutButton'
+import { DATA_AGREEMENT_VERSION } from '../legal/operator'
 
 /**
  * Registering a company, after the phone number is confirmed: its name, the manager's name and (if they have one)
- * an access code. Without a code the company gets 30 days to try everything (decision of 13.11.2026).
+ * an access code, and the data processing agreement, which its owner accepts for it. Without a code the company gets
+ * 30 days to try everything (decision of 13.11.2026).
  */
 export function RegisterCompanyScreen({ me, onCreated }: { me: MeOut; onCreated: (companyId: string) => void }) {
   const create = useCreateCompany()
@@ -24,13 +28,16 @@ export function RegisterCompanyScreen({ me, onCreated }: { me: MeOut; onCreated:
   const [firstName, setFirstName] = useState(me.first_name)
   const [lastName, setLastName] = useState(me.last_name)
   const [code, setCode] = useState('')
-  // The Grafikomat team sets companies up for others, so each one it registers gets the trial.
+  const [agreed, setAgreed] = useState(false)
+  // The Grafikomat team sets companies up for others, so each one it registers gets the trial, and
+  // it is the invited owner who accepts the data processing agreement (docs/plan.md, section 66).
   const firstCompany = me.support || !me.companies.some((c) => c.role === 'owner')
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault()
+    const agreement = me.support ? {} : { agreement_version: agreed ? DATA_AGREEMENT_VERSION : '' }
     create.mutate(
-      { data: { name, first_name: firstName, last_name: lastName, code } },
+      { data: { name, first_name: firstName, last_name: lastName, code, ...agreement } },
       {
         onSuccess: async (response) => {
           const company = response.data as CompanyOut
@@ -67,8 +74,20 @@ export function RegisterCompanyScreen({ me, onCreated }: { me: MeOut; onCreated:
           autoFocus
         />
         <div className="grid gap-4 sm:grid-cols-2">
-          <TextField label="Twoje imię" value={firstName} onChange={(e) => setFirstName(e.target.value)} maxLength={80} />
-          <TextField label="Nazwisko" value={lastName} onChange={(e) => setLastName(e.target.value)} maxLength={120} />
+          <TextField
+            label="Twoje imię"
+            value={firstName}
+            onChange={(e) => setFirstName(e.target.value)}
+            required={!me.support}
+            maxLength={80}
+          />
+          <TextField
+            label="Nazwisko"
+            value={lastName}
+            onChange={(e) => setLastName(e.target.value)}
+            required={!me.support}
+            maxLength={120}
+          />
         </div>
         <TextField
           label="Kod dostępu (jeśli masz)"
@@ -84,6 +103,27 @@ export function RegisterCompanyScreen({ me, onCreated }: { me: MeOut; onCreated:
               : 'Okres próbny ma tylko pierwsza firma. W tej bez kodu niczego nie zmienisz, dopóki go nie wpiszesz.'
           }
         />
+        {!me.support && (
+          <CheckField
+            checked={agreed}
+            onChange={(e) => setAgreed(e.target.checked)}
+            required
+            label={
+              <>
+                Akceptuję{' '}
+                <Link
+                  to="/umowa-powierzenia"
+                  target="_blank"
+                  className="text-accent underline underline-offset-4"
+                >
+                  umowę powierzenia danych
+                </Link>{' '}
+                w imieniu firmy
+              </>
+            }
+            hint="Wymaga jej RODO, bo wpiszesz tu dane swoich pracowników."
+          />
+        )}
         {create.isError && <InlineError>{errorMessage(create.error, NETWORK_PROBLEM)}</InlineError>}
         <div className="mt-auto grid gap-2">
           <Button type="submit" wide disabled={create.isPending || !name.trim()}>
@@ -91,7 +131,7 @@ export function RegisterCompanyScreen({ me, onCreated }: { me: MeOut; onCreated:
           </Button>
           <Link
             to="/"
-            className="inline-flex min-h-(--touch) items-center justify-center font-semibold text-accent underline underline-offset-4"
+            className={cn(buttonLook({ variant: 'quiet', size: 'normal' }), 'no-underline')}
           >
             Nie teraz
           </Link>

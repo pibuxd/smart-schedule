@@ -6,6 +6,8 @@ import 'package:dio/dio.dart' show Dio, Options, ResponseType, CancelToken, Form
 
 import 'models/company_in.dart' as models show CompanyIn;
 import 'models/company_out.dart' as models show CompanyOut;
+import 'models/data_agreement_in.dart' as models show DataAgreementIn;
+import 'models/data_agreement_out.dart' as models show DataAgreementOut;
 import 'models/group_in.dart' as models show GroupIn;
 import 'models/group_out.dart' as models show GroupOut;
 import 'models/invitation_in.dart' as models show InvitationIn;
@@ -27,7 +29,7 @@ class TenancyClient {
   /// Create Company
   ///
   /// Register a company; the logged-in person becomes its owner (the Grafikomat team: a hidden one, until it
-  /// invites the real owner). A wrong code creates nothing.
+  /// invites the real owner). Without the data processing agreement, or with a wrong code, nothing is created.
   Future<models.CompanyOut> createCompany({
     Map<String, Object?> extra = const {
       "openapi.security": [
@@ -60,6 +62,82 @@ class TenancyClient {
       cancelToken: cancelToken,
     );
     return models.CompanyOut.fromJson(response.data as Map<String, Object?>);
+  }
+
+  /// Company Data Agreement
+  ///
+  /// Who accepted the data processing agreement for the company, when and which version (the owner's screen).
+  Future<models.DataAgreementOut> companyDataAgreement({
+    Map<String, Object?> extra = const {
+      "openapi.security": [
+        {"SessionAuth": []},
+      ],
+      "openapi.securitySchemes": {
+        "SessionAuth": {"type": "apiKey", "name": "sessionid", "in": "cookie"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required String companyId,
+  }) async {
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(companyId))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    final _options = (options ?? Options()).copyWith(
+      method: "GET",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/companies/" + Uri.encodeComponent(companyId) + "/data-agreement",
+      options: _options,
+      cancelToken: cancelToken,
+    );
+    return models.DataAgreementOut.fromJson(response.data as Map<String, Object?>);
+  }
+
+  /// Accept Data Agreement
+  ///
+  /// Accept the data processing agreement for the company. Works also when the access has expired: the company's
+  /// data is still kept, so it still needs the agreement.
+  Future<models.DataAgreementOut> acceptDataAgreement({
+    Map<String, Object?> extra = const {
+      "openapi.security": [
+        {"SessionAuth": []},
+      ],
+      "openapi.securitySchemes": {
+        "SessionAuth": {"type": "apiKey", "name": "sessionid", "in": "cookie"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required String companyId,
+    required models.DataAgreementIn body,
+  }) async {
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(companyId))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    final _options = (options ?? Options()).copyWith(
+      method: "POST",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      contentType: "application/json",
+      headers: {
+        for (final entry in (options?.headers ?? const <String, Object?>{}).entries)
+          if (entry.key.toLowerCase() != 'content-type') entry.key: entry.value,
+        'Accept': "application/json",
+      },
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/companies/" + Uri.encodeComponent(companyId) + "/data-agreement",
+      options: _options,
+      data: convert.jsonEncode(body),
+      cancelToken: cancelToken,
+    );
+    return models.DataAgreementOut.fromJson(response.data as Map<String, Object?>);
   }
 
   /// My Invitations

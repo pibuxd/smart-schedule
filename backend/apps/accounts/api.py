@@ -18,6 +18,7 @@ from apps.billing.services import subscription_state
 from apps.core.http import client_ip, require_csrf
 from apps.core.schemas import ErrorOut
 from apps.notifications import push
+from apps.tenancy.data_agreement import accepted_companies
 from apps.tenancy.models import Company, Invitation, InvitationStatus, Membership, Role
 
 router = Router(tags=["auth"])
@@ -49,6 +50,8 @@ class MyCompanyOut(Schema):
     works_shifts: bool = False
     # Here as the Grafikomat team: an owner nobody in the company sees (docs/plan.md, section 58).
     support: bool = False
+    # I own this company and nobody has accepted the current data processing agreement for it (section 66).
+    agreement_needed: bool = False
 
 
 class MeOut(Schema):
@@ -90,6 +93,8 @@ def _my_companies(user) -> list[MyCompanyOut]:
     not an ordinary member."""
     memberships = Membership.objects.filter(user=user)  # tenant-ok: the person's own memberships
     memberships = memberships.select_related("company", "employee_profile").order_by("company__name")
+    owned = {m.company_id for m in memberships if m.role == Role.OWNER and not m.hidden}
+    unsigned = owned - accepted_companies(owned)
     rows = [
         MyCompanyOut(
             id=m.company_id,
@@ -97,6 +102,7 @@ def _my_companies(user) -> list[MyCompanyOut]:
             role=m.role,
             read_only=subscription_state(m.company_id).read_only,
             works_shifts=_works_shifts(m),
+            agreement_needed=m.company_id in unsigned,
         )
         for m in memberships
         if not m.hidden and not _removed(m)

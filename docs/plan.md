@@ -2755,3 +2755,43 @@ jest w sekcji 64, punkt 7.
    przycisk na karcie (`AskAvailabilityButton` ma `secondary`, gdy obok jest „Ułóż grafik”). Usuwanie grupy przeniesione
    do `DeleteGroup.tsx` na `/kierownik/grupa/{id}/zasady`. Testy: „has one main button for a location”,
    `DeleteGroup.test.tsx`.
+
+## 66. Umowa powierzenia danych (25.12.2026)
+
+Zakres: spec.md, „Umowa powierzenia danych”. Migracja `tenancy` 0008; nowe pola w API są dodatkowe, więc wydane
+aplikacje działają bez zmian.
+
+1. **Treść** (`frontend/src/features/legal/`). `DataAgreement.tsx` to strona `/umowa-powierzenia`: nasze ustalenia i
+   załączniki I–IV. `standard-clauses.ts` to klauzule z załącznika do decyzji 2021/915 (Dz.U. L 199 z 7.6.2021, tekst
+   polski z publications.europa.eu) z wybranymi opcjami: RODO, a w 7.7 lit. a) ogólna zgoda z terminem 14 dni; klauzula 5
+   (fakultatywna) nie jest używana, numeracja zostaje. Klauzul się nie poprawia, także stylu (klauzula 2).
+2. **Wersja** to data ISO: `DATA_AGREEMENT_VERSION` w `features/legal/operator.ts` i `CURRENT_VERSION` w
+   `apps/tenancy/data_agreement.py`; test w `tests/test_data_agreement.py` pilnuje, że są równe. Test
+   `DataAgreement.test.tsx` liczy skrót całego tekstu strony: zmiana choćby słowa wymaga nowej wersji i nowego skrótu
+   w tym samym commicie. Poprzednie teksty są w historii gita.
+3. **Dane.** `tenancy.DataAgreementAcceptance`: `version`, `accepted_by` (SET_NULL), `accepted_by_name`,
+   `company_name`, `accepted_at`; jedna na firmę i wersję. W adminie tylko do odczytu i usunięcia. Bez numeru
+   telefonu i adresu IP: numer jest przy koncie, a po jego usunięciu do dowodu wystarczy imię i nazwisko.
+4. **API** (`apps/tenancy/api.py`). `POST /companies` przyjmuje `agreement_version`: bez niej 400, z inną wersją 409, i nic
+   nie powstaje (także kod dostępu się nie zużywa). Konto zespołu jej nie podaje i nie zostawia zapisu.
+   `GET/POST /companies/{id}/data-agreement`: tylko właściciel (inni 403, inne firmy 404); POST od zespołu 403; bez
+   `require_writable`, bo to nie jest zmiana danych firmy, a umowa jest potrzebna także przy danych tylko do odczytu.
+   Drugi POST tej samej wersji zwraca pierwszy zapis. `MyCompanyOut.agreement_needed` jest `true` tylko dla
+   właściciela (nie zespołu) firmy bez zapisu bieżącej wersji.
+5. **Strona.** `RegisterCompanyScreen` (`CheckField` z linkiem), `features/manager/CompanyAgreement.tsx`:
+   prośba w układzie `/kierownik` i sekcja w „Dostęp” (`AccessScreen`).
+6. **Asystent.** `OPENROUTER_PROVIDER["ignore"] = ["google-vertex"]`: przy `zdr: true` OpenRouter domyślnie dopuszcza też
+   punkty z „Safety Retention” (dokumentacja „Zero Data Retention”, sprawdzone 25.12.2026; dla naszego modelu jeden
+   punkt na 139). To samo dla całego konta: „ZDR only” w ustawieniach prywatności OpenRouter.
+
+Bez NIP-u firmy (decyzja Piotra z 25.12.2026; RODO go nie wymaga). Kto zawarł umowę, mówi nazwa firmy, imię i nazwisko
+właściciela oraz numer telefonu jego konta. Założenie: klient, który chce umowę na papierze albo własny wzór, dostaje ją
+poza aplikacją.
+
+**Kto jest stroną po naszej stronie** (Piotr, 26.12.2026: nie ma działalności, prowadzi Grafikomat z kolegą, spółkę założy
+przed pierwszymi opłatami). Stroną jest Piotr jako osoba fizyczna; art. 4 pkt 8 RODO na to pozwala. Kolega nie jest stroną:
+dostęp do danych ma tylko z pisemnym upoważnieniem Piotra i zobowiązaniem do poufności (art. 28 ust. 3 lit. b i art. 29
+RODO), a umowa to obiecuje, więc upoważnienie musi być podpisane, zanim ktoś taki dostanie konto albo dostęp do serwera.
+Przejście na spółkę to nowa wersja umowy z nową stroną (`OPERATOR`), którą właściciele akceptują jak każdą inną. Nie robimy
+cesji z góry, bo zgoda na przejęcie długu wymaga pisma (art. 522 k.c.). Do akceptacji spółka działa jako podmiot
+podprzetwarzający Piotra: 14 dni wcześniej trafia do załącznika IV i podpisuje z Piotrem umowę na tych samych klauzulach.

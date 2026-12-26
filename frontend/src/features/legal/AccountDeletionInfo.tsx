@@ -19,7 +19,7 @@ export function AccountDeletionInfo() {
       </p>
 
       <LegalSection id="jak" title="Jak usunąć konto">
-        <ol className="m-0 grid gap-2 pl-5">
+        <ol className="m-0 grid list-decimal gap-2 pl-5">
           <li>Zaloguj się w aplikacji Grafikomat albo na tej stronie swoim numerem telefonu.</li>
           <li>Otwórz „Twoje dane” (ikona osoby u góry ekranu).</li>
           <li>Wybierz „Usuń konto”, a potem „Usuń konto na zawsze”.</li>
@@ -48,6 +48,10 @@ export function AccountDeletionInfo() {
           <li>
             Zmiany w zapisanych grafikach i przepracowane godziny, bo firma potrzebuje ich do rozliczeń. Zamiast Twojego
             imienia i nazwiska jest przy nich „Osoba usunięta”. Kto nie miał żadnej zmiany, znika całkiem.
+          </li>
+          <li>
+            Imię i nazwisko osoby, która jako właściciel firmy zaakceptowała umowę powierzenia danych. To dowód, że firma
+            zawarła umowę.
           </li>
           <li>Kopie zapasowe bazy z dniami przed usunięciem, najdłużej 14 dni.</li>
         </LegalList>
