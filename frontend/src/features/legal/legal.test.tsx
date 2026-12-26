@@ -15,6 +15,8 @@ test('the privacy policy names who runs Grafikomat, the AI service and how to de
   // Apple 5.1.2(i): who gets the messages to the assistant, and that phone numbers never go there.
   expect(screen.getByText(/przez OpenRouter, Inc\. do dostawcy modelu/)).toBeInTheDocument()
   expect(screen.getByText(/Pola telefonu i rachunku pomijamy/)).toBeInTheDocument()
+  // Where the copies of the database go (docs/deploy.md, "Kopia poza serwerem").
+  expect(screen.getByText(/Cloudflare, Inc\.: zaszyfrowane kopie zapasowe bazy/)).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Usuwanie konta' })).toHaveAttribute('href', '/usuwanie-konta')
 })
 

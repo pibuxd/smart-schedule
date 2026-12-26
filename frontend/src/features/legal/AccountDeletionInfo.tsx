@@ -53,7 +53,7 @@ export function AccountDeletionInfo() {
             Imię i nazwisko osoby, która jako właściciel firmy zaakceptowała umowę powierzenia danych. To dowód, że firma
             zawarła umowę.
           </li>
-          <li>Kopie zapasowe bazy z dniami przed usunięciem, około dwóch tygodni.</li>
+          <li>Kopie zapasowe bazy z dniami przed usunięciem, najdłużej 14 dni.</li>
         </LegalList>
         <p className="m-0">
           Prowadzisz firmę, w której pracuje ktoś jeszcze? Przy usuwaniu przekażesz ją jednemu z kierowników tej firmy.

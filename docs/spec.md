@@ -4,6 +4,13 @@
 Plan techniczny (architektura, modele, endpointy, ekrany, etapy): [plan.md](plan.md).
 Założenia przyjęte przy planowaniu są w sekcji "Założenia" na końcu planu.
 
+## Kopia bazy poza serwerem (prośba Piotra z 25.12.2026)
+
+Piotr: „zależy mi żeby to było jak najtańsze”, wybór: darmowe Cloudflare R2. Co noc zaszyfrowana kopia bazy idzie poza serwer,
+do miejsca w Unii Europejskiej. Odczytać ją może tylko Piotr, bo klucza do odczytu nie ma na serwerze ani u Cloudflare.
+Kopie znikają najpóźniej po 14 dniach. Gdy kopia nie dotrze, Piotr dostaje wiadomość pod ten sam adres co przy nieudanym
+wdrożeniu.
+
 ## Przyciski odróżnione od tekstu (prośba Piotra z 25.12.2026)
 
 Piotr: „obsługując apkę na telefonie mój tata zgłaszał, że często nie rozróżnia przycisków od tekstu”. Przyczyna:

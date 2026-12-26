@@ -16,7 +16,7 @@ revision="${1:-$(git rev-parse "origin/$branch")}"
 git merge-base --is-ancestor HEAD "$revision"
 git merge-base --is-ancestor "$revision" "origin/$branch"
 python3 deploy/ci-ready.py "$(git remote get-url origin)" "$branch" "$revision"
-./deploy/backup.sh
+GRAFIKOMAT_OFFSITE=0 ./deploy/backup.sh
 git merge --ff-only "$revision"
 # One build at a time keeps memory use down on the small server, which still runs the old version meanwhile: the
 # backend first (the workers' images then come from its cache), then the website.
