@@ -261,9 +261,16 @@ public address, never commit server addresses, passwords or keys.
   and `Position.removed_at` (read live positions with `removed_at__isnull=True`). Locations with history are archived.
 - Store release (docs/plan.md 54): the privacy policy `/prywatnosc` and `/usuwanie-konta` are public pages
   (`frontend/src/features/legal/`, the controller's data in `operator.ts`). A new kind of data or a new recipient
-  changes the policy and `POLICY_DATE`, `mobile/store/listing.md` (store forms) and `ios/Runner/PrivacyInfo.xcprivacy`.
+  changes the policy and `POLICY_DATE`, the data processing agreement (next point), `mobile/store/listing.md` (store forms) and `ios/Runner/PrivacyInfo.xcprivacy`.
   The Flutter app asks each person for consent before the first message to the model (`ai_consent.dart`,
   `AiConsentGate`, Apple 5.1.2(i)); any new app screen that sends text to the assistant goes behind it.
+- Data processing agreement (GDPR art. 28, docs/plan.md 66): the public page `/umowa-powierzenia`
+  (`features/legal/DataAgreement.tsx`: our terms and annexes; `standard-clauses.ts`: the Commission's clauses 2021/915,
+  never reworded). It is a contract, so it may only say what is true today: a new processor, kind of data or a changed
+  safeguard means a new text. Any changed word needs a new `DATA_AGREEMENT_VERSION` (`operator.ts`) = `CURRENT_VERSION`
+  (`apps/tenancy/data_agreement.py`) and a fingerprint in `DataAgreement.test.tsx`; every owner is then asked again.
+  Only the owner accepts (`POST /companies` with `agreement_version`, or `POST /companies/{id}/data-agreement`
+  from `CompanyAgreement.tsx`), never the Grafikomat team; `DataAgreementAcceptance` is the proof and is never changed.
 - Deleting one's own account ("Twoje dane" → "Usuń konto"): only `apps/accounts/deletion.py`. A person with shifts in
   saved schedules stays as "Osoba usunięta" (`User.deleted_at`, phone `~<id>` so the number is free, no name or bank
   account, hidden profiles); anyone else is deleted. A sole owner of a company with other people hands it to a manager

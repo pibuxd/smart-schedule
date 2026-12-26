@@ -15,6 +15,7 @@ import { Route as KierownikRouteImport } from './routes/kierownik'
 import { Route as LogowanieRouteImport } from './routes/logowanie'
 import { Route as PrywatnoscRouteImport } from './routes/prywatnosc'
 import { Route as RejestracjaRouteImport } from './routes/rejestracja'
+import { Route as UmowaPowierzeniaRouteImport } from './routes/umowa-powierzenia'
 import { Route as UsuwanieKontaRouteImport } from './routes/usuwanie-konta'
 import { Route as ZaproszeniaRouteImport } from './routes/zaproszenia'
 import { Route as ZespolRouteImport } from './routes/zespol'
@@ -66,6 +67,11 @@ const PrywatnoscRoute = PrywatnoscRouteImport.update({
 const RejestracjaRoute = RejestracjaRouteImport.update({
   id: '/rejestracja',
   path: '/rejestracja',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UmowaPowierzeniaRoute = UmowaPowierzeniaRouteImport.update({
+  id: '/umowa-powierzenia',
+  path: '/umowa-powierzenia',
   getParentRoute: () => rootRouteImport,
 } as any)
 const UsuwanieKontaRoute = UsuwanieKontaRouteImport.update({
@@ -199,6 +205,7 @@ export interface FileRoutesByFullPath {
   '/logowanie': typeof LogowanieRoute
   '/prywatnosc': typeof PrywatnoscRoute
   '/rejestracja': typeof RejestracjaRoute
+  '/umowa-powierzenia': typeof UmowaPowierzeniaRoute
   '/usuwanie-konta': typeof UsuwanieKontaRoute
   '/zaproszenia': typeof ZaproszeniaRoute
   '/zespol': typeof ZespolRouteWithChildren
@@ -228,6 +235,7 @@ export interface FileRoutesByTo {
   '/logowanie': typeof LogowanieRoute
   '/prywatnosc': typeof PrywatnoscRoute
   '/rejestracja': typeof RejestracjaRoute
+  '/umowa-powierzenia': typeof UmowaPowierzeniaRoute
   '/usuwanie-konta': typeof UsuwanieKontaRoute
   '/zaproszenia': typeof ZaproszeniaRoute
   '/grafik': typeof PracownikGrafikRoute
@@ -258,6 +266,7 @@ export interface FileRoutesById {
   '/logowanie': typeof LogowanieRoute
   '/prywatnosc': typeof PrywatnoscRoute
   '/rejestracja': typeof RejestracjaRoute
+  '/umowa-powierzenia': typeof UmowaPowierzeniaRoute
   '/usuwanie-konta': typeof UsuwanieKontaRoute
   '/zaproszenia': typeof ZaproszeniaRoute
   '/zespol': typeof ZespolRouteWithChildren
@@ -290,6 +299,7 @@ export interface FileRouteTypes {
     | '/logowanie'
     | '/prywatnosc'
     | '/rejestracja'
+    | '/umowa-powierzenia'
     | '/usuwanie-konta'
     | '/zaproszenia'
     | '/zespol'
@@ -319,6 +329,7 @@ export interface FileRouteTypes {
     | '/logowanie'
     | '/prywatnosc'
     | '/rejestracja'
+    | '/umowa-powierzenia'
     | '/usuwanie-konta'
     | '/zaproszenia'
     | '/grafik'
@@ -348,6 +359,7 @@ export interface FileRouteTypes {
     | '/logowanie'
     | '/prywatnosc'
     | '/rejestracja'
+    | '/umowa-powierzenia'
     | '/usuwanie-konta'
     | '/zaproszenia'
     | '/zespol'
@@ -380,6 +392,7 @@ export interface RootRouteChildren {
   LogowanieRoute: typeof LogowanieRoute
   PrywatnoscRoute: typeof PrywatnoscRoute
   RejestracjaRoute: typeof RejestracjaRoute
+  UmowaPowierzeniaRoute: typeof UmowaPowierzeniaRoute
   UsuwanieKontaRoute: typeof UsuwanieKontaRoute
   ZaproszeniaRoute: typeof ZaproszeniaRoute
   ZespolRoute: typeof ZespolRouteWithChildren
@@ -427,6 +440,13 @@ declare module '@tanstack/react-router' {
       path: '/rejestracja'
       fullPath: '/rejestracja'
       preLoaderRoute: typeof RejestracjaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/umowa-powierzenia': {
+      id: '/umowa-powierzenia'
+      path: '/umowa-powierzenia'
+      fullPath: '/umowa-powierzenia'
+      preLoaderRoute: typeof UmowaPowierzeniaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/usuwanie-konta': {
@@ -685,6 +705,7 @@ const rootRouteChildren: RootRouteChildren = {
   LogowanieRoute: LogowanieRoute,
   PrywatnoscRoute: PrywatnoscRoute,
   RejestracjaRoute: RejestracjaRoute,
+  UmowaPowierzeniaRoute: UmowaPowierzeniaRoute,
   UsuwanieKontaRoute: UsuwanieKontaRoute,
   ZaproszeniaRoute: ZaproszeniaRoute,
   ZespolRoute: ZespolRouteWithChildren,

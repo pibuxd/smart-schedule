@@ -281,6 +281,46 @@ Piotr ma osobiste konto Google Play, więc przed publikacją musi przejść test
 - Przed publikacją dla wszystkich test się wyłącza (pusty `TESTERS_LOCATION_ID`); wtedy nowy numer znów słyszy
   „Nie znamy tego numeru…”.
 
+## Umowa powierzenia danych (prośba Piotra z 25.12.2026)
+
+Firma, która wpisuje do Grafikomatu dane swoich ludzi, jest ich administratorem, a Grafikomat przetwarza je na jej
+zlecenie. RODO (art. 28) wymaga wtedy umowy. Piotr: „nic nie wysyłam prawnikowi, ty to załatw”; umowa ma leżeć na
+stronie, a właściciel akceptuje ją przy zakładaniu firmy („dobra. zgoda. zrób to”).
+
+- **Treść**: publiczna strona `/umowa-powierzenia` obok polityki prywatności, bez logowania. Podstawą są standardowe
+  klauzule umowne Komisji Europejskiej (decyzja wykonawcza 2021/915, załącznik) słowo w słowo, bo Komisja uznała, że
+  spełniają art. 28 ust. 3 i 4 RODO. Przed nimi są krótkie ustalenia Grafikomatu i firmy (strony, polecenia, terminy,
+  koniec umowy), po nich cztery załączniki: strony, opis przetwarzania, zabezpieczenia, podmioty podprzetwarzające.
+  Nasza część nie może być sprzeczna z klauzulami (klauzula 2 i 4), więc nie ma w niej ograniczenia odpowiedzialności.
+- **Umowa mówi tylko to, co jest prawdą.** Zabezpieczenie, którego jeszcze nie ma, nie trafia do załącznika III.
+  Zmiana, która dotyka tego, co umowa opisuje (nowy podmiot, nowy rodzaj danych, inne zabezpieczenie), to nowa wersja
+  umowy. Kopia bazy poza serwerem (Cloudflare R2, wybór Piotra z 25.12.2026) jest na liście podmiotów z dopiskiem, że
+  korzystamy z niej dopiero od dnia uruchomienia.
+- **Nasza strona umowy**: Piotr jako osoba prywatna, bo nie ma działalności (26.12.2026). Kolega, z którym prowadzi
+  Grafikomat, dostaje dostęp do danych tylko z pisemnym upoważnieniem. Gdy powstanie spółka, właściciele dostaną do
+  akceptacji nową wersję umowy ze spółką, a do tego czasu działa ona na zlecenie Piotra.
+- **Załóż firmę**: na dole jest pole wyboru „Akceptuję umowę powierzenia danych w imieniu firmy” z linkiem do umowy. Bez
+  niego firma nie powstanie. Do umowy potrzebne jest też imię i nazwisko właściciela. O NIP nie pytamy (Piotr,
+  25.12.2026): RODO go nie wymaga.
+- **Zapis**: Grafikomat zapisuje, kto zaakceptował (konto oraz imię i nazwisko z tej chwili), w imieniu jakiej firmy
+  (nazwa z tej chwili), kiedy i którą wersję. Zapisu nie da się zmienić w aplikacji ani w panelu admina (admin może go
+  tylko usunąć; wtedy właściciel akceptuje umowę jeszcze raz).
+- **Firmy, które już mają konto**, i firmy założone przez zespół Grafikomatu: właściciel widzi u góry panelu kierownika
+  prośbę o akceptację (przycisk „Akceptuję umowę”). „Później” chowa ją do następnego wejścia; niczego nie blokuje, także
+  układania grafiku. Akceptować można też po wygaśnięciu dostępu.
+- **Dostęp**: właściciel widzi tu zawsze stan umowy: kto, kiedy i która wersja, albo przycisk akceptacji.
+- **Kto akceptuje**: tylko właściciel. Kierownik lokalu i pracownik nic nie widzą ani nie akceptują. Zespół
+  Grafikomatu nigdy nie akceptuje za firmę (widzi stan w „Dostęp” i w panelu admina).
+- **Nowa wersja** umowy prosi właściciela o akceptację jeszcze raz; do tego czasu obowiązuje poprzednia.
+- **Usunięcie konta** osoby, która zaakceptowała umowę, nie usuwa zapisu: imię i nazwisko zostają przy umowie jako
+  dowód jej zawarcia (art. 17 ust. 3 lit. e RODO). Mówi o tym polityka prywatności i strona „Usuwanie konta”.
+  Usunięcie firmy w panelu admina usuwa też jej zapis.
+- Umowę akceptuje się tylko na stronie. Aplikacja na telefon nie ma ani „Załóż firmę”, ani „Dostępu”, więc nic się w
+  niej nie zmienia.
+- **Asystent**: umowa i polityka mówią, że dopuszczamy tylko dostawców modelu, którzy nie zapisują treści. OpenRouter
+  od 18.10.2026 zalicza do nich także Google Vertex, który może zatrzymać oznaczone treści do 90 dni, więc Grafikomat
+  pomija tego dostawcę.
+
 ## Wydanie w sklepach (prośba Piotra z 30.11.2026)
 
 Piotr ma konta deweloperskie w App Store i Google Play (w Google Play konto osobiste, więc przed produkcją test
@@ -296,7 +336,7 @@ kompilacje i formularze.
   działa tylko przez OpenRouter, więc nie ustawia się tam samego `ANTHROPIC_API_KEY`), bez podawania kraju (Piotr,
   1.12.2026: „nie wiadomo czy USA”): tylko że dane mogą trafić poza Europejski Obszar Gospodarczy na podstawie
   standardowych klauzul umownych albo decyzji o odpowiednim stopniu ochrony. Ekran zgody w aplikacji też nie podaje kraju. Link „Polityka prywatności” jest na ekranie logowania i w „Twoje dane”, na stronie i w
-  aplikacji (aplikacja otwiera stronę w przeglądarce telefonu). Przed publikacją dla wszystkich tekst czyta prawnik.
+  aplikacji (aplikacja otwiera stronę w przeglądarce telefonu). Bez prawnika (Piotr, 25.12.2026).
 - **Zgoda na asystenta w aplikacji** (Apple, wytyczna 5.1.2(i)): zanim pierwsza wiadomość trafi do modelu,
   aplikacja w miejscu czatu pokazuje „Zgoda na asystenta AI”: co dostaje model (wiadomość i kilka poprzednich z
   rozmowy; u pracownika jego grafik, godziny, wypłata, dyspozycje, prośby, powiadomienia i imiona osób z jego lokali;
@@ -375,6 +415,8 @@ możliwości dla aplikacji z kontami. Piotr (26.11.2026) wybrał usuwanie konta 
   zamiast nazwiska jest „Osoba usunięta”. Kto nie miał żadnej zmiany w zapisanym grafiku, znika całkiem.
 - Gdy taka osoba ma jeszcze przed sobą zmiany w opublikowanym grafiku, kierownicy tego lokalu dostają powiadomienie,
   ile ich jest i od kiedy, bez nazwiska (24.12.2026). Kierownik, który przejął firmę, też dostaje powiadomienie.
+- Przy umowie powierzenia danych zostaje imię i nazwisko osoby, która ją zaakceptowała w imieniu firmy (25.12.2026,
+  sekcja „Umowa powierzenia danych”).
 - Ten sam numer może później założyć nowe konto albo dostać zaproszenie; zaczyna wtedy od zera.
 - Właściciel firmy, w której pracuje ktoś jeszcze, przekazuje ją przy usuwaniu jednemu z kierowników tej firmy
   (wybiera go na ekranie usuwania). Gdy w takiej firmie nie ma innego kierownika, konta nie da się usunąć, dopóki
@@ -1037,7 +1079,7 @@ j) "Wszystko bardzo ważne" (problem zgłoszony przez Piotra) jest niemożliwe z
 - Tabela subscriptions niezależna od dostawcy płatności: firma, status (aktywna / wygasła), data końca, źródło ("kod", w przyszłości "stripe"). Kolejny kod przedłuża dostęp od daty końca, nie od dnia wpisania.
 - Pasek u góry panelu kierownika: 7 dni przed końcem dostępu z kodu, a okresu próbnego dopiero 2 dni przed końcem (Piotr, 26.11.2026: wcześniej okres próbny był na pasku przez cały czas; dla kodu zostaje 7 dni, bo nowy kod ktoś musi przygotować i przesłać). Do tego czasu stan dostępu i liczbę dni widać tylko na ekranie „Dostęp”. Po wygaśnięciu tryb tylko do odczytu: grafik widoczny, bez edycji i generowania. Danych nie usuwamy.
 - Firma założona bez kodu dostaje 30 dni okresu próbnego z pełnym dostępem (decyzja Piotra z 12.11.2026; 13.11.2026 wydłużone z 14 do 30 dni, żeby zmieścił się pełny miesięczny cykl: dyspozycje, termin, ułożenie, publikacja). Okres próbny dostaje tylko pierwsza firma zakładana przez daną osobę (zespół Grafikomatu: każda, bo zakłada je dla innych). Po okresie próbnym firma jest tylko do odczytu, dopóki kierownik nie wpisze kodu; kod wpisany w okresie próbnym dolicza swoje dni do końca okresu próbnego, więc nic nie przepada.
-- W trybie tylko do odczytu każda zmiana danych firmy jest odrzucana (HTTP 402 z komunikatem po polsku); wyjątki: wpisanie kodu, odpowiedź zaproszonej osoby na zaproszenie oraz oznaczenie i usunięcie własnych powiadomień (pracownik nadal widzi grafik i powiadomienia; oddawać ani brać zmian nie można).
+- W trybie tylko do odczytu każda zmiana danych firmy jest odrzucana (HTTP 402 z komunikatem po polsku); wyjątki: wpisanie kodu, akceptacja umowy powierzenia danych (od 25.12.2026), odpowiedź zaproszonej osoby na zaproszenie oraz oznaczenie i usunięcie własnych powiadomień (pracownik nadal widzi grafik i powiadomienia; oddawać ani brać zmian nie można).
 - Limit prób wpisania kodu: 5 błędnych na konto i 20 na adres IP w ciągu godziny. Kod ma 12 znaków, pokazywany w grupach po 4 (ABCD-EFGH-JKMN); spacje i myślniki nie mają znaczenia. Jeden kod można użyć w danej firmie tylko raz. Kody widać w całości tylko raz, zaraz po wygenerowaniu; w bazie jest skrót i pierwsze 4 znaki.
 - Układanie grafiku nie ma limitu na firmę ani na miesiąc (Piotr, 22.11.2026: najpierw domyślnie wyłączony, tego samego dnia „w ogóle usuń ten limit”; wcześniej roboczo 30 na miesiąc). Aplikacja nie liczy ułożeń i nie pokazuje ich kierownikowi; superadmin widzi liczbę układań i minuty solvera w zestawieniu kosztów (z `GenerationRun`).
 

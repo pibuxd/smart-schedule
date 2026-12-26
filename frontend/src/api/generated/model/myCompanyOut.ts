@@ -13,4 +13,5 @@ export interface MyCompanyOut {
   read_only: boolean;
   works_shifts?: boolean;
   support?: boolean;
+  agreement_needed?: boolean;
 }

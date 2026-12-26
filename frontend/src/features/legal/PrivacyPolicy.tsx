@@ -35,7 +35,11 @@ export function PrivacyPolicy() {
           <li>
             Grafik, dyspozycje, prośby, godziny, stawki i wypłaty w firmie, w której pracujesz, wpisuje i zarządza nimi
             ta firma. W tych sprawach administratorem jest Twój pracodawca (albo zleceniodawca), a my przetwarzamy dane
-            na jego zlecenie. O swoje dane w firmie możesz pytać ją albo nas: przekażemy prośbę dalej.
+            na jego zlecenie, na podstawie{' '}
+            <Link to="/umowa-powierzenia" className={linkClass}>
+              umowy powierzenia danych
+            </Link>
+            . O swoje dane w firmie możesz pytać ją albo nas: przekażemy prośbę dalej.
           </li>
         </LegalList>
       </LegalSection>
@@ -56,6 +60,10 @@ export function PrivacyPolicy() {
           <li>
             <strong>Praca w firmie</strong>: lokale, stanowiska, doświadczenie, grafik, dyspozycje („Kiedy mogę”),
             prośby, oddawane i brane zmiany, godziny pracy, stawki i wypłaty brutto, powiadomienia.
+          </li>
+          <li>
+            <strong>Akceptacja umowy powierzenia</strong> (tylko właściciel firmy): Twoje imię i nazwisko, data i nazwa
+            firmy, jako dowód, że umowa została zawarta.
           </li>
           <li>
             <strong>Wiadomości do asystenta</strong> i jego odpowiedzi (niżej, „Asystent AI”).
@@ -132,7 +140,7 @@ export function PrivacyPolicy() {
             dane w firmie: umowa z Twoim pracodawcą o powierzenie przetwarzania (art. 28 RODO); podstawę wybiera
             pracodawca;
           </li>
-          <li>ochrona przed nadużyciami i bezpieczeństwo: nasz prawnie uzasadniony interes (art. 6 ust. 1 lit. f RODO);</li>
+          <li>ochrona przed nadużyciami, bezpieczeństwo i dowód zawarcia umowy powierzenia: nasz prawnie uzasadniony interes (art. 6 ust. 1 lit. f RODO);</li>
           <li>
             asystent AI: umowa o korzystanie z usługi (art. 6 ust. 1 lit. b RODO); w aplikacji na telefon asystent
             działa dopiero po Twojej zgodzie, którą możesz wycofać w każdej chwili.
@@ -148,6 +156,7 @@ export function PrivacyPolicy() {
             przy Twoich zmianach zostaje „Osoba usunięta”.
           </li>
           <li>Kody logowania: do doby. Kopie zapasowe bazy: najdłużej 14 dni.</li>
+          <li>Akceptacja umowy powierzenia: dopóki mamy dane firmy, także po usunięciu Twojego konta.</li>
           <li>
             Dane firmy, której dostęp wygasł, zostają, żeby mogła wrócić do swoich grafików. Usuwamy je na prośbę
             firmy.

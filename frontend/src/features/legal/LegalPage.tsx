@@ -4,10 +4,21 @@ import type { ReactNode } from 'react'
 import { Wordmark } from '../../components/Wordmark'
 
 /**
- * A public page for anyone, logged in or not (the stores link to it): the privacy policy and how to delete an account.
+ * A public page for anyone, logged in or not (the stores link to it): the privacy policy, how to delete an account and
+ * the data processing agreement. `dateLabel` says what the date means.
  * Long text, so a reading column with plain headings; no sheet, no folds.
  */
-export function LegalPage({ title, date, children }: { title: string; date: string; children: ReactNode }) {
+export function LegalPage({
+  title,
+  date,
+  dateLabel = 'Obowiązuje od',
+  children,
+}: {
+  title: string
+  date: string
+  dateLabel?: string
+  children: ReactNode
+}) {
   return (
     <main className="mx-auto grid max-w-(--column) gap-6 px-4 pt-6 pb-12">
       <Link to="/" className="justify-self-start no-underline text-ink" aria-label="Grafikomat: strona główna">
@@ -16,7 +27,9 @@ export function LegalPage({ title, date, children }: { title: string; date: stri
       <article className="grid gap-4">
         <header className="grid gap-1">
           <h1 className="m-0 text-2xl font-extrabold">{title}</h1>
-          <p className="m-0 text-sm text-ink-muted">Obowiązuje od {date}.</p>
+          <p className="m-0 text-sm text-ink-muted">
+            {dateLabel} {date}.
+          </p>
         </header>
         {children}
       </article>
@@ -28,12 +41,13 @@ export function LegalPage({ title, date, children }: { title: string; date: stri
 export function LegalSection({ id, title, children }: { id?: string; title: string; children: ReactNode }) {
   return (
     <section id={id} className="grid gap-3">
-      <h2 className="m-0 mt-2 text-lg font-extrabold">{title}</h2>
+      <h2 className="m-0 mt-2 break-after-avoid text-lg font-extrabold">{title}</h2>
       {children}
     </section>
   )
 }
 
 export function LegalList({ children }: { children: ReactNode }) {
-  return <ul className="m-0 grid gap-2 pl-5">{children}</ul>
+  // Printed (a company keeps its copy of the agreement), no point is cut in half between two pages.
+  return <ul className="m-0 grid list-disc gap-2 pl-5 [&>li]:break-inside-avoid">{children}</ul>
 }

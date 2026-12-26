@@ -14,6 +14,7 @@ from apps.billing.codes import ALPHABET, format_code, generate_code, hash_code, 
 from apps.billing.models import AccessCode, CodeAttempt, CodeRedemption, Subscription
 from apps.billing.services import redeem_code
 from apps.tenancy.models import Company, Invitation, Membership, Role
+from tests.agreement import AGREEMENT, REGISTRATION
 from tests.conftest import at_once
 
 pytestmark = pytest.mark.django_db
@@ -265,7 +266,13 @@ def test_manager_registers_a_company_with_a_code(api):
 
     response = api.post(
         "/api/companies",
-        {"name": " Piekarnia Pod Lipą ", "first_name": "Marta", "last_name": "Zając", "code": make_code(days=60)},
+        {
+            "name": " Piekarnia Pod Lipą ",
+            "first_name": "Marta",
+            "last_name": "Zając",
+            "code": make_code(days=60),
+            **AGREEMENT,
+        },
     )
 
     assert response.status_code == 201
@@ -286,6 +293,7 @@ def test_manager_registers_a_company_with_a_code(api):
             "read_only": False,
             "works_shifts": False,
             "support": False,
+            "agreement_needed": False,
         }
     ]
 
@@ -293,7 +301,7 @@ def test_manager_registers_a_company_with_a_code(api):
 def test_company_registered_without_a_code_gets_a_trial(api):
     api.login(User.objects.create_user("+48603500600"))
 
-    response = api.post("/api/companies", {"name": "Kawiarnia Rano"})
+    response = api.post("/api/companies", {"name": "Kawiarnia Rano", **REGISTRATION})
 
     assert response.status_code == 201
     body = response.json()
@@ -309,9 +317,9 @@ def test_company_registered_without_a_code_gets_a_trial(api):
 
 def test_only_the_first_company_of_a_person_gets_a_trial(api):
     api.login(User.objects.create_user("+48603500600"))
-    api.post("/api/companies", {"name": "Kawiarnia Rano"})
+    api.post("/api/companies", {"name": "Kawiarnia Rano", **REGISTRATION})
 
-    response = api.post("/api/companies", {"name": "Kawiarnia Wieczór"})
+    response = api.post("/api/companies", {"name": "Kawiarnia Wieczór", **REGISTRATION})
 
     assert response.json()["read_only"] is True
     assert response.json()["trial"] is False
@@ -332,7 +340,7 @@ def test_two_companies_registered_at_once_get_one_trial():
 def test_after_the_trial_the_company_is_read_only_until_a_code(api):
     user = User.objects.create_user("+48603500600")
     api.login(user)
-    company_id = api.post("/api/companies", {"name": "Kawiarnia Rano"}).json()["id"]
+    company_id = api.post("/api/companies", {"name": "Kawiarnia Rano", **REGISTRATION}).json()["id"]
     Subscription.objects.filter(company_id=company_id).update(ends_at=timezone.now() - DAY)
 
     blocked = api.post("/api/locations", {"company_id": company_id, "name": "Rynek"})
@@ -349,7 +357,7 @@ def test_wrong_code_at_registration_creates_nothing_but_counts_the_attempt(api):
     user = User.objects.create_user("+48603500600")
     api.login(user)
 
-    response = api.post("/api/companies", {"name": "Kawiarnia Rano", "code": "ZLYKOD1ABCDE"})
+    response = api.post("/api/companies", {"name": "Kawiarnia Rano", "code": "ZLYKOD1ABCDE", **REGISTRATION})
 
     assert response.status_code == 400
     assert "Nie ma takiego kodu" in response.json()["detail"]
@@ -361,7 +369,7 @@ def test_wrong_code_at_registration_creates_nothing_but_counts_the_attempt(api):
 def test_company_name_is_required(api):
     api.login(User.objects.create_user("+48603500600"))
 
-    assert api.post("/api/companies", {"name": "   "}).status_code == 400
+    assert api.post("/api/companies", {"name": "   ", **REGISTRATION}).status_code == 400
     assert api.post("/api/companies", {}).status_code == 422
 
 

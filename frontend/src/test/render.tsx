@@ -45,6 +45,7 @@ export function renderScreen(ui: ReactNode) {
     '/rejestracja',
     '/prywatnosc',
     '/usuwanie-konta',
+    '/umowa-powierzenia',
     '/zespol',
     '/zespol/firma/$companyId',
   ].map((path) =>

@@ -73,6 +73,11 @@ export function dayAndMonth(date: Date): string {
   return `${date.getDate()} ${monthGenitive(date)}`
 }
 
+/** "25 grudnia 2026" */
+export function fullDate(date: Date): string {
+  return `${dayAndMonth(date)} ${date.getFullYear()}`
+}
+
 /** "dzisiaj", "jutro", "pojutrze", "za 5 dni" */
 export function relativeDay(date: Date, today: Date): string {
   const days = Math.round((parseDate(toIsoDate(date)).getTime() - parseDate(toIsoDate(today)).getTime()) / 86_400_000)

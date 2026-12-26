@@ -11,6 +11,7 @@ import { SignOutFailed } from '../features/auth/SignOutButton'
 import { useSignOut } from '../features/auth/sign-out'
 import { AccessBanner } from '../features/manager/AccessBanner'
 import { AssistantDrawerProvider } from '../features/manager/AssistantDrawer'
+import { AgreementPrompt } from '../features/manager/CompanyAgreement'
 import { isManagerRole, ManagerContext } from '../features/manager/ManagerContext'
 import { ManagerAccount, ManagerMenuButton, ManagerTabs } from '../features/manager/ManagerMenu'
 
@@ -27,6 +28,7 @@ function ManagerLayout() {
   const session = useSession()
   const signOut = useSignOut()
   const report = useMatch({ from: '/kierownik/godziny', shouldThrow: false })?.search
+  const onAccess = useMatch({ from: '/kierownik/dostep', shouldThrow: false }) !== undefined
   const linked = report?.firma !== undefined || report?.miesiac !== undefined
   const navigate = useNavigate()
   const validMonth = /^\d{4}-(0[1-9]|1[0-2])$/.test(report?.miesiac ?? '')
@@ -121,7 +123,12 @@ function ManagerLayout() {
           key={company.id}
           className="mx-auto grid max-w-(--wide) grid-cols-1 gap-6 px-4 pt-5 pb-[calc(92px+env(safe-area-inset-bottom))] md:pb-24"
         >
-          {!me.first_name && <ProfileNameForm me={me} />}
+          {me.first_name ? (
+            // "Dostęp" has the agreement in a section of its own.
+            !onAccess && <AgreementPrompt needed={company.agreement_needed ?? false} />
+          ) : (
+            <ProfileNameForm me={me} />
+          )}
           <Outlet />
         </main>
       </AssistantDrawerProvider>
