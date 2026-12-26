@@ -14,7 +14,9 @@ import { CodeInput } from './CodeInput'
 import { POLAND, phoneProblem, phoneToSend, prettyPhone } from './phone'
 import { PhoneInput } from './PhoneInput'
 import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
+import { cn } from '../../lib/cn'
 import { takeSessionEnded } from '../../lib/session-ended'
+import { HomePage } from '../home/HomePage'
 
 const phoneSchema = z
   .object({ region: z.string(), phone: z.string() })
@@ -67,14 +69,20 @@ export function LoginScreen({ purpose = 'login', stayAfterLogin = false }: { pur
     setSentState(value)
   }
 
+  // The number is typed on the home page, the code on a screen of its own with nothing else to look at.
+  if (purpose === 'login' && !sent) return <HomePage login={<PhoneStep purpose={purpose} onSent={setSent} />} />
+
   return (
     <main className="mx-auto flex min-h-dvh max-w-(--column) flex-col gap-6 px-4 pt-6 pb-8">
       <Wordmark />
-      {sent ? (
-        <CodeStep stayAfterLogin={stayAfterLogin} sent={sent} purpose={purpose} onResent={setSent} onChangePhone={() => setSent(null)} />
-      ) : (
-        <PhoneStep purpose={purpose} onSent={setSent} />
-      )}
+      {/* The form and its list of countries say nothing about Grafikomat in a search result. */}
+      <div data-nosnippet className="contents">
+        {sent ? (
+          <CodeStep stayAfterLogin={stayAfterLogin} sent={sent} purpose={purpose} onResent={setSent} onChangePhone={() => setSent(null)} />
+        ) : (
+          <PhoneStep purpose={purpose} onSent={setSent} />
+        )}
+      </div>
     </main>
   )
 }
@@ -97,13 +105,17 @@ function PhoneStep({ purpose, onSent }: { purpose: Purpose; onSent: (sent: Reque
   })
 
   return (
-    <form className="mt-6 flex flex-1 flex-col gap-5" onSubmit={submit} noValidate>
+    <form className={cn('flex flex-col gap-5', purpose === 'register' && 'mt-6 flex-1')} onSubmit={submit} noValidate>
       <div className="grid gap-2">
-        <h1 className="m-0 text-2xl font-extrabold">{purpose === 'register' ? 'Załóż firmę' : 'Zaloguj się'}</h1>
+        {purpose === 'register' ? (
+          <h1 className="m-0 text-2xl font-extrabold">Załóż firmę</h1>
+        ) : (
+          <h2 className="m-0 text-xl font-extrabold">Zaloguj się</h2>
+        )}
         <p className="m-0 text-ink-muted">
           {purpose === 'register'
             ? 'Wpisz swój numer telefonu. Wyślemy Ci SMS z kodem. Potem podasz nazwę firmy, a pracowników zaprosisz później.'
-            : 'Wpisz swój numer telefonu. Wyślemy Ci SMS z kodem.'}
+            : 'Wyślemy Ci SMS z\u00a0kodem.'}
         </p>
         {sessionEnded && (
           <Note role="status">Sesja wygasła. Zaloguj się jeszcze raz. To, co już zapisane, zostało.</Note>
@@ -134,18 +146,16 @@ function PhoneStep({ purpose, onSent }: { purpose: Purpose; onSent: (sent: Reque
         <Button type="submit" wide disabled={requestCode.isPending}>
           {requestCode.isPending ? 'Wysyłam kod…' : 'Wyślij kod SMS'}
         </Button>
-        {purpose === 'register' ? (
-          <Link to="/logowanie" className="inline-flex min-h-(--touch) items-center justify-center font-semibold text-accent underline underline-offset-4">
-            Masz już konto? Zaloguj się
-          </Link>
-        ) : (
-          <Link to="/rejestracja" className="inline-flex min-h-(--touch) items-center justify-center font-semibold text-accent underline underline-offset-4">
-            Prowadzisz lokal? Załóż firmę
-          </Link>
+        {purpose === 'register' && (
+          <>
+            <Link to="/logowanie" className="inline-flex min-h-(--touch) items-center justify-center font-semibold text-accent underline underline-offset-4">
+              Masz już konto? Zaloguj się
+            </Link>
+            <Link to="/prywatnosc" className="inline-flex min-h-(--touch) items-center justify-center text-sm text-ink-muted underline underline-offset-4">
+              Polityka prywatności
+            </Link>
+          </>
         )}
-        <Link to="/prywatnosc" className="inline-flex min-h-(--touch) items-center justify-center text-sm text-ink-muted underline underline-offset-4">
-          Polityka prywatności
-        </Link>
       </div>
     </form>
   )
@@ -199,6 +209,8 @@ function CodeStep({
     }
   }
 
+  // A good code: the next screen opens as soon as the server says who this is.
+  const opening = verify.isPending || verify.isSuccess
   const minutes = Math.floor(left / 60)
   const seconds = String(left % 60).padStart(2, '0')
 
@@ -211,8 +223,8 @@ function CodeStep({
           ważny {Math.max(1, Math.round(sent.expires_in_s / 60))} min.
         </p>
       </div>
-      <CodeInput value={code} onChange={check} disabled={verify.isPending} invalid={verify.isError} />
-      {verify.isPending ? (
+      <CodeInput value={code} onChange={check} disabled={opening} invalid={verify.isError} />
+      {opening ? (
         <p role="status" className="m-0 text-ink-muted">
           Sprawdzam kod…
         </p>

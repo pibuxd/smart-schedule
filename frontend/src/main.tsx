@@ -31,8 +31,10 @@ function onApiError(error: unknown) {
   const path = window.location.pathname
   if (path.startsWith('/logowanie') || path.startsWith('/rejestracja')) return
   const hadSession = Boolean(queryClient.getQueryData(getMeQueryKey()))
-  queryClient.clear()
   noteUnauthorized(hadSession)
+  // The home page has the login form itself, so the person stays at the site's own address.
+  if (path === '/') return
+  queryClient.clear()
   // The app's link to the hours of one company and month carries both through the login screen.
   const report = path === '/kierownik/godziny'
     ? payrollSearch(Object.fromEntries(new URLSearchParams(window.location.search)))

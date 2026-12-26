@@ -256,6 +256,11 @@ public address, never commit server addresses, passwords or keys.
   Manager screens live in `src/features/manager/` under `/kierownik` and get the company from `useManager()`
   (tests wrap them in `AsManager` from `features/manager/test-utils.tsx`). The panel's tabs are `ManagerMenu.tsx`: under
   the header, on a phone a fixed bar at the bottom, so anything `sticky` at the bottom uses `ABOVE_BOTTOM_BAR`.
+- Public pages (docs/plan.md 67): the home page with the login form (`features/home/HomePage.tsx`, shown at `/` and
+  `/logowanie` to anyone logged out) and `/grafik-pracy` (`frontend/grafik-pracy.html`: plain HTML without scripts, a second
+  Vite entry; a link to it is a plain `<a>`). They may say only what Grafikomat does today, so a feature that changes
+  changes them too; no keyword lists, no competitors' names or slogans. Titles and descriptions for search engines are in
+  the two HTML files (`src/index-html.test.ts`). The home page's pictures are real screens with `seed_demo` data.
 - Removing keeps schedule history: where the database blocks a delete (`RESTRICT`), hide instead. `EmployeeProfile.removed_at`
   (always with `is_active=False`; set by `apps/staffing/removal.py`, a removed plain employee gets 404 from `tenant_context`;
   a person with several locations only leaves the one they are removed from, `removal.leave_location`)

@@ -44,7 +44,9 @@
 		header @hashed Cache-Control "public, max-age=31536000, immutable"
 		@page not path /assets/*
 		header @page Cache-Control "no-cache"
-		try_files {path} /index.html
+		# /grafik-pracy is a page of its own (grafik-pracy.html); any other address is a screen of the app.
+		redir /grafik-pracy/ /grafik-pracy permanent
+		try_files {path} {path}.html /index.html
 		file_server
 	}
 }

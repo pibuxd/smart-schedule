@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 
 import { Wordmark } from '../../components/Wordmark'
 
@@ -19,6 +19,15 @@ export function LegalPage({
   dateLabel?: string
   children: ReactNode
 }) {
+  // Search engines list these pages on their own, so each has its own title.
+  useEffect(() => {
+    const before = document.title
+    document.title = `${title} | Grafikomat`
+    return () => {
+      document.title = before
+    }
+  }, [title])
+
   return (
     <main className="mx-auto grid max-w-(--column) gap-6 px-4 pt-6 pb-12">
       <Link to="/" className="justify-self-start no-underline text-ink" aria-label="Grafikomat: strona główna">

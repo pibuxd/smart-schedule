@@ -138,6 +138,13 @@
 }
 
 @layer components {
+  /* The sheet of squared paper from the back room, as on the mark of Grafikomat: the public pages (24 px squares). */
+  .squared-paper {
+    background:
+      linear-gradient(var(--color-grid) 1px, transparent 1px) 0 0 / 24px 24px,
+      linear-gradient(90deg, var(--color-grid) 1px, transparent 1px) 0 0 / 24px 24px,
+      var(--color-surface);
+  }
   /* A tile to choose (an aria-pressed button, a label with a radio): it stands on the quiet button's edge, and stays
      pressed in while chosen. Its frame is `border-control` in the element's own classes. */
   .choice {

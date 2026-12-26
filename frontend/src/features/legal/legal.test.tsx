@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { cleanup, screen } from '@testing-library/react'
 import { expect, test } from 'vitest'
 
 import { renderScreen } from '../../test/render'
@@ -28,4 +28,14 @@ test('the account deletion page works without the app: the steps, an address to 
   expect(screen.getByRole('link', { name: OPERATOR.email }).getAttribute('href')).toMatch(/^mailto:/)
   expect(screen.getByRole('heading', { name: 'Co zostaje' })).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'polityce prywatności' })).toHaveAttribute('href', '/prywatnosc')
+})
+
+test('a public page has its own title while it is open', async () => {
+  document.title = 'Grafikomat: automatyczny grafik pracy online'
+  renderScreen(<PrivacyPolicy />)
+
+  await screen.findByRole('heading', { level: 1, name: 'Polityka prywatności' })
+  expect(document.title).toBe('Polityka prywatności | Grafikomat')
+  cleanup()
+  expect(document.title).toBe('Grafikomat: automatyczny grafik pracy online')
 })
