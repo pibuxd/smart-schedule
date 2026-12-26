@@ -2,6 +2,7 @@ import { createFileRoute, Link, Navigate, Outlet, useNavigate } from '@tanstack/
 import { Bell, CalendarCheck, CalendarDays } from 'lucide-react'
 
 import { buttonLook, SMALL_BUTTON } from '../components/ui/button-look'
+import { Select } from '../components/ui/select'
 import { ErrorState, Loading } from '../components/ui/status'
 import { EmployeeContext } from '../features/auth/EmployeeContext'
 import { LoginRedirect } from '../features/auth/LoginRedirect'
@@ -64,25 +65,19 @@ function EmployeeLayout() {
             </div>
             <SignOutFailed signOut={signOut} />
             {me.companies.length > 1 && (
-              <select
-                aria-label="Firma"
-                className="w-full min-w-0 min-h-(--touch) rounded-sm border-2 border-control bg-surface px-2 text-base"
+              <Select
+                label="Firma"
+                className="w-full"
                 value={company.id}
-                onChange={(event) => {
-                  const id = event.target.value
+                options={me.companies.map((c) => ({ value: c.id, label: c.name }))}
+                onChange={(id) => {
                   // A company the person only manages has no schedule of theirs: it opens on its panel.
                   if (me.companies.some((c) => c.id === id && isManagerRole(c.role) && !c.works_shifts)) {
                     storeCompany(id)
                     void navigate({ to: '/kierownik' })
                   } else session.chooseCompany(id)
                 }}
-              >
-                {me.companies.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
+              />
             )}
             {isManagerRole(company.role) && (
               <Link

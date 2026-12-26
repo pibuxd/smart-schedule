@@ -10,5 +10,8 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 }
 
+// Radix Select brings the chosen option into view when its list opens; jsdom has no scrolling.
+Element.prototype.scrollIntoView ??= () => {}
+
 // Vitest runs without globals, so Testing Library cannot unmount screens by itself.
 afterEach(() => cleanup())

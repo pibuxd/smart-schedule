@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { createFileRoute, Link, Navigate, Outlet, useMatch, useNavigate } from '@tanstack/react-router'
 
 import { StaleNotice } from '../components/StaleNotice'
+import { Select } from '../components/ui/select'
 import { ErrorState, Loading } from '../components/ui/status'
 import { Wordmark } from '../components/Wordmark'
 import { LoginRedirect } from '../features/auth/LoginRedirect'
@@ -77,17 +78,18 @@ function ManagerLayout() {
         <header className="border-b border-line bg-surface">
           <div className="mx-auto flex max-w-(--wide) items-center justify-between gap-x-4 px-4 py-2 md:pb-1">
             <Link to="/kierownik" className="shrink-0 text-ink no-underline">
-              <Wordmark />
+              {/* On a phone the name of the chosen company gets the room, or it would be cut to a few letters. */}
+              <Wordmark compact={me.companies.length > 1} />
             </Link>
             <div className="flex min-w-0 items-center gap-x-3 text-base text-ink-muted">
               <span className="hidden min-w-0 truncate lg:inline">{`${me.first_name} ${me.last_name}`.trim() || 'Twoje konto'}</span>
               {me.companies.length > 1 ? (
-                <select
-                  aria-label="Firma"
-                  className="min-h-(--touch) max-w-48 min-w-0 rounded-sm border-2 border-control bg-surface px-2 text-base"
+                <Select
+                  label="Firma"
+                  className="max-w-56"
                   value={company.id}
-                  onChange={(event) => {
-                    const id = event.target.value
+                  options={me.companies.map((c) => ({ value: c.id, label: c.name }))}
+                  onChange={(id) => {
                     // A company where the person only works has no panel: it opens on their own schedule.
                     if (!managed.some((c) => c.id === id)) {
                       storeCompany(id)
@@ -95,13 +97,7 @@ function ManagerLayout() {
                     } else if (linked) void navigate({ to: '/kierownik/godziny', search: { firma: id, miesiac: report?.miesiac } })
                     else session.chooseCompany(id)
                   }}
-                >
-                  {me.companies.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
+                />
               ) : (
                 <span className="min-w-0 truncate font-semibold text-ink">{company.name}</span>
               )}

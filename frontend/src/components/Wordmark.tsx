@@ -1,5 +1,8 @@
-/** The name of the app with a small mark: a sheet of squared paper with a blue header line. */
-export function Wordmark() {
+/**
+ * The name of the app with a small mark: a sheet of squared paper with a blue header line. `compact` keeps only the mark
+ * on a phone, where something else in the header needs the room (the word is still read out).
+ */
+export function Wordmark({ compact = false }: { compact?: boolean }) {
   return (
     <div className="flex items-center gap-2.5 text-lg font-extrabold">
       <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
@@ -8,7 +11,7 @@ export function Wordmark() {
         <rect x="1" y="5" width="26" height="4" className="fill-accent" />
         <path d="M10 9v18M19 9v18M1 18h26" className="stroke-accent" strokeWidth="1.5" />
       </svg>
-      Grafikomat
+      <span className={compact ? 'max-sm:sr-only' : undefined}>Grafikomat</span>
     </div>
   )
 }
