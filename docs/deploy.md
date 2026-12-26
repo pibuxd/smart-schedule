@@ -127,8 +127,9 @@ Kody na darmowy dostęp dla firm tworzy się w panelu administratora: Kody dost�
 Serwer aktualizuje się sam. Co 5 minut `deploy/auto-update.sh` (cron `/etc/cron.d/grafikomat-auto-update`) sprawdza,
 czy na gałęzi `main` w GitHubie jest nowy kod. Jeśli jest, uruchamia `deploy/update.sh`: kopia bazy, pobranie kodu,
 przebudowanie kontenerów i ponowne uruchomienie (migracje bazy wykonują się przy starcie API). Nowa wersja działa
-zwykle do 10 minut po merge'u. Strona działa cały czas, a zapytania do API czekają na start nowej wersji (kilkanaście
-sekund, najwyżej 60; `lb_try_duration` w `deploy/Caddyfile`), zamiast dostać błąd.
+zwykle do 10 minut po merge'u, a z `DEPLOY_WINDOW` (niżej) po najbliższej nocy. Strona działa cały czas, a zapytania do
+API czekają na start nowej wersji (kilkanaście sekund, najwyżej 60; `lb_try_duration` w `deploy/Caddyfile`), zamiast
+dostać błąd.
 
 - Przy mniej niż 4 GB RAM budowanie trwa dłużej, a nowe API może wstawać kilka minut (14.12.2026, 1,4 GB: kwadrans
   budowania i ponad 2 minuty startu). Gdy trwa to ponad minutę, strona i aplikacje dostają błąd 502 i piszą
@@ -145,8 +146,9 @@ sekund, najwyżej 60; `lb_try_duration` w `deploy/Caddyfile`), zamiast dostać b
   i gdy OpenRouter odmawia asystentowi (brak środków, zły klucz, limit klucza), najwyżej raz na 6 godzin. Po wpisaniu
   adresu uruchom `docker compose up -d`, bo asystent czyta go przy starcie. Sprawdzenie, czy wiadomości dochodzą:
   `docker compose exec api python manage.py shell -c "from apps.core.alerts import alert; print(alert('test', 'Test'))"`.
-- Wdrożenia tylko w nocy (zalecane, odkąd z aplikacji korzystają prawdziwi ludzie): `DEPLOY_WINDOW=1-5` w `.env`. Nowa
-  wersja wchodzi wtedy między 1:00 a 4:59 czasu serwera (`timedatectl`). Pilną poprawkę wdróż ręcznie.
+- Wdrożenia tylko w nocy (zalecane, odkąd z aplikacji korzystają prawdziwi ludzie): `DEPLOY_WINDOW=3-4` w `.env`
+  (tak jest na grafikomat.app od 26.12.2026). Automat zaczyna wtedy wdrożenie tylko między 3:00 a 3:59 czasu serwera
+  (`timedatectl`), bo druga liczba to godzina, od której już nie wdraża. Pilną poprawkę wdróż ręcznie.
 - Ręcznie, bez czekania: `/opt/grafikomat/deploy/update.sh`.
 - Wyłączenie automatu: `rm /etc/cron.d/grafikomat-auto-update`. Ponowne włączenie: uruchom jeszcze raz polecenie z punktu 1.
 - Nie zmieniaj na serwerze plików śledzonych w repo (np. `deploy/Caddyfile`): `git pull` zatrzyma się na nich i automat

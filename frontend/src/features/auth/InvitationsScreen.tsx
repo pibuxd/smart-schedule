@@ -181,9 +181,7 @@ function InvitationCard({
                       const now = queryClient.getQueryData<{ data: MeOut }>(getMeQueryKey())?.data
                       const joined = now?.companies.find((c) => !me.companies.some((before) => before.id === c.id))
                       if (joined) onJoined?.(joined.id)
-                      // "/" opens the panel of anyone who manages a company, also after joining another as an employee.
-                      const asEmployee = joined?.role === 'employee' && now?.pending_invitations === 0
-                      await navigate({ to: asEmployee ? '/grafik' : '/' })
+                      await navigate({ to: '/' })
                     },
                   },
                 )

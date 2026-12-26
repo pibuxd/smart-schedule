@@ -107,8 +107,8 @@ cd ../mobile && dart run swagger_parser
 Deployment on a single VPS (`docs/deploy.md`): `deploy/setup-server.sh` (first run), `deploy/update.sh` (new version),
 `deploy/backup.sh` (daily dump from cron, then an `age`-encrypted copy to Cloudflare R2, `BACKUP_*`; copies live at most
 14 days, as the privacy policy says), `deploy/auto-update.sh` (cron, every 5 minutes: deploys new commits on `main`,
-so everything merged to `main` goes live by itself). The server uses `.env` made from `.env.production.example`, which adds
-`docker-compose.prod.yml` (ports 80/443, database not exposed). Production runs at https://grafikomat.app; apart from that
+so everything merged to `main` goes live by itself; on our server only between 3:00 and 4:00, `DEPLOY_WINDOW=3-4`).
+The server uses `.env` made from `.env.production.example`, which adds `docker-compose.prod.yml` (ports 80/443, database not exposed). Production runs at https://grafikomat.app; apart from that
 public address, never commit server addresses, passwords or keys.
 
 ## Conventions

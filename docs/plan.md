@@ -2457,7 +2457,7 @@ Błędy, które blokowały publikowanie grafiku, i czytanie plików XLSX opisuje
    zalogowaniu ten sam ekran: `/logowanie?powrot=…`, tylko adresy aplikacji (`features/auth/return-path.ts`).
 3. **Serwer.** Caddy: HSTS, CSP i zakaz osadzania strony (Zod bez `new Function`, `jitless` w `main.tsx`), zapytania do API najwyżej 5 MB. Logi kontenerów najwyżej 50 MB
    każdy. Po wdrożeniu znika pamięć podręczna obrazów nieużywana od tygodnia. Nieudana kopia bazy wysyła wiadomość na
-   `DEPLOY_ALERT_URL`. `DEPLOY_WINDOW=1-5` (opcjonalnie) wpuszcza nowe wersje tylko w nocy. Przy wdrożeniu startuje
+   `DEPLOY_ALERT_URL`. `DEPLOY_WINDOW=3-4` (opcjonalnie) wpuszcza nowe wersje tylko w nocy. Przy wdrożeniu startuje
    najpierw samo API, stare Caddy pokazuje stronę, a zapytania czekają do 60 s na nowe API: w próbie na kopii serwera
    338 zapytań bez błędu, najdłuższe 13 s (wcześniej strona znikała na 35 s).
 4. **Druga tura testów (nowa firma od zera, aplikacja na telefon).** Usunięcie konta z przyszłymi zmianami w
@@ -2612,6 +2612,13 @@ Druga część rundy (testy zasad, awarii, dużego lokalu, małych telefonów, a
    osoba, która odeszła albo zmieniła stanowisko, i dwie zmiany naraz. Pierwsza publikacja działa jak dotąd.
 4. **Zaproszenie do drugiej firmy**: po przyjęciu strona i aplikacja przełączają się na tę firmę (`onJoined`). Kto został w
    niej pracownikiem, trafia do „Mojego grafiku”, także gdy gdzie indziej jest kierownikiem.
+   Poprawka z 26.12.2026: po następnym logowaniu taka osoba lądowała w panelu kierownika, którego lista „Firma” miała tylko
+   firmy przez nią zarządzane, więc nic nie prowadziło do firmy, w której pracuje. Teraz lista ma wszystkie firmy
+   (`routes/kierownik.tsx`; firma bez panelu otwiera `/grafik`), a strona startowa patrzy na firmę wybraną ostatnio na tym
+   urządzeniu (`useSession().chosen`, `routes/index.tsx`), tak jak aplikacja na telefon. Firma, której panel jest otwarty,
+   staje się wybraną, więc „Mój grafik” z panelu otwiera tę samą. W drugą stronę lista w ekranach pracownika
+   (`routes/_pracownik.tsx`) otwiera panel firmy, w której ktoś jest tylko kierownikiem; wcześniej pokazywała mu błąd „Nie
+   jesteś pracownikiem w tej firmie”.
 5. **Konta usunięte przed poprawką z rundy 1**: migracja `tenancy.0007` usuwa przyjęte i odrzucone zaproszenia z numerem, którego nie
    ma żadne konto (numer i nazwisko osoby, która poprosiła o usunięcie danych). Żaden ekran ich nie pokazuje, ale lista
    zaproszeń lokalu (`location_invitations`, czyta ją też asystent kierownika) dalej je oddawała.

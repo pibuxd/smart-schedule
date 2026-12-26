@@ -21,7 +21,7 @@ latest="$(git rev-parse "origin/$branch")"
 deployed="$(cat .deployed-commit)"
 [ "$latest" = "$deployed" ] && exit 0
 
-# Optional: DEPLOY_WINDOW=1-5 in .env lets new versions in only from 1:00 to 4:59 (server time), when nobody is at work.
+# Optional: DEPLOY_WINDOW=3-4 in .env lets new versions in only from 3:00 to 3:59 (server time), when nobody is at work.
 # Empty = at any time. A fix that cannot wait: run deploy/update.sh by hand.
 window="$(sed -n 's/^DEPLOY_WINDOW=//p' .env | head -n 1)"
 if [ -n "$window" ]; then
