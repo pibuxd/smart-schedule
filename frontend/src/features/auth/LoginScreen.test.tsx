@@ -10,6 +10,12 @@ describe('LoginScreen', () => {
     window.sessionStorage.clear()
   })
 
+  it('keeps the form and its list of countries out of search results', async () => {
+    mockApi(() => [200, {}])
+    renderScreen(<LoginScreen />)
+    expect((await screen.findByLabelText('Kraj numeru')).closest('div[data-nosnippet]')).not.toBeNull()
+  })
+
   it('asks for 9 digits before sending anything', async () => {
     const calls = mockApi(() => [200, {}])
     renderScreen(<LoginScreen />)

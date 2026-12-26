@@ -3,16 +3,48 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Grafikomat</title>
+    <!-- What Google, DuckDuckGo and link previews show (docs/spec.md, "Opis w wyszukiwarkach"). -->
+    <title>Grafikomat: grafik pracy, który układa się sam</title>
+    <meta
+      name="description"
+      content="Aplikacja dla piekarni, kawiarni, restauracji i hoteli. Zespół zaznacza, kiedy może pracować, AI rozumie prośby, a Ty układasz grafik jednym przyciskiem."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="pl_PL" />
+    <meta property="og:site_name" content="Grafikomat" />
+    <meta property="og:title" content="Grafikomat: grafik pracy, który układa się sam" />
+    <meta
+      property="og:description"
+      content="Aplikacja dla piekarni, kawiarni, restauracji i hoteli. Zespół zaznacza, kiedy może pracować, AI rozumie prośby, a Ty układasz grafik jednym przyciskiem."
+    />
+    <meta property="og:image" content="https://grafikomat.app/icon-512.png" />
+    <!-- The name above the address in Google's results. Data, not a script: the Content-Security-Policy lets it be. -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "name": "Grafikomat",
+        "alternateName": "grafikomat.app",
+        "url": "https://grafikomat.app/"
+      }
+    </script>
     <!-- The Wordmark mark (src/components/Wordmark.tsx), drawn by scripts/app-icons.mjs. -->
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="theme-color" content="#f3f5f1" />
+    <!-- The shortcut on an iPhone keeps the short name, not the whole title. -->
+    <meta name="apple-mobile-web-app-title" content="Grafikomat" />
   </head>
   <body>
     <div id="root"></div>
+    <!-- Also the only text of the page for search engines that do not run scripts. -->
+    <noscript>
+      <h1>Grafikomat</h1>
+      <p>Aplikacja do układania grafików pracy w piekarniach, kawiarniach, restauracjach i hotelach.</p>
+      <p>Żeby otworzyć Grafikomat, włącz JavaScript w ustawieniach przeglądarki.</p>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

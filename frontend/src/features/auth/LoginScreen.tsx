@@ -70,11 +70,14 @@ export function LoginScreen({ purpose = 'login', stayAfterLogin = false }: { pur
   return (
     <main className="mx-auto flex min-h-dvh max-w-(--column) flex-col gap-6 px-4 pt-6 pb-8">
       <Wordmark />
-      {sent ? (
-        <CodeStep stayAfterLogin={stayAfterLogin} sent={sent} purpose={purpose} onResent={setSent} onChangePhone={() => setSent(null)} />
-      ) : (
-        <PhoneStep purpose={purpose} onSent={setSent} />
-      )}
+      {/* Search engines describe Grafikomat with the text from index.html, not with the form and its list of countries. */}
+      <div data-nosnippet className="contents">
+        {sent ? (
+          <CodeStep stayAfterLogin={stayAfterLogin} sent={sent} purpose={purpose} onResent={setSent} onChangePhone={() => setSent(null)} />
+        ) : (
+          <PhoneStep purpose={purpose} onSent={setSent} />
+        )}
+      </div>
     </main>
   )
 }

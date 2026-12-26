@@ -4,6 +4,18 @@
 Plan techniczny (architektura, modele, endpointy, ekrany, etapy): [plan.md](plan.md).
 Założenia przyjęte przy planowaniu są w sekcji "Założenia" na końcu planu.
 
+## Opis w wyszukiwarkach (prośba Piotra z 26.12.2026)
+
+Piotr: „popraw opis na google”. Google pokazywał pod nazwą tekst ekranu logowania z listą krajów, a DuckDuckGo samo
+„Grafikomat ... Grafikomat”, bo strona nie miała opisu. Od teraz:
+
+- **Tytuł**: „Grafikomat: grafik pracy, który układa się sam”. **Opis**: „Aplikacja dla piekarni, kawiarni, restauracji i hoteli. Zespół zaznacza, kiedy może pracować, AI rozumie prośby, a Ty układasz grafik jednym przyciskiem.”
+  Są w `frontend/index.html`; ten sam tekst widać w podglądzie linku wysłanego w komunikatorze.
+- **Ekran logowania nie trafia do opisu** (`data-nosnippet`), więc wyszukiwarka nie ma z czego zrobić starego.
+- **Polityka prywatności, usuwanie konta i umowa powierzenia** mają własne tytuły.
+- Ostatecznie tekst wybiera wyszukiwarka, a nowy pokazuje dopiero po ponownym odwiedzeniu strony (od kilku dni do
+  kilku tygodni).
+
 ## Kopia bazy poza serwerem (prośba Piotra z 25.12.2026)
 
 Piotr: „zależy mi żeby to było jak najtańsze”, wybór: darmowe Cloudflare R2. Co noc zaszyfrowana kopia bazy idzie poza serwer,
