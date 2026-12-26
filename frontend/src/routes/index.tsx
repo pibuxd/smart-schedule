@@ -27,6 +27,8 @@ function StartPage() {
   // The Grafikomat team starts in its own panel (invitations to it still come first).
   if (session.me.support && session.me.pending_invitations === 0) return <Navigate to="/zespol" replace />
   if (session.me.pending_invitations > 0 || !session.company) return <Navigate to="/zaproszenia" replace />
-  if (session.me.companies.some((c) => isManagerRole(c.role))) return <Navigate to="/kierownik" replace />
-  return <Navigate to="/grafik" replace />
+  // The company chosen last time decides, as in the phone app; with none chosen, one the person manages comes first.
+  const { chosen, me } = session
+  const manages = chosen ? isManagerRole(chosen.role) : me.companies.some((c) => isManagerRole(c.role))
+  return <Navigate to={manages ? '/kierownik' : '/grafik'} replace />
 }

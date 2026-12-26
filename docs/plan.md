@@ -432,7 +432,7 @@ Założenia:
 2. "Poproś o dyspozycje" zapisuje powiadomienie w aplikacji (`Notification`, rodzaj `availability_requested`) dla każdego aktywnego pracownika lokalu; "Przypomnij" tylko dla tych bez "Gotowe". Pokazanie powiadomień pracownikowi to etap 9. Działa tylko w okresie "zbieranie dyspozycji".
 3. Zasady lokalu: ekran wysyła całą listę po kolei. Zasada ustawiona dokładnie jak w grupie i na tym samym miejscu dalej idzie za grupą (bez wiersza lokalu); inaczej lokal zapisuje własne ustawienie (także gdy zmieniło się tylko miejsce na liście, bo kolejność całej listy jest jedna). Etykieta „zmienione w tym lokalu” obejmuje także zmianę kolejności. „Przywróć jak w grupie” odtwarza zarówno wartości, jak i miejsce zasady. Po zapisie lokal znów dziedziczy tę zasadę. Zasady z parametrem stanowiska lub zmiany ("Stała pora dla stanowiska", "Ktoś odpowiedzialny na zamknięciu") ustawia się tylko w lokalu. Nowy lokal bez grupy startuje z włączonymi zasadami dobrej praktyki.
 4. Podgląd skutku zasad nie układa grafiku od nowa (solver działa tylko w workerze): sprawdza walidatorem ostatni grafik lokalu (opublikowany, a bez niego najnowszy szkic) z obecnymi i z nowymi zasadami i mówi, ile razy każda zmieniona zasada byłaby złamana, oraz jak zmieni się ocena "zasady kierownika". Bez ułożonego grafiku podgląd mówi, że nie ma na czym sprawdzić. Pełne "co by było" (np. ile próśb przestałoby być spełnionych po ponownym ułożeniu) może być zadaniem workera w etapie 8.
-5. Formularz obsady i API przechowują liczbę osób, wymaganą liczbę doświadczonych i godziny zmiany z dowolnymi godzinami osobno dla każdego dnia tygodnia, stanowiska i typu zmiany. „Cały tydzień jak pon.” kopiuje wszystkie te wartości. Gdy dzień wymaga obsady, a godziny nie wynikają ani z komórki, ani z typu zmiany, formularz wskazuje brak. Godziny można uzupełnić przed układaniem grafiku. Usunięcie stanowiska użytego w ułożonym grafiku jest odrzucane (409), można zmienić nazwę; usunięcie zmiany zostawia ułożone grafiki (godziny są w nich skopiowane).
+5. Formularz obsady i API przechowują liczbę osób, wymaganą liczbę doświadczonych i godziny zmiany z dowolnymi godzinami osobno dla każdego dnia tygodnia, stanowiska i typu zmiany. Przycisk „Cały tydzień jak pon.”, który je kopiował, usunięty (Piotr, 26.12.2026). Gdy dzień wymaga obsady, a godziny nie wynikają ani z komórki, ani z typu zmiany, formularz wskazuje brak. Godziny można uzupełnić przed układaniem grafiku. Usunięcie stanowiska użytego w ułożonym grafiku jest odrzucane (409), można zmienić nazwę; usunięcie zmiany zostawia ułożone grafiki (godziny są w nich skopiowane).
 6. Lokal archiwizuje tylko właściciel; archiwalny lokal znika z listy i z generowania (409), historia zostaje. Grupę lokali zakłada i zmienia tylko właściciel.
 7. Pracownika "wyłącza z grafiku" kierownik jego lokalu (`is_active = false`); jego dawne zmiany zostają.
 
@@ -2457,7 +2457,7 @@ Błędy, które blokowały publikowanie grafiku, i czytanie plików XLSX opisuje
    zalogowaniu ten sam ekran: `/logowanie?powrot=…`, tylko adresy aplikacji (`features/auth/return-path.ts`).
 3. **Serwer.** Caddy: HSTS, CSP i zakaz osadzania strony (Zod bez `new Function`, `jitless` w `main.tsx`), zapytania do API najwyżej 5 MB. Logi kontenerów najwyżej 50 MB
    każdy. Po wdrożeniu znika pamięć podręczna obrazów nieużywana od tygodnia. Nieudana kopia bazy wysyła wiadomość na
-   `DEPLOY_ALERT_URL`. `DEPLOY_WINDOW=1-5` (opcjonalnie) wpuszcza nowe wersje tylko w nocy. Przy wdrożeniu startuje
+   `DEPLOY_ALERT_URL`. `DEPLOY_WINDOW=3-4` (opcjonalnie) wpuszcza nowe wersje tylko w nocy. Przy wdrożeniu startuje
    najpierw samo API, stare Caddy pokazuje stronę, a zapytania czekają do 60 s na nowe API: w próbie na kopii serwera
    338 zapytań bez błędu, najdłuższe 13 s (wcześniej strona znikała na 35 s).
 4. **Druga tura testów (nowa firma od zera, aplikacja na telefon).** Usunięcie konta z przyszłymi zmianami w
@@ -2612,6 +2612,13 @@ Druga część rundy (testy zasad, awarii, dużego lokalu, małych telefonów, a
    osoba, która odeszła albo zmieniła stanowisko, i dwie zmiany naraz. Pierwsza publikacja działa jak dotąd.
 4. **Zaproszenie do drugiej firmy**: po przyjęciu strona i aplikacja przełączają się na tę firmę (`onJoined`). Kto został w
    niej pracownikiem, trafia do „Mojego grafiku”, także gdy gdzie indziej jest kierownikiem.
+   Poprawka z 26.12.2026: po następnym logowaniu taka osoba lądowała w panelu kierownika, którego lista „Firma” miała tylko
+   firmy przez nią zarządzane, więc nic nie prowadziło do firmy, w której pracuje. Teraz lista ma wszystkie firmy
+   (`routes/kierownik.tsx`; firma bez panelu otwiera `/grafik`), a strona startowa patrzy na firmę wybraną ostatnio na tym
+   urządzeniu (`useSession().chosen`, `routes/index.tsx`), tak jak aplikacja na telefon. Firma, której panel jest otwarty,
+   staje się wybraną, więc „Mój grafik” z panelu otwiera tę samą. W drugą stronę lista w ekranach pracownika
+   (`routes/_pracownik.tsx`) otwiera panel firmy, w której ktoś jest tylko kierownikiem; wcześniej pokazywała mu błąd „Nie
+   jesteś pracownikiem w tej firmie”.
 5. **Konta usunięte przed poprawką z rundy 1**: migracja `tenancy.0007` usuwa przyjęte i odrzucone zaproszenia z numerem, którego nie
    ma żadne konto (numer i nazwisko osoby, która poprosiła o usunięcie danych). Żaden ekran ich nie pokazuje, ale lista
    zaproszeń lokalu (`location_invitations`, czyta ją też asystent kierownika) dalej je oddawała.

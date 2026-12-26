@@ -4,7 +4,6 @@ import { useState } from 'react'
 import type { LocationSetupOut, PositionOut, ShiftTypeOut, StaffingCellIn } from '../../api/generated/model'
 import { useSaveStaffing } from '../../api/generated/staffing/staffing'
 import { Button } from '../../components/ui/button'
-import { SMALL_BUTTON } from '../../components/ui/button-look'
 import { inputClass, Section } from '../../components/ui/field'
 import { EmptyState, InlineError } from '../../components/ui/status'
 import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
@@ -32,7 +31,7 @@ const meaning = (cell = emptyCell) =>
 // its own over the seven fields, which then fit side by side on a phone.
 const ROW =
   'grid grid-cols-7 items-center gap-x-1 gap-y-1.5 px-3 sm:gap-x-2 ' +
-  'lg:grid-cols-[200px_repeat(7,minmax(56px,1fr))_168px] lg:gap-x-3 lg:px-4'
+  'lg:grid-cols-[200px_repeat(7,minmax(56px,1fr))] lg:gap-x-3 lg:px-4'
 const NAME = 'col-span-full min-w-0 lg:col-span-1'
 const NUMBER =
   'px-0 text-center tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none'
@@ -71,16 +70,6 @@ export function StaffingTable({ locationId, setup }: { locationId: string; setup
   const change = (key: string, field: keyof Cell, value: string) => {
     setSaved(false)
     setCells((now) => ({ ...now, [key]: { ...(now[key] ?? emptyCell), [field]: value } }))
-  }
-
-  const copyMonday = (shift: string, position: string) => {
-    setSaved(false)
-    setCells((now) => {
-      const next = { ...now }
-      const monday = now[cellKey(shift, position, 0)] ?? emptyCell
-      for (let day = 1; day < 7; day++) next[cellKey(shift, position, day)] = monday
-      return next
-    })
   }
 
   const submit = (event: React.FormEvent) => {
@@ -138,7 +127,6 @@ export function StaffingTable({ locationId, setup }: { locationId: string; setup
                   cells={cells}
                   experience={experience}
                   onChange={change}
-                  onCopyMonday={() => copyMonday(st.id, pos.id)}
                 />
               ))}
             </section>
@@ -186,7 +174,6 @@ function PositionRows({
   cells,
   experience,
   onChange,
-  onCopyMonday,
 }: {
   shift: ShiftTypeOut
   position: PositionOut
@@ -194,7 +181,6 @@ function PositionRows({
   /** The manager asked for the fields about experienced people everywhere. */
   experience: boolean
   onChange: (key: string, field: keyof Cell, value: string) => void
-  onCopyMonday: () => void
 }) {
   const name = `${shift.name}, ${position.name}`
   const week = WEEKDAY_HEADERS.map((day, i) => {
@@ -224,17 +210,6 @@ function PositionRows({
             className={cn(inputClass, NUMBER, 'font-semibold')}
           />
         ))}
-        {week.some(({ cell }) => meaning(cell) !== meaning(week[0].cell)) && (
-          // Under the fields on a phone, so that it does not push the one being filled in.
-          <button
-            type="button"
-            onClick={onCopyMonday}
-            className={cn(SMALL_BUTTON, 'col-span-full mb-[3px] justify-self-end lg:col-span-1 lg:mb-0 lg:justify-self-start')}
-          >
-            Cały tydzień jak pon.
-            <span className="sr-only">: {name}</span>
-          </button>
-        )}
       </div>
       {quota && (
         <div className={ROW}>
