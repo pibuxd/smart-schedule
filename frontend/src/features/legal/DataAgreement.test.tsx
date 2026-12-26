@@ -9,7 +9,7 @@ import { STANDARD_CLAUSES } from './standard-clauses'
 
 /** The text of each version, as a fingerprint: companies accepted exactly these words. */
 const TEXTS: Record<string, string> = {
-  '2026-12-25': '1b6c2da7e78e2724b982dddc7a8583eb04fd7f3cf1121ecd2380ee345cb06ef0',
+  '2026-12-26': 'de490443073ec514270c1d49d139b00e65cb01af277dd8b60f8c7f6794ba0b35',
 }
 
 test('the text of the agreement changes only together with its version', async () => {
@@ -24,7 +24,7 @@ test('the agreement names both sides, has the clauses and the four annexes, and 
   renderScreen(<DataAgreement />)
 
   expect(await screen.findByRole('heading', { level: 1, name: 'Umowa powierzenia przetwarzania danych' })).toBeInTheDocument()
-  expect(screen.getByText('Wersja z 25 grudnia 2026.')).toBeInTheDocument()
+  expect(screen.getByText('Wersja z 26 grudnia 2026.')).toBeInTheDocument()
   expect(screen.getAllByText(new RegExp(OPERATOR.address)).length).toBeGreaterThan(0)
   for (const name of ['I. Wykaz stron', 'II. Opis przetwarzania', 'III. Zabezpieczenia i pomoc dla firmy', 'IV. Podmioty podprzetwarzające']) {
     expect(screen.getByRole('heading', { level: 2, name: `Załącznik ${name}` })).toBeInTheDocument()

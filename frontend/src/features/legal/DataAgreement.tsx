@@ -165,6 +165,11 @@ export function DataAgreement() {
             akceptację. Do tego czasu obowiązuje poprzednia wersja.
           </li>
           <li>
+            Gdy założymy spółkę, która przejmie Grafikomat, zawiadomimy o niej tak jak o nowym podmiocie w załączniku IV i
+            poprosimy właściciela o akceptację umowy z tą spółką. Do tego czasu stroną tej umowy jest nadal {OPERATOR.name}, a
+            spółka pracuje na nasze zlecenie, na tych samych zasadach.
+          </li>
+          <li>
             Umowa nie obejmuje samych kont: logowania, numeru telefonu do logowania i ochrony przed nadużyciami. Za te dane
             odpowiadamy my, a opisuje je{' '}
             <Link to="/prywatnosc" className={linkClass}>
@@ -276,13 +281,13 @@ export function DataAgreement() {
             firmę. Numer konta do wypłaty widzą tylko ta osoba, jej kierownicy i zespół Grafikomatu.
           </li>
           <li>
-            <strong>Nasz dostęp</strong>: do serwera, bazy i panelu administracyjnego mają dostęp tylko osoby, które prowadzą
-            Grafikomat, zobowiązane do zachowania poufności. Baza danych nie jest dostępna z internetu.
+            <strong>Nasz dostęp</strong>: do serwera, bazy, panelu administracyjnego i kont „Zespół Grafikomatu” mamy dostęp tylko my i
+            osoby z naszym pisemnym upoważnieniem, zobowiązane do zachowania poufności. Baza danych nie jest dostępna z internetu.
           </li>
           <li>
             <strong>Kopie zapasowe</strong>: pełna kopia bazy co noc, przechowywana około dwóch tygodni, i opisana procedura
             odtwarzania. Kopie leżą na serwerze Grafikomatu. Kopię, która trafia poza ten serwer, zawsze szyfrujemy przed
-            wysłaniem, a klucz do odczytu mają tylko osoby, które prowadzą Grafikomat.
+            wysłaniem, a klucz do odczytu mamy tylko my.
           </li>
           <li>
             <strong>Asystent AI</strong>: z danych, które program podaje modelowi, usuwa numery telefonów i kont, a rozpoznane numery

@@ -86,7 +86,7 @@ describe('AgreementSection', () => {
     )
     expect(await screen.findByText('Zaakceptowana 28 grudnia 2026.')).toBeInTheDocument()
     expect(
-      screen.getByText('Marta Zając w imieniu firmy „Pod Lipą”. Wersja z 25 grudnia 2026.'),
+      screen.getByText('Marta Zając w imieniu firmy „Pod Lipą”. Wersja z 26 grudnia 2026.'),
     ).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Akceptuję umowę' })).not.toBeInTheDocument()
   })

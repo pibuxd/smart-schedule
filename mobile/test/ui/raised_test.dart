@@ -1,3 +1,6 @@
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grafikomat/ui/raised.dart';
 import 'package:grafikomat/ui/theme.dart';
@@ -50,14 +53,63 @@ void main() {
     expect(contrast(AppColors.line, AppColors.paper), lessThan(3));
   });
 
-  test('the edge keeps the box its height and fills only the strip under the face', () {
+  test('the edge belongs to the box, which goes down when pressed and is only the face without an edge', () {
     const rect = Rect.fromLTWH(0, 0, 100, 48);
     const up = RaisedBorder();
     const down = RaisedBorder(sunk: 1);
-    expect(up.getOuterPath(rect).getBounds(), const Rect.fromLTRB(0, 0, 100, 48 - buttonEdge));
+    const flat = RaisedBorder(edgeColor: Color(0x00000000));
+    expect(up.getOuterPath(rect).getBounds(), rect);
     expect(down.getOuterPath(rect).getBounds(), const Rect.fromLTRB(0, buttonEdge, 100, 48));
+    expect(flat.getOuterPath(rect).getBounds(), const Rect.fromLTRB(0, 0, 100, 48 - buttonEdge));
     final half = up.lerpTo(down, 0.5)! as RaisedBorder;
     expect(half.sunk, 0.5);
+  });
+
+  // What is seen, not only the style: Material cuts a framed or quiet button to its outline, and the edge was lost there.
+  testWidgets('the edge under every kind of button is painted', (tester) async {
+    for (final (button, edge) in [
+      (FilledButton(onPressed: () {}, child: const Text('Zapisz')), AppColors.accentEdge),
+      (OutlinedButton(onPressed: () {}, child: const Text('Oddaj tę zmianę')), AppColors.accent),
+      (TextButton(onPressed: () {}, child: const Text('Oddaj')), AppColors.control),
+      (IconButton(style: AppButtons.icon(), onPressed: () {}, icon: const Icon(Icons.chevron_left)), AppColors.control),
+      (RaisedBox(onTap: () {}, child: const Text('Minione zmiany')), AppColors.control),
+    ]) {
+      final boundary = GlobalKey();
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: theme,
+          home: Scaffold(
+            body: Center(
+              child: RepaintBoundary(key: boundary, child: button),
+            ),
+          ),
+        ),
+      );
+      final box = boundary.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      Future<Color> under() async {
+        late final Color color;
+        await tester.runAsync(() async {
+          final image = await box.toImage();
+          final bytes = (await image.toByteData(format: ui.ImageByteFormat.rawStraightRgba))!;
+          // The middle of the strip, half way along the button; an icon button has room to tap around its box.
+          final shape = tester.getRect(
+            find.descendant(of: find.byKey(boundary), matching: find.byType(Material)).first,
+          );
+          final at = shape.bottomCenter - box.localToGlobal(Offset.zero) - const Offset(0, buttonEdge / 2);
+          final pixel = (at.dy.floor() * image.width + at.dx.floor()) * 4;
+          color = Color.fromARGB(
+            bytes.getUint8(pixel + 3),
+            bytes.getUint8(pixel),
+            bytes.getUint8(pixel + 1),
+            bytes.getUint8(pixel + 2),
+          );
+          image.dispose();
+        });
+        return color;
+      }
+
+      expect(await under(), edge, reason: '${button.runtimeType}');
+    }
   });
 
   testWidgets('a label of two lines keeps to the face of the button, off its frame and edge', (tester) async {

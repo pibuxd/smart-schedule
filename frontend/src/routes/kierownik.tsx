@@ -2,11 +2,9 @@ import { useEffect } from 'react'
 import { createFileRoute, Link, Navigate, Outlet, useMatch, useNavigate } from '@tanstack/react-router'
 
 import { StaleNotice } from '../components/StaleNotice'
-import { SMALL_BUTTON } from '../components/ui/button-look'
 import { ErrorState, Loading } from '../components/ui/status'
 import { Wordmark } from '../components/Wordmark'
 import { LoginRedirect } from '../features/auth/LoginRedirect'
-import { MyDataButton } from '../features/auth/MyData'
 import { ProfileNameForm } from '../features/auth/ProfileNameForm'
 import { useSession } from '../features/auth/session'
 import { SignOutFailed } from '../features/auth/SignOutButton'
@@ -15,17 +13,16 @@ import { AccessBanner } from '../features/manager/AccessBanner'
 import { AssistantDrawerProvider } from '../features/manager/AssistantDrawer'
 import { AgreementPrompt } from '../features/manager/CompanyAgreement'
 import { isManagerRole, ManagerContext } from '../features/manager/ManagerContext'
-import { useWaitingClaims } from '../features/manager/waiting-claims'
-import { useWaitingHours } from '../features/manager/waiting-hours'
-import { useUnreadNotifications } from '../features/notifications/unread'
+import { ManagerAccount, ManagerMenuButton, ManagerTabs } from '../features/manager/ManagerMenu'
 
 export const Route = createFileRoute('/kierownik')({
   component: ManagerLayout,
 })
 
 /**
- * The manager's panel: made for a computer first (wide tables), still usable on a phone. The assistant's button
- * sits in the bottom right corner of every screen (`AssistantDrawerProvider`).
+ * The manager's panel: made for a computer first (wide tables), still usable on a phone. Its tabs are under the header,
+ * on a phone at the bottom (`ManagerTabs`). The assistant's button sits in the bottom right corner of every screen, on a
+ * phone it is the last tab (`AssistantDrawerProvider`).
  */
 function ManagerLayout() {
   const session = useSession()
@@ -76,16 +73,16 @@ function ManagerLayout() {
     >
       <AssistantDrawerProvider key={company.id}>
         <header className="border-b border-line bg-surface">
-          <div className="mx-auto flex max-w-(--wide) flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 pt-2 sm:gap-y-2 sm:py-2">
-            <Link to="/kierownik" className="text-ink no-underline">
+          <div className="mx-auto flex max-w-(--wide) items-center justify-between gap-x-4 px-4 py-2 md:pb-1">
+            <Link to="/kierownik" className="shrink-0 text-ink no-underline">
               <Wordmark />
             </Link>
             <div className="flex min-w-0 items-center gap-x-3 text-base text-ink-muted">
-              <span className="hidden min-w-0 truncate sm:inline">{`${me.first_name} ${me.last_name}`.trim() || 'Twoje konto'}</span>
+              <span className="hidden min-w-0 truncate lg:inline">{`${me.first_name} ${me.last_name}`.trim() || 'Twoje konto'}</span>
               {managed.length > 1 ? (
                 <select
                   aria-label="Firma"
-                  className="min-h-(--touch) max-w-48 rounded-sm border-2 border-control bg-surface px-2 text-base"
+                  className="min-h-(--touch) max-w-48 min-w-0 rounded-sm border-2 border-control bg-surface px-2 text-base"
                   value={company.id}
                   onChange={(event) => {
                     const id = event.target.value
@@ -100,42 +97,18 @@ function ManagerLayout() {
                   ))}
                 </select>
               ) : (
-                <span className="truncate font-semibold text-ink">{company.name}</span>
+                <span className="min-w-0 truncate font-semibold text-ink">{company.name}</span>
               )}
-              {me.support && (
-                <Link to="/zespol" className={SMALL_BUTTON}>
-                  Panel zespołu
-                </Link>
-              )}
+              <ManagerAccount me={me} onSignOut={signOut.run} />
+              <ManagerMenuButton
+                me={me}
+                companyName={company.name}
+                worksShifts={company.works_shifts ?? false}
+                onSignOut={signOut.run}
+              />
             </div>
-            {/* On a phone the menu is one row that scrolls sideways, so it does not push the screen down. */}
-            <nav
-              aria-label="Menu kierownika"
-              className="-mx-4 flex w-[calc(100%+2rem)] gap-2 overflow-x-auto px-4 pt-1 pb-2.5 text-base whitespace-nowrap sm:mx-0 sm:w-auto sm:flex-wrap sm:overflow-visible sm:p-0 sm:pb-1"
-            >
-              <Link to="/kierownik" activeOptions={{ exact: true }} className={SMALL_BUTTON}>
-                Lokale
-              </Link>
-              <Link to="/kierownik/pracownicy" className={SMALL_BUTTON}>
-                Pracownicy
-              </Link>
-              <OffersLink companyId={company.id} />
-              <NotificationsLink companyId={company.id} />
-              <HoursLink companyId={company.id} />
-              <Link to="/kierownik/dostep" className={SMALL_BUTTON}>
-                Dostęp
-              </Link>
-              {company.works_shifts && (
-                <Link to="/grafik" className={SMALL_BUTTON}>
-                  Mój grafik
-                </Link>
-              )}
-              <MyDataButton me={me} className={SMALL_BUTTON} />
-              <button type="button" onClick={signOut.run} className={SMALL_BUTTON}>
-                Wyloguj
-              </button>
-            </nav>
           </div>
+          <ManagerTabs companyId={company.id} worksShifts={company.works_shifts ?? false} />
         </header>
         <SignOutFailed signOut={signOut} />
         {company.support && (
@@ -145,8 +118,11 @@ function ManagerLayout() {
         )}
         <AccessBanner companyId={company.id} />
         <StaleNotice />
-        {/* Room at the bottom, so the end of every screen can scroll clear of the assistant's button. */}
-        <main key={company.id} className="mx-auto grid max-w-(--wide) grid-cols-1 gap-6 px-4 pt-5 pb-24">
+        {/* Room at the bottom, so the end of every screen can scroll clear of the tabs or the assistant's button. */}
+        <main
+          key={company.id}
+          className="mx-auto grid max-w-(--wide) grid-cols-1 gap-6 px-4 pt-5 pb-[calc(92px+env(safe-area-inset-bottom))] md:pb-24"
+        >
           {me.first_name ? (
             // "Dostęp" has the agreement in a section of its own.
             !onAccess && <AgreementPrompt needed={company.agreement_needed ?? false} />
@@ -157,50 +133,5 @@ function ManagerLayout() {
         </main>
       </AssistantDrawerProvider>
     </ManagerContext.Provider>
-  )
-}
-
-/** "Oddane zmiany", with the number of volunteers waiting for a decision. */
-function OffersLink({ companyId }: { companyId: string }) {
-  const waiting = useWaitingClaims(companyId)
-  return (
-    <Link to="/kierownik/oddane-zmiany" className={SMALL_BUTTON}>
-      Oddane zmiany
-      {waiting > 0 && (
-        <span className="rounded-full bg-accent px-2 text-sm text-accent-ink no-underline" aria-label={`czeka: ${waiting}`}>
-          {waiting}
-        </span>
-      )}
-    </Link>
-  )
-}
-
-/** "Godziny", with the number of reports of other hours waiting for a decision. */
-function HoursLink({ companyId }: { companyId: string }) {
-  const waiting = useWaitingHours(companyId)
-  return (
-    <Link to="/kierownik/godziny" className={SMALL_BUTTON}>
-      Godziny
-      {waiting > 0 && (
-        <span className="rounded-full bg-accent px-2 text-sm text-accent-ink no-underline" aria-label={`czeka: ${waiting}`}>
-          {waiting}
-        </span>
-      )}
-    </Link>
-  )
-}
-
-/** My notifications (also "someone gives a shift away" for the manager), with the number of new ones. */
-function NotificationsLink({ companyId }: { companyId: string }) {
-  const unread = useUnreadNotifications(companyId)
-  return (
-    <Link to="/kierownik/powiadomienia" className={SMALL_BUTTON}>
-      Powiadomienia
-      {unread > 0 && (
-        <span className="rounded-full bg-accent px-2 text-sm text-accent-ink no-underline" aria-label={`nowe: ${unread}`}>
-          {unread}
-        </span>
-      )}
-    </Link>
   )
 }

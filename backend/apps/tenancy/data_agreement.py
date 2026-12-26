@@ -11,7 +11,7 @@ from apps.tenancy.models import Company, DataAgreementAcceptance
 
 # The day of the current text, the same as `DATA_AGREEMENT_VERSION` on the website. A new version asks every owner
 # again.
-CURRENT_VERSION = "2026-12-25"
+CURRENT_VERSION = "2026-12-26"
 
 
 def check_version(version: str) -> None:

@@ -26,6 +26,18 @@ wygląd przycisku. Od teraz w aplikacji i na stronie obowiązują te zasady:
   „Twoje dane”, „Zmień” i „Usuń” mają słowo („Twoje dane” w aplikacji tylko wtedy, gdy mieści się obok tytułu).
 - Powiadomienie z linkiem otwiera się stuknięciem w całą kartę.
 
+## Poprawki po ocenie wyglądu (decyzja Piotra z 25.12.2026)
+
+Piotr poprosił o ocenę wyglądu strony i aplikacji, a z sześciu propozycji wybrał „Wszystkie po kolei”. Każda to osobna
+zmiana:
+
+- **Menu kierownika pokazuje, gdzie jesteś.** Otwarta zakładka jest zaznaczona (niebieska z paskiem), także „Lokale”,
+  gdy otwarty jest któryś lokal. Zakładki to nie przyciski: tak jak u pracownika mają ikonę i słowo, bez ramki.
+  „Twoje dane” i „Wyloguj” stoją osobno, z prawej u góry.
+- **Na telefonie zakładki kierownika są na dole,** jak u pracownika i w aplikacji: „Lokale”, „Oddane zmiany”, „Godziny”,
+  „Powiadomienia” i „Asystent”. Rzadsze miejsca („Pracownicy”, „Dostęp”, „Mój grafik”, „Twoje dane”, „Wyloguj”) są pod
+  przyciskiem „Menu” u góry.
+
 ## Przegląd całego projektu (prośba Piotra z 24.12.2026)
 
 Piotr: „zrób wielkie code review projektu (…) przygotuj wszystko na produkcje”. Przegląd nie zmienia zakresu, ale kilka
@@ -257,6 +269,9 @@ stronie, a właściciel akceptuje ją przy zakładaniu firmy („dobra. zgoda. z
   Zmiana, która dotyka tego, co umowa opisuje (nowy podmiot, nowy rodzaj danych, inne zabezpieczenie), to nowa wersja
   umowy. Kopia bazy poza serwerem (Cloudflare R2, wybór Piotra z 25.12.2026) jest na liście podmiotów z dopiskiem, że
   korzystamy z niej dopiero od dnia uruchomienia.
+- **Nasza strona umowy**: Piotr jako osoba prywatna, bo nie ma działalności (26.12.2026). Kolega, z którym prowadzi
+  Grafikomat, dostaje dostęp do danych tylko z pisemnym upoważnieniem. Gdy powstanie spółka, właściciele dostaną do
+  akceptacji nową wersję umowy ze spółką, a do tego czasu działa ona na zlecenie Piotra.
 - **Załóż firmę**: na dole jest pole wyboru „Akceptuję umowę powierzenia danych w imieniu firmy” z linkiem do umowy. Bez
   niego firma nie powstanie. Do umowy potrzebne jest też imię i nazwisko właściciela. O NIP nie pytamy (Piotr,
   25.12.2026): RODO go nie wymaga.
@@ -917,11 +932,11 @@ Zastępuje opis zakładki „Asystent” i rozmowy wbudowanej w kalendarz z sekc
 
 Piotr: przycisk asystenta ma być zawsze dostępny, a nie pojawiać się tylko w niektórych miejscach.
 
-- Kierownik: okrągły przycisk z dymkiem w prawym dolnym rogu każdego ekranu panelu (lokale, pracownicy, oddane zmiany, godziny, dostęp i wszystkie zakładki lokalu). Na szerokim ekranie (od 1600 px) ma podpis „Asystent”; węższy zostaje sam ikoną, żeby nie zasłaniać tabel. Przycisk „Asystent” w nagłówku lokalu zostaje obok niego (Piotr: „może być zdublowane”), otwiera czat od razu o tym lokalu. „Ustal w rozmowie” i „Zmień” w okienku ustaleń też zostają, bo otwierają czat na konkretny okres albo z gotowym początkiem wiadomości.
+- Kierownik: okrągły przycisk z dymkiem w prawym dolnym rogu każdego ekranu panelu (lokale, pracownicy, oddane zmiany, godziny, dostęp i wszystkie zakładki lokalu). Na szerokim ekranie (od 1600 px) ma podpis „Asystent”; węższy zostaje sam ikoną, żeby nie zasłaniać tabel. Na telefonie od 25.12.2026 zamiast okrągłego przycisku jest zakładka „Asystent” w pasku na dole, jak u pracownika, więc niczego nie zasłania. Przycisk „Asystent” w nagłówku lokalu zostaje na komputerze obok okrągłego (Piotr: „może być zdublowane”), otwiera czat od razu o tym lokalu; na telefonie zastępuje go ta zakładka, która też otwiera czat o lokalu na ekranie. „Ustal w rozmowie” i „Zmień” w okienku ustaleń też zostają, bo otwierają czat na konkretny okres albo z gotowym początkiem wiadomości.
 - Czat kierownika dotyczy jednego lokalu: w lokalu tego, który jest na ekranie; poza lokalem ostatniego lokalu, który kierownik otworzył albo wybrał w czacie (Piotr: żeby nie trzeba było ciągle pytać o lokal), a przy jednym lokalu w firmie tego jednego. Gdy lokali jest kilka i żaden nie był jeszcze wybrany, czat najpierw pyta „O którym lokalu rozmawiamy?”. Przy kilku lokalach nad rozmową zawsze jest „Lokal: nazwa” (także w lokalu, bo na telefonie czat zakrywa stronę), a poza lokalem obok „Zmień lokal”. Lokal w archiwum nie ma własnej rozmowy.
 - Pracownik: na telefonie „Asystent” (bez asystenta: „Prośby”) to czwarta zakładka w pasku na dole, obok „Mój grafik”, „Kiedy mogę” i „Powiadomienia”, więc niczego nie zasłania. Na komputerze, gdzie zakładki są u góry, ten sam okrągły przycisk jest w prawym dolnym rogu, obok wąskiej kolumny treści. Telefon obrócony poziomo zostawia zakładki u góry strony, tak jak dotąd.
 - Czat pracownika dotyczy miesiąca, który jest na ekranie „Kiedy mogę”; na innych ekranach okresu, o który prosi kierownik, a gdy go nie ma, bieżącego miesiąca. Pod tytułem czatu jest „Prośby na grudzień 2026.” (albo dni okresu), żeby prośba napisana z innego ekranu nie trafiła niezauważenie do innego miesiąca. Zamknięcie czatu nie kasuje niewysłanej wiadomości.
-- Bez przycisku, gdy firma ma wstrzymany dostęp (tak jak dotąd). Otwarty czat zasłania róg, więc przycisk wtedy znika. Na końcu każdej strony jest miejsce, żeby ostatnie elementy dało się przewinąć spod przycisku, a pasek „Sprawdź i zapisz” na ekranie zasad na telefonie omija róg z przyciskiem.
+- Bez przycisku, gdy firma ma wstrzymany dostęp (tak jak dotąd). Otwarty czat zasłania róg, więc przycisk wtedy znika. Na końcu każdej strony jest miejsce, żeby ostatnie elementy dało się przewinąć spod przycisku, a pasek „Sprawdź i zapisz” na ekranie zasad na telefonie stoi nad zakładkami.
 
 ## Poprawki asystenta po niezależnym QA (18.11.2026)
 

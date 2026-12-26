@@ -26,10 +26,17 @@ export function MyDataButton({ me, className }: { me: MeOut; className?: string 
         <UserRound aria-hidden="true" size={18} />
         Twoje dane
       </button>
-      <Sheet open={open} onOpenChange={setOpen} title="Twoje dane">
-        {open && <MyDataForm me={me} onDone={() => setOpen(false)} />}
-      </Sheet>
+      <MyDataSheet me={me} open={open} onOpenChange={setOpen} />
     </>
+  )
+}
+
+/** The window itself, for a menu that opens it from a button of its own (`ManagerMenuButton`). */
+export function MyDataSheet({ me, open, onOpenChange }: { me: MeOut; open: boolean; onOpenChange: (open: boolean) => void }) {
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange} title="Twoje dane">
+      {open && <MyDataForm me={me} onDone={() => onOpenChange(false)} />}
+    </Sheet>
   )
 }
 

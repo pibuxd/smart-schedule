@@ -2712,10 +2712,27 @@ da się stuknąć, notki podobne do przycisków i ramki kontrolek o kontraście 
    które były jeszcze podkreślonymi słowami; wciśnięty przycisk trzyma kliknięcie z górnej krawędzi
    (`active:before:*`); przycisk karty powiadomienia nie schodzi w dół, bo jego obszar przestawał obejmować kartę i
    stuknięcie w tekst ginęło; „Z Tobą” ma własny wiersz pod „Oddaj”.
+7. **Krawędź, której nie było widać (ocena wyglądu, 25.12.2026).** W aplikacji `OutlinedButton` i `TextButton` („Oddaj”,
+   „Zmień”, „Usuń wszystkie”) były płaskie: przycisk z `foregroundBuilder` (`raisedLabel()`) Material przycina do
+   obrysu kształtu, a `RaisedBorder.getOuterPath` nie obejmował krawędzi. Teraz obejmuje (wyłączony przycisk nadal
+   tylko płytę). `raised_test.dart` sprawdza to na narysowanym obrazie każdego rodzaju przycisku, nie tylko w stylu.
 
 Założenia: poprawione są aplikacja i strona (nie wiadomo, z czego korzysta tata Piotra), oba tym samym językiem.
 Wypukła krawędź jak w GOV.UK zamiast cienia (cień ginie na słabym ekranie). Główny przycisk zostaje niebieski z białym
 napisem, a wszystkie inne niebieskie tła (pasek „Najbliższa zmiana”) zmieniają się na czarne.
+
+## 65. Poprawki po ocenie wyglądu (25.12.2026)
+
+Zakres: spec.md, „Poprawki po ocenie wyglądu”. Sześć zmian, każda w osobnym PR; pierwsza (krawędź przycisków w aplikacji)
+jest w sekcji 64, punkt 7.
+
+1. **Menu kierownika** (`features/manager/ManagerMenu.tsx`). `ManagerTabs` to jedna `<nav>`: od `md` rząd zakładek pod
+   nagłówkiem, na telefonie pasek na dole (`fixed`, przy telefonie położonym poziomo u góry strony, jak u pracownika).
+   Wygląd zakładki jest w `panel-tab.ts` (wspólny z `AssistantTab`). „Lokale” ma `aria-current="true"` na ekranach
+   lokalu i grupy, a `page` tylko na samej liście. `ManagerAccount` (komputer) i `ManagerMenuButton` (telefon, okno
+   „Menu”) otwierają „Twoje dane” przez `MyDataSheet`. Okrągły przycisk asystenta jest dopiero od `md`.
+   Paski trzymające się dołu ekranu (zapis zasad, przeciąganie w grafiku) używają `ABOVE_BOTTOM_BAR`
+   (`components/ui/bottom-bar.ts`), żeby stać nad zakładkami. Testy: `ManagerMenu.test.tsx` (cały panel pod adresem).
 
 ## 66. Umowa powierzenia danych (25.12.2026)
 
@@ -2748,3 +2765,11 @@ aplikacje działają bez zmian.
 Bez NIP-u firmy (decyzja Piotra z 25.12.2026; RODO go nie wymaga). Kto zawarł umowę, mówi nazwa firmy, imię i nazwisko
 właściciela oraz numer telefonu jego konta. Założenie: klient, który chce umowę na papierze albo własny wzór, dostaje ją
 poza aplikacją.
+
+**Kto jest stroną po naszej stronie** (Piotr, 26.12.2026: nie ma działalności, prowadzi Grafikomat z kolegą, spółkę założy
+przed pierwszymi opłatami). Stroną jest Piotr jako osoba fizyczna; art. 4 pkt 8 RODO na to pozwala. Kolega nie jest stroną:
+dostęp do danych ma tylko z pisemnym upoważnieniem Piotra i zobowiązaniem do poufności (art. 28 ust. 3 lit. b i art. 29
+RODO), a umowa to obiecuje, więc upoważnienie musi być podpisane, zanim ktoś taki dostanie konto albo dostęp do serwera.
+Przejście na spółkę to nowa wersja umowy z nową stroną (`OPERATOR`), którą właściciele akceptują jak każdą inną. Nie robimy
+cesji z góry, bo zgoda na przejęcie długu wymaga pisma (art. 522 k.c.). Do akceptacji spółka działa jako podmiot
+podprzetwarzający Piotra: 14 dni wcześniej trafia do załącznika IV i podpisuje z Piotrem umowę na tych samych klauzulach.

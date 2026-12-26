@@ -19,9 +19,9 @@ export const POLICY_DATE = '26 grudnia 2026'
  * in `backend/apps/tenancy/data_agreement.py`. Change both when a word of the agreement changes: every owner is then
  * asked to accept it again.
  */
-export const DATA_AGREEMENT_VERSION = '2026-12-25'
+export const DATA_AGREEMENT_VERSION = '2026-12-26'
 
-/** A version as people read it, e.g. "25 grudnia 2026". */
+/** A version as people read it, e.g. "26 grudnia 2026". */
 export function agreementDate(version: string): string {
   return fullDate(parseDate(version))
 }
