@@ -4,17 +4,38 @@
 Plan techniczny (architektura, modele, endpointy, ekrany, etapy): [plan.md](plan.md).
 Założenia przyjęte przy planowaniu są w sekcji "Założenia" na końcu planu.
 
-## Opis w wyszukiwarkach (prośba Piotra z 26.12.2026)
+## Strona główna z logowaniem i widoczność w wyszukiwarkach (prośby Piotra z 26.12.2026)
 
-Piotr: „popraw opis na google”. Google pokazywał pod nazwą tekst ekranu logowania z listą krajów, a DuckDuckGo samo
-„Grafikomat ... Grafikomat”, bo strona nie miała opisu. Od teraz:
+Piotr: „popraw opis na google”, „dodaj pełno słów kluczowych tak żeby aplikacja jak najczęściej i jak najwyżej się
+wyświetlała”, „chciałbym też żeby ekran logowania w grafikomacie zawierał również stronę główną. taką co oferuje co się
+znajduje w grafikomacie. chodzi o taką typową najprostszą wprowadzającą stronę główną”.
 
-- **Tytuł**: „Grafikomat: grafik pracy, który układa się sam”. **Opis**: „Aplikacja dla piekarni, kawiarni, restauracji i hoteli. Zespół zaznacza, kiedy może pracować, AI rozumie prośby, a Ty układasz grafik jednym przyciskiem.”
-  Są w `frontend/index.html`; ten sam tekst widać w podglądzie linku wysłanego w komunikatorze.
-- **Ekran logowania nie trafia do opisu** (`data-nosnippet`), więc wyszukiwarka nie ma z czego zrobić starego.
-- **Polityka prywatności, usuwanie konta i umowa powierzenia** mają własne tytuły.
-- Ostatecznie tekst wybiera wyszukiwarka, a nowy pokazuje dopiero po ponownym odwiedzeniu strony (od kilku dni do
-  kilku tygodni).
+Google pokazywał pod nazwą tekst formularza logowania z listą krajów, a DuckDuckGo samo „Grafikomat ... Grafikomat”, bo
+strona nie miała ani opisu, ani treści. Od teraz:
+
+- **Strona główna** (`grafikomat.app`, ta sama pod `/logowanie`): u góry hasło „Grafikomat układa grafik pracy za Ciebie”
+  i formularz logowania, na telefonie widoczny od razu, bez przewijania. Pod nim to, co jest w Grafikomacie:
+  automatyczny grafik, dyspozycje, prośby zwykłymi słowami, grafik w telefonie, godziny i wypłata, kilka lokali. Zrzuty są
+  z prawdziwej aplikacji z wymyślonymi osobami. Po wysłaniu kodu zostaje sam ekran kodu, jak wcześniej.
+- Kto jest zalogowany, strony głównej nie widzi: `grafikomat.app` otwiera od razu grafik albo panel.
+- **Podstrona `/grafik-pracy`** („Zobacz, jak to działa”): dłuższy opis z frazami, których ludzie szukają (program do
+  układania grafiku pracy, grafik pracy online, automatyczny grafik pracy, grafik pracy w restauracji, kawiarni,
+  piekarni i hotelu), przykład, cztery kroki i odpowiedzi na częste pytania. To zwykły HTML, więc czyta go każda
+  wyszukiwarka, także taka, która nie uruchamia skryptów.
+- **Tytuł i opis** strony głównej: „Grafikomat: automatyczny grafik pracy online” i „Aplikacja do grafiku pracy dla
+  piekarni, kawiarni, restauracji i hoteli. Zespół zaznacza, kiedy może pracować, AI czyta prośby, a program układa
+  grafik.” Ten sam tekst widać w podglądzie linku w komunikatorze. Formularz logowania nie trafia do opisu.
+- Polityka prywatności, usuwanie konta i umowa powierzenia mają własne tytuły. Są też mapa strony i `robots.txt`.
+
+Zasady dla tych tekstów:
+
+- **Bez listy słów kluczowych i bez upychania fraz.** Google nie czyta znacznika `keywords`, a powtarzanie fraz uznaje za
+  spam i obniża za nie pozycję. Frazy są w tytułach, nagłówkach i zwykłych zdaniach.
+- Piszemy tylko to, co Grafikomat dziś robi. Nie obiecujemy zgodności z Kodeksem pracy, ewidencji czasu pracy ani
+  darmowego programu (jest 30 dni próby). Nie wymieniamy konkurencji i nie bierzemy jej haseł: „Grafik pracy, który
+  układa się sam” ma już inny program, więc na stronie go nie ma.
+- Pozycji nie da się zagwarantować. Tekst w wynikach wybiera wyszukiwarka, a zmianę widać po ponownym odwiedzeniu strony
+  (od kilku dni do kilku tygodni). Nowej stronie najbardziej pomagają linki z innych stron.
 
 ## Kopia bazy poza serwerem (prośba Piotra z 25.12.2026)
 

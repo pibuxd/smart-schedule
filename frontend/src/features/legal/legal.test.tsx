@@ -31,11 +31,11 @@ test('the account deletion page works without the app: the steps, an address to 
 })
 
 test('a public page has its own title while it is open', async () => {
-  document.title = 'Grafikomat: grafik pracy, który układa się sam'
+  document.title = 'Grafikomat: automatyczny grafik pracy online'
   renderScreen(<PrivacyPolicy />)
 
   await screen.findByRole('heading', { level: 1, name: 'Polityka prywatności' })
   expect(document.title).toBe('Polityka prywatności | Grafikomat')
   cleanup()
-  expect(document.title).toBe('Grafikomat: grafik pracy, który układa się sam')
+  expect(document.title).toBe('Grafikomat: automatyczny grafik pracy online')
 })

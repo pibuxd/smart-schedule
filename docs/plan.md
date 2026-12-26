@@ -405,7 +405,7 @@ Założenia:
 ## 12. Etap 6: wygląd i ekrany pracownika
 
 - Kierunek wizualny "kartka z zaplecza" zaakceptowany przez Piotra 12.11.2026 (podgląd: https://claude.ai/artifact/1oXFa1qyj6754qT9KLoKrx). Tokeny: `frontend/src/styles/tokens.css` (blok `@theme` Tailwinda z wyłączonymi domyślnymi kolorami, rozmiarami pisma, promieniami i cieniami, więc klasy spoza tokenów nie istnieją). Krój Atkinson Hyperlegible Next z paczki `@fontsource-variable` (bez zapytań do Google Fonts). Komponenty w stylu shadcn/ui: `src/components/ui/` (przycisk na `class-variance-authority`, panel na Radix Dialog).
-- Ekrany: `/logowanie` (numer, potem kod: sześć pól, wpisanie szóstej cyfry loguje, odliczanie do ponownego wysłania), `/zaproszenia`, `/grafik` ("Mój grafik"), `/kiedy-moge`. Ekrany pracownika mają zakładki na dole na telefonie i u góry na komputerze, kolumna do 560 px. `/` kieruje do logowania, zaproszeń albo grafiku. Każdy ekran po zalogowaniu ma "Wyloguj", także zaproszenia i "Załóż firmę" (osoba bez firmy, np. zalogowana innym numerem, musi móc się wylogować; prośba Piotra z 25.11.2026). Pusty stan zaproszeń podaje numer, na który ktoś się zalogował, a "Wróć do grafiku" pokazuje tylko osobie z firmą (bez firmy `/` wraca do zaproszeń).
+- Ekrany: `/logowanie` (numer, potem kod: sześć pól, wpisanie szóstej cyfry loguje, odliczanie do ponownego wysłania), `/zaproszenia`, `/grafik` ("Mój grafik"), `/kiedy-moge`. Ekrany pracownika mają zakładki na dole na telefonie i u góry na komputerze, kolumna do 560 px. `/` kieruje do zaproszeń albo grafiku, a niezalogowanemu pokazuje stronę główną z logowaniem (od 26.12.2026, sekcja 67). Każdy ekran po zalogowaniu ma "Wyloguj", także zaproszenia i "Załóż firmę" (osoba bez firmy, np. zalogowana innym numerem, musi móc się wylogować; prośba Piotra z 25.11.2026). Pusty stan zaproszeń podaje numer, na który ktoś się zalogował, a "Wróć do grafiku" pokazuje tylko osobie z firmą (bez firmy `/` wraca do zaproszeń).
 - "Kiedy mogę": pasek stanów ("pędzel") przyklejony do dołu ekranu, przeciąganie po dniach (od 23.11.2026 tylko myszką; palcem stuknięcie, a przesunięcie przewija), zapis od razu po każdym ruchu, "Cofnij", "Godziny dnia" (panel z godzinami jednego dnia; otwiera go też stuknięcie w dzień, który już ma wybrany stan, i lista "Dni z godzinami" pod kalendarzem), "Więcej opcji" (powtarzanie co tydzień, kopiowanie z poprzedniego miesiąca), "Gotowe, wysyłam kierownikowi", "Coś jeszcze?" (prośby tekstem, interpretacja w etapie 10).
 - Nowe endpointy pracownika (zawsze z `company_id`, na własnym profilu pracownika w tej firmie; bez profilu 404 z wyjaśnieniem): `GET /me/schedule`, `GET/PUT /me/availability`, `POST /me/availability/pattern`, `POST /me/availability/copy-previous`, `POST /me/availability/submit`, `GET/POST /me/requests`, `DELETE /me/requests/{id}`. `MyInvitationOut` podaje też, kto zaprasza.
 - `manage.py generate_schedule ... --publish` od razu publikuje wynik, żeby na danych demo "Mój grafik" miał co pokazać (publikacja z ekranu menedżera w etapie 8).
@@ -2809,3 +2809,19 @@ RODO), a umowa to obiecuje, więc upoważnienie musi być podpisane, zanim ktoś
 Przejście na spółkę to nowa wersja umowy z nową stroną (`OPERATOR`), którą właściciele akceptują jak każdą inną. Nie robimy
 cesji z góry, bo zgoda na przejęcie długu wymaga pisma (art. 522 k.c.). Do akceptacji spółka działa jako podmiot
 podprzetwarzający Piotra: 14 dni wcześniej trafia do załącznika IV i podpisuje z Piotrem umowę na tych samych klauzulach.
+
+## 67. Strona główna z logowaniem i wyszukiwarki (26.12.2026)
+
+Zakres: spec.md, „Strona główna z logowaniem i widoczność w wyszukiwarkach”.
+
+1. **Strona główna**: `features/home/HomePage.tsx`, formularz dostaje od `LoginScreen` (cel „login”, krok numeru). `/`
+   pokazuje ją samo, bez przejścia na `/logowanie`, więc wyszukiwarki i linki mają jeden adres; `onApiError` w `main.tsx`
+   przy 401 zostawia `/` w spokoju. Krok kodu i „Załóż firmę” są dalej osobnymi ekranami.
+2. **Zrzuty** w `features/home/images/` (WebP, 2x) są z aplikacji na danych `seed_demo`: grafik kierownika (1190×720 px)
+   i trzy ekrany telefonu tej samej wielkości (390×536 px). Po zmianie wyglądu tych ekranów trzeba je zrobić od nowa.
+3. **`/grafik-pracy`**: `frontend/grafik-pracy.html`, drugie wejście Vite (`build.rollupOptions.input`), sam HTML z klasami
+   Tailwinda i `src/public-page.css`. Caddy szuka `{path}.html`, zanim odda aplikację. Wybrane zamiast renderowania
+   aplikacji na serwerze: nic nowego w stosie, a treść jest w źródle strony.
+4. **Dla wyszukiwarek**: `<title>`, opis, `og:*` i dane `WebSite` w `index.html`, `SoftwareApplication` w `grafik-pracy.html`,
+   `public/robots.txt`, `public/sitemap.xml`, `data-nosnippet` na formularzu. `robots.txt` nie blokuje `/api`, bo bez
+   odpowiedzi `GET /me` strona główna się nie pokaże. Długości i zgodność tekstów sprawdza `src/index-html.test.ts`.

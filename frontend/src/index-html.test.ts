@@ -1,26 +1,47 @@
 import { describe, expect, it } from 'vitest'
 
-import html from '../index.html?raw'
+import about from '../grafik-pracy.html?raw'
+import home from '../index.html?raw'
+import robots from '../public/robots.txt?raw'
+import sitemap from '../public/sitemap.xml?raw'
 
-const page = new DOMParser().parseFromString(html, 'text/html')
-const content = (selector: string) => page.querySelector(selector)?.getAttribute('content') ?? ''
+function read(html: string) {
+  const page = new DOMParser().parseFromString(html, 'text/html')
+  return {
+    title: page.title,
+    content: (selector: string) => page.querySelector(selector)?.getAttribute('content') ?? '',
+    data: JSON.parse(page.querySelector('script[type="application/ld+json"]')?.textContent ?? '{}'),
+    canonical: page.querySelector('link[rel="canonical"]')?.getAttribute('href'),
+    scripts: page.querySelectorAll('script:not([type="application/ld+json"])').length,
+  }
+}
 
 describe('what search engines show about Grafikomat', () => {
-  it('has a title and a description that fit in a search result', () => {
-    expect(page.title).toMatch(/^Grafikomat: /)
+  it.each([
+    ['the home page', home],
+    ['the page about how it works', about],
+  ])('%s has a title and a description that fit in a result, the same in the preview of a link', (_name, html) => {
+    const page = read(html)
+    expect(page.title).toContain('Grafikomat')
     expect(page.title.length).toBeLessThanOrEqual(60)
-    const description = content('meta[name="description"]')
+    const description = page.content('meta[name="description"]')
     expect(description.length).toBeGreaterThan(100)
     expect(description.length).toBeLessThanOrEqual(155)
-  })
-
-  it('says the same in the preview of a shared link', () => {
-    expect(content('meta[property="og:title"]')).toBe(page.title)
-    expect(content('meta[property="og:description"]')).toBe(content('meta[name="description"]'))
+    expect(page.content('meta[property="og:title"]')).toBe(page.title)
+    expect(page.content('meta[property="og:description"]')).toBe(description)
   })
 
   it('names the site for Google', () => {
-    const data = JSON.parse(page.querySelector('script[type="application/ld+json"]')?.textContent ?? '{}')
-    expect(data).toMatchObject({ '@type': 'WebSite', name: 'Grafikomat', url: 'https://grafikomat.app/' })
+    expect(read(home).data).toMatchObject({ '@type': 'WebSite', name: 'Grafikomat', url: 'https://grafikomat.app/' })
+  })
+
+  it('lists both pages in the site map, and the plain one needs no scripts', () => {
+    const page = read(about)
+    expect(page.canonical).toBe('https://grafikomat.app/grafik-pracy')
+    expect(page.data).toMatchObject({ '@type': 'SoftwareApplication', url: page.canonical })
+    expect(page.scripts).toBe(0)
+    expect(sitemap).toContain(`<loc>${page.canonical}</loc>`)
+    expect(sitemap).toContain('<loc>https://grafikomat.app/</loc>')
+    expect(robots).toContain('Sitemap: https://grafikomat.app/sitemap.xml')
   })
 })
