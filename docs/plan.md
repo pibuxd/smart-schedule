@@ -2776,6 +2776,12 @@ jest w sekcji 64, punkt 7.
    (ramka tak szeroka jak słowa): `coworkersCount` zamiast `coworkersText`, który zawsze podaje trzy nazwiska. W
    aplikacji lista osób jest teraz pod przyciskiem „Oddaj”, jak na stronie, więc ma całą szerokość karty, a czytnik
    ekranu czyta „Oddaj” przed „Z Tobą”.
+6. **Lista „Firma” (26.12.2026).** `components/ui/select.tsx` (`Select`, shadcn/ui na `@radix-ui/react-select`) zamiast
+   `<select>` w `routes/kierownik.tsx` i `routes/_pracownik.tsx`: przycisk to `SMALL_BUTTON`, lista ma nasze kolory
+   (`shadow-menu`, `.select-list`). `@radix-ui/react-dialog` podniesiony do 1.3.7, żeby oba miały jedną kopię
+   wspólnych części. `Wordmark compact` chowa na telefonie słowo „Grafikomat”, gdy obok jest lista firm. W testach
+   listę otwiera `openSelect` / `chooseOption` (`src/test/select.ts`). Pozostałe listy (okres, wersje, pola formularzy)
+   zostają zwykłymi `<select>`.
 
 ## 66. Umowa powierzenia danych (25.12.2026)
 

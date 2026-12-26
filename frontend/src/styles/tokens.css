@@ -76,6 +76,7 @@
   --shadow-sheet: 0 -12px 32px -16px rgb(23 33 47 / 0.35);
   --shadow-chat: 0 8px 30px -18px rgb(23 33 47 / 0.18);
   --shadow-drawer: -16px 0 40px -20px rgb(23 33 47 / 0.4);
+  --shadow-menu: 0 12px 28px -12px rgb(23 33 47 / 0.4);
   --shadow-fab: 0 8px 24px -8px rgb(23 33 47 / 0.5);
   /* Every button stands on a darker edge and sinks into it while pressed (`Button`): flat blue words were taken for
      text (Piotr's father, 25.12.2026, spec "Przyciski odróżnione od tekstu"). The app draws the same edge. */
@@ -176,6 +177,25 @@
   @keyframes drawer-in {
     from {
       transform: translateX(100%);
+    }
+  }
+  /* A list that opens under its button (`Select`): it drops down from it. */
+  .select-list {
+    animation: select-list-in 120ms ease-out;
+  }
+  .select-list[data-side='top'] {
+    animation-name: select-list-in-up;
+  }
+  @keyframes select-list-in {
+    from {
+      opacity: 0;
+      transform: translateY(-6px);
+    }
+  }
+  @keyframes select-list-in-up {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
     }
   }
   /* The robot that reads while the assistant works (`ReadingRobot`): eyes run along a line, the head nods. */

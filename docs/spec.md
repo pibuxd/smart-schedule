@@ -100,6 +100,11 @@ zmiana:
 - **„Mój grafik”: w kolejnych dniach najpierw widać godziny** (strona i aplikacja). Godziny są większe, a osoby na
   zmianie to krótkie „Z Tobą: 7 osób”; po stuknięciu widać listę wszystkich, tak jak dotąd. Jedna osoba jest podana z
   nazwiska. Najbliższa zmiana dalej podaje kilka nazwisk od razu.
+- **Lista „Firma” u góry strony wygląda jak reszta Grafikomatu** (Piotr, 26.12.2026: „czy da się to zrobić żeby to
+  wyglądało ładniej?”), w panelu kierownika i na ekranach pracownika. Dotąd otwierała się lista systemu, na niektórych
+  komputerach szara z białymi literami. Teraz to wypukły przycisk z nazwą firmy, a pod nim biała lista z niebieskim
+  ptaszkiem przy otwartej firmie; długie nazwy łamią się, zamiast być ucięte. Na telefonie kierownik kilku firm widzi u
+  góry sam znak Grafikomatu bez słowa, żeby zmieściła się nazwa firmy.
 
 ## Przegląd całego projektu (prośba Piotra z 24.12.2026)
 

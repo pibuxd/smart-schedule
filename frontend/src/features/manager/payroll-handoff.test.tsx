@@ -56,7 +56,7 @@ it.each([true, false])('opens the intended payroll export with an existing brows
   expect(params.get('company_id')).toBe('second')
   expect(params.get('month')).toBe('2026-10')
   expect(history.location.pathname).toBe('/kierownik/godziny')
-  expect(screen.getByLabelText('Firma')).toHaveValue('second')
+  expect(screen.getByLabelText('Firma')).toHaveTextContent('Restauracja')
   await waitFor(() => expect(calls.some(({ url }) => url.startsWith('/api/reports/hours?'))).toBe(true))
   expect(calls.some(({ url }) => url.includes('company_id=first'))).toBe(false)
 })

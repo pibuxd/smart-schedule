@@ -1,10 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { routeTree } from '../routeTree.gen'
 import { mockApi } from '../test/render'
+import { chooseOption, openSelect } from '../test/select'
 
 // Somebody who runs one company and works shifts in another one.
 const own = { id: 'own', name: 'Moja kawiarnia', role: 'owner', read_only: false, works_shifts: false }
@@ -33,13 +34,13 @@ it("leads from the manager's panel to the company where the person only works", 
   window.localStorage.setItem('grafikomat.company', 'own')
   const other = { ...own, id: 'other', name: 'Bistro' }
   const { history, calls } = open('/kierownik', [other, own, job])
-  const choice = await screen.findByRole('combobox', { name: 'Firma' })
-  expect(choice).toHaveValue('own')
-  expect(within(choice).getAllByRole('option').map((o) => o.textContent)).toEqual(['Bistro', 'Moja kawiarnia', 'Piekarnia'])
+  expect(await screen.findByRole('combobox', { name: 'Firma' })).toHaveTextContent('Moja kawiarnia')
+  const choices = await openSelect('Firma')
+  expect(choices.map((o) => o.textContent)).toEqual(['Bistro', 'Moja kawiarnia', 'Piekarnia'])
 
-  fireEvent.change(choice, { target: { value: 'job' } })
+  fireEvent.keyDown(choices[2]!, { key: 'Enter' })
   await waitFor(() => expect(history.location.pathname).toBe('/grafik'))
-  expect(await screen.findByRole('combobox', { name: 'Firma' })).toHaveValue('job')
+  expect(await screen.findByRole('combobox', { name: 'Firma' })).toHaveTextContent('Piekarnia')
   await waitFor(() => expect(calls.some(({ url }) => url === '/api/me/schedule?company_id=job')).toBe(true))
   // Not through the panel of another company on the way.
   expect(calls.filter(({ url }) => url.includes('other'))).toEqual([])
@@ -49,7 +50,7 @@ it('opens the company chosen last time, also after logging in again', async () =
   window.localStorage.setItem('grafikomat.company', 'job')
   const { history } = open('/')
   await waitFor(() => expect(history.location.pathname).toBe('/grafik'))
-  expect(await screen.findByRole('combobox', { name: 'Firma' })).toHaveValue('job')
+  expect(await screen.findByRole('combobox', { name: 'Firma' })).toHaveTextContent('Piekarnia')
 })
 
 it.each([
@@ -59,15 +60,15 @@ it.each([
   if (chosen) window.localStorage.setItem('grafikomat.company', chosen)
   const { history } = open('/', [job, own])
   await waitFor(() => expect(history.location.pathname).toBe('/kierownik'))
-  expect(await screen.findByRole('combobox', { name: 'Firma' })).toHaveValue('own')
+  expect(await screen.findByRole('combobox', { name: 'Firma' })).toHaveTextContent('Moja kawiarnia')
 })
 
 it('leads back from "Mój grafik" to the panel of the company the person only manages', async () => {
   window.localStorage.setItem('grafikomat.company', 'job')
   const { history, calls } = open('/grafik')
-  fireEvent.change(await screen.findByRole('combobox', { name: 'Firma' }), { target: { value: 'own' } })
+  await chooseOption('Firma', 'Moja kawiarnia')
   await waitFor(() => expect(history.location.pathname).toBe('/kierownik'))
-  expect(await screen.findByRole('combobox', { name: 'Firma' })).toHaveValue('own')
+  expect(await screen.findByRole('combobox', { name: 'Firma' })).toHaveTextContent('Moja kawiarnia')
   // Not through "you do not work in this company" on the way.
   expect(calls.filter(({ url }) => url === '/api/me/schedule?company_id=own')).toEqual([])
 })
@@ -75,8 +76,8 @@ it('leads back from "Mój grafik" to the panel of the company the person only ma
 it.each([null, 'job'])('opens "Mój grafik" of the company whose panel was open (chosen before: %s)', async (chosen) => {
   if (chosen) window.localStorage.setItem('grafikomat.company', chosen)
   const { history } = open('/kierownik', [job, { ...own, works_shifts: true }])
-  expect(await screen.findByRole('combobox', { name: 'Firma' })).toHaveValue('own')
+  expect(await screen.findByRole('combobox', { name: 'Firma' })).toHaveTextContent('Moja kawiarnia')
   fireEvent.click(screen.getAllByRole('link', { name: 'Mój grafik' })[0]!)
   await waitFor(() => expect(history.location.pathname).toBe('/grafik'))
-  expect(await screen.findByRole('combobox', { name: 'Firma' })).toHaveValue('own')
+  expect(await screen.findByRole('combobox', { name: 'Firma' })).toHaveTextContent('Moja kawiarnia')
 })
