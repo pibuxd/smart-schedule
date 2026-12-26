@@ -157,26 +157,96 @@ sekund, najwyżej 60; `lb_try_duration` w `deploy/Caddyfile`), zamiast dostać b
 Uwaga: bez `DEPLOY_WINDOW` każdy merge do `main` trafia od razu na działający serwis, o dowolnej porze, z krótkim
 oczekiwaniem na restart. Bramka SMS działa, a aplikacja jest publiczna w Google Play (24.12.2026), więc wdrażaj w nocy (`DEPLOY_WINDOW`)
 albo przełącz serwer na osobną gałąź wydań (`git -C /opt/grafikomat switch <gałąź>`; automat śledzi gałąź, na której
-jest serwer). Razem z tym: kopia bazy poza serwerem.
+jest serwer). Razem z tym: kopia bazy poza serwerem (sekcja 4).
 
 ## 4. Kopie zapasowe
 
 - Klucze powiadomień push dla aplikacji iOS i Android (`docs/mobile.md`) leżą w `secrets/` w katalogu aplikacji na
   serwerze (poza repozytorium, nie ma ich w zrzucie bazy). Trzymaj ich kopię w menedżerze haseł.
 
-- `deploy/backup.sh` zapisuje zrzut bazy do `/var/backups/grafikomat` i usuwa starsze niż 14 dni. Uruchamia go cron
-  (`/etc/cron.d/grafikomat-backup`), wynik jest w `/var/log/grafikomat-backup.log`.
-- Kopie leżą na tym samym serwerze. Co jakiś czas pobierz najnowszą na swój komputer:
-  `scp -P PORT root@ADRES:/var/backups/grafikomat/<plik> .`
-- Przywrócenie (zastępuje obecne dane):
+- `deploy/backup.sh` zapisuje zrzut bazy do `/var/backups/grafikomat` i usuwa go, zanim skończy 14 dni. Uruchamia go cron
+  codziennie o 03:15 (`/etc/cron.d/grafikomat-backup`), wynik jest w `/var/log/grafikomat-backup.log`. Przed każdym
+  wdrożeniem robi to też `deploy/update.sh`.
+- Nocna kopia idzie potem zaszyfrowana do Cloudflare R2, gdy w `.env` są ustawienia `BACKUP_*` (niżej). Gdy wysyłka się nie
+  uda, kopia na serwerze zostaje, a na `DEPLOY_ALERT_URL` przychodzi wiadomość.
+- W zrzucie nie ma pliku `.env` ani katalogu `secrets/`. Klucze, których nie da się wygenerować od nowa (SMS, OpenRouter,
+  push, R2), trzymaj w menedżerze haseł.
 
-  ```bash
-  cd /opt/grafikomat
-  docker compose stop api worker assistant solver
-  docker compose exec -T db sh -c 'dropdb -U "$POSTGRES_USER" "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB"'
-  gunzip -c /var/backups/grafikomat/<plik>.sql.gz | docker compose exec -T db sh -c 'psql -q -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
-  docker compose up -d
-  ```
+### Kopia poza serwerem (Cloudflare R2)
+
+Decyzja Piotra z 25.12.2026. Do 10 GB jest za darmo. Są trzy klucze, żaden nie trafia do repozytorium ani na czat:
+
+| Klucz | Gdzie jest | Co umie |
+|---|---|---|
+| R2 (Access Key ID i Secret) | `.env` na serwerze | dodaje i czyta pliki w jednym buckecie |
+| publiczny `age1…` | `.env` na serwerze | tylko szyfruje, nie jest tajny |
+| prywatny `AGE-SECRET-KEY-…` | menedżer haseł i drugie miejsce, **nigdy na serwerze** | odczytuje kopie; bez niego przepadają |
+
+R2 nie ma klucza, który umie tylko dodawać: „Object Read & Write” może też kasować. Dlatego kopii pilnuje reguła
+bucketu (Bucket lock), której tym kluczem nie da się zmienić. Kto włamie się na serwer, nie skasuje i nie nadpisze kopii
+z ostatnich 12 dni, a pobrane pliki są dla niego nieczytelne.
+
+Ustawienie, raz:
+
+1. Bucket w [Cloudflare → R2](https://dash.cloudflare.com/?to=/:account/r2/overview) z miejscem **European Union** (Specify
+   jurisdiction; później nie da się tego zmienić). Adres ma wtedy w środku `.eu.r2.`. Publiczny dostęp zostaje wyłączony.
+2. W buckecie **Settings**:
+   - **Bucket lock rules → Add rule**: bez prefiksu, 12 dni;
+   - **Object lifecycle rules → Add rule**: bez prefiksu, usuwanie po 13 dniach. Cloudflare kasuje w ciągu doby po
+     terminie, więc kopia żyje najwyżej 14 dni, tak jak obiecuje polityka prywatności. Blokada musi być krótsza niż ten
+     termin.
+3. **R2 → Overview → API Tokens → Manage → Create Account API token**: uprawnienie **Object Read & Write**, tylko ten jeden
+   bucket. Skopiuj Access Key ID i Secret Access Key, strona pokazuje je raz.
+4. Na swoim komputerze (Mac): `brew install age`, potem `age-keygen -pq=false`. Linię `AGE-SECRET-KEY-…` zapisz w menedżerze
+   haseł i w drugim miejscu, na przykład na wydruku. Linia `public key: age1…` idzie na serwer. Bez `-pq=false` nowe `age`
+   (1.4) tworzy klucz `age1pq1…`, którego `age` z Debiana 13 (1.2.1) nie zna.
+5. Na serwerze: `apt-get install -y age`, a w `/opt/grafikomat/.env`:
+
+   ```bash
+   BACKUP_AGE_RECIPIENT=age1...
+   BACKUP_R2_URL=https://<konto>.eu.r2.cloudflarestorage.com/<bucket>
+   BACKUP_R2_KEY_ID=...
+   BACKUP_R2_SECRET=...
+   ```
+
+6. Sprawdzenie: `/opt/grafikomat/deploy/backup.sh`. Na końcu ma być `copied to Cloudflare R2`, a w buckecie plik `.sql.gz.age`.
+
+### Przywracanie
+
+Kopię z R2 pobierz w panelu Cloudflare na swój komputer (bucket → plik → Download) i odszyfruj ją tam, nie na serwerze.
+Na Macu skopiuj klucz prywatny z menedżera haseł do schowka i wklej:
+
+```bash
+pbpaste | age -d -i - <plik>.sql.gz.age > kopia.sql.gz
+scp -P PORT kopia.sql.gz root@ADRES:/root/
+```
+
+Na innym systemie zamiast `pbpaste |` wpisz samo `age -d -i - …`, wklej klucz i naciśnij Ctrl+D. Kopia z samego serwera
+(`/var/backups/grafikomat/<plik>.sql.gz`) nie jest zaszyfrowana, więc te dwa kroki pomijasz.
+
+Przywrócenie na serwerze (zastępuje obecne dane; na nowym serwerze najpierw punkt 1):
+
+```bash
+cd /opt/grafikomat
+docker compose stop api worker assistant solver
+docker compose exec -T db sh -c 'dropdb -U "$POSTGRES_USER" "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB"'
+gunzip -c /root/kopia.sql.gz | docker compose exec -T db sh -c 'psql -q -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+docker compose up -d
+rm /root/kopia.sql.gz
+```
+
+### Próba odtworzenia
+
+Raz po ustawieniu, a potem co kilka miesięcy: odtwórz kopię z R2 do osobnej bazy. Prawdziwych danych to nie rusza.
+
+```bash
+cd /opt/grafikomat
+docker compose exec -T db sh -c 'createdb -U "$POSTGRES_USER" proba'
+gunzip -c /root/kopia.sql.gz | docker compose exec -T db sh -c 'psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d proba' > /dev/null
+docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d proba -c "select (select count(*) from tenancy_company) as firmy, (select count(*) from accounts_user) as osoby, (select count(*) from scheduling_assignment) as przydzialy"'
+docker compose exec -T db sh -c 'dropdb -U "$POSTGRES_USER" proba'
+rm /root/kopia.sql.gz
+```
 
 ## 5. Zabezpieczenie dostępu do serwera
 
@@ -219,9 +289,5 @@ publiczny adres HTTPS i wykonanie krótkiego zadania przez każdą kolejkę. Wor
 Liczbę procesów HTTP ustawia `WEB_CONCURRENCY`. Dla małej maszyny zacznij od jednego i zmierz pamięć oraz
 opóźnienia w czasie generowania grafiku. Każdy proces obsługuje naraz `WEB_THREADS` żądań (domyślnie 4), żeby jedno
 czekające, na przykład na bramkę SMS, nie zatrzymało strony dla innych; każdy wątek ma swoje połączenie z bazą.
-
-Po skopiowaniu kopii poza VPS okresowo odtwórz ją do osobnej, pustej bazy testowej z `psql -v ON_ERROR_STOP=1`.
-Sprawdź liczbę firm, okresów i przydziałów oraz odczyt przykładowego grafiku. Zachowaj działające ustawienia
-dostępu i szyfrowania zewnętrznego magazynu poza repozytorium.
 
 Na innej gałęzi niż `main` uruchom workflow CI ręcznie dla wybranej rewizji przed instalacją lub aktualizacją.

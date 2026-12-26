@@ -137,7 +137,7 @@ Logowanie i dostęp
 Dane i bezpieczeństwo
 
 - Izolacja firm jest w warstwie aplikacji (filtr po firmie i testy), bez Row Level Security w Postgresie.
-- Wdrożenie to jeden serwer VPS z Dockerem, bez zapasowego serwera; kopie bazy leżą na tym samym serwerze (zob. [docs/deploy.md](docs/deploy.md)).
+- Wdrożenie to jeden serwer VPS z Dockerem, bez zapasowego serwera; nocna kopia bazy idzie zaszyfrowana do Cloudflare R2 (zob. [docs/deploy.md](docs/deploy.md)).
 - Zmianę numeru telefonu pracownika robi superadmin w panelu.
 
 Grafik i generator

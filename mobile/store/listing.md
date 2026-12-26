@@ -156,7 +156,7 @@ Dane i powody są te same co w polityce prywatności (`/prywatnosc`) i w `ios/Ru
 
 ### Google Play → Bezpieczeństwo danych
 
-- Zbieranie: **tak**. Udostępnianie: **nie** (OpenRouter, bramka SMS, serwer i Apple/Google przetwarzają dane w
+- Zbieranie: **tak**. Udostępnianie: **nie** (OpenRouter, bramka SMS, serwer, Cloudflare i Apple/Google przetwarzają dane w
   naszym imieniu, co według Google nie jest udostępnianiem).
 - Szyfrowanie w przesyłaniu: **tak**. Usunięcie danych na prośbę: **tak** (w aplikacji i pod adresem
   `https://grafikomat.app/usuwanie-konta`).
