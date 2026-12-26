@@ -2750,6 +2750,11 @@ jest w sekcji 64, punkt 7.
    „Menu”) otwierają „Twoje dane” przez `MyDataSheet`. Okrągły przycisk asystenta jest dopiero od `md`.
    Paski trzymające się dołu ekranu (zapis zasad, przeciąganie w grafiku) używają `ABOVE_BOTTOM_BAR`
    (`components/ui/bottom-bar.ts`), żeby stać nad zakładkami. Testy: `ManagerMenu.test.tsx` (cały panel pod adresem).
+2. **„Lokale”** (`OverviewScreen.tsx`). `NextStep` wybiera przycisk po etapie okresu (`latest_version_status === 'draft'`
+   ma pierwszeństwo, więc poprawka opublikowanego grafiku też prowadzi do publikacji). Wypełniony jest najwyżej jeden
+   przycisk na karcie (`AskAvailabilityButton` ma `secondary`, gdy obok jest „Ułóż grafik”). Usuwanie grupy przeniesione
+   do `DeleteGroup.tsx` na `/kierownik/grupa/{id}/zasady`. Testy: „has one main button for a location”,
+   `DeleteGroup.test.tsx`.
 
 ## 66. Umowa powierzenia danych (25.12.2026)
 

@@ -1,6 +1,7 @@
-import { createFileRoute, Link } from '@tanstack/react-router'
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { ArrowLeft } from 'lucide-react'
 
+import { DeleteGroup } from '../../../features/manager/DeleteGroup'
 import { RulesScreen } from '../../../features/manager/RulesScreen'
 
 export const Route = createFileRoute('/kierownik/grupa/$groupId/zasady')({
@@ -9,6 +10,7 @@ export const Route = createFileRoute('/kierownik/grupa/$groupId/zasady')({
 
 function Page() {
   const { groupId } = Route.useParams()
+  const navigate = useNavigate()
   return (
     <div className="grid gap-4">
       <Link
@@ -19,6 +21,7 @@ function Page() {
         Wszystkie lokale
       </Link>
       <RulesScreen scope="group" scopeId={groupId} />
+      <DeleteGroup groupId={groupId} onDeleted={() => void navigate({ to: '/kierownik' })} />
     </div>
   )
 }

@@ -617,8 +617,9 @@ pracować na jednym z nich albo pracować tylko na jednym; generator spróbuje t
 MANAGER_GUIDE = """\
 Przewodnik po aplikacji kierownika:
 - Menu (u góry strony; na telefonie zakładki są na dole, a „Pracownicy”, „Dostęp”, „Twoje dane” i „Wyloguj” pod
-  przyciskiem „Menu” u góry): „Lokale” (start: lokale, bieżący okres, ile osób wysłało dyspozycje, „Ułóż grafik”
-  dla kilku lokali), „Pracownicy” (wszyscy w firmie), „Oddane zmiany” (chętni do wzięcia oddanych zmian, zatwierdzanie;
+  przyciskiem „Menu” u góry): „Lokale” (start: lokale, bieżący okres, ile osób wysłało dyspozycje, jeden
+  przycisk następnego kroku przy każdym lokalu, „Ułóż dla wszystkich”; ekrany lokalu otwiera jego nazwa),
+  „Pracownicy” (wszyscy w firmie), „Oddane zmiany” (chętni do wzięcia oddanych zmian, zatwierdzanie;
   „Zmień obsadę sam”: wpisanie innej osoby na dowolną opublikowaną zmianę albo zamiana dwóch osób, także dla zmian,
   które minęły), „Powiadomienia”, „Godziny” (zgłoszone przez pracowników inne godziny do zatwierdzenia lub
   odrzucenia, „Zmień godziny sam” tylko dla zmian z opublikowanego grafiku, godziny w miesiącu na osobę i lokal
