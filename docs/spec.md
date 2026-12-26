@@ -60,7 +60,7 @@ zmiana:
 - **Obsada w ustawieniach lokalu to jedna tabela:** zmiany i stanowiska w wierszach, dni tygodnia w kolumnach, także na
   telefonie. Rzadsze pola pokazują się tylko tam, gdzie są potrzebne: „w tym doświadczonych”, gdy coś jest w nich
   wpisane albo po „Ustaw, ilu ma być doświadczonych”; godziny tylko przy zmianach bez stałych godzin i tylko w dni, w
-  które ktoś ma pracować; „Cały tydzień jak pon.”, gdy któryś dzień różni się od poniedziałku.
+  które ktoś ma pracować. Każdy dzień wpisuje się osobno: przycisk „Cały tydzień jak pon.” usunięty (Piotr, 26.12.2026).
 - **„Mój grafik”: w kolejnych dniach najpierw widać godziny** (strona i aplikacja). Godziny są większe, a osoby na
   zmianie to krótkie „Z Tobą: 7 osób”; po stuknięciu widać listę wszystkich, tak jak dotąd. Jedna osoba jest podana z
   nazwiska. Najbliższa zmiana dalej podaje kilka nazwisk od razu.
