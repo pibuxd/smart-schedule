@@ -14,7 +14,8 @@ function readStoredCompany(): string | null {
   }
 }
 
-function storeCompany(id: string) {
+/** Remember the company for the next screen, without changing the one that is open now. */
+export function storeCompany(id: string) {
   try {
     window.localStorage.setItem(COMPANY_KEY, id)
   } catch {
@@ -30,6 +31,8 @@ export type Session =
       state: 'ready'
       me: MeOut
       company: MyCompanyOut | undefined
+      /** The company chosen on this device, if it is still theirs (`company` falls back to the first one). */
+      chosen: MyCompanyOut | undefined
       chooseCompany: (id: string) => void
     }
 
@@ -44,11 +47,12 @@ export function useSession(): Session {
     return { state: 'error', retry: () => void me.refetch(), message: errorMessage(me.error, NETWORK_PROBLEM) }
   }
   const data = me.data.data as MeOut
-  const company = data.companies.find((c) => c.id === companyId) ?? data.companies[0]
+  const chosen = data.companies.find((c) => c.id === companyId)
   return {
     state: 'ready',
     me: data,
-    company,
+    company: chosen ?? data.companies[0],
+    chosen,
     chooseCompany: (id: string) => {
       storeCompany(id)
       setCompanyId(id)

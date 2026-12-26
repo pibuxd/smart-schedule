@@ -6,7 +6,7 @@ import { ErrorState, Loading } from '../components/ui/status'
 import { Wordmark } from '../components/Wordmark'
 import { LoginRedirect } from '../features/auth/LoginRedirect'
 import { ProfileNameForm } from '../features/auth/ProfileNameForm'
-import { useSession } from '../features/auth/session'
+import { storeCompany, useSession } from '../features/auth/session'
 import { SignOutFailed } from '../features/auth/SignOutButton'
 import { useSignOut } from '../features/auth/sign-out'
 import { AccessBanner } from '../features/manager/AccessBanner'
@@ -79,18 +79,22 @@ function ManagerLayout() {
             </Link>
             <div className="flex min-w-0 items-center gap-x-3 text-base text-ink-muted">
               <span className="hidden min-w-0 truncate lg:inline">{`${me.first_name} ${me.last_name}`.trim() || 'Twoje konto'}</span>
-              {managed.length > 1 ? (
+              {me.companies.length > 1 ? (
                 <select
                   aria-label="Firma"
                   className="min-h-(--touch) max-w-48 min-w-0 rounded-sm border-2 border-control bg-surface px-2 text-base"
                   value={company.id}
                   onChange={(event) => {
                     const id = event.target.value
-                    if (linked) void navigate({ to: '/kierownik/godziny', search: { firma: id, miesiac: report?.miesiac } })
+                    // A company where the person only works has no panel: it opens on their own schedule.
+                    if (!managed.some((c) => c.id === id)) {
+                      storeCompany(id)
+                      void navigate({ to: '/grafik' })
+                    } else if (linked) void navigate({ to: '/kierownik/godziny', search: { firma: id, miesiac: report?.miesiac } })
                     else session.chooseCompany(id)
                   }}
                 >
-                  {managed.map((c) => (
+                  {me.companies.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name}
                     </option>
