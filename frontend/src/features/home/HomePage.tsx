@@ -5,12 +5,15 @@ import { buttonLook } from '../../components/ui/button-look'
 import { Wordmark } from '../../components/Wordmark'
 import { cn } from '../../lib/cn'
 import scheduleShot from './images/grafik.webp'
+import schedulePhoneShot from './images/grafik-telefon.webp'
 import availabilityShot from './images/kiedy-moge.webp'
 import myScheduleShot from './images/moj-grafik.webp'
 import requestShot from './images/prosba.webp'
 
+/** Keeps a one-letter word with the next one: "i hoteli", never "i" alone at the end of a line. */
+const NBSP = '\u00a0'
 const PAGE = 'mx-auto w-full max-w-[1080px] px-4 sm:px-8'
-const TEXT_LINK = 'text-accent underline underline-offset-4'
+const TEXT_LINK = 'whitespace-nowrap text-accent underline underline-offset-4'
 
 /**
  * The home page of grafikomat.app, for everyone who is not logged in (docs/spec.md, "Strona główna z logowaniem"). Most
@@ -21,6 +24,8 @@ const TEXT_LINK = 'text-accent underline underline-offset-4'
 export function HomePage({ login }: { login: ReactNode }) {
   return (
     <>
+      {/* The same page answers at /logowanie; search engines should show the site's own address. */}
+      <link rel="canonical" href="https://grafikomat.app/" />
       <main>
         <section className="squared-paper border-b border-line">
           <div className={cn(PAGE, 'pt-5 pb-10 lg:pb-16')}>
@@ -31,8 +36,11 @@ export function HomePage({ login }: { login: ReactNode }) {
                   Grafikomat układa grafik pracy za Ciebie
                 </h1>
                 <p className="m-0 max-w-[34rem] sm:text-lg">
-                  Dla piekarni, kawiarni, restauracji i hoteli. Zespół zaznacza, kiedy może pracować, a Ty naciskasz
-                  „Ułóż grafik”.
+                  Dla piekarni, kawiarni, restauracji i{NBSP}hoteli.{' '}
+                  {/* Not on a phone: with large text the button of the form would leave the first view. */}
+                  <span className="hidden sm:inline">
+                    Zespół zaznacza, kiedy może pracować, a{NBSP}Ty naciskasz „Ułóż grafik”.
+                  </span>
                 </p>
               </div>
               {/* Search engines describe Grafikomat with the page, not with the form and its list of countries. */}
@@ -46,7 +54,7 @@ export function HomePage({ login }: { login: ReactNode }) {
                 <p className="m-0 max-w-[26rem]">
                   Prowadzisz lokal? Masz 30 dni na wypróbowanie wszystkiego. Nie podajesz karty.
                 </p>
-                <RegisterLink />
+                <OwnerLinks />
               </div>
             </div>
           </div>
@@ -55,61 +63,62 @@ export function HomePage({ login }: { login: ReactNode }) {
         <div className={cn(PAGE, 'grid gap-14 py-12 lg:gap-20 lg:py-20')}>
           <section className="grid gap-5">
             <Words title="Automatyczny grafik pracy">
-              Program dobiera ludzi do zmian: patrzy na dyspozycje, stanowiska i odpoczynek między zmianami. Dostajesz
-              szkic, poprawiasz, co chcesz, i publikujesz.
+              Program dobiera ludzi do zmian: patrzy na dyspozycje, stanowiska i{NBSP}odpoczynek między zmianami. Dostajesz
+              szkic, poprawiasz, co chcesz, i{NBSP}publikujesz.
             </Words>
-            <div className="overflow-hidden rounded-lg border border-line">
-              {/* On a phone the whole table would be too small to read, so its left part shows, larger. */}
+            <picture>
+              {/* On a phone the whole table would be too small to read: the day and the first shifts, larger. */}
+              <source media="(width < 40rem)" srcSet={schedulePhoneShot} width={946} height={984} />
               <img
                 src={scheduleShot}
                 width={2380}
                 height={1440}
-                alt="Szkic grafiku na luty: przy każdym dniu osoby na zmianie rannej, popołudniowej i nocnej oraz przycisk „Opublikuj”."
+                alt="Szkic grafiku na luty: przy każdym dniu osoby przydzielone do kolejnych zmian."
                 decoding="async"
-                className="block h-auto w-[820px] max-w-none sm:w-full"
+                className="block h-auto w-full rounded-lg border border-line"
               />
-            </div>
+            </picture>
           </section>
 
-          <div className="grid gap-12 sm:grid-cols-3 sm:grid-rows-[auto_auto_auto] sm:gap-x-8 sm:gap-y-3">
+          <div className="grid gap-12 md:grid-cols-3 md:grid-rows-[auto_auto_auto] md:gap-x-8 md:gap-y-3">
             <Feature
               title="Dyspozycje w kalendarzu"
               shot={availabilityShot}
               alt="Ekran „Kiedy mogę” na telefonie: kalendarz miesiąca z dniami „Mogę”, „Chętnie” i „Nie mogę”."
             >
-              Każdy zaznacza, kiedy może pracować, i wysyła. Od razu widzisz, kto jeszcze tego nie zrobił.
+              Każdy zaznacza, kiedy może pracować, i{NBSP}wysyła. Od razu widzisz, kto jeszcze tego nie zrobił.
             </Feature>
             <Feature
               title="Prośby zwykłymi słowami"
               shot={requestShot}
               alt="Rozmowa z asystentem na telefonie: prośba „Wolę nocki, ale najwyżej dwie z rzędu” i to, co asystent z niej zrozumiał."
             >
-              „Wolę nocki, ale najwyżej dwie z rzędu”. Asystent AI rozumie takie zdanie, a program bierze je pod uwagę.
+              „Wolę nocki, ale najwyżej dwie z rzędu”. Asystent AI rozumie takie zdanie, a{NBSP}program bierze je pod uwagę.
             </Feature>
             <Feature
               title="Grafik w telefonie"
               shot={myScheduleShot}
               alt="Ekran „Mój grafik” na telefonie: najbliższa zmiana, osoby na tej samej zmianie i kolejne dni."
             >
-              Pracownik widzi, kiedy i z kim pracuje. Gdy coś mu wypadnie, oddaje zmianę, ktoś się zgłasza, a Ty to
+              Pracownik widzi, kiedy i{NBSP}z{NBSP}kim pracuje. Gdy coś mu wypadnie, oddaje zmianę, ktoś się zgłasza, a{NBSP}Ty to
               zatwierdzasz.
             </Feature>
           </div>
 
           <div className="grid gap-10 sm:grid-cols-2 sm:gap-8">
             <Words title="Godziny i wypłata brutto">
-              Grafikomat sumuje godziny z grafiku i te ponad grafik, które zatwierdzisz. Gdy wpiszesz stawki, policzy też
+              Grafikomat sumuje godziny z{NBSP}grafiku i{NBSP}te ponad grafik, które zatwierdzisz. Gdy wpiszesz stawki, policzy też
               wypłatę brutto. Ewidencję czasu pracy prowadzisz osobno.
             </Words>
             <Words title="Kilka lokali">
-              Każdy lokal ma swój grafik i swoje zasady, a jedna osoba może pracować w kilku. Wszystkie lokale widzisz na
+              Każdy lokal ma swój grafik i{NBSP}swoje zasady, a{NBSP}jedna osoba może pracować w{NBSP}kilku. Wszystkie lokale widzisz na
               jednym ekranie.
             </Words>
           </div>
 
           <section className="grid justify-items-start gap-5 border-t-2 border-ink pt-8">
             <Words title="Wypróbuj Grafikomat w swoim lokalu">
-              Podajesz numer telefonu i nazwę firmy, dodajesz lokal i zapraszasz zespół. Pracownicy używają przeglądarki albo
+              Podajesz numer telefonu i{NBSP}nazwę firmy, dodajesz lokal i{NBSP}zapraszasz zespół. Pracownicy używają przeglądarki albo
               aplikacji z{' '}
               <a href="https://apps.apple.com/pl/app/grafikomat-grafik-pracy/id6841488892" className={TEXT_LINK}>
                 App Store
@@ -120,13 +129,7 @@ export function HomePage({ login }: { login: ReactNode }) {
               </a>
               .
             </Words>
-            <div className="flex flex-wrap gap-4">
-              <RegisterLink />
-              {/* A page outside the app (plain HTML), so a plain link. */}
-              <a href="/grafik-pracy" className={cn(buttonLook({ variant: 'quiet' }), 'no-underline')}>
-                Zobacz, jak to działa
-              </a>
-            </div>
+            <OwnerLinks />
           </section>
         </div>
       </main>
@@ -137,11 +140,17 @@ export function HomePage({ login }: { login: ReactNode }) {
   )
 }
 
-function RegisterLink() {
+/** For whoever runs a venue: try it, or read more (a page outside the app, plain HTML, so a plain link). */
+function OwnerLinks() {
   return (
-    <Link to="/rejestracja" className={cn(buttonLook({ variant: 'secondary' }), 'no-underline')}>
-      Załóż firmę
-    </Link>
+    <div className="flex flex-wrap gap-4">
+      <Link to="/rejestracja" className={cn(buttonLook({ variant: 'secondary' }), 'no-underline')}>
+        Załóż konto firmy
+      </Link>
+      <a href="/grafik-pracy" className={cn(buttonLook({ variant: 'quiet' }), 'no-underline')}>
+        Zobacz, jak to działa
+      </a>
+    </div>
   )
 }
 
@@ -157,7 +166,7 @@ function Words({ title, children }: { title: string; children: ReactNode }) {
 /** Heading, text and a phone screen. Side by side, the three pictures start at one height (subgrid). */
 function Feature({ title, shot, alt, children }: { title: string; shot: string; alt: string; children: ReactNode }) {
   return (
-    <section className="grid gap-3 sm:row-span-3 sm:grid-rows-subgrid">
+    <section className="grid gap-3 md:row-span-3 md:grid-rows-subgrid">
       <h2 className="m-0 text-xl font-extrabold">{title}</h2>
       <p className="m-0">{children}</p>
       <img

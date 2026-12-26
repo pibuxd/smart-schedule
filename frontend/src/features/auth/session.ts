@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
 import { useMe } from '../../api/generated/auth/auth'
 import type { MeOut, MyCompanyOut } from '../../api/generated/model'
@@ -37,10 +37,14 @@ export type Session =
 export function useSession(): Session {
   const me = useMe({ query: { retry: false, staleTime: 60_000 } })
   const [companyId, setCompanyId] = useState<string | null>(readStoredCompany)
+  // Asked again (the internet came back, a refused number re-read everything), someone logged out is still logged out:
+  // "loading" would take the login form away together with the typed number and the answer about it.
+  const loggedOut = useRef(false)
 
-  if (me.isPending) return { state: 'loading' }
+  if (me.isPending) return { state: loggedOut.current ? 'logged-out' : 'loading' }
+  loggedOut.current = failedToRead(me) && errorStatus(me.error) === 401
   if (failedToRead(me)) {
-    if (errorStatus(me.error) === 401) return { state: 'logged-out' }
+    if (loggedOut.current) return { state: 'logged-out' }
     return { state: 'error', retry: () => void me.refetch(), message: errorMessage(me.error, NETWORK_PROBLEM) }
   }
   const data = me.data.data as MeOut

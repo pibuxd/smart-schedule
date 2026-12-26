@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="pl">
   <!--
-    The public page about Grafikomat (docs/spec.md, "Strona o Grafikomacie dla wyszukiwarek"): plain HTML without scripts,
+    The public page about Grafikomat (docs/plan.md 67): plain HTML without scripts,
     so every search engine reads all of it. Say only what Grafikomat does today. The buttons copy
     src/components/ui/button-look.ts.
   -->
@@ -49,7 +49,7 @@
   </head>
   <body class="bg-paper text-ink">
     <div class="mx-auto grid max-w-[1040px] gap-14 px-4 pt-5 pb-12 sm:gap-20 sm:px-8">
-      <header class="flex items-center justify-between gap-4">
+      <header class="flex flex-wrap items-center justify-between gap-4">
         <a href="/" class="flex items-center gap-2.5 text-lg font-extrabold text-ink no-underline" aria-label="Grafikomat: strona główna">
           <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
             <rect x="1" y="1" width="26" height="26" rx="6" class="fill-surface stroke-accent" stroke-width="2" />
@@ -78,7 +78,7 @@
               <a
                 href="/rejestracja"
                 class="inline-flex min-h-(--touch-main) items-center justify-center rounded-md border-2 border-accent bg-accent px-6 text-base font-semibold text-accent-ink no-underline shadow-edge-main transition-[translate,box-shadow,background-color] duration-75 hover:border-accent-strong hover:bg-accent-strong active:translate-y-[3px] active:shadow-none"
-                >Załóż firmę</a
+                >Załóż konto firmy</a
               >
               <p class="m-0 text-sm text-ink-muted">Masz 30 dni na wypróbowanie wszystkiego. Nie podajesz karty.</p>
             </div>
@@ -107,37 +107,37 @@
                 </caption>
                 <thead>
                   <tr class="border-b-2 border-ink align-top">
-                    <th scope="col" class="w-[22%] border border-line px-2 py-2 font-semibold sm:px-3">Dzień</th>
-                    <th scope="col" class="border border-line px-2 py-2 font-semibold sm:px-3">
+                    <th scope="col" class="w-[22%] border border-line px-1.5 py-2 font-semibold sm:px-3">Dzień</th>
+                    <th scope="col" class="border border-line px-1.5 py-2 font-semibold sm:px-3">
                       Ranna <span class="block font-normal text-ink-muted">6–14</span>
                     </th>
-                    <th scope="col" class="border border-line px-2 py-2 font-semibold sm:px-3">
+                    <th scope="col" class="border border-line px-1.5 py-2 font-semibold sm:px-3">
                       <span class="sm:hidden">Popoł.</span><span class="hidden sm:inline">Popołudniowa</span>
                       <span class="block font-normal text-ink-muted">13–21</span>
                     </th>
-                    <th scope="col" class="border border-line px-2 py-2 font-semibold sm:px-3">
+                    <th scope="col" class="border border-line px-1.5 py-2 font-semibold sm:px-3">
                       Nocna <span class="block font-normal text-ink-muted">22–6</span>
                     </th>
                   </tr>
                 </thead>
                 <tbody class="align-top">
                   <tr>
-                    <th scope="row" class="border border-line px-2 py-2.5 font-semibold sm:px-3">piątek</th>
-                    <td class="border border-line bg-prefer-soft px-2 py-2.5 font-semibold text-prefer sm:px-3">Ola, Janek</td>
-                    <td class="border border-line px-2 py-2.5 sm:px-3">Ewa, Tomek</td>
-                    <td class="border border-line bg-prefer-soft px-2 py-2.5 font-semibold text-prefer sm:px-3">Marek</td>
+                    <th scope="row" class="border border-line px-1.5 py-2.5 font-semibold sm:px-3"><span class="sm:hidden">pt</span><span class="hidden sm:inline">piątek</span></th>
+                    <td class="border border-line bg-prefer-soft px-1.5 py-2.5 font-semibold text-prefer sm:px-3">Ola, Janek</td>
+                    <td class="border border-line px-1.5 py-2.5 sm:px-3">Ewa, Tomek</td>
+                    <td class="border border-line bg-prefer-soft px-1.5 py-2.5 font-semibold text-prefer sm:px-3">Marek</td>
                   </tr>
                   <tr>
-                    <th scope="row" class="border border-line px-2 py-2.5 font-semibold sm:px-3">sobota</th>
-                    <td class="border border-line px-2 py-2.5 sm:px-3">Ola, Janek</td>
-                    <td class="border border-line bg-prefer-soft px-2 py-2.5 font-semibold text-prefer sm:px-3">Kasia, Tomek</td>
-                    <td class="border border-line bg-prefer-soft px-2 py-2.5 font-semibold text-prefer sm:px-3">Marek</td>
+                    <th scope="row" class="border border-line px-1.5 py-2.5 font-semibold sm:px-3"><span class="sm:hidden">sob</span><span class="hidden sm:inline">sobota</span></th>
+                    <td class="border border-line px-1.5 py-2.5 sm:px-3">Ola, Janek</td>
+                    <td class="border border-line bg-prefer-soft px-1.5 py-2.5 font-semibold text-prefer sm:px-3">Kasia, Tomek</td>
+                    <td class="border border-line bg-prefer-soft px-1.5 py-2.5 font-semibold text-prefer sm:px-3">Marek</td>
                   </tr>
                   <tr>
-                    <th scope="row" class="border border-line px-2 py-2.5 font-semibold sm:px-3">niedziela</th>
-                    <td class="border border-line px-2 py-2.5 sm:px-3">Ola, Ewa</td>
-                    <td class="border border-line px-2 py-2.5 sm:px-3">Janek, Tomek</td>
-                    <td class="border border-line px-2 py-2.5 sm:px-3">Paweł</td>
+                    <th scope="row" class="border border-line px-1.5 py-2.5 font-semibold sm:px-3"><span class="sm:hidden">niedz</span><span class="hidden sm:inline">niedziela</span></th>
+                    <td class="border border-line px-1.5 py-2.5 sm:px-3">Ola, Ewa</td>
+                    <td class="border border-line px-1.5 py-2.5 sm:px-3">Janek, Tomek</td>
+                    <td class="border border-line px-1.5 py-2.5 sm:px-3">Paweł</td>
                   </tr>
                 </tbody>
               </table>
@@ -301,7 +301,8 @@
               <h3 class="m-0 text-lg font-extrabold">Czy mogę wypróbować Grafikomat za darmo?</h3>
               <p class="m-0">
                 Tak. Masz 30 dni na wypróbowanie wszystkiego i&nbsp;nie podajesz karty. Potem niczego nie usuwamy, ale żeby dalej
-                układać grafiki, potrzebujesz kodu dostępu.
+                układać grafiki, potrzebujesz kodu dostępu. Po kod
+                <a href="/prywatnosc#kto" class="text-accent underline underline-offset-4">napisz do nas</a>.
               </p>
             </div>
             <div class="grid content-start gap-1">
@@ -324,7 +325,7 @@
           <a
             href="/rejestracja"
             class="inline-flex min-h-(--touch-main) items-center justify-center rounded-md border-2 border-accent bg-accent px-6 text-base font-semibold text-accent-ink no-underline shadow-edge-main transition-[translate,box-shadow,background-color] duration-75 hover:border-accent-strong hover:bg-accent-strong active:translate-y-[3px] active:shadow-none"
-            >Załóż firmę</a
+            >Załóż konto firmy</a
           >
         </section>
       </main>

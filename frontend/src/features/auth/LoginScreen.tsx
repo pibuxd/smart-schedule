@@ -115,7 +115,7 @@ function PhoneStep({ purpose, onSent }: { purpose: Purpose; onSent: (sent: Reque
         <p className="m-0 text-ink-muted">
           {purpose === 'register'
             ? 'Wpisz swój numer telefonu. Wyślemy Ci SMS z kodem. Potem podasz nazwę firmy, a pracowników zaprosisz później.'
-            : 'Wpisz swój numer telefonu. Wyślemy Ci SMS z kodem.'}
+            : 'Wyślemy Ci SMS z\u00a0kodem.'}
         </p>
         {sessionEnded && (
           <Note role="status">Sesja wygasła. Zaloguj się jeszcze raz. To, co już zapisane, zostało.</Note>
@@ -209,6 +209,8 @@ function CodeStep({
     }
   }
 
+  // A good code: the next screen opens as soon as the server says who this is.
+  const opening = verify.isPending || verify.isSuccess
   const minutes = Math.floor(left / 60)
   const seconds = String(left % 60).padStart(2, '0')
 
@@ -221,8 +223,8 @@ function CodeStep({
           ważny {Math.max(1, Math.round(sent.expires_in_s / 60))} min.
         </p>
       </div>
-      <CodeInput value={code} onChange={check} disabled={verify.isPending} invalid={verify.isError} />
-      {verify.isPending ? (
+      <CodeInput value={code} onChange={check} disabled={opening} invalid={verify.isError} />
+      {opening ? (
         <p role="status" className="m-0 text-ink-muted">
           Sprawdzam kod…
         </p>

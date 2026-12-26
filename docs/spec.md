@@ -16,7 +16,10 @@ strona nie miała ani opisu, ani treści. Od teraz:
 - **Strona główna** (`grafikomat.app`, ta sama pod `/logowanie`): u góry hasło „Grafikomat układa grafik pracy za Ciebie”
   i formularz logowania, na telefonie widoczny od razu, bez przewijania. Pod nim to, co jest w Grafikomacie:
   automatyczny grafik, dyspozycje, prośby zwykłymi słowami, grafik w telefonie, godziny i wypłata, kilka lokali. Zrzuty są
-  z prawdziwej aplikacji z wymyślonymi osobami. Po wysłaniu kodu zostaje sam ekran kodu, jak wcześniej.
+  z prawdziwej aplikacji z wymyślonymi osobami. Po wysłaniu kodu zostaje sam ekran kodu, jak wcześniej. Przycisk
+  rejestracji nazywa się tu „Załóż konto firmy”, bo samo „Załóż firmę” ktoś obcy rozumie jako zakładanie działalności.
+- Nieznany numer dostaje odpowiedź („Nie znamy tego numeru…”), a wpisany numer zostaje w polu. Do 26.12.2026 oba od razu
+  znikały, bo strona po odmowie pytała od nowa, kto jest zalogowany.
 - Kto jest zalogowany, strony głównej nie widzi: `grafikomat.app` otwiera od razu grafik albo panel.
 - **Podstrona `/grafik-pracy`** („Zobacz, jak to działa”): dłuższy opis z frazami, których ludzie szukają (program do
   układania grafiku pracy, grafik pracy online, automatyczny grafik pracy, grafik pracy w restauracji, kawiarni,
