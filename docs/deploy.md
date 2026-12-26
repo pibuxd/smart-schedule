@@ -197,8 +197,9 @@ Ustawienie, raz:
      termin.
 3. **R2 → Overview → API Tokens → Manage → Create Account API token**: uprawnienie **Object Read & Write**, tylko ten jeden
    bucket. Skopiuj Access Key ID i Secret Access Key, strona pokazuje je raz.
-4. Na swoim komputerze (Mac): `brew install age`, potem `age-keygen`. Linię `AGE-SECRET-KEY-…` zapisz w menedżerze haseł
-   i w drugim miejscu, na przykład na wydruku. Linia `public key: age1…` idzie na serwer.
+4. Na swoim komputerze (Mac): `brew install age`, potem `age-keygen -pq=false`. Linię `AGE-SECRET-KEY-…` zapisz w menedżerze
+   haseł i w drugim miejscu, na przykład na wydruku. Linia `public key: age1…` idzie na serwer. Bez `-pq=false` nowe `age`
+   (1.4) tworzy klucz `age1pq1…`, którego `age` z Debiana 13 (1.2.1) nie zna.
 5. Na serwerze: `apt-get install -y age`, a w `/opt/grafikomat/.env`:
 
    ```bash
