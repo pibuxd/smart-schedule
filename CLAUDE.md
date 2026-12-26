@@ -242,7 +242,8 @@ public address, never commit server addresses, passwords or keys.
   spacing is in `rem`, so it follows the body size. No purple gradients, glass, emoji icons.
   Availability states always use colour + icon + pattern (`.avail-<state>` + `StateIcon`).
 - Buttons never look like text and text never looks like a button (spec.md "Przyciski odróżnione od tekstu", plan.md 64):
-  every button is a raised box on a 3 px darker bottom edge that sinks when pressed (web: `buttonLook` from
+  every button is a raised box on a 3 px darker bottom edge that sinks when pressed (tabs are not buttons: icon + word,
+  the open one blue with a bar; web: `buttonLook` from
   `components/ui/button-look.ts`, `SMALL_BUTTON` for a row of them, `shadow-edge*`, `.choice` for picked tiles; app:
   the theme's `raisedShape` and `raisedLabel`,
   `RaisedBox` for other tappable boxes); control frames use `control` (≥3:1), `line` only for cards and dividers;
@@ -252,7 +253,8 @@ public address, never commit server addresses, passwords or keys.
   (`Button`, `Sheet`, `Loading`/`ErrorState`/`EmptyState`), route files in `src/routes/` only wire them up.
   Employee screens get the company from `useEmployee()`; component tests use `renderScreen` and `mockApi` from `src/test/render.tsx`.
   Manager screens live in `src/features/manager/` under `/kierownik` and get the company from `useManager()`
-  (tests wrap them in `AsManager` from `features/manager/test-utils.tsx`).
+  (tests wrap them in `AsManager` from `features/manager/test-utils.tsx`). The panel's tabs are `ManagerMenu.tsx`: under
+  the header, on a phone a fixed bar at the bottom, so anything `sticky` at the bottom uses `ABOVE_BOTTOM_BAR`.
 - Removing keeps schedule history: where the database blocks a delete (`RESTRICT`), hide instead. `EmployeeProfile.removed_at`
   (always with `is_active=False`; set by `apps/staffing/removal.py`, a removed plain employee gets 404 from `tenant_context`;
   a person with several locations only leaves the one they are removed from, `removal.leave_location`)
@@ -354,7 +356,7 @@ public address, never commit server addresses, passwords or keys.
   `ASSISTANT_COMMANDS_MONTHLY_LIMIT`, `TEXT_REQUESTS_PER_PERIOD`, `ASSISTANT_MESSAGES_PER_DAY`; when set, the request
   limit per period counts only `new`/`interpreted`/`needs_manager`.
   The chat UI slides in from the right (`components/ui/drawer.tsx`) and is one tap away on every screen after login
-  (`components/assistant/AssistantFab.tsx` in the corner; on an employee's phone the last tab of the bottom bar).
+  (`components/assistant/AssistantFab.tsx` in the corner; on a phone the last tab of the bottom bar, employees' and managers').
   Managers: one `AssistantDrawerProvider` in the panel layout, `useAssistantDrawer().openChat({ locationId?, periodId?, text? })`;
   the chat is about the location on screen (`useChatLocation`), else the last one, else it asks which. Employees:
   `EmployeeChatProvider` in the employee layout, `useEmployeeChat().openChat(scope?)`; "Kiedy mogę" sets the month

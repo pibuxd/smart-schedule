@@ -70,8 +70,14 @@ class RaisedBorder extends OutlinedBorder {
   Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
       Path()..addRRect(_round(_face(rect)).deflate(side.strokeInset));
 
+  /// The face with its edge: Material clips a framed or a quiet button to this outline (it does so as soon as a button
+  /// has a `foregroundBuilder`), so an edge left out of it would not be seen.
   @override
-  Path getOuterPath(Rect rect, {TextDirection? textDirection}) => Path()..addRRect(_round(_face(rect)));
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) {
+    final face = _face(rect);
+    return Path()
+      ..addRRect(_round(edgeColor.a > 0 ? Rect.fromLTRB(face.left, face.top, face.right, rect.bottom) : face));
+  }
 
   @override
   void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {

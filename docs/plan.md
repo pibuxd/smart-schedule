@@ -562,7 +562,7 @@ Założenia:
 1. Bez własnej domeny serwis działa pod nazwą `<ip>.sslip.io` z certyfikatem pobranym przez Caddy, bo logowanie wymaga HTTPS (ciasteczko sesji tylko po szyfrowanym połączeniu). Własna domena to zmiana trzech wartości w `.env`. Od 1.12.2026 produkcja działa pod `grafikomat.app` i tylko tego adresu używamy (decyzja Piotra); stara nazwa sslip.io działa tymczasowo, aż kompilację aplikacji w recenzji Apple zastąpi nowa (`docs/deploy.md`, „Produkcja: grafikomat.app”).
 2. Bramka SMS nadal niepodłączona: kody logowania są w logu serwera, więc do czasu jej podłączenia serwis jest do testów Piotra, nie dla pracowników.
 3. Wdrożenie nowej wersji jest automatyczne (decyzja Piotra z 13.11.2026: „chcę, żeby wszystko szło samo”): serwer co 5 minut sprawdza gałąź `main` i sam uruchamia `deploy/update.sh` (`deploy/auto-update.sh` z crona). Serwer pobiera kod sam, więc w GitHubie nie ma klucza do serwera. Każdy merge do `main` trafia od razu na serwis; warunek przejścia na kontrolowane wdrożenia (ręczne albo z gałęzi wydań): zanim zostanie podłączona bramka SMS, razem z kopią bazy poza serwerem (z przeglądu PR #16). Nieudane wdrożenie jest ponawiane raz; po drugiej porażce serwer może wysłać wiadomość na adres z `DEPLOY_ALERT_URL` (opcjonalne, np. ntfy).
-4. Kopie bazy leżą na tym samym serwerze, a od 25.12.2026 nocna kopia idzie też zaszyfrowana do Cloudflare R2 (sekcja 65).
+4. Kopie bazy leżą na tym samym serwerze, a od 25.12.2026 nocna kopia idzie też zaszyfrowana do Cloudflare R2 (sekcja 63a).
 5. `SOLVER_WORKERS=2` na serwerze (2 rdzenie), limit 30 s bez zmian.
 
 ## 20. Etap 10: asystent (Claude; od 21.11.2026 także OpenRouter, sekcja 30) i przyjęte założenia
@@ -2674,6 +2674,23 @@ Założenia: osobna liczba na tydzień wygrywa też wtedy, gdy ogólną napisano
 przerwy w okresie, który zaczyna się przed tym miesiącem (jak dotąd zakończenie). „Zakończ” w „Twoich prośbach” nadal
 kończy prośbę na dobre.
 
+## 63a. Kopia bazy poza serwerem (25.12.2026)
+
+Decyzja Piotra: Cloudflare R2 (do 10 GB za darmo), bucket w jurysdykcji UE. Zakres: spec.md, „Kopia bazy poza serwerem”;
+ustawienie i odtwarzanie: `docs/deploy.md`, sekcja 4.
+
+1. `deploy/backup.sh` po zapisaniu zrzutu szyfruje go kluczem publicznym (`age`, pakiet Debiana) i wysyła do R2 samym
+   `curl --aws-sigv4`, bez biblioteki S3. Sumę `Content-MD5` sprawdza R2. Klucz idzie do curl przez standardowe
+   wejście, więc nie widać go na liście procesów. Do pięciu ponowień.
+2. Bez ustawień `BACKUP_*` skrypt działa jak dotąd. Gdy są niepełne albo wysyłka się nie uda: kopia na serwerze zostaje, kod
+   wyjścia 1 i wiadomość na `DEPLOY_ALERT_URL`. `deploy/update.sh` nie wysyła (`GRAFIKOMAT_OFFSITE=0`), żeby wdrożenie nie
+   czekało na Cloudflare i nie zależało od niego.
+3. R2 nie ma klucza tylko do dodawania plików (Backblaze B2, pierwszy wybór, ma). Kasowaniu i nadpisywaniu zapobiega Bucket
+   lock na 12 dni, a usuwa reguła bucketu po 13 dniach (Cloudflare wykonuje ją w ciągu doby), razem najwyżej 14 dni.
+4. Kopie na serwerze też znikają, zanim skończą 14 dni (`-mtime +12`; wcześniej znikały dzień lub dwa później), bo
+   tyle podaje polityka prywatności.
+5. Polityka prywatności wymienia Cloudflare. Testy: `backend/tests/test_offsite_backup.py` (udawane R2 samo liczy podpis).
+
 ## 64. Przyciski odróżnione od tekstu (25.12.2026)
 
 Zakres: spec.md, „Przyciski odróżnione od tekstu”. Analiza (trzy przeglądy: aplikacja, strona w szerokości telefonu,
@@ -2712,24 +2729,24 @@ da się stuknąć, notki podobne do przycisków i ramki kontrolek o kontraście 
    które były jeszcze podkreślonymi słowami; wciśnięty przycisk trzyma kliknięcie z górnej krawędzi
    (`active:before:*`); przycisk karty powiadomienia nie schodzi w dół, bo jego obszar przestawał obejmować kartę i
    stuknięcie w tekst ginęło; „Z Tobą” ma własny wiersz pod „Oddaj”.
+7. **Krawędź, której nie było widać (ocena wyglądu, 25.12.2026).** W aplikacji `OutlinedButton` i `TextButton` („Oddaj”,
+   „Zmień”, „Usuń wszystkie”) były płaskie: przycisk z `foregroundBuilder` (`raisedLabel()`) Material przycina do
+   obrysu kształtu, a `RaisedBorder.getOuterPath` nie obejmował krawędzi. Teraz obejmuje (wyłączony przycisk nadal
+   tylko płytę). `raised_test.dart` sprawdza to na narysowanym obrazie każdego rodzaju przycisku, nie tylko w stylu.
 
 Założenia: poprawione są aplikacja i strona (nie wiadomo, z czego korzysta tata Piotra), oba tym samym językiem.
 Wypukła krawędź jak w GOV.UK zamiast cienia (cień ginie na słabym ekranie). Główny przycisk zostaje niebieski z białym
 napisem, a wszystkie inne niebieskie tła (pasek „Najbliższa zmiana”) zmieniają się na czarne.
 
-## 65. Kopia bazy poza serwerem (25.12.2026)
+## 65. Poprawki po ocenie wyglądu (25.12.2026)
 
-Decyzja Piotra: Cloudflare R2 (do 10 GB za darmo), bucket w jurysdykcji UE. Zakres: spec.md, „Kopia bazy poza serwerem”;
-ustawienie i odtwarzanie: `docs/deploy.md`, sekcja 4.
+Zakres: spec.md, „Poprawki po ocenie wyglądu”. Sześć zmian, każda w osobnym PR; pierwsza (krawędź przycisków w aplikacji)
+jest w sekcji 64, punkt 7.
 
-1. `deploy/backup.sh` po zapisaniu zrzutu szyfruje go kluczem publicznym (`age`, pakiet Debiana) i wysyła do R2 samym
-   `curl --aws-sigv4`, bez biblioteki S3. Sumę `Content-MD5` sprawdza R2. Klucz idzie do curl przez standardowe
-   wejście, więc nie widać go na liście procesów. Do pięciu ponowień.
-2. Bez ustawień `BACKUP_*` skrypt działa jak dotąd. Gdy są niepełne albo wysyłka się nie uda: kopia na serwerze zostaje, kod
-   wyjścia 1 i wiadomość na `DEPLOY_ALERT_URL`. `deploy/update.sh` nie wysyła (`GRAFIKOMAT_OFFSITE=0`), żeby wdrożenie nie
-   czekało na Cloudflare i nie zależało od niego.
-3. R2 nie ma klucza tylko do dodawania plików (Backblaze B2, pierwszy wybór, ma). Kasowaniu i nadpisywaniu zapobiega Bucket
-   lock na 12 dni, a usuwa reguła bucketu po 13 dniach (Cloudflare wykonuje ją w ciągu doby), razem najwyżej 14 dni.
-4. Kopie na serwerze też znikają, zanim skończą 14 dni (`-mtime +12`; wcześniej znikały dzień lub dwa później), bo
-   tyle podaje polityka prywatności.
-5. Polityka prywatności wymienia Cloudflare. Testy: `backend/tests/test_offsite_backup.py` (udawane R2 samo liczy podpis).
+1. **Menu kierownika** (`features/manager/ManagerMenu.tsx`). `ManagerTabs` to jedna `<nav>`: od `md` rząd zakładek pod
+   nagłówkiem, na telefonie pasek na dole (`fixed`, przy telefonie położonym poziomo u góry strony, jak u pracownika).
+   Wygląd zakładki jest w `panel-tab.ts` (wspólny z `AssistantTab`). „Lokale” ma `aria-current="true"` na ekranach
+   lokalu i grupy, a `page` tylko na samej liście. `ManagerAccount` (komputer) i `ManagerMenuButton` (telefon, okno
+   „Menu”) otwierają „Twoje dane” przez `MyDataSheet`. Okrągły przycisk asystenta jest dopiero od `md`.
+   Paski trzymające się dołu ekranu (zapis zasad, przeciąganie w grafiku) używają `ABOVE_BOTTOM_BAR`
+   (`components/ui/bottom-bar.ts`), żeby stać nad zakładkami. Testy: `ManagerMenu.test.tsx` (cały panel pod adresem).

@@ -23,6 +23,7 @@ import { useManagerOffers } from '../../api/generated/marketplace/marketplace'
 import type { LocationOut, ManagerOffersOut, PreviewOut, RuleItemIn, RuleItemOut, RulesOut } from '../../api/generated/model'
 import { usePreviewScopeRules, useSaveScopeRules, useScopeRules } from '../../api/generated/rules/rules'
 import { useLocationDetail, useUpdateLocation } from '../../api/generated/tenancy/tenancy'
+import { ABOVE_BOTTOM_BAR } from '../../components/ui/bottom-bar'
 import { Button } from '../../components/ui/button'
 import { CheckField, inputClass, Tag } from '../../components/ui/field'
 import { Sheet } from '../../components/ui/sheet'
@@ -301,9 +302,8 @@ function RulesEditor({ data, scope, scopeId }: { data: RulesOut; scope: Scope; s
 
       <div
         className={cn(
-          // On a phone the buttons keep clear of the assistant's button in the corner.
-          '-mx-4 flex flex-wrap items-center gap-3 border-t border-line bg-paper py-3 pr-20 pl-4 sm:pr-4',
-          dirty && 'sticky bottom-0 z-20 shadow-sheet',
+          '-mx-4 flex flex-wrap items-center gap-3 border-t border-line bg-paper px-4 py-3',
+          dirty && cn('sticky z-20 shadow-sheet', ABOVE_BOTTOM_BAR),
         )}
       >
         <Button onClick={check} disabled={!dirty || readOnly || preview.isPending}>
