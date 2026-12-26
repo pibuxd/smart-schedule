@@ -1,6 +1,7 @@
 import { createFileRoute, Navigate } from '@tanstack/react-router'
 
 import { ErrorState, Loading } from '../components/ui/status'
+import { LoginScreen } from '../features/auth/LoginScreen'
 import { useSession } from '../features/auth/session'
 import { isManagerRole } from '../features/manager/ManagerContext'
 
@@ -8,11 +9,14 @@ export const Route = createFileRoute('/')({
   component: StartPage,
 })
 
-/** Sends the person where they need to be: login, invitations, the team's panel, or their schedule. */
+/**
+ * Sends the person where they need to be: invitations, the team's panel, or their schedule. Someone logged out stays:
+ * the site's own address, the one search engines and shared links show, is the home page with the login form.
+ */
 function StartPage() {
   const session = useSession()
   if (session.state === 'loading') return <Loading>Otwieram Grafikomat…</Loading>
-  if (session.state === 'logged-out') return <Navigate to="/logowanie" replace />
+  if (session.state === 'logged-out') return <LoginScreen />
   if (session.state === 'error') {
     return (
       <main className="mx-auto max-w-(--column) px-4 py-10">

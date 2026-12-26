@@ -5,6 +5,12 @@ import { defineConfig } from 'vite'
 
 export default defineConfig({
   plugins: [tanstackRouter({ target: 'react', autoCodeSplitting: true }), react(), tailwindcss()],
+  build: {
+    rollupOptions: {
+      // The app, and the public page about Grafikomat: plain HTML that Caddy serves at /grafik-pracy.
+      input: ['index.html', 'grafik-pracy.html'],
+    },
+  },
   server: {
     port: 5173,
     proxy: {

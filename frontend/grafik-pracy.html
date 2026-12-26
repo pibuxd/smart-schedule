@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="pl">
+  <!--
+    The public page about Grafikomat (docs/plan.md 67): plain HTML without scripts,
+    so every search engine reads all of it. Say only what Grafikomat does today. The buttons copy
+    src/components/ui/button-look.ts.
+  -->
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Program do układania grafiku pracy online | Grafikomat</title>
+    <meta
+      name="description"
+      content="Grafik pracy dla restauracji, kawiarni, piekarni i hoteli. Zbierz dyspozycje zespołu, ułóż grafik automatycznie i opublikuj go na telefony pracowników."
+    />
+    <link rel="canonical" href="https://grafikomat.app/grafik-pracy" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="pl_PL" />
+    <meta property="og:site_name" content="Grafikomat" />
+    <meta property="og:url" content="https://grafikomat.app/grafik-pracy" />
+    <meta property="og:title" content="Program do układania grafiku pracy online | Grafikomat" />
+    <meta
+      property="og:description"
+      content="Grafik pracy dla restauracji, kawiarni, piekarni i hoteli. Zbierz dyspozycje zespołu, ułóż grafik automatycznie i opublikuj go na telefony pracowników."
+    />
+    <meta property="og:image" content="https://grafikomat.app/icon-512.png" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "Grafikomat",
+        "description": "Program do układania grafiku pracy w lokalach, w których pracuje się na zmiany.",
+        "url": "https://grafikomat.app/grafik-pracy",
+        "image": "https://grafikomat.app/icon-512.png",
+        "applicationCategory": "BusinessApplication",
+        "operatingSystem": "Web, iOS, Android",
+        "inLanguage": "pl",
+        "sameAs": [
+          "https://apps.apple.com/pl/app/grafikomat-grafik-pracy/id6841488892",
+          "https://play.google.com/store/apps/details?id=pl.grafikomat.app"
+        ]
+      }
+    </script>
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="theme-color" content="#f3f5f1" />
+    <link rel="stylesheet" href="/src/public-page.css" />
+  </head>
+  <body class="bg-paper text-ink">
+    <div class="mx-auto grid max-w-[1040px] gap-14 px-4 pt-5 pb-12 sm:gap-20 sm:px-8">
+      <header class="flex flex-wrap items-center justify-between gap-4">
+        <a href="/" class="flex items-center gap-2.5 text-lg font-extrabold text-ink no-underline" aria-label="Grafikomat: strona główna">
+          <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+            <rect x="1" y="1" width="26" height="26" rx="6" class="fill-surface stroke-accent" stroke-width="2" />
+            <rect x="1" y="1" width="26" height="8" rx="6" class="fill-accent" />
+            <rect x="1" y="5" width="26" height="4" class="fill-accent" />
+            <path d="M10 9v18M19 9v18M1 18h26" class="stroke-accent" stroke-width="1.5" />
+          </svg>
+          Grafikomat
+        </a>
+        <a
+          href="/"
+          class="inline-flex min-h-(--touch) items-center justify-center rounded-md border-2 border-control bg-surface px-4 text-base font-semibold text-accent no-underline shadow-edge transition-[translate,box-shadow,background-color] duration-75 hover:bg-accent-soft active:translate-y-[3px] active:shadow-none"
+          >Zaloguj się</a
+        >
+      </header>
+
+      <main class="grid gap-14 sm:gap-20">
+        <section class="grid gap-8">
+          <div class="grid max-w-[46rem] gap-5">
+            <h1 class="m-0 text-2xl font-extrabold tracking-tight sm:text-hero sm:leading-none">Program do układania grafiku pracy</h1>
+            <p class="m-0 max-w-[38rem] text-lg text-ink-muted">
+              Grafikomat zbiera dyspozycje od zespołu i układa z nich grafik pracy zmianowej. Ty go sprawdzasz,
+              poprawiasz i&nbsp;publikujesz, a pracownicy widzą swoje zmiany w&nbsp;telefonie.
+            </p>
+            <div class="grid justify-items-start gap-3">
+              <a
+                href="/rejestracja"
+                class="inline-flex min-h-(--touch-main) items-center justify-center rounded-md border-2 border-accent bg-accent px-6 text-base font-semibold text-accent-ink no-underline shadow-edge-main transition-[translate,box-shadow,background-color] duration-75 hover:border-accent-strong hover:bg-accent-strong active:translate-y-[3px] active:shadow-none"
+                >Załóż konto firmy</a
+              >
+              <p class="m-0 text-sm text-ink-muted">Masz 30 dni na wypróbowanie wszystkiego. Nie podajesz karty.</p>
+            </div>
+          </div>
+
+          <div class="squared-paper grid gap-6 rounded-lg border border-line p-4 sm:p-6 lg:grid-cols-[17rem_1fr] lg:gap-8">
+            <div class="grid content-start gap-4">
+              <h2 class="m-0 text-lg font-extrabold">Co napisał zespół</h2>
+              <ul class="m-0 grid list-none gap-3 p-0">
+                <li class="rounded-md border border-line bg-surface p-3">
+                  <b>Ola:</b> „W piątek mogę tylko rano, potem mam zajęcia”.
+                </li>
+                <li class="rounded-md border border-line bg-surface p-3">
+                  <b>Marek:</b> „Wolę nocki, ale najwyżej dwie z rzędu”.
+                </li>
+                <li class="rounded-md border border-line bg-surface p-3">
+                  <b>Kierownik:</b> „Kasia nie może zamykać sama”.
+                </li>
+              </ul>
+            </div>
+            <div class="grid content-start gap-4">
+              <h2 class="m-0 text-lg font-extrabold">Jaki grafik z tego powstał</h2>
+              <table class="w-full table-fixed border-collapse bg-surface text-left text-sm sm:text-base">
+                <caption class="caption-bottom pt-3 text-left text-sm text-ink-muted">
+                  Przykład z piekarni. Na zielono zmiany, o&nbsp;których ktoś napisał.
+                </caption>
+                <thead>
+                  <tr class="border-b-2 border-ink align-top">
+                    <th scope="col" class="w-[22%] border border-line px-1.5 py-2 font-semibold sm:px-3">Dzień</th>
+                    <th scope="col" class="border border-line px-1.5 py-2 font-semibold sm:px-3">
+                      Ranna <span class="block font-normal text-ink-muted">6–14</span>
+                    </th>
+                    <th scope="col" class="border border-line px-1.5 py-2 font-semibold sm:px-3">
+                      <span class="sm:hidden">Popoł.</span><span class="hidden sm:inline">Popołudniowa</span>
+                      <span class="block font-normal text-ink-muted">13–21</span>
+                    </th>
+                    <th scope="col" class="border border-line px-1.5 py-2 font-semibold sm:px-3">
+                      Nocna <span class="block font-normal text-ink-muted">22–6</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody class="align-top">
+                  <tr>
+                    <th scope="row" class="border border-line px-1.5 py-2.5 font-semibold sm:px-3"><span class="sm:hidden">pt</span><span class="hidden sm:inline">piątek</span></th>
+                    <td class="border border-line bg-prefer-soft px-1.5 py-2.5 font-semibold text-prefer sm:px-3">Ola, Janek</td>
+                    <td class="border border-line px-1.5 py-2.5 sm:px-3">Ewa, Tomek</td>
+                    <td class="border border-line bg-prefer-soft px-1.5 py-2.5 font-semibold text-prefer sm:px-3">Marek</td>
+                  </tr>
+                  <tr>
+                    <th scope="row" class="border border-line px-1.5 py-2.5 font-semibold sm:px-3"><span class="sm:hidden">sob</span><span class="hidden sm:inline">sobota</span></th>
+                    <td class="border border-line px-1.5 py-2.5 sm:px-3">Ola, Janek</td>
+                    <td class="border border-line bg-prefer-soft px-1.5 py-2.5 font-semibold text-prefer sm:px-3">Kasia, Tomek</td>
+                    <td class="border border-line bg-prefer-soft px-1.5 py-2.5 font-semibold text-prefer sm:px-3">Marek</td>
+                  </tr>
+                  <tr>
+                    <th scope="row" class="border border-line px-1.5 py-2.5 font-semibold sm:px-3"><span class="sm:hidden">niedz</span><span class="hidden sm:inline">niedziela</span></th>
+                    <td class="border border-line px-1.5 py-2.5 sm:px-3">Ola, Ewa</td>
+                    <td class="border border-line px-1.5 py-2.5 sm:px-3">Janek, Tomek</td>
+                    <td class="border border-line px-1.5 py-2.5 sm:px-3">Paweł</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section class="grid gap-6">
+          <h2 class="m-0 text-2xl font-extrabold">Jak ułożyć grafik pracy w Grafikomacie</h2>
+          <ol class="m-0 grid list-none gap-x-10 gap-y-7 p-0 sm:grid-cols-2">
+            <li class="grid grid-cols-[2.25rem_1fr] gap-x-2">
+              <span aria-hidden="true" class="text-2xl font-extrabold text-ink-muted">1</span>
+              <div class="grid content-start gap-1">
+                <h3 class="m-0 text-lg font-extrabold">Zespół wysyła dyspozycje</h3>
+                <p class="m-0">
+                  Każdy zaznacza w&nbsp;kalendarzu, kiedy może pracować, a&nbsp;resztę pisze zwykłymi słowami. Widzisz, kto
+                  jeszcze nie wysłał.
+                </p>
+              </div>
+            </li>
+            <li class="grid grid-cols-[2.25rem_1fr] gap-x-2">
+              <span aria-hidden="true" class="text-2xl font-extrabold text-ink-muted">2</span>
+              <div class="grid content-start gap-1">
+                <h3 class="m-0 text-lg font-extrabold">Ty ustalasz zasady</h3>
+                <p class="m-0">
+                  Podajesz godziny zmian i&nbsp;liczbę osób na każdym stanowisku. Zasady, na przykład odpoczynek między
+                  zmianami i&nbsp;równy podział weekendów, są już włączone. Zmieniasz je, jak chcesz.
+                </p>
+              </div>
+            </li>
+            <li class="grid grid-cols-[2.25rem_1fr] gap-x-2">
+              <span aria-hidden="true" class="text-2xl font-extrabold text-ink-muted">3</span>
+              <div class="grid content-start gap-1">
+                <h3 class="m-0 text-lg font-extrabold">Program układa grafik automatycznie</h3>
+                <p class="m-0">
+                  Naciskasz „Ułóż grafik” i&nbsp;po chwili masz szkic całego grafiku. Od razu widać, na które zmiany brakuje
+                  ludzi.
+                </p>
+              </div>
+            </li>
+            <li class="grid grid-cols-[2.25rem_1fr] gap-x-2">
+              <span aria-hidden="true" class="text-2xl font-extrabold text-ink-muted">4</span>
+              <div class="grid content-start gap-1">
+                <h3 class="m-0 text-lg font-extrabold">Poprawiasz i publikujesz</h3>
+                <p class="m-0">
+                  Przeciągasz osoby między zmianami, a&nbsp;Grafikomat mówi, kiedy ktoś nie może albo ma już inną zmianę. Po
+                  publikacji każdy ma powiadomienie w&nbsp;Grafikomacie, a&nbsp;kto ma aplikację, także na telefonie.
+                </p>
+              </div>
+            </li>
+          </ol>
+        </section>
+
+        <section class="grid gap-6">
+          <h2 class="m-0 text-2xl font-extrabold">Grafik pracy w gastronomii i hotelu</h2>
+          <dl class="m-0 grid border-t-2 border-ink">
+            <div class="grid gap-1 border-b border-line py-4 sm:grid-cols-[14rem_1fr] sm:gap-6">
+              <dt class="text-lg font-extrabold">Grafik pracy w piekarni</dt>
+              <dd class="m-0">
+                Nocki piekarzy i&nbsp;poranne zmiany sprzedawców w&nbsp;jednym grafiku. Po nocnej zmianie Grafikomat stara się
+                dać 11 godzin odpoczynku.
+              </dd>
+            </div>
+            <div class="grid gap-1 border-b border-line py-4 sm:grid-cols-[14rem_1fr] sm:gap-6">
+              <dt class="text-lg font-extrabold">Grafik pracy w kawiarni</dt>
+              <dd class="m-0">
+                Inna obsada w&nbsp;tygodniu, inna w&nbsp;weekend. Ustawisz też, żeby nowy barista pracował
+                z&nbsp;doświadczonym, a&nbsp;na zamknięciu był ktoś odpowiedzialny.
+              </dd>
+            </div>
+            <div class="grid gap-1 border-b border-line py-4 sm:grid-cols-[14rem_1fr] sm:gap-6">
+              <dt class="text-lg font-extrabold">Grafik pracy w restauracji</dt>
+              <dd class="m-0">
+                Kucharze, kelnerzy i&nbsp;bar mają osobne stanowiska i&nbsp;godziny. Na dzień z&nbsp;dużą rezerwacją dodasz
+                ludzi bez zmieniania reszty miesiąca.
+              </dd>
+            </div>
+            <div class="grid gap-1 border-b border-line py-4 sm:grid-cols-[14rem_1fr] sm:gap-6">
+              <dt class="text-lg font-extrabold">Grafik pracy w hotelu</dt>
+              <dd class="m-0">
+                Recepcja przez całą dobę, sprzątanie rano, śniadania od świtu. Zmiany dzienne i&nbsp;nocne układają się razem.
+              </dd>
+            </div>
+          </dl>
+          <p class="m-0 max-w-[42rem]">
+            Masz kilka lokali? Każdy ma swój grafik i&nbsp;swoje zasady, a&nbsp;jedna osoba może pracować w&nbsp;kilku.
+            Grafikomat sprawdzi się też w&nbsp;sklepie i&nbsp;w&nbsp;innych miejscach, gdzie pracuje się na zmiany.
+          </p>
+        </section>
+
+        <section class="grid gap-x-12 gap-y-10 sm:grid-cols-2">
+          <div class="grid content-start gap-4">
+            <h2 class="m-0 text-xl font-extrabold">Dla kierownika</h2>
+            <ul class="m-0 grid list-disc gap-3 pl-5">
+              <li><b>Dyspozycyjność pracowników</b> w&nbsp;jednym miejscu zamiast w&nbsp;wiadomościach na czacie.</li>
+              <li>
+                <b>Asystent AI</b>, któremu piszesz ustalenia do grafiku zwykłymi słowami, na przykład „Ania i&nbsp;Bartek
+                nie razem na zamknięciu”.
+              </li>
+              <li>
+                <b>Oddawanie zmian:</b> jedna osoba oddaje, druga bierze, a&nbsp;Ty zatwierdzasz jednym dotknięciem.
+              </li>
+              <li>
+                <b>Godziny i&nbsp;wypłata:</b> godziny każdej osoby, także te ponad grafik, stawki i&nbsp;wypłata brutto.
+                Miesiąc pobierzesz w&nbsp;pliku CSV do Excela.
+              </li>
+            </ul>
+          </div>
+          <div class="grid content-start gap-4">
+            <h2 class="m-0 text-xl font-extrabold">Dla pracownika</h2>
+            <ul class="m-0 grid list-disc gap-3 pl-5">
+              <li><b>Grafik w&nbsp;telefonie:</b> kiedy pracujesz, na jakim stanowisku i&nbsp;z&nbsp;kim.</li>
+              <li><b>Dyspozycje w&nbsp;kalendarzu:</b> stukasz dni, w&nbsp;które nie możesz, i&nbsp;wysyłasz kierownikowi.</li>
+              <li><b>Oddawanie zmian</b>, gdy coś Ci wypadnie, i&nbsp;branie dodatkowych od innych.</li>
+              <li><b>Powiadomienia</b> o&nbsp;nowym grafiku i&nbsp;decyzjach kierownika o&nbsp;zmianach i&nbsp;godzinach.</li>
+            </ul>
+          </div>
+        </section>
+
+        <section class="grid gap-6">
+          <h2 class="m-0 text-2xl font-extrabold">Pytania o grafik pracy online</h2>
+          <div class="grid gap-x-12 gap-y-7 sm:grid-cols-2">
+            <div class="grid content-start gap-1">
+              <h3 class="m-0 text-lg font-extrabold">Jak działa automatyczny grafik pracy?</h3>
+              <p class="m-0">
+                Program sprawdza, kto może i&nbsp;chce pracować danego dnia, na jakim stanowisku i&nbsp;ile ma już godzin. Potem
+                rozdziela zmiany tak, żeby jak najlepiej spełnić Twoje zasady i&nbsp;prośby zespołu.
+              </p>
+            </div>
+            <div class="grid content-start gap-1">
+              <h3 class="m-0 text-lg font-extrabold">Czym to się różni od grafiku w Excelu?</h3>
+              <p class="m-0">
+                W&nbsp;Excelu przepisujesz dyspozycje i&nbsp;sam dobierasz ludzi do zmian. Tutaj robi to program według Twoich
+                zasad, a&nbsp;opublikowaną poprawkę pracownik od razu widzi w&nbsp;telefonie.
+              </p>
+            </div>
+            <div class="grid content-start gap-1">
+              <h3 class="m-0 text-lg font-extrabold">Czy pracownicy widzą swój grafik w telefonie?</h3>
+              <p class="m-0">
+                Tak. Otworzą go w&nbsp;przeglądarce, logując się numerem telefonu i&nbsp;kodem z&nbsp;SMS-a. Jest też darmowa
+                aplikacja w&nbsp;<a
+                  href="https://apps.apple.com/pl/app/grafikomat-grafik-pracy/id6841488892"
+                  class="text-accent underline underline-offset-4"
+                  >App Store</a
+                >
+                i&nbsp;<a
+                  href="https://play.google.com/store/apps/details?id=pl.grafikomat.app"
+                  class="text-accent underline underline-offset-4"
+                  >Google Play</a
+                >.
+              </p>
+            </div>
+            <div class="grid content-start gap-1">
+              <h3 class="m-0 text-lg font-extrabold">Czy mogę zmienić to, co ułożył program?</h3>
+              <p class="m-0">
+                Tak, każdą zmianę. Przed publikacją możesz też ułożyć inną wersję i&nbsp;wrócić do poprzedniej. Pracownicy widzą
+                grafik dopiero wtedy, gdy go opublikujesz.
+              </p>
+            </div>
+            <div class="grid content-start gap-1">
+              <h3 class="m-0 text-lg font-extrabold">Czy mogę wypróbować Grafikomat za darmo?</h3>
+              <p class="m-0">
+                Tak. Masz 30 dni na wypróbowanie wszystkiego i&nbsp;nie podajesz karty. Potem niczego nie usuwamy, ale żeby dalej
+                układać grafiki, potrzebujesz kodu dostępu. Po kod
+                <a href="/prywatnosc#kto" class="text-accent underline underline-offset-4">napisz do nas</a>.
+              </p>
+            </div>
+            <div class="grid content-start gap-1">
+              <h3 class="m-0 text-lg font-extrabold">Czy Grafikomat zastępuje ewidencję czasu pracy?</h3>
+              <p class="m-0">
+                Nie. Liczy godziny z&nbsp;grafiku i&nbsp;te ponad grafik, które zatwierdzisz, więc pomaga przygotować wypłaty.
+                Ewidencję czasu pracy prowadzisz osobno. Grafikomat nie sprawdza też Kodeksu pracy: za zgodność grafiku
+                z&nbsp;prawem odpowiadasz Ty.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section class="grid justify-items-start gap-4">
+          <h2 class="m-0 text-2xl font-extrabold">Ułóż następny grafik w Grafikomacie</h2>
+          <p class="m-0 max-w-[38rem]">
+            Podaj numer telefonu i&nbsp;nazwę firmy, dodaj lokal i&nbsp;zaproś zespół. Listę osób możesz wkleić albo dodać
+            z&nbsp;pliku.
+          </p>
+          <a
+            href="/rejestracja"
+            class="inline-flex min-h-(--touch-main) items-center justify-center rounded-md border-2 border-accent bg-accent px-6 text-base font-semibold text-accent-ink no-underline shadow-edge-main transition-[translate,box-shadow,background-color] duration-75 hover:border-accent-strong hover:bg-accent-strong active:translate-y-[3px] active:shadow-none"
+            >Załóż konto firmy</a
+          >
+        </section>
+      </main>
+
+      <footer class="flex flex-wrap gap-x-6 border-t border-line pt-4 text-sm">
+        <a href="/prywatnosc#kto" class="inline-flex min-h-(--touch) items-center text-ink-muted underline underline-offset-4">Kontakt</a>
+        <a href="/prywatnosc" class="inline-flex min-h-(--touch) items-center text-ink-muted underline underline-offset-4">Polityka prywatności</a>
+        <a href="/umowa-powierzenia" class="inline-flex min-h-(--touch) items-center text-ink-muted underline underline-offset-4">Umowa powierzenia danych</a>
+      </footer>
+    </div>
+  </body>
+</html>

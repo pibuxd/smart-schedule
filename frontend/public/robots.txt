@@ -1,0 +1,5 @@
+# Search engines also need /api: without its answer "nobody is logged in" the first page stays empty.
+User-agent: *
+Allow: /
+
+Sitemap: https://grafikomat.app/sitemap.xml
