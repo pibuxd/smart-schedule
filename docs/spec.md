@@ -44,6 +44,11 @@ zmiana:
 - **Na telefonie zakładki kierownika są na dole,** jak u pracownika i w aplikacji: „Lokale”, „Oddane zmiany”, „Godziny”,
   „Powiadomienia” i „Asystent”. Rzadsze miejsca („Pracownicy”, „Dostęp”, „Mój grafik”, „Twoje dane”, „Wyloguj”) są pod
   przyciskiem „Menu” u góry.
+- **„Lokale”: jeden główny przycisk na lokal,** taki, jaki jest następny krok: „Poproś o dyspozycje” albo „Przypomnij”
+  w czasie zbierania, „Ułóż grafik”, gdy wszyscy wysłali albo minął termin (obok zostaje „Przypomnij”), „Sprawdź i
+  opublikuj” przy szkicu, „Zobacz grafik” po publikacji, „Wybierz dni grafiku” i „Zaproś pracowników”, gdy ich brakuje.
+  Reszta ekranów lokalu jest po stuknięciu w jego nazwę. „Ułóż od nowa” i układanie przed terminem są tylko w zakładce
+  „Grafik”. „Nowy lokal” i „Nowa grupa” są pod listą, a „Usuń grupę” na ekranie zasad grupy, bo to rzadkie rzeczy.
 
 ## Przegląd całego projektu (prośba Piotra z 24.12.2026)
 

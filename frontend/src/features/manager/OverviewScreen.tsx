@@ -1,19 +1,17 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { ChevronRight, Plus, Trash2 } from 'lucide-react'
+import { ChevronRight, Plus } from 'lucide-react'
 import { useState } from 'react'
 
 import type { GenerationRunOut, LocationSummaryOut, ManagerOverviewOut } from '../../api/generated/model'
 import {
   useCreateGroup,
   useCreateLocation,
-  useDeleteGroup,
   useManagerOverview,
   useUpdateLocation,
 } from '../../api/generated/tenancy/tenancy'
 import { Button } from '../../components/ui/button'
-import { SMALL_BUTTON } from '../../components/ui/button-look'
-import { ConfirmSheet } from '../../components/ui/confirm'
+import { buttonLook } from '../../components/ui/button-look'
 import { SelectField, Tag, TextField } from '../../components/ui/field'
 import { Sheet } from '../../components/ui/sheet'
 import { EmptyState, ErrorState, InlineError, Loading } from '../../components/ui/status'
@@ -31,7 +29,6 @@ export function OverviewScreen({ today = new Date() }: { today?: Date }) {
   const [addingGroup, setAddingGroup] = useState(false)
   const [adding, setAdding] = useState(false)
   const [, setStarted] = useState(0)
-  const [removingGroup, setRemovingGroup] = useState<{ id: string; name: string; locations: number } | null>(null)
 
   if (overview.isPending) return <Loading>Wczytuję lokale…</Loading>
   if (failedToRead(overview)) {
@@ -70,28 +67,15 @@ export function OverviewScreen({ today = new Date() }: { today?: Date }) {
             Grafik układasz, gdy minie termin albo wszyscy wyślą dyspozycje.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {arrangeAll.length > 1 && (
-            <ArrangeButton
-              targets={arrangeAll}
-              label="Ułóż dla wszystkich"
-              variant="secondary"
-              disabled={data.subscription.read_only}
-              onStarted={onStarted}
-            />
-          )}
-          {role === 'owner' && (
-            <Button variant="secondary" size="normal" onClick={() => setAddingGroup(true)} disabled={data.subscription.read_only}>
-              Nowa grupa
-            </Button>
-          )}
-          {role === 'owner' && (
-            <Button variant="secondary" size="normal" onClick={() => setAdding(true)} disabled={data.subscription.read_only}>
-              <Plus aria-hidden="true" size={20} />
-              Nowy lokal
-            </Button>
-          )}
-        </div>
+        {arrangeAll.length > 1 && (
+          <ArrangeButton
+            targets={arrangeAll}
+            label="Ułóż dla wszystkich"
+            variant="secondary"
+            disabled={data.subscription.read_only}
+            onStarted={onStarted}
+          />
+        )}
       </div>
 
       {data.locations.length === 0 && (
@@ -109,27 +93,14 @@ export function OverviewScreen({ today = new Date() }: { today?: Date }) {
           <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-ink pb-1.5">
             <h2 className="m-0 text-lg font-extrabold">{group.name}</h2>
             {group.id && (
-              <span className="flex flex-wrap items-center gap-x-4">
-                <Link
-                  to="/kierownik/grupa/$groupId/zasady"
-                  params={{ groupId: group.id }}
-                  className="inline-flex min-h-(--touch) items-center font-semibold text-accent underline underline-offset-4"
-                >
-                  Zasady wspólne dla grupy
-                </Link>
-                {role === 'owner' && (
-                  <Button
-                    variant="quiet"
-                    size="normal"
-                    aria-label={`Usuń grupę ${group.name}`}
-                    disabled={data.subscription.read_only}
-                    onClick={() => setRemovingGroup({ id: group.id!, name: group.name, locations: group.locations.length })}
-                  >
-                    <Trash2 aria-hidden="true" size={18} />
-                    Usuń grupę
-                  </Button>
-                )}
-              </span>
+              // "Usuń grupę" is on that screen too: rare, so not at the top of the list.
+              <Link
+                to="/kierownik/grupa/$groupId/zasady"
+                params={{ groupId: group.id }}
+                className="inline-flex min-h-(--touch) items-center font-semibold text-accent underline underline-offset-4"
+              >
+                Zasady wspólne dla grupy
+              </Link>
             )}
           </div>
           <ul className="m-0 grid list-none gap-3 p-0">
@@ -146,8 +117,25 @@ export function OverviewScreen({ today = new Date() }: { today?: Date }) {
         </section>
       ))}
 
+      {role === 'owner' && (
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant={data.locations.length === 0 ? 'primary' : 'quiet'}
+            size="normal"
+            onClick={() => setAdding(true)}
+            disabled={data.subscription.read_only}
+          >
+            <Plus aria-hidden="true" size={20} />
+            Nowy lokal
+          </Button>
+          <Button variant="quiet" size="normal" onClick={() => setAddingGroup(true)} disabled={data.subscription.read_only}>
+            <Plus aria-hidden="true" size={20} />
+            Nowa grupa
+          </Button>
+        </div>
+      )}
+
       {data.archived.length > 0 && <ArchivedList data={data} />}
-      {removingGroup && <DeleteGroupSheet group={removingGroup} onClose={() => setRemovingGroup(null)} />}
       {addingGroup && <NewGroupSheet companyId={companyId} onClose={() => setAddingGroup(false)} />}
       <NewLocationSheet open={adding} onOpenChange={setAdding} data={data} />
     </div>
@@ -184,7 +172,7 @@ function LocationRow({
   const endedRun = useEndedRun(period)
   const ready = readiness(location, today)
   return (
-    <li className="grid gap-4 rounded-md border border-line bg-surface p-4 lg:grid-cols-[minmax(200px,1.1fr)_minmax(220px,1.2fr)_minmax(240px,1.5fr)_auto]">
+    <li className="grid gap-4 rounded-md border border-line bg-surface p-4 lg:grid-cols-[minmax(240px,1.3fr)_minmax(200px,1fr)_minmax(240px,1.4fr)_215px]">
       <div className="grid content-start gap-1">
         <Link
           to="/kierownik/lokal/$locationId/dyspozycje"
@@ -218,20 +206,11 @@ function LocationRow({
         ) : location.setup_missing.length > 0 ? (
           <SetupSteps location={location} />
         ) : (
-          <>
-            <span className="font-semibold">Nie ma jeszcze dat grafiku</span>
-            <Link
-              to="/kierownik/lokal/$locationId/dyspozycje"
-              params={{ locationId: location.id }}
-              className="w-fit font-semibold text-accent underline underline-offset-4"
-            >
-              Ustal, na jakie dni układasz grafik
-            </Link>
-          </>
+          <span className="font-semibold">Nie ma jeszcze dat grafiku</span>
         )}
       </div>
 
-      <div className="grid content-start gap-1.5">
+      <div className="grid content-start gap-1.5 max-lg:empty:hidden">
         {period && period.status === 'collecting' && (
           <>
             <Progress done={period.submitted} total={location.employees} />
@@ -258,44 +237,81 @@ function LocationRow({
         )}
       </div>
 
-      <div className="flex flex-wrap content-start items-start gap-2 lg:grid lg:justify-items-end">
-        {period && !period.active_run_id && (
-          <ArrangeButton
-            targets={[arrangeTarget(location, today)]}
-            variant={ready || period.status !== 'collecting' ? 'primary' : 'secondary'}
-            disabled={readOnly}
-            onStarted={onStarted}
-          />
-        )}
-        {period?.status === 'collecting' && (
-          <AskAvailabilityButton
-            periodId={period.id}
-            missing={period.missing.length}
-            asked={period.availability_requested_at !== null}
-            disabled={readOnly}
-          />
-        )}
-        <div className="flex flex-wrap gap-2 pb-1 lg:justify-end">
-          {period?.latest_version_id && (
-            <Link to="/kierownik/lokal/$locationId/grafik" params={{ locationId: location.id }} className={SMALL_BUTTON}>
-              Grafik
-            </Link>
-          )}
-          <Link to="/kierownik/lokal/$locationId/dyspozycje" params={{ locationId: location.id }} className={SMALL_BUTTON}>
-            Dyspozycje
-          </Link>
-          <Link to="/kierownik/lokal/$locationId/pracownicy" params={{ locationId: location.id }} className={SMALL_BUTTON}>
-            Pracownicy
-          </Link>
-          <Link to="/kierownik/lokal/$locationId/ustawienia" params={{ locationId: location.id }} className={SMALL_BUTTON}>
-            Ustawienia
-          </Link>
-          <Link to="/kierownik/lokal/$locationId/zasady" params={{ locationId: location.id }} className={SMALL_BUTTON}>
-            Zasady
-          </Link>
-        </div>
+      <div className="flex flex-wrap content-start items-start gap-2 empty:hidden lg:grid lg:justify-items-end">
+        <NextStep location={location} today={today} ready={ready !== null} readOnly={readOnly} onStarted={onStarted} />
       </div>
     </li>
+  )
+}
+
+/**
+ * The one thing to do next in this location, decided by its stage; everything else is behind the location's name.
+ * Only after the deadline are there two: arranging, and a reminder for those who have not answered.
+ */
+function NextStep({
+  location,
+  today,
+  ready,
+  readOnly,
+  onStarted,
+}: {
+  location: LocationSummaryOut
+  today: Date
+  ready: boolean
+  readOnly: boolean
+  onStarted: (runs: GenerationRunOut[]) => void
+}) {
+  const period = location.period
+  const params = { locationId: location.id }
+  if (!period) {
+    // A location being set up has its steps listed instead.
+    if (location.setup_missing.length > 0) return null
+    return (
+      <Link to="/kierownik/lokal/$locationId/dyspozycje" params={params} className={buttonLook({ size: 'normal' })}>
+        Wybierz dni grafiku
+      </Link>
+    )
+  }
+  if (period.active_run_id) return null
+  // Also a corrected copy of a published schedule.
+  if (period.latest_version_status === 'draft') {
+    return (
+      <Link to="/kierownik/lokal/$locationId/grafik" params={params} className={buttonLook({ size: 'normal' })}>
+        Sprawdź i opublikuj
+      </Link>
+    )
+  }
+  if (period.status !== 'collecting') {
+    return (
+      <Link
+        to="/kierownik/lokal/$locationId/grafik"
+        params={params}
+        className={buttonLook({ variant: 'secondary', size: 'normal' })}
+      >
+        Zobacz grafik
+      </Link>
+    )
+  }
+  if (location.employees === 0) {
+    return (
+      <Link to="/kierownik/lokal/$locationId/pracownicy" params={params} className={buttonLook({ size: 'normal' })}>
+        Zaproś pracowników
+      </Link>
+    )
+  }
+  return (
+    <>
+      {ready && <ArrangeButton targets={[arrangeTarget(location, today)]} disabled={readOnly} onStarted={onStarted} />}
+      {period.missing.length > 0 && (
+        <AskAvailabilityButton
+          periodId={period.id}
+          missing={period.missing.length}
+          asked={period.availability_requested_at !== null}
+          secondary={ready}
+          disabled={readOnly}
+        />
+      )}
+    </>
   )
 }
 
@@ -400,30 +416,6 @@ function ArchivedList({ data }: { data: ManagerOverviewOut }) {
       </ul>
       {update.isError && <InlineError>{errorMessage(update.error, NETWORK_PROBLEM)}</InlineError>}
     </section>
-  )
-}
-
-function DeleteGroupSheet({ group, onClose }: { group: { id: string; name: string; locations: number }; onClose: () => void }) {
-  const remove = useDeleteGroup()
-  const queryClient = useQueryClient()
-  return (
-    <ConfirmSheet
-      open
-      onOpenChange={(open) => { if (!open) onClose() }}
-      title={`Usunąć grupę „${group.name}”?`}
-      confirmLabel="Tak, usuń grupę"
-      pending={remove.isPending}
-      error={remove.error}
-      onConfirm={() =>
-        remove.mutate({ groupId: group.id }, { onSuccess: async () => { await queryClient.invalidateQueries(); onClose() } })
-      }
-    >
-      <p className="m-0">
-        {group.locations > 0
-          ? 'Lokale zostają, już bez grupy. Każdy zachowa zasady, które miał z grupy, jako własne. Od teraz zasady zmieniasz w każdym lokalu osobno.'
-          : 'W tej grupie nie ma lokali. Zniknie razem ze swoimi zasadami.'}
-      </p>
-    </ConfirmSheet>
   )
 }
 
