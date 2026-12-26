@@ -2755,6 +2755,20 @@ jest w sekcji 64, punkt 7.
    przycisk na karcie (`AskAvailabilityButton` ma `secondary`, gdy obok jest „Ułóż grafik”). Usuwanie grupy przeniesione
    do `DeleteGroup.tsx` na `/kierownik/grupa/{id}/zasady`. Testy: „has one main button for a location”,
    `DeleteGroup.test.tsx`.
+3. **Grafik** (`ScheduleScreen.tsx`). `HeadCard` to jedna karta u góry: tytuł, stan, listy okresów i wersji w pierwszym
+   wierszu, ocena (`verdict`, `Scores`) i przyciski w drugim. Pierwsza osoba w siatce na 1440×900: 582 px od góry
+   (było ok. 835), na telefonie 390 px cały ekran grafiku ma ok. 3 000 px (było 18 000–24 000).
+   Poniżej `lg` siatka pokazuje jeden wiersz (`max-lg:hidden` na pozostałych, więc przeciąganie i zapytania są te
+   same), a `DayStrip` (logika w `day-strip.ts`) wybiera dzień. Na tablecie zmiany dnia są w dwóch kolumnach.
+   Testy: `day-strip.test.ts`, „shows one day on a phone”.
+4. **Obsada** (`StaffingTable.tsx`, wydzielone z `SettingsScreen.tsx`). Jedna siatka CSS dla wszystkich wierszy (`ROW`);
+   poniżej `lg` nazwa stanowiska stoi nad siedmioma polami, które mieszczą się obok siebie od 320 px. W danych
+   przykładowych jest 63 pól zamiast 126, a ustawienia lokalu na telefonie mają ok. 4 000 px zamiast 10 400.
+   Zapis (`PUT /locations/{id}/staffing`) i zachowywanie wpisanych, a niezapisanych liczb bez zmian.
+5. **„Mój grafik”.** Na stronie `Coworkers brief`, w aplikacji `_Coworkers(brief: true)` z `InlineFold(brief: true)`
+   (ramka tak szeroka jak słowa): `coworkersCount` zamiast `coworkersText`, który zawsze podaje trzy nazwiska. W
+   aplikacji lista osób jest teraz pod przyciskiem „Oddaj”, jak na stronie, więc ma całą szerokość karty, a czytnik
+   ekranu czyta „Oddaj” przed „Z Tobą”.
 
 ## 66. Umowa powierzenia danych (25.12.2026)
 

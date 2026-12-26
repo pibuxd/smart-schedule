@@ -34,6 +34,54 @@ it('keeps each weekday’s hours and experience quota when saving the staffing f
     .toEqual({ cells: [monday, { ...saturday, experienced: 1 }] }))
 })
 
+it('shows the staffing as one table, with the rarer fields only where they are used', async () => {
+  const cell = { shift_type_id: 's', position_id: 'p', experienced: 0, start_time: null, end_time: null }
+  const setup = {
+    positions: [{ id: 'p', name: 'Kasa', employees: 1 }, { id: 'q', name: 'Piec', employees: 1 }],
+    shift_types: [
+      { id: 's', name: 'Ranna', kind: 'fixed', start_time: '06:00:00', end_time: '14:00:00' },
+      { id: 'd', name: 'Dostawa', kind: 'flexible', start_time: null, end_time: null },
+    ],
+    staffing: [{ ...cell, weekday: 0, count: 2, experienced: 1 }, { ...cell, shift_type_id: 'd', weekday: 2, count: 1 }],
+    closures: [], exceptions: [], arranged: [],
+  }
+  const calls = mockApi((_method, path) => {
+    if (path.endsWith('/setup') || path.endsWith('/staffing')) return [200, setup]
+    if (path.endsWith('/overview')) return [200, { groups: [] }]
+    if (path.endsWith('/pay-settings')) return [200, { positions: [], supplements: [] }]
+    return [200, { id: 'l', name: 'Lokal', address: '', schedule_period: 'month', availability_deadline_days: 7 }]
+  })
+  renderScreen(<AsManager><LocationSettingsScreen locationId="l" /></AsManager>)
+
+  const morning = within(await screen.findByRole('region', { name: 'Obsada: Ranna' }))
+  const delivery = within(screen.getByRole('region', { name: 'Obsada: Dostawa' }))
+  // Two positions with seven days, and the experienced people only of the one that has them.
+  expect(morning.getAllByRole('spinbutton')).toHaveLength(14 + 7)
+  expect(delivery.getAllByRole('spinbutton')).toHaveLength(14)
+  // Hours only of a shift without fixed ones, on the days somebody works it.
+  expect(morning.queryByLabelText(/: od$/)).not.toBeInTheDocument()
+  expect(delivery.getAllByLabelText(/: od$/).map((field) => field.getAttribute('aria-label'))).toEqual(['Dostawa, Kasa, śr: od'])
+  expect(delivery.getByText('Uzupełnij początek i koniec zmiany, zanim ułożysz grafik.')).toBeInTheDocument()
+
+  // Copying Monday is offered where a day differs from it.
+  expect(morning.queryByRole('button', { name: 'Cały tydzień jak pon.: Ranna, Piec' })).not.toBeInTheDocument()
+  fireEvent.click(morning.getByRole('button', { name: 'Cały tydzień jak pon.: Ranna, Kasa' }))
+  expect(morning.getByRole('spinbutton', { name: 'Ranna, Kasa, niedz' })).toHaveValue(2)
+  expect(morning.getByRole('spinbutton', { name: 'Ranna, Kasa, niedz: w tym doświadczonych' })).toHaveValue(1)
+  expect(morning.queryByRole('button', { name: /^Cały tydzień jak pon/ })).not.toBeInTheDocument()
+
+  // An emptied field keeps its row, so the number can be typed again.
+  for (const field of morning.getAllByRole('spinbutton', { name: /doświadczonych$/ })) fireEvent.change(field, { target: { value: '' } })
+  expect(morning.getAllByRole('spinbutton', { name: /doświadczonych$/ })).toHaveLength(7)
+  fireEvent.click(screen.getByRole('button', { name: 'Ustaw, ilu ma być doświadczonych' }))
+  expect(morning.getAllByRole('spinbutton')).toHaveLength(28)
+  fireEvent.click(screen.getByRole('button', { name: 'Zapisz obsadę' }))
+  await waitFor(() => expect(calls.find((c) => c.method === 'PUT')).toBeDefined())
+  const saved = (calls.find((c) => c.method === 'PUT')!.body as { cells: { count: number; experienced: number }[] }).cells
+  expect(saved).toHaveLength(8)
+  expect(saved.every((c) => c.experienced === 0)).toBe(true)
+})
+
 it('says that the staffing is saved, and keeps numbers typed but not saved when a position is removed', async () => {
   const cell = { shift_type_id: 's', experienced: 0, start_time: null, end_time: null }
   let setup = {

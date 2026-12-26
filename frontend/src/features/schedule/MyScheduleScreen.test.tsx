@@ -89,9 +89,12 @@ describe('MyScheduleScreen', () => {
       'Marek Zając · Sprzedawca, 6:00–14:00',
       'Zofia Adamska · Sprzedawca, 6:00–14:00',
     ])
-    // The days after it name two people and open the same way.
+    // The days after it say only how many, so the hours stand out, and open the same way.
     const upcoming = screen.getByRole('region', { name: 'Kolejne dni' })
-    expect(within(upcoming).getByText('Z Tobą: Anna Wróbel, Ewa Bąk i 3 inne osoby').closest('details')).not.toBeNull()
+    const count = within(upcoming).getByText('Z Tobą: 5 osób')
+    fireEvent.click(count)
+    expect(count.closest('details')).toHaveAttribute('open')
+    expect(within(upcoming).getByText('Zofia Adamska')).toBeInTheDocument()
   })
 
   it('gives "Oddaj tę zmianę" a frame, not an underline', async () => {

@@ -387,22 +387,24 @@ class _GiveButton extends StatelessWidget {
   }
 }
 
-/// "Z Tobą: Anna Wróbel, Marek Zając i 6 innych osób" opens to everyone on the shift with their position and hours
-/// (Piotr, 30.11.2026: he wanted to see all of them). The website's `Coworkers`.
+/// "Z Tobą: Anna Wróbel, Ewa Bąk, Marek Zając i 6 innych osób" opens to everyone on the shift with their position and
+/// hours (Piotr, 30.11.2026: he wanted to see all of them). [brief] is the later days' small "Z Tobą: 9 osób".
+/// The website's `Coworkers`.
 class _Coworkers extends StatelessWidget {
-  const _Coworkers({required this.shift, this.shown = 3});
+  const _Coworkers({required this.shift, this.brief = false});
 
   final MyShiftOut shift;
-  final int shown;
+  final bool brief;
 
   @override
   Widget build(BuildContext context) {
-    final text = 'Z Tobą: ${coworkersText(shift.coworkers, shown: shown)}';
+    final text = 'Z Tobą: ${brief ? coworkersCount(shift.coworkers) : coworkersText(shift.coworkers)}';
     final people = shift.coworkerShifts ?? const <CoworkerOut>[];
     if (people.isEmpty) return Text(text, style: _muted);
     // In the fold's frame the words are black: grey ones read as a caption under the shift.
     final summary = Text(text, style: const TextStyle(fontSize: 14));
     return InlineFold(
+      brief: brief,
       summary: summary,
       child: Padding(
         padding: const EdgeInsets.only(bottom: 4),
@@ -537,7 +539,10 @@ class _NextShift extends StatelessWidget {
                           ),
                         ),
                         if (shift.coworkers.isNotEmpty)
-                          _Coworkers(shift: shift)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: _Coworkers(shift: shift),
+                          )
                         else
                           const Text('Na tej zmianie nie ma nikogo więcej.', style: _muted),
                       ],
@@ -815,25 +820,26 @@ class _ShiftRowView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final details = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        MergeSemantics(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                _timeRange(shift),
-                style: const TextStyle(fontWeight: FontWeight.w800, fontFeatures: _tabular),
-              ),
-              _HoursNote(shift: shift),
-              Text('${_shiftLine(shift)}${shift.away ? ', ${shift.locationName}' : ''}', style: _muted),
-            ],
+    final details = MergeSemantics(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            _timeRange(shift),
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, fontFeatures: _tabular),
           ),
-        ),
-        if (shift.coworkers.isNotEmpty) _Coworkers(shift: shift, shown: 2),
-      ],
+          _HoursNote(shift: shift),
+          Text('${_shiftLine(shift)}${shift.away ? ', ${shift.locationName}' : ''}', style: _muted),
+        ],
+      ),
     );
+    // Under the hours and the button, as on the website: beside "Oddaj" the open list has no room for names.
+    final coworkers = shift.coworkers.isEmpty
+        ? null
+        : Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: _Coworkers(shift: shift, brief: true),
+          );
     final giving = shift.offerStatus != null;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -843,22 +849,21 @@ class _ShiftRowView extends StatelessWidget {
           _DateCell(date: showDate ? parseDate(shift.date) : null),
           const SizedBox(width: 12),
           Expanded(
-            child: giving
-                ? Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      details,
-                      const SizedBox(height: 8),
-                      _GiveButton(shift: shift, onGive: onGive),
-                    ],
-                  )
-                : onGive == null
-                ? details
-                : BesideButton(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (giving || onGive == null)
+                  details
+                else
+                  BesideButton(
                     room: 170,
                     button: _GiveButton(shift: shift, onGive: onGive),
                     child: details,
                   ),
+                ?coworkers,
+                if (giving) ...[const SizedBox(height: 8), _GiveButton(shift: shift, onGive: onGive)],
+              ],
+            ),
           ),
         ],
       ),

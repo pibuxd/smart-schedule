@@ -11,7 +11,6 @@ import type {
   PositionOut,
   ShiftTypeIn,
   ShiftTypeOut,
-  StaffingCellIn,
 } from '../../api/generated/model'
 import { usePaySettings } from '../../api/generated/pay/pay'
 import {
@@ -21,7 +20,6 @@ import {
   useDeleteClosure,
   useDeleteShiftType,
   useLocationSetup,
-  useSaveStaffing,
   useUpdateShiftType,
 } from '../../api/generated/staffing/staffing'
 import {
@@ -34,19 +32,14 @@ import { Button } from '../../components/ui/button'
 import { ConfirmSheet } from '../../components/ui/confirm'
 import { CheckField, Section, SelectField, Tag, TextField } from '../../components/ui/field'
 import { Sheet } from '../../components/ui/sheet'
-import { EmptyState, ErrorState, InlineError, Loading } from '../../components/ui/status'
+import { ErrorState, InlineError, Loading } from '../../components/ui/status'
 import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
-import { dayTitle, parseDate, shortTime, spanHours, toIsoDate, WEEKDAY_HEADERS } from '../../lib/dates'
+import { dayTitle, parseDate, spanHours, toIsoDate } from '../../lib/dates'
 import { useManager } from './ManagerContext'
 import { PositionForm, RateNow, SupplementsSection } from './PayRates'
+import { hhmm, shiftHours } from './shift-hours'
 import { StaffingCalendar } from './StaffingCalendar'
-
-const hhmm = (value: string | null | undefined) => (value ? value.slice(0, 5) : '')
-
-function shiftHours(st: { start_time: string | null; end_time: string | null }): string {
-  if (!st.start_time || !st.end_time) return 'dowolne godziny'
-  return `${shortTime(hhmm(st.start_time))}–${shortTime(hhmm(st.end_time))}`
-}
+import { StaffingTable } from './StaffingTable'
 
 /** The shift ends on the next morning; 0:00 is midnight, still the same evening. */
 const overnight = (st: { start_time: string | null; end_time: string | null }) =>
@@ -81,7 +74,7 @@ export function LocationSettingsScreen({ locationId }: { locationId: string }) {
         </div>
         <ShiftTypesSection locationId={locationId} setup={data} />
       </div>
-      <StaffingSection key={`staffing-${locationId}`} locationId={locationId} setup={data} />
+      <StaffingTable key={`staffing-${locationId}`} locationId={locationId} setup={data} />
       <StaffingCalendar locationId={locationId} setup={data} />
       <ClosuresSection locationId={locationId} setup={data} />
       <ArchiveSection location={info} />
@@ -480,130 +473,6 @@ function ShiftTypeForm({
         </div>
       )}
     </form>
-  )
-}
-
-// --------------------------------------------------------------------------------------------- staffing
-
-type StaffingValues = { count: string; experienced: string; start: string; end: string }
-const emptyStaffing: StaffingValues = { count: '', experienced: '', start: '', end: '' }
-const cellKey = (shift: string, position: string, day: number) => `${shift}|${position}|${day}`
-const staffingValues = (staffing: LocationSetupOut['staffing']): Record<string, StaffingValues> => Object.fromEntries(
-  staffing.map((c) => [cellKey(c.shift_type_id, c.position_id, c.weekday), {
-    count: String(c.count), experienced: String(c.experienced), start: c.start_time ?? '', end: c.end_time ?? '',
-  }]),
-)
-/** What a cell means however it is written: "" = 0, "06:00" = "06:00:00". */
-const meaning = (cell = emptyStaffing) =>
-  [Number(cell.count), Number(cell.experienced), hhmm(cell.start), hhmm(cell.end)].join()
-
-function StaffingSection({ locationId, setup }: { locationId: string; setup: LocationSetupOut }) {
-  const { readOnly } = useManager()
-  const save = useSaveStaffing()
-  const queryClient = useQueryClient()
-  const [cells, setCells] = useState(() => staffingValues(setup.staffing))
-  const [saved, setSaved] = useState(false)
-  // Every change on this page reads the settings again: the new staffing comes in, but what was typed here and not
-  // saved yet stays.
-  const [read, setRead] = useState(setup.staffing)
-  if (read !== setup.staffing) {
-    const before = staffingValues(read)
-    const typed = Object.entries(cells).filter(([key, cell]) => meaning(cell) !== meaning(before[key]))
-    setRead(setup.staffing)
-    setCells({ ...staffingValues(setup.staffing), ...Object.fromEntries(typed) })
-  }
-
-  if (!setup.shift_types.length || !setup.positions.length) {
-    return (
-      <Section title="Obsada">
-        <EmptyState title="Najpierw stanowiska i zmiany">
-          <p className="m-0">Najpierw dodaj wyżej stanowisko i zmianę. Wtedy ustawisz tu, ile osób potrzeba.</p>
-        </EmptyState>
-      </Section>
-    )
-  }
-
-  function change(key: string, field: keyof StaffingValues, value: string) {
-    setSaved(false)
-    setCells((now) => ({ ...now, [key]: { ...(now[key] ?? emptyStaffing), [field]: value } }))
-  }
-
-  function copyMonday(shift: string, position: string) {
-    setSaved(false)
-    setCells((now) => {
-      const next = { ...now }
-      const monday = now[cellKey(shift, position, 0)] ?? emptyStaffing
-      for (let day = 1; day < 7; day++) next[cellKey(shift, position, day)] = monday
-      return next
-    })
-  }
-
-  function submit(event: React.FormEvent) {
-    event.preventDefault()
-    const values: StaffingCellIn[] = []
-    for (const st of setup.shift_types) {
-      for (const pos of setup.positions) {
-        WEEKDAY_HEADERS.forEach((_, day) => {
-          const cell = cells[cellKey(st.id, pos.id, day)]
-          if (!Number(cell?.count)) return
-          values.push({
-            weekday: day, shift_type_id: st.id, position_id: pos.id,
-            count: Number(cell.count), experienced: Number(cell.experienced),
-            start_time: cell.start || null, end_time: cell.end || null,
-          })
-        })
-      }
-    }
-    save.mutate({ locationId, data: { cells: values } }, { onSuccess: () => {
-      setSaved(true)
-      void queryClient.invalidateQueries()
-    } })
-  }
-
-  return (
-    <Section title="Obsada" alwaysExplain description="Ile osób potrzeba i ile z nich z doświadczeniem. Puste pole = zero.">
-      <form onSubmit={submit} className="grid min-w-0 gap-4">
-        {setup.shift_types.flatMap((st) => setup.positions.map((pos) => (
-          <fieldset key={cellKey(st.id, pos.id, 0)} disabled={readOnly || save.isPending} className="min-w-0 rounded-md border border-line bg-surface p-3">
-            <legend className="px-1 font-bold">{st.name} · {pos.name} ({shiftHours(st)})</legend>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-7">
-              {WEEKDAY_HEADERS.map((day, i) => {
-                const key = cellKey(st.id, pos.id, i)
-                const cell = cells[key] ?? emptyStaffing
-                const label = `${st.name}, ${pos.name}, ${day}`
-                return (
-                  <fieldset key={day} className="grid min-w-0 content-start gap-1 border-0 p-0">
-                    <legend className="font-bold">{day}</legend>
-                    <TextField label="Osoby" aria-label={label} type="number" min={0} max={50} placeholder="0"
-                      value={cell.count} onChange={(e) => change(key, 'count', e.target.value)} />
-                    <TextField label="W tym doświadczonych" aria-label={`${label}: w tym doświadczonych`} type="number"
-                      min={0} max={Number(cell.count) || 0} placeholder="0" disabled={!Number(cell.count)}
-                      value={cell.experienced} onChange={(e) => change(key, 'experienced', e.target.value)} />
-                    {st.kind === 'flexible' && (<>
-                      <TextField label="Od" aria-label={`${label}: od`} type="time" step="any" value={cell.start}
-                        onChange={(e) => change(key, 'start', e.target.value)} />
-                      <TextField label="Do" aria-label={`${label}: do`} type="time" step="any" value={cell.end}
-                        onChange={(e) => change(key, 'end', e.target.value)} />
-                      {Number(cell.count) > 0 && (!(cell.start || st.start_time) || !(cell.end || st.end_time)) && (
-                        <p className="m-0 text-sm font-semibold text-prefer-not">
-                          Uzupełnij początek i koniec zmiany przed ułożeniem grafiku na ten dzień.
-                        </p>
-                      )}
-                    </>)}
-                  </fieldset>
-                )
-              })}
-            </div>
-            <Button type="button" variant="quiet" size="normal" className="mt-3" onClick={() => copyMonday(st.id, pos.id)}>Cały tydzień jak pon.</Button>
-          </fieldset>
-        )))}
-        <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit" disabled={save.isPending || readOnly}>Zapisz obsadę</Button>
-          {saved && <span role="status" className="font-semibold text-ink">Obsada zapisana.</span>}
-          {save.isError && <InlineError>{errorMessage(save.error, NETWORK_PROBLEM)}</InlineError>}
-        </div>
-      </form>
-    </Section>
   )
 }
 

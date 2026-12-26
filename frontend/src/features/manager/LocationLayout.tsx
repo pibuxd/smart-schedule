@@ -14,9 +14,9 @@ const TABS = [
   { to: '/kierownik/lokal/$locationId/grafik', label: 'Grafik' },
   { to: '/kierownik/lokal/$locationId/asystent', label: 'Ustalenia' },
   { to: '/kierownik/lokal/$locationId/pracownicy', label: 'Pracownicy' },
-  { to: '/kierownik/lokal/$locationId/ustawienia', label: 'Ustawienia lokalu' },
+  { to: '/kierownik/lokal/$locationId/ustawienia', label: 'Ustawienia', more: ' lokalu' },
   { to: '/kierownik/lokal/$locationId/zasady', label: 'Zasady' },
-] as const
+] as const satisfies { to: string; label: string; more?: string }[]
 
 /**
  * One location: its tabs, and "Asystent" in its header. The chat (this button, the one in the corner or a
@@ -38,15 +38,16 @@ export function LocationLayout({ locationId }: { locationId: string }) {
   const data = location.data.data as LocationOut
   return (
     <div className="grid min-w-0 grid-cols-1 gap-5">
-      <div className="grid gap-2">
+      <div className="grid gap-2 lg:flex lg:items-center lg:gap-5">
         <Link
           to="/kierownik"
-          className="inline-flex min-h-(--touch) w-fit items-center gap-1.5 font-semibold text-accent underline underline-offset-4"
+          // On a phone "Lokale" at the bottom does the same.
+          className="hidden min-h-(--touch) w-fit shrink-0 items-center gap-1.5 md:inline-flex font-semibold text-accent underline underline-offset-4"
         >
           <ArrowLeft aria-hidden="true" size={20} />
           Wszystkie lokale
         </Link>
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <div className="flex flex-1 flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <div className="flex flex-wrap items-baseline gap-x-3">
             <h1 className="m-0 text-2xl font-extrabold">{data.name}</h1>
             {data.group_name && <span className="text-ink-muted">{data.group_name}</span>}
@@ -62,13 +63,13 @@ export function LocationLayout({ locationId }: { locationId: string }) {
       </div>
       {/* Tabs drawn as buttons: grey words with a line under one of them read as a line of text on a phone, where
           they break into rows and nothing tints under a finger. The open one is filled. */}
-      <nav aria-label="Ekrany lokalu" className="flex min-w-0 flex-wrap gap-x-2 gap-y-2.5 pb-1">
+      <nav aria-label="Ekrany lokalu" className="grid min-w-0 grid-cols-3 gap-x-2 gap-y-2.5 pb-1 sm:flex sm:flex-wrap">
         {TABS.map((tab) => (
           <Link
             key={tab.to}
             to={tab.to}
             params={{ locationId }}
-            className="inline-flex min-h-(--touch) shrink-0 items-center rounded-md border-2 px-3 text-sm font-semibold no-underline transition-colors"
+            className="inline-flex min-h-(--touch) shrink-0 items-center justify-center rounded-md border-2 px-1 text-sm sm:px-3 font-semibold no-underline transition-colors"
             inactiveProps={{
               className: 'border-control bg-surface text-accent shadow-edge hover:bg-accent-soft active:translate-y-[3px] active:shadow-none',
             }}
@@ -78,6 +79,8 @@ export function LocationLayout({ locationId }: { locationId: string }) {
             }}
           >
             {tab.label}
+            {/* On a phone the tabs are three in a row, with room for one word. */}
+            {'more' in tab && <span className="whitespace-pre max-sm:sr-only">{tab.more}</span>}
           </Link>
         ))}
       </nav>

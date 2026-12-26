@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { MyShiftOut } from '../../api/generated/model'
-import { buildRows, coworkersText } from './rows'
+import { buildRows, coworkersCount, coworkersText } from './rows'
 
 function shift(date: string, id = date): MyShiftOut {
   return {
@@ -59,5 +59,11 @@ describe('Mój grafik list', () => {
     expect(coworkersText(['Anna', 'Marek'])).toBe('Anna, Marek')
     expect(coworkersText(['A', 'B', 'C', 'D', 'E'])).toBe('A, B, C i 2 inne osoby')
     expect(coworkersText(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'])).toBe('A, B, C i 5 innych osób')
+  })
+
+  it('counts the coworkers of a later day and names a single one', () => {
+    expect(coworkersCount(['Anna Wróbel'])).toBe('Anna Wróbel')
+    expect(coworkersCount(['A', 'B'])).toBe('2 osoby')
+    expect(coworkersCount(['A', 'B', 'C', 'D', 'E'])).toBe('5 osób')
   })
 })

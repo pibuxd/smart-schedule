@@ -94,12 +94,13 @@ class _FoldState extends State<Fold> {
 }
 
 /// A smaller fold inside a card, the website's plain `Disclosure`: [summary] in a frame with a chevron after it that
-/// turns when open, and [child] under it only while open.
+/// turns when open, and [child] under it only while open. A [brief] one is as wide as its words, not as the card.
 class InlineFold extends StatefulWidget {
-  const InlineFold({super.key, required this.summary, required this.child});
+  const InlineFold({super.key, required this.summary, required this.child, this.brief = false});
 
   final Widget summary;
   final Widget child;
+  final bool brief;
 
   @override
   State<InlineFold> createState() => _InlineFoldState();
@@ -111,7 +112,7 @@ class _InlineFoldState extends State<InlineFold> {
   @override
   Widget build(BuildContext context) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+      crossAxisAlignment: widget.brief ? CrossAxisAlignment.start : CrossAxisAlignment.stretch,
       children: [
         Semantics(
           // Its own stop for a screen reader: otherwise it swallows the text it stands in.
@@ -123,8 +124,9 @@ class _InlineFoldState extends State<InlineFold> {
             onTap: () => setState(() => _open = !_open),
             padding: const EdgeInsets.fromLTRB(10, 4, 4, 4),
             child: Row(
+              mainAxisSize: widget.brief ? MainAxisSize.min : MainAxisSize.max,
               children: [
-                Expanded(child: widget.summary),
+                if (widget.brief) Flexible(child: widget.summary) else Expanded(child: widget.summary),
                 const SizedBox(width: 4),
                 _Chevron(open: _open, size: 24),
               ],

@@ -1,5 +1,6 @@
 import type { DaysOut, MyShiftOut } from '../../api/generated/model'
 import { addDays, dayAndMonth, parseDate, toIsoDate, weekdayIndex } from '../../lib/dates'
+import { people } from '../manager/words'
 
 export type Row =
   | { kind: 'week'; key: string; label: string }
@@ -60,11 +61,17 @@ function weekLabel(monday: Date, sunday: Date): string {
   return `Tydzień ${dayAndMonth(monday)} – ${dayAndMonth(sunday)}`
 }
 
-/** "Anna Wróbel, Marek Zając i 4 inne osoby": a few names are enough to know who is around. */
-export function coworkersText(names: string[], shown = 3): string {
-  if (names.length <= shown + 1) return names.join(', ')
-  const rest = names.length - shown
+const NAMED = 3
+
+/** "Anna Wróbel, Ewa Bąk, Marek Zając i 4 inne osoby": a few names are enough to know who is around. */
+export function coworkersText(names: string[]): string {
+  if (names.length <= NAMED + 1) return names.join(', ')
+  const rest = names.length - NAMED
   const few = rest % 10 >= 2 && rest % 10 <= 4 && (rest % 100 < 12 || rest % 100 > 14)
-  const people = few ? 'inne osoby' : 'innych osób'
-  return `${names.slice(0, shown).join(', ')} i ${rest} ${people}`
+  return `${names.slice(0, NAMED).join(', ')} i ${rest} ${few ? 'inne osoby' : 'innych osób'}`
+}
+
+/** "7 osób" for the later days, where names would drown the hours. One person is named: that is as short. */
+export function coworkersCount(names: string[]): string {
+  return names.length === 1 ? names[0] : people(names.length)
 }

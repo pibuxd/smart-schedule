@@ -187,8 +187,8 @@ void main() {
     // The hours keep together on one line (a word joiner after the dash).
     expect(find.text('Anna Wróbel · Piekarz, 4:00–\u206012:00', findRichText: true), findsOneWidget);
     expect(find.text('Zofia Adamska · Sprzedawca, 6:00–\u206014:00', findRichText: true), findsOneWidget);
-    // The days after it name two people and open the same way.
-    await tap(tester, find.text('Z Tobą: Anna Wróbel, Ewa Bąk i 3 inne osoby'));
+    // The days after it say only how many, so the hours stand out, and open the same way.
+    await tap(tester, find.text('Z Tobą: 5 osób'));
     expect(find.text('Zofia Adamska · Sprzedawca, 6:00–\u206014:00', findRichText: true), findsNWidgets(2));
   });
 
