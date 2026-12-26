@@ -58,6 +58,7 @@ import {
   useStartCorrecting,
 } from '../../api/generated/scheduling/scheduling'
 import { useLocationDetail } from '../../api/generated/tenancy/tenancy'
+import { ABOVE_BOTTOM_BAR } from '../../components/ui/bottom-bar'
 import { Button } from '../../components/ui/button'
 import { buttonLook } from '../../components/ui/button-look'
 import { ConfirmSheet } from '../../components/ui/confirm'
@@ -266,7 +267,7 @@ function PeriodSchedule({ period, locationId, today }: { period: PeriodOut; loca
 
       {lostChange && (
         // At the bottom of the screen, like the grid's own messages (the assistant's button is in the right corner).
-        <p role="alert" className="sticky bottom-0 z-20 m-0 rounded-sm bg-cannot-soft py-3 pr-20 pl-3 text-cannot shadow-sheet">
+        <p role="alert" className={cn('sticky z-20 m-0 rounded-sm bg-cannot-soft p-3 text-cannot shadow-sheet md:pr-20', ABOVE_BOTTOM_BAR)}>
           Twoja ostatnia zmiana się nie zapisała. W tym czasie ten grafik został opublikowany, usunięty albo ułożony od
           nowa. Widzisz już aktualną wersję.
         </p>
@@ -935,7 +936,8 @@ function ScheduleGrid({ data }: { data: VersionOut }) {
         <p
           role="status"
           className={cn(
-            'sticky bottom-0 z-20 m-0 rounded-sm py-3 pr-20 pl-3 shadow-sheet',
+            'sticky z-20 m-0 rounded-sm p-3 shadow-sheet md:pr-20',
+            ABOVE_BOTTOM_BAR,
             message.bad ? 'bg-cannot-soft text-cannot' : 'bg-accent-soft',
           )}
         >

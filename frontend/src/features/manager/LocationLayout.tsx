@@ -19,8 +19,8 @@ const TABS = [
 ] as const
 
 /**
- * One location: its tabs, and "Asystent" in its header. The chat (this button or the one in the corner) talks
- * about this location while it is open.
+ * One location: its tabs, and "Asystent" in its header. The chat (this button, the one in the corner or a
+ * phone's last tab) talks about this location while it is open.
  */
 export function LocationLayout({ locationId }: { locationId: string }) {
   const { readOnly } = useManager()
@@ -52,7 +52,12 @@ export function LocationLayout({ locationId }: { locationId: string }) {
             {data.group_name && <span className="text-ink-muted">{data.group_name}</span>}
             {data.archived && <span className="font-semibold text-cannot">W archiwum</span>}
           </div>
-          {!readOnly && !data.archived && <OpenAssistantButton locationId={locationId} />}
+          {!readOnly && !data.archived && (
+            // On a phone the assistant is a tab at the bottom, which talks about this location too.
+            <div className="hidden md:block">
+              <OpenAssistantButton locationId={locationId} />
+            </div>
+          )}
         </div>
       </div>
       {/* Tabs drawn as buttons: grey words with a line under one of them read as a line of text on a phone, where
