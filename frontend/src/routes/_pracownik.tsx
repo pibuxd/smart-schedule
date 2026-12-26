@@ -1,4 +1,4 @@
-import { createFileRoute, Link, Navigate, Outlet } from '@tanstack/react-router'
+import { createFileRoute, Link, Navigate, Outlet, useNavigate } from '@tanstack/react-router'
 import { Bell, CalendarCheck, CalendarDays } from 'lucide-react'
 
 import { buttonLook, SMALL_BUTTON } from '../components/ui/button-look'
@@ -8,7 +8,7 @@ import { LoginRedirect } from '../features/auth/LoginRedirect'
 import { EmployeeChatProvider, EmployeeChatTab } from '../features/availability/EmployeeChat'
 import { MyDataButton } from '../features/auth/MyData'
 import { ProfileNameForm } from '../features/auth/ProfileNameForm'
-import { useSession } from '../features/auth/session'
+import { storeCompany, useSession } from '../features/auth/session'
 import { SignOutFailed } from '../features/auth/SignOutButton'
 import { useSignOut } from '../features/auth/sign-out'
 import { isManagerRole } from '../features/manager/ManagerContext'
@@ -31,6 +31,7 @@ const TABS = [
 function EmployeeLayout() {
   const session = useSession()
   const signOut = useSignOut()
+  const navigate = useNavigate()
 
   if (session.state === 'loading') return <Loading>Otwieram Grafikomat…</Loading>
   if (session.state === 'logged-out') return <LoginRedirect />
@@ -67,7 +68,14 @@ function EmployeeLayout() {
                 aria-label="Firma"
                 className="w-full min-w-0 min-h-(--touch) rounded-sm border-2 border-control bg-surface px-2 text-base"
                 value={company.id}
-                onChange={(event) => session.chooseCompany(event.target.value)}
+                onChange={(event) => {
+                  const id = event.target.value
+                  // A company the person only manages has no schedule of theirs: it opens on its panel.
+                  if (me.companies.some((c) => c.id === id && isManagerRole(c.role) && !c.works_shifts)) {
+                    storeCompany(id)
+                    void navigate({ to: '/kierownik' })
+                  } else session.chooseCompany(id)
+                }}
               >
                 {me.companies.map((c) => (
                   <option key={c.id} value={c.id}>

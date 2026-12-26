@@ -2615,7 +2615,10 @@ Druga część rundy (testy zasad, awarii, dużego lokalu, małych telefonów, a
    Poprawka z 26.12.2026: po następnym logowaniu taka osoba lądowała w panelu kierownika, którego lista „Firma” miała tylko
    firmy przez nią zarządzane, więc nic nie prowadziło do firmy, w której pracuje. Teraz lista ma wszystkie firmy
    (`routes/kierownik.tsx`; firma bez panelu otwiera `/grafik`), a strona startowa patrzy na firmę wybraną ostatnio na tym
-   urządzeniu (`useSession().chosen`, `routes/index.tsx`), tak jak aplikacja na telefon.
+   urządzeniu (`useSession().chosen`, `routes/index.tsx`), tak jak aplikacja na telefon. Firma, której panel jest otwarty,
+   staje się wybraną, więc „Mój grafik” z panelu otwiera tę samą. W drugą stronę lista w ekranach pracownika
+   (`routes/_pracownik.tsx`) otwiera panel firmy, w której ktoś jest tylko kierownikiem; wcześniej pokazywała mu błąd „Nie
+   jesteś pracownikiem w tej firmie”.
 5. **Konta usunięte przed poprawką z rundy 1**: migracja `tenancy.0007` usuwa przyjęte i odrzucone zaproszenia z numerem, którego nie
    ma żadne konto (numer i nazwisko osoby, która poprosiła o usunięcie danych). Żaden ekran ich nie pokazuje, ale lista
    zaproszeń lokalu (`location_invitations`, czyta ją też asystent kierownika) dalej je oddawała.

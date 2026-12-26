@@ -35,9 +35,13 @@ function ManagerLayout() {
   const target = validMonth && session.state === 'ready'
     ? session.me.companies.find((c) => c.id === report?.firma && isManagerRole(c.role))
     : undefined
+  const managed = session.state === 'ready' ? session.me.companies.filter((c) => isManagerRole(c.role)) : []
+  const chosenHere = session.state === 'ready' ? managed.find((c) => c.id === session.company?.id) : undefined
+  const company = linked ? target : (chosenHere ?? managed[0])
+  // The company on screen is the chosen one from now on: "Mój grafik" and the next login open the same company.
   useEffect(() => {
-    if (target && session.state === 'ready' && session.company?.id !== target.id) session.chooseCompany(target.id)
-  }, [session, target])
+    if (company && session.state === 'ready' && session.company?.id !== company.id) session.chooseCompany(company.id)
+  }, [session, company])
 
   if (session.state === 'loading') return <Loading>Otwieram panel kierownika…</Loading>
   if (session.state === 'logged-out') {
@@ -51,14 +55,12 @@ function ManagerLayout() {
     )
   }
   const { me } = session
-  const managed = me.companies.filter((c) => isManagerRole(c.role))
   if (linked && !target) {
     return <main className="mx-auto grid max-w-(--column) gap-3 px-4 py-10">
       <ErrorState>Nie można otworzyć wskazanego raportu. Sprawdź miesiąc i dostęp do firmy.</ErrorState>
       <Link to="/kierownik">Przejdź do panelu kierownika</Link>
     </main>
   }
-  const company = target ?? managed.find((c) => c.id === session.company?.id) ?? managed[0]
   if (!company || !isManagerRole(company.role)) return <Navigate to="/grafik" replace />
 
   return (

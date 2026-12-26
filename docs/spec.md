@@ -118,7 +118,8 @@ rzeczy działa odtąd inaczej:
   godzinę z jednego adresu. Razem z nimi może ich być najwyżej 100.
 - **Przyjęte zaproszenie do drugiej firmy** od razu pokazuje tę firmę, a nie poprzednią.
 - **Kto prowadzi jedną firmę, a w drugiej tylko pracuje,** wybiera obie z listy „Firma” w panelu kierownika. Firma, w której
-  jest pracownikiem, otwiera „Mój grafik”. Po ponownym zalogowaniu strona otwiera firmę wybraną ostatnio.
+  jest pracownikiem, otwiera „Mój grafik”, a firma, którą tylko prowadzi, otwiera swój panel. Po ponownym zalogowaniu
+  strona otwiera firmę wybraną ostatnio.
 - **Duży lokal** (kilkanaście kolumn w grafiku, 60 osób): nazwiska są czytelne, grafik i „Dyspozycje” przewijają się w
   swoim oknie, a złapanie osoby nie zatrzymuje strony innym.
 - **Kod logowania** jednej osoby nie czeka na SMS drugiej, także gdy bramka SMS nie odpowiada.

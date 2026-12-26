@@ -61,3 +61,22 @@ it.each([
   await waitFor(() => expect(history.location.pathname).toBe('/kierownik'))
   expect(await screen.findByRole('combobox', { name: 'Firma' })).toHaveValue('own')
 })
+
+it('leads back from "Mój grafik" to the panel of the company the person only manages', async () => {
+  window.localStorage.setItem('grafikomat.company', 'job')
+  const { history, calls } = open('/grafik')
+  fireEvent.change(await screen.findByRole('combobox', { name: 'Firma' }), { target: { value: 'own' } })
+  await waitFor(() => expect(history.location.pathname).toBe('/kierownik'))
+  expect(await screen.findByRole('combobox', { name: 'Firma' })).toHaveValue('own')
+  // Not through "you do not work in this company" on the way.
+  expect(calls.filter(({ url }) => url === '/api/me/schedule?company_id=own')).toEqual([])
+})
+
+it.each([null, 'job'])('opens "Mój grafik" of the company whose panel was open (chosen before: %s)', async (chosen) => {
+  if (chosen) window.localStorage.setItem('grafikomat.company', chosen)
+  const { history } = open('/kierownik', [job, { ...own, works_shifts: true }])
+  expect(await screen.findByRole('combobox', { name: 'Firma' })).toHaveValue('own')
+  fireEvent.click(screen.getAllByRole('link', { name: 'Mój grafik' })[0]!)
+  await waitFor(() => expect(history.location.pathname).toBe('/grafik'))
+  expect(await screen.findByRole('combobox', { name: 'Firma' })).toHaveValue('own')
+})
