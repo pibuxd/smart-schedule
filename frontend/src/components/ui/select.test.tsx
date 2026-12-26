@@ -1,8 +1,8 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 
-import { chooseOption, openSelect } from '../../test/select'
-import { Select } from './select'
+import { chooseOption, findSelect, openSelect } from '../../test/select'
+import { Select, SelectField } from './select'
 
 const options = [
   { value: 'a', label: 'Bistro' },
@@ -34,4 +34,28 @@ it('changes nothing when closed with Esc', async () => {
   fireEvent.keyDown(first!, { key: 'Escape' })
   await waitFor(() => expect(screen.queryByRole('option')).toBeNull())
   expect(onChange).not.toHaveBeenCalled()
+})
+
+it('has an option that means nothing, given back as an empty value', async () => {
+  const onChange = vi.fn()
+  const groups = [{ value: '', label: 'Bez grupy' }, ...options]
+  const { rerender } = render(<SelectField label="Grupa lokali" value="a" onChange={onChange} options={groups} />)
+  await chooseOption('Grupa lokali', 'Bez grupy')
+  expect(onChange).toHaveBeenCalledExactlyOnceWith('')
+  rerender(<SelectField label="Grupa lokali" value="" onChange={onChange} options={groups} />)
+  expect(await findSelect('Grupa lokali')).toHaveTextContent('Bez grupy')
+})
+
+it('goes on to the next field after a choice, not after Esc', async () => {
+  render(
+    <>
+      <Select label="Kraj numeru" value="a" onChange={vi.fn()} options={options} focusNext="number" />
+      <input id="number" aria-label="Numer" />
+    </>,
+  )
+  const [first] = await openSelect('Kraj numeru')
+  fireEvent.keyDown(first!, { key: 'Escape' })
+  await waitFor(async () => expect(await findSelect('Kraj numeru')).toHaveFocus())
+  await chooseOption('Kraj numeru', 'Piekarnia Pod Lipą')
+  await waitFor(() => expect(screen.getByLabelText('Numer')).toHaveFocus())
 })

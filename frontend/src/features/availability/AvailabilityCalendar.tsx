@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 
 import { cn } from '../../lib/cn'
 import { dayTitle, parseDate, WEEKDAY_HEADERS } from '../../lib/dates'
-import { calendarWeeks } from './calendar-weeks'
+import { calendarWeeks } from '../../lib/calendar-weeks'
 import { cellHours, describeMark, type Mark, markOf, type Marks } from './marks'
 import { StateIcon } from './StateIcon'
 

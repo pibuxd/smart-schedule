@@ -24,6 +24,7 @@ import {
 import { useCancelInvitation, useInviteToLocation, useLocationInvitations } from '../../api/generated/tenancy/tenancy'
 import { Button } from '../../components/ui/button'
 import { CheckField, Section, Tag, TextField } from '../../components/ui/field'
+import { Select } from '../../components/ui/select'
 import { Sheet } from '../../components/ui/sheet'
 import { EmptyState, ErrorState, GoneRefusal, InlineError, Loading } from '../../components/ui/status'
 import { errorMessage, errorStatus, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
@@ -340,32 +341,27 @@ function EmployeeForm({
             {positions
               .filter((p) => chosen.includes(p.id))
               .map((p) => (
-                <label key={p.id} className="grid gap-1 sm:grid-cols-[1fr_minmax(200px,auto)] sm:items-center">
+                <div key={p.id} className="grid grid-cols-1 gap-1 sm:grid-cols-[1fr_minmax(200px,auto)] sm:items-center">
                   <span>{p.name}</span>
-                  <select
-                    className="min-h-(--touch) rounded-md border-2 border-control bg-surface px-3 text-base text-ink"
-                    aria-label={`Stopień na stanowisku ${p.name}`}
-                    value={levels[p.id] ?? ''}
-                    onChange={(event) => {
-                      const value = event.target.value
+                  <Select
+                    label={`Stopień na stanowisku ${p.name}`}
+                    value={String(levels[p.id] ?? '')}
+                    onChange={(value) =>
                       setLevels((now) => {
                         const next = { ...now }
                         if (value === '') delete next[p.id]
                         else next[p.id] = Number(value) as Level
                         return next
                       })
-                    }}
-                  >
-                    <option value="">{`Tak jak wyżej (${EXPERIENCE[experience].label.toLowerCase()})`}</option>
-                    {([1, 2, 3] as const)
-                      .filter((value) => value !== experience)
-                      .map((value) => (
-                        <option key={value} value={value}>
-                          {EXPERIENCE[value].label}
-                        </option>
-                      ))}
-                  </select>
-                </label>
+                    }
+                    options={[
+                      { value: '', label: `Tak jak wyżej (${EXPERIENCE[experience].label.toLowerCase()})` },
+                      ...([1, 2, 3] as const)
+                        .filter((value) => value !== experience)
+                        .map((value) => ({ value: String(value), label: EXPERIENCE[value].label })),
+                    ]}
+                  />
+                </div>
               ))}
           </fieldset>
         )}

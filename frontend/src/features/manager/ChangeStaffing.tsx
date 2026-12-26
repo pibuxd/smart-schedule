@@ -14,7 +14,9 @@ import { useManagerOverview } from '../../api/generated/tenancy/tenancy'
 import type { ManagerOverviewOut } from '../../api/generated/model'
 import { Button } from '../../components/ui/button'
 import { Disclosure } from '../../components/ui/disclosure'
-import { SelectField, Tag } from '../../components/ui/field'
+import { DateField } from '../../components/ui/date-picker'
+import { Tag } from '../../components/ui/field'
+import { SelectField } from '../../components/ui/select'
 import { Sheet } from '../../components/ui/sheet'
 import { ErrorState, InlineError, Loading } from '../../components/ui/status'
 import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
@@ -73,13 +75,12 @@ export function ChangeStaffing() {
       ) : (
         <>
           {locations.length > 1 && (
-            <SelectField label="Lokal" value={locationId} onChange={(e) => setChosen(e.target.value)}>
-              {locations.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.name}
-                </option>
-              ))}
-            </SelectField>
+            <SelectField
+              label="Lokal"
+              value={locationId}
+              onChange={setChosen}
+              options={locations.map((l) => ({ value: l.id, label: l.name }))}
+            />
           )}
           <LocationShifts key={locationId} locationId={locationId} readOnly={readOnly} />
         </>
@@ -106,13 +107,7 @@ function LocationShifts({ locationId, readOnly }: { locationId: string; readOnly
   const shown = day || first
   return (
     <>
-      <SelectField label="Dzień" value={shown} onChange={(e) => setDay(e.target.value)}>
-        {days.map((d) => (
-          <option key={d} value={d}>
-            {shortDay(d)}
-          </option>
-        ))}
-      </SelectField>
+      <DateField label="Dzień" value={shown} onChange={setDay} days={days} />
       <ul className="m-0 grid list-none gap-2 p-0">
         {rows
           .filter((s) => s.shift.date === shown)
@@ -318,13 +313,7 @@ function SwapPicker({ target, onBack, onDone }: { target: ShiftTarget; onBack: (
         <p className="m-0 text-ink-muted">W tym grafiku nie ma zmiany innej osoby do zamiany.</p>
       ) : (
         <>
-          <SelectField label="Dzień drugiej zmiany" value={shown} onChange={(e) => setDay(e.target.value)}>
-            {days.map((d) => (
-              <option key={d} value={d}>
-                {shortDay(d)}
-              </option>
-            ))}
-          </SelectField>
+          <DateField label="Dzień drugiej zmiany" value={shown} onChange={setDay} days={days} />
           <ul className="m-0 grid list-none gap-2 p-0">
             {rows
               .filter((s) => s.shift.date === shown)

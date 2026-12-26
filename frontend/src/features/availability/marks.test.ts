@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { calendarWeeks, firstGridDay, firstShownDay } from './calendar-weeks'
+import { calendarWeeks, firstGridDay, firstShownDay } from '../../lib/calendar-weeks'
 import { cellHours, describeMark, NEUTRAL } from './marks'
 
 describe('availability marks', () => {

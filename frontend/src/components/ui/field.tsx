@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react'
+import type { InputHTMLAttributes, ReactNode } from 'react'
 import { Info } from 'lucide-react'
 import { useId, useState } from 'react'
 
@@ -26,32 +26,6 @@ export function TextField({
         {label}
       </label>
       <input id={id} className={inputClass} aria-describedby={hint ? hintId : undefined} {...props} />
-      {hint && (
-        <p id={hintId} className="m-0 text-sm text-ink-muted">
-          {hint}
-        </p>
-      )}
-    </div>
-  )
-}
-
-export function SelectField({
-  label,
-  hint,
-  children,
-  className,
-  ...props
-}: SelectHTMLAttributes<HTMLSelectElement> & { label: string; hint?: ReactNode; children: ReactNode }) {
-  const id = useId()
-  const hintId = useId()
-  return (
-    <div className={cn('grid content-start gap-1', className)}>
-      <label htmlFor={id} className="text-sm font-semibold">
-        {label}
-      </label>
-      <select id={id} className={inputClass} aria-describedby={hint ? hintId : undefined} {...props}>
-        {children}
-      </select>
       {hint && (
         <p id={hintId} className="m-0 text-sm text-ink-muted">
           {hint}

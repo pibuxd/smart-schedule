@@ -2,6 +2,8 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { mockApi, renderScreen } from '../../test/render'
+import { chooseDate, findDate } from '../../test/date'
+import { chooseOption } from '../../test/select'
 import { OwnRates, PositionForm, RateNow, SupplementsSection } from './PayRates'
 import { AsManager } from './test-utils'
 
@@ -87,10 +89,10 @@ describe('PositionForm', () => {
   it('renames a position and changes its rate from a day in one save', async () => {
     const { calls, onDone } = await show(0)
     expect(screen.getByLabelText('Stawka, zł/h')).toHaveValue('31,40')
-    expect(screen.getByLabelText('Od dnia')).toHaveValue('2026-11-22')
+    expect(await findDate('Od dnia')).toHaveTextContent('niedz 22 listopada 2026')
     fireEvent.change(screen.getByLabelText('Nazwa'), { target: { value: 'Sprzedawczyni' } })
     fireEvent.change(screen.getByLabelText('Stawka, zł/h'), { target: { value: '32,50' } })
-    fireEvent.change(screen.getByLabelText('Od dnia'), { target: { value: '2026-12-01' } })
+    await chooseDate('Od dnia', '2026-12-01')
     fireEvent.click(screen.getByRole('button', { name: 'Zapisz stanowisko' }))
     await waitFor(() => expect(onDone).toHaveBeenCalled())
     expect(calls.filter((c) => c.method !== 'GET')).toMatchObject([
@@ -110,7 +112,7 @@ describe('PositionForm', () => {
   it('warns when a rate change or a removed step reaches months that have passed', async () => {
     const { calls } = await show(0)
     expect(screen.queryByText('To zmieni wypłatę za minione miesiące.')).not.toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('Od dnia'), { target: { value: '2026-10-15' } })
+    await chooseDate('Od dnia', '2026-10-15')
     expect(screen.getByText('To zmieni wypłatę za minione miesiące.')).toBeInTheDocument()
 
     fireEvent.click(screen.getByText('Zmiany stawki (2)'))
@@ -131,7 +133,7 @@ describe('PositionForm', () => {
     expect(screen.queryByText(warning)).not.toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Stawka, zł/h'), { target: { value: '' } })
     expect(screen.getByText(warning)).toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('Od dnia'), { target: { value: '2026-12-01' } })
+    await chooseDate('Od dnia', '2026-12-01')
     fireEvent.click(screen.getByRole('button', { name: 'Zapisz stanowisko' }))
     await waitFor(() => expect(onDone).toHaveBeenCalled())
     expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ hourly_rate: null, valid_from: '2026-12-01' })
@@ -178,7 +180,7 @@ describe('SupplementsSection', () => {
 
     fireEvent.click(within(item).getByRole('button', { name: 'Zmień dodatek Noc' }))
     fireEvent.change(within(item).getByLabelText('Kwota, zł/h'), { target: { value: '8' } })
-    expect(within(item).getByLabelText('Zmiana od dnia')).toHaveValue('2026-11-22')
+    expect(await findDate('Zmiana od dnia')).toHaveTextContent('niedz 22 listopada 2026')
     fireEvent.click(within(item).getByRole('button', { name: 'Zapisz dodatek' }))
     await waitFor(() =>
       expect(calls.find((c) => c.method === 'PATCH')).toMatchObject({
@@ -213,7 +215,7 @@ describe('SupplementsSection', () => {
     fireEvent.change(screen.getByLabelText('Nazwa'), { target: { value: 'Weekend' } })
     fireEvent.click(screen.getByLabelText('Cała doba'))
     for (const day of ['pon', 'wt', 'śr', 'czw', 'pt']) fireEvent.click(screen.getByLabelText(day))
-    fireEvent.change(screen.getByLabelText('Dodatek'), { target: { value: 'percent' } })
+    await chooseOption('Dodatek', '% stawki')
     fireEvent.change(screen.getByLabelText('Procent'), { target: { value: '20' } })
     fireEvent.click(screen.getByLabelText('Wszystkie stanowiska'))
     fireEvent.click(screen.getByRole('button', { name: 'Dodaj dodatek' }))
@@ -235,7 +237,7 @@ describe('SupplementsSection', () => {
     )
 
     fireEvent.click(screen.getByRole('button', { name: 'Zakończ dodatek Noc' }))
-    fireEvent.change(await screen.findByLabelText('Bez dodatku od dnia'), { target: { value: '2026-12-01' } })
+    await chooseDate('Bez dodatku od dnia', '2026-12-01')
     fireEvent.click(screen.getByRole('button', { name: 'Tak, zakończ dodatek' }))
     await waitFor(() => expect(calls.find((c) => c.method === 'DELETE')?.url).toBe('/api/supplements/n1?end_from=2026-12-01'))
   })
@@ -263,14 +265,14 @@ describe('OwnRates', () => {
     const baker = screen.getByText('Piekarz').closest('li')!
     expect(baker).toHaveTextContent('stawka stanowiska (bez stawki)')
     fireEvent.click(within(baker).getByRole('button', { name: 'Zmień stawkę: Piekarz' }))
-    expect(within(baker).getByLabelText('Od dnia')).toHaveValue('2026-11-22')
+    expect(await findDate('Od dnia')).toHaveTextContent('niedz 22 listopada 2026')
     expect(within(baker).queryByText('Pierwsza stawka liczy się dla wszystkich zmian.')).not.toBeInTheDocument()
     fireEvent.click(within(baker).getByRole('button', { name: 'Anuluj' }))
 
     fireEvent.click(within(seller).getByRole('button', { name: 'Zmień stawkę: Sprzedawca' }))
     expect(within(seller).getByText('Puste pole: znowu stawka stanowiska.')).toBeInTheDocument()
     fireEvent.change(within(seller).getByLabelText('Stawka, zł/h'), { target: { value: '38' } })
-    fireEvent.change(within(seller).getByLabelText('Od dnia'), { target: { value: '2027-03-01' } })
+    await chooseDate('Od dnia', '2027-03-01')
     fireEvent.click(within(seller).getByRole('button', { name: 'Zapisz stawkę' }))
     await waitFor(() =>
       expect(calls.find((c) => c.method === 'POST')).toMatchObject({

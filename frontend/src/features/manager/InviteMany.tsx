@@ -11,7 +11,8 @@ import type {
 } from '../../api/generated/model'
 import { useInviteMany, useManagerOverview, useReadPeopleList } from '../../api/generated/tenancy/tenancy'
 import { Button } from '../../components/ui/button'
-import { CheckField, SelectField, Tag, TextField } from '../../components/ui/field'
+import { CheckField, Tag, TextField } from '../../components/ui/field'
+import { SelectField } from '../../components/ui/select'
 import { Sheet } from '../../components/ui/sheet'
 import { InlineError } from '../../components/ui/status'
 import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
@@ -139,11 +140,12 @@ function InviteMany({
   if (rows === null) {
     return (
       <div className="grid gap-4">
-        <SelectField label="Numery bez kierunkowego są z kraju" value={region} onChange={(event) => setRegion(event.target.value)}>
-          {PHONE_COUNTRIES.map((c) => (
-            <option key={c.region} value={c.region}>{`${c.name} +${c.code}`}</option>
-          ))}
-        </SelectField>
+        <SelectField
+          label="Numery bez kierunkowego są z kraju"
+          value={region}
+          onChange={setRegion}
+          options={PHONE_COUNTRIES.map((c) => ({ value: c.region, label: `${c.name} +${c.code}` }))}
+        />
         <div className="grid gap-1">
           <label htmlFor={pasteId} className="text-sm font-semibold">
             Wklej listę

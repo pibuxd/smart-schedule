@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { MyCalendarOut } from '../../api/generated/model'
 import { ReadAgain } from '../../test/ReadAgain'
 import { mockApi, renderScreen } from '../../test/render'
+import { chooseOption, findSelect } from '../../test/select'
 import { AvailabilityScreen } from './AvailabilityScreen'
 import { EmployeeChatProvider } from './EmployeeChat'
 
@@ -462,10 +463,10 @@ describe('AvailabilityScreen', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Godziny dnia/ }))
     fireEvent.click(screen.getByRole('button', { name: 'wtorek 1 grudnia: mogę' }))
     fireEvent.click(await screen.findByRole('radio', { name: /Mogę tylko w tych godzinach/ }))
-    fireEvent.change(screen.getByLabelText('Od'), { target: { value: '06:00' } })
-    fireEvent.change(screen.getByLabelText('Do'), { target: { value: '10:00' } })
+    await chooseOption('Od', '6:00')
+    await chooseOption('Do', '10:00')
     fireEvent.click(screen.getByRole('button', { name: 'Dodaj drugi przedział' }))
-    fireEvent.change(screen.getAllByLabelText('Od')[1], { target: { value: '16:00' } })
+    await chooseOption('Od', '16:00', 1)
     fireEvent.click(screen.getByRole('radio', { name: /Albo: tylko jedna zmiana/ }))
     expect(screen.getByText('Zmiany spoza godzin 6:00–10:00 i 16:00–22:00 tego dnia nie dostaniesz.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Zapisz ten dzień' }))
@@ -492,8 +493,8 @@ describe('AvailabilityScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Chętnie' }))
     fireEvent.click(screen.getByRole('button', { name: /^piątek 4 grudnia: chętnie/ }), { detail: 0 })
     expect(await screen.findByRole('dialog', { name: 'piątek 4 grudnia' })).toBeInTheDocument()
-    expect(screen.getByLabelText('Od')).toHaveValue('22:00')
-    expect(screen.getByLabelText('Do')).toHaveValue('06:00')
+    expect(await findSelect('Od')).toHaveTextContent('22:00')
+    expect(await findSelect('Do')).toHaveTextContent('6:00')
   })
 
   it('cannot be changed when the company is read-only', async () => {

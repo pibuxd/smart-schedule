@@ -63,7 +63,8 @@ import { Button } from '../../components/ui/button'
 import { buttonLook } from '../../components/ui/button-look'
 import { ConfirmSheet } from '../../components/ui/confirm'
 import { Disclosure } from '../../components/ui/disclosure'
-import { inputClass, Section, SelectField, Tag } from '../../components/ui/field'
+import { Section, Tag } from '../../components/ui/field'
+import { Select, SelectField } from '../../components/ui/select'
 import { Sheet } from '../../components/ui/sheet'
 import { EmptyState, ErrorState, InlineError, Loading } from '../../components/ui/status'
 import { errorMessage, failedToRead, isOutdated, NETWORK_PROBLEM } from '../../lib/api-error'
@@ -90,7 +91,7 @@ const VERSION_STATUS: Record<VersionOut['status'], string> = {
 }
 
 /** A list in the card at the top; its options say what it is about, so the label is only for screen readers. */
-const PICKER = cn(inputClass, 'w-auto max-w-full min-w-0 max-sm:flex-1')
+const PICKER = 'max-w-full max-sm:flex-1'
 
 /** "Grafik" of one location: arrange it, look at the result with its scores, correct it and publish it. */
 export function ScheduleScreen({
@@ -141,23 +142,22 @@ export function ScheduleScreen({
       today={today}
       picker={
         list.length > 1 && (
-          <select
-            aria-label="Okres grafiku"
+          <Select
+            label="Okres grafiku"
+            look="button"
             value={period.id}
-            onChange={(e) => {
+            onChange={(id) => {
               setLinked(undefined)
-              setChosen(e.target.value)
+              setChosen(id)
             }}
             className={PICKER}
-          >
-            {[...list]
+            options={[...list]
               .sort((a, b) => b.start.localeCompare(a.start))
-              .map((p) => (
-                <option key={p.id} value={p.id}>
-                  {periodTitle(p.start, p.end)} ({PERIOD_STATUS[p.status].toLowerCase()})
-                </option>
-              ))}
-          </select>
+              .map((p) => ({
+                value: p.id,
+                label: `${periodTitle(p.start, p.end)} (${PERIOD_STATUS[p.status].toLowerCase()})`,
+              }))}
+          />
         )
       }
     />
@@ -207,7 +207,7 @@ function HeadCard({
   children?: ReactNode
 }) {
   return (
-    <section className="grid gap-3 rounded-md border border-line bg-surface p-4">
+    <section className="grid grid-cols-1 gap-3 rounded-md border border-line bg-surface p-4">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <h2 className="m-0 text-xl font-extrabold">Grafik {periodTitle(head.period.start, head.period.end)}</h2>
@@ -454,18 +454,17 @@ function VersionHeader({
       }
       versions={
         data.history.length > 1 && (
-          <select
-            aria-label="Wersje"
+          <Select
+            label="Wersje"
+            look="button"
             value={data.id}
-            onChange={(e) => onShowVersion(e.target.value)}
+            onChange={onShowVersion}
             className={PICKER}
-          >
-            {data.history.map((v) => (
-              <option key={v.id} value={v.id}>
-                {`Wersja ${v.number}: ${VERSION_STATUS[v.status].toLowerCase()}${versionOrigin(v)}`}
-              </option>
-            ))}
-          </select>
+            options={data.history.map((v) => ({
+              value: v.id,
+              label: `Wersja ${v.number}: ${VERSION_STATUS[v.status].toLowerCase()}${versionOrigin(v)}`,
+            }))}
+          />
         )
       }
       actions={
@@ -914,16 +913,13 @@ function ScheduleGrid({ data }: { data: VersionOut }) {
           <SelectField
             label="Pokaż, kiedy ta osoba chce i może pracować"
             value={picked}
-            onChange={(e) => setPicked(e.target.value)}
+            onChange={setPicked}
             className="max-w-sm"
-          >
-            <option value="">Nikt nie jest wybrany</option>
-            {data.employees.map((e) => (
-              <option key={e.id} value={e.id}>
-                {e.name}
-              </option>
-            ))}
-          </SelectField>
+            options={[
+              { value: '', label: 'Nikt nie jest wybrany' },
+              ...data.employees.map((e) => ({ value: e.id, label: e.name })),
+            ]}
+          />
         )}
         <Legend person={!!personId} hours={data.shifts.some((s) => s.worked || s.hours_report)} />
       </div>

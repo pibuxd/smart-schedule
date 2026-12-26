@@ -1,13 +1,12 @@
 import type { InputHTMLAttributes } from 'react'
-import { ChevronDown } from 'lucide-react'
 
+import { Select } from '../../components/ui/select'
 import { cn } from '../../lib/cn'
 import { OTHER_COUNTRY, PHONE_COUNTRIES, phoneCountry } from './phone'
 
 /**
- * A phone number with its country in front: "+48" unless someone picks another one. The country list is the
- * phone's own (a plain select under the visible code), so it opens the way every other list does; the number is
- * typed after it. A number typed with "+" is taken as it is, whatever country is picked (`phoneToSend`).
+ * A phone number with its country in front: "+48" unless someone picks another one; the number is typed after it. A
+ * number typed with "+" is taken as it is, whatever country is picked (`phoneToSend`).
  * `variant` "main" is the big field of the login screen, "form" the size of the manager's forms.
  */
 export function PhoneInput({
@@ -32,26 +31,20 @@ export function PhoneInput({
         className,
       )}
     >
-      <span className="relative flex shrink-0 items-center gap-1 bg-grid px-3 font-semibold">
-        <span aria-hidden="true">{country ? `+${country.code}` : 'Inny'}</span>
-        <ChevronDown aria-hidden="true" size={16} />
-        <select
-          aria-label="Kraj numeru"
-          className="absolute inset-0 cursor-pointer text-base opacity-0"
-          value={region}
-          disabled={input.disabled}
-          onChange={(event) => {
-            onRegionChange(event.target.value)
-            // Straight on to the number (on a phone the keyboard opens).
-            if (input.id) document.getElementById(input.id)?.focus()
-          }}
-        >
-          {PHONE_COUNTRIES.map((c) => (
-            <option key={c.region} value={c.region}>{`${c.name} +${c.code}`}</option>
-          ))}
-          <option value={OTHER_COUNTRY}>Inny kraj (wpisz numer z +)</option>
-        </select>
-      </span>
+      <Select
+        label="Kraj numeru"
+        value={region}
+        onChange={onRegionChange}
+        disabled={input.disabled}
+        // Straight on to the number.
+        focusNext={input.id}
+        shown={country ? `+${country.code}` : 'Inny'}
+        options={[
+          ...PHONE_COUNTRIES.map((c) => ({ value: c.region, label: `${c.name} +${c.code}` })),
+          { value: OTHER_COUNTRY, label: 'Inny kraj (wpisz numer z +)' },
+        ]}
+        className="w-auto shrink-0 gap-1 rounded-none border-0 bg-grid font-semibold -outline-offset-3"
+      />
       <input
         type="tel"
         inputMode="tel"

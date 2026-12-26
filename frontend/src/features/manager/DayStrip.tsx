@@ -1,14 +1,14 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 
 import { SMALL_BUTTON } from '../../components/ui/button-look'
-import { inputClass } from '../../components/ui/field'
+import { DatePicker } from '../../components/ui/date-picker'
 import { cn } from '../../lib/cn'
 import { addDays, dayAndMonth, parseDate, toIsoDate, weekdayIndex, weekdayShort } from '../../lib/dates'
 import type { StripDay } from './day-strip'
 
 /**
  * Which day of the schedule a phone shows: the week around it as tiles, arrows to the day before and after, and the
- * date itself opens the phone's own list of all days. A number on a tile = shifts without a person that day.
+ * date itself opens a calendar with all days. A number on a day = shifts without a person that day.
  */
 export function DayStrip({
   days,
@@ -39,19 +39,20 @@ export function DayStrip({
         >
           <ChevronLeft aria-hidden="true" size={22} />
         </button>
-        <select
-          aria-label="Dzień"
+        <DatePicker
+          label="Dzień"
+          look="button"
           value={selected}
-          onChange={(event) => onSelect(event.target.value)}
-          className={cn(inputClass, 'min-w-0 flex-1 text-center font-semibold')}
-        >
-          {days.map(({ date, holes }) => (
-            <option key={date} value={date}>
-              {/* Short, because the chosen one has to fit between the arrows. */}
-              {`${weekdayShort(parseDate(date))} ${dayAndMonth(parseDate(date))}${holes > 0 ? ` (braki: ${holes})` : ''}`}
-            </option>
-          ))}
-        </select>
+          onChange={onSelect}
+          shown={`${weekdayShort(day)} ${dayAndMonth(day)}${byDate.get(selected)?.holes ? ` (braki: ${byDate.get(selected)!.holes})` : ''}`}
+          days={days.map((d) => d.date)}
+          marks={
+            new Map(
+              days.filter((d) => d.holes > 0).map((d) => [d.date, { count: d.holes, words: `bez obsady: ${d.holes}` }]),
+            )
+          }
+          className="flex-1"
+        />
         <button
           type="button"
           aria-label="Następny dzień"

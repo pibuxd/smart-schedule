@@ -89,7 +89,7 @@ zmiana:
   zamiast pięciu rzędów, więc pierwsze nazwiska są w połowie ekranu, a nie przy jego dolnej krawędzi. Trzy liczby oceny
   stoją w jednym wierszu. Zdanie o tym, co zostaje przy „Ułóż od nowa” i „Ułóż inaczej”, jest w oknie przed ułożeniem.
 - **Grafik na telefonie pokazuje jeden dzień,** nie cały miesiąc jeden pod drugim. Nad nim jest pasek dni: siedem dni
-  tygodnia (czerwona liczba = zmiany bez obsady), strzałki do sąsiedniego dnia i lista wszystkich dni pod datą. Szkic
+  tygodnia (czerwona liczba = zmiany bez obsady), strzałki do sąsiedniego dnia i kalendarz pod datą. Szkic
   otwiera się na pierwszym dniu z brakami, opublikowany grafik na dzisiaj. „Następny dzień bez pełnej obsady” pod
   dniem prowadzi po kolei przez braki. Przeciąganie na telefonie działa więc w obrębie jednego dnia; osobę na inny
   dzień wpisuje się po stuknięciu zmiany. Zakładki lokalu mieszczą się na telefonie w dwóch rzędach.
@@ -105,6 +105,12 @@ zmiana:
   komputerach szara z białymi literami. Teraz to wypukły przycisk z nazwą firmy, a pod nim biała lista z niebieskim
   ptaszkiem przy otwartej firmie; długie nazwy łamią się, zamiast być ucięte. Na telefonie kierownik kilku firm widzi u
   góry sam znak Grafikomatu bez słowa, żeby zmieściła się nazwa firmy.
+- **Wszystkie listy i kalendarze na stronie są nasze, nie systemowe** (Piotr, 26.12.2026: „dalej wszystkie listy są
+  systemowe. popraw to”). Każda lista wyboru (okres, wersja, osoba, lokal, stopień, kraj numeru, godziny dnia i pola
+  formularzy) wygląda jak lista „Firma”. Dzień wybiera się w kalendarzu miesiąca, który otwiera się pod polem, zamiast z
+  długiej listy dni albo z kalendarza systemu: dni, których nie można wybrać, są wyszarzone, a w grafiku na telefonie
+  czerwona liczba przy dniu mówi, ile zmian jest bez obsady. Pola godzin („8:00”) dalej się wpisuje. Aplikacji to nie
+  dotyczy.
 
 ## Przegląd całego projektu (prośba Piotra z 24.12.2026)
 

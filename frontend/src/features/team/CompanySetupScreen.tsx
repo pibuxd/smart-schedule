@@ -8,6 +8,7 @@ import { useSetCompanyAccess, useSupportCompany } from '../../api/generated/supp
 import { Button } from '../../components/ui/button'
 import { SMALL_BUTTON } from '../../components/ui/button-look'
 import { Disclosure } from '../../components/ui/disclosure'
+import { DateField } from '../../components/ui/date-picker'
 import { Section, Tag, TextField } from '../../components/ui/field'
 import { EmptyState, ErrorState, InlineError, Loading } from '../../components/ui/status'
 import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
@@ -288,15 +289,14 @@ function AccessSection({
           <Tag tone={access.read_only ? 'bad' : 'accent'}>{accessWords(access, today)}</Tag>
         </span>
         <form className="grid gap-3 sm:grid-cols-[12rem_1fr_auto] sm:items-end" onSubmit={submit}>
-          <TextField
+          <DateField
             label="Dostęp do"
-            type="date"
             value={until}
             min={first}
             max={last}
             required
-            onChange={(e) => {
-              setUntil(e.target.value)
+            onChange={(date) => {
+              setUntil(date)
               setSaved(false)
             }}
           />

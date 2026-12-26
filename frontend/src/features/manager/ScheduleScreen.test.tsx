@@ -2,6 +2,8 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { mockApi, renderScreen } from '../../test/render'
+import { chooseDate } from '../../test/date'
+import { chooseOption, findSelect, openSelect } from '../../test/select'
 import { ScheduleScreen } from './ScheduleScreen'
 import { AsManager } from './test-utils'
 
@@ -434,7 +436,7 @@ describe('ScheduleScreen', () => {
   it('colours the grid for the picked person: where they want to, can and cannot work', async () => {
     api()
     show()
-    fireEvent.change(await screen.findByLabelText('Pokaż, kiedy ta osoba chce i może pracować'), { target: { value: 'e2' } })
+    await chooseOption('Pokaż, kiedy ta osoba chce i może pracować', 'Marek Zając')
     expect(await screen.findByRole('button', { name: /^Bez obsady.*wybrana osoba chętnie/ })).toHaveClass('avail-prefer')
     expect(screen.getByRole('button', { name: /^Anna Wróbel.*wybrana osoba nie może/ })).toHaveClass('fit-cannot')
     expect(screen.getByText('nie może')).toBeInTheDocument()
@@ -591,7 +593,9 @@ describe('ScheduleScreen', () => {
     })
     show()
     expect(await screen.findByText('Możesz do niej wrócić.')).toBeInTheDocument()
-    expect(screen.getByRole('option', { name: 'Wersja 3: szkic, jak wersja 2' })).toBeInTheDocument()
+    const versions = await openSelect('Wersje')
+    expect(versions.map((o) => o.textContent)).toContain('Wersja 3: szkic, jak wersja 2')
+    fireEvent.keyDown(versions[0]!, { key: 'Escape' })
     fireEvent.click(screen.getByRole('button', { name: 'Wróć do tej wersji' }))
     await waitFor(() =>
       expect(calls.some((c) => c.method === 'POST' && c.url === '/api/versions/v1/restore')).toBe(true),
@@ -734,7 +738,7 @@ describe('ScheduleScreen', () => {
     expect([hidden(anna), hidden(hole)]).toEqual([false, true])
     fireEvent.click(screen.getByRole('button', { name: 'Następny dzień bez pełnej obsady' }))
     expect([hidden(anna), hidden(hole)]).toEqual([true, false])
-    fireEvent.change(screen.getByLabelText('Dzień'), { target: { value: '2026-12-01' } })
+    await chooseDate('Dzień', '2026-12-01')
     expect([hidden(anna), hidden(hole)]).toEqual([false, true])
   })
 
@@ -789,10 +793,10 @@ describe('ScheduleScreen', () => {
       return [200, [{ ...period, latest_version_id: 'v2' }]]
     })
     renderScreen(<AsManager><ScheduleScreen locationId="l1" today={new Date(2026, 10, 26)} /></AsManager>)
-    fireEvent.change(await screen.findByLabelText('Wersje'), { target: { value: 'v1' } })
+    await chooseOption('Wersje', 'Wersja 1: starsza wersja')
     expect(await screen.findByText('Nie znaleziono.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Spróbuj jeszcze raz' }))
-    expect(await screen.findByRole('option', { name: 'Wersja 2: szkic', selected: true })).toBeInTheDocument()
+    expect(await findSelect('Wersje')).toHaveTextContent('Wersja 2: szkic')
   })
 
   it('gives every column room for a name when a hotel has more of them than fit, in a box that scrolls', async () => {
