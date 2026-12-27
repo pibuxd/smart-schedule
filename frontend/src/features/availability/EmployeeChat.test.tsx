@@ -15,10 +15,10 @@ const period = {
   editable: true,
 }
 
-function api(asked: typeof period | null) {
+function api(asked: typeof period | null, requestMonth = '2026-12-01') {
   return mockApi((_method, path) =>
     path === '/api/me/availability'
-      ? [200, { period: asked, days: [], submitted_at: null, assistant_reads: true }]
+      ? [200, { period: asked, days: [], submitted_at: null, assistant_reads: true, request_month: requestMonth }]
       : [200, []],
   )
 }
@@ -60,13 +60,13 @@ describe('Assistant button on every employee screen', () => {
     }
   })
 
-  it('talks about this month before the manager asks', async () => {
-    const calls = api(null)
+  it('talks about the month the server names when no period collects availability', async () => {
+    // 27.12.2026: with January published and nothing asked for, wishes for February were saved in December.
+    const calls = api(null, '2027-02-01')
     show()
     fireEvent.click((await screen.findAllByRole('button', { name: 'Asystent' }))[0])
-    const today = new Date()
-    const month = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-01`
-    await waitFor(() => expect(asked(calls)).toContain(`/api/me/requests?company_id=c1&month=${month}`))
+    await waitFor(() => expect(asked(calls)).toContain('/api/me/requests?company_id=c1&month=2027-02-01'))
+    expect(screen.getByText('Prośby na luty 2027.')).toBeInTheDocument()
   })
 
   it('on "Kiedy mogę" talks about the month on screen', async () => {

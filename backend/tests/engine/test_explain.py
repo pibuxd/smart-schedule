@@ -94,6 +94,17 @@ def test_soft_rule_costs_are_shown_as_notes():
     assert anna.scores.manager_rules < by_id(explanation)["ewa"].scores.manager_rules
 
 
+def test_a_candidates_own_limit_is_shown_as_a_note():
+    """27.12.2026: the assistant called a person over their own 8 hours a week "bez żadnych przeszkód"."""
+    limit = Request("few", "ewa", "hours_limit", max_hours=8, summary="Najwyżej 8 h w tygodniu.")
+    slots = [slot("a", MON), slot("b", MON + timedelta(days=1))]
+    p = problem([employee("anna"), employee("ewa")], slots, requests=[limit])
+    ewa = by_id(explain_slot(p, {"a": "ewa", "b": "anna"}, "b"))["ewa"]
+    assert ewa.possible and ewa.notes == ("Gorzej spełniona prośba: „Najwyżej 8 h w tygodniu.”",)
+    anna = by_id(explain_slot(p, {"a": "ewa", "b": None}, "b"))["anna"]
+    assert anna.notes == ()
+
+
 def test_inactive_people_are_left_out_unless_they_work_the_slot():
     p = problem([employee("anna", available=False), employee("ewa", available=False)], [slot("a", MON)])
 

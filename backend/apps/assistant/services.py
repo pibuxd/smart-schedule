@@ -668,6 +668,29 @@ def confirmed(answered: TextRequest | None, text: str) -> bool:
     return bool(words & YES_STARTERS) and words <= YES_WORDS
 
 
+# A question goes to the manager only when the person says so: they see the message word for word (27.12.2026, "Nikt
+# mnie o to nie pytał. Czy ja muszę przyjść?" was on the manager's list).
+ASK_TO_PASS_ON = "Mam przekazać to pytanie kierownikowi?"  # noqa: S105 (a question, not a password)
+ASKING = re.compile(r"^\W*(?:a|no|hej|to)?\s*(?:czy|czemu|dlaczego|ile|kiedy|jak|gdzie|kto|kogo|komu|co)\b", re.I)
+TO_THE_MANAGER = re.compile(r"\bprzeka[zż]|\bkierowni|\bszef|\bpowiedz(?:cie)?\b|\bzapytaj|\bspytaj|\bdaj znać", re.I)
+
+
+def _only_asks(text: str) -> bool:
+    """A question that names nobody to pass it on to."""
+    asks = text.strip().endswith("?") or bool(ASKING.search(text))
+    return asks and not TO_THE_MANAGER.search(text)
+
+
+def _passes_on(answered: TextRequest | None, text: str) -> bool | None:
+    """The answer to `ASK_TO_PASS_ON`: yes, no, or None when it was another question (or is not clear)."""
+    if answered is None or answered.question != ASK_TO_PASS_ON:
+        return None
+    words = re.findall(r"\w+", text.casefold())
+    if "nie" in words[:2]:
+        return False
+    return True if set(words[:2]) & YES_STARTERS or TO_THE_MANAGER.search(text) else None
+
+
 # Words of a sentence that says something was (will be) done: "Zapisałem…", "Uwzględnię to", "Przekażę kierownikowi".
 _PROMISE = re.compile(
     r"\bgenerator\w*\s+(?:\w+\s+)?(?:spróbuj|postara|weźmie|będzie)|\b(?:zapis|zapam|uwzgl|dodał|dodaj[ęe]|dodam|ustawi|przyj[ąę]ł|przyjmuj|przekaz|przekaż|zgłos|przygotow|wyśl|wysł)",
@@ -852,6 +875,9 @@ def _checked_reply(
     answered = asked[number - 1] if asked and isinstance(number, int) and 1 <= number <= len(asked) else None
     answering = answered is not None
     can_ask = len(exchange(answered)) < MAX_QUESTIONS
+    passes_on = _passes_on(answered, row.text)
+    if passes_on is not None and not reply.preferences:
+        reply.leave_to_manager, reply.question = passes_on, None
     question = model_question(reply.question)
     # The model was unsure but wrote no question to ask ("Tomek", or the tail of a broken call): its answer went
     # with that question ("Jasne, zapiszę…" while nothing is saved), so the app asks instead.
@@ -899,6 +925,10 @@ def _checked_reply(
             today=today,
             doubt="" if sure or not other_day else "inny dzień tygodnia niż w wiadomości",
         )
+        only_passed_on = reply.leave_to_manager and not (reply.preferences or reply.hours_changes)
+        waits = outcome.status == TextRequest.Status.NEEDS_MANAGER and passes_on is None and can_ask
+        if waits and only_passed_on and _only_asks(row.text):
+            outcome = _asking(ASK_TO_PASS_ON, without_promises(answer), raw, "pytanie, nie prośba")
     if answering:
         outcome.answer_to = answered
         if outcome.status == TextRequest.Status.NEEDS_MANAGER and not outcome.reply:
@@ -1732,11 +1762,12 @@ def command_context(
         f"Zmiany: {_shift_lines(shift_types)}.",
         holidays_line([today, today + timedelta(days=92), *(p.end for p in periods)]),
         "",
-        "Zasady z katalogu (kolejność = ważność, 1 = najważniejsza):",
+        "Zasady z katalogu w tych ustaleniach (kolejność = ważność, 1 = najważniejsza):",
     ]
     for place, item in enumerate(_rule_items(sc), start=1):
         rule = RULES_BY_CODE[item.code]
-        state = "wyłączona" if not item.enabled else "włączona, bez wyjątków" if item.is_hard else "włączona"
+        hard = "bez wyjątków (twarda)" if item.is_hard else "miękka: generator może zrobić wyjątek"
+        state = f"włączona, {hard}" if item.enabled else "wyłączona"
         settings_ = []
         for name, value in item.params.items():
             if name in NUMBER_PARAMS:
@@ -2035,7 +2066,7 @@ ARRANGE_PUBLISHED = (
 )
 FIRST_ARRANGE = (
     "Grafik na okres {label} nie jest jeszcze ułożony. Pierwszy raz ułożysz go przyciskiem „Ułóż grafik” w zakładce "
-    "„Grafik”."
+    "„Grafik”. Od ułożenia pracownicy nie zmienią już dyspozycji na te dni."
 )
 ARRANGE_BUSY = "Grafik na ten okres właśnie się układa. Poczekaj na wynik i napisz polecenie jeszcze raz."
 STALE_ARRANGE = "Grafiku z tego planu nie da się już ułożyć. Napisz polecenie jeszcze raz."

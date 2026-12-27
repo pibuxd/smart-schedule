@@ -3,20 +3,22 @@ assistant made in an ordinary conversation."""
 
 import json
 from datetime import timedelta
+from pathlib import Path
 
 import pytest
 from django.utils import timezone
 
 from apps.assistant import llm, readings, services, tools
 from apps.availability.models import TextRequest
+from apps.rules.models import RuleSetting
 from apps.scheduling.models import SchedulePeriod
 from apps.scheduling.problem_builder import build_problem
 from apps.staffing.models import LocationClosure
-from tests.test_assistant import instruction, plan, reading, run
+from tests.test_assistant import command, instruction, plan, reading, run
 from tests.test_assistant import shop as shop
 from tests.test_assistant import with_key as with_key
 from tests.test_assistant_answers import read
-from tests.test_assistant_requests import WHEN, Model, write
+from tests.test_assistant_requests import WHEN, Model, manager_requests, write
 from tests.test_assistant_requests import ola as ola
 from tests.test_more_requests_assistant import said
 
@@ -433,3 +435,82 @@ class TestWishForAnotherMonth:
         row = write(api, ola, f"Do końca {tools._MONTHS[later.month - 1]} wolałabym wolne piątki.")
         assert row.status == "interpreted" and row.lasting and row.interpretation["lasting"]
         assert row.ends_from == (later + timedelta(days=32)).replace(day=1)
+
+
+def words_only(**fields) -> llm.EmployeeReply:
+    """An answer of the model without preferences."""
+    return llm.EmployeeReply(**{"topic": "app", "preferences": [], "leave_to_manager": False, **fields})
+
+
+class TestPassingOnToTheManager:
+    """Ewa's, Oksana's and Kuba's questions landed on the manager's list word for word, though nobody asked for it."""
+
+    ANSWER = "W styczniu masz 6 zamknięć. Przekazuję to pytanie kierownikowi."
+
+    @pytest.mark.parametrize(
+        "text", ["Czemu mam tyle zamknięć?", "Nikt mnie nie pytał. Czy ja muszę przyjść?", "czemu mam tyle zamkniec"]
+    )
+    def test_a_question_goes_to_the_manager_only_when_the_person_wants_it(self, api, ola, monkeypatch, text):
+        Model(monkeypatch, words_only(leave_to_manager=True, answer=self.ANSWER))
+        row = write(api, ola, text)
+        assert row.status == "answered" and row.question == services.ASK_TO_PASS_ON
+        assert row.reply == "W styczniu masz 6 zamknięć."
+        assert manager_requests(api, ola) == []
+
+    @pytest.mark.parametrize(("text", "passed"), [("tak", 1), ("tak, przekaż", 1), ("nie, nie trzeba", 0)])
+    def test_the_answer_decides_even_when_the_model_says_otherwise(self, api, ola, monkeypatch, text, passed):
+        asked = words_only(leave_to_manager=True, answer=self.ANSWER)
+        Model(monkeypatch, asked, words_only(leave_to_manager=not passed, answer="Dobrze.", answers_question=1))
+        write(api, ola, "Czemu mam tyle zamknięć?")
+        assert write(api, ola, text).status == ("needs_manager" if passed else "answered")
+        assert len(manager_requests(api, ola)) == passed
+
+    @pytest.mark.parametrize(
+        "text",
+        [
+            "Potrzebuję urlopu od 10 lutego.",
+            "Przekaż kierownikowi: czy mogę dostać podwyżkę?",
+            "Zapytaj Martę, czy mogę.",
+        ],
+    )
+    def test_a_request_and_a_message_for_the_manager_go_at_once(self, api, ola, monkeypatch, text):
+        Model(monkeypatch, words_only(leave_to_manager=True, answer="Przekazuję to kierownikowi."))
+        assert write(api, ola, text).status == "needs_manager"
+
+
+REPO = Path(__file__).resolve().parents[2]
+# Buttons and places the testers asked about and the assistant said do not exist (or invented).
+EMPLOYEE_PLACES = (
+    "Usuń konto",
+    "Jednak nie oddaję",
+    "Wycofaj zgłoszenie",
+    "Na tym telefonie",
+    "Google Play",
+    "App Store",
+)
+MANAGER_PLACES = ("Wersje", "Wróć do tej wersji", "Nowy okres grafiku", "Usuń szkic", "Usuń konto", "Google Play")
+
+
+class TestGuides:
+    @pytest.mark.parametrize(
+        ("guide", "places"), [(llm.EMPLOYEE_GUIDE, EMPLOYEE_PLACES), (llm.MANAGER_GUIDE, MANAGER_PLACES)]
+    )
+    def test_the_guide_names_what_the_app_has(self, guide, places):
+        assert [place for place in places if place not in guide] == []
+
+    @pytest.mark.skipif(not (REPO / "frontend/src").exists(), reason="only the backend is here")
+    def test_the_screens_have_what_the_guide_names(self):
+        files = [*(REPO / "frontend/src").rglob("*.tsx"), *(REPO / "mobile/lib").rglob("*.dart")]
+        words = "\n".join(path.read_text() for path in files if ".test." not in path.name)
+        assert [place for place in {*EMPLOYEE_PLACES, *MANAGER_PLACES} if place not in words] == []
+
+    def test_the_manager_sees_which_rules_are_hard(self, api, shop, with_key, monkeypatch):
+        RuleSetting.objects.create(location=shop["location"], rule_code="fair_weekends", position=1)
+        RuleSetting.objects.create(
+            location=shop["location"], rule_code="max_consecutive_days", position=2, is_hard=True
+        )
+        seen = []
+        api.login(shop["manager"])
+        monkeypatch.setattr(llm, "plan_command", lambda text, context, toolbox=None: seen.append(context) or plan())
+        services.run_command(command(api, shop, "Jakie mamy zasady?").json()["id"])
+        assert "bez wyjątków (twarda)" in seen[0] and "miękka: generator może zrobić wyjątek" in seen[0]

@@ -16,13 +16,7 @@ from apps.tenancy.models import Location
 from tests.test_assistant import question, reading
 from tests.test_assistant import shop as shop
 from tests.test_assistant import with_key as with_key
-from tests.test_assistant_questions import Model, manager_requests, my_requests, write
-
-# "In" each month, as people write it.
-WHEN = (
-    "w styczniu", "w lutym", "w marcu", "w kwietniu", "w maju", "w czerwcu",
-    "w lipcu", "w sierpniu", "we wrześniu", "w październiku", "w listopadzie", "w grudniu",
-)  # fmt: skip
+from tests.test_assistant_questions import WHEN, Model, manager_requests, my_requests, write
 
 
 @pytest.fixture

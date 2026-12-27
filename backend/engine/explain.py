@@ -130,7 +130,10 @@ def explain_slot(
             report = validate(problem, changed)
             gained = {slot_id: employee.id}
             hard = added_violations(base, report, gained) + new_waived_violations(base, report, gained)
-            notes = tuple(new_soft_violations(base, report, employee.id))
+            notes = (
+                *new_soft_violations(base, report, employee.id),
+                *_worse_wishes(problem, base, report, employee.id),
+            )
             if not hard and current is not None:
                 alternatives[employee.id] = report
         candidates.append(
@@ -167,6 +170,20 @@ def explain_slot(
         reasons=_assignment_reasons(problem, schedule, slot_id, base, candidates, alternatives) if current else (),
         candidates=tuple(candidates),
     )
+
+
+def _worse_wishes(problem: Problem, base: ValidationReport, after: ValidationReport, employee: str) -> list[str]:
+    """The person's own requests, and the manager's instructions about them, that a change makes worse."""
+    before = {m.request_id: m.degree for m in base.requests if m.request_id}
+    summaries = {r.id: (r.summary, r.by_manager) for r in problem.requests}
+    worse = []
+    for m in after.requests:
+        if m.employee != employee or not m.request_id or m.degree <= before.get(m.request_id, 0.0) + _EPS:
+            continue
+        summary, by_manager = summaries[m.request_id]
+        if summary:
+            worse.append(f"Gorzej {'spełnione polecenie' if by_manager else 'spełniona prośba'}: „{summary}”")
+    return worse
 
 
 def _assignment_reasons(problem, schedule, slot_id, base, candidates, alternatives) -> tuple[str, ...]:

@@ -13,4 +13,5 @@ export interface CommandIn {
      */
   text: string;
   period_id?: string | null;
+  screen_period_id?: string | null;
 }

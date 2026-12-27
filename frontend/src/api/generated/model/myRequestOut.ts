@@ -33,4 +33,5 @@ export interface MyRequestOut {
   ends_from?: string | null;
   ended_by?: MyRequestOutEndedBy;
   ended?: boolean;
+  closed?: boolean;
 }

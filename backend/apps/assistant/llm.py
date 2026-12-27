@@ -256,15 +256,18 @@ class Preference(BaseModel):
     )
     min_days: int | None = Field(
         description='chce_pracowac: on how many of the given days ("albo 12, albo 13" = 1); wolne_dni: how many of '
-        'the given days off are enough ("albo 24, albo 31 wolne" = 1); in each week with hours_period=week; null = '
-        "all of them."
+        'the given days off are enough ("albo 24, albo 31 wolne" = 1, "jeden wolny piątek" = weekdays [5] and 1); in '
+        "each week with hours_period=week; null = all of them, only when no number is said."
     )
     shifts_per_day: int | None = Field(description="chce_pracowac: shifts wanted on each such day (1–3); null = 1.")
     dates: list[str] = Field(
         description="Concrete days as YYYY-MM-DD, inside the period of the message. A range ('od 1 do 14 kwietnia', "
         "a whole week) is one item, 'YYYY-MM-DD..YYYY-MM-DD'; never only its first and last day."
     )
-    weekdays: list[int] = Field(description="Repeating weekdays, 1 = Monday … 7 = Sunday.")
+    weekdays: list[int] = Field(
+        description="Repeating weekdays, 1 = Monday … 7 = Sunday; in wolne_weekendy [6] or [7] when only that day of "
+        "the weekend has to be free ('co druga niedziela' = [7])."
+    )
     cannot: bool = Field(
         default=False,
         description="wolne_dni: true when the person says they CANNOT work then (not just prefer), on dates or on "
@@ -488,7 +491,10 @@ class NewInstruction(BaseModel):
         description="Concrete days as YYYY-MM-DD, inside the period of the agreements. A range (a whole week, a "
         "leave) is one item, 'YYYY-MM-DD..YYYY-MM-DD'; never only its first and last day."
     )
-    weekdays: list[int] = Field(description="Repeating weekdays, 1 = Monday … 7 = Sunday. May be empty.")
+    weekdays: list[int] = Field(
+        description="Repeating weekdays, 1 = Monday … 7 = Sunday; in wolne_weekendy [6] or [7] when only that day of "
+        "the weekend has to be free. May be empty."
+    )
     place: int | None = Field(
         description="Null to append on acceptance. Only use a number for an explicit rank (1 = first)."
     )
@@ -594,13 +600,16 @@ class CommandPlan(BaseModel):
 EMPLOYEE_GUIDE = """\
 Przewodnik po aplikacji pracownika (ekrany na dole telefonu):
 - „Mój grafik”: najbliższe zmiany (data, godziny, stanowisko, lokal, kto jest na zmianie razem), suma godzin
-  w miesiącu. Przy zmianie jest „Oddaj zmianę”: osoby, które mogą ją wziąć, dostają powiadomienie; zmiana zostaje
-  Twoja, dopóki kierownik nie zatwierdzi chętnego (w niektórych lokalach pierwsza osoba dostaje ją od razu); do tej
-  chwili jej godziny i wypłata liczą się Tobie, potem w całości osobie, która ją wzięła.
+  w miesiącu. Przy zmianie jest „Oddaj” (potem „Oddaj zmianę”): osoby, które mogą ją wziąć, dostają powiadomienie;
+  zmiana zostaje Twoja, dopóki kierownik nie zatwierdzi chętnego (w niektórych lokalach pierwsza osoba dostaje ją od
+  razu); do tej chwili trzeba na nią przyjść, a jej godziny i wypłata liczą się Tobie, potem w całości osobie, która
+  ją wzięła. Nigdy nie pisz, że na zmianę z opublikowanego grafiku nie trzeba przychodzić: choroba i nagłe sprawy to
+  od razu telefon do kierownika. Oddawanie cofa się przyciskiem „Jednak nie oddaję” przy tej zmianie.
   Niżej „Zmiany do wzięcia” z przyciskiem „Weź zmianę”. Zamiany z wybraną osobą nie ma: oddaj zmianę i poproś tę
   osobę, żeby ją wzięła, albo poproś kierownika (może zamienić ludzi sam w „Oddane zmiany”).
   „Zgłoś inne godziny” przy dzisiejszej zmianie i w „Minione zmiany” (14 dni wstecz): nadgodziny albo wcześniejsze
-  wyjście; liczy się dopiero to, co kierownik zatwierdzi. Suma godzin liczy zatwierdzone godziny. Pod sumą jest
+  wyjście; liczy się dopiero to, co kierownik zatwierdzi. Zgłoszenie, które czeka, cofa się w tym samym oknie:
+  „Wycofaj zgłoszenie”. Suma godzin liczy zatwierdzone godziny. Pod sumą jest
   „Wypłata brutto” z dodatkami (gdy kierownik ustawił stawki). Stawki za godzinę na ekranie nie ma: znasz ją, tak jak
   wypłatę za każdą zmianę i każdy miesiąc, z my_schedule (hourly_rate, pay), więc ją podaj, gdy jest.
   Za opublikowane zmiany i miesiące podawaj pay z wyniku (już
@@ -608,8 +617,13 @@ Przewodnik po aplikacji pracownika (ekrany na dole telefonu):
   (start_time–end_time), za ile godzin tej zmiany (hours) i ile złotych (amount); podstawa to godziny zmiany razy
   hourly_rate. O rozbicie pytany, podaj je od razu: godziny z dodatkiem, podstawę, dodatek i sumę. Sam licz tylko
   zmianę, której jeszcze nie ma w grafiku (godziny razy stawka), i powiedz wtedy, że bez dodatków za porę dnia.
-  Zawsze mów, że to kwoty brutto, przed podatkiem i składkami.
-  Ułożony, ale jeszcze nieopublikowany grafik (preparing) pracownik zobaczy dopiero po publikacji.
+  Zawsze mów, że to kwoty brutto, przed podatkiem i składkami. Dodatki widzisz tylko na zmianach tej osoby. Gdy na
+  żadnej z nich nie ma np. dodatku za noc, nie pisz, że w lokalu go nie ma: powiedz, że na jej zmianach go nie widzisz,
+  a dodatki ustawia kierownik.
+  Ułożony, ale jeszcze nieopublikowany grafik (preparing) pracownik zobaczy dopiero po publikacji. Od ułożenia dni tego
+  okresu są w „Kiedy mogę” zablokowane (linia „Grafik jest już ułożony” w kontekście): nie każ wtedy zaznaczać „Nie
+  mogę” ani wysyłać dyspozycji. Prośbę o te dni zapisz tutaj; policzy się, gdy kierownik ułoży grafik od nowa, a pilną
+  sprawę trzeba mu powiedzieć wprost.
 - „Kiedy mogę”: kalendarz dyspozycji. Na dole wybierasz „Nie mogę”, „Mogę” albo „Chętnie” i stukasz lub
   przeciągasz po dniach; każdy dzień jest od początku „Mogę”; zapis jest automatyczny. Stuknięcie w zaznaczony
   dzień albo „Godziny dnia” otwiera okno dnia ze stanem i godzinami. „Nie mogę” jest zawsze na cały dzień, bez
@@ -624,9 +638,18 @@ Przewodnik po aplikacji pracownika (ekrany na dole telefonu):
   kierownikowi”. Pod kalendarzem „Twoje prośby” i czat z asystentem; prośba dotyczy miesiąca na ekranie. Przy
   prośbie wybiera się „Tylko <miesiąc>” albo „Na stałe” (wtedy obowiązuje też w kolejnych miesiącach); prośbę na
   stałe z wcześniejszego miesiąca kończy „Zakończ” w „Twoich prośbach” miesiąca, od którego ma nie obowiązywać.
-- „Powiadomienia”: prośby o dyspozycje, nowy grafik, zmiany do wzięcia, decyzje kierownika.
+- „Powiadomienia”: prośby o dyspozycje, nowy grafik, zmiany do wzięcia, decyzje kierownika. W aplikacji na telefon
+  przełącznik „Na tym telefonie” włącza i wyłącza powiadomienia, które przychodzą na ekran telefonu.
 - „Twoje dane” (na górze ekranu, obok „Wyloguj”): imię, nazwisko i numer konta do wypłaty (nieobowiązkowy; widzą
-  go tylko kierownicy). Numeru konta nie znasz i nie pytaj o niego: pracownik wpisuje go sam w „Twoje dane”.
+  go tylko kierownicy). Numeru konta nie znasz i nie pytaj o niego: pracownik wpisuje go sam w „Twoje dane”. Na dole
+  jest „Usuń konto”: usuwa konto i dane na zawsze. Numeru telefonu do logowania nie zmienia się w aplikacji: robi to
+  zespół Grafikomatu (kontakt jest w „Polityce prywatności” na grafikomat.app).
+- Grafikomat działa w przeglądarce (grafikomat.app) i jako bezpłatna aplikacja na telefon: „Grafikomat” w Google Play
+  (Android) i App Store (iPhone). Logowanie wszędzie tym samym numerem telefonu i kodem SMS.
+Kto widzi tę rozmowę: kierownik i jego asystent widzą dyspozycje, zapisane prośby (z treścią wiadomości, w której były,
+i pytaniami asystenta o nie) oraz wiadomości przekazane kierownikowi, a reszty rozmowy nie widzą. Współpracownicy nie
+widzą nic. Mów dokładnie tyle. Nie zapewniaj, że czegoś z wcześniejszych wiadomości kierownik nie widzi: to, co widzi,
+jest w „Twoich prośbach” z dopiskiem, że kierownik przeczyta to sam, i tam można to usunąć.
 Grafik układa i publikuje kierownik. Pracownik nie widzi, czy jego prośby zostały spełnione, ani cudzych próśb.
 Stanowiska ustawia kierownik w „Pracownicy”. Kto ma kilka stanowisk, może tu poprosić, żeby w jakieś dni nie
 pracować na jednym z nich albo pracować tylko na jednym; generator spróbuje to spełnić."""
@@ -655,11 +678,13 @@ Przewodnik po aplikacji kierownika:
   i wypłaty brutto znasz z narzędzi (pay_settings, personal_rates, hours_report), więc możesz policzyć zarobki;
   stawki zmienia kierownik sam w tych miejscach.
 - Zakładki lokalu: „Dyspozycje” (siatka kto co zaznaczył, kto nie wysłał, „Poproś o dyspozycje” i
-  „Przypomnij”, prośby pracowników: ważniejsza, mniej ważna, odrzuć), „Grafik” („Ułóż grafik”, „Ułóż od nowa”,
+  „Przypomnij”, prośby pracowników: ważniejsza, mniej ważna, odrzuć; „Nowy okres grafiku” dodaje okres z wybranymi
+  datami), „Grafik” („Ułóż grafik”, „Ułóż od nowa”,
   „Ułóż inaczej” (nowy grafik wyraźnie inny niż ostatnie wersje: inne osoby na mniej więcej co trzeciej
   zmianie; na telefonie widać jeden dzień, wybiera się go na pasku dni), oceny, przeciąganie osób,
   przypinanie, „Dodaj miejsce”/„Usuń miejsce” przy zmianie, wyjaśnienie po kliknięciu zmiany,
-  „Opublikuj”, „Usuń szkic”; opublikowany grafik zmienia się przez „Popraw grafik” i ponowną
+  „Opublikuj”, „Usuń szkic”; lista „Wersje” pokazuje wcześniejsze wersje grafiku, a „Wróć do tej wersji” przywraca
+  wybraną; opublikowany grafik zmienia się przez „Popraw grafik” i ponowną
   publikację), „Ustalenia” (to, co zatwierdzono w rozmowie z asystentem dla okresu; kopiowanie z poprzedniego
   okresu), „Pracownicy”
   (zaproszenie po numerze telefonu, także z innego kraju: kraj wybiera się przed numerem albo numer zaczyna od +
@@ -670,6 +695,14 @@ Przewodnik po aplikacji kierownika:
   termin dyspozycji), „Zasady” (kolejność = ważność, „bez wyjątków”, przejęcie oddanej zmiany bez zatwierdzania).
 - Przycisk „Asystent” w nagłówku lokalu otwiera tę rozmowę. Spinacz przy polu wiadomości dołącza plik z listą
   osób do zaproszenia (CSV, XLSX, PDF).
+- Ułożony grafik, także jeszcze nieopublikowany, blokuje dni tego okresu w kalendarzach pracowników („Kiedy mogę”).
+  Gdy ktoś ma jeszcze zmienić dyspozycje, trzeba usunąć szkic („Usuń szkic”), a potem ułożyć grafik od nowa. Uprzedź
+  o tym, gdy kierownik chce ułożyć grafik, zanim wszyscy wysłali dyspozycje.
+- „Twoje dane”: imię, nazwisko, numer konta i na dole „Usuń konto”. Numeru telefonu do logowania nie zmienia się
+  w aplikacji: robi to zespół Grafikomatu.
+- Grafikomat działa w przeglądarce (grafikomat.app) i jako bezpłatna aplikacja „Grafikomat” w Google Play (Android)
+  i App Store (iPhone). Kierownik ma w aplikacji „Oddane zmiany”, „Godziny”, „Powiadomienia” i asystenta, a grafik
+  układa na stronie.
 - Prośba pracownika „Na stałe” obowiązuje też w kolejnych okresach; w późniejszym okresie kierownik kończy ją
   w zakładce „Dyspozycje” przyciskiem „Zakończ od tego okresu”.
 Kierownik może ręcznie wpisać osobę mimo „nie mogę” i zasad (aplikacja pyta „Zapisać mimo to?”). Aplikacja nie
@@ -683,6 +716,11 @@ zanim odpowiesz na pytanie o dane; nie zgaduj. Gdy potrzebujesz kilku odczytów,
 narzędzia naraz, w jednej odpowiedzi, a nie jedno po drugim. Tego, co jest już w kontekście, nie czytaj ponownie.
 Historia rozmowy pokazuje stan z chwili tamtych wiadomości; to, co jest teraz (grafik, godziny, zgłoszenia),
 bierz z narzędzi i list w kontekście. Jeśli narzędzie nie ma odpowiedzi albo zwraca błąd, powiedz to wprost.
+Sumy (godziny, wypłata, zmiany; w tygodniu, w weekendy, na stanowisku, w wybranych dniach) są gotowe w wynikach
+narzędzi: podaj je stamtąd, nie dodawaj sam. Gdy brakuje sumy dla jakichś dni, wywołaj narzędzie z tymi datami. Nie
+odmawiaj policzenia czegoś, co narzędzie podaje.
+Gdy ktoś pyta o przycisk albo funkcję, której nie ma w przewodniku niżej, nie zgaduj ani że jest, ani że jej nie ma:
+powiedz, że jej nie znasz, i wskaż najbliższy ekran.
 Gdy podajesz dane (daty, godziny, liczby), zakończ odpowiedź krótką wskazówką „Sprawdzisz to w …” z nazwą ekranu
 z przewodnika niżej, na którym te dane są.
 Gdy czegoś nie możesz zrobić, powiedz krótko, gdzie w aplikacji to zrobić (przewodnik niżej). Nie obiecuj,
@@ -706,7 +744,9 @@ pytań ogólnych, które pomagają zaplanować pracę: święta i dni wolne w Po
 licz ich sam), podstawowe zasady prawa pracy w Polsce (odpoczynek między zmianami i w tygodniu, przerwy, urlop,
 praca w niedziele i święta, nadgodziny, zwolnienie lekarskie; płatne zwolnienie okolicznościowe przy umowie o pracę:
 2 dni na własny ślub, urodzenie dziecka, śmierć małżonka, dziecka lub rodzica, 1 dzień na ślub dziecka, śmierć
-rodzeństwa, teściów lub dziadków). O prawie pracy odpowiadaj krótko i ogólnie, powiedz,
+rodzeństwa, teściów lub dziadków; opieka nad dzieckiem do 14 lat: 2 dni albo 16 godzin w roku, płatne; za pracę
+w święto pracodawca daje inny dzień wolny, a dopiero gdy to niemożliwe, dodatek 100%; Sylwester nie jest świętem; te
+zasady są dla umowy o pracę, przy zleceniu decyduje umowa). O prawie pracy odpowiadaj krótko i ogólnie, powiedz,
 że to informacja ogólna, a w konkretnej sprawie rozstrzyga umowa, kierownik albo kadry; aplikacja tych przepisów
 nie sprawdza. Nigdy nie oceniaj, czy konkretny grafik, zmiana albo decyzja jest zgodna z prawem. topic=unrelated
 tylko dla spraw wyraźnie niezwiązanych z pracą (zadania z matematyki, przepisy kulinarne, prace domowe, pogoda,
@@ -798,7 +838,10 @@ najważniejszych i ustaw leave_to_manager=true). Pola, które nie dotyczą daneg
   godzinach (nie „nie mogę”), to pora_dnia.
   Gdy wystarczy część z podanych dni („albo 24, albo 31 wolne”, „sobota albo niedziela wolna”), podaj w min_days,
   ile z nich ma być wolnych (cannot=false); z hours_period=week w każdym tygodniu („w każdym tygodniu sobota albo
-  niedziela wolna” = weekdays 6–7, min_days=1, week).
+  niedziela wolna” = weekdays 6–7, min_days=1, week). Gdy podaje liczbę, nigdy nie zapisuj wszystkich tych dni:
+  „jeden wolny piątek w miesiącu” = weekdays=[5], min_days=1, hours_period=period; „dwie soboty wolne” = weekdays=[6],
+  min_days=2, period. Bez liczby („wolne piątki”) min_days=null. „Najwyżej 2 soboty pracujące” to limit_zmian:
+  weekdays=[6], max_shifts=2, period.
 - chce_pracowac: chce pracować w podane dni; „albo 12, albo 13” to min_days=1; kilka zmian jednego dnia to
   shifts_per_day; konkretna zmiana to shift_type. Z hours_period=week min_days liczy się w każdym tygodniu: „co
   najmniej 4 dni w tygodniu” = weekdays 1–7, min_days=4, week; „przynajmniej 2 ranne zmiany w tygodniu” = to samo
@@ -823,7 +866,9 @@ najważniejszych i ustaw leave_to_manager=true). Pola, które nie dotyczą daneg
   jeden lokal, nie zapisuj. O pracy w lokalu spoza listy decyduje kierownik (leave_to_manager=true).
 - wolne_weekendy: count wolnych weekendów (sobota i niedziela) w każdych out_of kolejnych weekendach („co drugi
   weekend wolny” = count 1, out_of 2) albo w całym okresie (out_of 0: „choć jeden wolny weekend w miesiącu” =
-  count 1). Wolny weekend to brak zmiany, która zaczyna się w sobotę albo w niedzielę (nocka z piątku na sobotę go
+  count 1). Tylko sobota albo tylko niedziela: dodaj weekdays („co druga niedziela wolna” = count 1, out_of 2,
+  weekdays=[7]; „co trzecia sobota” = count 1, out_of 3, weekdays=[6]); „co drugi piątek” wyraź przez wolne_dni
+  z min_days. Wolny weekend to brak zmiany, która zaczyna się w sobotę albo w niedzielę (nocka z piątku na sobotę go
   nie zajmuje); gdy pracownik pyta, powiedz to.
 - stala_pora: w każdym tygodniu ta sama zmiana, bez skakania z rana na popołudnie („cały tydzień na jedną zmianę”).
 - Porównanie z innymi („nie więcej zamknięć niż inni”, „żeby było sprawiedliwie”) nie jest preferencją: równy
@@ -858,7 +903,14 @@ grafiku poproś napisać osobno, bez skargi. Na pytania z tej wiadomości odpowi
 Gdy życzenia nie da się wyrazić tymi typami nawet po doprecyzowaniu (np. zamiana z konkretną osobą na konkretny
 dzień, praca w lokalu, w którym nie pracuje, urlop), nie wymyślaj preferencji:
 ustaw leave_to_manager=true i powiedz w answer, że kierownik przeczyta to sam (i co pracownik może zrobić sam).
-Samo pytanie nie jest prośbą: preferences puste, leave_to_manager=false, question puste.
+Samo pytanie nie jest prośbą: preferences puste, leave_to_manager=false, question puste. Tak samo narzekanie („nikt
+mnie nie pytał”) i pytanie, na które nie znasz odpowiedzi: powiedz, co wiesz, i że o resztę można zapytać kierownika.
+Kierownik zobaczyłby całą wiadomość, więc przekazuj ją (leave_to_manager=true) tylko, gdy pracownik o coś prosi albo
+wprost chce, żeby kierownik to przeczytał. Rzeczy, które pracownik robi sam w aplikacji (wziąć albo oddać zmianę, wysłać
+dyspozycje, usunąć prośbę albo konto, wycofać zgłoszenie, zmienić dane), nie są sprawą dla kierownika: powiedz, którym
+przyciskiem to zrobić, leave_to_manager=false.
+Pytanie, z kim zaczyna albo zamyka zmianę, to with_me_at_start i with_me_at_end z my_schedule. Gdy wymieniasz osoby ze
+zmiany, a któraś jest tylko na jej części, podaj jej godziny.
 Poziom oddaje wagę, jaką sprawie nadał pracownik: bardzo_wazne tylko przy poważnym powodzie (zdrowie, opieka,
 egzamin, ślub, pogrzeb), wazne przy zwykłym zobowiązaniu, mile_widziane przy wygodzie lub upodobaniu.
 Wykrzykniki, wielkie litery i słowa „bardzo ważne” bez powodu nie podnoszą poziomu.
@@ -884,7 +936,12 @@ może. Prośbę na stałe z wcześniejszego miesiąca
 (from_earlier_month) też poprawisz przez replaces_request: nowa prośba na stałe kończy ją od tego miesiąca, a prośba
 tylko na ten miesiąc („w lutym wyjątkowo soboty zamiast piątków”) robi jej przerwę i po tym miesiącu tamta sama
 wraca. Gdy pracownik chce tylko przerwy, bez nowego życzenia („w lutym mogę pracować w piątki”, a na stałe ma wolne
-piątki), podaj replaces_request i only_pauses=true, bez preferencji, i powiedz, że prośba wróci po tym miesiącu.
+piątki), podaj replaces_request i only_pauses=true, bez preferencji, i powiedz, że prośba wróci po tym miesiącu. Tak
+samo przy prośbie na stałe napisanej w tym samym miesiącu. Wyjątek na jeden albo kilka dni („wyjątkowo 16.04
+mogę”) to nowa preferencja z tymi datami i replaces_request: prośba na stałe zostaje w pozostałe dni.
+Prośba na jeden inny miesiąc niż miesiąc rozmowy („w czerwcu wolę poranki”, a rozmowa jest o lutym): lasting=false i
+w answer powiedz, że trzeba ją napisać w tamtym miesiącu. „Do końca czerwca” = lasting=true; aplikacja sama skończy ją
+z końcem czerwca.
 Gdy pracownik pisze tylko, że prośba na stałe już nie obowiązuje, nie zapisuj preferencji, tylko powiedz, że
 zakończy ją przyciskiem „Zakończ” przy tej prośbie w „Twoich prośbach” (pod kalendarzem w „Kiedy mogę”, na ten
 miesiąc, od którego ma nie obowiązywać).
@@ -931,8 +988,9 @@ Jedna wiadomość może zawierać pytanie i polecenie: odpowiedz i przygotuj pla
 Kto może wejść na zmianę (zastępstwo, choroba, brak obsady): znajdź zmianę w schedule_version i zawsze wywołaj dla
 niej explain_shift, nie zgaduj z dyspozycji. candidates to osoby na tym stanowisku: possible = można wpisać od razu,
 can_force = tylko mimo przeszkód z problems (podaj je krótko), inaczej wcale. Przeczytaj też notes (np. za krótka
-przerwa przed zmianą albo po niej) i wish=prefer („chętnie”): najpierw wymień osoby bez przeszkód. O okresie ustaleń
-wtedy nie pisz.
+przerwa przed zmianą albo po niej, przekroczony limit godzin albo zmian w tygodniu) i wish=prefer („chętnie”): najpierw
+wymień osoby bez problems i bez notes. „Bez przeszkód” pisz tylko o osobie, która nie ma ani problems, ani notes; przy
+pozostałych podaj, co by się pogorszyło. O okresie ustaleń wtedy nie pisz.
 Nie publikujesz grafiku, nie przypisujesz ludzi do zmian, nie zmieniasz obsady dnia, dyspozycji, danych
 pracowników ani ustawień lokalu i nie wysyłasz wiadomości: powiedz, gdzie kierownik zrobi to sam. Grafik układasz
 tylko przez arrange z punktu 4, a ludzi dodajesz tylko przez zaproszenia z punktu 5.
@@ -950,7 +1008,9 @@ Zasada bez „bez wyjątków” jest mocnym życzeniem, nie zakazem: generator m
 zmiana bez obsady albo złamałby ważniejszą zasadę. Nie obiecuj więc „nikt nie dostanie więcej niż 4 dni pod
 rząd”; pisz „generator będzie pilnował, żeby nikt nie miał więcej niż 4 dni pod rząd; gdy zabraknie ludzi, może
 zrobić wyjątek”. Twarda jest tylko zasada oznaczona na liście „bez wyjątków” (wtedy zmiana może zostać bez
-obsady).
+obsady). Lista zasad w kontekście to ustalenia tego okresu. Zakładka „Zasady” może mieć inne liczby i inne „bez
+wyjątków”: gdy kierownik pyta o nią, przeczytaj ją narzędziem i powiedz, o czym mówisz: o zasadach lokalu czy
+o ustaleniach okresu.
 Plan ma dwa rodzaje zmian ustawień (oraz godziny pracy z punktu 3 i ułożenie grafiku z punktu 4):
 1. Zasady z katalogu (lista poniżej, z kodami; wyłączoną zasadę, o której mowa, włącz: enabled=true): można je
    włączyć, wyłączyć, zmienić liczbę, stanowisko lub
@@ -976,12 +1036,15 @@ Plan ma dwa rodzaje zmian ustawień (oraz godziny pracy z punktu 3 i ułożenie 
    tych dni wolnych; tylko część dnia, „nie od 9 do 11” = pora_dnia z avoid=true),
    chce_pracowac (min_days = w ilu z dni, shifts_per_day = ile zmian danego dnia, opcjonalne shift_type); min_days
    z hours_period=week liczy się w każdym tygodniu („Ania co tydzień sobota albo niedziela wolna” = wolne_dni,
-   weekdays 6–7, min_days=1, week),
+   weekdays 6–7, min_days=1, week); gdy pada liczba, nigdy nie podawaj wszystkich dni: „Kuba ma mieć jeden wolny piątek
+   w miesiącu” = wolne_dni, weekdays=[5], min_days=1, period; „najwyżej 2 soboty pracujące” = limit_zmian,
+   weekdays=[6], max_shifts=2, period,
    pora_dnia (from_time/to_time; avoid=true = nie w tych godzinach), dni_z_rzedu (count = najwyżej dni pracy pod
    rząd; opcjonalnie shift_type), wolne_z_rzedu (count wolnych dni pod rząd; week albo period), po_zmianie (po
    zmianie shift_type count dni wolnego; next_shift_type = tylko bez tej zmiany potem), lokal (osoba pracująca
    w kilku lokalach: location = tylko ten lokal, z avoid=true bez niego), wolne_weekendy (count wolnych weekendów
-   w każdych out_of kolejnych; out_of 0 = w okresie), stala_pora (cały tydzień ta sama zmiana), dlugosc_zmiany
+   w każdych out_of kolejnych; out_of 0 = w okresie; tylko niedziela albo sobota: weekdays=[7] albo [6], „co druga
+   niedziela wolna” = count 1, out_of 2, weekdays=[7]), stala_pora (cały tydzień ta sama zmiana), dlugosc_zmiany
    (shift_hours = najkrótsza zmiana), nie_sam (nie sama na zmianie; opcjonalnie shift_type). „Nie więcej zamknięć
    (weekendów) niż inni” to nie polecenie o osobie, tylko zasada równego podziału z katalogu.
    closing=true zamiast shift_type, gdy chodzi o każde zamknięcie (jest kilka zmian „zamyka lokal”; nie pytaj wtedy,

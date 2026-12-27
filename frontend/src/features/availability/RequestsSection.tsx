@@ -35,6 +35,9 @@ import { HoursProposals } from "./HoursProposals";
 const isSaved = (request: MyRequestOut) =>
   request.status === "interpreted" || request.status === "needs_manager";
 
+/** Under a request of a period whose schedule is arranged: the server refuses to change it (`MyRequestOut.closed`). */
+const ARRANGED_NOTE = "Grafik jest już ułożony, więc tej prośby nie zmienisz.";
+
 // How long a fresh request is shown as "being read" before we stop asking the server.
 const READING_MS = 60_000;
 
@@ -721,13 +724,14 @@ function RequestsWindow({
   );
   const chatOpen = chat?.open ?? false;
   const openChat = () => chat?.openChat({ periodId, month, editable });
+  const canChange = (request: MyRequestOut) => editable && !request.closed;
   const own = list.filter((r) => !isCarried(r));
   const saved = own.filter(isSaved);
   const carried = list.filter(isCarried);
   const only = span ? periodWords(span.start, span.end) : "ten okres";
   const since = span ? sinceWords(span.start) : "od tego okresu";
   // Messages the assistant asked about and nobody answered: listed apart, so a request is never lost quietly.
-  const waiting = editable ? own.filter((r) => r.waiting) : [];
+  const waiting = editable ? own.filter((r) => r.waiting && !r.closed) : [];
   const reading = assistantReads && own.some((r) => r.status === "new");
   // The newest message left a trace only in the chat: say so in the window, so it does not look lost.
   const last = own.at(-1);
@@ -892,7 +896,7 @@ function RequestsWindow({
               key={request.id}
               className="rounded-md border border-grid py-1 pr-1 pl-3"
             >
-              {editable && editing?.id === request.id ? (
+              {canChange(request) && editing?.id === request.id ? (
                 <EditForm
                   request={request}
                   text={editing.text}
@@ -926,11 +930,12 @@ function RequestsWindow({
                       ) : (
                         "Kierownik przeczyta ją sam."
                       )}
-                      {!editable && request.lasting && " Na stałe."}
+                      {!canChange(request) && request.lasting && " Na stałe."}
                       {request.ends_from &&
                         ` Nie obowiązuje ${sinceWords(request.ends_from)}.`}
+                      {editable && request.closed && ` ${ARRANGED_NOTE}`}
                     </span>
-                    {editable && request.can_last && (
+                    {canChange(request) && request.can_last && (
                       <span className="mt-1 block">
                         <LastingChoice
                           lasting={Boolean(request.lasting)}
@@ -946,7 +951,7 @@ function RequestsWindow({
                       </span>
                     )}
                   </span>
-                  {editable && (
+                  {canChange(request) && (
                     <span className="ml-auto flex shrink-0 items-center gap-2">
                       {removing !== request.id && (
                         <Button
@@ -1232,7 +1237,7 @@ export function RequestsChat({
                             ? "Wysłane"
                             : "Zapisane w Twoich prośbach"}
                 </span>
-                {editable && !isSaved(request) && (
+                {editable && !request.closed && !isSaved(request) && (
                   <RemoveControl
                     asking={removing === request.id}
                     busy={remove.isPending}
@@ -1250,8 +1255,8 @@ export function RequestsChat({
               <RequestReply request={request} assistantReads={assistantReads}>
                 <RequestStatus
                   request={request}
-                  editable={editable && request.status !== "superseded"}
-                  waiting={editable && Boolean(request.can_answer)}
+                  editable={editable && !request.closed && request.status !== "superseded"}
+                  waiting={editable && !request.closed && Boolean(request.can_answer)}
                   busy={update.isPending}
                   marking={markCannot.isPending}
                   only={only}

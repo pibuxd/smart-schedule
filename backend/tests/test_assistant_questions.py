@@ -24,6 +24,13 @@ def answering(reply: llm.EmployeeReply, number: int = 1) -> llm.EmployeeReply:
     return reply.model_copy(update={"answers_question": number})
 
 
+# "In" each month, as people write it.
+WHEN = (
+    "w styczniu", "w lutym", "w marcu", "w kwietniu", "w maju", "w czerwcu",
+    "w lipcu", "w sierpniu", "we wrześniu", "w październiku", "w listopadzie", "w grudniu",
+)  # fmt: skip
+
+
 class Model:
     """A fake `llm.read_request` that answers each message in turn and keeps what it was sent."""
 
@@ -328,7 +335,7 @@ def test_a_yes_with_a_correction_is_read_again(api, shop, with_key, monkeypatch)
     Model(monkeypatch, reading(confidence=0.4), answering(reading(confidence=0.4)))
     api.login(shop["worker"])
     write(api, shop, "piątki raczej nie")
-    second = write(api, shop, "tak, ale tylko w lutym")
+    second = write(api, shop, f"tak, ale tylko {WHEN[shop['period'].start.month - 1]}")
     assert second.status == "answered" and second.question.startswith("Czy dobrze rozumiem")
 
 

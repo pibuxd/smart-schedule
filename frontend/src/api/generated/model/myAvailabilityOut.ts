@@ -12,4 +12,5 @@ export interface MyAvailabilityOut {
   days: AvailabilityDayOut[];
   submitted_at: string | null;
   assistant_reads?: boolean;
+  request_month: string;
 }
