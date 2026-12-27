@@ -30,7 +30,9 @@ import {
 } from '../../api/generated/tenancy/tenancy'
 import { Button } from '../../components/ui/button'
 import { ConfirmSheet } from '../../components/ui/confirm'
-import { CheckField, Section, SelectField, Tag, TextField } from '../../components/ui/field'
+import { DateField } from '../../components/ui/date-picker'
+import { CheckField, Section, Tag, TextField } from '../../components/ui/field'
+import { SelectField } from '../../components/ui/select'
 import { Sheet } from '../../components/ui/sheet'
 import { ErrorState, InlineError, Loading } from '../../components/ui/status'
 import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
@@ -121,19 +123,23 @@ function LocationForm({ location }: { location: LocationOut }) {
       <form onSubmit={submit} className="grid gap-4 rounded-md border border-line bg-surface p-4 md:grid-cols-2 lg:grid-cols-4 lg:items-start">
         <TextField label="Nazwa" value={name} onChange={(e) => setName(e.target.value)} required maxLength={200} />
         {role === 'owner' && groups.length > 0 && (
-          <SelectField label="Grupa lokali" value={groupId} disabled={readOnly} onChange={(e) => setGroupId(e.target.value)}
+          <SelectField label="Grupa lokali" value={groupId} disabled={readOnly} onChange={setGroupId}
             hint={groupId === (location.group_id ?? '') ? undefined : groupId
               ? 'Po zapisaniu lokal będzie korzystać z zasad wybranej grupy. Własne ustawienia lokalu nadal mają pierwszeństwo.'
-              : 'Po zapisaniu lokal zachowa zasady z grupy jako własne.'}>
-            <option value="">Bez grupy</option>
-            {groups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
-          </SelectField>
+              : 'Po zapisaniu lokal zachowa zasady z grupy jako własne.'}
+            options={[{ value: '', label: 'Bez grupy' }, ...groups.map((group) => ({ value: group.id, label: group.name }))]}
+          />
         )}
         <TextField label="Adres" value={address} onChange={(e) => setAddress(e.target.value)} maxLength={300} />
-        <SelectField label="Grafik układasz na" value={period} onChange={(e) => setPeriod(e.target.value as 'week' | 'month')}>
-          <option value="month">miesiąc</option>
-          <option value="week">tydzień</option>
-        </SelectField>
+        <SelectField<'week' | 'month'>
+          label="Grafik układasz na"
+          value={period}
+          onChange={setPeriod}
+          options={[
+            { value: 'month', label: 'miesiąc' },
+            { value: 'week', label: 'tydzień' },
+          ]}
+        />
         <TextField
           label="Termin dyspozycji (dni przed okresem)"
           type="number"
@@ -532,7 +538,7 @@ function ClosuresSection({ locationId, setup }: { locationId: string; setup: Loc
         <p className="m-0 text-ink-muted">Lokal nie ma zaplanowanych dni zamknięcia.</p>
       )}
       <form onSubmit={submit} className="grid gap-4 rounded-md border border-line bg-surface p-4 sm:grid-cols-2 lg:grid-cols-4 lg:items-start">
-        <TextField label="Dzień" type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+        <DateField label="Dzień" value={date} onChange={setDate} required />
         <TextField label="Powód (nieobowiązkowo)" className="sm:col-span-2" value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} placeholder="np. Boże Narodzenie" />
         <div className="grid gap-2 sm:col-span-2 lg:col-span-4">
           {create.isError && <InlineError>{errorMessage(create.error, NETWORK_PROBLEM)}</InlineError>}

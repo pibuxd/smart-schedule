@@ -30,7 +30,9 @@ import { useDeletePosition, useUpdatePosition } from '../../api/generated/staffi
 import { Button } from '../../components/ui/button'
 import { ConfirmSheet } from '../../components/ui/confirm'
 import { Disclosure } from '../../components/ui/disclosure'
-import { CheckField, Section, SelectField, TextField } from '../../components/ui/field'
+import { DateField } from '../../components/ui/date-picker'
+import { CheckField, Section, TextField } from '../../components/ui/field'
+import { SelectField } from '../../components/ui/select'
 import { ErrorState, InlineError, Loading } from '../../components/ui/status'
 import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
 import { shortTime, toIsoDate, WEEKDAY_HEADERS } from '../../lib/dates'
@@ -217,7 +219,7 @@ export function RateSteps({
             onChange={(e) => setRate(e.target.value)}
           />
           {!first && (
-            <TextField label="Od dnia" type="date" value={from} onChange={(e) => setFrom(e.target.value)} required />
+            <DateField label="Od dnia" className="w-52" value={from} onChange={setFrom} required />
           )}
           <Button type="submit" size="normal" disabled={pending}>
             Zapisz stawkę
@@ -299,7 +301,7 @@ export function PositionForm({
             value={rate}
             onChange={(e) => setRate(e.target.value)}
           />
-          {!first && <TextField label="Od dnia" type="date" value={from} onChange={(e) => setFrom(e.target.value)} required />}
+          {!first && <DateField label="Od dnia" value={from} onChange={setFrom} required />}
         </div>
         {first ? (
           <p className="m-0 text-sm text-ink-muted">Pierwsza stawka liczy się dla wszystkich zmian.</p>
@@ -649,7 +651,7 @@ function Supplements({ locationId, data, today }: { locationId: string; data: Pa
         }
       >
         <p className="m-0">Zmiany przed tym dniem zachowają dodatek.</p>
-        <TextField label="Bez dodatku od dnia" type="date" value={endFrom} onChange={(e) => setEndFrom(e.target.value)} required />
+        <DateField label="Bez dodatku od dnia" value={endFrom} onChange={setEndFrom} required />
         {endFrom && inPastMonth(endFrom, today) && <PastMonthsNote />}
       </ConfirmSheet>
     </div>
@@ -738,10 +740,15 @@ function SupplementForm({
         </div>
       </fieldset>
       <div className="grid grid-cols-2 gap-3 sm:max-w-sm">
-        <SelectField label="Dodatek" value={kind} onChange={(e) => setKind(e.target.value as SupplementOutKind)}>
-          <option value="amount">zł za godzinę</option>
-          <option value="percent">% stawki</option>
-        </SelectField>
+        <SelectField<SupplementOutKind>
+          label="Dodatek"
+          value={kind}
+          onChange={setKind}
+          options={[
+            { value: 'amount', label: 'zł/h' },
+            { value: 'percent', label: '% stawki' },
+          ]}
+        />
         <TextField
           label={kind === 'percent' ? 'Procent' : 'Kwota, zł/h'}
           inputMode="decimal"
@@ -759,12 +766,11 @@ function SupplementForm({
           ))}
         </div>
       )}
-      <TextField
+      <DateField
         label={initial ? 'Zmiana od dnia' : 'Od dnia'}
-        type="date"
         className="sm:max-w-xs"
         value={from}
-        onChange={(e) => setFrom(e.target.value)}
+        onChange={setFrom}
         required={Boolean(initial)}
         hint={initial ? 'Wcześniejsze zmiany zachowają stary dodatek.' : 'Puste pole: dla wszystkich zmian, także minionych.'}
       />

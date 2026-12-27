@@ -2,6 +2,7 @@ import { fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { mockApi, renderScreen } from '../../test/render'
+import { chooseOption, findSelect } from '../../test/select'
 import { EmployeesScreen } from './EmployeesScreen'
 import { AsManager } from './test-utils'
 import { persons } from './words'
@@ -83,8 +84,8 @@ describe('Zaproś kilka osób', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Zaproś kilka osób' }))
     const sheet = await screen.findByRole('dialog')
-    expect(within(sheet).getByLabelText('Numery bez kierunkowego są z kraju')).toHaveValue('PL')
-    fireEvent.change(within(sheet).getByLabelText('Numery bez kierunkowego są z kraju'), { target: { value: 'UA' } })
+    expect(await findSelect('Numery bez kierunkowego są z kraju')).toHaveTextContent('Polska +48')
+    await chooseOption('Numery bez kierunkowego są z kraju', 'Ukraina +380')
     fireEvent.change(within(sheet).getByLabelText('Wklej listę'), { target: { value: 'Olena Nowak 501234567' } })
     fireEvent.click(within(sheet).getByRole('button', { name: 'Sprawdź listę' }))
 

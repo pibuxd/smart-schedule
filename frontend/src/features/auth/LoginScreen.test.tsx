@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { mockApi, renderScreen } from '../../test/render'
+import { chooseOption, findSelect } from '../../test/select'
 import { LoginScreen } from './LoginScreen'
 
 describe('LoginScreen', () => {
@@ -83,9 +84,11 @@ describe('LoginScreen', () => {
   it('sends a number from another country with its code', async () => {
     const calls = mockApi(() => [200, { phone: '+380501234567', expires_in_s: 300, resend_after_s: 60 }])
     renderScreen(<LoginScreen />)
-    expect(await screen.findByLabelText('Kraj numeru')).toHaveValue('PL')
-    fireEvent.change(screen.getByLabelText('Kraj numeru'), { target: { value: 'UA' } })
-    expect(screen.getByText('+380')).toBeInTheDocument()
+    expect(await findSelect('Kraj numeru')).toHaveTextContent('+48')
+    await chooseOption('Kraj numeru', 'Ukraina +380')
+    expect(await findSelect('Kraj numeru')).toHaveTextContent('+380')
+    // Straight on to the number.
+    await waitFor(() => expect(screen.getByLabelText('Numer telefonu')).toHaveFocus())
     fireEvent.change(screen.getByLabelText('Numer telefonu'), { target: { value: '050 123 45 67' } })
     fireEvent.click(screen.getByRole('button', { name: 'Wyślij kod SMS' }))
     expect(await screen.findByText('+380 501 234 567')).toBeInTheDocument()

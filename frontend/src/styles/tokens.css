@@ -179,20 +179,20 @@
       transform: translateX(100%);
     }
   }
-  /* A list that opens under its button (`Select`): it drops down from it. */
-  .select-list {
-    animation: select-list-in 120ms ease-out;
+  /* What opens under its button (`Select`, `DatePicker`): it drops down from it. */
+  .popup {
+    animation: popup-in 120ms ease-out;
   }
-  .select-list[data-side='top'] {
-    animation-name: select-list-in-up;
+  .popup[data-side='top'] {
+    animation-name: popup-in-up;
   }
-  @keyframes select-list-in {
+  @keyframes popup-in {
     from {
       opacity: 0;
       transform: translateY(-6px);
     }
   }
-  @keyframes select-list-in-up {
+  @keyframes popup-in-up {
     from {
       opacity: 0;
       transform: translateY(6px);

@@ -5,7 +5,8 @@ import { useState } from 'react'
 import type { SupportCompanyOut } from '../../api/generated/model'
 import { useSupportCompanies } from '../../api/generated/support/support'
 import { Button } from '../../components/ui/button'
-import { SelectField, Tag, TextField } from '../../components/ui/field'
+import { Tag, TextField } from '../../components/ui/field'
+import { SelectField } from '../../components/ui/select'
 import { EmptyState, ErrorState, Loading } from '../../components/ui/status'
 import { errorMessage, failedToRead } from '../../lib/api-error'
 import { people } from '../manager/words'
@@ -55,13 +56,15 @@ export function CompaniesScreen({ today = new Date() }: { today?: Date }) {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Firma, lokal, właściciel albo telefon"
             />
-            <SelectField label="Pokaż" value={filter} onChange={(e) => setFilter(e.target.value as CompanyFilter)}>
-              {FILTERS.map(({ value, label }) => (
-                <option key={value} value={value}>
-                  {`${label} (${all.filter((c) => inFilter(c, value)).length})`}
-                </option>
-              ))}
-            </SelectField>
+            <SelectField
+              label="Pokaż"
+              value={filter}
+              onChange={setFilter}
+              options={FILTERS.map(({ value, label }) => ({
+                value,
+                label: `${label} (${all.filter((c) => inFilter(c, value)).length})`,
+              }))}
+            />
           </div>
           {shown.length === 0 ? (
             <EmptyState title="Żadna firma nie pasuje">Zmień wyszukiwanie albo pokaż wszystkie firmy.</EmptyState>

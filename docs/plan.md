@@ -2778,10 +2778,20 @@ jest w sekcji 64, punkt 7.
    ekranu czyta „Oddaj” przed „Z Tobą”.
 6. **Lista „Firma” (26.12.2026).** `components/ui/select.tsx` (`Select`, shadcn/ui na `@radix-ui/react-select`) zamiast
    `<select>` w `routes/kierownik.tsx` i `routes/_pracownik.tsx`: przycisk to `SMALL_BUTTON`, lista ma nasze kolory
-   (`shadow-menu`, `.select-list`). `@radix-ui/react-dialog` podniesiony do 1.3.7, żeby oba miały jedną kopię
+   (`shadow-menu`). `@radix-ui/react-dialog` podniesiony do 1.3.7, żeby oba miały jedną kopię
    wspólnych części. `Wordmark compact` chowa na telefonie słowo „Grafikomat”, gdy obok jest lista firm. W testach
-   listę otwiera `openSelect` / `chooseOption` (`src/test/select.ts`). Pozostałe listy (okres, wersje, pola formularzy)
-   zostają zwykłymi `<select>`.
+   listę otwiera `openSelect` / `chooseOption` (`src/test/select.ts`).
+7. **Wszystkie listy i dni (26.12.2026).** Na stronie nie ma już `<select>` ani widocznego `<input type="date">`.
+   - `Select` ma dwa wyglądy (`look`, klasy w `components/ui/opener-look.ts`): `button` w nagłówkach i `field` w
+     formularzach; `SelectField` to `Select` z etykietą i podpowiedzią. Radix nie przyjmuje opcji o wartości `""`, więc
+     `Select` zamienia ją w środku na `-` („Bez grupy”, „Wszystkie stanowiska”).
+   - `components/ui/date-picker.tsx`: `DatePicker` (na `@radix-ui/react-popover`, wzór shadcn/ui, bez biblioteki
+     kalendarza) i `DateField` z etykietą. `days` ogranicza wybór do podanych dni (dni ze zmianami), `marks` dodaje
+     liczbę przy dniu (`DayStrip`). Miesiąc ma zawsze sześć rzędów, żeby strzałki nie uciekały spod palca; gdy ani nad
+     polem, ani pod nim nie ma miejsca na cały miesiąc, kalendarz zakrywa pole. Ukryty `<input type="date">` zostaje
+     tylko po to, żeby przeglądarka sprawdzała `required`, `min` i `max` tak jak dotąd.
+   - Pola `type="time"` zostają: godzinę się wpisuje. Ekran logowania pobiera przez listę krajów ok. 42 kB więcej (gzip).
+   - Testy: `chooseDate` / `openCalendar` (`src/test/date.ts`), `date-picker.test.tsx`, `select.test.tsx`.
 
 ## 66. Umowa powierzenia danych (25.12.2026)
 

@@ -26,6 +26,7 @@ import { useLocationDetail, useUpdateLocation } from '../../api/generated/tenanc
 import { ABOVE_BOTTOM_BAR } from '../../components/ui/bottom-bar'
 import { Button } from '../../components/ui/button'
 import { CheckField, inputClass, Tag } from '../../components/ui/field'
+import { SelectField } from '../../components/ui/select'
 import { Sheet } from '../../components/ui/sheet'
 import { ErrorState, InlineError, Loading } from '../../components/ui/status'
 import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
@@ -516,17 +517,17 @@ function ParamInput({
   if (name === 'position' || name === 'shift_type') {
     const options = name === 'position' ? data.positions : data.shift_types
     return (
-      <label htmlFor={id} className="grid gap-1 text-sm font-semibold">
-        {PARAM_LABEL[name]}
-        <select id={id} className={cn(inputClass, 'min-w-44')} value={(value as string) ?? ''} disabled={disabled} onChange={(e) => set(e.target.value || null)}>
-          <option value="">{item.code === 'experience_mix' ? 'Wszystkie stanowiska' : 'Wybierz…'}</option>
-          {options.map((o) => (
-            <option key={o.id} value={o.id}>
-              {o.name}
-            </option>
-          ))}
-        </select>
-      </label>
+      <SelectField
+        label={PARAM_LABEL[name]}
+        className="min-w-44"
+        value={(value as string) ?? ''}
+        disabled={disabled}
+        onChange={(next) => set(next || null)}
+        options={[
+          { value: '', label: item.code === 'experience_mix' ? 'Wszystkie stanowiska' : 'Wybierz…' },
+          ...options.map((o) => ({ value: o.id, label: o.name })),
+        ]}
+      />
     )
   }
   return (

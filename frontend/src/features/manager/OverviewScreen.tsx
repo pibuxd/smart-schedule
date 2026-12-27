@@ -12,7 +12,8 @@ import {
 } from '../../api/generated/tenancy/tenancy'
 import { Button } from '../../components/ui/button'
 import { buttonLook } from '../../components/ui/button-look'
-import { SelectField, Tag, TextField } from '../../components/ui/field'
+import { Tag, TextField } from '../../components/ui/field'
+import { SelectField } from '../../components/ui/select'
 import { Sheet } from '../../components/ui/sheet'
 import { EmptyState, ErrorState, InlineError, Loading } from '../../components/ui/status'
 import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
@@ -489,25 +490,27 @@ function NewLocationSheet({
           <SelectField
             label="Grupa lokali"
             value={groupId}
-            onChange={(e) => setGroupId(e.target.value)}
+            onChange={setGroupId}
             hint={
               groupId
                 ? 'Lokal w grupie używa zasad tej grupy. Wybierz „Bez grupy”, jeśli ma mieć własne zasady.'
                 : 'Lokal bez grupy ma własne zasady.'
             }
-          >
-            <option value="">Bez grupy (własne zasady)</option>
-            {data.groups.map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.name}
-              </option>
-            ))}
-          </SelectField>
+            options={[
+              { value: '', label: 'Bez grupy (własne zasady)' },
+              ...data.groups.map((g) => ({ value: g.id, label: g.name })),
+            ]}
+          />
         )}
-        <SelectField label="Grafik układasz na" value={period} onChange={(e) => setPeriod(e.target.value as 'month' | 'week')}>
-          <option value="month">miesiąc</option>
-          <option value="week">tydzień</option>
-        </SelectField>
+        <SelectField<'month' | 'week'>
+          label="Grafik układasz na"
+          value={period}
+          onChange={setPeriod}
+          options={[
+            { value: 'month', label: 'miesiąc' },
+            { value: 'week', label: 'tydzień' },
+          ]}
+        />
         {create.isError && <InlineError>{errorMessage(create.error, NETWORK_PROBLEM)}</InlineError>}
         <Button type="submit" wide disabled={create.isPending}>
           Dodaj lokal

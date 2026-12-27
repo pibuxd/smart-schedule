@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { SupportCompanyDetailOut, SupportLocationOut } from '../../api/generated/model'
 import { mockApi, renderScreen } from '../../test/render'
+import { chooseDate, findDate } from '../../test/date'
 import { CompanySetupScreen } from './CompanySetupScreen'
 import { AsTeam } from './test-utils'
 
@@ -119,9 +120,8 @@ describe('CompanySetupScreen', () => {
     })
 
     expect(await screen.findByText('Okres próbny do 19 stycznia 2027')).toBeInTheDocument()
-    const until = screen.getByLabelText('Dostęp do')
-    expect(until).toHaveValue('2027-01-19')
-    fireEvent.change(until, { target: { value: '2027-03-31' } })
+    expect(await findDate('Dostęp do')).toHaveTextContent('wt 19 stycznia 2027')
+    await chooseDate('Dostęp do', '2027-03-31')
     fireEvent.change(screen.getByLabelText('Notatka (nieobowiązkowo)'), { target: { value: 'opłacone' } })
     fireEvent.click(screen.getByRole('button', { name: 'Zapisz dostęp' }))
 
@@ -176,7 +176,7 @@ describe('CompanySetupScreen', () => {
     expect(screen.getByText(', +48 602 300 400, 21 grudnia')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Zobacz zaproszenia' })).toBeInTheDocument()
     // Expired access starts the form a month from today.
-    expect(screen.getByLabelText('Dostęp do')).toHaveValue('2027-01-24')
+    expect(await findDate('Dostęp do')).toHaveTextContent('niedz 24 stycznia 2027')
     expect(screen.getByText('Historia dostępu')).toBeInTheDocument()
     expect(screen.getByText(/20 listopada: do 20 grudnia, Piotr Zespołowy/)).toBeInTheDocument()
   })

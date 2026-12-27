@@ -10,9 +10,9 @@ import { Section, TextField } from '../../components/ui/field'
 import { Sheet } from '../../components/ui/sheet'
 import { InlineError } from '../../components/ui/status'
 import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
+import { calendarWeeks } from '../../lib/calendar-weeks'
 import { cn } from '../../lib/cn'
 import { dayTitle, monthName, parseDate, shortTime, toIsoDate, WEEKDAY_HEADERS, weekdayIndex } from '../../lib/dates'
-import { calendarWeeks } from '../availability/calendar-weeks'
 import { useManager } from './ManagerContext'
 
 type Cell = { count: number; experienced: number; start: string; end: string }

@@ -2,6 +2,7 @@ import { fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { mockApi, renderScreen } from '../../test/render'
+import { chooseOption, findSelect } from '../../test/select'
 import { EmployeesScreen } from './EmployeesScreen'
 import { AsManager } from './test-utils'
 
@@ -122,7 +123,7 @@ describe('EmployeesScreen', () => {
         <EmployeesScreen locationId="l1" />
       </AsManager>,
     )
-    fireEvent.change(await screen.findByLabelText('Kraj numeru'), { target: { value: 'UA' } })
+    await chooseOption('Kraj numeru', 'Ukraina +380')
     fireEvent.change(screen.getByLabelText('Numer telefonu'), { target: { value: '50 123 4567' } })
     fireEvent.change(screen.getByLabelText('Imię (nieobowiązkowo)'), { target: { value: 'Olena' } })
     fireEvent.click(screen.getByRole('button', { name: 'Zaproś' }))
@@ -131,7 +132,7 @@ describe('EmployeesScreen', () => {
     const post = calls.find((c) => c.method === 'POST')!
     expect((post.body as { phone: string }).phone).toBe('+380501234567')
     // The next person starts from Poland again.
-    expect(screen.getByLabelText('Kraj numeru')).toHaveValue('PL')
+    expect(await findSelect('Kraj numeru')).toHaveTextContent('+48')
   })
 
   it('lets the manager set another level on one position', async () => {
@@ -160,10 +161,8 @@ describe('EmployeesScreen', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Zmień: Ala Nowak' }))
     const sheet = await screen.findByRole('dialog')
-    expect(within(sheet).getByRole('combobox', { name: 'Stopień na stanowisku Barista' })).toHaveValue('1')
-    fireEvent.change(within(sheet).getByRole('combobox', { name: 'Stopień na stanowisku Kelner' }), {
-      target: { value: '2' },
-    })
+    expect(await findSelect('Stopień na stanowisku Barista')).toHaveTextContent('Początkujący')
+    await chooseOption('Stopień na stanowisku Kelner', 'Samodzielny')
     fireEvent.click(within(sheet).getByRole('button', { name: 'Zapisz' }))
 
     await vi.waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true))

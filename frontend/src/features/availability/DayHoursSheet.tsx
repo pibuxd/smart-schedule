@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import { Button } from '../../components/ui/button'
+import { Select } from '../../components/ui/select'
 import { Sheet } from '../../components/ui/sheet'
 import { cn } from '../../lib/cn'
 import { dayTitle, hoursText, parseDate, shortTime, spanHours } from '../../lib/dates'
@@ -206,22 +207,17 @@ function TimeSelect({
   asEnd: boolean
 }) {
   return (
-    <div className="grid min-w-0 gap-1.5">
+    <div className="grid min-w-0 grid-cols-1 gap-1.5">
       <label htmlFor={id} className="font-semibold">
         {label}
       </label>
-      <select
+      <Select
         id={id}
         value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className="min-h-(--touch-main) w-full min-w-0 rounded-md border-2 border-ink bg-surface px-3 text-lg tabular-nums"
-      >
-        {timesWith(value).map((time) => (
-          <option key={time} value={time}>
-            {timeLabel(time, asEnd)}
-          </option>
-        ))}
-      </select>
+        onChange={onChange}
+        className="min-h-(--touch-main) rounded-md text-lg tabular-nums"
+        options={timesWith(value).map((time) => ({ value: time, label: timeLabel(time, asEnd) }))}
+      />
     </div>
   )
 }

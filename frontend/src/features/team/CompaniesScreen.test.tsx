@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { SupportCompanyOut } from '../../api/generated/model'
 import { mockApi, renderScreen } from '../../test/render'
+import { chooseOption, openSelect } from '../../test/select'
 import { CompaniesScreen } from './CompaniesScreen'
 import { AsTeam } from './test-utils'
 
@@ -124,16 +125,15 @@ describe('CompaniesScreen', () => {
     expect(screen.getByText('Żadna firma nie pasuje')).toBeInTheDocument()
     fireEvent.change(search, { target: { value: '' } })
 
-    const filter = screen.getByLabelText('Pokaż')
-    expect(within(filter).getAllByRole('option').map((o) => o.textContent)).toEqual([
+    expect((await openSelect('Pokaż')).map((o) => o.textContent)).toEqual([
       'Wszystkie (3)',
       'Do wdrożenia (2)',
       'Działają (1)',
       'Bez dostępu (1)',
     ])
-    fireEvent.change(filter, { target: { value: 'setup' } })
+    fireEvent.keyDown(screen.getByRole('option', { name: 'Do wdrożenia (2)' }), { key: 'Enter' })
     expect(rows()).toHaveLength(2)
-    fireEvent.change(filter, { target: { value: 'no_access' } })
+    await chooseOption('Pokaż', 'Bez dostępu (1)')
     expect(rows().map((r) => within(r).getAllByRole('link')[0].textContent)).toEqual(['Bar Stary'])
   })
 

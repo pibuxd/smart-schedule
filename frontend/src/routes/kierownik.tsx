@@ -86,6 +86,7 @@ function ManagerLayout() {
               {me.companies.length > 1 ? (
                 <Select
                   label="Firma"
+                  look="button"
                   className="max-w-56"
                   value={company.id}
                   options={me.companies.map((c) => ({ value: c.id, label: c.name }))}

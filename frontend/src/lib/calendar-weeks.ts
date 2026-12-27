@@ -1,4 +1,4 @@
-import { addDays, parseDate, toIsoDate, weekdayIndex } from '../../lib/dates'
+import { addDays, parseDate, toIsoDate, weekdayIndex } from './dates'
 
 /**
  * Monday-first weeks covering the period; `null` = a day outside the period. Weeks that end before `from` are left

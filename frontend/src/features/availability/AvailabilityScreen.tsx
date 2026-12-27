@@ -27,7 +27,7 @@ import {
   weekdayGenitive,
 } from '../../lib/dates'
 import { AvailabilityCalendar } from './AvailabilityCalendar'
-import { firstGridDay, firstShownDay } from './calendar-weeks'
+import { firstGridDay, firstShownDay } from '../../lib/calendar-weeks'
 import { DayHoursSheet } from './DayHoursSheet'
 import {
   type AvailabilityState,

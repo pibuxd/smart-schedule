@@ -246,13 +246,16 @@ public address, never commit server addresses, passwords or keys.
   the open one blue with a bar; web: `buttonLook` from
   `components/ui/button-look.ts`, `SMALL_BUTTON` for a row of them, `shadow-edge*`, `.choice` for picked tiles; app:
   the theme's `raisedShape` and `raisedLabel`,
-  `RaisedBox` for other tappable boxes; a list to choose from in a header is `Select`, `components/ui/select.tsx`);
+  `RaisedBox` for other tappable boxes; every list to choose from is `Select` / `SelectField`
+  (`components/ui/select.tsx`) and every day `DatePicker` / `DateField` (`components/ui/date-picker.tsx`), never a plain
+  `<select>` or `<input type="date">`, which open the system's own);
   control frames use `control` (≥3:1), `line` only for cards and dividers;
   underline only for links in running text (`AppButtons.link()` in the app); blue only for what can be tapped; notes are
   `Note` / `NoteBox` (stripe + icon), tags have no frame.
 - Frontend layout: screens in `src/features/<area>/`, shadcn/ui-style building blocks in `src/components/ui/`
   (`Button`, `Sheet`, `Loading`/`ErrorState`/`EmptyState`), route files in `src/routes/` only wire them up.
-  Employee screens get the company from `useEmployee()`; component tests use `renderScreen` and `mockApi` from `src/test/render.tsx`.
+  Employee screens get the company from `useEmployee()`; component tests use `renderScreen` and `mockApi` from `src/test/render.tsx`,
+  `chooseOption` (`src/test/select.ts`) for lists and `chooseDate` (`src/test/date.ts`) for days.
   Manager screens live in `src/features/manager/` under `/kierownik` and get the company from `useManager()`
   (tests wrap them in `AsManager` from `features/manager/test-utils.tsx`). The panel's tabs are `ManagerMenu.tsx`: under
   the header, on a phone a fixed bar at the bottom, so anything `sticky` at the bottom uses `ABOVE_BOTTOM_BAR`.

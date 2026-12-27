@@ -26,7 +26,9 @@ import {
 import { useLocationDetail } from '../../api/generated/tenancy/tenancy'
 import { Button } from '../../components/ui/button'
 import { ConfirmSheet } from '../../components/ui/confirm'
-import { Section, SelectField, Tag, TextField } from '../../components/ui/field'
+import { DateField } from '../../components/ui/date-picker'
+import { Section, Tag } from '../../components/ui/field'
+import { SelectField } from '../../components/ui/select'
 import { Sheet } from '../../components/ui/sheet'
 import { EmptyState, ErrorState, InlineError, Loading } from '../../components/ui/status'
 import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
@@ -63,17 +65,15 @@ export function AvailabilityOverviewScreen({ locationId, today = new Date() }: {
           <SelectField
             label="Okres grafiku"
             value={period.id}
-            onChange={(e) => setChosen(e.target.value)}
+            onChange={setChosen}
             className="min-w-64"
-          >
-            {[...list]
+            options={[...list]
               .sort((a, b) => b.start.localeCompare(a.start))
-              .map((p) => (
-                <option key={p.id} value={p.id}>
-                  {periodTitle(p.start, p.end)} ({PERIOD_STATUS[p.status].toLowerCase()})
-                </option>
-              ))}
-          </SelectField>
+              .map((p) => ({
+                value: p.id,
+                label: `${periodTitle(p.start, p.end)} (${PERIOD_STATUS[p.status].toLowerCase()})`,
+              }))}
+          />
         ) : (
           <span />
         )}
@@ -278,12 +278,11 @@ function DeadlineEditor({ period, today, disabled }: { period: PeriodOut; today:
   }
   return (
     <form onSubmit={save} className="grid gap-2">
-      <TextField
+      <DateField
         label="Do kiedy pracownicy wpisują dyspozycje"
-        type="date"
         value={value}
         max={period.start}
-        onChange={(e) => setValue(e.target.value)}
+        onChange={setValue}
         required
       />
       {update.isError && <InlineError>{errorMessage(update.error, NETWORK_PROBLEM)}</InlineError>}
@@ -366,15 +365,14 @@ function NewPeriodForm({
   return (
     <form onSubmit={submit} className="grid gap-4">
       <div className="grid gap-4 sm:grid-cols-2">
-        <TextField label="Od" type="date" value={start} onChange={(e) => setStart(e.target.value)} required />
-        <TextField label="Do" type="date" value={end} min={start} onChange={(e) => setEnd(e.target.value)} required />
+        <DateField label="Od" value={start} onChange={setStart} required />
+        <DateField label="Do" value={end} min={start} onChange={setEnd} required />
       </div>
-      <TextField
+      <DateField
         label="Termin dyspozycji"
-        type="date"
         value={deadline}
         max={start}
-        onChange={(e) => setDeadline(e.target.value)}
+        onChange={setDeadline}
         required
         hint="Ostatni dzień na wpisanie dyspozycji."
       />
