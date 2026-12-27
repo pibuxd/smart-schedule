@@ -84,6 +84,9 @@ class MyAvailabilityOut(Schema):
     submitted_at: datetime | None
     # The assistant (an outside AI service) also reads requests: the request form must say so.
     assistant_reads: bool = False
+    # Without a period open now: the month a chat opened from any screen is about (its first day), the first one
+    # whose schedule is not out yet.
+    request_month: date
 
 
 class MyCalendarOut(Schema):
@@ -271,6 +274,9 @@ class MyRequestOut(Schema):
     ended_by: EndedByName = ""
     # Ended from exactly the period (month) on screen: listed there as ended, with "Przywróć" for the person's own.
     ended: bool = False
+    # Written for a period whose schedule is already arranged (or a month that passed): only to read, a change is
+    # refused. The month's screen still shows it, so the person sees what they asked for.
+    closed: bool = False
 
 
 def _period_out(period: SchedulePeriod) -> AvailabilityPeriodOut:
@@ -304,8 +310,13 @@ def _editable_period(ctx: TenantContext, profile: EmployeeProfile, period_id: UU
 
 
 def _availability_out(ctx: TenantContext, profile: EmployeeProfile, period: SchedulePeriod | None) -> MyAvailabilityOut:
+    from apps.assistant.services import chat_month
+
+    month = chat_month(profile, timezone.localdate())
     if period is None:
-        return MyAvailabilityOut(period=None, days=[], submitted_at=None, assistant_reads=llm.is_enabled())
+        return MyAvailabilityOut(
+            period=None, days=[], submitted_at=None, assistant_reads=llm.is_enabled(), request_month=month
+        )
     days = ctx.qs(AvailabilityDay).filter(employee=profile, date__gte=period.start, date__lte=period.end)
     submission = ctx.qs(AvailabilitySubmission).filter(employee=profile, period=period).first()
     return MyAvailabilityOut(
@@ -313,6 +324,7 @@ def _availability_out(ctx: TenantContext, profile: EmployeeProfile, period: Sche
         days=[_day_out(d) for d in days.order_by("date")],
         submitted_at=submission.submitted_at if submission else None,
         assistant_reads=llm.is_enabled(),
+        request_month=month,
     )
 
 
@@ -695,6 +707,7 @@ def _request_out(
         ends_from=text_request.ends_from,
         ended_by=text_request.ended_by_whom,
         ended=ended,
+        closed=bool(_closed(text_request)),
     )
 
 
@@ -896,7 +909,8 @@ def _request_month(day: date) -> date:
 
 @router.get("/me/requests", response={200: list[MyRequestOut], 400: ErrorOut, 404: ErrorOut})
 def my_requests(request, company_id: UUID, period_id: UUID | None = None, month: date | None = None):
-    """My requests for a period, or (without `period_id`) the ones I wrote for a month with no period yet."""
+    """My requests for a period, or (without `period_id`) for a month: written before the manager asked, or in a
+    period of the month whose schedule is arranged by now (`closed`)."""
     ctx, profile = employee_context(request, company_id)
     if period_id is not None:
         # Also the ones I wrote for its months before the manager asked, and lasting ones: they count here too.
@@ -908,7 +922,7 @@ def my_requests(request, company_id: UUID, period_id: UUID | None = None, month:
         if abs((first_day - timezone.localdate()).days) > 5 * 366:
             raise HttpError(400, "Wybierz miesiąc bliższy dzisiejszej dacie.")
         own = lambda r: r.is_own(month=first_day)  # noqa: E731
-        scope = Q(period=None, month=first_day) | TextRequest.lasting_from(first_day)
+        scope = TextRequest.for_month(first_day) | TextRequest.lasting_from(first_day)
     else:
         raise HttpError(400, "Wybierz miesiąc.")
     # A lasting request ended from exactly this period (month) stays on the list as ended, to bring it back.
@@ -954,13 +968,18 @@ def _limit_full(ctx: TenantContext, profile: EmployeeProfile, scope: dict, exclu
     return (rows.exclude(pk=exclude) if exclude else rows).count() >= limit
 
 
-def _require_request_open(text_request: TextRequest) -> None:
-    """A request can change while its period collects availability, or until its month (no period) has passed."""
+def _closed(text_request: TextRequest) -> str:
+    """Why a request cannot change any more ("" when it can): it can while its period collects availability, or until
+    its month (no period) has passed."""
     if text_request.period_id:
-        if text_request.period.status != SchedulePeriod.Status.COLLECTING:
-            raise HttpError(409, CLOSED)
-    elif text_request.month < timezone.localdate().replace(day=1):
-        raise HttpError(409, "Ten miesiąc już minął. Jeśli coś się zmieniło, powiedz kierownikowi.")
+        return CLOSED if text_request.period.status != SchedulePeriod.Status.COLLECTING else ""
+    passed = text_request.month < timezone.localdate().replace(day=1)
+    return "Ten miesiąc już minął. Jeśli coś się zmieniło, powiedz kierownikowi." if passed else ""
+
+
+def _require_request_open(text_request: TextRequest) -> None:
+    if why := _closed(text_request):
+        raise HttpError(409, why)
 
 
 @router.post("/me/requests", response={201: MyRequestOut, 400: ErrorOut, 402: ErrorOut, 404: ErrorOut, 409: ErrorOut})

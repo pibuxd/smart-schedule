@@ -53,7 +53,14 @@ class TestAvailability:
         shop["period"].save()
         api.login(shop["worker"])
         body = api.get(path("/api/me/availability", shop["company"])).json()
-        assert body == {"period": None, "days": [], "submitted_at": None, "assistant_reads": False}
+        month = str(timezone.localdate().replace(day=1))
+        assert body == {
+            "period": None,
+            "days": [],
+            "submitted_at": None,
+            "assistant_reads": False,
+            "request_month": month,
+        }
 
     def test_save_days_with_hours_and_overwrite(self, api, shop):
         api.login(shop["worker"])

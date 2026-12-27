@@ -217,6 +217,8 @@ def request_context(
             f"Lokal tej wiadomości: {location.name}.",
             span,
             _published_line(text_request, today),
+            _draft_line(text_request, today),
+            _closed_line(text_request, today),
             f"Twoje stanowiska: {', '.join(positions) or '(brak)'}.",
             f"Twoje lokale: {', '.join(locations)}." if len(locations) > 1 else "",
             f"Współpracownicy: {', '.join(people) or '(brak)'}.",
@@ -251,12 +253,51 @@ def _published_line(row: TextRequest, today: date) -> str:
     return "\n".join(lines)
 
 
+def _draft_line(row: TextRequest, today: date) -> str:
+    """Days the manager has arranged and not published: "Kiedy mogę" is locked there (for all the person's locations),
+    and "Mój grafik" says only that the schedule is being prepared."""
+    last = today + timedelta(days=CALENDAR_DAYS_AHEAD)
+    drafts = SchedulePeriod.objects.for_company(row.company_id).filter(
+        location__in=row.employee.location_ids(), status=SchedulePeriod.Status.DRAFT, start__lte=last, end__gte=today
+    )
+    days = set()
+    for start, end in drafts.values_list("start", "end"):
+        start = max(start, today)
+        days |= {start + timedelta(days=n) for n in range((end - start).days + 1)}
+    if not days:
+        return ""
+    return (
+        f"Grafik jest już ułożony, ale jeszcze nie opublikowany na dni: {readings._date_words(sorted(days))}. Tych "
+        "dni ta osoba nie zmieni już w „Kiedy mogę” (kalendarz jest zamknięty), więc jej tam nie odsyłaj. Prośbę "
+        "zapisz jak zwykle, ale powiedz, że kierownik weźmie ją pod uwagę tylko, gdy ułoży grafik jeszcze raz, więc "
+        "pilną sprawę najlepiej powiedzieć mu od razu."
+    )
+
+
+def _closed_line(row: TextRequest, today: date) -> str:
+    """Days nobody works because the location is closed: the calendar shows them like any other day."""
+    start, end = request_span(row)
+    closures = (
+        LocationClosure.objects.for_company(row.company_id)
+        .filter(location__in=row.employee.location_ids(), date__range=(max(start, today), end))
+        .order_by("date")
+        .values_list("location__name", "date")
+    )
+    days: dict[str, list[date]] = {}
+    for name, day in closures:
+        days.setdefault(name, []).append(day)
+    return "\n".join(
+        f"Lokal {name} jest zamknięty (nikt wtedy nie pracuje): {readings._date_words(rows)}."
+        for name, rows in days.items()
+    )
+
+
 def published_days(row: TextRequest) -> set[date]:
     """Days a request can be about whose schedule is out in every location where the person works: the generator
     does not run for them again by itself, so a wish about them changes nothing."""
     if row.period_id:
         return set()  # a period takes requests only while it collects availability
-    return _published_between(row, *request_span(row))
+    return _published_between(row.employee, *request_span(row))
 
 
 # "Kiedy mogę" reaches three months ahead.
@@ -266,16 +307,30 @@ CALENDAR_DAYS_AHEAD = 100
 def _published_elsewhere(row: TextRequest, today: date) -> set[date]:
     """Published days from today on that the period or month of the message does not have."""
     first, last = request_span(row)
-    days = _published_between(row, today, today + timedelta(days=CALENDAR_DAYS_AHEAD))
+    days = _published_between(row.employee, today, today + timedelta(days=CALENDAR_DAYS_AHEAD))
     return {d for d in days if not first <= d <= last}
 
 
-def _published_between(row: TextRequest, start: date, end: date) -> set[date]:
-    left = [str(pk) for ids in own_locations(row.employee).values() for pk in ids]
+def chat_month(employee, today: date) -> date:
+    """The month of a chat opened away from "Kiedy mogę" when the manager asks for no period now: the first one (from
+    this month) with a day ahead whose schedule is not out yet, because a wish about a published month changes nothing
+    (27.12.2026: in December everyone's wishes went to the finished December)."""
+    first = today.replace(day=1)
+    for _ in range(12):
+        following = (first + timedelta(days=32)).replace(day=1)
+        start, end = max(first, today), following - timedelta(days=1)
+        if len(_published_between(employee, start, end)) <= (end - start).days:
+            return first
+        first = following
+    return today.replace(day=1)
+
+
+def _published_between(employee, start: date, end: date) -> set[date]:
+    left = [str(pk) for ids in own_locations(employee).values() for pk in ids]
     if not left:
         return set()
     covered: dict[str, set[date]] = {pk: set() for pk in left}
-    periods = SchedulePeriod.objects.for_company(row.company_id).filter(
+    periods = SchedulePeriod.objects.for_company(employee.company_id).filter(
         location_id__in=left, status=SchedulePeriod.Status.PUBLISHED, start__lte=end, end__gte=start
     )
     for location_id, first, last in periods.values_list("location_id", "start", "end"):
@@ -926,6 +981,8 @@ def _checked_preferences(
         if preference.type == "lokal" and len(locations) < 2:
             notes.append(ONE_LOCATION_NOTE)  # one location: nothing to choose
             continue
+        if not preference.weekdays and preference.min_days is None:
+            preference.dates = readings.range_as_written(preference.dates, row.text)
         outside = _outside(preference.dates, span)
         if outside:
             other_days |= outside
@@ -1443,9 +1500,11 @@ def submit_command(
     period_id=None,
     attachment: dict | None = None,
     client_message_id=None,
+    screen_period_id=None,
 ) -> AssistantCommand:
     """Save the command and defer the assistant's job in one transaction (or mark it "assistant is off").
-    `attachment`: a file the manager sent, as {"name", "text"} (its text, read in the request)."""
+    `attachment`: a file the manager sent, as {"name", "text"} (its text, read in the request).
+    `screen_period_id`: the period on the manager's screen, which "ten grafik" means."""
     text = text.strip()
     if not text:
         raise HttpError(400, "Napisz, co ma się zmienić.")
@@ -1463,12 +1522,14 @@ def submit_command(
         if limit and ctx.qs(AssistantCommand).filter(created_at__gte=_month_start()).count() >= limit:
             raise HttpError(429, "Wykorzystano miesięczny limit poleceń dla asystenta. Zasady możesz zmienić ręcznie.")
         rule_set = agreements.for_command(location, period_id)
+        on_screen = agreements.target_period(location, screen_period_id) if screen_period_id is not None else None
         command = AssistantCommand.objects.for_company(ctx.company).create(
             company=ctx.company,
             location=location,
             text=text,
             created_by=ctx.user,
             rule_set=rule_set,
+            screen_period=on_screen,
             attachment=attachment,
             client_message_id=client_message_id,
         )
@@ -1595,10 +1656,23 @@ def agreements_line(rule_set) -> str:
     )
 
 
+def screen_line(period: SchedulePeriod | None) -> str:
+    """What "ten grafik" means: the period on the manager's screen, whatever period the agreements are for."""
+    if period is None:
+        return ""
+    return (
+        f"Na ekranie kierownika: okres od {period.start.isoformat()} do {period.end.isoformat()} "
+        f"({period.get_status_display()}, period_id={period.pk}). „Ten grafik”, „ten miesiąc”, „tu” i pytania o grafik "
+        "bez podanego okresu dotyczą właśnie jego: czytaj narzędziami dane tego okresu."
+    )
+
+
 def run_command(command_id: str, today: date | None = None) -> str:
     """Worker: ask the assistant, check its plan and save it for the manager to accept. Safe to run twice."""
     command = (
-        AssistantCommand.objects.select_related("location", "company", "rule_set__period", "created_by")
+        AssistantCommand.objects.select_related(
+            "location", "company", "rule_set__period", "screen_period", "created_by"
+        )
         .filter(pk=command_id)  # worker: by id
         .first()
     )
@@ -1641,6 +1715,7 @@ def run_command(command_id: str, today: date | None = None) -> str:
         context = "\n".join(
             [
                 agreements_line(command.rule_set),
+                screen_line(command.screen_period),
                 command_context(command.location, sc, today, instructions, reports, managed, command.created_at),
                 facts.command_history(command),
             ]
@@ -2287,6 +2362,8 @@ def check_plan(
             .filter(location=location, removed_at__isnull=True, employees__pk=employee)
             .values_list("name", "pk")
         )
+        if not new.weekdays and new.min_days is None:
+            new.dates = readings.range_as_written(new.dates, text)
         places = {}
         if new.type == "lokal":
             profile = EmployeeProfile.objects.for_company(location.company_id).filter(pk=employee).first()

@@ -1,6 +1,6 @@
 """Availability marked in the calendar, weekly patterns, submissions and text requests."""
 
-from datetime import date
+from datetime import date, timedelta
 
 from django.conf import settings
 from django.db import models
@@ -281,14 +281,24 @@ class TextRequest(CompanyOwnedModel):
         return "employee" if self.ended_by_id == self.employee.membership.user_id else "manager"
 
     def is_own(self, periods=(), month: date | None = None) -> bool:
-        """Whether the request was written for one of these periods (or a month they cover), or for this month:
-        False for a lasting request carried over from an earlier one."""
+        """Whether the request was written for one of these periods (or a month they cover), or for this month (also
+        in a period that covers it): False for a lasting request carried over from an earlier one."""
         if month is not None:
-            return self.period_id is None and self.month == month
+            if not self.period_id:
+                return self.month == month
+            here = self.period.start.replace(day=1) <= month <= self.period.end
+            return here and not (self.lasting and self.period.start < month)
         return any(
             self.period_id == p.pk or (self.period_id is None and p.start.replace(day=1) <= self.month <= p.end)
             for p in periods
         )
+
+    @staticmethod
+    def for_month(month: date) -> models.Q:
+        """Requests written for this month (its first day): without a period, or in one that covers it. Once the
+        schedule is arranged the period takes no more requests, and the month's screen shows what was asked for."""
+        last = (month + timedelta(days=32)).replace(day=1) - timedelta(days=1)
+        return models.Q(period__isnull=True, month=month) | models.Q(period__start__lte=last, period__end__gte=month)
 
     @staticmethod
     def lasting_from(day: date, *, ended: bool = False) -> models.Q:

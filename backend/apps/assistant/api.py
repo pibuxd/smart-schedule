@@ -28,6 +28,8 @@ class CommandIn(Schema):
     client_message_id: UUID | None = None
     text: str = Field(min_length=1, max_length=1000)
     period_id: UUID | None = None
+    # The period on the manager's screen ("ten grafik"), also a published one, which takes no agreements.
+    screen_period_id: UUID | None = None
 
 
 class AssistantCommandOut(Schema):
@@ -299,7 +301,12 @@ def send_assistant_command(request, location_id: UUID, payload: CommandIn):
         201,
         _command_out(
             services.submit_command(
-                ctx, location, payload.text, payload.period_id, client_message_id=payload.client_message_id
+                ctx,
+                location,
+                payload.text,
+                payload.period_id,
+                client_message_id=payload.client_message_id,
+                screen_period_id=payload.screen_period_id,
             )
         ),
     )
