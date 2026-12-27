@@ -689,7 +689,7 @@ def _request_out(
         id=text_request.id,
         text=text_request.text,
         status=text_request.status,
-        summary=_summary(text_request),
+        summary=_with_pause(_summary(text_request), text_request),
         reply=text_request.reply or None,
         cannot_marks=unmarked,
         unmarked_days=sorted(d for mark in unmarked if not mark.windows for d in mark.days),
@@ -892,6 +892,13 @@ def _summary(row: TextRequest) -> str | None:
     return str(summary) + legacy_hours_notice(row.interpretation, row.text) if summary else None
 
 
+def _with_pause(summary: str | None, row: TextRequest) -> str | None:
+    """A lasting request that an exception switches off for the period (month) on screen says so (`my_requests`)."""
+    if not summary or not (row.lasting and getattr(row, "paused", False)):
+        return summary
+    return f"{summary} W tym {'okresie' if row.period_id else 'miesiącu'} ma przerwę."
+
+
 def _month_end(first: date) -> date:
     return (first + timedelta(days=32)).replace(day=1) - timedelta(days=1)
 
@@ -916,7 +923,7 @@ def my_requests(request, company_id: UUID, period_id: UUID | None = None, month:
         # Also the ones I wrote for its months before the manager asked, and lasting ones: they count here too.
         period = _my_period(ctx, profile, period_id)
         first_day, own = period.start, lambda r: r.is_own([period])
-        scope = TextRequest.for_periods([period])
+        scope = TextRequest.for_periods([period], paused=True)
     elif month is not None:
         first_day = month.replace(day=1)
         if abs((first_day - timezone.localdate()).days) > 5 * 366:
@@ -930,6 +937,7 @@ def my_requests(request, company_id: UUID, period_id: UUID | None = None, month:
     requests = list(
         ctx.qs(TextRequest)
         .filter(scope, employee=profile)
+        .annotate(paused=TextRequest.paused_in(first_day))
         .select_related("period", "employee__membership", EXCHANGE)
         .prefetch_related("answers")
         .order_by("created_at")

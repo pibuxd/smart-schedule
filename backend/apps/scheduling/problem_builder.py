@@ -154,6 +154,18 @@ REQUEST_TYPES = {
 }
 
 
+# Wishes that count day by day: an exception takes single days out of them.
+WISHES_ABOUT_DAYS = {
+    RequestType.AVOID_PERSON,
+    RequestType.PREFER_PERSON,
+    RequestType.SHIFT_TYPE,
+    RequestType.DAYS_OFF,
+    RequestType.POSITION,
+    RequestType.TIME_OF_DAY,
+    RequestType.LOCATION,
+}
+
+
 def request_dates(data: dict, start: date, end: date) -> set[date]:
     dates = readings.dates_in(data, start, end)
     if dates and data.get("hours_period") == "week":
@@ -593,9 +605,13 @@ class _Reader:
             .filter(TextRequest.for_periods(self.periods), manager_rejected=False)
             .select_related("period")
         )
-        for row in rows.exclude(
-            status__in=[TextRequest.Status.REJECTED, TextRequest.Status.ANSWERED, TextRequest.Status.SUPERSEDED]
-        ).order_by("created_at"):
+        rows = list(
+            rows.exclude(
+                status__in=[TextRequest.Status.REJECTED, TextRequest.Status.ANSWERED, TextRequest.Status.SUPERSEDED]
+            ).order_by("created_at")
+        )
+        single_days = self._exceptions_for_days(rows)
+        for row in rows:
             employee_id = str(row.employee_id)
             if employee_id not in employee_ids:
                 continue
@@ -609,11 +625,33 @@ class _Reader:
                 if carried and part.get("lasting") is False:
                     continue
                 request = self._text_request(row, part, interpreted, employee_ids)
+                if request is not None and row.pk in single_days:
+                    request = self._without_days(request, single_days[row.pk])
                 if request is not None:
                     if number > 1:
                         request = replace(request, id=f"{row.pk}:{number}")
                     result.append(request)
         return with_exceptions(result + self.instructions(employee_ids))
+
+    @staticmethod
+    def _exceptions_for_days(rows: list[TextRequest]) -> dict:
+        """Lasting request -> the days with an exception of their own ("wyjątkowo 16.04 mogę popołudnie")."""
+        days: dict = {}
+        for row in rows:
+            if row.supersedes_id and not row.pauses_id and row.interpretation:
+                parts = [row.interpretation, *(row.interpretation.get("more") or [])]
+                dates = {date.fromisoformat(d) for part in parts for d in part.get("dates") or []}
+                days.setdefault(row.supersedes_id, set()).update(dates)
+        return days
+
+    def _without_days(self, request: Request, days: set[date]) -> Request | None:
+        """A lasting wish about days or shifts without the days of its exceptions (None: nothing is left here).
+        Limits and targets count whole weeks, so they stay."""
+        if request.type not in WISHES_ABOUT_DAYS:
+            return request
+        dates = request.dates or {self.start + timedelta(days=n) for n in range((self.end - self.start).days + 1)}
+        left = frozenset(dates - days)
+        return replace(request, dates=left) if left else None
 
     def _text_request(self, row: TextRequest, data: dict, interpreted: bool, employee_ids: set[str]) -> Request | None:
         if interpreted and (readings.calendar_only(data) or data.get("type") == TextRequest.PAUSE):

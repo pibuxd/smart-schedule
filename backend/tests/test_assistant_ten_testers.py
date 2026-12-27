@@ -1,12 +1,13 @@
 """What the test with ten testers (27.12.2026, docs/plan.md section 68) found: each test is one of the mistakes the
 assistant made in an ordinary conversation."""
 
+import json
 from datetime import timedelta
 
 import pytest
 from django.utils import timezone
 
-from apps.assistant import llm, readings, services
+from apps.assistant import llm, readings, services, tools
 from apps.availability.models import TextRequest
 from apps.scheduling.models import SchedulePeriod
 from apps.scheduling.problem_builder import build_problem
@@ -15,6 +16,8 @@ from tests.test_assistant import instruction, plan, reading, run
 from tests.test_assistant import shop as shop
 from tests.test_assistant import with_key as with_key
 from tests.test_assistant_answers import read
+from tests.test_assistant_requests import WHEN, Model, write
+from tests.test_assistant_requests import ola as ola
 from tests.test_more_requests_assistant import said
 
 
@@ -74,7 +77,6 @@ class TestRangesOfDays:
     )
     def test_other_days_stay_as_they_are(self, days, text):
         assert readings.range_as_written(days, text) == days
-
 
     def test_a_wish_and_an_instruction_keep_the_whole_range(self, api, shop, with_key, monkeypatch):
         start = shop["period"].start
@@ -252,3 +254,182 @@ class TestArrangedButNotPublished:
         LocationClosure.objects.create(location=shop["location"], date=day)
         [line] = [x for x in self.context(shop).splitlines() if "zamknięty" in x]
         assert f"5.{day.month:02}" in line
+
+
+def day_out(day, hours=8.0, pay=256.0, position="Barista", start="07:00", end="15:00", coworkers=(), **fields):
+    return {
+        "date": day,
+        "start_time": start,
+        "end_time": end,
+        "hours": hours,
+        "position_name": position,
+        "hourly_rate": 32.0,
+        "pay": pay,
+        "coworker_shifts": [{"name": n, "start_time": s, "end_time": e} for n, s, e in coworkers],
+        **fields,
+    }
+
+
+MY_SCHEDULE = {
+    "shifts": [
+        day_out("2027-01-04"),
+        day_out("2027-01-09", worked={"hours": 6.0}, pay=192.0),
+        day_out("2027-01-10", pay=304.0, supplements=[{"name": "Niedziela", "hours": 8.0, "amount": 48.0}]),
+        day_out("2027-01-13", position="Kelner"),
+    ],
+    "recent": [day_out("2026-12-30")],
+    "published": [{"start": "2026-12-27", "end": "2027-01-31"}],
+}
+
+
+class TestSumsOfMySchedule:
+    """ "Ile zarobię w tym tygodniu?", "ile za same weekendy?", "które weekendy mam wolne?": refused as unconfirmed
+    (9 of 9 times), because the model had to add the shifts up itself."""
+
+    def box(self, monkeypatch, **arguments):
+        box = tools.employee_toolbox(None, "tenant")
+        body = json.loads(json.dumps(MY_SCHEDULE))
+        monkeypatch.setattr(tools.Toolbox, "_get", lambda self, tool, arguments: (200, body))
+        text, failed = box.run("my_schedule", {"date_from": None, "date_to": None, **arguments})
+        assert not failed
+        return box, json.loads(text)
+
+    def test_the_app_adds_up_weeks_weekends_and_positions(self, monkeypatch):
+        sums = self.box(monkeypatch)[1]["sums"]
+        assert (sums["shifts"], sums["hours"], sums["pay"], sums["supplements_pay"]) == (5, 38.0, 1264.0, 48.0)
+        assert sums["weekends"] == {"shifts": 2, "hours": 14.0, "pay": 496.0, "supplements_pay": 48.0}
+        assert sums["by_week"][1] == {
+            "from": "2027-01-04", "to": "2027-01-10", "shifts": 3, "hours": 22.0, "pay": 752.0, "supplements_pay": 48.0
+        }  # fmt: skip
+        assert [(p["position"], p["pay"]) for p in sums["by_position"]] == [("Barista", 1008.0), ("Kelner", 256.0)]
+        # Of the published days from today on, in the days asked about.
+        assert sums["free_weekends"] == ["2027-01-02/2027-01-03", "2027-01-16/2027-01-17", "2027-01-23/2027-01-24",
+                                         "2027-01-30/2027-01-31"]  # fmt: skip
+
+    def test_only_the_days_asked_about_count(self, monkeypatch):
+        _, body = self.box(monkeypatch, date_from="2027-01-11", date_to="2027-01-24")
+        assert (body["sums"]["shifts"], body["sums"]["pay"]) == (1, 256.0)
+        assert body["sums"]["free_weekends"] == ["2027-01-16/2027-01-17", "2027-01-23/2027-01-24"]
+
+    @pytest.mark.parametrize(
+        ("asked", "said"),
+        [
+            ("Ile za same weekendy?", "Za weekendy 14 godz. i 496 zł brutto."),
+            ("Ile zarobię od 4 do 10 stycznia?", "Od 4.01 do 10.01 masz 22 godz. i 752 zł brutto."),
+            ("Ile mi brakuje do 150 godzin?", "Masz 38 godz. i 1264 zł. Do 150 godzin brakuje 112 godz."),
+            ("Ile mam w styczniu?", "Masz 5 zmian i 1264 zł. Wolne weekendy: 16.01–17.01. W środę 20.01 masz wolne."),
+            ("Ile za 140 godzin i 3 niedziele po 8 godzin?",
+             "140 godz. razy 32 zł to 4480 zł, a dodatek za 24 godz. po 6 zł to 144 zł, razem 4624 zł."),
+            ("Ile godzin, żeby zarobić 4000 zł?", "Przy 32 zł za godzinę 4000 zł brutto to 125 godz."),
+        ],
+    )  # fmt: skip
+    def test_right_answers_are_confirmed(self, monkeypatch, asked, said):
+        box, _ = self.box(monkeypatch)
+        assert tools.verified_answer(box, "my_schedule", said, asked) == said
+
+    @pytest.mark.parametrize(
+        "said", ["20.01 dostaniesz 256 zł.", "Za 9 godzin dostaniesz 256 zł.", "Razem 1300 zł brutto."]
+    )
+    def test_wrong_ones_are_still_refused(self, monkeypatch, said):
+        box, _ = self.box(monkeypatch)
+        assert tools.verified_answer(box, "my_schedule", said, "Ile zarobię?") == tools.NO_VERIFIED_DATA
+
+    def test_the_scope_is_written_once(self, monkeypatch):
+        box, _ = self.box(monkeypatch, date_from="2027-01-04", date_to="2027-01-10")
+        once = "752 zł brutto. (Zakres: 4.01–10.01.)"
+        assert tools.verified_answer(box, "my_schedule", once, "Ile zarobię w tym tygodniu?") == once
+
+
+def test_who_is_there_at_the_end_of_my_shift(monkeypatch):
+    """ "Z kim zamykam?" named everybody of the day, also people who go home at 15:00 (5 of 5 times)."""
+    coworkers = [("Ala", "07:00", "15:00"), ("Ola", "14:00", "22:00"), ("Jan", "12:00", "20:00")]
+    body = {"shifts": [day_out("2027-01-04", start="14:00", end="22:00", coworkers=coworkers)]}
+    night = [("Ewa", "22:00", "06:00"), ("Iza", "04:00", "12:00")]
+    body["shifts"].append(day_out("2027-01-05", start="20:00", end="04:30", coworkers=night))
+    monkeypatch.setattr(tools.Toolbox, "_get", lambda self, tool, arguments: (200, body))
+    text, _ = tools.employee_toolbox(None, "tenant").run("my_schedule", {"date_from": None, "date_to": None})
+    late, over = json.loads(text)["shifts"]
+    assert (late["with_me_at_start"], late["with_me_at_end"]) == (["Ala", "Ola", "Jan"], ["Ola"])
+    assert "with_me_at_start" not in over and over["with_me_at_end"] == ["Ewa", "Iza"]
+
+
+def test_times_reach_the_model_in_local_time():
+    """A deadline request sent at 17:04 was told as 16:04."""
+    assert tools.clean({"requested_at": "2026-12-27T16:04:31.5Z", "month": "2026-12"}) == {
+        "requested_at": "2026-12-27 17:04",
+        "month": "2026-12",
+    }
+
+
+class TestExceptionsToLastingRequests:
+    """ "W czerwcu wyjątkowo mogę w piątki" written next to "na stałe bez piątków" replaced it for good."""
+
+    def ask(self, api, ola, monkeypatch, *answers, text, lasting="Nigdy nie pracuję w piątki."):
+        Model(monkeypatch, reading(lasting=True), *answers)
+        first = write(api, ola, lasting)
+        second = write(api, ola, text)
+        first.refresh_from_db()
+        return first, second
+
+    def test_an_exception_for_this_month_pauses_the_lasting_request(self, api, ola, monkeypatch):
+        answer = reading(weekdays=[6], replaces_request=1)
+        first, second = self.ask(api, ola, monkeypatch, answer, text="Wyjątkowo w tym miesiącu wolne soboty.")
+        assert (first.status, second.pauses, second.status) == ("interpreted", first, "interpreted")
+        assert second.interpretation["notes"] == [
+            "Prośba na stałe („wolne w piątki”) ma teraz przerwę, a po tym okresie znów obowiązuje."
+        ]
+        [request] = build_problem([ola["period"]]).problem.requests
+        assert request.id == str(second.pk)
+
+    def test_a_correction_still_replaces_it(self, api, ola, monkeypatch):
+        answer = reading(weekdays=[6], lasting=True, replaces_request=1)
+        first, second = self.ask(api, ola, monkeypatch, answer, text="Pomyłka, jednak soboty, nie piątki.")
+        assert first.status == "superseded" and second.pauses is None
+
+    def test_the_same_wish_only_for_this_month_replaces_it(self, api, ola, monkeypatch):
+        answer = reading(replaces_request=1)
+        first, second = self.ask(api, ola, monkeypatch, answer, text="Te piątki to jednak tylko w tym miesiącu.")
+        assert first.status == "superseded" and second.pauses is None and not second.lasting
+
+    def test_an_exception_for_single_days_leaves_it_in_force(self, api, ola, monkeypatch):
+        day = next(d for n in range(7) if (d := ola["period"].start + timedelta(days=n)).weekday() == 4)
+        answer = reading(type="chce_pracowac", weekdays=[], dates=[str(day)], replaces_request=1)
+        text = f"Wyjątkowo {day.day}.{day.month:02} mogę pracować."
+        first, second = self.ask(api, ola, monkeypatch, answer, text=text)
+        assert first.status == second.status == "interpreted" and second.pauses is None
+        assert second.interpretation["notes"] == ["Prośba na stałe („wolne w piątki”) zostaje, poza tymi dniami."]
+        off, work = build_problem([ola["period"]]).problem.requests
+        assert day not in off.dates and work.dates == {day}
+
+    def test_nothing_saved_is_never_called_saved(self, api, ola, monkeypatch):
+        answer = reading(replaces_request=5, answer="Zapisałem przerwę. Miłego dnia.").model_copy(
+            update={"preferences": [], "only_pauses": True}
+        )
+        _, second = self.ask(api, ola, monkeypatch, answer, text="W tym miesiącu mogę w piątki.")
+        assert second.status == "answered" and "Zapisałem" not in second.reply
+
+
+class TestWishForAnotherMonth:
+    """ "W czerwcu wolę poranki" written in February's chat was saved for February."""
+
+    def test_it_is_written_in_that_months_chat(self, api, ola, monkeypatch):
+        month = (ola["period"].end + timedelta(days=40)).month
+        Model(monkeypatch, reading(answer="Zapisałem wolne piątki."))
+        row = write(api, ola, f"{WHEN[month - 1].capitalize()} wolałabym wolne piątki.")
+        assert row.status == "answered" and row.interpretation is None
+        assert row.reply.startswith("Dni 1.") and "Kiedy mogę" in row.reply and "Zapisałem" not in row.reply
+
+    def test_the_month_of_the_chat_and_two_months_stay(self, api, ola, monkeypatch):
+        here, later = ola["period"].start.month, (ola["period"].end + timedelta(days=40)).month
+        Model(monkeypatch, reading(), reading())
+        assert write(api, ola, f"{WHEN[here - 1]} wolałabym wolne piątki").status == "interpreted"
+        both = f"{WHEN[here - 1]} i {WHEN[later - 1]} wolałabym wolne piątki"
+        row = write(api, ola, both)
+        assert row.status == "interpreted" and any("tylko na" in note for note in row.interpretation["notes"])
+
+    def test_until_the_end_of_a_later_month_goes_on_and_ends_by_itself(self, api, ola, monkeypatch):
+        later = (ola["period"].end + timedelta(days=40)).replace(day=1)
+        Model(monkeypatch, reading())
+        row = write(api, ola, f"Do końca {tools._MONTHS[later.month - 1]} wolałabym wolne piątki.")
+        assert row.status == "interpreted" and row.lasting and row.interpretation["lasting"]
+        assert row.ends_from == (later + timedelta(days=32)).replace(day=1)
