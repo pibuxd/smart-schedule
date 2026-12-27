@@ -7,7 +7,8 @@
 import type { GridDayOut } from './gridDayOut';
 
 /**
- * One person of the grid, for the manager to change ("Zmień").
+ * One person of the grid, for the manager to change ("Zmień"): `days` are the ones asked about (by default the
+ * period's), `submitted_at` and `late_days` are about the period.
  */
 export interface PersonAvailabilityOut {
   id: string;
@@ -18,4 +19,5 @@ export interface PersonAvailabilityOut {
   days: GridDayOut[];
   late_days: number;
   locked: string[];
+  arranged: string[];
 }

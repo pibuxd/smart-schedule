@@ -2,7 +2,8 @@
 
 import 'grid_day_out.dart';
 
-/// One person of the grid, for the manager to change ("Zmień").
+/// One person of the grid, for the manager to change ("Zmień"): `days` are the ones asked about (by default the
+/// period's), `submitted_at` and `late_days` are about the period.
 class PersonAvailabilityOut {
   const PersonAvailabilityOut({
     required this.id,
@@ -13,6 +14,7 @@ class PersonAvailabilityOut {
     required this.days,
     required this.lateDays,
     required this.locked,
+    required this.arranged,
     this.additionalProperties = const {},
   });
 
@@ -29,6 +31,7 @@ class PersonAvailabilityOut {
       days: (json["days"] as List<Object?>).map((item) => GridDayOut.fromJson(item as Map<String, Object?>)).toList(),
       lateDays: json["late_days"] as int,
       locked: (json["locked"] as List<Object?>).map((item) => item as String).toList(),
+      arranged: (json["arranged"] as List<Object?>).map((item) => item as String).toList(),
       additionalProperties: {
         for (final entry in json.entries)
           if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
@@ -52,6 +55,8 @@ class PersonAvailabilityOut {
 
   final List<String> locked;
 
+  final List<String> arranged;
+
   static const _knownKeys = <String>{
     "id",
     "name",
@@ -61,6 +66,7 @@ class PersonAvailabilityOut {
     "days",
     "late_days",
     "locked",
+    "arranged",
   };
 
   final Map<String, Object?> additionalProperties;
@@ -76,5 +82,6 @@ class PersonAvailabilityOut {
     "days": this.days.map((item) => item.toJson()).toList(),
     "late_days": this.lateDays,
     "locked": this.locked.map((item) => item).toList(),
+    "arranged": this.arranged.map((item) => item).toList(),
   };
 }

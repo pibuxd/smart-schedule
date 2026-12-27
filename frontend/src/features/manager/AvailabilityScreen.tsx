@@ -105,7 +105,9 @@ function PeriodView({ period, today }: { period: PeriodOut; today: Date }) {
   const grid = useAvailabilityGrid(period.id)
   const { readOnly } = useManager()
   useChatPeriod(period)
-  const [changing, setChanging] = useState<GridEmployeeOut | null>(null)
+  const [changing, setChanging] = useState<{ person: GridEmployeeOut; day?: string } | null>(null)
+  // Whose days were saved last: the window closes, so the table says that it worked.
+  const [saved, setSaved] = useState<GridEmployeeOut | null>(null)
   if (grid.isPending) return <Loading>Wczytuję dyspozycje…</Loading>
   if (failedToRead(grid)) {
     return (
@@ -193,17 +195,36 @@ function PeriodView({ period, today }: { period: PeriodOut; today: Date }) {
             <p className="m-0">Zaproś pracowników w zakładce „Pracownicy”. Od razu pojawią się tutaj.</p>
           </EmptyState>
         ) : (
-          <AvailabilityGrid data={data} onChange={readOnly ? undefined : setChanging} />
+          <AvailabilityGrid
+            data={data}
+            savedId={saved?.id}
+            onChange={
+              readOnly
+                ? undefined
+                : (person, day) => {
+                    setSaved(null)
+                    setChanging({ person, day })
+                  }
+            }
+          />
         )}
+        <p role="status" className="sr-only">
+          {saved && `Zapisano dyspozycje: ${saved.name}`}
+        </p>
       </Section>
       {changing && (
         <PersonAvailabilitySheet
-          key={changing.id}
+          key={changing.person.id}
           period={period}
-          employeeId={changing.id}
-          name={changing.name}
+          employeeId={changing.person.id}
+          name={changing.person.name}
+          day={changing.day}
           today={today}
           onClose={() => setChanging(null)}
+          onSaved={() => {
+            setSaved(changing.person)
+            setChanging(null)
+          }}
         />
       )}
 

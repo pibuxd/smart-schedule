@@ -50,7 +50,14 @@ przed startem lokalu trzeba było czekać, aż wszyscy się zalogują, a kartkę
 - **Gdzie:** „Dyspozycje” → „Kto kiedy może” → „Zmień” przy osobie (albo stuknięcie w jej dzień). Otwiera się ten sam
   kalendarz, który ma pracownik: „Nie mogę”, „Mogę”, „Chętnie” i „Godziny dnia”. Nic nie zapisuje się samo: wszystkie dni
   zapisuje jeden przycisk „Zapisz dyspozycje”, a wyjście bez zapisu pyta.
-- **„To już komplet dyspozycji tej osoby”** kończy czekanie na nią: osoba liczy się jak ta, która wysłała dyspozycje,
+- **Dowolny miesiąc w przód** (uwaga Piotra z 28.12.2026: „mogę dać tylko zmianę na pewien okres”, „nie mogę zmienić na
+  grudzień”). Okno pokazuje jeden miesiąc z nazwą u góry i strzałkami, jak „Kiedy mogę”: od bieżącego do trzech miesięcy
+  naprzód (dalej, gdy sięga tam okres grafiku), także miesiące, na które nie ma jeszcze okresu. Otwiera się na miesiącu
+  stukniętego dnia albo początku okresu. Jeden zapis obejmuje zmiany ze wszystkich miesięcy. W tabeli okresu, który
+  zachodzi na dwa miesiące, nad pierwszym dniem każdego jest jego nazwa.
+- **Po zapisie** przy osobie w tabeli widać „Zapisano”, a tabela od razu ma nowe dni.
+- **„To już komplet dyspozycji tej osoby”** (tylko gdy okres zbiera dyspozycje; pole mówi, o który okres chodzi) kończy
+  czekanie na nią: osoba liczy się jak ta, która wysłała dyspozycje,
   i nie dostaje przypomnień. Kierownik może to odznaczyć. Gdy osoba wysłała dyspozycje sama, tego pola nie ma.
 - **Pracownik wie o każdej zmianie.** Dostaje jedno powiadomienie na zapis, z dniami, które się zmieniły, albo że
   kierownik wpisał za niego cały okres. „Kiedy mogę” mówi wtedy „Kierownik wpisał Twoje dyspozycje 27 grudnia. Nie musisz

@@ -52,7 +52,24 @@ describe('AvailabilityGrid', () => {
     render(<AvailabilityGrid data={data} onChange={onChange} />)
     fireEvent.click(screen.getByRole('button', { name: 'Zmień dyspozycje: Anna Wróbel' }))
     fireEvent.click(screen.getByRole('img', { name: 'czwartek 3 grudnia: mogę' }))
-    expect(onChange.mock.calls.map(([person]) => person.id)).toEqual(['e1', 'e1'])
+    // The day tells which month to open.
+    expect(onChange.mock.calls.map(([person, day]) => [person.id, day])).toEqual([
+      ['e1', undefined],
+      ['e1', '2026-12-03'],
+    ])
+  })
+
+  it('names the months when the period runs over two', () => {
+    const { rerender } = render(<AvailabilityGrid data={data} />)
+    expect(screen.queryByText(/^Grudzień/)).not.toBeInTheDocument()
+    rerender(<AvailabilityGrid data={{ ...data, period: { ...data.period, start: '2026-12-30', end: '2027-01-02' } }} />)
+    expect(screen.getByText('Grudzień 2026').closest('th')).toHaveAttribute('colspan', '2')
+    expect(screen.getByText('Styczeń 2027').closest('th')).toHaveAttribute('colspan', '2')
+  })
+
+  it('says whose days were just saved', () => {
+    render(<AvailabilityGrid data={data} savedId="e1" />)
+    expect(screen.getByText('Zapisano')).toBeInTheDocument()
   })
 
   it('has nothing to press when the data is read-only', () => {

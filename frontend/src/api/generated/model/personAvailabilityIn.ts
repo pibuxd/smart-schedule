@@ -7,7 +7,7 @@
 import type { DayIn } from './dayIn';
 
 export interface PersonAvailabilityIn {
-  /** @maxItems 62 */
+  /** @maxItems 367 */
   days?: DayIn[];
   complete?: boolean | null;
 }
