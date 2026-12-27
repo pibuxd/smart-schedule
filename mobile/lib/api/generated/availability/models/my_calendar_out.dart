@@ -12,6 +12,7 @@ class MyCalendarOut {
     this.unpublished,
     required this.period,
     required this.submittedAt,
+    this.submittedByManager = false,
     required this.locationNames,
     this.additionalProperties = const {},
   });
@@ -35,6 +36,7 @@ class MyCalendarOut {
           : null,
       period: json["period"] == null ? null : AvailabilityPeriodOut.fromJson(json["period"] as Map<String, Object?>),
       submittedAt: json["submitted_at"] == null ? null : DateTime.parse(json["submitted_at"] as String).toUtc(),
+      submittedByManager: json.containsKey("submitted_by_manager") ? json["submitted_by_manager"] as bool : false,
       locationNames: (json["location_names"] as List<Object?>).map((item) => item as String).toList(),
       additionalProperties: {
         for (final entry in json.entries)
@@ -57,6 +59,8 @@ class MyCalendarOut {
 
   final DateTime? submittedAt;
 
+  final bool submittedByManager;
+
   final List<String> locationNames;
 
   static const _knownKeys = <String>{
@@ -67,6 +71,7 @@ class MyCalendarOut {
     "unpublished",
     "period",
     "submitted_at",
+    "submitted_by_manager",
     "location_names",
   };
 
@@ -82,6 +87,7 @@ class MyCalendarOut {
     if (this.unpublished != null) "unpublished": this.unpublished?.map((item) => item).toList(),
     "period": this.period?.toJson(),
     "submitted_at": this.submittedAt?.toUtc().toIso8601String(),
+    "submitted_by_manager": this.submittedByManager,
     "location_names": this.locationNames.map((item) => item).toList(),
   };
 }

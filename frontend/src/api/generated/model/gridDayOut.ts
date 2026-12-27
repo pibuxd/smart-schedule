@@ -15,4 +15,5 @@ export interface GridDayOut {
   to_time_2?: string | null;
   one_shift?: boolean;
   late: boolean;
+  by_manager?: boolean;
 }

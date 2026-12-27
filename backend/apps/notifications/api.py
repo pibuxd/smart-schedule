@@ -12,7 +12,7 @@ from ninja.responses import Status
 from apps.core.schemas import ErrorOut
 from apps.notifications import push
 from apps.notifications.models import Notification
-from apps.notifications.services import LINKS, month_to_open, notification_text
+from apps.notifications.services import LINKS, first_day_set, month_to_open, notification_text
 from apps.scheduling.models import SchedulePeriod
 from apps.tenancy.context import context_for, tenant_context
 
@@ -30,8 +30,8 @@ class NotificationOut(Schema):
     text: str
     # Which screen the notification is about.
     link: Link
-    # The month the screen should open on ("2026-12"), for a request for availability: "Kiedy mogę" shows one
-    # month, and the request may be for a later one than today's.
+    # The month the screen should open on ("2026-12"), for a request for availability or a manager's change of it:
+    # "Kiedy mogę" shows one month, and it may be about a later one than today's.
     month: str | None = None
     created_at: datetime
     read: bool
@@ -77,6 +77,8 @@ def my_notifications(request, company_id: UUID):
                 link = "schedule" if published else "none"
             else:
                 month = month_to_open(payload.get("start"))
+        elif n.kind == "availability_set":
+            month = month_to_open(first_day_set(payload))
         result.append(
             NotificationOut(
                 id=n.pk,

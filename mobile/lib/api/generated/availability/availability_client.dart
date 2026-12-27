@@ -13,6 +13,8 @@ import 'models/my_calendar_out.dart' as models show MyCalendarOut;
 import 'models/my_request_out.dart' as models show MyRequestOut;
 import 'models/pattern_in.dart' as models show PatternIn;
 import 'models/period_ref_in.dart' as models show PeriodRefIn;
+import 'models/person_availability_in.dart' as models show PersonAvailabilityIn;
+import 'models/person_availability_out.dart' as models show PersonAvailabilityOut;
 import 'models/request_change_in.dart' as models show RequestChangeIn;
 import 'models/request_decision_in.dart' as models show RequestDecisionIn;
 import 'models/request_end_decision_in.dart' as models show RequestEndDecisionIn;
@@ -501,6 +503,90 @@ class AvailabilityClient {
       cancelToken: cancelToken,
     );
     return models.AvailabilityGridOut.fromJson(response.data as Map<String, Object?>);
+  }
+
+  /// Person Availability
+  ///
+  /// One person's availability in the period, as it is now, for the manager to change.
+  Future<models.PersonAvailabilityOut> personAvailability({
+    Map<String, Object?> extra = const {
+      "openapi.security": [
+        {"SessionAuth": []},
+      ],
+      "openapi.securitySchemes": {
+        "SessionAuth": {"type": "apiKey", "name": "sessionid", "in": "cookie"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required String periodId,
+    required String employeeId,
+  }) async {
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(periodId))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(employeeId))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    final _options = (options ?? Options()).copyWith(
+      method: "GET",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/periods/" + Uri.encodeComponent(periodId) + "/availability/" + Uri.encodeComponent(employeeId),
+      options: _options,
+      cancelToken: cancelToken,
+    );
+    return models.PersonAvailabilityOut.fromJson(response.data as Map<String, Object?>);
+  }
+
+  /// Save Person Availability
+  ///
+  /// The manager changes a person's availability (Piotr, 27.12.2026), whatever the status of the period: an arranged
+  /// schedule stays as it is and shows the new problems. The person gets one notification for the whole save.
+  Future<models.PersonAvailabilityOut> savePersonAvailability({
+    Map<String, Object?> extra = const {
+      "openapi.security": [
+        {"SessionAuth": []},
+      ],
+      "openapi.securitySchemes": {
+        "SessionAuth": {"type": "apiKey", "name": "sessionid", "in": "cookie"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required String periodId,
+    required String employeeId,
+    required models.PersonAvailabilityIn body,
+  }) async {
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(periodId))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(employeeId))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    final _options = (options ?? Options()).copyWith(
+      method: "PUT",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      contentType: "application/json",
+      headers: {
+        for (final entry in (options?.headers ?? const <String, Object?>{}).entries)
+          if (entry.key.toLowerCase() != 'content-type') entry.key: entry.value,
+        'Accept': "application/json",
+      },
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/periods/" + Uri.encodeComponent(periodId) + "/availability/" + Uri.encodeComponent(employeeId),
+      options: _options,
+      data: convert.jsonEncode(body),
+      cancelToken: cancelToken,
+    );
+    return models.PersonAvailabilityOut.fromJson(response.data as Map<String, Object?>);
   }
 
   /// Period Requests

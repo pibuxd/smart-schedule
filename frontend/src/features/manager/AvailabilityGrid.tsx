@@ -1,6 +1,7 @@
-import { Clock } from 'lucide-react'
+import { Clock, Pencil } from 'lucide-react'
 
 import type { AvailabilityGridOut, GridDayOut, GridEmployeeOut } from '../../api/generated/model'
+import { SMALL_BUTTON } from '../../components/ui/button-look'
 import { Tag } from '../../components/ui/field'
 import { cn } from '../../lib/cn'
 import { addDays, compactTime, dayTitle, parseDate, toIsoDate, weekdayIndex, weekdayShort } from '../../lib/dates'
@@ -29,7 +30,8 @@ function cellLabel(iso: string, day: GridDayOut | undefined): string {
   if (!day) return `${title}: mogę`
   const hours = hoursOf(day)
   const what = STATE_LABEL[day.state].toLowerCase()
-  return `${title}: ${what}${hours ? ` ${hours}` : ''}${day.late ? ', zmienione po terminie' : ''}`
+  const who = day.by_manager ? ', wpisane przez kierownika' : ''
+  return `${title}: ${what}${hours ? ` ${hours}` : ''}${day.late ? ', zmienione po terminie' : ''}${who}`
 }
 
 /** Legend: the same colour + sign + pattern as on the employee's calendar, and the "after the deadline" mark. */
@@ -62,8 +64,15 @@ export function GridLegend() {
  * Employees × days. The table scrolls inside its own box (a month has 31 columns, a hotel 60 people), never higher than
  * the screen; the names and the days stay in view.
  * Hours are written in the cell, so a day marked "chętnie 6–14" is not read as the whole day.
+ * `onChange` opens a person's days to change them: "Zmień" by the name, or a click on any of their days.
  */
-export function AvailabilityGrid({ data }: { data: AvailabilityGridOut }) {
+export function AvailabilityGrid({
+  data,
+  onChange,
+}: {
+  data: AvailabilityGridOut
+  onChange?: (employee: GridEmployeeOut) => void
+}) {
   const days = periodDays(data.period.start, data.period.end)
   return (
     <div className="max-h-[85dvh] overflow-auto rounded-md border border-line bg-surface" tabIndex={0} aria-label="Kto kiedy może">
@@ -73,7 +82,7 @@ export function AvailabilityGrid({ data }: { data: AvailabilityGridOut }) {
           <tr>
             <th
               scope="col"
-              className="sticky top-0 left-0 z-30 min-w-44 border-r border-b border-line bg-surface px-3 py-2 text-left align-bottom"
+              className="sticky top-0 left-0 z-30 min-w-44 border-r md:min-w-64 border-b border-line bg-surface px-3 py-2 text-left align-bottom"
             >
               Pracownik
             </th>
@@ -98,7 +107,7 @@ export function AvailabilityGrid({ data }: { data: AvailabilityGridOut }) {
         </thead>
         <tbody>
           {data.employees.map((employee) => (
-            <Row key={employee.id} employee={employee} days={days} />
+            <Row key={employee.id} employee={employee} days={days} onChange={onChange && (() => onChange(employee))} />
           ))}
         </tbody>
       </table>
@@ -106,15 +115,33 @@ export function AvailabilityGrid({ data }: { data: AvailabilityGridOut }) {
   )
 }
 
-function Row({ employee, days }: { employee: GridEmployeeOut; days: string[] }) {
+function Row({ employee, days, onChange }: { employee: GridEmployeeOut; days: string[]; onChange?: () => void }) {
   const marks = new Map(employee.days.map((d) => [d.date, d]))
   return (
     <tr>
       <th scope="row" className="sticky left-0 z-10 border-r border-b border-line bg-surface px-3 py-1.5 text-left font-normal">
-        <span className="block font-semibold">{employee.name}</span>
-        <span className="flex flex-wrap items-center gap-1">
-          {employee.positions.length > 0 && <span className="text-xs text-ink-muted">{employee.positions.join(', ')}</span>}
-          {!employee.submitted_at && <Tag tone="warn">Nie wysłano</Tag>}
+        <span className="flex items-center justify-between gap-2">
+          <span>
+            <span className="block font-semibold">{employee.name}</span>
+            <span className="flex flex-wrap items-center gap-1">
+              {employee.positions.length > 0 && (
+                <span className="text-xs text-ink-muted">{employee.positions.join(', ')}</span>
+              )}
+              {!employee.submitted_at && <Tag tone="warn">Nie wysłano</Tag>}
+              {employee.submitted_by_manager && <Tag>Wpisał kierownik</Tag>}
+            </span>
+          </span>
+          {onChange && (
+            <button
+              type="button"
+              onClick={onChange}
+              aria-label={`Zmień dyspozycje: ${employee.name}`}
+              className={cn(SMALL_BUTTON, 'min-w-(--touch)')}
+            >
+              <Pencil aria-hidden="true" size={16} className="md:hidden" />
+              <span className="max-md:hidden">Zmień</span>
+            </button>
+          )}
         </span>
       </th>
       {days.map((iso) => {
@@ -122,7 +149,11 @@ function Row({ employee, days }: { employee: GridEmployeeOut; days: string[] }) 
         const hours = day ? hoursOf(day, true) : null
         const weekend = weekdayIndex(parseDate(iso)) >= 5
         return (
-          <td key={iso} className={cn('border-b border-line p-0.5', weekend && 'bg-grid')}>
+          <td
+            key={iso}
+            onClick={onChange}
+            className={cn('border-b border-line p-0.5', weekend && 'bg-grid', onChange && 'cursor-pointer')}
+          >
             <div
               role="img"
               aria-label={cellLabel(iso, day)}

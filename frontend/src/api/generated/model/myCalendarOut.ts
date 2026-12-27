@@ -15,5 +15,6 @@ export interface MyCalendarOut {
   unpublished?: string[];
   period: AvailabilityPeriodOut | null;
   submitted_at: string | null;
+  submitted_by_manager?: boolean;
   location_names: string[];
 }

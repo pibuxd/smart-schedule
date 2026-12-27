@@ -72,6 +72,22 @@ describe('NotificationsScreen', () => {
     expect(link.getAttribute('href')).toBe('/kiedy-moge?miesiac=2027-01')
   })
 
+  it('has nothing to mark when the manager has marked the days, only something to see', async () => {
+    const entered = {
+      id: 'n4',
+      kind: 'availability_set',
+      text: 'Kierownik zmienił Twoje dyspozycje: wt. 05.01.',
+      link: 'availability',
+      month: '2027-01',
+      created_at: new Date(2026, 11, 1, 9, 30).toISOString(),
+      read: true,
+    }
+    mockApi(() => [200, { unread: 0, notifications: [entered] }])
+    renderScreen(<NotificationsScreen companyId="c1" now={now} />)
+    const link = await screen.findByRole('link', { name: 'Zobacz „Kiedy mogę”' })
+    expect(link.getAttribute('href')).toBe('/kiedy-moge?miesiac=2027-01')
+  })
+
   it('removes one notification with the X and all with one button', async () => {
     const calls = mockApi((method) => (method === 'GET' ? [200, list] : [204, null]))
     renderScreen(<NotificationsScreen companyId="c1" now={now} />)

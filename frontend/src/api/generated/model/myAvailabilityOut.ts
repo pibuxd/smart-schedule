@@ -11,5 +11,6 @@ export interface MyAvailabilityOut {
   period: AvailabilityPeriodOut | null;
   days: AvailabilityDayOut[];
   submitted_at: string | null;
+  submitted_by_manager?: boolean;
   assistant_reads?: boolean;
 }

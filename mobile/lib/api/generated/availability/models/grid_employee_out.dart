@@ -8,6 +8,7 @@ class GridEmployeeOut {
     required this.name,
     required this.positions,
     required this.submittedAt,
+    this.submittedByManager = false,
     required this.days,
     required this.lateDays,
     this.additionalProperties = const {},
@@ -22,6 +23,7 @@ class GridEmployeeOut {
       name: json["name"] as String,
       positions: (json["positions"] as List<Object?>).map((item) => item as String).toList(),
       submittedAt: json["submitted_at"] == null ? null : DateTime.parse(json["submitted_at"] as String).toUtc(),
+      submittedByManager: json.containsKey("submitted_by_manager") ? json["submitted_by_manager"] as bool : false,
       days: (json["days"] as List<Object?>).map((item) => GridDayOut.fromJson(item as Map<String, Object?>)).toList(),
       lateDays: json["late_days"] as int,
       additionalProperties: {
@@ -39,11 +41,21 @@ class GridEmployeeOut {
 
   final DateTime? submittedAt;
 
+  final bool submittedByManager;
+
   final List<GridDayOut> days;
 
   final int lateDays;
 
-  static const _knownKeys = <String>{"id", "name", "positions", "submitted_at", "days", "late_days"};
+  static const _knownKeys = <String>{
+    "id",
+    "name",
+    "positions",
+    "submitted_at",
+    "submitted_by_manager",
+    "days",
+    "late_days",
+  };
 
   final Map<String, Object?> additionalProperties;
 
@@ -54,6 +66,7 @@ class GridEmployeeOut {
     "name": this.name,
     "positions": this.positions.map((item) => item).toList(),
     "submitted_at": this.submittedAt?.toUtc().toIso8601String(),
+    "submitted_by_manager": this.submittedByManager,
     "days": this.days.map((item) => item.toJson()).toList(),
     "late_days": this.lateDays,
   };

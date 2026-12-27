@@ -1,5 +1,5 @@
 import { Link, useBlocker } from '@tanstack/react-router'
-import { CalendarDays, Check, ChevronLeft, ChevronRight, Clock } from 'lucide-react'
+import { CalendarDays, Check, ChevronLeft, ChevronRight } from 'lucide-react'
 import { onlineManager, useIsMutating, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 
@@ -19,7 +19,6 @@ import { cn } from '../../lib/cn'
 import {
   addDays,
   dayAndMonth,
-  dayTitle,
   monthName,
   parseDate,
   periodWords,
@@ -29,11 +28,10 @@ import {
 import { AvailabilityCalendar } from './AvailabilityCalendar'
 import { firstGridDay, firstShownDay } from '../../lib/calendar-weeks'
 import { DayHoursSheet } from './DayHoursSheet'
+import { DaysWithHours } from './DaysWithHours'
+import { HoursTool } from './HoursTool'
 import {
-  type AvailabilityState,
   countStates,
-  describeMark,
-  hasHours,
   markOf,
   STATE_LABEL,
   STATES,
@@ -42,10 +40,10 @@ import {
   sameMark,
   toDayIn,
 } from './marks'
+import { type Tool, useDayPainting } from './painting'
 import { RequestsSection } from './RequestsSection'
 import { StateIcon } from './StateIcon'
 
-type Tool = AvailabilityState | 'hours'
 type SaveStatus = 'saved' | 'saving' | 'failed'
 /** Marks the server does not have yet; `retry` sends the ones it did not take again. Null when everything is saved. */
 type Unsaved = { retry?: () => void } | null
@@ -350,6 +348,7 @@ function AvailabilityEditor({
   const today = toIsoDate(now)
   const [submitted, setSubmitted] = useState<{ period: string; at: string | null } | null>(null)
   const submittedAt = submitted && submitted.period === period?.id ? submitted.at : initial.submitted_at
+  const byManager = submittedAt === initial.submitted_at && Boolean(initial.submitted_by_manager)
   const online = useSyncExternalStore(
     useCallback((notify) => onlineManager.subscribe(notify), []),
     () => onlineManager.isOnline(),
@@ -390,11 +389,11 @@ function AvailabilityEditor({
   })
   const submit = useSubmitMyAvailability()
 
-  const apply = (changes: Marks) => {
+  const apply = useCallback((changes: Marks) => {
     marksRef.current = { ...marksRef.current, ...changes }
     setMarks(marksRef.current)
     setDropped(null)
-  }
+  }, [])
 
   const send = useCallback(
     (changes: Marks) => {
@@ -450,34 +449,7 @@ function AvailabilityEditor({
     }
   }, [status, onUnsaved, send])
 
-  const paint = useCallback(
-    (date: string) => {
-      if (tool === 'hours' || locked.has(date)) return
-      stroke.current ??= {}
-      if (date in stroke.current) return
-      const before = markOf(marksRef.current, date)
-      stroke.current[date] = before
-      // A day that already has this state keeps its hours; a tap on it opens the day instead (see endStroke).
-      if (before.state !== tool) apply({ [date]: { state: tool, from: null, to: null } })
-    },
-    [tool, locked],
-  )
-
-  const endStroke = useCallback(() => {
-    const touched = stroke.current ?? {}
-    stroke.current = null
-    const changes: Marks = {}
-    for (const date of Object.keys(touched)) {
-      if (!sameMark(touched[date], markOf(marksRef.current, date))) changes[date] = markOf(marksRef.current, date)
-    }
-    const touchedDates = Object.keys(touched)
-    if (touchedDates.length === 1 && Object.keys(changes).length === 0) {
-      // Tapping a day that already shows the chosen state opens it: its hours can be seen and changed.
-      setOpenDay(touchedDates[0])
-      return
-    }
-    send(changes)
-  }, [send])
+  const { paint, endStroke } = useDayPainting({ tool, locked, marksRef, stroke, apply, onChanged: send, onOpenDay: setOpenDay })
 
   const open = dates.filter((date) => !locked.has(date))
   const counts = countStates(marks, open)
@@ -573,23 +545,7 @@ function AvailabilityEditor({
       {editable && (
         <>
           <ToolBar tool={tool} onChange={setTool} />
-          <button
-            type="button"
-            aria-pressed={tool === 'hours'}
-            onClick={() => setTool(tool === 'hours' ? 'cannot' : 'hours')}
-            className={cn(
-              'choice flex min-h-(--touch-main) cursor-pointer items-center gap-2.5 rounded-md border-2 border-control bg-surface px-3 text-left font-semibold',
-              tool === 'hours' && 'border-accent bg-accent-soft ring-3 ring-accent-soft',
-            )}
-          >
-            <Clock aria-hidden="true" size={26} className="flex-none text-accent" />
-            <span>
-              Godziny dnia
-              <span className="block text-sm font-normal text-ink-muted">
-                {tool === 'hours' ? 'Stuknij dzień w kalendarzu. Stuknij tu, żeby wrócić.' : 'Gdy możesz tylko przez część dnia'}
-              </span>
-            </span>
-          </button>
+          <HoursTool tool={tool} onChange={setTool} />
         </>
       )}
 
@@ -602,7 +558,9 @@ function AvailabilityEditor({
           <p className="m-0 flex items-start gap-2 rounded-md border-2 border-prefer bg-prefer-soft px-3.5 py-3 text-prefer">
             <Check aria-hidden="true" size={22} className="mt-0.5 flex-none" />
             <span>
-              Wysłane do kierownika {dayAndMonth(new Date(submittedAt))}.
+              {byManager
+                ? `Kierownik wpisał Twoje dyspozycje ${dayAndMonth(new Date(submittedAt))}. Nie musisz ich wysyłać.`
+                : `Wysłane do kierownika ${dayAndMonth(new Date(submittedAt))}.`}
               {!onlyAnswer &&
                 ' Dopóki kierownik nie ułoży grafiku, możesz jeszcze coś zmienić. Zapisuje się samo.'}
             </span>
@@ -726,45 +684,5 @@ function ToolBar({ tool, onChange }: { tool: Tool; onChange: (tool: Tool) => voi
         ))}
       </div>
     </div>
-  )
-}
-
-/** Days marked with hours, written out, so the hours can be read and changed without hunting in the grid. */
-function DaysWithHours({
-  marks,
-  dates,
-  locked,
-  editable,
-  onOpen,
-}: {
-  marks: Marks
-  dates: string[]
-  locked: Set<string>
-  editable: boolean
-  onOpen: (date: string) => void
-}) {
-  const withHours = dates.filter((date) => hasHours(markOf(marks, date)))
-  if (withHours.length === 0) return null
-  return (
-    <section aria-labelledby="hours-days" className="grid gap-2">
-      <h2 id="hours-days" className="m-0 text-base font-extrabold">
-        Dni z godzinami
-      </h2>
-      <ul className="m-0 grid list-none overflow-hidden rounded-md border border-line bg-surface p-0">
-        {withHours.map((date) => (
-          <li key={date} className="flex items-center justify-between gap-3 border-t border-grid px-3.5 py-1.5 first:border-t-0">
-            <span className="min-w-0">
-              <span className="font-semibold">{dayTitle(parseDate(date))}</span>
-              <span className="block text-sm text-ink-muted">{describeMark(markOf(marks, date))}</span>
-            </span>
-            {editable && !locked.has(date) && (
-              <Button variant="quiet" size="normal" className="px-2" onClick={() => onOpen(date)}>
-                Zmień
-              </Button>
-            )}
-          </li>
-        ))}
-      </ul>
-    </section>
   )
 }

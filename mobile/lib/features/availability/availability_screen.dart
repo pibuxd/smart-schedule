@@ -739,7 +739,11 @@ class _EditorState extends ConsumerState<_Editor> {
           if (period == null)
             autosave
           else if (_submittedAt != null)
-            _Sent(at: _submittedAt!, changeable: !onlyAnswer)
+            _Sent(
+              at: _submittedAt!,
+              byManager: _submittedAt == widget.initial.submittedAt && widget.initial.submittedByManager,
+              changeable: !onlyAnswer,
+            )
           else ...[
             FilledButton(
               onPressed: _submitting || _status != _SaveStatus.saved ? null : () => _submit(period),
@@ -876,15 +880,22 @@ class _SaveIndicator extends StatelessWidget {
 
 /// "Wysłane do kierownika 20 listopada…" after "Wyślij kierownikowi".
 class _Sent extends StatelessWidget {
-  const _Sent({required this.at, required this.changeable});
+  const _Sent({required this.at, required this.byManager, required this.changeable});
 
   final DateTime at;
+
+  /// The manager entered them for the person: nothing was sent and nothing is waited for.
+  final bool byManager;
 
   /// Some asked day can still be marked.
   final bool changeable;
 
   @override
   Widget build(BuildContext context) {
+    final day = dayAndMonth(at.toLocal());
+    final said = byManager
+        ? 'Kierownik wpisał Twoje dyspozycje $day. Nie musisz ich wysyłać.'
+        : 'Wysłane do kierownika $day.';
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
@@ -902,7 +913,7 @@ class _Sent extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              'Wysłane do kierownika ${dayAndMonth(at.toLocal())}.'
+              '$said'
               '${changeable ? ' Dopóki kierownik nie ułoży grafiku, możesz jeszcze coś zmienić. Zapisuje się samo.' : ''}',
               style: const TextStyle(color: AppColors.prefer),
             ),

@@ -4493,6 +4493,182 @@
         ]
       }
     },
+    "/api/periods/{period_id}/availability/{employee_id}": {
+      "get": {
+        "operationId": "person_availability",
+        "summary": "Person Availability",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "period_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Period Id",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "employee_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Employee Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonAvailabilityOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "One person's availability in the period, as it is now, for the manager to change.",
+        "tags": [
+          "availability"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      },
+      "put": {
+        "operationId": "save_person_availability",
+        "summary": "Save Person Availability",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "period_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Period Id",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "employee_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Employee Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonAvailabilityOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "The manager changes a person's availability (Piotr, 27.12.2026), whatever the status of the period: an arranged\nschedule stays as it is and shows the new problems. The person gets one notification for the whole save.",
+        "tags": [
+          "availability"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PersonAvailabilityIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
     "/api/periods/{period_id}/requests": {
       "get": {
         "operationId": "period_requests",
@@ -14008,6 +14184,11 @@
             ],
             "title": "Submitted At"
           },
+          "submitted_by_manager": {
+            "default": false,
+            "title": "Submitted By Manager",
+            "type": "boolean"
+          },
           "assistant_reads": {
             "default": false,
             "title": "Assistant Reads",
@@ -14185,6 +14366,11 @@
               }
             ],
             "title": "Submitted At"
+          },
+          "submitted_by_manager": {
+            "default": false,
+            "title": "Submitted By Manager",
+            "type": "boolean"
           },
           "location_names": {
             "items": {
@@ -14944,6 +15130,11 @@
           "late": {
             "title": "Late",
             "type": "boolean"
+          },
+          "by_manager": {
+            "default": false,
+            "title": "By Manager",
+            "type": "boolean"
           }
         },
         "required": [
@@ -14983,6 +15174,11 @@
               }
             ],
             "title": "Submitted At"
+          },
+          "submitted_by_manager": {
+            "default": false,
+            "title": "Submitted By Manager",
+            "type": "boolean"
           },
           "days": {
             "items": {
@@ -15071,6 +15267,99 @@
           "requested_at"
         ],
         "title": "GridPeriodOut",
+        "type": "object"
+      },
+      "PersonAvailabilityOut": {
+        "description": "One person of the grid, for the manager to change (\"Zmień\").",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "positions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Positions",
+            "type": "array"
+          },
+          "submitted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submitted At"
+          },
+          "submitted_by_manager": {
+            "default": false,
+            "title": "Submitted By Manager",
+            "type": "boolean"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/GridDayOut"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "late_days": {
+            "title": "Late Days",
+            "type": "integer"
+          },
+          "locked": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Locked",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "positions",
+          "submitted_at",
+          "days",
+          "late_days",
+          "locked"
+        ],
+        "title": "PersonAvailabilityOut",
+        "type": "object"
+      },
+      "PersonAvailabilityIn": {
+        "properties": {
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/DayIn"
+            },
+            "maxItems": 62,
+            "title": "Days",
+            "type": "array"
+          },
+          "complete": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Complete"
+          }
+        },
+        "title": "PersonAvailabilityIn",
         "type": "object"
       },
       "ManagerRequestOut": {

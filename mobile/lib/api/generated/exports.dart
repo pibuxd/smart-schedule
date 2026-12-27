@@ -58,6 +58,8 @@ export 'availability/models/my_request_out_status.dart';
 export 'availability/models/pattern_in.dart';
 export 'availability/models/pattern_in_state.dart';
 export 'availability/models/period_ref_in.dart';
+export 'availability/models/person_availability_in.dart';
+export 'availability/models/person_availability_out.dart';
 export 'availability/models/request_change_in.dart';
 export 'availability/models/request_decision_in.dart';
 export 'availability/models/request_decision_in_manager_priority.dart';

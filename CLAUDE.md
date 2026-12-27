@@ -208,6 +208,12 @@ public address, never commit server addresses, passwords or keys.
   `same_day` makes `unikaj_osoby` / `preferuj_osobe` about whole days. New answer-schema fields have defaults, not
   null: the API allows at most 24 optional and 16 union fields
   (`test_each_request_stays_within_the_structured_output_limits`).
+- Managers (and the Grafikomat team) change anyone's availability, also of people who have not accepted the invitation yet
+  (docs/plan.md 68): only through `PUT /periods/{id}/availability/{employee_id}` (`save_person_availability`), which saves
+  `AvailabilityDay.source="manager"`, optionally the person's answer (`AvailabilitySubmission.by_manager`) and one
+  `availability_set` notification. Days of an arranged schedule stay open to them (the schedule does not change by it),
+  except days arranged in a location they do not manage. The calendar itself is shared by both screens
+  (`features/availability/painting.ts`, `HoursTool`, `DaysWithHours`). The assistant only says where to do it.
 - Schedules arranged but not published (period status `draft`) lock their days in "Kiedy mogę" (`unpublished`) and
   are named in "Mój grafik" (`preparing`); employees only ever see published shifts. "Mój grafik" says "Wolne" only
   inside published periods (`MyScheduleOut.published`); other days read "grafiku jeszcze nie ma".
