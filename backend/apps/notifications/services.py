@@ -23,6 +23,7 @@ WEEKDAYS = ("pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz.")
 # Where the screen sends the person from a notification.
 LINKS = {
     "availability_requested": "availability",
+    "availability_set": "availability",
     "schedule_published": "schedule",
     "shift_offered": "schedule",
     "shift_claimed": "offers",
@@ -92,6 +93,11 @@ def month_to_open(day) -> str | None:
     return max(start, timezone.localdate()).strftime("%Y-%m")
 
 
+def first_day_set(payload: dict) -> str | None:
+    """The first day the manager changed in the person's availability, else the period they completed."""
+    return next(iter(payload.get("days") or ()), None) or payload.get("start")
+
+
 def push_path(kind: str, payload: dict) -> str:
     """The app's screen a push notification opens: the shift or period it is about, else the closest screen.
 
@@ -105,6 +111,9 @@ def push_path(kind: str, payload: dict) -> str:
     match kind:
         case "availability_requested":
             month = month_to_open(p.get("start"))
+            return f"/kiedy-moge?miesiac={month}" if month else "/kiedy-moge"
+        case "availability_set":
+            month = month_to_open(first_day_set(p))
             return f"/kiedy-moge?miesiac={month}" if month else "/kiedy-moge"
         case "schedule_published":
             start = p.get("start")
@@ -225,6 +234,17 @@ def hours_words(payload: dict) -> str:
     )
 
 
+# Days named in one sentence; the rest are counted.
+DAYS_NAMED = 5
+
+
+def _days_words(days: list[str]) -> str:
+    """'pt. 02.01, sob. 03.01', 'pt. 02.01, … i jeszcze 12 dni'."""
+    if len(days) <= DAYS_NAMED + 1:
+        return ", ".join(_day(day) for day in days)
+    return f"{', '.join(_day(day) for day in days[:DAYS_NAMED])} i jeszcze {len(days) - DAYS_NAMED} dni"
+
+
 def _people_dative(count: int) -> str:
     """'jednej osobie', '38 osobom'."""
     return "jednej osobie" if count == 1 else f"{count} osobom"
@@ -254,6 +274,13 @@ def notification_text(kind: str, payload: dict) -> str:
             if p.get("lasting_cannot"):
                 text += " Masz prośbę na stałe „nie mogę”. Zaznacz ją w kalendarzu przyciskiem w „Twoje prośby”."
             return text
+        case "availability_set":
+            if p.get("complete"):
+                return (
+                    f"Kierownik wpisał za Ciebie dyspozycje na okres {_range(p)} ({p.get('location_name', '')}). "
+                    "Nie musisz ich już wysyłać. Sprawdź je w „Kiedy mogę”."
+                )
+            return f"Kierownik zmienił Twoje dyspozycje: {_days_words(p.get('days') or [])}. Sprawdź je w „Kiedy mogę”."
         case "schedule_published":
             where = f"na okres {_range(p)} ({p.get('location_name', '')})"
             if p.get("changed"):

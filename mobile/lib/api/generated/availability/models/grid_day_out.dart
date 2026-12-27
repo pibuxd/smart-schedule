@@ -12,6 +12,7 @@ class GridDayOut {
     this.toTime2,
     this.oneShift = false,
     required this.late2,
+    this.byManager = false,
     this.additionalProperties = const {},
   });
 
@@ -24,6 +25,7 @@ class GridDayOut {
     toTime2: json.containsKey("to_time_2") ? json["to_time_2"] as String? : null,
     oneShift: json.containsKey("one_shift") ? json["one_shift"] as bool : false,
     late2: json["late"] as bool,
+    byManager: json.containsKey("by_manager") ? json["by_manager"] as bool : false,
     additionalProperties: {
       for (final entry in json.entries)
         if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
@@ -46,6 +48,8 @@ class GridDayOut {
 
   final bool late2;
 
+  final bool byManager;
+
   static const _knownKeys = <String>{
     "date",
     "state",
@@ -55,6 +59,7 @@ class GridDayOut {
     "to_time_2",
     "one_shift",
     "late",
+    "by_manager",
   };
 
   final Map<String, Object?> additionalProperties;
@@ -70,5 +75,6 @@ class GridDayOut {
     if (this.toTime2 != null) "to_time_2": this.toTime2,
     "one_shift": this.oneShift,
     "late": this.late2,
+    "by_manager": this.byManager,
   };
 }

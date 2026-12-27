@@ -39,6 +39,7 @@ const nightDay = <String, Object?>{
 FakeServer server({
   Map<String, Object?>? asked = period,
   String? submittedAt,
+  bool byManager = false,
   List<String> locked = const [],
   List<String> unpublished = const [],
   List<Object?> days = const [nightDay],
@@ -68,6 +69,7 @@ FakeServer server({
         'unpublished': unpublished,
         'period': asked,
         'submitted_at': submittedAt,
+        'submitted_by_manager': byManager,
         'location_names': locationNames,
       }),
     )
@@ -258,6 +260,13 @@ void main() {
     await tap(tester, find.text('Wyślij kierownikowi'));
     expect(api.sent('POST /api/me/availability/submit').single.body, {'company_id': 'c1', 'period_id': 'p1'});
     expect(rich('Wysłane do kierownika 13 listopada'), findsOneWidget);
+    expect(find.text('Wyślij kierownikowi'), findsNothing);
+  });
+
+  testWidgets('says that the manager entered the availability, so there is nothing to send', (tester) async {
+    await open(tester, server(submittedAt: '2026-11-13T09:00:00Z', byManager: true));
+    expect(rich('Kierownik wpisał Twoje dyspozycje 13 listopada. Nie musisz ich wysyłać. Dopóki'), findsOneWidget);
+    expect(rich('Wysłane do kierownika'), findsNothing);
     expect(find.text('Wyślij kierownikowi'), findsNothing);
   });
 

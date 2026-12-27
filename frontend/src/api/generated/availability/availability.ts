@@ -37,6 +37,8 @@ import type {
   MyRequestsParams,
   PatternIn,
   PeriodRefIn,
+  PersonAvailabilityIn,
+  PersonAvailabilityOut,
   RequestChangeIn,
   RequestDecisionIn,
   RequestEndDecisionIn,
@@ -1719,7 +1721,285 @@ export function useAvailabilityGrid<TData = Awaited<ReturnType<typeof availabili
 
 
 
-export type periodRequestsResponse200 = {
+export type personAvailabilityResponse200 = {
+  data: PersonAvailabilityOut
+  status: 200
+}
+
+export type personAvailabilityResponse403 = {
+  data: ErrorOut
+  status: 403
+}
+
+export type personAvailabilityResponse404 = {
+  data: ErrorOut
+  status: 404
+}
+
+export type personAvailabilityResponseSuccess = (personAvailabilityResponse200) & {
+  headers: Headers;
+};
+export type personAvailabilityResponseError = (personAvailabilityResponse403 | personAvailabilityResponse404) & {
+  headers: Headers;
+};
+
+export type personAvailabilityResponse = (personAvailabilityResponseSuccess | personAvailabilityResponseError)
+
+export const getPersonAvailabilityUrl = (periodId: string,
+    employeeId: string,) => {
+
+
+
+
+  return `/api/periods/${periodId}/availability/${employeeId}`
+}
+
+/**
+ * One person's availability in the period, as it is now, for the manager to change.
+ * @summary Person Availability
+ */
+export const personAvailability = async (periodId: string,
+    employeeId: string, options?: Parameters<typeof apiFetch>[1]): Promise<personAvailabilityResponse> => {
+
+  return apiFetch<personAvailabilityResponse>(getPersonAvailabilityUrl(periodId,employeeId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getPersonAvailabilityQueryKey = (periodId: string,
+    employeeId: string,) => {
+    return [
+    `/api/periods/${periodId}/availability/${employeeId}`
+    ] as const;
+    }
+
+
+export const getPersonAvailabilityQueryOptions = <TData = Awaited<ReturnType<typeof personAvailability>>, TError = ErrorOut>(periodId: string,
+    employeeId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof personAvailability>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getPersonAvailabilityQueryKey(periodId,employeeId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof personAvailability>>> = ({ signal }) => personAvailability(periodId,employeeId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: periodId !== null && periodId !== undefined && employeeId !== null && employeeId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof personAvailability>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type PersonAvailabilityQueryResult = NonNullable<Awaited<ReturnType<typeof personAvailability>>>
+export type PersonAvailabilityQueryError = ErrorOut
+
+
+/**
+ * One person's availability in the period, as it is now, for the manager to change.
+ * @summary Person Availability
+ */
+export function usePersonAvailability<TData = Awaited<ReturnType<typeof personAvailability>>, TError = ErrorOut>(
+ periodId: string,
+    employeeId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof personAvailability>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof personAvailability>>,
+          TError,
+          Awaited<ReturnType<typeof personAvailability>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * One person's availability in the period, as it is now, for the manager to change.
+ * @summary Person Availability
+ */
+export function usePersonAvailability<TData = Awaited<ReturnType<typeof personAvailability>>, TError = ErrorOut>(
+ periodId: string,
+    employeeId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof personAvailability>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof personAvailability>>,
+          TError,
+          Awaited<ReturnType<typeof personAvailability>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * One person's availability in the period, as it is now, for the manager to change.
+ * @summary Person Availability
+ */
+export function usePersonAvailability<TData = Awaited<ReturnType<typeof personAvailability>>, TError = ErrorOut>(
+ periodId: string,
+    employeeId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof personAvailability>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * One person's availability in the period, as it is now, for the manager to change.
+ * @summary Person Availability
+ */
+export function usePersonAvailability<TData = Awaited<ReturnType<typeof personAvailability>>, TError = ErrorOut>(
+ periodId: string,
+    employeeId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof personAvailability>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getPersonAvailabilityQueryOptions(periodId,employeeId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export type savePersonAvailabilityResponse200 = {
+  data: PersonAvailabilityOut
+  status: 200
+}
+
+export type savePersonAvailabilityResponse400 = {
+  data: ErrorOut
+  status: 400
+}
+
+export type savePersonAvailabilityResponse402 = {
+  data: ErrorOut
+  status: 402
+}
+
+export type savePersonAvailabilityResponse403 = {
+  data: ErrorOut
+  status: 403
+}
+
+export type savePersonAvailabilityResponse404 = {
+  data: ErrorOut
+  status: 404
+}
+
+export type savePersonAvailabilityResponse409 = {
+  data: ErrorOut
+  status: 409
+}
+
+export type savePersonAvailabilityResponseSuccess = (savePersonAvailabilityResponse200) & {
+  headers: Headers;
+};
+export type savePersonAvailabilityResponseError = (savePersonAvailabilityResponse400 | savePersonAvailabilityResponse402 | savePersonAvailabilityResponse403 | savePersonAvailabilityResponse404 | savePersonAvailabilityResponse409) & {
+  headers: Headers;
+};
+
+export type savePersonAvailabilityResponse = (savePersonAvailabilityResponseSuccess | savePersonAvailabilityResponseError)
+
+export const getSavePersonAvailabilityUrl = (periodId: string,
+    employeeId: string,) => {
+
+
+
+
+  return `/api/periods/${periodId}/availability/${employeeId}`
+}
+
+/**
+ * The manager changes a person's availability (Piotr, 27.12.2026), whatever the status of the period: an arranged
+ * schedule stays as it is and shows the new problems. The person gets one notification for the whole save.
+ * @summary Save Person Availability
+ */
+export const savePersonAvailability = async (periodId: string,
+    employeeId: string,
+    personAvailabilityIn: PersonAvailabilityIn, options?: Parameters<typeof apiFetch>[1]): Promise<savePersonAvailabilityResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<savePersonAvailabilityResponse>(getSavePersonAvailabilityUrl(periodId,employeeId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(personAvailabilityIn)
+  }
+);}
+
+
+
+
+
+export const getSavePersonAvailabilityMutationKey = () => ['savePersonAvailability'] as const;
+
+export const getSavePersonAvailabilityMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof savePersonAvailability>>, TError,SavePersonAvailabilityMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof savePersonAvailability>>, TError,SavePersonAvailabilityMutationVariables, TContext> => {
+
+const mutationKey = getSavePersonAvailabilityMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof savePersonAvailability>>, SavePersonAvailabilityMutationVariables> = (props) => {
+          const {periodId,employeeId,data} = props ?? {};
+
+          return  savePersonAvailability(periodId,employeeId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SavePersonAvailabilityMutationResult = NonNullable<Awaited<ReturnType<typeof savePersonAvailability>>>
+    export type SavePersonAvailabilityMutationBody = PersonAvailabilityIn
+    export type SavePersonAvailabilityMutationError = ErrorOut
+    export type SavePersonAvailabilityMutationVariables = {periodId: string;employeeId: string;data: PersonAvailabilityIn}
+
+    /**
+ * The manager changes a person's availability (Piotr, 27.12.2026), whatever the status of the period: an arranged
+ * schedule stays as it is and shows the new problems. The person gets one notification for the whole save.
+ * @summary Save Person Availability
+ */
+export const useSavePersonAvailability = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof savePersonAvailability>>, TError,SavePersonAvailabilityMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof savePersonAvailability>>,
+        TError,
+        SavePersonAvailabilityMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSavePersonAvailabilityMutationOptions(options), queryClient);
+    }
+    export type periodRequestsResponse200 = {
   data: ManagerRequestOut[]
   status: 200
 }

@@ -172,6 +172,8 @@ export * from './periodSummaryOutStatus';
 export * from './periodUpdateIn';
 export * from './personalRateIn';
 export * from './personalRateOut';
+export * from './personAvailabilityIn';
+export * from './personAvailabilityOut';
 export * from './personOut';
 export * from './pinIn';
 export * from './positionIn';
