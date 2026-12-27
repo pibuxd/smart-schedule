@@ -202,7 +202,8 @@ public address, never commit server addresses, passwords or keys.
   null: the API allows at most 24 optional and 16 union fields
   (`test_each_request_stays_within_the_structured_output_limits`).
 - Schedules arranged but not published (period status `draft`) lock their days in "Kiedy mogę" (`unpublished`) and
-  are named in "Mój grafik" (`preparing`); employees only ever see published shifts. "Mój grafik" says "Wolne" only
+  are named in "Mój grafik" (`preparing`); employees only ever see published shifts. The requests of an
+  arranged period stay on the list of its months as `MyRequestOut.closed` (`TextRequest.for_month`). "Mój grafik" says "Wolne" only
   inside published periods (`MyScheduleOut.published`); other days read "grafiku jeszcze nie ma".
 - A limit or target for fewer days takes the general one's place there (`engine.problem.with_exceptions`, filled in by
   `problem_builder.requests`).
@@ -346,13 +347,17 @@ public address, never commit server addresses, passwords or keys.
   model by full name (`readings.labels`, Piotr 28.11.2026); `readings.find_person` takes any name that fits one person.
   Answers made only of words are checked against what was read (`tools.check_answer`, docs/plan.md 59): only money and
   hours-report figures the data does not have can stop one, after the model got one chance to correct it (then the app
-  shows its own report). Sums come from the app: `hours_report` takes any `date_from`/`date_to` and gives totals per
+  shows its own report). Sums come from the app: `my_schedule` brings `sums` of its shifts (`tools._add_sums`), and
+  `hours_report` takes any `date_from`/`date_to` and gives totals per
   location, position, day and person (`reports.api.parts_between`), so never ask the model to add up. Passing
   failures of the service are retried (`llm.may_retry`). Names in tool calls go through `tools.chosen_names` /
   `chosen_people`. A wish about days whose schedule is published (of any month) goes to the managers with a notification.
   The app corrects what the model tends to get wrong: weekdays must be the ones written (`readings.weekdays_as_written`),
   a wish that names one month is never lasting (`services._one_month_only`), and a complaint about the manager is only
   answered, with nothing saved, because managers see the text of saved requests (`_kept_from_the_manager`).
+  A question the model would leave to the manager is passed on only after a "tak" to `ASK_TO_PASS_ON`
+  (docs/plan.md 68). Buttons named in the guides (`llm.EMPLOYEE_GUIDE`, `MANAGER_GUIDE`) must exist on the screens
+  (`TestGuides`): a new or renamed button changes its guide too.
   Off-topic messages get application-owned copy; mixed messages are answered and their preferences saved. When unsure (day, person, shift, how much) the employee's
   assistant asks one question (`EmployeeReply.question`, or the app's own about a namesake, an unknown person or
   shift, or a reading below `ASSISTANT_MIN_CONFIDENCE`; saved as `TextRequest.question` on an `answered` row, nothing
@@ -376,14 +381,16 @@ public address, never commit server addresses, passwords or keys.
   Managers: one `AssistantDrawerProvider` in the panel layout, `useAssistantDrawer().openChat({ locationId?, periodId?, text? })`;
   the chat is about the location on screen (`useChatLocation`), else the last one, else it asks which. Employees:
   `EmployeeChatProvider` in the employee layout, `useEmployeeChat().openChat(scope?)`; "Kiedy mogę" sets the month
-  (`useScreenChatScope`), else the requested period or this month. Approved results live in a separate editable window:
+  (`useScreenChatScope`), else the requested period or `MyAvailabilityOut.request_month` (the first month
+  without a published schedule). "Grafik" and "Dyspozycje" call `useChatPeriod`, so "ten grafik" is the period on screen
+  (`AssistantCommand.screen_period`). Approved results live in a separate editable window:
   `AssistantRulesTable` ("Ustalenia") for managers, the saved list in `RequestsSection` for employees. Never show a
   chat inline in a page. Layouts that show the corner button leave room for it at the bottom.
   Employee requests may be lasting (`TextRequest.lasting`, Piotr 22.11.2026): they count in later periods
   (`TextRequest.lasting_from`, part of `for_periods`) until ended from a period or month (`ends_from`); only their
   undated parts with `lasting` carry over, they never move to another chat, and a correction from a later month ends
   the old one instead of superseding it; an exception for one month only pauses it (`TextRequest.pauses`,
-  docs/plan.md 63).
+  docs/plan.md 63, also in the month it was written for), and one for single dates leaves it on the other days (68).
   Agreements belong to one availability period (`apps/assistant/agreements.py`): a new period starts empty and the
   manager copies chosen ones from the previous period (`copy_from_previous`); nothing carries over by itself. Before publication a set holds only the rules changed in the chat, the rest are the
   location's current ones (`rule_items`); publishing stores the whole list. An

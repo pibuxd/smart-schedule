@@ -4,6 +4,41 @@
 Plan techniczny (architektura, modele, endpointy, ekrany, etapy): [plan.md](plan.md).
 Założenia przyjęte przy planowaniu są w sekcji "Założenia" na końcu planu.
 
+## Asystent po teście 10 osób (prośba Piotra z 27.12.2026)
+
+Piotr: „zrób teraz wielkie testy asystenta AI”, a potem „najpierw wprowadź zmiany z wątku”. Dziesięć osób (dwóch
+kierowników, ośmiu pracowników) ułożyło na prawdziwej stronie trzy miesiące grafiku w testowej kawiarni i napisało do
+asystenta 785 wiadomości. Co z tego wynikło:
+
+- **Liczba dni jest liczbą**: „jeden wolny piątek w miesiącu” to jeden piątek, nie wszystkie; „co druga niedziela
+  wolna” to niedziele, nie całe weekendy; „od 1 do 14 kwietnia” to wszystkie dni od pierwszego do ostatniego.
+- **Prośba nie znika po publikacji.** W „Kiedy mogę” widać też prośby napisane do okresu, który obejmuje ten miesiąc.
+  Gdy grafik jest już ułożony, prośba ma dopisek „Grafik jest już ułożony, więc tej prośby nie zmienisz.” zamiast
+  przycisków, które serwer i tak by odrzucił.
+- **Rozmowa jest o właściwym miesiącu.** Pracownik poza „Kiedy mogę” pisze do okresu, o który prosi kierownik, a gdy
+  żadnego nie ma, do pierwszego miesiąca bez opublikowanego grafiku. „Ten grafik” u kierownika to okres z ekranu
+  „Grafik” albo „Dyspozycje”, także opublikowany; ustalenia trafiają do niego, gdy da się je jeszcze zapisać. Prośba na
+  jeden inny miesiąc („w czerwcu wolę poranki” w rozmowie o lutym) nie zapisuje się w złym miejscu: asystent mówi,
+  gdzie ją napisać. „Do końca czerwca” działa na stałe i samo się kończy.
+- **Wyjątek nie kasuje prośby na stałe.** „W kwietniu mogę w piątki” robi jej przerwę, także w miesiącu, w którym
+  powstała; „wyjątkowo 16.04 mogę” zmienia tylko ten dzień.
+- **Asystent liczy to, co aplikacja wie**: sumy godzin i wypłaty w tygodniu, w weekendy, na stanowisku i w wybranych
+  dniach, wolne weekendy, z kim zaczyna się i zamyka zmianę. Na „ile zarobię, jeśli wezmę 3 niedziele po 8 godzin” też
+  odpowiada.
+- **Pytanie nie idzie do kierownika bez zgody.** Dotąd pytania, na które asystent nie znał odpowiedzi („czemu mam tyle
+  zamknięć?”), i narzekania lądowały słowo w słowo na liście kierownika. Teraz asystent odpowiada i pyta „Mam przekazać
+  to pytanie kierownikowi?”; przekazuje po „tak”. Prośba („potrzebuję urlopu”) i wiadomość z „przekaż”, „zapytaj
+  kierownika” idzie od razu.
+- **Prawda o aplikacji**: asystent wie o „Usuń konto”, aplikacjach w Google Play i App Store, przełączniku „Na tym
+  telefonie”, „Jednak nie oddaję”, „Wycofaj zgłoszenie”, liście „Wersje” i o tym, że ułożony grafik blokuje dni w
+  „Kiedy mogę”. O funkcji, której nie zna, mówi, że jej nie zna. Nigdy nie pisze, że na zmianę nie trzeba przychodzić.
+- **Zastępstwo z limitem**: przy osobie, która po wzięciu zmiany przekroczyłaby własną prośbę albo polecenie kierownika
+  (np. najwyżej 16 godzin w tygodniu), wyjaśnienie zmiany mówi, która prośba będzie gorzej spełniona.
+- **Zgłoszenie godzin przyszłej zmiany** („31.12 przyjdę pół godziny później”) da się zmienić albo wycofać w „Mój
+  grafik” („Zmień albo wycofaj”). Dotąd przycisk był tylko przy dzisiejszej i minionych zmianach.
+
+Bez zmian, do decyzji: oddawanie i zamiana zmian prosto z rozmowy, odpowiedzi w języku pytania.
+
 ## Strona główna z logowaniem i widoczność w wyszukiwarkach (prośby Piotra z 26.12.2026)
 
 Piotr: „popraw opis na google”, „dodaj pełno słów kluczowych tak żeby aplikacja jak najczęściej i jak najwyżej się
