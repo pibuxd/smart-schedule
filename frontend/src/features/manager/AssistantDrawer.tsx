@@ -10,7 +10,7 @@ import { EmptyState, ErrorState, Loading } from '../../components/ui/status'
 import { errorMessage, failedToRead } from '../../lib/api-error'
 import { cn } from '../../lib/cn'
 import { AssistantPanel } from './Assistant'
-import { AssistantDrawerContext, useAssistantDrawer, type OpenOptions } from './assistant-drawer'
+import { AssistantDrawerContext, useAssistantDrawer, type OpenOptions, type PeriodOnScreen } from './assistant-drawer'
 import { useManager } from './ManagerContext'
 import { PANEL_TAB } from './panel-tab'
 
@@ -28,6 +28,7 @@ export function AssistantDrawerProvider({ children }: { children: ReactNode }) {
   // The live location on screen, and the last location the chat was about.
   const [onScreen, setOnScreen] = useState<string | null>(null)
   const [chosen, setChosen] = useState<string | null>(null)
+  const [period, setPeriod] = useState<PeriodOnScreen | null>(null)
   // A new draft or period remounts the chat (`visit`), so the prefilled text is never stale.
   const [chat, setChat] = useState<Chat>({ visit: 0 })
   // What was typed about each location and not sent: closing the drawer to look at the screen must not lose it.
@@ -51,6 +52,11 @@ export function AssistantDrawerProvider({ children }: { children: ReactNode }) {
         setOnScreen(locationId)
         if (locationId) setChosen(locationId)
       },
+      showPeriod: (shown: PeriodOnScreen | null) => {
+        setPeriod(shown)
+        // Another period came on screen: the one the chat was opened for no longer is what the manager means.
+        if (shown) setChat((old) => (old.periodId && old.periodId !== shown.id ? { ...old, periodId: undefined } : old))
+      },
     }),
     [],
   )
@@ -71,6 +77,7 @@ export function AssistantDrawerProvider({ children }: { children: ReactNode }) {
       >
         <LocationChat
           onScreen={onScreen}
+          period={period}
           chosen={chosen}
           onChoose={setChosen}
           chat={chat}
@@ -88,6 +95,7 @@ export function AssistantDrawerProvider({ children }: { children: ReactNode }) {
  */
 function LocationChat({
   onScreen,
+  period,
   chosen,
   onChoose,
   chat,
@@ -95,6 +103,7 @@ function LocationChat({
   onDraft,
 }: {
   onScreen: string | null
+  period: PeriodOnScreen | null
   chosen: string | null
   onChoose: (locationId: string | null) => void
   chat: Chat
@@ -105,6 +114,9 @@ function LocationChat({
   const overview = useManagerOverview({ company_id: companyId })
   const live = (overview.data?.data as ManagerOverviewOut | undefined)?.locations
   const chatAbout = (locationId: string, canChange: boolean) => {
+    // A period belongs to the location it was opened for, or to the one on screen.
+    const asked = !chat.locationId || chat.locationId === locationId ? chat.periodId : undefined
+    const shown = locationId === onScreen ? period : null
     const name = live && live.length > 1 ? live.find((location) => location.id === locationId)?.name : undefined
     return (
       <>
@@ -123,8 +135,8 @@ function LocationChat({
         <AssistantPanel
           key={`${locationId}:${chat.visit}`}
           locationId={locationId}
-          // A period belongs to the location it was opened for.
-          periodId={!chat.locationId || chat.locationId === locationId ? chat.periodId : undefined}
+          periodId={asked ?? (shown?.takesAgreements ? shown.id : undefined)}
+          screenPeriodId={shown?.id}
           initialText={drafts[locationId]}
           onText={(text) => onDraft(locationId, text)}
         />

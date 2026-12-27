@@ -496,6 +496,21 @@ describe('MyScheduleScreen', () => {
       expect(await screen.findByRole('dialog')).toHaveTextContent('w grafiku 6:00–14:00')
     })
 
+    it('lets me take back a report of a shift still ahead', async () => {
+      // 27.12.2026: the assistant prepared "I will be late on 31 December", and no screen could withdraw it.
+      const report = { id: 'h1', start_time: '06:30', end_time: '14:00', hours: 7.5, difference_minutes: -30, reason: '' }
+      const on = (date: string, id: string) => ({
+        ...shift, id, date, start_at: `${date}T06:00:00+01:00`, end_at: `${date}T14:00:00+01:00`, can_report: true, report,
+      })
+      const calls = withHours([on('2026-11-20', 'a2'), on('2026-11-25', 'a3')])
+      renderScreen(<MyScheduleScreen companyId="c1" today={new Date(2026, 10, 12)} />)
+      const next = await screen.findByRole('article', { name: 'Najbliższa zmiana' })
+      expect(within(next).getByRole('button', { name: 'Zgłoszone inne godziny: zmień albo wycofaj' })).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Zmień albo wycofaj' }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Wycofaj zgłoszenie' }))
+      await waitFor(() => expect(calls.some((c) => c.url === '/api/hours-changes/h1/cancel')).toBe(true))
+    })
+
     it('moves a shift that just ended to the past shifts, with other hours at hand', async () => {
       withHours([{ ...shift, can_report: true }])
       renderScreen(<MyScheduleScreen companyId="c1" today={new Date(shift.end_at)} />)

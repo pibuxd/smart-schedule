@@ -72,6 +72,7 @@ import { cn } from '../../lib/cn'
 import { StateIcon } from '../availability/StateIcon'
 import { dayAndMonth, parseDate, shortTime, weekdayIndex, weekdayShort } from '../../lib/dates'
 import { dragWords } from '../../lib/drag-words'
+import { useChatPeriod } from './assistant-drawer'
 import { ArrangeButton, RunFailure, RunProgress } from './ArrangeSchedule'
 import { useManager } from './ManagerContext'
 import { noteRuns, pickPeriod, useChosenPeriod, useEndedRun } from './periods'
@@ -242,6 +243,7 @@ function PeriodSchedule({
   picker: ReactNode
 }) {
   const { readOnly } = useManager()
+  useChatPeriod(period)
   const [viewing, setViewing] = useState<string | null>(null)
   const endedRun = useEndedRun(period)
   const lostChange = useLostChange(period)

@@ -77,11 +77,15 @@ const STARTERS = [
 export function AssistantPanel({
   locationId,
   periodId,
+  screenPeriodId,
   initialText = "",
   onText,
 }: {
   locationId: string;
+  /** The period the agreements go to (none: the server picks the newest open one). */
   periodId?: string;
+  /** The period on the manager's screen, which "ten grafik" means, also a published one. */
+  screenPeriodId?: string;
   initialText?: string;
   /** Hears what is typed, so the drawer can bring it back after it was closed. */
   onText?: (text: string) => void;
@@ -239,7 +243,14 @@ export function AssistantPanel({
       );
     } else {
       send.mutate(
-        { locationId, data: { text: text.trim(), period_id: periodId } },
+        {
+          locationId,
+          data: {
+            text: text.trim(),
+            period_id: periodId,
+            screen_period_id: screenPeriodId,
+          },
+        },
         writeOn,
       );
     }

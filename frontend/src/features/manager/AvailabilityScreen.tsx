@@ -33,6 +33,7 @@ import { Sheet } from '../../components/ui/sheet'
 import { EmptyState, ErrorState, InlineError, Loading } from '../../components/ui/status'
 import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
 import { sinceWords, toIsoDate } from '../../lib/dates'
+import { useChatPeriod } from './assistant-drawer'
 import { AssistantRulesTable } from './AssistantRulesTable'
 import { AskAvailabilityButton } from './AskAvailabilityButton'
 import { AvailabilityGrid, GridLegend } from './AvailabilityGrid'
@@ -101,6 +102,7 @@ export function AvailabilityOverviewScreen({ locationId, today = new Date() }: {
 function PeriodView({ period, today }: { period: PeriodOut; today: Date }) {
   const grid = useAvailabilityGrid(period.id)
   const { readOnly } = useManager()
+  useChatPeriod(period)
   if (grid.isPending) return <Loading>Wczytuję dyspozycje…</Loading>
   if (failedToRead(grid)) {
     return (
