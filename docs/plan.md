@@ -255,7 +255,7 @@ Ustawienia (menedżer)
 Dyspozycyjność i prośby
 - `GET /me/availability?period=` · `PUT /me/availability` (lista dni) · `POST /me/availability/pattern` · `POST /me/availability/copy-previous`
 - `POST /me/requests` · `PATCH /me/requests/{id}` (poprawka interpretacji, „Tylko w grudniu” / „Na stałe”) · `GET /me/requests` · `POST /me/requests/{id}/end` („Zakończ” / „Przywróć” prośby na stałe z wcześniejszego miesiąca)
-- `GET /periods/{id}/availability` (siatka, kto wysłał, zmiany po terminie) · `GET /periods/{id}/requests` · `PATCH /requests/{id}` (odrzuć / ważniejsza / mniej ważna) · `POST /periods/{id}/requests/{rid}/end` („Zakończ od tego okresu” / „Przywróć”)
+- `GET /periods/{id}/availability` (siatka, kto wysłał, zmiany po terminie) · `GET/PUT /periods/{id}/availability/{employee_id}` (dyspozycje jednej osoby, zmienia kierownik; sekcja 68) · `GET /periods/{id}/requests` · `PATCH /requests/{id}` (odrzuć / ważniejsza / mniej ważna) · `POST /periods/{id}/requests/{rid}/end` („Zakończ od tego okresu” / „Przywróć”)
 
 Zasady
 - `GET /scopes/{type}/{id}/rules` · `PUT /scopes/{type}/{id}/rules` (cała lista z kolejnością) · `POST /scopes/{type}/{id}/rules/preview` (skutek zmiany na ostatnim okresie)
@@ -2848,6 +2848,65 @@ Zakres: spec.md, „Strona główna z logowaniem i widoczność w wyszukiwarkach
 4. **Dla wyszukiwarek**: `<title>`, opis, `og:*` i dane `WebSite` w `index.html`, `SoftwareApplication` w `grafik-pracy.html`,
    `public/robots.txt`, `public/sitemap.xml`, `data-nosnippet` na formularzu. `robots.txt` nie blokuje `/api`, bo bez
    odpowiedzi `GET /me` strona główna się nie pokaże. Długości i zgodność tekstów sprawdza `src/index-html.test.ts`.
+
+## 68. Kierownik zmienia dyspozycje (27.12.2026)
+
+Zakres: spec.md, „Kierownik zmienia dyspozycje pracowników”.
+
+1. **Dane** (availability 0018): `AvailabilityDay.source = "manager"` (dzień wpisany przez kierownika; gdy pracownik zapisze
+   go potem sam, wraca `manual`) i `AvailabilitySubmission.by_manager` (komplet podany przez kierownika).
+2. **`GET/PUT /periods/{period_id}/availability/{employee_id}`** w `apps/availability/api.py`: `person_availability` daje dni
+   osoby, `locked` i kto podał komplet; `save_person_availability` przyjmuje `days` (tylko zmienione) i `complete`
+   (`null` = bez zmian). Uprawnienia jak w siatce: kierownik lokalu okresu (zespół jest ukrytym właścicielem), osoba
+   musi pracować w tym lokalu. Zapis blokuje samą osobę, więc dwa zapisy naraz się nie
+   rozjadą. Wszystko albo nic: 409 z polskim zdaniem dla dni, które minęły,
+   i dni ułożonych w lokalu, którego kierownik nie prowadzi.
+3. **Komplet**: `complete: true` zapisuje `AvailabilitySubmission` tego okresu i okresów zbierających dyspozycje w tych
+   samych dniach w innych lokalach tego kierownika; `false` usuwa tylko wpisy z `by_manager`. `late_days` pomija dni
+   z `source = "manager"`.
+4. **Powiadomienie** `availability_set`: jedno na zapis i tylko, gdy coś się naprawdę zmieniło; do pięciu dni z nazwy,
+   dalej liczba. Otwiera „Kiedy mogę” na miesiącu pierwszego dnia.
+5. **Strona**: okno `features/manager/PersonAvailabilitySheet.tsx`. Kalendarz, godziny i malowanie dni są wspólne z ekranem
+   pracownika (`features/availability/painting.ts`, `HoursTool.tsx`, `DaysWithHours.tsx`, `DayHoursSheet` z `about="person"`).
+   Na telefonie przycisk „Zmień” przy osobie to sam ołówek.
+6. **Aplikacja Flutter**: „Kierownik wpisał Twoje dyspozycje…” w „Kiedy mogę” i „Zobacz „Kiedy mogę”” przy powiadomieniu.
+   Kierownik zmienia dyspozycje na stronie (tak jak cały ekran „Dyspozycje”). Starsza aplikacja pokazuje „Wysłane do
+   kierownika” i „Zaznacz, kiedy możesz”; działa tak samo.
+
+Założenia: bez osobnego przełącznika i bez zgody pracownika na zmianę; wygrywa ostatni zapis; kierownik jednego lokalu
+osoby z kilku lokali zmienia jej dni we wszystkich, bo dyspozycje są jedne na osobę.
+
+## 69. Zaproszony pracownik od razu w lokalu (27.12.2026)
+
+Zakres: spec.md, „Zaproszony pracownik od razu w lokalu”.
+
+1. **Zwykły profil, zastępcze konto.** `create_invitation` dla pracownika od razu tworzy `Membership` i `EmployeeProfile`
+   (ten sam wiersz, który zostanie po przyjęciu), więc dyspozycje, generator, edytor, stawki i raporty nie wymagały
+   zmian. Członkostwo wskazuje zastępczy wiersz `User` z `invited_phone` = numer, `phone_e164` = `~…`, nieaktywny (pilnuje
+   tego więzy `user_invited_cannot_log_in`). Prawdziwe konto z tym numerem podpinamy dopiero przy przyjęciu, więc
+   `tenant_context` nikogo wcześniej nie wpuści, a firma nie widzi danych cudzego konta. Odrzucone: `Membership.user` puste
+   (kilkadziesiąt miejsc czyta `membership.user`) i podpięcie prawdziwego konta z flagą (każde zapytanie o dostęp
+   musiałoby o niej pamiętać).
+2. **Przyjęcie** (`invitations._join`): członkostwo przechodzi na konto, zastępczy wiersz znika. Dane z niego uzupełniają
+   tylko puste pola konta (`_take_over`). Działa też, gdy najpierw przyjęto zaproszenie na kierownika. Zaproszenie bez
+   profilu (admin, `testers.join`) tworzy go przy przyjęciu, jak dawniej (`_work_in`).
+3. **Koniec zaproszenia.** Odrzucenie i anulowanie kończą się tym samym `removal.remove_from_location` co „Usuń z lokalu”,
+   a to z kolei anuluje czekające zaproszenie. Gdy znika członkostwo, sygnał `forget_invited_person` usuwa zastępczy
+   wiersz (numer i nazwisko osoby, która nigdy nie dołączyła); zostaje tylko dla zmian w zapisanych grafikach.
+   Powiadomienie `invitation_declined` dla kierowników lokalu.
+4. **Numer** (`EmployeeIn.phone`, `change_invited_phone`): tylko przy `invited_phone`, inaczej 409. Przenosi wszystkie
+   czekające zaproszenia firmy na nowy numer.
+5. **Kolejność blokad**: konto (przy przyjęciu) → firma (`removal.lock_company`) → osoba (`lock_person`) → zaproszenie.
+   Zapraszanie, odpowiadanie, anulowanie, usuwanie i zmiana numeru biorą firmę, więc dwa wiersze na jeden numer nie
+   powstaną.
+6. **API**: `EmployeeOut.invited` (nie może się jeszcze zalogować do firmy), `EmployeeOut.invitation_id` (czekające
+   zaproszenie do tego lokalu, także osoby z innego lokalu), `VersionOut.not_joined`. `notify` pomija osoby z
+   `invited_phone` i zwraca liczbę zapisanych powiadomień.
+7. **Migracja** `staffing.0009` robi profile czekającym zaproszeniom sprzed zmiany. Pomija numery osób, które już są w
+   firmie: ich zaproszenie do kolejnego lokalu działa po dawnemu, przy przyjęciu.
+8. Usunięcie konta (`accounts/deletion.py`) zapomina też zastępcze wiersze z tym numerem w innych firmach.
+
+Testy: `tests/test_invited_people.py`, `EmployeesScreen.test.tsx`.
 
 ## 70. Asystent po teście 10 osób (27.12.2026)
 

@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { Pencil, Trash2, UserPlus } from 'lucide-react'
+import { MailQuestionMark, Pencil, Trash2, UserPlus } from 'lucide-react'
 import { useId, useState } from 'react'
 
 import type {
@@ -26,11 +26,11 @@ import { Button } from '../../components/ui/button'
 import { CheckField, Section, Tag, TextField } from '../../components/ui/field'
 import { Select } from '../../components/ui/select'
 import { Sheet } from '../../components/ui/sheet'
-import { EmptyState, ErrorState, GoneRefusal, InlineError, Loading } from '../../components/ui/status'
+import { EmptyState, ErrorState, GoneRefusal, InlineError, Loading, Note } from '../../components/ui/status'
 import { errorMessage, errorStatus, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
 import { type RowOptions, useRefusal } from '../../lib/refusal'
 import { tidyBankAccount } from '../auth/bank-account'
-import { POLAND, phoneToSend, prettyPhone } from '../auth/phone'
+import { phoneParts, phoneToSend, POLAND, prettyPhone } from '../auth/phone'
 import { PhoneInput } from '../auth/PhoneInput'
 import { InviteManyButton } from './InviteMany'
 import { useManager } from './ManagerContext'
@@ -77,7 +77,7 @@ export function EmployeesScreen({ locationId }: { locationId: string }) {
         <AddMyself locationId={locationId} employees={list} />
       </Section>
 
-      <InvitationsSection locationId={locationId} positions={positions} />
+      <InvitationsSection locationId={locationId} positions={positions} employees={list} onEdit={setEditing} />
 
       {off.length > 0 && (
         <Section
@@ -91,7 +91,7 @@ export function EmployeesScreen({ locationId }: { locationId: string }) {
       <Sheet
         open={editing !== null}
         onOpenChange={(open) => !open && setEditing(null)}
-        title={editing ? `${editing.first_name} ${editing.last_name}`.trim() || 'Pracownik' : ''}
+        title={editing ? `${editing.first_name} ${editing.last_name}`.trim() || prettyPhone(editing.phone) : ''}
       >
         {editing && (
           <EmployeeForm
@@ -177,6 +177,7 @@ function EmployeeList({
             ) : (
               <Tag tone="warn">Bez stanowiska</Tag>
             )}
+            {e.invitation_id && <Tag tone="warn">Zaproszenie czeka</Tag>}
             {e.is_manager && <Tag tone="accent">Kierownik</Tag>}
             {e.is_home === false && <Tag>{`Lokal główny: ${e.home_location_name}`}</Tag>}
           </span>
@@ -191,7 +192,7 @@ function EmployeeList({
               ))}
           </span>
           <span className="text-sm text-ink-muted">{hoursWords(e)}</span>
-          <Button variant="quiet" size="normal" onClick={() => onEdit(e)} disabled={readOnly} aria-label={`Zmień: ${e.first_name} ${e.last_name}`}>
+          <Button variant="quiet" size="normal" onClick={() => onEdit(e)} disabled={readOnly} aria-label={`Zmień: ${`${e.first_name} ${e.last_name}`.trim() || prettyPhone(e.phone)}`}>
             <Pencil aria-hidden="true" size={18} />
             Zmień
           </Button>
@@ -234,6 +235,10 @@ function EmployeeForm({
   const [first, setFirst] = useState(employee.first_name)
   const [last, setLast] = useState(employee.last_name)
   const [account, setAccount] = useState(employee.bank_account ?? '')
+  // Until the person accepts the invitation, the number is only the manager's note and may have a typo.
+  const [region, setRegion] = useState(() => phoneParts(employee.phone).region)
+  const [phone, setPhone] = useState(() => phoneParts(employee.phone).typed)
+  const phoneId = useId()
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault()
@@ -241,6 +246,7 @@ function EmployeeForm({
     const data: EmployeeIn = { revision: employee.revision, location_id: locationId }
     if (first !== employee.first_name) data.first_name = first
     if (last !== employee.last_name) data.last_name = last
+    if (phoneEditable && phoneToSend(region, phone) !== employee.phone) data.phone = phoneToSend(region, phone)
     if (tidyBankAccount(account) !== (employee.bank_account ?? '')) data.bank_account = account
     if (experience !== employee.experience) data.experience = experience
     if (toNumber(max) !== employee.max_hours_month) data.max_hours_month = toNumber(max)
@@ -271,6 +277,7 @@ function EmployeeForm({
   const shared = employee.is_home !== false
   // The account is shared with another company: only the person changes their name and bank account number.
   const ownData = Boolean(employee.other_company)
+  const phoneEditable = Boolean(employee.invited) && shared
   // A target counts only while its rule is on, so a switched-off rule is said where the target is typed.
   const rules = useScopeRules('location', locationId, { query: { enabled: shared && target !== '' } })
   const listed = (rules.data?.data as RulesOut | undefined)?.items ?? []
@@ -278,13 +285,44 @@ function EmployeeForm({
 
   return (
     <div className="grid gap-5">
+      {employee.invitation_id && (
+        <Note icon={MailQuestionMark} tone="wait">
+          {employee.invited
+            ? 'Ta osoba nie przyjęła jeszcze zaproszenia. Możesz już wszystko ustawić i wpisać ją do grafiku. Zobaczy go, gdy zaloguje się swoim numerem i przyjmie zaproszenie.'
+            : 'Ta osoba pracuje już w Twojej firmie, ale nie odpowiedziała na zaproszenie do tego lokalu. Możesz ją tu ustawić i wpisać do grafiku.'}
+        </Note>
+      )}
       <form onSubmit={submit} className="grid gap-5">
         <div className="grid gap-4 sm:grid-cols-2">
           <TextField label="Imię" value={first} onChange={(e) => setFirst(e.target.value)} maxLength={80} required disabled={ownData} />
           <TextField label="Nazwisko" value={last} onChange={(e) => setLast(e.target.value)} maxLength={80} disabled={ownData} />
-          <p className="m-0 text-sm text-ink-muted sm:col-span-2">
-            Numer {prettyPhone(employee.phone)} służy do logowania, więc zmienia go tylko administrator Grafikomatu.
-          </p>
+          {phoneEditable ? (
+            <div className="grid content-start gap-1 sm:col-span-2">
+              <label htmlFor={phoneId} className="text-sm font-semibold">
+                Numer telefonu
+              </label>
+              <PhoneInput
+                id={phoneId}
+                variant="form"
+                region={region}
+                onRegionChange={setRegion}
+                autoComplete="off"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                aria-describedby={`${phoneId}-hint`}
+                required
+              />
+              <span id={`${phoneId}-hint`} className="text-sm text-ink-muted">
+                Tym numerem ta osoba się zaloguje. Możesz go poprawić, dopóki nie przyjmie zaproszenia.
+              </span>
+            </div>
+          ) : (
+            <p className="m-0 text-sm text-ink-muted sm:col-span-2">
+              {employee.invited
+                ? `Numer ${prettyPhone(employee.phone)} poprawia kierownik lokalu głównego.`
+                : `Numer ${prettyPhone(employee.phone)} służy do logowania, więc zmienia go tylko administrator Grafikomatu.`}
+            </p>
+          )}
           <TextField
             label="Numer konta do wypłaty"
             className="sm:col-span-2"
@@ -437,33 +475,37 @@ function RemoveEmployee({
   const [asking, setAsking] = useState(false)
   const name = `${employee.first_name} ${employee.last_name}`.trim() || 'Ta osoba'
   const others = employee.other_location_names ?? []
+  // Nobody who has joined yet: what ends is the invitation, and the person goes from the list with it.
+  const invited = Boolean(employee.invited)
   if (!asking) {
     return (
       <Button variant="danger" size="normal" wide onClick={() => setAsking(true)}>
         <Trash2 aria-hidden="true" size={18} />
-        Usuń z lokalu
+        {invited ? 'Anuluj zaproszenie' : 'Usuń z lokalu'}
       </Button>
     )
   }
+  const question = invited ? `Anulować zaproszenie: ${name}?` : `Usunąć z lokalu: ${name}?`
   return (
     <div role="alert" className="grid gap-3 rounded-md border border-cannot bg-surface p-4">
       {others.length > 0 ? (
         <p className="m-0">
-          <b>{`Usunąć z lokalu: ${name}?`}</b>{' '}
+          <b>{question}</b>{' '}
           {`Przestanie pracować w tym lokalu i zostanie w: ${others.join(', ')}. Zmiany, na które jest już wpisana, zostaną w grafikach.`}
         </p>
       ) : (
         <p className="m-0">
-          <b>{`Usunąć z lokalu: ${name}?`}</b>{' '}
-          {employee.is_manager
-            ? 'Zniknie z listy pracowników i nie dostanie nowych zmian. Dalej będzie kierownikiem.'
-            : 'Zniknie z listy i straci dostęp do firmy w Grafikomacie. Wróci tylko przez nowe zaproszenie.'}{' '}
-          Zmiany w dawnych grafikach i godziny zostają.
+          <b>{question}</b>{' '}
+          {invited
+            ? 'Zniknie z listy razem z tym, co dla niej ustawiono. Możesz ją potem zaprosić od nowa.'
+            : employee.is_manager
+              ? 'Zniknie z listy pracowników i nie dostanie nowych zmian. Dalej będzie kierownikiem. Zmiany w dawnych grafikach i godziny zostają.'
+              : 'Zniknie z listy i straci dostęp do firmy w Grafikomacie. Wróci tylko przez nowe zaproszenie. Zmiany w dawnych grafikach i godziny zostają.'}
         </p>
       )}
       {others.length === 0 && (employee.published_shifts ?? 0) > 0 && (
         <p className="m-0 rounded-sm bg-prefer-not-soft px-3 py-2 text-ink">
-          {`Ta osoba ma jeszcze ${shifts(employee.published_shifts ?? 0)} w opublikowanym grafiku. Zostanie na nich wpisana, ale nie zobaczy już grafiku. Najpierw przenieś te zmiany na kogoś innego.`}
+          {`Ta osoba ma jeszcze ${shifts(employee.published_shifts ?? 0)} w opublikowanym grafiku. Zostanie na nich wpisana, ale nie zobaczy grafiku. Najpierw przenieś te zmiany na kogoś innego.`}
         </p>
       )}
       {others.length === 0 && (employee.draft_shifts ?? 0) > 0 && (
@@ -488,7 +530,7 @@ function RemoveEmployee({
           )
         }
       >
-        Tak, usuń z lokalu
+        {invited ? 'Tak, anuluj zaproszenie' : 'Tak, usuń z lokalu'}
       </Button>
       <Button variant="secondary" wide onClick={() => setAsking(false)}>
         Zostaw
@@ -497,7 +539,17 @@ function RemoveEmployee({
   )
 }
 
-function InvitationsSection({ locationId, positions }: { locationId: string; positions: PositionOut[] }) {
+function InvitationsSection({
+  locationId,
+  positions,
+  employees,
+  onEdit,
+}: {
+  locationId: string
+  positions: PositionOut[]
+  employees: EmployeeOut[]
+  onEdit: (e: EmployeeOut) => void
+}) {
   const { role, readOnly, support } = useManager()
   const invitations = useLocationInvitations(locationId)
   const invite = useInviteToLocation()
@@ -508,7 +560,7 @@ function InvitationsSection({ locationId, positions }: { locationId: string; pos
   const [first, setFirst] = useState('')
   const [last, setLast] = useState('')
   const [invitedRole, setInvitedRole] = useState<InvitationInRole>('employee')
-  const [sent, setSent] = useState<string | null>(null)
+  const [sent, setSent] = useState<InvitationOut | null>(null)
   const chooseRole = (chosen: InvitationInRole) => (event: React.ChangeEvent<HTMLInputElement>) =>
     setInvitedRole(event.target.checked ? chosen : 'employee')
 
@@ -526,10 +578,7 @@ function InvitationsSection({ locationId, positions }: { locationId: string; pos
       },
       {
         onSuccess: (response) => {
-          const out = response.data as InvitationOut
-          setSent(
-            `Zaproszenie czeka na numer ${prettyPhone(out.phone)}. Nie wysyłamy SMS-a, więc powiedz tej osobie, żeby zalogowała się w Grafikomacie tym numerem. Zaproszenie zobaczy od razu.`,
-          )
+          setSent(response.data as InvitationOut)
           setPhone('')
           // Back to Poland: a Polish number typed after a foreign one could pass as that country's (+380 501…).
           setRegion(POLAND.region)
@@ -542,14 +591,21 @@ function InvitationsSection({ locationId, positions }: { locationId: string; pos
       },
     )
   }
-  const pending = ((invitations.data?.data as InvitationOut[] | undefined) ?? []).filter((i) => i.status === 'pending')
+  // Invited employees are on the list above with everything that can be set; here only the others wait (managers,
+  // the owner).
+  const onTheList = new Map(employees.map((e) => [e.invitation_id, e]))
+  const waiting = ((invitations.data?.data as InvitationOut[] | undefined) ?? []).filter((i) => i.status === 'pending')
+  const pending = waiting.filter((i) => !onTheList.has(i.id))
+  const added = sent && onTheList.get(sent.id)
+  // Cancelled right after inviting: nothing waits any more.
+  const sentIsOver = invitations.isSuccess && !invitations.isFetching && !waiting.some((i) => i.id === sent?.id)
   const names = new Map(positions.map((p) => [p.id, p.name]))
   const { refusal, watch } = useRefusal(pending.map((i) => i.id))
 
   return (
     <Section
       title="Zaproś do lokalu"
-      description="Ta osoba zaloguje się kodem z SMS-a i przyjmie zaproszenie. Listę osób wkleisz albo wgrasz w „Zaproś kilka osób”."
+      description="Zaproszona osoba jest od razu na liście: ustaw jej stanowiska i godziny, zanim się zaloguje. Potem zaloguje się kodem z SMS-a i przyjmie zaproszenie. Listę osób wkleisz albo wgrasz w „Zaproś kilka osób”."
       action={<InviteManyButton locationId={locationId} positions={positions} />}
     >
       <form onSubmit={submit} className="grid gap-4 rounded-md border border-line bg-surface p-4 md:grid-cols-[1fr_1fr_1fr_auto] md:items-end">
@@ -592,10 +648,18 @@ function InvitationsSection({ locationId, positions }: { locationId: string; pos
             onChange={chooseRole('owner')}
           />
         )}
-        {sent && (
-          <p role="status" className="m-0 rounded-sm bg-accent-soft px-3 py-2 text-ink md:col-span-4">
-            {sent}
-          </p>
+        {sent && !sentIsOver && (
+          <div className="grid justify-items-start gap-2 md:col-span-4">
+            <Note role="status">
+              {`Zaproszenie czeka na numer ${prettyPhone(sent.phone)}. Nie wysyłamy SMS-a, więc powiedz tej osobie, żeby zalogowała się w Grafikomacie tym numerem.${added ? ' Jest już na liście pracowników, więc możesz ją ustawić od razu.' : ''}`}
+            </Note>
+            {added && (
+              <Button variant="secondary" size="normal" onClick={() => onEdit(added)}>
+                <Pencil aria-hidden="true" size={18} />
+                Ustaw stanowiska i godziny
+              </Button>
+            )}
+          </div>
         )}
         {invite.isError && (
           <div className="md:col-span-4">

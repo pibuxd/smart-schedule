@@ -500,7 +500,15 @@ EMPLOYEE_PLACES = (
     "Google Play",
     "App Store",
 )
-MANAGER_PLACES = ("Wersje", "Wróć do tej wersji", "Nowy okres grafiku", "Usuń szkic", "Usuń konto", "Google Play")
+MANAGER_PLACES = (
+    "Kto kiedy może",
+    "Wersje",
+    "Wróć do tej wersji",
+    "Nowy okres grafiku",
+    "Usuń szkic",
+    "Usuń konto",
+    "Google Play",
+)
 
 
 class TestGuides:

@@ -88,6 +88,11 @@ def bank_account_ending(account: str) -> str:
     return "".join(account.split())[-4:]
 
 
+def no_number(user) -> str:
+    """What `phone_e164` holds in a row nobody can log in as (unique, and never a real number)."""
+    return f"~{user.pk.hex[:15]}"
+
+
 class UserManager(BaseUserManager):
     use_in_migrations = True
 
@@ -98,6 +103,14 @@ class UserManager(BaseUserManager):
         else:
             # App users log in with an SMS code only; a password exists only for the Django admin.
             user.set_unusable_password()
+        user.save(using=self._db)
+        return user
+
+    def create_invited(self, phone_e164: str, first_name: str = "", last_name: str = ""):
+        """Stands in for a person who has not accepted a company's invitation yet (`User.invited_phone`)."""
+        user = self.model(invited_phone=phone_e164, first_name=first_name, last_name=last_name, is_active=False)
+        user.phone_e164 = no_number(user)
+        user.set_unusable_password()
         user.save(using=self._db)
         return user
 
@@ -127,6 +140,11 @@ class User(UUIDModel, AbstractBaseUser, PermissionsMixin):
     )
     is_active = models.BooleanField("aktywne", default=True)
     date_joined = models.DateTimeField("utworzone", default=timezone.now)
+    # A person a company invited and who has not accepted yet (docs/plan.md, section 69). The row is not an account:
+    # it only gives the person's profile in that company a name and this number until the owner of the number accepts
+    # (`tenancy.invitations`), and the manager sets them up like anyone else. The number may have a real account at the
+    # same time; the company learns nothing about it. One row per company and number.
+    invited_phone = models.CharField("zaproszony numer", max_length=16, blank=True, db_index=True, editable=False)
     # The person deleted the account (`apps/accounts/deletion.py`); the row stays only for schedule history.
     deleted_at = models.DateTimeField("usunięte", null=True, blank=True)
 
@@ -138,10 +156,20 @@ class User(UUIDModel, AbstractBaseUser, PermissionsMixin):
     class Meta:
         verbose_name = "użytkownik"
         verbose_name_plural = "użytkownicy"
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(invited_phone="") | models.Q(is_active=False), name="user_invited_cannot_log_in"
+            )
+        ]
 
     def __str__(self) -> str:
         name = self.full_name
-        return f"{name} ({self.phone_e164})" if name else self.phone_e164
+        return f"{name} ({self.shown_phone})" if name else self.shown_phone
+
+    @property
+    def shown_phone(self) -> str:
+        """The person's number for the managers of their company, also before they accept the invitation."""
+        return self.invited_phone or self.phone_e164
 
     @property
     def full_name(self) -> str:

@@ -49,9 +49,10 @@ class NotificationsTab extends ConsumerWidget {
   return switch (link.value) {
     NotificationOutLinkValue.schedule => (to: '/grafik', label: 'Zobacz „Mój grafik”'),
     NotificationOutLinkValue.availability => (
-      // A request for availability opens "Kiedy mogę" on its month, not on today's.
+      // A request for availability (or the manager's change of it) opens "Kiedy mogę" on its month, not on today's.
       to: notification.month == null ? '/kiedy-moge' : '/kiedy-moge?miesiac=${notification.month}',
-      label: 'Zaznacz, kiedy możesz',
+      // The manager has marked the days already: there is something to look at, nothing to mark.
+      label: notification.kind == 'availability_set' ? 'Zobacz „Kiedy mogę”' : 'Zaznacz, kiedy możesz',
     ),
     NotificationOutLinkValue.offers => (to: '/kierownik/oddane-zmiany', label: 'Otwórz „Oddane zmiany”'),
     NotificationOutLinkValue.hours => (to: '/kierownik/godziny', label: 'Otwórz „Godziny”'),

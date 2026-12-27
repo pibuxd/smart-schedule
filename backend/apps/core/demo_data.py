@@ -34,6 +34,7 @@ from apps.staffing.models import (
     StaffingException,
     StaffingRule,
 )
+from apps.tenancy.invitations import create_invitation
 from apps.tenancy.models import Company, Invitation, InvitationStatus, Location, LocationGroup, Membership, Role
 
 BAKERY_COMPANY_ID = uuid.UUID("6a1e0000-0000-4000-8000-000000000001")
@@ -348,8 +349,8 @@ def _create_bakery_company(rng: random.Random, start: date, end: date) -> dict[s
 
     _bakery_rules(group, locations)
 
-    Invitation.objects.create(location=locations[0], phone_e164=phones.next(), invited_by=manager)
-    Invitation.objects.create(location=locations[2], phone_e164=phones.next(), invited_by=manager)
+    create_invitation(locations[0], phones.next(), Role.EMPLOYEE, manager, "Lena", "Wrona")
+    create_invitation(locations[2], phones.next(), Role.EMPLOYEE, manager, "Igor", "Sikora")
     Invitation.objects.create(
         location=locations[1],
         phone_e164=phones.next(),

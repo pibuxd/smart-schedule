@@ -11,6 +11,7 @@ import {
 } from '../../api/generated/availability/availability'
 import type {
   AvailabilityGridOut,
+  GridEmployeeOut,
   LocationOut,
   ManagerRequestOut,
   ManagerRequestOutManagerPriority,
@@ -38,6 +39,7 @@ import { AssistantRulesTable } from './AssistantRulesTable'
 import { AskAvailabilityButton } from './AskAvailabilityButton'
 import { AvailabilityGrid, GridLegend } from './AvailabilityGrid'
 import { useManager } from './ManagerContext'
+import { PersonAvailabilitySheet } from './PersonAvailabilitySheet'
 import { nextPeriodDates, pickPeriod, useChosenPeriod } from './periods'
 import { Progress } from './OverviewScreen'
 import { countWords, daysUntil, deadlineWords, namesList, PERIOD_STATUS, periodTitle, shortDay } from './words'
@@ -103,6 +105,7 @@ function PeriodView({ period, today }: { period: PeriodOut; today: Date }) {
   const grid = useAvailabilityGrid(period.id)
   const { readOnly } = useManager()
   useChatPeriod(period)
+  const [changing, setChanging] = useState<GridEmployeeOut | null>(null)
   if (grid.isPending) return <Loading>Wczytuję dyspozycje…</Loading>
   if (failedToRead(grid)) {
     return (
@@ -180,16 +183,29 @@ function PeriodView({ period, today }: { period: PeriodOut; today: Date }) {
         </Section>
       )}
 
-      <Section title="Kto kiedy może" description="Przewiń tabelę w bok, żeby zobaczyć kolejne dni.">
+      <Section
+        title="Kto kiedy może"
+        description="Naciśnij „Zmień” przy osobie, żeby wpisać lub poprawić jej dyspozycje. Pracownik dostanie powiadomienie. Przewiń tabelę w bok, żeby zobaczyć kolejne dni."
+      >
         <GridLegend />
         {total === 0 ? (
           <EmptyState title="Nikt jeszcze nie pracuje w tym lokalu">
-            <p className="m-0">Zaproś pracowników w zakładce „Pracownicy”. Pojawią się tutaj, gdy przyjmą zaproszenie.</p>
+            <p className="m-0">Zaproś pracowników w zakładce „Pracownicy”. Od razu pojawią się tutaj.</p>
           </EmptyState>
         ) : (
-          <AvailabilityGrid data={data} />
+          <AvailabilityGrid data={data} onChange={readOnly ? undefined : setChanging} />
         )}
       </Section>
+      {changing && (
+        <PersonAvailabilitySheet
+          key={changing.id}
+          period={period}
+          employeeId={changing.id}
+          name={changing.name}
+          today={today}
+          onClose={() => setChanging(null)}
+        />
+      )}
 
       <AssistantRulesTable locationId={period.location_id} periodId={period.id} />
       <RequestsSection periodId={period.id} />

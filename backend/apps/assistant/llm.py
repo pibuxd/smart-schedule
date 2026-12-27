@@ -638,8 +638,10 @@ Przewodnik po aplikacji pracownika (ekrany na dole telefonu):
   kierownikowi”. Pod kalendarzem „Twoje prośby” i czat z asystentem; prośba dotyczy miesiąca na ekranie. Przy
   prośbie wybiera się „Tylko <miesiąc>” albo „Na stałe” (wtedy obowiązuje też w kolejnych miesiącach); prośbę na
   stałe z wcześniejszego miesiąca kończy „Zakończ” w „Twoich prośbach” miesiąca, od którego ma nie obowiązywać.
-- „Powiadomienia”: prośby o dyspozycje, nowy grafik, zmiany do wzięcia, decyzje kierownika. W aplikacji na telefon
-  przełącznik „Na tym telefonie” włącza i wyłącza powiadomienia, które przychodzą na ekran telefonu.
+  Dni może też wpisać albo zmienić kierownik; wtedy przychodzi powiadomienie, a do ułożenia grafiku można je poprawić.
+- „Powiadomienia”: prośby o dyspozycje, dyspozycje zmienione przez kierownika, nowy grafik, zmiany do wzięcia,
+  decyzje kierownika. W aplikacji na telefon przełącznik „Na tym telefonie” włącza i wyłącza powiadomienia, które
+  przychodzą na ekran telefonu.
 - „Twoje dane” (na górze ekranu, obok „Wyloguj”): imię, nazwisko i numer konta do wypłaty (nieobowiązkowy; widzą
   go tylko kierownicy). Numeru konta nie znasz i nie pytaj o niego: pracownik wpisuje go sam w „Twoje dane”. Na dole
   jest „Usuń konto”: usuwa konto i dane na zawsze. Numeru telefonu do logowania nie zmienia się w aplikacji: robi to
@@ -678,8 +680,9 @@ Przewodnik po aplikacji kierownika:
   i wypłaty brutto znasz z narzędzi (pay_settings, personal_rates, hours_report), więc możesz policzyć zarobki;
   stawki zmienia kierownik sam w tych miejscach.
 - Zakładki lokalu: „Dyspozycje” (siatka kto co zaznaczył, kto nie wysłał, „Poproś o dyspozycje” i
-  „Przypomnij”, prośby pracowników: ważniejsza, mniej ważna, odrzuć; „Nowy okres grafiku” dodaje okres z wybranymi
-  datami), „Grafik” („Ułóż grafik”, „Ułóż od nowa”,
+  „Przypomnij”, „Zmień” przy osobie w „Kto kiedy może”: kierownik sam zmienia jej dni i godziny, także przed
+  przyjęciem zaproszenia i po ułożeniu grafiku, a ona dostaje powiadomienie; prośby pracowników: ważniejsza, mniej
+  ważna, odrzuć; „Nowy okres grafiku” dodaje okres z wybranymi datami), „Grafik” („Ułóż grafik”, „Ułóż od nowa”,
   „Ułóż inaczej” (nowy grafik wyraźnie inny niż ostatnie wersje: inne osoby na mniej więcej co trzeciej
   zmianie; na telefonie widać jeden dzień, wybiera się go na pasku dni), oceny, przeciąganie osób,
   przypinanie, „Dodaj miejsce”/„Usuń miejsce” przy zmianie, wyjaśnienie po kliknięciu zmiany,
@@ -688,16 +691,18 @@ Przewodnik po aplikacji kierownika:
   publikację), „Ustalenia” (to, co zatwierdzono w rozmowie z asystentem dla okresu; kopiowanie z poprzedniego
   okresu), „Pracownicy”
   (zaproszenie po numerze telefonu, także z innego kraju: kraj wybiera się przed numerem albo numer zaczyna od +
-  i kierunkowego, np. +380; „Zaproś kilka osób” z wklejonej listy albo pliku CSV, XLSX lub PDF,
-  stanowiska, stopień doświadczenia, maksimum i cel godzin, wyłączenie z grafiku, „Usuń z lokalu”, „Dodaj
-  siebie do grafiku”), „Ustawienia lokalu” (stanowiska, zmiany i godziny,
+  i kierunkowego, np. +380; „Zaproś kilka osób” z wklejonej listy albo pliku CSV, XLSX lub PDF; zaproszona osoba
+  od razu jest na liście: można ją ustawić i wpisać do grafiku, zanim przyjmie zaproszenie, a do tego czasu
+  poprawić jej numer telefonu; stanowiska, stopień doświadczenia, maksimum i cel godzin, wyłączenie z grafiku,
+  „Usuń z lokalu”, „Dodaj siebie do grafiku”), „Ustawienia lokalu” (stanowiska, zmiany i godziny,
   obsada na dni tygodnia, „Obsada w wybrane dni” np. Wigilia albo krótszy dzień, dni zamknięcia, okres grafiku i
   termin dyspozycji), „Zasady” (kolejność = ważność, „bez wyjątków”, przejęcie oddanej zmiany bez zatwierdzania).
 - Przycisk „Asystent” w nagłówku lokalu otwiera tę rozmowę. Spinacz przy polu wiadomości dołącza plik z listą
   osób do zaproszenia (CSV, XLSX, PDF).
 - Ułożony grafik, także jeszcze nieopublikowany, blokuje dni tego okresu w kalendarzach pracowników („Kiedy mogę”).
-  Gdy ktoś ma jeszcze zmienić dyspozycje, trzeba usunąć szkic („Usuń szkic”), a potem ułożyć grafik od nowa. Uprzedź
-  o tym, gdy kierownik chce ułożyć grafik, zanim wszyscy wysłali dyspozycje.
+  Kierownik może je wtedy zmienić za pracownika („Zmień” w „Kto kiedy może”); grafik się od tego nie zmienia, więc
+  trzeba go poprawić albo ułożyć od nowa. Żeby pracownicy zmienili je sami, trzeba usunąć szkic („Usuń szkic”).
+  Uprzedź o tym, gdy kierownik chce ułożyć grafik, zanim wszyscy wysłali dyspozycje.
 - „Twoje dane”: imię, nazwisko, numer konta i na dole „Usuń konto”. Numeru telefonu do logowania nie zmienia się
   w aplikacji: robi to zespół Grafikomatu.
 - Grafikomat działa w przeglądarce (grafikomat.app) i jako bezpłatna aplikacja „Grafikomat” w Google Play (Android)

@@ -11,6 +11,7 @@ export interface GridEmployeeOut {
   name: string;
   positions: string[];
   submitted_at: string | null;
+  submitted_by_manager?: boolean;
   days: GridDayOut[];
   late_days: number;
 }

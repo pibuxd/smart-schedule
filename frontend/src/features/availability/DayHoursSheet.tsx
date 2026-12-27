@@ -20,6 +20,28 @@ function timeLabel(value: string, asEnd: boolean) {
   return asEnd && value === '00:00' ? '0:00 (północ)' : shortTime(value)
 }
 
+/** The same window for the person ("me") and for a manager changing someone else's day ("person"). */
+const COPY = {
+  me: {
+    wholeDay: '„Nie mogę” jest na cały dzień. Możesz w części dnia? Wybierz „Mogę” i godziny, w których możesz.',
+    only: 'Mogę tylko w tych godzinach',
+    onlyHint: 'Poza tymi godzinami tego dnia nie dostaniesz zmiany.',
+    both: 'Lub: mogę w obu',
+    bothHint: 'Możesz dostać zmianę w każdym z przedziałów.',
+    oneHint: 'Dostaniesz najwyżej jedną zmianę, w jednym z tych przedziałów.',
+    outside: 'nie dostaniesz',
+  },
+  person: {
+    wholeDay: '„Nie mogę” jest na cały dzień. Ta osoba może w części dnia? Wybierz „Mogę” i godziny, w których może.',
+    only: 'Może tylko w tych godzinach',
+    onlyHint: 'Poza tymi godzinami tego dnia nie dostanie zmiany.',
+    both: 'Lub: może w obu',
+    bothHint: 'Może dostać zmianę w każdym z przedziałów.',
+    oneHint: 'Dostanie najwyżej jedną zmianę, w jednym z tych przedziałów.',
+    outside: 'ta osoba nie dostanie',
+  },
+}
+
 /**
  * One day in detail: the state and, if needed, the hours. "Chętnie"/"Mogę" with hours = "I can only then";
  * "Nie mogę" is always the whole day (Piotr, 25.11.2026), so hours someone cannot work are marked as the hours they can.
@@ -27,14 +49,17 @@ function timeLabel(value: string, asEnd: boolean) {
 export function DayHoursSheet({
   date,
   mark,
+  about = 'me',
   onClose,
   onSave,
 }: {
   date: string
   mark: Mark
+  about?: keyof typeof COPY
   onClose: () => void
   onSave: (mark: Mark) => void
 }) {
+  const copy = COPY[about]
   const [state, setState] = useState<AvailabilityState>(mark.state)
   const [limited, setLimited] = useState(hasHours(mark))
   // Hours saved with one end only ("do 15:00") run from or to midnight.
@@ -67,7 +92,7 @@ export function DayHoursSheet({
         <StatePicker label="Stan dnia" value={state} onChange={setState} />
         {wholeDay ? (
           <p className="m-0 text-sm text-ink-muted">
-            „Nie mogę” jest na cały dzień. Możesz w części dnia? Wybierz „Mogę” i godziny, w których możesz.
+            {copy.wholeDay}
           </p>
         ) : (
           <fieldset className="m-0 grid gap-2 border-0 p-0">
@@ -88,11 +113,9 @@ export function DayHoursSheet({
                   onChange={() => setLimited(option)}
                 />
                 <span>
-                  {option ? 'Mogę tylko w tych godzinach' : 'Cały dzień'}
+                  {option ? copy.only : 'Cały dzień'}
                   {option && (
-                    <span className="block text-sm text-ink-muted">
-                      Poza tymi godzinami tego dnia nie dostaniesz zmiany.
-                    </span>
+                    <span className="block text-sm text-ink-muted">{copy.onlyHint}</span>
                   )}
                 </span>
               </label>
@@ -161,11 +184,9 @@ export function DayHoursSheet({
                         onChange={() => setOneShift(option)}
                       />
                       <span>
-                        {option ? 'Albo: tylko jedna zmiana' : 'Lub: mogę w obu'}
+                        {option ? 'Albo: tylko jedna zmiana' : copy.both}
                         <span className="block text-sm text-ink-muted">
-                          {option
-                            ? 'Dostaniesz najwyżej jedną zmianę, w jednym z tych przedziałów.'
-                            : 'Możesz dostać zmianę w każdym z przedziałów.'}
+                          {option ? copy.oneHint : copy.bothHint}
                         </span>
                       </span>
                     </label>
@@ -180,7 +201,7 @@ export function DayHoursSheet({
             {!empty && (
               <p className="m-0 rounded-md border border-line bg-paper px-3 py-2">
                 Zmiany spoza godzin {shortTime(from)}–{to === '00:00' ? '24:00' : shortTime(to)}
-                {two && ` i ${shortTime(from2)}–${to2 === '00:00' ? '24:00' : shortTime(to2)}`} tego dnia nie dostaniesz.
+                {two && ` i ${shortTime(from2)}–${to2 === '00:00' ? '24:00' : shortTime(to2)}`} tego dnia {copy.outside}.
               </p>
             )}
           </div>

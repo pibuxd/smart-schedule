@@ -35,6 +35,7 @@ class VersionOut {
     required this.restorable,
     required this.today,
     required this.changedPeople,
+    required this.notJoined,
     this.additionalProperties = const {},
   });
 
@@ -78,6 +79,7 @@ class VersionOut {
       restorable: json["restorable"] as bool,
       today: json["today"] as String,
       changedPeople: (json["changed_people"] as List<Object?>).map((item) => item as String).toList(),
+      notJoined: (json["not_joined"] as List<Object?>).map((item) => item as String).toList(),
       additionalProperties: {
         for (final entry in json.entries)
           if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
@@ -131,6 +133,8 @@ class VersionOut {
 
   final List<String> changedPeople;
 
+  final List<String> notJoined;
+
   static const _knownKeys = <String>{
     "id",
     "number",
@@ -155,6 +159,7 @@ class VersionOut {
     "restorable",
     "today",
     "changed_people",
+    "not_joined",
   };
 
   final Map<String, Object?> additionalProperties;
@@ -185,5 +190,6 @@ class VersionOut {
     "restorable": this.restorable,
     "today": this.today,
     "changed_people": this.changedPeople.map((item) => item).toList(),
+    "not_joined": this.notJoined.map((item) => item).toList(),
   };
 }

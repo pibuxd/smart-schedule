@@ -2,10 +2,10 @@
 
 Google Play lets a new personal developer account publish only after 12 testers used the app for 14 days, and testers
 need someone to work with. So, while `TESTERS_LOCATION_ID` names a location, a Polish number with no account and no
-invitation may log in on the plain login screen, and its first login puts the new account in that location: as
-a manager or as an employee, drawn at random from the places still free (`TESTERS_MANAGERS` managers and
-`TESTERS_EMPLOYEES` employees). Places count the people now in the location, so someone a tester-manager invites
-takes an employee's place too, and a person removed from the location frees one. When every place is taken,
+invitation may log in on the plain login screen, and its first login puts the new account in that location: as a
+manager or as an employee, drawn at random from the places still free (`TESTERS_MANAGERS` managers and
+`TESTERS_EMPLOYEES` employees). Places count the people now in the location, so someone a tester-manager invites takes
+an employee's place too once they accept, and a person removed from the location frees one. When every place is taken,
 such a number hears that the test is full. The store reviewers' account (`REVIEW_LOGIN_PHONE`) is not here: it has a
 demo company of its own with made-up people (`apps/core/review_data.py`), so reviewers never see the testers.
 
@@ -63,7 +63,10 @@ def places(location: Location) -> Places:
     """How many managers and employees the location has, and how many places are still free for testers."""
     managers = Membership.objects.for_company(location.company_id).filter(role=Role.MANAGER, locations=location)
     employees = EmployeeProfile.objects.for_company(location.company_id).filter(
-        works_in_q(location), membership__role=Role.EMPLOYEE, removed_at__isnull=True
+        works_in_q(location),
+        membership__role=Role.EMPLOYEE,
+        membership__user__invited_phone="",
+        removed_at__isnull=True,
     )
     m, e = managers.count(), employees.count()
     return Places(m, e, max(0, settings.TESTERS_MANAGERS - m), max(0, settings.TESTERS_EMPLOYEES - e))

@@ -58,6 +58,7 @@ class TestAvailability:
             "period": None,
             "days": [],
             "submitted_at": None,
+            "submitted_by_manager": False,
             "assistant_reads": False,
             "request_month": month,
         }

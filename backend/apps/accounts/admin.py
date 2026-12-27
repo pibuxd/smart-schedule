@@ -41,6 +41,7 @@ class UserAdmin(BaseUserAdmin):
         "phone_e164",
         "first_name",
         "last_name",
+        "invited_phone",
         "is_staff",
         "is_support",
         "is_active",
@@ -48,9 +49,11 @@ class UserAdmin(BaseUserAdmin):
         "deleted_at",
     )
     list_filter = ("is_staff", "is_superuser", "is_support", "is_active")
-    search_fields = ("phone_e164", "first_name", "last_name")
+    search_fields = ("phone_e164", "invited_phone", "first_name", "last_name")
+    # Filled in = not an account yet, only a person some company invited (`User.invited_phone`).
+    readonly_fields = ("invited_phone",)
     fieldsets = (
-        (None, {"fields": ("phone_e164", "password")}),
+        (None, {"fields": ("phone_e164", "invited_phone", "password")}),
         ("Dane osobowe", {"fields": ("first_name", "last_name", "bank_account")}),
         (
             "Uprawnienia",

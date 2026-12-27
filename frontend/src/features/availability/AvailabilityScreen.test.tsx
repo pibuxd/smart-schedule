@@ -25,6 +25,7 @@ const TODAY = new Date(2026, 10, 13)
 type Server = {
   period?: typeof period | null
   submitted_at?: string | null
+  submitted_by_manager?: boolean
   locked?: string[]
   unpublished?: string[]
   days?: MyCalendarOut['days']
@@ -35,6 +36,7 @@ type Server = {
 function api({
   period: asked = period,
   submitted_at = null,
+  submitted_by_manager = false,
   locked = [],
   unpublished = [],
   days,
@@ -47,7 +49,17 @@ function api({
       // The test server answers for December whatever month is asked; enough for one screen.
       return [
         200,
-        { start: '2026-12-01', end: '2026-12-31', days: marked, locked, unpublished, period: asked, submitted_at, location_names },
+        {
+          start: '2026-12-01',
+          end: '2026-12-31',
+          days: marked,
+          locked,
+          unpublished,
+          period: asked,
+          submitted_at,
+          submitted_by_manager,
+          location_names,
+        },
       ]
     }
     if (path === '/api/me/calendar') return [204, null]
@@ -172,6 +184,16 @@ describe('AvailabilityScreen', () => {
     expect(screen.queryByText('Wybierz, a potem zaznacz dni:')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Wyślij kierownikowi' }))
     await waitFor(() => expect(calls.some((c) => c.url.endsWith('/api/me/availability/submit'))).toBe(true))
+  })
+
+  it('says that the manager entered the availability, so there is nothing to send', async () => {
+    api({ submitted_at: '2026-11-13T10:00:00Z', submitted_by_manager: true })
+    show()
+    expect(
+      await screen.findByText(/Kierownik wpisał Twoje dyspozycje 13 listopada\. Nie musisz ich wysyłać\. Dopóki/),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/Wysłane do kierownika/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Wyślij kierownikowi' })).not.toBeInTheDocument()
   })
 
   it('says only that the answer was sent when none of the asked days can change', async () => {

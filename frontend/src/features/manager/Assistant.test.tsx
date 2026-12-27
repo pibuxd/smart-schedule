@@ -501,7 +501,7 @@ it("sends a file with a list of people and shows the invitations to accept", asy
 
   fireEvent.click(screen.getByRole("button", { name: "Zatwierdź zmiany" }));
   expect(
-    await screen.findByText(/Zaproszenia czekają w „Pracownicy”/),
+    await screen.findByText(/Zaproszone osoby są już w „Pracownicy”/),
   ).toBeInTheDocument();
 });
 

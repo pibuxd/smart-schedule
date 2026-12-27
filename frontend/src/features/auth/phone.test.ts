@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { isE164, OTHER_COUNTRY, phoneProblem, phoneToSend, prettyPhone } from './phone'
+import { isE164, OTHER_COUNTRY, phoneParts, phoneProblem, phoneToSend, prettyPhone } from './phone'
 
 describe('phone numbers', () => {
   it('puts the picked country in front of the typed digits', () => {
@@ -34,5 +34,15 @@ describe('phone numbers', () => {
     expect(prettyPhone('512 345 678')).toBe('512 345 678')
     expect(isE164('+380501234567')).toBe(true)
     expect(isE164('050 123 4567')).toBe(false)
+  })
+
+  it('splits a stored number for editing, and puts the same one back together', () => {
+    expect(phoneParts('+48512345678')).toEqual({ region: 'PL', typed: '512 345 678' })
+    expect(phoneParts('+380501234567')).toEqual({ region: 'UA', typed: '501 234 567' })
+    expect(phoneParts('+351912345678').region).toBe(OTHER_COUNTRY)
+    for (const phone of ['+48512345678', '+380501234567', '+447400123456', '+77710009998', '+351912345678']) {
+      const { region, typed } = phoneParts(phone)
+      expect(phoneToSend(region, typed)).toBe(phone)
+    }
   })
 })

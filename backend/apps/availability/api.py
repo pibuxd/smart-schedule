@@ -34,6 +34,7 @@ from apps.notifications.services import notify, tell_managers_of_request
 from apps.scheduling.models import Assignment, SchedulePeriod, ScheduleVersion
 from apps.staffing.me import employee_context
 from apps.staffing.models import EmployeeProfile, works_in_q
+from apps.staffing.removal import lock_person
 from apps.tenancy.context import TenantContext, context_for
 
 router = Router(tags=["availability"])
@@ -82,6 +83,8 @@ class MyAvailabilityOut(Schema):
     period: AvailabilityPeriodOut | None
     days: list[AvailabilityDayOut]
     submitted_at: datetime | None
+    # The manager entered them for me: nothing to send ("Kierownik wpisał Twoje dyspozycje").
+    submitted_by_manager: bool = False
     # The assistant (an outside AI service) also reads requests: the request form must say so.
     assistant_reads: bool = False
     # Without a period open now: the month a chat opened from any screen is about (its first day), the first one
@@ -100,6 +103,8 @@ class MyCalendarOut(Schema):
     # The nearest period the manager is collecting availability for (None: no request is open now).
     period: AvailabilityPeriodOut | None
     submitted_at: datetime | None
+    # The manager entered them for me: nothing to send ("Kierownik wpisał Twoje dyspozycje").
+    submitted_by_manager: bool = False
     # My locations, the main one first: with more than one the screen says that availability is shared by all.
     location_names: list[str]
 
@@ -323,6 +328,7 @@ def _availability_out(ctx: TenantContext, profile: EmployeeProfile, period: Sche
         period=_period_out(period),
         days=[_day_out(d) for d in days.order_by("date")],
         submitted_at=submission.submitted_at if submission else None,
+        submitted_by_manager=submission is not None and submission.by_manager,
         assistant_reads=llm.is_enabled(),
         request_month=month,
     )
@@ -371,6 +377,12 @@ def _save_days(
         ctx.qs(EmployeeProfile).select_for_update().get(pk=profile.pk)
         if _published_dates(ctx, profile, min(states), max(states)).intersection(states):
             raise HttpError(409, ARRANGED)
+    _write_days(ctx, profile, states, source)
+
+
+def _write_days(
+    ctx: TenantContext, profile: EmployeeProfile, states: dict[date, tuple[str, Hours]], source: str
+) -> None:
     rows = [
         AvailabilityDay(
             company_id=ctx.company.pk,
@@ -508,6 +520,7 @@ def my_calendar(request, company_id: UUID, start: date, end: date):
         unpublished=sorted(_unpublished_days(ctx, profile, max(start, timezone.localdate()), end)),
         period=_period_out(period) if period else None,
         submitted_at=submission.submitted_at if submission else None,
+        submitted_by_manager=submission is not None and submission.by_manager,
         location_names=[
             profile.home_location.name,
             *profile.extra_locations.order_by("name").values_list("name", flat=True),
@@ -1184,8 +1197,10 @@ class GridPeriodOut(Schema):
 
 
 class GridDayOut(AvailabilityDayOut):
-    # Marked or changed after the deadline day (the manager decides whether to take it into account).
+    # Marked or changed by the person after the deadline day (the manager decides whether to take it into account).
     late: bool
+    # The last change is a manager's, not the person's own.
+    by_manager: bool = False
 
 
 class GridEmployeeOut(Schema):
@@ -1193,6 +1208,8 @@ class GridEmployeeOut(Schema):
     name: str
     positions: list[str]
     submitted_at: datetime | None
+    # A manager entered the person's availability for the period and said it is complete.
+    submitted_by_manager: bool = False
     days: list[GridDayOut]
     late_days: int
 
@@ -1200,6 +1217,20 @@ class GridEmployeeOut(Schema):
 class AvailabilityGridOut(Schema):
     period: GridPeriodOut
     employees: list[GridEmployeeOut]
+
+
+class PersonAvailabilityOut(GridEmployeeOut):
+    """One person of the grid, for the manager to change ("Zmień")."""
+
+    # Days of the period the manager cannot change: past ones, and ones arranged by the manager of another location.
+    locked: list[date]
+
+
+class PersonAvailabilityIn(Schema):
+    # Only the days to change; the others stay as the person marked them.
+    days: list[DayIn] = Field(default_factory=list, max_length=62)
+    # "To już komplet": the person is no longer waited for (false takes back a manager's own tick). None = as it is.
+    complete: bool | None = None
 
 
 class AskedOut(Schema):
@@ -1279,12 +1310,6 @@ def availability_grid(request, period_id: UUID):
         .order_by("pk")
     )
     profiles.sort(key=lambda p: by_surname(p.membership.user))
-    days: dict = {p.pk: [] for p in profiles}
-    cutoff = late_after(period)
-    rows = ctx.qs(AvailabilityDay).filter(employee__in=profiles, date__gte=period.start, date__lte=period.end)
-    for row in rows.order_by("date"):
-        days[row.employee_id].append(GridDayOut(**_day_out(row).dict(), late=row.updated_at >= cutoff))
-    submitted = dict(ctx.qs(AvailabilitySubmission).filter(period=period).values_list("employee_id", "submitted_at"))
     return AvailabilityGridOut(
         period=GridPeriodOut(
             id=period.pk,
@@ -1296,18 +1321,161 @@ def availability_grid(request, period_id: UUID):
             deadline=period.deadline,
             requested_at=period.availability_requested_at,
         ),
-        employees=[
+        employees=_grid_rows(ctx, period, profiles),
+    )
+
+
+def _grid_rows(ctx: TenantContext, period: SchedulePeriod, profiles: list[EmployeeProfile]) -> list[GridEmployeeOut]:
+    days: dict = {p.pk: [] for p in profiles}
+    cutoff = late_after(period)
+    rows = ctx.qs(AvailabilityDay).filter(employee__in=profiles, date__gte=period.start, date__lte=period.end)
+    for row in rows.order_by("date"):
+        by_manager = row.source == AvailabilityDay.Source.MANAGER
+        late = row.updated_at >= cutoff and not by_manager
+        days[row.employee_id].append(GridDayOut(**_day_out(row).dict(), late=late, by_manager=by_manager))
+    submissions = {s.employee_id: s for s in ctx.qs(AvailabilitySubmission).filter(period=period)}
+    result = []
+    for p in profiles:
+        submission = submissions.get(p.pk)
+        result.append(
             GridEmployeeOut(
                 id=p.pk,
                 name=p.membership.user.full_name or "Bez imienia",
                 positions=sorted(pos.name for pos in p.positions.all() if pos.location_id == period.location_id),
-                submitted_at=submitted.get(p.pk),
+                submitted_at=submission.submitted_at if submission else None,
+                submitted_by_manager=submission is not None and submission.by_manager,
                 days=days[p.pk],
                 late_days=sum(1 for d in days[p.pk] if d.late),
             )
-            for p in profiles
-        ],
+        )
+    return result
+
+
+NOT_HERE = "Tej osoby nie ma już wśród pracowników tego lokalu."
+PAST = "Dni, które już minęły, nie da się zmienić."
+ARRANGED_ELSEWHERE = (
+    "Grafik na część tych dni ułożył już kierownik innego lokalu tej osoby. Uzgodnij z nim zmianę jej dyspozycji."
+)
+
+
+def _person_in(ctx: TenantContext, period: SchedulePeriod, employee_id: UUID) -> EmployeeProfile:
+    """An active person of the period's location, as the grid lists them."""
+    profile = (
+        ctx.qs(EmployeeProfile)
+        .filter(works_in_q(period.location), pk=employee_id, is_active=True)
+        .select_related("membership__user")
+        .first()
     )
+    if profile is None:
+        raise HttpError(404, NOT_HERE)
+    return profile
+
+
+def _locked_for_manager(ctx: TenantContext, period: SchedulePeriod, profile: EmployeeProfile) -> set[date]:
+    """Days of the period this manager cannot change: past ones, and ones arranged in a location of the person that
+    somebody else manages (availability is shared, so the change would silently differ from what that schedule used).
+    Days arranged in the manager's own locations stay open: they see the schedule and correct it themselves."""
+    today = timezone.localdate()
+    locked = {day for day in _days_of(period) if day < today}
+    others = ctx.qs(SchedulePeriod).filter(
+        location__in=profile.location_ids() - set(ctx.managed_locations().values_list("pk", flat=True)),
+        start__lte=period.end,
+        end__gte=period.start,
+    )
+    for other in others.exclude(status=SchedulePeriod.Status.COLLECTING):
+        locked.update(_days_of(other))
+    return locked & _days_of(period)
+
+
+def _days_of(period: SchedulePeriod) -> set[date]:
+    return {period.start + timedelta(days=i) for i in range((period.end - period.start).days + 1)}
+
+
+def _person_out(ctx: TenantContext, period: SchedulePeriod, profile: EmployeeProfile) -> PersonAvailabilityOut:
+    [row] = _grid_rows(ctx, period, [profile])
+    return PersonAvailabilityOut(**row.dict(), locked=sorted(_locked_for_manager(ctx, period, profile)))
+
+
+@router.get(
+    "/periods/{period_id}/availability/{employee_id}",
+    response={200: PersonAvailabilityOut, 403: ErrorOut, 404: ErrorOut},
+)
+def person_availability(request, period_id: UUID, employee_id: UUID):
+    """One person's availability in the period, as it is now, for the manager to change."""
+    ctx, period = _managed_period(request, period_id)
+    return _person_out(ctx, period, _person_in(ctx, period, employee_id))
+
+
+@router.put(
+    "/periods/{period_id}/availability/{employee_id}",
+    response={200: PersonAvailabilityOut, 400: ErrorOut, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut},
+)
+def save_person_availability(request, period_id: UUID, employee_id: UUID, payload: PersonAvailabilityIn):
+    """The manager changes a person's availability (Piotr, 27.12.2026), whatever the status of the period: an arranged
+    schedule stays as it is and shows the new problems. The person gets one notification for the whole save."""
+    ctx, period = _managed_period(request, period_id)
+    ctx.require_writable()
+    states = {}
+    for day in payload.days:
+        if not period.start <= day.date <= period.end:
+            raise HttpError(400, "Można zmieniać tylko dni z tego okresu.")
+        states[day.date] = (day.state, _hours_in(day))
+    with transaction.atomic():
+        lock_person(_person_in(ctx, period, employee_id))
+        profile = _person_in(ctx, period, employee_id)  # as the last change left it
+        changed = _changed_days(ctx, profile, states)
+        closed = _locked_for_manager(ctx, period, profile) & set(changed)
+        if closed:
+            raise HttpError(409, PAST if min(closed) < timezone.localdate() else ARRANGED_ELSEWHERE)
+        if changed:
+            _write_days(ctx, profile, changed, AvailabilityDay.Source.MANAGER)
+        completed = _set_complete(ctx, period, profile, payload.complete)
+        if (changed or completed) and profile.membership.user_id != ctx.user.pk:
+            notify(
+                ctx.company.pk,
+                [profile.membership.user_id],
+                "availability_set",
+                {
+                    "days": [day.isoformat() for day in sorted(changed)],
+                    "complete": completed,
+                    "start": period.start.isoformat(),
+                    "end": period.end.isoformat(),
+                    "location_name": period.location.name,
+                },
+            )
+    return _person_out(ctx, period, profile)
+
+
+def _changed_days(
+    ctx: TenantContext, profile: EmployeeProfile, states: dict[date, tuple[str, Hours]]
+) -> dict[date, tuple[str, Hours]]:
+    """The days that really differ from the calendar: a day sent as it is keeps who marked it and when."""
+    rows = ctx.qs(AvailabilityDay).filter(employee=profile, date__in=list(states))
+    now = {day: (state, tuple(hours)) for day, state, *hours in rows.values_list("date", "state", *HOUR_FIELDS)}
+    unmarked = (AvailabilityState.NEUTRAL.value, NO_HOURS)
+    return {day: value for day, value in states.items() if value != now.get(day, unmarked)}
+
+
+def _set_complete(ctx: TenantContext, period: SchedulePeriod, profile: EmployeeProfile, complete: bool | None) -> bool:
+    """ "To już komplet" for the person, also in the periods within the same days of the manager's other locations
+    (availability is shared). True when it answered something that still waited for the person."""
+    if complete is None:
+        return False
+    within = ctx.qs(SchedulePeriod).filter(
+        location__in=profile.location_ids() & set(ctx.managed_locations().values_list("pk", flat=True)),
+        status=SchedulePeriod.Status.COLLECTING,
+        start__gte=period.start,
+        end__lte=period.end,
+    )
+    submissions = AvailabilitySubmission.objects.for_company(ctx.company)
+    if not complete:
+        submissions.filter(employee=profile, period__in={period, *within}, by_manager=True).delete()
+        return False
+    made = [
+        submissions.get_or_create(company=ctx.company, employee=profile, period=each, defaults={"by_manager": True})[1]
+        for each in {period, *within}
+    ]
+    return any(made)
 
 
 def _manager_request_out(row: TextRequest, period: SchedulePeriod | None = None) -> ManagerRequestOut:

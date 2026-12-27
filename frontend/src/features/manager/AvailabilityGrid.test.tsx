@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
 
 import { AvailabilityGrid } from './AvailabilityGrid'
 
@@ -45,5 +45,28 @@ describe('AvailabilityGrid', () => {
     ).toBeInTheDocument()
     expect(screen.getByRole('img', { name: 'czwartek 3 grudnia: mogę' })).toBeInTheDocument()
     expect(screen.getByText('Nie wysłano')).toBeInTheDocument()
+  })
+
+  it('opens a person to change them, by the button or by any of their days', () => {
+    const onChange = vi.fn()
+    render(<AvailabilityGrid data={data} onChange={onChange} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Zmień dyspozycje: Anna Wróbel' }))
+    fireEvent.click(screen.getByRole('img', { name: 'czwartek 3 grudnia: mogę' }))
+    expect(onChange.mock.calls.map(([person]) => person.id)).toEqual(['e1', 'e1'])
+  })
+
+  it('has nothing to press when the data is read-only', () => {
+    render(<AvailabilityGrid data={data} />)
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('says what the manager entered', () => {
+    const [anna] = data.employees
+    const entered = { ...anna, submitted_at: '2026-11-20T10:00:00Z', submitted_by_manager: true }
+    const days = [{ ...anna.days[0], by_manager: true }]
+    render(<AvailabilityGrid data={{ ...data, employees: [{ ...entered, days }] }} />)
+    expect(screen.getByRole('img', { name: 'wtorek 1 grudnia: nie mogę, wpisane przez kierownika' })).toBeInTheDocument()
+    expect(screen.getByText('Wpisał kierownik')).toBeInTheDocument()
+    expect(screen.queryByText('Nie wysłano')).not.toBeInTheDocument()
   })
 })

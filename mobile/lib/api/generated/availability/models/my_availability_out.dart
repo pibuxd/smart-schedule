@@ -8,6 +8,7 @@ class MyAvailabilityOut {
     required this.period,
     required this.days,
     required this.submittedAt,
+    this.submittedByManager = false,
     this.assistantReads = false,
     required this.requestMonth,
     this.additionalProperties = const {},
@@ -26,6 +27,7 @@ class MyAvailabilityOut {
           .map((item) => AvailabilityDayOut.fromJson(item as Map<String, Object?>))
           .toList(),
       submittedAt: json["submitted_at"] == null ? null : DateTime.parse(json["submitted_at"] as String).toUtc(),
+      submittedByManager: json.containsKey("submitted_by_manager") ? json["submitted_by_manager"] as bool : false,
       assistantReads: json.containsKey("assistant_reads") ? json["assistant_reads"] as bool : false,
       requestMonth: json["request_month"] as String,
       additionalProperties: {
@@ -41,11 +43,20 @@ class MyAvailabilityOut {
 
   final DateTime? submittedAt;
 
+  final bool submittedByManager;
+
   final bool assistantReads;
 
   final String requestMonth;
 
-  static const _knownKeys = <String>{"period", "days", "submitted_at", "assistant_reads", "request_month"};
+  static const _knownKeys = <String>{
+    "period",
+    "days",
+    "submitted_at",
+    "submitted_by_manager",
+    "assistant_reads",
+    "request_month",
+  };
 
   final Map<String, Object?> additionalProperties;
 
@@ -55,6 +66,7 @@ class MyAvailabilityOut {
     "period": this.period?.toJson(),
     "days": this.days.map((item) => item.toJson()).toList(),
     "submitted_at": this.submittedAt?.toUtc().toIso8601String(),
+    "submitted_by_manager": this.submittedByManager,
     "assistant_reads": this.assistantReads,
     "request_month": this.requestMonth,
   };

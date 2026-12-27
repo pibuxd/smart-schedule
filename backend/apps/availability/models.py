@@ -36,6 +36,8 @@ class AvailabilityDay(CompanyOwnedModel):
         MANUAL = "manual", "ręcznie"
         PATTERN = "pattern", "co tydzień"
         COPY = "copy", "skopiowane"
+        # Entered for the person in the manager panel (Piotr, 27.12.2026), also by the Grafikomat team.
+        MANAGER = "manager", "wpisane przez kierownika"
 
     company_from = "employee"
 
@@ -105,6 +107,8 @@ class AvailabilitySubmission(CompanyOwnedModel):
     employee = models.ForeignKey(EmployeeProfile, on_delete=models.CASCADE, related_name="submissions")
     period = models.ForeignKey(SchedulePeriod, on_delete=models.CASCADE, related_name="submissions")
     submitted_at = models.DateTimeField(default=timezone.now)
+    # The manager entered them all for the person ("To już komplet"), so nobody waits for "Wyślij kierownikowi".
+    by_manager = models.BooleanField("wpisane przez kierownika", default=False)
 
     class Meta:
         verbose_name = "zgłoszona dyspozycyjność"

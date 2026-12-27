@@ -141,6 +141,8 @@ function NotificationItem({
   onDismiss: () => void
 }) {
   const link = notification.link === 'none' ? null : LINKS[notification.link]
+  // The manager has marked the days already: there is something to look at, nothing to mark.
+  const label = notification.kind === 'availability_set' ? 'Zobacz „Kiedy mogę”' : link?.label
   return (
     // A card with a link opens with a tap anywhere on it (the link's area covers the card): people tap the message.
     <li
@@ -172,7 +174,7 @@ function NotificationItem({
       {link && (
         <Link
           to={link.to}
-          // A request for availability opens "Kiedy mogę" on its month, not on today's.
+          // A request for availability (or the manager's change of it) opens "Kiedy mogę" on its month, not on today's.
           search={notification.link === 'availability' && notification.month ? { miesiac: notification.month } : {}}
           // It does not sink while pressed: a moved box would pull the area in from the card and lose the tap.
           className={cn(
@@ -180,7 +182,7 @@ function NotificationItem({
             'justify-self-start after:absolute after:inset-0 active:translate-none',
           )}
         >
-          {link.label}
+          {label}
           <ChevronRight aria-hidden="true" size={20} />
         </Link>
       )}

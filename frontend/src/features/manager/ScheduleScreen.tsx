@@ -664,6 +664,14 @@ function PublishSheet({ data, open, onOpenChange }: { data: VersionOut; open: bo
             powiedz im też sam, bo mogły już coś zaplanować.
           </p>
         )}
+        {data.not_joined.length > 0 && (
+          <p className="m-0 rounded-sm border-l-4 border-prefer-not bg-prefer-not-soft px-3 py-2">
+            Bez przyjętego zaproszenia: {data.not_joined.join(', ')}.{' '}
+            {data.not_joined.length === 1
+              ? 'Ta osoba zobaczy grafik dopiero, gdy się zaloguje, więc powiedz jej o zmianach.'
+              : 'Te osoby zobaczą grafik dopiero, gdy się zalogują, więc powiedz im o zmianach.'}
+          </p>
+        )}
         {holes > 0 && (
           <p className="m-0 rounded-sm border-l-4 border-cannot bg-cannot-soft px-3 py-2">
             W grafiku są dziury: {shiftsWord(holes)} bez obsady. Możesz go opublikować i obsadzić te zmiany później.

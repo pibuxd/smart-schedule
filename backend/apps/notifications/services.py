@@ -14,6 +14,7 @@ from urllib.parse import quote
 
 from django.utils import timezone
 
+from apps.accounts.models import User
 from apps.notifications import push
 from apps.notifications.models import Notification
 from apps.tenancy.models import Location, Membership, Role
@@ -23,6 +24,7 @@ WEEKDAYS = ("pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz.")
 # Where the screen sends the person from a notification.
 LINKS = {
     "availability_requested": "availability",
+    "availability_set": "availability",
     "schedule_published": "schedule",
     "shift_offered": "schedule",
     "shift_claimed": "offers",
@@ -49,8 +51,11 @@ LINKS = {
 
 def notify(company_id, user_ids: Iterable, kind: str, payload: dict) -> int:
     """One notification per person (duplicates dropped). Returns how many were written. People with the app get
-    a push notification too, queued in the caller's transaction."""
-    unique = sorted({str(u) for u in user_ids if u})
+    a push notification too, queued in the caller's transaction. Somebody who has not accepted the company's
+    invitation yet gets none: they have nowhere to read it."""
+    ids = {str(u) for u in user_ids if u}
+    waiting = User.objects.filter(pk__in=ids).exclude(invited_phone="").values_list("pk", flat=True)
+    unique = sorted(ids - {str(pk) for pk in waiting})
     rows = Notification.objects.for_company(company_id).bulk_create(
         Notification(company_id=company_id, user_id=user_id, kind=kind, payload=payload) for user_id in unique
     )
@@ -92,6 +97,11 @@ def month_to_open(day) -> str | None:
     return max(start, timezone.localdate()).strftime("%Y-%m")
 
 
+def first_day_set(payload: dict) -> str | None:
+    """The first day the manager changed in the person's availability, else the period they completed."""
+    return next(iter(payload.get("days") or ()), None) or payload.get("start")
+
+
 def push_path(kind: str, payload: dict) -> str:
     """The app's screen a push notification opens: the shift or period it is about, else the closest screen.
 
@@ -105,6 +115,9 @@ def push_path(kind: str, payload: dict) -> str:
     match kind:
         case "availability_requested":
             month = month_to_open(p.get("start"))
+            return f"/kiedy-moge?miesiac={month}" if month else "/kiedy-moge"
+        case "availability_set":
+            month = month_to_open(first_day_set(p))
             return f"/kiedy-moge?miesiac={month}" if month else "/kiedy-moge"
         case "schedule_published":
             start = p.get("start")
@@ -123,6 +136,8 @@ def push_path(kind: str, payload: dict) -> str:
             if p.get("location_id") and p.get("period_id"):
                 return f"/kierownik/lokal/{q(p['location_id'])}/grafik?okres={q(p['period_id'])}"
             return "/kierownik"
+        case "invitation_declined":
+            return f"/kierownik/lokal/{q(p['location_id'])}/pracownicy" if p.get("location_id") else "/kierownik"
         case "borrowed":
             return "/kierownik/oddane-zmiany"
         case "company_taken_over":
@@ -225,6 +240,17 @@ def hours_words(payload: dict) -> str:
     )
 
 
+# Days named in one sentence; the rest are counted.
+DAYS_NAMED = 5
+
+
+def _days_words(days: list[str]) -> str:
+    """'pt. 02.01, sob. 03.01', 'pt. 02.01, … i jeszcze 12 dni'."""
+    if len(days) <= DAYS_NAMED + 1:
+        return ", ".join(_day(day) for day in days)
+    return f"{', '.join(_day(day) for day in days[:DAYS_NAMED])} i jeszcze {len(days) - DAYS_NAMED} dni"
+
+
 def _people_dative(count: int) -> str:
     """'jednej osobie', '38 osobom'."""
     return "jednej osobie" if count == 1 else f"{count} osobom"
@@ -254,6 +280,13 @@ def notification_text(kind: str, payload: dict) -> str:
             if p.get("lasting_cannot"):
                 text += " Masz prośbę na stałe „nie mogę”. Zaznacz ją w kalendarzu przyciskiem w „Twoje prośby”."
             return text
+        case "availability_set":
+            if p.get("complete"):
+                return (
+                    f"Kierownik wpisał za Ciebie dyspozycje na okres {_range(p)} ({p.get('location_name', '')}). "
+                    "Nie musisz ich już wysyłać. Sprawdź je w „Kiedy mogę”."
+                )
+            return f"Kierownik zmienił Twoje dyspozycje: {_days_words(p.get('days') or [])}. Sprawdź je w „Kiedy mogę”."
         case "schedule_published":
             where = f"na okres {_range(p)} ({p.get('location_name', '')})"
             if p.get("changed"):
@@ -396,6 +429,15 @@ def notification_text(kind: str, payload: dict) -> str:
                 f"Ktoś z lokalu {p.get('location_name', '')} usunął konto, a ma jeszcze {shifts} "
                 f"{_day(p.get('date'))}. W „Grafik” zobaczysz tam „Osoba usunięta”. Wpisz kogoś innego."
             )
+        case "invitation_declined":
+            text = (
+                f"{p.get('name') or 'Ktoś'}: zaproszenie do lokalu {p.get('location_name', '')} odrzucone. "
+                "Tej osoby nie ma już na liście pracowników."
+            )
+            if count := int(p.get("count") or 0):
+                shifts = "zmianę" if count == 1 else f"zmiany ({count}), najbliższą"
+                text += f" W grafiku ma jeszcze {shifts} {_day(p.get('date'))}. Wpisz kogoś innego."
+            return text
         case "company_taken_over":
             return (
                 f"Firma „{p.get('company_name', '')}” należy teraz do Ciebie, bo dotychczasowy właściciel usunął konto."

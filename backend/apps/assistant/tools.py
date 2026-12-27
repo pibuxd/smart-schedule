@@ -254,7 +254,8 @@ MANAGER_TOOLS = (
         "/api/locations/{location_id}/employees",
         "Zakładka „Pracownicy”: osoby lokalu, stanowiska (positions), stopień doświadczenia, maksimum i cel godzin. "
         "switched_off = na liście „Wyłączeni z grafiku”: nie dostaje zmian, więc nie licz tej osoby i nie proponuj "
-        "o niej poleceń.",
+        "o niej poleceń. invited = nie przyjęła jeszcze zaproszenia, więc nie loguje się i nie widzi grafiku, ale jest "
+        "już na liście i dostaje zmiany jak inni.",
         fixed={"location_id": "location_id"},
         narrow=(Narrow("", person=("first_name", "last_name"), position=("positions",)),),
     ),

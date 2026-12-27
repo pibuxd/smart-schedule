@@ -166,6 +166,13 @@ public address, never commit server addresses, passwords or keys.
   assistant reads a file too (`assistant-commands/file`, `AssistantCommand.attachment`, text dropped once read) and
   proposes `invites`; phone numbers reach the model only as `[TEL1]` marks (`people_list.PhoneMask`), and a person who
   cannot be invited is left out with a note instead of blocking the plan.
+- An invited employee works in the location before accepting (docs/plan.md 69): `invitations.create_invitation` makes the
+  ordinary `Membership` + `EmployeeProfile` at once, on a stand-in `User` (`invited_phone` = the number, `phone_e164`
+  `~…`, never active; `create_invited`). Accepting moves the same profile to the real account (`invitations._join`);
+  declining, cancelling and "Usuń z lokalu" all end in `removal.remove_from_location`. So: show a person's number with
+  `User.shown_phone`, never `phone_e164`; never show the company anything from the account behind an invited number;
+  `notify` skips stand-ins; "who can log in" is `user__invited_phone=""`. Whatever changes who works in a company takes
+  `removal.lock_company` first, then the person.
 - Users: `apps.accounts.User`, login field `phone_e164` (E.164, normalized with `normalize_phone`: no
   code = Polish; another country needs its code, and invitations also a mobile number, `mobile=False` for the
   account, admin and login; `invitations.invitable_phone` lets in a number with an account; a list may say its
@@ -201,6 +208,12 @@ public address, never commit server addresses, passwords or keys.
   `same_day` makes `unikaj_osoby` / `preferuj_osobe` about whole days. New answer-schema fields have defaults, not
   null: the API allows at most 24 optional and 16 union fields
   (`test_each_request_stays_within_the_structured_output_limits`).
+- Managers (and the Grafikomat team) change anyone's availability, also of people who have not accepted the invitation yet
+  (docs/plan.md 68): only through `PUT /periods/{id}/availability/{employee_id}` (`save_person_availability`), which saves
+  `AvailabilityDay.source="manager"`, optionally the person's answer (`AvailabilitySubmission.by_manager`) and one
+  `availability_set` notification. Days of an arranged schedule stay open to them (the schedule does not change by it),
+  except days arranged in a location they do not manage. The calendar itself is shared by both screens
+  (`features/availability/painting.ts`, `HoursTool`, `DaysWithHours`). The assistant only says where to do it.
 - Schedules arranged but not published (period status `draft`) lock their days in "Kiedy mogę" (`unpublished`) and
   are named in "Mój grafik" (`preparing`); employees only ever see published shifts. The requests of an
   arranged period stay on the list of its months as `MyRequestOut.closed` (`TextRequest.for_month`). "Mój grafik" says "Wolne" only

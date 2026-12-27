@@ -24,9 +24,10 @@ Map<String, Object?> notification(
   String link = 'schedule',
   bool read = false,
   String? month,
+  String? kind,
 }) => {
   'id': id,
-  'kind': link == 'availability' ? 'availability_requested' : 'shift_offered',
+  'kind': kind ?? (link == 'availability' ? 'availability_requested' : 'shift_offered'),
   'text': text,
   'link': link,
   'month': ?month,
@@ -182,6 +183,23 @@ void main() {
       );
       final container = await start(tester, server(list: () => [asked]));
       await tester.tap(find.text('Zaznacz, kiedy możesz'));
+      await settle(tester);
+      expect(location(container), '/kiedy-moge?miesiac=2027-01');
+    });
+
+    testWidgets('shows the days the manager has marked, with nothing to mark', (tester) async {
+      final entered = notification(
+        'n4',
+        'Kierownik zmienił Twoje dyspozycje: wt. 05.01.',
+        at: DateTime(2026, 12, 1, 9, 30),
+        link: 'availability',
+        kind: 'availability_set',
+        month: '2027-01',
+        read: true,
+      );
+      final container = await start(tester, server(list: () => [entered]));
+      expect(find.text('Zaznacz, kiedy możesz'), findsNothing);
+      await tester.tap(find.text('Zobacz „Kiedy mogę”'));
       await settle(tester);
       expect(location(container), '/kiedy-moge?miesiac=2027-01');
     });

@@ -579,6 +579,7 @@ def _period_summary(ctx, location: Location, today: date) -> PeriodSummaryOut | 
     late = (
         ctx.qs(AvailabilityDay)
         .filter(employee__in=people, date__gte=period.start, date__lte=period.end, updated_at__gte=late_after(period))
+        .exclude(source=AvailabilityDay.Source.MANAGER)  # the manager's own changes are no news to them
         .count()
     )
     return PeriodSummaryOut(
