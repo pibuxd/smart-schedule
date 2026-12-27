@@ -28,4 +28,6 @@ export interface EmployeeOut {
   is_home?: boolean;
   published_shifts?: number;
   other_location_names?: string[];
+  invited?: boolean;
+  invitation_id?: string | null;
 }

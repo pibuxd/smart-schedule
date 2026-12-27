@@ -32,8 +32,9 @@ from apps.staffing.models import (
     StaffingRule,
     works_in_q,
 )
+from apps.tenancy import invitations
 from apps.tenancy.context import TenantContext, context_for
-from apps.tenancy.models import Location, Membership
+from apps.tenancy.models import Invitation, InvitationStatus, Location, Membership, Role
 
 router = Router(tags=["staffing"])
 
@@ -194,16 +195,23 @@ class EmployeeOut(Schema):
     # The person's other locations (main and extra, without the listed one): removing them from the listed location
     # keeps them there.
     other_location_names: list[str] = Field(default_factory=list)
+    # The person has not accepted any invitation of this company yet, so they cannot log in to it. Everything here can
+    # be changed already, the phone number too.
+    invited: bool = False
+    # Their unanswered invitation to the listed location (also of someone who already works in another location).
+    invitation_id: UUID | None = None
 
 
 class EmployeeIn(Schema):
     revision: str | None = Field(None, max_length=64)
-    # The name belongs to the person's account: changed only when the account is in this company alone. The phone
-    # number is the login, so only the superadmin changes it (docs/spec.md, "Zmiana numeru telefonu").
+    # The name belongs to the person's account: changed only when the account is in this company alone.
     first_name: str | None = Field(None, max_length=80)
     last_name: str | None = Field(None, max_length=80)
     # Also on the account, with the same rule as the name; "" removes it. The person gets a notification.
     bank_account: str | None = Field(None, max_length=200)
+    # Only until the person accepts the invitation (to correct a typo). Then the number is their login, so only the
+    # superadmin changes it (docs/spec.md, "Zmiana numeru telefonu").
+    phone: str | None = Field(None, max_length=32)
     position_ids: list[UUID] | None = None
     experience: ExperienceLevel | None = None
     # Levels for single positions; replaces what was set before. A position left out gets the default level.
@@ -558,9 +566,10 @@ def _employee_out(
     location: Location | None = None,
     here: set | None = None,
     other_company: bool | None = None,
+    waiting: dict[str, UUID] | None = None,
 ) -> EmployeeOut:
     """`position_ids`: all of the person's positions (the revision covers them all). With `location`, only that
-    location's positions are shown."""
+    location's positions are shown. `waiting`: `_waiting_invitations` of the listed location."""
     levels = levels or {}
     user = profile.membership.user
     if other_company is None:
@@ -570,6 +579,7 @@ def _employee_out(
         user.first_name,
         user.last_name,
         user.bank_account,
+        user.shown_phone,
         profile.experience,
         profile.is_active,
         profile.max_hours_month,
@@ -586,6 +596,8 @@ def _employee_out(
         position_ids = [pid for pid in position_ids if pid in here]
     listed = location or home
     others = sorted(loc.name for loc in [home, *profile.extra_locations.all()] if loc.pk != listed.pk)
+    if waiting is None:
+        waiting = _waiting_invitations(listed, user.shown_phone)
     return EmployeeOut(
         home_location_id=home.pk,
         home_location_name=home.name,
@@ -595,7 +607,9 @@ def _employee_out(
         id=profile.pk,
         first_name=user.first_name,
         last_name=user.last_name,
-        phone=user.phone_e164,
+        phone=user.shown_phone,
+        invited=bool(user.invited_phone),
+        invitation_id=waiting.get(user.shown_phone),
         bank_account=user.bank_account,
         other_company=other_company,
         position_ids=position_ids,
@@ -608,6 +622,16 @@ def _employee_out(
         is_active=profile.is_active,
         is_manager=profile.membership.is_manager,
     )
+
+
+def _waiting_invitations(location: Location, phone: str | None = None) -> dict[str, UUID]:
+    """Phone number -> its unanswered invitation to work in the location."""
+    rows = Invitation.objects.for_company(location.company_id).filter(
+        location=location, role=Role.EMPLOYEE, status=InvitationStatus.PENDING
+    )
+    if phone is not None:
+        rows = rows.filter(phone_e164=phone)
+    return dict(rows.values_list("phone_e164", "pk"))
 
 
 def _position_ids(profiles) -> dict:
@@ -653,10 +677,11 @@ def location_employees(request, location_id: UUID):
         .exclude(company=ctx.company)
         .values_list("user_id", flat=True)
     )
+    waiting = _waiting_invitations(location)
     return [
-        _employee_out(p, positions[p.pk], levels[p.pk], location, here, p.membership.user_id in elsewhere).model_copy(
-            update={"draft_shifts": drafts.get(p.pk, 0), "published_shifts": published.get(p.pk, 0)}
-        )
+        _employee_out(
+            p, positions[p.pk], levels[p.pk], location, here, p.membership.user_id in elsewhere, waiting
+        ).model_copy(update={"draft_shifts": drafts.get(p.pk, 0), "published_shifts": published.get(p.pk, 0)})
         for p in profiles
     ]
 
@@ -717,6 +742,7 @@ def add_myself_as_employee(request, location_id: UUID):
     if ctx.is_support:
         raise HttpError(403, "Konto zespołu Grafikomatu nie pracuje na zmianach, więc nie dopiszesz go do grafiku.")
     with transaction.atomic():
+        removal.lock_company(ctx.company.pk)
         profile = ctx.qs(EmployeeProfile).select_related("home_location").filter(membership=ctx.membership).first()
         if profile is None:
             profile = EmployeeProfile.objects.for_company(ctx.company).create(
@@ -735,6 +761,10 @@ def add_myself_as_employee(request, location_id: UUID):
         else:
             profile.is_active = True
             profile.save(update_fields=["is_active"])
+        # An invitation of their own number to this location has nothing left to ask.
+        ctx.qs(Invitation).filter(
+            location=location, phone_e164=ctx.user.phone_e164, role=Role.EMPLOYEE, status=InvitationStatus.PENDING
+        ).update(status=InvitationStatus.ACCEPTED, decided_at=timezone.now())
     profile = ctx.qs(EmployeeProfile).select_related("membership__user", "home_location").get(pk=profile.pk)
     return _employee_out(
         profile, _position_ids([profile])[profile.pk], _position_levels([profile])[profile.pk], location
@@ -779,8 +809,10 @@ def _changed_account(ctx: TenantContext, profile: EmployeeProfile, payload: Empl
 @transaction.atomic
 def update_employee(request, employee_id: UUID, payload: EmployeeIn):
     """Name, positions, experience level, monthly maximum and target, or switching the person off
-    (history stays)."""
+    (history stays). The same for a person who has not accepted the invitation yet, and then also the phone number."""
     ctx, profile = context_for(request, EmployeeProfile, employee_id)
+    if payload.phone is not None:
+        removal.lock_company(ctx.company.pk)  # another manager may be inviting the new number right now
     profile = removal.lock_person(profile)
     location = profile.home_location
     if payload.location_id is not None and payload.location_id != location.pk:
@@ -811,6 +843,10 @@ def update_employee(request, employee_id: UUID, payload: EmployeeIn):
             "Doświadczenie, godziny i wyłączenie z grafiku ustawia kierownik lokalu głównego tej osoby "
             f"({profile.home_location.name}).",
         )
+    if payload.phone is not None:
+        if location.pk != profile.home_location_id:
+            raise HttpError(409, f"Numer poprawia kierownik lokalu głównego tej osoby ({profile.home_location.name}).")
+        invitations.change_invited_phone(profile, payload.phone)
     for field_name in changed:
         setattr(profile, field_name, shared[field_name])
     if (
@@ -824,6 +860,11 @@ def update_employee(request, employee_id: UUID, payload: EmployeeIn):
         if account is not None:
             user, fields = account
             user.save(update_fields=fields)
+            if user.invited_phone:
+                # The invitation shows the same name until the person answers it.
+                ctx.qs(Invitation).filter(phone_e164=user.invited_phone, status=InvitationStatus.PENDING).update(
+                    first_name=user.first_name, last_name=user.last_name
+                )
             if "bank_account" in fields and user.pk != request.user.pk:
                 # Someone else changed where the person's pay goes: they should know (only the last digits).
                 notify(

@@ -5,6 +5,9 @@ the removal is for good: a person nobody ever scheduled is deleted with everythi
 in saved schedules cannot be deleted (hours and history would be lost), so the profile stays, hidden: `removed_at`
 set, switched off, without positions, offers or manager instructions. A plain employee then loses access to the
 company.
+
+People who have not accepted their invitation yet work in the location like anyone else (docs/plan.md, section 69), so
+the same removal ends their invitation.
 """
 
 from django.db import transaction
@@ -12,7 +15,13 @@ from django.utils import timezone
 from ninja.errors import HttpError
 
 from apps.staffing.models import EmployeeProfile, Position, PositionExperience
-from apps.tenancy.models import Location, Role
+from apps.tenancy.models import Company, Invitation, InvitationStatus, Location, Role
+
+
+def lock_company(company_id) -> None:
+    """Taken first by whatever changes who works in a company (inviting, answering, cancelling, removing), so two of
+    them never decide about the same number at once. Then the person (`lock_person`)."""
+    Company.objects.select_for_update(no_key=True).filter(pk=company_id).first()
 
 
 def lock_person(profile: EmployeeProfile) -> EmployeeProfile:
@@ -32,10 +41,18 @@ def lock_person(profile: EmployeeProfile) -> EmployeeProfile:
 @transaction.atomic
 def remove_from_location(profile: EmployeeProfile, location: Location) -> None:
     """ "Usuń z lokalu": the person leaves this location, and with their only one the company's schedules. Two managers
-    who remove the same person at once wait for each other; the second one decides on what the first one left."""
+    who remove the same person at once wait for each other; the second one decides on what the first one left. An
+    invitation to this location that the person has not answered is cancelled."""
+    lock_company(profile.company_id)
     profile = lock_person(profile)
     if profile.removed_at is not None or not profile.works_in(location):
         raise HttpError(404, "Nie znaleziono.")
+    Invitation.objects.for_company(profile.company_id).filter(
+        location=location,
+        phone_e164=profile.membership.user.shown_phone,
+        role=Role.EMPLOYEE,
+        status=InvitationStatus.PENDING,
+    ).update(status=InvitationStatus.CANCELLED, decided_at=timezone.now())
     if profile.extra_locations.exists():
         leave_location(profile, location)
     else:
@@ -99,7 +116,8 @@ def leave_location(profile: EmployeeProfile, location: Location) -> None:
 
 
 def restore_employee(profile: EmployeeProfile, location: Location) -> None:
-    """A removed person accepted a new invitation: back in the schedule, in the location that invited them."""
+    """A removed person was invited again: back in the schedule, in the location that invited them. A plain employee
+    gets their access back only when they accept (`invitations._add_invited`)."""
     profile.removed_at = None
     profile.is_active = True
     profile.home_location = location

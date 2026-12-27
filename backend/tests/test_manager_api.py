@@ -370,10 +370,13 @@ class TestEmployees:
     def test_name_can_be_corrected_but_not_the_login_number(self, api, shop, make_company):
         as_manager(api, shop)
         url = f"/api/employees/{shop['employee'].pk}"
-        body = api.patch(url, {"first_name": " Anna ", "last_name": "Nowak", "phone": "600 100 200"}).json()
+        body = api.patch(url, {"first_name": " Anna ", "last_name": "Nowak"}).json()
         assert (body["first_name"], body["last_name"]) == ("Anna", "Nowak")
-        # The phone number is the login: only the superadmin changes it (spec), so it is ignored here.
-        assert body["phone"] == shop["worker"].phone_e164
+        # The phone number is the login: only the superadmin changes it (spec), and the manager is told so.
+        refused = api.patch(url, {"first_name": "Ewa", "phone": "600 100 200"})
+        assert refused.status_code == 409 and "administrator Grafikomatu" in refused.json()["detail"]
+        body = api.patch(url, {"phone": shop["worker"].phone_e164}).json()  # the same number changes nothing
+        assert (body["first_name"], body["phone"]) == ("Anna", shop["worker"].phone_e164)
         assert api.patch(url, {"first_name": ""}).json()["detail"] == "Wpisz imię."
         assert api.get("/api/me").json()["companies"][0]["works_shifts"] is False  # no "Mój grafik" in the menu
         api.post(f"/api/locations/{shop['location'].pk}/employees/me")

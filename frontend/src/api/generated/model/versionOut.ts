@@ -38,4 +38,5 @@ export interface VersionOut {
   restorable: boolean;
   today: string;
   changed_people: string[];
+  not_joined: string[];
 }

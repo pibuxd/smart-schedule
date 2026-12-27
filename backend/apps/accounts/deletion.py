@@ -18,7 +18,7 @@ from django.db import transaction
 from django.utils import timezone
 from ninja.errors import HttpError
 
-from apps.accounts.models import LoginCode, User
+from apps.accounts.models import LoginCode, User, no_number
 from apps.tenancy.models import Company, Invitation, Membership, Role
 
 DELETED_FIRST_NAME = "Osoba"
@@ -48,9 +48,10 @@ def check(user: User) -> DeletionCheck:
     for membership in memberships.order_by("company__name"):
         if membership.role != Role.OWNER:
             continue
-        company_people = Membership.objects.filter(company_id=membership.company_id, hidden=False).exclude(
-            user=user
-        )  # tenant-ok: owner handover
+        # People who have not accepted their invitation yet are nobody to hand it to, or to keep it for.
+        company_people = Membership.objects.filter(  # tenant-ok: owner handover
+            company_id=membership.company_id, hidden=False, user__invited_phone=""
+        ).exclude(user=user)
         if not company_people.exists() or company_people.filter(role=Role.OWNER).exists():
             continue
         managers = company_people.filter(role=Role.MANAGER, user__is_active=True).select_related("user")
@@ -126,14 +127,17 @@ def delete_account(user: User, new_owners: dict[str, str]) -> bool:
         Membership.objects.filter(company=handover.company, user=heir).update(role=Role.OWNER)  # tenant-ok: handover
         notify(handover.company.pk, [heir.pk], "company_taken_over", {"company_name": handover.company.name})
 
+    def forget(profile: EmployeeProfile) -> None:
+        _tell_managers(profile, user)
+        # The person's own words and plans; shifts and hours stay.
+        for model in (TextRequest, AvailabilityDay, AvailabilityPattern, AvailabilitySubmission):
+            model.objects.filter(employee=profile).delete()  # tenant-ok: own profile
+        remove_employee(profile)
+
     for membership in Membership.objects.filter(user=user).select_related("company"):  # tenant-ok: own memberships
         profile = getattr(membership, "employee_profile", None)
         if profile is not None:
-            _tell_managers(profile, user)
-            # The person's own words and plans; shifts and hours stay.
-            for model in (TextRequest, AvailabilityDay, AvailabilityPattern, AvailabilitySubmission):
-                model.objects.filter(employee=profile).delete()  # tenant-ok: own profile
-            remove_employee(profile)
+            forget(profile)
         if not Membership.objects.filter(pk=membership.pk).exists():  # tenant-ok: removed with the profile
             continue
         if EmployeeProfile.objects.filter(membership=membership).exists():  # tenant-ok: own profile
@@ -153,17 +157,29 @@ def delete_account(user: User, new_owners: dict[str, str]) -> bool:
     LoginCode.objects.filter(phone_e164=user.phone_e164).update(phone_e164="", code_hash="")
     # Answered ones too: they keep the number and the name the manager typed.
     Invitation.objects.filter(phone_e164=user.phone_e164).delete()  # tenant-ok: own invitations
+    # Companies that invited this number and were not answered set the person up already.
+    for stand_in in User.objects.filter(invited_phone=user.phone_e164):
+        for membership in Membership.objects.filter(user=stand_in):  # tenant-ok: this person, not accepted yet
+            profile = getattr(membership, "employee_profile", None)
+            if profile is not None:
+                forget(profile)
+        if Membership.objects.filter(user=stand_in).exists():  # tenant-ok: kept for the schedule history
+            _make_anonymous(stand_in)
 
     if not Membership.objects.filter(user=user).exists():  # tenant-ok: nothing kept
         user.delete()
         return True
     # Kept only so the shifts in saved schedules have someone; nobody can log in as it (the session hash includes
     # the phone, so every session ends) and the number can open a new account.
+    _make_anonymous(user)
+    return False
+
+
+def _make_anonymous(user: User) -> None:
     user.first_name, user.last_name = DELETED_FIRST_NAME, DELETED_LAST_NAME
     user.bank_account = ""
-    user.phone_e164 = f"~{user.pk.hex[:15]}"
+    user.phone_e164, user.invited_phone = no_number(user), ""
     user.is_active = False
     user.deleted_at = timezone.now()
     user.set_unusable_password()
     user.save()
-    return False

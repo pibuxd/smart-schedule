@@ -53,6 +53,11 @@ class EmployeeProfileAdmin(CompanyOwnedAdmin):
     list_display = ("__str__", "home_location", "max_hours_month", "target_hours_month", "is_active")
     list_filter = ("company", "home_location", "is_active")
     list_select_related = ("company", "home_location", "membership__user")
-    search_fields = ("membership__user__first_name", "membership__user__last_name", "membership__user__phone_e164")
+    search_fields = (
+        "membership__user__first_name",
+        "membership__user__last_name",
+        "membership__user__phone_e164",
+        "membership__user__invited_phone",
+    )
     raw_id_fields = ("membership",)
     filter_horizontal = ("positions",)

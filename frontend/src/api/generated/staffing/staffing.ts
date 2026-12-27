@@ -1707,7 +1707,7 @@ export const getUpdateEmployeeUrl = (employeeId: string,) => {
 
 /**
  * Name, positions, experience level, monthly maximum and target, or switching the person off
- * (history stays).
+ * (history stays). The same for a person who has not accepted the invitation yet, and then also the phone number.
  * @summary Update Employee
  */
 export const updateEmployee = async (employeeId: string,
@@ -1776,7 +1776,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     /**
  * Name, positions, experience level, monthly maximum and target, or switching the person off
- * (history stays).
+ * (history stays). The same for a person who has not accepted the invitation yet, and then also the phone number.
  * @summary Update Employee
  */
 export const useUpdateEmployee = <TError = ErrorOut,

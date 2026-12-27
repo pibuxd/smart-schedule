@@ -182,7 +182,7 @@ function PeriodView({ period, today }: { period: PeriodOut; today: Date }) {
         <GridLegend />
         {total === 0 ? (
           <EmptyState title="Nikt jeszcze nie pracuje w tym lokalu">
-            <p className="m-0">Zaproś pracowników w zakładce „Pracownicy”. Pojawią się tutaj, gdy przyjmą zaproszenie.</p>
+            <p className="m-0">Zaproś pracowników w zakładce „Pracownicy”. Od razu pojawią się tutaj.</p>
           </EmptyState>
         ) : (
           <AvailabilityGrid data={data} />

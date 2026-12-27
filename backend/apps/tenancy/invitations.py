@@ -1,6 +1,12 @@
 """Inviting people to a location by phone number, and what happens when they accept.
 
 No SMS is sent: the invited person sees the invitation after logging in with that number.
+
+An invited employee works in the location from that moment (docs/plan.md, section 69): an ordinary profile on the
+people list, in availability and in schedules, so a location can be set up before anyone has logged in. Until they
+accept, the profile belongs to a stand-in for their account (`User.invited_phone`): the person sees nothing of the
+company, and the company learns nothing about an account that number may already have. Accepting moves the same
+profile to the account; declining or cancelling removes the person like "Usuń z lokalu".
 """
 
 from dataclasses import dataclass, field
@@ -11,14 +17,18 @@ from django.utils import timezone
 from ninja.errors import HttpError
 
 from apps.accounts.login import is_shared_demo
-from apps.accounts.models import NOT_MOBILE, User, normalize_phone
+from apps.accounts.models import NOT_MOBILE, User, bank_account_ending, normalize_phone, phone_for_text
+from apps.notifications.services import location_manager_ids, notify
 from apps.staffing.models import EmployeeProfile, Position
-from apps.staffing.removal import restore_employee
+from apps.staffing.removal import lock_company, lock_person, remove_employee, remove_from_location, restore_employee
+from apps.tenancy.context import removed_from_company
 from apps.tenancy.models import Invitation, InvitationStatus, Location, Membership, Role
 
 ALREADY_DECIDED = "To zaproszenie nie jest już aktualne."
 ALREADY_PENDING = "Ten numer ma już oczekujące zaproszenie do tego lokalu."
 ALREADY_OWNER = "Ta osoba jest już właścicielem tej firmy."
+ALREADY_IN_COMPANY = "Osoba z tym numerem jest już w tej firmie."
+NUMBER_IS_LOGIN = "Ta osoba loguje się tym numerem, więc zmienia go tylko administrator Grafikomatu."
 # Not "wyżej na liście": the first one may be invited already and gone from the screen.
 REPEATED = "Ten numer powtarza się na liście."
 # People invited at once from one list (the screen and the assistant).
@@ -40,33 +50,43 @@ def invitable_phone(raw: str, region: str = "PL") -> str:
         raise
 
 
-def invitation_problem(location: Location, phone_e164: str, role: str) -> str | None:
-    """Why this number cannot be invited to this location, or None. The Grafikomat team's hidden access counts as
-    no membership."""
-    membership = (
-        Membership.objects.for_company(location.company_id)
-        .filter(user__phone_e164=phone_e164, hidden=False)
-        .select_related("employee_profile")
-        .first()
+def member_with_number(company_id, phone_e164: str) -> Membership | None:
+    """The person with this number in the company: a member, or somebody who has not accepted yet. The Grafikomat
+    team's hidden access counts as no membership."""
+    people = Membership.objects.for_company(company_id).filter(hidden=False).select_related("user", "employee_profile")
+    return (
+        people.filter(user__phone_e164=phone_e164).first()
+        or people.filter(user__invited_phone=phone_e164).order_by("created_at").first()
     )
+
+
+def invitation_problem(location: Location, phone_e164: str, role: str) -> str | None:
+    """Why this number cannot be invited to this location, or None."""
+    pending = Invitation.objects.for_company(location.company_id).filter(
+        location=location, phone_e164=phone_e164, status=InvitationStatus.PENDING
+    )
+    if pending.exists():
+        return ALREADY_PENDING
+    membership = member_with_number(location.company_id, phone_e164)
     if membership is not None:
         if role == Role.OWNER and membership.role == Role.OWNER:
             return ALREADY_OWNER
         # Someone working in another location of the company can work here too (an extra location); a removed
-        # person can be invited back.
+        # person can be invited back, and so can one whose unanswered invitation was deleted in the admin.
         profile = getattr(membership, "employee_profile", None)
-        if role == Role.EMPLOYEE and profile is not None and profile.removed_at is None and profile.works_in(location):
+        if (
+            role == Role.EMPLOYEE
+            and profile is not None
+            and profile.removed_at is None
+            and not membership.user.invited_phone
+            and profile.works_in(location)
+        ):
             return "Ta osoba już pracuje w tym lokalu."
         if role == Role.MANAGER and (
             membership.role == Role.OWNER
             or (membership.role == Role.MANAGER and membership.locations.filter(pk=location.pk).exists())
         ):
             return "Ta osoba już zarządza tym lokalem."
-    pending = Invitation.objects.for_company(location.company_id).filter(
-        location=location, phone_e164=phone_e164, status=InvitationStatus.PENDING
-    )
-    if pending.exists():
-        return ALREADY_PENDING
     return None
 
 
@@ -81,6 +101,48 @@ def live_positions(location: Location, position_ids) -> list[Position]:
     )
 
 
+def _work_in(membership: Membership, location: Location, positions: list[Position]) -> None:
+    """The person works in the location, with these positions there. Nothing changes for someone who already does:
+    what the manager has set up since inviting them stays."""
+    profile = EmployeeProfile.objects.for_company(membership.company_id).filter(membership=membership).first()
+    if profile is None:
+        profile = EmployeeProfile.objects.create(membership=membership, home_location=location)
+    else:
+        profile = lock_person(profile)
+        if profile.removed_at is not None:
+            restore_employee(profile, location)
+        elif profile.works_in(location):
+            return
+        else:
+            # A person who already works in another location of this company keeps their main location and gets
+            # this one as an extra location (docs/plan.md, section 27).
+            profile.extra_locations.add(location)
+    if positions:
+        profile.positions.add(*positions)
+
+
+def _add_invited(invitation: Invitation, positions: list[Position]) -> None:
+    """Put the invited employee in the location before they answer."""
+    phone, first, last = invitation.phone_e164, invitation.first_name, invitation.last_name
+    membership = member_with_number(invitation.company_id, phone)
+    if membership is None:
+        stand_in = User.objects.create_invited(phone, first, last)
+        membership = Membership.objects.create(company_id=invitation.company_id, user=stand_in, role=Role.EMPLOYEE)
+    elif removed_from_company(membership):
+        # Someone who used to work here: the old profile with its history comes back, but their access, and the bank
+        # account number on their account, only when they accept.
+        if not membership.user.invited_phone:
+            before = membership.user
+            membership.user = User.objects.create_invited(phone, first or before.first_name, last or before.last_name)
+            membership.save(update_fields=["user"])
+        elif first:
+            User.objects.filter(pk=membership.user_id).update(first_name=first, last_name=last)
+    elif membership.user.invited_phone and first and not membership.user.first_name:
+        User.objects.filter(pk=membership.user_id).update(first_name=first, last_name=last)
+    _work_in(membership, invitation.location, positions)
+
+
+@transaction.atomic
 def create_invitation(
     location: Location,
     phone_e164: str,
@@ -90,6 +152,7 @@ def create_invitation(
     last_name: str = "",
     position_ids=(),
 ) -> Invitation:
+    lock_company(location.company_id)
     problem = invitation_problem(location, phone_e164, role)
     if problem is not None:
         raise HttpError(409, problem)
@@ -103,12 +166,35 @@ def create_invitation(
                 first_name=first_name.strip()[:80],
                 last_name=last_name.strip()[:120],
             )
-            if role == Role.EMPLOYEE:
-                invitation.positions.set(live_positions(location, position_ids))
-            return invitation
     except IntegrityError as exc:
         # The partial unique index: one pending invitation per (location, phone).
         raise HttpError(409, ALREADY_PENDING) from exc
+    if role == Role.EMPLOYEE:
+        positions = live_positions(location, position_ids)
+        invitation.positions.set(positions)
+        _add_invited(invitation, positions)
+    return invitation
+
+
+def change_invited_phone(profile: EmployeeProfile, raw: str) -> None:
+    """The manager corrects the number of somebody who has not accepted yet (a typo would leave them without a login
+    code): their invitations wait for the new number, everything set up for them stays. Call inside a transaction
+    that holds the company (`lock_company`) and the person."""
+    user = profile.membership.user
+    try:
+        phone = invitable_phone(raw)
+    except ValidationError as exc:
+        raise HttpError(400, exc.messages[0]) from exc
+    if phone == user.shown_phone:
+        return
+    if not user.invited_phone:
+        raise HttpError(409, NUMBER_IS_LOGIN)
+    pending = Invitation.objects.for_company(profile.company_id).filter(status=InvitationStatus.PENDING)
+    if member_with_number(profile.company_id, phone) is not None or pending.filter(phone_e164=phone).exists():
+        raise HttpError(409, ALREADY_IN_COMPANY)
+    pending.filter(phone_e164=user.invited_phone).update(phone_e164=phone)
+    user.invited_phone = phone
+    user.save(update_fields=["invited_phone"])
 
 
 # The reasons in a few words, for a list in a sentence ("Anna Kowalska (już pracuje w tym lokalu)").
@@ -209,7 +295,11 @@ def invite_people(
 
 
 def _decide(invitation_id, status: str, **lookup) -> Invitation:
-    """Lock the invitation and move it out of `pending`. Call inside a transaction."""
+    """Lock the company and the invitation and move it out of `pending`. Call inside a transaction."""
+    company_id = Invitation.objects.filter(pk=invitation_id, **lookup).values_list("company_id", flat=True).first()
+    if company_id is None:
+        raise HttpError(404, "Nie znaleziono.")
+    lock_company(company_id)
     invitation = (
         Invitation.objects.select_for_update(of=("self",))
         .select_related("location", "company")
@@ -226,21 +316,75 @@ def _decide(invitation_id, status: str, **lookup) -> Invitation:
     return invitation
 
 
+def _take_over(user: User, stand_in: User, company_id) -> None:
+    """What the manager wrote about the person goes to the account where it says nothing yet. The bank account number
+    also only when no other company uses the account (the rule of `staffing.api._changed_account`)."""
+    changed = []
+    for name in ("first_name", "last_name"):
+        if not getattr(user, name) and getattr(stand_in, name):
+            setattr(user, name, getattr(stand_in, name))
+            changed.append(name)
+    elsewhere = user.memberships.exclude(company_id=company_id).exists()
+    if stand_in.bank_account and not user.bank_account and not elsewhere:
+        user.bank_account = stand_in.bank_account
+        changed.append("bank_account")
+        notify(company_id, [user.pk], "bank_account_set", {"ending": bank_account_ending(user.bank_account)})
+    if changed:
+        user.save(update_fields=changed)
+
+
+def _join(invitation: Invitation, user: User) -> Membership:
+    """The account's membership in the company, with the profile that has been waiting for it since the invitation
+    (whichever invitation of the company is accepted first)."""
+    memberships = Membership.objects.for_company(invitation.company_id)
+    own = memberships.filter(user=user).first()
+    waiting = memberships.filter(user__invited_phone=user.phone_e164).select_related("user").first()
+    if waiting is None:
+        return own or Membership.objects.create(company_id=invitation.company_id, user=user, role=invitation.role)
+    stand_in = waiting.user
+    profile = EmployeeProfile.objects.for_company(invitation.company_id).filter(membership=waiting).first()
+    if profile is not None:
+        profile = lock_person(profile)
+    _take_over(user, stand_in, invitation.company_id)
+    if own is None:
+        waiting.user = user
+        waiting.save(update_fields=["user"])
+        stand_in.delete()
+        return waiting
+    if profile is None:
+        waiting.delete()
+        return own
+    if not EmployeeProfile.objects.for_company(invitation.company_id).filter(membership=own).exists():
+        profile.membership = own
+        profile.save(update_fields=["membership"])
+        waiting.delete()
+        return own
+    # The account got a profile here some other way (the superadmin gave it this number): it takes the locations and
+    # positions over, and shifts the other profile already has stay in the history under the name the manager wrote.
+    if profile.removed_at is None:
+        positions = list(profile.positions.all())
+        for location in [profile.home_location, *profile.extra_locations.all()]:
+            _work_in(own, location, [p for p in positions if p.location_id == location.pk])
+    if not remove_employee(profile):
+        stand_in.invited_phone = ""
+        stand_in.save(update_fields=["invited_phone"])
+    return own
+
+
 @transaction.atomic
 def accept_invitation(invitation_id, user) -> Invitation:
-    """Join the company in one transaction: membership, and for an employee the profile in the invited location.
-    An owner's invitation (only the Grafikomat team sends one) makes the person an owner, whatever they were."""
+    """Join the company in one transaction: membership, and for an employee the profile that has been in the invited
+    location since the invitation. An owner's invitation (only the Grafikomat team sends one) makes the person an
+    owner, whatever they were."""
     # Two invitations accepted at once wait for each other, so the second one finds the profile the first one made.
-    User.objects.select_for_update(no_key=True).filter(pk=user.pk).first()
+    user = User.objects.select_for_update(no_key=True).get(pk=user.pk)
     invitation = _decide(invitation_id, InvitationStatus.ACCEPTED, phone_e164=user.phone_e164)
     if is_shared_demo(user) and not user.memberships.filter(company_id=invitation.company_id).exists():
         # Whoever knows the public code would see a real company and its people.
         raise HttpError(409, "To konto ma tylko firmę przykładową. Nie może dołączyć do innej.")
     location = invitation.location
 
-    membership, _ = Membership.objects.get_or_create(
-        company_id=invitation.company_id, user=user, defaults={"role": invitation.role}
-    )
+    membership = _join(invitation, user)
     if membership.hidden:
         # The team's account joins for real: from now on the company sees it like anyone it invited.
         membership.hidden = False
@@ -258,19 +402,8 @@ def accept_invitation(invitation_id, user) -> Invitation:
         if membership.role == Role.MANAGER:
             membership.locations.add(location)
     else:
-        profile = EmployeeProfile.objects.for_company(invitation.company_id).filter(membership=membership).first()
-        if profile is None:
-            profile = EmployeeProfile.objects.create(membership=membership, home_location=location)
-        elif profile.removed_at is not None:
-            restore_employee(profile, location)
-        elif not profile.works_in(location):
-            # A person who already works in another location of this company keeps their main location and gets
-            # this one as an extra location (docs/plan.md, section 27).
-            profile.extra_locations.add(location)
-        # Positions the manager chose when inviting (only live positions of this location).
-        positions = invitation.positions.filter(location=location, removed_at__isnull=True)
-        if positions:
-            profile.positions.add(*positions)
+        # Already so since the invitation, except for one made and accepted at once (`testers.join`) or in the admin.
+        _work_in(membership, location, list(invitation.positions.filter(location=location, removed_at__isnull=True)))
 
     changed = []
     if not user.first_name and invitation.first_name:
@@ -284,11 +417,55 @@ def accept_invitation(invitation_id, user) -> Invitation:
     return invitation
 
 
+def _tell_managers_declined(invitation: Invitation) -> None:
+    """The person leaves the location's list with their answer; shifts still ahead in a published schedule need
+    someone else."""
+    from apps.scheduling.models import Assignment, ScheduleVersion
+
+    location = invitation.location
+    membership = member_with_number(invitation.company_id, invitation.phone_e164)
+    ahead = Assignment.objects.for_company(invitation.company_id).filter(
+        employee__membership=membership,
+        shift__location=location,
+        shift__version__status=ScheduleVersion.Status.PUBLISHED,
+        shift__start_at__gt=timezone.now(),
+    )
+    dates = list(ahead.order_by("shift__start_at").values_list("shift__date", flat=True)) if membership else []
+    payload = {
+        "name": (membership.user.full_name if membership else "") or phone_for_text(invitation.phone_e164),
+        "location_name": location.name,
+        "location_id": str(location.pk),
+        "count": len(dates),
+        "date": dates[0].isoformat() if dates else None,
+    }
+    notify(invitation.company_id, location_manager_ids(location), "invitation_declined", payload)
+
+
+def _leave(invitation: Invitation) -> None:
+    """The invitation came to nothing, so the person does not work in the location after all."""
+    membership = member_with_number(invitation.company_id, invitation.phone_e164)
+    profile = getattr(membership, "employee_profile", None)
+    if (
+        invitation.role == Role.EMPLOYEE
+        and profile is not None
+        and profile.removed_at is None
+        and profile.works_in(invitation.location)
+    ):
+        remove_from_location(profile, invitation.location)
+
+
 @transaction.atomic
 def decline_invitation(invitation_id, user) -> Invitation:
-    return _decide(invitation_id, InvitationStatus.DECLINED, phone_e164=user.phone_e164)
+    """The managers hear about it: the person was on their list and maybe already in a schedule."""
+    invitation = _decide(invitation_id, InvitationStatus.DECLINED, phone_e164=user.phone_e164)
+    if invitation.role == Role.EMPLOYEE:
+        _tell_managers_declined(invitation)
+    _leave(invitation)
+    return invitation
 
 
 @transaction.atomic
 def cancel_invitation(invitation: Invitation) -> Invitation:
-    return _decide(invitation.pk, InvitationStatus.CANCELLED)
+    invitation = _decide(invitation.pk, InvitationStatus.CANCELLED)
+    _leave(invitation)
+    return invitation

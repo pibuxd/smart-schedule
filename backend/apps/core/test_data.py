@@ -55,6 +55,7 @@ from apps.staffing.models import (
     ShiftType,
     StaffingRule,
 )
+from apps.tenancy.invitations import create_invitation
 from apps.tenancy.models import Company, Invitation, InvitationStatus, Location, LocationGroup, Membership, Role
 
 COMPANY_A = uuid.UUID("7e570000-0000-4000-8000-00000000000a")
@@ -961,13 +962,11 @@ def _invitations_a(rynek, dworcowa, cafe, owner) -> None:
         (rynek, INVITED_ONLY_PHONES[2], "", "", Role.EMPLOYEE),
         (cafe, INVITED_ONLY_PHONES[2], "", "", Role.EMPLOYEE),  # the same number invited to two places
         (cafe, PHONES["hotel"]["h1"], "Kinga", "Lewicka", Role.EMPLOYEE),  # works in company B already
-        # Works at Rynek already: accepting adds Dworcowa as an extra location (docs/plan.md, section 27).
+        # Works at Rynek already: Dworcowa is an extra location from the invitation on (docs/plan.md, sections 27, 68).
         (dworcowa, PHONES["rynek"]["anna"], "", "", Role.EMPLOYEE),
     ]
     for location, phone, first, last, role in pending:
-        Invitation.objects.create(
-            location=location, phone_e164=phone, first_name=first, last_name=last, role=role, invited_by=owner
-        )
+        create_invitation(location, phone, role, owner, first, last)
     for phone, status in [
         (INVITED_ONLY_PHONES[3], InvitationStatus.DECLINED),
         (INVITED_ONLY_PHONES[4], InvitationStatus.CANCELLED),

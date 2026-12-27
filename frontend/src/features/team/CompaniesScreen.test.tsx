@@ -94,7 +94,7 @@ describe('CompaniesScreen', () => {
 
     const second = within(rows()[1])
     expect(second.getByText('Ustaw lokale')).toBeInTheDocument()
-    expect(second.getByText('W grafiku: 0 osób, zaproszeni: 3')).toBeInTheDocument()
+    expect(second.getByText('W grafiku: 0 osób, zaproszenia bez odpowiedzi: 3')).toBeInTheDocument()
     expect(second.getByText('Zaproszony właściciel: Jan Kowalski')).toBeInTheDocument()
     expect(second.getByText('Okres próbny do 12 stycznia 2027')).toBeInTheDocument()
 

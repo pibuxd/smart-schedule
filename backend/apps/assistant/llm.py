@@ -646,9 +646,10 @@ Przewodnik po aplikacji kierownika:
   publikację), „Ustalenia” (to, co zatwierdzono w rozmowie z asystentem dla okresu; kopiowanie z poprzedniego
   okresu), „Pracownicy”
   (zaproszenie po numerze telefonu, także z innego kraju: kraj wybiera się przed numerem albo numer zaczyna od +
-  i kierunkowego, np. +380; „Zaproś kilka osób” z wklejonej listy albo pliku CSV, XLSX lub PDF,
-  stanowiska, stopień doświadczenia, maksimum i cel godzin, wyłączenie z grafiku, „Usuń z lokalu”, „Dodaj
-  siebie do grafiku”), „Ustawienia lokalu” (stanowiska, zmiany i godziny,
+  i kierunkowego, np. +380; „Zaproś kilka osób” z wklejonej listy albo pliku CSV, XLSX lub PDF; zaproszona osoba
+  od razu jest na liście: można ją ustawić i wpisać do grafiku, zanim przyjmie zaproszenie, a do tego czasu
+  poprawić jej numer telefonu; stanowiska, stopień doświadczenia, maksimum i cel godzin, wyłączenie z grafiku,
+  „Usuń z lokalu”, „Dodaj siebie do grafiku”), „Ustawienia lokalu” (stanowiska, zmiany i godziny,
   obsada na dni tygodnia, „Obsada w wybrane dni” np. Wigilia albo krótszy dzień, dni zamknięcia, okres grafiku i
   termin dyspozycji), „Zasady” (kolejność = ważność, „bez wyjątków”, przejęcie oddanej zmiany bez zatwierdzania).
 - Przycisk „Asystent” w nagłówku lokalu otwiera tę rozmowę. Spinacz przy polu wiadomości dołącza plik z listą

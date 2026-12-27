@@ -5983,7 +5983,7 @@
             }
           }
         },
-        "description": "Name, positions, experience level, monthly maximum and target, or switching the person off\n(history stays).",
+        "description": "Name, positions, experience level, monthly maximum and target, or switching the person off\n(history stays). The same for a person who has not accepted the invitation yet, and then also the phone number.",
         "tags": [
           "staffing"
         ],
@@ -13065,6 +13065,13 @@
             },
             "title": "Changed People",
             "type": "array"
+          },
+          "not_joined": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Not Joined",
+            "type": "array"
           }
         },
         "required": [
@@ -13090,7 +13097,8 @@
           "history",
           "restorable",
           "today",
-          "changed_people"
+          "changed_people",
+          "not_joined"
         ],
         "title": "VersionOut",
         "type": "object"
@@ -15963,6 +15971,23 @@
             },
             "title": "Other Location Names",
             "type": "array"
+          },
+          "invited": {
+            "default": false,
+            "title": "Invited",
+            "type": "boolean"
+          },
+          "invitation_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invitation Id"
           }
         },
         "required": [
@@ -16055,6 +16080,18 @@
               }
             ],
             "title": "Bank Account"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
           },
           "position_ids": {
             "anyOf": [
