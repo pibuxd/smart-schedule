@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { InstructionsOut } from '../../api/generated/model'
 import { mockApi, renderScreen } from '../../test/render'
-import { useChatLocation } from './assistant-drawer'
+import { useChatLocation, useChatPeriod } from './assistant-drawer'
 import { AssistantDrawerProvider } from './AssistantDrawer'
 import { AsManager } from './test-utils'
 
@@ -33,6 +33,13 @@ function api(locations = [place('l1', 'Rynek')]) {
 function LocationScreen({ id }: { id: string }) {
   useChatLocation(id)
   return <p>Grafik lokalu</p>
+}
+
+/** "Grafik" or "Dyspozycje" with one period on it. */
+function PeriodScreen({ period }: { period: Parameters<typeof useChatPeriod>[0] }) {
+  useChatLocation('l1')
+  useChatPeriod(period)
+  return <p>Grafik na luty</p>
 }
 
 const show = (screenUi = <p>Pracownicy firmy</p>, readOnly = false) =>
@@ -146,5 +153,27 @@ describe('Assistant button on every manager screen', () => {
     show(<p>Pracownicy firmy</p>, true)
     expect(await screen.findByText('Pracownicy firmy')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Asystent' })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['a schedule being arranged', { status: 'draft' as const, availability_requested_at: null }, 'p2'],
+    ['a period collecting availability', { status: 'collecting' as const, availability_requested_at: '2026-12-01T10:00:00Z' }, 'p2'],
+    ['a published schedule', { status: 'published' as const, availability_requested_at: '2026-12-01T10:00:00Z' }, undefined],
+    ['a period nobody was asked about', { status: 'collecting' as const, availability_requested_at: null }, undefined],
+    ['a period that has ended', { status: 'draft' as const, availability_requested_at: null, end: '2020-02-28' }, undefined],
+  ])('sends the period on screen with a message about %s', async (_name, over, agreements) => {
+    // 27.12.2026: with January on screen "ten grafik" was answered about February.
+    const calls = api()
+    show(<PeriodScreen period={{ id: 'p2', end: '2099-02-28', ...over }} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Asystent' }))
+    const field = await screen.findByLabelText('Twoja wiadomość')
+    fireEvent.change(field, { target: { value: 'Ile godzin ma Ola w tym grafiku?' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Wyślij wiadomość' }))
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST')).toBe(true))
+    expect(calls.find((c) => c.method === 'POST')!.body).toEqual({
+      text: 'Ile godzin ma Ola w tym grafiku?',
+      screen_period_id: 'p2',
+      ...(agreements ? { period_id: agreements } : {}),
+    })
   })
 })

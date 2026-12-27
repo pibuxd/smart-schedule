@@ -101,7 +101,12 @@ PUBLISHED_NOTE = (
     "Grafik na {days} jest już opublikowany, więc tę część przekazuję kierownikowi. Zmianę oddasz w „Mój grafik”."
 )
 PUBLISHED_LASTING_NOTE = "Grafik na ten miesiąc jest już opublikowany, więc ta prośba zacznie działać w kolejnym."
+CALENDAR_MONTHS_AHEAD = 3  # "Kiedy mogę" goes this many months forward (the website's and the app's `MONTHS_AHEAD`)
+FAR_MONTH_NOTE = "Dni {days} nie zapisuję: kalendarz sięga trzech miesięcy naprzód. Napisz o nich bliżej tego terminu."
 OTHER_MONTH_NOTE = "Dni {days} nie zapisuję tutaj: w „Kiedy mogę” przejdź strzałką do tamtego miesiąca i napisz to tam."
+ONE_MONTH_NOTE = (
+    "Tutaj zapisuję to tylko na {month}. Na inne miesiące napisz to w ich rozmowach albo wybierz „Na stałe”."
+)
 PUBLISHED_OFFER_NOTE = (
     "Grafik na {days} jest już opublikowany, więc tę część przekazuję kierownikowi. Wolne zmiany są w „Mój grafik”, "
     "w części „Zmiany do wzięcia”."
@@ -217,6 +222,8 @@ def request_context(
             f"Lokal tej wiadomości: {location.name}.",
             span,
             _published_line(text_request, today),
+            _draft_line(text_request, today),
+            _closed_line(text_request, today),
             f"Twoje stanowiska: {', '.join(positions) or '(brak)'}.",
             f"Twoje lokale: {', '.join(locations)}." if len(locations) > 1 else "",
             f"Współpracownicy: {', '.join(people) or '(brak)'}.",
@@ -251,12 +258,51 @@ def _published_line(row: TextRequest, today: date) -> str:
     return "\n".join(lines)
 
 
+def _draft_line(row: TextRequest, today: date) -> str:
+    """Days the manager has arranged and not published: "Kiedy mogę" is locked there (for all the person's locations),
+    and "Mój grafik" says only that the schedule is being prepared."""
+    last = today + timedelta(days=CALENDAR_DAYS_AHEAD)
+    drafts = SchedulePeriod.objects.for_company(row.company_id).filter(
+        location__in=row.employee.location_ids(), status=SchedulePeriod.Status.DRAFT, start__lte=last, end__gte=today
+    )
+    days = set()
+    for start, end in drafts.values_list("start", "end"):
+        start = max(start, today)
+        days |= {start + timedelta(days=n) for n in range((end - start).days + 1)}
+    if not days:
+        return ""
+    return (
+        f"Grafik jest już ułożony, ale jeszcze nie opublikowany na dni: {readings._date_words(sorted(days))}. Tych "
+        "dni ta osoba nie zmieni już w „Kiedy mogę” (kalendarz jest zamknięty), więc jej tam nie odsyłaj. Prośbę "
+        "zapisz jak zwykle, ale powiedz, że kierownik weźmie ją pod uwagę tylko, gdy ułoży grafik jeszcze raz, więc "
+        "pilną sprawę najlepiej powiedzieć mu od razu."
+    )
+
+
+def _closed_line(row: TextRequest, today: date) -> str:
+    """Days nobody works because the location is closed: the calendar shows them like any other day."""
+    start, end = request_span(row)
+    closures = (
+        LocationClosure.objects.for_company(row.company_id)
+        .filter(location__in=row.employee.location_ids(), date__range=(max(start, today), end))
+        .order_by("date")
+        .values_list("location__name", "date")
+    )
+    days: dict[str, list[date]] = {}
+    for name, day in closures:
+        days.setdefault(name, []).append(day)
+    return "\n".join(
+        f"Lokal {name} jest zamknięty (nikt wtedy nie pracuje): {readings._date_words(rows)}."
+        for name, rows in days.items()
+    )
+
+
 def published_days(row: TextRequest) -> set[date]:
     """Days a request can be about whose schedule is out in every location where the person works: the generator
     does not run for them again by itself, so a wish about them changes nothing."""
     if row.period_id:
         return set()  # a period takes requests only while it collects availability
-    return _published_between(row, *request_span(row))
+    return _published_between(row.employee, *request_span(row))
 
 
 # "Kiedy mogę" reaches three months ahead.
@@ -266,16 +312,30 @@ CALENDAR_DAYS_AHEAD = 100
 def _published_elsewhere(row: TextRequest, today: date) -> set[date]:
     """Published days from today on that the period or month of the message does not have."""
     first, last = request_span(row)
-    days = _published_between(row, today, today + timedelta(days=CALENDAR_DAYS_AHEAD))
+    days = _published_between(row.employee, today, today + timedelta(days=CALENDAR_DAYS_AHEAD))
     return {d for d in days if not first <= d <= last}
 
 
-def _published_between(row: TextRequest, start: date, end: date) -> set[date]:
-    left = [str(pk) for ids in own_locations(row.employee).values() for pk in ids]
+def chat_month(employee, today: date) -> date:
+    """The month of a chat opened away from "Kiedy mogę" when the manager asks for no period now: the first one (from
+    this month) with a day ahead whose schedule is not out yet, because a wish about a published month changes nothing
+    (27.12.2026: in December everyone's wishes went to the finished December)."""
+    first = today.replace(day=1)
+    for _ in range(12):
+        following = (first + timedelta(days=32)).replace(day=1)
+        start, end = max(first, today), following - timedelta(days=1)
+        if len(_published_between(employee, start, end)) <= (end - start).days:
+            return first
+        first = following
+    return today.replace(day=1)
+
+
+def _published_between(employee, start: date, end: date) -> set[date]:
+    left = [str(pk) for ids in own_locations(employee).values() for pk in ids]
     if not left:
         return set()
     covered: dict[str, set[date]] = {pk: set() for pk in left}
-    periods = SchedulePeriod.objects.for_company(row.company_id).filter(
+    periods = SchedulePeriod.objects.for_company(employee.company_id).filter(
         location_id__in=left, status=SchedulePeriod.Status.PUBLISHED, start__lte=end, end__gte=start
     )
     for location_id, first, last in periods.values_list("location_id", "start", "end"):
@@ -399,9 +459,11 @@ def interpret_request(
         # A lasting request from an earlier month is not replaced but ended from this one, or paused when the new
         # wish is only for this one: it still counts there.
         carried = replacement is not None and not facts.same_chat(replacement, row)
+        pausing = (carried or outcome.pausing) and not lasting
         if replacement is not None:
             first_day = request_span(row)[0]
-            same = {} if not carried else {"lasting": True, "status__in": TextRequest.SAVED}
+            in_force = carried or pausing or outcome.only_days
+            same = {"lasting": True, "status__in": TextRequest.SAVED} if in_force else {}
             old = (
                 rows.select_for_update(of=("self",))
                 .select_related("period")
@@ -424,6 +486,8 @@ def interpret_request(
                 outcome.reason = TextRequest.UnreadReason.UNSURE
                 outcome.answer = {"why": "wcześniejsza prośba zmieniła się podczas odczytu", **(outcome.raw or {})}
                 replacement = None
+            elif outcome.only_days:
+                locked.supersedes = old  # it stays in force on the other days (`problem_builder`)
             else:
                 locked.supersedes = old
                 locked.employee_corrected = True
@@ -431,7 +495,7 @@ def interpret_request(
                     # A newer manager decision on the correction itself takes precedence.
                     locked.manager_priority = old.manager_priority
                     locked.manager_rejected = old.manager_rejected or old.status == TextRequest.Status.REJECTED
-                if carried and not lasting:
+                if pausing:
                     locked.pauses = old
                 elif carried:
                     old.ends_from, old.ended_by = first_day, row.employee.membership.user
@@ -458,6 +522,8 @@ def interpret_request(
         locked.lasting = lasting and outcome.status in TextRequest.SAVED
         if not locked.lasting:
             locked.ends_from, locked.ended_by = None, None
+        elif outcome.ends_from is not None:
+            locked.ends_from, locked.ended_by = outcome.ends_from, row.employee.membership.user
         locked.unread_reason = outcome.reason
         locked.assistant_answer = outcome.answer
         locked.reply = right_words(tools.right_weekdays(outcome.reply, today))[:2000]
@@ -549,6 +615,10 @@ class _Outcome:
         self.answer: dict[str, Any] | None = None  # for the list of misses (`assistant_answer`)
         self.raw: dict[str, Any] | None = None  # the model's own answer
         self.replacement: TextRequest | None = None
+        # What becomes of a lasting `replacement` from the same period or month: a pause in it, or only single days
+        # left out (it stays in force); otherwise the new message replaces it.
+        self.pausing = False
+        self.only_days = False
         # Reports of other hours to show with "Wyślij kierownikowi" (checked; nothing is sent by itself).
         self.hours_reports: list[dict[str, Any]] = []
         # The assistant's question back to the person (nothing of the message is saved until they answer).
@@ -557,6 +627,8 @@ class _Outcome:
         self.answer_to: TextRequest | None = None
         # "Na stałe" as read from the message; None keeps what the request had (a rewrite left to the manager).
         self.lasting: bool | None = None
+        # The first day a lasting wish no longer counts, when the message says so ("do końca czerwca").
+        self.ends_from: date | None = None
         # The managers get a notification: they would not look for a request about a schedule that is already out.
         self.tell_managers = False
 
@@ -596,6 +668,29 @@ def confirmed(answered: TextRequest | None, text: str) -> bool:
     if not words:
         return any(sign in text for sign in YES_SIGNS)
     return bool(words & YES_STARTERS) and words <= YES_WORDS
+
+
+# A question goes to the manager only when the person says so: they see the message word for word (27.12.2026, "Nikt
+# mnie o to nie pytał. Czy ja muszę przyjść?" was on the manager's list).
+ASK_TO_PASS_ON = "Mam przekazać to pytanie kierownikowi?"  # noqa: S105 (a question, not a password)
+ASKING = re.compile(r"^\W*(?:a|no|hej|to)?\s*(?:czy|czemu|dlaczego|ile|kiedy|jak|gdzie|kto|kogo|komu|co)\b", re.I)
+TO_THE_MANAGER = re.compile(r"\bprzeka[zż]|\bkierowni|\bszef|\bpowiedz(?:cie)?\b|\bzapytaj|\bspytaj|\bdaj znać", re.I)
+
+
+def _only_asks(text: str) -> bool:
+    """A question that names nobody to pass it on to."""
+    asks = text.strip().endswith("?") or bool(ASKING.search(text))
+    return asks and not TO_THE_MANAGER.search(text)
+
+
+def _passes_on(answered: TextRequest | None, text: str) -> bool | None:
+    """The answer to `ASK_TO_PASS_ON`: yes, no, or None when it was another question (or is not clear)."""
+    if answered is None or answered.question != ASK_TO_PASS_ON:
+        return None
+    words = re.findall(r"\w+", text.casefold())
+    if "nie" in words[:2]:
+        return False
+    return True if set(words[:2]) & YES_STARTERS or TO_THE_MANAGER.search(text) else None
 
 
 # Words of a sentence that says something was (will be) done: "Zapisałem…", "Uwzględnię to", "Przekażę kierownikowi".
@@ -782,6 +877,9 @@ def _checked_reply(
     answered = asked[number - 1] if asked and isinstance(number, int) and 1 <= number <= len(asked) else None
     answering = answered is not None
     can_ask = len(exchange(answered)) < MAX_QUESTIONS
+    passes_on = _passes_on(answered, row.text)
+    if passes_on is not None and not reply.preferences:
+        reply.leave_to_manager, reply.question = passes_on, None
     question = model_question(reply.question)
     # The model was unsure but wrote no question to ask ("Tomek", or the tail of a broken call): its answer went
     # with that question ("Jasne, zapiszę…" while nothing is saved), so the app asks instead.
@@ -829,6 +927,10 @@ def _checked_reply(
             today=today,
             doubt="" if sure or not other_day else "inny dzień tygodnia niż w wiadomości",
         )
+        only_passed_on = reply.leave_to_manager and not (reply.preferences or reply.hours_changes)
+        waits = outcome.status == TextRequest.Status.NEEDS_MANAGER and passes_on is None and can_ask
+        if waits and only_passed_on and _only_asks(row.text):
+            outcome = _asking(ASK_TO_PASS_ON, without_promises(answer), raw, "pytanie, nie prośba")
     if answering:
         outcome.answer_to = answered
         if outcome.status == TextRequest.Status.NEEDS_MANAGER and not outcome.reply:
@@ -909,6 +1011,10 @@ def _checked_preferences(
     parts, why, notes = [], "", []
     # Part of the message the manager reads although the rest is saved, and days that belong to another month.
     partial, other_days, offered = reply.leave_to_manager, set(), set()
+    # "W czerwcu wolę poranki" in February's chat: only June's days, which this chat cannot save.
+    named = _other_month(row.text, span, today)
+    if named and reply.only_pauses and not reply.preferences:
+        other_days |= named
     if len(reply.preferences) > MAX_PREFERENCES:
         partial = True
         notes.append(MANY_NOTE)
@@ -926,6 +1032,8 @@ def _checked_preferences(
         if preference.type == "lokal" and len(locations) < 2:
             notes.append(ONE_LOCATION_NOTE)  # one location: nothing to choose
             continue
+        if not preference.weekdays and preference.min_days is None:
+            preference.dates = readings.range_as_written(preference.dates, row.text)
         outside = _outside(preference.dates, span)
         if outside:
             other_days |= outside
@@ -933,6 +1041,10 @@ def _checked_preferences(
             preference.dates = [d for d in preference.dates if readings._parse_date(d) not in outside]
             if not preference.dates and not preference.weekdays:
                 continue  # a wish about another month: the person writes it there
+        if named and not preference.dates:
+            other_days |= named
+            offered |= named if preference.type in OFFERS else set()
+            continue
         data, problem = _checked_preference(
             preference, span, people, shift_types, row.text, positions, locations, today
         )
@@ -943,15 +1055,23 @@ def _checked_preferences(
             doubt = doubt or ("" if sure else problem)
     if doubt and not can_ask:
         why = why or doubt  # asked enough times: the manager reads it
-    replacement = None
+    replacement, pausing, only_days = None, False, False
     if parts and not why and reply.replaces_request is not None:
         number = reply.replaces_request
         if 1 <= number <= len(previous):
             replacement = previous[number - 1]
-            notes += _replacing_notes(replacement, parts, row)
+            only_days = _only_single_days(replacement, parts, row.text)
+            pausing = not only_days and _is_exception(replacement, parts, row)
+            notes += _replacing_notes(replacement, parts, row, pausing=pausing, only_days=only_days)
         else:
             why = "niejednoznaczna korekta"
-    if not parts and not why and reply.only_pauses and (paused := _paused_by(reply, previous, row)) is not None:
+    if (
+        not parts
+        and not why
+        and not named
+        and reply.only_pauses
+        and (paused := _paused_by(reply, previous, row)) is not None
+    ):
         when = "okresie" if row.period_id else "miesiącu"
         what = _clause(str((paused.interpretation or {}).get("summary") or paused.text[:120]))
         outcome = _Outcome(TextRequest.Status.INTERPRETED)
@@ -965,7 +1085,7 @@ def _checked_preferences(
             notes.append(PARTIAL_NOTE)
         if notes:
             outcome.interpretation["notes"] = notes
-        outcome.lasting, outcome.replacement = False, paused
+        outcome.lasting, outcome.replacement, outcome.pausing = False, paused, True
         outcome.reply, outcome.raw = answer, raw
         return outcome
     if why:
@@ -982,12 +1102,14 @@ def _checked_preferences(
         what = _clause(_combined(parts, row)["summary"])
         return _asking(CONFIRM_QUESTION.format(what=what), without_promises(answer), raw, doubt)
     out = _published_elsewhere(row, today) & other_days if other_days else set()
+    far = {d for d in other_days - out if (d.year - today.year) * 12 + d.month - today.month > CALENDAR_MONTHS_AHEAD}
     partial = partial or bool(out)
     for note, days in (
         (PAST_NOTE, [d for d in other_days if d < today]),
         (PUBLISHED_NOTE, out - offered),
         (PUBLISHED_OFFER_NOTE, out & offered),
-        (OTHER_MONTH_NOTE, [d for d in other_days if d >= today and d not in out]),
+        (OTHER_MONTH_NOTE, [d for d in other_days if d >= today and d not in out | far]),
+        (FAR_MONTH_NOTE, far),
     ):
         if days:
             notes.append(note.format(days=readings._date_words(days)))
@@ -1006,6 +1128,13 @@ def _checked_preferences(
         outcome = _Outcome(TextRequest.Status.INTERPRETED)
         outcome.interpretation = _combined(parts, row)
         outcome.lasting = any(part["lasting"] for part in parts)
+        if (until := _until_month(row.text, span)) and TextRequest.part_can_last(parts[0]):
+            # "Do końca czerwca": it goes on by itself and ends with June.
+            for part in (part for part in parts if TextRequest.part_can_last(part)):
+                part["lasting"] = True
+            outcome.interpretation, outcome.lasting, outcome.ends_from = _combined(parts, row), True, until
+        elif not outcome.lasting and _more_months(row.text, span):
+            notes.append(ONE_MONTH_NOTE.format(month=tools.MONTH_NAMES[span[0].month - 1]))
         if reply.leave_to_manager:
             notes.append(PARTIAL_NOTE)
         if days := sorted(_published_part([*late, *parts], closed, span, today)):
@@ -1027,7 +1156,7 @@ def _checked_preferences(
             answer = _without_lasting(answer)
         buttons = any(part.get("cannot") for part in parts)
         outcome.reply = NOTHING_MORE.sub(lambda m: f" {m['next'].upper()}", answer).strip() if buttons else answer
-        outcome.replacement = replacement
+        outcome.replacement, outcome.pausing, outcome.only_days = replacement, pausing, only_days
         outcome.raw = raw
         return outcome
     if reply.leave_to_manager or out:
@@ -1039,6 +1168,8 @@ def _checked_preferences(
     outcome = _Outcome(TextRequest.Status.ANSWERED)
     outcome.reply = answer or (HOURS_READY_REPLY if has_hours else "" if notes else NOT_UNDERSTOOD_REPLY)
     outcome.raw = raw
+    if reply.only_pauses or reply.replaces_request is not None:
+        outcome.reply = without_promises(outcome.reply)  # "Zapisałem przerwę" with nothing saved
     if notes:
         outcome.reply = without_promises(outcome.reply)
         saved = [] if other_days else ["Tej prośby nie zapisuję."]
@@ -1079,20 +1210,57 @@ def _published_part(parts: list[dict[str, Any]], closed: set[date], span: tuple[
 
 
 def _paused_by(reply: llm.EmployeeReply, previous: list[TextRequest], row: TextRequest) -> TextRequest | None:
-    """The lasting request of an earlier month that the message only switches off for its own month."""
+    """The lasting request that the message only switches off for its own period or month (also one written for the
+    same month: until 27.12.2026 such a pause saved nothing)."""
     number = reply.replaces_request
     if number is None or not 1 <= number <= len(previous):
         return None
     old = previous[number - 1]
-    return old if old.lasting and not facts.same_chat(old, row) else None
+    return old if old.lasting and old.status in TextRequest.SAVED else None
 
 
-def _replacing_notes(old: TextRequest, parts: list[dict[str, Any]], row: TextRequest) -> list[str]:
+EXCEPTION_WORDS = re.compile(r"\bwyj[ąa]tk|\bprzerw|\bjednorazow|\btym razem|\bna razie", re.I)
+
+
+def _only_single_days(old: TextRequest, parts: list[dict[str, Any]], text: str) -> bool:
+    """An exception for single days of a lasting request ("w kwietniu wyjątkowo mogę w piątek 16.04"): the request
+    stays, only those days are left out. "Zamiast piątków 16.04 i 23.04" takes its place for the whole month."""
+    return (
+        old.lasting
+        and old.status in TextRequest.SAVED
+        and all(part.get("dates") and not part.get("weekdays") and not part["lasting"] for part in parts)
+        and not re.search(r"\bzamiast", text, re.I)
+    )
+
+
+def _is_exception(old: TextRequest, parts: list[dict[str, Any]], row: TextRequest) -> bool:
+    """A new wish only for this period or month next to a lasting request: the request comes back afterwards. The same
+    wish said again only for this month ("te piątki to jednak tylko w lutym") is a correction."""
+    if not old.lasting or old.status not in TextRequest.SAVED or any(part["lasting"] for part in parts):
+        return False
+    if not facts.same_chat(old, row):
+        return True
+    reading = old.interpretation or {}
+
+    def wishes(rows: list[dict[str, Any]]) -> list[str]:
+        words = [str(part.get("part_summary") or part.get("summary") or "") for part in rows]
+        return sorted(word.casefold().strip(" .") for word in words)
+
+    if wishes(parts) == wishes([reading, *(reading.get("more") or [])]):
+        return False
+    return _one_month_only(row.text) or bool(EXCEPTION_WORDS.search(row.text))
+
+
+def _replacing_notes(
+    old: TextRequest, parts: list[dict[str, Any]], row: TextRequest, *, pausing: bool, only_days: bool
+) -> list[str]:
     """What a correction takes away beyond what the person may expect: the rest of a request with more wishes; and
     that a lasting request comes back when the new wish is only for this month."""
     reading = old.interpretation or {}
     summary = _clause(str(reading.get("summary") or old.text[:120]))
-    if old.lasting and not facts.same_chat(old, row) and not any(part["lasting"] for part in parts):
+    if only_days:
+        return [f"Prośba na stałe („{summary}”) zostaje, poza tymi dniami."]
+    if pausing:
         return [
             f"Prośba na stałe („{summary}”) ma teraz przerwę, a po tym {'okresie' if row.period_id else 'miesiącu'} "
             "znów obowiązuje."
@@ -1326,6 +1494,51 @@ def _one_month_only(text: str) -> bool:
     return any(word in (["w"], ["we"], ["na"]) for word in before) or "w tym miesiącu" in text.casefold()
 
 
+def _months_named(text: str) -> list[tuple[str, int]]:
+    """Months written in the text, each with the word before it: [("w", 6)] for "w czerwcu"."""
+    return [
+        ((text[: match.start()].casefold().split() or [""])[-1], int(match.lastgroup[1:]))
+        for match in tools.MONTH_WORD.finditer(text)
+    ]
+
+
+def _other_month(text: str, span: tuple[date, date], today: date) -> set[date]:
+    """The days ahead of the one month the person names when it is not the month of the chat ("w czerwcu wolę
+    poranki" written in February's); empty when they name none, this one too, something that goes on, or a month
+    that has just passed ("w listopadzie było ciężko, więc…")."""
+    named = _months_named(text)
+    months = {month for _, month in named}
+    if len(months) != 1 or months & {span[0].month, span[1].month} or LASTING_WORDS.search(text):
+        return set()
+    if any(word not in ("w", "we", "na") for word, _ in named):
+        return set()
+    [month] = months
+    first = date(today.year + (month < today.month), month, 1)
+    if first > today + timedelta(days=270):
+        return set()
+    days = {first + timedelta(days=n) for n in range(31)}
+    return {day for day in days if day.month == month and day >= today}
+
+
+def _more_months(text: str, span: tuple[date, date]) -> bool:
+    """The month of the chat named together with others ("w lutym i w marcu")."""
+    named = [month for word, month in _months_named(text)]
+    here = {span[0].month, span[1].month}
+    return bool(here & set(named) and set(named) - here) and not LASTING_WORDS.search(text)
+
+
+def _until_month(text: str, span: tuple[date, date]) -> date | None:
+    """ "Do końca czerwca" (a month after the chat's): the first day the wish no longer counts, 1 July."""
+    named = _months_named(text)
+    if len(named) != 1 or not re.search(r"\bdo\s+końca\s+\w+", text, re.I) or named[0][0] != "końca":
+        return None
+    month, here = named[0][1], span[1]
+    if month == here.month:
+        return None
+    last = date(here.year + (month < here.month), month, 1)
+    return (last + timedelta(days=32)).replace(day=1)
+
+
 def _without_lasting(answer: str) -> str:
     """The model's sentences without those saying a wish goes on after the month, when the app saved it for one."""
     sentences = re.split(r"(?<=[.!?…])\s+", answer)
@@ -1443,9 +1656,11 @@ def submit_command(
     period_id=None,
     attachment: dict | None = None,
     client_message_id=None,
+    screen_period_id=None,
 ) -> AssistantCommand:
     """Save the command and defer the assistant's job in one transaction (or mark it "assistant is off").
-    `attachment`: a file the manager sent, as {"name", "text"} (its text, read in the request)."""
+    `attachment`: a file the manager sent, as {"name", "text"} (its text, read in the request).
+    `screen_period_id`: the period on the manager's screen, which "ten grafik" means."""
     text = text.strip()
     if not text:
         raise HttpError(400, "Napisz, co ma się zmienić.")
@@ -1463,12 +1678,14 @@ def submit_command(
         if limit and ctx.qs(AssistantCommand).filter(created_at__gte=_month_start()).count() >= limit:
             raise HttpError(429, "Wykorzystano miesięczny limit poleceń dla asystenta. Zasady możesz zmienić ręcznie.")
         rule_set = agreements.for_command(location, period_id)
+        on_screen = agreements.target_period(location, screen_period_id) if screen_period_id is not None else None
         command = AssistantCommand.objects.for_company(ctx.company).create(
             company=ctx.company,
             location=location,
             text=text,
             created_by=ctx.user,
             rule_set=rule_set,
+            screen_period=on_screen,
             attachment=attachment,
             client_message_id=client_message_id,
         )
@@ -1552,11 +1769,12 @@ def command_context(
         f"Zmiany: {_shift_lines(shift_types)}.",
         holidays_line([today, today + timedelta(days=92), *(p.end for p in periods)]),
         "",
-        "Zasady z katalogu (kolejność = ważność, 1 = najważniejsza):",
+        "Zasady z katalogu w tych ustaleniach (kolejność = ważność, 1 = najważniejsza):",
     ]
     for place, item in enumerate(_rule_items(sc), start=1):
         rule = RULES_BY_CODE[item.code]
-        state = "wyłączona" if not item.enabled else "włączona, bez wyjątków" if item.is_hard else "włączona"
+        hard = "bez wyjątków (twarda)" if item.is_hard else "miękka: generator może zrobić wyjątek"
+        state = f"włączona, {hard}" if item.enabled else "wyłączona"
         settings_ = []
         for name, value in item.params.items():
             if name in NUMBER_PARAMS:
@@ -1595,10 +1813,23 @@ def agreements_line(rule_set) -> str:
     )
 
 
+def screen_line(period: SchedulePeriod | None) -> str:
+    """What "ten grafik" means: the period on the manager's screen, whatever period the agreements are for."""
+    if period is None:
+        return ""
+    return (
+        f"Na ekranie kierownika: okres od {period.start.isoformat()} do {period.end.isoformat()} "
+        f"({period.get_status_display()}, period_id={period.pk}). „Ten grafik”, „ten miesiąc”, „tu” i pytania o grafik "
+        "bez podanego okresu dotyczą właśnie jego: czytaj narzędziami dane tego okresu."
+    )
+
+
 def run_command(command_id: str, today: date | None = None) -> str:
     """Worker: ask the assistant, check its plan and save it for the manager to accept. Safe to run twice."""
     command = (
-        AssistantCommand.objects.select_related("location", "company", "rule_set__period", "created_by")
+        AssistantCommand.objects.select_related(
+            "location", "company", "rule_set__period", "screen_period", "created_by"
+        )
         .filter(pk=command_id)  # worker: by id
         .first()
     )
@@ -1641,6 +1872,7 @@ def run_command(command_id: str, today: date | None = None) -> str:
         context = "\n".join(
             [
                 agreements_line(command.rule_set),
+                screen_line(command.screen_period),
                 command_context(command.location, sc, today, instructions, reports, managed, command.created_at),
                 facts.command_history(command),
             ]
@@ -1841,7 +2073,7 @@ ARRANGE_PUBLISHED = (
 )
 FIRST_ARRANGE = (
     "Grafik na okres {label} nie jest jeszcze ułożony. Pierwszy raz ułożysz go przyciskiem „Ułóż grafik” w zakładce "
-    "„Grafik”."
+    "„Grafik”. Od ułożenia pracownicy nie zmienią już dyspozycji na te dni."
 )
 ARRANGE_BUSY = "Grafik na ten okres właśnie się układa. Poczekaj na wynik i napisz polecenie jeszcze raz."
 STALE_ARRANGE = "Grafiku z tego planu nie da się już ułożyć. Napisz polecenie jeszcze raz."
@@ -2287,6 +2519,8 @@ def check_plan(
             .filter(location=location, removed_at__isnull=True, employees__pk=employee)
             .values_list("name", "pk")
         )
+        if not new.weekdays and new.min_days is None:
+            new.dates = readings.range_as_written(new.dates, text)
         places = {}
         if new.type == "lokal":
             profile = EmployeeProfile.objects.for_company(location.company_id).filter(pk=employee).first()

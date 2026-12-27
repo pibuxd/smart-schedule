@@ -30,6 +30,7 @@ class MyRequestOut {
     this.endsFrom,
     this.endedBy = MyRequestOutEndedBy.field,
     this.ended = false,
+    this.closed = false,
     this.additionalProperties = const {},
   });
 
@@ -80,6 +81,7 @@ class MyRequestOut {
           ? MyRequestOutEndedBy.fromJson(json["ended_by"])
           : MyRequestOutEndedBy.field,
       ended: json.containsKey("ended") ? json["ended"] as bool : false,
+      closed: json.containsKey("closed") ? json["closed"] as bool : false,
       additionalProperties: {
         for (final entry in json.entries)
           if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
@@ -129,6 +131,8 @@ class MyRequestOut {
 
   final bool ended;
 
+  final bool closed;
+
   static const _knownKeys = <String>{
     "id",
     "text",
@@ -151,6 +155,7 @@ class MyRequestOut {
     "ends_from",
     "ended_by",
     "ended",
+    "closed",
   };
 
   final Map<String, Object?> additionalProperties;
@@ -179,5 +184,6 @@ class MyRequestOut {
     if (this.endsFrom != null) "ends_from": this.endsFrom,
     "ended_by": this.endedBy.toJson(),
     "ended": this.ended,
+    "closed": this.closed,
   };
 }

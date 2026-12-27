@@ -13,4 +13,5 @@ export interface MyAvailabilityOut {
   submitted_at: string | null;
   submitted_by_manager?: boolean;
   assistant_reads?: boolean;
+  request_month: string;
 }

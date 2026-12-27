@@ -18,6 +18,7 @@ const mockApi: typeof mockAnswers = (answer) =>
             days: [],
             submitted_at: null,
             assistant_reads: assistantReads,
+            request_month: "2026-11-01",
           },
         ]
       : answer(method, path, body),
@@ -89,6 +90,24 @@ describe("RequestsSection", () => {
     expect(calls.find((c) => c.method === "PATCH")!.body).toEqual({
       understood: false,
     });
+  });
+
+  it("shows a request of an arranged schedule without buttons that would be refused", async () => {
+    const closed = request({ id: "r2", text: "Wolne 24.12.", closed: true, can_last: true, summary: "Wolne 24.12." });
+    mockApi(() => [200, [closed, request({ can_last: true })]]);
+    renderSection(
+      <RequestsSection companyId="c1" month="2026-12-01" editable assistantReads />,
+    );
+    const row = (await screen.findByText("Wolne 24.12.", { selector: ".block" })).closest("li")!;
+    expect(row).toHaveTextContent("Grafik jest już ułożony, więc tej prośby nie zmienisz.");
+    expect(within(row).queryByRole("button")).not.toBeInTheDocument();
+    expect(within(row).queryByRole("radio")).not.toBeInTheDocument();
+    const open = screen.getByText("Wolałabym nie pracować w piątki.").closest("li")!;
+    expect(within(open).getByRole("button", { name: "Edytuj prośbę" })).toBeInTheDocument();
+
+    await openChat();
+    const chat = await screen.findByRole("dialog");
+    expect(within(chat).getAllByRole("button", { name: "Nie o to mi chodziło" })).toHaveLength(1);
   });
 
   it("lets the person write a misunderstood request again", async () => {

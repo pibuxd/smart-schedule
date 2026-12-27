@@ -493,7 +493,10 @@ void main() {
 
   testWidgets('explains an empty schedule and points to "Kiedy mogę"', (tester) async {
     final api = server(shifts: [])
-      ..on('GET /api/me/availability', (_) => const Reply(200, {'period': null, 'days': [], 'submitted_at': null}))
+      ..on(
+        'GET /api/me/availability',
+        (_) => const Reply(200, {'period': null, 'days': [], 'submitted_at': null, 'request_month': '2026-11-01'}),
+      )
       ..on(
         'GET /api/me/calendar',
         (_) => const Reply(200, {
@@ -683,6 +686,30 @@ void main() {
       await tap(tester, rich('Minione zmiany'));
       await tap(tester, find.text('Inne godziny'));
       expect(find.text('wtorek 10 listopada, w grafiku 6:00–14:00, Sprzedawca'), findsOneWidget);
+    });
+
+    testWidgets('lets me take back a report of a shift still ahead', (tester) async {
+      Map<String, Object?> on(String day, String id) => withShift({
+        'id': id,
+        'date': day,
+        'start_at': '${day}T06:00:00+01:00',
+        'end_at': '${day}T14:00:00+01:00',
+        'can_report': true,
+        'report': {
+          'id': 'h1',
+          'start_time': '06:30',
+          'end_time': '14:00',
+          'hours': 7.5,
+          'difference_minutes': -30,
+          'reason': '',
+        },
+      });
+      final s = server(shifts: [on('2026-11-20', 'a2'), on('2026-11-25', 'a3')]);
+      await open(tester, s, clock: () => dayBefore);
+      expect(find.text('Zgłoszone inne godziny: zmień albo wycofaj'), findsOneWidget);
+      await tap(tester, find.text('Zmień albo wycofaj'));
+      await tap(tester, find.text('Wycofaj zgłoszenie'));
+      expect(s.sent('POST /api/hours-changes/h1/cancel'), hasLength(1));
     });
 
     testWidgets('moves a shift that just ended to the past shifts, with other hours at hand', (tester) async {

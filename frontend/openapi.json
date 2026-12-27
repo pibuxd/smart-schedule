@@ -4109,7 +4109,7 @@
             }
           }
         },
-        "description": "My requests for a period, or (without `period_id`) the ones I wrote for a month with no period yet.",
+        "description": "My requests for a period, or (without `period_id`) for a month: written before the manager asked, or in a\nperiod of the month whose schedule is arranged by now (`closed`).",
         "tags": [
           "availability"
         ],
@@ -14193,12 +14193,18 @@
             "default": false,
             "title": "Assistant Reads",
             "type": "boolean"
+          },
+          "request_month": {
+            "format": "date",
+            "title": "Request Month",
+            "type": "string"
           }
         },
         "required": [
           "period",
           "days",
-          "submitted_at"
+          "submitted_at",
+          "request_month"
         ],
         "title": "MyAvailabilityOut",
         "type": "object"
@@ -14839,6 +14845,11 @@
           "ended": {
             "default": false,
             "title": "Ended",
+            "type": "boolean"
+          },
+          "closed": {
+            "default": false,
+            "title": "Closed",
             "type": "boolean"
           }
         },
@@ -17823,6 +17834,18 @@
               }
             ],
             "title": "Period Id"
+          },
+          "screen_period_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Screen Period Id"
           }
         },
         "required": [

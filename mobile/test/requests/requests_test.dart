@@ -49,6 +49,7 @@ FakeServer server({
   Map<String, Object?>? asked = december,
   bool assistantReads = false,
   bool readOnly = false,
+  String requestMonth = '2026-11-01',
 }) {
   return FakeServer()
     ..on(
@@ -64,7 +65,13 @@ FakeServer server({
     )
     ..on(
       'GET /api/me/availability',
-      (_) => Reply(200, {'period': asked, 'days': [], 'submitted_at': null, 'assistant_reads': assistantReads}),
+      (_) => Reply(200, {
+        'period': asked,
+        'days': [],
+        'submitted_at': null,
+        'assistant_reads': assistantReads,
+        'request_month': requestMonth,
+      }),
     )
     ..on(
       'GET /api/me/calendar',
@@ -1027,6 +1034,33 @@ void main() {
       expect(api.sent('DELETE /api/me/requests/r1'), hasLength(1));
     });
 
+    testWidgets('shows a request of an arranged schedule without buttons that would be refused', (tester) async {
+      final closed = request({
+        'id': 'r2',
+        'text': 'Wolne 24.12.',
+        'summary': 'Wolne 24.12.',
+        'can_last': true,
+        'closed': true,
+      });
+      await open(
+        tester,
+        server(
+          assistantReads: true,
+          rows: () => [
+            closed,
+            request({'can_last': true}),
+          ],
+        ),
+      );
+      expect(rich('Grafik jest już ułożony, więc tej prośby nie zmienisz.'), findsOneWidget);
+      // Only the other request has them.
+      expect(find.text('Zmień'), findsOneWidget);
+      expect(find.text('Usuń'), findsOneWidget);
+      expect(find.text('Na stałe'), findsOneWidget);
+      await openChat(tester);
+      expect(find.text('Nie o to mi chodziło'), findsOneWidget);
+    });
+
     testWidgets('offers no edits once the period is closed', (tester) async {
       await open(tester, server(asked: {...december, 'editable': false}, rows: () => [request()]));
       expect(find.text('Asystent zrozumiał: Wolne w piątki, jeśli się da.'), findsOneWidget);
@@ -1394,14 +1428,14 @@ void main() {
       expect(find.text('Asystent'), findsWidgets);
     });
 
-    testWidgets('talks about this month before the manager asks', (tester) async {
-      final api = server(rows: () => [], asked: null, assistantReads: true);
+    testWidgets('talks about the month the server names when no period collects availability', (tester) async {
+      final api = server(rows: () => [], asked: null, assistantReads: true, requestMonth: '2027-01-01');
       await openApp(tester, api);
       await tap(tester, chatTab('Asystent'));
       expect(asked(api), [
-        {'company_id': 'c1', 'month': '2026-11-01'},
+        {'company_id': 'c1', 'month': '2027-01-01'},
       ]);
-      expect(find.text('Prośby na listopad 2026.'), findsOneWidget);
+      expect(find.text('Prośby na styczeń 2027.'), findsOneWidget);
     });
 
     testWidgets('on "Kiedy mogę" talks about the month on screen', (tester) async {

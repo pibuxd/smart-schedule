@@ -147,7 +147,9 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
         ? null
         : (shift) => showHoursSheet(context, shift, ref.read(clockProvider)());
     // "Zgłoś inne godziny" at today's or the running shift; earlier ones are in "Minione zmiany".
-    final reportNext = next != null && next.canReport && (next.date == todayIso || !next.startAt.isAfter(now))
+    // A report of a later shift (prepared by the assistant) can be changed or taken back at that shift.
+    final reportNext =
+        next != null && next.canReport && (next.report != null || next.date == todayIso || !next.startAt.isAfter(now))
         ? report
         : null;
 
@@ -210,6 +212,7 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
           focusDay: focusLater,
           focusKey: _dayKey,
           onGive: give,
+          onReport: report,
         ),
       ],
       if (publishedUntil != null) ...[
@@ -720,6 +723,7 @@ class _UpcomingList extends StatelessWidget {
     required this.focusDay,
     required this.focusKey,
     required this.onGive,
+    required this.onReport,
   });
 
   final MyShiftOut first;
@@ -729,6 +733,7 @@ class _UpcomingList extends StatelessWidget {
   final String? focusDay;
   final GlobalKey focusKey;
   final void Function(MyShiftOut)? onGive;
+  final void Function(MyShiftOut)? onReport;
 
   @override
   Widget build(BuildContext context) {
@@ -802,7 +807,7 @@ class _UpcomingList extends StatelessWidget {
                     ),
                   ),
                 ),
-                ShiftRow(:final shift, :final showDate) => mark(row, _ShiftRowView(shift, showDate, onGive)),
+                ShiftRow(:final shift, :final showDate) => mark(row, _ShiftRowView(shift, showDate, onGive, onReport)),
               },
           ],
         ),
@@ -812,11 +817,12 @@ class _UpcomingList extends StatelessWidget {
 }
 
 class _ShiftRowView extends StatelessWidget {
-  const _ShiftRowView(this.shift, this.showDate, this.onGive);
+  const _ShiftRowView(this.shift, this.showDate, this.onGive, this.onReport);
 
   final MyShiftOut shift;
   final bool showDate;
   final void Function(MyShiftOut)? onGive;
+  final void Function(MyShiftOut)? onReport;
 
   @override
   Widget build(BuildContext context) {
@@ -859,6 +865,11 @@ class _ShiftRowView extends StatelessWidget {
                     room: 170,
                     button: _GiveButton(shift: shift, onGive: onGive),
                     child: details,
+                  ),
+                if (onReport != null && shift.report != null && shift.canReport)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton(onPressed: () => onReport!(shift), child: const Text('Zmień albo wycofaj')),
                   ),
                 ?coworkers,
                 if (giving) ...[const SizedBox(height: 8), _GiveButton(shift: shift, onGive: onGive)],

@@ -29,9 +29,10 @@ def sent_at(row) -> str:
 
 def chat_q(row: TextRequest) -> Q:
     """Messages of the same chat as `row`: its period or month, and for a period also what the person wrote for its
-    months before the manager asked (the app shows those in the period's chat)."""
+    months before the manager asked (the app shows those in the period's chat). A month's chat goes on after its
+    period is arranged, so it has the period's messages too."""
     if not row.period_id:
-        return Q(period__isnull=True, month=row.month)
+        return TextRequest.for_month(row.month)
     start, end = row.period.start.replace(day=1), row.period.end
     return Q(period_id=row.period_id) | Q(period__isnull=True, month__gte=start, month__lte=end)
 

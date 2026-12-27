@@ -2907,3 +2907,33 @@ Zakres: spec.md, „Zaproszony pracownik od razu w lokalu”.
 8. Usunięcie konta (`accounts/deletion.py`) zapomina też zastępcze wiersze z tym numerem w innych firmach.
 
 Testy: `tests/test_invited_people.py`, `EmployeesScreen.test.tsx`.
+
+## 70. Asystent po teście 10 osób (27.12.2026)
+
+Spec: „Asystent po teście 10 osób”. Testy: `tests/test_assistant_ten_testers.py` (każdy błąd z testu ma tam swój test).
+
+1. **Dni z wiadomości.** `wolne_dni` ma `min_days` także przy dniach tygodnia. W polu `dates` model może podać zakres
+   `RRRR-MM-DD..RRRR-MM-DD` (`readings.with_ranges`), a `readings.range_as_written` poprawia zakres, z którego model
+   zapisał tylko końce. `wolne_weekendy` z `weekdays` [6] albo [7] to tylko ten dzień (`Request.weekend_day`).
+2. **Prośby okresu na ekranie miesiąca.** `TextRequest.for_month(month)` (lista i czat miesiąca), `MyRequestOut.closed`
+   (okres ułożony: `PATCH` i `DELETE` dają 409), `MyAvailabilityOut.request_month` = `services.chat_month`.
+3. **Okres na ekranie kierownika.** `CommandIn.screen_period_id` → `AssistantCommand.screen_period` → linia „Na ekranie
+   kierownika” w kontekście. Na stronie `useChatPeriod` w „Grafik” i „Dyspozycje”; `period_id` (dokąd idą ustalenia) jest
+   z ekranu tylko, gdy okres je przyjmuje (jak `agreements.takes_agreements`) i jeszcze trwa. Aplikacja na telefon nie ma
+   tych ekranów.
+4. **Ułożony szkic.** Kontekst pracownika mówi, które dni są ułożone, a nieopublikowane, i kiedy lokal jest zamknięty.
+5. **Wyjątki od próśb na stałe.** `_is_exception` → `TextRequest.pauses` także w tym samym czacie; `for_periods` pomija
+   prośbę z przerwą, a `my_requests` pokazuje ją z dopiskiem „ma przerwę” (`paused_in`). Same daty (`_only_single_days`)
+   zostawiają prośbę w mocy: nowa ma ją w `supersedes` bez `pauses`, a `problem_builder._without_days` odejmuje te dni.
+   `_other_month`, `_until_month` i `_more_months` czytają miesiące wymienione w wiadomości.
+6. **Sumy.** `tools._add_sums` dodaje do `my_schedule` `sums` (razem, `by_week`, `weekends`, `by_position`,
+   `free_weekends`), a `with_me_at_start` / `with_me_at_end` mówią, kto otwiera i zamyka. Godziny z serwera (UTC) model
+   dostaje w czasie lokalu. Kwoty w odpowiedzi sprawdza `_check_money` (docs/plan.md 59), także iloczyny z pytania.
+7. **Pytanie do kierownika.** Gdy model zostawia wiadomość kierownikowi, a jest ona pytaniem bez adresata
+   (`_only_asks`), aplikacja pyta `ASK_TO_PASS_ON`; odpowiedź czyta sama (`_passes_on`), bez zgadywania modelu.
+8. **Przewodniki** w `llm.py`: nazwy przycisków z testu pilnuje `TestGuides` (muszą być i w przewodniku, i na ekranach).
+9. **Kandydaci.** `Candidate.notes` ma też „Gorzej spełniona prośba: …” (`engine/explain._worse_wishes`).
+10. **Zgłoszenie przyszłej zmiany** otwiera się w „Mój grafik”, gdy czeka (strona i aplikacja).
+
+Zachowanie modelu sprawdza się tylko na serwerze (w testach jest zastępnik): po wdrożeniu powtarzamy rozmowy, które
+wyszły źle.

@@ -1001,7 +1001,8 @@ export const getMyRequestsUrl = (params: MyRequestsParams,) => {
 }
 
 /**
- * My requests for a period, or (without `period_id`) the ones I wrote for a month with no period yet.
+ * My requests for a period, or (without `period_id`) for a month: written before the manager asked, or in a
+ * period of the month whose schedule is arranged by now (`closed`).
  * @summary My Requests
  */
 export const myRequests = async (params: MyRequestsParams, options?: Parameters<typeof apiFetch>[1]): Promise<myRequestsResponse> => {
@@ -1049,7 +1050,8 @@ export type MyRequestsQueryError = ErrorOut
 
 
 /**
- * My requests for a period, or (without `period_id`) the ones I wrote for a month with no period yet.
+ * My requests for a period, or (without `period_id`) for a month: written before the manager asked, or in a
+ * period of the month whose schedule is arranged by now (`closed`).
  * @summary My Requests
  */
 export function useMyRequests<TData = Awaited<ReturnType<typeof myRequests>>, TError = ErrorOut>(
@@ -1063,7 +1065,8 @@ export function useMyRequests<TData = Awaited<ReturnType<typeof myRequests>>, TE
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * My requests for a period, or (without `period_id`) the ones I wrote for a month with no period yet.
+ * My requests for a period, or (without `period_id`) for a month: written before the manager asked, or in a
+ * period of the month whose schedule is arranged by now (`closed`).
  * @summary My Requests
  */
 export function useMyRequests<TData = Awaited<ReturnType<typeof myRequests>>, TError = ErrorOut>(
@@ -1077,7 +1080,8 @@ export function useMyRequests<TData = Awaited<ReturnType<typeof myRequests>>, TE
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * My requests for a period, or (without `period_id`) the ones I wrote for a month with no period yet.
+ * My requests for a period, or (without `period_id`) for a month: written before the manager asked, or in a
+ * period of the month whose schedule is arranged by now (`closed`).
  * @summary My Requests
  */
 export function useMyRequests<TData = Awaited<ReturnType<typeof myRequests>>, TError = ErrorOut>(
@@ -1085,7 +1089,8 @@ export function useMyRequests<TData = Awaited<ReturnType<typeof myRequests>>, TE
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * My requests for a period, or (without `period_id`) the ones I wrote for a month with no period yet.
+ * My requests for a period, or (without `period_id`) for a month: written before the manager asked, or in a
+ * period of the month whose schedule is arranged by now (`closed`).
  * @summary My Requests
  */
 export function useMyRequests<TData = Awaited<ReturnType<typeof myRequests>>, TError = ErrorOut>(

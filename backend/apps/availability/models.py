@@ -1,6 +1,6 @@
 """Availability marked in the calendar, weekly patterns, submissions and text requests."""
 
-from datetime import date
+from datetime import date, timedelta
 
 from django.conf import settings
 from django.db import models
@@ -208,7 +208,8 @@ class TextRequest(CompanyOwnedModel):
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )
     # An exception for one period or month ("w lutym wyjątkowo soboty zamiast piątków", Piotr 25.12.2026): the lasting
-    # request it is about does not count there and comes back afterwards, or when this request is deleted.
+    # request it is about does not count there and comes back afterwards, or when this request is deleted. An exception
+    # for single days ("wyjątkowo 16.04 mogę") only has it in `supersedes`: the lasting one counts on the other days.
     pauses = models.ForeignKey(
         "self", on_delete=models.SET_NULL, null=True, blank=True, related_name="exceptions", verbose_name="przerywa"
     )
@@ -285,14 +286,24 @@ class TextRequest(CompanyOwnedModel):
         return "employee" if self.ended_by_id == self.employee.membership.user_id else "manager"
 
     def is_own(self, periods=(), month: date | None = None) -> bool:
-        """Whether the request was written for one of these periods (or a month they cover), or for this month:
-        False for a lasting request carried over from an earlier one."""
+        """Whether the request was written for one of these periods (or a month they cover), or for this month (also
+        in a period that covers it): False for a lasting request carried over from an earlier one."""
         if month is not None:
-            return self.period_id is None and self.month == month
+            if not self.period_id:
+                return self.month == month
+            here = self.period.start.replace(day=1) <= month <= self.period.end
+            return here and not (self.lasting and self.period.start < month)
         return any(
             self.period_id == p.pk or (self.period_id is None and p.start.replace(day=1) <= self.month <= p.end)
             for p in periods
         )
+
+    @staticmethod
+    def for_month(month: date) -> models.Q:
+        """Requests written for this month (its first day): without a period, or in one that covers it. Once the
+        schedule is arranged the period takes no more requests, and the month's screen shows what was asked for."""
+        last = (month + timedelta(days=32)).replace(day=1) - timedelta(days=1)
+        return models.Q(period__isnull=True, month=month) | models.Q(period__start__lte=last, period__end__gte=month)
 
     @staticmethod
     def lasting_from(day: date, *, ended: bool = False) -> models.Q:
@@ -323,18 +334,26 @@ class TextRequest(CompanyOwnedModel):
         )
 
     @staticmethod
-    def for_periods(periods) -> models.Q:
+    def for_periods(periods, *, paused: bool = False) -> models.Q:
         """Requests that count in these periods: written for them, or for a month they cover, by people who work in
         their location (as their main location or an extra one: a request for a month is about the person), and
-        lasting requests of those people written earlier and not ended."""
+        lasting requests of those people written earlier and not ended. `paused`: also the lasting ones written here
+        that an exception switches off for this period (the person's own list keeps them)."""
         from apps.staffing.models import works_in_q
 
-        q = models.Q(period__in=[p.pk for p in periods])
+        q = models.Q()
         for p in periods:
             person = works_in_q(p.location_id, prefix="employee__")
-            q |= models.Q(person, period__isnull=True, month__gte=p.start.replace(day=1), month__lte=p.end)
+            own = models.Q(period=p.pk)
+            own |= models.Q(person, period__isnull=True, month__gte=p.start.replace(day=1), month__lte=p.end)
+            q |= own if paused else models.Q(own, models.Q(lasting=False) | models.Q(~TextRequest._paused_on(p.start)))
             q |= models.Q(person, TextRequest.lasting_from(p.start))
-        return q
+        return q if periods else models.Q(pk__in=[])
+
+    @staticmethod
+    def paused_in(day: date) -> models.Exists:
+        """For `annotate`: whether an exception switches the request off in the period (or month) starting on `day`."""
+        return TextRequest._paused_on(day)
 
     def __str__(self) -> str:
         return f"{self.employee}: {self.text[:60]}"

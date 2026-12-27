@@ -169,13 +169,17 @@ class _RequestsWindowState extends ConsumerState<RequestsWindow> {
     final list = requests.value ?? const <MyRequestOut>[];
     final editable = widget.scope.editable;
     final assistantReads = widget.assistantReads;
+    // A request of a period whose schedule is arranged stays on the list, but the server refuses to change it.
+    bool canChange(MyRequestOut request) => editable && !request.closed;
     final own = list.where((request) => !isCarried(request)).toList();
     final saved = own.where(isSaved).toList();
     final carried = list.where(isCarried).toList();
     final only = periodWords(widget.start, widget.end);
     final since = sinceWords(widget.start);
     // Messages the assistant asked about and nobody answered: listed apart, so a request is never lost quietly.
-    final waiting = editable ? own.where((request) => request.waiting).toList() : const <MyRequestOut>[];
+    final waiting = editable
+        ? own.where((request) => request.waiting && !request.closed).toList()
+        : const <MyRequestOut>[];
     final reading = assistantReads && own.any((request) => request.status == MyRequestOutStatus.new2);
     // The newest message left a trace only in the chat: say so here, so it does not look lost.
     final last = own.isEmpty ? null : own.last;
@@ -311,16 +315,17 @@ class _RequestsWindowState extends ConsumerState<RequestsWindow> {
                   for (final request in saved) ...[
                     gap,
                     _Row(
-                      child: editable && _editing?.id == request.id
+                      child: canChange(request) && _editing?.id == request.id
                           ? editForm(request)
                           : _Saved(
                               request: request,
-                              editable: editable,
+                              editable: canChange(request),
+                              arranged: editable && request.closed,
                               only: only,
                               busy: _updating,
                               onLasting: (lasting) => _update(request, RequestChangeIn(lasting: lasting)),
                               // The question and its two answers need the whole width of a phone.
-                              side: editable && _removing != request.id
+                              side: canChange(request) && _removing != request.id
                                   ? Wrap(
                                       spacing: 8,
                                       runSpacing: 8,
@@ -340,7 +345,7 @@ class _RequestsWindowState extends ConsumerState<RequestsWindow> {
                                       ],
                                     )
                                   : null,
-                              below: editable && _removing == request.id
+                              below: canChange(request) && _removing == request.id
                                   ? Align(
                                       alignment: Alignment.centerRight,
                                       child: RemoveControl(
@@ -475,6 +480,7 @@ class _Saved extends StatelessWidget {
   const _Saved({
     required this.request,
     required this.editable,
+    required this.arranged,
     required this.only,
     required this.busy,
     required this.onLasting,
@@ -484,6 +490,9 @@ class _Saved extends StatelessWidget {
 
   final MyRequestOut request;
   final bool editable;
+
+  /// The schedule of its period is arranged, so it cannot change any more.
+  final bool arranged;
   final String only;
   final bool busy;
   final ValueChanged<bool> onLasting;
@@ -504,7 +513,8 @@ class _Saved extends StatelessWidget {
             ? 'Zostanie uwzględniona przy układaniu grafiku.'
             : 'Kierownik przeczyta ją sam.'}'
         '${!editable && request.lasting ? ' Na stałe.' : ''}'
-        '${request.endsFrom == null ? '' : ' Nie obowiązuje ${sinceWords(request.endsFrom!)}.'}';
+        '${request.endsFrom == null ? '' : ' Nie obowiązuje ${sinceWords(request.endsFrom!)}.'}'
+        '${arranged ? ' Grafik jest już ułożony, więc tej prośby nie zmienisz.' : ''}';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

@@ -6,7 +6,7 @@ from datetime import date, time, timedelta
 import pytest
 from django.utils import timezone
 
-from apps.assistant import llm, readings, services
+from apps.assistant import llm, readings, services, tools
 from apps.availability.models import TextRequest
 from apps.notifications.models import Notification
 from apps.scheduling.models import SchedulePeriod
@@ -16,7 +16,7 @@ from apps.tenancy.models import Location
 from tests.test_assistant import question, reading
 from tests.test_assistant import shop as shop
 from tests.test_assistant import with_key as with_key
-from tests.test_assistant_questions import Model, manager_requests, my_requests, write
+from tests.test_assistant_questions import WHEN, Model, manager_requests, my_requests, write
 
 
 @pytest.fixture
@@ -315,36 +315,48 @@ class TestPause:
         second.refresh_from_db()
         assert second.pauses == new and self.days() == [[5], [0]]
 
-    def test_a_pause_of_a_request_from_the_same_month_saves_nothing(self, api, ola, months, monkeypatch):
-        answer = reading(replaces_request=1, answer="Usuń ją koszem.").model_copy(
+    def test_a_pause_in_the_month_the_request_was_written_for_works_too(self, api, ola, months, monkeypatch):
+        # Until 27.12.2026 it saved nothing, and the assistant said "Zapisałem…".
+        answer = reading(replaces_request=1, answer="Dobrze.").model_copy(
             update={"preferences": [], "only_pauses": True}
         )
         Model(monkeypatch, reading(lasting=True), answer)
-        write(api, ola, "Nie pracuję w piątki.")
-        assert write(api, ola, "W tym miesiącu mogę w piątki.").status == "answered"
+        first = write(api, ola, "Nie pracuję w piątki.")
+        second = write(api, ola, "W tym miesiącu mogę w piątki.")
+        first.refresh_from_db()
+        assert (second.status, second.pauses, first.status) == ("interpreted", first, "interpreted")
+        assert not build_problem([ola["period"]]).problem.requests and self.days() == [[4], [4]]
+        # Both stay in the chat; the paused one says so, and the manager reads only what counts.
+        assert [r["summary"] for r in my_requests(api, ola)] == [
+            "Wolne w piątki. W tym okresie ma przerwę.",
+            second.interpretation["summary"],
+        ]
+        assert [r["id"] for r in manager_requests(api, ola)] == [str(second.pk)]
 
 
 class TestWords:
     @pytest.mark.parametrize(
         ("text", "lasting"),
         [
-            ("w {month} wolałabym wolne piątki", False),
+            ("{when} wolałabym wolne piątki", False),
             ("na {month} poproszę wolne piątki", False),
             ("Wolne piątki.", True),
-            ("od {month} mam zajęcia w piątki", True),
-            ("w {month} i zawsze potem wolne piątki", True),
-            ("w {month} zaczynam studia, więc piątki wolne", True),
+            ("od {since} mam zajęcia w piątki", True),
+            ("{when} i zawsze potem wolne piątki", True),
+            ("{when} zaczynam studia, więc piątki wolne", True),
         ],
     )
     def test_a_wish_for_a_named_month_is_not_lasting(self, api, ola, monkeypatch, text, lasting):
         Model(monkeypatch, reading(lasting=True))
-        month = "lutym" if text.startswith("w ") else "luty" if text.startswith("na ") else "lutego"
-        assert write(api, ola, text.format(month=month)).lasting is lasting
+        n = ola["period"].start.month - 1
+        words = text.format(when=WHEN[n], month=tools.MONTH_NAMES[n], since=tools._MONTHS[n])
+        assert write(api, ola, words).lasting is lasting
 
     def test_the_answer_does_not_call_a_wish_for_one_month_lasting(self, api, ola, monkeypatch):
         words = "Zapisałem wolne piątki. Ta prośba jest na stałe, więc działa też w kolejnych miesiącach."
         Model(monkeypatch, reading(lasting=True, answer=words))
-        assert write(api, ola, "W lutym wolne piątki.").reply == "Zapisałem wolne piątki."
+        text = f"{WHEN[ola['period'].start.month - 1]} wolne piątki."
+        assert write(api, ola, text).reply == "Zapisałem wolne piątki."
 
     @pytest.mark.parametrize("words", ["wolne srody", "w środę wolne", "wolne śr.", "środy i 24.12 wolne"])
     def test_a_weekday_is_the_one_the_person_wrote(self, api, ola, monkeypatch, words):

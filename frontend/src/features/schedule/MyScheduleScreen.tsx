@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import type { DaysOut, MonthHoursOut, MyScheduleOut, MyShiftOut, PreparingOut } from '../../api/generated/model'
 import { useMySchedule } from '../../api/generated/scheduling/scheduling'
 import { Button } from '../../components/ui/button'
+import { SMALL_BUTTON } from '../../components/ui/button-look'
 import { Disclosure } from '../../components/ui/disclosure'
 import { Section } from '../../components/ui/field'
 import { EmptyState, ErrorState, Loading } from '../../components/ui/status'
@@ -92,9 +93,12 @@ export function MyScheduleScreen({
   const recent = [...justEnded, ...(data.recent ?? [])]
   const give = readOnly ? undefined : (shift: MyShiftOut) => setGiving(shift.id)
   const report = readOnly ? undefined : (shift: MyShiftOut) => setReporting(shift.id)
-  // "Zgłoś inne godziny" at today's or the running shift; earlier ones are in "Minione zmiany".
+  // "Zgłoś inne godziny" at today's or the running shift; earlier ones are in "Minione zmiany". A report of a later
+  // shift (prepared by the assistant: "31.12 przyjdę później") can be changed or taken back at that shift.
   const reportNext =
-    next && next.can_report && (next.date === toIsoDate(today) || Date.parse(next.start_at) <= today.getTime())
+    next &&
+    next.can_report &&
+    (next.report != null || next.date === toIsoDate(today) || Date.parse(next.start_at) <= today.getTime())
       ? report
       : undefined
 
@@ -146,6 +150,7 @@ export function MyScheduleScreen({
           published={data.published}
           focusDay={focusLater}
           onGive={give}
+          onReport={report}
         />
       )}
       {data.published_until && (
@@ -386,6 +391,7 @@ function UpcomingList({
   published,
   focusDay,
   onGive,
+  onReport,
 }: {
   first: MyShiftOut
   shifts: MyShiftOut[]
@@ -393,6 +399,7 @@ function UpcomingList({
   published?: DaysOut[]
   focusDay?: string
   onGive?: (shift: MyShiftOut) => void
+  onReport?: (shift: MyShiftOut) => void
 }) {
   const rows = buildRows(first, shifts, publishedUntil, published)
   const scrollTo = useScrollIntoViewOnce()
@@ -453,6 +460,11 @@ function UpcomingList({
               <div className="min-w-0">
                 <div className="text-lg font-extrabold tabular-nums">{timeRange(row.shift)}</div>
                 <HoursNote shift={row.shift} />
+                {onReport && row.shift.report && row.shift.can_report && (
+                  <button type="button" className={SMALL_BUTTON} onClick={() => onReport(row.shift)}>
+                    Zmień albo wycofaj
+                  </button>
+                )}
                 <div className="text-sm text-ink-muted">
                   {shiftLine(row.shift)}
                   {row.shift.away && `, ${row.shift.location_name}`}

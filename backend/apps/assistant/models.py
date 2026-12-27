@@ -98,6 +98,11 @@ class AssistantCommand(CompanyOwnedModel):
     rule_set = models.ForeignKey(
         AssistantRuleSet, on_delete=models.CASCADE, null=True, blank=True, related_name="commands"
     )
+    # The period of the schedule (or of the availability) on the manager's screen when they wrote: "ten grafik". The
+    # agreements may belong to another one (`rule_set`), because a published period takes none.
+    screen_period = models.ForeignKey(
+        "scheduling.SchedulePeriod", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
     text = models.TextField("polecenie", max_length=1000)
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.QUEUED)
     # A file the manager sent with the message: {"name", "text"}. The text (read from the file in the request) is
@@ -120,6 +125,8 @@ class AssistantCommand(CompanyOwnedModel):
         super().validate_same_company()
         if self.rule_set_id and self.rule_set.location_id != self.location_id:
             raise ValidationError({"rule_set": "Zestaw zasad należy do innego lokalu."})
+        if self.screen_period_id and self.screen_period.location_id != self.location_id:
+            raise ValidationError({"screen_period": "Okres należy do innego lokalu."})
 
     class Meta:
         verbose_name = "polecenie dla asystenta"

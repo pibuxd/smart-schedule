@@ -9,12 +9,9 @@ import { Drawer } from '../../components/ui/drawer'
 import { ErrorState, Loading } from '../../components/ui/status'
 import { failedToRead } from '../../lib/api-error'
 import { cn } from '../../lib/cn'
-import { monthLocative, monthName, parseDate, periodWords, toIsoDate } from '../../lib/dates'
+import { monthLocative, monthName, parseDate, periodWords } from '../../lib/dates'
 import { EmployeeChatContext, useEmployeeChat, type ChatScope } from './employee-chat'
 import { RequestsChat } from './RequestsSection'
-
-/** The first day of this month: the conversation before the manager asks for a period. */
-const thisMonth = (today: Date) => toIsoDate(new Date(today.getFullYear(), today.getMonth(), 1))
 
 /**
  * "Prośby na grudzień 2026.": which month (or period) a request written now goes to, so a message written on another
@@ -38,7 +35,8 @@ function onlyWords(scope: ChatScope, period: AvailabilityPeriodOut | null | unde
 /**
  * The employee's chat, one for every screen: the "Asystent" button opens it (a tab on a phone, the corner button
  * on a computer), and so does "Twoje prośby". It talks about the month on "Kiedy mogę" while that screen is open;
- * elsewhere about the period the manager asked for, or this month before that.
+ * elsewhere about the period the manager asked for, or the first month whose schedule is not published yet
+ * (`request_month`).
  */
 export function EmployeeChatProvider({
   companyId,
@@ -85,7 +83,7 @@ export function EmployeeChatProvider({
   const nearest: ChatScope | null = data
     ? data.period?.editable
       ? { periodId: data.period.id, editable: true }
-      : { month: thisMonth(new Date()), editable: true }
+      : { month: data.request_month, editable: true }
     : null
   const scope = data ? (asked ?? (screen?.editable ? screen : null) ?? nearest) : null
   const key = scope ? `${scope.periodId ?? scope.month}:${scope.editable}` : ''

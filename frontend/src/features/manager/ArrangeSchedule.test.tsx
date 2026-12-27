@@ -143,7 +143,7 @@ describe('ArrangeButton', () => {
   it('offers the chat for a draft, but not for a published schedule whose agreements are closed', async () => {
     mockApi(() => [200, [run]])
     const openChat = vi.fn()
-    const drawer = { openChat, showLocation: vi.fn() }
+    const drawer = { openChat, showLocation: vi.fn(), showPeriod: vi.fn() }
     const { unmount } = renderScreen(
       <AsManager>
         <AssistantDrawerContext.Provider value={drawer}>

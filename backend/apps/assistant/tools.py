@@ -18,7 +18,7 @@ import re
 from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from itertools import combinations
 from typing import Any
@@ -26,6 +26,7 @@ from urllib.parse import quote
 
 from django.test import RequestFactory
 from django.urls import Resolver404, resolve
+from django.utils import timezone
 
 logger = logging.getLogger(__name__)
 
@@ -132,7 +133,12 @@ EMPLOYEE_TOOLS = (
         "(report), moja stawka za godzinę (hourly_rate) i wypłata brutto za zmianę z dodatkami (pay; dodatki tej "
         "zmiany w supplements: nazwa, godziny dodatku, ile godzin zmiany obejmuje, kwota), suma moich "
         "godzin i wypłata brutto w każdym miesiącu (months: hours, pay, z tego dodatki supplements_pay, godziny bez "
-        "stawki unpriced_hours) oraz grafiki ułożone, ale jeszcze nieopublikowane (preparing).",
+        "stawki unpriced_hours) oraz grafiki ułożone, ale jeszcze nieopublikowane (preparing). Gotowe sumy zmian z "
+        "tego wyniku są w sums: razem, w każdym tygodniu (by_week), w weekendy (weekends), na każdym stanowisku "
+        "(by_position) i weekendy całkiem wolne (free_weekends, sobota/niedziela). Tydzień albo kilka dni: podaj "
+        "date_from i date_to, a sums będzie tylko z tych dni; nie sumuj sam. Kto jest, gdy moja zmiana się zaczyna: "
+        "with_me_at_start; kto jest do jej końca (z kim zamykam): with_me_at_end; coworker_shifts to wszyscy, których "
+        "godziny choć trochę pokrywają się z moimi.",
         fixed=_company(),
         narrow=(Narrow("shifts", date="date"), Narrow("recent", date="date")),
     ),
@@ -461,6 +467,8 @@ class Toolbox:
         body = narrowed(tool, body, arguments)
         if tool.name == "availability_grid":
             _count_days(body)
+        elif tool.name == "my_schedule":
+            _add_sums(body, arguments)
         elif tool.name == "hours_report":
             _tidy_report(body)
         cleaned = clean(body)
@@ -503,6 +511,9 @@ class Toolbox:
             for row in body:
                 if isinstance(row, dict):
                     row.pop("id", None)  # of the assignment: the model took it for the shift's (explain_shift → 404)
+        elif tool.name == "my_schedule" and isinstance(body, dict):
+            for shift in body.get("shifts") or []:
+                shift["with_me_at_start"], shift["with_me_at_end"] = _around(shift)
         elif tool.name == "location_employees" and isinstance(body, list):
             names = self._position_names()
             for person in body:
@@ -701,8 +712,9 @@ def read_evidence(value, scope: str) -> ReadEvidence:
     evidence = ReadEvidence(scope)
 
     def words(text: str) -> None:
-        if ISO_DAY.fullmatch(text) and (day := _parse_day(text)) is not None:
-            evidence.dates.update({text, f"{day.day}.{day.month}", f"{day.day}.{day.month}.{day.year}"})
+        for written in ISO_DAY.findall(text):
+            if (day := _parse_day(written)) is not None:
+                evidence.dates.update({written, f"{day.day}.{day.month}", f"{day.day}.{day.month}.{day.year}"})
         evidence.times.update(_clocks(text))
 
     def visit(item):
@@ -712,8 +724,11 @@ def read_evidence(value, scope: str) -> ReadEvidence:
             for entry in item:
                 visit(entry)
         elif isinstance(item, dict):
-            extra = item.get("supplements_pay") or sum(
-                s.get("amount") or 0 for s in item.get("supplements") or [] if isinstance(s, dict)
+            counted = [s for s in item.get("supplements") or [] if isinstance(s, dict) and s.get("amount")]
+            extra = item.get("supplements_pay") or sum(s["amount"] for s in counted)
+            # What a supplement gives an hour, for "ile za 3 niedziele po 8 godzin".
+            evidence.extras.update(
+                (Decimal(str(s["amount"])) / Decimal(str(s["hours"]))).quantize(CENT) for s in counted if s.get("hours")
             )
             if extra and type(item.get("pay")) in (float, int):  # the base next to a supplement
                 evidence.money.add((Decimal(str(item["pay"])) - Decimal(str(extra))).quantize(CENT))
@@ -1016,6 +1031,7 @@ def check_answer(box: Toolbox, source: str, text: str, question: str, known: str
     Money must come from the data, and in the hours report from the right person. Other figures only send the model
     back to the data once: it may count or conclude ("nie masz wtedy zmiany"), and until 24.12.2026 a strict check
     replaced even "Proszę!" or "11 godzin odpoczynku" with an error."""
+    text = SCOPE_NOTE.sub("", text)
     read = any(call.get("status") == 200 for call in box.calls)
     given = f"{known}\n{question}"
     said_hours = {_number(n) for n in HOUR_CLAIM.findall(given)}
@@ -1024,7 +1040,7 @@ def check_answer(box: Toolbox, source: str, text: str, question: str, known: str
     hours = {_number(n) for n in HOUR_CLAIM.findall(text)} - said_hours
     clocks = _clocks(text) - _clocks(given)
     if money:
-        return _check_money(box, source, text, money, hours, said_hours | said_money, _days(given))
+        return _check_money(box, source, text, said_hours, said_money, _days(given), question)
     report = box.evidence.get("hours_report")
     if report is not None and hours:
         return _against_report(text, report, said_hours | _other_hours(box)) or AnswerCheck(text)
@@ -1048,6 +1064,21 @@ def _known_figures(text: str, given: str) -> bool:
     return bool(HOUR_CLAIM.search(text) or _clocks(text) or _days(text) or SHIFT_COUNT.search(text)) and bool(given)
 
 
+# The app adds it; the model sometimes copies it from the conversation.
+SCOPE_NOTE = re.compile(r"\s*\(Zakres: [^()]*\)\.?\s*$")
+LONGEST_SHIFT = 24
+COUNT_WORDS = {
+    "dwa": 2, "dwie": 2, "dwóch": 2, "trzy": 3, "trzech": 3, "cztery": 4, "czterech": 4, "pięć": 5, "sześć": 6,
+    "siedem": 7, "osiem": 8, "dziewięć": 9, "dziesięć": 10,
+}  # fmt: skip
+
+
+def _counts(question: str) -> set[int]:
+    """How many of something the person asks about: "3 niedziele", "dwie zmiany"."""
+    counts = {int(n) for n in re.findall(r"(?<![\d.,:])\d{1,2}(?![\d:]|[.,]\d)", question)}
+    return counts | {COUNT_WORDS[word] for word in _words(question) if word in COUNT_WORDS}
+
+
 def _other_hours(box: Toolbox) -> set[Decimal]:
     return set().union(*(e.hours for name, e in box.evidence.items() if name != "hours_report"))
 
@@ -1056,16 +1087,19 @@ def _check_money(
     box: Toolbox,
     source: str,
     text: str,
-    money: set[Decimal],
-    hours: set[Decimal],
-    said: set[Decimal],
+    said_hours: set[Decimal],
+    said_money: set[Decimal],
     said_days: set[str],
+    question: str,
 ) -> AnswerCheck:
+    said = said_hours | said_money
     refused = AnswerCheck(text, "Kwoty muszą pochodzić z odczytu w tej rozmowie. Odczytaj je narzędziem.", True)
     reads = {name: box.evidence[name] for name in PAY_TOOLS if name in box.evidence}
     if not reads or (source in PAY_TOOLS and source not in reads):
         return refused
     known_hours = set().union(*(e.hours for e in box.evidence.values())) | said
+    # "3 niedziele po 8 godzin" is 24 hours.
+    known_hours |= {h * n for h in known_hours if h <= LONGEST_SHIFT for n in _counts(question)}
     every = ReadEvidence("")
     for evidence in reads.values():
         every.add(evidence)
@@ -1086,16 +1120,28 @@ def _check_money(
         for match in MONEY_CLAIM.finditer(text):
             if not _supported(_numbers(match[1]), stated, allowed, allowed):
                 return refused
-        days = _days(text)
-        # Shifts of the same length named by their days: "28.12 i 30.12, razem 16 godz.".
-        spans = known_hours | {h * n for h in known_hours for n in range(2, len(days) + 1)}
+        # "Ile godzin, żeby zarobić 4000 zł?"
+        needed = {amount / rate for amount in said_money for rate in every.per_hour() if rate}
+        known_days = said_days.union(*(e.dates for e in box.evidence.values()))
         stated = [n for m in HOUR_CLAIM.finditer(text) for n in _numbers(m[1])]
-        if not all(_supported(_numbers(m[1]), stated, spans, known_hours) for m in HOUR_CLAIM.finditer(text)):
-            return refused
-        days -= said_days.union(*(e.dates for e in box.evidence.values()))
-        # The first and the last day of a month name the month, not a shift.
-        if any(not re.match(r"(?:1|28|29|30|31)\.", day) for day in days):
-            return refused
+        for sentence in (part for line in re.split(r"\n|;", text) for part in SENTENCE_END.split(line)):
+            days = _days(sentence)
+            # Shifts of the same length named by their days: "28.12 i 30.12, razem 16 godz.".
+            spans = known_hours | {h * n for h in known_hours for n in range(2, len(days) + 1)}
+            about_money = bool(MONEY_CLAIM.search(sentence))
+            for match in HOUR_CLAIM.finditer(sentence):
+                numbers = _numbers(match[1])
+                if _supported(numbers, stated, spans, known_hours) or any(
+                    abs(n - h) < 1 for n in numbers for h in needed
+                ):
+                    continue
+                if about_money:
+                    return refused
+                problem = f"„{match.group().strip()}” nie ma w odczytanych danych. Sprawdź to."
+            # Other sentences may name days without a shift ("w środę 20.01 masz wolne"). The first and the last day
+            # of a month name the month, not a shift.
+            if about_money and any(not re.match(r"(?:1|28|29|30|31)\.", day) for day in days - known_days):
+                return refused
     scope = (reads.get(source) or next(iter(reads.values()))).scope
     return AnswerCheck(f"{text} (Zakres: {scope}.)" if scope else text, problem)
 
@@ -1205,7 +1251,17 @@ def clean(value: Any) -> Any:
         return result
     if isinstance(value, list):
         return [clean(item) for item in value]
-    return value
+    return _local(value) if isinstance(value, str) else value
+
+
+INSTANT = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})")
+
+
+def _local(text: str) -> str:
+    """A moment as people read it: the API gives UTC, and "16:04" was told for 17:04."""
+    if not INSTANT.fullmatch(text):
+        return text
+    return f"{timezone.localtime(datetime.fromisoformat(text)):%Y-%m-%d %H:%M}"
 
 
 def _named_id(key: str, siblings: dict) -> bool:
@@ -1474,6 +1530,91 @@ def _tidy_report(body: Any) -> None:
         if len(row.get("by_position") or []) < 2:
             row.pop("by_position", None)
         row["nadgodziny"], row["krócej_niż_grafik"] = row.pop("longer", 0) or None, row.pop("shorter", 0) or None
+
+
+def _around(shift: dict) -> tuple[list[str], list[str]]:
+    """Who is there when my shift starts and when it ends, from "Z Tobą" (everybody whose hours overlap mine): the
+    model named the whole day's crew as the people somebody closes with."""
+
+    def minutes(clock: Any) -> int:
+        hours, _, rest = str(clock or "0:0").partition(":")
+        return int(hours) * 60 + int(rest or 0)
+
+    start, end = minutes(shift.get("start_time")), minutes(shift.get("end_time"))
+    end += DAY_MINUTES if end <= start else 0
+    at_start, at_end = [], []
+    for other in shift.get("coworker_shifts") or []:
+        begins, ends = minutes(other.get("start_time")), minutes(other.get("end_time"))
+        ends += DAY_MINUTES if ends <= begins else 0
+        if ends <= start:  # after midnight of my night shift
+            begins, ends = begins + DAY_MINUTES, ends + DAY_MINUTES
+        if begins <= start < ends:
+            at_start.append(other.get("name"))
+        if begins < end <= ends:
+            at_end.append(other.get("name"))
+    return at_start, at_end
+
+
+DAY_MINUTES = 24 * 60
+
+
+def _add_sums(body: Any, arguments: dict) -> None:
+    """My hours and pay added up by the app (all the shifts listed, each week, the weekends, each position) and the
+    weekends without a shift, so that the model never adds: such answers were wrong or could not be confirmed
+    (27.12.2026)."""
+    if not isinstance(body, dict):
+        return
+    start, end = _parse_day(arguments.get("date_from")), _parse_day(arguments.get("date_to"))
+    listed = sorted([*(body.get("recent") or []), *(body.get("shifts") or [])], key=lambda s: str(s.get("date")))
+    shifts = [(day, shift) for shift in listed if (day := _parse_day(shift.get("date"))) is not None]
+    weeks: dict[date, list[dict]] = {}
+    positions: dict[str, list[dict]] = {}
+    for day, shift in shifts:
+        weeks.setdefault(day - timedelta(days=day.weekday()), []).append(shift)
+        positions.setdefault(str(shift.get("position_name") or ""), []).append(shift)
+    sums = _sum_of([shift for _, shift in shifts])
+    if shifts:
+        sums["weekends"] = _sum_of([shift for day, shift in shifts if day.weekday() >= 5])
+        sums["by_week"] = [
+            {
+                "from": max(monday, start or monday).isoformat(),
+                "to": min(monday + timedelta(days=6), end or date.max).isoformat(),
+                **_sum_of(rows),
+            }
+            for monday, rows in weeks.items()
+        ]
+        if len(positions) > 1:
+            sums["by_position"] = [{"position": name, **_sum_of(rows)} for name, rows in positions.items()]
+    published = {
+        first + timedelta(days=n)
+        for span in body.get("published") or []
+        if (first := _parse_day(span.get("start"))) and (last := _parse_day(span.get("end")))
+        for n in range((last - first).days + 1)
+    }
+    working = {day for day, _ in shifts}
+    sums["free_weekends"] = [
+        f"{day.isoformat()}/{sunday.isoformat()}"
+        for day in sorted(published)
+        if day.weekday() == 5
+        and (sunday := day + timedelta(days=1)) in published
+        and not {day, sunday} & working
+        and (start is None or day >= start)
+        and (end is None or sunday <= end)
+    ]
+    body["sums"] = sums
+
+
+def _sum_of(shifts: list[dict]) -> dict:
+    """Shifts, hours that count and pay before tax; without a rate the pay is left out, never 0."""
+    paid = [shift["pay"] for shift in shifts if shift.get("pay") is not None]
+    extra = sum(part.get("amount") or 0 for shift in shifts for part in shift.get("supplements") or [])
+    total = {
+        "shifts": len(shifts),
+        "hours": round(sum((shift.get("worked") or shift).get("hours") or 0 for shift in shifts), 2),
+    }
+    if paid:
+        total |= {"pay": round(sum(paid), 2), "supplements_pay": round(extra, 2)}
+    return total
 
 
 def _follow(body: Any, follow: Follow) -> None:
