@@ -421,6 +421,18 @@ class TestWishForAnotherMonth:
         assert row.status == "answered" and row.interpretation is None
         assert row.reply.startswith("Dni 1.") and "Kiedy mogę" in row.reply and "Zapisałem" not in row.reply
 
+    def test_a_month_the_calendar_does_not_reach_yet_is_not_sent_there(self, api, ola, monkeypatch):
+        far = (timezone.localdate().replace(day=1) + timedelta(days=5 * 31)).month
+        Model(monkeypatch, reading(answer="Zapisałem."))
+        row = write(api, ola, f"{WHEN[far - 1]} wolałabym wolne piątki.")
+        assert row.status == "answered" and "strzałką" not in row.reply
+        assert "kalendarz sięga trzech miesięcy naprzód" in row.reply
+
+    def test_a_month_that_has_passed_is_only_the_reason(self, api, ola, monkeypatch):
+        past = (timezone.localdate().replace(day=1) - timedelta(days=40)).month
+        Model(monkeypatch, reading())
+        assert write(api, ola, f"{WHEN[past - 1]} było ciężko, więc wolne piątki.").status == "interpreted"
+
     def test_the_month_of_the_chat_and_two_months_stay(self, api, ola, monkeypatch):
         here, later = ola["period"].start.month, (ola["period"].end + timedelta(days=40)).month
         Model(monkeypatch, reading(), reading())

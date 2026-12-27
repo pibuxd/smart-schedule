@@ -101,6 +101,8 @@ PUBLISHED_NOTE = (
     "Grafik na {days} jest już opublikowany, więc tę część przekazuję kierownikowi. Zmianę oddasz w „Mój grafik”."
 )
 PUBLISHED_LASTING_NOTE = "Grafik na ten miesiąc jest już opublikowany, więc ta prośba zacznie działać w kolejnym."
+CALENDAR_MONTHS_AHEAD = 3  # "Kiedy mogę" goes this many months forward (the website's and the app's `MONTHS_AHEAD`)
+FAR_MONTH_NOTE = "Dni {days} nie zapisuję: kalendarz sięga trzech miesięcy naprzód. Napisz o nich bliżej tego terminu."
 OTHER_MONTH_NOTE = "Dni {days} nie zapisuję tutaj: w „Kiedy mogę” przejdź strzałką do tamtego miesiąca i napisz to tam."
 ONE_MONTH_NOTE = (
     "Tutaj zapisuję to tylko na {month}. Na inne miesiące napisz to w ich rozmowach albo wybierz „Na stałe”."
@@ -1100,12 +1102,14 @@ def _checked_preferences(
         what = _clause(_combined(parts, row)["summary"])
         return _asking(CONFIRM_QUESTION.format(what=what), without_promises(answer), raw, doubt)
     out = _published_elsewhere(row, today) & other_days if other_days else set()
+    far = {d for d in other_days - out if (d.year - today.year) * 12 + d.month - today.month > CALENDAR_MONTHS_AHEAD}
     partial = partial or bool(out)
     for note, days in (
         (PAST_NOTE, [d for d in other_days if d < today]),
         (PUBLISHED_NOTE, out - offered),
         (PUBLISHED_OFFER_NOTE, out & offered),
-        (OTHER_MONTH_NOTE, [d for d in other_days if d >= today and d not in out]),
+        (OTHER_MONTH_NOTE, [d for d in other_days if d >= today and d not in out | far]),
+        (FAR_MONTH_NOTE, far),
     ):
         if days:
             notes.append(note.format(days=readings._date_words(days)))
@@ -1500,7 +1504,8 @@ def _months_named(text: str) -> list[tuple[str, int]]:
 
 def _other_month(text: str, span: tuple[date, date], today: date) -> set[date]:
     """The days ahead of the one month the person names when it is not the month of the chat ("w czerwcu wolę
-    poranki" written in February's); empty when they name none, this one too, or something that goes on."""
+    poranki" written in February's); empty when they name none, this one too, something that goes on, or a month
+    that has just passed ("w listopadzie było ciężko, więc…")."""
     named = _months_named(text)
     months = {month for _, month in named}
     if len(months) != 1 or months & {span[0].month, span[1].month} or LASTING_WORDS.search(text):
@@ -1509,6 +1514,8 @@ def _other_month(text: str, span: tuple[date, date], today: date) -> set[date]:
         return set()
     [month] = months
     first = date(today.year + (month < today.month), month, 1)
+    if first > today + timedelta(days=270):
+        return set()
     days = {first + timedelta(days=n) for n in range(31)}
     return {day for day in days if day.month == month and day >= today}
 
