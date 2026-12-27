@@ -1,4 +1,4 @@
-"""What the test with ten testers (27.12.2026, docs/plan.md section 68) found: each test is one of the mistakes the
+"""What the test with ten testers (27.12.2026, docs/plan.md section 70) found: each test is one of the mistakes the
 assistant made in an ordinary conversation."""
 
 import json

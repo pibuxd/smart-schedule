@@ -2849,7 +2849,7 @@ Zakres: spec.md, „Strona główna z logowaniem i widoczność w wyszukiwarkach
    `public/robots.txt`, `public/sitemap.xml`, `data-nosnippet` na formularzu. `robots.txt` nie blokuje `/api`, bo bez
    odpowiedzi `GET /me` strona główna się nie pokaże. Długości i zgodność tekstów sprawdza `src/index-html.test.ts`.
 
-## 68. Asystent po teście 10 osób (27.12.2026)
+## 70. Asystent po teście 10 osób (27.12.2026)
 
 Spec: „Asystent po teście 10 osób”. Testy: `tests/test_assistant_ten_testers.py` (każdy błąd z testu ma tam swój test).
 

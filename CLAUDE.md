@@ -356,7 +356,7 @@ public address, never commit server addresses, passwords or keys.
   a wish that names one month is never lasting (`services._one_month_only`), and a complaint about the manager is only
   answered, with nothing saved, because managers see the text of saved requests (`_kept_from_the_manager`).
   A question the model would leave to the manager is passed on only after a "tak" to `ASK_TO_PASS_ON`
-  (docs/plan.md 68). Buttons named in the guides (`llm.EMPLOYEE_GUIDE`, `MANAGER_GUIDE`) must exist on the screens
+  (docs/plan.md 70). Buttons named in the guides (`llm.EMPLOYEE_GUIDE`, `MANAGER_GUIDE`) must exist on the screens
   (`TestGuides`): a new or renamed button changes its guide too.
   Off-topic messages get application-owned copy; mixed messages are answered and their preferences saved. When unsure (day, person, shift, how much) the employee's
   assistant asks one question (`EmployeeReply.question`, or the app's own about a namesake, an unknown person or
@@ -390,7 +390,7 @@ public address, never commit server addresses, passwords or keys.
   (`TextRequest.lasting_from`, part of `for_periods`) until ended from a period or month (`ends_from`); only their
   undated parts with `lasting` carry over, they never move to another chat, and a correction from a later month ends
   the old one instead of superseding it; an exception for one month only pauses it (`TextRequest.pauses`,
-  docs/plan.md 63, also in the month it was written for), and one for single dates leaves it on the other days (68).
+  docs/plan.md 63, also in the month it was written for), and one for single dates leaves it on the other days (70).
   Agreements belong to one availability period (`apps/assistant/agreements.py`): a new period starts empty and the
   manager copies chosen ones from the previous period (`copy_from_previous`); nothing carries over by itself. Before publication a set holds only the rules changed in the chat, the rest are the
   location's current ones (`rule_items`); publishing stores the whole list. An
