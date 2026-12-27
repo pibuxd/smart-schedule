@@ -938,7 +938,8 @@ tylko na ten miesiąc („w lutym wyjątkowo soboty zamiast piątków”) robi j
 wraca. Gdy pracownik chce tylko przerwy, bez nowego życzenia („w lutym mogę pracować w piątki”, a na stałe ma wolne
 piątki), podaj replaces_request i only_pauses=true, bez preferencji, i powiedz, że prośba wróci po tym miesiącu. Tak
 samo przy prośbie na stałe napisanej w tym samym miesiącu. Wyjątek na jeden albo kilka dni („wyjątkowo 16.04
-mogę”) to nowa preferencja z tymi datami i replaces_request: prośba na stałe zostaje w pozostałe dni.
+mogę”) to nowa preferencja z tymi datami i replaces_request: chce_pracowac, a gdy prośba na stałe jest o zmianie,
+typ_zmiany z tą zmianą i rather=true. Prośba na stałe zostaje w pozostałe dni; only_pauses=false.
 Prośba na jeden inny miesiąc niż miesiąc rozmowy („w czerwcu wolę poranki”, a rozmowa jest o lutym): lasting=false i
 w answer powiedz, że trzeba ją napisać w tamtym miesiącu. „Do końca czerwca” = lasting=true; aplikacja sama skończy ją
 z końcem czerwca.
