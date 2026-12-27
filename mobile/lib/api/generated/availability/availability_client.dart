@@ -277,7 +277,8 @@ class AvailabilityClient {
 
   /// My Requests
   ///
-  /// My requests for a period, or (without `period_id`) the ones I wrote for a month with no period yet.
+  /// My requests for a period, or (without `period_id`) for a month: written before the manager asked, or in a
+  /// period of the month whose schedule is arranged by now (`closed`).
   Future<List<models.MyRequestOut>> myRequests({
     Map<String, Object?> extra = const {
       "openapi.security": [

@@ -242,8 +242,8 @@ class _RequestsChatState extends ConsumerState<RequestsChat> {
               readOnly: widget.readOnly,
               status: RequestStatus(
                 request: request,
-                editable: editable && request.status != MyRequestOutStatus.superseded,
-                waiting: editable && request.canAnswer,
+                editable: editable && !request.closed && request.status != MyRequestOutStatus.superseded,
+                waiting: editable && !request.closed && request.canAnswer,
                 busy: _updating,
                 marking: _marking,
                 only: widget.only,
@@ -256,7 +256,7 @@ class _RequestsChatState extends ConsumerState<RequestsChat> {
                   setLasting: (lasting) => _update(request, RequestChangeIn(lasting: lasting)),
                 ),
               ),
-              remove: editable && !isSaved(request)
+              remove: editable && !request.closed && !isSaved(request)
                   ? RemoveControl(
                       asking: _removing == request.id,
                       busy: _deleting,

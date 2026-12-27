@@ -270,7 +270,13 @@ Future<ProviderContainer> pumpApp(
     ..byDefault('GET /api/me/offers', (_) => const Reply(200, []))
     ..byDefault(
       'GET /api/me/availability',
-      (_) => const Reply(200, {'period': null, 'days': [], 'submitted_at': null, 'assistant_reads': true}),
+      (_) => const Reply(200, {
+        'period': null,
+        'days': [],
+        'submitted_at': null,
+        'assistant_reads': true,
+        'request_month': '2026-11-01',
+      }),
     )
     ..byDefault('GET /api/me/requests', (_) => const Reply(200, []))
     ..byDefault('GET /api/me/notifications', (_) => const Reply(200, {'notifications': [], 'unread': 0}))

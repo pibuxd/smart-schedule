@@ -3,13 +3,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../api/generated/exports.dart';
 import '../../session/session.dart';
-import '../../shared/dates.dart';
 import '../../shared/chat_draft.dart';
 import '../../ui/bar_line.dart';
 import '../../ui/status.dart';
 import '../../ui/theme.dart';
 import '../availability/availability_data.dart';
-import '../schedule/schedule_data.dart';
 import 'ai_consent.dart';
 import 'request_words.dart';
 import 'requests_chat.dart';
@@ -42,7 +40,7 @@ final employeeChatMemoryProvider = Provider<EmployeeChatMemory>((ref) {
 
 /// Opens the employee's chat as a page of its own, over the tabs: on [scope] when given (from "Twoje prośby"), else on
 /// [screen] (the month of "Kiedy mogę" when that tab is open, also a closed one: its history, to read), else on the
-/// period the manager asked for, or this month before that.
+/// period the manager asked for, or the first month whose schedule is not published yet.
 Future<void> openEmployeeChat(BuildContext context, WidgetRef ref, {ChatScope? scope, ChatScope? screen}) {
   final session = ref.read(sessionProvider);
   final company = session is SessionReady ? session.company : null;
@@ -73,11 +71,10 @@ class EmployeeChatPage extends ConsumerWidget {
     final availability = ref.watch(myAvailabilityProvider(company.id));
     final data = availability.value;
     final assistantReads = assistantReadsOf(availability);
-    final today = ref.read(clockProvider)();
     final period = data?.period;
     final nearest = period != null && period.editable
         ? ChatScope(companyId: company.id, periodId: period.id, editable: true)
-        : ChatScope(companyId: company.id, month: '${monthOf(toIsoDate(today))}-01', editable: true);
+        : ChatScope(companyId: company.id, month: data?.requestMonth, editable: true);
     // The conversation on screen, as "Pokaż rozmowę" there opens it; [ChatScope.editable] decides what can be written.
     final onScreen = screen?.companyId == company.id ? screen : null;
     final scope = data == null ? null : (asked?.companyId == company.id ? asked : null) ?? onScreen ?? nearest;

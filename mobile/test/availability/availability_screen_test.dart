@@ -57,7 +57,10 @@ FakeServer server({
         ),
       ),
     )
-    ..on('GET /api/me/availability', (_) => Reply(200, {'period': asked, 'days': [], 'submitted_at': submittedAt}))
+    ..on(
+      'GET /api/me/availability',
+      (_) => Reply(200, {'period': asked, 'days': [], 'submitted_at': submittedAt, 'request_month': '2026-11-01'}),
+    )
     ..on(
       'GET /api/me/calendar',
       (_) => Reply(200, {
@@ -74,13 +77,21 @@ FakeServer server({
     ..on('PUT /api/me/calendar', (_) => const Reply(204))
     ..on(
       'POST /api/me/availability/submit',
-      (_) => Reply(200, {'period': asked, 'days': [], 'submitted_at': '2026-11-13T09:00:00Z'}),
+      (_) => Reply(200, {
+        'period': asked,
+        'days': [],
+        'submitted_at': '2026-11-13T09:00:00Z',
+        'request_month': '2026-11-01',
+      }),
     );
 }
 
 /// The calendar of whatever month is asked about, with the period [asked] names at that moment.
 FakeServer everyMonth(Map<String, Object?> Function() asked) => server()
-  ..on('GET /api/me/availability', (_) => Reply(200, {'period': asked(), 'days': [], 'submitted_at': null}))
+  ..on(
+    'GET /api/me/availability',
+    (_) => Reply(200, {'period': asked(), 'days': [], 'submitted_at': null, 'request_month': '2026-11-01'}),
+  )
   ..on(
     'GET /api/me/calendar',
     (sent) => Reply(200, {
