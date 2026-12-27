@@ -23,32 +23,46 @@ const anna: PersonAvailabilityOut = {
   late_days: 0,
   days: [{ date: '2027-01-05', state: 'prefer', from_time: '06:00:00', to_time: '14:00:00', late: false }],
   locked: [],
+  arranged: [],
 }
 
 function show({
   person = anna,
   of = period,
   saved = [200, anna],
-}: { person?: PersonAvailabilityOut; of?: PeriodOut; saved?: [number, unknown] } = {}) {
+  tapped,
+}: { person?: PersonAvailabilityOut; of?: PeriodOut; saved?: [number, unknown]; tapped?: string } = {}) {
   const calls = mockApi((method) => (method === 'PUT' ? saved : [200, person]))
   const onClose = vi.fn()
+  const onSaved = vi.fn()
   renderScreen(
     <AsManager>
-      <PersonAvailabilitySheet period={of} employeeId="e1" name="Anna Wróbel" today={new Date(2026, 11, 28)} onClose={onClose} />
+      <PersonAvailabilitySheet
+        period={of}
+        employeeId="e1"
+        name="Anna Wróbel"
+        day={tapped}
+        today={new Date(2026, 11, 28)}
+        onClose={onClose}
+        onSaved={onSaved}
+      />
     </AsManager>,
   )
-  return { calls, onClose, sent: () => calls.filter((c) => c.method === 'PUT') }
+  return { calls, onClose, onSaved, sent: () => calls.filter((c) => c.method === 'PUT') }
 }
 
 const day = (name: RegExp) => screen.findByRole('button', { name })
 const tap = async (name: RegExp) => fireEvent.click(await day(name), { detail: 0 })
+const next = () => screen.getByRole('button', { name: 'Następny miesiąc' })
+const back = () => screen.getByRole('button', { name: 'Poprzedni miesiąc' })
+const month = (name: string) => screen.findByRole('heading', { name })
 const save = () => screen.getByRole('button', { name: 'Zapisz dyspozycje' })
 
 describe('PersonAvailabilitySheet', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it('saves all the changed days at once, and only them', async () => {
-    const { sent, onClose } = show()
+    const { sent, onSaved } = show()
     await tap(/^środa 6 stycznia/)
     await tap(/^czwartek 7 stycznia/)
     // Marked and cleared again: nothing to send.
@@ -57,7 +71,7 @@ describe('PersonAvailabilitySheet', () => {
     await tap(/^piątek 8 stycznia/)
     expect(sent()).toHaveLength(0) // unlike the person's own calendar, nothing is saved by itself
     fireEvent.click(save())
-    await waitFor(() => expect(onClose).toHaveBeenCalled())
+    await waitFor(() => expect(onSaved).toHaveBeenCalled())
     expect(sent()).toHaveLength(1)
     expect(sent()[0]).toMatchObject({
       url: '/api/periods/p1/availability/e1',
@@ -87,7 +101,7 @@ describe('PersonAvailabilitySheet', () => {
 
   it('answers for the person with "To już komplet", also without any change', async () => {
     const { sent } = show()
-    const complete = await screen.findByRole('checkbox', { name: /To już komplet/ })
+    const complete = await screen.findByRole('checkbox', { name: 'To już komplet dyspozycji tej osoby 4–10 stycznia' })
     expect(save()).toBeDisabled()
     fireEvent.click(complete)
     fireEvent.click(save())
@@ -128,10 +142,57 @@ describe('PersonAvailabilitySheet', () => {
     expect(onClose).toHaveBeenCalled()
   })
 
-  it('says that an arranged schedule does not change with it', async () => {
-    show({ of: { ...period, status: 'published' } })
-    expect(await screen.findByText(/jest już opublikowany\. Zmiana dyspozycji go nie\s+poprawi/)).toBeInTheDocument()
+  it('goes to any month from now on, also ones without a period, and saves them all at once', async () => {
+    // Piotr's own case: a period over December and January, opened at the end of December.
+    const of = { ...period, start: '2026-12-01', end: '2027-01-31', status: 'published' } as PeriodOut
+    const { calls, sent, onSaved } = show({ of })
+    expect(await month('Grudzień 2026')).toBeInTheDocument()
+    expect(back()).toBeDisabled() // the months that have passed stay closed
+    await tap(/^środa 30 grudnia/)
+    fireEvent.click(next())
+    expect(await month('Styczeń 2027')).toBeInTheDocument()
+    fireEvent.click(next())
+    expect(await month('Luty 2027')).toBeInTheDocument()
+    await tap(/^wtorek 2 lutego/)
+    fireEvent.click(next())
+    expect(await month('Marzec 2027')).toBeInTheDocument()
+    expect(next()).toBeDisabled()
+    // Going back keeps what was marked.
+    fireEvent.click(back())
+    expect(await day(/^wtorek 2 lutego: nie mogę/)).toBeInTheDocument()
+    fireEvent.click(save())
+    await waitFor(() => expect(onSaved).toHaveBeenCalled())
+    expect(calls[0].url).toBe('/api/periods/p1/availability/e1?start=2026-12-01&end=2027-03-31')
+    expect(sent()).toHaveLength(1)
+    expect(sent()[0].body).toMatchObject({ days: [{ date: '2026-12-30' }, { date: '2027-02-02' }] })
+  })
+
+  it('opens on the month of the period', async () => {
+    show()
+    expect(await month('Styczeń 2027')).toBeInTheDocument()
+  })
+
+  it('opens on the tapped day, and reaches the end of a period far ahead', async () => {
+    const of = { ...period, start: '2027-01-01', end: '2027-05-31' } as PeriodOut
+    const { calls } = show({ of, tapped: '2027-05-04' })
+    expect(await month('Maj 2027')).toBeInTheDocument()
+    expect(next()).toBeDisabled()
+    expect(calls[0].url).toContain('end=2027-05-31')
+  })
+
+  it('says that an arranged schedule does not change with it, only in its months', async () => {
+    const january = Array.from({ length: 31 }, (_, i) => `2027-01-${String(i + 1).padStart(2, '0')}`)
+    show({ person: { ...anna, arranged: january }, of: { ...period, status: 'published' } })
+    expect(await screen.findByText(/Grafik na te dni jest już ułożony\. Zmiana dyspozycji go nie\s+poprawi/)).toBeInTheDocument()
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+    fireEvent.click(next())
+    expect(await month('Luty 2027')).toBeInTheDocument()
+    expect(screen.queryByText(/jest już ułożony/)).not.toBeInTheDocument()
+  })
+
+  it('says when only some of the days are arranged', async () => {
+    show({ person: { ...anna, arranged: ['2027-01-04'] } })
+    expect(await screen.findByText(/Grafik na część tych dni jest już ułożony/)).toBeInTheDocument()
   })
 
   it('closes the days another manager has arranged', async () => {
@@ -143,11 +204,12 @@ describe('PersonAvailabilitySheet', () => {
   })
 
   it('keeps the changes and says why the server refused them', async () => {
-    const { onClose } = show({ saved: [409, { detail: 'Dni, które już minęły, nie da się zmienić.' }] })
+    const { onClose, onSaved } = show({ saved: [409, { detail: 'Dni, które już minęły, nie da się zmienić.' }] })
     await tap(/^środa 6 stycznia/)
     fireEvent.click(save())
     expect(await screen.findByText('Dni, które już minęły, nie da się zmienić.')).toBeInTheDocument()
     expect(onClose).not.toHaveBeenCalled()
+    expect(onSaved).not.toHaveBeenCalled()
     expect(await day(/^środa 6 stycznia: nie mogę/)).toBeInTheDocument()
   })
 })

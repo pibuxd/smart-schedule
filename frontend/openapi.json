@@ -4517,6 +4517,40 @@
               "type": "string"
             },
             "required": true
+          },
+          {
+            "in": "query",
+            "name": "start",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "end",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            },
+            "required": false
           }
         ],
         "responses": {
@@ -4526,6 +4560,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PersonAvailabilityOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
                 }
               }
             }
@@ -4551,7 +4595,7 @@
             }
           }
         },
-        "description": "One person's availability in the period, as it is now, for the manager to change.",
+        "description": "One person's availability as it is now, for the manager to change: the period's days, or the ones from `start`\nto `end` (also months nobody has made a period for yet).",
         "tags": [
           "availability"
         ],
@@ -4648,7 +4692,7 @@
             }
           }
         },
-        "description": "The manager changes a person's availability (Piotr, 27.12.2026), whatever the status of the period: an arranged\nschedule stays as it is and shows the new problems. The person gets one notification for the whole save.",
+        "description": "The manager changes a person's availability (Piotr, 27.12.2026) on any days from today on, also outside the\nperiod and whatever its status: an arranged schedule stays as it is and shows the new problems. The person gets one\nnotification for the whole save.",
         "tags": [
           "availability"
         ],
@@ -15281,7 +15325,7 @@
         "type": "object"
       },
       "PersonAvailabilityOut": {
-        "description": "One person of the grid, for the manager to change (\"Zmień\").",
+        "description": "One person of the grid, for the manager to change (\"Zmień\"): `days` are the ones asked about (by default the\nperiod's), `submitted_at` and `late_days` are about the period.",
         "properties": {
           "id": {
             "format": "uuid",
@@ -15334,6 +15378,14 @@
             },
             "title": "Locked",
             "type": "array"
+          },
+          "arranged": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Arranged",
+            "type": "array"
           }
         },
         "required": [
@@ -15343,7 +15395,8 @@
           "submitted_at",
           "days",
           "late_days",
-          "locked"
+          "locked",
+          "arranged"
         ],
         "title": "PersonAvailabilityOut",
         "type": "object"
@@ -15354,7 +15407,7 @@
             "items": {
               "$ref": "#/components/schemas/DayIn"
             },
-            "maxItems": 62,
+            "maxItems": 367,
             "title": "Days",
             "type": "array"
           },

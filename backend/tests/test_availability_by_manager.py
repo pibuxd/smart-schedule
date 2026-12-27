@@ -75,10 +75,10 @@ def test_the_manager_marks_days_with_and_without_hours(api, bakery):
         ("cannot", None, True, False),
         ("prefer", "06:00:00", True, False),
     ]
-    assert body["submitted_at"] is None and body["locked"] == []
+    assert body["submitted_at"] is None and body["locked"] == body["arranged"] == []
     assert api.get(url(bakery)).json() == body
     [row] = api.get(f"/api/periods/{bakery['period'].pk}/availability").json()["employees"]
-    assert row == {k: v for k, v in body.items() if k != "locked"}
+    assert row == {k: v for k, v in body.items() if k not in ("locked", "arranged")}
     # The person sees the same calendar and may still correct it.
     api.login(bakery["worker"])
     calendar = f"/api/me/calendar?company_id={bakery['company'].pk}&start={start}&end={bakery['end']}"
@@ -135,6 +135,11 @@ def test_the_notification_names_a_few_days_and_counts_the_rest():
         "Kierownik zmienił Twoje dyspozycje: pt. 01.01, sob. 02.01. Sprawdź je w „Kiedy mogę”."
     )
     assert "wt. 05.01 i jeszcze 5 dni." in notification_text("availability_set", {"days": days})
+    # "Komplet" names the period, so only days of other months need naming.
+    january = {"complete": True, "start": "2027-01-01", "end": "2027-01-31", "location_name": "Rynek"}
+    assert "inne dni" not in notification_text("availability_set", {**january, "days": days})
+    text = notification_text("availability_set", {**january, "days": [*days, "2027-03-02"]})
+    assert "Zmienił też inne dni: wt. 02.03. Nie musisz" in text
 
 
 def test_complete_means_nobody_waits_for_the_person(api, bakery):
@@ -183,12 +188,37 @@ def test_the_managers_change_is_not_late(api, bakery):
     assert api.get(overview).json()["locations"][0]["period"]["late_days"] == 0
 
 
-def test_days_outside_the_period_past_days_and_wrong_hours_are_refused(api, bakery):
+def test_months_without_a_period_can_be_changed_too(api, bakery):
+    """Piotr, 28.12.2026: "mogę dać tylko zmianę na pewien okres"."""
+    before, after = timezone.localdate(), bakery["end"] + timedelta(days=40)
+    api.login(bakery["manager"])
+
+    saved = put(api, url(bakery), {"days": [day(before), day(after, "prefer")]})
+
+    assert saved.status_code == 200, saved.content
+    assert saved.json()["days"] == []  # the answer is the period's row of the grid
+    asked = api.get(f"{url(bakery)}?start={before}&end={after}").json()
+    assert [(d["date"], d["state"], d["late"]) for d in asked["days"]] == [
+        (str(before), "cannot", False),
+        (str(after), "prefer", False),
+    ]
+    assert Notification.objects.get(user=bakery["worker"]).payload["days"] == [str(before), str(after)]
+    # Days of other months never count as changed after this period's deadline.
+    bakery["period"].availability_deadline = before - timedelta(days=3)
+    bakery["period"].save()
+    AvailabilityDay.objects.filter(date=after).update(source="manual")
+    asked = api.get(f"{url(bakery)}?start={before}&end={after}").json()
+    assert asked["late_days"] == 0 and not any(d["late"] for d in asked["days"])
+
+
+def test_too_far_too_many_past_days_and_wrong_hours_are_refused(api, bakery):
     today = timezone.localdate()
     now = SchedulePeriod.objects.create(location=bakery["location"], start=today - timedelta(days=2), end=today)
     api.login(bakery["manager"])
 
-    assert put(api, url(bakery), {"days": [day(bakery["end"] + timedelta(days=1))]}).status_code == 400
+    assert put(api, url(bakery), {"days": [day(today + timedelta(days=400))]}).status_code == 400
+    assert api.get(f"{url(bakery)}?start={today}&end={today + timedelta(days=400)}").status_code == 400
+    assert api.get(f"{url(bakery)}?start={today}&end={today - timedelta(days=1)}").status_code == 400
     assert put(api, url(bakery), {"days": [day(bakery["start"], from_time="09:00")]}).status_code == 400
     past = put(api, url(bakery, period=now), {"days": [day(today - timedelta(days=1)), day(today)]})
     assert past.status_code == 409 and "minęły" in past.json()["detail"]
@@ -211,6 +241,8 @@ def test_an_arranged_schedule_stays_and_shows_the_new_problem(api, shop, draft):
     assert saved.status_code == 200, saved.content
     row.refresh_from_db()
     assert row.employee_id is not None
+    # The window says that this schedule is already arranged.
+    assert saved.json()["locked"] == [] and str(row.shift.date) in saved.json()["arranged"]
     refused = api.post(f"/api/versions/{draft.pk}/publish")
     assert refused.status_code == 409 and "nie mogę" in refused.json()["detail"]
 
@@ -227,6 +259,8 @@ def test_days_arranged_by_another_manager_are_closed(api, bakery):
     assert put(api, url(bakery), {"days": [day(start + timedelta(days=7))]}).status_code == 200
     # Whoever runs both locations sees that schedule and decides.
     api.login(manager_of(bakery, bakery["location"], other))
+    both = api.get(url(bakery)).json()
+    assert both["locked"] == [] and len(both["arranged"]) == 7
     assert put(api, url(bakery), {"days": [day(start)]}).status_code == 200
 
 

@@ -680,8 +680,9 @@ Przewodnik po aplikacji kierownika:
   i wypłaty brutto znasz z narzędzi (pay_settings, personal_rates, hours_report), więc możesz policzyć zarobki;
   stawki zmienia kierownik sam w tych miejscach.
 - Zakładki lokalu: „Dyspozycje” (siatka kto co zaznaczył, kto nie wysłał, „Poproś o dyspozycje” i
-  „Przypomnij”, „Zmień” przy osobie w „Kto kiedy może”: kierownik sam zmienia jej dni i godziny, także przed
-  przyjęciem zaproszenia i po ułożeniu grafiku, a ona dostaje powiadomienie; prośby pracowników: ważniejsza, mniej
+  „Przypomnij”, „Zmień” przy osobie w „Kto kiedy może”: kierownik sam zmienia jej dni i godziny od dzisiaj, strzałkami
+  także w następnych miesiącach (również bez okresu grafiku), przed przyjęciem zaproszenia i po ułożeniu grafiku,
+  a ona dostaje powiadomienie; prośby pracowników: ważniejsza, mniej
   ważna, odrzuć; „Nowy okres grafiku” dodaje okres z wybranymi datami), „Grafik” („Ułóż grafik”, „Ułóż od nowa”,
   „Ułóż inaczej” (nowy grafik wyraźnie inny niż ostatnie wersje: inne osoby na mniej więcej co trzeciej
   zmianie; na telefonie widać jeden dzień, wybiera się go na pasku dni), oceny, przeciąganie osób,

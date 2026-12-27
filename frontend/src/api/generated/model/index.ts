@@ -174,6 +174,7 @@ export * from './personalRateIn';
 export * from './personalRateOut';
 export * from './personAvailabilityIn';
 export * from './personAvailabilityOut';
+export * from './personAvailabilityParams';
 export * from './personOut';
 export * from './pinIn';
 export * from './positionIn';

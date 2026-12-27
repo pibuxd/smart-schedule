@@ -2856,11 +2856,12 @@ Zakres: spec.md, „Kierownik zmienia dyspozycje pracowników”.
 1. **Dane** (availability 0018): `AvailabilityDay.source = "manager"` (dzień wpisany przez kierownika; gdy pracownik zapisze
    go potem sam, wraca `manual`) i `AvailabilitySubmission.by_manager` (komplet podany przez kierownika).
 2. **`GET/PUT /periods/{period_id}/availability/{employee_id}`** w `apps/availability/api.py`: `person_availability` daje dni
-   osoby, `locked` i kto podał komplet; `save_person_availability` przyjmuje `days` (tylko zmienione) i `complete`
-   (`null` = bez zmian). Uprawnienia jak w siatce: kierownik lokalu okresu (zespół jest ukrytym właścicielem), osoba
-   musi pracować w tym lokalu. Zapis blokuje samą osobę, więc dwa zapisy naraz się nie
-   rozjadą. Wszystko albo nic: 409 z polskim zdaniem dla dni, które minęły,
-   i dni ułożonych w lokalu, którego kierownik nie prowadzi.
+   osoby, `locked`, `arranged` (dni z grafikiem ułożonym w lokalach tego kierownika) i kto podał komplet;
+   `save_person_availability` przyjmuje `days` (tylko zmienione) i `complete` (`null` = bez zmian). Okres wyznacza lokal,
+   uprawnienia (jak w siatce: kierownik lokalu, zespół jest ukrytym właścicielem) i komplet, ale nie dni: od 28.12.2026
+   `GET` bierze `start` i `end` (bez nich dni okresu), a `PUT` dowolne dni od dzisiaj do roku naprzód. Osoba musi pracować
+   w tym lokalu. Zapis blokuje samą osobę, więc dwa zapisy naraz się nie rozjadą. Wszystko albo nic: 409 z polskim
+   zdaniem dla dni, które minęły, i dni ułożonych w lokalu, którego kierownik nie prowadzi.
 3. **Komplet**: `complete: true` zapisuje `AvailabilitySubmission` tego okresu i okresów zbierających dyspozycje w tych
    samych dniach w innych lokalach tego kierownika; `false` usuwa tylko wpisy z `by_manager`. `late_days` pomija dni
    z `source = "manager"`.
@@ -2868,7 +2869,9 @@ Zakres: spec.md, „Kierownik zmienia dyspozycje pracowników”.
    dalej liczba. Otwiera „Kiedy mogę” na miesiącu pierwszego dnia.
 5. **Strona**: okno `features/manager/PersonAvailabilitySheet.tsx`. Kalendarz, godziny i malowanie dni są wspólne z ekranem
    pracownika (`features/availability/painting.ts`, `HoursTool.tsx`, `DaysWithHours.tsx`, `DayHoursSheet` z `about="person"`).
-   Na telefonie przycisk „Zmień” przy osobie to sam ołówek.
+   Na telefonie przycisk „Zmień” przy osobie to sam ołówek. Okno czyta od razu wszystkie dostępne miesiące, więc strzałki
+   (`MonthPager`, wspólny z „Kiedy mogę”) nic nie wczytują, a zmiany z kilku miesięcy idą jednym zapisem. Odpowiedź zapisu
+   wchodzi do siatki od razu (`setQueryData`), zanim reszta się odświeży.
 6. **Aplikacja Flutter**: „Kierownik wpisał Twoje dyspozycje…” w „Kiedy mogę” i „Zobacz „Kiedy mogę”” przy powiadomieniu.
    Kierownik zmienia dyspozycje na stronie (tak jak cały ekran „Dyspozycje”). Starsza aplikacja pokazuje „Wysłane do
    kierownika” i „Zaznacz, kiedy możesz”; działa tak samo.

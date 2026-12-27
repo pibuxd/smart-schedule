@@ -1,5 +1,5 @@
 import { Link, useBlocker } from '@tanstack/react-router'
-import { CalendarDays, Check, ChevronLeft, ChevronRight } from 'lucide-react'
+import { CalendarDays, Check } from 'lucide-react'
 import { onlineManager, useIsMutating, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 
@@ -19,9 +19,9 @@ import { cn } from '../../lib/cn'
 import {
   addDays,
   dayAndMonth,
-  monthName,
   parseDate,
   periodWords,
+  shiftMonth,
   toIsoDate,
   weekdayGenitive,
 } from '../../lib/dates'
@@ -40,6 +40,8 @@ import {
   sameMark,
   toDayIn,
 } from './marks'
+import { MonthPager } from './MonthPager'
+import { monthBounds, monthOf, MONTHS_AHEAD } from './months'
 import { type Tool, useDayPainting } from './painting'
 import { RequestsSection } from './RequestsSection'
 import { StateIcon } from './StateIcon'
@@ -48,8 +50,6 @@ type SaveStatus = 'saved' | 'saving' | 'failed'
 /** Marks the server does not have yet; `retry` sends the ones it did not take again. Null when everything is saved. */
 type Unsaved = { retry?: () => void } | null
 
-/** How many months ahead of the current one the calendar reaches. */
-const MONTHS_AHEAD = 3
 /** How far a notification may open the calendar (the server takes marks up to a year ahead). */
 const LINK_MONTHS_AHEAD = 12
 /** A save usually takes a moment; one still on its way after this long may fail, so leaving the calendar asks first. */
@@ -57,18 +57,6 @@ const SLOW_SAVE_MS = 2000
 /** Why marks on days closed meanwhile were let go. */
 const ARRANGED = 'Grafik na te dni jest już ułożony. Jeśli coś się zmieniło, powiedz kierownikowi.'
 const OVER = 'Dni, które już minęły, nie da się zmienić.'
-
-const monthOf = (iso: string) => iso.slice(0, 7)
-
-function monthBounds(month: string): { start: string; end: string } {
-  const first = parseDate(`${month}-01`)
-  return { start: toIsoDate(first), end: toIsoDate(new Date(first.getFullYear(), first.getMonth() + 1, 0)) }
-}
-
-function addMonths(month: string, count: number): string {
-  const first = parseDate(`${month}-01`)
-  return monthOf(toIsoDate(new Date(first.getFullYear(), first.getMonth() + count, 1)))
-}
 
 /**
  * "Kiedy mogę" is always open: the employee marks days month by month, also before the manager asks.
@@ -107,7 +95,7 @@ export function AvailabilityScreen({
   // A notification about a later period (March while December is still open) links past the usual reach:
   // the month opens when the employee has an open period there, else the screen falls back as usual.
   const far =
-    wanted && wanted > addMonths(thisMonth, MONTHS_AHEAD) && wanted <= addMonths(thisMonth, LINK_MONTHS_AHEAD)
+    wanted && wanted > shiftMonth(thisMonth, MONTHS_AHEAD) && wanted <= shiftMonth(thisMonth, LINK_MONTHS_AHEAD)
       ? wanted
       : null
   const farBounds = monthBounds(far ?? thisMonth)
@@ -129,7 +117,7 @@ export function AvailabilityScreen({
   const farPeriod = far && farCalendar.data ? ((farCalendar.data.data as MyCalendarOut).period ?? null) : null
   const requested = period ? monthOf(period.start < toIsoDate(today) ? toIsoDate(today) : period.start) : null
   const lastMonth = [
-    addMonths(thisMonth, MONTHS_AHEAD),
+    shiftMonth(thisMonth, MONTHS_AHEAD),
     period ? monthOf(period.end) : thisMonth,
     farPeriod ? monthOf(farPeriod.end) : thisMonth,
   ]
@@ -248,47 +236,6 @@ function PeriodNote({
     <Note icon={CalendarDays} className="text-sm">
       {text}
     </Note>
-  )
-}
-
-function MonthPager({
-  month,
-  onChange,
-  canGoBack,
-  canGoForward,
-}: {
-  month: string
-  onChange: (month: string) => void
-  canGoBack: boolean
-  canGoForward: boolean
-}) {
-  const arrow =
-    'grid size-(--touch) flex-none cursor-pointer place-items-center rounded-md border-2 border-control bg-surface text-accent shadow-edge ' +
-    'active:translate-y-[3px] active:shadow-none disabled:cursor-default disabled:opacity-40 disabled:shadow-none'
-  return (
-    <div className="flex items-center justify-between gap-2">
-      <button
-        type="button"
-        className={arrow}
-        aria-label="Poprzedni miesiąc"
-        disabled={!canGoBack}
-        onClick={() => onChange(addMonths(month, -1))}
-      >
-        <ChevronLeft aria-hidden="true" size={26} />
-      </button>
-      <h2 className="m-0 text-lg font-extrabold" aria-live="polite">
-        {monthName(month)}
-      </h2>
-      <button
-        type="button"
-        className={arrow}
-        aria-label="Następny miesiąc"
-        disabled={!canGoForward}
-        onClick={() => onChange(addMonths(month, 1))}
-      >
-        <ChevronRight aria-hidden="true" size={26} />
-      </button>
-    </div>
   )
 }
 

@@ -212,8 +212,10 @@ public address, never commit server addresses, passwords or keys.
   (docs/plan.md 68): only through `PUT /periods/{id}/availability/{employee_id}` (`save_person_availability`), which saves
   `AvailabilityDay.source="manager"`, optionally the person's answer (`AvailabilitySubmission.by_manager`) and one
   `availability_set` notification. Days of an arranged schedule stay open to them (the schedule does not change by it),
-  except days arranged in a location they do not manage. The calendar itself is shared by both screens
-  (`features/availability/painting.ts`, `HoursTool`, `DaysWithHours`). The assistant only says where to do it.
+  except days arranged in a location they do not manage. The period in the address decides who may do it and what
+  "komplet" is about, not which days: any day from today up to a year ahead is open (`GET` takes `start` / `end`), also in
+  months without a period; past days stay closed. The calendar itself is shared by both screens
+  (`features/availability/painting.ts`, `MonthPager`, `HoursTool`, `DaysWithHours`). The assistant only says where to do it.
 - Schedules arranged but not published (period status `draft`) lock their days in "Kiedy mogę" (`unpublished`) and
   are named in "Mój grafik" (`preparing`); employees only ever see published shifts. The requests of an
   arranged period stay on the list of its months as `MyRequestOut.closed` (`TextRequest.for_month`). "Mój grafik" says "Wolne" only

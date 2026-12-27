@@ -282,9 +282,12 @@ def notification_text(kind: str, payload: dict) -> str:
             return text
         case "availability_set":
             if p.get("complete"):
+                # The same save may change days of other months, which "na okres" does not cover.
+                others = [d for d in p.get("days") or [] if not str(p.get("start")) <= d <= str(p.get("end"))]
                 return (
                     f"Kierownik wpisał za Ciebie dyspozycje na okres {_range(p)} ({p.get('location_name', '')}). "
-                    "Nie musisz ich już wysyłać. Sprawdź je w „Kiedy mogę”."
+                    + (f"Zmienił też inne dni: {_days_words(others)}. " if others else "")
+                    + "Nie musisz ich już wysyłać. Sprawdź je w „Kiedy mogę”."
                 )
             return f"Kierownik zmienił Twoje dyspozycje: {_days_words(p.get('days') or [])}. Sprawdź je w „Kiedy mogę”."
         case "schedule_published":

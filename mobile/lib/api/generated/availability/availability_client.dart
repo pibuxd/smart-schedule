@@ -508,7 +508,8 @@ class AvailabilityClient {
 
   /// Person Availability
   ///
-  /// One person's availability in the period, as it is now, for the manager to change.
+  /// One person's availability as it is now, for the manager to change: the period's days, or the ones from `start`
+  /// to `end` (also months nobody has made a period for yet).
   Future<models.PersonAvailabilityOut> personAvailability({
     Map<String, Object?> extra = const {
       "openapi.security": [
@@ -522,6 +523,8 @@ class AvailabilityClient {
     Options? options,
     required String periodId,
     required String employeeId,
+    String? start,
+    String? end,
   }) async {
     if (const {'', '.', '..'}.contains(Uri.encodeComponent(periodId))) {
       throw ArgumentError('Invalid path segment.');
@@ -539,6 +542,7 @@ class AvailabilityClient {
     final response = await _transport.request<dynamic>(
       "/api/periods/" + Uri.encodeComponent(periodId) + "/availability/" + Uri.encodeComponent(employeeId),
       options: _options,
+      queryParameters: <String, Object?>{if (start != null) "start": start, if (end != null) "end": end},
       cancelToken: cancelToken,
     );
     return models.PersonAvailabilityOut.fromJson(response.data as Map<String, Object?>);
@@ -546,8 +550,9 @@ class AvailabilityClient {
 
   /// Save Person Availability
   ///
-  /// The manager changes a person's availability (Piotr, 27.12.2026), whatever the status of the period: an arranged
-  /// schedule stays as it is and shows the new problems. The person gets one notification for the whole save.
+  /// The manager changes a person's availability (Piotr, 27.12.2026) on any days from today on, also outside the
+  /// period and whatever its status: an arranged schedule stays as it is and shows the new problems. The person gets one
+  /// notification for the whole save.
   Future<models.PersonAvailabilityOut> savePersonAvailability({
     Map<String, Object?> extra = const {
       "openapi.security": [

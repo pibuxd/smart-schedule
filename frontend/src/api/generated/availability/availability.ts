@@ -39,6 +39,7 @@ import type {
   PeriodRefIn,
   PersonAvailabilityIn,
   PersonAvailabilityOut,
+  PersonAvailabilityParams,
   RequestChangeIn,
   RequestDecisionIn,
   RequestEndDecisionIn,
@@ -1731,6 +1732,11 @@ export type personAvailabilityResponse200 = {
   status: 200
 }
 
+export type personAvailabilityResponse400 = {
+  data: ErrorOut
+  status: 400
+}
+
 export type personAvailabilityResponse403 = {
   data: ErrorOut
   status: 403
@@ -1744,29 +1750,39 @@ export type personAvailabilityResponse404 = {
 export type personAvailabilityResponseSuccess = (personAvailabilityResponse200) & {
   headers: Headers;
 };
-export type personAvailabilityResponseError = (personAvailabilityResponse403 | personAvailabilityResponse404) & {
+export type personAvailabilityResponseError = (personAvailabilityResponse400 | personAvailabilityResponse403 | personAvailabilityResponse404) & {
   headers: Headers;
 };
 
 export type personAvailabilityResponse = (personAvailabilityResponseSuccess | personAvailabilityResponseError)
 
 export const getPersonAvailabilityUrl = (periodId: string,
-    employeeId: string,) => {
+    employeeId: string,
+    params?: PersonAvailabilityParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/periods/${periodId}/availability/${employeeId}`
+  return stringifiedParams.length > 0 ? `/api/periods/${periodId}/availability/${employeeId}?${stringifiedParams}` : `/api/periods/${periodId}/availability/${employeeId}`
 }
 
 /**
- * One person's availability in the period, as it is now, for the manager to change.
+ * One person's availability as it is now, for the manager to change: the period's days, or the ones from `start`
+ * to `end` (also months nobody has made a period for yet).
  * @summary Person Availability
  */
 export const personAvailability = async (periodId: string,
-    employeeId: string, options?: Parameters<typeof apiFetch>[1]): Promise<personAvailabilityResponse> => {
+    employeeId: string,
+    params?: PersonAvailabilityParams, options?: Parameters<typeof apiFetch>[1]): Promise<personAvailabilityResponse> => {
 
-  return apiFetch<personAvailabilityResponse>(getPersonAvailabilityUrl(periodId,employeeId),
+  return apiFetch<personAvailabilityResponse>(getPersonAvailabilityUrl(periodId,employeeId,params),
   {
     ...options,
     method: 'GET'
@@ -1780,24 +1796,26 @@ export const personAvailability = async (periodId: string,
 
 
 export const getPersonAvailabilityQueryKey = (periodId: string,
-    employeeId: string,) => {
+    employeeId: string,
+    params?: PersonAvailabilityParams,) => {
     return [
-    `/api/periods/${periodId}/availability/${employeeId}`
+    `/api/periods/${periodId}/availability/${employeeId}`, ...(params ? [params] : [])
     ] as const;
     }
 
 
 export const getPersonAvailabilityQueryOptions = <TData = Awaited<ReturnType<typeof personAvailability>>, TError = ErrorOut>(periodId: string,
-    employeeId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof personAvailability>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+    employeeId: string,
+    params?: PersonAvailabilityParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof personAvailability>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getPersonAvailabilityQueryKey(periodId,employeeId);
+  const queryKey =  queryOptions?.queryKey ?? getPersonAvailabilityQueryKey(periodId,employeeId,params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof personAvailability>>> = ({ signal }) => personAvailability(periodId,employeeId, { signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof personAvailability>>> = ({ signal }) => personAvailability(periodId,employeeId,params, { signal, ...requestOptions });
 
 
 
@@ -1811,12 +1829,14 @@ export type PersonAvailabilityQueryError = ErrorOut
 
 
 /**
- * One person's availability in the period, as it is now, for the manager to change.
+ * One person's availability as it is now, for the manager to change: the period's days, or the ones from `start`
+ * to `end` (also months nobody has made a period for yet).
  * @summary Person Availability
  */
 export function usePersonAvailability<TData = Awaited<ReturnType<typeof personAvailability>>, TError = ErrorOut>(
  periodId: string,
-    employeeId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof personAvailability>>, TError, TData>> & Pick<
+    employeeId: string,
+    params: undefined |  PersonAvailabilityParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof personAvailability>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof personAvailability>>,
           TError,
@@ -1826,12 +1846,14 @@ export function usePersonAvailability<TData = Awaited<ReturnType<typeof personAv
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * One person's availability in the period, as it is now, for the manager to change.
+ * One person's availability as it is now, for the manager to change: the period's days, or the ones from `start`
+ * to `end` (also months nobody has made a period for yet).
  * @summary Person Availability
  */
 export function usePersonAvailability<TData = Awaited<ReturnType<typeof personAvailability>>, TError = ErrorOut>(
  periodId: string,
-    employeeId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof personAvailability>>, TError, TData>> & Pick<
+    employeeId: string,
+    params?: PersonAvailabilityParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof personAvailability>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof personAvailability>>,
           TError,
@@ -1841,25 +1863,29 @@ export function usePersonAvailability<TData = Awaited<ReturnType<typeof personAv
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * One person's availability in the period, as it is now, for the manager to change.
+ * One person's availability as it is now, for the manager to change: the period's days, or the ones from `start`
+ * to `end` (also months nobody has made a period for yet).
  * @summary Person Availability
  */
 export function usePersonAvailability<TData = Awaited<ReturnType<typeof personAvailability>>, TError = ErrorOut>(
  periodId: string,
-    employeeId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof personAvailability>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+    employeeId: string,
+    params?: PersonAvailabilityParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof personAvailability>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * One person's availability in the period, as it is now, for the manager to change.
+ * One person's availability as it is now, for the manager to change: the period's days, or the ones from `start`
+ * to `end` (also months nobody has made a period for yet).
  * @summary Person Availability
  */
 export function usePersonAvailability<TData = Awaited<ReturnType<typeof personAvailability>>, TError = ErrorOut>(
  periodId: string,
-    employeeId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof personAvailability>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+    employeeId: string,
+    params?: PersonAvailabilityParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof personAvailability>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getPersonAvailabilityQueryOptions(periodId,employeeId,options)
+  const queryOptions = getPersonAvailabilityQueryOptions(periodId,employeeId,params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -1920,8 +1946,9 @@ export const getSavePersonAvailabilityUrl = (periodId: string,
 }
 
 /**
- * The manager changes a person's availability (Piotr, 27.12.2026), whatever the status of the period: an arranged
- * schedule stays as it is and shows the new problems. The person gets one notification for the whole save.
+ * The manager changes a person's availability (Piotr, 27.12.2026) on any days from today on, also outside the
+ * period and whatever its status: an arranged schedule stays as it is and shows the new problems. The person gets one
+ * notification for the whole save.
  * @summary Save Person Availability
  */
 export const savePersonAvailability = async (periodId: string,
@@ -1990,8 +2017,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type SavePersonAvailabilityMutationVariables = {periodId: string;employeeId: string;data: PersonAvailabilityIn}
 
     /**
- * The manager changes a person's availability (Piotr, 27.12.2026), whatever the status of the period: an arranged
- * schedule stays as it is and shows the new problems. The person gets one notification for the whole save.
+ * The manager changes a person's availability (Piotr, 27.12.2026) on any days from today on, also outside the
+ * period and whatever its status: an arranged schedule stays as it is and shows the new problems. The person gets one
+ * notification for the whole save.
  * @summary Save Person Availability
  */
 export const useSavePersonAvailability = <TError = ErrorOut,
