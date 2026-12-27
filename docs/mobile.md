@@ -76,7 +76,7 @@ flutter build ipa --release --dart-define-from-file=config/local.json
   numer 1, a sklep nie przyjmie kompilacji o tym samym numerze. 2.12.2026 z main `fe7b78c` poszły 1.0.0 (4) do
   Google Play i 1.0.1 (4) do App Store: Apple zamyka wersję po zatwierdzeniu, a 1.0.0 (3) było zatwierdzone z kodem
   sprzed main. 2.12.2026 do testu zamkniętego Google Play poszło 1.0.2 (5), a 24.12.2026 ta sama kompilacja
-  trafiła na produkcję (Polska, Ukraina). Następna jest 1.0.3 (6), w obu sklepach.
+  trafiła na produkcję (Polska, Ukraina). Od 27.12.2026 w obu sklepach jest 1.0.3 (6), następna jest 1.0.4 (7).
 - **Ikony i ekrany startowe** powstają ze znaku z `Wordmark.tsx`: `node tool/app_icons.mjs` w `mobile/`
   (potrzebuje globalnie zainstalowanego Playwrighta). Wynik jest w repozytorium: ikony Androida (zwykła, okrągła
   i warstwa ikony adaptacyjnej na tle koloru papieru), znak na ekranie startowym (Android do 11 i iOS; Android 12+
