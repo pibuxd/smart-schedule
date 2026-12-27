@@ -553,7 +553,7 @@ class StaffingClient {
   /// Update Employee
   ///
   /// Name, positions, experience level, monthly maximum and target, or switching the person off
-  /// (history stays).
+  /// (history stays). The same for a person who has not accepted the invitation yet, and then also the phone number.
   Future<models.EmployeeOut> updateEmployee({
     Map<String, Object?> extra = const {
       "openapi.security": [

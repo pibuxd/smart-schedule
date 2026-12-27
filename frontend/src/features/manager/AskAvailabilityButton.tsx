@@ -41,7 +41,7 @@ export function AskAvailabilityButton({
           setDone(
             notified
               ? `Wysłane (${notified}). Pracownicy zobaczą prośbę w „Powiadomieniach”, gdy otworzą Grafikomat.`
-              : 'Nie ma komu wysłać: w tym lokalu nie ma jeszcze pracowników.',
+              : 'Nie ma komu wysłać: nikt z tego lokalu nie przyjął jeszcze zaproszenia.',
           )
           void queryClient.invalidateQueries()
         },

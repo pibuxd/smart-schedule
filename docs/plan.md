@@ -2848,3 +2848,35 @@ Zakres: spec.md, „Strona główna z logowaniem i widoczność w wyszukiwarkach
 4. **Dla wyszukiwarek**: `<title>`, opis, `og:*` i dane `WebSite` w `index.html`, `SoftwareApplication` w `grafik-pracy.html`,
    `public/robots.txt`, `public/sitemap.xml`, `data-nosnippet` na formularzu. `robots.txt` nie blokuje `/api`, bo bez
    odpowiedzi `GET /me` strona główna się nie pokaże. Długości i zgodność tekstów sprawdza `src/index-html.test.ts`.
+
+## 69. Zaproszony pracownik od razu w lokalu (27.12.2026)
+
+Zakres: spec.md, „Zaproszony pracownik od razu w lokalu”.
+
+1. **Zwykły profil, zastępcze konto.** `create_invitation` dla pracownika od razu tworzy `Membership` i `EmployeeProfile`
+   (ten sam wiersz, który zostanie po przyjęciu), więc dyspozycje, generator, edytor, stawki i raporty nie wymagały
+   zmian. Członkostwo wskazuje zastępczy wiersz `User` z `invited_phone` = numer, `phone_e164` = `~…`, nieaktywny (pilnuje
+   tego więzy `user_invited_cannot_log_in`). Prawdziwe konto z tym numerem podpinamy dopiero przy przyjęciu, więc
+   `tenant_context` nikogo wcześniej nie wpuści, a firma nie widzi danych cudzego konta. Odrzucone: `Membership.user` puste
+   (kilkadziesiąt miejsc czyta `membership.user`) i podpięcie prawdziwego konta z flagą (każde zapytanie o dostęp
+   musiałoby o niej pamiętać).
+2. **Przyjęcie** (`invitations._join`): członkostwo przechodzi na konto, zastępczy wiersz znika. Dane z niego uzupełniają
+   tylko puste pola konta (`_take_over`). Działa też, gdy najpierw przyjęto zaproszenie na kierownika. Zaproszenie bez
+   profilu (admin, `testers.join`) tworzy go przy przyjęciu, jak dawniej (`_work_in`).
+3. **Koniec zaproszenia.** Odrzucenie i anulowanie kończą się tym samym `removal.remove_from_location` co „Usuń z lokalu”,
+   a to z kolei anuluje czekające zaproszenie. Gdy znika członkostwo, sygnał `forget_invited_person` usuwa zastępczy
+   wiersz (numer i nazwisko osoby, która nigdy nie dołączyła); zostaje tylko dla zmian w zapisanych grafikach.
+   Powiadomienie `invitation_declined` dla kierowników lokalu.
+4. **Numer** (`EmployeeIn.phone`, `change_invited_phone`): tylko przy `invited_phone`, inaczej 409. Przenosi wszystkie
+   czekające zaproszenia firmy na nowy numer.
+5. **Kolejność blokad**: konto (przy przyjęciu) → firma (`removal.lock_company`) → osoba (`lock_person`) → zaproszenie.
+   Zapraszanie, odpowiadanie, anulowanie, usuwanie i zmiana numeru biorą firmę, więc dwa wiersze na jeden numer nie
+   powstaną.
+6. **API**: `EmployeeOut.invited` (nie może się jeszcze zalogować do firmy), `EmployeeOut.invitation_id` (czekające
+   zaproszenie do tego lokalu, także osoby z innego lokalu), `VersionOut.not_joined`. `notify` pomija osoby z
+   `invited_phone` i zwraca liczbę zapisanych powiadomień.
+7. **Migracja** `staffing.0009` robi profile czekającym zaproszeniom sprzed zmiany. Pomija numery osób, które już są w
+   firmie: ich zaproszenie do kolejnego lokalu działa po dawnemu, przy przyjęciu.
+8. Usunięcie konta (`accounts/deletion.py`) zapomina też zastępcze wiersze z tym numerem w innych firmach.
+
+Testy: `tests/test_invited_people.py`, `EmployeesScreen.test.tsx`.

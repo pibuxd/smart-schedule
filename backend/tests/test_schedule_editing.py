@@ -1162,8 +1162,14 @@ def test_the_month_goes_on_after_someone_leaves(api, shop, running, change):
         moved = api.patch(f"/api/employees/{person.pk}", {"position_ids": [str(cashier.pk)]})
         assert moved.status_code == 200
     draft = ScheduleVersion.objects.get(pk=api.post(url(running, "/draft")).json()["id"])
-    ahead = Assignment.objects.filter(shift__version=draft, employee=person, shift__date__gte=today)
-    empty = [{"shift_id": str(row.shift_id), "employee_id": None} for row in ahead]
+    # Today's shift is a fact too once it has started, so whether it is still ahead depends on the time of the run.
+    now = timezone.now()
+
+    def ahead(version):
+        rows = Assignment.objects.filter(shift__version=version, employee=person).select_related("shift")
+        return [row for row in rows if row.shift.start_at > now]
+
+    empty = [{"shift_id": str(row.shift_id), "employee_id": None} for row in ahead(draft)]
 
     if empty:
         refused = api.post(url(draft, "/publish"))
@@ -1178,7 +1184,7 @@ def test_the_month_goes_on_after_someone_leaves(api, shop, running, change):
     assert again.status == "succeeded", again.error
     for version in (draft, again.versions.get()):
         assert shift_of(version, worked.shift.date, person).shift.slot_key == worked.shift.slot_key
-        assert not Assignment.objects.filter(shift__version=version, shift__date__gte=today, employee=person).exists()
+        assert ahead(version) == []
 
 
 @pytest.mark.parametrize("change", ["left", "moved to another position"])

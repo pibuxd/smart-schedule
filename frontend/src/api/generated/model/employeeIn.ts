@@ -12,6 +12,7 @@ export interface EmployeeIn {
   first_name?: string | null;
   last_name?: string | null;
   bank_account?: string | null;
+  phone?: string | null;
   position_ids?: string[] | null;
   experience?: EmployeeInExperience;
   position_experience?: PositionLevel[] | null;

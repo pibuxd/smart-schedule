@@ -25,6 +25,8 @@ class EmployeeOut {
     this.isHome = true,
     this.publishedShifts = 0,
     this.otherLocationNames,
+    this.invited = false,
+    this.invitationId,
     this.additionalProperties = const {},
   });
 
@@ -60,6 +62,8 @@ class EmployeeOut {
       otherLocationNames: json.containsKey("other_location_names")
           ? (json["other_location_names"] as List<Object?>).map((item) => item as String).toList()
           : null,
+      invited: json.containsKey("invited") ? json["invited"] as bool : false,
+      invitationId: json.containsKey("invitation_id") ? json["invitation_id"] as String? : null,
       additionalProperties: {
         for (final entry in json.entries)
           if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
@@ -107,6 +111,10 @@ class EmployeeOut {
 
   final List<String>? otherLocationNames;
 
+  final bool invited;
+
+  final String? invitationId;
+
   static const _knownKeys = <String>{
     "revision",
     "id",
@@ -128,6 +136,8 @@ class EmployeeOut {
     "is_home",
     "published_shifts",
     "other_location_names",
+    "invited",
+    "invitation_id",
   };
 
   final Map<String, Object?> additionalProperties;
@@ -155,5 +165,7 @@ class EmployeeOut {
     "is_home": this.isHome,
     "published_shifts": this.publishedShifts,
     if (this.otherLocationNames != null) "other_location_names": this.otherLocationNames?.map((item) => item).toList(),
+    "invited": this.invited,
+    if (this.invitationId != null) "invitation_id": this.invitationId,
   };
 }

@@ -104,6 +104,13 @@ export function prettyPhone(e164: string): string {
   return `+${code} ${groups(digits.slice(code.length))}`
 }
 
+/** A stored number for editing in `PhoneInput`: the country to pick and what to show after its code. */
+export function phoneParts(e164: string): { region: string; typed: string } {
+  const country = PHONE_COUNTRIES.find((c) => e164.startsWith(`+${c.code}`))
+  if (!country) return { region: OTHER_COUNTRY, typed: prettyPhone(e164) }
+  return { region: country.region, typed: groups(e164.slice(country.code.length + 1)) }
+}
+
 /** A stored number (E.164), not a number as someone typed it. */
 export function isE164(phone: string): boolean {
   return /^\+\d{7,15}$/.test(phone)

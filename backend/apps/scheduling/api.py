@@ -358,13 +358,14 @@ def ask_for_availability(request, period_id: UUID, payload: AskAvailabilityIn):
         # A lasting "nie mogę" from an earlier month is not in this period's calendar until the person marks it:
         # those people get a reminder in the same notice (`lasting_cannot`).
         remind = lasting_cannot_left(ctx, period, [pk for pk, _ in people])
+        notified = 0
         for flag, payload in ((False, note), (True, {**note, "lasting_cannot": True})):
             users = [user_id for pk, user_id in people if (pk in remind) == flag]
             if users:
-                notify(ctx.company.pk, users, "availability_requested", payload)
+                notified += notify(ctx.company.pk, users, "availability_requested", payload)
         period.availability_requested_at = timezone.now()
         period.save(update_fields=["availability_requested_at"])
-    return AskAvailabilityOut(period=_period_out(period), notified=len(people))
+    return AskAvailabilityOut(period=_period_out(period), notified=notified)
 
 
 @router.post(
@@ -806,6 +807,8 @@ class VersionOut(Schema):
     today: date  # days before it have passed: their shifts and places cannot be changed
     # A correction of a published schedule: people whose shifts would change on publishing.
     changed_people: list[str]
+    # People with a shift here who have not accepted their invitation yet: they see no schedule and get no notification.
+    not_joined: list[str]
 
 
 class CandidateOut(Schema):
@@ -1131,6 +1134,13 @@ def _version_out(ctx, loaded, today: date) -> VersionOut:
     position_ids = {str(s.position) for s in problem.slots}
     unmet, unmet_count = _unmet_requests(loaded)
     stopping = stops_publishing(loaded)
+    invited = {
+        str(pk)
+        for pk in ctx.qs(EmployeeProfile)
+        .filter(pk__in=[pk for pk, count in shift_count.items() if count])
+        .exclude(membership__user__invited_phone="")
+        .values_list("pk", flat=True)
+    }
     return VersionOut(
         id=version.id,
         number=version.number,
@@ -1158,6 +1168,7 @@ def _version_out(ctx, loaded, today: date) -> VersionOut:
         restorable=version.status == ScheduleVersion.Status.SUPERSEDED and not restore_refusal(version),
         today=today,
         changed_people=changed_people(loaded),
+        not_joined=[e.name for e in employees if str(e.id) in invited],
     )
 
 
