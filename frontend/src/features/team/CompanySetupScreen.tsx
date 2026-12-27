@@ -141,7 +141,7 @@ function steps(location: SupportLocationOut): Step[] {
   const missing = new Set(location.missing)
   const settings: CompanyPlace = { to: '/kierownik/lokal/$locationId/ustawienia', locationId: location.id }
   const staff: CompanyPlace = { to: '/kierownik/lokal/$locationId/pracownicy', locationId: location.id }
-  const invited = location.pending_invitations > 0 ? `, zaproszeni: ${location.pending_invitations}` : ''
+  const invited = location.pending_invitations > 0 ? `, zaproszenia bez odpowiedzi: ${location.pending_invitations}` : ''
   return [
     {
       done: !missing.has('positions'),

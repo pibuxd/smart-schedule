@@ -105,7 +105,7 @@ function CompanyRow({ company, today }: { company: SupportCompanyOut; today: Dat
         <span>{locations === 0 ? 'Bez lokali' : `Gotowe lokale: ${company.ready_locations} z ${locations}`}</span>
         <span className="text-ink-muted">
           {`W grafiku: ${people(company.people)}`}
-          {company.pending_invitations > 0 && `, zaproszeni: ${company.pending_invitations}`}
+          {company.pending_invitations > 0 && `, zaproszenia bez odpowiedzi: ${company.pending_invitations}`}
         </span>
       </div>
       <div className="grid content-start gap-0.5">

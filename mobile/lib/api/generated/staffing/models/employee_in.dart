@@ -9,6 +9,7 @@ class EmployeeIn {
     this.firstName,
     this.lastName,
     this.bankAccount,
+    this.phone,
     this.positionIds,
     this.experience,
     this.positionExperience,
@@ -24,6 +25,7 @@ class EmployeeIn {
     firstName: json.containsKey("first_name") ? json["first_name"] as String? : null,
     lastName: json.containsKey("last_name") ? json["last_name"] as String? : null,
     bankAccount: json.containsKey("bank_account") ? json["bank_account"] as String? : null,
+    phone: json.containsKey("phone") ? json["phone"] as String? : null,
     positionIds: json.containsKey("position_ids")
         ? json["position_ids"] == null
               ? null
@@ -59,6 +61,8 @@ class EmployeeIn {
 
   final String? bankAccount;
 
+  final String? phone;
+
   final List<String>? positionIds;
 
   final EmployeeInExperience? experience;
@@ -78,6 +82,7 @@ class EmployeeIn {
     "first_name",
     "last_name",
     "bank_account",
+    "phone",
     "position_ids",
     "experience",
     "position_experience",
@@ -96,6 +101,7 @@ class EmployeeIn {
     if (this.firstName != null) "first_name": this.firstName,
     if (this.lastName != null) "last_name": this.lastName,
     if (this.bankAccount != null) "bank_account": this.bankAccount,
+    if (this.phone != null) "phone": this.phone,
     if (this.positionIds != null) "position_ids": this.positionIds?.map((item) => item).toList(),
     if (this.experience != null) "experience": this.experience?.toJson(),
     if (this.positionExperience != null)

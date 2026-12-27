@@ -690,8 +690,8 @@ function CommandReply({
       )}
       {applied && data.has_invites && (
         <p role="status" className="m-0 text-sm text-prefer">
-          Zaproszenia czekają w „Pracownicy”. SMS-a nie wysyłamy: powiedz tym
-          osobom, żeby zalogowały się w Grafikomacie swoim numerem.
+          Zaproszone osoby są już w „Pracownicy”. SMS-a nie wysyłamy: powiedz
+          im, żeby zalogowały się w Grafikomacie swoim numerem.
         </p>
       )}
       {applied && data.run_id && (

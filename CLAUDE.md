@@ -166,6 +166,13 @@ public address, never commit server addresses, passwords or keys.
   assistant reads a file too (`assistant-commands/file`, `AssistantCommand.attachment`, text dropped once read) and
   proposes `invites`; phone numbers reach the model only as `[TEL1]` marks (`people_list.PhoneMask`), and a person who
   cannot be invited is left out with a note instead of blocking the plan.
+- An invited employee works in the location before accepting (docs/plan.md 69): `invitations.create_invitation` makes the
+  ordinary `Membership` + `EmployeeProfile` at once, on a stand-in `User` (`invited_phone` = the number, `phone_e164`
+  `~…`, never active; `create_invited`). Accepting moves the same profile to the real account (`invitations._join`);
+  declining, cancelling and "Usuń z lokalu" all end in `removal.remove_from_location`. So: show a person's number with
+  `User.shown_phone`, never `phone_e164`; never show the company anything from the account behind an invited number;
+  `notify` skips stand-ins; "who can log in" is `user__invited_phone=""`. Whatever changes who works in a company takes
+  `removal.lock_company` first, then the person.
 - Users: `apps.accounts.User`, login field `phone_e164` (E.164, normalized with `normalize_phone`: no
   code = Polish; another country needs its code, and invitations also a mobile number, `mobile=False` for the
   account, admin and login; `invitations.invitable_phone` lets in a number with an account; a list may say its

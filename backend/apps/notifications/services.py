@@ -14,6 +14,7 @@ from urllib.parse import quote
 
 from django.utils import timezone
 
+from apps.accounts.models import User
 from apps.notifications import push
 from apps.notifications.models import Notification
 from apps.tenancy.models import Location, Membership, Role
@@ -50,8 +51,11 @@ LINKS = {
 
 def notify(company_id, user_ids: Iterable, kind: str, payload: dict) -> int:
     """One notification per person (duplicates dropped). Returns how many were written. People with the app get
-    a push notification too, queued in the caller's transaction."""
-    unique = sorted({str(u) for u in user_ids if u})
+    a push notification too, queued in the caller's transaction. Somebody who has not accepted the company's
+    invitation yet gets none: they have nowhere to read it."""
+    ids = {str(u) for u in user_ids if u}
+    waiting = User.objects.filter(pk__in=ids).exclude(invited_phone="").values_list("pk", flat=True)
+    unique = sorted(ids - {str(pk) for pk in waiting})
     rows = Notification.objects.for_company(company_id).bulk_create(
         Notification(company_id=company_id, user_id=user_id, kind=kind, payload=payload) for user_id in unique
     )
@@ -132,6 +136,8 @@ def push_path(kind: str, payload: dict) -> str:
             if p.get("location_id") and p.get("period_id"):
                 return f"/kierownik/lokal/{q(p['location_id'])}/grafik?okres={q(p['period_id'])}"
             return "/kierownik"
+        case "invitation_declined":
+            return f"/kierownik/lokal/{q(p['location_id'])}/pracownicy" if p.get("location_id") else "/kierownik"
         case "borrowed":
             return "/kierownik/oddane-zmiany"
         case "company_taken_over":
@@ -423,6 +429,15 @@ def notification_text(kind: str, payload: dict) -> str:
                 f"Ktoś z lokalu {p.get('location_name', '')} usunął konto, a ma jeszcze {shifts} "
                 f"{_day(p.get('date'))}. W „Grafik” zobaczysz tam „Osoba usunięta”. Wpisz kogoś innego."
             )
+        case "invitation_declined":
+            text = (
+                f"{p.get('name') or 'Ktoś'}: zaproszenie do lokalu {p.get('location_name', '')} odrzucone. "
+                "Tej osoby nie ma już na liście pracowników."
+            )
+            if count := int(p.get("count") or 0):
+                shifts = "zmianę" if count == 1 else f"zmiany ({count}), najbliższą"
+                text += f" W grafiku ma jeszcze {shifts} {_day(p.get('date'))}. Wpisz kogoś innego."
+            return text
         case "company_taken_over":
             return (
                 f"Firma „{p.get('company_name', '')}” należy teraz do Ciebie, bo dotychczasowy właściciel usunął konto."

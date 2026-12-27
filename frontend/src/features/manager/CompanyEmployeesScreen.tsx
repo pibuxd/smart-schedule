@@ -4,7 +4,7 @@ import { useState } from 'react'
 import type { EmployeeOut, LocationSummaryOut, ManagerOverviewOut } from '../../api/generated/model'
 import { useLocationEmployees } from '../../api/generated/staffing/staffing'
 import { useManagerOverview } from '../../api/generated/tenancy/tenancy'
-import { TextField } from '../../components/ui/field'
+import { Tag, TextField } from '../../components/ui/field'
 import { EmptyState, ErrorState, InlineError, Loading } from '../../components/ui/status'
 import { errorMessage, failedToRead } from '../../lib/api-error'
 import { searchable } from '../../lib/search'
@@ -89,7 +89,10 @@ function LocationPeople({ location, query }: { location: LocationSummaryOut; que
           <ul className="m-0 grid list-none overflow-hidden rounded-md border border-line bg-surface p-0">
             {list.map((e) => (
               <li key={e.id} className="flex flex-wrap justify-between gap-x-4 border-b border-line px-4 py-2 last:border-b-0">
-                <b>{fullName(e)}</b>
+                <span className="flex flex-wrap items-center gap-x-2">
+                  <b>{fullName(e)}</b>
+                  {e.invitation_id && <Tag tone="warn">Zaproszenie czeka</Tag>}
+                </span>
                 <span className="text-ink-muted tabular-nums">{prettyPhone(e.phone)}</span>
               </li>
             ))}

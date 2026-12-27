@@ -31,7 +31,7 @@ const version = () => ({
   id: 'v1', number: 1, status: 'draft', created_at: '2026-11-25T10:00:00+01:00', published_at: null, editable: true, period,
   location_id: 'l1', location_name: 'Rynek', scores, shifts: [shift('s1', 1), shift('s2', 2), shift('s3', 3)], employees: [],
   positions: [{ id: 'pos1', name: 'Sprzedawca' }], hard_problems: [], accepted_problems: [], rules: [], unmet_requests: [],
-  unmet_request_count: 0, notes: [], changed_people: [], restorable: false, today: '2026-11-26',
+  unmet_request_count: 0, notes: [], changed_people: [], not_joined: [], restorable: false, today: '2026-11-26',
   history: [{ id: 'v1', number: 1, status: 'draft', created_at: '2026-11-25T10:00:00+01:00', published_at: null, generated: true, created_by_name: '' }],
 })
 

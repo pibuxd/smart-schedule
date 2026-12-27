@@ -110,12 +110,16 @@ describe('EmployeesScreen', () => {
   })
 
   it('invites a number from another country', async () => {
+    let waiting: unknown[] = []
+    const olena = { id: 'i1', location_id: 'l1', phone: '+380501234567', first_name: 'Olena', last_name: '', role: 'employee', status: 'pending', position_ids: [], created_at: '2026-11-25T10:00:00Z', decided_at: null }
     const calls = mockApi((method, path) => {
       if (path.endsWith('/employees')) return [200, []]
       if (path.endsWith('/setup')) return [200, setup]
-      if (path.endsWith('/invitations') && method === 'GET') return [200, []]
-      if (path.endsWith('/invitations'))
-        return [201, { id: 'i1', location_id: 'l1', phone: '+380501234567', first_name: 'Olena', last_name: '', role: 'employee', status: 'pending', position_ids: [], created_at: '2026-11-25T10:00:00Z', decided_at: null }]
+      if (path.endsWith('/invitations') && method === 'GET') return [200, waiting]
+      if (path.endsWith('/invitations')) {
+        waiting = [olena]
+        return [201, olena]
+      }
       return [404, { detail: 'Nie ma' }]
     })
     renderScreen(
@@ -242,6 +246,129 @@ describe('EmployeesScreen', () => {
     await vi.waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url === '/api/locations/l1/employees/me')).toBe(true))
     expect(await screen.findByText('Teresa Nowak')).toBeInTheDocument()
     await vi.waitFor(() => expect(screen.queryByRole('button', { name: 'Dodaj mnie jako pracownika' })).not.toBeInTheDocument())
+  })
+
+  describe('someone who has not accepted the invitation yet', () => {
+    const invitation = (id: string, phone: string, role = 'employee') => ({
+      id, phone, first_name: 'Ewa', last_name: 'Lis', role, status: 'pending', position_ids: [],
+    })
+    const invited = { ...person('e1', 'Ewa', 2), phone: '+48602300400', invited: true, invitation_id: 'i1' }
+
+    function show(people: unknown[], invitations: unknown[]) {
+      const calls = mockApi((method, path) => {
+        if (method === 'PATCH') return [200, people[0]]
+        if (method === 'DELETE') return [204, null]
+        if (path.endsWith('/employees')) return [200, people]
+        if (path.endsWith('/setup')) return [200, setup]
+        if (path.endsWith('/invitations')) return [200, invitations]
+        return [404, { detail: 'Nie ma' }]
+      })
+      renderScreen(
+        <AsManager>
+          <EmployeesScreen locationId="l1" />
+        </AsManager>,
+      )
+      return calls
+    }
+
+    it('is on the list with a tag; only invited managers wait below', async () => {
+      show([invited, person('e2', 'Ola', 3)], [invitation('i1', '+48602300400'), invitation('i2', '+48602300401', 'manager')])
+
+      const row = (await screen.findByText('Ewa Nowak')).closest('li')!
+      expect(within(row).getByText('Zaproszenie czeka')).toBeInTheDocument()
+      expect(within(screen.getByText('Ola Nowak').closest('li')!).queryByText('Zaproszenie czeka')).not.toBeInTheDocument()
+      expect(await screen.findByText('Czekają na odpowiedź (1)')).toBeInTheDocument()
+      expect(screen.getByText('+48 602 300 401')).toBeInTheDocument()
+      expect(screen.getAllByText('+48 602 300 400')).toHaveLength(1)
+    })
+
+    it('can be edited, the phone number too', async () => {
+      const calls = show([invited], [invitation('i1', '+48602300400')])
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Zmień: Ewa Nowak' }))
+      const sheet = await screen.findByRole('dialog')
+      expect(sheet).toHaveTextContent('Ta osoba nie przyjęła jeszcze zaproszenia.')
+      const phone = within(sheet).getByLabelText('Numer telefonu')
+      expect(phone).toHaveValue('602 300 400')
+      fireEvent.change(phone, { target: { value: '602 300 499' } })
+      fireEvent.change(within(sheet).getByLabelText('Najwyżej godzin w miesiącu'), { target: { value: '120' } })
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Zapisz' }))
+
+      await vi.waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true))
+      expect(calls.find((c) => c.method === 'PATCH')!.body).toEqual({
+        location_id: 'l1', phone: '+48602300499', max_hours_month: 120,
+      })
+    })
+
+    it('is not sent a number that stayed the same', async () => {
+      const calls = show([{ ...invited, phone: '+380501234567' }], [])
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Zmień: Ewa Nowak' }))
+      const sheet = await screen.findByRole('dialog')
+      expect(within(sheet).getByRole('combobox', { name: 'Kraj numeru' })).toHaveTextContent('+380')
+      fireEvent.change(within(sheet).getByLabelText('Imię'), { target: { value: 'Olena' } })
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Zapisz' }))
+
+      await vi.waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true))
+      expect(calls.find((c) => c.method === 'PATCH')!.body).toEqual({ location_id: 'l1', first_name: 'Olena' })
+    })
+
+    it('goes from the list when the manager cancels the invitation', async () => {
+      const calls = show([invited], [invitation('i1', '+48602300400')])
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Zmień: Ewa Nowak' }))
+      const sheet = await screen.findByRole('dialog')
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Anuluj zaproszenie' }))
+      const question = within(sheet).getByText('Anulować zaproszenie: Ewa Nowak?').closest('div')!
+      expect(question).toHaveTextContent('Zniknie z listy razem z tym, co dla niej ustawiono.')
+      expect(question).not.toHaveTextContent('straci dostęp')
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Tak, anuluj zaproszenie' }))
+
+      await vi.waitFor(() => expect(calls.find((c) => c.method === 'DELETE')?.url).toBe('/api/employees/e1?location_id=l1'))
+    })
+
+    it('from another location keeps the number, which is their login', async () => {
+      show([{ ...invited, invited: false, is_home: false, home_location_name: 'Rynek' }], [])
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Zmień: Ewa Nowak' }))
+      const sheet = await screen.findByRole('dialog')
+      expect(sheet).toHaveTextContent('nie odpowiedziała na zaproszenie do tego lokalu')
+      expect(within(sheet).queryByLabelText('Numer telefonu')).not.toBeInTheDocument()
+      expect(within(sheet).getByRole('button', { name: 'Usuń z lokalu' })).toBeInTheDocument()
+    })
+
+    it('can be set up right after inviting, or cancelled', async () => {
+      let people: unknown[] = []
+      mockApi((method, path) => {
+        if (method === 'DELETE') {
+          people = []
+          return [204, null]
+        }
+        if (method === 'POST') {
+          people = [invited]
+          return [201, invitation('i1', '+48602300400')]
+        }
+        if (path.endsWith('/employees')) return [200, people]
+        if (path.endsWith('/setup')) return [200, setup]
+        if (path.endsWith('/invitations')) return [200, people.length ? [invitation('i1', '+48602300400')] : []]
+        return [404, { detail: 'Nie ma' }]
+      })
+      renderScreen(
+        <AsManager>
+          <EmployeesScreen locationId="l1" />
+        </AsManager>,
+      )
+      fireEvent.change(await screen.findByLabelText('Numer telefonu'), { target: { value: '602 300 400' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Zaproś' }))
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Ustaw stanowiska i godziny' }))
+      const sheet = await screen.findByRole('dialog')
+      expect(sheet).toHaveTextContent('Ewa Nowak')
+
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Anuluj zaproszenie' }))
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Tak, anuluj zaproszenie' }))
+      await vi.waitFor(() => expect(screen.queryByText(/Zaproszenie czeka na numer/)).not.toBeInTheDocument())
+    })
   })
 
   it('removes a person from the location after asking once more', async () => {

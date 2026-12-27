@@ -97,6 +97,7 @@ const version = {
   unmet_request_count: 1,
   notes: ['Grafik ułożony w 12 s.'],
   changed_people: [] as string[],
+  not_joined: [] as string[],
   restorable: false,
   today: '2026-11-26',
   history: [
@@ -630,6 +631,14 @@ describe('ScheduleScreen', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Opublikuj' }))
     const sheet = await screen.findByRole('dialog')
     expect(within(sheet).getByText(/Zmieniasz zmiany tych osób: Anna Wróbel, Marek Zając/)).toBeInTheDocument()
+  })
+
+  it('names the people who will not see the schedule yet, because they have not accepted the invitation', async () => {
+    api({ version: { ...version, not_joined: ['Ewa Lis', 'Jan Kot'] } })
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: 'Opublikuj' }))
+    const sheet = await screen.findByRole('dialog')
+    expect(within(sheet).getByText(/Bez przyjętego zaproszenia: Ewa Lis, Jan Kot/)).toBeInTheDocument()
   })
 
   it('a published schedule can be looked at but corrected only through a new draft', async () => {

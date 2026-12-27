@@ -28,6 +28,34 @@ przed startem lokalu trzeba było czekać, aż wszyscy się zalogują, a kartkę
   dni, które minęły, i dni z grafikiem ułożonym w lokalu tej osoby, którego ten kierownik nie prowadzi.
 - Asystent dalej nie zmienia dyspozycji, tylko mówi, gdzie to zrobić.
 
+## Zaproszony pracownik od razu w lokalu (prośba Piotra z 27.12.2026)
+
+Piotr: „chce żeby pracownicy mogli być już edytowani przed tym jak zaakceptują zaproszenie. to ważne żeby móc
+skonfigurować lokal na start”.
+
+- **Zaproszona osoba jest od razu na liście pracowników** z oznaczeniem „Zaproszenie czeka” i można w niej zmienić to
+  samo co u każdego: imię, nazwisko, stanowiska, doświadczenie, cel i maksimum godzin, własną stawkę, numer konta,
+  wyłączenie z grafiku. Liczy się wszędzie jak inni pracownicy: ma wiersz w „Dyspozycjach”, generator ją układa,
+  kierownik wpisuje ją na zmiany i publikuje grafik.
+- **Numer telefonu** zaproszonej osoby kierownik może poprawić (literówka oznaczałaby, że ta osoba nigdy nie dostanie
+  kodu). Zaproszenia przechodzą na nowy numer, ustawienia zostają. Po przyjęciu zaproszenia numer jest jej loginem i
+  zmienia go tylko administrator Grafikomatu, jak dotąd.
+- **Zaproszona osoba nic nie widzi, dopóki nie przyjmie zaproszenia**: ani firmy, ani grafiku, i nie dostaje
+  powiadomień. Przy publikowaniu kierownik czyta, kto z grafiku nie przyjął jeszcze zaproszenia, żeby powiedzieć tym
+  osobom o zmianach. „Poproś o dyspozycje” liczy tylko tych, do których prośba dotarła.
+- **Firma nie dowiaduje się niczego o cudzym koncie.** Jeśli numer ma już konto (np. w innej firmie), kierownik widzi
+  tylko to, co sam wpisał, a nie imię czy numer konta z tamtego konta.
+- **Po przyjęciu** osoba ma od razu wszystko, co jej ustawiono, razem z dyspozycjami i zmianami. Imię, nazwisko i numer
+  konta trafiają na jej konto tylko tam, gdzie sama nic nie wpisała; numer konta do wypłaty tylko wtedy, gdy nie pracuje
+  też w innej firmie (i dostaje o tym powiadomienie).
+- **Po odrzuceniu** osoba znika z listy, a kierownicy lokalu dostają powiadomienie, także o tym, że ma jeszcze zmiany w
+  opublikowanym grafiku. „Anuluj zaproszenie” (w oknie „Zmień”) robi to samo z ręki kierownika.
+- Kto pracuje już w innym lokalu firmy, dostaje nowy lokal od razu, a nie po akceptacji; odrzucenie albo anulowanie
+  zabiera tylko ten lokal. Kto był usunięty i jest zaproszony ponownie, wraca na listę od razu, ale dostęp do firmy
+  odzyskuje dopiero po przyjęciu.
+- Zaproszonych kierowników i właściciela to nie dotyczy: czekają na liście „Czekają na odpowiedź”, jak dotąd.
+- Zaproszenia wysłane przed tą zmianą, na które nikt nie odpowiedział, też pojawiają się na liście pracowników.
+
 ## Strona główna z logowaniem i widoczność w wyszukiwarkach (prośby Piotra z 26.12.2026)
 
 Piotr: „popraw opis na google”, „dodaj pełno słów kluczowych tak żeby aplikacja jak najczęściej i jak najwyżej się
@@ -329,7 +357,7 @@ Piotr ma osobiste konto Google Play, więc przed publikacją musi przejść test
   ekranie logowania, a pierwsze logowanie od razu dodaje go do lokalu, losowo jako kierownika albo pracownika, z miejsc,
   które jeszcze są wolne. Zaproszenia nie trzeba akceptować. Imię i nazwisko tester wpisuje jak każdy nowy pracownik.
 - Miejsca liczą ludzi, którzy są teraz w lokalu: osoba zaproszona przez kierownika-testera też zajmuje miejsce
-  pracownika, a usunięta zwalnia je. Gdy miejsc nie ma, nowy numer słyszy „Miejsca dla testerów są już zajęte.
+  pracownika, gdy przyjmie zaproszenie, a usunięta zwalnia je. Gdy miejsc nie ma, nowy numer słyszy „Miejsca dla testerów są już zajęte.
   Napisz do osoby, która zaprosiła Cię do testów.”
 - Numer z innego kraju też dołącza (Piotr, 3.12.2026: testerzy serwisu TestMyApps są z Indii), ale tylko komórka,
   bo kod przychodzi SMS-em. SMS-y z kodem za granicę mają dzienny limit na cały serwer (domyślnie 40), który chroni
@@ -731,8 +759,8 @@ pliku np pdf albo csv i sparsowania tego i wrzucenia do apki”.
   przeszkadza (brak numeru, zły numer, już pracuje w tym lokalu, ma już zaproszenie, numer powtarza się na liście).
   Każdą osobę może poprawić („Popraw”: imię, nazwisko, numer, stanowiska) albo usunąć z listy. „Zaproś N osób”
   zaprasza gotowe osoby; te, których nie dało się zaprosić, zostają na liście z powodem.
-- Zaproszenie może mieć stanowiska: po przyjęciu zaproszenia osoba dostaje je w tym lokalu (tylko stanowiska, które
-  lokal nadal ma). Lista „Czekają na odpowiedź” pokazuje je przy numerze.
+- Zaproszenie może mieć stanowiska: osoba ma je w tym lokalu od razu (od 27.12.2026, wcześniej po przyjęciu
+  zaproszenia).
 - Asystent kierownika: spinacz przy polu wiadomości (i podpowiedź „Zaproś ludzi z pliku” w pustej rozmowie) dołącza
   plik. Asystent czyta listę także w innym układzie (np. nazwisko przed imieniem, imię i numer w osobnych wierszach,
   „kasjerka” zamiast „Kasa”) i proponuje zaproszenia jak każdy plan: lista „Zaproszę: Anna Kowalska, 512 345 678,
@@ -1066,7 +1094,7 @@ Udowodnić, że aplikacja jest wygodna, oszczędza czas i jest łatwa także dla
 
 ## Struktura
 
-Firma -> grupa lokali (opcjonalna) -> lokal. Jeden menedżer może prowadzić wiele lokali; jego podstawowym ekranem jest widok zbiorczy grupy. Pracownik ma jeden lokal główny i może pracować także w innych lokalach tej samej firmy (decyzja Piotra z 19.11.2026, zmienia decyzję z 12.11.2026): kierownik drugiego lokalu zaprasza ten sam numer, a po akceptacji lokal dochodzi do lokali dodatkowych tej osoby. Dyspozycje i godziny są wspólne dla wszystkich lokali osoby; generator każdego z jej lokali może ją układać. Praca w lokalu, w którym osoby nie ma na liście, to nadal wyjątek (wzięcie oddanej zmiany, pożyczenie przez menedżera). Jedno konto na numer telefonu w całym systemie; przynależność do firmy i lokalu wynika z przyjętych zaproszeń. Dane firm są od siebie odizolowane: każdy wiersz ma firmę, a każde zapytanie jest nią ograniczone.
+Firma -> grupa lokali (opcjonalna) -> lokal. Jeden menedżer może prowadzić wiele lokali; jego podstawowym ekranem jest widok zbiorczy grupy. Pracownik ma jeden lokal główny i może pracować także w innych lokalach tej samej firmy (decyzja Piotra z 19.11.2026, zmienia decyzję z 12.11.2026): kierownik drugiego lokalu zaprasza ten sam numer i lokal od razu dochodzi do lokali dodatkowych tej osoby (od 27.12.2026; wcześniej po akceptacji). Dyspozycje i godziny są wspólne dla wszystkich lokali osoby; generator każdego z jej lokali może ją układać. Praca w lokalu, w którym osoby nie ma na liście, to nadal wyjątek (wzięcie oddanej zmiany, pożyczenie przez menedżera). Jedno konto na numer telefonu w całym systemie; przynależność do firmy i lokalu wynika z przyjętych zaproszeń. Dane firm są od siebie odizolowane: każdy wiersz ma firmę, a każde zapytanie jest nią ograniczone.
 
 ## Pracownik (najpierw telefon)
 
@@ -1140,9 +1168,9 @@ j) "Wszystko bardzo ważne" (problem zgłoszony przez Piotra) jest niemożliwe z
 - Menedżer zaprasza pracownika po numerze telefonu: wiersz w tabeli invitations ze statusem (oczekuje / przyjęte / odrzucone / anulowane), unikalne oczekujące zaproszenie na parę (placówka, numer). SMS z zaproszeniem NIE jest wysyłany. Pracownik po zalogowaniu widzi zaproszenie: Akceptuj / Odrzuć; akceptacja w jednej transakcji. Kto ma już konto, widzi nowe zaproszenie od razu.
 - Limity dokładnie: kolejny kod najwcześniej po 60 s, najwyżej 5 kodów na numer na godzinę i 20 próśb o kod z jednego adresu IP na godzinę (liczą się też prośby dla nieznanych numerów, a od 25.12.2026 nie liczą się kody, którymi ktoś się zalogował: cała załoga może wejść po kolei na jednym Wi-Fi; wszystkich razem najwyżej 100). Nowy kod unieważnia poprzedni. W bazie jest tylko skrót kodu. Od 25.12.2026 także: kody SMS na zagraniczne numery osób zaproszonych, które jeszcze się nie zalogowały, najwyżej 100 na dobę we wszystkich firmach razem (`INVITED_CODES_ABROAD_PER_DAY`, 0 = bez limitu; ktoś mógłby zaprosić setki obcych numerów, a każdy SMS płaci serwis), a usunięcie konta nie kasuje licznika próśb o kod z adresu IP.
 - Nieznany numer przy logowaniu dostaje jasną odpowiedź ("Nie znamy tego numeru. Poproś kierownika o zaproszenie…"), a nie udawane wysłanie kodu: dla osób niechętnych technologii czekanie na SMS, który nie przyjdzie, jest gorsze niż ryzyko, że ktoś sprawdzi, czy numer ma konto (to ryzyko ogranicza limit na adres IP).
-- Zapraszając, menedżer może od razu wpisać imię i nazwisko; trafiają na konto przy akceptacji, jeśli konto nie ma jeszcze imienia. Wiele osób naraz zaprasza z wklejonej listy albo pliku (sekcja „Zapraszanie wielu osób naraz” na początku); takie zaproszenie może mieć stanowiska, które osoba dostaje po akceptacji. Pracownika zaprasza menedżer lokalu, menedżera zaprasza tylko właściciel firmy, a właściciela tylko zespół Grafikomatu (sekcja „Konto zespołu Grafikomatu do ustawiania firm” na początku). Akceptacja zaproszenia pracownika tworzy członkostwo w firmie i profil pracownika z tym lokalem jako głównym. Osoba, która już pracuje w firmie, po akceptacji zaproszenia do kolejnego lokalu dostaje go jako lokal dodatkowy (lokal główny się nie zmienia). Kierownik lokalu dodatkowego ustawia jej stanowiska w swoim lokalu; stopień, godziny i wyłączenie z grafiku są wspólne i ustawia je kierownik lokalu głównego.
+- Zapraszając, menedżer może od razu wpisać imię i nazwisko; trafiają na konto przy akceptacji, jeśli konto nie ma jeszcze imienia. Od 27.12.2026 zaproszony pracownik jest od razu na liście i można go ustawić przed akceptacją (sekcja „Zaproszony pracownik od razu w lokalu” na początku). Wiele osób naraz zaprasza z wklejonej listy albo pliku (sekcja „Zapraszanie wielu osób naraz” na początku); takie zaproszenie może mieć stanowiska. Pracownika zaprasza menedżer lokalu, menedżera zaprasza tylko właściciel firmy, a właściciela tylko zespół Grafikomatu (sekcja „Konto zespołu Grafikomatu do ustawiania firm” na początku). Zaproszenie pracownika tworzy profil pracownika z tym lokalem jako głównym, a akceptacja daje osobie dostęp do firmy i do tego profilu. Osoba, która już pracuje w firmie, dostaje kolejny lokal jako dodatkowy (lokal główny się nie zmienia). Kierownik lokalu dodatkowego ustawia jej stanowiska w swoim lokalu; stopień, godziny i wyłączenie z grafiku są wspólne i ustawia je kierownik lokalu głównego.
 - Kierownik, który sam pracuje na zmianach, dodaje siebie do grafiku lokalu jednym przyciskiem w zakładce "Pracownicy" (bez zaproszenia); dostaje wszystkie stanowiska lokalu i może je potem zawęzić (prośba Piotra z 13.11.2026).
-- Zmiana numeru telefonu: robi ją superadmin w panelu. Konto, członkostwa i historia zostają; wszystkie sesje tego konta wygasają i trzeba zalogować się nowym numerem. Zaproszenia oczekujące na stary numer menedżer wysyła ponownie. Numer z innego kraju superadmin wpisuje z kierunkowym (punkt wyżej).
+- Zmiana numeru telefonu: robi ją superadmin w panelu. Konto, członkostwa i historia zostają; wszystkie sesje tego konta wygasają i trzeba zalogować się nowym numerem. Zaproszenia oczekujące na stary numer menedżer wysyła ponownie. Numer osoby, która nie przyjęła jeszcze zaproszenia, poprawia sam kierownik w „Pracownicy” (od 27.12.2026). Numer z innego kraju superadmin wpisuje z kierunkowym (punkt wyżej).
 - Poza kodami logowania nic nie wysyłamy SMS-em ani e-mailem. Powiadomienia tylko w aplikacji; od 26.11.2026 ten sam tekst trafia też jako push na telefon z aplikacją iOS albo Android (sekcja „Aplikacje na iPhone'a i Androida”).
 
 ## Dostęp i subskrypcja (bez płatności online, bez Stripe)

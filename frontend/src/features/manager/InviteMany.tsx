@@ -212,7 +212,9 @@ function InviteMany({
     <div className="grid gap-4">
       {invited > 0 && (
         <p role="status" className="m-0 rounded-sm bg-accent-soft px-3 py-2 text-ink">
-          {`Zaproszono ${persons(invited)}. Nie wysyłamy SMS-ów, więc powiedz im, żeby zalogowały się w Grafikomacie swoim numerem.`}
+          {invited === 1
+            ? 'Zaproszono 1 osobę. Jest już na liście pracowników, więc możesz ją ustawić od razu. Nie wysyłamy SMS-a, więc powiedz jej, żeby zalogowała się w Grafikomacie swoim numerem.'
+            : `Zaproszono ${persons(invited)}. Są już na liście pracowników, więc możesz je ustawić od razu. Nie wysyłamy SMS-ów, więc powiedz im, żeby zalogowały się w Grafikomacie swoim numerem.`}
         </p>
       )}
       {rows.length > 0 && (
