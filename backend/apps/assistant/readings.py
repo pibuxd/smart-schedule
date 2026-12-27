@@ -19,9 +19,10 @@ Types added on 27.11.2026 (docs/plan.md section 50): pora_dnia (from_time / to_t
 with avoid: the hours to keep free), dni_z_rzedu (max_in_row, optionally of shift_type / closing), wolne_z_rzedu
 (free_in_row, hours_period week or period), po_zmianie (after shift_type / closing: days_after free days, or only
 without next_shift_type), lokal (locations: ids of one location name, location_name, avoid, rather), wolne_weekendy
-(free_weekends, of_weekends: in every so many weekends, 0 = in the period), stala_pora, dlugosc_zmiany
-(min_shift_hours), nie_sam (optionally shift_type / closing). "Not more than the others" is no type (Piotr,
-27.11.2026): the catalog's fair_closings / fair_weekends rules are the manager's, so such a wish goes to the manager.
+(free_weekends, of_weekends: in every so many weekends, 0 = in the period; weekdays [5] or [6]: only Saturdays or only
+Sundays), stala_pora, dlugosc_zmiany (min_shift_hours), nie_sam (optionally shift_type / closing). "Not more than the
+others" is no type (Piotr, 27.11.2026): the catalog's fair_closings / fair_weekends rules are the manager's, so such a
+wish goes to the manager.
 closing: only shifts that close the location count ("zamknięcia"). same_day (unikaj_osoby / preferuj_osobe): whole
 days, not shared shifts. chce_pracowac and wolne_dni count min_days in each week with hours_period week; wolne_dni
 with min_days: that many of the days off are enough ("albo 24, albo 31").
@@ -211,6 +212,45 @@ def weekdays_as_written(items: Sequence[Any], text: str, answer: str) -> bool:
     return True
 
 
+_RANGE = re.compile(
+    r"(?<![\d:.])(\d{1,2})(?:\.\d{1,2}|\s+[^\W\d]{3,})?\s*(?:[-–—]|\bdo\b|\ba\b)\s*(\d{1,2})(?![\d:]|\s*(?:godz|h\b))",
+    re.I,
+)
+MAX_RANGE_DAYS = 366
+
+
+def day_range(first: date, last: date) -> list[str]:
+    """Every day between two days (in either order) as ISO dates; nothing for a range longer than a year."""
+    first, last = min(first, last), max(first, last)
+    days = (last - first).days
+    return [(first + timedelta(days=n)).isoformat() for n in range(days + 1)] if days < MAX_RANGE_DAYS else []
+
+
+def with_ranges(dates: Any) -> Any:
+    """The answer's days with each range the model wrote ("2027-04-01..2027-04-14") as its days, each day once."""
+    if not isinstance(dates, list):
+        return dates
+    result: list[Any] = []
+    for item in dates:
+        ends = [_parse_date(end.strip()) for end in item.split("..")] if isinstance(item, str) and ".." in item else []
+        whole = day_range(*ends) if len(ends) == 2 and None not in ends else []
+        result += whole or [item]
+    return list(dict.fromkeys(result))
+
+
+def range_as_written(dates: Sequence[str], text: str) -> list[str]:
+    """The days of a wish when the model kept only the ends of a range: "od 1 do 14 kwietnia" came back as 1.04 and
+    14.04 (2 of 9 times, 27.12.2026). Days the person lists ("1 i 14 kwietnia") stay as they are."""
+    days = sorted(d for d in map(_parse_date, dates) if d is not None)
+    if len(days) != 2 or len(dates) != 2 or (days[1] - days[0]).days < 2:
+        return list(dates)
+    first, last = days
+    if re.search(rf"(?<!\d){first.day}(?:\.\d+|\s+[^\W\d]+)?\s*(?:,|\bi\b|\boraz\b)\s*{last.day}(?!\d)", text, re.I):
+        return list(dates)
+    written = {(int(a), int(b)) for a, b in _RANGE.findall(text)}
+    return (day_range(first, last) if (first.day, last.day) in written else []) or list(dates)
+
+
 def clean(
     *,
     type: str,
@@ -281,8 +321,8 @@ def clean(
     same_day = same_day and type in ("unikaj_osoby", "preferuj_osobe") and not (shift_type or closing)
     closing = closing and not (type in ("typ_zmiany", "chce_pracowac") and shift_type)  # the shift says more
     weekdays = list(weekdays)
-    if type == "wolne_weekendy" and set(weekdays) <= {6, 7}:
-        weekdays = []  # "wolny weekend" is Saturday and Sunday by itself
+    if type == "wolne_weekendy" and set(weekdays) == {6, 7}:
+        weekdays = []  # "wolny weekend" is Saturday and Sunday by itself; one of them alone: "co druga niedziela"
     # Reject combinations we cannot preserve, instead of silently narrowing the user's intent.
     if (
         (person and type not in ("unikaj_osoby", "preferuj_osobe"))
@@ -388,8 +428,8 @@ def clean(
                 return None
             if days and not week and min_days >= len(days):
                 min_days = None  # "all of them" said as a number
-            elif week and not days and min_days >= len(week):
-                min_days = None
+            elif hours_period == "week" and week and not days and min_days >= len(week):
+                min_days = None  # in the whole period "jeden wolny piątek" is one of its Fridays, not all of them
         if min_days is not None:
             data["min_days"] = min_days
             data["hours_period"] = hours_period
@@ -754,6 +794,9 @@ def _shift_name(data: Mapping[str, Any], shift_types: Mapping[str, str], on: boo
 
 
 _ORDINAL = {2: "drugi", 3: "trzeci", 4: "czwarty", 5: "piąty"}
+_ORDINAL_F = {2: "druga", 3: "trzecia", 4: "czwarta", 5: "piąta"}
+# one, few, many
+_WEEKEND_DAY = {5: ("sobota", "soboty", "sobót"), 6: ("niedziela", "niedziele", "niedziel")}
 
 
 def _window(data: Mapping[str, Any], when: str) -> str:
@@ -886,6 +929,14 @@ def describe(data: Mapping[str, Any], who: str, people: Mapping[str, str], shift
             return f"{who}: tylko lokal „{name}”{when}"
         case "wolne_weekendy":
             count, size = int(data.get("free_weekends") or 1), int(data.get("of_weekends") or 0)
+            if data.get("weekdays") in ([5], [6]):  # "co druga niedziela": the other day of the weekend is fine
+                one, few, many = _WEEKEND_DAY[data["weekdays"][0]]
+                if size and count == 1:
+                    return f"{who}: wolna co {_ORDINAL_F.get(size, size)} {one}"
+                if size:
+                    return f"{who}: {count} z każdych {size} kolejnych {many} wolne"
+                words = {"one": f"wolna {one}", "few": f"wolne {few}", "many": f"wolnych {many}"}
+                return f"{who}: co najmniej {_plural(count, **words)} w okresie grafiku"
             if size and count == 1:
                 return f"{who}: wolny co {_ORDINAL.get(size, size)} weekend{when}"
             if size:

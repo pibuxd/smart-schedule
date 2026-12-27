@@ -208,6 +208,19 @@ def test_one_free_weekend_in_the_period():
     assert report.requests[0].degree == 0 and schedule["w0.0"] == schedule["w1.0"] == "ola"
 
 
+def test_every_other_sunday_counts_only_sundays():
+    slots = weekends(3)
+    wish = Request("r", "ola", "free_weekends", free_weekends=1, weekend_day=6)
+    p = problem([employee("ola"), employee("ewa")], slots, requests=[wish])
+    saturdays = {"w0.0": "ola", "w0.1": "ewa", "w1.0": "ola", "w1.1": "ola", "w2.0": "ola", "w2.1": "ola"}
+    assert degrees(p, saturdays) == [0]  # the first Sunday is free although every Saturday is worked
+    assert degrees(p, {**saturdays, "w0.1": "ola"}) == [1]
+    # Ewa cannot work the first two Sundays, so Ola has them; the third one stays free for her.
+    cannot = [Availability("ewa", day(6 + 7 * k), AvailabilityState.CANNOT) for k in range(2)]
+    schedule, report = solved(replace(p, availability=tuple(cannot)))
+    assert report.requests[0].degree == 0 and schedule["w2.1"] == "ewa"
+
+
 def test_every_other_weekend_counts_the_weekend_before_the_period():
     slots = weekends(2)
     wish = Request("r", "ola", "free_weekends", free_weekends=1, of_weekends=2)

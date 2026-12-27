@@ -974,7 +974,7 @@ class _Checker:
                 busy = self.worked_days(request.employee)
                 degrees = []
                 for saturdays, need in groups:
-                    free = sum(1 for sat in saturdays if not {sat, sat + timedelta(days=1)} & busy)
+                    free = sum(1 for sat in saturdays if not busy.intersection(request.weekend_days(sat)))
                     degrees.append(max(0, need - free) / need)
                 return sum(degrees) / len(degrees)
             case RequestType.SAME_SHIFT_TYPE:

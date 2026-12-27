@@ -307,6 +307,9 @@ class Request:
     next_shift_type: str | None = None  # rest_after: only this shift is unwelcome after (None = any shift)
     free_weekends: int | None = None  # free_weekends
     of_weekends: int = 0  # free_weekends: in every this many weekends in a row (0 = in the period)
+    # free_weekends: only this day of the weekend has to be free (5 = Saturday, 6 = Sunday: "co druga niedziela
+    # wolna"); None = both days.
+    weekend_day: int | None = None
     min_shift_hours: float | None = None  # shift_length
     max_hours: float | None = None  # hours_limit, over the dates of the request (or the whole period)
     max_shifts: int | None = None  # shifts_limit, in each window (same windows as hours_limit)
@@ -480,16 +483,21 @@ class Request:
                 result.append(days)
         return result
 
+    def weekend_days(self, saturday: date) -> list[date]:
+        """free_weekends: the days of the weekend of this Saturday that have to be free."""
+        days = [saturday, saturday + timedelta(days=1)]
+        return days if self.weekend_day is None else [d for d in days if d.weekday() == self.weekend_day]
+
     def weekend_groups(self, problem: Problem) -> list[tuple[list[date], int]]:
         """free_weekends: (the Saturdays of a group of weekends, how many of them should be free). A weekend belongs
         to the period when its Saturday or Sunday does. With `of_weekends` = K: every K weekends in a row that
         include one of the period, the K − 1 weekends before the period too (known from shifts outside it)."""
         first = problem.period_start - timedelta(days=(problem.period_start.weekday() - 5) % 7)
-        if first + timedelta(days=1) < problem.period_start:
+        if self.weekend_days(first)[-1] < problem.period_start:
             first += timedelta(days=7)  # the Sunday before the period start is not in it
         inside = []
         saturday = first
-        while saturday <= problem.period_end:
+        while self.weekend_days(saturday)[0] <= problem.period_end:
             inside.append(saturday)
             saturday += timedelta(days=7)
         wanted = self.free_weekends or 1

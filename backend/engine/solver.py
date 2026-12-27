@@ -984,7 +984,7 @@ class _Builder:
                     for sat in saturdays:
                         if sat in free_on:
                             continue
-                        days = (sat, sat + timedelta(days=1))
+                        days = request.weekend_days(sat)
                         if any(d in external for d in days):
                             free_on[sat] = 0
                             continue

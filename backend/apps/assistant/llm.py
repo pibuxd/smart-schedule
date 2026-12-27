@@ -33,6 +33,7 @@ from django.conf import settings
 from openai.types.chat import ChatCompletion
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
+from apps.assistant import readings
 from apps.assistant.privacy import redact_text
 from apps.core.alerts import alert
 
@@ -259,7 +260,10 @@ class Preference(BaseModel):
         "all of them."
     )
     shifts_per_day: int | None = Field(description="chce_pracowac: shifts wanted on each such day (1–3); null = 1.")
-    dates: list[str] = Field(description="Concrete days as YYYY-MM-DD, inside the period of the message.")
+    dates: list[str] = Field(
+        description="Concrete days as YYYY-MM-DD, inside the period of the message. A range ('od 1 do 14 kwietnia', "
+        "a whole week) is one item, 'YYYY-MM-DD..YYYY-MM-DD'; never only its first and last day."
+    )
     weekdays: list[int] = Field(description="Repeating weekdays, 1 = Monday … 7 = Sunday.")
     cannot: bool = Field(
         default=False,
@@ -319,6 +323,11 @@ class Preference(BaseModel):
     )
     level: LevelName
     confidence: float = Field(description="0–1: how sure you are that this is what the person meant.")
+
+    @field_validator("dates", mode="before")
+    @classmethod
+    def _whole_ranges(cls, value):
+        return readings.with_ranges(value)
 
     @field_validator("position", "from_time", "to_time", "next_shift_type", "location", mode="before")
     @classmethod
@@ -475,11 +484,19 @@ class NewInstruction(BaseModel):
         description="Only shifts marked 'zamyka lokal' count, instead of one shift_type (see the employee types).",
     )
     shift_hours: float = Field(default=0, description="dlugosc_zmiany: the shortest shift in hours; else 0.")
-    dates: list[str] = Field(description="Concrete days as YYYY-MM-DD, inside the period of the agreements.")
+    dates: list[str] = Field(
+        description="Concrete days as YYYY-MM-DD, inside the period of the agreements. A range (a whole week, a "
+        "leave) is one item, 'YYYY-MM-DD..YYYY-MM-DD'; never only its first and last day."
+    )
     weekdays: list[int] = Field(description="Repeating weekdays, 1 = Monday … 7 = Sunday. May be empty.")
     place: int | None = Field(
         description="Null to append on acceptance. Only use a number for an explicit rank (1 = first)."
     )
+
+    @field_validator("dates", mode="before")
+    @classmethod
+    def _whole_ranges(cls, value):
+        return readings.with_ranges(value)
 
     @field_validator("position", "from_time", "to_time", "next_shift_type", "location", mode="before")
     @classmethod

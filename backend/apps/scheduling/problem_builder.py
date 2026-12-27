@@ -124,6 +124,7 @@ def _new_fields(data: dict) -> dict:
     elif kind == "wolne_weekendy":
         fields["free_weekends"] = _whole(data.get("free_weekends"))
         fields["of_weekends"] = _whole(data.get("of_weekends"), least=2) or 0
+        fields["weekend_day"] = next((day for day in (5, 6) if data.get("weekdays") == [day]), None)
     elif kind == "dlugosc_zmiany":
         hours = data.get("min_shift_hours")
         fields["min_shift_hours"] = float(hours) if isinstance(hours, int | float) and hours > 0 else None
