@@ -263,9 +263,9 @@ class TestCsvAndAdmin:
     def test_the_command_writes_one_line_per_person_and_a_total(self, shop, month_data):
         out = io.StringIO()
         call_command("assistant_costs", "--month", "2026-11", "--by", "person", stdout=out)
-        rows = list(csv.reader(io.StringIO(out.getvalue())))
+        rows = list(csv.reader(io.StringIO(out.getvalue().removeprefix("\ufeff")), delimiter=";"))
         assert rows[0][:3] == ["company", "person", "role"] and "total_cost_usd" in rows[0]
-        assert rows[-1][0] == "Razem" and rows[-1][rows[0].index("total_cost_usd")] == "0.017500"
+        assert rows[-1][0] == "Razem" and rows[-1][rows[0].index("total_cost_usd")] == "0,017500"
         assert len(rows) == 2 + 4  # header, manager, worker, Kasia, other company's manager, total
 
     def test_a_wrong_month_is_refused(self, db):
@@ -285,6 +285,20 @@ class TestCsvAndAdmin:
         download = client.get("/api/admin/assistant/assistantusage/summary/?month=2026-11&csv=location")
         assert download["Content-Type"].startswith("text/csv")
         assert "koszty-asystenta-2026-11-location.csv" in download["Content-Disposition"]
+
+    def test_the_file_opens_in_a_polish_excel_and_runs_nobodys_formula(self, client, shop, month_data):
+        shop["worker"].first_name, shop["worker"].last_name = '=HYPERLINK("http://example.com")', ""
+        shop["worker"].save()
+        client.force_login(User.objects.create_superuser("+48500999998", "haslo-testowe-123"))
+
+        content = client.get("/api/admin/assistant/assistantusage/summary/?month=2026-11&csv=person").content
+
+        assert content.startswith(b"\xef\xbb\xbf")  # without it Excel breaks Polish letters
+        rows = list(csv.reader(io.StringIO(content.decode("utf-8-sig")), delimiter=";"))
+        assert rows[-1][rows[0].index("total_cost_usd")] == "0,017500"
+        people = [row[rows[0].index("person")] for row in rows[1:-1]]
+        assert any(person.startswith("'=HYPERLINK") for person in people)
+        assert not any(cell.startswith("=") for row in rows for cell in row)
 
     def test_people_of_a_company_never_see_costs(self, client, shop, month_data):
         client.force_login(shop["manager"])

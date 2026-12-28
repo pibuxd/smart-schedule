@@ -17,6 +17,7 @@ import {
   AlertTriangle,
   CalendarPlus,
   Clock,
+  Download,
   Hand,
   Pin,
   Plus,
@@ -44,6 +45,7 @@ import type {
 import {
   getLocationPeriodsQueryKey,
   getScheduleVersionQueryKey,
+  getScheduleXlsxUrl,
   useAddScheduleSeat,
   useChangeAssignments,
   useCheckScheduleChanges,
@@ -932,6 +934,15 @@ function ScheduleGrid({ data }: { data: VersionOut }) {
           />
         )}
         <Legend person={!!personId} hours={data.shifts.some((s) => s.worked || s.hours_report)} />
+        {/* The version on screen, a draft too. A plain link, like the CSV in "Godziny". */}
+        <a
+          href={getScheduleXlsxUrl(data.id)}
+          download
+          className={cn(buttonLook({ variant: 'secondary', size: 'normal' }), 'no-underline max-sm:w-full')}
+        >
+          <Download aria-hidden="true" size={20} />
+          Pobierz do Excela
+        </a>
       </div>
       <DayStrip
         days={days}

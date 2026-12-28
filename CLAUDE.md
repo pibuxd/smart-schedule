@@ -21,7 +21,8 @@ index at the top): `docs/plan.md`. Server: `docs/deploy.md`. Phone apps and stor
 ## Stack
 
 - Backend (`backend/`): Python 3.13, Django + Django Ninja (OpenAPI), PostgreSQL 16, Django sessions, dependencies managed with `uv`.
-  `pypdf` reads text from PDF lists of people (`apps/tenancy/people_list.py`); XLSX and CSV use the standard library.
+  `pypdf` reads text from PDF lists of people (`apps/tenancy/people_list.py`); XLSX and CSV, read and written, use the
+  standard library.
 - Background jobs: Procrastinate on Postgres (no Redis). Worker = `manage.py procrastinate worker`, same code as the API.
   Save data and defer the job in one `transaction.atomic()` block.
 - Scheduling engine (`backend/engine/`): pure Python, must not import Django. OR-Tools CP-SAT runs only in the worker.
@@ -329,6 +330,9 @@ public address, never commit server addresses, passwords or keys.
   A person put on a shift while they have another one at the same time (here, or another location's draft or published
   schedule) is a clash: it cannot be forced, but `check` lists `clashes`, the screen asks, and `remove_clashes: true`
   takes them off the other one (with `force` too when `can_force_if_removed`). Shift explanations come from `engine/explain.py` (one validator run per candidate).
+- Files to download: a schedule version as .xlsx (`apps/scheduling/export.py`, built from the screen's `VersionOut`, drafts
+  too) through the writer `apps/core/xlsx.py` (standard library, no `openpyxl`); every CSV through `apps/core/csv_file.py`
+  (what a Polish Excel opens, no formulas from people's text).
 - Staffing of one date (the calendar in location settings, and "Dodaj miejsce" / "Usuń miejsce" in the schedule editor)
   is written only through `apps/staffing/day_staffing.py`: a `StaffingException` row exists only while the date differs
   from its weekday. Seats of a draft change in `editing.add_seat` / `remove_seat` (place numbers stay 1…n).

@@ -1,5 +1,3 @@
-import csv
-
 from django.contrib import admin
 from django.core.exceptions import PermissionDenied
 from django.http import HttpResponse
@@ -10,6 +8,7 @@ from django.utils.formats import date_format
 
 from apps.assistant import costs
 from apps.assistant.models import AssistantCommand, AssistantUsage, ManagerInstruction
+from apps.core.csv_file import csv_file
 from apps.tenancy.admin_base import CompanyOwnedAdmin
 
 
@@ -67,11 +66,8 @@ class AssistantUsageAdmin(CompanyOwnedAdmin):
             month = timezone.localdate().replace(day=1)
         by = request.GET.get("csv")
         if by in costs.BY_CHOICES:
-            response = HttpResponse(content_type="text/csv; charset=utf-8")
+            response = HttpResponse(csv_file(costs.csv_rows(month, by)), content_type="text/csv; charset=utf-8")
             response["Content-Disposition"] = f'attachment; filename="koszty-asystenta-{month:%Y-%m}-{by}.csv"'
-            writer = csv.writer(response)
-            for line in costs.csv_rows(month, by):
-                writer.writerow(line)
             return response
         context = {
             **self.admin_site.each_context(request),

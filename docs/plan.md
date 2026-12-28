@@ -64,7 +64,7 @@ backend/
     marketplace/     oddawanie i zamiany zmian
     worktime/        inne godziny zmiany niż w grafiku
     pay/             stawki, dodatki, wypłata
-    reports/         „Godziny” i CSV
+    reports/         „Godziny” i CSV (grafik do Excela: scheduling/export.py)
     assistant/       model językowy, odczyt próśb i poleceń, ustalenia, koszty
     notifications/   powiadomienia w aplikacji i push
     core/            sesja aplikacji, alerty, święta, dane przykładowe, wspólne pomoce
@@ -381,6 +381,16 @@ Założenia:
 6. Wyjaśnienie zmiany liczy szybkie sprawdzenie walidatorem dla każdej osoby (ok. 5 ms na osobę). Głębsza analiza ("kto by mógł, gdyby przestawić inne zmiany") wymaga solvera w workerze i zostaje na później.
 7. Raport godzin liczy tylko opublikowane zmiany w lokalach, którymi zarządza kierownik, w podanym miesiącu kalendarzowym (zmiana należy do dnia, w którym się zaczyna). CSV: średniki, przecinek dziesiętny, BOM, żeby Excel otworzył polskie znaki.
 
+Grafik w pliku Excela (Piotr, 28.12.2026; spec „Edycja i publikacja”, testy `tests/test_schedule_export.py`):
+- `GET /versions/{id}/schedule.xlsx` (`schedule_xlsx`) daje dowolną wersję, także szkic, kierownikowi lokalu, również
+  w trybie tylko do odczytu. `apps/scheduling/export.py` buduje plik z tego samego `VersionOut`, który pokazuje ekran, więc
+  plik i siatka mówią to samo. Kolumny arkusza „Grafik” są jak w `schedule-grid.ts` (typ zmiany i stanowisko, najczęstsze
+  godziny w nagłówku, inne godziny przy osobie), a w komórce jest jedna osoba, żeby dało się ją przenieść w Excelu.
+- `apps/core/xlsx.py` pisze plik biblioteką standardową (`zipfile` i XML), bez `openpyxl`. Teksty idą do wspólnej listy
+  napisów, więc nazwa zaczynająca się od `=` nie jest formułą. Wydruk: A4 poziomo na szerokość strony, nagłówek na każdej.
+- Na stronie to zwykły link nad siatką (`getScheduleXlsxUrl`), jak CSV w „Godzinach”. Aplikacja na telefon nie ma ekranu
+  „Grafik”, więc otwiera go na stronie.
+
 
 Swobodna edycja (decyzje Piotra z 18.11.2026; zmieniają punkty 2 i 4 wyżej):
 - Wymuszenie: `PATCH /versions/{id}/assignments` przyjmuje `force: true`. Zmiana, która dodaje twarde naruszenie, bez `force` nadal dostaje 409, a z `force` jest zapisywana z `Assignment.forced = true` i przypięta. `Problem.forced` (slot -> osoba) mówi walidatorowi, żeby naruszenia dotyczące tej osoby na tym slocie (`cannot`, `one_shift`, `experience`, zasada "bez wyjątków") trafiły do `ValidationReport.waived` zamiast `hard`: widać je przy zmianie jako "wpisane mimo przeszkód", ale nie blokują publikacji ani kolejnych poprawek. Stanowisko, przypięcia i dwie zmiany w tym samym czasie (`overlap`) zostają twarde; tę ostatnią kierownik rozwiązuje pytaniem i zdjęciem osoby z tamtej zmiany (sekcja 27). Wyjaśnienie zmiany zwraca przy każdej zablokowanej osobie `can_force`. Wymuszenie kończy się, gdy slot dostaje inną osobę. `POST /versions/{id}/check` zwraca `can_force`. Od 25.12.2026 wymusić można też puste miejsce (nikt nie odpowiada za zamknięcie): `Problem.forced` ma wtedy `None`, a miejsce nie jest przypięte, więc "Ułóż od nowa" może je zapełnić.
@@ -615,7 +625,8 @@ Poprawki w czterech PR-ach (czwarty: dyspozycje w dwóch przedziałach dnia). Pi
 - Błąd serwera (odpowiedź bez `detail`, 5xx) nie każe sprawdzać internetu; 401 w trakcie pracy przenosi do logowania.
 - Ekran kodu SMS przetrwa odświeżenie strony (numer i czasy w `sessionStorage` karty, do wygaśnięcia kodu).
 - Publikacja blokuje najpierw firmę, potem okres, jak układanie grafiku (bez zakleszczeń).
-- CSV godzin: nazwy zaczynające się od `= + - @` dostają apostrof (Excel nie wykona formuły).
+- Wszystkie pliki CSV pisze `apps/core/csv_file.py` (od 28.12.2026 także koszty i pomyłki asystenta): średniki, przecinek
+  dziesiętny, BOM, a teksty zaczynające się od `= + - @` dostają apostrof (Excel nie wykona formuły).
 - Kody dostępu: sprawdzenie limitu i zapis próby pod blokadą per osoba i per IP (równoległe próby nie omijają limitu).
 - Rejestracja: jeden adres IP może w godzinę wysłać kody najwyżej na 5 nowych numerów (`REGISTER_NUMBERS_PER_IP_PER_HOUR`); komunikat podpowiada inną sieć (wspólne wifi).
 - `/api/docs` i `/api/openapi.json` tylko przy `DJANGO_DEBUG=1`; logowanie do admina: najwyżej 10 nieudanych prób na adres

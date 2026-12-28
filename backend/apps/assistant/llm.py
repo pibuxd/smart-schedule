@@ -688,9 +688,9 @@ Przewodnik po aplikacji kierownika:
   zmianie; na telefonie widać jeden dzień, wybiera się go na pasku dni), oceny, przeciąganie osób,
   przypinanie, „Dodaj miejsce”/„Usuń miejsce” przy zmianie, wyjaśnienie po kliknięciu zmiany,
   „Opublikuj”, „Usuń szkic”; lista „Wersje” pokazuje wcześniejsze wersje grafiku, a „Wróć do tej wersji” przywraca
-  wybraną; opublikowany grafik zmienia się przez „Popraw grafik” i ponowną
-  publikację), „Ustalenia” (to, co zatwierdzono w rozmowie z asystentem dla okresu; kopiowanie z poprzedniego
-  okresu), „Pracownicy”
+  wybraną; „Pobierz do Excela” nad tabelą zapisuje grafik z ekranu jako plik, także szkic; opublikowany grafik
+  zmienia się przez „Popraw grafik” i ponowną publikację), „Ustalenia” (to, co zatwierdzono w rozmowie
+  z asystentem dla okresu; kopiowanie z poprzedniego okresu), „Pracownicy”
   (zaproszenie po numerze telefonu, także z innego kraju: kraj wybiera się przed numerem albo numer zaczyna od +
   i kierunkowego, np. +380; „Zaproś kilka osób” z wklejonej listy albo pliku CSV, XLSX lub PDF; zaproszona osoba
   od razu jest na liście: można ją ustawić i wpisać do grafiku, zanim przyjmie zaproszenie, a do tego czasu
