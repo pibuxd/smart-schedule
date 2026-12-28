@@ -1,7 +1,7 @@
 # Grafikomat
 
 [![testy](https://img.shields.io/github/actions/workflow/status/pibuxd/smart-schedule/ci.yml?branch=main&label=testy)](https://github.com/pibuxd/smart-schedule/actions/workflows/ci.yml?query=branch%3Amain)
-[![wersja](https://img.shields.io/badge/dynamic/yaml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fpibuxd%2Fsmart-schedule%2Fmain%2Fmobile%2Fpubspec.yaml&query=%24.version&label=wersja)](mobile/pubspec.yaml)
+[![wersja](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2Fpibuxd%2Fsmart-schedule%2Fmain%2Fmobile%2Fpubspec.yaml&search=%5Eversion%3A%20%28%5B%5Cd.%5D%2B%29&replace=%241&flags=m&label=wersja)](mobile/pubspec.yaml)
 
 Grafikomat układa grafiki pracy dla lokali zmianowych: piekarni, kawiarni, restauracji i hoteli. Pracownik zaznacza
 w telefonie, kiedy może pracować, a kierownik jednym przyciskiem dostaje gotowy grafik, który poprawia i publikuje.

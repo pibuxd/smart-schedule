@@ -80,7 +80,8 @@ cd mobile && python3 tool/tour.py --device <UDID albo emulator-5554>
 
 `version:` w `mobile/pubspec.yaml`, np. `1.0.4+7`: wersja w sklepie 1.0.4, numer kompilacji 7. Numer kompilacji musi
 rosnąć przy każdym wysłaniu do TestFlight albo Google Play, a Apple zamyka wersję po zatwierdzeniu, więc każda następna
-ma też wyższy numer wersji. Z tego pola czyta też badge „wersja” w README.
+ma też wyższy numer wersji. Z tego pola czyta też badge „wersja” w README, ale pokazuje samo 1.0.4: numer
+kompilacji jest tylko dla sklepów.
 
 | Wersja | Kiedy | Gdzie |
 |---|---|---|
