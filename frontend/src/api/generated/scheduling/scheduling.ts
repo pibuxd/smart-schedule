@@ -1438,7 +1438,144 @@ export const useDeleteScheduleDraft = <TError = ErrorOut,
       > => {
       return useMutation(getDeleteScheduleDraftMutationOptions(options), queryClient);
     }
-    export type explainShiftResponse200 = {
+    export type scheduleXlsxResponse200 = {
+  data: string
+  status: 200
+}
+
+export type scheduleXlsxResponse403 = {
+  data: ErrorOut
+  status: 403
+}
+
+export type scheduleXlsxResponse404 = {
+  data: ErrorOut
+  status: 404
+}
+
+export type scheduleXlsxResponseSuccess = (scheduleXlsxResponse200) & {
+  headers: Headers;
+};
+export type scheduleXlsxResponseError = (scheduleXlsxResponse403 | scheduleXlsxResponse404) & {
+  headers: Headers;
+};
+
+export type scheduleXlsxResponse = (scheduleXlsxResponseSuccess | scheduleXlsxResponseError)
+
+export const getScheduleXlsxUrl = (versionId: string,) => {
+
+
+
+
+  return `/api/versions/${versionId}/schedule.xlsx`
+}
+
+/**
+ * The same version as an Excel file for the manager: a sheet of days and a sheet of people. Drafts too.
+ * @summary Schedule Xlsx
+ */
+export const scheduleXlsx = async (versionId: string, options?: Parameters<typeof apiFetch>[1]): Promise<scheduleXlsxResponse> => {
+
+  return apiFetch<scheduleXlsxResponse>(getScheduleXlsxUrl(versionId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getScheduleXlsxQueryKey = (versionId: string,) => {
+    return [
+    `/api/versions/${versionId}/schedule.xlsx`
+    ] as const;
+    }
+
+
+export const getScheduleXlsxQueryOptions = <TData = Awaited<ReturnType<typeof scheduleXlsx>>, TError = ErrorOut>(versionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof scheduleXlsx>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getScheduleXlsxQueryKey(versionId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof scheduleXlsx>>> = ({ signal }) => scheduleXlsx(versionId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: versionId !== null && versionId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof scheduleXlsx>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ScheduleXlsxQueryResult = NonNullable<Awaited<ReturnType<typeof scheduleXlsx>>>
+export type ScheduleXlsxQueryError = ErrorOut
+
+
+/**
+ * The same version as an Excel file for the manager: a sheet of days and a sheet of people. Drafts too.
+ * @summary Schedule Xlsx
+ */
+export function useScheduleXlsx<TData = Awaited<ReturnType<typeof scheduleXlsx>>, TError = ErrorOut>(
+ versionId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof scheduleXlsx>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof scheduleXlsx>>,
+          TError,
+          Awaited<ReturnType<typeof scheduleXlsx>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The same version as an Excel file for the manager: a sheet of days and a sheet of people. Drafts too.
+ * @summary Schedule Xlsx
+ */
+export function useScheduleXlsx<TData = Awaited<ReturnType<typeof scheduleXlsx>>, TError = ErrorOut>(
+ versionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof scheduleXlsx>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof scheduleXlsx>>,
+          TError,
+          Awaited<ReturnType<typeof scheduleXlsx>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The same version as an Excel file for the manager: a sheet of days and a sheet of people. Drafts too.
+ * @summary Schedule Xlsx
+ */
+export function useScheduleXlsx<TData = Awaited<ReturnType<typeof scheduleXlsx>>, TError = ErrorOut>(
+ versionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof scheduleXlsx>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The same version as an Excel file for the manager: a sheet of days and a sheet of people. Drafts too.
+ * @summary Schedule Xlsx
+ */
+export function useScheduleXlsx<TData = Awaited<ReturnType<typeof scheduleXlsx>>, TError = ErrorOut>(
+ versionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof scheduleXlsx>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getScheduleXlsxQueryOptions(versionId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export type explainShiftResponse200 = {
   data: ShiftExplanationOut
   status: 200
 }

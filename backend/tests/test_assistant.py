@@ -1059,7 +1059,7 @@ class TestMisses:
 
         out = io.StringIO()
         call_command("assistant_misses", stdout=out)
-        rows = list(csv.DictReader(io.StringIO(out.getvalue())))
+        rows = list(csv.DictReader(io.StringIO(out.getvalue().removeprefix("\ufeff")), delimiter=";"))
         assert {(r["kind"], r["text"], r["reason"]) for r in rows} == {
             (
                 "request",

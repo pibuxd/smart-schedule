@@ -427,6 +427,40 @@ class SchedulingClient {
     );
   }
 
+  /// Schedule Xlsx
+  ///
+  /// The same version as an Excel file for the manager: a sheet of days and a sheet of people. Drafts too.
+  Future<String> scheduleXlsx({
+    Map<String, Object?> extra = const {
+      "openapi.security": [
+        {"SessionAuth": []},
+      ],
+      "openapi.securitySchemes": {
+        "SessionAuth": {"type": "apiKey", "name": "sessionid", "in": "cookie"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required String versionId,
+  }) async {
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(versionId))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    final _options = (options ?? Options()).copyWith(
+      method: "GET",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/versions/" + Uri.encodeComponent(versionId) + "/schedule.xlsx",
+      options: _options,
+      cancelToken: cancelToken,
+    );
+    return response.data as String;
+  }
+
   /// Explain Shift
   ///
   /// Why this shift has its person (or nobody), and what each person with the position would change.

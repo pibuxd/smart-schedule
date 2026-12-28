@@ -336,6 +336,10 @@ grupy, może je u siebie zmienić i przywrócić.
   opublikowanego grafiku blokuje tylko to, co sama psuje, a nie problem, który ten grafik już miał.
 - **Popraw grafik** robi z opublikowanego grafiku nowy szkic. Tak samo poprawia się dni, które minęły, gdy ktoś zamienił
   się poza aplikacją: po publikacji godziny się przeliczą.
+- **Pobierz do Excela** nad tabelą zapisuje grafik z ekranu jako plik .xlsx, także szkic i starszą wersję (Piotr,
+  28.12.2026). Arkusz „Grafik” ma dni i zmiany jak na ekranie, arkusz „Osoby” godziny każdej osoby dzień po dniu i ich
+  sumę. Na górze stoi, czy to szkic i z kiedy. Są w nim godziny z grafiku, bez nadgodzin; te są w pliku z „Godzin”. Plik
+  można pobrać także po wygaśnięciu dostępu. Zmian zrobionych w Excelu aplikacja nie wczytuje.
 
 ## Inny grafik na prośbę kierownika
 

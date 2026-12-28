@@ -11,7 +11,6 @@ question is listed with the first message and the question. `assistant_answer` a
 text is what people wrote, so the file is for the superadmin only.
 """
 
-import csv
 import json
 from datetime import timedelta
 
@@ -21,6 +20,7 @@ from django.utils import timezone
 from apps.assistant.models import AssistantCommand
 from apps.assistant.services import exchange
 from apps.availability.models import TextRequest
+from apps.core.csv_file import csv_file
 
 COLUMNS = ("created_at", "kind", "company", "location", "text", "reason", "assistant_answer")
 
@@ -33,10 +33,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, days: int, **options):
         since = timezone.now() - timedelta(days=days)
-        out = csv.writer(self.stdout)
-        out.writerow(COLUMNS)
-        for row in misses(since):
-            out.writerow(row)
+        self.stdout.write(csv_file([COLUMNS, *misses(since)]), ending="")
 
 
 def misses(since):

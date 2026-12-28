@@ -7,12 +7,11 @@ counted (`unpriced_messages`). Schedule arranging runs on our own server, so it 
 minutes, not money. The last line is the whole month. For the superadmin only.
 """
 
-import csv
-
 from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 
 from apps.assistant import costs
+from apps.core.csv_file import csv_file
 
 
 class Command(BaseCommand):
@@ -27,6 +26,4 @@ class Command(BaseCommand):
             first = costs.parse_month(month) if month else timezone.localdate().replace(day=1)
         except ValueError as exc:
             raise CommandError("Podaj miesiąc jako RRRR-MM, np. 2026-11.") from exc
-        out = csv.writer(self.stdout)
-        for line in costs.csv_rows(first, by):
-            out.writerow(line)
+        self.stdout.write(csv_file(costs.csv_rows(first, by)), ending="")

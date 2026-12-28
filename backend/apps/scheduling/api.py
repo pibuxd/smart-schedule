@@ -9,11 +9,14 @@ from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from django.db import transaction
+from django.http import HttpResponse
 from django.utils import timezone
+from django.utils.http import content_disposition_header
 from ninja import Field, Router, Schema
 from ninja.errors import HttpError
 from ninja.responses import Status
 
+from apps.core import xlsx
 from apps.core.names import polish_order
 from apps.core.schemas import ErrorOut
 from apps.scheduling.editing import manual_changes_in
@@ -1179,6 +1182,20 @@ def schedule_version(request, version_id: UUID):
 
     ctx, version = _version_context(request, version_id)
     return _version_out(ctx, load_version(version), timezone.localdate())
+
+
+@router.get("/versions/{version_id}/schedule.xlsx", response={200: str, 403: ErrorOut, 404: ErrorOut})
+def schedule_xlsx(request, version_id: UUID):
+    """The same version as an Excel file for the manager: a sheet of days and a sheet of people. Drafts too."""
+    from apps.scheduling.editing import load_version
+    from apps.scheduling.export import file_name, schedule_workbook
+
+    ctx, version = _version_context(request, version_id)
+    now = timezone.localtime()
+    data = _version_out(ctx, load_version(version), now.date())
+    response = HttpResponse(schedule_workbook(data, now), content_type=xlsx.CONTENT_TYPE)
+    response["Content-Disposition"] = content_disposition_header(True, file_name(data))
+    return response
 
 
 @router.get(
