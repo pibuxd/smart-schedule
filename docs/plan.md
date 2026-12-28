@@ -2861,6 +2861,8 @@ Zakres: spec.md, „Strona główna z logowaniem”.
 1. **Strona główna**: `features/home/HomePage.tsx`, formularz dostaje od `LoginScreen` (cel „login”, krok numeru). `/`
    pokazuje ją samo, bez przejścia na `/logowanie`, więc wyszukiwarki i linki mają jeden adres; `onApiError` w `main.tsx`
    przy 401 zostawia `/` w spokoju. `useSession` przy ponownym pytaniu trzyma „niezalogowany”, żeby formularz nie znikał. Krok kodu i „Załóż firmę” są dalej osobnymi ekranami.
+   E-mail i telefon w stopce są w `features/legal/operator.ts`; `/grafik-pracy` ma je wpisane w HTML, a zgodność sprawdza
+   `src/index-html.test.ts`.
 2. **Zrzuty** w `features/home/images/` (WebP, 2x) są z aplikacji na danych `seed_demo`: grafik kierownika (1190×720 px)
    jego wycinek na telefon (dzień i dwie pierwsze zmiany) i trzy ekrany telefonu tej samej wielkości (390×536 px). Po zmianie wyglądu tych ekranów trzeba je zrobić od nowa.
 3. **`/grafik-pracy`**: `frontend/grafik-pracy.html`, drugie wejście Vite (`build.rollupOptions.input`), sam HTML z klasami

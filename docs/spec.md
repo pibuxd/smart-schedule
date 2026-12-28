@@ -680,7 +680,9 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
 - **`grafikomat.app`** pokazuje niezalogowanym hasło, formularz logowania i krótko, co jest w Grafikomacie. Zalogowany od razu
   trafia do grafiku albo panelu.
 - **`/grafik-pracy`** to dłuższy opis z odpowiedziami na częste pytania, zwykły HTML dla wyszukiwarek.
-- Piszemy tylko to, co Grafikomat **dziś robi**. Nie obiecujemy zgodności z Kodeksem pracy ani darmowego programu.
+- Na dole obu stron jest ta sama stopka: kontakt do Piotra (e-mail i telefon), dokumenty i „© 2026 Grafikomat”.
+- Piszemy tylko to, co Grafikomat **dziś robi**. Nie obiecujemy zgodności z Kodeksem pracy ani darmowego programu:
+  za darmo jest 30 dni próby.
 - Bez listy słów kluczowych i upychania fraz, bez nazw i haseł konkurencji. Frazy są w tytułach, nagłówkach i zwykłych
   zdaniach.
 
