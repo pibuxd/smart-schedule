@@ -215,7 +215,9 @@ describe('dragging people on the schedule', () => {
       }
       const now = { status: 'published', latest_version_status: 'published', published_version_id: 'v1' }
       if (published && url.split('?')[0].endsWith('/periods')) return reply([{ ...period, ...now }])
-      if (published && url === '/api/versions/v1') return reply({ ...version(), status: 'published', editable: false })
+      if (published && url === '/api/versions/v1') {
+        return reply({ ...version(), status: 'published', editable: false, period: { ...period, ...now } })
+      }
       return answered(url, init)
     }))
     await drag('Anna Wróbel', 'Marek Zając')

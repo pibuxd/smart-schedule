@@ -308,6 +308,7 @@ def _setup_out(ctx: TenantContext, location: Location) -> LocationSetupOut:
                 end__gte=timezone.localdate(),
                 versions__status__in=[ScheduleVersion.Status.DRAFT, ScheduleVersion.Status.PUBLISHED],
             )
+            .exclude(status=SchedulePeriod.Status.COLLECTING)
             .values_list("start", "end")
             .distinct()
             .order_by("start")

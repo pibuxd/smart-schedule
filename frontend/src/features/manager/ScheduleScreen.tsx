@@ -47,7 +47,7 @@ import {
   useAddScheduleSeat,
   useChangeAssignments,
   useCheckScheduleChanges,
-  useDeleteScheduleDraft,
+  useDeleteScheduleVersion,
   useEmployeeFit,
   useLocationPeriods,
   usePinShift,
@@ -90,6 +90,13 @@ const VERSION_STATUS: Record<VersionOut['status'], string> = {
   published: 'Opublikowany',
   superseded: 'Starsza wersja',
 }
+
+/** "Usuń grafik" on a schedule people already worked by: only the shifts that had started are left of it. */
+const isDeleted = (status: VersionOut['status'], period: PeriodOut) =>
+  status === 'published' && period.status !== 'published'
+
+const versionStatus = (status: VersionOut['status'], period: PeriodOut) =>
+  isDeleted(status, period) ? 'Usunięty' : VERSION_STATUS[status]
 
 /** A list in the card at the top; its options say what it is about, so the label is only for screen readers. */
 const PICKER = 'max-w-full max-sm:flex-1'
@@ -368,6 +375,16 @@ function VersionView({
     )
   }
   const data = version.data.data as VersionOut
+  if (isDeleted(data.status, data.period)) {
+    // Scores, rules and requests are about a whole schedule: here they would call the days ahead a failure.
+    return (
+      <div className="grid gap-5">
+        <VersionHeader data={data} head={head} onShowVersion={onShowVersion} />
+        <ScheduleGrid data={data} />
+        <PeopleHours data={data} />
+      </div>
+    )
+  }
   return (
     <div className="grid gap-5">
       <VersionHeader data={data} head={head} onShowVersion={onShowVersion} />
@@ -432,14 +449,17 @@ function VersionHeader({
   const [publishing, setPublishing] = useState(false)
   const newest = data.history[0]
   const isNewest = newest?.id === data.id
+  const deleted = isDeleted(data.status, data.period)
+  // While a schedule is being arranged only an older version from the history can go.
+  const deletable = data.deletes !== 'nothing' && !(data.period.active_run_id && (isNewest || data.status === 'published'))
 
   return (
     <HeadCard
       head={head}
       tags={
         <>
-          <Tag tone={data.status === 'published' ? 'accent' : data.status === 'draft' ? 'warn' : 'muted'}>
-            {VERSION_STATUS[data.status]}
+          <Tag tone={deleted || data.status === 'superseded' ? 'muted' : data.status === 'draft' ? 'warn' : 'accent'}>
+            {versionStatus(data.status, data.period)}
           </Tag>
           <span className="text-sm text-ink-muted">
             {/* With more versions the list beside it says which one this is. */}
@@ -464,7 +484,7 @@ function VersionHeader({
             className={PICKER}
             options={data.history.map((v) => ({
               value: v.id,
-              label: `Wersja ${v.number}: ${VERSION_STATUS[v.status].toLowerCase()}${versionOrigin(v)}`,
+              label: `Wersja ${v.number}: ${versionStatus(v.status, data.period).toLowerCase()}${versionOrigin(v)}`,
             }))}
           />
         )
@@ -492,8 +512,8 @@ function VersionHeader({
               Wróć do tej wersji
             </Button>
           )}
-          {!data.published_at && !readOnly && !(isNewest && data.period.active_run_id) && (
-            <DeleteDraft data={data} current={isNewest} onDeleted={() => onShowVersion(null)} />
+          {deletable && !readOnly && (
+            <DeleteVersion data={data} current={isNewest} onDeleted={() => onShowVersion(null)} />
           )}
           {data.editable && (
             <Button
@@ -531,8 +551,14 @@ function VersionHeader({
         </>
       }
     >
-      <p className="m-0 font-semibold">{verdict(data)}</p>
-      <Scores scores={data.scores} />
+      {deleted ? (
+        <p className="m-0">Zostały zmiany, które już się zaczęły. Resztę usunięto, więc pracownicy jej nie widzą.</p>
+      ) : (
+        <>
+          <p className="m-0 font-semibold">{verdict(data)}</p>
+          <Scores scores={data.scores} />
+        </>
+      )}
       {correct.isError && <InlineError>{errorMessage(correct.error, NETWORK_PROBLEM)}</InlineError>}
       {restore.isError && <InlineError>{errorMessage(restore.error, NETWORK_PROBLEM)}</InlineError>}
       <PublishSheet data={data} open={publishing} onOpenChange={setPublishing} />
@@ -549,25 +575,33 @@ function versionOrigin(v: VersionSummaryOut) {
   return v.generated ? '' : ', poprawiona ręcznie'
 }
 
-/** What is current after "Usuń szkic": the version just before this draft, if any. */
+/** What is current once this version is gone: the version just before it, if any. */
 function versionBefore(data: VersionOut) {
   return data.history.filter((v) => v.number < data.number).sort((x, y) => y.number - x.number)[0]
 }
 
-/** "Usuń szkic": the version on screen goes. After the current draft the one before it is current again (else the
- * period collects availability); an older attempt just leaves the history. */
-function DeleteDraft({ data, current, onDeleted }: { data: VersionOut; current: boolean; onDeleted: () => void }) {
-  const remove = useDeleteScheduleDraft()
+/** What the bin calls the version on screen: the draft, the schedule people see now, or one they saw before. */
+const BIN = {
+  draft: { label: 'Usuń szkic', title: 'Usunąć szkic grafiku?', confirm: 'Tak, usuń szkic' },
+  published: { label: 'Usuń grafik', title: 'Usunąć opublikowany grafik?', confirm: 'Tak, usuń grafik' },
+  old: { label: 'Usuń wersję', title: 'Usunąć starszą wersję?', confirm: 'Tak, usuń wersję' },
+}
+
+/** The bin: only the version on screen goes. After the current draft or the published schedule the one before it is the
+ * draft again (else the period collects availability); an older one just leaves the history. */
+function DeleteVersion({ data, current, onDeleted }: { data: VersionOut; current: boolean; onDeleted: () => void }) {
+  const remove = useDeleteScheduleVersion()
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
-  const before = versionBefore(data)
+  const published = data.status === 'published'
+  const words = BIN[published ? 'published' : data.published_at ? 'old' : 'draft']
   return (
     <>
       <button
         type="button"
         onClick={() => setOpen(true)}
-        aria-label="Usuń szkic"
-        title="Usuń szkic"
+        aria-label={words.label}
+        title={words.label}
         className={cn(buttonLook({ variant: 'danger', size: 'normal' }), 'min-w-(--touch) px-2')}
       >
         <Trash2 aria-hidden="true" size={22} />
@@ -575,17 +609,18 @@ function DeleteDraft({ data, current, onDeleted }: { data: VersionOut; current: 
       <ConfirmSheet
         open={open}
         onOpenChange={setOpen}
-        title="Usunąć szkic grafiku?"
-        confirmLabel="Tak, usuń szkic"
+        title={words.title}
+        confirmLabel={words.confirm}
         pending={remove.isPending}
         error={remove.error}
         onConfirm={() =>
           remove.mutate(
-            { versionId: data.id },
+            // `published`: what this screen says, so that a schedule published meanwhile does not go as a draft.
+            { versionId: data.id, params: published ? { published: true } : undefined },
             {
               onSuccess: async () => {
                 onDeleted()
-                // The periods first, so this draft's view is gone before its own data is asked for again.
+                // The periods first, so this version's view is gone before its own data is asked for again.
                 await queryClient.invalidateQueries({ queryKey: getLocationPeriodsQueryKey(data.location_id) })
                 void queryClient.invalidateQueries()
               },
@@ -593,21 +628,57 @@ function DeleteDraft({ data, current, onDeleted }: { data: VersionOut; current: 
           )
         }
       >
-        {current ? (
-          <>
-            <p className="m-0">
-              {!before
-                ? 'Szkic zniknie na dobre razem z poprawkami, a okres wróci do zbierania dyspozycji.'
-                : before.published_at
-                  ? 'Szkic zniknie na dobre razem z poprawkami. Zostaje opublikowany grafik, który widzą pracownicy.'
-                  : `Szkic zniknie na dobre razem z poprawkami. Wróci poprzedni szkic, wersja ${before.number} z ${madeAt(before.created_at)}, z jego poprawkami i przypięciami.`}
-            </p>
-            <p className="m-0">Obsada dni i zmiany w grafikach innych lokali zostają.</p>
-          </>
+        {published ? (
+          <DeletingPublished data={data} />
+        ) : current ? (
+          <DeletingDraft data={data} />
         ) : (
           <p className="m-0">{`Wersja ${data.number} zniknie na dobre z historii. Bieżący grafik zostaje bez zmian.`}</p>
         )}
       </ConfirmSheet>
+    </>
+  )
+}
+
+function DeletingDraft({ data }: { data: VersionOut }) {
+  const before = versionBefore(data)
+  return (
+    <>
+      <p className="m-0">
+        {!before || isDeleted(before.status, data.period)
+          ? 'Szkic zniknie na dobre razem z poprawkami, a okres wróci do zbierania dyspozycji.'
+          : before.status === 'published'
+            ? 'Szkic zniknie na dobre razem z poprawkami. Zostaje opublikowany grafik, który widzą pracownicy.'
+            : `Szkic zniknie na dobre razem z poprawkami. Wróci poprzedni szkic, wersja ${before.number} z ${madeAt(before.created_at)}, z jego poprawkami i przypięciami.`}
+      </p>
+      <p className="m-0">Obsada dni i zmiany w grafikach innych lokali zostają.</p>
+    </>
+  )
+}
+
+function DeletingPublished({ data }: { data: VersionOut }) {
+  const started = data.deletes === 'not_started'
+  const newer = data.history[0]?.status === 'draft' ? data.history[0] : undefined
+  const before = versionBefore(data)
+  return (
+    <>
+      <p className="m-0">
+        {started
+          ? 'Na dobre znikną zmiany, które się jeszcze nie zaczęły. Pozostałe zostają, bo liczą się z nich godziny.'
+          : 'Grafik zniknie na dobre razem z poprawkami.'}
+      </p>
+      <p className="m-0">
+        Pracownicy nie zobaczą już usuniętych zmian w „Mój grafik” i dostaną powiadomienie. Oddania i zgłoszone godziny
+        tych zmian też znikną.
+      </p>
+      <p className="m-0">
+        {newer
+          ? `Zostaje szkic, wersja ${newer.number}.`
+          : before && !started
+            ? `Wróci wersja ${before.number} z ${madeAt(before.created_at)} jako szkic, którego pracownicy nie widzą.`
+            : 'Okres wróci do zbierania dyspozycji.'}{' '}
+        Potem możesz ułożyć nowy grafik.
+      </p>
     </>
   )
 }

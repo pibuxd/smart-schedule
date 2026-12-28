@@ -41,6 +41,7 @@ def schedule(shop, *, published: bool) -> Assignment:
         status=ScheduleVersion.Status.PUBLISHED if published else ScheduleVersion.Status.DRAFT,
         published_at=timezone.now() if published else None,
     )
+    SchedulePeriod.objects.filter(pk=shop["period"].pk).update(status="published" if published else "draft")
     start = datetime.combine(shop["period"].start, time(6), WARSAW)
     shift = Shift.objects.create(
         version=version,

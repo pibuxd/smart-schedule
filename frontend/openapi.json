@@ -2095,7 +2095,7 @@
             }
           }
         },
-        "description": "Delete a period added by mistake (e.g. wrong dates), with its drafts. A period whose schedule was ever\npublished stays: employees saw it and hours are counted from it.",
+        "description": "Delete a period added by mistake (e.g. wrong dates), with its drafts. A period with a published schedule stays:\nemployees see it and hours are counted from it. After \"Usuń grafik\" it can go, unless somebody worked by it.",
         "tags": [
           "scheduling"
         ],
@@ -2522,8 +2522,8 @@
         ]
       },
       "delete": {
-        "operationId": "delete_schedule_draft",
-        "summary": "Delete Schedule Draft",
+        "operationId": "delete_schedule_version",
+        "summary": "Delete Schedule Version",
         "parameters": [
           {
             "in": "path",
@@ -2534,6 +2534,16 @@
               "type": "string"
             },
             "required": true
+          },
+          {
+            "in": "query",
+            "name": "published",
+            "schema": {
+              "default": false,
+              "title": "Published",
+              "type": "boolean"
+            },
+            "required": false
           }
         ],
         "responses": {
@@ -2581,7 +2591,7 @@
             }
           }
         },
-        "description": "\"Usuń szkic\": remove the chosen version if it was never published. After the newest draft the version before\nit is current again (an earlier draft is editable again, a published schedule stays); an older attempt just goes.\nWith no version left the period goes back to collecting.",
+        "description": "The bin in \"Grafik\": remove the version on screen. After the newest draft the version before it is current again;\nan older one just goes. The published schedule goes only with `published=true` (the manager saw it as published):\npeople no longer see it and are told, but shifts that have started stay, because hours are counted from them.\nWith no draft and no published schedule left the period goes back to collecting.",
         "tags": [
           "scheduling"
         ],
@@ -13312,6 +13322,15 @@
             "title": "Restorable",
             "type": "boolean"
           },
+          "deletes": {
+            "enum": [
+              "everything",
+              "not_started",
+              "nothing"
+            ],
+            "title": "Deletes",
+            "type": "string"
+          },
           "today": {
             "format": "date",
             "title": "Today",
@@ -13354,6 +13373,7 @@
           "notes",
           "history",
           "restorable",
+          "deletes",
           "today",
           "changed_people",
           "not_joined"

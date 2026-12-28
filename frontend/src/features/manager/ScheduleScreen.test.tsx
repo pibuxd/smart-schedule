@@ -204,7 +204,7 @@ function api(overrides: Record<string, unknown> = {}) {
 }
 
 function show() {
-  renderScreen(
+  return renderScreen(
     <AsManager>
       <ScheduleScreen locationId="l1" today={new Date(2026, 10, 26)} />
     </AsManager>,
@@ -658,10 +658,95 @@ describe('ScheduleScreen', () => {
     expect(screen.queryByText(/Ten grafik widzą pracownicy/)).not.toBeInTheDocument()
   })
 
+  describe('deleting the published schedule', () => {
+    const at = '2026-11-26T10:00:00+01:00'
+    const published = {
+      ...version,
+      status: 'published',
+      editable: false,
+      published_at: at,
+      deletes: 'everything',
+      period: { ...period, status: 'published', latest_version_status: 'published', published_version_id: 'v1' },
+      history: [{ ...version.history[0], status: 'published', published_at: at }],
+    }
+    const ask = async () => {
+      fireEvent.click(await screen.findByRole('button', { name: 'Usuń grafik' }))
+      return within(await screen.findByRole('dialog', { name: 'Usunąć opublikowany grafik?' }))
+    }
+
+    it('asks first, says what employees see, and tells the server that it is the published one', async () => {
+      const calls = api({ version: published })
+      show()
+      const sheet = await ask()
+      expect(sheet.getByText('Grafik zniknie na dobre razem z poprawkami.')).toBeInTheDocument()
+      expect(sheet.getByText(/Pracownicy nie zobaczą już usuniętych zmian .* i dostaną powiadomienie/)).toBeInTheDocument()
+      expect(sheet.getByText(/Okres wróci do zbierania dyspozycji\. Potem możesz ułożyć nowy grafik/)).toBeInTheDocument()
+      expect(calls.some((c) => c.method === 'DELETE')).toBe(false)
+      fireEvent.click(sheet.getByRole('button', { name: 'Tak, usuń grafik' }))
+      await waitFor(() =>
+        expect(calls.some((c) => c.method === 'DELETE' && c.url === '/api/versions/v1?published=true')).toBe(true),
+      )
+    })
+
+    it('says that the shifts that have started stay', async () => {
+      api({ version: { ...published, deletes: 'not_started' } })
+      show()
+      expect((await ask()).getByText(/Pozostałe zostają, bo liczą się z nich godziny/)).toBeInTheDocument()
+    })
+
+    it('says which version is left', async () => {
+      const [h] = published.history
+      const older = { ...h, id: 'v0', number: 1, status: 'superseded' }
+      api({ version: { ...published, number: 2, history: [{ ...h, number: 2 }, older] } })
+      const { unmount } = show()
+      expect((await ask()).getByText(/Wróci wersja 1 z .* jako szkic, którego pracownicy nie widzą/)).toBeInTheDocument()
+      unmount()
+      api({ version: { ...published, number: 2, history: [{ ...h, id: 'v3', number: 3, status: 'draft' }, { ...h, number: 2 }, older] } })
+      show()
+      expect((await ask()).getByText(/Zostaje szkic, wersja 3/)).toBeInTheDocument()
+    })
+
+    it('has no bin when all shifts have started', async () => {
+      api({ version: { ...published, deletes: 'nothing' } })
+      show()
+      expect(await screen.findByRole('button', { name: 'Popraw grafik' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Usuń grafik' })).not.toBeInTheDocument()
+    })
+
+    it('shows what is left of a deleted schedule without calling it published or failed', async () => {
+      const left = { ...period, latest_version_status: 'published', published_version_id: 'v1' }
+      const problem = 'Zasada bez wyjątków złamana.'
+      api({
+        period: { ...left, status: 'collecting' },
+        version: { ...published, deletes: 'nothing', period: { ...left, status: 'collecting' }, hard_problems: [problem] },
+      })
+      show()
+      expect(await screen.findByText('Usunięty')).toBeInTheDocument()
+      expect(screen.getByText(/Zostały zmiany, które już się zaczęły/)).toBeInTheDocument()
+      expect(screen.queryByText('Opublikowany')).not.toBeInTheDocument()
+      expect(screen.queryByText(problem)).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Usuń grafik' })).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Ułóż od nowa' })).toBeInTheDocument()
+    })
+
+    it('an older version people saw once is only history', async () => {
+      const [h] = published.history
+      const calls = api({
+        version: { ...published, status: 'superseded', history: [{ ...h, id: 'v2', number: 2 }, { ...h, status: 'superseded' }] },
+      })
+      show()
+      fireEvent.click(await screen.findByRole('button', { name: 'Usuń wersję' }))
+      const sheet = within(await screen.findByRole('dialog'))
+      expect(sheet.getByText(/Bieżący grafik zostaje bez zmian/)).toBeInTheDocument()
+      fireEvent.click(sheet.getByRole('button', { name: 'Tak, usuń wersję' }))
+      await waitFor(() => expect(calls.some((c) => c.method === 'DELETE' && c.url === '/api/versions/v1')).toBe(true))
+    })
+  })
+
   it('does not tell to fix a published schedule before publishing it', async () => {
     const problem = 'Marek Zając nie pracuje już w tym lokalu (01.12 Ranna 06:00–14:00).'
-    const published = { ...version, status: 'published', editable: false, hard_problems: [problem] }
-    api({ period: { ...period, status: 'published', latest_version_status: 'published' }, version: published })
+    const live = { ...period, status: 'published', latest_version_status: 'published' }
+    api({ period: live, version: { ...version, status: 'published', editable: false, period: live, hard_problems: [problem] } })
     show()
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent('Złamane zasady:')

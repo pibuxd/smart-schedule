@@ -16,7 +16,7 @@ angielsku, teksty interfejsu po polsku.
 | Firma, dostęp, zespół | [14](#s14) okres próbny · [58](#s58) konto zespołu · [62](#s62) panel zespołu · [71](#s71) środki na kontach usług · [66](#s66) umowa powierzenia |
 | Lokal i ludzie | [13](#s13) ekrany kierownika · [26](#s26) obsada dnia · [16](#s16) i [21](#s21) doświadczenie · [27](#s27) kilka lokali · [40](#s40) i [69](#s69) zaproszenia · [25](#s25) usuwanie · [42](#s42) numer konta i stawki |
 | Dyspozycje | [12](#s12), [15](#s15) i [15a](#s15a) „Kiedy mogę” · [44](#s44) i [45](#s45) „nie mogę” na cały dzień · [68](#s68) zmiany przez kierownika |
-| Silnik i układanie | [10](#s10) walidator i ocena · [11](#s11) generator · [17](#s17) zasady zamiast Kodeksu pracy · [36](#s36) „Ułóż inaczej” · [39](#s39) bez limitu · [33](#s33) usuwanie szkicu |
+| Silnik i układanie | [10](#s10) walidator i ocena · [11](#s11) generator · [17](#s17) zasady zamiast Kodeksu pracy · [36](#s36) „Ułóż inaczej” · [39](#s39) bez limitu · [33](#s33) usuwanie szkicu i opublikowanego grafiku |
 | Grafik, oddawanie, godziny, pieniądze | [14](#s14) edycja i publikacja · [18](#s18), [23](#s23) i [24](#s24) oddawanie i zamiany · [31](#s31) nadgodziny · [35](#s35) wypłata |
 | Asystent | [20](#s20) podstawy · [20a](#s20a) rozmowa, ustalenia, odczyt danych · [30](#s30) OpenRouter · [29](#s29), [47](#s47) i [50](#s50) rodzaje próśb · [34](#s34) dopytywanie · [37](#s37) prośby na stałe · [38](#s38) koszty · [51](#s51) duże lokale · [59](#s59), [63](#s63) i [70](#s70) przeglądy |
 | Aplikacje i sklepy | [46](#s46) sesja aplikacji i push po stronie serwera · [48](#s48) przełącznik push · [49](#s49) Flutter · [54](#s54) sklepy |
@@ -792,7 +792,8 @@ zapisane grafiki i godziny nie giną, więc tam, gdzie baza blokuje usunięcie (
 - `DELETE /groups/{id}` (właściciel): przed usunięciem kopiuje zasady i profil wag grupy do lokali, które nie mają
   własnych, więc połączona lista zasad lokalu się nie zmienia.
 - `DELETE /locations/{id}` (właściciel): 409, gdy lokal ma okres grafiku albo pracowników.
-- `DELETE /periods/{id}`: 409, gdy jakaś wersja była opublikowana albo trwa układanie; inaczej usuwa szkice i okres.
+- `DELETE /periods/{id}`: 409, gdy okres ma opublikowaną wersję (także resztę po „Usuń grafik”, sekcja 33) albo trwa
+  układanie; inaczej usuwa szkice i okres.
 - `DELETE /me/notifications/{id}` i `DELETE /me/notifications?company_id=`: tylko własne, bez `require_writable`.
 - Ekrany: "Usuń z lokalu" w formularzu pracownika, krzyżyk i "Usuń wszystkie" w powiadomieniach, "Usuń grupę" na
   liście lokali, "Usuń lokal" w ustawieniach, "Usuń ten okres" w dyspozycjach, pytanie przed usunięciem stanowiska
@@ -1119,28 +1120,42 @@ nagłówkiem zostaje "Im wyżej, tym ważniejsza zasada." i notka o Kodeksie pra
 
 <a id="s33"></a>
 
-## 33. Usuwanie szkicu grafiku (22.11.2026)
+## 33. Usuwanie grafiku: szkic i opublikowany
 
-Prośba Piotra: przycisk, którym kierownik usuwa szkic grafiku. Wcześniej szkic znikał tylko z całym okresem
-(`DELETE /periods/{id}`, sekcja 25) albo przez ponowne układanie.
+Prośby Piotra z 22.11.2026 (szkic) i 28.12.2026 (opublikowany grafik i ułożenie nowego). Zasada: kosz usuwa jedną
+rzecz, wersję na ekranie, nigdy kilka naraz.
 
-- `DELETE /versions/{id}` (`delete_schedule_draft`, logika w `editing.delete_draft`): wersja, którą kierownik ogląda,
-  o ile nigdy nie była opublikowana (`published_at` puste); inaczej 409. Bieżący szkic daje 409 także w trakcie
-  układania tego okresu, bo wynik i tak zapisałby nowy szkic. Kierownik lokalu, `require_writable`.
-- Usuwa tylko tę wersję (poprawka 22.11.2026: wcześniej znikały też starsze nieopublikowane wersje, a Piotr
-  odebrał to jako usunięcie wszystkich szkiców). Starsza wersja z historii po prostu znika; bieżący grafik bez zmian. Zmiany i przypisania idą kaskadą; `AssignmentEvent` powstaje dopiero
-  przy publikacji, oddania zmian wiszą tylko na opublikowanych wersjach.
-- Po usunięciu bieżącego szkicu bieżąca jest znów wersja sprzed niego: nieopublikowana zastąpiona (`superseded`, `published_at` puste) wraca do
-  `draft` i da się ją edytować; opublikowana zostaje opublikowana (okres `published`). Wersja sprzed ostatniej
-  publikacji nigdy nie wraca, bo najnowsza zostająca jest wtedy opublikowana. Gdy nie zostaje żadna wersja, okres
-  wraca do `collecting` (pracownicy znów zmieniają dyspozycje, "Poproś o dyspozycje" działa).
-- Ekran: czerwona ikona kosza "Usuń szkic" (sam kosz, opis w `aria-label`/`title`, prośba Piotra) przy każdej nieopublikowanej wersji (przy bieżącym szkicu ukryty w trakcie układania);
-  `ConfirmSheet` "Usunąć szkic grafiku?" z jednym zdaniem o skutku (wraca poprzedni szkic, wersja N z datą, z poprawkami i przypięciami / zostaje opublikowany grafik / okres wraca do zbierania dyspozycji / przy starszej wersji: "Wersja N zniknie na dobre z historii. Bieżący grafik zostaje bez zmian.") i zdaniem "Obsada dni i zmiany w grafikach innych lokali zostają." i "Tak, usuń szkic" / "Zostaw".
+- `DELETE /versions/{id}` (`delete_schedule_version`, logika w `editing.delete_version`): kierownik lokalu,
+  `require_writable`. Opublikowaną wersję usuwa tylko `?published=true`, czyli gdy ekran pokazywał ją jako opublikowaną.
+  Inny stan niż na ekranie to 409, więc „Usuń szkic” w starej karcie nie skasuje grafiku, który ktoś w tym czasie
+  opublikował. Bieżący szkic i opublikowany grafik dają 409 także w trakcie układania tego okresu.
+- **Starsza wersja** z historii (także kiedyś opublikowana) znika, a bieżący grafik zostaje bez zmian.
+- **Co jest bieżące potem** (`editing._settle`): najnowsza zostająca wersja. Zastąpiona (`superseded`) wraca do `draft`
+  z pustym `published_at`, także gdy była kiedyś opublikowana, bo nikt jej już nie widzi i sama się nie publikuje.
+  Bez szkicu i bez opublikowanego grafiku okres wraca do `collecting` (pracownicy znów zmieniają dyspozycje).
+- **Opublikowany grafik** (`editing._withdraw`, `what_goes`):
+  - Nikt jeszcze nie pracował: znika cała wersja. Zaczęta zmiana bez osoby niczego nie trzyma.
+  - Ktoś już pracował: wersja zostaje `published` tylko ze zmianami, które się zaczęły, bo z niej liczą się godziny
+    i wypłata, a generator zamraża je jak zawsze (`Problem.started`). Okres przestaje być `published`
+    (`collecting` albo `draft`). **Opublikowana wersja w nieopublikowanym okresie znaczy więc „usunięty, zostały
+    zaczęte zmiany”**: takiego okresu nie liczą „Wolne” w „Mój grafik”, podgląd skutków zasad ani panel zespołu.
+  - Zaczęły się wszystkie zmiany: 409, a kosza nie ma na ekranie. `VersionOut.deletes` mówi ekranowi, co zniknie
+    (`everything`, `not_started`, `nothing`).
+  - Zapisuje `AssignmentEvent` (osoba → nikt, `manual`) za każdą usuniętą zmianę z osobą. Oddania i zgłoszenia idą
+    kaskadą; oddanie, wzięcie albo decyzja wysłane w tej samej chwili dostają 409 (`marketplace.services._still_there`).
+    Inne godziny usuniętych zmian wygasają (`worktime.services.shifts_deleted`, `hours_lost`), a zaczętych zostają.
+  - `schedule_deleted` dostają wszyscy, którzy widzieli grafik (osoby ze zmianą i pracownicy lokalu), oraz chętni na
+    oddane zmiany z innych lokali. Otwiera „Mój grafik”.
+  - Ustalenia z rozmowy z asystentem, zużyte przy publikacji, wracają (`agreements.reopen`) i liczą się do nowego
+    grafiku. Jego publikacja mówi „Jest nowy grafik”, nie „poprawiony”.
+- Ekran: czerwona ikona kosza (opis w `aria-label` i `title`): „Usuń szkic”, „Usuń grafik” albo „Usuń wersję”.
+  `ConfirmSheet` mówi, co zniknie, co zobaczą pracownicy i która wersja zostaje. Po usunięciu grafiku z zaczętymi
+  zmianami „Grafik” pokazuje je jako „Usunięty”, bez ocen i zasad, z przyciskiem „Ułóż od nowa”.
+- `DELETE /periods/{id}` (sekcja 25) działa też po usunięciu opublikowanego grafiku, o ile nikt w nim nie pracował.
 
-Założenia: usunięcie szkicu nie cofa tego, co poprawki w nim zrobiły poza nim samym: obsada dnia z "Dodaj
-miejsce" / "Usuń miejsce" (to ustawienie lokalu) i zdjęcie osoby z opublikowanego grafiku innego lokalu po
-potwierdzonym konflikcie (razem z jej innymi godzinami tamtej zmiany) zostają. Ustalenia asystenta i inne godziny opublikowanych zmian zmieniają się dopiero przy publikacji, więc szkic
-niczego w nich nie zużył.
+Założenia: usunięcie nie cofa tego, co poprawki zrobiły poza samym grafikiem: obsada dnia z „Dodaj miejsce” / „Usuń
+miejsce” (to ustawienie lokalu) i zdjęcie osoby z opublikowanego grafiku innego lokalu po potwierdzonym konflikcie
+zostają.
 
 <a id="s34"></a>
 
@@ -2479,7 +2494,7 @@ Błędy, które blokowały publikowanie grafiku, i czytanie plików XLSX opisuje
 Zakres: spec.md, „Generator”, „Edycja i publikacja”, „Słaba sieć i praca kilku osób naraz”. Bez migracji i bez zmian w API. (Sekcja 60: przygotowanie produkcji.)
 
 1. **Kolejność blokad**, wszędzie ta sama: firma → okres (kilka: według id) → oddana zmiana i zgłoszenie albo
-   przypisanie → osoba. Zaczyna ją `editing.lock_period` (edycja, przypięcie, miejsca, publikacja, usuwanie szkicu,
+   przypisanie → osoba. Zaczyna ją `editing.lock_period` (edycja, przypięcie, miejsca, publikacja, usuwanie grafiku,
    zapis wyniku układania), a w oddawaniu zmian i w godzinach `_lock_period` (sam okres). Dane, od których zależy
    decyzja, czytamy dopiero po blokadzie. Blokady firmy, okresu i osoby są `no_key=True` (`FOR NO KEY UPDATE`), więc nie
    czekają na nie wiersze, które tylko na nie wskazują. Testy z dwoma wątkami: `tests/test_schedule_races.py`

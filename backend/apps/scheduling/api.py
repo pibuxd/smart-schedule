@@ -18,12 +18,13 @@ from apps.core.names import polish_order
 from apps.core.schemas import ErrorOut
 from apps.scheduling.editing import manual_changes_in
 from apps.scheduling.generation import ACTIVE, cancel_generation, request_generation
-from apps.scheduling.models import Assignment, GenerationRun, SchedulePeriod, ScheduleVersion, Shift
+from apps.scheduling.models import Assignment, AssignmentEvent, GenerationRun, SchedulePeriod, ScheduleVersion, Shift
 from apps.staffing.me import employee_context
 from apps.staffing.models import EmployeeProfile, Position, ShiftType, works_in_q
 from apps.staffing.shortage import ExperiencedShortOut, experienced_shortages
 from apps.tenancy.context import context_for
 from apps.tenancy.models import Location
+from apps.worktime.models import HoursChange
 from apps.worktime.schemas import WaitingHoursOut, WorkedOut, report_out, worked_out
 
 router = Router(tags=["scheduling"])
@@ -301,19 +302,25 @@ def update_period(request, period_id: UUID, payload: PeriodUpdateIn):
     "/periods/{uuid:period_id}", response={204: None, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut}
 )
 def delete_period(request, period_id: UUID):
-    """Delete a period added by mistake (e.g. wrong dates), with its drafts. A period whose schedule was ever
-    published stays: employees saw it and hours are counted from it."""
+    """Delete a period added by mistake (e.g. wrong dates), with its drafts. A period with a published schedule stays:
+    employees see it and hours are counted from it. After "Usuń grafik" it can go, unless somebody worked by it."""
     ctx, period = context_for(request, SchedulePeriod, period_id)
     ctx.require_manager_of(period.location)
     ctx.require_writable()
     with transaction.atomic():
         period = ctx.qs(SchedulePeriod).select_for_update().get(pk=period.pk)
         versions = ctx.qs(ScheduleVersion).filter(period=period)
-        if versions.filter(published_at__isnull=False).exists():
-            raise HttpError(409, "Ten grafik był już opublikowany, więc okresu nie można usunąć.")
+        published = versions.filter(status=ScheduleVersion.Status.PUBLISHED).first()
+        if published is not None and period.status == SchedulePeriod.Status.PUBLISHED:
+            raise HttpError(409, "Ten okres ma opublikowany grafik. Najpierw usuń go koszem w „Grafik”.")
+        if published is not None:
+            raise HttpError(409, "W tym okresie ktoś już pracował i liczą się z tego godziny, więc zostaje.")
         if period.generation_runs.filter(status__in=ACTIVE).exists():
             raise HttpError(409, "Grafik na ten okres właśnie się układa. Poczekaj albo przerwij układanie.")
         versions.delete()
+        # What a deleted schedule left behind: nobody worked by it.
+        ctx.qs(AssignmentEvent).filter(period=period).delete()
+        ctx.qs(HoursChange).filter(period=period).delete()
         period.delete()
     return Status(204, None)
 
@@ -645,6 +652,7 @@ def my_schedule(request, company_id: UUID):
         ctx.qs(SchedulePeriod)
         .filter(
             location_id__in=profile.location_ids(),
+            status=SchedulePeriod.Status.PUBLISHED,  # not one with only started shifts left by "Usuń grafik"
             versions__status=ScheduleVersion.Status.PUBLISHED,
             end__gte=today,
             start__lte=horizon,
@@ -804,6 +812,9 @@ class VersionOut(Schema):
     history: list[VersionSummaryOut]
     # An older draft the manager can go back to ("Wróć do tej wersji").
     restorable: bool
+    # What the bin takes: in a published schedule the shifts that have started stay ("not_started" = only the rest
+    # goes, "nothing" = all have started).
+    deletes: Literal["everything", "not_started", "nothing"]
     today: date  # days before it have passed: their shifts and places cannot be changed
     # A correction of a published schedule: people whose shifts would change on publishing.
     changed_people: list[str]
@@ -1100,7 +1111,14 @@ def _history(version: ScheduleVersion) -> list[VersionSummaryOut]:
 
 def _version_out(ctx, loaded, today: date) -> VersionOut:
     from apps.billing.services import subscription_state
-    from apps.scheduling.editing import changed_people, is_editable, restore_refusal, stops_publishing, to_fix
+    from apps.scheduling.editing import (
+        changed_people,
+        is_editable,
+        restore_refusal,
+        stops_publishing,
+        to_fix,
+        what_goes,
+    )
 
     version, problem = loaded.version, loaded.problem
     period = version.period
@@ -1166,6 +1184,7 @@ def _version_out(ctx, loaded, today: date) -> VersionOut:
         notes=notes,
         history=_history(version),
         restorable=version.status == ScheduleVersion.Status.SUPERSEDED and not restore_refusal(version),
+        deletes=what_goes(version),
         today=today,
         changed_people=changed_people(loaded),
         not_joined=[e.name for e in employees if str(e.id) in invited],
@@ -1436,15 +1455,16 @@ def restore_version(request, version_id: UUID):
 @router.delete(
     "/versions/{version_id}", response={204: None, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut}
 )
-def delete_schedule_draft(request, version_id: UUID):
-    """ "Usuń szkic": remove the chosen version if it was never published. After the newest draft the version before
-    it is current again (an earlier draft is editable again, a published schedule stays); an older attempt just goes.
-    With no version left the period goes back to collecting."""
-    from apps.scheduling.editing import delete_draft
+def delete_schedule_version(request, version_id: UUID, published: bool = False):
+    """The bin in "Grafik": remove the version on screen. After the newest draft the version before it is current again;
+    an older one just goes. The published schedule goes only with `published=true` (the manager saw it as published):
+    people no longer see it and are told, but shifts that have started stay, because hours are counted from them.
+    With no draft and no published schedule left the period goes back to collecting."""
+    from apps.scheduling.editing import delete_version
 
     ctx, version = _version_context(request, version_id)
     ctx.require_writable()
-    delete_draft(version)
+    delete_version(version, ctx.user, published=published)
     return Status(204, None)
 
 

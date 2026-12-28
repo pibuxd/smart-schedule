@@ -324,6 +324,9 @@ public address, never commit server addresses, passwords or keys.
   company, period and person; read what decides only after locking. Races are tested with two threads (`at_once` and
   `behind` in `tests/conftest.py`, `tests/test_schedule_races.py`).
   Shifts that have started are facts: `editing.to_fix`, `validator.is_past`, `Problem.started`, `Violation.counted`.
+  "Usuń grafik" (`editing.delete_version`, docs/plan.md 33) keeps the started shifts people worked: the version stays
+  `published` in a period that is not. So "the schedule is out" is the period's status `published`, never the version's
+  alone; what somebody worked (hours, pay) is read from the version.
   What stops a publication is `editing.stops_publishing`: a draft that corrects a published schedule may keep the
   `FORCEABLE` problems that schedule already has.
   A person put on a shift while they have another one at the same time (here, or another location's draft or published

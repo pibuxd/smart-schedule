@@ -2112,7 +2112,7 @@ def _checked_arrange(location: Location, period: SchedulePeriod | None, *, diffe
     lost = manual_changes(newest)
     if lost:
         note += f" Stracisz ręczne poprawki bez przypięcia: {lost}."
-    # Deleting the new draft makes the current one editable again, with its manual changes (editing.delete_draft).
+    # Deleting the new draft makes the current one editable again, with its manual changes (editing.delete_version).
     note += " Gdy nowy szkic będzie gorszy, usuń go koszem w „Grafik”, a wróci obecny"
     note += " razem z poprawkami." if lost else "."
     return {"period_id": str(period.pk), "different": different}, line, note

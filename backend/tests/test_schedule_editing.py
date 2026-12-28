@@ -476,7 +476,8 @@ def test_deleting_corrections_brings_back_the_published_schedule(api, shop, draf
     api.patch(url(corrected, "/assignments"), {"changes": [{"shift_id": str(taken.shift_id)}]})
     again = run_generation(request_generation(_ctx(shop), [shop["period"]])[0].pk, **FAST).versions.get()
 
-    assert api.client.delete(url(published)).status_code == 409  # a published schedule stays
+    # Without saying that it is the published one (a screen from before the publication) nothing goes.
+    assert api.client.delete(url(published)).status_code == 409
     assert api.client.delete(url(again)).status_code == 204
 
     # Only the newest draft goes: the correction before it is the draft again.

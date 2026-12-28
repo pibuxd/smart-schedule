@@ -612,6 +612,11 @@ def person_left_shift(assignment: Assignment, employee_id) -> None:
     )
 
 
+def shifts_deleted(company_id, period_id, slot_keys: Sequence[str]) -> None:
+    """The manager deletes these shifts with their published schedule: other hours of them end, and people are told."""
+    _expire(_open_changes(company_id, period_id=period_id, slot_key__in=slot_keys))
+
+
 def person_got_shift(assignment: Assignment) -> None:
     """The person now on `assignment` (in place: a handover, the manager's change or swap) may have approved hours
     on another shift that run into this one; those expire (the plan of that shift counts), and they are told."""
