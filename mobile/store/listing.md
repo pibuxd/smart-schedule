@@ -176,8 +176,9 @@ Dane i powody są te same co w polityce prywatności (`/prywatnosc`) i w `ios/Ru
 
 ## Zrzuty ekranu
 
-Robi je `python3 tool/tour.py` na symulatorze albo emulatorze (serwer z `seed_demo` na :8080). Kolejność w obu
-sklepach:
+Rób je na symulatorze albo emulatorze z lokalnym serwerem, zawsze ze zmyślonymi osobami. Po głównych ekranach
+przechodzi `python3 tool/tour.py` (docs/mobile.md, „Przegląd ekranów”). Rozmowy z asystentem na zrzutach są przykładowe.
+Kolejność w obu sklepach od 28.12.2026:
 
 1. „Mój grafik”.
 2. „Kiedy mogę”, z dniami „Nie mogę”, „Mogę” i „Chętnie”.
@@ -188,7 +189,8 @@ sklepach:
 7. „Oddane zmiany” kierownika.
 8. „Powiadomienia” kierownika.
 
-Google Play przyjmuje najwyżej 8 zrzutów, więc tylko w App Store są jeszcze:
+Google Play przyjmuje najwyżej 8 zrzutów, więc tylko w App Store są jeszcze (na iPhonie oba, na iPadzie jest
+razem 9 zrzutów):
 
 9. Kierownik pyta asystenta.
 10. „Godziny” kierownika.

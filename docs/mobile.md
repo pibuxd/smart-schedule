@@ -86,12 +86,13 @@ kompilacji, bo ten jest tylko dla sklepów.
 
 | Wersja | Kiedy | Gdzie |
 |---|---|---|
+| 1.0.5 (8) | 28.12.2026 | tylko App Store, wysłana do sprawdzenia (nowe zrzuty; kod z `main` ba4778d) |
 | 1.0.4 (7) | 28.12.2026 | w obu sklepach |
 | 1.0.3 (6) | 27.12.2026 | w obu sklepach, zastąpiona przez 1.0.4 |
 | 1.0.2 (5) | 24.12.2026 | Google Play, pierwsza na produkcji (od 2.12 w teście zamkniętym) |
 | 1.0.1 (4) i 1.0.0 (4) | 2.12.2026 | App Store i test zamknięty Google Play, ten sam kod |
 
-Następna wersja: co najmniej 1.0.5 (8). Po wysłaniu dopisz ją tutaj.
+Następna wersja: co najmniej 1.0.6 (9), w obu sklepach. Po wysłaniu dopisz ją tutaj.
 
 ## Budowanie do sklepów
 
