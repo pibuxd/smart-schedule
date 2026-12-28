@@ -1333,7 +1333,7 @@ export function RequestsChat({
           summary="O prośbach i Twoich danych"
         >
           <p className="mt-0 mb-2 leading-relaxed">
-            W jednej wiadomości możesz zapytać o coś i napisać do trzech próśb.
+            W jednej wiadomości możesz zapytać o coś i napisać do pięciu próśb.
             Napisz też powód, jeśli jest ważny. Dyspozycje zaznacz w kalendarzu.
             Prośba „Na stałe” liczy się też w kolejnych miesiącach, dopóki jej
             nie zakończysz w „Twoich prośbach”.{" "}
