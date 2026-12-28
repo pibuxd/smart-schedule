@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { PeriodOut, PersonAvailabilityOut } from '../../api/generated/model'
 import { mockApi, renderScreen } from '../../test/render'
+import { chooseOption } from '../../test/select'
 import { AsManager } from './test-utils'
 import { PersonAvailabilitySheet } from './PersonAvailabilitySheet'
 
@@ -87,7 +88,7 @@ describe('PersonAvailabilitySheet', () => {
 
   it('opens the hours of a day in words about the person', async () => {
     const { sent } = show()
-    fireEvent.click(await screen.findByRole('button', { name: /Godziny dnia/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Mogę' }))
     await tap(/^sobota 9 stycznia/)
     expect(screen.getByText('Poza tymi godzinami tego dnia nie dostanie zmiany.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('radio', { name: /Może tylko w tych godzinach/ }))
@@ -96,6 +97,22 @@ describe('PersonAvailabilitySheet', () => {
     await waitFor(() => expect(sent()).toHaveLength(1))
     expect(sent()[0].body).toMatchObject({
       days: [{ date: '2027-01-09', state: 'neutral', from_time: '14:00', to_time: '22:00' }],
+    })
+  })
+
+  it('marks many days with hours chosen once', async () => {
+    const { sent } = show()
+    fireEvent.click(await screen.findByRole('button', { name: 'Godziny' }))
+    expect(await screen.findByText('Potem zaznacz dni, w które ta osoba może w tych godzinach.')).toBeInTheDocument()
+    await chooseOption('Od', '5:00')
+    await chooseOption('Do', '14:00')
+    fireEvent.click(screen.getByRole('button', { name: 'Wybierz dni' }))
+    await tap(/^środa 6 stycznia/)
+    await tap(/^czwartek 7 stycznia/)
+    fireEvent.click(save())
+    await waitFor(() => expect(sent()).toHaveLength(1))
+    expect(sent()[0].body).toMatchObject({
+      days: ['2027-01-06', '2027-01-07'].map((date) => ({ date, state: 'neutral', from_time: '05:00', to_time: '14:00' })),
     })
   })
 

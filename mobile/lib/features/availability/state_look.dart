@@ -149,67 +149,88 @@ class _StateIconPainter extends CustomPainter {
   bool shouldRepaint(_StateIconPainter old) => old.state != state || old.color != color;
 }
 
-/// Three big buttons, one per state; the chosen one is outlined in the accent colour (the website's `StatePicker`).
-/// [compact] puts the icon beside the word, for the bar at the bottom of a short screen, unless a word would not fit
-/// there whole (a narrow phone, large text).
+/// Big buttons, one per state; the chosen one is outlined in the accent colour (the website's `StatePicker`). With
+/// [onHours] there is a fourth, "Godziny", chosen when [value] is null (the website's `BrushPicker`). [compact] makes
+/// them lower, for the bar at the bottom of a short screen.
 class StateButtons extends StatelessWidget {
-  const StateButtons({super.key, required this.value, required this.onChanged, this.compact = false});
+  const StateButtons({
+    super.key,
+    required this.value,
+    required this.onChanged,
+    this.states = AvailabilityState.values,
+    this.onHours,
+    this.compact = false,
+  });
 
   final AvailabilityState? value;
   final ValueChanged<AvailabilityState> onChanged;
+  final List<AvailabilityState> states;
+  final VoidCallback? onHours;
   final bool compact;
 
   static const _word = TextStyle(fontFamily: appFont, fontSize: 14, fontWeight: FontWeight.w600);
+  static const _hours = 'Godziny';
   static const double _gap = 6;
   static const double _icon = 24;
   static const double _padding = 4;
 
   @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, box) {
-        final room = (box.maxWidth - 2 * _gap) / AvailabilityState.values.length - 2 * _padding;
-        final beside =
-            compact && AvailabilityState.values.every((s) => _icon + _gap + textWidth(context, s.label, _word) <= room);
-        return Row(
-          children: [
-            for (final (i, state) in AvailabilityState.values.indexed) ...[
-              if (i > 0) const SizedBox(width: _gap),
-              Expanded(
-                child: ChoiceBox(
-                  chosen: value == state,
-                  onTap: () => onChanged(state),
-                  minHeight: beside ? touch : 64,
-                  padding: const EdgeInsets.symmetric(horizontal: _padding, vertical: 6),
-                  child: Flex(
-                    direction: beside ? Axis.horizontal : Axis.vertical,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      StateBox(
-                        state: state,
-                        child: SizedBox.square(
-                          dimension: _icon,
-                          child: Center(child: StateIcon(state: state, size: 16)),
-                        ),
-                      ),
-                      SizedBox(width: beside ? _gap : 0, height: beside ? 0 : 4),
-                      Flexible(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(state.label, maxLines: 1, style: _word),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final labels = [for (final state in states) state.label, if (onHours != null) _hours];
+      // Large text grows only as far as the longest word fits, the same in every button.
+      final scaler = scalerThatFits(
+        context,
+        labels,
+        _word,
+        (box.maxWidth + _gap) / labels.length - _gap - 2 * _padding,
+      );
+      Widget button(String label, Widget icon, {required bool chosen, required VoidCallback onTap}) => Expanded(
+        child: ChoiceBox(
+          chosen: chosen,
+          onTap: onTap,
+          minHeight: compact ? 54 : 64,
+          padding: EdgeInsets.symmetric(horizontal: _padding, vertical: compact ? 4 : 6),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox.square(dimension: _icon, child: icon),
+              SizedBox(height: compact ? 2 : 4),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(label, maxLines: 1, textScaler: scaler, style: _word),
               ),
             ],
+          ),
+        ),
+      );
+      return Row(
+        children: [
+          for (final (i, state) in states.indexed) ...[
+            if (i > 0) const SizedBox(width: _gap),
+            button(
+              state.label,
+              StateBox(
+                state: state,
+                child: Center(child: StateIcon(state: state, size: 16)),
+              ),
+              chosen: value == state,
+              onTap: () => onChanged(state),
+            ),
           ],
-        );
-      },
-    );
-  }
+          if (onHours case final onHours?) ...[
+            const SizedBox(width: _gap),
+            button(
+              _hours,
+              const Icon(Icons.schedule, size: _icon, color: AppColors.accent),
+              chosen: value == null,
+              onTap: onHours,
+            ),
+          ],
+        ],
+      );
+    },
+  );
 }
 
 /// A bordered button that is either chosen (accent outline and tint) or not, like the website's `aria-pressed`

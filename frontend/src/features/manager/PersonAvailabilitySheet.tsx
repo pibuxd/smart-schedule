@@ -17,14 +17,13 @@ import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error
 import { firstGridDay, firstShownDay } from '../../lib/calendar-weeks'
 import { addDays, parseDate, periodWords, shiftMonth, toIsoDate } from '../../lib/dates'
 import { AvailabilityCalendar } from '../availability/AvailabilityCalendar'
+import { BrushPicker } from '../availability/BrushPicker'
 import { DayHoursSheet } from '../availability/DayHoursSheet'
 import { DaysWithHours } from '../availability/DaysWithHours'
-import { HoursTool } from '../availability/HoursTool'
 import { markOf, type Marks, marksFromServer, sameMark, toDayIn } from '../availability/marks'
 import { MonthPager } from '../availability/MonthPager'
 import { monthBounds, monthOf, MONTHS_AHEAD } from '../availability/months'
-import { type Tool, useDayPainting } from '../availability/painting'
-import { StatePicker } from '../availability/StatePicker'
+import { FIRST_BRUSH, useDayPainting } from '../availability/painting'
 
 /** The server takes marks up to a year ahead. */
 const LAST_MONTH_AHEAD = 11
@@ -150,7 +149,7 @@ function Editor({
   // Only the manager's own changes are kept here and sent: what the person marks meanwhile is never undone.
   const [edits, setEdits] = useState<Marks>({})
   const [complete, setComplete] = useState(Boolean(person.submitted_at))
-  const [tool, setTool] = useState<Tool>('cannot')
+  const [brush, setBrush] = useState(FIRST_BRUSH)
   const [openDay, setOpenDay] = useState<string | null>(null)
   const marks = useMemo(() => {
     const open = Object.entries(edits).filter(([date]) => !locked.has(date))
@@ -166,7 +165,7 @@ function Editor({
     marksRef.current = { ...marksRef.current, ...changes }
     setEdits((before) => ({ ...before, ...changes }))
   }, [])
-  const { paint, endStroke } = useDayPainting({ tool, locked, marksRef, stroke, apply, onOpenDay: setOpenDay })
+  const { paint, endStroke } = useDayPainting({ brush, locked, marksRef, stroke, apply, onOpenDay: setOpenDay })
 
   const { start, end } = monthBounds(month)
   const dates: string[] = []
@@ -210,11 +209,8 @@ function Editor({
       )}
 
       {!allLocked && (
-        <div className="sticky -top-4 z-10 -mx-4 -mt-3 grid gap-2 bg-paper px-4 pt-3 pb-2 [@media(max-height:500px)]:static">
-          <p className="m-0 text-sm font-semibold">
-            {tool === 'hours' ? 'Stuknij dzień, żeby ustawić godziny.' : 'Wybierz, a potem zaznacz dni:'}
-          </p>
-          <StatePicker label="Co zaznaczasz" value={tool === 'hours' ? null : tool} onChange={setTool} />
+        <div className="sticky -top-4 z-10 -mx-4 -mt-3 bg-paper px-4 pt-3 pb-2 [@media(max-height:500px)]:static">
+          <BrushPicker brush={brush} onChange={setBrush} about="person" />
         </div>
       )}
       <AvailabilityCalendar
@@ -227,9 +223,7 @@ function Editor({
         locked={locked}
         onPaint={paint}
         onStroke={endStroke}
-        onOpenDay={tool === 'hours' ? setOpenDay : undefined}
       />
-      {!allLocked && <HoursTool tool={tool} onChange={setTool} hint="Gdy może tylko przez część dnia" />}
       <DaysWithHours marks={marks} dates={shown} locked={locked} editable={!save.isPending} onOpen={setOpenDay} />
 
       {/* Always in sight: nothing here is saved by itself. */}

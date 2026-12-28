@@ -141,6 +141,24 @@ Finder inSheet(Finder finder) => find.descendant(of: find.byType(BottomSheet), m
 /// One of the three states in the bar at the bottom.
 Finder tool(String label) => find.descendant(of: find.byType(StateBar), matching: find.text(label));
 
+/// A December day by its number.
+Finder cell(int number) => find.byKey(ValueKey('2026-12-${'$number'.padLeft(2, '0')}'));
+
+Offset middle(WidgetTester tester, int number) => tester.getCenter(cell(number));
+
+/// A finger that goes down at the first point and up at the last, in small moves like a real one.
+Future<void> slide(WidgetTester tester, List<Offset> points) async {
+  final finger = await tester.startGesture(points.first);
+  for (var i = 1; i < points.length; i++) {
+    for (var step = 1; step <= 5; step++) {
+      await finger.moveTo(Offset.lerp(points[i - 1], points[i], step / 5)!);
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+  }
+  await finger.up();
+  await settle(tester);
+}
+
 Future<void> tap(WidgetTester tester, Finder finder) async {
   await tester.ensureVisible(finder);
   await tester.pump();
@@ -176,7 +194,7 @@ void main() {
     // No note: marking days needs no explanation.
     expect(rich('Zaznacz, kiedy możesz pracować'), findsNothing);
     expect(find.text('Listopad 2026'), findsOneWidget);
-    expect(find.text('Wybierz, a potem zaznacz dni:'), findsOneWidget);
+    expect(find.text('Wybierz i stuknij dni albo przejedź po nich w bok:'), findsOneWidget);
     expect(find.text('Wyślij kierownikowi'), findsNothing);
     await tap(tester, find.byTooltip('Następny miesiąc'));
     expect(find.text('Grudzień 2026'), findsOneWidget);
@@ -370,13 +388,82 @@ void main() {
     expect(find.text('Cofnij'), findsNothing);
   });
 
-  testWidgets('lets a finger scroll: sliding over days marks nothing', (tester) async {
+  testWidgets('lets a finger scroll: one that starts up or down marks nothing', (tester) async {
     final api = server();
     await open(tester, api);
-    await tester.drag(day('wtorek 1 grudnia: mogę'), const Offset(120, -40));
-    await settle(tester);
+    final first = day('wtorek 1 grudnia: mogę');
+    final before = tester.getTopLeft(first).dy;
+    await slide(tester, [
+      middle(tester, 1),
+      middle(tester, 1) + const Offset(4, -60),
+      middle(tester, 1) + const Offset(100, -90),
+    ]);
+    expect(tester.getTopLeft(first).dy, lessThan(before - 40));
     expect(api.sent('PUT /api/me/calendar'), isEmpty);
-    expect(day('wtorek 1 grudnia: mogę'), findsOneWidget);
+    expect(first, findsOneWidget);
+  });
+
+  testWidgets('marks every day a finger slides across sideways, in one save, also in other weeks', (tester) async {
+    final api = server(locked: ['2026-12-03']);
+    await open(tester, api);
+    final top = tester.getTopLeft(cell(1)).dy;
+    // A thumb moves in an arc: halfway it is already over the week below.
+    final arc = Offset(middle(tester, 4).dx, middle(tester, 11).dy - 20);
+    await slide(tester, [middle(tester, 1), arc, middle(tester, 5), middle(tester, 12), middle(tester, 11)]);
+    expect(tester.getTopLeft(cell(1)).dy, top);
+    expect(api.sent('PUT /api/me/calendar'), hasLength(1));
+    expect(
+      [for (final day in written(api)) (day as Map)['date']],
+      [
+        for (final n in ['01', '02', '04', '05', '12', '11']) '2026-12-$n',
+      ],
+    );
+    expect(day('sobota 12 grudnia: nie mogę'), findsOneWidget);
+    expect(day('czwartek 3 grudnia: mogę, nie da się zmienić'), findsOneWidget);
+  });
+
+  testWidgets('puts hours chosen once on every day of a stroke, then opens a day that already has them', (
+    tester,
+  ) async {
+    final api = server();
+    await open(tester, api);
+    await tap(tester, tool('Godziny'));
+    // Always hours, so neither "Nie mogę" (a whole day) nor "Cały dzień".
+    expect(inSheet(find.text('Nie mogę')), findsNothing);
+    expect(find.text('Cały dzień'), findsNothing);
+    await pickTime(tester, 'Od', '5:00');
+    await pickTime(tester, 'Do', '14:00');
+    expect(find.text('Zmiany spoza godzin 5:00–14:00 w te dni nie dostaniesz.'), findsOneWidget);
+    await tap(tester, find.text('Wybierz dni'));
+    expect(find.text('Mogę 5–14: przejedź w bok po dniach'), findsOneWidget);
+    expect(api.sent('PUT /api/me/calendar'), isEmpty);
+
+    await slide(tester, [middle(tester, 7), middle(tester, 11)]);
+    expect(written(api), [
+      for (final n in ['07', '08', '09', '10', '11'])
+        {'date': '2026-12-$n', 'state': 'neutral', 'from_time': '05:00', 'to_time': '14:00', 'one_shift': false},
+    ]);
+    // Six days with hours now: the list under the calendar folds.
+    expect(find.text('Dni z godzinami (6)'), findsOneWidget);
+    expect(find.text('Zmień'), findsNothing);
+
+    await tap(tester, day('wtorek 8 grudnia: mogę, tylko 05:00–14:00'));
+    expect(inSheet(find.text('wtorek 8 grudnia')), findsOneWidget);
+  });
+
+  testWidgets('keeps the chosen hours in the next month and offers them again after another state', (tester) async {
+    await open(tester, everyMonth(() => period));
+    await tap(tester, tool('Godziny'));
+    await pickTime(tester, 'Od', '5:00');
+    await tap(tester, inSheet(find.text('Chętnie')));
+    await tap(tester, find.text('Wybierz dni'));
+    await tap(tester, find.byTooltip('Następny miesiąc'));
+    expect(find.text('Styczeń 2027'), findsOneWidget);
+    expect(find.text('Chętnie 5–22: przejedź w bok po dniach'), findsOneWidget);
+    await tap(tester, tool('Nie mogę'));
+    expect(find.text('Wybierz i stuknij dni albo przejedź po nich w bok:'), findsOneWidget);
+    await tap(tester, tool('Godziny'));
+    expect(inSheet(find.text('5:00')), findsOneWidget);
   });
 
   testWidgets('finishes a delayed write before sending the next choice for the same day', (tester) async {
@@ -611,8 +698,7 @@ void main() {
 
   testWidgets('warns plainly that "chętnie" with hours blocks other shifts that day', (tester) async {
     await open(tester, server());
-    await tap(tester, find.text('Godziny dnia'));
-    expect(find.text('Stuknij dzień, żeby ustawić godziny.'), findsOneWidget);
+    await tap(tester, tool('Mogę'));
     await tap(tester, day('wtorek 1 grudnia: mogę'));
     await tap(tester, inSheet(find.text('Chętnie')));
     await tap(tester, find.text('Mogę tylko w tych godzinach'));
@@ -622,7 +708,7 @@ void main() {
   testWidgets('keeps "nie mogę" for the whole day and points to "mogę" for part of a day', (tester) async {
     final api = server();
     await open(tester, api);
-    await tap(tester, find.text('Godziny dnia'));
+    await tap(tester, tool('Mogę'));
     await tap(tester, day('wtorek 1 grudnia: mogę'));
     await tap(tester, find.text('Mogę tylko w tych godzinach'));
     await tap(tester, inSheet(find.text('Nie mogę')));
@@ -637,7 +723,7 @@ void main() {
   testWidgets('saves two windows in a day with "albo" (only one shift)', (tester) async {
     final api = server();
     await open(tester, api);
-    await tap(tester, find.text('Godziny dnia'));
+    await tap(tester, tool('Mogę'));
     await tap(tester, day('wtorek 1 grudnia: mogę'));
     await tap(tester, find.text('Mogę tylko w tych godzinach'));
     await pickTime(tester, 'Od', '6:00');
@@ -663,7 +749,7 @@ void main() {
 
   testWidgets('asks again about a long night, which is more likely swapped hours', (tester) async {
     await open(tester, server());
-    await tap(tester, find.text('Godziny dnia'));
+    await tap(tester, tool('Mogę'));
     await tap(tester, day('wtorek 1 grudnia: mogę'));
     await tap(tester, find.text('Mogę tylko w tych godzinach'));
     await pickTime(tester, 'Od', '20:00');
@@ -721,7 +807,7 @@ void main() {
     await open(tester, server(readOnly: true));
     expect(rich('wstrzymany dostęp'), findsOneWidget);
     expect(day('wtorek 1 grudnia: mogę, nie da się zmienić'), findsOneWidget);
-    expect(find.text('Wybierz, a potem zaznacz dni:'), findsNothing);
+    expect(find.text('Wybierz i stuknij dni albo przejedź po nich w bok:'), findsNothing);
     expect(find.text('Wyślij kierownikowi'), findsNothing);
   });
 }
