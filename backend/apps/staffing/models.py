@@ -184,6 +184,14 @@ class Experience(models.IntegerChoices):
     EXPERIENCED = 3, "doświadczony"
 
 
+class JobSize(models.IntegerChoices):
+    """Percent of a full-time job. Only a way to count the target of hours, never a kind of contract."""
+
+    FULL = 100, "pełny etat"
+    THREE_QUARTERS = 75, "3/4 etatu"
+    HALF = 50, "1/2 etatu"
+
+
 class EmployeeProfile(CompanyOwnedModel):
     """A person who can be put in the schedule. A manager may have one too (e.g. a manager on a shift)."""
 
@@ -204,6 +212,8 @@ class EmployeeProfile(CompanyOwnedModel):
     )
     max_hours_month = models.PositiveSmallIntegerField("maks. godzin w miesiącu", null=True, blank=True)
     target_hours_month = models.PositiveSmallIntegerField("cel godzin w miesiącu", null=True, blank=True)
+    # Instead of `target_hours_month`: the hours of such a job, counted for each month (`staffing/targets.py`).
+    target_fte = models.PositiveSmallIntegerField("cel godzin z etatu", choices=JobSize.choices, null=True, blank=True)
     is_active = models.BooleanField("aktywny", default=True)
     # Removed from the location by a manager, but kept because old schedules point at the person (always with
     # `is_active=False`). Hidden from every list; a plain employee loses access to the company until invited again.
@@ -218,6 +228,13 @@ class EmployeeProfile(CompanyOwnedModel):
                 | Q(target_hours_month__isnull=True)
                 | Q(target_hours_month__lte=models.F("max_hours_month")),
                 name="employee_target_le_max_hours",
+            ),
+            models.CheckConstraint(
+                condition=Q(target_fte__isnull=True) | Q(target_hours_month__isnull=True),
+                name="employee_one_kind_of_target",
+            ),
+            models.CheckConstraint(
+                condition=Q(target_fte__isnull=True) | Q(target_fte__in=JobSize.values), name="employee_target_fte"
             ),
             models.CheckConstraint(condition=Q(experience__gte=1, experience__lte=3), name="employee_experience_level"),
             models.CheckConstraint(

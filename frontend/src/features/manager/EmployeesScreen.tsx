@@ -35,6 +35,8 @@ import { PhoneInput } from '../auth/PhoneInput'
 import { InviteManyButton } from './InviteMany'
 import { useManager } from './ManagerContext'
 import { OwnRates } from './PayRates'
+import { hoursWords, numberOf, targetChange, targetOf } from './target-hours'
+import { TargetFields } from './TargetFields'
 import { EXPERIENCE, shifts } from './words'
 
 export function EmployeesScreen({ locationId }: { locationId: string }) {
@@ -143,13 +145,6 @@ function AddMyself({ locationId, employees }: { locationId: string; employees: E
   )
 }
 
-function hoursWords(e: EmployeeOut): string {
-  const parts = []
-  if (e.target_hours_month) parts.push(`cel ${e.target_hours_month} godz.`)
-  if (e.max_hours_month) parts.push(`najwyżej ${e.max_hours_month} godz.`)
-  return parts.length ? `${parts.join(', ')} w miesiącu` : 'bez limitu godzin'
-}
-
 function EmployeeList({
   employees,
   names,
@@ -204,8 +199,6 @@ function EmployeeList({
 
 type Level = 1 | 2 | 3
 
-const toNumber = (value: string) => (value.trim() === '' ? null : Number(value))
-
 function EmployeeForm({
   employee,
   positions,
@@ -230,7 +223,7 @@ function EmployeeForm({
     ),
   )
   const [max, setMax] = useState(employee.max_hours_month?.toString() ?? '')
-  const [target, setTarget] = useState(employee.target_hours_month?.toString() ?? '')
+  const [target, setTarget] = useState(() => targetOf(employee))
   const [active, setActive] = useState(employee.is_active)
   const [first, setFirst] = useState(employee.first_name)
   const [last, setLast] = useState(employee.last_name)
@@ -249,8 +242,8 @@ function EmployeeForm({
     if (phoneEditable && phoneToSend(region, phone) !== employee.phone) data.phone = phoneToSend(region, phone)
     if (tidyBankAccount(account) !== (employee.bank_account ?? '')) data.bank_account = account
     if (experience !== employee.experience) data.experience = experience
-    if (toNumber(max) !== employee.max_hours_month) data.max_hours_month = toNumber(max)
-    if (toNumber(target) !== employee.target_hours_month) data.target_hours_month = toNumber(target)
+    if (numberOf(max) !== employee.max_hours_month) data.max_hours_month = numberOf(max)
+    Object.assign(data, targetChange(employee, target))
     if (active !== employee.is_active) data.is_active = active
     if (chosen.length !== employee.position_ids.length || chosen.some((id) => !employee.position_ids.includes(id))) {
       data.position_ids = chosen
@@ -279,9 +272,9 @@ function EmployeeForm({
   const ownData = Boolean(employee.other_company)
   const phoneEditable = Boolean(employee.invited) && shared
   // A target counts only while its rule is on, so a switched-off rule is said where the target is typed.
-  const rules = useScopeRules('location', locationId, { query: { enabled: shared && target !== '' } })
+  const rules = useScopeRules('location', locationId, { query: { enabled: shared && target.kind !== 'none' } })
   const listed = (rules.data?.data as RulesOut | undefined)?.items ?? []
-  const targetIgnored = target !== '' && listed.some((rule) => rule.code === 'target_hours' && !rule.enabled)
+  const targetIgnored = listed.some((rule) => rule.code === 'target_hours' && !rule.enabled)
 
   return (
     <div className="grid gap-5">
@@ -405,20 +398,7 @@ function EmployeeForm({
         )}
         {shared && (
           <div className="grid gap-4 sm:grid-cols-2">
-            <TextField
-              label="Cel godzin w miesiącu"
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={400}
-              value={target}
-              onChange={(e) => setTarget(e.target.value)}
-              hint={
-                targetIgnored
-                  ? 'W tym lokalu generator go nie liczy: włącz „Cel godzin” w zakładce „Zasady”.'
-                  : 'Puste = bez celu.'
-              }
-            />
+            <TargetFields target={target} onChange={setTarget} max={max} ignored={targetIgnored} />
             <TextField
               label="Najwyżej godzin w miesiącu"
               type="number"

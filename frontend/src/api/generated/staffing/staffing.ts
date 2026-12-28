@@ -30,6 +30,7 @@ import type {
   EmployeeIn,
   EmployeeOut,
   ErrorOut,
+  JobHoursOut,
   LocationSetupOut,
   PositionIn,
   PositionOut,
@@ -1405,7 +1406,137 @@ export const useDeleteClosure = <TError = ErrorOut,
       > => {
       return useMutation(getDeleteClosureMutationOptions(options), queryClient);
     }
-    export type locationEmployeesResponse200 = {
+    export type jobHoursByMonthResponse200 = {
+  data: JobHoursOut[]
+  status: 200
+}
+
+export type jobHoursByMonthResponseSuccess = (jobHoursByMonthResponse200) & {
+  headers: Headers;
+};
+;
+
+export type jobHoursByMonthResponse = (jobHoursByMonthResponseSuccess)
+
+export const getJobHoursByMonthUrl = () => {
+
+
+
+
+  return `/api/job-hours`
+}
+
+/**
+ * Hours of a full, 3/4 and 1/2 job in this month and the next ones: working days without public holidays, the same
+ * for everyone (docs/plan.md, section 72).
+ * @summary Job Hours By Month
+ */
+export const jobHoursByMonth = async ( options?: Parameters<typeof apiFetch>[1]): Promise<jobHoursByMonthResponse> => {
+
+  return apiFetch<jobHoursByMonthResponse>(getJobHoursByMonthUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getJobHoursByMonthQueryKey = () => {
+    return [
+    `/api/job-hours`
+    ] as const;
+    }
+
+
+export const getJobHoursByMonthQueryOptions = <TData = Awaited<ReturnType<typeof jobHoursByMonth>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof jobHoursByMonth>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getJobHoursByMonthQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof jobHoursByMonth>>> = ({ signal }) => jobHoursByMonth({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof jobHoursByMonth>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type JobHoursByMonthQueryResult = NonNullable<Awaited<ReturnType<typeof jobHoursByMonth>>>
+export type JobHoursByMonthQueryError = unknown
+
+
+/**
+ * Hours of a full, 3/4 and 1/2 job in this month and the next ones: working days without public holidays, the same
+ * for everyone (docs/plan.md, section 72).
+ * @summary Job Hours By Month
+ */
+export function useJobHoursByMonth<TData = Awaited<ReturnType<typeof jobHoursByMonth>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof jobHoursByMonth>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof jobHoursByMonth>>,
+          TError,
+          Awaited<ReturnType<typeof jobHoursByMonth>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Hours of a full, 3/4 and 1/2 job in this month and the next ones: working days without public holidays, the same
+ * for everyone (docs/plan.md, section 72).
+ * @summary Job Hours By Month
+ */
+export function useJobHoursByMonth<TData = Awaited<ReturnType<typeof jobHoursByMonth>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof jobHoursByMonth>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof jobHoursByMonth>>,
+          TError,
+          Awaited<ReturnType<typeof jobHoursByMonth>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Hours of a full, 3/4 and 1/2 job in this month and the next ones: working days without public holidays, the same
+ * for everyone (docs/plan.md, section 72).
+ * @summary Job Hours By Month
+ */
+export function useJobHoursByMonth<TData = Awaited<ReturnType<typeof jobHoursByMonth>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof jobHoursByMonth>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Hours of a full, 3/4 and 1/2 job in this month and the next ones: working days without public holidays, the same
+ * for everyone (docs/plan.md, section 72).
+ * @summary Job Hours By Month
+ */
+export function useJobHoursByMonth<TData = Awaited<ReturnType<typeof jobHoursByMonth>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof jobHoursByMonth>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getJobHoursByMonthQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export type locationEmployeesResponse200 = {
   data: EmployeeOut[]
   status: 200
 }

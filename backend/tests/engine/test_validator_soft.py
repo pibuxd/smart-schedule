@@ -154,6 +154,16 @@ class TestHours:
         )
         assert validate(p, {s.id: "anna" for s in slots}).ok  # 16 h = 48 h / 3
 
+    def test_target_of_a_job_is_its_own_number_in_each_month(self):
+        # From 30 November to 1 December: a day of each month, 8 h of a full-time job on both.
+        slots = [slot("a", date(2026, 11, 30)), slot("b", date(2026, 12, 1))]
+        job = employee("anna", target_hours_by_month={(2026, 11): 8, (2026, 12): 8})
+        p = problem([job], slots, start=slots[0].date, end=slots[1].date, rules=(rule("target_hours"),))
+        assert p.target_hours(job) == {(2026, 11): 8, (2026, 12): 8}
+        assert measure(validate(p, {"a": "anna", "b": "anna"}), "target_hours").degree == 0
+        off = measure(validate(p, {"a": "anna"}), "target_hours")
+        assert off.degree == pytest.approx(0.5) and "a cel to 16 h w tym okresie" in off.violations[0].message
+
     def test_personal_maximum(self):
         slots = self.slots(3)
         employees = [employee("anna", max_hours_month=16), employee("ola")]

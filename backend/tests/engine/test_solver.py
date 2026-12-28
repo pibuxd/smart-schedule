@@ -608,6 +608,17 @@ def test_hours_target_is_met_when_possible():
     assert report.hours["ewa"] == pytest.approx(40)
 
 
+def test_hours_target_of_a_job_is_met_when_possible():
+    people = [
+        employee("anna", target_hours_by_month={(MON.year, MON.month): 40}),
+        employee("ewa", target_hours_by_month={(MON.year, MON.month): 16}),
+        employee("ola"),
+    ]
+    p = problem(people, week(), start=MON, end=day(6), rules=[RuleConfig("target_hours", LOC, rank=1)])
+    _result, report = solved(p)
+    assert (report.hours["anna"], report.hours["ewa"]) == (pytest.approx(40), pytest.approx(16))
+
+
 def test_hours_target_nobody_has_takes_no_weight_from_the_other_rules():
     # The rule is on in every new location; until a person has a target, it must not change the schedule.
     slots = [slot("a0", day(0), "14:00", "22:00"), slot("m1", day(1), "06:00", "14:00")]

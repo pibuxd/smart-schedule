@@ -735,6 +735,7 @@ class VersionEmployeeOut(Schema):
     position_ids: list[UUID]
     hours: float
     shifts: int
+    # For the days of this period: a part of the month has a part of the month's hours, two months have both.
     target_hours: float | None
     max_hours: float | None
     active: bool
@@ -1104,6 +1105,7 @@ def _history(version: ScheduleVersion) -> list[VersionSummaryOut]:
 def _version_out(ctx, loaded, today: date) -> VersionOut:
     from apps.billing.services import subscription_state
     from apps.scheduling.editing import changed_people, is_editable, restore_refusal, stops_publishing, to_fix
+    from engine.problem import period_hours
 
     version, problem = loaded.version, loaded.problem
     period = version.period
@@ -1122,8 +1124,8 @@ def _version_out(ctx, loaded, today: date) -> VersionOut:
             position_ids=sorted(e.positions),
             hours=round(hours.get(e.id, 0.0), 2),
             shifts=shift_count[e.id],
-            target_hours=e.target_hours_month,
-            max_hours=e.max_hours_month,
+            target_hours=period_hours(problem.target_hours(e)),
+            max_hours=period_hours(problem.max_hours(e)),
             active=e.available,
             hours_elsewhere=round(
                 sum(problem.minutes_elsewhere(e.id, problem.period_start, problem.period_end).values()) / 60, 2

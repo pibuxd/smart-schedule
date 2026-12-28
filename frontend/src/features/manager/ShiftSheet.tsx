@@ -479,7 +479,7 @@ function dateTimeText(iso: string): string {
 
 function CandidateLine({ candidate }: { candidate: CandidateOut }) {
   const hours = `${String(candidate.hours).replace('.', ',')} h w grafiku`
-  const target = candidate.target_hours ? `, cel ${candidate.target_hours} h` : ''
+  const target = candidate.target_hours ? `, cel ${String(candidate.target_hours).replace('.', ',')} h` : ''
   const over = candidate.max_hours !== null && candidate.hours > candidate.max_hours
   return (
     <div className="grid gap-1">
@@ -492,7 +492,7 @@ function CandidateLine({ candidate }: { candidate: CandidateOut }) {
         <span className={`text-sm ${over ? 'font-semibold text-cannot' : 'text-ink-muted'}`}>
           {hours}
           {target}
-          {over ? `, ponad maksimum ${candidate.max_hours} h` : ''}
+          {over ? `, ponad maksimum ${String(candidate.max_hours).replace('.', ',')} h` : ''}
         </span>
       </div>
       {candidate.notes.map((note) => (

@@ -9,6 +9,7 @@ import 'models/closure_out.dart' as models show ClosureOut;
 import 'models/day_staffing_in.dart' as models show DayStaffingIn;
 import 'models/employee_in.dart' as models show EmployeeIn;
 import 'models/employee_out.dart' as models show EmployeeOut;
+import 'models/job_hours_out.dart' as models show JobHoursOut;
 import 'models/location_setup_out.dart' as models show LocationSetupOut;
 import 'models/position_in.dart' as models show PositionIn;
 import 'models/position_out.dart' as models show PositionOut;
@@ -438,6 +439,35 @@ class StaffingClient {
       options: _options,
       cancelToken: cancelToken,
     );
+  }
+
+  /// Job Hours By Month
+  ///
+  /// Hours of a full, 3/4 and 1/2 job in this month and the next ones: working days without public holidays, the same
+  /// for everyone (docs/plan.md, section 72).
+  Future<List<models.JobHoursOut>> jobHoursByMonth({
+    Map<String, Object?> extra = const {
+      "openapi.security": [
+        {"SessionAuth": []},
+      ],
+      "openapi.securitySchemes": {
+        "SessionAuth": {"type": "apiKey", "name": "sessionid", "in": "cookie"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "GET",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>("/api/job-hours", options: _options, cancelToken: cancelToken);
+    return (response.data as List<Object?>)
+        .map((item) => models.JobHoursOut.fromJson(item as Map<String, Object?>))
+        .toList();
   }
 
   /// Location Employees

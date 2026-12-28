@@ -41,6 +41,7 @@ from apps.staffing.models import (
     StaffingRule,
     works_in_q,
 )
+from apps.staffing.targets import target_by_month
 from apps.tenancy.models import Location
 from engine.problem import (
     EXPERIENCED,
@@ -512,6 +513,7 @@ class _Reader:
                 positions=frozenset(positions[p.pk]),
                 max_hours_month=p.max_hours_month,
                 target_hours_month=p.target_hours_month,
+                target_hours_by_month=target_by_month(p, self.start, self.end),
                 experience=p.experience,
                 experience_by_position=levels[p.pk],
                 available=p.is_active and works_here(p),

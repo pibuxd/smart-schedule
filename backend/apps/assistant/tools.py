@@ -199,8 +199,9 @@ MANAGER_TOOLS = (
     ApiTool(
         "schedule_version",
         "/api/versions/{version_id}",
-        "Jedna wersja grafiku (zakładka „Grafik”): zmiany z osobami, godziny osób w okresie (employees), trzy "
-        "oceny, zasady i ich złamania, niespełnione prośby. Zmiany bez obsady mają unstaffed i są wszystkie w "
+        "Jedna wersja grafiku (zakładka „Grafik”): zmiany z osobami, godziny osób w okresie (employees; ich "
+        "target_hours i max_hours też są na dni tego okresu), trzy oceny, zasady i ich złamania, niespełnione prośby. "
+        "Zmiany bez obsady mają unstaffed i są wszystkie w "
         "unstaffed_shifts, także gdy lista zmian jest przycięta (dlaczego nikt: explain_shift). Długi: zawęź datami, "
         "osobą, stanowiskiem albo zmianą. Po zawężeniu datami, stanowiskiem albo zmianą employees i unmet_requests "
         "mają tylko osoby z pokazanych zmian, a listed_shifts mówi, ile z tych zmian ma każda (wszystkie osoby lokalu: "
@@ -252,12 +253,21 @@ MANAGER_TOOLS = (
     ApiTool(
         "location_employees",
         "/api/locations/{location_id}/employees",
-        "Zakładka „Pracownicy”: osoby lokalu, stanowiska (positions), stopień doświadczenia, maksimum i cel godzin. "
+        "Zakładka „Pracownicy”: osoby lokalu, stanowiska (positions), stopień doświadczenia, maksimum i cel godzin "
+        "w miesiącu: target_hours_month (własna liczba) albo target_fte (procent etatu: 100, 75, 50; ile to godzin "
+        "w danym miesiącu: job_hours). "
         "switched_off = na liście „Wyłączeni z grafiku”: nie dostaje zmian, więc nie licz tej osoby i nie proponuj "
         "o niej poleceń. invited = nie przyjęła jeszcze zaproszenia, więc nie loguje się i nie widzi grafiku, ale jest "
         "już na liście i dostaje zmiany jak inni.",
         fixed={"location_id": "location_id"},
         narrow=(Narrow("", person=("first_name", "last_name"), position=("positions",)),),
+    ),
+    ApiTool(
+        "job_hours",
+        "/api/job-hours",
+        "Ile godzin ma pełny etat (full), 3/4 etatu (three_quarters) i 1/2 etatu (half) w tym i w następnych "
+        "miesiącach: dni robocze bez świąt. Taki cel godzin w miesiącu ma osoba z target_fte, chyba że jej maksimum "
+        "jest niższe (wtedy maksimum).",
     ),
     ApiTool(
         "location_invitations",

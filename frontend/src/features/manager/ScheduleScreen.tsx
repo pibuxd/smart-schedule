@@ -1294,6 +1294,8 @@ function Legend({ person, hours = false }: { person: boolean; hours?: boolean })
 
 // ----------------------------------------------------------------------------------------------- below the grid
 
+const hoursOrDash = (hours: number | null) => (hours === null ? '–' : String(hours).replace('.', ','))
+
 function PeopleHours({ data }: { data: VersionOut }) {
   return (
     <section className="grid content-start gap-2">
@@ -1331,7 +1333,7 @@ function PeopleHours({ data }: { data: VersionOut }) {
                     )}
                   </td>
                   <td className="px-3 py-2 text-right text-ink-muted tabular-nums">
-                    {e.target_hours ?? '–'} / {e.max_hours ?? '–'}
+                    {hoursOrDash(e.target_hours)} / {hoursOrDash(e.max_hours)}
                   </td>
                 </tr>
               )
@@ -1339,7 +1341,7 @@ function PeopleHours({ data }: { data: VersionOut }) {
           </tbody>
         </table>
       </div>
-      <p className="m-0 text-sm text-ink-muted">Cel i maksimum są na cały miesiąc.</p>
+      <p className="m-0 text-sm text-ink-muted">Cel i maksimum są na dni tego grafiku.</p>
     </section>
   )
 }

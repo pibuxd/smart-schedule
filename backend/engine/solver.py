@@ -25,7 +25,6 @@ three-variant mode (70/30, 80/20, 90/10 with at least 15 % different assignments
 
 from __future__ import annotations
 
-import calendar
 import math
 import threading
 import time as clock
@@ -464,32 +463,24 @@ class _Builder:
     def _rule_fair_closings(self, rule: RuleConfig, hard: bool, points: float) -> None:
         self._fairness(rule, hard, points, lambda s: s.is_closing)
 
-    def _month_shares(self) -> dict[tuple[int, int], float]:
-        covered: dict[tuple[int, int], int] = defaultdict(int)
-        day = self.p.period_start
-        while day <= self.p.period_end:
-            covered[(day.year, day.month)] += 1
-            day += timedelta(days=1)
-        return {(y, m): n / calendar.monthrange(y, m)[1] for (y, m), n in covered.items()}
-
     def _monthly_hours(self, rule: RuleConfig, hard: bool, points: float, attr: str) -> None:
-        shares = self._month_shares()
-        people = [e for e in self.employees_of(rule.location) if getattr(e, attr) is not None]
+        by_month = self.p.max_hours if attr == "max_hours_month" else self.p.target_hours
+        people = [(e, by_month(e)) for e in self.employees_of(rule.location)]
+        people = [(e, months) for e, months in people if months is not None]
         if attr == "target_hours_month":  # as in the validator: the target only in the main location
-            people = [e for e in people if e.home_location == rule.location]
-        for employee in people:
-            monthly = float(getattr(employee, attr))
+            people = [(e, months) for e, months in people if e.home_location == rule.location]
+        for employee, months in people:
             elsewhere = self.p.minutes_elsewhere(employee.id, self.p.period_start, self.p.period_end)
-            expected = sum(monthly * share * 60 for share in shares.values())
+            expected = sum(hours * 60 for hours in months.values())
             per_month: dict[tuple[int, int], list] = defaultdict(list)
             for slot, var in self.x_of_emp.get(employee.id, ()):
                 per_month[(slot.date.year, slot.date.month)].append((_minutes(slot), slot, var))
             top = sum(_minutes(s) for s, _ in self.x_of_emp.get(employee.id, ())) + 1
             measures, aim = [], 0
-            for month, share in shares.items():
+            for month, aimed in months.items():
                 items = per_month.get(month, [])
                 hours = sum(minutes * var for minutes, _, var in items)
-                bound = monthly * share * 60
+                bound = aimed * 60
                 if attr == "max_hours_month":
                     bound *= 1 + max_hours_tolerance(rule)
                 bound = max(0.0, bound - elsewhere.get(month, 0))  # minutes already worked in other locations

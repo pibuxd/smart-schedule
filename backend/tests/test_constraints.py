@@ -161,6 +161,16 @@ def test_availability_unique_per_employee_and_day(make_company):
 
 
 @pytest.mark.django_db
+def test_employee_has_one_kind_of_target(make_company):
+    profile = make_company("Pszepiekarnia")["employee"]
+    profile.target_fte = 75
+    with transaction.atomic():
+        profile.save()
+    for wrong in ({"target_hours_month": 120}, {"target_fte": 60}):
+        with pytest.raises(IntegrityError), transaction.atomic():
+            EmployeeProfile.objects.filter(pk=profile.pk).update(**wrong)
+
+
 def test_employee_target_hours_not_above_maximum(make_company):
     a = make_company()
     profile: EmployeeProfile = a["employee"]

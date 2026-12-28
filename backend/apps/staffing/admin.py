@@ -50,7 +50,7 @@ class LocationClosureAdmin(CompanyOwnedAdmin):
 
 @admin.register(EmployeeProfile)
 class EmployeeProfileAdmin(CompanyOwnedAdmin):
-    list_display = ("__str__", "home_location", "max_hours_month", "target_hours_month", "is_active")
+    list_display = ("__str__", "home_location", "max_hours_month", "target_hours_month", "target_fte", "is_active")
     list_filter = ("company", "home_location", "is_active")
     list_select_related = ("company", "home_location", "membership__user")
     search_fields = (

@@ -9,7 +9,6 @@ Every `Violation.message` is a Polish sentence for the manager.
 
 from __future__ import annotations
 
-import calendar
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field, replace
@@ -301,15 +300,6 @@ class _Checker:
             result[(slot.date.year, slot.date.month)] += slot.hours
         return result
 
-    def month_shares(self) -> dict[tuple[int, int], float]:
-        """Part of each calendar month the period covers (1.0 for a whole month)."""
-        covered: dict[tuple[int, int], int] = defaultdict(int)
-        day = self.p.period_start
-        while day <= self.p.period_end:
-            covered[(day.year, day.month)] += 1
-            day += timedelta(days=1)
-        return {(y, m): n / calendar.monthrange(y, m)[1] for (y, m), n in covered.items()}
-
     def gaps(self, employee_id: str) -> Iterable[tuple[_Interval, _Interval, timedelta]]:
         """Consecutive (earlier, later, rest between them) pairs with at least one shift from this schedule.
         Overlapping pairs are skipped here (they are an `overlap` violation)."""
@@ -537,15 +527,14 @@ class _Checker:
         return self._fairness(rule, lambda s: s.is_closing, "Zamknięcia")
 
     def _monthly_hours(self, rule: RuleConfig, attr: str) -> _Measured:
-        shares = self.month_shares()
         instances, degree_sum, found = 0, 0.0, []
         people = self.employees_of(rule.location)
         if attr == "target_hours_month":
             # The target is pursued only in the main location: an extra location arranged first would take it all.
             people = [e for e in people if e.home_location == rule.location]
         for employee in people:
-            monthly = getattr(employee, attr)
-            if monthly is None:
+            by_month = self.p.max_hours(employee) if attr == "max_hours_month" else self.p.target_hours(employee)
+            if by_month is None:
                 continue
             instances += 1
             hours = self.hours_by_month(employee.id)
@@ -554,13 +543,13 @@ class _Checker:
                 m: minutes / 60
                 for m, minutes in self.p.minutes_elsewhere(employee.id, self.p.period_start, self.p.period_end).items()
             }
-            expected = sum(monthly * share for share in shares.values())
-            total = sum(hours.values()) + sum(elsewhere.get(m, 0.0) for m in shares)
+            expected = sum(by_month.values())
+            total = sum(hours.values()) + sum(elsewhere.get(m, 0.0) for m in by_month)
             if attr == "max_hours_month":
-                allowed = monthly * (1 + max_hours_tolerance(rule))
+                stretch = 1 + max_hours_tolerance(rule)
                 over = {
-                    m: max(0.0, hours.get(m, 0.0) - max(0.0, allowed * share - elsewhere.get(m, 0.0)) - _EPS)
-                    for m, share in shares.items()
+                    m: max(0.0, hours.get(m, 0.0) - max(0.0, most * stretch - elsewhere.get(m, 0.0)) - _EPS)
+                    for m, most in by_month.items()
                 }
                 excess = sum(over.values())
                 degree = min(1.0, excess / expected) if expected else (1.0 if excess > _EPS else 0.0)
@@ -579,8 +568,7 @@ class _Checker:
                     )
             else:
                 deviation = sum(
-                    abs(hours.get(m, 0.0) - max(0.0, monthly * share - elsewhere.get(m, 0.0)))
-                    for m, share in shares.items()
+                    abs(hours.get(m, 0.0) - max(0.0, target - elsewhere.get(m, 0.0))) for m, target in by_month.items()
                 )
                 degree = min(1.0, deviation / expected) if expected else (1.0 if deviation > _EPS else 0.0)
                 if degree > TARGET_HOURS_HARD_TOLERANCE + _EPS:

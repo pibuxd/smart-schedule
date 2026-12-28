@@ -198,6 +198,24 @@ def test_experienced_staffing_and_levels_per_position_reach_the_problem(shop):
 
 
 @pytest.mark.django_db
+def test_the_target_of_a_job_follows_the_days_of_the_period(shop):
+    anna, ewa, jan = shop["people"]
+    EmployeeProfile.objects.filter(pk=anna.pk).update(target_fte=100)
+    EmployeeProfile.objects.filter(pk=ewa.pk).update(target_fte=50, max_hours_month=70)
+    EmployeeProfile.objects.filter(pk=jan.pk).update(target_hours_month=62)
+    period = SchedulePeriod.objects.create(location=shop["location"], start=date(2026, 12, 28), end=date(2027, 1, 31))
+
+    problem = build_problem([period], today=date(2026, 12, 1)).problem
+    targets = {p.pk: problem.target_hours(problem.employee_by_id[str(p.pk)]) for p in shop["people"]}
+
+    december, january = (2026, 12), (2027, 1)
+    assert targets[anna.pk] == {december: 32, january: 152}  # four working days, then January without 1.01 and 6.01
+    # Half of it, but never above her own maximum: 70 h a month is 9 h on four days of December.
+    assert targets[ewa.pk] == {december: pytest.approx(70 * 4 / 31), january: 70}
+    assert targets[jan.pk] == {december: 8, january: 62}
+
+
+@pytest.mark.django_db
 def test_flexible_shift_without_hours_stops_the_run_instead_of_hiding_it(shop):
     nameless = ShiftType.objects.create(location=shop["location"], name="Bez godzin", kind=ShiftType.Kind.FLEXIBLE)
     StaffingRule.objects.create(

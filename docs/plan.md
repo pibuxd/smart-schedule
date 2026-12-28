@@ -14,7 +14,7 @@ angielsku, teksty interfejsu po polsku.
 |---|---|
 | Logowanie, numery, sesja, konto | [9](#s9) logowanie · [43](#s43) numery z innych krajów · [57](#s57) sesja · [52](#s52) usuwanie konta · [53](#s53) i [56](#s56) bramka SMS, testerzy, konto recenzenta |
 | Firma, dostęp, zespół | [14](#s14) okres próbny · [58](#s58) konto zespołu · [62](#s62) panel zespołu · [71](#s71) środki na kontach usług · [66](#s66) umowa powierzenia |
-| Lokal i ludzie | [13](#s13) ekrany kierownika · [26](#s26) obsada dnia · [16](#s16) i [21](#s21) doświadczenie · [27](#s27) kilka lokali · [40](#s40) i [69](#s69) zaproszenia · [25](#s25) usuwanie · [42](#s42) numer konta i stawki |
+| Lokal i ludzie | [13](#s13) ekrany kierownika · [26](#s26) obsada dnia · [16](#s16) i [21](#s21) doświadczenie · [27](#s27) kilka lokali · [40](#s40) i [69](#s69) zaproszenia · [25](#s25) usuwanie · [42](#s42) numer konta i stawki · [72](#s72) cel godzin z etatu |
 | Dyspozycje | [12](#s12), [15](#s15) i [15a](#s15a) „Kiedy mogę” · [44](#s44) i [45](#s45) „nie mogę” na cały dzień · [68](#s68) zmiany przez kierownika |
 | Silnik i układanie | [10](#s10) walidator i ocena · [11](#s11) generator · [17](#s17) zasady zamiast Kodeksu pracy · [36](#s36) „Ułóż inaczej” · [39](#s39) bez limitu · [33](#s33) usuwanie szkicu |
 | Grafik, oddawanie, godziny, pieniądze | [14](#s14) edycja i publikacja · [18](#s18), [23](#s23) i [24](#s24) oddawanie i zamiany · [31](#s31) nadgodziny · [35](#s35) wypłata |
@@ -127,7 +127,7 @@ Tabele firmowe mają `company`, pominięte niżej. `id` to UUID, czasy `timestam
 | `ShiftType` | location, name, kind (fixed, flexible), start_time, end_time, is_closing | koniec przed początkiem = przez północ |
 | `StaffingRule` | location, weekday, shift_type, position, count, experienced, godziny | zwykła obsada tygodnia |
 | `StaffingException`, `LocationClosure` | location, date, … | wiersz istnieje tylko, gdy dzień różni się od swojego dnia tygodnia ([26](#s26)) |
-| `EmployeeProfile` | membership, home_location, extra_locations, positions, experience, max_hours_month, target_hours_month, is_active, removed_at | |
+| `EmployeeProfile` | membership, home_location, extra_locations, positions, experience, max_hours_month, target_hours_month, target_fte, is_active, removed_at | cel to liczba albo procent etatu, nigdy oba ([72](#s72)) |
 | `PositionExperience` | employee, position, level | tylko stopień inny niż domyślny |
 | **Dyspozycje i prośby** | | |
 | `AvailabilityDay` | employee, date, state (cannot, neutral, prefer), dwa przedziały godzin, one_shift, source | `neutral` = „mogę”; `cannot` nigdy nie ma godzin; brak wiersza = „mogę” |
@@ -298,7 +298,7 @@ Założenia:
 7. Prośby tekstem: unikaj osoby / preferuj osobę = udział zmian prośbodawcy, na których ta druga osoba pracuje w tym samym lokalu w tym samym czasie; typ zmiany = udział zmian innego typu (albo tego typu przy "nie chcę"); limit godzin = nadwyżka / limit; "inne" nie są oceniane. Waga = waga poziomu × korekta kierownika (ważniejsza ×2, mniej ważna ×0,5). Odrzucone prośby nie trafiają do `Problem`.
 8. Zasady liczone per lokal: zasady dotyczące osoby (odpoczynek, dni z rzędu, godziny, pora w tygodniu, zmiany w tygodniu) dla osób tego lokalu (`works_in`, sekcja 27), zasady dotyczące zmian (zamknięcia, pora stanowiska) dla slotów tego lokalu. Stopień naruszenia zasady = udział miejsc, w których jest złamana (np. par kolejnych zmian, dni pracy, tygodni osoby), albo dla godzin średnie względne odchylenie.
 9. Równy podział weekendów i zamknięć: osobno dla każdego stanowiska, porównujemy osoby z tym stanowiskiem, które mają w okresie choć jedną zmianę; różnica 1 jest w porządku. Zasada "bez wyjątków" = różnica najwyżej 1.
-10. Cel i maksimum godzin miesięcznych są proporcjonalne do części miesiąca objętej okresem (tydzień listopada = 7/30 celu). Cel godzin "bez wyjątków" dopuszcza odchylenie 10 %.
+10. Cel i maksimum godzin miesięcznych są proporcjonalne do części miesiąca objętej okresem (tydzień listopada = 7/30 celu). Cel z etatu liczy się z dni roboczych okresu (sekcja 72). Cel godzin "bez wyjątków" dopuszcza odchylenie 10 %.
 11. Ocena: zasady "bez wyjątków" nie wchodzą do procentów (to ograniczenia), tak samo zasady bez niczego do zmierzenia (np. równe zamknięcia, gdy nie ma zmian zamykających); `Scores` podaje ich liczbę (`unmeasured_rules`) oraz liczbę próśb "inne" zostawionych kierownikowi (`unscored_requests`), żeby 100 % nie wyglądało na "wszystko sprawdzone". Waga zasady wynika z miejsca wśród zasad miękkich lokalu: 1, `rank_decay`, `rank_decay²`… Brak pozycji w grupie = 100 %.
 12. `stability_penalty` w profilu wag oznacza punkty skali 0–100 za każdą zmianę opublikowanego przypisania (domyślnie 5).
 13. Pożyczenie osoby do innego lokalu nie jest błędem walidatora (robi je kierownik ręcznie); ograniczenie do lokali osoby dotyczy tylko generatora.
@@ -3003,3 +3003,34 @@ Spec: „Konto i panel zespołu Grafikomatu”, punkt „Środki na kontach”. 
 5. **Aplikacja Flutter.** Tylko nowy wygenerowany klient.
 
 Koszty asystenta w rozbiciu na firmy zostają tylko w adminie (sekcja 38).
+
+<a id="s72"></a>
+
+## 72. Cel godzin z etatu (28.12.2026)
+
+Spec: „Pracownicy”, punkt „Cel godzin w miesiącu”. Testy: `tests/test_working_time.py`, `test_generation.py`,
+`test_manager_api.py`, `test_schedule_editing.py`, `EmployeesScreen.test.tsx`.
+
+1. **Reguła.** Art. 130 Kodeksu pracy: 40 godzin na każdy pełny tydzień okresu, po 8 za pozostałe dni od poniedziałku do
+   piątku, minus 8 za każde święto w innym dniu niż niedziela (także w sobotę). To zawsze 8 godzin za dzień od
+   poniedziałku do piątku, więc części miesiąca sumują się do miesiąca. Niepełny etat to ta sama część tych godzin; wynik
+   jest zawsze wielokrotnością 8, więc 3/4 i 1/2 to pełne godziny. Święta: `core/holidays.py` (14 dni, z Wigilią).
+   Sprawdzone 28.12.2026 z
+   [tabelą na 2027 r.](https://kadry.infor.pl/wiadomosci/7707315,czas-pracy-2027-dni-pracy-godziny-pracy-swieta-okresy-rozliczeniowe-niedziele-handlowe.html);
+   ta tabela jest w teście.
+2. **Dane.** `EmployeeProfile.target_fte` (100, 75, 50 albo puste; staffing 0010) zamiast `target_hours_month`; więzy
+   bazy pilnują, że nie ma obu. Godzin nie zapisujemy: `core/working_time.py` liczy pełny etat dla dowolnych dni,
+   `staffing/targets.py` cel osoby. `PATCH /employees/{id}` z jednym rodzajem celu czyści drugi, z oboma naraz daje 400.
+3. **Silnik** nie zna świąt. Dostaje `Employee.target_hours_by_month`: godziny na dni okresu w każdym miesiącu. Cel
+   i maksimum okresu podają `Problem.target_hours` i `Problem.max_hours`; biorą je solver, walidator i wyjaśnienia.
+   Zwykła liczba nadal rozkłada się po równo na dni miesiąca, a etat na dni robocze: tydzień bez świąt to 40 godzin,
+   tydzień z jednym świętem 32.
+4. **Maksimum osoby** jest ważniejsze: cel z etatu to najwyżej maksimum na te same dni, bo wyższego nie dałoby się
+   osiągnąć. Dlatego przy etacie nie ma błędu „cel większy niż maksimum”.
+5. **`GET /job-hours`**: pełny etat, 3/4 i 1/2 w tym i w 11 następnych miesiącach. Bierze je podpowiedź pod wyborem
+   (`features/manager/TargetFields.tsx`) i asystent kierownika, żeby nikt nie liczył tego drugi raz.
+6. **Błąd poprawiony przy okazji.** „Cel / maks.” pod grafikiem i w karcie zmiany pokazywały liczby na cały miesiąc obok
+   godzin z okresu, więc przy grafiku na tydzień albo na przełomie miesięcy nic nie mówiły, a czerwone „ponad maksimum”
+   zapalało się źle. Teraz `target_hours` i `max_hours` w `VersionOut` i `CandidateOut` są na dni grafiku.
+
+Założenia: bez 1/4 etatu; pracownik nie widzi swojego celu, jak dotąd; aplikacja na telefon nie ma ekranu „Pracownicy”.
