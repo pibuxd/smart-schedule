@@ -87,7 +87,7 @@ Drobna poprawka: podpowiedź przy asystencie mówi teraz, że w jednej wiadomoś
   który rozmawia tylko o pracy w Grafikomacie, a inne pytania odrzuca stałą odpowiedzią aplikacji.
 - Logowanie dla recenzenta: włącz „Sign-in required”, w polu „User name” numer z `REVIEW_LOGIN_PHONE` (9 cyfr, bez
   +48), w „Password” kod z `REVIEW_LOGIN_CODE`. Notatki niżej.
-- Zrzuty: iPhone 6,9" (1320×2868) i iPad 13" (2064×2752), po polsku, od 3 do 10; kolejność niżej.
+- Zrzuty: iPhone (1206×2622) i iPad 13" (2064×2752), po polsku, najwyżej 10; kolejność niżej.
 
 ### Notatki dla recenzenta (App Review Information → Notes, po angielsku)
 
@@ -176,9 +176,17 @@ Dane i powody są te same co w polityce prywatności (`/prywatnosc`) i w `ios/Ru
 
 ## Zrzuty ekranu
 
-Rób je na symulatorze albo emulatorze z lokalnym serwerem, zawsze ze zmyślonymi osobami. Po głównych ekranach
-przechodzi `python3 tool/tour.py` (docs/mobile.md, „Przegląd ekranów”). Rozmowy z asystentem na zrzutach są przykładowe.
-Kolejność w obu sklepach od 28.12.2026:
+Obecne są z 28.12.2026: 8 w Google Play, 10 na iPhone'a i 9 na iPada. Powstały na Macu Piotra, na symulatorach i
+emulatorze z lokalnym serwerem:
+
+- **Dane**: osobna lokalna baza `grafikomat_sklep`, wypełniona własnym skryptem (nie `seed_demo`): firma „Piekarnia
+  Przykładowa”, lokal „Rynek”, zmyślone osoby, grudzień i styczeń opublikowane, luty zbiera dyspozycje.
+- **Rozmowy z asystentem**: odpowiedzi są wpisane w skrypcie zamiast modelu, a sprawdzanie, odczyty i karty robi
+  prawdziwy kod serwera.
+- **Skrypty**: nakładka na `tool/tour.py` z testem `sklep_test.dart`. Są tylko na Macu, w
+  `~/grafikomat-ssh/store-screenshots/narzedzia` (opis w `CZYTAJ.md`), nie w repozytorium.
+
+Na zrzutach mogą być tylko zmyślone osoby. Kolejność w obu sklepach:
 
 1. „Mój grafik”.
 2. „Kiedy mogę”, z dniami „Nie mogę”, „Mogę” i „Chętnie”.
@@ -189,8 +197,7 @@ Kolejność w obu sklepach od 28.12.2026:
 7. „Oddane zmiany” kierownika.
 8. „Powiadomienia” kierownika.
 
-Google Play przyjmuje najwyżej 8 zrzutów, więc tylko w App Store są jeszcze (na iPhonie oba, na iPadzie jest
-razem 9 zrzutów):
+Google Play przyjmuje najwyżej 8 zrzutów, więc tylko w App Store są jeszcze:
 
-9. Kierownik pyta asystenta.
+9. Kierownik pyta asystenta (tylko iPhone).
 10. „Godziny” kierownika.
