@@ -297,10 +297,11 @@ Kierownik może usunąć wszystko, co dodał, a historia grafików i godzin zost
 
 **Zasady lokalu** to gotowa lista z przełącznikami i liczbami. Kolejność na liście to ich ważność. Każdą można oznaczyć
 „bez wyjątków”. Przed zapisem widać skutek zmiany na ostatnim grafiku lokalu. Lokal w grupie bierze zasady i kolejność od
-grupy, może je u siebie zmienić i przywrócić.
+grupy, może je u siebie zmienić i przywrócić. Nowy lokal i nowa grupa zaczynają z zasadami włączonymi „na start”.
 
 | Zasada | Na start | Domyślna liczba |
 |---|---|---|
+| Jedna zmiana dziennie | włączona, na pierwszym miejscu | także zmiana zaraz po nocnej (przerwa poniżej 4 godzin) |
 | Odpoczynek między zmianami | włączona | 11 godzin |
 | Dni pracy z rzędu | włączona | najwyżej 6 |
 | Równy podział weekendów | włączona | |
@@ -314,6 +315,11 @@ grupy, może je u siebie zmienić i przywrócić.
 | Ktoś odpowiedzialny na zamknięciu | wyłączona | 1 osoba z wybranego stanowiska |
 | Ta sama pora przez cały tydzień | wyłączona | |
 | Zmiany w tygodniu | wyłączona | najwyżej 5 |
+
+**Jedna osoba na cały dzień** (Piotr, 28.12.2026: „zdecydowanie coś, czego trzeba unikać”). Generator daje komuś dwie
+zmiany jednego dnia tylko wtedy, gdy inaczej któraś zostałaby bez obsady. Każda taka para kosztuje więcej niż nierówny
+podział weekendów czy odchylenie od celu godzin. To nadal nie zakaz: zakaz to „bez wyjątków” przy tej zasadzie, ale wtedy
+zostają puste miejsca. Nie liczy się dzień, w którym ktoś sam prosi o dwie zmiany albo prosi o to kierownik.
 
 **„Wszystko bardzo ważne” jest niemożliwe z konstrukcji** (problem zgłoszony przez Piotra):
 

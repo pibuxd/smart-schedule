@@ -16,7 +16,7 @@ angielsku, teksty interfejsu po polsku.
 | Firma, dostęp, zespół | [14](#s14) okres próbny · [58](#s58) konto zespołu · [62](#s62) panel zespołu · [71](#s71) środki na kontach usług · [66](#s66) umowa powierzenia |
 | Lokal i ludzie | [13](#s13) ekrany kierownika · [26](#s26) obsada dnia · [16](#s16) i [21](#s21) doświadczenie · [27](#s27) kilka lokali · [40](#s40) i [69](#s69) zaproszenia · [25](#s25) usuwanie · [42](#s42) numer konta i stawki · [72](#s72) cel godzin z etatu |
 | Dyspozycje | [12](#s12), [15](#s15) i [15a](#s15a) „Kiedy mogę” · [44](#s44) i [45](#s45) „nie mogę” na cały dzień · [68](#s68) zmiany przez kierownika · [74](#s74) zmiany przez asystenta |
-| Silnik i układanie | [10](#s10) walidator i ocena · [11](#s11) generator · [17](#s17) zasady zamiast Kodeksu pracy · [36](#s36) „Ułóż inaczej” · [39](#s39) bez limitu · [33](#s33) usuwanie szkicu i opublikowanego grafiku |
+| Silnik i układanie | [10](#s10) walidator i ocena · [11](#s11) generator · [17](#s17) zasady zamiast Kodeksu pracy · [73](#s73) jedna zmiana dziennie · [36](#s36) „Ułóż inaczej” · [39](#s39) bez limitu · [33](#s33) usuwanie szkicu i opublikowanego grafiku |
 | Grafik, oddawanie, godziny, pieniądze | [14](#s14) edycja i publikacja · [18](#s18), [23](#s23) i [24](#s24) oddawanie i zamiany · [31](#s31) nadgodziny · [35](#s35) wypłata |
 | Asystent | [20](#s20) podstawy · [20a](#s20a) rozmowa, ustalenia, odczyt danych · [30](#s30) OpenRouter · [29](#s29), [47](#s47) i [50](#s50) rodzaje próśb · [34](#s34) dopytywanie · [37](#s37) prośby na stałe · [38](#s38) koszty · [51](#s51) duże lokale · [74](#s74) zmiana dyspozycji za kierownika · [59](#s59), [63](#s63) i [70](#s70) przeglądy |
 | Aplikacje i sklepy | [46](#s46) sesja aplikacji i push po stronie serwera · [48](#s48) przełącznik push · [49](#s49) Flutter · [54](#s54) sklepy |
@@ -173,13 +173,15 @@ się zaczęły, wymóg doświadczonych i zasady „bez wyjątków”.
 ```
 kara = manager_share × Σ_z  w_z × naruszenie_z            (zasady i polecenia kierownika)
      + (1 − manager_share) × Σ_p  w_p × naruszenie_p      (prośby pracowników)
+     + Σ_z  points_each_z × w_z × liczba naruszeń_z       (tylko „Jedna zmiana dziennie”, sekcja 73)
      + stability_penalty × liczba zmian względem opublikowanej wersji
 ```
 
 - `manager_share` to 0,8. `w_z` zależy tylko od miejsca na liście: każda kolejna zasada waży 0,75 poprzedniej (`rank_decay`),
   więc „wszystko najważniejsze” jest niemożliwe z definicji.
 - `w_p` zależy od poziomu prośby i korekty kierownika, a prośby jednej osoby mieszczą się we wspólnym budżecie.
-- Faza 1 ma do 40% limitu czasu, a jej wynik jest podpowiedzią dla fazy 2. Limit to `SOLVER_TIME_LIMIT_S` (30 s).
+- Faza 1 ma do 40% limitu czasu, a jej wynik jest podpowiedzią dla fazy 2. Gdy nie zdąży udowodnić, że mniej braków się
+  nie da, faza 2 szuka dalej także mniejszej liczby braków. Limit to `SOLVER_TIME_LIMIT_S` (30 s).
 - „Ułóż inaczej” dokłada między fazami trzecią, która oddala grafik od wcześniejszych wersji ([36](#s36)).
 - Każdy lokal układa się osobno. Zmiany osób w innych lokalach i sąsiednich okresach wchodzą jako `ExternalShift`.
 
@@ -3050,6 +3052,60 @@ Spec: „Pracownicy”, punkt „Cel godzin w miesiącu”. Testy: `tests/test_w
    zapalało się źle. Teraz `target_hours` i `max_hours` w `VersionOut` i `CandidateOut` są na dni grafiku.
 
 Założenia: bez 1/4 etatu; pracownik nie widzi swojego celu, jak dotąd; aplikacja na telefon nie ma ekranu „Pracownicy”.
+
+<a id="s73"></a>
+
+## 73. Jedna zmiana dziennie (28.12.2026)
+
+Spec: „Reguły i zasady”, „Jedna osoba na cały dzień”. Testy: `tests/engine/test_one_shift_a_day.py`,
+`tests/test_one_shift_a_day.py`.
+
+Dlaczego sama kolejność zasad nie wystarczała: kara każdej zasady to *udział* miejsc, w których jest złamana (sekcja 10,
+punkt 8). Jedna podwójna zmiana na kilkaset kosztowała ok. 0,1 punktu, a jeden krok w „równym podziale” od 1 do 7
+punktów, więc generator wyrównywał weekendy czyimś całym dniem w pracy.
+
+1. **Zasada katalogu** `one_shift_a_day`, miękka, dobra praktyka, pierwsza na liście. Naruszenie to para kolejnych zmian
+   osoby, które zaczynają się tego samego dnia albo dzieli je mniej niż 4 godziny (`validator.STRAIGHT_AFTER`: rano zaraz
+   po nocce). Trzy zmiany jednego dnia to dwa naruszenia. Liczą się też zmiany w innych lokalach.
+2. **Punkty za każde naruszenie**: `RuleDefinition.points_each` (tu 25) razy waga miejsca na liście, ponad zwykły udział
+   (`scoring.points_for_breaches`, część `penalty()`). Procenty na ekranie liczą się jak dotąd, z samego udziału. Niższe
+   miejsce na liście osłabia zasadę, wyłączenie ją wyłącza, „bez wyjątków” robi z niej ograniczenie.
+3. **Obsada przed tą zasadą.** Kara działa dopiero w fazie 2, przy najmniejszej możliwej liczbie braków, więc pustych miejsc
+   przez nią nie przybywa.
+4. **Życzenie dwóch zmian** (`chce_pracowac` z `shifts_per_day` ≥ 2) wyłącza te dni osoby z zasady
+   (`Problem.wanted_shifts`). Przy „bez wyjątków” liczy się tylko polecenie kierownika.
+5. **Podpowiedzi osób** (`engine/explain.py`): kto miałby tego dnia drugą zmianę, jest na liście za innymi.
+6. **Lokale, które już działają**: migracja `rules.0007` wstawia zasadę na pierwsze miejsce w każdej grupie i w każdym
+   lokalu bez grupy, reszta kolejności się nie zmienia. Okres opublikowany z „Ustaleniami” sprzed tej zasady bierze ją
+   z bieżącej listy lokalu (`agreements.rule_items`).
+
+Pomiar na danych demo i testowych (6 piekarni, miesiąc, zmiany 6–13 i 13–21, 10 s na lokal; braki bez zmian w każdym lokalu):
+
+| Lokal | Bez obsady przed i po | Podwójne przed | Podwójne po | Najmniej możliwe przy tej obsadzie |
+|---|---|---|---|---|
+| Niepołomice | 6 | 8 | 6 | 6 |
+| Rynek | 3 | 11 | 1 | 1 |
+| Wieliczka | 1 | 21 | 6 | 6 |
+| Dworcowa | 4 | 5 | 4 | 4 |
+| Skawina | 1 | 18 | 11 | 11 |
+| Zielonki | 0 | 8 | 0 | 0 |
+| Razem | 15 | 71 | 28 | 28 |
+
+Przy tak krótkim czasie wynik jednego lokalu waha się między uruchomieniami o kilka zmian. Z własnymi zasadami tych lokali:
+62 przed i ok. 30 po, braki też bez zmian.
+
+Błędy znalezione przy okazji:
+
+- **Grupa bez zasad.** `POST /groups` tworzył grupę bez żadnych zasad, a lokal założony w grupie nie ma własnych, więc
+  generator nie pilnował tam niczego: ani odpoczynku, ani celu godzin (w pomiarze 310 podwójnych zmian zamiast 71). Nowa grupa
+  dostaje teraz zasady „na start” (`rules/defaults.py`), a `rules.0007` daje je grupom i lokalom bez grupy, które nie mają
+  żadnego wiersza. Lokal, który do grupy dołącza, zachowuje swoje ustawienia, także wyłączone
+  (`tenancy/api._keep_switched_off`).
+- **Zasady bez niczego do zmierzenia** (np. równe zamknięcia bez zmian zamykających) zabierały w solverze wagę zasadom pod
+  nimi, choć ocena ich nie liczy. Teraz solver pomija je tak samo (`solver._idle_rules`).
+- **Puste miejsce, które dało się obsadzić.** Gdy faza 1 nie zdążyła udowodnić, że mniej braków się nie da (zajęty serwer,
+  duży lokal), faza 2 nie szukała już lepszej obsady. Teraz szuka jej do końca czasu: każdy brak kosztuje wtedy
+  `solver.HOLE_POINTS`, więcej niż cokolwiek innego.
 
 <a id="s74"></a>
 

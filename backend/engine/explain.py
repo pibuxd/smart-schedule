@@ -20,7 +20,7 @@ from dataclasses import dataclass, replace
 
 from engine.problem import AvailabilityState, Problem, Schedule, period_hours
 from engine.rules_catalog import RULES_BY_CODE
-from engine.scoring import Scores, score
+from engine.scoring import Scores, points_for_breaches, score
 from engine.validator import FORCEABLE, Code, ValidationReport, Violation, validate
 
 WISH_WORDS = {
@@ -113,6 +113,7 @@ def explain_slot(
 
     candidates = []
     alternatives = {}
+    breaches = {}  # employee -> points for two shifts in one day, which hardly show in the percentages
     for employee in problem.employees:
         if slot.position not in employee.positions:
             continue
@@ -137,6 +138,7 @@ def explain_slot(
             )
             if not hard and current is not None:
                 alternatives[employee.id] = report
+        breaches[employee.id] = points_for_breaches(problem, report, slot.location)
         candidates.append(
             Candidate(
                 employee=employee.id,
@@ -161,7 +163,8 @@ def explain_slot(
             AvailabilityState.NEUTRAL: 1,
             AvailabilityState.CANNOT: 3,
         }[c.wish]
-        return (not c.current, bool(c.blocked), c.scores.holes, -c.scores.manager_rules, wish_rank, c.name)
+        cost = breaches[c.employee] - c.scores.manager_rules
+        return (not c.current, bool(c.blocked), c.scores.holes, cost, wish_rank, c.name)
 
     candidates.sort(key=order)
     return SlotExplanation(

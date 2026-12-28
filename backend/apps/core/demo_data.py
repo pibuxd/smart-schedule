@@ -638,6 +638,7 @@ def _bakery_rules(group: LocationGroup, locations: list[Location]) -> None:
     - in Wieliczka bakers only on nights (no exceptions) vs "fair split of weekends".
     """
     group_rules = [
+        ("one_shift_a_day", {}, False),
         ("min_rest_between_shifts", {"hours": 11}, False),
         ("target_hours", {}, False),
         ("fair_weekends", {}, False),
@@ -734,8 +735,9 @@ def _create_cafe_company(rng: random.Random, start: date, end: date) -> dict[str
     period = SchedulePeriod.objects.create(location=location, start=monday, end=monday + timedelta(days=6))
     _availability(rng, employees, period, students=1)
     _text_requests(rng, employees, period, count=2)
-    RuleSetting.objects.create(location=location, rule_code="fair_closings", position=1)
+    RuleSetting.objects.create(location=location, rule_code="one_shift_a_day", position=1)
+    RuleSetting.objects.create(location=location, rule_code="fair_closings", position=2)
     RuleSetting.objects.create(
-        location=location, rule_code="experience_mix", position=2, params={"position": str(waiter.pk)}
+        location=location, rule_code="experience_mix", position=3, params={"position": str(waiter.pk)}
     )
     return {"company": company, "manager_phone": CAFE_MANAGER_PHONE, "employees": len(employees)}

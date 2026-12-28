@@ -68,6 +68,8 @@ FORCEABLE = frozenset({Code.CANNOT, Code.ONE_SHIFT, Code.EXPERIENCE, Code.RULE})
 WAIVABLE = FORCEABLE | {Code.POSITION}
 # Rules that count the shifts of a week: one still to come in the running week would make the problem worse.
 _WEEKLY_RULES = frozenset({"same_shift_type_in_week", "max_shifts_per_week"})
+# one_shift_a_day: a shift this soon after one that started the day before (a night) is the same as two in one day.
+STRAIGHT_AFTER = timedelta(hours=4)
 
 
 @dataclass(frozen=True)
@@ -436,6 +438,36 @@ class _Checker:
                 )
 
     # ----------------------------------------------------------------- catalog rules
+
+    def rule_one_shift_a_day(self, rule: RuleConfig) -> _Measured:
+        """Each second shift of a day and each shift straight after a night. Days with more shifts by request (for a
+        "no exceptions" rule: by the manager's) are not a breach. Degree: breaches / days worked."""
+        instances, found = 0, []
+        for employee in self.employees_of(rule.location):
+            instances += len({s.date for s in self.slots_of.get(employee.id, ())})
+            left = {
+                day: shifts - 1 for day, shifts in self.p.wanted_shifts(employee.id, by_manager_only=rule.hard).items()
+            }
+            for earlier, later, gap in self.gaps(employee.id):
+                if earlier.date == later.date:
+                    if left.get(later.date, 0) > 0:
+                        left[later.date] -= 1
+                        continue
+                    what = "ma dwie zmiany jednego dnia"
+                elif gap < STRAIGHT_AFTER:
+                    what = "ma zmianę zaraz po poprzedniej"
+                else:
+                    continue
+                found.append(
+                    Violation(
+                        Code.RULE,
+                        f"{employee.name} {what}: {self.label(earlier)} i {self.label(later)}.",
+                        employee=employee.id,
+                        slots=tuple(i.slot.id for i in (earlier, later) if i.slot is not None),
+                        excess=1,
+                    )
+                )
+        return _Measured(instances, _ratio(len(found), instances), tuple(found))
 
     def rule_min_rest_between_shifts(self, rule: RuleConfig) -> _Measured:
         need = timedelta(hours=float(rule.params["hours"]))

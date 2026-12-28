@@ -246,7 +246,10 @@ public address, never commit server addresses, passwords or keys.
 - Rules a location can use come only from `engine/rules_catalog.py`; `RuleSetting.rule_code` must be in it.
   Each catalog rule needs a `rule_<code>` method in `engine/validator.py` and a `_rule_<code>` method in
   `engine/solver.py` (hard: a constraint; soft: a penalty matching the validator's degree), checked by a test.
-  `default_enabled` rules start switched on in a new location (`apps/rules/defaults.py`).
+  `default_enabled` rules start switched on in a new location and a new group (`apps/rules/defaults.py`; a location in a
+  group follows the group's rows, so a group without rows would mean no rules at all). A rule's penalty is the share of
+  places where it is broken; `points_each` adds points for every single breach ("Jedna zmiana dziennie", docs/plan.md 73).
+  A new rule needs a migration that puts it in existing groups and ungrouped locations (`rules.0007`).
 - Engine: the Django layer builds an `engine.problem.Problem`; `engine.validator.validate` checks a schedule and
   `engine.scoring.score` turns the report into the three numbers. Durations always in UTC, dates in local time.
   `engine.solver.solve` (CP-SAT, worker only) builds a schedule; `apps/scheduling/problem_builder.py` reads the
