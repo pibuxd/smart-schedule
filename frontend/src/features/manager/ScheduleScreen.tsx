@@ -1025,12 +1025,23 @@ function ScheduleGrid({ data }: { data: VersionOut }) {
       {empty}
       {/* On a phone under the day, so that the people come first. */}
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 max-lg:order-1">
-        {editable && (
-          <div className="flex flex-wrap items-end gap-3 max-sm:w-full">
+        <div className="flex flex-wrap items-end gap-3 max-sm:w-full">
+          {editable && (
             <Button variant="secondary" size="normal" className="mb-[3px] max-sm:w-full" onClick={() => addShift(day)}>
               <Plus aria-hidden="true" size={20} />
               Dodaj zmianę
             </Button>
+          )}
+          {/* The version on screen, a draft too. A plain link, like the CSV in "Godziny". */}
+          <a
+            href={getScheduleXlsxUrl(data.id)}
+            download
+            className={cn(buttonLook({ variant: 'secondary', size: 'normal' }), 'mb-[3px] no-underline max-sm:w-full')}
+          >
+            <Download aria-hidden="true" size={20} />
+            Pobierz do Excela
+          </a>
+          {editable && (
             <SelectField
               label="Pokaż, kiedy ta osoba chce i może pracować"
               value={picked}
@@ -1041,18 +1052,9 @@ function ScheduleGrid({ data }: { data: VersionOut }) {
                 ...data.employees.map((e) => ({ value: e.id, label: e.name })),
               ]}
             />
-          </div>
-        )}
+          )}
+        </div>
         <Legend person={!!personId} hours={data.shifts.some((s) => s.worked || s.hours_report)} />
-        {/* The version on screen, a draft too. A plain link, like the CSV in "Godziny". */}
-        <a
-          href={getScheduleXlsxUrl(data.id)}
-          download
-          className={cn(buttonLook({ variant: 'secondary', size: 'normal' }), 'no-underline max-sm:w-full')}
-        >
-          <Download aria-hidden="true" size={20} />
-          Pobierz do Excela
-        </a>
       </div>
       <DayStrip
         days={days}
