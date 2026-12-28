@@ -71,10 +71,13 @@ Zaznacz, kiedy możesz pracować, a asystentowi AI przekaż indywidualne prośby
 zmiany,dyspozycje,piekarnia,kawiarnia,restauracja,hotel,zespół,godziny,nadgodziny,kierownik,dyżur
 <!-- /keywords -->
 
-### Co nowego w tej wersji (1.0.5)
+### Co nowego w tej wersji (1.0.6)
 
 <!-- release_notes -->
-Drobna poprawka: podpowiedź przy asystencie mówi teraz, że w jednej wiadomości możesz napisać do pięciu próśb.
+• „Kiedy mogę”: wybierz godziny raz i przejedź palcem w bok po dniach, w które możesz wtedy pracować.
+• Masz kilka zaproszeń do pracy? Przyjmiesz wszystkie jednym przyciskiem.
+• Kierownik może poprosić asystenta o zmianę dyspozycji pracownika i zatwierdzić ją w czacie.
+• W jednej wiadomości do asystenta napiszesz do pięciu próśb.
 <!-- /release_notes -->
 
 ### Pozostałe pola
@@ -114,13 +117,9 @@ PAYMENTS: Grafikomat is sold directly to businesses for their own staff (guideli
 Grafik zmian, który układa się sam. AI zamienia prośby zespołu w dyspozycje.
 <!-- /short_description -->
 
-### Informacje o wersji (1.0.4)
+### Informacje o wersji (1.0.6)
 
-Wersja 1.0.5 jest tylko w App Store, więc na Google Play zostaje 1.0.4 z tym opisem:
-
-> Drobne poprawki dla pracowników. Gdy kierownik wpisze Twoje dyspozycje, zobaczysz to w „Kiedy mogę” i nie musisz ich już wysyłać. Po ułożeniu grafiku od razu widać, których próśb nie da się już zmienić. Rozmowa z asystentem otwiera się na najbliższym miesiącu bez opublikowanego grafiku. Zgłoszenie innych godzin do późniejszej zmiany możesz teraz zmienić albo wycofać.
-
-Następna kompilacja na Androida przyniesie też zmiany z 1.0.5, więc opisz je razem z nowymi.
+Ten sam tekst co „Co nowego” w App Store; `tool/play_upload.py` bierze go z tego pliku.
 
 ### Pozostałe pola
 
