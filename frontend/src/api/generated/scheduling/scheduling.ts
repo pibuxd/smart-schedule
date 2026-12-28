@@ -35,6 +35,7 @@ import type {
   GenerationRunOut,
   MyScheduleOut,
   MyScheduleParams,
+  NewShiftIn,
   PeriodIn,
   PeriodOut,
   PeriodUpdateIn,
@@ -42,6 +43,7 @@ import type {
   SeatIn,
   ShiftExplanationOut,
   ShiftFitOut,
+  ShiftHoursIn,
   VersionOut,
   VersionShiftOut,
   VersionSummaryOut
@@ -1987,6 +1989,520 @@ export const useChangeAssignments = <TError = ErrorOut,
       > => {
       return useMutation(getChangeAssignmentsMutationOptions(options), queryClient);
     }
+    export type checkNewShiftResponse200 = {
+  data: CheckOut
+  status: 200
+}
+
+export type checkNewShiftResponse400 = {
+  data: ErrorOut
+  status: 400
+}
+
+export type checkNewShiftResponse403 = {
+  data: ErrorOut
+  status: 403
+}
+
+export type checkNewShiftResponse404 = {
+  data: ErrorOut
+  status: 404
+}
+
+export type checkNewShiftResponse409 = {
+  data: ErrorOut
+  status: 409
+}
+
+export type checkNewShiftResponseSuccess = (checkNewShiftResponse200) & {
+  headers: Headers;
+};
+export type checkNewShiftResponseError = (checkNewShiftResponse400 | checkNewShiftResponse403 | checkNewShiftResponse404 | checkNewShiftResponse409) & {
+  headers: Headers;
+};
+
+export type checkNewShiftResponse = (checkNewShiftResponseSuccess | checkNewShiftResponseError)
+
+export const getCheckNewShiftUrl = (versionId: string,) => {
+
+
+
+
+  return `/api/versions/${versionId}/shifts/check`
+}
+
+/**
+ * What adding this shift would break, and the person's other shifts at the same time. Nothing is saved.
+ * @summary Check New Shift
+ */
+export const checkNewShift = async (versionId: string,
+    newShiftIn: NewShiftIn, options?: Parameters<typeof apiFetch>[1]): Promise<checkNewShiftResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<checkNewShiftResponse>(getCheckNewShiftUrl(versionId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(newShiftIn)
+  }
+);}
+
+
+
+
+
+export const getCheckNewShiftMutationKey = () => ['checkNewShift'] as const;
+
+export const getCheckNewShiftMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkNewShift>>, TError,CheckNewShiftMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof checkNewShift>>, TError,CheckNewShiftMutationVariables, TContext> => {
+
+const mutationKey = getCheckNewShiftMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof checkNewShift>>, CheckNewShiftMutationVariables> = (props) => {
+          const {versionId,data} = props ?? {};
+
+          return  checkNewShift(versionId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CheckNewShiftMutationResult = NonNullable<Awaited<ReturnType<typeof checkNewShift>>>
+    export type CheckNewShiftMutationBody = NewShiftIn
+    export type CheckNewShiftMutationError = ErrorOut
+    export type CheckNewShiftMutationVariables = {versionId: string;data: NewShiftIn}
+
+    /**
+ * What adding this shift would break, and the person's other shifts at the same time. Nothing is saved.
+ * @summary Check New Shift
+ */
+export const useCheckNewShift = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkNewShift>>, TError,CheckNewShiftMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof checkNewShift>>,
+        TError,
+        CheckNewShiftMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCheckNewShiftMutationOptions(options), queryClient);
+    }
+    export type addShiftResponse201 = {
+  data: VersionShiftOut
+  status: 201
+}
+
+export type addShiftResponse400 = {
+  data: ErrorOut
+  status: 400
+}
+
+export type addShiftResponse402 = {
+  data: ErrorOut
+  status: 402
+}
+
+export type addShiftResponse403 = {
+  data: ErrorOut
+  status: 403
+}
+
+export type addShiftResponse404 = {
+  data: ErrorOut
+  status: 404
+}
+
+export type addShiftResponse409 = {
+  data: ErrorOut
+  status: 409
+}
+
+export type addShiftResponseSuccess = (addShiftResponse201) & {
+  headers: Headers;
+};
+export type addShiftResponseError = (addShiftResponse400 | addShiftResponse402 | addShiftResponse403 | addShiftResponse404 | addShiftResponse409) & {
+  headers: Headers;
+};
+
+export type addShiftResponse = (addShiftResponseSuccess | addShiftResponseError)
+
+export const getAddShiftUrl = (versionId: string,) => {
+
+
+
+
+  return `/api/versions/${versionId}/shifts`
+}
+
+/**
+ * A shift outside the location's settings: any day of the period, any hours and position, with a person or empty.
+ * Arranging the schedule again keeps it. `force` and `remove_clashes` as in `change_assignments`.
+ * @summary Add Shift
+ */
+export const addShift = async (versionId: string,
+    newShiftIn: NewShiftIn, options?: Parameters<typeof apiFetch>[1]): Promise<addShiftResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<addShiftResponse>(getAddShiftUrl(versionId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(newShiftIn)
+  }
+);}
+
+
+
+
+
+export const getAddShiftMutationKey = () => ['addShift'] as const;
+
+export const getAddShiftMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addShift>>, TError,AddShiftMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addShift>>, TError,AddShiftMutationVariables, TContext> => {
+
+const mutationKey = getAddShiftMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addShift>>, AddShiftMutationVariables> = (props) => {
+          const {versionId,data} = props ?? {};
+
+          return  addShift(versionId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddShiftMutationResult = NonNullable<Awaited<ReturnType<typeof addShift>>>
+    export type AddShiftMutationBody = NewShiftIn
+    export type AddShiftMutationError = ErrorOut
+    export type AddShiftMutationVariables = {versionId: string;data: NewShiftIn}
+
+    /**
+ * A shift outside the location's settings: any day of the period, any hours and position, with a person or empty.
+ * Arranging the schedule again keeps it. `force` and `remove_clashes` as in `change_assignments`.
+ * @summary Add Shift
+ */
+export const useAddShift = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addShift>>, TError,AddShiftMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof addShift>>,
+        TError,
+        AddShiftMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAddShiftMutationOptions(options), queryClient);
+    }
+    export type checkShiftHoursResponse200 = {
+  data: CheckOut
+  status: 200
+}
+
+export type checkShiftHoursResponse400 = {
+  data: ErrorOut
+  status: 400
+}
+
+export type checkShiftHoursResponse403 = {
+  data: ErrorOut
+  status: 403
+}
+
+export type checkShiftHoursResponse404 = {
+  data: ErrorOut
+  status: 404
+}
+
+export type checkShiftHoursResponse409 = {
+  data: ErrorOut
+  status: 409
+}
+
+export type checkShiftHoursResponseSuccess = (checkShiftHoursResponse200) & {
+  headers: Headers;
+};
+export type checkShiftHoursResponseError = (checkShiftHoursResponse400 | checkShiftHoursResponse403 | checkShiftHoursResponse404 | checkShiftHoursResponse409) & {
+  headers: Headers;
+};
+
+export type checkShiftHoursResponse = (checkShiftHoursResponseSuccess | checkShiftHoursResponseError)
+
+export const getCheckShiftHoursUrl = (versionId: string,
+    shiftId: string,) => {
+
+
+
+
+  return `/api/versions/${versionId}/shifts/${shiftId}/hours/check`
+}
+
+/**
+ * What other hours of this shift would break, and the person's other shifts then. Nothing is saved.
+ * @summary Check Shift Hours
+ */
+export const checkShiftHours = async (versionId: string,
+    shiftId: string,
+    shiftHoursIn: ShiftHoursIn, options?: Parameters<typeof apiFetch>[1]): Promise<checkShiftHoursResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<checkShiftHoursResponse>(getCheckShiftHoursUrl(versionId,shiftId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(shiftHoursIn)
+  }
+);}
+
+
+
+
+
+export const getCheckShiftHoursMutationKey = () => ['checkShiftHours'] as const;
+
+export const getCheckShiftHoursMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkShiftHours>>, TError,CheckShiftHoursMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof checkShiftHours>>, TError,CheckShiftHoursMutationVariables, TContext> => {
+
+const mutationKey = getCheckShiftHoursMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof checkShiftHours>>, CheckShiftHoursMutationVariables> = (props) => {
+          const {versionId,shiftId,data} = props ?? {};
+
+          return  checkShiftHours(versionId,shiftId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CheckShiftHoursMutationResult = NonNullable<Awaited<ReturnType<typeof checkShiftHours>>>
+    export type CheckShiftHoursMutationBody = ShiftHoursIn
+    export type CheckShiftHoursMutationError = ErrorOut
+    export type CheckShiftHoursMutationVariables = {versionId: string;shiftId: string;data: ShiftHoursIn}
+
+    /**
+ * What other hours of this shift would break, and the person's other shifts then. Nothing is saved.
+ * @summary Check Shift Hours
+ */
+export const useCheckShiftHours = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkShiftHours>>, TError,CheckShiftHoursMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof checkShiftHours>>,
+        TError,
+        CheckShiftHoursMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCheckShiftHoursMutationOptions(options), queryClient);
+    }
+    export type changeShiftHoursResponse200 = {
+  data: VersionShiftOut
+  status: 200
+}
+
+export type changeShiftHoursResponse400 = {
+  data: ErrorOut
+  status: 400
+}
+
+export type changeShiftHoursResponse402 = {
+  data: ErrorOut
+  status: 402
+}
+
+export type changeShiftHoursResponse403 = {
+  data: ErrorOut
+  status: 403
+}
+
+export type changeShiftHoursResponse404 = {
+  data: ErrorOut
+  status: 404
+}
+
+export type changeShiftHoursResponse409 = {
+  data: ErrorOut
+  status: 409
+}
+
+export type changeShiftHoursResponseSuccess = (changeShiftHoursResponse200) & {
+  headers: Headers;
+};
+export type changeShiftHoursResponseError = (changeShiftHoursResponse400 | changeShiftHoursResponse402 | changeShiftHoursResponse403 | changeShiftHoursResponse404 | changeShiftHoursResponse409) & {
+  headers: Headers;
+};
+
+export type changeShiftHoursResponse = (changeShiftHoursResponseSuccess | changeShiftHoursResponseError)
+
+export const getChangeShiftHoursUrl = (versionId: string,
+    shiftId: string,) => {
+
+
+
+
+  return `/api/versions/${versionId}/shifts/${shiftId}/hours`
+}
+
+/**
+ * Other hours of one place in the draft, for whoever has it; the location's settings stay as they are. Arranging
+ * the schedule again keeps them. `force` and `remove_clashes` as in `change_assignments`.
+ * @summary Change Shift Hours
+ */
+export const changeShiftHours = async (versionId: string,
+    shiftId: string,
+    shiftHoursIn: ShiftHoursIn, options?: Parameters<typeof apiFetch>[1]): Promise<changeShiftHoursResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<changeShiftHoursResponse>(getChangeShiftHoursUrl(versionId,shiftId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(shiftHoursIn)
+  }
+);}
+
+
+
+
+
+export const getChangeShiftHoursMutationKey = () => ['changeShiftHours'] as const;
+
+export const getChangeShiftHoursMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeShiftHours>>, TError,ChangeShiftHoursMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof changeShiftHours>>, TError,ChangeShiftHoursMutationVariables, TContext> => {
+
+const mutationKey = getChangeShiftHoursMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof changeShiftHours>>, ChangeShiftHoursMutationVariables> = (props) => {
+          const {versionId,shiftId,data} = props ?? {};
+
+          return  changeShiftHours(versionId,shiftId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChangeShiftHoursMutationResult = NonNullable<Awaited<ReturnType<typeof changeShiftHours>>>
+    export type ChangeShiftHoursMutationBody = ShiftHoursIn
+    export type ChangeShiftHoursMutationError = ErrorOut
+    export type ChangeShiftHoursMutationVariables = {versionId: string;shiftId: string;data: ShiftHoursIn}
+
+    /**
+ * Other hours of one place in the draft, for whoever has it; the location's settings stay as they are. Arranging
+ * the schedule again keeps them. `force` and `remove_clashes` as in `change_assignments`.
+ * @summary Change Shift Hours
+ */
+export const useChangeShiftHours = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeShiftHours>>, TError,ChangeShiftHoursMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof changeShiftHours>>,
+        TError,
+        ChangeShiftHoursMutationVariables,
+        TContext
+      > => {
+      return useMutation(getChangeShiftHoursMutationOptions(options), queryClient);
+    }
     export type employeeFitResponse200 = {
   data: ShiftFitOut[]
   status: 200
@@ -2469,7 +2985,7 @@ export const getRemoveScheduleSeatUrl = (versionId: string,
 
 /**
  * One person fewer needed on a shift that day: the place leaves the draft (with whoever had it) and the
- * date's staffing gets the same number.
+ * date's staffing gets the same number. Also removes a shift outside the location's settings.
  * @summary Remove Schedule Seat
  */
 export const removeScheduleSeat = async (versionId: string,
@@ -2524,7 +3040,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     /**
  * One person fewer needed on a shift that day: the place leaves the draft (with whoever had it) and the
- * date's staffing gets the same number.
+ * date's staffing gets the same number. Also removes a shift outside the location's settings.
  * @summary Remove Schedule Seat
  */
 export const useRemoveScheduleSeat = <TError = ErrorOut,

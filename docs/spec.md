@@ -313,7 +313,7 @@ grupy, może je u siebie zmienić i przywrócić.
 - **Stabilność**: ponowne układanie w trakcie okresu nie rusza dni, które minęły, ani zmian, które się już zaczęły. Każda
   zmiana względem opublikowanego grafiku kosztuje, żeby jedna nieobecność nie przetasowała całego miesiąca.
 - **Ponowne układanie** („Ułóż od nowa”) usuwa nieprzypięte ręczne poprawki. Zostają zmiany przypięte i wpisane mimo
-  przeszkód. Przypięcie osoby, która odeszła albo nie ma już stanowiska, znika, a szkic mówi, czyje.
+  przeszkód oraz godziny i zmiany wpisane ręcznie. Przypięcie osoby, która odeszła albo nie ma już stanowiska, znika, a szkic mówi, czyje.
 - Wynik zapisuje się tylko wtedy, gdy nikt w tym czasie nie zmienił opublikowanego grafiku ani przypięć. Inaczej
   kierownik widzi „ułóż jeszcze raz”.
 - Liczby ułożeń nic nie ogranicza (Piotr, 22.11.2026: „w ogóle usuń ten limit”).
@@ -322,6 +322,17 @@ grupy, może je u siebie zmienić i przywrócić.
 
 - Kierownik przeciąga osobę na inną zmianę albo wybiera ją w karcie zmiany. Wynik sprawdzenia widać na żywo. Po wybraniu
   osoby siatka pokazuje, kiedy chce, może i nie może pracować.
+- **Dowolne godziny** (Piotr, 28.12.2026: kierownik ma móc „wpisać w dowolnych godzinach”, bez dodawania „w tym celu
+  nowego rodzaju zmiany w ustawieniach lokalu”). W szkicu:
+  - **„Dodaj zmianę”** wpisuje osobę (albo puste miejsce) na dowolny dzień okresu, także miniony, w dowolnych godzinach i na
+    dowolne stanowisko lokalu, które ta osoba ma. Takie zmiany są w ostatniej kolumnie „Inne godziny”; „+” przy dniu
+    otwiera to samo okno z tym dniem. Zmiana może kończyć się następnego dnia.
+  - **„Zmień godziny”** w karcie zmiany zmienia godziny jednego miejsca tego dnia. Reszta tej zmiany i ustawienia lokalu
+    zostają bez zmian.
+  - Jedno i drugie zostaje po „Ułóż od nowa”, razem z osobą. Puste miejsce w innych godzinach generator próbuje obsadzić.
+    Znika tylko w dniu, w którym lokal zamknięto, i ze stanowiskiem, które usunięto.
+  - Zasady o rodzajach zmian („Ta sama pora przez cały tydzień”, „Stała pora dla stanowiska”, „Początkujący
+    z doświadczonymi”) nie dotyczą zmiany dodanej ręcznie. Pozostałe (godziny, odpoczynek, „nie mogę”) liczą ją jak każdą.
 - **Karta zmiany** wyjaśnia, dlaczego pracuje tu ta osoba, kto inny może, ile by to kosztowało i kto nie może z jakiego
   powodu. Mówi też, która prośba byłaby gorzej spełniona.
 - **„Zapisać mimo to?”** Kierownik może wpisać osobę wbrew „nie mogę”, zasadzie „bez wyjątków” i wymogowi doświadczonych
@@ -335,7 +346,8 @@ grupy, może je u siebie zmienić i przywrócić.
 - **Publikacja** zapisuje wersję i powiadamia pracowników. Luki nie blokują publikacji, twarde problemy tak. Poprawkę
   opublikowanego grafiku blokuje tylko to, co sama psuje, a nie problem, który ten grafik już miał.
 - **Popraw grafik** robi z opublikowanego grafiku nowy szkic. Tak samo poprawia się dni, które minęły, gdy ktoś zamienił
-  się poza aplikacją: po publikacji godziny się przeliczą.
+  się poza aplikacją: po publikacji godziny się przeliczą. Przed publikacją widać, komu zmieniają się osoby albo godziny.
+  Gdy poprawka zmienia godziny zmiany, którą ktoś właśnie oddaje, oddanie się kończy, z powiadomieniem.
 
 ## Inny grafik na prośbę kierownika
 
@@ -364,7 +376,8 @@ z jakiegoś powodu nie pasuje, kierownik ma trzy drogi:
   asystenta. Grafik jako plan się nie zmienia, a generator i oceny liczą godziny z grafiku.
 - Zmiana trwa najdłużej 24 godziny i nie może nachodzić na inną zmianę tej osoby.
 - Gdy zmianę dostaje ktoś inny, zgłoszenie i zatwierdzone godziny poprzedniej osoby wygasają na stałe, z powiadomieniem.
-  Tak żadna godzina nie liczy się dwa razy.
+  Tak żadna godzina nie liczy się dwa razy. Wygasają też, gdy kierownik zmieni w grafiku godziny tej zmiany, bo dotyczyły
+  starego planu.
 - „Nadgodziny” to godziny ponad grafik, a nie nadgodziny z Kodeksu pracy. Ekran i plik CSV to mówią.
 - Pracownik może napisać asystentowi „zostałem godzinę dłużej” i dostaje gotowe zgłoszenie z przyciskiem „Wyślij
   kierownikowi”. Kierownik może napisać „zatwierdź nadgodziny Kasi” i zatwierdza plan jak każdy inny.

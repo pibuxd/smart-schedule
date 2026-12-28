@@ -190,11 +190,12 @@ def _shifts_text(count: int) -> str:
 
 
 def experience_shifts(problem: Problem, rule: RuleConfig) -> dict[tuple[date, str], list[Slot]]:
-    """Slots of one shift (day × shift type) of the rule's location, only of `position` when the rule names one."""
+    """Slots of one shift (day × shift type) of the rule's location, only of `position` when the rule names one. A shift
+    outside the settings has no team of its own to look at."""
     position = rule.params.get("position")
     shifts: dict[tuple[date, str], list[Slot]] = defaultdict(list)
     for slot in problem.slots:
-        if slot.location == rule.location and (not position or slot.position == position):
+        if slot.location == rule.location and slot.shift_type and (not position or slot.position == position):
             shifts[(slot.date, slot.shift_type)].append(slot)
     return dict(sorted(shifts.items()))
 
@@ -610,6 +611,8 @@ class _Checker:
             employee_id = self.assignment.get(slot.id)
             if slot.location != rule.location or slot.position != position or employee_id is None:
                 continue
+            if not slot.shift_type:
+                continue
             instances += 1
             if slot.shift_type != shift_type:
                 found.append(
@@ -692,7 +695,7 @@ class _Checker:
     def rule_same_shift_type_in_week(self, rule: RuleConfig) -> _Measured:
         return self._per_week(
             rule,
-            lambda employee, monday, slots: len({s.shift_type for s in slots}) - 1,
+            lambda employee, monday, slots: len({s.shift_type for s in slots if s.shift_type}) - 1,
             "{name} ma w tygodniu od {week} różne pory zmian.",
         )
 
@@ -980,7 +983,8 @@ class _Checker:
             case RequestType.SAME_SHIFT_TYPE:
                 weeks: dict[date, set[str]] = defaultdict(set)
                 for s in own:
-                    weeks[_week_start(s.date)].add(s.shift_type)
+                    if s.shift_type:
+                        weeks[_week_start(s.date)].add(s.shift_type)
                 if not weeks:
                     return 0.0
                 return sum(1 for types in weeks.values() if len(types) > 1) / len(weeks)

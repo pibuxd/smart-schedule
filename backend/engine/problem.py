@@ -161,7 +161,10 @@ class Employee:
 
 @dataclass(frozen=True)
 class Slot:
-    """One person needed on one shift: date × shift type × position × place number (`id` is the stable slot key)."""
+    """One person needed on one shift: date × shift type × position × place number (`id` is the stable slot key).
+
+    `shift_type` is empty for a shift the manager wrote with hours of its own, outside the location's settings (or when
+    the type was deleted since): the rules about kinds of shift leave it alone."""
 
     id: str
     location: str

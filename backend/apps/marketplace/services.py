@@ -673,7 +673,8 @@ def manager_close_offer(offer: ShiftOffer, user) -> ShiftOffer:
 
 def refresh_after_publish(version: ScheduleVersion, previous: ScheduleVersion | None) -> None:
     """Open offers of the previous published version follow the slot into the new one when the giver still has
-    it there; otherwise they end and the giver and the volunteers are told."""
+    it there with the same hours; otherwise they end and the giver and the volunteers are told (whoever wanted the
+    shift agreed to its hours)."""
     if previous is None:
         return
     offers = list(offer_query(version.company_id).filter(assignment__shift__version=previous, status__in=ACTIVE))
@@ -686,8 +687,10 @@ def refresh_after_publish(version: ScheduleVersion, previous: ScheduleVersion | 
         .select_related("shift")
     }
     for offer in offers:
-        row = rows.get(offer.assignment.shift.slot_key)
-        if row is not None and row.employee_id == offer.offered_by_id:
+        was = offer.assignment.shift
+        row = rows.get(was.slot_key)
+        same_hours = row is not None and (row.shift.start_at, row.shift.end_at) == (was.start_at, was.end_at)
+        if row is not None and row.employee_id == offer.offered_by_id and same_hours:
             offer.assignment = row
             offer.save(update_fields=["assignment"])
             continue

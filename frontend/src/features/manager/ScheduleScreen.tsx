@@ -4,6 +4,7 @@ import {
   type DragOverEvent,
   DragOverlay,
   type DragStartEvent,
+  type Modifier,
   MouseSensor,
   pointerWithin,
   TouchSensor,
@@ -80,10 +81,11 @@ import { ClashQuestion } from './ClashQuestion'
 import { DayStrip } from './DayStrip'
 import { firstDay, nextHole, type StripDay } from './day-strip'
 import { type DropCheck, dropWords, isDropTarget } from './drop-preview'
-import { buildGrid, type GridColumn, percent, swapChanges } from './schedule-grid'
+import { AddShiftSheet } from './OwnHours'
+import { buildGrid, type GridColumn, isOwnShift, OWN_HOURS_COLUMN, percent, swapChanges } from './schedule-grid'
 import { ShiftSheet } from './ShiftSheet'
 import { verdict } from './verdict'
-import { countWords, daysUntil, PERIOD_STATUS, periodTitle, shifts as shiftsWord, shortDay } from './words'
+import { addedShift, countWords, daysUntil, PERIOD_STATUS, periodTitle, shifts as shiftsWord, shortDay } from './words'
 
 const VERSION_STATUS: Record<VersionOut['status'], string> = {
   draft: 'Szkic',
@@ -741,6 +743,17 @@ const DAY_WIDTH_REM = 7.5
 /** The narrowest column that still shows a first name and the beginning of a surname. */
 const COLUMN_WIDTH_REM = 8.5
 
+/** "+" in an empty cell of the grid. */
+const PLUS =
+  'flex min-h-(--touch) w-full cursor-pointer items-center justify-center rounded-sm border-2 border-dashed ' +
+  'border-control text-ink-muted hover:border-accent hover:text-accent disabled:opacity-50'
+
+const columnName = (column: GridColumn) =>
+  [column.shiftTypeName || 'Zmiana', column.positionName].filter(Boolean).join(' · ')
+
+/** The usual hours of a column; the shifts added by hand have none in common. */
+const columnHours = (column: GridColumn) => (column.start ? `${shortTime(column.start)}–${shortTime(column.end)}` : '')
+
 const remPixels = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
 
 /** The width of an element as it changes (unlimited until it is known). */
@@ -755,13 +768,25 @@ function useWidth(): [(element: HTMLElement | null) => (() => void) | undefined,
   return [ref, width]
 }
 
+/** The dragged card is wider than a column, so over the last one it stops at the edge of the window. */
+const withinWindow: Modifier = ({ transform, activeNodeRect, overlayNodeRect, windowRect }) => {
+  if (!activeNodeRect || !overlayNodeRect || !windowRect) return transform
+  const furthest = windowRect.width - overlayNodeRect.width - 8 - activeNodeRect.left
+  return { ...transform, x: Math.min(transform.x, furthest) }
+}
+
 /** How long the answers for one dragged person are reused; every saved change marks them stale anyway. */
 const DROPS_FRESH_MS = 30_000
 
 function ScheduleGrid({ data }: { data: VersionOut }) {
-  const { columns, rows } = useMemo(() => buildGrid(data.shifts, data.period.start, data.period.end), [data])
+  const { columns, rows } = useMemo(
+    () => buildGrid(data.shifts, data.period.start, data.period.end, { ownHours: data.editable }),
+    [data],
+  )
   const byId = useMemo(() => new Map(data.shifts.map((s) => [s.id, s])), [data])
   const [open, setOpen] = useState<VersionShiftOut | null>(null)
+  // The day for which "Dodaj zmianę" is open.
+  const [addingOn, setAddingOn] = useState<string | null>(null)
   const [dragging, setDragging] = useState<VersionShiftOut | null>(null)
   const [overId, setOverId] = useState<string | null>(null)
   // Answers for single drops of this drag, used until the answer for all shifts arrives.
@@ -907,29 +932,43 @@ function ScheduleGrid({ data }: { data: VersionOut }) {
     )
   }
 
-  if (data.shifts.length === 0) {
-    return (
-      <EmptyState title="W tym grafiku nie ma zmian">
-        <p className="m-0">Ustaw obsadę w ustawieniach lokalu i ułóż grafik jeszcze raz.</p>
-      </EmptyState>
-    )
+  const addShift = (date: string) => {
+    setMessage(null)
+    setAddingOn(date)
   }
+
+  const empty = data.shifts.length === 0 && (
+    <EmptyState title="W tym grafiku nie ma zmian">
+      <p className="m-0">
+        {editable && 'Dodaj zmiany sam albo ustaw'}
+        {!editable && 'Ustaw'} obsadę w ustawieniach lokalu i ułóż grafik jeszcze raz.
+      </p>
+    </EmptyState>
+  )
+  if (empty && !editable) return empty
 
   return (
     <section ref={top} className="grid scroll-mt-2 grid-cols-1 gap-3" aria-label="Grafik">
+      {empty}
       {/* On a phone under the day, so that the people come first. */}
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 max-lg:order-1">
         {editable && (
-          <SelectField
-            label="Pokaż, kiedy ta osoba chce i może pracować"
-            value={picked}
-            onChange={setPicked}
-            className="max-w-sm"
-            options={[
-              { value: '', label: 'Nikt nie jest wybrany' },
-              ...data.employees.map((e) => ({ value: e.id, label: e.name })),
-            ]}
-          />
+          <div className="flex flex-wrap items-end gap-3 max-sm:w-full">
+            <Button variant="secondary" size="normal" className="mb-[3px] max-sm:w-full" onClick={() => addShift(day)}>
+              <Plus aria-hidden="true" size={20} />
+              Dodaj zmianę
+            </Button>
+            <SelectField
+              label="Pokaż, kiedy ta osoba chce i może pracować"
+              value={picked}
+              onChange={setPicked}
+              className="max-w-sm max-sm:w-full"
+              options={[
+                { value: '', label: 'Nikt nie jest wybrany' },
+                ...data.employees.map((e) => ({ value: e.id, label: e.name })),
+              ]}
+            />
+          </div>
         )}
         <Legend person={!!personId} hours={data.shifts.some((s) => s.worked || s.hours_report)} />
       </div>
@@ -973,12 +1012,8 @@ function ScheduleGrid({ data }: { data: VersionOut }) {
             <span className="sticky left-0 rounded-tl-md bg-surface px-3 py-2 text-sm font-semibold text-ink-muted">Dzień</span>
             {columns.map((c) => (
               <span key={c.key} className="grid min-w-0 content-start px-2 py-2 wrap-anywhere">
-                <span className="font-semibold">
-                  {c.shiftTypeName || 'Zmiana'} · {c.positionName}
-                </span>
-                <span className="text-sm text-ink-muted">
-                  {shortTime(c.start)}–{shortTime(c.end)}
-                </span>
+                <span className="font-semibold">{columnName(c)}</span>
+                <span className="text-sm text-ink-muted">{columnHours(c) || 'dodane ręcznie'}</span>
               </span>
             ))}
           </div>
@@ -1006,7 +1041,7 @@ function ScheduleGrid({ data }: { data: VersionOut }) {
                     >
                       {cell.length > 0 && (
                         <span className="text-sm text-ink-muted lg:hidden">
-                          {column.shiftTypeName || 'Zmiana'} · {column.positionName}, {shortTime(column.start)}–{shortTime(column.end)}
+                          {[columnName(column), columnHours(column)].filter(Boolean).join(', ')}
                         </span>
                       )}
                       {cell.length === 0 && editable && column.shiftTypeId && row.date >= data.today && (
@@ -1015,7 +1050,7 @@ function ScheduleGrid({ data }: { data: VersionOut }) {
                           disabled={addSeat.isPending}
                           onClick={() => addPlace(row.date, column)}
                           aria-label={`Dodaj miejsce: ${column.shiftTypeName} · ${column.positionName}, ${weekdayShort(date)} ${dayAndMonth(date)}`}
-                          className="flex min-h-(--touch) w-full cursor-pointer items-center justify-center rounded-sm border-2 border-dashed border-control text-ink-muted hover:border-accent hover:text-accent disabled:opacity-50"
+                          className={PLUS}
                         >
                           <Plus aria-hidden="true" size={18} />
                         </button>
@@ -1035,6 +1070,17 @@ function ScheduleGrid({ data }: { data: VersionOut }) {
                           }}
                         />
                       ))}
+                      {/* Also under the shifts of that day, and on days that have passed: somebody came to help. */}
+                      {column.key === OWN_HOURS_COLUMN && editable && (
+                        <button
+                          type="button"
+                          onClick={() => addShift(row.date)}
+                          aria-label={`Dodaj zmianę w innych godzinach, ${weekdayShort(date)} ${dayAndMonth(date)}`}
+                          className={cn(PLUS, 'max-lg:hidden')}
+                        >
+                          <Plus aria-hidden="true" size={18} />
+                        </button>
+                      )}
                     </div>
                   )
                 })}
@@ -1045,7 +1091,7 @@ function ScheduleGrid({ data }: { data: VersionOut }) {
             <p className="m-0 p-3 text-ink-muted lg:hidden">Tego dnia nie ma zmian.</p>
           )}
         </div>
-        <DragOverlay dropAnimation={null}>{dragging && <DragCard dragging={dragging} target={target} check={check} />}</DragOverlay>
+        <DragOverlay dropAnimation={null} modifiers={[withinWindow]}>{dragging && <DragCard dragging={dragging} target={target} check={check} />}</DragOverlay>
       </DndContext>
       {following && (
         <Button
@@ -1082,6 +1128,16 @@ function ScheduleGrid({ data }: { data: VersionOut }) {
         editable={editable}
         published={data.status === 'published'}
         onClose={() => setOpen(null)}
+      />
+      <AddShiftSheet
+        data={data}
+        date={addingOn}
+        onClose={() => setAddingOn(null)}
+        onAdded={(shift) => {
+          setAddingOn(null)
+          setDay(shift.date)
+          setMessage({ text: addedShift(shift), bad: false })
+        }}
       />
       <Sheet open={question !== null} onOpenChange={(o) => !o && setQuestion(null)} title="Przenieść tę osobę?">
         {question && (
@@ -1160,12 +1216,15 @@ function ShiftChip({
   const draggable = useDraggable({ id: shift.id, disabled: !canDrag })
   const droppable = useDroppable({ id: shift.id, disabled: !editable })
   const hole = !shift.employee_id
+  // One column for all the shifts added by hand, so each says its position next to its hours.
+  const own = isOwnShift(shift)
   const otherHours = shift.start_time !== column.start || shift.end_time !== column.end
   const bad = shift.problems.length > 0
   const label = hole ? 'Bez obsady' : shift.employee_name
   const describe = [
     label,
     `${shift.start_time}–${shift.end_time}`,
+    own ? shift.position_name : '',
     shift.pinned ? 'przypięta' : '',
     shift.manual ? 'zmieniona ręcznie' : '',
     shift.forced ? 'wpisana mimo przeszkód' : '',
@@ -1176,6 +1235,21 @@ function ShiftChip({
   ]
     .filter(Boolean)
     .join(', ')
+
+  const marks = (
+    <>
+      {(shift.worked || shift.hours_report) && (
+        <Clock
+          aria-hidden="true"
+          size={16}
+          className={cn('shrink-0', shift.hours_report ? 'text-prefer-not' : 'text-ink-muted')}
+        />
+      )}
+      {shift.forced && <ShieldAlert aria-hidden="true" size={16} className="shrink-0 text-prefer-not" />}
+      {shift.manual && !shift.forced && !own && <Hand aria-hidden="true" size={16} className="shrink-0 text-ink-muted" />}
+      {shift.pinned && <Pin aria-hidden="true" size={16} className="shrink-0 text-accent" />}
+    </>
+  )
 
   return (
     <div ref={droppable.setNodeRef} className="relative min-w-0">
@@ -1209,24 +1283,20 @@ function ShiftChip({
         ) : (
           hole && <AlertTriangle aria-hidden="true" size={18} className="shrink-0" />
         )}
-        <span className="line-clamp-3 min-w-0 flex-1 leading-tight wrap-anywhere" title={label}>
-          {label}
-        </span>
-        {otherHours && (
-          <span className="shrink-0 text-sm text-ink-muted">
-            {shortTime(shift.start_time)}–{shortTime(shift.end_time)}
+        <span className={cn('grid min-w-0 flex-1 leading-tight', otherHours && 'py-1')}>
+          <span className="line-clamp-3 wrap-anywhere" title={label}>
+            {label}
           </span>
-        )}
-        {(shift.worked || shift.hours_report) && (
-          <Clock
-            aria-hidden="true"
-            size={16}
-            className={cn('shrink-0', shift.hours_report ? 'text-prefer-not' : 'text-ink-muted')}
-          />
-        )}
-        {shift.forced && <ShieldAlert aria-hidden="true" size={16} className="shrink-0 text-prefer-not" />}
-        {shift.manual && !shift.forced && <Hand aria-hidden="true" size={16} className="shrink-0 text-ink-muted" />}
-        {shift.pinned && <Pin aria-hidden="true" size={16} className="shrink-0 text-accent" />}
+          {/* Under the name: beside it, in a narrow column, no room was left for the name itself. */}
+          {otherHours && (
+            <span className="text-sm font-normal text-ink-muted wrap-break-word [&>svg]:ml-1.5 [&>svg]:inline">
+              {shortTime(shift.start_time)}–{shortTime(shift.end_time)}
+              {own && `, ${shift.position_name}`}
+              {marks}
+            </span>
+          )}
+        </span>
+        {!otherHours && marks}
       </button>
     </div>
   )

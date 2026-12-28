@@ -4,7 +4,8 @@ Everything company-specific is resolved here, so the engine only sees plain data
 
 - slots from the weekly staffing table and the date exceptions; a flexible shift without hours stops the run
   (days that have passed keep the shifts of the published version, so a later change of settings does not
-  rewrite history);
+  rewrite history), plus what the manager wrote by hand in the newest version: shifts outside the settings and
+  other hours of single places (`Shift.own_hours`);
 - active employees of the locations, plus anyone already in a pinned or past slot;
 - rules of the location group with the location's own changes on top, in one list ordered by importance;
 - text requests: interpreted ones as their type, unread or unclear ones as "other" (left to the manager);
@@ -224,6 +225,12 @@ class SlotSource:
     location_id: str
     shift_type_id: str | None
     position_id: str
+    own_hours: bool = False  # written by the manager by hand (`Shift.own_hours`)
+
+    @property
+    def outside_settings(self) -> bool:
+        """A shift of its own: no kind of shift and no staffing in the settings stand behind it."""
+        return self.own_hours and self.shift_type_id is None
 
 
 @dataclass
@@ -329,17 +336,19 @@ class _Reader:
         slots: list[Slot] = []
         for period in self.periods:
             published = self.published.get(period.id)
+            newest = self.latest.get(period.id)
             frozen_days: set[date] = set()
+            past: list[Slot] = []
             if published is not None:
                 # Days that have passed keep the published shifts (also days where nobody was needed).
                 frozen_days = {day for day in _days(self.start, self.end) if day < self.today}
-                by_day = self._published_slots(published)
-                slots += [slot for day in sorted(frozen_days) for slot in by_day.get(day, [])]
+                by_day = self._version_slots(published)
+                past = [slot for day in sorted(frozen_days) for slot in by_day.get(day, [])]
                 # So do today's shifts that have started, without the places the manager removed since.
                 begun = [slot for slot in by_day.get(self.today, []) if slot.start <= timezone.now()]
-                newest = self.assignments(self.latest[period.id], {slot.id for slot in begun})
-                begun = [slot for slot in begun if slot.id in newest]
-                slots += begun
+                still = self.assignments(newest, {slot.id for slot in begun})
+                begun = [slot for slot in begun if slot.id in still]
+                past += begun
                 self.started |= {slot.id for slot in begun}
             closed = set(
                 self.qs(LocationClosure)
@@ -347,10 +356,44 @@ class _Reader:
                 .values_list("date", flat=True)
             )
             planned = self._staffing_slots(period.location, frozen_days | closed)
-            slots += [slot for slot in planned if slot.id not in self.started]
+            planned = [slot for slot in planned if slot.id not in self.started]
+            slots += self._with_own_hours(newest, past, planned, closed - frozen_days)
         return slots
 
-    def _published_slots(self, version: ScheduleVersion) -> dict[date, list[Slot]]:
+    def _with_own_hours(
+        self, newest: ScheduleVersion | None, past: list[Slot], planned: list[Slot], closed: set[date]
+    ) -> list[Slot]:
+        """The slots with what the manager wrote by hand in the newest version: other hours of a place, and shifts
+        outside the settings (not on `closed` days, nor on a position that is gone). A shift outside the settings
+        that they removed since the publication does not come back, also on a day that has passed."""
+        if newest is None:
+            return [*past, *planned]
+        settings = dict(self.sources)  # reading the version below writes over them
+        by_day = self._version_slots(newest)
+        now = {slot.id: slot for day in sorted(by_day) for slot in by_day[day]}
+
+        def as_now(slot: Slot) -> Slot:
+            return replace(slot, start=now[slot.id].start, end=now[slot.id].end)
+
+        past = [slot for slot in past if slot.id in now or not settings[slot.id].outside_settings]
+        past = [as_now(slot) if slot.id in now else slot for slot in past]
+        for i, slot in enumerate(planned):
+            by_hand = slot.id in now and self.sources[slot.id].own_hours
+            self.sources[slot.id] = replace(settings[slot.id], own_hours=by_hand)
+            planned[i] = as_now(slot) if by_hand else slot
+        here = {slot.id for slot in (*past, *planned)}
+        live = {str(pk) for pk in self.qs(Position).filter(removed_at__isnull=True).values_list("pk", flat=True)}
+        added = [
+            slot
+            for key, slot in now.items()
+            if key not in here
+            and self.sources[key].outside_settings
+            and slot.date not in closed
+            and slot.position in live
+        ]
+        return [*past, *planned, *added]
+
+    def _version_slots(self, version: ScheduleVersion) -> dict[date, list[Slot]]:
         result: dict[date, list[Slot]] = defaultdict(list)
         for shift in self.qs(Shift).filter(version=version).select_related("shift_type"):
             key = shift.slot_key
@@ -373,6 +416,7 @@ class _Reader:
                 str(shift.location_id),
                 str(shift.shift_type_id) if shift.shift_type_id else None,
                 str(shift.position_id),
+                shift.own_hours,
             )
         return result
 
@@ -858,7 +902,7 @@ class _VersionReader(_Reader):
         self.latest = {version.period_id: version}  # pins of this version, not of a newer one
 
     def slots(self) -> list[Slot]:
-        by_day = self._published_slots(self.version)
+        by_day = self._version_slots(self.version)
         return [slot for day in sorted(by_day) for slot in by_day[day]]
 
     def forced(self, slots: Sequence[Slot], published: dict, pinned: dict) -> dict[str, str | None]:

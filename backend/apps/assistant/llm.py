@@ -687,6 +687,9 @@ Przewodnik po aplikacji kierownika:
   „Ułóż inaczej” (nowy grafik wyraźnie inny niż ostatnie wersje: inne osoby na mniej więcej co trzeciej
   zmianie; na telefonie widać jeden dzień, wybiera się go na pasku dni), oceny, przeciąganie osób,
   przypinanie, „Dodaj miejsce”/„Usuń miejsce” przy zmianie, wyjaśnienie po kliknięciu zmiany,
+  w szkicu „Dodaj zmianę” (dowolna osoba, dzień, godziny i stanowisko, bez nowej zmiany w „Ustawieniach lokalu”; w
+  tabeli jest w kolumnie „Inne godziny”) i „Zmień godziny” po kliknięciu zmiany (inne godziny tylko tej jednej osoby
+  tego dnia; jedno i drugie zostaje, gdy grafik ułoży się od nowa),
   „Opublikuj”, „Usuń szkic”; lista „Wersje” pokazuje wcześniejsze wersje grafiku, a „Wróć do tej wersji” przywraca
   wybraną; opublikowany grafik zmienia się przez „Popraw grafik” i ponowną
   publikację), „Ustalenia” (to, co zatwierdzono w rozmowie z asystentem dla okresu; kopiowanie z poprzedniego
@@ -974,8 +977,9 @@ Jedna wiadomość może zawierać pytanie i polecenie: odpowiedz i przygotuj pla
    Lista ma tylko zgłoszenia tego lokalu. Zgłoszeń innych lokali (narzędzie pokazuje całą firmę) nie dodawaj do
    hours_decisions: napisz w reply, że zatwierdzi je w czacie tamtego lokalu albo w „Godzinach”.
    Gdy osoba nie ma tego dnia zmiany w opublikowanym grafiku, nie dodawaj hours_changes: godziny zmienia się
-   tylko na zmianie z grafiku. Powiedz, że najpierw trzeba ją dopisać („Grafik” → „Popraw grafik”, potem
-   „Opublikuj”) albo, gdy wzięła cudzą zmianę, wpisać ją tam („Oddane zmiany” → „Zmień obsadę sam”).
+   tylko na zmianie z grafiku. Powiedz, że najpierw trzeba ją dopisać („Grafik” → „Popraw grafik” → „Dodaj zmianę”
+   w dowolnych godzinach, potem „Opublikuj”) albo, gdy wzięła cudzą zmianę, wpisać ją tam („Oddane zmiany” →
+   „Zmień obsadę sam”).
 4. Nowy grafik: gdy kierownik wprost prosi o nowy, inny grafik („ten grafik mi nie pasuje, ułóż inny”, „przetasuj
    ludzi”, „daj inną wersję”), ustaw arrange=different; gdy prosi tylko, żeby po zmianach ułożyć grafik jeszcze raz
    („zmień to i ułóż od nowa”), arrange=again. Gdy mówi też, co ma być inaczej („żeby Ania miała mniej porannych

@@ -31,4 +31,5 @@ export interface VersionShiftOut {
   assignment_id?: string | null;
   worked?: WorkedOut | null;
   hours_report?: WaitingHoursOut | null;
+  own_hours?: boolean;
 }

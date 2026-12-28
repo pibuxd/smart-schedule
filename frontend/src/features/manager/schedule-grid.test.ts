@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { VersionShiftOut } from '../../api/generated/model'
-import { buildGrid, percent, swapChanges } from './schedule-grid'
+import { buildGrid, OWN_HOURS_COLUMN, percent, swapChanges } from './schedule-grid'
 
 function shift(id: string, date: string, start: string, end: string, type: string, position = 'p1'): VersionShiftOut {
   return {
@@ -50,6 +50,22 @@ describe('buildGrid', () => {
     expect(rows[0].cells['Ranna|p1'].map((s) => s.id)).toEqual(['b', 'c'])
     expect(rows[1].cells['Ranna|p1']).toBeUndefined()
     expect(rows[2].cells['Ranna|p1'][0].start_time).toBe('07:00')
+  })
+
+  it('keeps shifts added by hand in the last column, whatever their position, apart from a deleted type', () => {
+    const own = { shift_type_id: null, shift_type_name: '' }
+    const shifts = [
+      { ...shift('a', '2026-12-01', '05:00', '08:00', ''), ...own, own_hours: true },
+      { ...shift('b', '2026-12-01', '10:00', '12:30', '', 'p2'), ...own, own_hours: true },
+      { ...shift('c', '2026-12-01', '06:00', '14:00', ''), ...own, own_hours: false },
+      { ...shift('d', '2026-12-01', '07:00', '11:00', 'Ranna'), own_hours: true },
+    ]
+    const { columns, rows } = buildGrid(shifts, '2026-12-01', '2026-12-01')
+    expect(columns.map((c) => c.key)).toEqual(['|p1', 'Ranna|p1', OWN_HOURS_COLUMN])
+    expect(rows[0].cells[OWN_HOURS_COLUMN].map((s) => s.id)).toEqual(['a', 'b'])
+    // An empty one only where a shift can be added.
+    expect(buildGrid(shifts.slice(3), '2026-12-01', '2026-12-01').columns).toHaveLength(1)
+    expect(buildGrid([], '2026-12-01', '2026-12-01', { ownHours: true }).columns.map((c) => c.key)).toEqual([OWN_HOURS_COLUMN])
   })
 })
 

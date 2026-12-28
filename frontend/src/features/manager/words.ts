@@ -1,4 +1,4 @@
-import type { SubscriptionOut } from '../../api/generated/model'
+import type { SubscriptionOut, VersionShiftOut } from '../../api/generated/model'
 import { dayAndMonth, parseDate, periodWords, toIsoDate, weekdayShort } from '../../lib/dates'
 
 export const PERIOD_STATUS: Record<string, string> = {
@@ -93,3 +93,7 @@ function daysWords(days: number): string {
 export function persons(n: number): string {
   return countWords(n, ['osobę', 'osoby', 'osób'])
 }
+
+/** After "Dodaj zmianę": "Dodano zmianę: Anna Wróbel, pt 1 stycznia, 15:00–19:30." */
+export const addedShift = (shift: VersionShiftOut) =>
+  `Dodano zmianę: ${shift.employee_name || 'bez obsady'}, ${shortDay(shift.date)}, ${shift.start_time}–${shift.end_time}.`

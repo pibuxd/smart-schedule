@@ -19,7 +19,8 @@ import { ErrorState, InlineError, Loading } from '../../components/ui/status'
 import { StateIcon } from '../availability/StateIcon'
 import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
 import { ClashQuestion } from './ClashQuestion'
-import { percent } from './schedule-grid'
+import { PlannedHours } from './OwnHours'
+import { isOwnShift, percent } from './schedule-grid'
 import { differenceText } from '../schedule/hours'
 import { useManager } from './ManagerContext'
 import { WorkedHoursForm } from './WorkedHours'
@@ -115,6 +116,7 @@ function ShiftDetails({
   const able = others.filter((c) => c.possible)
   const blocked = others.filter((c) => !c.possible)
   const refresh = () => void queryClient.invalidateQueries()
+  const own = isOwnShift(shift)
 
   const togglePin = () =>
     pin.mutate(
@@ -270,6 +272,8 @@ function ShiftDetails({
         <ShiftHours shift={shift} assignmentId={shift.assignment_id} onDone={onDone} />
       )}
 
+      {editable && <PlannedHours versionId={versionId} shift={shift} onDone={onDone} />}
+
       {!current && editable && (
         <div className="grid gap-2 rounded-md border-2 border-dashed border-line bg-surface p-3">
           <span className="font-semibold">Ta zmiana jest bez obsady.</span>
@@ -370,8 +374,12 @@ function ShiftDetails({
       )}
       {editable && (
         <section className="grid gap-2 rounded-md border border-line bg-surface p-3">
-          <h3 className="m-0 text-base font-extrabold">Ile osób na tej zmianie</h3>
-          <p className="m-0 text-sm text-ink-muted">Zmieniasz obsadę tylko tego dnia. Zostanie też, gdy ułożysz grafik od nowa.</p>
+          <h3 className="m-0 text-base font-extrabold">{own ? 'Zmiana dodana ręcznie' : 'Ile osób na tej zmianie'}</h3>
+          <p className="m-0 text-sm text-ink-muted">
+            {own
+              ? 'Zostanie w grafiku także, gdy ułożysz go od nowa.'
+              : 'Zmieniasz obsadę tylko tego dnia. Zostanie też, gdy ułożysz grafik od nowa.'}
+          </p>
           <div className="flex flex-wrap gap-2">
             {shift.shift_type_id && (
               <Button variant="secondary" size="normal" disabled={addSeat.isPending || removeSeat.isPending} onClick={addPlace}>
@@ -386,7 +394,11 @@ function ShiftDetails({
               onClick={() => removeSeat.mutate({ versionId, shiftId: shift.id }, saved)}
             >
               <Trash2 aria-hidden="true" size={20} />
-              {shift.employee_id ? `Usuń miejsce (${shift.employee_name} traci zmianę)` : 'Usuń to miejsce'}
+              {own
+                ? ['Usuń zmianę', shift.employee_name].filter(Boolean).join(': ')
+                : shift.employee_id
+                  ? `Usuń miejsce (${shift.employee_name} traci zmianę)`
+                  : 'Usuń to miejsce'}
             </Button>
           </div>
           {addSeat.isError && <InlineError>{errorMessage(addSeat.error, NETWORK_PROBLEM)}</InlineError>}

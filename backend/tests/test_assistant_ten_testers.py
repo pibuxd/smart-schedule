@@ -506,6 +506,9 @@ MANAGER_PLACES = (
     "Wróć do tej wersji",
     "Nowy okres grafiku",
     "Usuń szkic",
+    "Dodaj zmianę",
+    "Inne godziny",
+    "Zmień godziny",
     "Usuń konto",
     "Google Play",
 )

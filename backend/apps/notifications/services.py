@@ -413,6 +413,12 @@ def notification_text(kind: str, payload: dict) -> str:
                     f"Po zmianie grafiku Twoje zatwierdzone godziny nachodzą na inną Twoją zmianę, więc już się nie "
                     f"liczą: {hours_words(p)}. Liczą się godziny z grafiku."
                 )
+            if p.get("replanned"):
+                what = "zatwierdzone godziny już się nie liczą" if p.get("approved") else "zgłoszenie godzin wygasło"
+                return (
+                    f"Kierownik zmienił w grafiku godziny tej zmiany, więc Twoje {what}: {hours_words(p)}. "
+                    "Liczą się godziny z grafiku."
+                )
             where = f" lokalu {p['location_name']}" if p.get("location_name") else ""
             if p.get("approved"):
                 return (
