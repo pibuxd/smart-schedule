@@ -31,8 +31,9 @@ if [ -n "$window" ]; then
   fi
 fi
 
-if ! python3 deploy/ci-ready.py "$(git remote get-url origin)" "$branch" "$latest"; then
-  echo "Waiting for successful CI on $latest."
+# One line in the log per run says what this version waits for.
+if ! reason="$(python3 deploy/ci-ready.py "$(git remote get-url origin)" "$branch" "$latest" 2>&1)"; then
+  echo "$(date -Iseconds) $reason"
   exit 0
 fi
 

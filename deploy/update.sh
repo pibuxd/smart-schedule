@@ -3,19 +3,29 @@
 # Migrations run when the api container starts. Run as root: /opt/grafikomat/deploy/update.sh
 set -eu
 
+# Says in Polish, for the person at the terminal, why nothing was deployed.
+refuse() {
+  echo "$1" >&2
+  echo "Nic nie wdrożono, działa dotychczasowa wersja." >&2
+  exit 1
+}
+
 # Inside main() so the whole file is read before it runs: `git pull` may replace this script mid-run.
 main() {
 cd "$(dirname "$0")/.."
 if [ "${GRAFIKOMAT_DEPLOY_LOCK_HELD:-0}" != 1 ]; then
   exec 9>/var/lock/grafikomat-update.lock
-  flock 9
+  flock -n 9 || { echo "Trwa inna aktualizacja, czekam, aż się skończy." >&2; flock 9; }
 fi
 branch="$(git rev-parse --abbrev-ref HEAD)"
 git fetch --quiet origin "$branch"
 revision="${1:-$(git rev-parse "origin/$branch")}"
-git merge-base --is-ancestor HEAD "$revision"
-git merge-base --is-ancestor "$revision" "origin/$branch"
-python3 deploy/ci-ready.py "$(git remote get-url origin)" "$branch" "$revision"
+git merge-base --is-ancestor HEAD "$revision" ||
+  refuse "Wersja $(printf %.7s "$revision") nie jest nowsza od tej na serwerze ($(git rev-parse --short=7 HEAD)): jest starsza albo na serwerze są commity, których nie ma na GitHubie."
+git merge-base --is-ancestor "$revision" "origin/$branch" ||
+  refuse "Wersji $(printf %.7s "$revision") nie ma na gałęzi $branch na GitHubie."
+python3 deploy/ci-ready.py "$(git remote get-url origin)" "$branch" "$revision" ||
+  refuse "Gdy testy będą zielone, uruchom ten skrypt jeszcze raz."
 GRAFIKOMAT_OFFSITE=0 ./deploy/backup.sh
 git merge --ff-only "$revision"
 # One build at a time keeps memory use down on the small server, which still runs the old version meanwhile: the
