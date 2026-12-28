@@ -1,5 +1,5 @@
 // A tour of the main screens in the real app on a simulator or emulator, against a running server (docs/mobile.md,
-// "Przegląd ekranów na symulatorze"). Not part of `flutter test`: `tool/tour.py` runs it, reads the login code from
+// "Przegląd ekranów"). Not part of `flutter test`: `tool/tour.py` runs it, reads the login code from
 // the server's log and takes each screenshot of the whole phone screen (status bar included).
 import 'dart:convert';
 import 'dart:io';

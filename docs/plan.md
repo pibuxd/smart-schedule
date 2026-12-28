@@ -1,349 +1,269 @@
-# Grafikomat: plan techniczny prototypu
+# Grafikomat: plan techniczny
 
-Plan do akceptacji przed pisaniem kodu aplikacji. Zakres i wymagania: [spec.md](spec.md).
-Kod, nazwy w kodzie i commity po angielsku; teksty interfejsu po polsku.
+Jak Grafikomat jest zbudowany i dlaczego tak. Co ma robić, mówi [spec.md](spec.md). Kod, nazwy w kodzie i commity są po
+angielsku, teksty interfejsu po polsku.
 
-## Ustalenia asystenta na okres grafiku (18.11.2026)
+- **Sekcje 1–8** opisują stan obecny. Gdy coś się zmienia, poprawiamy je na miejscu.
+- **Sekcje od 9** to zapis kolejnych zmian: co powstało, w których plikach i jakie przyjęto założenia. Numery są stałe, bo
+  odwołuje się do nich kod i CLAUDE.md. Gdy nowsza sekcja zmienia starszą, mówi o tym dopisek. Gdy sekcja i kod się
+  różnią, rację ma kod.
 
-Zatwierdzone ustalenia dotyczą jednego okresu zbierania dyspozycji. Domyślnie jest to ostatni nieopublikowany okres, dla którego poproszono o dyspozycje; ekran okresu może otworzyć rozmowę z tym okresem wybranym jawnie. Bez takiego okresu ustalenia czekają bez przypisania. Rozmowa otwarta jawnie z niezgłoszonego jeszcze okresu zapisuje do kolejki oczekującej lokalu. Przydzielenie następuje dopiero przez „Poproś o dyspozycje”, także gdy istnieje inny aktywny okres. „Poproś o dyspozycje” atomowo przejmuje oczekujące ustalenia dla wskazanego okresu. Ponowienie prośby nie przenosi ustaleń z innych okresów.
+**Gdzie czego szukać**
 
-Publikacja oznacza zestaw jako wykorzystany i usuwa go z domyślnej listy aktywnej, bez kasowania rozmowy, zasad lub poleceń. Regeneracja i korekty tego samego okresu używają jego zachowanego zestawu; nowy okres nie przejmuje wykorzystanych ustaleń. Nieudane generowanie, szkic ani samo rozpoczęcie układania nie zużywają zestawu. Tabela przy dyspozycjach pokazuje zasady i polecenia dla wybranego okresu.
-
-Od 25.12.2026 okres pamięta tylko zasady zmienione w rozmowie, każdą na jej miejscu na liście. Pozostałe bierze na bieżąco z „Zasad” lokalu/grupy, więc późniejsza zmiana tam od razu działa w otwartym okresie (dotąd pierwsze zatwierdzone ustalenie kopiowało wszystkie zasady). Publikacja zapisuje całą listę, z którą grafik wyszedł.
-
-Technicznie `AssistantRuleSet` przechowuje listę zasad z rozmowy, zmienione kody, lokal, opcjonalny okres oraz datę wykorzystania. Polecenia o osobach i wiadomości wskazują zestaw. Rozmowa zmienia wyłącznie zestaw okresu. Migracja zachowuje wcześniejsze polecenia i przypisuje wykorzystane do ostatniej publikacji po ich utworzeniu, a pozostałe do otwartego zbierania dyspozycji lub kolejki oczekującej. Wszystkie zapisy serializują się z publikacją przez blokadę firmy. Zakres firmy, lokalu i wybranego okresu sprawdzany jest na serwerze.
-
-## Kopiowanie ustaleń i przekazanie odrzuconej prośby (18.11.2026)
-
-- `GET /locations/{id}/agreements/previous?period_id=` zwraca to, co można skopiować z najnowszego wcześniejszego okresu z ustaleniami (`agreements.previous`, `agreements.copyable`). `POST /locations/{id}/agreements/copy` kopiuje wyłącznie wskazane kody zasad i identyfikatory poleceń do zestawu okresu docelowego (albo kolejki oczekującej, gdy o dyspozycje jeszcze nie poproszono), pod blokadą firmy i lokalu. Pusty wybór niczego nie zmienia; wybór spoza aktualnej oferty daje 409; opublikowany okres docelowy daje 409. `bind_pending` nadal niczego nie przenosi z innych okresów.
-- UI: `CopyPreviousAgreements` w tabeli ustaleń okresu (dyspozycje i zasady), zwinięte, bez zaznaczonych pozycji.
-- `PATCH /me/requests/{id}` z `understood: false` dla statusu `rejected` ustawia `needs_manager`, czyści interpretację i zapisuje `unread_reason="rejected"` (migracja `availability.0008`). Generator traktuje taki wpis jak każdą nieodczytaną prośbę (`RequestType.OTHER`, bez punktacji). Karta prośby kierownika opisuje powód.
-
-## Asystent z dostępem do API (19.11.2026)
-
-Zastępuje „Ograniczenie zakresu asystenta (18.11.2026)”. Zakres produktu: spec.md, „Asystent odpowiada na wszystko o Grafikomacie i lokalu”.
-
-- `apps/assistant/tools.py`: lista narzędzi do odczytu dla roli (pracownik, kierownik). Każde narzędzie to istniejący endpoint `GET /api/...` (nazwa = operation id), wywołany w workerze przez `django.urls.resolve` z `RequestFactory` jako osoba, która napisała wiadomość (`request.user`). Uprawnienia sprawdza sam endpoint (`tenant_context`, `require_manager_of`), więc asystent widzi dokładnie to, co ta osoba w aplikacji; 403/404 wracają do modelu jako błąd narzędzia. Firma i lokal są wpisywane przez serwer, model wybiera tylko okres, wersję, zmianę, miesiąc i zawężenie (`date_from`, `date_to`, `person`) dla długich list. Z odpowiedzi znikają telefony i pola techniczne, a wynik ponad ok. 40 tys. znaków jest przycinany z jawną notatką.
-- `llm.py` (droga przez Claude; od 21.11.2026 domyślnie OpenRouter z `final_answer` zamiast `output_config.format`, sekcja 30): pętla narzędzi na `messages.create` (najwyżej 6 rund, odpowiedź końcowa w `output_config.format` sprawdzana Pydantic). Narzędzia nie mają `strict`: API dopuszcza najwyżej 16 parametrów typu „albo” (`anyOf`, null) łącznie we wszystkich ścisłych schematach zapytania, a schemat odpowiedzi zużywa większość z nich; ze `strict` w narzędziach każde zapytanie kończyło się błędem 400 „Schema is too complex for compilation” (20.11.2026). Test pilnuje tego limitu. Zamiast `strict` serwer sam sprawdza argumenty każdego wywołania ze schematem narzędzia (`tools.argument_error`): nieznany klucz, brak wymaganego albo zły typ wraca do modelu jako błąd narzędzia i nie dociera do endpointu, bo endpoint pominąłby nieznany klucz i odpowiedział o wszystkich. Stały prompt systemowy i lista narzędzi idą przed zmiennym kontekstem, z `cache_control`. Prompt zawiera krótki przewodnik po ekranach dla roli, żeby asystent mówił, gdzie co zrobić. Myślenie modelu ma poziom `output_config.effort` z `ANTHROPIC_EFFORT`, domyślnie `low`: każda runda narzędzi to osobne wywołanie, a Claude Opus 5.5 zawsze myśli (domyślnie na poziomie `medium`), więc przy dwóch–trzech rundach płaciłoby się za to myślenie kilka razy. Uwaga: pomiar „ok. 40 s” z testu 20.11.2026, od którego zaczęła się ta zmiana, był błędem skryptu testowego (30 s czekania przed wysłaniem); naprawdę odpowiedź przychodziła po ok. 7 s, a po zmianie przychodzi po 3–18 s. `low` zostaje, bo odpowiedzi w teście były trafne. Prompt prosi o wszystkie potrzebne odczyty naraz, w jednej rundzie. Każda odpowiedź zostawia w logu workera jedną linię: czas, liczba wywołań, użyte narzędzia i tokeny wyjścia.
-- Kierownik (`CommandPlan`): `topic=app|unrelated`, `reply` (odpowiedź modelu jest pokazywana; zamiast stałego „Po zatwierdzeniu zapiszę…”), plan zmian jak dotąd. Pod każdym planem z poleceniem o osobie aplikacja pokazuje jako pierwszą uwagę, że to preferencja bez gwarancji przydziału, więc słowa modelu nie czytają się jak obietnica zmiany. Pytanie i zmiana w jednej wiadomości działają razem. `unrelated` daje stałą odmowę aplikacji bez zmian. Zmiana zasady na wartość, która już obowiązuje, daje „To już jest ustawione: …”. Polecenie o dniach poza okresem ustaleń jest blokowane z wyjaśnieniem (nie zmieniłoby żadnego grafiku), a dni częściowo poza okresem są obcinane z notatką. Porównanie ze skutkiem liczy się na grafiku okresu ustaleń; bez niego na ostatnim opublikowanym (`preview_version(..., period)`).
-- Pracownik (`EmployeeReply`): `topic=app|unrelated`, `answer`, `preferences` (0–3), `leave_to_manager`, `replaces_request`. Same pytania kończą się statusem `answered` z odpowiedzią. Preferencje dają `interpreted` (pierwsza w `interpretation`, kolejne w `interpretation["more"]`; generator robi z każdej osobną prośbę z id `<pk>`, `<pk>:2`, …). Część nie do zamiany na ustawienie albo `leave_to_manager` bez żadnej preferencji daje `needs_manager` z jasnym zdaniem dla pracownika; `leave_to_manager` obok zapisanych preferencji daje `interpreted` z `interpretation["partial"]`, uwagą dla pracownika i dopiskiem dla kierownika, że resztę czyta sam. Odpowiedź modelu dla pracownika jest w nowym polu `TextRequest.reply` (`MyRequestOut.reply`); opis wielu części ma też `part_summary` pierwszej części dla generatora. `cannot=true` przy datach daje `MyRequestOut.cannot_marks` (dni bez „nie mogę” w kalendarzu; od 25.11.2026 przy prośbie z godzinami „mogę” w pozostałych godzinach, sekcja 44) i przycisk, który zapisuje je istniejącym `PUT /me/calendar`. `notes` mówią o sprzeczności z kalendarzem („Chętnie” w dniu, w którym prośba mówi o wolnym) i o zmianie, której stanowisko osoby nie ma.
-- Limity pisania są od 20.11.2026 domyślnie wyłączone (Piotr): `TEXT_REQUESTS_PER_PERIOD`, `ASSISTANT_MESSAGES_PER_DAY` i `ASSISTANT_COMMANDS_MONTHLY_LIMIT` mają domyślnie 0, a 0 znaczy „bez limitu” (wcześniej 10, 40 i 400). Liczba większa od zera w `.env` włącza limit jak dotąd. `TEXT_REQUESTS_PER_PERIOD` liczy tylko `new`, `interpreted`, `needs_manager`; przy włączonym asystencie sprawdza go worker: nowa prośba ponad limit kończy się odpowiedzią z prośbą o usunięcie lub poprawkę starej, pytania działają dalej. `ASSISTANT_MESSAGES_PER_DAY` liczy wiadomości osoby na dobę (wszystkie statusy). `ASSISTANT_COMMANDS_MONTHLY_LIMIT` liczy polecenia firmy w miesiącu, pytania też.
-- Limit godzin prośby i polecenia może dotyczyć dnia (`hours_period=day`, `Request.daily_hours`): okna w `Request.hour_windows` to pojedyncze dni, więc walidator i solver liczą to samo.
-- Zadanie okresowe `assistant.fail_stale_messages` (co 10 minut): wiadomość pracownika w stanie `new` lub polecenie `queued` starsze niż 15 minut przechodzi w `needs_manager`/`failed` (kierownik może dać prośbę asystentowi ponownie), żeby nic nie stało w „asystent czyta” bez końca.
-- „Przekaż kierownikowi” i „Niech przeczyta kierownik” wysyłają kierownikom lokalu powiadomienie `request_for_manager`. Przekazana odpowiedź na pytanie ma w `assistant_misses` powód `forwarded_answer`: w pilotażu widać, jak często kierownik dostaje zwykłe pytania zamiast próśb.
-- Kolumna `assistant_answer` zapisuje też listę wywołanych narzędzi (`tools`), żeby `assistant_misses` pokazywał, czego asystent szukał.
-- Wyniki narzędzi mają przy każdej dacie dzień tygodnia (`weekday`), a godziny zmian są w czasie lokalu (`start_time`/`end_time`), żeby model niczego nie przeliczał sam. W panelu administratora listy próśb i poleceń pokazują odpowiedź asystenta (`reply`), żeby w pilotażu przejrzeć próbkę prawdziwych odpowiedzi (pomyłki w danych, słowa brzmiące jak obietnica przydziału).
-
-## Wysuwany czat i okienko ustaleń (18.11.2026)
-
-- `components/ui/drawer.tsx`: panel z prawej na Radix Dialog w trybie niemodalnym (bez tła, kliknięcie obok go nie zamyka). `features/manager/AssistantDrawer.tsx` trzyma jeden czat (od 22.11.2026 na cały panel kierownika, sekcja niżej), a `useAssistantDrawer().openChat({ locationId, periodId, text })` otwiera go z dowolnego ekranu, opcjonalnie z wpisanym początkiem wiadomości. Na ekranie od 1280 px treść strony odsuwa się, żeby okienko ustaleń było widać obok rozmowy.
-- Trasa `/kierownik/lokal/$locationId/asystent` pokazuje teraz okienko ustaleń (`AssistantRulesTable`), zakładka nazywa się „Ustalenia”. To samo okienko jest przy dyspozycjach okresu i (skrócone) na ekranie zasad.
-- Nowy endpoint `DELETE /locations/{location_id}/agreed-rules/{code}?period_id=` (`revert_agreed_rule`): zasada ustalona w rozmowie wraca do bieżącego ustawienia lokalu i znika z `changed_codes`; 404, gdy zasady nie ma wśród ustaleń, 409 po publikacji. Kolejność i usuwanie poleceń korzystają z istniejących endpointów.
-- Pracownik: `RequestsSection` to okienko „Twoje prośby” (statusy `interpreted` i `needs_manager`, edycja i usuwanie istniejącymi endpointami) oraz ten sam `Drawer` z historią rozmowy i polem pisania. Bez zmian w API.
-- Założenie: rozmowa pracownika zostaje jednokrokowa (jedna wiadomość, jedno odczytanie; poprawka zastępuje wcześniejszą prośbę). Wieloetapowe dopytywanie pracownika wymagałoby zmian w `interpret_request` i nie jest częścią tego etapu.
-
-## Przycisk asystenta na każdym ekranie (22.11.2026)
-
-- `components/assistant/AssistantFab.tsx`: okrągły przycisk w prawym dolnym rogu (`fixed`, `z-30`, pod arkuszami i panelem z `z-40`/`z-50`), cień `--shadow-fab`. Podpis od `lg` u pracownika, od 1600 px u kierownika (`nameFrom="wide"`), bo dopiero wtedy mieści się na marginesie obok treści.
-- Kierownik: `AssistantDrawerProvider` przeniesiony z `LocationLayout` do `routes/kierownik.tsx` (klucz = firma). `LocationLayout` zgłasza swój lokal przez `useChatLocation(id)` (null dla archiwum) i nadal ma w nagłówku `OpenAssistantButton locationId`; czat bierze lokal z ekranu, potem ostatnio wybrany (`openChat({ locationId })` też go ustawia), a przy jednym lokalu jedyny z `GET /api/manager/overview`. Okres i szkic z `openChat` dotyczą tylko lokalu, dla którego je podano. Przy kilku lokalach (`overview.locations.length > 1`) nad rozmową wiersz „Lokal: nazwa”. `main` ma `pb-24`, pasek zapisu zasad `pr-20` na telefonie.
-- Pracownik: `features/availability/EmployeeChat.tsx` (`EmployeeChatProvider` w `routes/_pracownik.tsx`) trzyma jeden `Drawer` z rozmową (`RequestsChat`); `RequestsSection` to już tylko okienko „Twoje prośby” i zgłasza swój miesiąc przez `useScreenChatScope`. Bez ekranu „Kiedy mogę” czat bierze okres z `GET /api/me/availability` (osobny klucz zapytania z dopiskiem `chat`, żeby nie zmieniać `gcTime: 0` ekranu kalendarza; odświeżany przy otwarciu), a bez okresu bieżący miesiąc. Opis panelu mówi, dokąd trafi prośba (`scopeLine`: „Prośby na grudzień 2026.”). `EmployeeChatTab` to czwarta zakładka paska na telefonie (`md:hidden`); od `md` przycisk w rogu. Niewysłany tekst czatu trzyma provider, osobno dla każdej rozmowy.
-- Bez zmian w API.
-
-## Czat asystenta (18.11.2026)
-
-- Nowa trasa `/kierownik/lokal/$locationId/asystent`, dostępna z zakładek lokalu i zasad. Rozmowa oraz osobny panel przyjętych poleceń; na małym ekranie przełączanie między nimi. Istniejące kolory i typografia, lżejsze obramowania, wyraźny podział nadawców i pole pisania na dole.
-- GET `/locations/{location_id}/assistant-commands` zwraca ostatnie 50 wpisów aktualnego autora w lokalu chronionym uprawnieniami, od najstarszego do najnowszego. W historii nie ma wiadomości innych kierowników ani innych firm. Bez nowego modelu rozmów i bez przechowywania treści w localStorage.
-- Wspólne elementy rozmowy i edytora dla kierownika i pracownika. Polling tylko podczas oczekiwania, stan wydłużonego oczekiwania z ponownym odczytem, przewijanie do nowych odpowiedzi bez odrywania od czytanej historii. Przyciski zmieniające dane respektują tryb tylko do odczytu.
-- Przegląd produktu: limit pamięci (od 20.11.2026 tylko w „Jak działa asystent”, nie pod polem pisania) i oznaczenia wpisów poza zakresem (ostatnie 6 zakończonych wpisów z 24 h; od 20.11.2026 `context.MAX_CONVERSATION` = 10 ostatnich, bez limitu czasu, u kierownika i pracownika). API zwraca `expires_at`; `can_apply` i zatwierdzenie sprawdzają ważność 24 h od `created_at`, także w transakcji zapisu. Bez nowego statusu lub migracji; wygasła propozycja zostaje w historii i pozwala wstawić treść do ponownego wysłania. Dotychczasowe kontrole osób, zmian i usuwanych poleceń pozostają aktywne. Efekty są historycznym porównaniem, nie bieżącym podglądem.
-- Zasady pokazują przyjęte polecenia o osobach i ich kolejność. Zakładki zawijają się na małym ekranie, link powrotny jest zawsze widoczny. Edytor pracownika ma osobną etykietę wysyłki i nie wysyła Enterem; zwykłe statusy wyświetlane są bez awatara asystenta.
-- Testy: zakres historii, trwałość widoku po ponownym wejściu, kolejne wiadomości i zatwierdzenia, obsługa błędów i klawiatury. Sprawdzenie widoku na komputerze i telefonie.
-
-## Uzupełnienie etapu 10 po QA (18.11.2026)
-
-- `chce_pracowac` przechowuje opcjonalne `shift_type`; solver i validator liczą tylko pasujące zmiany. Walidacja nie dopuszcza planu po utracie części danych. Komunikaty o zapisie wynikają ze sprawdzonego planu, a prośby mają opis zbudowany ze sprawdzonej struktury.
-- Historyczny moduł kontekstu odczytu (obecnie nieprzekazywany modelowi) ogranicza zakres do firmy, lokalu i roli. Obejmuje maksymalnie 6 okresów od bieżącego miesiąca, ostatni szkic i publikację, limity liczby wierszy z jawnym oznaczeniem obcięcia. Godziny liczy aplikacja w UTC. Pracownik nie otrzymuje szkiców, ocen doświadczenia ani cudzych prywatnych próśb/dyspozycji.
-- `TextRequest.status` otrzymuje `answered` (odpowiedź informacyjna) i `superseded` (zastąpiona). `supersedes` wskazuje poprzednią prośbę. Odpowiedzi i zastąpione wpisy są wyłączone z problemu generatora i aktywnej listy kierownika. Edycja zastąpionej prośby jest blokowana, aby nie wskrzesić jej przypadkiem.
-- LLM wskazuje korektę przez numer z migawki własnych wcześniejszych próśb. Worker sprawdza zakres, status i `updated_at`, blokuje bieżący i poprzedni wpis w transakcji oraz zapisuje oba stany razem. Obca, nieznana, zmieniona lub już zastąpiona prośba nie może być usunięta z działania przez korektę. Dane menedżerskie poprzedniej prośby pozostają w mocy.
-- Historia kierownika: maks. 10 wcześniejszych zakończonych wiadomości tego samego autora w lokalu i okresie ustaleń, bez limitu czasu (do 20.11.2026: 6 z 24 h). Nieprzyjęta propozycja nie jest obowiązującym ustawieniem.
-- Przy `answered` pracownik ma przycisk „Przekaż kierownikowi”: istniejący PATCH `understood=false` zmienia stan na `needs_manager`, zachowując treść wiadomości.
-- Testy regresyjne: konkretna zmiana w żądaniu pracy, solver i validator, częściowo nieobsługiwany plan, odczyt i izolacja danych, informacyjne odpowiedzi, korekty z zachowaniem audytu, wyścig z edycją i decyzje kierownika. Testy komponentów sprawdzają nowe stany i uczciwe potwierdzenia.
+| Temat | Sekcje |
+|---|---|
+| Logowanie, numery, sesja, konto | [9](#s9) logowanie · [43](#s43) numery z innych krajów · [57](#s57) sesja · [52](#s52) usuwanie konta · [53](#s53) i [56](#s56) bramka SMS, testerzy, konto recenzenta |
+| Firma, dostęp, zespół | [14](#s14) okres próbny · [58](#s58) konto zespołu · [62](#s62) panel zespołu · [71](#s71) środki na kontach usług · [66](#s66) umowa powierzenia |
+| Lokal i ludzie | [13](#s13) ekrany kierownika · [26](#s26) obsada dnia · [16](#s16) i [21](#s21) doświadczenie · [27](#s27) kilka lokali · [40](#s40) i [69](#s69) zaproszenia · [25](#s25) usuwanie · [42](#s42) numer konta i stawki |
+| Dyspozycje | [12](#s12), [15](#s15) i [15a](#s15a) „Kiedy mogę” · [44](#s44) i [45](#s45) „nie mogę” na cały dzień · [68](#s68) zmiany przez kierownika |
+| Silnik i układanie | [10](#s10) walidator i ocena · [11](#s11) generator · [17](#s17) zasady zamiast Kodeksu pracy · [36](#s36) „Ułóż inaczej” · [39](#s39) bez limitu · [33](#s33) usuwanie szkicu |
+| Grafik, oddawanie, godziny, pieniądze | [14](#s14) edycja i publikacja · [18](#s18), [23](#s23) i [24](#s24) oddawanie i zamiany · [31](#s31) nadgodziny · [35](#s35) wypłata |
+| Asystent | [20](#s20) podstawy · [20a](#s20a) rozmowa, ustalenia, odczyt danych · [30](#s30) OpenRouter · [29](#s29), [47](#s47) i [50](#s50) rodzaje próśb · [34](#s34) dopytywanie · [37](#s37) prośby na stałe · [38](#s38) koszty · [51](#s51) duże lokale · [59](#s59), [63](#s63) i [70](#s70) przeglądy |
+| Aplikacje i sklepy | [46](#s46) sesja aplikacji i push po stronie serwera · [48](#s48) przełącznik push · [49](#s49) Flutter · [54](#s54) sklepy |
+| Strona i wygląd | [12](#s12) tokeny · [28](#s28) i [32](#s32) zwijane sekcje, mniej napisów · [64](#s64) przyciski · [65](#s65) wygląd · [55](#s55) ikony · [67](#s67) strona główna |
+| Serwer i niezawodność | [19](#s19) wdrożenie · [63a](#s63a) kopia bazy · [60](#s60) i [61](#s61) przeglądy, blokady i wyścigi |
+| Przeglądy zbiorcze | [22](#s22) audyt · [41](#s41) test na telefonie · [44](#s44) i [45](#s45) raporty z testów |
 
 ## 1. Architektura
 
 ```
-przeglądarka (telefon / komputer)
-        │  https, jedna domena
-        ▼
-     Caddy ──── /            → statyczny build frontendu (React + Vite)
-        │
-        └────── /api/*       → Django + Django Ninja (gunicorn)
-                                   │
-                                   ▼
-                              PostgreSQL  ◄──── worker Procrastinate (ten sam kod Django)
-                     (dane + kolejka zadań)        └─ generator (OR-Tools CP-SAT), walidator,
-                                                      asystent (OpenRouter albo Claude API)
+przeglądarka (telefon, komputer)          aplikacja Flutter (iPhone, iPad, Android)
+        │  https, ciasteczko sesji                │  https, klucz sesji w nagłówku
+        └───────────────────┬────────────────────┘
+                            ▼
+                          Caddy ── /       → zbudowany frontend (React + Vite)
+                            │
+                            └───── /api/*  → api: Django + Django Ninja (gunicorn)
+                                                │
+                                                ▼
+                                           PostgreSQL (dane i kolejka zadań Procrastinate)
+                                                ▲
+             ┌──────────────────────────────────┼──────────────────────────────────┐
+  worker (kolejka default)          assistant (kolejka assistant)         solver (kolejka solver)
+  push, sprzątanie, reszta          model językowy przez OpenRouter       OR-Tools CP-SAT + walidator
 ```
 
-Kontenery Docker Compose: `caddy`, `api`, `worker`, `db`. Lokalnie do tego tryb deweloperski: Vite dev server z proxy `/api` do Django.
+Kontenery Docker Compose: `caddy`, `api`, `worker`, `assistant`, `solver`, `db`. Cztery środkowe to ten sam kod Django.
+Osobne kolejki pilnują, żeby długie układanie grafiku nie wstrzymywało odpowiedzi asystenta ani powiadomień. Na serwerze
+`docker-compose.prod.yml` dokłada porty 80 i 443 i zamyka port bazy. Przy pracy nad kodem Vite przekazuje `/api` do Django.
 
 ### Układ repozytorium
 
 ```
 backend/
-  config/                 ustawienia Django, urls, api (NinjaAPI)
+  config/            ustawienia Django, adresy, api.py (NinjaAPI z routerami aplikacji)
   apps/
-    accounts/             User (numer telefonu), logowanie kodem SMS, sesje, limity
-    tenancy/              Company, LocationGroup, Location, Membership, Invitation, izolacja firm
-    billing/              Subscription, AccessCode, CodeRedemption
-    staffing/             Position, ShiftType, StaffingRule, StaffingException, EmployeeProfile
-    availability/         AvailabilityDay, AvailabilityPattern, TextRequest
-    rules/                RuleSetting (kolejność, twarda/miękka), WeightProfile
-    scheduling/           SchedulePeriod, ScheduleVersion, Shift, Assignment, AssignmentEvent, GenerationRun
-    marketplace/          ShiftOffer, ShiftClaim (oddawanie zmian)
-    notifications/        Notification (tylko w aplikacji)
-    reports/              godziny w miesiącu, CSV
-  engine/                 czysty Python, bez Django: dane wejściowe jako dataclasses
-    problem.py            Problem, Employee, Slot, Rule, Request… (wspólny opis zadania)
-    validator.py          niezależny walidator twardych reguł + liczenie naruszeń miękkich
-    scoring.py            trzy wartości oceny (dziury, zasady menedżera %, prośby %)
-    solver.py             model CP-SAT
-    explain.py            szybkie wyjaśnienia (bez ponownego uruchamiania solvera)
-    rules_catalog.py      gotowa lista zasad: kod, parametry, sposób liczenia naruszenia
-  tests/
+    accounts/        User (numer telefonu), logowanie kodem SMS, usuwanie konta
+    tenancy/         firma, grupa, lokal, członkostwo, zaproszenia, umowa powierzenia, izolacja firm
+    billing/         dostęp, kody, okres próbny
+    support/         panel zespołu Grafikomatu
+    staffing/        stanowiska, zmiany, obsada, pracownicy, usuwanie
+    availability/    dyspozycje i prośby tekstem
+    rules/           zasady lokalu i grupy, profil wag
+    scheduling/      okresy, układanie, wersje grafiku, edycja, publikacja
+    marketplace/     oddawanie i zamiany zmian
+    worktime/        inne godziny zmiany niż w grafiku
+    pay/             stawki, dodatki, wypłata
+    reports/         „Godziny” i CSV
+    assistant/       model językowy, odczyt próśb i poleceń, ustalenia, koszty
+    notifications/   powiadomienia w aplikacji i push
+    core/            sesja aplikacji, alerty, święta, dane przykładowe, wspólne pomoce
+  engine/            czysty Python bez Django: problem, validator, scoring, solver, explain, rules_catalog
+  tests/             pytest z prawdziwym Postgresem; tests/engine bez bazy
 frontend/
-  src/routes/             TanStack Router (pliki tras)
-  src/api/                klient wygenerowany przez orval z /api/openapi.json
-  src/components/ui/      komponenty shadcn/ui ostylowane tokenami
-  src/styles/tokens.css   tokeny wizualne (etap 6)
-deploy/Caddyfile
-docker-compose.yml
-.env.example
-CLAUDE.md
-docs/spec.md, docs/plan.md
+  src/routes/        trasy TanStack Router (pliki tylko łączą ekrany)
+  src/features/      ekrany według obszarów
+  src/components/ui/ wspólne klocki
+  src/api/           klient wygenerowany przez orval z openapi.json
+  src/styles/        tokeny wyglądu
+  grafik-pracy.html  podstrona dla wyszukiwarek, bez skryptów
+mobile/              aplikacja Flutter (mobile/README.md, docs/mobile.md)
+deploy/              Caddy, pierwsze uruchomienie serwera, aktualizacja, kopia bazy
+docs/                spec.md, plan.md, deploy.md, mobile.md
 ```
 
-Kluczowa decyzja: `engine/` nie zna Django. Warstwa `scheduling` buduje z bazy obiekt `Problem`, a solver, walidator, ocena i wyjaśnienia pracują tylko na nim. Dzięki temu walidator i solver testujemy szybko, bez bazy, a walidator jest naprawdę niezależny od solvera (osobny kod, ten sam opis zadania).
+`engine/` nie zna Django. Warstwa `scheduling` buduje z bazy obiekt `Problem`, a solver, walidator, ocena i wyjaśnienia
+pracują tylko na nim. Dzięki temu silnik testuje się szybko, bez bazy, a walidator jest naprawdę niezależny od solvera: osobny
+kod, ten sam opis zadania.
 
 ### Izolacja firm
 
-- Każda tabela z danymi firmy ma kolumnę `company_id` (NOT NULL, FK, indeks), także tabele podrzędne (np. `Assignment`), żeby filtr nie zależał od złączeń.
-- Wszystkie endpointy firmowe przechodzą przez jedną zależność `tenant_context(request)`, która z sesji i członkostw ustala firmę i role, i zwraca querysety już ograniczone (`Model.objects.for_company(company)`). Zwykły `Model.objects` w kodzie API jest blokowany testem (grep w CI) poza wyznaczonymi miejscami.
-- Klucze obce między tabelami tej samej firmy sprawdzane przy każdym zapisie (`CompanyOwnedModel.save()`/`clean()`), a powiązania wiele-do-wielu sygnałem `m2m_changed` (np. stanowisko z innej firmy nie może trafić do pracownika). `company` uzupełnia się z rodzica (np. z lokalu).
-- Test izolacji: dwie firmy w danych przykładowych; dla każdego endpointu z listy próba odczytu i zapisu obiektu drugiej firmy musi dać 404. Od etapu 2 testy sprawdzają też, że każda tabela firmowa ma `company_id` i że `api.py` nie używa `Model.objects` bez `for_company()` (wyjątek oznaczony komentarzem `# tenant-ok: powód`).
-- Row Level Security w Postgresie świadomie odkładamy (więcej pracy z migracjami i workerem); można dodać przed wdrożeniem.
+- Każda tabela z danymi firmy ma `company_id` (NOT NULL, indeks), także tabele podrzędne. `CompanyOwnedModel` uzupełnia firmę
+  z rodzica i odrzuca powiązania między firmami, także wiele-do-wielu.
+- Endpoint zaczyna od `tenant_context(request, company_id)` albo `context_for(request, Model, id)` i czyta dane tylko przez
+  `ctx.qs(Model)` i `ctx.get(Model, …)`. Obiekt innej firmy daje 404.
+- `tests/test_tenant_guard.py` zatrzymuje zwykłe `Model.objects` w `api.py`. Każdy endpoint ma test z drugą firmą.
+- Row Level Security w Postgresie nie jest włączone.
 
-### Kolejka i generator
+### Kolejka
 
-- `POST /generate` w jednej transakcji: zapis `GenerationRun(status=queued)` i `procrastinate defer` zadania `solve_schedule(run_id)`.
-- Kolejka `solver` z osobnym workerem o współbieżności 1 (zmienna `SOLVER_CONCURRENCY`, max 2). Kolejka `default` dla interpretacji próśb i drobnych zadań.
-- Limit czasu solvera `SOLVER_TIME_LIMIT_S=30`; zwracamy najlepsze znalezione rozwiązanie, status `optimal` / `feasible` / `timeout_no_solution` / `infeasible` (sprzeczne zasady "bez wyjątków" albo przypięcia; z wyjaśnieniem dla menedżera).
-- Frontend odpytuje `GET /generation-runs/{id}` co 1–2 s (bez websocketów w prototypie).
+- Zapis danych i dodanie zadania są w jednej transakcji.
+- `POST /periods/generate` zapisuje `GenerationRun` i zleca zadanie w kolejce `solver`. Ekran pyta o wynik co 1,5 s, bez
+  websocketów.
+- Zadania okresowe tylko sprzątają: stare kody logowania, zakończone zadania, wygasłe sesje oraz układania i wiadomości,
+  które utknęły. Nic nie układa grafiku samo.
 
 ## 2. Modele danych
 
-Wszystkie tabele firmowe mają `company_id`; pominięte poniżej dla czytelności. `id` to UUID, czasy `timestamptz`, daty `date`.
+Tabele firmowe mają `company`, pominięte niżej. `id` to UUID, czasy `timestamptz`, daty `date`.
 
-### Konta i firmy
-
-| Model | Pola | Ograniczenia |
+| Model | Najważniejsze pola | Uwagi |
 |---|---|---|
-| `User` | phone_e164, first_name, last_name, is_staff | phone unikalny; jedno konto na numer w całym systemie (bez company_id) |
-| `LoginCode` | phone, code_hash, expires_at, attempts, used_at, ip | 6 cyfr, 5 min, max 5 prób; przechowujemy tylko hash |
-| `Company` | name, created_by | |
-| `LocationGroup` | name | opcjonalna |
-| `Location` | name, address, group (nullable), timezone (Europe/Warsaw), schedule_period (week/month), availability_deadline_days | |
-| `Membership` | user, company, role (owner/manager/employee), locations (M2M dla menedżera) | unikalne (user, company) |
-| `Invitation` | location, phone, first_name, last_name (opcjonalne), role, status (pending/accepted/declined/cancelled), invited_by, decided_at | częściowy indeks unikalny (location, phone) WHERE status='pending' |
+| **Konta** | | |
+| `User` | phone_e164, first_name, last_name, bank_account, is_support, invited_phone, deleted_at | jedno konto na numer w całym systemie; `invited_phone` = zastępcze konto zaproszonej osoby ([69](#s69)) |
+| `LoginCode` | phone_e164, code_hash, expires_at, attempts, used_at, ip, for_testers | tylko skrót kodu; wiersze są też licznikami limitów |
+| **Firma** | | |
+| `Company`, `LocationGroup` | name | grupa jest opcjonalna |
+| `Location` | name, address, group, timezone, schedule_period, availability_deadline_days, handover_without_approval, archived_at | |
+| `Membership` | user, role (owner, manager, employee), locations, hidden | `hidden` = zespół Grafikomatu ([58](#s58)) |
+| `Invitation` | location, phone_e164, first_name, last_name, role, positions, status | jedno oczekujące na parę (lokal, numer) |
+| `DataAgreementAcceptance` | version, accepted_by, accepted_by_name, company_name, accepted_at | dowód zawarcia umowy, nie zmienia się ([66](#s66)) |
+| **Dostęp** | | |
+| `Subscription` | ends_at, source | jedna na firmę |
+| `AccessCode`, `CodeRedemption`, `CodeAttempt` | code_hash, prefix, days, max_uses, uses, valid_until, note | kody tworzy superadmin |
+| `AccessGrant` | ends_at, previous_ends_at, note, granted_by | dostęp nadany przez zespół ([62](#s62)) |
+| **Lokal i ludzie** | | |
+| `Position` | location, name, removed_at | usunięte stanowisko zostaje w dawnych grafikach |
+| `ShiftType` | location, name, kind (fixed, flexible), start_time, end_time, is_closing | koniec przed początkiem = przez północ |
+| `StaffingRule` | location, weekday, shift_type, position, count, experienced, godziny | zwykła obsada tygodnia |
+| `StaffingException`, `LocationClosure` | location, date, … | wiersz istnieje tylko, gdy dzień różni się od swojego dnia tygodnia ([26](#s26)) |
+| `EmployeeProfile` | membership, home_location, extra_locations, positions, experience, max_hours_month, target_hours_month, is_active, removed_at | |
+| `PositionExperience` | employee, position, level | tylko stopień inny niż domyślny |
+| **Dyspozycje i prośby** | | |
+| `AvailabilityDay` | employee, date, state (cannot, neutral, prefer), dwa przedziały godzin, one_shift, source | `neutral` = „mogę”; `cannot` nigdy nie ma godzin; brak wiersza = „mogę” |
+| `AvailabilityPattern` | employee, weekday, state, repeat_until | bez ekranu od 13.11.2026, używają go dane przykładowe |
+| `AvailabilitySubmission` | employee, period, submitted_at, by_manager | kto wysłał dyspozycje |
+| `TextRequest` | employee, period albo month, text, status, interpretation, reply, question, answer_to, supersedes, lasting, ends_from, pauses, manager_priority | status: new, interpreted, needs_manager, rejected, answered, superseded |
+| **Zasady** | | |
+| `RuleSetting` | group albo location, rule_code, enabled, is_hard, position, params | ustawienie lokalu zastępuje ustawienie grupy |
+| `WeightProfile` | manager_share, level_weights, rank_decay, stability_penalty | tylko w adminie, nigdy na ekranach |
+| **Grafik** | | |
+| `SchedulePeriod` | location, start, end, status (collecting, draft, published), availability_deadline, availability_requested_at | |
+| `GenerationRun` | periods, status, different, solver_status, time_ms, requested_by, error | jedno układanie |
+| `ScheduleVersion` | period, number, status (draft, published, superseded), scores, is_complete, from_run, restored_from | publikacja nie kasuje starszych wersji |
+| `Shift` | version, date, shift_type, position, start_at, end_at, slot_key, needs_experienced | miejsce na jedną osobę; `slot_key` jest stały między wersjami |
+| `Assignment` | shift, employee (puste = brak), pinned, manual, forced, borrowed | |
+| `AssignmentEvent` | period, slot_key, from_employee, to_employee, reason, at, by | historia opublikowanych zmian |
+| **Zmiany i godziny** | | |
+| `ShiftOffer`, `ShiftClaim` | assignment, offered_by, status · offer, employee, status, decided_by, auto_approved | |
+| `HoursChange` | period, slot_key, employee, planowane i prawdziwe godziny, reason, status, by_manager | ([31](#s31)) |
+| `PositionRate`, `PersonalRate` | position (i employee), valid_from, hourly_rate | stawka od dnia ([35](#s35)) |
+| `PaySupplement` | location, name, godziny, weekdays, kind, value, positions, valid_from, valid_until | |
+| **Asystent** | | |
+| `AssistantRuleSet` | location, period, rules, changed_codes, consumed_at | ustalenia z rozmowy na jeden okres ([20a](#s20a)) |
+| `ManagerInstruction` | rule_set, employee, data, position, source_text | polecenie o osobie |
+| `AssistantCommand` | location, rule_set, screen_period, text, status, plan, attachment, generation_run | wiadomość kierownika i sprawdzony plan |
+| `AssistantUsage` | location, user, kind, model, tokeny, cost_usd, failed | koszt jednej wiadomości ([38](#s38)) |
+| **Powiadomienia** | | |
+| `Notification` | user, kind, payload, read_at | polski tekst powstaje przy odczycie |
+| `PushDevice` | user, platform, token, session_key, sandbox | telefon przypięty do sesji |
 
-### Subskrypcja
-
-| Model | Pola | Ograniczenia |
-|---|---|---|
-| `AccessCode` | code_hash + prefiks do podglądu, days (30/60), max_uses (1), uses, valid_until, note | bez company_id (globalny, tworzy superadmin) |
-| `CodeRedemption` | code, company, user, redeemed_at, days_added | |
-| `CodeAttempt` | user, ip, at, success | do limitu prób |
-| `Subscription` | company, ends_at, source (code/stripe), status liczony z ends_at | jedna na firmę; kod przedłuża od max(ends_at, teraz) |
-
-### Ustawienia lokalu i pracownicy
-
-| Model | Pola | Uwagi |
-|---|---|---|
-| `Position` | location, name | np. Sprzedawca, Piekarz, Kierownik zmiany; stawki w `pay.PositionRate` (sekcja 35) |
-| `ShiftType` | location, name, start_time, end_time, kind (fixed/flexible), is_closing | koniec przed początkiem = przez północ |
-| `StaffingRule` | location, weekday, shift_type, position, count, start/end (tylko dla zmian z dowolnymi godzinami) | unikalne (location, weekday, shift_type, position) |
-| `StaffingException` | location, date, shift_type, position, count, start/end (opcjonalnie inne godziny) | np. Wigilia, dzień bez obsady (count=0) |
-| `EmployeeProfile` | membership, home_location, positions (M2M), experience (1 początkujący / 2 samodzielny / 3 doświadczony), max_hours_month, target_hours_month, is_active | zlecenie domyślne, stopień 2; stopnia nie widzi pracownik |
-| `PositionExperience` | employee, position, level (1–3) | stopień inny niż domyślny na jednym stanowisku; jeden wiersz na parę |
-| `pay.PositionRate`, `pay.PersonalRate` | position (+ employee), valid_from, hourly_rate | stawka stanowiska i własna stawka osoby na stanowisku od dnia (sekcja 35) |
-| `pay.PaySupplement` | location, name, start_time, end_time, weekdays, kind, value, positions, valid_from, valid_until | dodatek za porę dnia i dni tygodnia (sekcja 35) |
-
-### Dyspozycyjność i prośby
-
-| Model | Pola | Uwagi |
-|---|---|---|
-| `AvailabilityDay` | employee, date, state (cannot/neutral/prefer; neutral = dzień bez zaznaczenia, potrzebny tylko dla godzin "mogę tylko w tych godzinach"; cannot zawsze bez godzin od 25.11.2026), from_time, to_time (opcjonalne), source (manual/pattern/copy) | unikalne (employee, date); brak wiersza = brak zgłoszenia |
-| `AvailabilityPattern` | employee, weekday, state, from/to, repeat_until | "powtarzaj co tydzień do [data]"; rozwijany do `AvailabilityDay` przy zapisie |
-| `AvailabilitySubmission` | employee, period, submitted_at | do listy "kto nie zgłosił" |
-| `TextRequest` | employee, period lub month, text, status (new/interpreted/needs_manager/rejected/answered/superseded), supersedes, interpretation (JSON), employee_corrected, text_edited_at (kiedy pracownik napisał treść od nowa; data wiadomości w pamięci asystenta to ta chwila, a bez poprawki created_at), manager_priority (lower/normal/higher), manager_rejected, lasting („na stałe”), ends_from (pierwszy dzień okresu lub miesiąca, od którego zakończona prośba na stałe już się nie liczy), ended_by | interpretacja: type, subject_employee, shift_type, avoid, max_hours, dates, weekdays, level, confidence, summary; odpowiedzi informacyjne i zastąpione prośby nie trafiają do generatora |
-| `ManagerInstruction` | location, employee, data (JSON jak interpretacja prośby), position (kolejność), source_text, created_by | polecenie kierownika o osobie, przyjęte z planu asystenta (etap 10) |
-| `AssistantCommand` | location, text, status (queued/ready/unavailable/failed/applied/dismissed), plan (JSON), created_by, decided_at | polecenie kierownika dla asystenta i sprawdzony plan do akceptacji |
-
-### Zasady
-
-| Model | Pola | Uwagi |
-|---|---|---|
-| `RuleSetting` | scope (group lub location; dokładnie jedno z dwóch), rule_code, enabled, is_hard, position (kolejność), params (JSON) | ustawienie lokalu nadpisuje grupę dla tego samego rule_code |
-| `WeightProfile` | scope (group lub location), manager_share (0.8), level_weights, rank_decay, stability_penalty | niewidoczny w interfejsie, edytowalny w adminie |
-
-Katalog zasad w kodzie (`engine/rules_catalog.py`), np.: min. 11 h między zmianami, max 6 dni z rzędu, równy podział weekendów, równy podział zamknięć, cel godzin, osobiste maksimum, preferowany typ zmiany na stanowisku, min. jedna osoba z danym stanowiskiem na zamknięciu itp. Lokal nie tworzy zasad z niczego, tylko włącza i ustawia parametry z katalogu.
-
-### Grafik
-
-| Model | Pola | Uwagi |
-|---|---|---|
-| `SchedulePeriod` | location, start, end, status (collecting/draft/published) | |
-| `ScheduleVersion` | period, number, status (draft/published/superseded), created_by, from_run, scores (JSON), is_complete | publikacja = nowa wersja, stare zostają |
-| `Shift` | version, location, date, shift_type, position, start_at, end_at, slot_key | slot obsady na jedną osobę; godziny skopiowane, żeby zmiana ustawień nie psuła starych grafików; `slot_key` (data, zmiana, stanowisko, numer miejsca) jest stały między wersjami |
-| `Assignment` | shift (jeden do jednego), employee (nullable = dziura), pinned, borrowed (z innego lokalu) | dziurę można przypiąć („zostaw pustą na stałe”, od PR #25) |
-| `AssignmentEvent` | location, period, slot_key, from_employee, to_employee, reason (generated/manual/offer/swap), at, by | historia; podstawa pod późniejsze zamiany |
-| `GenerationRun` | scope (location/group), period(s), status, started/finished, solver_status, time_ms, error | wynik: wersje z `ScheduleVersion.from_run` (generowanie dla grupy daje po jednej wersji na lokal) |
-
-### Oddawanie zmian i powiadomienia
-
-| Model | Pola |
-|---|---|
-| `ShiftOffer` | assignment, offered_by, status (open/claimed/approved/rejected/cancelled/expired) |
-| `ShiftClaim` | offer, employee, status, decided_by |
-| `Notification` | user, kind, payload (JSON), read_at |
+Usunięcie, które skasowałoby historię, blokuje baza (`RESTRICT`), a aplikacja ukrywa wtedy wiersz ([25](#s25)).
 
 ## 3. Generator
 
-Zmienne: `x[e, s] ∈ {0,1}` dla pracownika `e` i slotu `s` (zmiana × stanowisko × kolejne miejsce), tylko dla par dopuszczalnych (właściwe stanowisko, lokal domowy, brak "nie mogę"). `u[s]` = slot nieobsadzony.
+Zmienne: `x[e, s] ∈ {0,1}` dla pracownika `e` i miejsca `s` (zmiana × stanowisko × numer miejsca), tylko dla par
+dopuszczalnych: właściwe stanowisko, lokal tej osoby, brak „nie mogę”. `u[s]` to miejsce bez obsady.
 
-Twarde: każdy slot ma jedną osobę albo `u[s]=1`; brak nakładających się zmian; przypięte przypisania; dni minione zamrożone; zasady "bez wyjątków" (w tym, jeśli kierownik je włączy, "Godziny pracy w ciągu dnia" i "Wolne w tygodniu"). Typu umowy ani wbudowanych limitów Kodeksu pracy nie ma (decyzja Piotra z 13.11.2026).
+**Twarde**: miejsce ma jedną osobę albo `u[s] = 1`, zmiany osoby się nie nakładają, przypięcia, zmiany, które minęły albo
+się zaczęły, wymóg doświadczonych i zasady „bez wyjątków”.
 
-Cel w dwóch fazach (leksykograficznie): faza 1 minimalizuje `Σ u[s]`, faza 2 przy tej liczbie dziur minimalizuje karę:
+**Cel w dwóch fazach.** Faza 1 minimalizuje `Σ u[s]`. Faza 2 przy tej liczbie braków minimalizuje karę:
 
 ```
-kara = manager_share × Σ_z  w_z × naruszenie_z            (zasady menedżera)
+kara = manager_share × Σ_z  w_z × naruszenie_z            (zasady i polecenia kierownika)
      + (1 − manager_share) × Σ_p  w_p × naruszenie_p      (prośby pracowników)
      + stability_penalty × liczba zmian względem opublikowanej wersji
 ```
 
-- `w_z` z miejsca na liście: najwyższa zasada dostaje największą wagę, każda kolejna mniejszą (stały współczynnik `rank_decay`, np. 0,75). Dzięki temu "wszystko najważniejsze" jest niemożliwe z definicji.
-- `w_p` z poziomu prośby (bardzo ważne / ważne / mile widziane) i korekty menedżera (ważniejsza / mniej ważna).
-- Czas dzielony między fazy (np. 40/60 % limitu). Wynik fazy 1 trafia jako podpowiedź do fazy 2.
-- Każdy lokal generujemy osobno (decyzja Piotra z 12.11.2026: lokale są niezależne, każdy z własnymi zasadami i wagami); "Ułóż grafik dla wszystkich" uruchamia osobne generowanie dla każdego lokalu. Przypisania tylko do lokali osoby (główny i dodatkowe, od 19.11.2026); pożyczenie do innego lokalu robi menedżer ręcznie. Opublikowane zmiany tych samych osób w innych lokalach oraz ich zmiany z najnowszych szkiców innych lokali liczą się do odpoczynku, nakładania i godzin.
-- Kod przygotowany pod 3 warianty: funkcja `solve(problem, profile, diversity_from=[...])`; drugi i trzeci wariant to inne `manager_share` i ograniczenie min. 15 % różnych przypisań. W tej wersji wołamy ją raz.
+- `manager_share` to 0,8. `w_z` zależy tylko od miejsca na liście: każda kolejna zasada waży 0,75 poprzedniej (`rank_decay`),
+  więc „wszystko najważniejsze” jest niemożliwe z definicji.
+- `w_p` zależy od poziomu prośby i korekty kierownika, a prośby jednej osoby mieszczą się we wspólnym budżecie.
+- Faza 1 ma do 40% limitu czasu, a jej wynik jest podpowiedzią dla fazy 2. Limit to `SOLVER_TIME_LIMIT_S` (30 s).
+- „Ułóż inaczej” dokłada między fazami trzecią, która oddala grafik od wcześniejszych wersji ([36](#s36)).
+- Każdy lokal układa się osobno. Zmiany osób w innych lokalach i sąsiednich okresach wchodzą jako `ExternalShift`.
 
-Ocena (`scoring.py`, ten sam kod dla każdego wariantu i dla ręcznej edycji): liczba dziur, "zasady menedżera" % i "prośby pracowników" % wg wzoru `100 × (1 − Σ w_i v_i / Σ w_i)`. Grafik z dziurami ma flagę "niekompletny" i nie pokazuje zielonej oceny.
+**Ocena** (`scoring.py`) to trzy liczby: braki oraz zasady i prośby w % według `100 × (1 − Σ w_i v_i / Σ w_i)`.
 
-Walidator ma ostatnie słowo: wynik solvera, który nie przejdzie walidatora, nie zostaje zapisany jako wersja (błąd w logach, komunikat dla menedżera).
+**Walidator ma ostatnie słowo**: wynik solvera, który go nie przejdzie, nie zostaje zapisany.
 
-## 4. Endpointy (Django Ninja, prefiks `/api`)
+## 4. API (Django Ninja, prefiks `/api`)
 
-Logowanie i konto
-- `POST /auth/request-code` (phone, purpose: login/register) · `POST /auth/verify-code` (phone, code) · `POST /auth/logout` · `GET /me` (ustawia też ciasteczko CSRF) · `PATCH /me` (imię i nazwisko)
-- `GET /me/invitations` · `POST /invitations/{id}/accept` · `POST /invitations/{id}/decline`
-- `POST /companies` (rejestracja menedżera: nazwa firmy, opcjonalnie kod) · `GET /companies/{id}/subscription` · `POST /companies/{id}/subscription/redeem`
+Pełna, zawsze aktualna lista z typami jest w [`frontend/openapi.json`](../frontend/openapi.json); CI pilnuje, żeby zgadzała
+się z kodem. Z `DJANGO_DEBUG=1` dokumentacja jest też pod `/api/docs`. Nazwa widoku to nazwa hooka na stronie (`my_schedule` →
+`useMySchedule`).
 
-Ustawienia (menedżer)
-- `GET/POST /groups`, `GET/POST/PATCH /locations`
-- `GET/POST/PATCH/DELETE /locations/{id}/positions`, `/shift-types`, `/staffing-rules`; obsada jednej daty: `PUT /locations/{id}/staffing-days/{data}` (sekcja 26)
-- `GET/PATCH /locations/{id}/employees`, `GET/POST /locations/{id}/invitations`, `POST /invitations/{id}/cancel`
+| Router | Co obsługuje |
+|---|---|
+| `core` | `GET /health` |
+| `accounts` | `/auth/request-code`, `/auth/verify-code`, `/auth/logout`, `/me`, usuwanie konta |
+| `tenancy` | firmy, grupy, lokale, zaproszenia (pojedyncze i z listy), umowa powierzenia, `GET /manager/overview` |
+| `billing` | stan dostępu i wpisanie kodu |
+| `support` | panel zespołu: firmy, dostęp, środki na kontach usług |
+| `staffing` | stanowiska, zmiany, obsada tygodnia i dnia, dni zamknięcia, pracownicy |
+| `availability` | kalendarz i dyspozycje pracownika, prośby, siatka i prośby dla kierownika |
+| `rules` | zasady lokalu i grupy, podgląd skutku |
+| `scheduling` | okresy, układanie, wersje, edycja, publikacja, `GET /me/schedule` |
+| `marketplace` | oddawanie, branie, decyzje, zamiany w opublikowanym grafiku |
+| `worktime` | zgłoszenia innych godzin i decyzje |
+| `pay` | stawki stanowisk i osób, dodatki |
+| `reports` | godziny miesiąca i CSV |
+| `assistant` | polecenia kierownika, plany, ustalenia, polecenia o osobach |
+| `notifications` | powiadomienia i telefony do pushy |
 
-Dyspozycyjność i prośby
-- `GET /me/availability?period=` · `PUT /me/availability` (lista dni) · `POST /me/availability/pattern` · `POST /me/availability/copy-previous`
-- `POST /me/requests` · `PATCH /me/requests/{id}` (poprawka interpretacji, „Tylko w grudniu” / „Na stałe”) · `GET /me/requests` · `POST /me/requests/{id}/end` („Zakończ” / „Przywróć” prośby na stałe z wcześniejszego miesiąca)
-- `GET /periods/{id}/availability` (siatka, kto wysłał, zmiany po terminie) · `GET/PUT /periods/{id}/availability/{employee_id}` (dyspozycje jednej osoby, zmienia kierownik; sekcja 68) · `GET /periods/{id}/requests` · `PATCH /requests/{id}` (odrzuć / ważniejsza / mniej ważna) · `POST /periods/{id}/requests/{rid}/end` („Zakończ od tego okresu” / „Przywróć”)
-
-Zasady
-- `GET /scopes/{type}/{id}/rules` · `PUT /scopes/{type}/{id}/rules` (cała lista z kolejnością) · `POST /scopes/{type}/{id}/rules/preview` (skutek zmiany na ostatnim okresie)
-
-Grafik
-- `GET/POST /locations/{id}/periods` · `POST /periods/generate` (jeden lub kilka okresów; osobne `GenerationRun` dla każdego lokalu)
-- `GET /generation-runs/{id}` · `GET /versions/{id}` (zmiany, przypisania, ocena, zasady, niespełnione prośby, historia wersji)
-- `POST /versions/{id}/check` (proponowana zmiana; odpowiedź: naruszenia + nowa ocena + `can_force`) · `GET /versions/{id}/shifts/{shift_id}/drops` (wynik upuszczenia osoby z tej zmiany na każdą inną zmianę, liczony raz na początku przeciągania) · `PATCH /versions/{id}/assignments` (wpisanie, zamiana, zostawienie bez obsady; `force` zapisuje mimo twardej reguły) · `GET /versions/{id}/employees/{employee_id}/fit` (dyspozycje osoby na zmianach, do podświetlania) · `POST /versions/{id}/shifts/{shift_id}/pin`
-- `POST /versions/{id}/draft` (poprawka opublikowanego grafiku) · `DELETE /versions/{id}` (usunięcie szkicu, sekcja 33) · `POST /versions/{id}/publish` · `GET /versions/{id}/shifts/{shift_id}/explain`
-- `GET /me/schedule` (tylko opublikowany grafik na najbliższy okres, suma godzin i wypłata brutto w miesiącu, współpracownicy na zmianie)
-
-Oddawanie zmian i powiadomienia
-- `POST /me/shifts/{assignment_id}/offer` · `POST /offers/{id}/cancel` · `GET /me/offers?company_id=` · `POST /offers/{id}/claim` · `POST /claims/{id}/withdraw`
-- `GET /manager/offers?company_id=` · `POST /claims/{id}/approve` · `POST /claims/{id}/reject`
-- `GET /me/notifications?company_id=` · `POST /me/notifications/read`
-
-Raporty
-- `GET /reports/hours?company_id=&month=` · `GET /reports/hours.csv?company_id=&month=` (godziny i wypłaty brutto, sekcja 35)
-
-Admin Django: kody subskrypcji (generowanie partii, podgląd użyć), firmy, profile wag.
+Zasady wspólne: sesja jest wymagana wszędzie poza `health`, `auth/*` i `GET /me`; błąd to zdanie po polsku w `detail`; firma
+bez dostępu dostaje 402 na każdą zmianę; obiekt innej firmy daje 404. Admin Django jest pod `/api/admin/`.
 
 ## 5. Ekrany
 
-Pracownik (telefon)
-1. Logowanie: numer telefonu → kod (duże pola, automatyczne przejście, "wyślij ponownie" z odliczaniem).
-2. Zaproszenie: nazwa firmy i lokalu, Akceptuj / Odrzuć.
-3. Mój grafik: lista najbliższych zmian (data, lokal, godziny, stanowisko, kto ze mną), suma godzin i wypłata brutto, "Oddaj zmianę", sekcja "Zmiany do wzięcia" z przyciskiem "Biorę".
-4. Kiedy mogę: kalendarz okresu z czterema stanami (kolor + ikona + wzór, podpis na przyciskach pędzla), wybór stanu "pędzlem" na dole, potem stuknięcie w dzień (myszką także przeciągnięcie po dniach; palcem przesunięcie przewija ekran, decyzja Piotra z 23.11.2026), "Powtarzaj co tydzień do…", "Skopiuj z poprzedniego miesiąca", termin zgłoszenia; na dole "Coś jeszcze?" na prośbę tekstem i pokazanie, jak system ją zrozumiał.
+| Adres | Ekran |
+|---|---|
+| `/`, `/logowanie` | strona główna z logowaniem; zalogowany trafia do swojego ekranu |
+| `/grafik-pracy` | opis dla wyszukiwarek, zwykły HTML |
+| `/rejestracja`, `/zaproszenia` | „Załóż firmę”, zaproszenia |
+| `/grafik`, `/kiedy-moge`, `/powiadomienia` | pracownik: „Mój grafik”, „Kiedy mogę”, „Powiadomienia” |
+| `/kierownik` | „Lokale”, a obok „Pracownicy” (`/pracownicy`), „Oddane zmiany” (`/oddane-zmiany`), „Godziny” (`/godziny`), „Powiadomienia” (`/powiadomienia`), „Dostęp” (`/dostep`) |
+| `/kierownik/lokal/{id}/…` | zakładki lokalu: `dyspozycje`, `grafik`, `asystent` („Ustalenia”), `pracownicy`, `ustawienia`, `zasady` |
+| `/kierownik/grupa/{id}/zasady` | zasady grupy lokali |
+| `/zespol`, `/zespol/firma/{id}` | panel zespołu Grafikomatu |
+| `/prywatnosc`, `/usuwanie-konta`, `/umowa-powierzenia` | strony publiczne |
 
-Menedżer (komputer)
-1. Rejestracja firmy i kod dostępu (także później w Ustawieniach → Subskrypcja).
-2. Widok zbiorczy grupy (ekran startowy): lokale w wierszach, stan okresu każdego lokalu (zbieranie dyspozycji / szkic / opublikowany), kto nie zgłosił dyspozycji, przycisk "Ułóż grafik dla wszystkich" (osobne generowanie dla każdego lokalu), przycisk "Poproś o dyspozycje" (powiadomienie do pracowników z okresem i terminem).
-3. Ustawienia lokalu: stanowiska, zmiany i godziny, obsada (tabela dzień tygodnia × zmiana × stanowisko) i kalendarz obsady w wybrane dni (sekcja 26), okres i termin dyspozycji.
-4. Pracownicy: lista, zaproszenia po numerze, stanowiska, maksimum i cel godzin.
-5. Dyspozycje: siatka pracownicy × dni, lista próśb z interpretacją i akcjami, lista osób bez zgłoszenia.
-6. Zasady: jedna lista do przeciągania, przełącznik włącz/wyłącz, "bez wyjątków", parametry, podgląd skutku przed zapisaniem.
-7. Grafik: siatka dni × zmiany, trzy wartości oceny, dziury wyraźnie oznaczone, przeciąganie i przypinanie z walidacją na żywo, wyjaśnienia po kliknięciu, publikacja i historia wersji.
-8. Oddane zmiany: lista do zatwierdzenia.
-9. Godziny: podsumowanie miesiąca z podziałem na lokale i wypłatami brutto, eksport CSV.
+Rozmowa z asystentem to panel wysuwany z prawej, dostępny na każdym ekranie po zalogowaniu. Aplikacja Flutter używa tych samych
+adresów tras, dlatego powiadomienie otwiera to samo na stronie i w telefonie ([49](#s49)).
 
-Każdy ekran ma stan pusty, ładowania i błędu.
+## 6. Jak powstawał
 
-## 6. Etapy (jeden etap = jeden wątek = jeden pull request)
+Prototyp powstał w dziesięciu etapach od 12 do 15.11.2026, każdy jako osobny pull request z testami: szkielet, modele danych,
+logowanie, walidator, generator, ekrany pracownika, ekrany kierownika, edycja i publikacja, oddawanie zmian, asystent. Od 1.12.2026
+działa na `grafikomat.app`, a w grudniu 2026 aplikacja weszła do App Store i Google Play. Dalsze zmiany są w sekcjach od 15.
 
-| # | Zakres | Testy |
-|---|---|---|
-| 1 | Szkielet repo: backend Django + Ninja (healthcheck, OpenAPI), worker Procrastinate z zadaniem testowym, frontend Vite + React + TanStack + Tailwind + orval z jedną stroną, Docker Compose (api, worker, db, caddy), CLAUDE.md, docs, linter (ruff, eslint), CI na GitHub Actions | healthcheck, zadanie w kolejce wykonane przez worker, build frontendu |
-| 2 | Modele danych, izolacja firm, admin, dane przykładowe (komenda `seed_demo`) | izolacja firm, ograniczenia unikalności |
-| 3 | Logowanie kodem SMS, sesje, limity, zaproszenia, kody subskrypcji, tryb tylko do odczytu | logowanie i limity, zaproszenia, kody i przedłużanie |
-| 4 | `engine/`: Problem, walidator, ocena | oba typy umów, przypadki graniczne (północ, zmiana czasu, styk zmian, 11 h co do minuty) |
-| 5 | Generator w workerze, limit czasu, stabilność, limit generowań | brak naruszeń twardych reguł, limit czasu, stabilność, dziury przy braku ludzi |
-| 6 | Kierunek wizualny i tokeny (czekam na akceptację), potem ekrany pracownika | zrzuty telefon/komputer |
-| 7 | Ekrany menedżera: ustawienia lokalu, pracownicy, dyspozycje, zasady z podglądem skutku | |
-| 8 | Generowanie z interfejsu, ocena, wyjaśnienia, ręczna edycja, publikacja, raport godzin i CSV | walidacja ręcznej edycji |
-| 9 | Oddawanie zmian, historia przypisań, powiadomienia w aplikacji | kto dostaje powiadomienie, zatwierdzenie |
-| 10 | Interpretacja próśb przez Claude (structured outputs), tryb bez klucza, README końcowe | z atrapą klienta API; bez klucza → do menedżera |
+Zasada zostaje ta sama: jedna sprawa = jeden wątek = jeden pull request, z testami i zielonym CI.
 
-Etap 1 robię w tym wątku po akceptacji planu; kolejne poproszę jako osobne wątki.
+## 7. Założenia, które obowiązują
 
-## 7. Założenia (do potwierdzenia albo poprawy)
+1. Dzień bez zaznaczenia znaczy „mogę”. Kto nie wysłał dyspozycji, jest na liście kierownika.
+2. Generator daje ludziom zmiany tylko w ich lokalach (główny i dodatkowe). Praca w innym lokalu to wzięcie oddanej zmiany albo
+   ręczna decyzja kierownika.
+3. Zmiana z dowolnymi godzinami bierze godziny z obsady dnia.
+4. Tydzień zaczyna się w poniedziałek. Strefa czasowa należy do lokalu (Europe/Warsaw), długości liczy się w UTC.
+5. Zmiana należy do dnia, w którym się zaczyna, także nocna.
+6. Kierownik może mieć profil pracownika.
+7. Ekrany odświeżają się odpytywaniem, bez websocketów.
 
-1. Dyspozycyjność: stan na cały dzień, z opcjonalnym zakresem godzin wybieranym z listy, nie pisanym (znaczenie godzin: spec.md, Pracownik, punkt 2). Domyślnie cały dzień.
-2. Brak zgłoszenia dyspozycji = dzień bez zaznaczenia ("mogę"), ale osoba jest na liście "nie zgłosił" u menedżera.
-3. Generator przypisuje ludzi tylko do ich lokali (główny i dodatkowe, sekcja 27); praca w innym lokalu tylko ręcznie albo przez wzięcie oddanej zmiany.
-4. Zmiany typu "dowolne godziny" generator traktuje jak sloty z godzinami ustawionymi w obsadzie lub wyjątku na dany dzień; menedżer może też dodać zmianę z dowolnymi godzinami ręcznie.
-5. Tydzień zaczyna się w poniedziałek, strefa czasowa Europe/Warsaw, godziny zmian liczone w czasie lokalnym z uwzględnieniem zmiany czasu.
-6. Menedżer też może mieć profil pracownika (np. kierownik, który sam stoi na zmianach).
-7. Rejestracja firmy możliwa bez kodu; firma dostaje wtedy 30 dni okresu próbnego (decyzja Piotra z 12.11.2026, 13.11.2026 wydłużone z 14 dni; zob. sekcja 14), potem jest tylko do odczytu, dopóki nie wpisze kodu.
-8. Odświeżanie wyniku generowania przez odpytywanie co 1–2 s, bez websocketów.
-9. CI na GitHub Actions (ruff, pytest, eslint, typecheck, build) to część stosu narzędzi, nie aplikacji; dodam w etapie 1, jeśli się zgadzasz.
-10. Row Level Security w Postgresie odłożone; izolacja w warstwie aplikacji z testami.
+## 8. Do sprawdzenia z prawdziwymi lokalami
 
-## 8. Uwagi na kolejne etapy (z przeglądu etapu 2)
+- Czy pracownicy rozumieją, że „chętnie” z godzinami zamyka inne zmiany tego dnia.
+- Jak ułożony grafik wypada obok układanego ręcznie, w tym czy równy podział weekendów ma łapać osoby bez żadnej zmiany.
+- Czy powiadomienie o oddanej zmianie do całej firmy nie jest za głośne i czy nazwy stanowisk w lokalach się pokrywają.
+- Czy ktoś poza właścicielem musi zakładać lokale i grupy.
+- Czy kraje na liście numerów pasują do załóg.
 
-- Usuwanie a historia (od etapu 2 pilnuje tego baza, `on_delete=RESTRICT`): nie da się usunąć pojedynczo lokalu z okresami grafiku, okresu z wersjami, stanowiska użytego w zmianach ani pracownika z przypisaniami. Usunięcie całej firmy (tylko superadmin, np. firma testowa) nadal usuwa wszystko. Etap 7: pracownika wyłącza się przez `is_active = false`, a lokal archiwizuje (nowe pole przy ekranach). Od 18.11.2026 (sekcja 25) da się też usuwać: tam, gdzie baza blokuje, osoba i stanowisko są ukrywane (`removed_at`), lokal usuwa się tylko bez pracowników i okresów, a okres tylko przed pierwszą publikacją (razem ze szkicami).
-- Etap 7 (zrobione): lista zasad lokalu pokazuje, które zasady są dziedziczone z grupy, a które zmienione lub wyłączone w lokalu.
-- Etap 3: zmiana numeru telefonu pracownika robi superadmin w panelu (historia zostaje, bo jest przypięta do konta, nie do numeru); zaproszenia oczekujące na stary numer trzeba wysłać ponownie. Numery spoza Polski: od 25.11.2026 obsługiwane (sekcja 43).
-- Etap 6/7 (z przeglądu etapu 3): na ekranie zaproszeń menedżer widzi podpowiedź "Powiedz tej osobie, żeby zalogowała się tym numerem" (SMS z zaproszeniem nie idzie) oraz informację, że zaproszona osoba pracuje już w innym lokalu firmy i zachowa tamten lokal domowy. Komunikat trybu tylko do odczytu rozróżnia firmę bez kodu od firmy po wygaśnięciu. W trybie tylko do odczytu pracownik nadal widzi swój opublikowany grafik.
-- Etap 7/8 (z przeglądu etapu 4): ~~przy wyniku dla umowy o pracę uwaga o uproszczonym Kodeksie pracy~~ (nieaktualne: typ umowy usunięty 13.11.2026); przy zasadzie "Cel godzin" z "bez wyjątków" napis "do 10 % odchylenia"; zasady bez niczego do oceny pokazane jako "nic do oceny", a prośby "inne" jako "do oceny przez kierownika" obok procentów; zmiany pożyczonych osób widoczne w grafiku lokalu, który je przyjmuje. Do sprawdzenia z pilotem: czy równy podział weekendów ma też wyłapywać osoby bez żadnej zmiany (dziś pomija je, łapie je tylko cel godzin).
-- Decyzje Piotra po przeglądzie etapu 5 (12.11.2026): każdy lokal generujemy osobno, lokale są niezależne, chyba że kierownik w poleceniu powie inaczej; daty okresu wpisuje kierownik, razem z dniem układania grafiku, i może jednym przyciskiem poprosić wszystkich pracowników o dyspozycje (etap 7: przycisk, etap 9: powiadomienie); ponowne generowanie usuwa nieprzypięte ręczne poprawki (etap 8: uprzedzić o tym przy przycisku), a zmiany w wyniku kierownik wprowadza poleceniem do asystenta; generator ma być w pełni ustawialny poleceniami (etap 10 obejmie też polecenia kierownika, nie tylko prośby pracowników).
-- Do sprawdzenia z pilotem (z przeglądu etapu 6): czy pracownicy rozumieją, że "chętnie" z godzinami blokuje inne zmiany tego dnia (krótki test z 3–5 osobami); kierownik nie chce twardego zamknięcia dyspozycji w terminie, tylko oznaczenia "zmienione po terminie" w siatce (decyzja Piotra z 12.11.2026, zrobione w etapie 7).
-- Do sprawdzenia z pilotem: porównanie jakości z grafikami układanymi ręcznie. Etap 7/8: prośby "inne" i przypięcia wyraźnie widoczne na ekranie.
-- Przed wdrożeniem dla prawdziwych użytkowników: bramka SMS (bez niej kody logowania są w logach serwera; `manage.py check` ostrzega: `accounts.W001`), sprawdzenie limitu 20 próśb o kod na adres IP przy wspólnym Wi-Fi w lokalu, a przy tym samym kroku ochrona kosztów SMS-ów za granicę (od sekcji 43: w panelu bramki tylko potrzebne kraje; decyzja Piotra, czy dodać dzienny limit zaproszeń na numery zagraniczne na firmę albo wpuszczać je tylko firmom z kodem dostępu). (Okres próbny dla firmy bez kodu: rozstrzygnięte w etapie 8, 30 dni.)
+<a id="s9"></a>
 
 ## 9. Etap 3: jak to działa i przyjęte założenia
 
 - Logowanie: `apps/accounts/login.py`. Kod 6 cyfr z `secrets`, w bazie skrót HMAC (klucz z `SECRET_KEY`), 5 minut, 5 prób na kod. Limity liczone z tabeli `LoginCode` pod blokadą na numer i na adres IP (`pg_advisory_xact_lock`), więc dwa równoległe żądania nie ominą limitu. Konto powstaje przy pierwszym poprawnym kodzie.
-- Wysyłka: `settings.SMS_BACKEND` (ścieżka do klasy z metodą `send`). Domyślnie `ConsoleSmsSender` wypisuje SMS w logu serwera. Prawdziwa bramka to nowa klasa i zmienna środowiskowa.
+- Wysyłka: `settings.SMS_BACKEND` (ścieżka do klasy z metodą `send`). Domyślnie `ConsoleSmsSender` wypisuje SMS w logu serwera, tylko przy `DJANGO_DEBUG=1`. Na serwerze działa bramka szybkisms.pl (sekcja 53).
 - Adres IP klienta: za Caddym z nagłówka `X-Forwarded-For` (`DJANGO_NUM_PROXIES=1` w Docker Compose), bez proxy z połączenia.
 - Wszystkie endpointy wymagają sesji (domyślne `auth=django_auth` w `config/api.py`, ze sprawdzaniem CSRF), poza `health`, `auth/*` i `GET /me`. Endpointy logowania sprawdzają CSRF same.
 - Endpointy adresowane samym id obiektu (`/locations/{id}/…`, `/invitations/{id}/cancel`) ustalają firmę z obiektu przez `context_for(request, Model, id)`; obca firma dostaje 404.
@@ -352,47 +272,51 @@ Etap 1 robię w tym wątku po akceptacji planu; kolejne poproszę jako osobne w�
 - Stare kody logowania usuwa codzienne zadanie okresowe workera (`accounts.delete_old_login_codes`).
 
 Założenia:
-1. Ekrany logowania, zaproszeń i subskrypcji powstają w etapie 6 (po akceptacji kierunku wizualnego); etap 3 dostarcza API, testy i wygenerowanego klienta.
-2. Osoba, która już pracuje w innym lokalu tej samej firmy i przyjmie zaproszenie pracownika do kolejnego, zachowuje dotychczasowy lokal domowy, a nowy lokal dostaje jako dodatkowy (od 19.11.2026, sekcja 27).
-3. Zaproszenie na rolę menedżera przyjęte przez pracownika podnosi rolę do menedżera i zostawia profil pracownika.
+1. Ekrany do tego API powstały w etapach 6 i 8.
+2. Osoba, która już pracuje w innym lokalu tej samej firmy i przyjmie zaproszenie pracownika do kolejnego, zachowuje lokal główny, a nowy dostaje jako dodatkowy (sekcja 27).
+3. Zaproszenie na rolę kierownika przyjęte przez pracownika podnosi rolę do kierownika i zostawia profil pracownika.
 4. Odpowiedź na zaproszenie (akceptacja, odrzucenie) działa także wtedy, gdy firma jest w trybie tylko do odczytu; nowych zaproszeń wysłać wtedy nie można.
-5. Stan subskrypcji i kody widzi właściciel i menedżer firmy; pracownik widzi tylko, czy firma jest w trybie tylko do odczytu (`GET /me`).
-6. `ConsoleSmsSender` zostaje domyślny także poza trybem deweloperskim, dopóki nie ma bramki; kody logowania są wtedy w logach serwera, więc przed wdrożeniem dla prawdziwych użytkowników trzeba podłączyć bramkę.
+5. Stan subskrypcji i kody widzi właściciel i kierownik firmy; pracownik widzi tylko, czy firma jest w trybie tylko do odczytu (`GET /me`).
+6. Produkcja nie uruchomi się z `ConsoleSmsSender`: kody logowania nigdy nie trafiają do logów serwera z prawdziwymi ludźmi.
+
+<a id="s10"></a>
 
 ## 10. Etap 4: silnik (`engine/`) i przyjęte założenia
 
 - `engine/problem.py`: `Problem` i dane wejściowe (`Employee`, `Slot`, `Availability`, `Request`, `RuleConfig`, `WeightProfile`, `ExternalShift`). Niezmienne dataclasses z identyfikatorami jako tekst; `Problem` sprawdza spójność (nieznane osoby, zasady spoza katalogu, slot poza okresem) i rzuca `ProblemError`. Grafik to słownik `slot_id -> employee_id | None`.
-- `engine/validator.py`: `validate(problem, schedule) -> ValidationReport` z naruszeniami twardymi (komunikaty po polsku dla menedżera), listą dziur, stopniem naruszenia (0–1) każdej zasady i każdej prośby, liczbą zmian względem opublikowanej wersji i godzinami osób. Nie rzuca wyjątków dla złego grafiku. Kod jest osobny od solvera i będzie też obsługiwał endpoint walidacji ręcznej edycji.
-- `engine/scoring.py`: `score(problem, report, location=None)` daje trzy wartości (dziury, "zasady menedżera" %, "prośby pracowników" %) dla całości albo jednego lokalu; `penalty()` to cel fazy 2 generatora, w punktach: `manager_share × (100 − zasady %) + (1 − manager_share) × (100 − prośby %) + stability_penalty × liczba zmian`.
+- `engine/validator.py`: `validate(problem, schedule) -> ValidationReport` z naruszeniami twardymi (komunikaty po polsku dla kierownika), listą dziur, stopniem naruszenia (0–1) każdej zasady i każdej prośby, liczbą zmian względem opublikowanej wersji i godzinami osób. Nie rzuca wyjątków dla złego grafiku. Kod jest osobny od solvera i sprawdza też ręczne zmiany (sekcja 14).
+- `engine/scoring.py`: `score(problem, report, location=None)` daje trzy wartości (dziury, "zasady kierownika" %, "prośby pracowników" %) dla całości albo jednego lokalu; `penalty()` to cel fazy 2 generatora, w punktach: `manager_share × (100 − zasady %) + (1 − manager_share) × (100 − prośby %) + stability_penalty × liczba zmian`.
 - Testy silnika (`backend/tests/engine/`) nie potrzebują bazy: `DJANGO_DEBUG=1 uv run pytest tests/engine`.
 
 Założenia:
 1. Czas: zmiana należy do dnia, w którym się zaczyna (także nocna). Długości i przerwy liczone w czasie rzeczywistym (UTC), więc nocka 22–06 w noc zmiany czasu trwa 7 h (marzec) albo 9 h (październik). Godzina, której nie ma (02:30 w marcu), przesuwa się na 03:30; godzina podwójna (02:30 w październiku) to jej pierwsze wystąpienie.
-2. (Nieaktualne od 13.11.2026: typ umowy usunięty, te same sprawdzenia są teraz zasadami z katalogu, patrz "Bez typu umowy i Kodeksu pracy".) Umowa o pracę, uproszczenia zgodne ze spec (doba pracownicza i okres rozliczeniowy później): 11 h odpoczynku między końcem zmiany a początkiem następnej (dokładnie 11 h wystarcza, 10 h 59 min nie); najwyżej 8 h łącznie w zmianach zaczynających się danego dnia kalendarzowego; 35 h nieprzerwanego wolnego w każdym tygodniu kalendarzowym (pon. 00:00 – pon. 00:00 czasu lokalnego), sprawdzane w tygodniach, w których osoba ma zmianę z tego grafiku.
+2. Granice zasad czasu pracy z katalogu (sekcja 17): dokładnie 11 h odpoczynku wystarcza, 10 h 59 min nie; godziny dnia to zmiany zaczynające się tego dnia; wolne w tygodniu liczy się od poniedziałku 00:00 do poniedziałku 00:00 czasu lokalnego, w tygodniach, w których osoba ma zmianę z tego grafiku.
 3. Zmiany stykające się (06–14 i 14–22) nie nachodzą na siebie; to poprawny grafik, chyba że kierownik włączy zasady odpoczynku lub godzin w ciągu dnia.
 4. Zmiany spoza okresu (poprzedni okres, inny lokal) przekazuje warstwa Django jako `ExternalShift`; liczą się do nakładania, odpoczynku, 8 h na dobę, dni z rzędu (także tych po okresie) i zmian w tygodniu, nie do godzin miesięcznych. Dni z rzędu i zmiany w tygodniu liczą je naprawdę dopiero od 25.12.2026 (sekcja 61, runda 2): naruszeniem jest każdy ciąg i tydzień z przekroczonym limitem, w którym jest choć jedna zmiana z tego grafiku.
-5. Dyspozycyjność: wpis bez godzin dotyczy każdej zmiany zaczynającej się tego dnia. Wpis z godzinami: "nie mogę" dotyczy zmian nachodzących na ten zakres (styk się nie liczy), "chętnie" i dzień bez zaznaczenia z godzinami tylko zmian mieszczących się w zakresie.
+5. Dyspozycyjność: wpis bez godzin dotyczy każdej zmiany zaczynającej się tego dnia. Wpis z godzinami (tylko "mogę" i "chętnie", sekcja 44) dopuszcza zmiany, które mieszczą się w zakresie.
 6. Prośby z kalendarza (od 13.11.2026 bez "wolę nie", które przeszło do próśb tekstem jako wolne_dni): dni "chętnie" jednej osoby to jedna pozycja o wadze "mile widziane", liczona jako udział dni pracy przypadających na dni "chętnie" (spośród tylu dni, ile się da). Osoba bez zmian nie łamie "chętnie".
-7. Prośby tekstem: unikaj osoby / preferuj osobę = udział zmian prośbodawcy, na których ta druga osoba pracuje w tym samym lokalu w tym samym czasie; typ zmiany = udział zmian innego typu (albo tego typu przy "nie chcę"); limit godzin = nadwyżka / limit; "inne" nie są oceniane. Waga = waga poziomu × korekta menedżera (ważniejsza ×2, mniej ważna ×0,5). Odrzucone prośby nie trafiają do `Problem`.
-8. Zasady liczone per lokal: zasady dotyczące osoby (odpoczynek, dni z rzędu, godziny, pora w tygodniu, zmiany w tygodniu) dla osób z tym lokalem domowym, zasady dotyczące zmian (zamknięcia, pora stanowiska) dla slotów tego lokalu. Stopień naruszenia zasady = udział miejsc, w których jest złamana (np. par kolejnych zmian, dni pracy, tygodni osoby), albo dla godzin średnie względne odchylenie.
+7. Prośby tekstem: unikaj osoby / preferuj osobę = udział zmian prośbodawcy, na których ta druga osoba pracuje w tym samym lokalu w tym samym czasie; typ zmiany = udział zmian innego typu (albo tego typu przy "nie chcę"); limit godzin = nadwyżka / limit; "inne" nie są oceniane. Waga = waga poziomu × korekta kierownika (ważniejsza ×2, mniej ważna ×0,5). Odrzucone prośby nie trafiają do `Problem`.
+8. Zasady liczone per lokal: zasady dotyczące osoby (odpoczynek, dni z rzędu, godziny, pora w tygodniu, zmiany w tygodniu) dla osób tego lokalu (`works_in`, sekcja 27), zasady dotyczące zmian (zamknięcia, pora stanowiska) dla slotów tego lokalu. Stopień naruszenia zasady = udział miejsc, w których jest złamana (np. par kolejnych zmian, dni pracy, tygodni osoby), albo dla godzin średnie względne odchylenie.
 9. Równy podział weekendów i zamknięć: osobno dla każdego stanowiska, porównujemy osoby z tym stanowiskiem, które mają w okresie choć jedną zmianę; różnica 1 jest w porządku. Zasada "bez wyjątków" = różnica najwyżej 1.
 10. Cel i maksimum godzin miesięcznych są proporcjonalne do części miesiąca objętej okresem (tydzień listopada = 7/30 celu). Cel godzin "bez wyjątków" dopuszcza odchylenie 10 %.
-11. Ocena: zasady "bez wyjątków" nie wchodzą do procentów (to ograniczenia), tak samo zasady bez niczego do zmierzenia (np. równe zamknięcia, gdy nie ma zmian zamykających); `Scores` podaje ich liczbę (`unmeasured_rules`) oraz liczbę próśb "inne" zostawionych menedżerowi (`unscored_requests`), żeby 100 % nie wyglądało na "wszystko sprawdzone". Waga zasady wynika z miejsca wśród zasad miękkich lokalu: 1, `rank_decay`, `rank_decay²`… Brak pozycji w grupie = 100 %.
+11. Ocena: zasady "bez wyjątków" nie wchodzą do procentów (to ograniczenia), tak samo zasady bez niczego do zmierzenia (np. równe zamknięcia, gdy nie ma zmian zamykających); `Scores` podaje ich liczbę (`unmeasured_rules`) oraz liczbę próśb "inne" zostawionych kierownikowi (`unscored_requests`), żeby 100 % nie wyglądało na "wszystko sprawdzone". Waga zasady wynika z miejsca wśród zasad miękkich lokalu: 1, `rank_decay`, `rank_decay²`… Brak pozycji w grupie = 100 %.
 12. `stability_penalty` w profilu wag oznacza punkty skali 0–100 za każdą zmianę opublikowanego przypisania (domyślnie 5).
-13. Pożyczenie osoby do innego lokalu nie jest błędem walidatora (robi je menedżer ręcznie); ograniczenie do lokalu domowego dotyczy tylko generatora.
+13. Pożyczenie osoby do innego lokalu nie jest błędem walidatora (robi je kierownik ręcznie); ograniczenie do lokali osoby dotyczy tylko generatora.
+
+<a id="s11"></a>
 
 ## 11. Etap 5: generator i przyjęte założenia
 
 - `engine/solver.py`: `solve(problem, time_limit_s, workers, seed, weights=None, diversity_from=())` buduje model CP-SAT z tego samego `Problem` co walidator. Faza 1 minimalizuje dziury (40 % limitu czasu; na danych demo dowód optimum w ok. 1–2 s), faza 2 przy tej liczbie dziur minimalizuje karę z `engine.scoring.penalty`, z podpowiedzią z fazy 1. Każda zasada z katalogu ma metodę `_rule_<kod>`: dla "bez wyjątków" ograniczenie, dla zwykłej kara.
-- Kara w modelu odwzorowuje ocenę walidatora: dokładnie dla próśb tekstem (poza mianownikiem udziału), celu i maksimum godzin, dni z rzędu, osoby odpowiedzialnej na zamknięciu, równego podziału (dzielenie w modelu) i stabilności. Zasady liczone jako udział w zmiennej liczbie miejsc (odpoczynek, ta sama pora w tygodniu, zmiany w tygodniu, stała pora stanowiska) i "chętnie" dzielą przez oszacowanie tej liczby. Menedżer zawsze widzi ocenę z walidatora, nie wartość z modelu.
+- Kara w modelu odwzorowuje ocenę walidatora: dokładnie dla próśb tekstem (poza mianownikiem udziału), celu i maksimum godzin, dni z rzędu, osoby odpowiedzialnej na zamknięciu, równego podziału (dzielenie w modelu) i stabilności. Zasady liczone jako udział w zmiennej liczbie miejsc (odpoczynek, ta sama pora w tygodniu, zmiany w tygodniu, stała pora stanowiska) i "chętnie" dzielą przez oszacowanie tej liczby. Kierownik zawsze widzi ocenę z walidatora, nie wartość z modelu.
 - Gdy model nie ma rozwiązania: najpierw walidator sprawdza same przypięcia i dni minione (np. przypięta osoba ma "nie mogę"), potem generator po kolei wyłącza zasady "bez wyjątków" i nazywa te, bez których grafik da się ułożyć (najwyżej 2 s na zasadę i łącznie nie dłużej niż limit czasu generowania).
 - `apps/scheduling/problem_builder.py` czyta bazę do `Problem`, `apps/scheduling/generation.py` przyjmuje zlecenie (API), wykonuje je (worker) i zapisuje szkic, `apps/scheduling/tasks.py` to zadania kolejki. Endpointy: `GET/POST /locations/{id}/periods`, `POST /periods/generate`, `GET /generation-runs/{id}`.
-- Docker Compose ma osobny kontener `solver` (kolejka `solver`, `SOLVER_CONCURRENCY=1`, max 2) obok `worker` (kolejka `default`). `SOLVER_WORKERS` = liczba wątków CP-SAT na jedno generowanie (domyślnie 8).
-- `manage.py generate_schedule --company <id>` albo `--period <id>` układa grafik od razu, bez kolejki i bez liczenia do limitu (do sprawdzania na danych demo). Dane demo (4 piekarnie, miesiąc, razem 1015 zmian, 76 osób), każda piekarnia osobno po 30 s: razem 19 dziur (minimum, wynika z dyspozycji), zasady menedżera ok. 89–91 %, prośby ok. 88–92 %. Przy `SOLVER_CONCURRENCY=1` cztery lokale układają się po kolei, ok. 2 minut; przy 2 ok. minuty.
+- Docker Compose ma osobne kontenery `solver` (kolejka `solver`, `SOLVER_CONCURRENCY=1`, max 2), `assistant` (kolejka `assistant`) i `worker` (kolejka `default`). `SOLVER_WORKERS` = liczba wątków CP-SAT na jedno generowanie (domyślnie 8).
+- `manage.py generate_schedule --company <id>` albo `--period <id>` układa grafik od razu, bez kolejki (do sprawdzania na danych demo). Dane demo (4 piekarnie, miesiąc, razem 1015 zmian, 76 osób), każda piekarnia osobno po 30 s: razem 19 dziur (minimum, wynika z dyspozycji), zasady kierownika ok. 89–91 %, prośby ok. 88–92 %. Przy `SOLVER_CONCURRENCY=1` cztery lokale układają się po kolei, ok. 2 minut; przy 2 ok. minuty.
 
 Założenia:
 1. Sloty powstają z obsady dnia tygodnia, a wyjątek na datę zastępuje ją dla tej pary (zmiana, stanowisko); wyjątek bez godzin zostawia zwykłe godziny. Zmiana "dowolne godziny" bez godzin w obsadzie i w wyjątku zatrzymuje generowanie z komunikatem, co uzupełnić (pominięcie ukryłoby całą nieobsadzoną zmianę, bo nie byłoby nawet dziury; uwaga z przeglądu PR #6).
-2. Każdy lokal generujemy osobno: `POST /periods/generate` z kilkoma okresami zakłada osobne zlecenie dla każdego (każde liczy się do limitu). Lokale mają wtedy własne zasady i profil wag, a okresy mogą mieć różne daty. Silnik nadal umie ułożyć kilka lokali w jednym modelu, na wypadek gdyby kierownik w poleceniu powiązał lokale (etap 10).
+2. Każdy lokal generujemy osobno: `POST /periods/generate` z kilkoma okresami zakłada osobne zlecenie dla każdego. Lokale mają wtedy własne zasady i profil wag, a okresy mogą mieć różne daty. Silnik umie ułożyć kilka lokali w jednym modelu, ale nic w aplikacji tego nie używa.
 3. Kolejność zasad lokalu: zasady grupy i lokalu w jednej liście według pola "miejsce na liście"; przy tym samym miejscu zasada lokalu jest wyżej; ustawienie lokalu dla tej samej zasady zastępuje ustawienie grupy, a wyłączone zasady wypadają. Profil wag: własny profil lokalu, a bez niego profil grupy, a bez obu wartości domyślne.
 4. Prośby tekstem: tylko zinterpretowane trafiają do generatora jako swój typ; nowe, niejasne ("do decyzji menedżera") i dotyczące osoby spoza grafiku są typu "inne" (liczone jako "do oceny przez kierownika"); odrzucone pomijamy.
 5. Ponowne generowanie, gdy okres ma opublikowaną wersję: dni przed dzisiejszym są zamrożone i biorą zmiany z opublikowanej wersji (także gdy ustawienia obsady się zmieniły). Tak samo dzisiejsze zmiany, które już się zaczęły (24.12.2026): ktoś na nich pracuje, więc "Ułóż od nowa" nie może przepisać ich i ich godzin na kogoś innego. Dalsze zmiany układamy z obecnej obsady z karą za każdą zmianę względem opublikowanej. Przypięcia bierzemy z najnowszej wersji okresu (szkicu albo opublikowanej).
@@ -402,43 +326,44 @@ Założenia:
 9. Zlecenie, które zostało "w trakcie" ponad 10 minut (albo "w kolejce" ponad 30), zadanie okresowe co 10 minut oznacza jako nieudane, żeby ekran nie czekał w nieskończoność.
 10. Warianty: kod przyjmuje inny profil wag i listę wcześniejszych grafików, od których nowy musi się różnić w min. 15 % przypisań; w tej wersji wołamy go raz.
 
+<a id="s12"></a>
+
 ## 12. Etap 6: wygląd i ekrany pracownika
 
 - Kierunek wizualny "kartka z zaplecza" zaakceptowany przez Piotra 12.11.2026 (podgląd: https://claude.ai/artifact/1oXFa1qyj6754qT9KLoKrx). Tokeny: `frontend/src/styles/tokens.css` (blok `@theme` Tailwinda z wyłączonymi domyślnymi kolorami, rozmiarami pisma, promieniami i cieniami, więc klasy spoza tokenów nie istnieją). Krój Atkinson Hyperlegible Next z paczki `@fontsource-variable` (bez zapytań do Google Fonts). Komponenty w stylu shadcn/ui: `src/components/ui/` (przycisk na `class-variance-authority`, panel na Radix Dialog).
 - Ekrany: `/logowanie` (numer, potem kod: sześć pól, wpisanie szóstej cyfry loguje, odliczanie do ponownego wysłania), `/zaproszenia`, `/grafik` ("Mój grafik"), `/kiedy-moge`. Ekrany pracownika mają zakładki na dole na telefonie i u góry na komputerze, kolumna do 560 px. `/` kieruje do zaproszeń albo grafiku, a niezalogowanemu pokazuje stronę główną z logowaniem (od 26.12.2026, sekcja 67). Każdy ekran po zalogowaniu ma "Wyloguj", także zaproszenia i "Załóż firmę" (osoba bez firmy, np. zalogowana innym numerem, musi móc się wylogować; prośba Piotra z 25.11.2026). Pusty stan zaproszeń podaje numer, na który ktoś się zalogował, a "Wróć do grafiku" pokazuje tylko osobie z firmą (bez firmy `/` wraca do zaproszeń).
-- "Kiedy mogę": pasek stanów ("pędzel") przyklejony do dołu ekranu, przeciąganie po dniach (od 23.11.2026 tylko myszką; palcem stuknięcie, a przesunięcie przewija), zapis od razu po każdym ruchu, "Cofnij", "Godziny dnia" (panel z godzinami jednego dnia; otwiera go też stuknięcie w dzień, który już ma wybrany stan, i lista "Dni z godzinami" pod kalendarzem), "Więcej opcji" (powtarzanie co tydzień, kopiowanie z poprzedniego miesiąca), "Gotowe, wysyłam kierownikowi", "Coś jeszcze?" (prośby tekstem, interpretacja w etapie 10).
+- "Kiedy mogę": pasek stanów ("pędzel") przyklejony do dołu ekranu, przeciąganie po dniach (tylko myszką; palcem stuknięcie, a przesunięcie przewija), zapis od razu po każdym ruchu, "Godziny dnia" (panel z godzinami jednego dnia; otwiera go też stuknięcie w dzień, który już ma wybrany stan, i lista "Dni z godzinami" pod kalendarzem), "Wyślij kierownikowi", a pod kalendarzem "Twoje prośby". Dzisiejszy kształt ekranu opisuje sekcja 15a.
 - Nowe endpointy pracownika (zawsze z `company_id`, na własnym profilu pracownika w tej firmie; bez profilu 404 z wyjaśnieniem): `GET /me/schedule`, `GET/PUT /me/availability`, `POST /me/availability/pattern`, `POST /me/availability/copy-previous`, `POST /me/availability/submit`, `GET/POST /me/requests`, `DELETE /me/requests/{id}`. `MyInvitationOut` podaje też, kto zaprasza.
-- `manage.py generate_schedule ... --publish` od razu publikuje wynik, żeby na danych demo "Mój grafik" miał co pokazać (publikacja z ekranu menedżera w etapie 8).
+- `manage.py generate_schedule ... --publish` od razu publikuje wynik, żeby na danych demo "Mój grafik" miał co pokazać.
 
 Założenia:
 1. Firma w adresach pracownika to parametr `company_id` (jedna osoba może pracować w kilku firmach); aplikacja zapamiętuje wybraną firmę na urządzeniu, a przy kilku firmach pokazuje wybór w nagłówku.
-2. "Kiedy mogę" pokazuje najbliższy okres lokalu domowego w stanie "zbieranie dyspozycji". Zmieniać można tylko wtedy; po terminie, a przed rozpoczęciem układania, zmiany są nadal przyjmowane (termin jest informacją; zamyka dopiero generowanie). Termin = początek okresu minus `availability_deadline_days` lokalu.
-3. "Powtarzaj co tydzień" zapisuje `AvailabilityPattern` i od razu wpisuje dni od początku okresu do wybranej daty (najwyżej rok), nadpisując wcześniejsze zaznaczenia tych dni tygodnia. "Skopiuj z poprzedniego miesiąca" bierze ten sam dzień tygodnia 4 tygodnie wcześniej (5, gdy 4 tygodnie wcześniej to nadal ten okres).
-4. "Cofnij" zapisuje poprzedni stan dni; dzień bez wcześniejszego zaznaczenia wraca do stanu bez zaznaczenia (wiersz "neutral" zostaje, co dla generatora znaczy to samo co brak wiersza).
+2. Po terminie, a przed ułożeniem, zmiany dyspozycji są nadal przyjmowane: termin jest informacją, a zamyka dopiero ułożony grafik. Termin = początek okresu minus `availability_deadline_days` lokalu, chyba że kierownik wpisze dzień.
+3. `AvailabilityPattern` i kopiowanie z poprzedniego miesiąca są tylko w API, bez ekranu (sekcja 15a).
+4. Dzień bez wiersza w bazie i wiersz `neutral` bez godzin znaczą dla generatora to samo: "mogę".
 5. "Mój grafik" pokazuje opublikowane zmiany od dziś do roku naprzód (do 25.11.2026: 62 dni, sekcja 44); suma godzin dla bieżącego miesiąca i każdego miesiąca z listy liczy wszystkie opublikowane zmiany tego miesiąca (także te, które minęły). "Z Tobą" to osoby z opublikowanego grafiku tego samego lokalu, których zmiana nakłada się na moją; na ekranie trzy imiona i liczba pozostałych (w liście dni dwa). Od 30.11.2026 `MyShiftOut.coworker_shifts` (`CoworkerOut`: imię i nazwisko, stanowisko, godziny z grafiku, od najwcześniejszego początku; jeden wpis na zmianę) i „Z Tobą” to zwijana linijka (`Disclosure` na stronie, `InlineFold` w aplikacji), która pokazuje wszystkich; `coworkers` (same imiona) zostaje dla starszych aplikacji i asystenta.
 6. Godziny dnia (prośba Piotra): zmienia się znaczenie godzin w silniku (`engine.problem.Availability`): "chętnie" i dzień bez zaznaczenia z godzinami = tylko w tych godzinach, poza nimi "nie mogę"; koniec przed początkiem = do rana. Ograniczenie w bazie zmienione z "początek przed końcem" na "początek różny od końca".
-7. Kierownik bez profilu pracownika, który wejdzie na ekrany pracownika, widzi komunikat, że nie jest pracownikiem; jego ekrany powstają w etapie 7.
+7. Kierownik bez profilu pracownika, który wejdzie na ekrany pracownika, widzi komunikat, że nie jest pracownikiem.
 
+<a id="s13"></a>
 
-## 13. Etap 7: ekrany menedżera
+## 13. Etap 7: ekrany kierownika
 
-- Zasada produktowa (Piotr, 12.11.2026, spec.md punkt 6 menedżera): grafik powstaje tylko na świadome polecenie kierownika, po terminie dyspozycji albo przy komplecie. W kodzie nic nie układa grafiku samo; zadania okresowe workera to tylko sprzątanie (kody logowania, od 25.12.2026 też zakończone zadania i wygasłe sesje) i oznaczanie zawieszonych generowań jako nieudane.
+- Zasada produktowa (Piotr, 12.11.2026, spec.md, „Zasady projektowe”): grafik powstaje tylko na świadome polecenie kierownika, po terminie dyspozycji albo przy komplecie. W kodzie nic nie układa grafiku samo; zadania okresowe workera to tylko sprzątanie (kody logowania, od 25.12.2026 też zakończone zadania i wygasłe sesje) i oznaczanie zawieszonych generowań jako nieudane.
 - Ekrany (`frontend/src/features/manager/`, trasy `/kierownik/...`): "Lokale" (start kierownika: każdy lokal z okresem, terminem, paskiem "wpisali X z Y", listą osób bez dyspozycji, liczbą dni zmienionych po terminie, przyciskiem "Poproś o dyspozycje" / "Przypomnij (N)" i napisem "Można układać grafik", gdy termin minął albo wszyscy wpisali; archiwum lokali), a w lokalu karty "Dyspozycje" (okres i termin, siatka pracownicy × dni z godzinami i znakiem zegara przy zmianach po terminie, prośby tekstem z decyzją kierownika), "Pracownicy" (stanowiska, cel i maksimum godzin, wyłączenie z grafiku, zaproszenia), "Ustawienia lokalu" (dane lokalu, stanowiska, zmiany i godziny, tabela obsady, wyjątki na daty, archiwizacja) i "Zasady" (jedna lista do przeciągania albo strzałkami, przełącznik, "bez wyjątków", parametry, "z grupy" / "zmienione w tym lokalu", podgląd skutku przed zapisem). Zasady grupy: `/kierownik/grupa/{id}/zasady`.
 - Nowe pola: `Location.archived_at`, `SchedulePeriod.availability_deadline` (dzień układania = ostatni dzień dyspozycji; puste = `availability_deadline_days` lokalu) i `SchedulePeriod.availability_requested_at`.
-- Nowe endpointy: `GET /manager/overview?company_id=`, `POST /groups`, `POST /locations`, `GET/PATCH /locations/{id}` (także `archived`), `GET /locations/{id}/setup`, `POST /locations/{id}/positions`, `PATCH/DELETE /positions/{id}`, `POST /locations/{id}/shift-types`, `PATCH/DELETE /shift-types/{id}`, `PUT /locations/{id}/staffing` (cała tabela tygodnia), `POST /locations/{id}/staffing-exceptions`, `DELETE /staffing-exceptions/{id}`, `GET /locations/{id}/employees`, `PATCH /employees/{id}`, `PATCH /periods/{id}` (termin), `POST /periods/{id}/ask-availability`, `GET /periods/{id}/availability`, `GET /periods/{id}/requests`, `PATCH /requests/{id}`, `GET/PUT /scopes/{location|group}/{id}/rules`, `POST /scopes/{location|group}/{id}/rules/preview`.
+- Nowe endpointy: `GET /manager/overview?company_id=`, `POST /groups`, `POST /locations`, `GET/PATCH /locations/{id}` (także `archived`), `GET /locations/{id}/setup`, `POST /locations/{id}/positions`, `PATCH/DELETE /positions/{id}`, `POST /locations/{id}/shift-types`, `PATCH/DELETE /shift-types/{id}`, `PUT /locations/{id}/staffing` (cała tabela tygodnia), `PUT /locations/{id}/staffing-days/{day}` i dni zamknięcia (sekcja 26), `GET /locations/{id}/employees`, `PATCH /employees/{id}`, `PATCH /periods/{id}` (termin), `POST /periods/{id}/ask-availability`, `GET /periods/{id}/availability`, `GET /periods/{id}/requests`, `PATCH /requests/{id}`, `GET/PUT /scopes/{location|group}/{id}/rules`, `POST /scopes/{location|group}/{id}/rules/preview`.
 
 Założenia:
 1. "Zmienione po terminie" = dzień dyspozycji zapisany (`AvailabilityDay.updated_at`) od północy dnia po terminie, w strefie lokalu. Pracownik może zmieniać do ułożenia grafiku (decyzja Piotra).
-2. "Poproś o dyspozycje" zapisuje powiadomienie w aplikacji (`Notification`, rodzaj `availability_requested`) dla każdego aktywnego pracownika lokalu; "Przypomnij" tylko dla tych bez "Gotowe". Pokazanie powiadomień pracownikowi to etap 9. Działa tylko w okresie "zbieranie dyspozycji".
+2. "Poproś o dyspozycje" zapisuje powiadomienie w aplikacji (`Notification`, rodzaj `availability_requested`) dla każdego aktywnego pracownika lokalu; "Przypomnij" tylko dla tych, którzy nie wysłali dyspozycji. Działa tylko w okresie "zbieranie dyspozycji".
 3. Zasady lokalu: ekran wysyła całą listę po kolei. Zasada ustawiona dokładnie jak w grupie i na tym samym miejscu dalej idzie za grupą (bez wiersza lokalu); inaczej lokal zapisuje własne ustawienie (także gdy zmieniło się tylko miejsce na liście, bo kolejność całej listy jest jedna). Etykieta „zmienione w tym lokalu” obejmuje także zmianę kolejności. „Przywróć jak w grupie” odtwarza zarówno wartości, jak i miejsce zasady. Po zapisie lokal znów dziedziczy tę zasadę. Zasady z parametrem stanowiska lub zmiany ("Stała pora dla stanowiska", "Ktoś odpowiedzialny na zamknięciu") ustawia się tylko w lokalu. Nowy lokal bez grupy startuje z włączonymi zasadami dobrej praktyki.
-4. Podgląd skutku zasad nie układa grafiku od nowa (solver działa tylko w workerze): sprawdza walidatorem ostatni grafik lokalu (opublikowany, a bez niego najnowszy szkic) z obecnymi i z nowymi zasadami i mówi, ile razy każda zmieniona zasada byłaby złamana, oraz jak zmieni się ocena "zasady kierownika". Bez ułożonego grafiku podgląd mówi, że nie ma na czym sprawdzić. Pełne "co by było" (np. ile próśb przestałoby być spełnionych po ponownym ułożeniu) może być zadaniem workera w etapie 8.
+4. Podgląd skutku zasad nie układa grafiku od nowa (solver działa tylko w workerze): sprawdza walidatorem ostatni grafik lokalu (opublikowany, a bez niego najnowszy szkic) z obecnymi i z nowymi zasadami i mówi, ile razy każda zmieniona zasada byłaby złamana, oraz jak zmieni się ocena "zasady kierownika". Bez ułożonego grafiku podgląd mówi, że nie ma na czym sprawdzić. Pełne "co by było" (np. ile próśb przestałoby być spełnionych po ponownym ułożeniu) wymagałoby solvera, więc go nie ma.
 5. Formularz obsady i API przechowują liczbę osób, wymaganą liczbę doświadczonych i godziny zmiany z dowolnymi godzinami osobno dla każdego dnia tygodnia, stanowiska i typu zmiany. Przycisk „Cały tydzień jak pon.”, który je kopiował, usunięty (Piotr, 26.12.2026). Gdy dzień wymaga obsady, a godziny nie wynikają ani z komórki, ani z typu zmiany, formularz wskazuje brak. Godziny można uzupełnić przed układaniem grafiku. Usunięcie stanowiska użytego w ułożonym grafiku jest odrzucane (409), można zmienić nazwę; usunięcie zmiany zostawia ułożone grafiki (godziny są w nich skopiowane).
 6. Lokal archiwizuje tylko właściciel; archiwalny lokal znika z listy i z generowania (409), historia zostaje. Grupę lokali zakłada i zmienia tylko właściciel.
 7. Pracownika "wyłącza z grafiku" kierownik jego lokalu (`is_active = false`); jego dawne zmiany zostają.
 
-Na etap 8 (dopisane tutaj, nie zrobione w etapie 7): przycisk "Ułóż grafik" przy lokalu, aktywny jako świadoma akcja, z podpowiedzią, gdy termin minął albo wszyscy wpisali (i ostrzeżeniem, ilu osób brakuje); "Ułóż dla wszystkich". Ekran rejestracji firmy i wpisania kodu dostępu (API jest od etapu 3) też nie powstał w etapie 7; do zrobienia razem z etapem 8 albo osobno.
-
-Po przeglądzie Prelinta (PR #9): komunikat po "Poproś o dyspozycje" mówi, że pracownicy zobaczą powiadomienie w jednej z następnych wersji i że na razie trzeba im powiedzieć osobiście; podgląd zasad mówi wprost, że to sprawdzenie ostatniego grafiku, a nie prognoza; ekran zasad lokalu tłumaczy, kiedy zasada przestaje iść za grupą; licznik to "Wysłali dyspozycje" (przycisk "Gotowe"), nie zaznaczone dni. Do sprawdzenia w pilocie: czy kierownik chce móc pominąć zmiany po terminie, czy podgląd na ostatnim grafiku wystarcza, i czy ktoś poza właścicielem musi zakładać lokale i grupy.
+<a id="s14"></a>
 
 ## 14. Etap 8: układanie z ekranu, edycja, publikacja, godziny
 
@@ -450,8 +375,8 @@ Po przeglądzie Prelinta (PR #9): komunikat po "Poproś o dyspozycje" mówi, że
 Założenia:
 1. Ręcznie można zmieniać tylko najnowszy szkic okresu (wyjątki: zatwierdzona oddana zmiana z etapu 9, zob. sekcja 18 punkt 4, oraz własne zmiany kierownika w "Oddane zmiany": inna osoba na zmianie i zamiana dwóch osób, zob. sekcja 24; tam kierownik może pominąć zastrzeżenia walidatora i poprawić też dni, które minęły). Opublikowany grafik poprawia się przez "Popraw grafik" (kopia jako nowy szkic), a starsze szkice dostają status "zastąpiony" przy nowym szkicu lub publikacji. Dni, które minęły, też można poprawić w szkicu (niżej); tylko miejsc w obsadzie na takie dni nie da się zmienić (409, sekcja 26).
 2. Ręczna zmiana, która dodaje naruszenie twardej reguły, jest odrzucana (409 z powodem), poza wymogiem doświadczonych i celem godzin, które kierownik może złamać (ostrzeżenie zamiast odmowy; sekcja 26, punkt 7, i sekcja 61); miękkie skutki (np. ponad cel godzin) są pokazane jako ostrzeżenie, ale dozwolone. Zmieniona ręcznie zmiana traci przypięcie; "Przypnij" trzeba kliknąć osobno. Zmianę bez obsady można przypiąć jako pustą (od PR #25, patrz sekcja 22).
-3. W edytorze można wpisać tylko osoby z lokalu (z danym stanowiskiem); pożyczanie z innych lokali zostaje dla oddawania zmian (etap 9).
-4. Publikacja jest możliwa z dziurami (kierownik dostaje ostrzeżenie), ale nie z naruszeniem twardej reguły; wyjątki: brak doświadczonych po ręcznej zmianie kierownika (sekcja 26, punkt 7) i cel godzin (sekcja 61). Historia przypisań (`AssignmentEvent`) jest zapisywana przy publikacji, dla każdej zmienionej względem poprzedniej publikacji zmiany, z powodem "ręcznie" albo "ułożone". Publikacja zapisuje powiadomienie `schedule_published` dla pracowników lokalu (pokazanie to etap 9).
+3. W edytorze można wpisać tylko osoby z lokalu (z danym stanowiskiem); pożyczanie z innych lokali zostaje dla oddawania zmian (sekcja 18).
+4. Publikacja jest możliwa z dziurami (kierownik dostaje ostrzeżenie), ale nie z naruszeniem twardej reguły; wyjątki: brak doświadczonych po ręcznej zmianie kierownika (sekcja 26, punkt 7) i cel godzin (sekcja 61). Historia przypisań (`AssignmentEvent`) jest zapisywana przy publikacji, dla każdej zmienionej względem poprzedniej publikacji zmiany, z powodem "ręcznie" albo "ułożone". Publikacja zapisuje powiadomienie `schedule_published` dla pracowników lokalu (sekcja 18).
 5. Okres próbny dostaje tylko pierwsza firma danej osoby; kolejne firmy bez kodu są od razu tylko do odczytu.
 6. Wyjaśnienie zmiany liczy szybkie sprawdzenie walidatorem dla każdej osoby (ok. 5 ms na osobę). Głębsza analiza ("kto by mógł, gdyby przestawić inne zmiany") wymaga solvera w workerze i zostaje na później.
 7. Raport godzin liczy tylko opublikowane zmiany w lokalach, którymi zarządza kierownik, w podanym miesiącu kalendarzowym (zmiana należy do dnia, w którym się zaczyna). CSV: średniki, przecinek dziesiętny, BOM, żeby Excel otworzył polskie znaki.
@@ -463,36 +388,40 @@ Swobodna edycja (decyzje Piotra z 18.11.2026; zmieniają punkty 2 i 4 wyżej):
 - Dni, które minęły, można poprawiać w szkicu. Taka poprawka jest przypinana sama, a przypięcie na minionym dniu wygrywa z zamrożeniem (walidator nie zgłasza wtedy `frozen`), więc ponowne układanie zostawia poprawkę także przed publikacją. Godziny liczą się z opublikowanej wersji, więc poprawkę trzeba opublikować.
 - Podświetlanie: `GET /versions/{id}/employees/{employee_id}/fit` zwraca dla każdej zmiany ze stanowiskiem osoby, której ta osoba nie ma: `prefer` / `can` / `cannot` z powodem (tylko kalendarz i nakładanie się zmian, bez pełnej walidacji, żeby odpowiedź była natychmiast). Siatka koloruje kafelki dla osoby wybranej z listy albo przeciąganej (`.avail-prefer`, `.avail-neutral`, `.fit-cannot` + `StateIcon`).
 
-Po przeglądzie Prelinta (PR #10): nad siatką jest pasek "Ręczne poprawki bez przypięcia: N" z przyciskiem "Przypnij poprawki", bo ponowne układanie je usuwa; arkusz publikacji mówi, że powiadomień w aplikacji jeszcze nie ma (trzeba powiedzieć pracownikom), a przy poprawce opublikowanego grafiku wymienia osoby, których zmiany się zmieniają (`VersionOut.changed_people`); ekran "Godziny" mówi, że to plan z opublikowanych grafików w lokalach kierownika, a nie ewidencja czasu pracy, i oznacza osobę, która w tym miesiącu pracuje też w lokalach, których kierownik nie prowadzi (suma niepełna; w CSV kolumna "Uwagi"). Ręczna zmiana osoby w edytorze zawsze zdejmuje przypięcie (wyjątek od etapu 9: zatwierdzona oddana zmiana jest przypięta, bo to uzgodnienie trzech osób, a nie poprawka kierownika do przemyślenia). Link "Załóż firmę" zostaje w pustym stanie zaproszeń, bo to jedyna droga do rejestracji dla zalogowanej osoby bez firmy (np. kierownika, który najpierw się zalogował). Do sprawdzenia w pilocie: czy kierownik oczekuje, że ręczne poprawki zostają domyślnie, i czy potrzebuje obejścia „nie mogę” po rozmowie z pracownikiem.
+Po przeglądzie Prelinta (PR #10): nad siatką jest pasek "Ręczne poprawki bez przypięcia: N" z przyciskiem "Przypnij poprawki", bo ponowne układanie je usuwa; arkusz publikacji przy poprawce opublikowanego grafiku wymienia osoby, których zmiany się zmieniają (`VersionOut.changed_people`); ekran "Godziny" mówi, że to plan z opublikowanych grafików w lokalach kierownika, a nie ewidencja czasu pracy, i oznacza osobę, która w tym miesiącu pracuje też w lokalach, których kierownik nie prowadzi (suma niepełna; w CSV kolumna "Uwagi"). Ręczna zmiana osoby w edytorze zawsze zdejmuje przypięcie (wyjątek od etapu 9: zatwierdzona oddana zmiana jest przypięta, bo to uzgodnienie trzech osób, a nie poprawka kierownika do przemyślenia). Link "Załóż firmę" zostaje w pustym stanie zaproszeń, bo to jedyna droga do rejestracji dla zalogowanej osoby bez firmy (np. kierownika, który najpierw się zalogował). Do sprawdzenia w pilocie: czy kierownik oczekuje, że ręczne poprawki zostają domyślnie, i czy potrzebuje obejścia „nie mogę” po rozmowie z pracownikiem.
+
+<a id="s15"></a>
 
 ## 15. Zmiana z 13.11.2026: w kalendarzu tylko "nie mogę" i "chętnie"
 
-Decyzja Piotra po przeglądzie zrzutów: "wolę nie" i "obojętnie" znikają z kalendarza; takie życzenia pracownik pisze jako prośbę tekstem, a LLM (etap 10) zamienia je na nowy typ `wolne_dni`.
+Decyzja Piotra po przeglądzie zrzutów: "wolę nie" i "obojętnie" znikają z kalendarza; takie życzenia pracownik pisze jako prośbę tekstem, a asystent zamienia je na nowy typ `wolne_dni`.
 
 1. Stan `neutral` zostaje w bazie i silniku jako "dzień bez zaznaczenia" ("mogę"): niesie godziny "mogę tylko w tych godzinach" i zostaje po wyczyszczeniu dnia. Dla generatora znaczy to samo co brak wiersza.
-2. Na pędzlu są trzy przyciski: "Nie mogę", "Wyczyść" (gumka, zdejmuje stan i godziny) i "Chętnie". W arkuszu dnia i w "Więcej opcji" ten stan nazywa się "Mogę".
+2. Na pędzlu są trzy stany: "Nie mogę", "Mogę" i "Chętnie" (sekcja 15a).
 3. Migracja `availability.0003` zamienia istniejące dni i wzorce "wolę nie" na dni bez zaznaczenia i usuwa ich godziny (godziny przy "wolę nie" znaczyły "nie w tych godzinach", a przy dniu bez zaznaczenia znaczyłyby "tylko w tych godzinach").
 4. Typ prośby `wolne_dni` (`RequestType.DAYS_OFF`): stopień złamania = część podanych dni, w które osoba pracuje; bez dat prośba trafia do kierownika jako "inne". W solverze kara za każdy z tych dni, w który osoba ma zmianę. Od 25.11.2026 (sekcja 44) odczyt „nie mogę” w części dnia generator pomija: zaznacza się go w kalendarzu jako „mogę” w pozostałych godzinach.
-5. Do etapu 10 prośby tekstem nie mają interpretacji, więc życzenia typu "wolę nie" widzi tylko kierownik, a generator ich nie liczy.
-6. Siatka kierownika: dzień bez zaznaczenia to pusta kratka z pełną ramką; przerywana ramka zostaje dla osób, które nic nie wysłały.
+5. Bez asystenta (brak klucza) takie życzenia widzi tylko kierownik, a generator ich nie liczy.
+6. Siatka kierownika: dzień bez zaznaczenia to "Mogę"; kto nic nie wysłał, ma znacznik przy nazwisku.
 7. Po połączeniu z etapem 8: siatka grafiku, wyjaśnienie zmiany i lista niespełnionych próśb nie znają już "wolę nie" (bez znacznika "woli nie" i bez pozycji `prefer_not`); w wyjaśnieniu dzień bez zaznaczenia to "bez zaznaczenia".
+
+<a id="s15a"></a>
 
 ## 15a. Poprawki po testach Piotra (13.11.2026): prostsze "Kiedy mogę"
 
-Piotr z kolegą przetestowali wdrożoną aplikację. Zmiany w tej części (nadpisują punkty 2 i 6 sekcji 15 oraz "Cofnij" i "Więcej opcji" z sekcji 12):
+Piotr z kolegą przetestowali wdrożoną aplikację. Zmiany w tej części:
 
 1. Pędzel ma trzy stany: "Nie mogę", "Mogę", "Chętnie". Nie ma gumki "Wyczyść"; "Mogę" to zwykły stan (`neutral`), jasnozielony z cienkim ptaszkiem, "Chętnie" to pełniejsza zieleń z podwójnym ptaszkiem. Dzień bez wiersza w bazie wygląda i czyta się tak samo jak "Mogę".
-2. Znikają przyciski "Cofnij" i "Więcej opcji" (powtarzanie co tydzień, kopiowanie z poprzedniego miesiąca). Endpointy `repeat_my_availability` i `copy_previous_availability` zostają w API bez ekranu (dane demo ich używają); do usunięcia, jeśli nie wrócą.
+2. Znikają przyciski "Cofnij" i "Więcej opcji" (powtarzanie co tydzień, kopiowanie z poprzedniego miesiąca). Endpointy `repeat_my_availability` i `copy_previous_availability` zostają w API bez ekranu (dane demo ich używają).
 3. Siatka kierownika: legenda ma trzy stany, dzień bez wpisu to "Mogę"; kto nie wysłał dyspozycji, ma jak dotąd znacznik "Nie wysłano" przy nazwisku.
 4. Zakładki pracownika: mniejszy podpis i kolumny nie węższe niż tekst, więc "Powiadomienia" mieszczą się na ekranie 320 px.
 5. Kierownik czyta powiadomienia w panelu kierownika (`/kierownik/powiadomienia`), a nie na ekranach pracownika.
 
-6. Anulowanie układania grafiku: `POST /generation-runs/{id}/cancel` (kierownik lokalu, firma z dostępem) ustawia `GenerationRun.status = cancelled` i oddaje ułożenie do limitu. Zadanie w kolejce po prostu nic nie zrobi; liczący solver pyta o anulowanie mniej więcej co sekundę (`engine.solver.solve(should_stop=...)`, wątek pomocniczy wywołuje `stop_search`) i kończy bez wyniku. Wynik, który dotarł już po anulowaniu, nie jest zapisywany. Ekran: przycisk "Anuluj" obok "Układam grafik…" na liście lokali i w zakładce "Grafik".
-7. Pędzel nadal zdejmuje godziny dnia przy zmianie stanu (uwaga Prelinta do PR #20: bez "Cofnij" źle przeciągnięty palec kasuje godziny i trzeba je wpisać jeszcze raz). Zostaje do decyzji Piotra po pilotażu: pędzel zachowujący godziny albo powrót "Cofnij".
+6. Anulowanie układania grafiku: `POST /generation-runs/{id}/cancel` (kierownik lokalu, firma z dostępem) ustawia `GenerationRun.status = cancelled`. Zadanie w kolejce po prostu nic nie zrobi; liczący solver pyta o anulowanie mniej więcej co sekundę (`engine.solver.solve(should_stop=...)`, wątek pomocniczy wywołuje `stop_search`) i kończy bez wyniku. Wynik, który dotarł już po anulowaniu, nie jest zapisywany. Ekran: przycisk "Anuluj" obok "Układam grafik…" na liście lokali i w zakładce "Grafik".
+7. Pędzel nadal zdejmuje godziny dnia przy zmianie stanu (uwaga Prelinta do PR #20: bez "Cofnij" źle przeciągnięty palec kasuje godziny i trzeba je wpisać jeszcze raz).
 
 8. Kierownik jako pracownik (prośba Piotra z 13.11.2026: w kawiarniach kierownik często sam staje na zmianie i każdego zastąpi): w zakładce "Pracownicy" przycisk "Dodaj mnie jako pracownika" (`POST /locations/{id}/employees/me`) zakłada kierownikowi profil pracownika w tym lokalu ze wszystkimi stanowiskami lokalu, bez zaproszenia na własny numer. Profil wyłączony wcześniej włącza się z powrotem. Jedna osoba ma jeden lokal główny; kierownik, który jest już pracownikiem innego lokalu, dodaje się tym przyciskiem jako lokal dodatkowy (od 19.11.2026).
 
-9. "Kiedy mogę" jest zawsze otwarte (prośba Piotra z 13.11.2026: pracownicy mają móc zaznaczać dostępność na przyszłość, także zanim kierownik o nią poprosi; wcześniej ekran był pusty do czasu prośby). Ekran pokazuje kalendarz miesiącami (bieżący i trzy kolejne, strzałki), a nie jeden okres. Nowe endpointy: `GET /me/calendar?start&end` (dni, lista dni zamkniętych, najbliższy okres zbierający dyspozycje, data wysłania) i `PUT /me/calendar` (zapis bez `period_id`). Zamknięte są tylko dni, które minęły, i dni okresu z ułożonym grafikiem (szkic albo opublikowany); zapis najwyżej rok naprzód. `AvailabilityDay` było od początku kluczowane datą, więc kierownik widzi wcześniejsze zaznaczenia w siatce okresu bez zmian po swojej stronie. Gdy kierownik poprosi o dyspozycje, ekran otwiera się na miesiącu tego okresu i pokazuje termin oraz "Gotowe, wysyłam kierownikowi" (od 30.11.2026 siatka miesiąca zaczyna się od tygodnia pierwszego dnia spoza `locked`, `calendar-weeks.firstShownDay`, a gdy wszystko jest zamknięte, od dzisiejszego tygodnia; wcześniejsze tygodnie nie są pokazane); prośby tekstem nadal pisze się do konkretnego okresu, więc pojawiają się dopiero po prośbie kierownika. Stare `PUT /me/availability` zostaje w API (nieużywane przez ekran).
+9. "Kiedy mogę" jest zawsze otwarte (prośba Piotra z 13.11.2026: pracownicy mają móc zaznaczać dostępność na przyszłość, także zanim kierownik o nią poprosi; wcześniej ekran był pusty do czasu prośby). Ekran pokazuje kalendarz miesiącami (bieżący i trzy kolejne, strzałki), a nie jeden okres. Nowe endpointy: `GET /me/calendar?start&end` (dni, lista dni zamkniętych, najbliższy okres zbierający dyspozycje, data wysłania) i `PUT /me/calendar` (zapis bez `period_id`). Zamknięte są tylko dni, które minęły, i dni okresu z ułożonym grafikiem (szkic albo opublikowany); zapis najwyżej rok naprzód. `AvailabilityDay` było od początku kluczowane datą, więc kierownik widzi wcześniejsze zaznaczenia w siatce okresu bez zmian po swojej stronie. Gdy kierownik poprosi o dyspozycje, ekran otwiera się na miesiącu tego okresu i pokazuje termin oraz "Wyślij kierownikowi" (od 30.11.2026 siatka miesiąca zaczyna się od tygodnia pierwszego dnia spoza `locked`, `calendar-weeks.firstShownDay`, a gdy wszystko jest zamknięte, od dzisiejszego tygodnia; wcześniejsze tygodnie nie są pokazane); prośbę można napisać do każdego otwartego miesiąca, także zanim kierownik o coś poprosi. Stare `PUT /me/availability` zostaje w API (nieużywane przez ekran).
 
 10. Redakcja tekstów (prośba Piotra z 13-14.11.2026: "bardziej po polsku", "ma być prosto i wiadomo"). Teksty ekranów przepisane według zasad prostego języka (wzorce: gov.pl "Prosty język", standard UM Warszawa, bankowość, polskie aplikacje grafikowe):
     - najważniejsze na początku, krótkie zdania, jedna myśl w zdaniu, bez średników;
@@ -501,7 +430,9 @@ Piotr z kolegą przetestowali wdrożoną aplikację. Zmiany w tej części (nadp
     - błąd mówi, co się stało i co zrobić; pusty ekran mówi, co tu będzie i co zrobić;
     - jedno słowo na jedną rzecz. Zostają: "dyspozycje", "kierownik", "lokal", "obsada", "szkic", "przypięte", zakładka "Kiedy mogę". Znikają: "siatka dyspozycji" (teraz "Kto kiedy może"), "okres grafiku" w tekstach dla ludzi ("daty grafiku"), "generator" ("ułożone automatycznie");
     - bez form zależnych od płci tam, gdzie się da.
-    Nowe teksty piszemy według tych samych zasad. Gdy nie ma prośby kierownika, "Kiedy mogę" mówi wprost, że prośbę tekstem pisze się dopiero, gdy kierownik poprosi o dyspozycje (uwaga Prelinta do PR #20).
+    Nowe teksty piszemy według tych samych zasad.
+
+<a id="s16"></a>
 
 ## 16. Zmiana z 13.11.2026: stopień doświadczenia pracownika
 
@@ -515,6 +446,8 @@ Decyzja Piotra: kierownik na liście pracowników daje każdej osobie etykietę 
 6. Dane przykładowe: w każdym lokalu kilka osób początkujących i kilka doświadczonych.
 7. Na później (pomysł Piotra): podpowiedź stopnia z liczby przepracowanych godzin.
 
+<a id="s17"></a>
+
 ## 17. Bez typu umowy i Kodeksu pracy (13.11.2026)
 
 Decyzja Piotra po przeglądzie UX: usuwamy typ umowy (zlecenie / umowa o pracę) i wbudowane, zawsze twarde ograniczenia umowy o pracę. Aplikacja w to nie ingeruje; kierownik ustawia wszystko w zasadach.
@@ -526,9 +459,11 @@ Decyzja Piotra po przeglądzie UX: usuwamy typ umowy (zlecenie / umowa o pracę)
 - Trzecie ograniczenie z Kodeksu (11 h odpoczynku) już jest w katalogu jako "Odpoczynek między zmianami" (dobra praktyka, domyślnie włączona i miękka); kierownik może ją oznaczyć "bez wyjątków".
 
 Założenia:
-1. Zasady dotyczą wszystkich osób lokalu, bo zasady są ustawiane per lokal. Kto chce limitów tylko dla wybranych osób, napisze to prośbą tekstem (etap 10).
+1. Zasady dotyczą wszystkich osób lokalu, bo zasady są ustawiane per lokal. Kto chce limitów tylko dla wybranych osób, wydaje polecenie o osobie (sekcja 20).
 2. Istniejące dane: kolumna `contract` jest po prostu usuwana. Decyzja Piotra po merge'u (13.11.2026): obie zasady są dobrą praktyką, więc nowe lokale zaczynają z nimi włączonymi (miękkie), a migracja `rules.0004` dopisuje je na koniec listy w istniejących grupach i lokalach bez grupy (jak `experience_mix`). Nie da się ich włączyć tylko tam, gdzie była umowa o pracę, bo tej informacji już nie ma.
 3. Nazwy parametrów (`max_hours`, `rest_hours`) różnią się od `hours` z "Odpoczynku między zmianami", bo ekran zasad podpisuje pola po nazwie parametru.
+
+<a id="s18"></a>
 
 ## 18. Etap 9: oddawanie zmian, powiadomienia, historia przypisań
 
@@ -544,11 +479,13 @@ Założenia:
 5. Osoba pożyczona z innego lokalu "ma" stanowisko lokalu, jeśli ma stanowisko o tej samej nazwie (`problem_builder`), więc grafik z taką osobą przechodzi walidator i daje się opublikować.
 6. Nowa publikacja okresu: otwarte oddania idą za zmianą, jeśli oddający nadal na niej jest; w przeciwnym razie wygasają, a oddający i chętni dostają powiadomienie.
 7. Otwarcie "Powiadomień" oznacza pokazane jako przeczytane; do następnego odświeżenia zostają oznaczone "Nowe". Oznaczanie działa też w trybie tylko do odczytu (dopisane do wyjątków w spec.md: inaczej licznik nowych nie dałby się wyzerować); oddawanie i branie zmian nie działa.
-8. Pełne zamiany dwóch osób (`AssignmentEvent.Reason.SWAP`) nadal na później; model oddań i historia ich nie blokują.
+8. Zamianę dwóch osób (`AssignmentEvent.Reason.SWAP`) robi kierownik w „Oddanych zmianach” (sekcja 24). Pracownicy nie proponują zamian między sobą.
 9. Kierownicy lokalu dostają powiadomienie już przy oddaniu zmiany (z liczbą osób, które mogą ją wziąć; przy zerze wprost, że oddający nadal ma tę zmianę), żeby oddanie bez chętnych nie czekało po cichu do dnia zmiany.
-10. Gdy zmianę bierze osoba z innego lokalu, kierownicy jej lokalu domowego (jeśli nie prowadzą też lokalu ze zmianą) dostają powiadomienie po zatwierdzeniu. Panel kierownika ma w nagłówku link "Powiadomienia" z licznikiem nowych.
+10. Gdy zmianę bierze osoba z innego lokalu, kierownicy jej lokalu głównego (jeśli nie prowadzą też lokalu ze zmianą) dostają powiadomienie po zatwierdzeniu. Panel kierownika ma w nagłówku link "Powiadomienia" z licznikiem nowych.
 
-Po przeglądzie Prelinta (PR #13), do sprawdzenia w pilocie: czy powiadomienie do całej firmy (w danych demo jedna zmiana trafiła do 34 osób) nie jest za głośne i czy nie lepiej najpierw lokal domowy, a po kilku godzinach reszta; czy nazwy stanowisk w lokalach naprawdę się pokrywają (jeśli nie, potrzebne jawne powiązanie stanowisk); czy potrzebne jest przypomnienie oddającemu i kierownikowi na dzień przed zmianą bez chętnych (dziś tylko powiadomienie przy oddaniu).
+Po przeglądzie Prelinta (PR #13), do sprawdzenia w pilocie: czy powiadomienie do całej firmy (w danych demo jedna zmiana trafiła do 34 osób) nie jest za głośne i czy nie lepiej najpierw lokal główny, a po kilku godzinach reszta; czy nazwy stanowisk w lokalach naprawdę się pokrywają (jeśli nie, potrzebne jawne powiązanie stanowisk); czy potrzebne jest przypomnienie oddającemu i kierownikowi na dzień przed zmianą bez chętnych (dziś tylko powiadomienie przy oddaniu).
+
+<a id="s19"></a>
 
 ## 19. Wdrożenie na jeden serwer VPS (13.11.2026)
 
@@ -559,34 +496,36 @@ Decyzja Piotra z 13.11.2026: zamiast wersji demo na GitHub Pages stawiamy pełny
 - Sekrety (`DJANGO_SECRET_KEY`, hasło bazy) losuje skrypt na serwerze; adresu serwera, haseł i kluczy nie ma w repozytorium.
 
 Założenia:
-1. Bez własnej domeny serwis działa pod nazwą `<ip>.sslip.io` z certyfikatem pobranym przez Caddy, bo logowanie wymaga HTTPS (ciasteczko sesji tylko po szyfrowanym połączeniu). Własna domena to zmiana trzech wartości w `.env`. Od 1.12.2026 produkcja działa pod `grafikomat.app` i tylko tego adresu używamy (decyzja Piotra); stara nazwa sslip.io działa tymczasowo, aż kompilację aplikacji w recenzji Apple zastąpi nowa (`docs/deploy.md`, „Produkcja: grafikomat.app”).
-2. Bramka SMS nadal niepodłączona: kody logowania są w logu serwera, więc do czasu jej podłączenia serwis jest do testów Piotra, nie dla pracowników.
-3. Wdrożenie nowej wersji jest automatyczne (decyzja Piotra z 13.11.2026: „chcę, żeby wszystko szło samo”): serwer co 5 minut sprawdza gałąź `main` i sam uruchamia `deploy/update.sh` (`deploy/auto-update.sh` z crona). Serwer pobiera kod sam, więc w GitHubie nie ma klucza do serwera. Każdy merge do `main` trafia od razu na serwis; warunek przejścia na kontrolowane wdrożenia (ręczne albo z gałęzi wydań): zanim zostanie podłączona bramka SMS, razem z kopią bazy poza serwerem (z przeglądu PR #16). Nieudane wdrożenie jest ponawiane raz; po drugiej porażce serwer może wysłać wiadomość na adres z `DEPLOY_ALERT_URL` (opcjonalne, np. ntfy).
+1. Logowanie wymaga HTTPS (ciasteczko sesji idzie tylko po szyfrowanym połączeniu). Certyfikat pobiera Caddy. Produkcja działa pod `grafikomat.app` od 1.12.2026 i tylko tego adresu używamy (decyzja Piotra; `docs/deploy.md`, „Produkcja: grafikomat.app”).
+2. Produkcja wymaga bramki SMS (sekcja 53): bez `SZYBKISMS_TOKEN` skrypt pierwszego uruchomienia się zatrzymuje.
+3. Wdrożenie nowej wersji jest automatyczne (decyzja Piotra z 13.11.2026: „chcę, żeby wszystko szło samo”): serwer co 5 minut sprawdza gałąź `main` i sam uruchamia `deploy/update.sh` (`deploy/auto-update.sh` z crona). Serwer pobiera kod sam, więc w GitHubie nie ma klucza do serwera. Na naszym serwerze wdrożenie zaczyna się tylko między 3:00 a 4:00 (`DEPLOY_WINDOW=3-4`, Piotr, 26.12.2026), a od razu na życzenie przez `deploy/update.sh`. Wersja z niezielonymi testami nie wchodzi. Nieudane wdrożenie jest ponawiane raz; po drugiej porażce serwer może wysłać wiadomość na adres z `DEPLOY_ALERT_URL` (opcjonalne, np. ntfy).
 4. Kopie bazy leżą na tym samym serwerze, a od 25.12.2026 nocna kopia idzie też zaszyfrowana do Cloudflare R2 (sekcja 63a).
 5. `SOLVER_WORKERS=2` na serwerze (2 rdzenie), limit 30 s bez zmian.
+
+<a id="s20"></a>
 
 ## 20. Etap 10: asystent (Claude; od 21.11.2026 także OpenRouter, sekcja 30) i przyjęte założenia
 
 Co powstało:
 
-- `apps/assistant/`: `llm.py` (jedyny moduł, który woła model językowy; stan z etapu 10: Anthropic Python SDK, `messages.parse` ze schematem Pydantic, model z `ANTHROPIC_MODEL`, domyślnie `claude-opus-5-5`; od 21.11.2026 domyślnie OpenRouter z `deepseek/deepseek-v4.1-flash`, a Claude tylko przy samym `ANTHROPIC_API_KEY`, sekcja 30), `readings.py` (wspólna struktura "jedno życzenie o jednej osobie": sprawdzanie, daty i dni tygodnia, zdanie po polsku), `services.py` (co wysyłamy, jak sprawdzamy odpowiedź, zapis), `tasks.py` (kolejka `default`), `api.py`, modele `ManagerInstruction` i `AssistantCommand`.
+- `apps/assistant/`: `llm.py` (jedyny moduł, który woła model językowy; stan z etapu 10: Anthropic Python SDK, `messages.parse` ze schematem Pydantic, model z `ANTHROPIC_MODEL`, domyślnie `claude-opus-5-5`; od 21.11.2026 domyślnie OpenRouter z `deepseek/deepseek-v4.1-flash`, a Claude tylko przy samym `ANTHROPIC_API_KEY`, sekcja 30), `readings.py` (wspólna struktura "jedno życzenie o jednej osobie": sprawdzanie, daty i dni tygodnia, zdanie po polsku), `services.py` (co wysyłamy, jak sprawdzamy odpowiedź, zapis), `tasks.py` (kolejka `assistant`), `api.py`, modele `ManagerInstruction` i `AssistantCommand`.
 - Prośby pracowników: `POST /me/requests` zapisuje prośbę i zleca zadanie `assistant.interpret_text_request` w jednej transakcji. Worker pyta model (wtedy Claude, od 21.11.2026 domyślnie DeepSeek przez OpenRouter) i zapisuje interpretację tylko wtedy, gdy typ, osoba, zmiana i dni dają się sprawdzić na danych lokalu, a pewność jest co najmniej `ASSISTANT_MIN_CONFIDENCE` (0,6). W każdym innym przypadku (także błąd sieci, limit, odmowa) prośba ma status "do decyzji menedżera" bez interpretacji i w generatorze jest typu "inne". `PATCH /me/requests/{id}`: nowa treść (czytana od nowa) albo `understood: false` ("nie o to mi chodziło").
 - Polecenia kierownika: `POST /locations/{id}/assistant-commands` (zapis + zadanie `assistant.plan_assistant_command`), `GET /assistant-commands/{id}` (odpytywanie co 1,5 s), `POST /assistant-commands/{id}/apply`, `POST /assistant-commands/{id}/dismiss`, `GET /locations/{id}/instructions`, `PUT /locations/{id}/instructions/order`, `DELETE /instructions/{id}`. Plan jest sprawdzany przez `services.check_plan`: wszystko, czego nie ma w lokalu, wypada z notatką; zdania dla kierownika układa aplikacja; zmiany zasad przechodzą przez ten sam kod co ekran "Zasady" (`save_rules`) i ten sam podgląd skutku.
 - Plan dotyczący osoby pokazuje wykonanie na ostatnim grafiku. Domyślne miejsce dopisania jest ustalane przy zatwierdzeniu. Limit tygodniowy jest liczony w tygodniach kalendarzowych. Wyjaśnienie zmiany porównuje aktualny przydział z wykonalną zamianą przy pozostałych przydziałach bez zmian.
-- Silnik: `Request.by_manager` i `rank`. Polecenia kierownika o osobach trafiają do `Problem` jako prośby z `by_manager=True`; ich waga to `rule_weight(miejsce)` i liczą się do oceny "zasady menedżera" oraz do części `manager_share` w celu solvera. `WeightProfile.level_weights["employee_budget"]` (12 = jedna "bardzo ważna" + jedna "ważna"): suma wag próśb tekstem jednej osoby jest skalowana w dół do budżetu.
+- Silnik: `Request.by_manager` i `rank`. Polecenia kierownika o osobach trafiają do `Problem` jako prośby z `by_manager=True`; ich waga to `rule_weight(miejsce)` i liczą się do oceny "zasady kierownika" oraz do części `manager_share` w celu solvera. `WeightProfile.level_weights["employee_budget"]` (12 = jedna "bardzo ważna" + jedna "ważna"): suma wag próśb tekstem jednej osoby jest skalowana w dół do budżetu.
 - Ekrany: "Zasady" lokalu zaczynają się od "Powiedz asystentowi, co zmienić" (pole, plan z "Zatwierdź zmiany" / "Odrzuć", lista "Twoje polecenia o osobach" ze strzałkami i "Usuń"); "Kiedy mogę" pokazuje pod prośbą "Tak to zrozumieliśmy: …" z "Nie o to mi chodziło"; "Dyspozycje" kierownika pokazują interpretację; "Grafik" pokazuje osobno niespełnione polecenia kierownika i odsyła do asystenta.
 - Testy: atrapa funkcji `llm.read_request` / `llm.plan_command`, a sama ścieżka SDK na sztucznym transporcie HTTP (bez sieci i bez klucza).
 
 Założenia:
 
-1. ~~Jedna prośba = jedna sprawa. Tekst z kilkoma życzeniami naraz asystent oznacza jako "inne" i czyta go kierownik.~~ Zmienione 19.11.2026 ("Asystent z dostępem do API"): jedna wiadomość może mieć pytanie i do 3 preferencji, każda jest osobną prośbą dla generatora (`<pk>`, `<pk>:2`, …); więcej niż 3 albo część nie do sprawdzenia czyta kierownik. Od 24.12.2026 do 5 (`MAX_PREFERENCES`), a nadwyżka nie blokuje reszty (sekcja 59).
+1. Jedna wiadomość może mieć pytanie i do 5 preferencji (`MAX_PREFERENCES`). Każda jest osobną prośbą dla generatora (`<pk>`, `<pk>:2`, …). Nadwyżkę albo część nie do sprawdzenia czyta kierownik, a reszta się zapisuje (sekcja 59).
 2. Asystent kierownika działa na poziomie lokalu (ludzie należą do lokalu). Zasady grupy ustawia się ręcznie na ekranie zasad grupy. Powiązanie lokali poleceniem ("ułóż te dwa razem") zostaje na później; silnik to umie, ale nie ma jeszcze na to ustawienia.
 3. Polecenia o osobach są miękkie (generator nie zostawi przez nie zmiany bez obsady). "Bez wyjątków" mają tylko zasady z katalogu.
 4. Polecenia o osobach mają własną kolejność, osobną od listy zasad: polecenie na miejscu k waży tyle, co zasada na miejscu k. Jedna wspólna lista zasad i poleceń to możliwy następny krok.
 5. Polecenie z samymi datami, które minęły, zostaje na liście z etykietą "minęło" i nie wpływa na grafik; kierownik je usuwa.
 6. Limity: od 20.11.2026 domyślnie wyłączone (0 = bez limitu, decyzja Piotra). Można je włączyć w `.env`: `ASSISTANT_COMMANDS_MONTHLY_LIMIT` (polecenia firmy w miesiącu; wcześniej domyślnie 400, a do 19.11.2026 200), `TEXT_REQUESTS_PER_PERIOD` (prośby jednej osoby na okres; wcześniej 10; liczą się tylko `new`, `interpreted` i `needs_manager`) i `ASSISTANT_MESSAGES_PER_DAY` (wiadomości osoby na dobę; wcześniej 40). Tryb tylko do odczytu blokuje polecenia jak każdą zmianę.
 7. Nie włączamy automatycznego przełączania na inny model po odmowie; odmowa lub ucięta odpowiedź to po prostu "do decyzji menedżera" / "asystent nie dał rady".
-8. (Od 21.11.2026 domyślnie OpenRouter z DeepSeek V4.1 Flash, sekcja 30; to, co niżej, dotyczy drogi przez Claude.) Model domyślny to `claude-opus-5-5`; do taniej, masowej interpretacji próśb można ustawić `ANTHROPIC_MODEL=claude-haiku-5-5` bez zmian w kodzie. Głębokość myślenia ustawia `ANTHROPIC_EFFORT` (`low`, `medium`, `high`, `xhigh`, `max`; domyślnie `low`, pusta wartość = domyślny poziom modelu).
+8. Claude działa tylko przy `DJANGO_DEBUG=1` i bez klucza OpenRouter (`ASSISTANT_ALLOW_ANTHROPIC`). Model i głębokość myślenia: `ANTHROPIC_MODEL`, `ANTHROPIC_EFFORT`.
 
 Uzupełnienie 15.11.2026 (po teście Piotra na serwerze, dwie prośby bez interpretacji):
 
@@ -594,6 +533,57 @@ Uzupełnienie 15.11.2026 (po teście Piotra na serwerze, dwie prośby bez interp
 - `TextRequest.unread_reason` (`off` / `unsure` / `failed`): kierownik widzi, dlaczego prośba nie ma interpretacji. `POST /requests/{id}/reread` (`reread_request`) daje asystentowi prośbę, która przyszła przy wyłączonym asystencie albo przy błędzie. Migracja oznacza istniejące prośby bez interpretacji jako `off`.
 - Lista pomyłek asystenta (pomysł Piotra 15.11.2026): `TextRequest.assistant_answer` i `AssistantCommand.assistant_answer` trzymają nieużytą odpowiedź modelu z powodem (`why`) albo błąd. Superadmin widzi je w panelu administratora, a `manage.py assistant_misses --days N` wypisuje CSV: prośby do decyzji kierownika, wiadomości odrzucone jako niezwiązane z pracą (od 19.11.2026) oraz polecenia, które skończyły się błędem, pytaniem, uwagą albo brakiem zmian. Odpowiedzi na pytania nie są pomyłkami. Plik ma treść pisaną przez ludzi, więc jest tylko dla superadmina.
 - Prośbę, która przyszła przy wyłączonym asystencie, kierownik może dać asystentowi, ale pracownik dostaje wtedy powiadomienie `request_to_assistant` (pracował przy informacji, że czyta tylko kierownik).
+
+<a id="s20a"></a>
+
+## 20a. Asystent: rozmowa, ustalenia i odczyt danych (18–22.11.2026)
+
+Spec: „Asystent: co robi, a czego nie”, „Ustalenia asystenta na okres grafiku”, „Okno rozmowy”.
+
+**Ustalenia na okres** (`AssistantRuleSet`, `apps/assistant/agreements.py`)
+
+- Zestaw należy do jednego okresu zbierania dyspozycji, domyślnie ostatniego nieopublikowanego, dla którego poproszono
+  o dyspozycje. Ekran okresu może otworzyć rozmowę z innym okresem. Bez takiego okresu ustalenia czekają bez przypisania,
+  a „Poproś o dyspozycje” przejmuje je w jednej transakcji.
+- Zestaw trzyma tylko zasady zmienione w rozmowie (`rules`, `changed_codes`). Resztę bierze na bieżąco z „Zasad”
+  (`rule_items`). Publikacja zapisuje pełną listę i `consumed_at`; poprawki tego okresu dalej jej używają.
+- `GET /locations/{id}/agreements/previous` i `POST …/agreements/copy` kopiują wskazane ustalenia z poprzedniego okresu.
+  Wybór spoza oferty i opublikowany okres dają 409. `DELETE …/agreed-rules/{code}` przywraca zasadzie ustawienie lokalu.
+- Zapisy idą po kolei z publikacją przez blokadę firmy.
+
+**Rozmowa**
+
+- Kierownik widzi 50 ostatnich własnych wiadomości w lokalu, a model dostaje 10 ostatnich zakończonych
+  (`context.MAX_CONVERSATION`), z informacją, czy plan został przyjęty. Propozycja wygasa 24 godziny od wysłania
+  (`COMMAND_MAX_AGE`), sprawdzane także przy zapisie.
+- `TextRequest.supersedes` wskazuje zastąpioną prośbę. Model podaje jej numer z migawki, a worker sprawdza zakres, status
+  i `updated_at` i zapisuje oba stany razem. Decyzja kierownika przechodzi na nową prośbę.
+- `answered` i `superseded` nigdy nie trafiają do generatora. `PATCH /me/requests/{id}` z `understood: false` przekazuje
+  wiadomość kierownikowi (`needs_manager`, `unread_reason="rejected"`), bez punktacji.
+- `assistant.fail_stale_messages` (co 10 minut) zamyka wiadomości, które czekają ponad 15 minut.
+
+**Odczyt danych** (`apps/assistant/tools.py`)
+
+- Narzędzie to istniejący endpoint `GET /api/…`, wywołany w workerze jako osoba, która napisała wiadomość. Uprawnienia sprawdza
+  sam endpoint, więc asystent widzi to, co ona. Firmę i lokal wpisuje serwer.
+- Argumenty każdego wywołania sprawdza serwer (`tools.argument_error`). Narzędzia nie mają `strict`, bo API dopuszcza
+  ograniczoną liczbę parametrów z `null` we wszystkich schematach zapytania, a zużywa je schemat odpowiedzi.
+- Z wyników znikają telefony, numery kont i pola techniczne. Daty mają dzień tygodnia, a godziny są w czasie lokalu, żeby model
+  nic nie przeliczał.
+- Kolumna `assistant_answer` zapisuje też wywołane narzędzia. Każda odpowiedź zostawia jedną linię w logu workera.
+
+**Ekrany**
+
+- `components/ui/drawer.tsx` to panel niemodalny z prawej. Kierownik: `AssistantDrawerProvider` w `routes/kierownik.tsx`,
+  `useAssistantDrawer().openChat(…)`, lokal z ekranu przez `useChatLocation`. Pracownik: `EmployeeChatProvider`
+  w `routes/_pracownik.tsx`, miesiąc z „Kiedy mogę” przez `useScreenChatScope`.
+- `AssistantFab.tsx` to przycisk w rogu, a na telefonie ostatnia zakładka dolnego paska.
+- `AssistantRulesTable` („Ustalenia”) i `RequestsSection` („Twoje prośby”) to okienka z przyjętymi wynikami, osobno od rozmowy.
+
+Limity pisania są domyślnie wyłączone (0): `ASSISTANT_COMMANDS_MONTHLY_LIMIT`, `TEXT_REQUESTS_PER_PERIOD`,
+`ASSISTANT_MESSAGES_PER_DAY`. Liczba większa od zera w `.env` włącza limit.
+
+<a id="s21"></a>
 
 ## 21. Stopień per stanowisko i doświadczeni w obsadzie (13.11.2026)
 
@@ -606,8 +596,10 @@ Decyzja Piotra po przeglądzie konkurencji (raport: https://claude.ai/artifact/P
 5. `experience_mix` i wyjaśnienia liczą stopień na stanowisku danej zmiany. Osoba pożyczona z innego lokalu ma stopień ze stanowiska o tej samej nazwie.
 6. API: `EmployeeOut.position_experience` (stopień na każdym stanowisku osoby) i `EmployeeIn.position_experience`; komórki obsady i wyjątki mają pole `experienced`. Pracownik nadal nie widzi żadnego stopnia.
 7. Ekrany: w arkuszu pracownika z co najmniej dwoma stanowiskami "Inny stopień na którymś stanowisku"; w obsadzie pole "w tym doświadczonych" przy komórce i przy wyjątku.
-8. Poza zakresem: opiekun dla nowej osoby (etap 10, polecenie do asystenta), podpowiedź awansu z godzin, etykiety uprawnień z datą ważności.
+8. Poza zakresem: opiekun dla nowej osoby, podpowiedź awansu z godzin, etykiety uprawnień z datą ważności.
 9. Ostrzeżenie przed układaniem (decyzja Piotra z 15.11.2026): `apps/staffing/shortage.py` liczy dla okresu, na których stanowiskach największy wymóg "w tym doświadczonych" na jednej zmianie (zwykła obsada dni tygodnia z okresu i wyjątki na daty) przekracza liczbę aktywnych osób lokalu z tym stanowiskiem i stopniem "doświadczony" na nim. Wynik jest w `PeriodOut.experienced_short` i `PeriodSummaryOut.experienced_short` (stanowisko, ile potrzeba, ile jest, pierwszy dzień i zmiana z tym wymogiem). Arkusz "Ułóż grafik" pokazuje to jako ostrzeżenie i nie blokuje układania. Założenia: liczymy tylko pewny brak (jedna zmiana, bez sumowania zmian jednego dnia, bez dyspozycji i urlopów), więc brak ostrzeżenia nie gwarantuje pełnej obsady; osoby z innych lokali nie są wliczane, bo generator sam ich nie pożycza.
+
+<a id="s22"></a>
 
 ## 22. Poprawki po audycie świeżym okiem (15.11.2026)
 
@@ -615,7 +607,7 @@ Trzech testerów bez znajomości wymagań (pracownik na telefonie, kierownik kil
 zgłosiło 32 uwagi; Piotr zatwierdził wszystkie. Raport: `/mnt/project-files/audyt/audyt-swiezym-okiem.md`.
 Poprawki w czterech PR-ach (czwarty: dyspozycje w dwóch przedziałach dnia). Pierwszy (błędy i bezpieczeństwo) przyjmuje te założenia:
 
-- „Mój grafik” pokazuje dni do końca opublikowanego okresu lokalu domowego (`published_until`), więc wolny ostatni dzień
+- „Mój grafik” pokazuje dni do końca opublikowanego okresu lokalu głównego (`published_until`), więc wolny ostatni dzień
   też widać.
 - Okres grafiku zaczyna się najwcześniej rok temu i kończy najpóźniej za dwa lata; termin dyspozycji najwyżej 120 dni
   przed początkiem; wyjątek w obsadzie najwyżej dwa lata od dziś. Chroni przed literówką w roku (0001, 9999), która psuła
@@ -699,7 +691,7 @@ Czwarty PR (prośba Piotra z 15.11.2026: dyspozycja w dwóch przedziałach dnia 
 Po teście Piotra 15.11.2026 (osobny PR):
 
 - Prośbę tekstem można napisać zawsze. Bez okresu należy do miesiąca na ekranie (`TextRequest.month`, `period` puste;
-  w bazie zawsze dokładnie jedno z nich). Liczy się w każdym okresie lokalu domowego osoby, który obejmuje ten miesiąc
+  w bazie zawsze dokładnie jedno z nich). Liczy się w każdym okresie lokalu głównego osoby, który obejmuje ten miesiąc
   (`TextRequest.for_periods`): kierownik widzi ją na liście próśb okresu, a generator bierze tylko dni z okresu.
   Asystent czyta ją z datami całego miesiąca. Można ją zmienić albo usunąć do końca tego miesiąca.
   Pracownik widzi ją też w okresie, który obejmuje ten miesiąc. Do pilotażu (uwaga Prelinta do #28): czy kierownik
@@ -712,6 +704,8 @@ Po teście Piotra 15.11.2026 (osobny PR):
   że polecenie może dotyczyć dowolnego przyszłego dnia, także miesiąca bez okresu; generator weźmie je, gdy kierownik
   założy ten okres (zgłoszenie Piotra 17.11.2026). Plan mówi wtedy kierownikowi, że polecenie zadziała po założeniu
   okresu na te dni; polecenie tylko o dniach ponad rok naprzód jest pomijane z uwagą (jak w kalendarzu dyspozycji).
+
+<a id="s23"></a>
 
 ## 23. Przejęcie oddanej zmiany bez zatwierdzania (15.11.2026)
 
@@ -727,7 +721,7 @@ Prośba Piotra: zasada lokalu, przy której "Weź zmianę" od razu przenosi odda
   szkicu, przypięcie, `AssignmentEvent` z powodem "oddana zmiana", gdzie "kto" to sam biorący, nowe wyniki grafiku.
   `ShiftClaim.auto_approved` zaznacza takie przejęcie (na liście "Oddane zmiany": "Wzięta bez zatwierdzania").
 - Powiadomienia: biorący `claim_taken`, oddający `offer_taken_auto`, kierownicy lokalu `handover_done`, kierownicy
-  lokalu domowego osoby z innego lokalu `borrowed` (z dopiskiem, że bez zatwierdzania).
+  lokalu głównego osoby z innego lokalu `borrowed` (z dopiskiem, że bez zatwierdzania).
 - Założenie: jeśli ktoś czekał już na decyzję kierownika, zanim ustawienie włączono, kolejne "Weź zmianę" przy tym
   oddaniu też czeka na kierownika (pierwszy chętny nie traci miejsca). Nowe oddania działają już bez zatwierdzania.
 - Teksty dla pracownika zależą od ustawienia lokalu zmiany (`at_once`, `handover_at_once`): "Pierwsza osoba, która ją
@@ -737,6 +731,8 @@ Prośba Piotra: zasada lokalu, przy której "Weź zmianę" od razu przenosi odda
   czy osoba z innego lokalu też bierze od razu (dziś tak, a jej kierownik dostaje powiadomienie). Do sprawdzenia
   w pilocie: czy kierownicy chcą tego ustawienia dla całej grupy lokali i czy "kto pierwszy, ten lepszy" jest
   sprawiedliwe (np. osoba blisko limitu godzin).
+
+<a id="s24"></a>
 
 ## 24. Ręczne zarządzanie oddawaniem i zamianami przez kierownika (18.11.2026)
 
@@ -775,6 +771,9 @@ Decyzje i założenia:
 7. Zmiana przechodzi w opublikowanej wersji w miejscu i w najnowszym szkicu, jeśli ma tam tę samą osobę (jak przy
    zatwierdzonym oddaniu). Historia: powód "ręczna zmiana" albo "zamiana", z kierownikiem jako autorem.
 8. Zamiany proponowane przez pracowników (pracownik prosi konkretną osobę) nadal na później.
+
+<a id="s25"></a>
+
 ## 25. Usuwanie ludzi, stanowisk, grup, lokali, okresów i powiadomień (18.11.2026)
 
 Prośba Piotra: w aplikacji nie było jak usunąć osoby z lokalu ani powiadomienia. Przegląd pokazał też, że stanowiska
@@ -805,6 +804,9 @@ układa grafik od nowa (tak samo jak przy wyłączeniu z grafiku). Zmiany, któr
 ani publikacji poprawki (`editing.to_fix`: zmiany, które już się zaczęły), ani układania reszty okresu
 (`engine.validator.is_past`: dni przed dzisiejszym). Dwie zmiany w tym samym czasie nadal trzeba poprawić. Działało już wcześniej i zostało bez zmian: usuwanie
 zmian (typów zmian), dni zamknięcia, wyjątków w obsadzie, poleceń kierownika i próśb pracownika.
+
+<a id="s26"></a>
+
 ## 26. Obsada wybranego dnia w kalendarzu i miejsca w edycji grafiku (18.11.2026)
 
 Prośba Piotra: lista wyjątków (dzień, zmiana, stanowisko, każdy wpis osobno) była mało czytelna. Zamiast niej:
@@ -846,11 +848,14 @@ Założenia:
    Przypięta zmiana kierownika zmniejsza wymóg przy "Ułóż od nowa" (`_keep_pinned_beginners`), zamiast przerywać
    układanie. Oddawanie zmian między pracownikami nadal wymaga doświadczonej osoby, bo tam o przejęciu decyduje
    pracownik (albo zasada lokalu bez zatwierdzania), a władza łamania wymogu należy tylko do kierownika.
+
+<a id="s27"></a>
+
 ## 27. Praca w kilku lokalach (19.11.2026)
 
 Pytanie Piotra 18.11.2026: czy pracownik z jednym numerem może pracować w kilku lokalach firmy i czy jego dyspozycje oraz
 zmiany są wtedy liczone między lokalami. Dotąd nie mógł (zaproszenie kończyło się odmową, generator układał tylko w lokalu
-domowym). Piotr wybrał pełną pracę w kilku lokalach, jak w Kadromierzu i 7shifts: lokal główny plus lokale dodatkowe,
+głównym). Piotr wybrał pełną pracę w kilku lokalach, jak w Kadromierzu i 7shifts: lokal główny plus lokale dodatkowe,
 wspólna dyspozycyjność.
 
 - `EmployeeProfile.extra_locations` (wiele do wielu, `related_name="extra_employees"`): lokale dodatkowe. `home_location`
@@ -867,7 +872,7 @@ wspólna dyspozycyjność.
   kierownika); formularz w lokalu dodatkowym ich nie pokazuje.
 - Dyspozycje są zapisane na osobę i dzień, więc są wspólne. Pracownik widzi okresy i prośby o dyspozycje ze wszystkich
   swoich lokali, a ekran "Kiedy mogę" mówi, że dyspozycje są wspólne dla jego lokali (`MyCalendarOut.location_names`).
-  "Wyślij kierownikowi" ("Gotowe") zaznacza dany okres i te okresy jego innych lokali, które zbierają dyspozycje i
+  "Wyślij kierownikowi" zaznacza dany okres i te okresy jego innych lokali, które zbierają dyspozycje i
   mieszczą się w dniach tego okresu (jeden kalendarz, więc jedno wysłanie). Dzień okresu z ułożonym grafikiem (szkic
   albo opublikowany) w którymkolwiek lokalu osoby jest zamknięty dla wszystkich jej lokali (15a pkt 9), także gdy inny
   lokal jeszcze zbiera te dni: zmiana różniłaby się po cichu od tego, czego użył tamten grafik (uwaga Prelinta do #45).
@@ -905,11 +910,12 @@ wspólna dyspozycyjność.
 - Między różnymi firmami nic się nie łączy: to osobni pracodawcy i ich dane są rozdzielone.
 - Założenia: lokal ułożony pierwszy "ma pierwszeństwo" do osoby (kolejność układania decyduje, jak w Kadromierzu).
 - Do sprawdzenia w pilotażu (uwagi Prelinta do #45): czy kierownicy akceptują, że szkic jednego lokalu zabiera osobę
-  z puli drugiego (czy lokal główny ma mieć pierwszeństwo); czy pracownik rozumie, że jeden kalendarz i jedno „Gotowe”
-  służą wszystkim jego lokalom (dziś „Gotowe” obejmuje okresy innych lokali mieszczące się w tych samych dniach, nie
+  z puli drugiego (czy lokal główny ma mieć pierwszeństwo); czy pracownik rozumie, że jeden kalendarz i jedno „Wyślij kierownikowi”
+  służą wszystkim jego lokalom (dziś obejmuje okresy innych lokali mieszczące się w tych samych dniach, nie
   odwrotnie); czy kierownicy potrzebują jednodniowego pożyczenia osoby spoza listy bez zaproszenia; czy lista
   niespełnionych próśb ma pokazywać, z którego lokalu jest prośba miesięczna.
 
+<a id="s28"></a>
 
 ## 28. Zwijane miejsca (20.11.2026)
 
@@ -939,6 +945,8 @@ Prośby Piotra z 20.11.2026: "niech »Niespełnione prośby« i »Jak grafik trz
    ("2 zmiany") i, gdy osoba zgłosiła się do którejś, "czeka na kierownika: N". Napis "Zmiana jest Twoja." po
    przejęciu bez zatwierdzania stoi nad sekcją, poza zwijanym miejscem. Gdy nie ma nic do wzięcia, sekcji nie ma.
 
+<a id="s29"></a>
+
 ## 29. Lepsze rozumienie próśb i robocik, który czyta (20.11.2026)
 
 Po teście Piotra z 20.11: prośba Natalii „Nie stawiajcie mnie z Zuzanną na zamknięciu, obie jesteśmy nowe na kasie”
@@ -963,6 +971,8 @@ w tygodniu” asystent nie umiał zapisać.
   lekko kiwa (animacja CSS w `tokens.css`, bez emoji; przy `prefers-reduced-motion` stoi w miejscu).
   Obok robota zawsze jest „Myślę…” (Piotr, 22.11.2026; wcześniej „Przygotowuję odpowiedź…”, „Czytamy Twoją
   wiadomość…” i „Wysyłam wiadomość…”), w okienku „Twoje prośby” „Asystent myśli…”.
+
+<a id="s30"></a>
 
 ## 30. Asystent przez OpenRouter (21.11.2026)
 
@@ -1007,6 +1017,8 @@ OpenRouter z DeepSeek V4.1 Flash. Identyfikator sprawdzony 21.11.2026 w `GET htt
   automatycznego przejścia na Claude (spec.md).
 - Testy: `tests/test_assistant_openrouter.py` na sztucznym transporcie HTTP klienta `openai` (bez sieci i bez klucza).
   `tests/conftest.py` czyści oba klucze w każdym teście, `with_key` ustawia klucz OpenRouter.
+
+<a id="s31"></a>
 
 ## 31. Nadgodziny i krótsza zmiana (20.11.2026)
 
@@ -1094,6 +1106,8 @@ Zakres produktu: spec.md, „Nadgodziny i krótsza zmiana”.
   kierownik ma zawsze dostać `hours_changes`, gdy podaje godziny: to, czy nic się nie zmienia, ocenia serwer
   (`check_set`, „To już jest ustawione”).
 
+<a id="s32"></a>
+
 ## 32. Mniej napisów (22.11.2026)
 
 Decyzja Piotra: bez stałych podpowiedzi, które powtarzają to, co widać na ekranie. Usunięte: notka "Asystent może się
@@ -1102,6 +1116,8 @@ pomylić…" w obu czatach; w "Grafiku" zdanie przy opublikowanej wersji, instru
 aplikacji; drugie zdania podtytułów "Oddane zmiany" i "Godziny w miesiącu"; "Dalsze dni pokażemy…" w "Moim grafiku";
 "Po wpisaniu szóstej cyfry…" przy logowaniu; odsyłacz do powodów w arkuszu zmiany bez kandydatów. W "Zasadach" pod
 nagłówkiem zostaje "Im wyżej, tym ważniejsza zasada." i notka o Kodeksie pracy, reszta jest pod przyciskiem "i".
+
+<a id="s33"></a>
 
 ## 33. Usuwanie szkicu grafiku (22.11.2026)
 
@@ -1125,6 +1141,8 @@ Założenia: usunięcie szkicu nie cofa tego, co poprawki w nim zrobiły poza ni
 miejsce" / "Usuń miejsce" (to ustawienie lokalu) i zdjęcie osoby z opublikowanego grafiku innego lokalu po
 potwierdzonym konflikcie (razem z jej innymi godzinami tamtej zmiany) zostają. Ustalenia asystenta i inne godziny opublikowanych zmian zmieniają się dopiero przy publikacji, więc szkic
 niczego w nich nie zużył.
+
+<a id="s34"></a>
 
 ## 34. Asystent pracownika dopytuje (22.11.2026)
 
@@ -1172,6 +1190,8 @@ Założenia: pytanie czeka, dopóki asystent je pamięta (10 wiadomości; decyzj
 na następną wiadomość). Potem pierwsza wiadomość zostaje niezapisana, ale „Twoje prośby” pokazują ją jako czekającą
 (można ją napisać od nowa albo przekazać kierownikowi). Zgłoszenia innych godzin z
 wiadomości z pytaniem pokazują się jak dotąd, bo i tak wysyła je dopiero pracownik.
+
+<a id="s35"></a>
 
 ## 35. Wypłata przy godzinach (22.11.2026)
 
@@ -1244,6 +1264,8 @@ kierownik lokalu (jeśli odpowiedzi będą różne, najpierw przełącznik w lok
 miesiące zamiast samego ostrzeżenia; czy zmiana stopnia doświadczenia ma proponować nową stawkę; czy dodatek za święto
 jest potrzebny od razu.
 
+<a id="s36"></a>
+
 ## 36. Inny grafik na prośbę kierownika (22.11.2026)
 
 Prośba Piotra (spec.md, „Inny grafik na prośbę kierownika”): gdy ułożony grafik nie pasuje kierownikowi, da się
@@ -1300,6 +1322,8 @@ zatwierdzenia mogła powstać nowsza; numer podaje uwaga w nowym szkicu.
 Limit ułożeń (Piotr, 22.11.2026: „Bez limitu ułożeń”): najpierw domyślnie wyłączony, tego samego dnia usunięty
 z kodu (sekcja 39).
 
+<a id="s37"></a>
+
 ## 37. Prośby na stałe (22.11.2026)
 
 Prośba Piotra (spec.md, „Prośby na stałe”): prośba pracownika może obowiązywać we wszystkich kolejnych okresach.
@@ -1346,6 +1370,8 @@ i zmienia się jednym stuknięciem. Kierownik nie może zakończyć prośby w ok
 odrzuca); odrzucenie i ważność są wspólne dla wszystkich okresów prośby. Zakończenie zawsze od początku okresu
 (miesiąca) na ekranie. Prośby napisane przed zmianą zostają tylko na swój okres.
 
+<a id="s38"></a>
+
 ## 38. Koszty asystenta (22.11.2026)
 
 Prośba Piotra (spec.md, „Koszty asystenta”): ile kosztuje OpenRouter na konto i na lokal, a u kierownika osobno
@@ -1382,6 +1408,8 @@ Założenia: „konto” to osoba z loginem w danej firmie (sumę firmy daje `--
 OpenRouter; przeliczenie na złote zostaje Piotrowi. Czas solvera nie jest przeliczany na pieniądze, bo serwer kosztuje
 tyle samo bez względu na liczbę układań.
 
+<a id="s39"></a>
+
 ## 39. Bez limitu ułożeń (22.11.2026)
 
 Prośba Piotra: „w ogóle usuń ten limit na tworzenie grafików” (po napisie „Ułożenia grafiku w tym miesiącu: 4. Bez
@@ -1399,6 +1427,8 @@ limitu.” na ekranie „Dostęp”).
 Założenia: tabela `GenerationUsage` miała tylko liczniki ułożeń; ta sama informacja (z czasem solvera) jest w
 `GenerationRun`, więc usuwamy ją razem z danymi. Linia `GENERATION_MONTHLY_LIMIT=0` w `.env` serwera po wdrożeniu nic
 nie robi i można ją skasować.
+
+<a id="s40"></a>
 
 ## 40. Zapraszanie wielu osób naraz i plik dla asystenta (23.11.2026)
 
@@ -1460,9 +1490,11 @@ standardową; XLSX czytamy bez `openpyxl`. Plik nie jest zapisywany (przy limici
 z ekranu „Zaproś kilka osób” pominięte (zostaje pojedyncze zaproszenie i asystent). Pliki ze skanem (bez tekstu) nie
 są czytane (OCR poza prototypem).
 
+<a id="s41"></a>
+
 ## 41. Uwagi z testu pracownika na telefonie (23.11.2026)
 
-Spec: „Uwagi z testu pracownika na telefonie”.
+Spec: „Mój grafik”, „Kiedy mogę”, „Rodzaje próśb”.
 
 - Grafik w przygotowaniu: `MyScheduleOut.preparing` (lokal, od, do) to okresy moich lokali w statusie `draft`
   (ułożone, nigdy nieopublikowane) w zasięgu „Mojego grafiku”; `MyCalendarOut.unpublished` to dni z `locked` w takich
@@ -1502,9 +1534,11 @@ Do zrobienia przed szerszym pilotażem (uwagi przeglądu PR #76; Piotr odłoży�
 - Prośba o stanowisko przestaje działać, gdy kierownik odbierze osobie to stanowisko; lista próśb kierownika
   i pracownika powinna to pokazać.
 
+<a id="s42"></a>
+
 ## 42. Numer konta i stawki przy stanowiskach (25.11.2026)
 
-Spec: „Numer konta i stawki przy stanowiskach”.
+Spec: „Twoje dane”, „Oczekiwana wypłata”.
 
 - Model: `User.bank_account` (tekst do 100 znaków albo pusty, migracja `accounts.0002`). Numer jest na koncie, nie na
   `EmployeeProfile`, bo należy do osoby tak jak imię (jeden w każdej firmie). To zwykły tekst, bo ludzie mają konta
@@ -1543,6 +1577,8 @@ Hipotezy na pilotaż (uwagi z przeglądu PR #78): czy ktoś pracuje w dwóch fir
 numer przenieść do profilu w firmie); czy kierownicy naprawdę wpisują numery za innych (jeśli nie, zostawić to tylko
 osobie, bo powiadomienie w aplikacji można przeoczyć); komu kierownik daje plik CSV z numerami kont.
 
+<a id="s43"></a>
+
 ## 43. Numery telefonów z innych krajów (25.11.2026)
 
 Spec: „Logowanie i zaproszenia”. Piotr: „daj możliwość też innych kodów krajowych numerów telefonów”.
@@ -1573,8 +1609,7 @@ Spec: „Logowanie i zaproszenia”. Piotr: „daj możliwość też innych kod�
 - Zaproszenie (`invitations.invitable_phone`, pojedyncze i z listy): zagraniczny numer musi być komórką, chyba że ma
   już konto. Superadmin dodaje w adminie prawdziwą komórkę, którą dane phonenumbers nazywają inaczej, a wtedy
   kierownik ją zaprasza i osoba trafia do lokalu.
-- Ekran: `features/auth/PhoneInput.tsx` (kraj przed numerem: widoczny kierunkowy z ikoną strzałki, pod nim zwykła
-  lista `select`, więc otwiera się jak każda inna lista telefonu) na „Zaloguj się”, „Załóż firmę” i w „Zaproś do
+- Ekran: `features/auth/PhoneInput.tsx` (kraj przed numerem, od 26.12.2026 nasza lista `Select`, sekcja 65) na „Zaloguj się”, „Załóż firmę” i w „Zaproś do
   lokalu”. `features/auth/phone.ts`: `PHONE_COUNTRIES` (Polska, Ukraina, potem alfabetycznie), `phoneToSend` (numer
   z „+” lub „00” idzie w całości, inaczej kierunkowy wybranego kraju z przodu), `phoneProblem` (9 cyfr dla Polski,
   cały numer dla innych; resztę sprawdza serwer), `prettyPhone` dzieli kierunkowy od reszty dla każdego kraju (lista
@@ -1585,18 +1620,17 @@ Spec: „Logowanie i zaproszenia”. Piotr: „daj możliwość też innych kod�
 Założenia: domyślny kraj zawsze Polska (bez zgadywania z języka przeglądarki); po wysłaniu zaproszenia formularz wraca
 do Polski, bo polski numer wpisany przy wybranej Ukrainie mógłby przejść jako ukraiński („+380 501…”; uwaga Prelint).
 Właściciel tylko z numerem zagranicznym: administrator dodaje jego numer w adminie Django (konto bez firmy), a wtedy
-„Załóż firmę” wysyła mu kod; komunikat odmowy to mówi. Bramka SMS nie jest jeszcze podłączona; przy jej
-wyborze sprawdzić cenę i dostarczanie SMS-ów za granicę (np. Ukraina) i zostawić w panelu bramki tylko potrzebne kraje.
-Strona z kodami SMS na serwerze (`deploy/local`, poza repozytorium) czyta wiersze „SMS to +…” z logu; format wiersza
-się nie zmienił, ale jeśli filtruje po „+48”, kody zagranicznych numerów trzeba tam dopisać.
-Do obserwacji w pilotażu (przegląd Prelint PR #80): czy kraje na liście pasują do załóg; czy listy kadrowe mieszają
-numery polskie i zagraniczne bez kierunkowego (wybór kraju dotyczy całej listy, resztę poprawia się z „+”); czy ktoś z
-prawdziwą komórką dostaje „podaj numer komórki” (wtedy superadmin dodaje go w adminie, a kierownik zaprasza). Przed podłączeniem bramki SMS zdecydować o ochronie kosztów: lista krajów w panelu bramki, ewentualnie
-dzienny limit zaproszeń na numery zagraniczne na firmę.
+„Załóż firmę” wysyła mu kod; komunikat odmowy to mówi. SMS-y za granicę mają dzienne limity
+(`INVITED_CODES_ABROAD_PER_DAY`, sekcja 61; `TESTERS_CODES_ABROAD_PER_DAY`, sekcja 56).
+Do obserwacji: czy kraje na liście pasują do załóg; czy listy kadrowe mieszają numery polskie i zagraniczne bez
+kierunkowego (wybór kraju dotyczy całej listy, resztę poprawia się z „+”); czy ktoś z prawdziwą komórką dostaje „podaj
+numer komórki” (wtedy superadmin dodaje go w adminie, a kierownik zaprasza).
+
+<a id="s44"></a>
 
 ## 44. Poprawki po raporcie z testów (25.11.2026)
 
-Spec: „Poprawki po raporcie z testów (25.11.2026)”.
+Spec: „Kiedy mogę”, „Prośby pracownika”.
 
 - „Nie mogę” zawsze na cały dzień (Piotr, 25.11.2026): `engine.problem.Availability` odrzuca „cannot” z godzinami
   (`ProblemError`), `availability_for` czyta godziny tylko przy „mogę” / „chętnie”. `availability.api._hours_in` daje
@@ -1655,9 +1689,11 @@ tylko w przybliżeniu. Odpowiedzi modelu nie da się sprawdzić bez klucza w tes
 aplikacji; zapis godzin, przyciski i silnik mają testy. Przyczyny 503 nie ustalono w logach serwera; restart przy
 automatycznym wdrożeniu (co 5 minut z `main`) to najbardziej prawdopodobne wyjaśnienie.
 
+<a id="s45"></a>
+
 ## 45. Poprawki po raporcie testów PR #82 (26.11.2026)
 
-Spec: „Poprawki po raporcie testów PR #82 (26.11.2026)”.
+Spec: „Kiedy mogę”, „Prośby pracownika”.
 
 - Jedna propozycja na dzień: `availability.api._calendar_facts` zbiera godziny „nie mogę” wszystkich części prośby
   dla każdej daty (całodniowe „nie mogę” wygrywa) i dopiero potem pyta `_Calendar.offer(day, hours)`. To liczy
@@ -1689,69 +1725,40 @@ pracy; pracownik może to zmienić w oknie dnia. Dzień z własnymi godzinami, k
 „mogę 14–22” i „nie mogę 9–11”), nie dostaje propozycji. Dzień „albo” zostaje „albo” tylko, gdy po zmianie nadal ma
 dwa przedziały.
 
-## 46. Aplikacje iOS i Android (26.11.2026, historyczna wersja z Capacitora)
+<a id="s46"></a>
 
-Spec: „Aplikacje na iPhone'a i Androida (prośba Piotra z 26.11.2026)”. Instrukcja budowania, podpisywania i sklepów:
-[mobile.md](mobile.md).
+## 46. Sesja aplikacji i push po stronie serwera (26.11.2026)
 
-- Capacitor 8 (`frontend/capacitor.config.ts`, `frontend/ios`, `frontend/android`): `appId` `pl.grafikomat.app`,
-  `webDir` `dist`. `npm run build:native` = `vite build --mode native` + `cap sync`; tryb `native` wymaga
-  `VITE_API_ORIGIN` z HTTPS (`frontend/.env.native.local`, poza repozytorium). Aplikacja działa z własnego originu:
-  `capacitor://localhost` (iOS), `https://localhost` (Android).
-- Sesja w aplikacji (`apps/core/native.py`, `NativeAppMiddleware`): WKWebView nie wysyła ciasteczek do innej domeny,
-  więc aplikacja (nagłówek `X-Grafikomat-Client: ios|android`) wysyła klucz sesji Django w `X-Grafikomat-Session`.
-  Middleware zdejmuje z takiego żądania ciasteczka sesji i CSRF, wkłada klucz z nagłówka jako ciasteczko sesji
-  i wyłącza sprawdzanie CSRF (bez ciasteczek nie ma czego podrobić). Nowy klucz (logowanie) albo pusty (wylogowanie,
-  koniec sesji) wraca w nagłówku odpowiedzi. CORS tylko dla `NATIVE_APP_ORIGINS`, bez `Allow-Credentials`.
-  Uwierzytelnione żądanie aplikacji pierwszego dnia użycia zapisuje dzień w sesji, co przesuwa jej koniec o
-  `SESSION_COOKIE_AGE` (od 14.12.2026 także na stronie: sekcja 57). Frontend: `src/api/http.ts` (`send`), klucz w Preferences
-  (`src/native/session-token.ts`).
-- Push (`apps/notifications/push.py`, model `PushDevice`: użytkownik, platforma, token (unikalny), klucz sesji,
-  sandbox): `POST /me/push-devices` (`register_push_device`) rejestruje telefon dla bieżącej sesji;
-  `auth.logout` wywołuje `push.forget_session`. `services.notify` po `bulk_create` wywołuje `push.queue`, które
-  w tej samej transakcji dodaje `notifications.send_push` (kolejka `default`), gdy ktoś z adresatów ma telefon.
-  Prośba o dyspozycje i publikacja grafiku też idą przez `notify`. Worker (`push.deliver`) pomija przeczytane i starsze
-  niż `PUSH_MAX_AGE_S` oraz te z firmy, do której adresat nie ma już dostępu (`_has_access`: członkostwo
-  i `removed_from_company`, jak `tenant_context`; telefon zostaje dla innych firm), sprawdza sesję telefonu (klucz +
-  hash hasła sesji jak `get_user`, `User.is_active`; nieważna = telefon usunięty). Termin `created_at +
-  PUSH_MAX_AGE_S` (`Message.expires_at`) dostają też usługi: APNs jako `apns-expiration`, FCM jako pozostałe `ttl`;
-  sprawdzany tuż przed każdym żądaniem (także po odświeżeniu tokenu FCM i przy drugim środowisku APNs), bo FCM czyta
-  `ttl: 0s` jako „dostarcz teraz”; po terminie `Outcome.EXPIRED`, nic nie idzie. Tekst bierze z `services.push_text` (`notification_text` bez końcówki numeru konta przy `bank_account_set`), a trasę z `services.push_path`. APNs: HTTP/2 (`httpx2`), token
-  ES256 z klucza .p8 (`pyjwt`), przy `BadDeviceToken` druga próba w drugim środowisku. FCM HTTP v1: konto usługi →
-  token OAuth. Token nieznany usłudze = telefon usunięty; inne błędy tylko w logu (bez ponawiania, bo dubluje push). Usługa, która
-  nie odpowiada na 3 telefony z rzędu, w tym zadaniu nie jest już pytana (`GIVE_UP_AFTER`).
-- Trasy (`push_path`): `/grafik?dzien=<data>` (moja zmiana), `/grafik?oferta=<id>` (zmiana do wzięcia),
-  `/kierownik/oddane-zmiany?oferta=<id>`, `/kierownik/lokal/<id>/grafik?okres=<id>`, `/kiedy-moge?miesiac=…`,
-  `/kierownik/godziny`, `/kierownik/lokal/<id>/dyspozycje`. Do danych powiadomień o zmianach doszły `location_id`
-  i `period_id`. Frontend: `src/native/push.ts` (`pushTarget` przepuszcza tylko ścieżki aplikacji, nasłuch przed
-  pierwszym ekranem, dotknięcie z zamkniętej aplikacji czeka na router, to samo dotknięcie dwa razy otwiera raz;
-  rejestracja zapamiętana dopiero po odpowiedzi serwera i dla pary sesja + token (odpowiedź o parze, która w międzyczasie
-  się zmieniła, niczego nie potwierdza), nieudana ponawiana po 30 s, 1 min… do 15 min), `src/lib/focus.ts` (obrys + przewinięcie), parametry `dzien` / `oferta` / `okres` w trasach („Mój grafik”:
-  zmiana z tego dnia w „Minione zmiany” wygrywa z następną zmianą, chyba że następna jest tego samego dnia). iOS:
-  dotknięcie, które uruchamia aplikację, przychodzi w `connectionOptions.notificationResponse`; `SceneDelegate` trzyma
-  je do `capacitorViewDidAppear` i przekazuje raz do `bridge.notificationRouter`.
-- „Wyloguj” (`useSignOut`, wspólne dla strony i aplikacji) czyści dane, wyłącza push i otwiera logowanie tylko po
-  odpowiedzi serwera (albo 401); żądanie idzie też bez sieci (`networkMode: 'always'`), więc offline od razu widać
-  błąd zamiast cichego czekania; przy błędzie zostaje sesja (klucz w Preferences, na stronie ciasteczko)
-  i `SignOutFailed` z „Wyloguj jeszcze raz”. To jedyna zmiana na stronie WWW w tym etapie: wcześniej strona
-  pokazywała logowanie przy wciąż ważnym ciasteczku. CSV w aplikacji: bajty odpowiedzi (base64 do
-  `Filesystem`), więc BOM UTF-8 zostaje.
-- Kod SMS: Android `GrafikomatPlugin` (SMS User Consent API, `play-services-auth-api-phone`; ekran zgody tylko
-  z Google Play services), iOS `autocomplete="one-time-code"` (już był). Ręczne wpisanie bez zmian. Czekanie na SMS
-  zaczyna się przed `request-code` (`startSmsCodeWait`, także przy „Wyślij kod jeszcze raz”), bo serwer wysyła SMS
-  przed odpowiedzią; krok kodu bierze kod, także taki, który przyszedł wcześniej (`listenForSmsCode`).
-- Natywnie: ikony i ekran startowy z `scripts/app-icons.mjs`, kanał Androida `grafik`, ikona powiadomienia
-  `ic_stat_grafikomat`, `POST_NOTIFICATIONS`, bez kopii zapasowej danych aplikacji (`allowBackup=false`), iOS:
-  `App.entitlements` (`aps-environment`), `PrivacyInfo.xcprivacy`, `ITSAppUsesNonExemptEncryption=false`, przekazanie
-  tokenu APNs w `AppDelegate`. Wersje: `npm run app:version -- 1.0.1 2`.
-- Konfiguracja serwera: `NATIVE_APP_ORIGINS`, `PUSH_APNS_KEY_FILE` / `_KEY_ID` / `_TEAM_ID` / `_TOPIC` /
-  `_SANDBOX`, `PUSH_FCM_CREDENTIALS_FILE`; pliki kluczy w `./secrets` (git-ignored), worker widzi je w
-  `/run/secrets/grafikomat`.
+Spec: „Aplikacje na iPhone'a i Androida”. Pierwsza aplikacja była w Capacitorze; zastąpił ją Flutter (sekcja 49), a część
+serwerowa została bez zmian. Budowanie i sklepy: [mobile.md](mobile.md).
 
-Założenia: sesja aplikacji przedłuża się raz dziennie przy używaniu (inaczej pracownik musiałby logować się co 60
-dni); strona zachowuje dotychczasowe 60 dni od logowania. Push nie jest ponawiany, bo powiadomienie i tak jest
-w aplikacji. Powiadomienie dotknięte przy wylogowanej aplikacji otwiera po prostu logowanie (telefon po wylogowaniu
-nie dostaje już pushy, więc zdarza się to tylko po wygaśnięciu sesji).
+- **Sesja** (`apps/core/native.py`, `NativeAppMiddleware`): aplikacja wysyła nagłówek `X-Grafikomat-Client: ios|android` i klucz
+  sesji Django w `X-Grafikomat-Session`. Middleware zdejmuje z takiego żądania ciasteczka sesji i CSRF, wkłada klucz
+  z nagłówka jako ciasteczko sesji i wyłącza sprawdzanie CSRF (bez ciasteczek nie ma czego podrobić). Nowy klucz
+  (logowanie) albo pusty (wylogowanie, koniec sesji) wraca w nagłówku odpowiedzi. CORS tylko dla `NATIVE_APP_ORIGINS`,
+  bez `Allow-Credentials`. Dzień używania przesuwa koniec sesji (sekcja 57).
+- **Telefony** (`apps/notifications/push.py`, `PushDevice`): `POST /me/push-devices` rejestruje telefon dla bieżącej sesji,
+  a `auth.logout` wywołuje `push.forget_session`. `services.notify` w tej samej transakcji dodaje zadanie
+  `notifications.send_push`, gdy ktoś z adresatów ma telefon.
+- **Wysyłka** (`push.deliver`, worker) pomija powiadomienia przeczytane, starsze niż `PUSH_MAX_AGE_S` i z firmy, do której
+  adresat nie ma już dostępu (`_has_access`). Sprawdza też sesję telefonu; nieważna usuwa telefon. Termin
+  (`Message.expires_at`) dostają też usługi: APNs jako `apns-expiration`, FCM jako `ttl`, sprawdzany tuż przed każdym
+  żądaniem, bo FCM czyta `ttl: 0s` jako „dostarcz teraz”.
+- **Usługi**: APNs przez HTTP/2 (`httpx2`) z tokenem ES256 z klucza .p8 (`pyjwt`), przy `BadDeviceToken` druga próba
+  w drugim środowisku. FCM HTTP v1 z tokenem OAuth konta usługi. Token nieznany usłudze usuwa telefon. Innych błędów nie
+  ponawiamy, bo to dubluje push, a powiadomienie i tak jest w aplikacji. Usługa, która nie odpowiada na 3 telefony
+  z rzędu, w tym zadaniu nie jest już pytana (`GIVE_UP_AFTER`).
+- **Tekst i trasa**: `services.push_text` (tekst powiadomienia bez końcówki numeru konta) i `services.push_path`:
+  `/grafik?dzien=<data>`, `/grafik?oferta=<id>`, `/kierownik/oddane-zmiany?oferta=<id>`,
+  `/kierownik/lokal/<id>/grafik?okres=<id>`, `/kierownik/lokal/<id>/dyspozycje`, `/kiedy-moge?miesiac=…`,
+  `/kierownik/godziny`. Strona czyta te same parametry (`src/lib/focus.ts`).
+- **„Wyloguj”** kończy się dopiero po odpowiedzi serwera (albo 401), na stronie i w aplikacji. Przy błędzie sesja zostaje, a
+  ekran daje „Wyloguj jeszcze raz” (`SignOutFailed`).
+- **Konfiguracja**: `NATIVE_APP_ORIGINS`, `PUSH_APNS_KEY_FILE` / `_KEY_ID` / `_TEAM_ID` / `_TOPIC` / `_SANDBOX`,
+  `PUSH_FCM_CREDENTIALS_FILE`. Pliki kluczy leżą w `./secrets` (poza repozytorium), a worker widzi je
+  w `/run/secrets/grafikomat`.
+
+<a id="s47"></a>
 
 ## 47. Prośba o liczbę godzin do wyrobienia (26.11.2026)
 
@@ -1801,61 +1808,43 @@ z Anną” i zamknięcia z kierownikiem zmiany. Solver nagradza każdą wspóln�
 liczy udział wspólnych zmian), ale kara za każdą zmianę bez tej osoby zamiast nagrody dała gorszy grafik (14,03 →
 15,73: zamknięcia bez kierownika zmiany), więc zostaje jak jest.
 
+<a id="s48"></a>
+
 ## 48. Wyłączanie powiadomień na telefonie (27.11.2026)
 
-Spec: „Aplikacje na iPhone'a i Androida”, punkt o wyłączaniu powiadomień. Piotr: „dodaj do aplikacji na telefon
-opcje wyłączenia powiadomień w telefonie”.
+Spec: „Aplikacje na iPhone'a i Androida”. Piotr: „dodaj do aplikacji na telefon opcje wyłączenia powiadomień w telefonie”.
 
-- Serwer: `DELETE /me/push-devices` (`unregister_push_device`) wywołuje `push.forget_session` dla bieżącej sesji,
-  czyli odpina ten telefon (jak „Wyloguj”, ale sesja trwa). Bez telefonu `push.queue` nie kolejkuje nawet zadania.
-  Bez nowych pól i migracji: włączenie z powrotem to zwykłe `POST /me/push-devices`.
-- Na telefon, nie na konto: przełącznik jest tylko w aplikacji i mówi o tym telefonie (inne telefony tej osoby
-  dalej dostają push), tak jak zgoda systemu. Wybór jest w Preferences pod kluczem osoby
-  (`grafikomat.push-off.<id>`), więc nowe logowanie tej osoby na tym telefonie nie rejestruje go znowu, a inna osoba
-  na wspólnym telefonie ma swój wybór. Przeinstalowanie aplikacji zaczyna od włączonych (jak zgoda systemu).
-- Frontend: `src/native/push.ts` (`pushSwitch`, `setPush`; `enablePush(person)` czyta wybór osoby i przy
-  wyłączonych nic nie robi; `sendToken` nie wysyła przy wyłączonych). Wyłączenie: najpierw serwer (czeka na
-  rejestrację w drodze, żeby nie doszła po odpięciu), potem zapis wyboru; błąd sieci zostawia włączone i pokazuje
-  „Nie udało się wyłączyć.”; 401 też liczy się jako wyłączone (sesja i tak się skończyła). Włączenie pyta system
-  o zgodę tylko wtedy, gdy jeszcze nie pytał. Zgoda odebrana w systemie (`denied`): `blocked`, przełącznik
-  nieaktywny z jednym zdaniem; po powrocie do aplikacji (`resume`, `visibilitychange`) telefon z nową zgodą
-  rejestruje się sam, bez pytania systemu (okno zgody samo wstrzymuje i wznawia aplikację).
-- Ekran: `features/notifications/PhonePushSwitch.tsx` pod nagłówkiem „Powiadomienia” (pracownik i kierownik),
-  `components/ui/switch.tsx` (`role="switch"`; włączony: wypełniony kolorem akcentu, gałka po prawej). Ukryty na
-  stronie WWW i w buildzie Androida bez `google-services.json`.
+- Serwer: `DELETE /me/push-devices` (`unregister_push_device`) wywołuje `push.forget_session` dla bieżącej sesji, czyli odpina
+  ten telefon (jak „Wyloguj”, ale sesja trwa). Włączenie z powrotem to zwykłe `POST /me/push-devices`.
+- Na telefon, nie na konto: inne telefony tej osoby dalej dostają push. Wybór jest zapisany pod kluczem osoby
+  (`grafikomat.push-off.<id>`), więc nowe logowanie nie rejestruje telefonu znowu, a inna osoba na wspólnym telefonie ma
+  swój wybór. Przeinstalowanie aplikacji zaczyna od włączonych.
+- Aplikacja (`PushService.setPush`): wyłączenie najpierw mówi serwerowi, potem zapisuje wybór; błąd sieci zostawia włączone
+  i pokazuje „Nie udało się wyłączyć.”. Włączenie pyta system o zgodę tylko wtedy, gdy jeszcze nie pytał. Gdy zgodę
+  odebrano w systemie, przełącznik jest nieaktywny, a po powrocie z ustawień telefon rejestruje się sam.
+- Strona przełącznika nie ma, bo nie dostaje pushy.
 
-Założenia: jedno słowo „Na tym telefonie” zamiast opisu (nagłówek ekranu mówi, o czym); powiadomienia już leżące
-w systemie zostają przy wyłączaniu.
+<a id="s49"></a>
 
 ## 49. Natywna aplikacja we Flutterze (27.11.2026)
 
 Spec: „Aplikacje na iPhone'a i Androida”, decyzja z 27.11.2026. Piotr: „chcę żeby to była natywna aplikacja na iOS
 i Android”, potem wybór Flutter i zakresu (pracownik + szybkie sprawy kierownika). Budowanie: [mobile.md](mobile.md).
 
-Etapy (jeden PR każdy):
-
-1. Szkielet i logowanie: projekt `mobile/`, klient API, wygląd, logowanie kodem SMS, sesja, zaproszenia, wybór
-   firmy, „Twoje dane”, „Wyloguj”, CI.
-2. „Mój grafik”: najbliższa zmiana, miesiąc, minione zmiany, oddawanie i branie zmian, godziny i wypłata.
-3. „Kiedy mogę”: kalendarz z trzema stanami (kolor + ikona + wzór), godziny, termin, „Wyślij kierownikowi”.
-4. „Twoje prośby” i asystent pracownika (czat z prawej, pytania asystenta, „Na stałe”).
-5. Powiadomienia i push (APNs/FCM jak w sekcji 46, przełącznik „Na tym telefonie” z sekcji 48), kod SMS na
-   Androidzie (SMS User Consent), dotknięcie powiadomienia otwiera trasę z `push_path`.
-6. Kierownik z telefonu: powiadomienia, „Oddane zmiany”, „Godziny”, asystent; reszta panelu odsyła na stronę.
-7. Do sklepów: ikony, ekran startowy, podpisywanie, wersje, iPad (tak albo nie), usunięcie aplikacji z Capacitora
-   (`frontend/ios`, `frontend/android`, `src/native`) i przeniesienie identyfikatora `pl.grafikomat.app`.
+Powstała w siedmiu etapach (szkielet i logowanie, „Mój grafik”, „Kiedy mogę”, prośby i asystent, powiadomienia, kierownik,
+wydanie w sklepach) i zastąpiła wcześniejszą aplikację w Capacitorze, której kodu już nie ma.
 
 Technika:
 
 - Flutter 3.50 (Dart 3.14). Material jest w pakiecie `material_ui` (`package:material_ui/material_ui.dart`), bo
   `package:flutter/material.dart` jest przestarzały od 3.50. Stan: Riverpod 3 (bez generowania kodu), trasy:
   go_router z tymi samymi ścieżkami co strona (`/logowanie`, `/zaproszenia`, `/twoje-dane`, `/grafik`,
-  `/kiedy-moge`, `/powiadomienia`, później `/kierownik/...`), więc `services.push_path` działa bez zmian. Zakładki
+  `/kiedy-moge`, `/powiadomienia`, `/kierownik/...`), więc `services.push_path` działa bez zmian. Zakładki
   pracownika: `StatefulShellRoute.indexedStack` (każda pamięta swój stan).
 - Klient API: `swagger_parser` z `frontend/openapi.json` do `mobile/lib/api/generated` (Dio, modele bez
   `build_runner`, `unknown_enum_values: preserve`, więc stara wersja aplikacji przeżyje nową wartość wyliczenia
   z serwera). Nie edytujemy go ręcznie; CI sprawdza, czy jest aktualny (`dart run swagger_parser --check`).
-- Sesja: jak aplikacja z Capacitora (`apps/core/native.py`): nagłówek `X-Grafikomat-Client` (`ios`, `android`)
+- Sesja (`apps/core/native.py`, sekcja 46): nagłówek `X-Grafikomat-Client` (`ios`, `android`)
   i klucz w `X-Grafikomat-Session`; `lib/api/client.dart` (`SessionInterceptor`) jest jedynym miejscem, które o tym
   wie. Klucz i wybrana firma w `flutter_secure_storage` (Keychain, Android Keystore). 401 przy wysłanym kluczu =
   sesja wygasła: klucz znika, logowanie mówi „Sesja wygasła. Zaloguj się jeszcze raz. To, co już zapisane,
@@ -1864,7 +1853,7 @@ Technika:
 - Adres serwera wpisany przy budowaniu: `--dart-define-from-file=config/local.json` (klucz `API_ORIGIN`, plik poza
   repozytorium, wzór `config/example.json`). Wersja do sklepu bez adresu `https://` pokazuje błąd zamiast ekranów.
 - Wygląd: `lib/ui/theme.dart` przenosi tokeny z `frontend/src/styles/tokens.css` (kolory, 44/48 px, promienie,
-  16 px tekstu); krój systemowy telefonu. Słowa i komunikaty jak na stronie, z tymi samymi zasadami prostego języka.
+  16 px tekstu) i krój strony (niżej). Słowa i komunikaty jak na stronie, z tymi samymi zasadami prostego języka.
 - Bez wspólnego kodu ze stroną: logika (numer telefonu, numer konta) przeniesiona do Darta z tymi samymi
   przypadkami w testach (`test/shared/`).
 - Testy: `flutter test` z `FakeServer` (`test/helpers.dart`), który odpowiada na żądania Dio jak serwer i zapisuje,
@@ -1872,8 +1861,7 @@ Technika:
 
 Założenia etapu 1: zakładanie firmy tylko na stronie (bez linku w aplikacji, żeby nie wyglądało jak zakup poza
 App Store; osoba bez firmy i bez zaproszeń czyta „Prowadzisz lokal? Firmę założysz na stronie Grafikomatu.”); osoba, która już pracuje w firmie i ma zaproszenie, może wrócić do grafiku bez decyzji („Wróć do
-grafiku”, w aplikacji nie ma paska adresu); zakładki 2–4 pokazują „Ten ekran jest jeszcze w budowie” do swoich
-etapów; podpisywanie wersji do sklepu, ikony i iPad w etapie 7.
+grafiku”, w aplikacji nie ma paska adresu).
 
 Założenia etapu 2 („Mój grafik”, `lib/features/schedule/`):
 
@@ -1911,7 +1899,6 @@ Założenia etapu 3 („Kiedy mogę”, `lib/features/availability/`):
   „Zmień miesiąc bez zapisu”, żeby zapis, którego serwer nie przyjmie, nie zamknął ekranu na jednym miesiącu). Nieudane
   zaznaczenia są tylko w pamięci aplikacji: po jej zamknięciu przepadają (do sprawdzenia w pilotażu).
 - W zdaniach o szarych dniach nie ma linku do „Mojego grafiku”, bo ta zakładka jest zawsze na dole ekranu.
-- „Twoje prośby” i asystent pod kalendarzem przychodzą w etapie 4.
 
 Założenia etapu 4 („Twoje prośby” i asystent, `lib/features/requests/`):
 
@@ -1946,13 +1933,12 @@ Założenia etapu 5 (powiadomienia, push i kod z SMS-a; `lib/features/notificati
   `push-register.test.ts`, `push.test.ts` i `sms-code.test.ts` (`test/notifications/`, `test/native/`). Dzwonek na
   zakładce ma liczbę nowych (kolor akcentu, „9+”). Lista pyta serwer co minutę, po pushu przy otwartej aplikacji i po
   powrocie do aplikacji. Serwer dostaje „przeczytane” dopiero, gdy zakładka jest na ekranie, a aplikacja otwarta.
-- Linki kierownika („Otwórz „Oddane zmiany””, „Otwórz „Godziny””) doszły w etapie 6 (niżej).
 - Push bez wtyczek Fluttera: własny kanał `pl.grafikomat.app/phone` (`lib/native/phone.dart`) do kodu Kotlin
   (`MainActivity.kt`, `PushMessagingService.kt`) i Swift (`AppDelegate.swift`, `SceneDelegate.swift`). iPhone bierze
-  token APNs wprost (bez Firebase, jak aplikacja z Capacitora); Android używa Firebase Cloud Messaging
+  token APNs wprost (bez Firebase); Android używa Firebase Cloud Messaging
   (`google-services.json` tylko na komputerze, który buduje; bez niego aplikacja działa bez pushy). Firebase nie
   łączy się sam (`firebase_messaging_auto_init_enabled=false`): token powstaje dopiero po zalogowaniu i zgodzie.
-- Zasady jak `push.ts`: pytanie o zgodę raz, po zalogowaniu; rejestracja dla sesji i tokenu liczy się dopiero po
+- Zasady: pytanie o zgodę raz, po zalogowaniu; rejestracja dla sesji i tokenu liczy się dopiero po
   odpowiedzi serwera; ponowienie po 30 s, potem coraz rzadziej (najwyżej co 15 min); „Wyloguj” odpina telefon;
   „Na tym telefonie” jest zapamiętane dla osoby na tym telefonie (`grafikomat.push-off.<id>` w bezpiecznym
   schowku). Gdy telefon blokuje powiadomienia, pod wyłączonym przełącznikiem jest przycisk „Otwórz ustawienia
@@ -1961,11 +1947,11 @@ Założenia etapu 5 (powiadomienia, push i kod z SMS-a; `lib/features/notificati
   nowa. Dotknięcie otwiera trasę z `push_path` w firmie powiadomienia (jeśli osoba nadal w niej jest) i zamyka to,
   co było otwarte nad zakładkami (rozmowę, arkusz). Dotknięcie, które uruchomiło aplikację, czeka, aż aplikacja
   zacznie słuchać; to samo dotknięcie przekazane dwa razy otwiera się raz.
-- Kod z SMS-a na Androidzie: SMS User Consent jak `GrafikomatPlugin.java` (czekanie zaczyna się przed
+- Kod z SMS-a na Androidzie: SMS User Consent (czekanie zaczyna się przed
   „request-code”, także przy „Wyślij kod jeszcze raz”). iPhone podpowiada kod nad klawiaturą sam.
 - Kod Kotlin sprawdza CI, budując aplikację na Androida (zadanie `mobile-android`, `flutter build apk --debug`, bez
-  pliku Firebase; z plikiem sprawdzone ręcznie). Kodu Swift nie da się zbudować bez Maca: sprawdzenie w Xcode i na
-  prawdziwym iPhonie jest na liście w [mobile.md](mobile.md).
+  pliku Firebase; z plikiem sprawdzone ręcznie). Kod Swift buduje się tylko na Macu (Xcode),
+  więc CI go nie sprawdza ([mobile.md](mobile.md)).
 
 Założenia etapu 6 (kierownik z telefonu, `lib/features/manager/`):
 
@@ -2009,12 +1995,12 @@ Założenia etapu 7 (do sklepów):
   znak na ekranie startowym do Androida 11, kolor papieru na ekranie startowym Androida 12+, iOS jedna ikona 1024 px
   bez kanału alfa i znak na `LaunchScreen.storyboard`. Aplikacja ma tylko jasny wygląd, więc ekran startowy też
   (wzór Fluttera miał czarny przy ciemnym motywie telefonu).
-- Podpis Androida jak w aplikacji z Capacitora: `mobile/android/key.properties` (git-ignored) albo zmienne
+- Podpis Androida: `mobile/android/key.properties` (git-ignored) albo zmienne
   `GRAFIKOMAT_KEYSTORE_*`/`GRAFIKOMAT_KEY_*`; bez nich `release` podpisuje się kluczem debug. Wersja `release` bez
   `google-services.json` przerywa budowanie (uwaga z przeglądu PR #95: bez niego nie byłoby pushy), chyba że
   `GRAFIKOMAT_WITHOUT_PUSH=1`. Podpis iOS robi Xcode (Team i „Automatically manage signing”).
-- Wersja `1.0.0+2` w `pubspec.yaml`: numer kompilacji 2, bo aplikacja z Capacitora miała 1, a sklep nie przyjmie
-  drugi raz tego samego numeru dla `pl.grafikomat.app`.
+- Wersja jest w `pubspec.yaml` (`x.y.z+numer`). Numer kompilacji rośnie z każdym wysłaniem, bo sklep nie przyjmie drugi
+  raz tego samego.
 - iPad (Piotr, 29.11.2026, po scaleniu etapu 7, które wyszło jako „tylko iPhone”): `TARGETED_DEVICE_FAMILY = "1,2"`,
   wszystkie cztery orientacje iPada w `Info.plist` (bez tego iPad nie pozwala na podzielony ekran). Treść każdego
   ekranu ma najwyżej szerokość kolumny strony (`column` = 560 px, `--column`, razem z marginesami 16 px): listy i
@@ -2038,9 +2024,8 @@ Założenia etapu 7 (do sklepów):
   `OFL.txt` i na liście licencji aplikacji (`main.dart`). Każdy styl motywu ma `fontFamily: appFont`, bo styl bez
   rodziny wraca do czcionki telefonu. Ramka pola numeru jest szara jak pola kodu SMS (też na stronie), a
   „Kiedy mogę” bez prośby kierownika nie ma ramki z wyjaśnieniem; z prośbą jest jedno zdanie z terminem.
-- `ios/Runner/PrivacyInfo.xcprivacy` z tymi samymi danymi co w aplikacji z Capacitora; kod aplikacji nie używa API,
+- `ios/Runner/PrivacyInfo.xcprivacy` wymienia zbierane dane; kod aplikacji nie używa API,
   które wymagają podania powodu (Flutter i `flutter_secure_storage` mają własne opisy).
-- Usunięto klienta Capacitor i migrację jego ustawień. Wersje mobilne budujemy z projektu Flutter w `mobile/`.
 - Przed pilotażem (z przeglądów etapów 3 i 4): po minucie „Myślę…” czat pracownika mówi „Odpowiedź zajmuje więcej
   czasu niż zwykle.” i daje „Sprawdź odpowiedź”, jak czat kierownika (aplikacja i strona). Dni kalendarza, które się
   nie zapisały, aplikacja wysyła sama po powrocie do niej; po zamknięciu aplikacji przepadają (telefon nie pozwala
@@ -2048,14 +2033,14 @@ Założenia etapu 7 (do sklepów):
   połączeniu 60 s (`receiveTimeout`); zapisu nie ponawiamy bez pytania. Napisy na dolnym pasku zostają jak są: rosną z
   tekstem telefonu, dopóki mieści się „Powiadomienia”, a przytrzymanie zakładki pokazuje jej nazwę w pełnym rozmiarze
   (jak pasek kart w iOS).
-- Poza tym etapem, bo wymagają decyzji Piotra i zmian na serwerze: usuwanie konta w aplikacji (Apple 5.1.1(v),
-  Google Play), zgoda na asystenta przed pierwszą wiadomością (Apple 5.1.2(i)), link do polityki prywatności w
-  aplikacji i konto dla recenzentów (PR #94).
+- Usuwanie konta w aplikacji, zgoda na asystenta, link do polityki i konto recenzenta: sekcje 52, 53 i 54.
+
+<a id="s50"></a>
 
 ## 50. Więcej rodzajów próśb pracownika (27.11.2026)
 
 Piotr (27.11.2026): lista 20 próśb, których asystent nie umiał zamienić na nic, co generator liczy, i „obsłuż te
-typy” (spec.md, „Więcej rodzajów próśb pracownika”). Te same typy mają polecenia kierownika o osobie.
+typy” (spec.md, „Rodzaje próśb”). Te same typy mają polecenia kierownika o osobie.
 
 Nowe typy odczytu (`readings.TYPES`) i ich `RequestType` (solver: miękka kara, walidator: stopień złamania 0–1;
 `own` = zmiany osoby w dniach prośby):
@@ -2118,6 +2103,7 @@ problemu są czytane 7 dni przed okresem (`EXTERNAL_MARGIN`), więc przy „co t
 sprzed tego marginesu liczą się jako wolne (pierwsze okno może być łagodniejsze); „co drugi weekend” ma pełne dane.
 Polecenie kierownika `wolne_dni` nie ma godzin (godziny „nie mogę” zaznacza pracownik w swoim kalendarzu).
 
+<a id="s51"></a>
 
 ## 51. Asystent w dużych lokalach (28.11.2026)
 
@@ -2178,9 +2164,11 @@ pytanie musi mieć znak zapytania albo co najmniej trzy słowa (samo „Tomek”
 zadaje swoje pytanie (imiennicy, nieznana osoba, …) albo ogólne `UNCLEAR_QUESTION`, a odpowiedź modelu, która szła
 z tym pytaniem, odpada.
 
+<a id="s52"></a>
+
 ## 52. Usuwanie konta (26.11.2026)
 
-Spec: „Usuwanie konta (decyzja Piotra z 26.11.2026)”. Wymaga go Apple (wytyczna 5.1.1(v)) i Google Play.
+Spec: „Usuwanie konta”. Wymaga go Apple (wytyczna 5.1.1(v)) i Google Play.
 
 - `apps/accounts/deletion.py`: `check(user)` mówi, które firmy trzeba komuś przekazać (osoba jest jedynym właścicielem,
   a w firmie są inni ludzie; kandydaci = aktywni kierownicy tej firmy) i czy zmiany zostaną w historii
@@ -2206,16 +2194,19 @@ zostaje ukryty jak u pracownika. Firma, w której nikt poza osobą nie został, 
 wszystkich), z danymi do wygaśnięcia dostępu. Wiadomości asystenta kierownika (`AssistantCommand`) należą do lokalu
 i zostają; koszty asystenta (`AssistantUsage`) zostają bez osoby, gdy konto znika.
 
+<a id="s53"></a>
+
 ## 53. Test zamknięty w Google Play i bramka SMS (28.11.2026)
 
-Zakres: spec.md, „Test zamknięty w Google Play i bramka SMS”. Instrukcja dla Piotra: docs/mobile.md, „Lokal testerów”.
+Zakres: spec.md, „Konto recenzenta i lokal testerów”. Instrukcja dla Piotra: docs/mobile.md, „Lokal testerów”.
+Test zamknięty się skończył: od 24.12.2026 `TESTERS_LOCATION_ID` na serwerze jest puste, a kod zostaje na następny raz.
 
 1. **Bramka SMS.** `apps.accounts.sms.SzybkiSmsSender`: REST API szybkisms.pl 1.3, `POST /rest/messages/sms` z tokenem
    `SZYBKISMS_TOKEN` (Bearer), ciało `{"recipients": "+48…", "message": …, "unicode": false}` (bez polskich znaków kod
    mieści się w jednym SMS-ie) i `sender` z `SZYBKISMS_SENDER`, gdy ustawiony. `SZYBKISMS_SANDBOX` = system testowy
    bramki (`/rest-sandbox`). Odpowiedź 200 z `status_code` QUEUED to sukces; REJECTED albo inny kod HTTP podnosi
    `SmsNotSent` (bez treści wiadomości, bo jest w niej kod), a `login._send_code` usuwa zapisany kod
-   i odpowiada 503. Klient `httpx2` (już w zależnościach), limit czasu 10 s. Ostrzeżenie `accounts.W002` przy
+   i odpowiada 503. Klient `httpx2` (już w zależnościach), limit czasu 10 s. Błąd `accounts.E002` przy
    bramce bez tokenu.
 2. **Lokal testerów.** `apps/tenancy/testers.py`. `TESTERS_LOCATION_ID` (puste = wyłączone; zły albo zarchiwizowany
    lokal też wyłącza), `TESTERS_MANAGERS` (3), `TESTERS_EMPLOYEES` (15).
@@ -2255,6 +2246,8 @@ Zakres: spec.md, „Test zamknięty w Google Play i bramka SMS”. Instrukcja dl
    lokali). Firma testerów nie ma właściciela; dostęp przedłuża `tester_location --days`. Bez zmian w API ani
    w aplikacjach: ekran logowania pokazuje `detail` z 404/400 jak dotąd.
 
+<a id="s54"></a>
+
 ## 54. Wydanie w sklepach (30.11.2026)
 
 Zakres: spec.md, „Wydanie w sklepach”. Instrukcja dla Piotra: docs/mobile.md, „Prywatność” i „Publikacja”.
@@ -2281,6 +2274,8 @@ Zakres: spec.md, „Wydanie w sklepach”. Instrukcja dla Piotra: docs/mobile.md
 5. **Założenia.** Zgoda tylko w aplikacji na telefon (wymóg Apple), nie na stronie. Adres wsparcia App Store to
    sekcja kontaktowa polityki (`/prywatnosc#kto`), bez osobnej strony pomocy. Na start sklepy tylko w Polsce.
 
+<a id="s55"></a>
+
 ## 55. Znak w karcie przeglądarki (1.12.2026)
 
 Zakres: spec.md, „UX i wygląd” (Piotr: karta przeglądarki pokazywała globus zamiast znaku).
@@ -2298,9 +2293,11 @@ Zakres: spec.md, „UX i wygląd” (Piotr: karta przeglądarki pokazywała glob
    dotąd, bez trybu osobnej aplikacji (od tego są aplikacje ze sklepów). Folder `mobile/web/` (szablon Fluttera na
    stronę) zostaje bez zmian, bo aplikacji Fluttera nie budujemy na stronę.
 
+<a id="s56"></a>
+
 ## 56. Testerzy z zagranicy i wspólne konto demo (3.12.2026)
 
-Zakres: spec.md, „Test zamknięty w Google Play i bramka SMS”. Powód: serwis TestMyApps (14 testerów, głównie z Indii,
+Zakres: spec.md, „Konto recenzenta i lokal testerów”. Powód: serwis TestMyApps (14 testerów, głównie z Indii,
 3–19.12.2026) zgłosił, że indyjskie numery dają błąd („Nie znamy tego numeru”, 404: nowy numer spoza Polski nie
 dostawał kodu), i poprosił o jedno wspólne konto. Konto recenzenta już było, ale przy kilkunastu osobach naraz
 odpowiadało 429 (60 s między kodami, 5 kodów na godzinę na numer), a kod po jednym logowaniu był zużyty.
@@ -2328,9 +2325,11 @@ odpowiadało 429 (60 s między kodami, 5 kodów na godzinę na numer), a kod po 
    operatorów (w Indiach SMS-y od nadawców bez rejestracji DLT bywają odrzucane); nieodebrany SMS to odpowiedź 503
    albo brak SMS-a, a testerzy mają konto demo. `review_account` podaje w tekście dla sklepów przycisk „Wyślij kod SMS”.
 
+<a id="s57"></a>
+
 ## 57. Sesja przedłużana używaniem także na stronie (14.12.2026)
 
-Zakres: spec.md, „Bez wylogowania co 60 dni” (Piotr: „wyłącz automatyczne wylogowywanie”).
+Zakres: spec.md, „Logowanie i zaproszenia” (Piotr: „wyłącz automatyczne wylogowywanie”).
 
 1. **Middleware.** `apps/core/sessions.py`, `KeepSessionAliveMiddleware` (po `AuthenticationMiddleware`):
    pierwsze uwierzytelnione żądanie dnia, ze strony albo z aplikacji, zapisuje dzień w sesji (`grafikomat_used_on`).
@@ -2343,9 +2342,11 @@ Zakres: spec.md, „Bez wylogowania co 60 dni” (Piotr: „wyłącz automatyczn
    zawsze. Panel admina Django używa tej samej sesji, więc też się przedłuża. Sesje zalogowane przed wdrożeniem
    przedłużą się przy pierwszym wejściu po nim.
 
+<a id="s58"></a>
+
 ## 58. Konto zespołu Grafikomatu (14.12.2026)
 
-Zakres: spec.md, „Konto zespołu Grafikomatu do ustawiania firm”. Powód: przy wdrożeniu zespół chce ustawić firmę,
+Zakres: spec.md, „Konto i panel zespołu Grafikomatu”. Powód: przy wdrożeniu zespół chce ustawić firmę,
 zanim ludzie lokalu zaczną z niej korzystać.
 
 1. **Dane.** `User.is_support` (accounts 0005, ustawia tylko superadmin w adminie, filtr na liście kont) i
@@ -2376,9 +2377,11 @@ Bez osobnego dziennika wejść: kto z zespołu co zmienił, widać w tych samych
 `decided_by`, `invited_by`). Asystent kierownika działa dla zespołu jak dla właściciela, a jego koszt liczy się przy
 koncie zespołu. Lista firm to zwykły wybór firmy w nagłówku panelu (przy kilkudziesięciu firmach wystarczy).
 
+<a id="s59"></a>
+
 ## 59. Przegląd asystenta (24.12.2026)
 
-Zakres: spec.md, „Przegląd asystenta”. Tylko backend, bez zmian w API i bez migracji.
+Zakres: spec.md, „Asystent”. Tylko backend, bez zmian w API i bez migracji.
 
 1. **Sprawdzanie odpowiedzi** (`tools.check_answer`, `verified_answer`). Każdy odczyt zostawia `ReadEvidence` (kwoty,
    godziny, daty, osoby z ich liczbami). Odpowiedź z samych słów jest sprawdzana tak: kwota musi być w danych, w
@@ -2442,6 +2445,8 @@ Znane ograniczenia (dwa pierwsze zniknęły w sekcji 63): sprawdzanie liczb nie 
 Założenia: prośba o dni z opublikowanym grafikiem powiadamia kierowników, bo do „Dyspozycji” zamkniętego okresu nikt
 już nie zagląda.
 
+<a id="s60"></a>
+
 ## 60. Przygotowanie do produkcji: poprawki po testach (24.12.2026)
 
 Prośba Piotra: „przygotuj wszystko na produkcje i odpal subagentów żeby wszystko testowali”. Aplikacja na Androida jest
@@ -2467,9 +2472,11 @@ Błędy, które blokowały publikowanie grafiku, i czytanie plików XLSX opisuje
    kierownika i właściciela mówi o układaniu grafiku. W firmie tylko do odczytu „Nowy okres grafiku” jest nieaktywny, a
    komunikat prowadzi do „Dostęp”.
 
+<a id="s61"></a>
+
 ## 61. Przegląd kodu (24.12.2026)
 
-Zakres: spec.md, „Przegląd całego projektu”. Bez migracji i bez zmian w API. (Sekcja 60: przygotowanie produkcji.)
+Zakres: spec.md, „Generator”, „Edycja i publikacja”, „Słaba sieć i praca kilku osób naraz”. Bez migracji i bez zmian w API. (Sekcja 60: przygotowanie produkcji.)
 
 1. **Kolejność blokad**, wszędzie ta sama: firma → okres (kilka: według id) → oddana zmiana i zgłoszenie albo
    przypisanie → osoba. Zaczyna ją `editing.lock_period` (edycja, przypięcie, miejsca, publikacja, usuwanie szkicu,
@@ -2623,9 +2630,11 @@ Druga część rundy (testy zasad, awarii, dużego lokalu, małych telefonów, a
    ma żadne konto (numer i nazwisko osoby, która poprosiła o usunięcie danych). Żaden ekran ich nie pokazuje, ale lista
    zaproszeń lokalu (`location_invitations`, czyta ją też asystent kierownika) dalej je oddawała.
 
+<a id="s62"></a>
+
 ## 62. Panel zespołu (25.12.2026)
 
-Zakres: spec.md, „Panel zespołu do wdrażania nowych firm”. Rozwija konto zespołu z sekcji 58.
+Zakres: spec.md, „Konto i panel zespołu Grafikomatu”. Rozwija konto zespołu z sekcji 58.
 
 1. **Backend.** Nowa aplikacja `apps/support` (bez modeli). `api.py`: `support_companies`, `support_company`,
    `set_company_access`; konto bez `User.is_support` dostaje 403. `overview.py` czyta wszystkie firmy naraz (kilka
@@ -2649,9 +2658,11 @@ Założenia: dostęp bez kodu ustawia każde konto zespołu (jak zaproszenie wł
 Lokal bez własnego kierownika jest w porządku, gdy firma ma właściciela („Prowadzi właściciel”). Panel nie ma asystenta
 (nie dotyczy jednej firmy), a koszty asystenta zostają tylko w adminie.
 
+<a id="s63"></a>
+
 ## 63. Cztery decyzje po przeglądzie asystenta (25.12.2026)
 
-Zakres: spec.md, „Przegląd asystenta” (druga lista). Migracja `availability` 0017; bez zmian w API.
+Zakres: spec.md, „Asystent” (druga lista). Migracja `availability` 0017; bez zmian w API.
 
 1. **Zasady okresu** (`agreements.rule_items`). `AssistantRuleSet.rules` liczy się przed publikacją tylko dla
    `changed_codes`: każda taka zasada wchodzi na swoje miejsce z zapisanej listy między bieżące zasady lokalu
@@ -2681,6 +2692,8 @@ Założenia: osobna liczba na tydzień wygrywa też wtedy, gdy ogólną napisano
 przerwy w okresie, który zaczyna się przed tym miesiącem (jak dotąd zakończenie). „Zakończ” w „Twoich prośbach” nadal
 kończy prośbę na dobre.
 
+<a id="s63a"></a>
+
 ## 63a. Kopia bazy poza serwerem (25.12.2026)
 
 Decyzja Piotra: Cloudflare R2 (do 10 GB za darmo), bucket w jurysdykcji UE. Zakres: spec.md, „Kopia bazy poza serwerem”;
@@ -2697,6 +2710,8 @@ ustawienie i odtwarzanie: `docs/deploy.md`, sekcja 4.
 4. Kopie na serwerze też znikają, zanim skończą 14 dni (`-mtime +12`; wcześniej znikały dzień lub dwa później), bo
    tyle podaje polityka prywatności.
 5. Polityka prywatności wymienia Cloudflare. Testy: `backend/tests/test_offsite_backup.py` (udawane R2 samo liczy podpis).
+
+<a id="s64"></a>
 
 ## 64. Przyciski odróżnione od tekstu (25.12.2026)
 
@@ -2745,9 +2760,11 @@ Założenia: poprawione są aplikacja i strona (nie wiadomo, z czego korzysta ta
 Wypukła krawędź jak w GOV.UK zamiast cienia (cień ginie na słabym ekranie). Główny przycisk zostaje niebieski z białym
 napisem, a wszystkie inne niebieskie tła (pasek „Najbliższa zmiana”) zmieniają się na czarne.
 
+<a id="s65"></a>
+
 ## 65. Poprawki po ocenie wyglądu (25.12.2026)
 
-Zakres: spec.md, „Poprawki po ocenie wyglądu”. Sześć zmian, każda w osobnym PR; pierwsza (krawędź przycisków w aplikacji)
+Zakres: spec.md, „Panel i lokale”, „UX i wygląd”. Sześć zmian, każda w osobnym PR; pierwsza (krawędź przycisków w aplikacji)
 jest w sekcji 64, punkt 7.
 
 1. **Menu kierownika** (`features/manager/ManagerMenu.tsx`). `ManagerTabs` to jedna `<nav>`: od `md` rząd zakładek pod
@@ -2793,6 +2810,8 @@ jest w sekcji 64, punkt 7.
    - Pola `type="time"` zostają: godzinę się wpisuje. Ekran logowania pobiera przez listę krajów ok. 42 kB więcej (gzip).
    - Testy: `chooseDate` / `openCalendar` (`src/test/date.ts`), `date-picker.test.tsx`, `select.test.tsx`.
 
+<a id="s66"></a>
+
 ## 66. Umowa powierzenia danych (25.12.2026)
 
 Zakres: spec.md, „Umowa powierzenia danych”. Migracja `tenancy` 0008; nowe pola w API są dodatkowe, więc wydane
@@ -2833,9 +2852,11 @@ Przejście na spółkę to nowa wersja umowy z nową stroną (`OPERATOR`), któr
 cesji z góry, bo zgoda na przejęcie długu wymaga pisma (art. 522 k.c.). Do akceptacji spółka działa jako podmiot
 podprzetwarzający Piotra: 14 dni wcześniej trafia do załącznika IV i podpisuje z Piotrem umowę na tych samych klauzulach.
 
+<a id="s67"></a>
+
 ## 67. Strona główna z logowaniem i wyszukiwarki (26.12.2026)
 
-Zakres: spec.md, „Strona główna z logowaniem i widoczność w wyszukiwarkach”.
+Zakres: spec.md, „Strona główna z logowaniem”.
 
 1. **Strona główna**: `features/home/HomePage.tsx`, formularz dostaje od `LoginScreen` (cel „login”, krok numeru). `/`
    pokazuje ją samo, bez przejścia na `/logowanie`, więc wyszukiwarki i linki mają jeden adres; `onApiError` w `main.tsx`
@@ -2848,6 +2869,8 @@ Zakres: spec.md, „Strona główna z logowaniem i widoczność w wyszukiwarkach
 4. **Dla wyszukiwarek**: `<title>`, opis, `og:*` i dane `WebSite` w `index.html`, `SoftwareApplication` w `grafik-pracy.html`,
    `public/robots.txt`, `public/sitemap.xml`, `data-nosnippet` na formularzu. `robots.txt` nie blokuje `/api`, bo bez
    odpowiedzi `GET /me` strona główna się nie pokaże. Długości i zgodność tekstów sprawdza `src/index-html.test.ts`.
+
+<a id="s68"></a>
 
 ## 68. Kierownik zmienia dyspozycje (27.12.2026)
 
@@ -2879,9 +2902,11 @@ Zakres: spec.md, „Kierownik zmienia dyspozycje pracowników”.
 Założenia: bez osobnego przełącznika i bez zgody pracownika na zmianę; wygrywa ostatni zapis; kierownik jednego lokalu
 osoby z kilku lokali zmienia jej dni we wszystkich, bo dyspozycje są jedne na osobę.
 
+<a id="s69"></a>
+
 ## 69. Zaproszony pracownik od razu w lokalu (27.12.2026)
 
-Zakres: spec.md, „Zaproszony pracownik od razu w lokalu”.
+Zakres: spec.md, „Pracownicy”.
 
 1. **Zwykły profil, zastępcze konto.** `create_invitation` dla pracownika od razu tworzy `Membership` i `EmployeeProfile`
    (ten sam wiersz, który zostanie po przyjęciu), więc dyspozycje, generator, edytor, stawki i raporty nie wymagały
@@ -2911,9 +2936,11 @@ Zakres: spec.md, „Zaproszony pracownik od razu w lokalu”.
 
 Testy: `tests/test_invited_people.py`, `EmployeesScreen.test.tsx`.
 
+<a id="s70"></a>
+
 ## 70. Asystent po teście 10 osób (27.12.2026)
 
-Spec: „Asystent po teście 10 osób”. Testy: `tests/test_assistant_ten_testers.py` (każdy błąd z testu ma tam swój test).
+Spec: „Asystent”. Testy: `tests/test_assistant_ten_testers.py` (każdy błąd z testu ma tam swój test).
 
 1. **Dni z wiadomości.** `wolne_dni` ma `min_days` także przy dniach tygodnia. W polu `dates` model może podać zakres
    `RRRR-MM-DD..RRRR-MM-DD` (`readings.with_ranges`), a `readings.range_as_written` poprawia zakres, z którego model
@@ -2941,9 +2968,11 @@ Spec: „Asystent po teście 10 osób”. Testy: `tests/test_assistant_ten_teste
 Zachowanie modelu sprawdza się tylko na serwerze (w testach jest zastępnik): po wdrożeniu powtarzamy rozmowy, które
 wyszły źle.
 
+<a id="s71"></a>
+
 ## 71. Środki na kontach usług (28.12.2026)
 
-Spec: „Panel zespołu do wdrażania nowych firm”, punkt „Środki na kontach”. Testy: `tests/test_support_balances.py`,
+Spec: „Konto i panel zespołu Grafikomatu”, punkt „Środki na kontach”. Testy: `tests/test_support_balances.py`,
 `ServiceBalances.test.tsx`.
 
 1. **Backend.** `apps/support/balances.py`, `GET /support/balances` (`support_balances`, konto bez `is_support`: 403).
