@@ -77,11 +77,16 @@ def rule_items(rule_set):
 
     Until the schedule is published only the rules changed in the chat come from the set, each in its place on the
     list; the rest are the location's current ones, so a later change in "Zasady" reaches the period (Piotr,
-    25.12.2026). A published period keeps the list it was published with (`consume`)."""
+    25.12.2026). A published period keeps the list it was published with (`consume`); a rule added to the catalog
+    since then comes from the location, in its place on the list."""
     if rule_set is None or rule_set.rules is None:
         return None
     if rule_set.consumed_at is not None:
-        return rule_set.rules
+        items, saved = list(rule_set.rules), {i["code"] for i in rule_set.rules}
+        for place, item in enumerate(base_items(rule_set.location)):
+            if item["code"] not in saved:
+                items.insert(place, item)
+        return items
     changed = set(rule_set.changed_codes)
     if not changed:
         return None

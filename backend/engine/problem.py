@@ -739,6 +739,18 @@ class Problem:
             return employee.home_location
         return next((loc for loc in sorted(employee.extra_locations) if loc in here), employee.home_location)
 
+    def wanted_shifts(self, employee_id: str, *, by_manager_only: bool = False) -> dict[date, int]:
+        """Days on which the person (or the manager about them) asked for more than one shift -> how many."""
+        result: dict[date, int] = {}
+        for request in self.requests:
+            if request.employee != employee_id or request.type != RequestType.WANT_WORK or request.shifts_per_day < 2:
+                continue
+            if by_manager_only and not request.by_manager:
+                continue
+            for day in request.dates:
+                result[day] = max(result.get(day, 1), request.shifts_per_day)
+        return result
+
     def request_location(self, request: Request) -> str:
         return request.location or self.main_location(request.employee)
 

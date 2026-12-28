@@ -53,6 +53,7 @@ from engine.problem import (
 from engine.rules_catalog import RULES_BY_CODE
 from engine.validator import (
     PREFERRED_DAYS_SHARE,
+    STRAIGHT_AFTER,
     TARGET_HOURS_HARD_TOLERANCE,
     Code,
     RequestKind,
@@ -65,6 +66,9 @@ from engine.validator import (
 SCALE = 1_000_000
 # Share of the time limit for phase 1 (holes); phase 2 gets the rest.
 PHASE_1_SHARE = 0.4
+# When phase 1 ran out of time before proving that its number of holes is the lowest, phase 2 goes on looking for
+# fewer: each hole then costs this many points, more than anything else a filled slot could cost.
+HOLE_POINTS = 1000
 # With `diversity_from`: at most this share of the time limit for the phase that makes the schedule different.
 DIFFERENCE_SHARE = 0.2
 # Time for each quick check that looks for the "no exceptions" rule that makes the problem impossible.
@@ -78,6 +82,7 @@ OVERRULED_POINTS = 100.0
 # past days) already has one of these, there is no point in solving.
 _MONOTONE_RULES = frozenset(
     {
+        "one_shift_a_day",
         "min_rest_between_shifts",
         "max_consecutive_days",
         "preferred_shift_type_for_position",
@@ -88,6 +93,8 @@ _MONOTONE_RULES = frozenset(
         "min_weekly_rest",
     }
 )
+# Rules whose number of places to break them is the same in every schedule, so an empty one shows it.
+_COUNTED_WITHOUT_PEOPLE = frozenset({"target_hours", "personal_max_hours", "min_position_on_closing", "experience_mix"})
 _MONOTONE_CODES = frozenset({Code.POSITION, Code.CANNOT, Code.OVERLAP, Code.EXPERIENCE, Code.ONE_SHIFT})
 
 
@@ -167,6 +174,8 @@ class _Builder:
             self.externals[ext.employee].append(ext)
         self.baseline = validate(problem, {})  # schedule-independent request weights
         self.share = problem.weights.manager_share
+        # (location, rule code) -> weight of every soft rule from its place on the list; set by _rule_points.
+        self.rule_weights: dict[tuple[str, str], float] = {}
         self.instruction_points = 0.0  # set by _rule_points: points per unit of a manager instruction's weight
         self.rule_points = self._rule_points()
         request_total = sum(r.weight for r in self.baseline.requests if not r.by_manager)
@@ -346,19 +355,32 @@ class _Builder:
 
     def _rule_points(self) -> dict[tuple[str, str], float]:
         """Points of the 0–100 score per unit of degree for every soft rule (same weights as scoring)."""
-        weights: dict[tuple[str, str], float] = {}
+        weights = self.rule_weights
         for location in self.p.locations:
             soft = [r for r in self.p.rules_for(location) if not r.hard]
             for place, rule in enumerate(soft, start=1):
                 weights[(location, rule.code)] = self.p.weights.rule_weight(place)
-        # A target of hours that nobody has measures nothing in any schedule, so it takes no share (as in scoring).
-        idle = {(m.location, m.code) for m in self.baseline.rules if m.code == "target_hours" and not m.instances}
+        idle = self._idle_rules()
         total = sum(w for key, w in weights.items() if key not in idle)
         total += sum(r.weight for r in self.baseline.requests if r.by_manager)
         if not total:
             return {}
         self.instruction_points = self.share * 100 / total
         return {key: self.share * 100 * w / total for key, w in weights.items()}
+
+    def _idle_rules(self) -> set[tuple[str, str]]:
+        """Rules that measure nothing in any schedule of this problem, so they take no share, as in scoring: a target
+        nobody has, a split of closings where no shift closes the location."""
+        idle = {
+            (m.location, m.code) for m in self.baseline.rules if m.code in _COUNTED_WITHOUT_PEOPLE and not m.instances
+        }
+        for location in self.p.locations:
+            slots = self.slots_of(location)
+            if not any(s.is_closing for s in slots):
+                idle.add((location, "fair_closings"))
+            if not any(s.date.weekday() >= 5 for s in slots):
+                idle.add((location, "fair_weekends"))
+        return idle
 
     def employees_of(self, location: str) -> list[Employee]:
         """Everyone who works in the location: as their main location or an extra one (as in the validator)."""
@@ -380,6 +402,58 @@ class _Builder:
                     continue  # relaxed for diagnosis: switched off
                 points = 0.0 if hard else self.rule_points.get((location, rule.code), 0.0)
                 getattr(self, f"_rule_{rule.code}")(rule, hard, points)
+
+    def _rule_one_shift_a_day(self, rule: RuleConfig, hard: bool, points: float) -> None:
+        """Strong on purpose (Piotr, 28.12.2026): besides the share, `points_each` for every breach, so that only a
+        hole, or a wish for two shifts that day, is a reason for it."""
+        weight = self.rule_weights.get((rule.location, rule.code), 0.0)
+        cost = points / max(1, len(self.slots_of(rule.location))) + RULES_BY_CODE[rule.code].points_each * weight
+        for employee in self.employees_of(rule.location):
+            wanted = self.p.wanted_shifts(employee.id, by_manager_only=rule.hard)
+            elsewhere = Counter(e.date for e in self.externals.get(employee.id, ()))
+            by_day: dict[date, list[tuple[Slot, cp_model.IntVar]]] = defaultdict(list)
+            for slot, var in self.x_of_emp.get(employee.id, ()):
+                by_day[slot.date].append((slot, var))
+            for day, items in sorted(by_day.items()):
+                allowed = wanted.get(day, 1)
+                if hard:
+                    self._at_most([(1, s, v) for s, v in items], allowed, elsewhere[day])
+                    continue
+                room = max(0, allowed - elsewhere[day])  # shifts here that are no breach
+                if len(items) > room:
+                    more = self.m.new_int_var(0, len(items), f"more_shifts[{employee.id},{day}]")
+                    self.m.add(more >= sum(v for _, v in items) - room)
+                    self.add_penalty(cost, more)
+            self._straight_after(employee.id, hard, cost)
+
+    def _straight_after(self, employee_id: str, hard: bool, cost: float) -> None:
+        """A shift less than `STRAIGHT_AFTER` after one that started another day (a night shift)."""
+
+        def straight(end: datetime, start: datetime) -> bool:
+            return timedelta(0) <= start - end < STRAIGHT_AFTER
+
+        intervals = self._intervals[employee_id]
+        for i, first in enumerate(intervals):
+            for ext in self.externals.get(employee_id, ()):
+                near = straight(ext.end_utc, first.start) or straight(first.end, ext.start_utc)
+                if ext.date == first.slots[0].date or not near:
+                    continue
+                if hard:
+                    self._at_most([(1, s, self.x[(employee_id, s.id)]) for s in first.slots], 0)
+                else:
+                    self.add_penalty(cost, self.work(employee_id, first))
+            for second in intervals[i + 1 :]:
+                if second.start >= first.end + STRAIGHT_AFTER:
+                    break
+                if first.slots[0].date == second.slots[0].date or not straight(first.end, second.start):
+                    continue
+                if hard:
+                    both = (*first.slots, *second.slots)
+                    self._at_most([(1, s, self.x[(employee_id, s.id)]) for s in both], 1)
+                else:
+                    pair = self.m.new_bool_var(f"straight[{employee_id}]")
+                    self.m.add(pair >= self.work(employee_id, first) + self.work(employee_id, second) - 1)
+                    self.add_penalty(cost, pair)
 
     def _rule_min_rest_between_shifts(self, rule: RuleConfig, hard: bool, points: float) -> None:
         need = timedelta(hours=float(rule.params["hours"]))
@@ -1283,6 +1357,7 @@ def solve(
             messages=("Nie udało się ułożyć grafiku w wyznaczonym czasie. Spróbuj ponownie.",),
         )
     optimal = status == cp_model.OPTIMAL
+    holes_proven = optimal
     best_holes = round(first.objective_value)
     schedule = builder.read(first)
     builder.m.add(builder.holes() <= best_holes)
@@ -1302,7 +1377,8 @@ def solve(
         optimal = optimal and status == cp_model.OPTIMAL
 
     # Phase 2: the lowest penalty with no more holes.
-    builder.m.minimize(builder.objective())
+    per_hole = 0 if holes_proven else HOLE_POINTS
+    builder.m.minimize(builder.objective() + per_hole * SCALE * builder.holes())
     builder.hint(schedule)
     second = _solver(time_limit_s - (clock.monotonic() - started), workers, seed)
     status = search.run(second, builder.m)
@@ -1311,7 +1387,7 @@ def solve(
     objective = None
     if status in (cp_model.OPTIMAL, cp_model.FEASIBLE):
         schedule = builder.read(second)
-        objective = second.objective_value / SCALE
+        objective = second.objective_value / SCALE - per_hole * sum(1 for v in schedule.values() if v is None)
     optimal = optimal and status == cp_model.OPTIMAL
     holes = sum(1 for v in schedule.values() if v is None)
     return SolveResult(

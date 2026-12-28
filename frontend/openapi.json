@@ -16807,7 +16807,7 @@
             "items": {
               "$ref": "#/components/schemas/RuleItemIn"
             },
-            "maxItems": 13,
+            "maxItems": 14,
             "title": "Items",
             "type": "array"
           },
@@ -16817,7 +16817,7 @@
                 "items": {
                   "type": "string"
                 },
-                "maxItems": 13,
+                "maxItems": 14,
                 "type": "array"
               },
               {

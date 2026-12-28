@@ -88,6 +88,7 @@ class TestOverviewAndLocations:
             RuleSetting.objects.filter(location=location).order_by("position").values_list("rule_code", flat=True)
         )
         assert codes == [
+            "one_shift_a_day",  # first: the generator avoids two shifts in a day the most
             "min_rest_between_shifts",
             "max_consecutive_days",
             "fair_weekends",

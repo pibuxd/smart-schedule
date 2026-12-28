@@ -16,6 +16,7 @@ from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 
 from engine.problem import Problem
+from engine.rules_catalog import RULES_BY_CODE
 from engine.validator import RequestMeasure, RuleMeasure, ValidationReport
 
 
@@ -98,17 +99,29 @@ def score(problem: Problem, report: ValidationReport, location: str | None = Non
     )
 
 
+def points_for_breaches(problem: Problem, report: ValidationReport, location: str | None = None) -> float:
+    """Points for each breach of the soft rules that count every one (`RuleDefinition.points_each`)."""
+    weights = rule_weights(problem, report)
+    return sum(
+        RULES_BY_CODE[m.code].points_each * weights[(m.location, m.code)] * sum(v.excess for v in m.violations)
+        for m in report.rules
+        if not m.hard and RULES_BY_CODE[m.code].points_each and _in(location, m.location)
+    )
+
+
 def penalty(problem: Problem, report: ValidationReport) -> float:
     """What the generator minimises once the number of unfilled slots is as low as it can be (lower is better).
 
     Points on the 0–100 scale: manager_share × (100 − manager %) + (1 − manager_share) × (100 − requests %)
-    + stability_penalty for each changed published assignment. Compare schedules with the same number of holes.
+    + points_for_breaches (two shifts in one day) + stability_penalty for each changed published assignment.
+    Compare schedules with the same number of holes.
     """
     scores = score(problem, report)
     share = problem.weights.manager_share
     return (
         share * (100 - scores.manager_rules)
         + (1 - share) * (100 - scores.employee_requests)
+        + points_for_breaches(problem, report)
         + problem.weights.stability_penalty * scores.stability_changes
     )
 

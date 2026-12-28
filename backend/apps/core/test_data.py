@@ -42,6 +42,7 @@ from apps.core.demo_data import BakerySpec, _bakery_settings, days_between
 from apps.marketplace.models import ShiftOffer
 from apps.marketplace.services import approve_claim, claim_offer, offer_shift, reject_claim
 from apps.notifications.models import Notification
+from apps.rules.defaults import add_good_practice_rules
 from apps.rules.models import RuleSetting, WeightProfile
 from apps.scheduling.editing import publish, set_pinned
 from apps.scheduling.generation import run_generation
@@ -615,6 +616,7 @@ def _company_a(rng, built: Built) -> None:
         group,
         None,
         [
+            ("one_shift_a_day", {}, False),
             ("min_rest_between_shifts", {"hours": 11}, False),
             ("personal_max_hours", {"tolerance_pct": 10}, True),
             ("target_hours", {}, False),
@@ -636,7 +638,13 @@ def _company_a(rng, built: Built) -> None:
     )
     RuleSetting.objects.create(company=company, location=dworcowa, rule_code="fair_weekends", enabled=False, position=3)
     _rules(
-        None, cafe, [("fair_closings", {}, False), ("experience_mix", {"position": str(cafe_pos["Kelner"].id)}, False)]
+        None,
+        cafe,
+        [
+            ("one_shift_a_day", {}, False),
+            ("fair_closings", {}, False),
+            ("experience_mix", {"position": str(cafe_pos["Kelner"].id)}, False),
+        ],
     )
 
     # Periods.
@@ -992,6 +1000,7 @@ def _company_b(rng, built: Built) -> None:
         shifts=[("Dzień", 7, 19, False), ("Noc", 19, 7, True)],
         staffing=lambda d: [("Dzień", "Recepcja", 1, 0), ("Noc", "Recepcja", 1, 0), ("Noc", "Portier", 1, 0)],
     )
+    add_good_practice_rules(location)
     membership.locations.add(location)
     profiles = _staff(company, location, HOTEL, PHONES["hotel"])
     built.profiles |= profiles
