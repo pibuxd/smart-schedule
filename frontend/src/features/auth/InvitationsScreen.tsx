@@ -8,19 +8,20 @@ import {
   getMyInvitationsQueryKey,
   useAcceptInvitation,
   useDeclineInvitation,
-  useMyInvitations,
 } from '../../api/generated/tenancy/tenancy'
 import { Button } from '../../components/ui/button'
 import { buttonLook, SMALL_BUTTON } from '../../components/ui/button-look'
 import { EmptyState, ErrorState, GoneRefusal, InlineError, Loading } from '../../components/ui/status'
-import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
+import { errorMessage, failedToRead, isOutdated, NETWORK_PROBLEM } from '../../lib/api-error'
 import { cn } from '../../lib/cn'
 import { type RowOptions, useRefusal } from '../../lib/refusal'
 import { isManagerRole } from '../manager/ManagerContext'
+import { countWords } from '../manager/words'
 import { prettyPhone } from './phone'
 import { ProfileNameForm } from './ProfileNameForm'
 import { MyDataButton } from './MyData'
 import { SignOutButton } from './SignOutButton'
+import { useWaitingInvitations } from './waiting-invitations'
 
 const ROLE_WORDS: Record<MyInvitationOut['role'], string> = {
   employee: 'pracownik',
@@ -33,9 +34,10 @@ const ROLE_WORDS: Record<MyInvitationOut['role'], string> = {
  * "Wyloguj" (someone who logged in with the wrong number must be able to try another one).
  */
 export function InvitationsScreen({ me, onJoined }: { me: MeOut; onJoined?: (companyId: string) => void }) {
-  const invitations = useMyInvitations()
+  const invitations = useWaitingInvitations()
   const waiting = (invitations.data?.data as MyInvitationOut[] | undefined) ?? []
   const { refusal, watch } = useRefusal(waiting.map((invitation) => invitation.id))
+  const all = useAcceptAll(me, onJoined)
   const name = `${me.first_name} ${me.last_name}`.trim()
   const phone = prettyPhone(me.phone)
 
@@ -51,6 +53,7 @@ export function InvitationsScreen({ me, onJoined }: { me: MeOut; onJoined?: (com
       {!name && me.companies.length > 0 && <ProfileNameForm me={me} />}
       <h1 className="m-0 text-xl font-extrabold">Zaproszenia do pracy</h1>
       {refusal && <GoneRefusal>{refusal}</GoneRefusal>}
+      {all.problem && <GoneRefusal>{all.problem}</GoneRefusal>}
       {invitations.isPending ? (
         <Loading>Sprawdzam zaproszenia…</Loading>
       ) : failedToRead(invitations) ? (
@@ -70,11 +73,15 @@ export function InvitationsScreen({ me, onJoined }: { me: MeOut; onJoined?: (com
         </EmptyState>
       ) : (
         <>
+          {waiting.length > 1 && (
+            <AllInvitations invitations={waiting} busy={all.busy} onAccept={() => void all.accept(waiting)} />
+          )}
           {waiting.map((invitation) => (
             <InvitationCard
               key={invitation.id}
               invitation={invitation}
               answer={watch(invitation.id)}
+              acceptingAll={all.busy}
               me={me}
               onJoined={onJoined}
             />
@@ -99,28 +106,107 @@ function BackToSchedule({ me }: { me: MeOut }) {
   )
 }
 
+/** What happens after an answer: everything is read again and, for "Przyjmij", the company just joined opens. */
+function useAfterAnswer(me: MeOut, onJoined?: (companyId: string) => void) {
+  const queryClient = useQueryClient()
+  const navigate = useNavigate()
+  const refresh = async () => {
+    await queryClient.invalidateQueries({ queryKey: getMyInvitationsQueryKey() })
+    await queryClient.invalidateQueries({ queryKey: getMeQueryKey() })
+  }
+  const open = async () => {
+    // Someone who works elsewhere too sees the company they have just joined, not the one before.
+    const now = queryClient.getQueryData<{ data: MeOut }>(getMeQueryKey())?.data
+    const joined = now?.companies.find((c) => !me.companies.some((before) => before.id === c.id))
+    if (joined) onJoined?.(joined.id)
+    await navigate({ to: '/' })
+  }
+  return { refresh, open }
+}
+
+/**
+ * "Przyjmij wszystkie": one invitation after another. One that is gone meanwhile does not stop the rest, a lost
+ * connection does. With any problem the person stays here to read it, with whatever still waits.
+ */
+function useAcceptAll(me: MeOut, onJoined?: (companyId: string) => void) {
+  const { refresh, open } = useAfterAnswer(me, onJoined)
+  const one = useAcceptInvitation()
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+  const accept = async (invitations: MyInvitationOut[]) => {
+    setBusy(true)
+    setProblem(null)
+    let failed: string | null = null
+    for (const invitation of invitations) {
+      try {
+        await one.mutateAsync({ invitationId: invitation.id })
+      } catch (error) {
+        failed = `${invitation.location_name}: ${errorMessage(error, NETWORK_PROBLEM)}`
+        if (!isOutdated(error)) break
+      }
+    }
+    await refresh()
+    setProblem(failed)
+    setBusy(false)
+    if (!failed) await open()
+  }
+  return { accept, busy, problem }
+}
+
+/**
+ * The first thing on the screen when several invitations wait: how many there are and to which locations. Two cards fill
+ * a laptop's screen, so a manager invited to four locations took the first two for all of them.
+ */
+function AllInvitations({
+  invitations,
+  busy,
+  onAccept,
+}: {
+  invitations: MyInvitationOut[]
+  busy: boolean
+  onAccept: () => void
+}) {
+  const oneCompany = invitations.every((i) => i.company_name === invitations[0]?.company_name)
+  return (
+    <section className="grid gap-3 rounded-lg border border-line bg-surface p-5">
+      <h2 className="m-0 text-lg font-extrabold">
+        Masz {countWords(invitations.length, ['zaproszenie', 'zaproszenia', 'zaproszeń'])}
+      </h2>
+      <ul className="m-0 grid list-none gap-1 p-0">
+        {invitations.map((i) => (
+          <li key={i.id}>
+            <b>{i.location_name}</b>
+            {!oneCompany && ` (${i.company_name})`}, {ROLE_WORDS[i.role]}
+          </li>
+        ))}
+      </ul>
+      <Button wide disabled={busy} onClick={onAccept}>
+        {busy ? 'Przyjmuję…' : 'Przyjmij wszystkie'}
+      </Button>
+      <p className="m-0 text-ink-muted">Niżej możesz odpowiedzieć na każde osobno.</p>
+    </section>
+  )
+}
+
 function InvitationCard({
   invitation,
   answer,
+  acceptingAll,
   me,
   onJoined,
 }: {
   invitation: MyInvitationOut
   answer: RowOptions
+  /** "Przyjmij wszystkie" is on its way: this one gets its answer from there. */
+  acceptingAll: boolean
   me: MeOut
   onJoined?: (companyId: string) => void
 }) {
   const [confirmDecline, setConfirmDecline] = useState(false)
-  const queryClient = useQueryClient()
-  const navigate = useNavigate()
+  const { refresh, open } = useAfterAnswer(me, onJoined)
   const accept = useAcceptInvitation({ mutation: answer })
   const decline = useDeclineInvitation({ mutation: answer })
-  const busy = accept.isPending || decline.isPending
-
-  const refresh = async () => {
-    await queryClient.invalidateQueries({ queryKey: getMyInvitationsQueryKey() })
-    await queryClient.invalidateQueries({ queryKey: getMeQueryKey() })
-  }
+  const busy = accept.isPending || decline.isPending || acceptingAll
 
   return (
     <article className="grid gap-4 rounded-lg border border-line bg-surface p-5">
@@ -177,11 +263,7 @@ function InvitationCard({
                   {
                     onSuccess: async () => {
                       await refresh()
-                      // Someone who works elsewhere too sees the company they have just joined, not the one before.
-                      const now = queryClient.getQueryData<{ data: MeOut }>(getMeQueryKey())?.data
-                      const joined = now?.companies.find((c) => !me.companies.some((before) => before.id === c.id))
-                      if (joined) onJoined?.(joined.id)
-                      await navigate({ to: '/' })
+                      await open()
                     },
                   },
                 )
