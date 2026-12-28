@@ -200,6 +200,9 @@ SOLVER_WORKERS = int(env("SOLVER_WORKERS", "8"))
 # off: requests go to the manager as written and the manager sets rules by hand. OpenRouter is used when its key is
 # set (since 21.11.2026), else Anthropic's API (Claude).
 OPENROUTER_API_KEY = env("OPENROUTER_API_KEY", "").strip()
+# A management key that may only read the balance (Billing: Read Only), for the team's panel. Empty = the key above is
+# tried, which OpenRouter refuses on some accounts (28.12.2026: on ours).
+OPENROUTER_BALANCE_KEY = env("OPENROUTER_BALANCE_KEY", "").strip()
 # Model id as on openrouter.ai/models.
 OPENROUTER_MODEL = env("OPENROUTER_MODEL", "").strip() or "deepseek/deepseek-v4.1-flash"
 # reasoning.effort: how much the model thinks on each call (none|minimal|low|medium|high|xhigh). Empty = model default.

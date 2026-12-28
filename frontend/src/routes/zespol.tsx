@@ -9,6 +9,7 @@ import { MyDataButton } from '../features/auth/MyData'
 import { useSession } from '../features/auth/session'
 import { SignOutFailed } from '../features/auth/SignOutButton'
 import { useSignOut } from '../features/auth/sign-out'
+import { ServiceBalances } from '../features/team/ServiceBalances'
 import { type CompanyPlace, TeamContext } from '../features/team/TeamContext'
 
 export const Route = createFileRoute('/zespol')({
@@ -52,6 +53,7 @@ function TeamLayout() {
             </Link>
             <span className="font-semibold text-ink-muted">Panel zespołu</span>
           </div>
+          <ServiceBalances />
           <nav aria-label="Menu zespołu" className="flex flex-wrap gap-2 pb-1 text-base">
             <Link to="/zespol" activeOptions={{ exact: true }} className={SMALL_BUTTON}>
               Firmy

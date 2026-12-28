@@ -633,7 +633,9 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
   stanowiska, zmiany, obsadę i choć jedną osobę.
 - Zespół zakłada firmę „Załóż firmę” (każda ma okres próbny) i zaprasza właściciela.
 - **Dostęp bez kodu**: zespół wpisuje ostatni dzień i notatkę, najwyżej 3 lata naprzód. Panel pokazuje historię zmian.
-- **Środki na kontach** szybkisms.pl i OpenRouter są czytane z tych usług na żywo i widzi je tylko zespół.
+- **Środki na kontach**: na górnym pasku panelu są dwie małe liczby, ile zostało na koncie Szybkiego SMS-a (kody
+  logowania, w złotych) i OpenRouter (asystent, w dolarach). Są czytane z tych usług przy każdym wejściu. Gdy którejś nie
+  da się odczytać, zamiast niej jest kreska, a powód widać po najechaniu myszką. Widzi je tylko zespół.
 - Panel jest tylko na stronie i nie ma asystenta.
 
 # Aplikacje i strona publiczna

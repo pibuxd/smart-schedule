@@ -135,7 +135,8 @@ public address, never commit server addresses, passwords or keys.
   (`apps/support`, `features/team/`, docs/plan.md 62) reads every company at once in `support/overview.py` (no
   `tenant_context`, no hidden memberships; readiness from `staffing.setup.missing_steps`) and sets access without a code
   (`billing.services.set_access`, history in `AccessGrant`). What is left on the szybkisms.pl and OpenRouter accounts
-  (`support/balances.py`, docs/plan.md 71) is read live and shown only there.
+  (`support/balances.py`, docs/plan.md 71) is read live and shown only there, as two small amounts in the header;
+  OpenRouter's needs `OPENROUTER_BALANCE_KEY`, a management key that only reads billing.
 - Auth: every endpoint needs a session (`auth=django_auth` is the API default, CSRF included); only `health`,
   `auth/*` and `GET /me` use `auth=None`. Endpoints addressed by an object id start with
   `ctx, obj = context_for(request, Model, id)`. Every endpoint that changes company data calls

@@ -3,19 +3,12 @@
 import 'balance_out_state.dart';
 
 class BalanceOut {
-  const BalanceOut({
-    required this.state,
-    this.amount,
-    required this.currency,
-    this.keyLeft,
-    this.additionalProperties = const {},
-  });
+  const BalanceOut({required this.state, this.amount, required this.currency, this.additionalProperties = const {}});
 
   factory BalanceOut.fromJson(Map<String, Object?> json) => BalanceOut(
     state: BalanceOutState.fromJson(json["state"]),
     amount: json.containsKey("amount") ? json["amount"] as num? : null,
     currency: json["currency"] as String,
-    keyLeft: json.containsKey("key_left") ? json["key_left"] as num? : null,
     additionalProperties: {
       for (final entry in json.entries)
         if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
@@ -28,9 +21,7 @@ class BalanceOut {
 
   final String currency;
 
-  final num? keyLeft;
-
-  static const _knownKeys = <String>{"state", "amount", "currency", "key_left"};
+  static const _knownKeys = <String>{"state", "amount", "currency"};
 
   final Map<String, Object?> additionalProperties;
 
@@ -40,6 +31,5 @@ class BalanceOut {
     "state": this.state.toJson(),
     if (this.amount != null) "amount": this.amount,
     "currency": this.currency,
-    if (this.keyLeft != null) "key_left": this.keyLeft,
   };
 }
