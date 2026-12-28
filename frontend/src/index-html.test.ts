@@ -4,6 +4,7 @@ import about from '../grafik-pracy.html?raw'
 import home from '../index.html?raw'
 import robots from '../public/robots.txt?raw'
 import sitemap from '../public/sitemap.xml?raw'
+import { OPERATOR } from './features/legal/operator'
 
 function read(html: string) {
   const page = new DOMParser().parseFromString(html, 'text/html')
@@ -29,6 +30,16 @@ describe('what search engines show about Grafikomat', () => {
     expect(description.length).toBeLessThanOrEqual(155)
     expect(page.content('meta[property="og:title"]')).toBe(page.title)
     expect(page.content('meta[property="og:description"]')).toBe(description)
+  })
+
+  it('gives the same contact in the footer of the plain page as on the home page', () => {
+    const footer = new DOMParser().parseFromString(about, 'text/html').querySelector('footer')
+    const links = [...(footer?.querySelectorAll('address a') ?? [])].map((link) => [link.getAttribute('href'), link.textContent])
+    expect(links).toEqual([
+      [`mailto:${OPERATOR.email}`, OPERATOR.email],
+      [`tel:${OPERATOR.phone.replace(/ /g, '')}`, OPERATOR.phone],
+    ])
+    expect(footer?.textContent).toContain('©\u00a02026 Grafikomat')
   })
 
   it('names the site for Google', () => {

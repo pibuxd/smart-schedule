@@ -3,12 +3,14 @@ import { fullDate, parseDate } from '../../lib/dates'
 /**
  * Who runs Grafikomat: the data controller named in the privacy policy and on the account deletion page (Piotr,
  * 30.11.2026; the address as in the App Store and Google Play accounts, 1.12.2026). The apps link to these pages,
- * and the stores show their addresses.
+ * and the stores show their addresses. The phone number (Piotr, 28.12.2026) is only in the footers of the home page
+ * and of /grafik-pracy (plain HTML, so written there by hand; `src/index-html.test.ts` compares them).
  */
 export const OPERATOR = {
   name: 'Piotr Bublik',
   address: 'ul. Poznańska 5/1, 30-012 Kraków',
   email: 'bublikpiotr@gmail.com',
+  phone: '+48 660 559 972',
 } as const
 
 /** The day the current text of the policy took effect. */

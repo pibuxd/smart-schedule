@@ -1,11 +1,12 @@
 import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { reloadWhenOutdated } from '../../lib/api-error'
 import { routeTree } from '../../routeTree.gen'
 import { mockApi, type Call } from '../../test/render'
+import { OPERATOR } from '../legal/operator'
 
 let signedIn = false
 let knownNumber = true
@@ -59,6 +60,16 @@ it("says what Grafikomat does at the site's own address, next to the login form"
   expect(screen.getByRole('link', { name: 'Polityka prywatności' })).toHaveAttribute('href', '/prywatnosc')
   // Every picture says in words what it shows.
   for (const picture of screen.getAllByRole('img')) expect(picture).toHaveAccessibleName(/.{40,}/)
+})
+
+it('ends with a footer: how to reach us and the copyright line', async () => {
+  open('/')
+
+  const footer = within(await screen.findByRole('contentinfo'))
+  expect(footer.getByRole('heading', { level: 2, name: 'Kontakt' })).toBeInTheDocument()
+  expect(footer.getByRole('link', { name: OPERATOR.email })).toHaveAttribute('href', `mailto:${OPERATOR.email}`)
+  expect(footer.getByRole('link', { name: '+48 660 559 972' })).toHaveAttribute('href', 'tel:+48660559972')
+  expect(footer.getByText('© 2026 Grafikomat')).toBeInTheDocument()
 })
 
 it('leaves only the code on the screen once it is sent, then opens the schedule', async () => {
