@@ -289,7 +289,8 @@ public address, never commit server addresses, passwords or keys.
   `/logowanie` to anyone logged out) and `/grafik-pracy` (`frontend/grafik-pracy.html`: plain HTML without scripts, a second
   Vite entry; a link to it is a plain `<a>`). They may say only what Grafikomat does today, so a feature that changes
   changes them too; no keyword lists, no competitors' names or slogans. Titles and descriptions for search engines are in
-  the two HTML files (`src/index-html.test.ts`). The home page's pictures are real screens with `seed_demo` data.
+  the two HTML files (`src/index-html.test.ts`). The home page's pictures are real screens with `seed_demo` data. Both
+  pages end with the same footer; its contact is `OPERATOR` in `features/legal/operator.ts`, copied by hand to the plain page.
 - Removing keeps schedule history: where the database blocks a delete (`RESTRICT`), hide instead. `EmployeeProfile.removed_at`
   (always with `is_active=False`; set by `apps/staffing/removal.py`, a removed plain employee gets 404 from `tenant_context`;
   a person with several locations only leaves the one they are removed from, `removal.leave_location`)

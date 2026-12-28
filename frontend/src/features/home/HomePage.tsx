@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { buttonLook } from '../../components/ui/button-look'
 import { Wordmark } from '../../components/Wordmark'
 import { cn } from '../../lib/cn'
+import { OPERATOR } from '../legal/operator'
 import scheduleShot from './images/grafik.webp'
 import schedulePhoneShot from './images/grafik-telefon.webp'
 import availabilityShot from './images/kiedy-moge.webp'
@@ -52,7 +53,7 @@ export function HomePage({ login }: { login: ReactNode }) {
               </div>
               <div className="grid justify-items-start gap-3">
                 <p className="m-0 max-w-[26rem]">
-                  Prowadzisz lokal? Masz 30 dni na wypróbowanie wszystkiego. Nie podajesz karty.
+                  Prowadzisz lokal? Masz 30 dni na wypróbowanie wszystkiego za darmo.
                 </p>
                 <OwnerLinks />
               </div>
@@ -133,9 +134,7 @@ export function HomePage({ login }: { login: ReactNode }) {
           </section>
         </div>
       </main>
-      <footer className={cn(PAGE, 'flex flex-wrap gap-x-6 pb-8 text-sm text-ink-muted')}>
-        <FooterLinks />
-      </footer>
+      <Footer />
     </>
   )
 }
@@ -182,19 +181,34 @@ function Feature({ title, shot, alt, children }: { title: string; shot: string; 
   )
 }
 
-function FooterLinks() {
+/** How to reach whoever runs Grafikomat, the legal pages and the copyright line; the same as in grafik-pracy.html. */
+function Footer() {
+  const contact = 'inline-flex min-h-(--touch) items-center text-accent underline underline-offset-4'
   const link = 'inline-flex min-h-(--touch) items-center underline underline-offset-4'
   return (
-    <>
-      <Link to="/prywatnosc" hash="kto" className={link}>
-        Kontakt
-      </Link>
-      <Link to="/prywatnosc" className={link}>
-        Polityka prywatności
-      </Link>
-      <Link to="/umowa-powierzenia" className={link}>
-        Umowa powierzenia danych
-      </Link>
-    </>
+    <footer className="border-t border-line bg-surface">
+      <div className={cn(PAGE, 'grid gap-6 py-8')}>
+        <section className="grid gap-1">
+          <h2 className="m-0 text-lg font-extrabold">Kontakt</h2>
+          <address className="flex flex-wrap gap-x-8 not-italic">
+            <a href={`mailto:${OPERATOR.email}`} className={contact}>
+              {OPERATOR.email}
+            </a>
+            <a href={`tel:${OPERATOR.phone.replace(/ /g, '')}`} className={cn(contact, 'whitespace-nowrap')}>
+              {OPERATOR.phone}
+            </a>
+          </address>
+        </section>
+        <div className="flex flex-wrap items-center gap-x-6 text-sm text-ink-muted">
+          <Link to="/prywatnosc" className={link}>
+            Polityka prywatności
+          </Link>
+          <Link to="/umowa-powierzenia" className={link}>
+            Umowa powierzenia danych
+          </Link>
+          <p className="m-0 flex min-h-(--touch) items-center sm:ml-auto">©{NBSP}2026 Grafikomat</p>
+        </div>
+      </div>
+    </footer>
   )
 }
