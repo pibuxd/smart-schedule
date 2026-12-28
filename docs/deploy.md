@@ -108,6 +108,14 @@ OPENROUTER_API_KEY=sk-or-...        # klucz tylko w .env na serwerze, nigdy w re
 # OPENROUTER_EFFORT=low
 ```
 
+Saldo OpenRouter w panelu zespołu wymaga osobnego klucza, bo kluczowi asystenta OpenRouter go nie pokazuje. Na
+openrouter.ai/settings/management-keys wybierz „New key”, w „Access level” zaznacz „Custom” i tylko „Billing: Read Only”
+(ten klucz czyta saldo, ale niczego nie kupi ani nie zmieni). Potem dopisz go do `.env`:
+
+```bash
+OPENROUTER_BALANCE_KEY=sk-or-...
+```
+
 Po zmianie `.env` uruchom `docker compose up -d` (kontenery `api`, `worker` i `solver` wstaną z nowym kluczem).
 Czy działa: napisz do asystenta i sprawdź log workera. Każda odpowiedź zostawia jedną linię z czasem, modelem,
 dostawcą i kosztem:

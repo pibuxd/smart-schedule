@@ -11,8 +11,7 @@ pytestmark = pytest.mark.django_db
 
 ACCOUNT = "https://api.szybkisms.pl/rest/account"
 CREDITS = "https://openrouter.ai/api/v1/credits"
-KEY = "https://openrouter.ai/api/v1/key"
-SMS_KEY, MODEL_KEY = "sms-key", "model-key"
+SMS_KEY, MODEL_KEY, BALANCE_KEY = "sms-key", "model-key", "balance-key"
 SMS_ACCOUNT = {"login": "grafikomat", "name": "Jan Nowak", "credit": 130.44, "subcredit": None, "currency": "PLN"}
 
 
@@ -27,17 +26,18 @@ def services(settings, monkeypatch):
     settings.SZYBKISMS_TOKEN = SMS_KEY
     settings.SZYBKISMS_SANDBOX = False
     settings.OPENROUTER_API_KEY = MODEL_KEY
+    settings.OPENROUTER_BALANCE_KEY = BALANCE_KEY
     answers = {
         ACCOUNT: (200, SMS_ACCOUNT),
         CREDITS: (200, {"data": {"total_credits": 25, "total_usage": 12.657891}}),
-        KEY: (200, {"data": {"limit": None, "limit_remaining": None}}),
     }
-    keys = {ACCOUNT: SMS_KEY, CREDITS: MODEL_KEY, KEY: MODEL_KEY}
+
+    used = answers["used"] = {}
 
     def answer(request):
         url = str(request.url)
         assert request.method == "GET"
-        assert request.headers["Authorization"] == f"Bearer {keys[url]}"
+        used[url] = request.headers["Authorization"]
         found = answers[url]
         if isinstance(found, Exception):
             raise found
@@ -56,8 +56,8 @@ def read(api, team) -> dict:
 
 def test_the_team_sees_what_is_left(api, team, services):
     assert read(api, team) == {
-        "sms": {"state": "ok", "amount": 130.44, "currency": "PLN", "key_left": None},
-        "assistant": {"state": "ok", "amount": 12.34, "currency": "USD", "key_left": None},
+        "sms": {"state": "ok", "amount": 130.44, "currency": "PLN"},
+        "assistant": {"state": "ok", "amount": 12.34, "currency": "USD"},
     }
 
 
@@ -68,11 +68,16 @@ def test_only_the_team_sees_it(api, services, make_company):
     assert response.json()["detail"] == "To jest panel zespołu Grafikomatu."
 
 
-def test_a_limit_of_the_key_is_shown_next_to_the_balance(api, team, services):
-    """The assistant stops when either runs out, so the balance alone would promise too much."""
-    services[KEY] = (200, {"data": {"limit": 5, "limit_remaining": 1.239}})
-    assistant = read(api, team)["assistant"]
-    assert (assistant["amount"], assistant["key_left"]) == (12.34, 1.24)
+def test_each_service_gets_its_own_key(api, team, services):
+    read(api, team)
+    assert services["used"] == {ACCOUNT: f"Bearer {SMS_KEY}", CREDITS: f"Bearer {BALANCE_KEY}"}
+
+
+def test_without_a_key_for_the_balance_the_assistants_one_is_tried(api, team, services, settings):
+    """It is enough on some OpenRouter accounts; on ours it is refused (28.12.2026)."""
+    settings.OPENROUTER_BALANCE_KEY = ""
+    assert read(api, team)["assistant"]["amount"] == 12.34
+    assert services["used"][CREDITS] == f"Bearer {MODEL_KEY}"
 
 
 def test_an_overdrawn_account_is_below_zero(api, team, services):
@@ -82,7 +87,7 @@ def test_an_overdrawn_account_is_below_zero(api, team, services):
 
 def test_without_keys_nothing_is_asked(api, team, services, settings):
     settings.SZYBKISMS_TOKEN = ""
-    settings.OPENROUTER_API_KEY = ""
+    settings.OPENROUTER_API_KEY = settings.OPENROUTER_BALANCE_KEY = ""
     services.clear()
     assert [row["state"] for row in read(api, team).values()] == ["off", "off"]
 
@@ -91,7 +96,7 @@ def test_without_keys_nothing_is_asked(api, team, services, settings):
 def test_a_refused_key_does_not_hide_the_other_balance(api, team, services, status):
     services[CREDITS] = (status, {"error": {"code": status, "message": "No"}})
     found = read(api, team)
-    assert found["assistant"] == {"state": "refused", "amount": None, "currency": "USD", "key_left": None}
+    assert found["assistant"] == {"state": "refused", "amount": None, "currency": "USD"}
     assert found["sms"]["amount"] == 130.44
 
 
@@ -111,7 +116,7 @@ def test_a_refused_key_does_not_hide_the_other_balance(api, team, services, stat
 def test_a_service_that_does_not_answer_does_not_hide_the_other(api, team, services, trouble):
     services[ACCOUNT] = trouble
     found = read(api, team)
-    assert found["sms"] == {"state": "failed", "amount": None, "currency": "PLN", "key_left": None}
+    assert found["sms"] == {"state": "failed", "amount": None, "currency": "PLN"}
     assert found["assistant"]["amount"] == 12.34
 
 

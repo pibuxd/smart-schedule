@@ -18967,17 +18967,6 @@
           "currency": {
             "title": "Currency",
             "type": "string"
-          },
-          "key_left": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Key Left"
           }
         },
         "required": [
