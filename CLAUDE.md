@@ -197,6 +197,11 @@ public address, never commit server addresses, passwords or keys.
 - A person can work in several locations of a company: `EmployeeProfile.home_location` (main) plus
   `extra_locations`. "People of a location" is `works_in_q(location)` / `profile.works_in(location)`, never
   `home_location=` alone; in the engine `Employee.works_in`. Availability and monthly hours are per person.
+- A person's target of hours is a number (`target_hours_month`) or the size of a job (`target_fte`: 100, 75, 50), never
+  both (docs/plan.md 72). The hours of a job come only from `core/working_time.py` (working days without public
+  holidays) through `staffing/targets.py`, for the days asked about; never save them or count them again elsewhere. In
+  the engine ask `Problem.target_hours` / `Problem.max_hours` (the period's days), not the monthly fields. It is not a
+  kind of contract: the Labour Code's limits stay out.
 - People may hold several positions (`EmployeeProfile.positions`). An employee's wish about one of them ("nie chcę
   być sprzedawcą w tym tygodniu", reading type `stanowisko`) is `engine.problem.Request(type=POSITION, positions=…)`,
   soft like `shift_type`; with one position the assistant explains instead of saving it (`services._position_question`).

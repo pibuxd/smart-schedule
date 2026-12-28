@@ -85,15 +85,21 @@ describe('EmployeesScreen', () => {
     expect(screen.getByText('+48 601 000 002')).toBeInTheDocument()
   })
 
-  it.each([
-    [false, 'W tym lokalu generator go nie liczy: włącz „Cel godzin” w zakładce „Zasady”.'],
-    [true, 'Puste = bez celu.'],
-  ])('says whether a target counts here (rule switched on: %s)', async (enabled, hint) => {
-    mockApi((_method, path) => {
-      if (path.endsWith('/employees')) return [200, [{ ...person('e1', 'Ala', 1), target_hours_month: 120 }]]
+  const openAla = async (ala: object, rules = { items: [{ code: 'target_hours', enabled: true }] }) => {
+    const calls = mockApi((method, path) => {
+      if (path.endsWith('/employees')) return [200, [{ ...person('e1', 'Ala', 1), ...ala }]]
       if (path.endsWith('/setup')) return [200, setup]
       if (path.endsWith('/invitations')) return [200, []]
-      if (path.endsWith('/scopes/location/l1/rules')) return [200, { items: [{ code: 'target_hours', enabled }] }]
+      if (path.endsWith('/scopes/location/l1/rules')) return [200, rules]
+      if (path.endsWith('/job-hours')) {
+        return [200, [
+          { year: 2026, month: 12, full: 160, three_quarters: 120, half: 80 },
+          { year: 2027, month: 1, full: 152, three_quarters: 114, half: 76 },
+          { year: 2027, month: 2, full: 160, three_quarters: 120, half: 80 },
+          { year: 2027, month: 3, full: 176, three_quarters: 132, half: 88 },
+        ]]
+      }
+      if (method === 'PATCH') return [200, person('e1', 'Ala', 1)]
       return [404, { detail: 'Nie ma' }]
     })
     renderScreen(
@@ -102,11 +108,52 @@ describe('EmployeesScreen', () => {
       </AsManager>,
     )
     fireEvent.click(await screen.findByRole('button', { name: 'Zmień: Ala Nowak' }))
-    const target = await screen.findByLabelText('Cel godzin w miesiącu')
-    await vi.waitFor(() => expect(target).toHaveAccessibleDescription(hint))
+    await screen.findByRole('dialog')
+    const save = async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Zapisz' }))
+      await vi.waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true))
+      return calls.find((c) => c.method === 'PATCH')!.body
+    }
+    return { save }
+  }
+  const IGNORED = 'W tym lokalu generator go nie liczy: włącz „Cel godzin” w zakładce „Zasady”.'
+
+  it('says when a target does not count here', async () => {
+    await openAla({ target_hours_month: 120 }, { items: [{ code: 'target_hours', enabled: false }] })
+    const hours = screen.getByLabelText('Ile godzin w miesiącu')
+    expect(hours).toHaveValue(120)
+    await vi.waitFor(() => expect(hours).toHaveAccessibleDescription(IGNORED))
+    await chooseOption('Cel godzin w miesiącu', '1/2 etatu')
+    expect(await findSelect('Cel godzin w miesiącu')).toHaveAccessibleDescription(IGNORED)
     // Without a target there is nothing to count.
-    fireEvent.change(target, { target: { value: '' } })
-    expect(target).toHaveAccessibleDescription('Puste = bez celu.')
+    await chooseOption('Cel godzin w miesiącu', 'Bez celu')
+    expect(await findSelect('Cel godzin w miesiącu')).not.toHaveAccessibleDescription(IGNORED)
+  })
+
+  it('sets the target from the size of a job and shows its hours in the coming months', async () => {
+    const { save } = await openAla({ target_hours_month: 120 })
+    await chooseOption('Cel godzin w miesiącu', '3/4 etatu')
+    expect(screen.queryByLabelText('Ile godzin w miesiącu')).not.toBeInTheDocument()
+    const target = await findSelect('Cel godzin w miesiącu')
+    await vi.waitFor(() =>
+      expect(target).toHaveAccessibleDescription('Grudzień 120 godz., styczeń 114 godz., luty 120 godz.'),
+    )
+    fireEvent.change(screen.getByLabelText('Najwyżej godzin w miesiącu'), { target: { value: '116' } })
+    expect(target).toHaveAccessibleDescription(
+      'Grudzień 116 godz., styczeń 114 godz., luty 116 godz. Cel nie przekracza maksimum tej osoby.',
+    )
+    expect(await save()).toMatchObject({ target_fte: 75, target_hours_month: null, max_hours_month: 116 })
+  })
+
+  it('goes back from a job to a number of hours', async () => {
+    const { save } = await openAla({ target_fte: 100, max_hours_month: 184 })
+    expect(screen.getByText('cel: pełny etat, najwyżej 184 godz. w miesiącu')).toBeInTheDocument()
+    expect(await findSelect('Cel godzin w miesiącu')).toHaveTextContent('Pełny etat')
+    await chooseOption('Cel godzin w miesiącu', 'Własna liczba godzin')
+    fireEvent.change(screen.getByLabelText('Ile godzin w miesiącu'), { target: { value: '90' } })
+    const sent = await save()
+    expect(sent).toMatchObject({ target_fte: null, target_hours_month: 90 })
+    expect(sent).not.toHaveProperty('max_hours_month')
   })
 
   it('invites a number from another country', async () => {

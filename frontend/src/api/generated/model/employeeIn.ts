@@ -5,6 +5,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { EmployeeInExperience } from './employeeInExperience';
+import type { EmployeeInTargetFte } from './employeeInTargetFte';
 import type { PositionLevel } from './positionLevel';
 
 export interface EmployeeIn {
@@ -18,6 +19,7 @@ export interface EmployeeIn {
   position_experience?: PositionLevel[] | null;
   max_hours_month?: number | null;
   target_hours_month?: number | null;
+  target_fte?: EmployeeInTargetFte;
   is_active?: boolean | null;
   location_id?: string | null;
 }

@@ -3,7 +3,7 @@ exceptions, and the location's employees (positions, hours, switched off)."""
 
 import hashlib
 import json
-from datetime import date, time
+from datetime import date, time, timedelta
 from typing import Literal
 from uuid import UUID
 
@@ -32,6 +32,7 @@ from apps.staffing.models import (
     StaffingRule,
     works_in_q,
 )
+from apps.staffing.targets import job_hours, month_days
 from apps.tenancy import invitations
 from apps.tenancy.context import TenantContext, context_for
 from apps.tenancy.models import Invitation, InvitationStatus, Location, Membership, Role
@@ -43,6 +44,8 @@ TOO_MANY_EXPERIENCED = "Doświadczonych nie może być więcej niż wszystkich o
 ShiftKind = Literal["fixed", "flexible"]
 # 1 = początkujący, 2 = samodzielny, 3 = doświadczony. Only managers see it (never in employee endpoints).
 ExperienceLevel = Literal[1, 2, 3]
+# Percent of a full-time job (`JobSize`): the target of hours that is counted for each month by itself.
+TargetFte = Literal[50, 75, 100]
 
 
 class PositionIn(Schema):
@@ -179,7 +182,9 @@ class EmployeeOut(Schema):
     # The level on each of the person's positions (the default `experience` unless set otherwise).
     position_experience: list[PositionLevel]
     max_hours_month: int | None
+    # At most one of the two is set: the same number every month, or the hours of such a job (`GET /job-hours`).
     target_hours_month: int | None
+    target_fte: TargetFte | None = None
     is_active: bool
     # True for the owner or a manager who also works shifts.
     is_manager: bool
@@ -219,6 +224,8 @@ class EmployeeIn(Schema):
     # Send null to clear a limit.
     max_hours_month: int | None = Field(None, ge=1, le=400)
     target_hours_month: int | None = Field(None, ge=1, le=400)
+    # A new target of either kind replaces the other one.
+    target_fte: TargetFte | None = None
     is_active: bool | None = None
     # The location whose list the manager edits the person in: positions and their levels change only there.
     # Left out: the person's main location.
@@ -584,6 +591,7 @@ def _employee_out(
         profile.is_active,
         profile.max_hours_month,
         profile.target_hours_month,
+        profile.target_fte,
         sorted((str(pid), levels.get(pid, profile.experience)) for pid in position_ids),
     )
     home = profile.home_location
@@ -619,6 +627,7 @@ def _employee_out(
         ],
         max_hours_month=profile.max_hours_month,
         target_hours_month=profile.target_hours_month,
+        target_fte=profile.target_fte,
         is_active=profile.is_active,
         is_manager=profile.membership.is_manager,
     )
@@ -651,6 +660,33 @@ def _position_levels(profiles) -> dict:
     for profile_id, position_id, level in rows.values_list("employee_id", "position_id", "level"):
         result[profile_id][position_id] = level
     return result
+
+
+JOB_HOURS_MONTHS = 12
+
+
+class JobHoursOut(Schema):
+    year: int
+    month: int
+    full: float
+    three_quarters: float
+    half: float
+
+
+@router.get("/job-hours", response=list[JobHoursOut])
+def job_hours_by_month(request):
+    """Hours of a full, 3/4 and 1/2 job in this month and the next ones: working days without public holidays, the same
+    for everyone (docs/plan.md, section 72)."""
+    rows = []
+    first, last = month_days(timezone.localdate().year, timezone.localdate().month)
+    for _ in range(JOB_HOURS_MONTHS):
+        full, three_quarters, half = (job_hours(fte, first, last) for fte in (100, 75, 50))
+        rows.append(
+            JobHoursOut(year=first.year, month=first.month, full=full, three_quarters=three_quarters, half=half)
+        )
+        following = last + timedelta(days=1)
+        first, last = month_days(following.year, following.month)
+    return rows
 
 
 @router.get("/locations/{location_id}/employees", response={200: list[EmployeeOut], 403: ErrorOut, 404: ErrorOut})
@@ -827,13 +863,20 @@ def update_employee(request, employee_id: UUID, payload: EmployeeIn):
         current = _employee_out(profile, _position_ids([profile])[profile.pk], _position_levels([profile])[profile.pk])
         if current.revision != payload.revision:
             raise HttpError(409, "Ktoś zmienił dane tej osoby. Zamknij formularz i otwórz go ponownie.")
-    sent = payload.model_fields_set
+    sent = set(payload.model_fields_set)
+    if payload.target_fte is not None and payload.target_hours_month is not None:
+        raise HttpError(400, "Wybierz etat albo wpisz własny cel godzin, nie oba naraz.")
+    if payload.target_fte is not None:
+        sent.add("target_hours_month")  # cleared: the job replaces the number
+    elif payload.target_hours_month is not None:
+        sent.add("target_fte")
     # Experience, monthly hours and switching off are shared by all the person's locations: only the manager of
     # the main location changes them (the other locations' schedules depend on them too).
     shared = {
         "experience": payload.experience if payload.experience is not None else profile.experience,
         "max_hours_month": payload.max_hours_month,
         "target_hours_month": payload.target_hours_month,
+        "target_fte": payload.target_fte,
         "is_active": payload.is_active if payload.is_active is not None else profile.is_active,
     }
     changed = {f for f, value in shared.items() if f in sent and value != getattr(profile, f)}

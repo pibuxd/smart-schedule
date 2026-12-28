@@ -29,6 +29,7 @@ from apps.scheduling.models import SchedulePeriod
 from apps.staffing.models import (
     EmployeeProfile,
     Experience,
+    JobSize,
     Position,
     ShiftType,
     StaffingException,
@@ -500,7 +501,7 @@ def _bakery_employees(rng, names, phones, company, location, spec: BakerySpec, p
         # One shift lead and one baker per location work full time, everyone else has looser limits.
         full_time = i == 0 or i == spec.shift_leads
         if full_time:
-            max_hours, target = 184, 168
+            max_hours, target = 184, None
         else:
             max_hours = rng.choice([None, 120, 140, 160, 180])
             target = rng.choice([None, 60, 80, 100, 120])
@@ -512,6 +513,7 @@ def _bakery_employees(rng, names, phones, company, location, spec: BakerySpec, p
             experience=_experience(i, lead=i < spec.shift_leads or full_time),
             max_hours_month=max_hours,
             target_hours_month=target,
+            target_fte=JobSize.FULL if full_time else None,
         )
         profile.positions.set([positions[name] for name in roles])
         employees.append(profile)

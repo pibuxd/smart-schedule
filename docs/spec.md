@@ -186,6 +186,10 @@ Aplikacja niczego nie zakłada z góry. Kierownik ustawia:
 
 - Przy osobie kierownik ustawia stanowiska, stopień doświadczenia, cel i maksimum godzin w miesiącu, własną stawkę,
   numer konta i wyłączenie z grafiku.
+- **Cel godzin w miesiącu** (Piotr, 28.12.2026) to pełny etat, 3/4 etatu, 1/2 etatu albo własna liczba. Przy etacie
+  aplikacja sama liczy godziny każdego miesiąca: po 8 za każdy dzień od poniedziałku do piątku, minus 8 za każde święto,
+  które nie wypada w niedzielę (styczeń 2027: 152, 114 i 76). Pod wyborem widać godziny najbliższych miesięcy. Cel nie
+  przekracza maksimum tej osoby. To tylko sposób liczenia celu, a nie rodzaj umowy: limitów Kodeksu pracy nie ma.
 - **Stopień doświadczenia**: początkujący, samodzielny (domyślny) albo doświadczony. Można go ustawić inaczej na wybranym
   stanowisku. Pracownik nigdy go nie widzi.
 - Ile osób na zmianie ma być doświadczonych, to twardy wymóg obsady: generator woli zostawić lukę, niż postawić tam kogoś
@@ -281,7 +285,7 @@ grupy, może je u siebie zmienić i przywrócić.
 | Równy podział weekendów | włączona | |
 | Równy podział zamknięć | włączona | |
 | Początkujący z doświadczonymi | włączona | na zmianie co najmniej tylu doświadczonych, ilu początkujących |
-| Cel godzin | włączona | działa, gdy ktoś ma ustawiony cel |
+| Cel godzin | włączona | działa, gdy ktoś ma ustawiony cel: z etatu albo własną liczbę |
 | Osobiste maksimum godzin | włączona, **bez wyjątków** | zapas 10%: przy maksimum 180 h najwyżej 198 h |
 | Godziny pracy w ciągu dnia | włączona | najwyżej 8 |
 | Wolne w tygodniu | włączona | co najmniej 35 godzin bez przerwy |
