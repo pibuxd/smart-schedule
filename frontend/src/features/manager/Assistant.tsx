@@ -3,6 +3,7 @@ import {
   ListChecks,
   Check,
   Users,
+  CalendarCog,
   CalendarSearch,
   FileText,
   Paperclip,
@@ -61,6 +62,11 @@ const STARTERS = [
     icon: CalendarSearch,
     title: "Sprawdź dyspozycje",
     text: "Kto jeszcze nie wysłał dyspozycji?",
+  },
+  {
+    icon: CalendarCog,
+    title: "Zmień dyspozycje",
+    text: "Zmień dyspozycje osoby: ",
   },
   {
     icon: UserPlus,
@@ -369,7 +375,9 @@ export function AssistantPanel({
                   locationId={locationId}
                   late={now - Date.parse(row.created_at) >= waitFor(row)}
                   readOnly={
-                    readOnly || (!!row.consumed_at && !row.outside_agreements)
+                    row.outside_agreements
+                      ? accountReadOnly
+                      : readOnly || !!row.consumed_at
                   }
                   expired={now >= Date.parse(row.expires_at)}
                   onChanged={remember}
@@ -511,8 +519,8 @@ export function AssistantPanel({
           summary="Jak działa asystent"
         >
           <p className="mt-0 mb-2">
-            Ty decydujesz: zasada trafia do ustaleń dopiero, gdy ją
-            zatwierdzisz. Polecenia o osobach są preferencjami, bez gwarancji
+            Ty decydujesz: to, co proponuje asystent, zapisze się dopiero, gdy
+            to zatwierdzisz. Polecenia o osobach są preferencjami, bez gwarancji
             przydziału.
           </p>
           <p className="mt-0 mb-2">
@@ -589,7 +597,7 @@ function CommandReply({
     );
   const applied = data.status === "applied";
   const dismissed = data.status === "dismissed";
-  // Hours and invitations do not depend on the period's agreements: publishing does not close such a plan.
+  // Hours, invitations and availability do not depend on the period's agreements: publishing does not close such a plan.
   const closedProposal =
     data.status === "ready" && !!data.consumed_at && !data.outside_agreements;
   const needsRefresh =
@@ -699,6 +707,11 @@ function CommandReply({
               : "Zapisane w ustaleniach. Tam możesz je zmienić albo usunąć."}
         </p>
       )}
+      {applied && data.has_availability && (
+        <p role="status" className="m-0 text-sm text-prefer">
+          Dyspozycje są zmienione. Zobaczysz je w „Dyspozycjach”.
+        </p>
+      )}
       {applied && data.has_invites && (
         <p role="status" className="m-0 text-sm text-prefer">
           Zaproszone osoby są już w „Pracownicy”. SMS-a nie wysyłamy: powiedz
@@ -710,7 +723,7 @@ function CommandReply({
       )}
       {dismissed && (
         <p role="status" className="m-0 text-sm text-ink-muted">
-          {data.has_hours
+          {data.has_hours || data.has_availability
             ? "Propozycja odrzucona. Nic się nie zmieniło."
             : "Propozycja odrzucona. Ustawienia pozostały bez zmian."}
         </p>

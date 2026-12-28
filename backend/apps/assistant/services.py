@@ -601,6 +601,7 @@ def _only_replies(plan: llm.CommandPlan) -> bool:
         and plan.reply.strip()
         and not (plan.question or plan.rule_changes or plan.new_instructions or plan.remove_instructions)
         and not (plan.hours_changes or plan.hours_decisions or plan.invitations or plan.arrange != "no")
+        and not plan.availability_changes
     )
 
 
@@ -1913,6 +1914,7 @@ def run_command(command_id: str, today: date | None = None) -> str:
                 reports=reports,
                 inviter=inviter,
                 phones=mask,
+                screen=command.screen_period,
             ),
         )
         expected = attachment.get("csv_people_count")
@@ -2357,6 +2359,7 @@ def check_plan(
     reports: list | None = None,
     inviter: TenantContext | None = None,
     phones: people_list.PhoneMask | None = None,
+    screen: SchedulePeriod | None = None,
 ) -> dict[str, Any]:
     """Turn the assistant's answer into a plan made only of things that exist in this location.
 
@@ -2364,8 +2367,10 @@ def check_plan(
     side effects. An unusable part blocks the whole proposal, including paired removals in corrections.
     `period` is the period of the agreements (None: they wait for the next request for availability).
     `reports` are the waiting reports of other hours as numbered in the assistant's context. `inviter` is the
-    manager who wrote (who may be invited where) and `phones` the numbers hidden from the assistant.
+    manager who wrote (who may be invited where, whose calendars they may change) and `phones` the numbers hidden from
+    the assistant. `screen` is the period on the manager's screen.
     """
+    from apps.assistant import calendars
     from apps.rules.api import RulesIn, _clean_items, _location_preview
 
     if answer.topic == "unrelated":
@@ -2389,6 +2394,7 @@ def check_plan(
             answer.new_instructions,
             answer.remove_instructions,
             answer.hours_changes,
+            answer.availability_changes,
         )
     ):
         notes.append("Polecenie ma za dużo zmian. Podziel je na mniejsze części.")
@@ -2492,8 +2498,21 @@ def check_plan(
     at_the_end = bool(re.search(r"na koniec|na końcu|na dół|na dole|najmniej ważn", text, re.I))
     new_instructions = []
     if not answer.remove_instructions:  # a correction may name only the old day
-        readings.weekdays_as_written(answer.new_instructions, text, answer.reply)
-    skipped = False
+        readings.weekdays_as_written([*answer.new_instructions, *answer.availability_changes], text, answer.reply)
+    marks = calendars.Changes()
+    if answer.availability_changes and inviter is not None:
+        marks = calendars.check(
+            inviter,
+            location,
+            answer.availability_changes[:MAX_ACTIONS],
+            people,
+            text,
+            today,
+            period=period,
+            screen=screen,
+            arranging=answer.arrange != "no",
+        )
+    skipped = marks.skipped
     switched_off = _people(location, active=False) if answer.new_instructions else {}
     for new in answer.new_instructions[:MAX_ACTIONS]:
         employee = readings.find_person(new.person, people)
@@ -2651,6 +2670,7 @@ def check_plan(
                         period.end if period else today + timedelta(days=MAX_DAYS_AHEAD),
                     ),
                 )
+                .exclude(date__in=marks.opened(employee))
                 .order_by("date")
                 .values_list("date", flat=True)
             )
@@ -2664,8 +2684,11 @@ def check_plan(
     lines += hours.lines
     notes += hours.notes
     already += hours.already
-    rejected = rejected or hours.rejected
     hours_changes, hours_decisions = hours.changes, hours.decisions
+    lines += marks.lines
+    already += marks.already
+    availability = marks.entries
+    rejected = rejected or hours.rejected or marks.rejected
     # A list of people is not one instruction: whoever cannot be invited is left out with a note, the rest stays.
     invites, invite_lines, invite_notes = _checked_invites(location, answer, inviter, phones)
     lines += invite_lines
@@ -2686,7 +2709,9 @@ def check_plan(
         arrange, line, arrange_note = _checked_arrange(
             location, period, different=answer.arrange == "different", text=text
         )
-        others = rule_changes or new_instructions or removed or hours_changes or hours_decisions or invites
+        others = (
+            rule_changes or new_instructions or removed or hours_changes or hours_decisions or invites or availability
+        )
         if arrange is not None:
             lines.append(line)
         elif others and _never_arranged(location, period):
@@ -2703,13 +2728,20 @@ def check_plan(
             rejected = True
     question = model_question(answer.question, strict=False)
     if question and (
-        rule_changes or new_instructions or removed or hours_changes or hours_decisions or arrange or invites
+        rule_changes
+        or new_instructions
+        or removed
+        or hours_changes
+        or hours_decisions
+        or arrange
+        or invites
+        or availability
     ):
         rejected = True  # a clarification must not leave a partial plan available for acceptance
         notes.append("Najpierw odpowiedz na pytanie asystenta. Nie można jeszcze zatwierdzić tego planu.")
     if rejected:
         rule_changes, new_instructions, removed, lines, effects = [], [], [], [], []
-        hours_changes, hours_decisions = [], []
+        hours_changes, hours_decisions, availability = [], [], []
         arrange, arrange_note = None, ""
         invites, invite_notes = [], invite_notes if only_arrange else []
     if new_instructions or removed:
@@ -2742,20 +2774,30 @@ def check_plan(
             0,
             "Polecenia o osobach są preferencjami. Generator spróbuje je spełnić, ale nie gwarantują przydziału."
             + (
-                " Zatwierdzenie nie zmienia dyspozycji."
+                ("" if arrange else " Zatwierdzenie nie zmienia gotowego grafiku i nie uruchamia układania.")
+                if availability
+                else " Zatwierdzenie nie zmienia dyspozycji."
                 if arrange
                 else " Zatwierdzenie nie zmienia dyspozycji ani gotowego grafiku i nie uruchamia układania."
             ),
         )
     if hours_changes or hours_decisions:
         notes.insert(0, HOURS_NOTE)
+    notes[:0] = marks.reasons if rejected else marks.notes
     notes += invite_notes
     if invites:
         notes.insert(0, INVITES_NOTE)
     if already and (only_arrange or not rejected):
         notes.insert(0, f"To już jest ustawione: {'; '.join(already)}.")
     changes = bool(
-        rule_changes or new_instructions or removed or hours_changes or hours_decisions or arrange or invites
+        rule_changes
+        or new_instructions
+        or removed
+        or hours_changes
+        or hours_decisions
+        or arrange
+        or invites
+        or availability
     )
     reply = without_phone_marks(answer.reply.strip())[:1500]
     if rule_changes:
@@ -2788,6 +2830,7 @@ def check_plan(
         "hours_decisions": hours_decisions,
         "arrange": arrange,
         "invites": invites,
+        "availability": availability,
         "lines": lines,
         "effects": effects,
         "notes": notes,
@@ -3110,7 +3153,12 @@ def _changed_items(items: list, changes: list[dict[str, Any]]) -> list:
 
 
 def has_changes(plan: dict[str, Any] | None) -> bool:
-    return needs_rule_set(plan) or has_hours(plan) or arranges(plan) or has_invites(plan)
+    return needs_rule_set(plan) or has_hours(plan) or arranges(plan) or has_invites(plan) or has_availability(plan)
+
+
+def has_availability(plan: dict[str, Any] | None) -> bool:
+    """The plan changes people's availability (saved at once on acceptance, whatever the period)."""
+    return bool((plan or {}).get("availability"))
 
 
 def has_invites(plan: dict[str, Any] | None) -> bool:
@@ -3119,9 +3167,9 @@ def has_invites(plan: dict[str, Any] | None) -> bool:
 
 
 def outside_agreements(plan: dict[str, Any] | None) -> bool:
-    """Only hours and invitations: the plan does not depend on the period's agreements, so publishing the period's
-    schedule does not close it."""
-    return (has_hours(plan) or has_invites(plan)) and not needs_rule_set(plan) and not arranges(plan)
+    """Only hours, invitations and availability: the plan does not depend on the period's agreements, so publishing the
+    period's schedule does not close it."""
+    return has_changes(plan) and not needs_rule_set(plan) and not arranges(plan)
 
 
 def arranges(plan: dict[str, Any] | None) -> bool:
@@ -3142,8 +3190,10 @@ def has_hours(plan: dict[str, Any] | None) -> bool:
 
 
 def apply_command(ctx: TenantContext, command: AssistantCommand) -> None:
-    """The manager accepted the plan: change the rule list, the instructions and the hours, and queue the arranging
-    the plan asks for, in one transaction (when arranging cannot start, nothing is saved)."""
+    """The manager accepted the plan: change the rule list, the instructions, the hours and people's availability, and
+    queue the arranging the plan asks for, in one transaction (when arranging cannot start, nothing is saved)."""
+    from apps.assistant import calendars
+
     with transaction.atomic():
         agreements.lock_location(command.location)
         locked = ctx.qs(AssistantCommand).select_for_update().get(pk=command.pk)
@@ -3162,6 +3212,8 @@ def apply_command(ctx: TenantContext, command: AssistantCommand) -> None:
             left_out = _apply_invites(ctx, location, plan)
             if left_out:
                 locked.plan = {**plan, "notes": [*(plan.get("notes") or []), left_out]}
+        # Last, because it locks people. The arranging queued above starts after all of it is saved.
+        calendars.apply(ctx, location, plan)
         locked.status = AssistantCommand.Status.APPLIED
         locked.decided_at = timezone.now()
         locked.save(update_fields=["status", "decided_at", "generation_run", "plan"])

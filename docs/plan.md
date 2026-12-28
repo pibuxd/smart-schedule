@@ -15,10 +15,10 @@ angielsku, teksty interfejsu po polsku.
 | Logowanie, numery, sesja, konto | [9](#s9) logowanie · [43](#s43) numery z innych krajów · [57](#s57) sesja · [52](#s52) usuwanie konta · [53](#s53) i [56](#s56) bramka SMS, testerzy, konto recenzenta |
 | Firma, dostęp, zespół | [14](#s14) okres próbny · [58](#s58) konto zespołu · [62](#s62) panel zespołu · [71](#s71) środki na kontach usług · [66](#s66) umowa powierzenia |
 | Lokal i ludzie | [13](#s13) ekrany kierownika · [26](#s26) obsada dnia · [16](#s16) i [21](#s21) doświadczenie · [27](#s27) kilka lokali · [40](#s40) i [69](#s69) zaproszenia · [25](#s25) usuwanie · [42](#s42) numer konta i stawki · [72](#s72) cel godzin z etatu |
-| Dyspozycje | [12](#s12), [15](#s15) i [15a](#s15a) „Kiedy mogę” · [44](#s44) i [45](#s45) „nie mogę” na cały dzień · [68](#s68) zmiany przez kierownika |
+| Dyspozycje | [12](#s12), [15](#s15) i [15a](#s15a) „Kiedy mogę” · [44](#s44) i [45](#s45) „nie mogę” na cały dzień · [68](#s68) zmiany przez kierownika · [74](#s74) zmiany przez asystenta |
 | Silnik i układanie | [10](#s10) walidator i ocena · [11](#s11) generator · [17](#s17) zasady zamiast Kodeksu pracy · [36](#s36) „Ułóż inaczej” · [39](#s39) bez limitu · [33](#s33) usuwanie szkicu |
 | Grafik, oddawanie, godziny, pieniądze | [14](#s14) edycja i publikacja · [18](#s18), [23](#s23) i [24](#s24) oddawanie i zamiany · [31](#s31) nadgodziny · [35](#s35) wypłata |
-| Asystent | [20](#s20) podstawy · [20a](#s20a) rozmowa, ustalenia, odczyt danych · [30](#s30) OpenRouter · [29](#s29), [47](#s47) i [50](#s50) rodzaje próśb · [34](#s34) dopytywanie · [37](#s37) prośby na stałe · [38](#s38) koszty · [51](#s51) duże lokale · [59](#s59), [63](#s63) i [70](#s70) przeglądy |
+| Asystent | [20](#s20) podstawy · [20a](#s20a) rozmowa, ustalenia, odczyt danych · [30](#s30) OpenRouter · [29](#s29), [47](#s47) i [50](#s50) rodzaje próśb · [34](#s34) dopytywanie · [37](#s37) prośby na stałe · [38](#s38) koszty · [51](#s51) duże lokale · [74](#s74) zmiana dyspozycji za kierownika · [59](#s59), [63](#s63) i [70](#s70) przeglądy |
 | Aplikacje i sklepy | [46](#s46) sesja aplikacji i push po stronie serwera · [48](#s48) przełącznik push · [49](#s49) Flutter · [54](#s54) sklepy |
 | Strona i wygląd | [12](#s12) tokeny · [28](#s28) i [32](#s32) zwijane sekcje, mniej napisów · [64](#s64) przyciski · [65](#s65) wygląd · [55](#s55) ikony · [67](#s67) strona główna |
 | Serwer i niezawodność | [19](#s19) wdrożenie · [63a](#s63a) kopia bazy · [60](#s60) i [61](#s61) przeglądy, blokady i wyścigi |
@@ -2910,7 +2910,7 @@ Zakres: spec.md, „Kierownik zmienia dyspozycje pracowników”.
    (`MonthPager`, wspólny z „Kiedy mogę”) nic nie wczytują, a zmiany z kilku miesięcy idą jednym zapisem. Odpowiedź zapisu
    wchodzi do siatki od razu (`setQueryData`), zanim reszta się odświeży.
 6. **Aplikacja Flutter**: „Kierownik wpisał Twoje dyspozycje…” w „Kiedy mogę” i „Zobacz „Kiedy mogę”” przy powiadomieniu.
-   Kierownik zmienia dyspozycje na stronie (tak jak cały ekran „Dyspozycje”). Starsza aplikacja pokazuje „Wysłane do
+   Kierownik zmienia dyspozycje na stronie (tak jak cały ekran „Dyspozycje”) albo przez asystenta (sekcja 74). Starsza aplikacja pokazuje „Wysłane do
    kierownika” i „Zaznacz, kiedy możesz”; działa tak samo.
 
 Założenia: bez osobnego przełącznika i bez zgody pracownika na zmianę; wygrywa ostatni zapis; kierownik jednego lokalu
@@ -3035,3 +3035,34 @@ Spec: „Pracownicy”, punkt „Cel godzin w miesiącu”. Testy: `tests/test_w
    zapalało się źle. Teraz `target_hours` i `max_hours` w `VersionOut` i `CandidateOut` są na dni grafiku.
 
 Założenia: bez 1/4 etatu; pracownik nie widzi swojego celu, jak dotąd; aplikacja na telefon nie ma ekranu „Pracownicy”.
+
+<a id="s74"></a>
+
+## 74. Asystent zmienia dyspozycje za kierownika (28.12.2026)
+
+Spec: „Kierownik zmienia dyspozycje pracowników” i „Asystent kierownika”. Testy: `tests/test_assistant_availability.py`,
+`Assistant.test.tsx`, `manager_chat_test.dart`.
+
+1. **Odpowiedź modelu.** `CommandPlan.availability_changes`: osoba, stan (`cannot` / `neutral` / `prefer`), dni (daty
+   i zakresy), dni tygodnia, godziny, `one_shift` i `complete`. Pola są w schemacie wymagane, bo limit pól opcjonalnych
+   jest prawie zużyty, a braki uzupełnia `AvailabilityChange._fill`. Punkt 6 polecenia dla modelu odróżnia dyspozycje („nie może”)
+   od polecenia o osobie („daj jej wolne”).
+2. **Sprawdzenie** (`apps/assistant/calendars.py`, `check`, w workerze). Dni liczy aplikacja: dni tygodnia zawężają zakresy,
+   miesiąc bez dat bierze z treści (`_months`, z pominięciem imion „Maja” i nazwisk „Kwiecień”), a gdy i jego nie ma,
+   z okresu na ekranie. Ze zmian o tym samym dniu wygrywa ta, która dotyczy mniejszej liczby dni. „Nie może” w godzinach
+   wycina `readings.windows_left`. Dni, które minęły, dalsze niż rok i ułożone przez innego kierownika są pominięte
+   z dopiskiem. Nieznana osoba, niezrozumiałe dni albo godziny blokują cały plan.
+3. **Plan** ma `availability`: osoba, dni do zapisania (tylko te, które się zmienią), `seen` (co było w nich przy
+   przygotowaniu) i okres, dla którego zapisać komplet. Kierownik widzi linie „Zmienię dyspozycje: …”.
+4. **Zapis** (`calendars.apply`, na końcu transakcji `apply_command`) idzie przez `availability.api.change_person_days`,
+   tę samą funkcję co okno „Zmień”: te same prawa, blokada osoby, zamknięte dni, `source = "manager"` i jedno
+   powiadomienie. Dzień, który zmienił się od `seen` na coś innego niż w planie, daje 409 i nie zapisuje się nic z planu.
+5. **Plan bez ustaleń.** Sama zmiana dyspozycji nie zależy od okresu ustaleń (`outside_agreements`), więc działa też po
+   publikacji. Strona i aplikacja pozwalają ją wtedy zatwierdzić (tak samo godziny i zaproszenia). `has_availability`
+   mówi ekranom, co napisać po zatwierdzeniu.
+6. **Odczyt.** Narzędzie `person_calendar` (`GET /periods/{id}/availability/{employee_id}` ze `start` i `end`) pokazuje
+   modelowi dni jednej osoby także w miesiącu bez okresu.
+
+Założenia: ta sama propozycja do zatwierdzenia co przy innych zmianach, bez zapisu od razu; „na stałe” to zakres na rok
+naprzód, bo tyle sięga kalendarz; zapisany grafik się nie zmienia, a plan wymienia zmiany tej osoby w te dni. Po wdrożeniu
+powtarzamy rozmowy na serwerze, bo w testach model ma zastępnika.

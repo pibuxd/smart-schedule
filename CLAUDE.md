@@ -224,14 +224,17 @@ public address, never commit server addresses, passwords or keys.
   null: the API allows at most 24 optional and 16 union fields
   (`test_each_request_stays_within_the_structured_output_limits`).
 - Managers (and the Grafikomat team) change anyone's availability, also of people who have not accepted the invitation yet
-  (docs/plan.md 68): only through `PUT /periods/{id}/availability/{employee_id}` (`save_person_availability`), which saves
+  (docs/plan.md 68): only through `change_person_days` (`PUT /periods/{id}/availability/{employee_id}`), which saves
   `AvailabilityDay.source="manager"`, optionally the person's answer (`AvailabilitySubmission.by_manager`) and one
   `availability_set` notification. Days of an arranged schedule stay open to them (the schedule does not change by it),
   except days arranged in a location they do not manage. The period in the address decides who may do it and what
   "komplet" is about, not which days: any day from today up to a year ahead is open (`GET` takes `start` / `end`), also in
   months without a period; past days stay closed. The calendar itself is shared by both screens
   (`features/availability/painting.ts`, `MonthPager`, `BrushPicker`, `DaysWithHours`). A finger that starts sideways marks the
-  days it touches, one that starts up or down scrolls (docs/plan.md 12); the app does the same. The assistant only says where to do it.
+  days it touches, one that starts up or down scrolls (docs/plan.md 12); the app does the same. The manager's assistant
+  proposes the same change (`CommandPlan.availability_changes` → `apps/assistant/calendars.py`, docs/plan.md 74) and an
+  accepted plan saves it through the same `availability.api.change_person_days`, refusing days changed since the proposal
+  (`seen`); an employee's assistant still never touches the calendar.
 - Schedules arranged but not published (period status `draft`) lock their days in "Kiedy mogę" (`unpublished`) and
   are named in "Mój grafik" (`preparing`); employees only ever see published shifts. The requests of an
   arranged period stay on the list of its months as `MyRequestOut.closed` (`TextRequest.for_month`). "Mój grafik" says "Wolne" only

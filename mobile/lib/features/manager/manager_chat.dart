@@ -42,12 +42,13 @@ const _starters = [
     text: 'Chcę ustalić, kto powinien pracować razem, a kto osobno.',
   ),
   (icon: Icons.event_note_outlined, title: 'Sprawdź dyspozycje', text: 'Kto jeszcze nie wysłał dyspozycji?'),
+  (icon: Icons.edit_calendar_outlined, title: 'Zmień dyspozycje', text: 'Zmień dyspozycje osoby: '),
 ];
 
 /// The fine print of the manager's chat ("Jak działa asystent"), as on the website.
 const aboutManagerAssistant =
-    'Ty decydujesz: zasada trafia do ustaleń dopiero, gdy ją zatwierdzisz. Polecenia o osobach są preferencjami, bez '
-    'gwarancji przydziału.\n\n'
+    'Ty decydujesz: to, co proponuje asystent, zapisze się dopiero, gdy to zatwierdzisz. Polecenia o osobach są '
+    'preferencjami, bez gwarancji przydziału.\n\n'
     'Asystent to zewnętrzna usługa AI. Czyta Twoje wiadomości i dołączone pliki, listy zasad, osób i zmian tego lokalu, '
     'a żeby odpowiedzieć na pytanie, sprawdza w aplikacji to, co Ty widzisz: grafik, godziny, stawki i wypłaty, oddane '
     'zmiany oraz dyspozycje i prośby pracowników. Nie dostaje numerów telefonów i niczego nie zmienia sam. Może się '
@@ -407,7 +408,7 @@ class _ManagerAssistantChatState extends ConsumerState<ManagerAssistantChat> {
             row: row,
             locationId: widget.locationId,
             now: now,
-            readOnly: readOnly || (row.consumedAt != null && !row.outsideAgreements),
+            readOnly: row.outsideAgreements ? widget.readOnly : readOnly || row.consumedAt != null,
             onRewrite: () => _write(row.text),
           ),
         );
@@ -736,6 +737,11 @@ class _CommandReplyState extends ConsumerState<CommandReply> {
               : 'Zapisane w ustaleniach. Zmienisz je albo usuniesz na stronie, w „Ustaleniach”.',
           style: const TextStyle(fontSize: 14, color: AppColors.prefer),
         ),
+      if (applied && row.hasAvailability)
+        const Text(
+          'Dyspozycje są zmienione. Zobaczysz je na stronie, w „Dyspozycjach”.',
+          style: TextStyle(fontSize: 14, color: AppColors.prefer),
+        ),
       if (applied && row.hasInvites)
         const Text(
           'Zaproszenia czekają na stronie, w „Pracownikach”. SMS-a nie wysyłamy: powiedz tym osobom, żeby zalogowały się '
@@ -745,7 +751,7 @@ class _CommandReplyState extends ConsumerState<CommandReply> {
       if (applied && row.runId != null) RunProgress(runId: row.runId!, locationId: widget.locationId),
       if (dismissed)
         Text(
-          row.hasHours
+          row.hasHours || row.hasAvailability
               ? 'Propozycja odrzucona. Nic się nie zmieniło.'
               : 'Propozycja odrzucona. Ustawienia pozostały bez zmian.',
           style: _muted,
