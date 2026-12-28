@@ -78,7 +78,7 @@ cd mobile && python3 tool/tour.py --device <UDID albo emulator-5554>
 
 ## Wersje
 
-`version:` w `mobile/pubspec.yaml`, np. `1.0.5+8`: wersja w sklepie 1.0.5, numer kompilacji 8. Numer kompilacji musi
+`version:` w `mobile/pubspec.yaml`, np. `1.0.6+9`: wersja w sklepie 1.0.6, numer kompilacji 9. Numer kompilacji musi
 rosnąć przy każdym wysłaniu do TestFlight albo Google Play, a Apple zamyka wersję po zatwierdzeniu, więc każda następna
 ma też wyższy numer wersji. Dotyczy to także samych zrzutów: w zatwierdzonej wersji App Store już ich nie zmienisz, a
 Google Play przyjmie nowe bez nowej kompilacji. Z pola `version:` czyta też badge „wersja” w README, bez numeru
@@ -86,13 +86,14 @@ kompilacji, bo ten jest tylko dla sklepów.
 
 | Wersja | Kiedy | Gdzie |
 |---|---|---|
-| 1.0.5 (8) | 28.12.2026 | tylko App Store, wysłana do sprawdzenia, ukaże się sama po zatwierdzeniu (nowe zrzuty; kod z `main` ba4778d) |
+| 1.0.6 (9) | 28.12.2026 | w obu sklepach, wysłana do sprawdzenia, ukaże się sama po zatwierdzeniu (kod z `main` 9729896) |
+| 1.0.5 (8) | 28.12.2026 | tylko App Store (nowe zrzuty; kod z `main` ba4778d) |
 | 1.0.4 (7) | 28.12.2026 | w obu sklepach |
 | 1.0.3 (6) | 27.12.2026 | w obu sklepach, zastąpiona przez 1.0.4 |
 | 1.0.2 (5) | 24.12.2026 | Google Play, pierwsza na produkcji (od 2.12 w teście zamkniętym) |
 | 1.0.1 (4) i 1.0.0 (4) | 2.12.2026 | App Store i test zamknięty Google Play, ten sam kod |
 
-Następna wersja: co najmniej 1.0.6 (9), w obu sklepach. Po wysłaniu dopisz ją tutaj.
+Następna wersja: co najmniej 1.0.7 (10), w obu sklepach. Po wysłaniu dopisz ją tutaj.
 
 ## Budowanie do sklepów
 
@@ -167,8 +168,10 @@ Wysłanie wersji do sklepów zatwierdza Piotr.
 
    Bez `--send` zostaje wersja robocza, a `--track alpha` to test zamknięty. „Co nowego” narzędzie bierze z `listing.md`
    (`--notes "…"` daje inny tekst). Wydanie stopniowe ustawia się tylko w Konsoli Play. Klucz to konto usługi
-   `play-publisher@` z projektu Google Cloud „Grafikomat”, dodane w Konsoli Play → Użytkownicy i uprawnienia z prawem do
-   wydań produkcyjnych; plik JSON leży poza repozytorium (`~/grafikomat-keys/` albo `GRAFIKOMAT_PLAY_KEY`).
+   `play-publisher@` z projektu Google Cloud „Grafikomat”, dodane w Konsoli Play → Użytkownicy i uprawnienia; plik JSON
+   leży poza repozytorium (`~/grafikomat-keys/` albo `GRAFIKOMAT_PLAY_KEY`). `--track production --send` wymaga prawa do
+   wydań produkcyjnych, którego to konto nie ma (28.12.2026, błąd 403). Dopóki Piotr go nie doda: `--track internal` bez
+   `--send`, potem Konsola Play → Produkcyjna → nowa wersja → „Dodaj z biblioteki”.
 6. Dopisz wersję do tabeli w sekcji „Wersje”.
 
 Gdy zmienia się wygląd, zrób nowe zrzuty (`mobile/store/listing.md`, „Zrzuty ekranu”): iPhone 1206×2622, iPad 13"
