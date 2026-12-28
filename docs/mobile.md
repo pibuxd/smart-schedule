@@ -78,19 +78,21 @@ cd mobile && python3 tool/tour.py --device <UDID albo emulator-5554>
 
 ## Wersje
 
-`version:` w `mobile/pubspec.yaml`, np. `1.0.4+7`: wersja w sklepie 1.0.4, numer kompilacji 7. Numer kompilacji musi
+`version:` w `mobile/pubspec.yaml`, np. `1.0.5+8`: wersja w sklepie 1.0.5, numer kompilacji 8. Numer kompilacji musi
 rosnąć przy każdym wysłaniu do TestFlight albo Google Play, a Apple zamyka wersję po zatwierdzeniu, więc każda następna
-ma też wyższy numer wersji. Z tego pola czyta też badge „wersja” w README, ale pokazuje samo 1.0.4: numer
-kompilacji jest tylko dla sklepów.
+ma też wyższy numer wersji. Dotyczy to także samych zrzutów: w zatwierdzonej wersji App Store już ich nie zmienisz, a
+Google Play przyjmie nowe bez nowej kompilacji. Z pola `version:` czyta też badge „wersja” w README, bez numeru
+kompilacji, bo ten jest tylko dla sklepów.
 
 | Wersja | Kiedy | Gdzie |
 |---|---|---|
-| 1.0.4 (7) | 27.12.2026 | wysłana do obu sklepów |
-| 1.0.3 (6) | 27.12.2026 | w obu sklepach |
+| 1.0.5 (8) | 28.12.2026 | tylko App Store, wysłana do sprawdzenia, ukaże się sama po zatwierdzeniu (nowe zrzuty; kod z `main` ba4778d) |
+| 1.0.4 (7) | 28.12.2026 | w obu sklepach |
+| 1.0.3 (6) | 27.12.2026 | w obu sklepach, zastąpiona przez 1.0.4 |
 | 1.0.2 (5) | 24.12.2026 | Google Play, pierwsza na produkcji (od 2.12 w teście zamkniętym) |
 | 1.0.1 (4) i 1.0.0 (4) | 2.12.2026 | App Store i test zamknięty Google Play, ten sam kod |
 
-Następna wersja: co najmniej 1.0.5 (8). Po wysłaniu dopisz ją tutaj.
+Następna wersja: co najmniej 1.0.6 (9), w obu sklepach. Po wysłaniu dopisz ją tutaj.
 
 ## Budowanie do sklepów
 
@@ -169,8 +171,8 @@ Wysłanie wersji do sklepów zatwierdza Piotr.
    wydań produkcyjnych; plik JSON leży poza repozytorium (`~/grafikomat-keys/` albo `GRAFIKOMAT_PLAY_KEY`).
 6. Dopisz wersję do tabeli w sekcji „Wersje”.
 
-Gdy zmienia się wygląd, zrób nowe zrzuty (`tool/tour.py`): iPhone 6,9" 1320×2868, iPad 13" 2064×2752, telefon z
-Androidem 1080×1920. Grafikę promocyjną Google Play 1024×500 rysuje `node tool/store_graphic.mjs`.
+Gdy zmienia się wygląd, zrób nowe zrzuty (`mobile/store/listing.md`, „Zrzuty ekranu”): iPhone 1206×2622, iPad 13"
+2064×2752, telefon z Androidem 1080×1920. Grafikę promocyjną Google Play 1024×500 rysuje `node tool/store_graphic.mjs`.
 
 ### Zasady Apple'a, których pilnujemy
 

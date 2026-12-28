@@ -71,10 +71,10 @@ Zaznacz, kiedy możesz pracować, a asystentowi AI przekaż indywidualne prośby
 zmiany,dyspozycje,piekarnia,kawiarnia,restauracja,hotel,zespół,godziny,nadgodziny,kierownik,dyżur
 <!-- /keywords -->
 
-### Co nowego w tej wersji (1.0.4)
+### Co nowego w tej wersji (1.0.5)
 
 <!-- release_notes -->
-Drobne poprawki dla pracowników. Gdy kierownik wpisze Twoje dyspozycje, zobaczysz to w „Kiedy mogę” i nie musisz ich już wysyłać. Po ułożeniu grafiku od razu widać, których próśb nie da się już zmienić. Rozmowa z asystentem otwiera się na najbliższym miesiącu bez opublikowanego grafiku. Zgłoszenie innych godzin do późniejszej zmiany możesz teraz zmienić albo wycofać.
+Drobna poprawka: podpowiedź przy asystencie mówi teraz, że w jednej wiadomości możesz napisać do pięciu próśb.
 <!-- /release_notes -->
 
 ### Pozostałe pola
@@ -87,7 +87,7 @@ Drobne poprawki dla pracowników. Gdy kierownik wpisze Twoje dyspozycje, zobaczy
   który rozmawia tylko o pracy w Grafikomacie, a inne pytania odrzuca stałą odpowiedzią aplikacji.
 - Logowanie dla recenzenta: włącz „Sign-in required”, w polu „User name” numer z `REVIEW_LOGIN_PHONE` (9 cyfr, bez
   +48), w „Password” kod z `REVIEW_LOGIN_CODE`. Notatki niżej.
-- Zrzuty: iPhone 6,9" (1320×2868) i iPad 13" (2064×2752), po polsku, od 3 do 10; kolejność niżej.
+- Zrzuty: iPhone (1206×2622) i iPad 13" (2064×2752), po polsku, najwyżej 10; kolejność niżej.
 
 ### Notatki dla recenzenta (App Review Information → Notes, po angielsku)
 
@@ -116,7 +116,11 @@ Grafik zmian, który układa się sam. AI zamienia prośby zespołu w dyspozycje
 
 ### Informacje o wersji (1.0.4)
 
-Jak „Co nowego” w App Store (1.0.2 miała: „Pierwsza wersja Grafikomatu na telefon z Androidem.”).
+Wersja 1.0.5 jest tylko w App Store, więc na Google Play zostaje 1.0.4 z tym opisem:
+
+> Drobne poprawki dla pracowników. Gdy kierownik wpisze Twoje dyspozycje, zobaczysz to w „Kiedy mogę” i nie musisz ich już wysyłać. Po ułożeniu grafiku od razu widać, których próśb nie da się już zmienić. Rozmowa z asystentem otwiera się na najbliższym miesiącu bez opublikowanego grafiku. Zgłoszenie innych godzin do późniejszej zmiany możesz teraz zmienić albo wycofać.
+
+Następna kompilacja na Androida przyniesie też zmiany z 1.0.5, więc opisz je razem z nowymi.
 
 ### Pozostałe pola
 
@@ -172,12 +176,28 @@ Dane i powody są te same co w polityce prywatności (`/prywatnosc`) i w `ios/Ru
 
 ## Zrzuty ekranu
 
-Robi je `python3 tool/tour.py` na symulatorze albo emulatorze (serwer z `seed_demo` na :8080). Kolejność i
-podpisy (jeśli sklep pozwala na tekst na zrzucie, krótki napis nad ekranem):
+Obecne są z 28.12.2026: 8 w Google Play, 10 na iPhone'a i 9 na iPada. Powstały na Macu Piotra, na symulatorach i
+emulatorze z lokalnym serwerem:
 
-1. „Mój grafik”: „Twoje zmiany zawsze pod ręką”.
-2. „Kiedy mogę”: „Zaznacz palcem, kiedy możesz”.
-3. „Zmiany do wzięcia”: „Oddaj zmianę albo weź cudzą”.
-4. Asystent pracownika: „Napisz prośbę zwykłymi słowami”.
-5. „Powiadomienia”: „Nowy grafik? Wiesz od razu”.
-6. Kierownik, „Oddane zmiany”: „Zatwierdzasz jednym dotknięciem”.
+- **Dane**: osobna lokalna baza `grafikomat_sklep`, wypełniona własnym skryptem (nie `seed_demo`): firma „Piekarnia
+  Przykładowa”, lokal „Rynek”, zmyślone osoby, grudzień i styczeń opublikowane, luty zbiera dyspozycje.
+- **Rozmowy z asystentem**: odpowiedzi są wpisane w skrypcie zamiast modelu, a sprawdzanie, odczyty i karty robi
+  prawdziwy kod serwera.
+- **Skrypty**: nakładka na `tool/tour.py` z testem `sklep_test.dart`. Są tylko na Macu, w
+  `~/grafikomat-ssh/store-screenshots/narzedzia` (opis w `CZYTAJ.md`), nie w repozytorium.
+
+Na zrzutach mogą być tylko zmyślone osoby. Kolejność w obu sklepach:
+
+1. „Mój grafik”.
+2. „Kiedy mogę”, z dniami „Nie mogę”, „Mogę” i „Chętnie”.
+3. Pracownik pisze prośbę do asystenta.
+4. „Powiadomienia” pracownika.
+5. Pracownik pyta asystenta.
+6. Kierownik ustala zasadę z asystentem.
+7. „Oddane zmiany” kierownika.
+8. „Powiadomienia” kierownika.
+
+Google Play przyjmuje najwyżej 8 zrzutów, więc tylko w App Store są jeszcze:
+
+9. Kierownik pyta asystenta (tylko iPhone).
+10. „Godziny” kierownika.
