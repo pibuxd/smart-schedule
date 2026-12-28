@@ -507,6 +507,7 @@ MANAGER_PLACES = (
     "Pobierz do Excela",
     "Nowy okres grafiku",
     "Usuń szkic",
+    "Usuń grafik",
     "Usuń konto",
     "Google Play",
 )

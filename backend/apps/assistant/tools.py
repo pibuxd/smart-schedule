@@ -193,7 +193,8 @@ MANAGER_TOOLS = (
         "location_periods",
         "/api/locations/{location_id}/periods",
         "Okresy grafiku tego lokalu z identyfikatorami wersji (published_version_id, latest_version_id), "
-        "terminem dyspozycji i listą osób bez dyspozycji.",
+        "terminem dyspozycji i listą osób bez dyspozycji. Gdy jest published_version_id, a status okresu to nie "
+        "published, kierownik usunął opublikowany grafik i zostały w nim tylko zmiany, które już się zaczęły.",
         fixed={"location_id": "location_id"},
     ),
     ApiTool(

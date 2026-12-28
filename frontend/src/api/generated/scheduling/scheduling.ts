@@ -28,6 +28,7 @@ import type {
   AskAvailabilityOut,
   ChangesIn,
   CheckOut,
+  DeleteScheduleVersionParams,
   DropCheckOut,
   EmployeeFitParams,
   ErrorOut,
@@ -490,8 +491,8 @@ export const getDeletePeriodUrl = (periodId: string,) => {
 }
 
 /**
- * Delete a period added by mistake (e.g. wrong dates), with its drafts. A period whose schedule was ever
- * published stays: employees saw it and hours are counted from it.
+ * Delete a period added by mistake (e.g. wrong dates), with its drafts. A period with a published schedule stays:
+ * employees see it and hours are counted from it. After "Usuń grafik" it can go, unless somebody worked by it.
  * @summary Delete Period
  */
 export const deletePeriod = async (periodId: string, options?: Parameters<typeof apiFetch>[1]): Promise<deletePeriodResponse> => {
@@ -544,8 +545,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type DeletePeriodMutationVariables = {periodId: string}
 
     /**
- * Delete a period added by mistake (e.g. wrong dates), with its drafts. A period whose schedule was ever
- * published stays: employees saw it and hours are counted from it.
+ * Delete a period added by mistake (e.g. wrong dates), with its drafts. A period with a published schedule stays:
+ * employees see it and hours are counted from it. After "Usuń grafik" it can go, unless somebody worked by it.
  * @summary Delete Period
  */
 export const useDeletePeriod = <TError = ErrorOut,
@@ -1325,57 +1326,67 @@ export function useScheduleVersion<TData = Awaited<ReturnType<typeof scheduleVer
 
 
 
-export type deleteScheduleDraftResponse204 = {
+export type deleteScheduleVersionResponse204 = {
   data: void
   status: 204
 }
 
-export type deleteScheduleDraftResponse402 = {
+export type deleteScheduleVersionResponse402 = {
   data: ErrorOut
   status: 402
 }
 
-export type deleteScheduleDraftResponse403 = {
+export type deleteScheduleVersionResponse403 = {
   data: ErrorOut
   status: 403
 }
 
-export type deleteScheduleDraftResponse404 = {
+export type deleteScheduleVersionResponse404 = {
   data: ErrorOut
   status: 404
 }
 
-export type deleteScheduleDraftResponse409 = {
+export type deleteScheduleVersionResponse409 = {
   data: ErrorOut
   status: 409
 }
 
-export type deleteScheduleDraftResponseSuccess = (deleteScheduleDraftResponse204) & {
+export type deleteScheduleVersionResponseSuccess = (deleteScheduleVersionResponse204) & {
   headers: Headers;
 };
-export type deleteScheduleDraftResponseError = (deleteScheduleDraftResponse402 | deleteScheduleDraftResponse403 | deleteScheduleDraftResponse404 | deleteScheduleDraftResponse409) & {
+export type deleteScheduleVersionResponseError = (deleteScheduleVersionResponse402 | deleteScheduleVersionResponse403 | deleteScheduleVersionResponse404 | deleteScheduleVersionResponse409) & {
   headers: Headers;
 };
 
-export type deleteScheduleDraftResponse = (deleteScheduleDraftResponseSuccess | deleteScheduleDraftResponseError)
+export type deleteScheduleVersionResponse = (deleteScheduleVersionResponseSuccess | deleteScheduleVersionResponseError)
 
-export const getDeleteScheduleDraftUrl = (versionId: string,) => {
+export const getDeleteScheduleVersionUrl = (versionId: string,
+    params?: DeleteScheduleVersionParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/versions/${versionId}`
+  return stringifiedParams.length > 0 ? `/api/versions/${versionId}?${stringifiedParams}` : `/api/versions/${versionId}`
 }
 
 /**
- * "Usuń szkic": remove the chosen version if it was never published. After the newest draft the version before
- * it is current again (an earlier draft is editable again, a published schedule stays); an older attempt just goes.
- * With no version left the period goes back to collecting.
- * @summary Delete Schedule Draft
+ * The bin in "Grafik": remove the version on screen. After the newest draft the version before it is current again;
+ * an older one just goes. The published schedule goes only with `published=true` (the manager saw it as published):
+ * people no longer see it and are told, but shifts that have started stay, because hours are counted from them.
+ * With no draft and no published schedule left the period goes back to collecting.
+ * @summary Delete Schedule Version
  */
-export const deleteScheduleDraft = async (versionId: string, options?: Parameters<typeof apiFetch>[1]): Promise<deleteScheduleDraftResponse> => {
+export const deleteScheduleVersion = async (versionId: string,
+    params?: DeleteScheduleVersionParams, options?: Parameters<typeof apiFetch>[1]): Promise<deleteScheduleVersionResponse> => {
 
-  return apiFetch<deleteScheduleDraftResponse>(getDeleteScheduleDraftUrl(versionId),
+  return apiFetch<deleteScheduleVersionResponse>(getDeleteScheduleVersionUrl(versionId,params),
   {
     ...options,
     method: 'DELETE'
@@ -1388,13 +1399,13 @@ export const deleteScheduleDraft = async (versionId: string, options?: Parameter
 
 
 
-export const getDeleteScheduleDraftMutationKey = () => ['deleteScheduleDraft'] as const;
+export const getDeleteScheduleVersionMutationKey = () => ['deleteScheduleVersion'] as const;
 
-export const getDeleteScheduleDraftMutationOptions = <TError = ErrorOut,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteScheduleDraft>>, TError,DeleteScheduleDraftMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof deleteScheduleDraft>>, TError,DeleteScheduleDraftMutationVariables, TContext> => {
+export const getDeleteScheduleVersionMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteScheduleVersion>>, TError,DeleteScheduleVersionMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteScheduleVersion>>, TError,DeleteScheduleVersionMutationVariables, TContext> => {
 
-const mutationKey = getDeleteScheduleDraftMutationKey();
+const mutationKey = getDeleteScheduleVersionMutationKey();
 const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
@@ -1404,10 +1415,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteScheduleDraft>>, DeleteScheduleDraftMutationVariables> = (props) => {
-          const {versionId} = props ?? {};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteScheduleVersion>>, DeleteScheduleVersionMutationVariables> = (props) => {
+          const {versionId,params} = props ?? {};
 
-          return  deleteScheduleDraft(versionId,requestOptions)
+          return  deleteScheduleVersion(versionId,params,requestOptions)
         }
 
 
@@ -1417,26 +1428,27 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
   return  { mutationFn, ...mutationOptions }}
 
-    export type DeleteScheduleDraftMutationResult = NonNullable<Awaited<ReturnType<typeof deleteScheduleDraft>>>
+    export type DeleteScheduleVersionMutationResult = NonNullable<Awaited<ReturnType<typeof deleteScheduleVersion>>>
 
-    export type DeleteScheduleDraftMutationError = ErrorOut
-    export type DeleteScheduleDraftMutationVariables = {versionId: string}
+    export type DeleteScheduleVersionMutationError = ErrorOut
+    export type DeleteScheduleVersionMutationVariables = {versionId: string;params?: DeleteScheduleVersionParams}
 
     /**
- * "Usuń szkic": remove the chosen version if it was never published. After the newest draft the version before
- * it is current again (an earlier draft is editable again, a published schedule stays); an older attempt just goes.
- * With no version left the period goes back to collecting.
- * @summary Delete Schedule Draft
+ * The bin in "Grafik": remove the version on screen. After the newest draft the version before it is current again;
+ * an older one just goes. The published schedule goes only with `published=true` (the manager saw it as published):
+ * people no longer see it and are told, but shifts that have started stay, because hours are counted from them.
+ * With no draft and no published schedule left the period goes back to collecting.
+ * @summary Delete Schedule Version
  */
-export const useDeleteScheduleDraft = <TError = ErrorOut,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteScheduleDraft>>, TError,DeleteScheduleDraftMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+export const useDeleteScheduleVersion = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteScheduleVersion>>, TError,DeleteScheduleVersionMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof deleteScheduleDraft>>,
+        Awaited<ReturnType<typeof deleteScheduleVersion>>,
         TError,
-        DeleteScheduleDraftMutationVariables,
+        DeleteScheduleVersionMutationVariables,
         TContext
       > => {
-      return useMutation(getDeleteScheduleDraftMutationOptions(options), queryClient);
+      return useMutation(getDeleteScheduleVersionMutationOptions(options), queryClient);
     }
     export type scheduleXlsxResponse200 = {
   data: string

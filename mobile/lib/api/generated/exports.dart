@@ -166,6 +166,7 @@ export 'scheduling/models/unmet_request_out.dart';
 export 'scheduling/models/unmet_request_out_kind.dart';
 export 'scheduling/models/version_employee_out.dart';
 export 'scheduling/models/version_out.dart';
+export 'scheduling/models/version_out_deletes.dart';
 export 'scheduling/models/version_out_status.dart';
 export 'scheduling/models/version_shift_out.dart';
 export 'scheduling/models/version_shift_out_wish.dart';

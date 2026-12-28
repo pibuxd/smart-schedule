@@ -942,6 +942,7 @@ class TestManager:
             location=shop["location"], start=later_start, end=later_start + timedelta(days=27)
         )
         own = ScheduleVersion.objects.create(period=shop["period"], number=1, status="published")
+        SchedulePeriod.objects.filter(pk=shop["period"].pk).update(status="published")
         newest = ScheduleVersion.objects.create(period=later, number=6)
         sc = services.rules_scope(services._SystemContext(shop["company"]), shop["location"])
         assert preview_version(sc, shop["location"], shop["period"]) == own

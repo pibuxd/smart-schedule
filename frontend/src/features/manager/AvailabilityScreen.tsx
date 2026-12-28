@@ -132,7 +132,7 @@ function PeriodView({ period, today }: { period: PeriodOut; today: Date }) {
             <Tag tone={collecting ? 'accent' : 'muted'}>{PERIOD_STATUS[period.status]}</Tag>
           </span>
           <DeadlineEditor period={period} today={today} disabled={readOnly || !collecting} />
-          {period.status !== 'published' && <DeletePeriod period={period} disabled={readOnly} />}
+          {period.status !== 'published' && !period.published_version_id && <DeletePeriod period={period} disabled={readOnly} />}
         </div>
         <div className="grid content-start gap-2">
           <Progress done={total - missing.length} total={total} />
@@ -234,7 +234,8 @@ function PeriodView({ period, today }: { period: PeriodOut; today: Date }) {
   )
 }
 
-/** For a period added by mistake (e.g. wrong dates). A period whose schedule was published stays. */
+/** For a period added by mistake (e.g. wrong dates). A period with a published schedule stays, also when "Usuń grafik"
+ * left only its started shifts. */
 function DeletePeriod({ period, disabled }: { period: PeriodOut; disabled: boolean }) {
   const remove = useDeletePeriod()
   const queryClient = useQueryClient()

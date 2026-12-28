@@ -103,8 +103,8 @@ class SchedulingClient {
 
   /// Delete Period
   ///
-  /// Delete a period added by mistake (e.g. wrong dates), with its drafts. A period whose schedule was ever
-  /// published stays: employees saw it and hours are counted from it.
+  /// Delete a period added by mistake (e.g. wrong dates), with its drafts. A period with a published schedule stays:
+  /// employees see it and hours are counted from it. After "Usuń grafik" it can go, unless somebody worked by it.
   Future<void> deletePeriod({
     Map<String, Object?> extra = const {
       "openapi.security": [
@@ -392,12 +392,13 @@ class SchedulingClient {
     return models.VersionOut.fromJson(response.data as Map<String, Object?>);
   }
 
-  /// Delete Schedule Draft
+  /// Delete Schedule Version
   ///
-  /// "Usuń szkic": remove the chosen version if it was never published. After the newest draft the version before
-  /// it is current again (an earlier draft is editable again, a published schedule stays); an older attempt just goes.
-  /// With no version left the period goes back to collecting.
-  Future<void> deleteScheduleDraft({
+  /// The bin in "Grafik": remove the version on screen. After the newest draft the version before it is current again;
+  /// an older one just goes. The published schedule goes only with `published=true` (the manager saw it as published):
+  /// people no longer see it and are told, but shifts that have started stay, because hours are counted from them.
+  /// With no draft and no published schedule left the period goes back to collecting.
+  Future<void> deleteScheduleVersion({
     Map<String, Object?> extra = const {
       "openapi.security": [
         {"SessionAuth": []},
@@ -409,6 +410,7 @@ class SchedulingClient {
     CancelToken? cancelToken,
     Options? options,
     required String versionId,
+    bool? published,
   }) async {
     if (const {'', '.', '..'}.contains(Uri.encodeComponent(versionId))) {
       throw ArgumentError('Invalid path segment.');
@@ -423,6 +425,7 @@ class SchedulingClient {
     await _transport.request<dynamic>(
       "/api/versions/" + Uri.encodeComponent(versionId),
       options: _options,
+      queryParameters: <String, Object?>{if (published != null) "published": published},
       cancelToken: cancelToken,
     );
   }

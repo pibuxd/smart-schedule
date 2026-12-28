@@ -6,6 +6,7 @@ import 'rule_result_out.dart';
 import 'scores_out.dart';
 import 'unmet_request_out.dart';
 import 'version_employee_out.dart';
+import 'version_out_deletes.dart';
 import 'version_out_status.dart';
 import 'version_shift_out.dart';
 import 'version_summary_out.dart';
@@ -33,6 +34,7 @@ class VersionOut {
     required this.notes,
     required this.history,
     required this.restorable,
+    required this.deletes,
     required this.today,
     required this.changedPeople,
     required this.notJoined,
@@ -77,6 +79,7 @@ class VersionOut {
           .map((item) => VersionSummaryOut.fromJson(item as Map<String, Object?>))
           .toList(),
       restorable: json["restorable"] as bool,
+      deletes: VersionOutDeletes.fromJson(json["deletes"]),
       today: json["today"] as String,
       changedPeople: (json["changed_people"] as List<Object?>).map((item) => item as String).toList(),
       notJoined: (json["not_joined"] as List<Object?>).map((item) => item as String).toList(),
@@ -129,6 +132,8 @@ class VersionOut {
 
   final bool restorable;
 
+  final VersionOutDeletes deletes;
+
   final String today;
 
   final List<String> changedPeople;
@@ -157,6 +162,7 @@ class VersionOut {
     "notes",
     "history",
     "restorable",
+    "deletes",
     "today",
     "changed_people",
     "not_joined",
@@ -188,6 +194,7 @@ class VersionOut {
     "notes": this.notes.map((item) => item).toList(),
     "history": this.history.map((item) => item.toJson()).toList(),
     "restorable": this.restorable,
+    "deletes": this.deletes.toJson(),
     "today": this.today,
     "changed_people": this.changedPeople.map((item) => item).toList(),
     "not_joined": this.notJoined.map((item) => item).toList(),

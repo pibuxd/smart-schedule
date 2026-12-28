@@ -271,9 +271,18 @@ Kierownik może usunąć wszystko, co dodał, a historia grafików i godzin zost
 - **Grupa lokali** (właściciel): lokale zostają i zachowują zasady grupy jako własne. Tak samo lokal wyjęty z grupy;
   gdy wraca, zasady takie same jak w grupie znów idą za nią.
 - **Lokal** (właściciel): usunąć można tylko lokal bez pracowników i okresów. Lokal, który działał, idzie do archiwum.
-- **Okres grafiku**: dopóki grafik nie był opublikowany. Znika ze szkicami i prośbami na ten okres, dyspozycje zostają.
-- **Szkic grafiku** (kosz w „Grafiku”): znika wersja na ekranie. Po usunięciu bieżącego szkicu bieżąca jest wersja sprzed
-  niego, a gdy nie zostaje żadna, okres wraca do zbierania dyspozycji. Wersji, która była opublikowana, usunąć się nie da.
+- **Okres grafiku**: gdy nie ma opublikowanego grafiku i nikt w nim nie pracował. Znika ze szkicami i prośbami na ten
+  okres, dyspozycje zostają.
+- **Grafik** (kosz w „Grafiku”): znika tylko wersja na ekranie, zawsze po potwierdzeniu.
+  - **Szkic**: bieżąca jest znów wersja sprzed niego, a gdy nie zostaje żadna, okres wraca do zbierania dyspozycji.
+  - **Opublikowany grafik** („Usuń grafik”): pracownicy przestają go widzieć i dostają powiadomienie. Zostaje nowszy
+    szkic, jeśli był; inaczej wersja sprzed niego wraca jako szkic (sama się nie publikuje), a gdy nie ma żadnej, okres
+    wraca do zbierania dyspozycji. Potem układa się i publikuje nowy grafik.
+  - **Zmiany, które już się zaczęły, zostają**, jeśli ktoś na nich był: liczą się z nich godziny i wypłata, a nowy grafik
+    układa się wokół nich. Gdy zaczęły się wszystkie, grafiku usunąć się nie da.
+  - Z usuniętymi zmianami znikają ich oddania i zgłoszenia chętnych, a inne godziny tych zmian wygasają. Osoby, których
+    to dotyczy, dostają powiadomienie.
+  - **Starsza wersja** z historii po prostu znika, a bieżący grafik zostaje bez zmian.
 
 # Grafik
 

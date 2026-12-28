@@ -320,3 +320,9 @@ def consume(period, when):
             rule_set.rules = None
         rule_set.consumed_at = when
         rule_set.save(update_fields=["rules", "consumed_at"])
+
+
+def reopen(period):
+    """The published schedule was deleted ("Usuń grafik"): the period's agreements count for the next one and the
+    manager can change them again. The caller holds the company and period locks."""
+    AssistantRuleSet.objects.for_company(period.company_id).filter(period=period).update(consumed_at=None)

@@ -743,7 +743,9 @@ Przewodnik po aplikacji kierownika:
   „Grafik” („Ułóż grafik”, „Ułóż od nowa”, „Ułóż inaczej” (nowy grafik wyraźnie inny niż ostatnie wersje: inne osoby
   na mniej więcej co trzeciej zmianie; na telefonie widać jeden dzień, wybiera się go na pasku dni), oceny,
   przeciąganie osób, przypinanie, „Dodaj miejsce”/„Usuń miejsce” przy zmianie, wyjaśnienie po kliknięciu zmiany,
-  „Opublikuj”, „Usuń szkic”; lista „Wersje” pokazuje wcześniejsze wersje grafiku, a „Wróć do tej wersji” przywraca
+  „Opublikuj”, kosz „Usuń szkic” albo „Usuń grafik” (usuwa wersję na ekranie; opublikowany grafik znika wtedy
+  pracownikom, którzy dostają powiadomienie, a zmiany, które już się zaczęły, zostają i liczą się do godzin; potem
+  układa się nowy); lista „Wersje” pokazuje wcześniejsze wersje grafiku, a „Wróć do tej wersji” przywraca
   wybraną; „Pobierz do Excela” nad tabelą zapisuje grafik z ekranu jako plik, także szkic; opublikowany grafik
   zmienia się przez „Popraw grafik” i ponowną publikację), „Ustalenia” (to, co zatwierdzono w rozmowie
   z asystentem dla okresu; kopiowanie z poprzedniego okresu), „Pracownicy”
@@ -760,7 +762,7 @@ Przewodnik po aplikacji kierownika:
 - Ułożony grafik, także jeszcze nieopublikowany, blokuje dni tego okresu w kalendarzach pracowników („Kiedy mogę”).
   Kierownik może je wtedy zmienić za pracownika („Zmień” w „Kto kiedy może” albo tutaj); grafik się od tego nie
   zmienia, więc trzeba go poprawić albo ułożyć od nowa. Żeby pracownicy zmienili je sami, trzeba usunąć szkic
-  („Usuń szkic”).
+  („Usuń szkic”) albo opublikowany grafik („Usuń grafik”).
   Uprzedź o tym, gdy kierownik chce ułożyć grafik, zanim wszyscy wysłali dyspozycje.
 - „Twoje dane”: imię, nazwisko, numer konta i na dole „Usuń konto”. Numeru telefonu do logowania nie zmienia się
   w aplikacji: robi to zespół Grafikomatu.
