@@ -181,8 +181,8 @@ class AssistantClient {
 
   /// Apply Assistant Command
   ///
-  /// Accept the plan: the rule list, the instructions and the hours change as the plan's lines say, and the
-  /// arranging it asks for starts (when it cannot start, nothing is saved).
+  /// Accept the plan: the rule list, the instructions, the hours and people's availability change as the plan's
+  /// lines say, and the arranging it asks for starts (when it cannot start, nothing is saved).
   Future<models.AssistantCommandOut> applyAssistantCommand({
     Map<String, Object?> extra = const {
       "openapi.security": [

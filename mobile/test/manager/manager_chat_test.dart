@@ -34,6 +34,7 @@ Map<String, Object?> command([Map<String, Object?> over = const {}]) => {
   'has_hours': false,
   'hours_only': false,
   'has_invites': false,
+  'has_availability': false,
   'outside_agreements': false,
   'changes_agreements': true,
   'arranges': false,
@@ -248,6 +249,31 @@ void main() {
       expect(find.textContaining('Propozycja odrzucona'), findsOneWidget);
       expect(find.text('Ania i Kasia: osobno, nie na tej samej zmianie.'), findsOneWidget);
     });
+
+    for (final (button, action, words) in [
+      ('Zatwierdź zmiany', 'apply', 'Dyspozycje są zmienione. Zobaczysz je na stronie, w „Dyspozycjach”.'),
+      ('Odrzuć', 'dismiss', 'Propozycja odrzucona. Nic się nie zmieniło.'),
+    ]) {
+      testWidgets('says what "$button" did to availability, also in a closed period', (tester) async {
+        final server = chatApi(
+          closed: true,
+          history: [
+            command({
+              'lines': ['Zmienię dyspozycje: Ewa Nowak, wt. 05.01: „nie mogę”.'],
+              'consumed_at': at(const Duration(hours: -1)),
+              'has_availability': true,
+              'outside_agreements': true,
+              'changes_agreements': false,
+            }),
+          ],
+        );
+        await openChat(tester, server);
+        await tapOn(tester, find.text(button));
+        expect(server.sent('POST /api/assistant-commands/cmd1/$action'), hasLength(1));
+        expect(find.text(words), findsOneWidget);
+        expect(find.textContaining('Zapisane w ustaleniach'), findsNothing);
+      });
+    }
 
     testWidgets('lets nothing be sent or approved once the period is closed', (tester) async {
       final server = chatApi(history: [command()], closed: true);

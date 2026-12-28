@@ -243,6 +243,19 @@ MANAGER_TOOLS = (
         ),
     ),
     ApiTool(
+        "person_calendar",
+        "/api/periods/{period_id}/availability/{employee_id}",
+        "Kalendarz jednej osoby w dowolnych dniach, także w miesiącu bez okresu grafiku (cannot = nie może, prefer = "
+        "chętnie, brak = może). employee_id: id osoby z availability_grid albo location_employees, period_id: dowolny "
+        "okres lokalu. locked = dni, których kierownik nie zmieni; arranged = dni z ułożonym grafikiem.",
+        params={
+            "period_id": ID,
+            "employee_id": ID,
+            "start": {**NULLABLE_DATE, "description": "Pierwszy dzień (YYYY-MM-DD); null = początek okresu."},
+            "end": {**NULLABLE_DATE, "description": "Ostatni dzień (YYYY-MM-DD); null = koniec okresu."},
+        },
+    ),
+    ApiTool(
         "period_requests",
         "/api/periods/{period_id}/requests",
         "Prośby tekstem pracowników na okres i to, jak asystent je zrozumiał.",

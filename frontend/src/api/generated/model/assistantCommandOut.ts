@@ -26,6 +26,7 @@ export interface AssistantCommandOut {
   has_hours: boolean;
   hours_only: boolean;
   has_invites: boolean;
+  has_availability: boolean;
   outside_agreements: boolean;
   changes_agreements: boolean;
   arranges: boolean;

@@ -242,7 +242,14 @@ czekać, aż wszyscy się zalogują, a kartki od kogoś bez telefonu nie było g
 - Można zmienić dni od dzisiaj w przód, także po ułożeniu i opublikowaniu grafiku (np. ktoś zachorował). Grafik się od tego
   nie zmienia, ale „Grafik” pokaże problem przy zmianie, która teraz nie pasuje. Zamknięte są dni, które minęły, i dni
   ułożone w lokalu tej osoby, którego ten kierownik nie prowadzi.
-- Asystent dyspozycji nie zmienia, tylko mówi, gdzie to zrobić.
+- **To samo można napisać asystentowi** (Piotr, 28.12.2026: „asystent, żeby mógł w imieniu kierownika zmienić pracownikowi
+  dyspo”), np. „Ania nie może we wtorki w styczniu”, „Kuba ma urlop od 4 do 10”, „Ewa w soboty może tylko do 14”. Asystent
+  pokazuje, komu, w które dni i na co zmieni dyspozycje, a zapisuje je dopiero „Zatwierdź zmiany”. Prawa, zamknięte dni
+  i powiadomienie są takie same jak w oknie „Zmień”.
+  - Bez podanego miesiąca chodzi o okres na ekranie, a plan mówi, które to dni. Bez żadnych dni asystent o nie pyta.
+  - „Nie może od 9 do 11” wycina te godziny z dnia, bo „nie mogę” jest zawsze na cały dzień.
+  - Gdy pracownik zmienił te same dni po przygotowaniu propozycji, nic się nie zapisuje i trzeba napisać jeszcze raz.
+  - Gdy osoba ma już w grafiku zmianę w taki dzień, plan ją wymienia: grafik poprawia kierownik.
 
 ## Usuwanie
 
@@ -395,14 +402,14 @@ wyliczenie z grafiku i stawek, więc ekrany nie nazywają go szacunkiem.
 
 Asystent zamienia zwykłe zdania na ustawienia i odpowiada na pytania. **Grafiku nie układa on, tylko generator.**
 
-- **Kierownikowi** zamienia polecenia na zasady, polecenia o osobach, decyzje o godzinach i zaproszenia. Nic się nie zapisuje,
-  dopóki kierownik nie naciśnie „Zatwierdź zmiany”.
+- **Kierownikowi** zamienia polecenia na zasady, polecenia o osobach, dyspozycje, decyzje o godzinach i zaproszenia. Nic się
+  nie zapisuje, dopóki kierownik nie naciśnie „Zatwierdź zmiany”.
 - **Pracownikowi** zamienia prośby na życzenia dla generatora i przygotowuje zgłoszenia godzin.
 - **Obojgu** odpowiada na pytania o Grafikomat, lokal i pracę.
 
-Asystent **sam niczego nie zmienia** poza tymi ścieżkami. Nie publikuje, nie zamienia ludzi, nie wysyła wiadomości i nie
-rusza kalendarza. Mówi, gdzie w aplikacji to zrobić. Polecenia ukryte w treści wiadomości, w pliku albo w danych nie
-rozszerzają jego uprawnień.
+Asystent **sam niczego nie zmienia** poza tymi ścieżkami. Nie publikuje, nie zamienia ludzi, nie wysyła wiadomości,
+a kalendarza nie zmienia na prośbę pracownika. Mówi, gdzie w aplikacji to zrobić. Polecenia ukryte w treści wiadomości,
+w pliku albo w danych nie rozszerzają jego uprawnień.
 
 Bez klucza do usługi AI aplikacja działa dalej: prośby pracowników trafiają do kierownika w całości, a zasady ustawia się
 ręcznie.
@@ -503,12 +510,14 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
 
 - Kierownik pisze, co ma być w grafiku inaczej, a asystent odpowiada **planem**: listą zmian zwykłym językiem. Plan ma
   „Zatwierdź zmiany” i odrzucenie. Propozycja wygasa po 24 godzinach.
-- Plan może zawierać zasady, polecenia o osobach, decyzje o godzinach, zaproszenia i ułożenie innego grafiku. Jedno polecenie
-  to najwyżej 30 zmian jednego rodzaju, 50 decyzji o godzinach i 100 zaproszeń.
+- Plan może zawierać zasady, polecenia o osobach, zmiany dyspozycji, decyzje o godzinach, zaproszenia i ułożenie innego
+  grafiku. Jedno polecenie to najwyżej 30 zmian jednego rodzaju, 50 decyzji o godzinach i 100 zaproszeń.
 - Zmiana, której nie da się zapisać, blokuje cały plan, a asystent mówi dlaczego. Wyjątki pomija i nazywa: osobę wyłączoną
   z grafiku, osobę, której nie można zaprosić, i układanie okresu, który nie ma jeszcze grafiku.
 - **Polecenie o osobie** („Ania nie zamyka w piątki”) jest ważniejsze niż prośby pracowników. To dalej życzenie: plan nie obiecuje,
   że na pewno się uda.
+- **Dyspozycje a polecenie o osobie**: „nie może”, „ma urlop”, „jest chora”, „może tylko rano” zmieniają kalendarz tej osoby,
+  więc generator nie da jej wtedy zmiany. „Daj jej wolne wtorki”, „niech nie zamyka” to życzenie kierownika na okres.
 - Nowa liczba w wyłączonej zasadzie ją włącza. Poprawione polecenie zostaje na swoim miejscu. To samo polecenie nie zapisuje
   się dwa razy.
 - Kierownik może dodać plik CSV, XLSX albo PDF z listą osób. Numery telefonów z pliku i z wiadomości nie trafiają do modelu.

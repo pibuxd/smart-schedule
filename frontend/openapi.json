@@ -8515,7 +8515,7 @@
             }
           }
         },
-        "description": "Accept the plan: the rule list, the instructions and the hours change as the plan's lines say, and the\narranging it asks for starts (when it cannot start, nothing is saved).",
+        "description": "Accept the plan: the rule list, the instructions, the hours and people's availability change as the plan's\nlines say, and the arranging it asks for starts (when it cannot start, nothing is saved).",
         "tags": [
           "assistant"
         ],
@@ -17841,6 +17841,10 @@
             "title": "Has Invites",
             "type": "boolean"
           },
+          "has_availability": {
+            "title": "Has Availability",
+            "type": "boolean"
+          },
           "outside_agreements": {
             "title": "Outside Agreements",
             "type": "boolean"
@@ -17886,6 +17890,7 @@
           "has_hours",
           "hours_only",
           "has_invites",
+          "has_availability",
           "outside_agreements",
           "changes_agreements",
           "arranges",
