@@ -504,8 +504,13 @@ MANAGER_PLACES = (
     "Kto kiedy może",
     "Wersje",
     "Wróć do tej wersji",
+    "Pobierz do Excela",
     "Nowy okres grafiku",
     "Usuń szkic",
+    "Usuń grafik",
+    "Dodaj zmianę",
+    "Inne godziny",
+    "Zmień godziny",
     "Usuń konto",
     "Google Play",
 )

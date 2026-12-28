@@ -238,14 +238,14 @@ def columns(by: By) -> list[tuple[str, str]]:
 
 
 def csv_rows(month: date, by: By) -> list[list]:
-    """Header, one line per company/location/person and a total line, ready for `csv.writer`."""
+    """Header, one line per company/location/person and a total line, ready for `csv_file`."""
     cols = columns(by)
 
     def cells(line: CostRow) -> list:
         values = []
         for _, attr in cols:
             value = getattr(line, attr)
-            values.append(f"{value:.6f}" if isinstance(value, Decimal) else value)
+            values.append(Decimal(f"{value:.6f}") if isinstance(value, Decimal) else value)
         return values
 
     whole = total(month)

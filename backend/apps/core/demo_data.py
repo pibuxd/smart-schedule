@@ -29,6 +29,7 @@ from apps.scheduling.models import SchedulePeriod
 from apps.staffing.models import (
     EmployeeProfile,
     Experience,
+    JobSize,
     Position,
     ShiftType,
     StaffingException,
@@ -500,7 +501,7 @@ def _bakery_employees(rng, names, phones, company, location, spec: BakerySpec, p
         # One shift lead and one baker per location work full time, everyone else has looser limits.
         full_time = i == 0 or i == spec.shift_leads
         if full_time:
-            max_hours, target = 184, 168
+            max_hours, target = 184, None
         else:
             max_hours = rng.choice([None, 120, 140, 160, 180])
             target = rng.choice([None, 60, 80, 100, 120])
@@ -512,6 +513,7 @@ def _bakery_employees(rng, names, phones, company, location, spec: BakerySpec, p
             experience=_experience(i, lead=i < spec.shift_leads or full_time),
             max_hours_month=max_hours,
             target_hours_month=target,
+            target_fte=JobSize.FULL if full_time else None,
         )
         profile.positions.set([positions[name] for name in roles])
         employees.append(profile)
@@ -636,6 +638,7 @@ def _bakery_rules(group: LocationGroup, locations: list[Location]) -> None:
     - in Wieliczka bakers only on nights (no exceptions) vs "fair split of weekends".
     """
     group_rules = [
+        ("one_shift_a_day", {}, False),
         ("min_rest_between_shifts", {"hours": 11}, False),
         ("target_hours", {}, False),
         ("fair_weekends", {}, False),
@@ -732,8 +735,9 @@ def _create_cafe_company(rng: random.Random, start: date, end: date) -> dict[str
     period = SchedulePeriod.objects.create(location=location, start=monday, end=monday + timedelta(days=6))
     _availability(rng, employees, period, students=1)
     _text_requests(rng, employees, period, count=2)
-    RuleSetting.objects.create(location=location, rule_code="fair_closings", position=1)
+    RuleSetting.objects.create(location=location, rule_code="one_shift_a_day", position=1)
+    RuleSetting.objects.create(location=location, rule_code="fair_closings", position=2)
     RuleSetting.objects.create(
-        location=location, rule_code="experience_mix", position=2, params={"position": str(waiter.pk)}
+        location=location, rule_code="experience_mix", position=3, params={"position": str(waiter.pk)}
     )
     return {"company": company, "manager_phone": CAFE_MANAGER_PHONE, "employees": len(employees)}

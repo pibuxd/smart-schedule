@@ -9,7 +9,6 @@ Every `Violation.message` is a Polish sentence for the manager.
 
 from __future__ import annotations
 
-import calendar
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field, replace
@@ -69,6 +68,8 @@ FORCEABLE = frozenset({Code.CANNOT, Code.ONE_SHIFT, Code.EXPERIENCE, Code.RULE})
 WAIVABLE = FORCEABLE | {Code.POSITION}
 # Rules that count the shifts of a week: one still to come in the running week would make the problem worse.
 _WEEKLY_RULES = frozenset({"same_shift_type_in_week", "max_shifts_per_week"})
+# one_shift_a_day: a shift this soon after one that started the day before (a night) is the same as two in one day.
+STRAIGHT_AFTER = timedelta(hours=4)
 
 
 @dataclass(frozen=True)
@@ -190,11 +191,12 @@ def _shifts_text(count: int) -> str:
 
 
 def experience_shifts(problem: Problem, rule: RuleConfig) -> dict[tuple[date, str], list[Slot]]:
-    """Slots of one shift (day × shift type) of the rule's location, only of `position` when the rule names one."""
+    """Slots of one shift (day × shift type) of the rule's location, only of `position` when the rule names one. A shift
+    outside the settings has no team of its own to look at."""
     position = rule.params.get("position")
     shifts: dict[tuple[date, str], list[Slot]] = defaultdict(list)
     for slot in problem.slots:
-        if slot.location == rule.location and (not position or slot.position == position):
+        if slot.location == rule.location and slot.shift_type and (not position or slot.position == position):
             shifts[(slot.date, slot.shift_type)].append(slot)
     return dict(sorted(shifts.items()))
 
@@ -300,15 +302,6 @@ class _Checker:
         for slot in self.slots_of.get(employee_id, ()):
             result[(slot.date.year, slot.date.month)] += slot.hours
         return result
-
-    def month_shares(self) -> dict[tuple[int, int], float]:
-        """Part of each calendar month the period covers (1.0 for a whole month)."""
-        covered: dict[tuple[int, int], int] = defaultdict(int)
-        day = self.p.period_start
-        while day <= self.p.period_end:
-            covered[(day.year, day.month)] += 1
-            day += timedelta(days=1)
-        return {(y, m): n / calendar.monthrange(y, m)[1] for (y, m), n in covered.items()}
 
     def gaps(self, employee_id: str) -> Iterable[tuple[_Interval, _Interval, timedelta]]:
         """Consecutive (earlier, later, rest between them) pairs with at least one shift from this schedule.
@@ -447,6 +440,36 @@ class _Checker:
 
     # ----------------------------------------------------------------- catalog rules
 
+    def rule_one_shift_a_day(self, rule: RuleConfig) -> _Measured:
+        """Each second shift of a day and each shift straight after a night. Days with more shifts by request (for a
+        "no exceptions" rule: by the manager's) are not a breach. Degree: breaches / days worked."""
+        instances, found = 0, []
+        for employee in self.employees_of(rule.location):
+            instances += len({s.date for s in self.slots_of.get(employee.id, ())})
+            left = {
+                day: shifts - 1 for day, shifts in self.p.wanted_shifts(employee.id, by_manager_only=rule.hard).items()
+            }
+            for earlier, later, gap in self.gaps(employee.id):
+                if earlier.date == later.date:
+                    if left.get(later.date, 0) > 0:
+                        left[later.date] -= 1
+                        continue
+                    what = "ma dwie zmiany jednego dnia"
+                elif gap < STRAIGHT_AFTER:
+                    what = "ma zmianę zaraz po poprzedniej"
+                else:
+                    continue
+                found.append(
+                    Violation(
+                        Code.RULE,
+                        f"{employee.name} {what}: {self.label(earlier)} i {self.label(later)}.",
+                        employee=employee.id,
+                        slots=tuple(i.slot.id for i in (earlier, later) if i.slot is not None),
+                        excess=1,
+                    )
+                )
+        return _Measured(instances, _ratio(len(found), instances), tuple(found))
+
     def rule_min_rest_between_shifts(self, rule: RuleConfig) -> _Measured:
         need = timedelta(hours=float(rule.params["hours"]))
         instances, found = 0, []
@@ -537,15 +560,14 @@ class _Checker:
         return self._fairness(rule, lambda s: s.is_closing, "Zamknięcia")
 
     def _monthly_hours(self, rule: RuleConfig, attr: str) -> _Measured:
-        shares = self.month_shares()
         instances, degree_sum, found = 0, 0.0, []
         people = self.employees_of(rule.location)
         if attr == "target_hours_month":
             # The target is pursued only in the main location: an extra location arranged first would take it all.
             people = [e for e in people if e.home_location == rule.location]
         for employee in people:
-            monthly = getattr(employee, attr)
-            if monthly is None:
+            by_month = self.p.max_hours(employee) if attr == "max_hours_month" else self.p.target_hours(employee)
+            if by_month is None:
                 continue
             instances += 1
             hours = self.hours_by_month(employee.id)
@@ -554,13 +576,13 @@ class _Checker:
                 m: minutes / 60
                 for m, minutes in self.p.minutes_elsewhere(employee.id, self.p.period_start, self.p.period_end).items()
             }
-            expected = sum(monthly * share for share in shares.values())
-            total = sum(hours.values()) + sum(elsewhere.get(m, 0.0) for m in shares)
+            expected = sum(by_month.values())
+            total = sum(hours.values()) + sum(elsewhere.get(m, 0.0) for m in by_month)
             if attr == "max_hours_month":
-                allowed = monthly * (1 + max_hours_tolerance(rule))
+                stretch = 1 + max_hours_tolerance(rule)
                 over = {
-                    m: max(0.0, hours.get(m, 0.0) - max(0.0, allowed * share - elsewhere.get(m, 0.0)) - _EPS)
-                    for m, share in shares.items()
+                    m: max(0.0, hours.get(m, 0.0) - max(0.0, most * stretch - elsewhere.get(m, 0.0)) - _EPS)
+                    for m, most in by_month.items()
                 }
                 excess = sum(over.values())
                 degree = min(1.0, excess / expected) if expected else (1.0 if excess > _EPS else 0.0)
@@ -579,8 +601,7 @@ class _Checker:
                     )
             else:
                 deviation = sum(
-                    abs(hours.get(m, 0.0) - max(0.0, monthly * share - elsewhere.get(m, 0.0)))
-                    for m, share in shares.items()
+                    abs(hours.get(m, 0.0) - max(0.0, target - elsewhere.get(m, 0.0))) for m, target in by_month.items()
                 )
                 degree = min(1.0, deviation / expected) if expected else (1.0 if deviation > _EPS else 0.0)
                 if degree > TARGET_HOURS_HARD_TOLERANCE + _EPS:
@@ -609,6 +630,8 @@ class _Checker:
         for slot in self.p.slots:
             employee_id = self.assignment.get(slot.id)
             if slot.location != rule.location or slot.position != position or employee_id is None:
+                continue
+            if not slot.shift_type:
                 continue
             instances += 1
             if slot.shift_type != shift_type:
@@ -692,7 +715,7 @@ class _Checker:
     def rule_same_shift_type_in_week(self, rule: RuleConfig) -> _Measured:
         return self._per_week(
             rule,
-            lambda employee, monday, slots: len({s.shift_type for s in slots}) - 1,
+            lambda employee, monday, slots: len({s.shift_type for s in slots if s.shift_type}) - 1,
             "{name} ma w tygodniu od {week} różne pory zmian.",
         )
 
@@ -980,7 +1003,8 @@ class _Checker:
             case RequestType.SAME_SHIFT_TYPE:
                 weeks: dict[date, set[str]] = defaultdict(set)
                 for s in own:
-                    weeks[_week_start(s.date)].add(s.shift_type)
+                    if s.shift_type:
+                        weeks[_week_start(s.date)].add(s.shift_type)
                 if not weeks:
                     return 0.0
                 return sum(1 for types in weeks.values() if len(types) > 1) / len(weeks)

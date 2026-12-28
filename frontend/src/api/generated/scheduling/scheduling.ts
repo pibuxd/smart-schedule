@@ -28,6 +28,7 @@ import type {
   AskAvailabilityOut,
   ChangesIn,
   CheckOut,
+  DeleteScheduleVersionParams,
   DropCheckOut,
   EmployeeFitParams,
   ErrorOut,
@@ -35,6 +36,7 @@ import type {
   GenerationRunOut,
   MyScheduleOut,
   MyScheduleParams,
+  NewShiftIn,
   PeriodIn,
   PeriodOut,
   PeriodUpdateIn,
@@ -42,6 +44,7 @@ import type {
   SeatIn,
   ShiftExplanationOut,
   ShiftFitOut,
+  ShiftHoursIn,
   VersionOut,
   VersionShiftOut,
   VersionSummaryOut
@@ -490,8 +493,8 @@ export const getDeletePeriodUrl = (periodId: string,) => {
 }
 
 /**
- * Delete a period added by mistake (e.g. wrong dates), with its drafts. A period whose schedule was ever
- * published stays: employees saw it and hours are counted from it.
+ * Delete a period added by mistake (e.g. wrong dates), with its drafts. A period with a published schedule stays:
+ * employees see it and hours are counted from it. After "Usuń grafik" it can go, unless somebody worked by it.
  * @summary Delete Period
  */
 export const deletePeriod = async (periodId: string, options?: Parameters<typeof apiFetch>[1]): Promise<deletePeriodResponse> => {
@@ -544,8 +547,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type DeletePeriodMutationVariables = {periodId: string}
 
     /**
- * Delete a period added by mistake (e.g. wrong dates), with its drafts. A period whose schedule was ever
- * published stays: employees saw it and hours are counted from it.
+ * Delete a period added by mistake (e.g. wrong dates), with its drafts. A period with a published schedule stays:
+ * employees see it and hours are counted from it. After "Usuń grafik" it can go, unless somebody worked by it.
  * @summary Delete Period
  */
 export const useDeletePeriod = <TError = ErrorOut,
@@ -1325,57 +1328,67 @@ export function useScheduleVersion<TData = Awaited<ReturnType<typeof scheduleVer
 
 
 
-export type deleteScheduleDraftResponse204 = {
+export type deleteScheduleVersionResponse204 = {
   data: void
   status: 204
 }
 
-export type deleteScheduleDraftResponse402 = {
+export type deleteScheduleVersionResponse402 = {
   data: ErrorOut
   status: 402
 }
 
-export type deleteScheduleDraftResponse403 = {
+export type deleteScheduleVersionResponse403 = {
   data: ErrorOut
   status: 403
 }
 
-export type deleteScheduleDraftResponse404 = {
+export type deleteScheduleVersionResponse404 = {
   data: ErrorOut
   status: 404
 }
 
-export type deleteScheduleDraftResponse409 = {
+export type deleteScheduleVersionResponse409 = {
   data: ErrorOut
   status: 409
 }
 
-export type deleteScheduleDraftResponseSuccess = (deleteScheduleDraftResponse204) & {
+export type deleteScheduleVersionResponseSuccess = (deleteScheduleVersionResponse204) & {
   headers: Headers;
 };
-export type deleteScheduleDraftResponseError = (deleteScheduleDraftResponse402 | deleteScheduleDraftResponse403 | deleteScheduleDraftResponse404 | deleteScheduleDraftResponse409) & {
+export type deleteScheduleVersionResponseError = (deleteScheduleVersionResponse402 | deleteScheduleVersionResponse403 | deleteScheduleVersionResponse404 | deleteScheduleVersionResponse409) & {
   headers: Headers;
 };
 
-export type deleteScheduleDraftResponse = (deleteScheduleDraftResponseSuccess | deleteScheduleDraftResponseError)
+export type deleteScheduleVersionResponse = (deleteScheduleVersionResponseSuccess | deleteScheduleVersionResponseError)
 
-export const getDeleteScheduleDraftUrl = (versionId: string,) => {
+export const getDeleteScheduleVersionUrl = (versionId: string,
+    params?: DeleteScheduleVersionParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/versions/${versionId}`
+  return stringifiedParams.length > 0 ? `/api/versions/${versionId}?${stringifiedParams}` : `/api/versions/${versionId}`
 }
 
 /**
- * "Usuń szkic": remove the chosen version if it was never published. After the newest draft the version before
- * it is current again (an earlier draft is editable again, a published schedule stays); an older attempt just goes.
- * With no version left the period goes back to collecting.
- * @summary Delete Schedule Draft
+ * The bin in "Grafik": remove the version on screen. After the newest draft the version before it is current again;
+ * an older one just goes. The published schedule goes only with `published=true` (the manager saw it as published):
+ * people no longer see it and are told, but shifts that have started stay, because hours are counted from them.
+ * With no draft and no published schedule left the period goes back to collecting.
+ * @summary Delete Schedule Version
  */
-export const deleteScheduleDraft = async (versionId: string, options?: Parameters<typeof apiFetch>[1]): Promise<deleteScheduleDraftResponse> => {
+export const deleteScheduleVersion = async (versionId: string,
+    params?: DeleteScheduleVersionParams, options?: Parameters<typeof apiFetch>[1]): Promise<deleteScheduleVersionResponse> => {
 
-  return apiFetch<deleteScheduleDraftResponse>(getDeleteScheduleDraftUrl(versionId),
+  return apiFetch<deleteScheduleVersionResponse>(getDeleteScheduleVersionUrl(versionId,params),
   {
     ...options,
     method: 'DELETE'
@@ -1388,13 +1401,13 @@ export const deleteScheduleDraft = async (versionId: string, options?: Parameter
 
 
 
-export const getDeleteScheduleDraftMutationKey = () => ['deleteScheduleDraft'] as const;
+export const getDeleteScheduleVersionMutationKey = () => ['deleteScheduleVersion'] as const;
 
-export const getDeleteScheduleDraftMutationOptions = <TError = ErrorOut,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteScheduleDraft>>, TError,DeleteScheduleDraftMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof deleteScheduleDraft>>, TError,DeleteScheduleDraftMutationVariables, TContext> => {
+export const getDeleteScheduleVersionMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteScheduleVersion>>, TError,DeleteScheduleVersionMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteScheduleVersion>>, TError,DeleteScheduleVersionMutationVariables, TContext> => {
 
-const mutationKey = getDeleteScheduleDraftMutationKey();
+const mutationKey = getDeleteScheduleVersionMutationKey();
 const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
@@ -1404,10 +1417,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteScheduleDraft>>, DeleteScheduleDraftMutationVariables> = (props) => {
-          const {versionId} = props ?? {};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteScheduleVersion>>, DeleteScheduleVersionMutationVariables> = (props) => {
+          const {versionId,params} = props ?? {};
 
-          return  deleteScheduleDraft(versionId,requestOptions)
+          return  deleteScheduleVersion(versionId,params,requestOptions)
         }
 
 
@@ -1417,28 +1430,166 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
   return  { mutationFn, ...mutationOptions }}
 
-    export type DeleteScheduleDraftMutationResult = NonNullable<Awaited<ReturnType<typeof deleteScheduleDraft>>>
+    export type DeleteScheduleVersionMutationResult = NonNullable<Awaited<ReturnType<typeof deleteScheduleVersion>>>
 
-    export type DeleteScheduleDraftMutationError = ErrorOut
-    export type DeleteScheduleDraftMutationVariables = {versionId: string}
+    export type DeleteScheduleVersionMutationError = ErrorOut
+    export type DeleteScheduleVersionMutationVariables = {versionId: string;params?: DeleteScheduleVersionParams}
 
     /**
- * "Usuń szkic": remove the chosen version if it was never published. After the newest draft the version before
- * it is current again (an earlier draft is editable again, a published schedule stays); an older attempt just goes.
- * With no version left the period goes back to collecting.
- * @summary Delete Schedule Draft
+ * The bin in "Grafik": remove the version on screen. After the newest draft the version before it is current again;
+ * an older one just goes. The published schedule goes only with `published=true` (the manager saw it as published):
+ * people no longer see it and are told, but shifts that have started stay, because hours are counted from them.
+ * With no draft and no published schedule left the period goes back to collecting.
+ * @summary Delete Schedule Version
  */
-export const useDeleteScheduleDraft = <TError = ErrorOut,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteScheduleDraft>>, TError,DeleteScheduleDraftMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+export const useDeleteScheduleVersion = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteScheduleVersion>>, TError,DeleteScheduleVersionMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof deleteScheduleDraft>>,
+        Awaited<ReturnType<typeof deleteScheduleVersion>>,
         TError,
-        DeleteScheduleDraftMutationVariables,
+        DeleteScheduleVersionMutationVariables,
         TContext
       > => {
-      return useMutation(getDeleteScheduleDraftMutationOptions(options), queryClient);
+      return useMutation(getDeleteScheduleVersionMutationOptions(options), queryClient);
     }
-    export type explainShiftResponse200 = {
+    export type scheduleXlsxResponse200 = {
+  data: string
+  status: 200
+}
+
+export type scheduleXlsxResponse403 = {
+  data: ErrorOut
+  status: 403
+}
+
+export type scheduleXlsxResponse404 = {
+  data: ErrorOut
+  status: 404
+}
+
+export type scheduleXlsxResponseSuccess = (scheduleXlsxResponse200) & {
+  headers: Headers;
+};
+export type scheduleXlsxResponseError = (scheduleXlsxResponse403 | scheduleXlsxResponse404) & {
+  headers: Headers;
+};
+
+export type scheduleXlsxResponse = (scheduleXlsxResponseSuccess | scheduleXlsxResponseError)
+
+export const getScheduleXlsxUrl = (versionId: string,) => {
+
+
+
+
+  return `/api/versions/${versionId}/schedule.xlsx`
+}
+
+/**
+ * The same version as an Excel file for the manager: a sheet of days and a sheet of people. Drafts too.
+ * @summary Schedule Xlsx
+ */
+export const scheduleXlsx = async (versionId: string, options?: Parameters<typeof apiFetch>[1]): Promise<scheduleXlsxResponse> => {
+
+  return apiFetch<scheduleXlsxResponse>(getScheduleXlsxUrl(versionId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getScheduleXlsxQueryKey = (versionId: string,) => {
+    return [
+    `/api/versions/${versionId}/schedule.xlsx`
+    ] as const;
+    }
+
+
+export const getScheduleXlsxQueryOptions = <TData = Awaited<ReturnType<typeof scheduleXlsx>>, TError = ErrorOut>(versionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof scheduleXlsx>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getScheduleXlsxQueryKey(versionId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof scheduleXlsx>>> = ({ signal }) => scheduleXlsx(versionId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: versionId !== null && versionId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof scheduleXlsx>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ScheduleXlsxQueryResult = NonNullable<Awaited<ReturnType<typeof scheduleXlsx>>>
+export type ScheduleXlsxQueryError = ErrorOut
+
+
+/**
+ * The same version as an Excel file for the manager: a sheet of days and a sheet of people. Drafts too.
+ * @summary Schedule Xlsx
+ */
+export function useScheduleXlsx<TData = Awaited<ReturnType<typeof scheduleXlsx>>, TError = ErrorOut>(
+ versionId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof scheduleXlsx>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof scheduleXlsx>>,
+          TError,
+          Awaited<ReturnType<typeof scheduleXlsx>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The same version as an Excel file for the manager: a sheet of days and a sheet of people. Drafts too.
+ * @summary Schedule Xlsx
+ */
+export function useScheduleXlsx<TData = Awaited<ReturnType<typeof scheduleXlsx>>, TError = ErrorOut>(
+ versionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof scheduleXlsx>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof scheduleXlsx>>,
+          TError,
+          Awaited<ReturnType<typeof scheduleXlsx>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The same version as an Excel file for the manager: a sheet of days and a sheet of people. Drafts too.
+ * @summary Schedule Xlsx
+ */
+export function useScheduleXlsx<TData = Awaited<ReturnType<typeof scheduleXlsx>>, TError = ErrorOut>(
+ versionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof scheduleXlsx>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The same version as an Excel file for the manager: a sheet of days and a sheet of people. Drafts too.
+ * @summary Schedule Xlsx
+ */
+export function useScheduleXlsx<TData = Awaited<ReturnType<typeof scheduleXlsx>>, TError = ErrorOut>(
+ versionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof scheduleXlsx>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getScheduleXlsxQueryOptions(versionId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export type explainShiftResponse200 = {
   data: ShiftExplanationOut
   status: 200
 }
@@ -1987,6 +2138,520 @@ export const useChangeAssignments = <TError = ErrorOut,
       > => {
       return useMutation(getChangeAssignmentsMutationOptions(options), queryClient);
     }
+    export type checkNewShiftResponse200 = {
+  data: CheckOut
+  status: 200
+}
+
+export type checkNewShiftResponse400 = {
+  data: ErrorOut
+  status: 400
+}
+
+export type checkNewShiftResponse403 = {
+  data: ErrorOut
+  status: 403
+}
+
+export type checkNewShiftResponse404 = {
+  data: ErrorOut
+  status: 404
+}
+
+export type checkNewShiftResponse409 = {
+  data: ErrorOut
+  status: 409
+}
+
+export type checkNewShiftResponseSuccess = (checkNewShiftResponse200) & {
+  headers: Headers;
+};
+export type checkNewShiftResponseError = (checkNewShiftResponse400 | checkNewShiftResponse403 | checkNewShiftResponse404 | checkNewShiftResponse409) & {
+  headers: Headers;
+};
+
+export type checkNewShiftResponse = (checkNewShiftResponseSuccess | checkNewShiftResponseError)
+
+export const getCheckNewShiftUrl = (versionId: string,) => {
+
+
+
+
+  return `/api/versions/${versionId}/shifts/check`
+}
+
+/**
+ * What adding this shift would break, and the person's other shifts at the same time. Nothing is saved.
+ * @summary Check New Shift
+ */
+export const checkNewShift = async (versionId: string,
+    newShiftIn: NewShiftIn, options?: Parameters<typeof apiFetch>[1]): Promise<checkNewShiftResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<checkNewShiftResponse>(getCheckNewShiftUrl(versionId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(newShiftIn)
+  }
+);}
+
+
+
+
+
+export const getCheckNewShiftMutationKey = () => ['checkNewShift'] as const;
+
+export const getCheckNewShiftMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkNewShift>>, TError,CheckNewShiftMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof checkNewShift>>, TError,CheckNewShiftMutationVariables, TContext> => {
+
+const mutationKey = getCheckNewShiftMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof checkNewShift>>, CheckNewShiftMutationVariables> = (props) => {
+          const {versionId,data} = props ?? {};
+
+          return  checkNewShift(versionId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CheckNewShiftMutationResult = NonNullable<Awaited<ReturnType<typeof checkNewShift>>>
+    export type CheckNewShiftMutationBody = NewShiftIn
+    export type CheckNewShiftMutationError = ErrorOut
+    export type CheckNewShiftMutationVariables = {versionId: string;data: NewShiftIn}
+
+    /**
+ * What adding this shift would break, and the person's other shifts at the same time. Nothing is saved.
+ * @summary Check New Shift
+ */
+export const useCheckNewShift = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkNewShift>>, TError,CheckNewShiftMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof checkNewShift>>,
+        TError,
+        CheckNewShiftMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCheckNewShiftMutationOptions(options), queryClient);
+    }
+    export type addShiftResponse201 = {
+  data: VersionShiftOut
+  status: 201
+}
+
+export type addShiftResponse400 = {
+  data: ErrorOut
+  status: 400
+}
+
+export type addShiftResponse402 = {
+  data: ErrorOut
+  status: 402
+}
+
+export type addShiftResponse403 = {
+  data: ErrorOut
+  status: 403
+}
+
+export type addShiftResponse404 = {
+  data: ErrorOut
+  status: 404
+}
+
+export type addShiftResponse409 = {
+  data: ErrorOut
+  status: 409
+}
+
+export type addShiftResponseSuccess = (addShiftResponse201) & {
+  headers: Headers;
+};
+export type addShiftResponseError = (addShiftResponse400 | addShiftResponse402 | addShiftResponse403 | addShiftResponse404 | addShiftResponse409) & {
+  headers: Headers;
+};
+
+export type addShiftResponse = (addShiftResponseSuccess | addShiftResponseError)
+
+export const getAddShiftUrl = (versionId: string,) => {
+
+
+
+
+  return `/api/versions/${versionId}/shifts`
+}
+
+/**
+ * A shift outside the location's settings: any day of the period, any hours and position, with a person or empty.
+ * Arranging the schedule again keeps it. `force` and `remove_clashes` as in `change_assignments`.
+ * @summary Add Shift
+ */
+export const addShift = async (versionId: string,
+    newShiftIn: NewShiftIn, options?: Parameters<typeof apiFetch>[1]): Promise<addShiftResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<addShiftResponse>(getAddShiftUrl(versionId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(newShiftIn)
+  }
+);}
+
+
+
+
+
+export const getAddShiftMutationKey = () => ['addShift'] as const;
+
+export const getAddShiftMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addShift>>, TError,AddShiftMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addShift>>, TError,AddShiftMutationVariables, TContext> => {
+
+const mutationKey = getAddShiftMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addShift>>, AddShiftMutationVariables> = (props) => {
+          const {versionId,data} = props ?? {};
+
+          return  addShift(versionId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddShiftMutationResult = NonNullable<Awaited<ReturnType<typeof addShift>>>
+    export type AddShiftMutationBody = NewShiftIn
+    export type AddShiftMutationError = ErrorOut
+    export type AddShiftMutationVariables = {versionId: string;data: NewShiftIn}
+
+    /**
+ * A shift outside the location's settings: any day of the period, any hours and position, with a person or empty.
+ * Arranging the schedule again keeps it. `force` and `remove_clashes` as in `change_assignments`.
+ * @summary Add Shift
+ */
+export const useAddShift = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addShift>>, TError,AddShiftMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof addShift>>,
+        TError,
+        AddShiftMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAddShiftMutationOptions(options), queryClient);
+    }
+    export type checkShiftHoursResponse200 = {
+  data: CheckOut
+  status: 200
+}
+
+export type checkShiftHoursResponse400 = {
+  data: ErrorOut
+  status: 400
+}
+
+export type checkShiftHoursResponse403 = {
+  data: ErrorOut
+  status: 403
+}
+
+export type checkShiftHoursResponse404 = {
+  data: ErrorOut
+  status: 404
+}
+
+export type checkShiftHoursResponse409 = {
+  data: ErrorOut
+  status: 409
+}
+
+export type checkShiftHoursResponseSuccess = (checkShiftHoursResponse200) & {
+  headers: Headers;
+};
+export type checkShiftHoursResponseError = (checkShiftHoursResponse400 | checkShiftHoursResponse403 | checkShiftHoursResponse404 | checkShiftHoursResponse409) & {
+  headers: Headers;
+};
+
+export type checkShiftHoursResponse = (checkShiftHoursResponseSuccess | checkShiftHoursResponseError)
+
+export const getCheckShiftHoursUrl = (versionId: string,
+    shiftId: string,) => {
+
+
+
+
+  return `/api/versions/${versionId}/shifts/${shiftId}/hours/check`
+}
+
+/**
+ * What other hours of this shift would break, and the person's other shifts then. Nothing is saved.
+ * @summary Check Shift Hours
+ */
+export const checkShiftHours = async (versionId: string,
+    shiftId: string,
+    shiftHoursIn: ShiftHoursIn, options?: Parameters<typeof apiFetch>[1]): Promise<checkShiftHoursResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<checkShiftHoursResponse>(getCheckShiftHoursUrl(versionId,shiftId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(shiftHoursIn)
+  }
+);}
+
+
+
+
+
+export const getCheckShiftHoursMutationKey = () => ['checkShiftHours'] as const;
+
+export const getCheckShiftHoursMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkShiftHours>>, TError,CheckShiftHoursMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof checkShiftHours>>, TError,CheckShiftHoursMutationVariables, TContext> => {
+
+const mutationKey = getCheckShiftHoursMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof checkShiftHours>>, CheckShiftHoursMutationVariables> = (props) => {
+          const {versionId,shiftId,data} = props ?? {};
+
+          return  checkShiftHours(versionId,shiftId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CheckShiftHoursMutationResult = NonNullable<Awaited<ReturnType<typeof checkShiftHours>>>
+    export type CheckShiftHoursMutationBody = ShiftHoursIn
+    export type CheckShiftHoursMutationError = ErrorOut
+    export type CheckShiftHoursMutationVariables = {versionId: string;shiftId: string;data: ShiftHoursIn}
+
+    /**
+ * What other hours of this shift would break, and the person's other shifts then. Nothing is saved.
+ * @summary Check Shift Hours
+ */
+export const useCheckShiftHours = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkShiftHours>>, TError,CheckShiftHoursMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof checkShiftHours>>,
+        TError,
+        CheckShiftHoursMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCheckShiftHoursMutationOptions(options), queryClient);
+    }
+    export type changeShiftHoursResponse200 = {
+  data: VersionShiftOut
+  status: 200
+}
+
+export type changeShiftHoursResponse400 = {
+  data: ErrorOut
+  status: 400
+}
+
+export type changeShiftHoursResponse402 = {
+  data: ErrorOut
+  status: 402
+}
+
+export type changeShiftHoursResponse403 = {
+  data: ErrorOut
+  status: 403
+}
+
+export type changeShiftHoursResponse404 = {
+  data: ErrorOut
+  status: 404
+}
+
+export type changeShiftHoursResponse409 = {
+  data: ErrorOut
+  status: 409
+}
+
+export type changeShiftHoursResponseSuccess = (changeShiftHoursResponse200) & {
+  headers: Headers;
+};
+export type changeShiftHoursResponseError = (changeShiftHoursResponse400 | changeShiftHoursResponse402 | changeShiftHoursResponse403 | changeShiftHoursResponse404 | changeShiftHoursResponse409) & {
+  headers: Headers;
+};
+
+export type changeShiftHoursResponse = (changeShiftHoursResponseSuccess | changeShiftHoursResponseError)
+
+export const getChangeShiftHoursUrl = (versionId: string,
+    shiftId: string,) => {
+
+
+
+
+  return `/api/versions/${versionId}/shifts/${shiftId}/hours`
+}
+
+/**
+ * Other hours of one place in the draft, for whoever has it; the location's settings stay as they are. Arranging
+ * the schedule again keeps them. `force` and `remove_clashes` as in `change_assignments`.
+ * @summary Change Shift Hours
+ */
+export const changeShiftHours = async (versionId: string,
+    shiftId: string,
+    shiftHoursIn: ShiftHoursIn, options?: Parameters<typeof apiFetch>[1]): Promise<changeShiftHoursResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<changeShiftHoursResponse>(getChangeShiftHoursUrl(versionId,shiftId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(shiftHoursIn)
+  }
+);}
+
+
+
+
+
+export const getChangeShiftHoursMutationKey = () => ['changeShiftHours'] as const;
+
+export const getChangeShiftHoursMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeShiftHours>>, TError,ChangeShiftHoursMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof changeShiftHours>>, TError,ChangeShiftHoursMutationVariables, TContext> => {
+
+const mutationKey = getChangeShiftHoursMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof changeShiftHours>>, ChangeShiftHoursMutationVariables> = (props) => {
+          const {versionId,shiftId,data} = props ?? {};
+
+          return  changeShiftHours(versionId,shiftId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChangeShiftHoursMutationResult = NonNullable<Awaited<ReturnType<typeof changeShiftHours>>>
+    export type ChangeShiftHoursMutationBody = ShiftHoursIn
+    export type ChangeShiftHoursMutationError = ErrorOut
+    export type ChangeShiftHoursMutationVariables = {versionId: string;shiftId: string;data: ShiftHoursIn}
+
+    /**
+ * Other hours of one place in the draft, for whoever has it; the location's settings stay as they are. Arranging
+ * the schedule again keeps them. `force` and `remove_clashes` as in `change_assignments`.
+ * @summary Change Shift Hours
+ */
+export const useChangeShiftHours = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeShiftHours>>, TError,ChangeShiftHoursMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof changeShiftHours>>,
+        TError,
+        ChangeShiftHoursMutationVariables,
+        TContext
+      > => {
+      return useMutation(getChangeShiftHoursMutationOptions(options), queryClient);
+    }
     export type employeeFitResponse200 = {
   data: ShiftFitOut[]
   status: 200
@@ -2469,7 +3134,7 @@ export const getRemoveScheduleSeatUrl = (versionId: string,
 
 /**
  * One person fewer needed on a shift that day: the place leaves the draft (with whoever had it) and the
- * date's staffing gets the same number.
+ * date's staffing gets the same number. Also removes a shift outside the location's settings.
  * @summary Remove Schedule Seat
  */
 export const removeScheduleSeat = async (versionId: string,
@@ -2524,7 +3189,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     /**
  * One person fewer needed on a shift that day: the place leaves the draft (with whoever had it) and the
- * date's staffing gets the same number.
+ * date's staffing gets the same number. Also removes a shift outside the location's settings.
  * @summary Remove Schedule Seat
  */
 export const useRemoveScheduleSeat = <TError = ErrorOut,

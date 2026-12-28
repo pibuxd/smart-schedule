@@ -2,6 +2,7 @@
 """The manager's schedule: a version with scores, explanations, manual changes checked by the validator,
 pins, publishing with history, and correcting a published schedule."""
 
+from calendar import monthrange
 from datetime import datetime, time, timedelta
 
 import pytest
@@ -9,6 +10,7 @@ from django.db import models
 from django.utils import timezone
 
 from apps.availability.models import AvailabilityDay
+from apps.core.working_time import full_time_hours
 from apps.notifications.models import Notification
 from apps.rules.models import RuleSetting
 from apps.scheduling import editing
@@ -476,7 +478,8 @@ def test_deleting_corrections_brings_back_the_published_schedule(api, shop, draf
     api.patch(url(corrected, "/assignments"), {"changes": [{"shift_id": str(taken.shift_id)}]})
     again = run_generation(request_generation(_ctx(shop), [shop["period"]])[0].pk, **FAST).versions.get()
 
-    assert api.client.delete(url(published)).status_code == 409  # a published schedule stays
+    # Without saying that it is the published one (a screen from before the publication) nothing goes.
+    assert api.client.delete(url(published)).status_code == 409
     assert api.client.delete(url(again)).status_code == 204
 
     # Only the newest draft goes: the correction before it is the draft again.
@@ -736,6 +739,22 @@ def test_moving_the_only_responsible_person_away_can_be_forced(api, shop, draft)
     source.refresh_from_db()
     target.refresh_from_db()
     assert source.forced and not target.forced  # the closing is what was overruled, not the shift that gets them
+
+
+def test_target_and_maximum_are_for_the_days_of_the_schedule(api, shop, draft):
+    """The hours beside them are of this one week, so a whole month's numbers said nothing about it."""
+    first, second, third = shop["people"]
+    days = monthrange(MON.year, MON.month)[1]
+    EmployeeProfile.objects.filter(pk=first.pk).update(target_fte=100)
+    EmployeeProfile.objects.filter(pk=second.pk).update(target_hours_month=10 * days, max_hours_month=11 * days)
+    api.login(shop["manager"])
+
+    shown = {e["id"]: (e["target_hours"], e["max_hours"]) for e in api.get(url(draft)).json()["employees"]}
+    week = full_time_hours(MON, MON + timedelta(days=6))
+    assert shown == {str(first.pk): (week, None), str(second.pk): (70, 77), str(third.pk): (None, None)}
+    slot = shift_of(draft, MON)
+    people = api.get(url(draft, f"/shifts/{slot.shift_id}/explain")).json()["candidates"]
+    assert {p["employee_id"]: (p["target_hours"], p["max_hours"]) for p in people} == shown
 
 
 def test_the_target_of_hours_never_stops_the_manager(api, shop, draft):

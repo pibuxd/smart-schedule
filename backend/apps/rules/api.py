@@ -11,6 +11,7 @@ from typing import Any, Literal
 from uuid import UUID
 
 from django.db import transaction
+from django.db.models import Q
 from ninja import Field, Router, Schema
 from ninja.errors import HttpError
 
@@ -382,7 +383,13 @@ def _period_words(start: date, end: date) -> str:
 def preview_version(sc: _Scope, location: Location, period: SchedulePeriod | None = None) -> ScheduleVersion | None:
     """The schedule a change is compared on: the one of `period` (published, else its newest draft) when it has
     one, otherwise the newest published schedule of the location (the newest draft when nothing is published)."""
-    versions = sc.ctx.qs(ScheduleVersion).filter(period__location=location).select_related("period")
+    versions = (
+        sc.ctx.qs(ScheduleVersion)
+        .filter(period__location=location)
+        # Only the started shifts left of a deleted schedule ("Usuń grafik"): too little to compare on.
+        .exclude(Q(status=ScheduleVersion.Status.PUBLISHED) & ~Q(period__status=SchedulePeriod.Status.PUBLISHED))
+        .select_related("period")
+    )
     if period is not None:
         own = versions.filter(period=period)
         found = own.filter(status=ScheduleVersion.Status.PUBLISHED).first() or own.order_by("-number").first()

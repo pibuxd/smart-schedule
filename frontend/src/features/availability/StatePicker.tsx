@@ -2,21 +2,21 @@ import { cn } from '../../lib/cn'
 import { type AvailabilityState, STATE_LABEL, STATES } from './marks'
 import { StateIcon } from './StateIcon'
 
-/** Three big buttons, one per state; the chosen one is outlined in the accent colour. */
+/** Big buttons, one per state; the chosen one is outlined in the accent colour. */
 export function StatePicker({
   value,
   onChange,
   label,
-  extra,
+  states = STATES,
 }: {
   value: AvailabilityState | null
   onChange: (state: AvailabilityState) => void
   label: string
-  extra?: React.ReactNode
+  states?: AvailabilityState[]
 }) {
   return (
-    <div role="group" aria-label={label} className="grid grid-cols-3 gap-2">
-      {STATES.map((state) => (
+    <div role="group" aria-label={label} className={cn('grid gap-2', states.length === 2 ? 'grid-cols-2' : 'grid-cols-3')}>
+      {states.map((state) => (
         <button
           key={state}
           type="button"
@@ -33,7 +33,6 @@ export function StatePicker({
           {STATE_LABEL[state]}
         </button>
       ))}
-      {extra}
     </div>
   )
 }

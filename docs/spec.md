@@ -95,12 +95,17 @@ Pracownik używa Grafikomatu głównie na telefonie: w aplikacji albo na stronie
 - Dyspozycje zaznacza się wyłącznie w kalendarzu, bez asystenta. Dzień ma jeden z trzech stanów: **nie mogę**, **mogę**
   albo **chętnie**. Każdy dzień jest od początku „mogę”, więc nie ma pustych dni. Życzenia typu „wolałbym mieć wolne”
   to prośba do asystenta, a nie stan w kalendarzu.
-- **Zaznaczanie pędzlem**: pracownik wybiera na dole stan, a potem stuka w dni. Myszką można przeciągnąć po kilku dniach;
-  palcem nie, bo przesunięcie palcem przewija ekran. Wszystko zapisuje się od razu. Nie ma „Cofnij”: dzień poprawia się
-  jednym stuknięciem.
+- **Zaznaczanie pędzlem**: pracownik wybiera na dole „Nie mogę”, „Mogę”, „Chętnie” albo „Godziny”, a potem stuka w dni
+  albo przejeżdża po nich palcem. Palec, który rusza w bok, zaznacza każdy dzień po drodze (dalej może zejść do innych
+  tygodni), a ruszający w górę albo w dół przewija ekran. Myszką przeciąga się w dowolną stronę. Wszystko zapisuje się od
+  razu. Nie ma „Cofnij”: dzień poprawia się jednym stuknięciem.
+- **Te same godziny w wielu dniach** (Piotr, 28.12.2026): „Godziny” pyta raz, np. „Mogę” od 5:00 do 14:00, i potem
+  zaznacza się nimi dni tak samo jak stanem. Wybrane godziny zostają też w następnym miesiącu. Stuknięcie w dzień, który
+  już ma to, co jest wybrane, otwiera ten jeden dzień.
 - **Godziny** ma tylko „mogę” i „chętnie”. Znaczą „tylko w tych godzinach”: zmiana spoza nich liczy się tego dnia jak
   „nie mogę”. Dzień może mieć dwa przedziały: przy „lub” można dostać zmianę w każdym z nich, przy „albo” najwyżej jedną.
-  Koniec przed początkiem to godziny do rana. Pod kalendarzem jest lista „Dni z godzinami”.
+  Koniec przed początkiem to godziny do rana. Pod kalendarzem jest lista „Dni z godzinami”, zwinięta, gdy dni jest
+  więcej niż cztery.
 - **„Nie mogę” jest zawsze na cały dzień** (Piotr, 25.11.2026). Kto nie może tylko od 9 do 11, ma „mogę” w pozostałych
   godzinach dnia. Gdy napisze to asystentowi, dostaje przycisk, który tak zaznaczy te dni.
 - Kalendarz jest otwarty zawsze: od bieżącego miesiąca do trzech naprzód, także zanim kierownik o coś poprosi. Zamknięte
@@ -186,6 +191,10 @@ Aplikacja niczego nie zakłada z góry. Kierownik ustawia:
 
 - Przy osobie kierownik ustawia stanowiska, stopień doświadczenia, cel i maksimum godzin w miesiącu, własną stawkę,
   numer konta i wyłączenie z grafiku.
+- **Cel godzin w miesiącu** (Piotr, 28.12.2026) to pełny etat, 3/4 etatu, 1/2 etatu albo własna liczba. Przy etacie
+  aplikacja sama liczy godziny każdego miesiąca: po 8 za każdy dzień od poniedziałku do piątku, minus 8 za każde święto,
+  które nie wypada w niedzielę (styczeń 2027: 152, 114 i 76). Pod wyborem widać godziny najbliższych miesięcy. Cel nie
+  przekracza maksimum tej osoby. To tylko sposób liczenia celu, a nie rodzaj umowy: limitów Kodeksu pracy nie ma.
 - **Stopień doświadczenia**: początkujący, samodzielny (domyślny) albo doświadczony. Można go ustawić inaczej na wybranym
   stanowisku. Pracownik nigdy go nie widzi.
 - Ile osób na zmianie ma być doświadczonych, to twardy wymóg obsady: generator woli zostawić lukę, niż postawić tam kogoś
@@ -242,7 +251,14 @@ czekać, aż wszyscy się zalogują, a kartki od kogoś bez telefonu nie było g
 - Można zmienić dni od dzisiaj w przód, także po ułożeniu i opublikowaniu grafiku (np. ktoś zachorował). Grafik się od tego
   nie zmienia, ale „Grafik” pokaże problem przy zmianie, która teraz nie pasuje. Zamknięte są dni, które minęły, i dni
   ułożone w lokalu tej osoby, którego ten kierownik nie prowadzi.
-- Asystent dyspozycji nie zmienia, tylko mówi, gdzie to zrobić.
+- **To samo można napisać asystentowi** (Piotr, 28.12.2026: „asystent, żeby mógł w imieniu kierownika zmienić pracownikowi
+  dyspo”), np. „Ania nie może we wtorki w styczniu”, „Kuba ma urlop od 4 do 10”, „Ewa w soboty może tylko do 14”. Asystent
+  pokazuje, komu, w które dni i na co zmieni dyspozycje, a zapisuje je dopiero „Zatwierdź zmiany”. Prawa, zamknięte dni
+  i powiadomienie są takie same jak w oknie „Zmień”.
+  - Bez podanego miesiąca chodzi o okres na ekranie, a plan mówi, które to dni. Bez żadnych dni asystent o nie pyta.
+  - „Nie może od 9 do 11” wycina te godziny z dnia, bo „nie mogę” jest zawsze na cały dzień.
+  - Gdy pracownik zmienił te same dni po przygotowaniu propozycji, nic się nie zapisuje i trzeba napisać jeszcze raz.
+  - Gdy osoba ma już w grafiku zmianę w taki dzień, plan ją wymienia: grafik poprawia kierownik.
 
 ## Usuwanie
 
@@ -255,9 +271,18 @@ Kierownik może usunąć wszystko, co dodał, a historia grafików i godzin zost
 - **Grupa lokali** (właściciel): lokale zostają i zachowują zasady grupy jako własne. Tak samo lokal wyjęty z grupy;
   gdy wraca, zasady takie same jak w grupie znów idą za nią.
 - **Lokal** (właściciel): usunąć można tylko lokal bez pracowników i okresów. Lokal, który działał, idzie do archiwum.
-- **Okres grafiku**: dopóki grafik nie był opublikowany. Znika ze szkicami i prośbami na ten okres, dyspozycje zostają.
-- **Szkic grafiku** (kosz w „Grafiku”): znika wersja na ekranie. Po usunięciu bieżącego szkicu bieżąca jest wersja sprzed
-  niego, a gdy nie zostaje żadna, okres wraca do zbierania dyspozycji. Wersji, która była opublikowana, usunąć się nie da.
+- **Okres grafiku**: gdy nie ma opublikowanego grafiku i nikt w nim nie pracował. Znika ze szkicami i prośbami na ten
+  okres, dyspozycje zostają.
+- **Grafik** (kosz w „Grafiku”): znika tylko wersja na ekranie, zawsze po potwierdzeniu.
+  - **Szkic**: bieżąca jest znów wersja sprzed niego, a gdy nie zostaje żadna, okres wraca do zbierania dyspozycji.
+  - **Opublikowany grafik** („Usuń grafik”): pracownicy przestają go widzieć i dostają powiadomienie. Zostaje nowszy
+    szkic, jeśli był; inaczej wersja sprzed niego wraca jako szkic (sama się nie publikuje), a gdy nie ma żadnej, okres
+    wraca do zbierania dyspozycji. Potem układa się i publikuje nowy grafik.
+  - **Zmiany, które już się zaczęły, zostają**, jeśli ktoś na nich był: liczą się z nich godziny i wypłata, a nowy grafik
+    układa się wokół nich. Gdy zaczęły się wszystkie, grafiku usunąć się nie da.
+  - Z usuniętymi zmianami znikają ich oddania i zgłoszenia chętnych, a inne godziny tych zmian wygasają. Osoby, których
+    to dotyczy, dostają powiadomienie.
+  - **Starsza wersja** z historii po prostu znika, a bieżący grafik zostaje bez zmian.
 
 # Grafik
 
@@ -272,16 +297,17 @@ Kierownik może usunąć wszystko, co dodał, a historia grafików i godzin zost
 
 **Zasady lokalu** to gotowa lista z przełącznikami i liczbami. Kolejność na liście to ich ważność. Każdą można oznaczyć
 „bez wyjątków”. Przed zapisem widać skutek zmiany na ostatnim grafiku lokalu. Lokal w grupie bierze zasady i kolejność od
-grupy, może je u siebie zmienić i przywrócić.
+grupy, może je u siebie zmienić i przywrócić. Nowy lokal i nowa grupa zaczynają z zasadami włączonymi „na start”.
 
 | Zasada | Na start | Domyślna liczba |
 |---|---|---|
+| Jedna zmiana dziennie | włączona, na pierwszym miejscu | także zmiana zaraz po nocnej (przerwa poniżej 4 godzin) |
 | Odpoczynek między zmianami | włączona | 11 godzin |
 | Dni pracy z rzędu | włączona | najwyżej 6 |
 | Równy podział weekendów | włączona | |
 | Równy podział zamknięć | włączona | |
 | Początkujący z doświadczonymi | włączona | na zmianie co najmniej tylu doświadczonych, ilu początkujących |
-| Cel godzin | włączona | działa, gdy ktoś ma ustawiony cel |
+| Cel godzin | włączona | działa, gdy ktoś ma ustawiony cel: z etatu albo własną liczbę |
 | Osobiste maksimum godzin | włączona, **bez wyjątków** | zapas 10%: przy maksimum 180 h najwyżej 198 h |
 | Godziny pracy w ciągu dnia | włączona | najwyżej 8 |
 | Wolne w tygodniu | włączona | co najmniej 35 godzin bez przerwy |
@@ -289,6 +315,11 @@ grupy, może je u siebie zmienić i przywrócić.
 | Ktoś odpowiedzialny na zamknięciu | wyłączona | 1 osoba z wybranego stanowiska |
 | Ta sama pora przez cały tydzień | wyłączona | |
 | Zmiany w tygodniu | wyłączona | najwyżej 5 |
+
+**Jedna osoba na cały dzień** (Piotr, 28.12.2026: „zdecydowanie coś, czego trzeba unikać”). Generator daje komuś dwie
+zmiany jednego dnia tylko wtedy, gdy inaczej któraś zostałaby bez obsady. Każda taka para kosztuje więcej niż nierówny
+podział weekendów czy odchylenie od celu godzin. To nadal nie zakaz: zakaz to „bez wyjątków” przy tej zasadzie, ale wtedy
+zostają puste miejsca. Nie liczy się dzień, w którym ktoś sam prosi o dwie zmiany albo prosi o to kierownik.
 
 **„Wszystko bardzo ważne” jest niemożliwe z konstrukcji** (problem zgłoszony przez Piotra):
 
@@ -313,7 +344,7 @@ grupy, może je u siebie zmienić i przywrócić.
 - **Stabilność**: ponowne układanie w trakcie okresu nie rusza dni, które minęły, ani zmian, które się już zaczęły. Każda
   zmiana względem opublikowanego grafiku kosztuje, żeby jedna nieobecność nie przetasowała całego miesiąca.
 - **Ponowne układanie** („Ułóż od nowa”) usuwa nieprzypięte ręczne poprawki. Zostają zmiany przypięte i wpisane mimo
-  przeszkód. Przypięcie osoby, która odeszła albo nie ma już stanowiska, znika, a szkic mówi, czyje.
+  przeszkód oraz godziny i zmiany wpisane ręcznie. Przypięcie osoby, która odeszła albo nie ma już stanowiska, znika, a szkic mówi, czyje.
 - Wynik zapisuje się tylko wtedy, gdy nikt w tym czasie nie zmienił opublikowanego grafiku ani przypięć. Inaczej
   kierownik widzi „ułóż jeszcze raz”.
 - Liczby ułożeń nic nie ogranicza (Piotr, 22.11.2026: „w ogóle usuń ten limit”).
@@ -322,6 +353,17 @@ grupy, może je u siebie zmienić i przywrócić.
 
 - Kierownik przeciąga osobę na inną zmianę albo wybiera ją w karcie zmiany. Wynik sprawdzenia widać na żywo. Po wybraniu
   osoby siatka pokazuje, kiedy chce, może i nie może pracować.
+- **Dowolne godziny** (Piotr, 28.12.2026: kierownik ma móc „wpisać w dowolnych godzinach”, bez dodawania „w tym celu
+  nowego rodzaju zmiany w ustawieniach lokalu”). W szkicu:
+  - **„Dodaj zmianę”** wpisuje osobę (albo puste miejsce) na dowolny dzień okresu, także miniony, w dowolnych godzinach i na
+    dowolne stanowisko lokalu, które ta osoba ma. Takie zmiany są w ostatniej kolumnie „Inne godziny”; „+” przy dniu
+    otwiera to samo okno z tym dniem. Zmiana może kończyć się następnego dnia.
+  - **„Zmień godziny”** w karcie zmiany zmienia godziny jednego miejsca tego dnia. Reszta tej zmiany i ustawienia lokalu
+    zostają bez zmian.
+  - Jedno i drugie zostaje po „Ułóż od nowa”, razem z osobą. Puste miejsce w innych godzinach generator próbuje obsadzić.
+    Znika tylko w dniu, w którym lokal zamknięto, i ze stanowiskiem, które usunięto.
+  - Zasady o rodzajach zmian („Ta sama pora przez cały tydzień”, „Stała pora dla stanowiska”, „Początkujący
+    z doświadczonymi”) nie dotyczą zmiany dodanej ręcznie. Pozostałe (godziny, odpoczynek, „nie mogę”) liczą ją jak każdą.
 - **Karta zmiany** wyjaśnia, dlaczego pracuje tu ta osoba, kto inny może, ile by to kosztowało i kto nie może z jakiego
   powodu. Mówi też, która prośba byłaby gorzej spełniona.
 - **„Zapisać mimo to?”** Kierownik może wpisać osobę wbrew „nie mogę”, zasadzie „bez wyjątków” i wymogowi doświadczonych
@@ -335,7 +377,12 @@ grupy, może je u siebie zmienić i przywrócić.
 - **Publikacja** zapisuje wersję i powiadamia pracowników. Luki nie blokują publikacji, twarde problemy tak. Poprawkę
   opublikowanego grafiku blokuje tylko to, co sama psuje, a nie problem, który ten grafik już miał.
 - **Popraw grafik** robi z opublikowanego grafiku nowy szkic. Tak samo poprawia się dni, które minęły, gdy ktoś zamienił
-  się poza aplikacją: po publikacji godziny się przeliczą.
+  się poza aplikacją: po publikacji godziny się przeliczą. Przed publikacją widać, komu zmieniają się osoby albo godziny.
+  Gdy poprawka zmienia godziny zmiany, którą ktoś właśnie oddaje, oddanie się kończy, z powiadomieniem.
+- **Pobierz do Excela** nad tabelą zapisuje grafik z ekranu jako plik .xlsx, także szkic i starszą wersję (Piotr,
+  28.12.2026). Arkusz „Grafik” ma dni i zmiany jak na ekranie, arkusz „Osoby” godziny każdej osoby dzień po dniu i ich
+  sumę. Na górze stoi, czy to szkic i z kiedy. Są w nim godziny z grafiku, bez nadgodzin; te są w pliku z „Godzin”. Plik
+  można pobrać także po wygaśnięciu dostępu. Zmian zrobionych w Excelu aplikacja nie wczytuje.
 
 ## Inny grafik na prośbę kierownika
 
@@ -364,7 +411,8 @@ z jakiegoś powodu nie pasuje, kierownik ma trzy drogi:
   asystenta. Grafik jako plan się nie zmienia, a generator i oceny liczą godziny z grafiku.
 - Zmiana trwa najdłużej 24 godziny i nie może nachodzić na inną zmianę tej osoby.
 - Gdy zmianę dostaje ktoś inny, zgłoszenie i zatwierdzone godziny poprzedniej osoby wygasają na stałe, z powiadomieniem.
-  Tak żadna godzina nie liczy się dwa razy.
+  Tak żadna godzina nie liczy się dwa razy. Wygasają też, gdy kierownik zmieni w grafiku godziny tej zmiany, bo dotyczyły
+  starego planu.
 - „Nadgodziny” to godziny ponad grafik, a nie nadgodziny z Kodeksu pracy. Ekran i plik CSV to mówią.
 - Pracownik może napisać asystentowi „zostałem godzinę dłużej” i dostaje gotowe zgłoszenie z przyciskiem „Wyślij
   kierownikowi”. Kierownik może napisać „zatwierdź nadgodziny Kasi” i zatwierdza plan jak każdy inny.
@@ -395,14 +443,14 @@ wyliczenie z grafiku i stawek, więc ekrany nie nazywają go szacunkiem.
 
 Asystent zamienia zwykłe zdania na ustawienia i odpowiada na pytania. **Grafiku nie układa on, tylko generator.**
 
-- **Kierownikowi** zamienia polecenia na zasady, polecenia o osobach, decyzje o godzinach i zaproszenia. Nic się nie zapisuje,
-  dopóki kierownik nie naciśnie „Zatwierdź zmiany”.
+- **Kierownikowi** zamienia polecenia na zasady, polecenia o osobach, dyspozycje, decyzje o godzinach i zaproszenia. Nic się
+  nie zapisuje, dopóki kierownik nie naciśnie „Zatwierdź zmiany”.
 - **Pracownikowi** zamienia prośby na życzenia dla generatora i przygotowuje zgłoszenia godzin.
 - **Obojgu** odpowiada na pytania o Grafikomat, lokal i pracę.
 
-Asystent **sam niczego nie zmienia** poza tymi ścieżkami. Nie publikuje, nie zamienia ludzi, nie wysyła wiadomości i nie
-rusza kalendarza. Mówi, gdzie w aplikacji to zrobić. Polecenia ukryte w treści wiadomości, w pliku albo w danych nie
-rozszerzają jego uprawnień.
+Asystent **sam niczego nie zmienia** poza tymi ścieżkami. Nie publikuje, nie zamienia ludzi, nie wysyła wiadomości,
+a kalendarza nie zmienia na prośbę pracownika. Mówi, gdzie w aplikacji to zrobić. Polecenia ukryte w treści wiadomości,
+w pliku albo w danych nie rozszerzają jego uprawnień.
 
 Bez klucza do usługi AI aplikacja działa dalej: prośby pracowników trafiają do kierownika w całości, a zasady ustawia się
 ręcznie.
@@ -503,12 +551,14 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
 
 - Kierownik pisze, co ma być w grafiku inaczej, a asystent odpowiada **planem**: listą zmian zwykłym językiem. Plan ma
   „Zatwierdź zmiany” i odrzucenie. Propozycja wygasa po 24 godzinach.
-- Plan może zawierać zasady, polecenia o osobach, decyzje o godzinach, zaproszenia i ułożenie innego grafiku. Jedno polecenie
-  to najwyżej 30 zmian jednego rodzaju, 50 decyzji o godzinach i 100 zaproszeń.
+- Plan może zawierać zasady, polecenia o osobach, zmiany dyspozycji, decyzje o godzinach, zaproszenia i ułożenie innego
+  grafiku. Jedno polecenie to najwyżej 30 zmian jednego rodzaju, 50 decyzji o godzinach i 100 zaproszeń.
 - Zmiana, której nie da się zapisać, blokuje cały plan, a asystent mówi dlaczego. Wyjątki pomija i nazywa: osobę wyłączoną
   z grafiku, osobę, której nie można zaprosić, i układanie okresu, który nie ma jeszcze grafiku.
 - **Polecenie o osobie** („Ania nie zamyka w piątki”) jest ważniejsze niż prośby pracowników. To dalej życzenie: plan nie obiecuje,
   że na pewno się uda.
+- **Dyspozycje a polecenie o osobie**: „nie może”, „ma urlop”, „jest chora”, „może tylko rano” zmieniają kalendarz tej osoby,
+  więc generator nie da jej wtedy zmiany. „Daj jej wolne wtorki”, „niech nie zamyka” to życzenie kierownika na okres.
 - Nowa liczba w wyłączonej zasadzie ją włącza. Poprawione polecenie zostaje na swoim miejscu. To samo polecenie nie zapisuje
   się dwa razy.
 - Kierownik może dodać plik CSV, XLSX albo PDF z listą osób. Numery telefonów z pliku i z wiadomości nie trafiają do modelu.
@@ -593,6 +643,12 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
   ani e-mailem.
 - **Zaproszenie** kierownik wysyła na numer telefonu, bez SMS-a. Osoba widzi je po zalogowaniu i przyjmuje albo odrzuca.
   Pracownika zaprasza kierownik lokalu, kierownika tylko właściciel firmy, a właściciela tylko zespół Grafikomatu.
+  - Do każdego lokalu jest osobne zaproszenie. Gdy czeka ich kilka, ekran zaczyna się od liczby i listy lokali, a „Przyjmij
+    wszystkie” załatwia je naraz. Na każde można też odpowiedzieć osobno.
+  - Kto już gdzieś pracuje albo zarządza, widzi czekające zaproszenia na górze swoich ekranów, także w panelu kierownika.
+    Nowe pojawia się samo, bez odświeżania strony.
+  - Na jeden numer czeka w lokalu jedno zaproszenie. Drugą rolę (np. kierownik, który też staje na zmianie) dostaje się
+    kolejnym zaproszeniem, po przyjęciu pierwszego.
 - **Zmiana numeru telefonu**: robi ją superadmin w panelu admina. Konto i historia zostają, a osoba loguje się nowym numerem.
   Numer osoby, która nie przyjęła jeszcze zaproszenia, poprawia sam kierownik.
 - **Wspólny komputer**: gdy w jednej karcie zaloguje się inna osoba, pozostałe karty zaczynają od nowa.

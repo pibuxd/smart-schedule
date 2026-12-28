@@ -17,9 +17,21 @@ class RuleDefinition:
     default_hard: bool = False
     params: dict[str, Any] = field(default_factory=dict)
     good_practice: bool = False
+    # For a rule whose single breach is a big thing by itself: points of the penalty (0–100 scale) for each breach at
+    # the top of the list, besides the rule's share of the score. A share alone is one shift out of hundreds, less
+    # than one step of any "fair split". Lower places weigh `rank_decay` times less, like the shares.
+    points_each: float = 0.0
 
 
 RULES: tuple[RuleDefinition, ...] = (
+    RuleDefinition(
+        code="one_shift_a_day",
+        label="Jedna zmiana dziennie",
+        description="Nikt nie dostaje dwóch zmian jednego dnia ani zmiany zaraz po nocnej (przerwa poniżej 4 godzin). "
+        "Wyjątek tylko, gdy inaczej zmiana zostałaby bez obsady.",
+        good_practice=True,
+        points_each=25.0,
+    ),
     RuleDefinition(
         code="min_rest_between_shifts",
         label="Odpoczynek między zmianami",

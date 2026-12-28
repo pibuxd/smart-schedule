@@ -18,9 +18,9 @@ from collections import Counter
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 
-from engine.problem import AvailabilityState, Problem, Schedule
+from engine.problem import AvailabilityState, Problem, Schedule, period_hours
 from engine.rules_catalog import RULES_BY_CODE
-from engine.scoring import Scores, score
+from engine.scoring import Scores, points_for_breaches, score
 from engine.validator import FORCEABLE, Code, ValidationReport, Violation, validate
 
 WISH_WORDS = {
@@ -56,6 +56,7 @@ class Candidate:
     notes: tuple[str, ...]  # soft costs: rules they would break
     wish: AvailabilityState  # their calendar mark for this slot
     hours: float  # their hours in this schedule if they take the slot
+    # Both for this period: a part of the month has a part of the month's hours.
     target_hours: float | None
     max_hours: float | None
     scores: Scores  # the location's scores if they take the slot
@@ -112,6 +113,7 @@ def explain_slot(
 
     candidates = []
     alternatives = {}
+    breaches = {}  # employee -> points for two shifts in one day, which hardly show in the percentages
     for employee in problem.employees:
         if slot.position not in employee.positions:
             continue
@@ -136,6 +138,7 @@ def explain_slot(
             )
             if not hard and current is not None:
                 alternatives[employee.id] = report
+        breaches[employee.id] = points_for_breaches(problem, report, slot.location)
         candidates.append(
             Candidate(
                 employee=employee.id,
@@ -148,8 +151,8 @@ def explain_slot(
                 notes=notes[:MAX_NOTES],
                 wish=problem.availability_for(employee.id, slot),
                 hours=round(report.hours.get(employee.id, 0.0), 2),
-                target_hours=employee.target_hours_month,
-                max_hours=employee.max_hours_month,
+                target_hours=period_hours(problem.target_hours(employee)),
+                max_hours=period_hours(problem.max_hours(employee)),
                 scores=score(problem, report, location=slot.location),
             )
         )
@@ -160,7 +163,8 @@ def explain_slot(
             AvailabilityState.NEUTRAL: 1,
             AvailabilityState.CANNOT: 3,
         }[c.wish]
-        return (not c.current, bool(c.blocked), c.scores.holes, -c.scores.manager_rules, wish_rank, c.name)
+        cost = breaches[c.employee] - c.scores.manager_rules
+        return (not c.current, bool(c.blocked), c.scores.holes, cost, wish_rank, c.name)
 
     candidates.sort(key=order)
     return SlotExplanation(
@@ -256,7 +260,7 @@ def _summary(problem: Problem, slot_id: str, current: str | None, candidates: li
         return "Osoba na tej zmianie nie pracuje już na tym stanowisku."
     text = f"{person.name} {WISH_WORDS[person.wish]}. W tym grafiku ma {_hours(person.hours)} h"
     if person.target_hours:
-        text += f" (cel na miesiąc: {_hours(person.target_hours)} h)"
+        text += f" (cel: {_hours(person.target_hours)} h)"
     text += "."
     if able:
         text += f" Zamiast tej osoby {_can(len(able))} pracować jeszcze {_people(len(able))}."

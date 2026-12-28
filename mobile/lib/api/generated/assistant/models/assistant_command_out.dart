@@ -23,6 +23,7 @@ class AssistantCommandOut {
     required this.hasHours,
     required this.hoursOnly,
     required this.hasInvites,
+    required this.hasAvailability,
     required this.outsideAgreements,
     required this.changesAgreements,
     required this.arranges,
@@ -69,6 +70,7 @@ class AssistantCommandOut {
       hasHours: json["has_hours"] as bool,
       hoursOnly: json["hours_only"] as bool,
       hasInvites: json["has_invites"] as bool,
+      hasAvailability: json["has_availability"] as bool,
       outsideAgreements: json["outside_agreements"] as bool,
       changesAgreements: json["changes_agreements"] as bool,
       arranges: json["arranges"] as bool,
@@ -118,6 +120,8 @@ class AssistantCommandOut {
 
   final bool hasInvites;
 
+  final bool hasAvailability;
+
   final bool outsideAgreements;
 
   final bool changesAgreements;
@@ -146,6 +150,7 @@ class AssistantCommandOut {
     "has_hours",
     "hours_only",
     "has_invites",
+    "has_availability",
     "outside_agreements",
     "changes_agreements",
     "arranges",
@@ -176,6 +181,7 @@ class AssistantCommandOut {
     "has_hours": this.hasHours,
     "hours_only": this.hoursOnly,
     "has_invites": this.hasInvites,
+    "has_availability": this.hasAvailability,
     "outside_agreements": this.outsideAgreements,
     "changes_agreements": this.changesAgreements,
     "arranges": this.arranges,

@@ -14,11 +14,11 @@ angielsku, teksty interfejsu po polsku.
 |---|---|
 | Logowanie, numery, sesja, konto | [9](#s9) logowanie · [43](#s43) numery z innych krajów · [57](#s57) sesja · [52](#s52) usuwanie konta · [53](#s53) i [56](#s56) bramka SMS, testerzy, konto recenzenta |
 | Firma, dostęp, zespół | [14](#s14) okres próbny · [58](#s58) konto zespołu · [62](#s62) panel zespołu · [71](#s71) środki na kontach usług · [66](#s66) umowa powierzenia |
-| Lokal i ludzie | [13](#s13) ekrany kierownika · [26](#s26) obsada dnia · [16](#s16) i [21](#s21) doświadczenie · [27](#s27) kilka lokali · [40](#s40) i [69](#s69) zaproszenia · [25](#s25) usuwanie · [42](#s42) numer konta i stawki |
-| Dyspozycje | [12](#s12), [15](#s15) i [15a](#s15a) „Kiedy mogę” · [44](#s44) i [45](#s45) „nie mogę” na cały dzień · [68](#s68) zmiany przez kierownika |
-| Silnik i układanie | [10](#s10) walidator i ocena · [11](#s11) generator · [17](#s17) zasady zamiast Kodeksu pracy · [36](#s36) „Ułóż inaczej” · [39](#s39) bez limitu · [33](#s33) usuwanie szkicu |
-| Grafik, oddawanie, godziny, pieniądze | [14](#s14) edycja i publikacja · [18](#s18), [23](#s23) i [24](#s24) oddawanie i zamiany · [31](#s31) nadgodziny · [35](#s35) wypłata |
-| Asystent | [20](#s20) podstawy · [20a](#s20a) rozmowa, ustalenia, odczyt danych · [30](#s30) OpenRouter · [29](#s29), [47](#s47) i [50](#s50) rodzaje próśb · [34](#s34) dopytywanie · [37](#s37) prośby na stałe · [38](#s38) koszty · [51](#s51) duże lokale · [59](#s59), [63](#s63) i [70](#s70) przeglądy |
+| Lokal i ludzie | [13](#s13) ekrany kierownika · [26](#s26) obsada dnia · [16](#s16) i [21](#s21) doświadczenie · [27](#s27) kilka lokali · [40](#s40) i [69](#s69) zaproszenia · [25](#s25) usuwanie · [42](#s42) numer konta i stawki · [72](#s72) cel godzin z etatu |
+| Dyspozycje | [12](#s12), [15](#s15) i [15a](#s15a) „Kiedy mogę” · [44](#s44) i [45](#s45) „nie mogę” na cały dzień · [68](#s68) zmiany przez kierownika · [74](#s74) zmiany przez asystenta |
+| Silnik i układanie | [10](#s10) walidator i ocena · [11](#s11) generator · [17](#s17) zasady zamiast Kodeksu pracy · [73](#s73) jedna zmiana dziennie · [36](#s36) „Ułóż inaczej” · [39](#s39) bez limitu · [33](#s33) usuwanie szkicu i opublikowanego grafiku |
+| Grafik, oddawanie, godziny, pieniądze | [14](#s14) edycja i publikacja · [75](#s75) dowolne godziny · [18](#s18), [23](#s23) i [24](#s24) oddawanie i zamiany · [31](#s31) nadgodziny · [35](#s35) wypłata |
+| Asystent | [20](#s20) podstawy · [20a](#s20a) rozmowa, ustalenia, odczyt danych · [30](#s30) OpenRouter · [29](#s29), [47](#s47) i [50](#s50) rodzaje próśb · [34](#s34) dopytywanie · [37](#s37) prośby na stałe · [38](#s38) koszty · [51](#s51) duże lokale · [74](#s74) zmiana dyspozycji za kierownika · [59](#s59), [63](#s63) i [70](#s70) przeglądy |
 | Aplikacje i sklepy | [46](#s46) sesja aplikacji i push po stronie serwera · [48](#s48) przełącznik push · [49](#s49) Flutter · [54](#s54) sklepy |
 | Strona i wygląd | [12](#s12) tokeny · [28](#s28) i [32](#s32) zwijane sekcje, mniej napisów · [64](#s64) przyciski · [65](#s65) wygląd · [55](#s55) ikony · [67](#s67) strona główna |
 | Serwer i niezawodność | [19](#s19) wdrożenie · [63a](#s63a) kopia bazy · [60](#s60) i [61](#s61) przeglądy, blokady i wyścigi |
@@ -64,7 +64,7 @@ backend/
     marketplace/     oddawanie i zamiany zmian
     worktime/        inne godziny zmiany niż w grafiku
     pay/             stawki, dodatki, wypłata
-    reports/         „Godziny” i CSV
+    reports/         „Godziny” i CSV (grafik do Excela: scheduling/export.py)
     assistant/       model językowy, odczyt próśb i poleceń, ustalenia, koszty
     notifications/   powiadomienia w aplikacji i push
     core/            sesja aplikacji, alerty, święta, dane przykładowe, wspólne pomoce
@@ -127,7 +127,7 @@ Tabele firmowe mają `company`, pominięte niżej. `id` to UUID, czasy `timestam
 | `ShiftType` | location, name, kind (fixed, flexible), start_time, end_time, is_closing | koniec przed początkiem = przez północ |
 | `StaffingRule` | location, weekday, shift_type, position, count, experienced, godziny | zwykła obsada tygodnia |
 | `StaffingException`, `LocationClosure` | location, date, … | wiersz istnieje tylko, gdy dzień różni się od swojego dnia tygodnia ([26](#s26)) |
-| `EmployeeProfile` | membership, home_location, extra_locations, positions, experience, max_hours_month, target_hours_month, is_active, removed_at | |
+| `EmployeeProfile` | membership, home_location, extra_locations, positions, experience, max_hours_month, target_hours_month, target_fte, is_active, removed_at | cel to liczba albo procent etatu, nigdy oba ([72](#s72)) |
 | `PositionExperience` | employee, position, level | tylko stopień inny niż domyślny |
 | **Dyspozycje i prośby** | | |
 | `AvailabilityDay` | employee, date, state (cannot, neutral, prefer), dwa przedziały godzin, one_shift, source | `neutral` = „mogę”; `cannot` nigdy nie ma godzin; brak wiersza = „mogę” |
@@ -141,7 +141,7 @@ Tabele firmowe mają `company`, pominięte niżej. `id` to UUID, czasy `timestam
 | `SchedulePeriod` | location, start, end, status (collecting, draft, published), availability_deadline, availability_requested_at | |
 | `GenerationRun` | periods, status, different, solver_status, time_ms, requested_by, error | jedno układanie |
 | `ScheduleVersion` | period, number, status (draft, published, superseded), scores, is_complete, from_run, restored_from | publikacja nie kasuje starszych wersji |
-| `Shift` | version, date, shift_type, position, start_at, end_at, slot_key, needs_experienced | miejsce na jedną osobę; `slot_key` jest stały między wersjami |
+| `Shift` | version, date, shift_type, position, start_at, end_at, slot_key, needs_experienced, own_hours | miejsce na jedną osobę; `slot_key` jest stały między wersjami; `own_hours` = godziny wpisane ręcznie, bez `shift_type` = zmiana spoza ustawień lokalu |
 | `Assignment` | shift, employee (puste = brak), pinned, manual, forced, borrowed | |
 | `AssignmentEvent` | period, slot_key, from_employee, to_employee, reason, at, by | historia opublikowanych zmian |
 | **Zmiany i godziny** | | |
@@ -173,13 +173,15 @@ się zaczęły, wymóg doświadczonych i zasady „bez wyjątków”.
 ```
 kara = manager_share × Σ_z  w_z × naruszenie_z            (zasady i polecenia kierownika)
      + (1 − manager_share) × Σ_p  w_p × naruszenie_p      (prośby pracowników)
+     + Σ_z  points_each_z × w_z × liczba naruszeń_z       (tylko „Jedna zmiana dziennie”, sekcja 73)
      + stability_penalty × liczba zmian względem opublikowanej wersji
 ```
 
 - `manager_share` to 0,8. `w_z` zależy tylko od miejsca na liście: każda kolejna zasada waży 0,75 poprzedniej (`rank_decay`),
   więc „wszystko najważniejsze” jest niemożliwe z definicji.
 - `w_p` zależy od poziomu prośby i korekty kierownika, a prośby jednej osoby mieszczą się we wspólnym budżecie.
-- Faza 1 ma do 40% limitu czasu, a jej wynik jest podpowiedzią dla fazy 2. Limit to `SOLVER_TIME_LIMIT_S` (30 s).
+- Faza 1 ma do 40% limitu czasu, a jej wynik jest podpowiedzią dla fazy 2. Gdy nie zdąży udowodnić, że mniej braków się
+  nie da, faza 2 szuka dalej także mniejszej liczby braków. Limit to `SOLVER_TIME_LIMIT_S` (30 s).
 - „Ułóż inaczej” dokłada między fazami trzecią, która oddala grafik od wcześniejszych wersji ([36](#s36)).
 - Każdy lokal układa się osobno. Zmiany osób w innych lokalach i sąsiednich okresach wchodzą jako `ExternalShift`.
 
@@ -298,7 +300,7 @@ Założenia:
 7. Prośby tekstem: unikaj osoby / preferuj osobę = udział zmian prośbodawcy, na których ta druga osoba pracuje w tym samym lokalu w tym samym czasie; typ zmiany = udział zmian innego typu (albo tego typu przy "nie chcę"); limit godzin = nadwyżka / limit; "inne" nie są oceniane. Waga = waga poziomu × korekta kierownika (ważniejsza ×2, mniej ważna ×0,5). Odrzucone prośby nie trafiają do `Problem`.
 8. Zasady liczone per lokal: zasady dotyczące osoby (odpoczynek, dni z rzędu, godziny, pora w tygodniu, zmiany w tygodniu) dla osób tego lokalu (`works_in`, sekcja 27), zasady dotyczące zmian (zamknięcia, pora stanowiska) dla slotów tego lokalu. Stopień naruszenia zasady = udział miejsc, w których jest złamana (np. par kolejnych zmian, dni pracy, tygodni osoby), albo dla godzin średnie względne odchylenie.
 9. Równy podział weekendów i zamknięć: osobno dla każdego stanowiska, porównujemy osoby z tym stanowiskiem, które mają w okresie choć jedną zmianę; różnica 1 jest w porządku. Zasada "bez wyjątków" = różnica najwyżej 1.
-10. Cel i maksimum godzin miesięcznych są proporcjonalne do części miesiąca objętej okresem (tydzień listopada = 7/30 celu). Cel godzin "bez wyjątków" dopuszcza odchylenie 10 %.
+10. Cel i maksimum godzin miesięcznych są proporcjonalne do części miesiąca objętej okresem (tydzień listopada = 7/30 celu). Cel z etatu liczy się z dni roboczych okresu (sekcja 72). Cel godzin "bez wyjątków" dopuszcza odchylenie 10 %.
 11. Ocena: zasady "bez wyjątków" nie wchodzą do procentów (to ograniczenia), tak samo zasady bez niczego do zmierzenia (np. równe zamknięcia, gdy nie ma zmian zamykających); `Scores` podaje ich liczbę (`unmeasured_rules`) oraz liczbę próśb "inne" zostawionych kierownikowi (`unscored_requests`), żeby 100 % nie wyglądało na "wszystko sprawdzone". Waga zasady wynika z miejsca wśród zasad miękkich lokalu: 1, `rank_decay`, `rank_decay²`… Brak pozycji w grupie = 100 %.
 12. `stability_penalty` w profilu wag oznacza punkty skali 0–100 za każdą zmianę opublikowanego przypisania (domyślnie 5).
 13. Pożyczenie osoby do innego lokalu nie jest błędem walidatora (robi je kierownik ręcznie); ograniczenie do lokali osoby dotyczy tylko generatora.
@@ -331,8 +333,9 @@ Założenia:
 ## 12. Etap 6: wygląd i ekrany pracownika
 
 - Kierunek wizualny "kartka z zaplecza" zaakceptowany przez Piotra 12.11.2026 (podgląd: https://claude.ai/artifact/1oXFa1qyj6754qT9KLoKrx). Tokeny: `frontend/src/styles/tokens.css` (blok `@theme` Tailwinda z wyłączonymi domyślnymi kolorami, rozmiarami pisma, promieniami i cieniami, więc klasy spoza tokenów nie istnieją). Krój Atkinson Hyperlegible Next z paczki `@fontsource-variable` (bez zapytań do Google Fonts). Komponenty w stylu shadcn/ui: `src/components/ui/` (przycisk na `class-variance-authority`, panel na Radix Dialog).
-- Ekrany: `/logowanie` (numer, potem kod: sześć pól, wpisanie szóstej cyfry loguje, odliczanie do ponownego wysłania), `/zaproszenia`, `/grafik` ("Mój grafik"), `/kiedy-moge`. Ekrany pracownika mają zakładki na dole na telefonie i u góry na komputerze, kolumna do 560 px. `/` kieruje do zaproszeń albo grafiku, a niezalogowanemu pokazuje stronę główną z logowaniem (od 26.12.2026, sekcja 67). Każdy ekran po zalogowaniu ma "Wyloguj", także zaproszenia i "Załóż firmę" (osoba bez firmy, np. zalogowana innym numerem, musi móc się wylogować; prośba Piotra z 25.11.2026). Pusty stan zaproszeń podaje numer, na który ktoś się zalogował, a "Wróć do grafiku" pokazuje tylko osobie z firmą (bez firmy `/` wraca do zaproszeń).
-- "Kiedy mogę": pasek stanów ("pędzel") przyklejony do dołu ekranu, przeciąganie po dniach (tylko myszką; palcem stuknięcie, a przesunięcie przewija), zapis od razu po każdym ruchu, "Godziny dnia" (panel z godzinami jednego dnia; otwiera go też stuknięcie w dzień, który już ma wybrany stan, i lista "Dni z godzinami" pod kalendarzem), "Wyślij kierownikowi", a pod kalendarzem "Twoje prośby". Dzisiejszy kształt ekranu opisuje sekcja 15a.
+- Ekrany: `/logowanie` (numer, potem kod: sześć pól, wpisanie szóstej cyfry loguje, odliczanie do ponownego wysłania), `/zaproszenia`, `/grafik` ("Mój grafik"), `/kiedy-moge`. Ekrany pracownika mają zakładki na dole na telefonie i u góry na komputerze, kolumna do 560 px. `/` kieruje do zaproszeń albo grafiku, a niezalogowanemu pokazuje stronę główną z logowaniem (od 26.12.2026, sekcja 67). Każdy ekran po zalogowaniu ma "Wyloguj", także zaproszenia i "Załóż firmę" (osoba bez firmy, np. zalogowana innym numerem, musi móc się wylogować; prośba Piotra z 25.11.2026). Pusty stan zaproszeń podaje numer, na który ktoś się zalogował, a "Wróć do grafiku" pokazuje tylko osobie z firmą (bez firmy `/` wraca do zaproszeń). Kilka zaproszeń naraz (kierownik czterech lokali, 28.12.2026): na górze `AllInvitations` z liczbą, listą lokali i "Przyjmij wszystkie" (zaproszenia po kolei, `useAcceptAll`; nieaktualne nie zatrzymuje reszty, brak sieci tak), pod spodem osobne karty. Bez tego na ekranie laptopa mieściły się dwie karty i nic nie mówiło o następnych. Listę czyta `useWaitingInvitations` (co minutę i po powrocie do karty), a `NewInvitations` prowadzi do niej z ekranów pracownika i z panelu kierownika. W aplikacji to samo w `invitations_screen.dart`; odświeża ją powrót do aplikacji (`push_events.dart`).
+- "Kiedy mogę": pasek z "pędzlem" przyklejony do dołu ekranu (`BrushPicker`: trzy stany i "Godziny"), zaznaczanie dni stuknięciem albo jednym ruchem po wielu dniach, zapis od razu po każdym ruchu (jeden `PUT` na ruch), godziny jednego dnia (`DayHoursSheet`; otwiera go stuknięcie w dzień, który już ma to, czym się maluje, i lista "Dni z godzinami" pod kalendarzem), "Wyślij kierownikowi", a pod kalendarzem "Twoje prośby". Dzisiejszy kształt ekranu opisuje sekcja 15a.
+- Ruch palcem po dniach (Piotr, 28.12.2026; wcześniej palcem tylko stuknięcie, bo malowanie w każdą stronę blokowało przewijanie): o tym, co znaczy ruch, decyduje jego początek. W bok = malowanie, także gdy palec zejdzie potem do innego tygodnia; w górę albo w dół = przewijanie. `AvailabilityCalendar`: `touch-action: pan-y pinch-zoom` oraz `preventDefault` na `touchmove` w trakcie malowania (Safari). Malowane są też dni między dwoma odczytami palca, a pas trzyma się swojego tygodnia, dopóki palec nie wejdzie wyraźnie w następny (kciuk rusza się po łuku). "Godziny" (`painting.ts`, `Brush`): godziny wybiera się raz w `DayHoursSheet` bez daty (bez "Nie mogę" i "Cały dzień"), a pędzel żyje w ekranie, nie w miesiącu. To samo w oknie kierownika (sekcja 68) i w aplikacji (`brush.dart`, `GestureDetector.onHorizontalDrag…`, który o ruch palca rywalizuje z przewijaniem listy).
 - Nowe endpointy pracownika (zawsze z `company_id`, na własnym profilu pracownika w tej firmie; bez profilu 404 z wyjaśnieniem): `GET /me/schedule`, `GET/PUT /me/availability`, `POST /me/availability/pattern`, `POST /me/availability/copy-previous`, `POST /me/availability/submit`, `GET/POST /me/requests`, `DELETE /me/requests/{id}`. `MyInvitationOut` podaje też, kto zaprasza.
 - `manage.py generate_schedule ... --publish` od razu publikuje wynik, żeby na danych demo "Mój grafik" miał co pokazać.
 
@@ -381,6 +384,16 @@ Założenia:
 6. Wyjaśnienie zmiany liczy szybkie sprawdzenie walidatorem dla każdej osoby (ok. 5 ms na osobę). Głębsza analiza ("kto by mógł, gdyby przestawić inne zmiany") wymaga solvera w workerze i zostaje na później.
 7. Raport godzin liczy tylko opublikowane zmiany w lokalach, którymi zarządza kierownik, w podanym miesiącu kalendarzowym (zmiana należy do dnia, w którym się zaczyna). CSV: średniki, przecinek dziesiętny, BOM, żeby Excel otworzył polskie znaki.
 
+Grafik w pliku Excela (Piotr, 28.12.2026; spec „Edycja i publikacja”, testy `tests/test_schedule_export.py`):
+- `GET /versions/{id}/schedule.xlsx` (`schedule_xlsx`) daje dowolną wersję, także szkic, kierownikowi lokalu, również
+  w trybie tylko do odczytu. `apps/scheduling/export.py` buduje plik z tego samego `VersionOut`, który pokazuje ekran, więc
+  plik i siatka mówią to samo. Kolumny arkusza „Grafik” są jak w `schedule-grid.ts` (typ zmiany i stanowisko, najczęstsze
+  godziny w nagłówku, inne godziny przy osobie), a w komórce jest jedna osoba, żeby dało się ją przenieść w Excelu.
+- `apps/core/xlsx.py` pisze plik biblioteką standardową (`zipfile` i XML), bez `openpyxl`. Teksty idą do wspólnej listy
+  napisów, więc nazwa zaczynająca się od `=` nie jest formułą. Wydruk: A4 poziomo na szerokość strony, nagłówek na każdej.
+- Na stronie to zwykły link nad siatką (`getScheduleXlsxUrl`), jak CSV w „Godzinach”. Aplikacja na telefon nie ma ekranu
+  „Grafik”, więc otwiera go na stronie.
+
 
 Swobodna edycja (decyzje Piotra z 18.11.2026; zmieniają punkty 2 i 4 wyżej):
 - Wymuszenie: `PATCH /versions/{id}/assignments` przyjmuje `force: true`. Zmiana, która dodaje twarde naruszenie, bez `force` nadal dostaje 409, a z `force` jest zapisywana z `Assignment.forced = true` i przypięta. `Problem.forced` (slot -> osoba) mówi walidatorowi, żeby naruszenia dotyczące tej osoby na tym slocie (`cannot`, `one_shift`, `experience`, zasada "bez wyjątków") trafiły do `ValidationReport.waived` zamiast `hard`: widać je przy zmianie jako "wpisane mimo przeszkód", ale nie blokują publikacji ani kolejnych poprawek. Stanowisko, przypięcia i dwie zmiany w tym samym czasie (`overlap`) zostają twarde; tę ostatnią kierownik rozwiązuje pytaniem i zdjęciem osoby z tamtej zmiany (sekcja 27). Wyjaśnienie zmiany zwraca przy każdej zablokowanej osobie `can_force`. Wymuszenie kończy się, gdy slot dostaje inną osobę. `POST /versions/{id}/check` zwraca `can_force`. Od 25.12.2026 wymusić można też puste miejsce (nikt nie odpowiada za zamknięcie): `Problem.forced` ma wtedy `None`, a miejsce nie jest przypięte, więc "Ułóż od nowa" może je zapełnić.
@@ -417,7 +430,7 @@ Piotr z kolegą przetestowali wdrożoną aplikację. Zmiany w tej części:
 5. Kierownik czyta powiadomienia w panelu kierownika (`/kierownik/powiadomienia`), a nie na ekranach pracownika.
 
 6. Anulowanie układania grafiku: `POST /generation-runs/{id}/cancel` (kierownik lokalu, firma z dostępem) ustawia `GenerationRun.status = cancelled`. Zadanie w kolejce po prostu nic nie zrobi; liczący solver pyta o anulowanie mniej więcej co sekundę (`engine.solver.solve(should_stop=...)`, wątek pomocniczy wywołuje `stop_search`) i kończy bez wyniku. Wynik, który dotarł już po anulowaniu, nie jest zapisywany. Ekran: przycisk "Anuluj" obok "Układam grafik…" na liście lokali i w zakładce "Grafik".
-7. Pędzel nadal zdejmuje godziny dnia przy zmianie stanu (uwaga Prelinta do PR #20: bez "Cofnij" źle przeciągnięty palec kasuje godziny i trzeba je wpisać jeszcze raz).
+7. Pędzel ze stanem zdejmuje godziny dnia, który miał inny stan (uwaga Prelinta do PR #20: bez "Cofnij" źle przeciągnięty palec kasuje godziny i trzeba je wpisać jeszcze raz; od 28.12.2026 pędzlem "Godziny" wraca się do nich jednym ruchem).
 
 8. Kierownik jako pracownik (prośba Piotra z 13.11.2026: w kawiarniach kierownik często sam staje na zmianie i każdego zastąpi): w zakładce "Pracownicy" przycisk "Dodaj mnie jako pracownika" (`POST /locations/{id}/employees/me`) zakłada kierownikowi profil pracownika w tym lokalu ze wszystkimi stanowiskami lokalu, bez zaproszenia na własny numer. Profil wyłączony wcześniej włącza się z powrotem. Jedna osoba ma jeden lokal główny; kierownik, który jest już pracownikiem innego lokalu, dodaje się tym przyciskiem jako lokal dodatkowy (od 19.11.2026).
 
@@ -615,7 +628,8 @@ Poprawki w czterech PR-ach (czwarty: dyspozycje w dwóch przedziałach dnia). Pi
 - Błąd serwera (odpowiedź bez `detail`, 5xx) nie każe sprawdzać internetu; 401 w trakcie pracy przenosi do logowania.
 - Ekran kodu SMS przetrwa odświeżenie strony (numer i czasy w `sessionStorage` karty, do wygaśnięcia kodu).
 - Publikacja blokuje najpierw firmę, potem okres, jak układanie grafiku (bez zakleszczeń).
-- CSV godzin: nazwy zaczynające się od `= + - @` dostają apostrof (Excel nie wykona formuły).
+- Wszystkie pliki CSV pisze `apps/core/csv_file.py` (od 28.12.2026 także koszty i pomyłki asystenta): średniki, przecinek
+  dziesiętny, BOM, a teksty zaczynające się od `= + - @` dostają apostrof (Excel nie wykona formuły).
 - Kody dostępu: sprawdzenie limitu i zapis próby pod blokadą per osoba i per IP (równoległe próby nie omijają limitu).
 - Rejestracja: jeden adres IP może w godzinę wysłać kody najwyżej na 5 nowych numerów (`REGISTER_NUMBERS_PER_IP_PER_HOUR`); komunikat podpowiada inną sieć (wspólne wifi).
 - `/api/docs` i `/api/openapi.json` tylko przy `DJANGO_DEBUG=1`; logowanie do admina: najwyżej 10 nieudanych prób na adres
@@ -792,7 +806,8 @@ zapisane grafiki i godziny nie giną, więc tam, gdzie baza blokuje usunięcie (
 - `DELETE /groups/{id}` (właściciel): przed usunięciem kopiuje zasady i profil wag grupy do lokali, które nie mają
   własnych, więc połączona lista zasad lokalu się nie zmienia.
 - `DELETE /locations/{id}` (właściciel): 409, gdy lokal ma okres grafiku albo pracowników.
-- `DELETE /periods/{id}`: 409, gdy jakaś wersja była opublikowana albo trwa układanie; inaczej usuwa szkice i okres.
+- `DELETE /periods/{id}`: 409, gdy okres ma opublikowaną wersję (także resztę po „Usuń grafik”, sekcja 33) albo trwa
+  układanie; inaczej usuwa szkice i okres.
 - `DELETE /me/notifications/{id}` i `DELETE /me/notifications?company_id=`: tylko własne, bez `require_writable`.
 - Ekrany: "Usuń z lokalu" w formularzu pracownika, krzyżyk i "Usuń wszystkie" w powiadomieniach, "Usuń grupę" na
   liście lokali, "Usuń lokal" w ustawieniach, "Usuń ten okres" w dyspozycjach, pytanie przed usunięciem stanowiska
@@ -835,7 +850,8 @@ Założenia:
 4. Miejsce usunięte z poprawki opublikowanego grafiku trafia do historii (`AssignmentEvent`, "ręcznie", do nikogo),
    a osoba jest na liście osób, którym zmienia się grafik (`changed_people`).
 5. Kolumnę, której w grafiku jeszcze nie ma (zmiana i stanowisko bez żadnego miejsca w okresie), dodaje się
-   w kalendarzu obsady i przez "Ułóż od nowa". Na telefonie pustych komórek siatki nie pokazujemy.
+   w kalendarzu obsady i przez "Ułóż od nowa". Zmianę w innych godzinach albo na minionym dniu dodaje się bez
+   ustawień lokalu (sekcja 75). Na telefonie pustych komórek siatki nie pokazujemy.
 6. Zmiana obsady w kalendarzu nie rusza gotowych szkiców; działa od następnego ułożenia grafiku (jak dotąd).
    Po przeglądzie Prelinta (PR #39): arkusz dnia mówi to wprost, gdy data jest w okresie z ułożonym grafikiem
    (`LocationSetupOut.arranged`), także przy "Zamknij lokal w ten dzień".
@@ -1119,28 +1135,42 @@ nagłówkiem zostaje "Im wyżej, tym ważniejsza zasada." i notka o Kodeksie pra
 
 <a id="s33"></a>
 
-## 33. Usuwanie szkicu grafiku (22.11.2026)
+## 33. Usuwanie grafiku: szkic i opublikowany
 
-Prośba Piotra: przycisk, którym kierownik usuwa szkic grafiku. Wcześniej szkic znikał tylko z całym okresem
-(`DELETE /periods/{id}`, sekcja 25) albo przez ponowne układanie.
+Prośby Piotra z 22.11.2026 (szkic) i 28.12.2026 (opublikowany grafik i ułożenie nowego). Zasada: kosz usuwa jedną
+rzecz, wersję na ekranie, nigdy kilka naraz.
 
-- `DELETE /versions/{id}` (`delete_schedule_draft`, logika w `editing.delete_draft`): wersja, którą kierownik ogląda,
-  o ile nigdy nie była opublikowana (`published_at` puste); inaczej 409. Bieżący szkic daje 409 także w trakcie
-  układania tego okresu, bo wynik i tak zapisałby nowy szkic. Kierownik lokalu, `require_writable`.
-- Usuwa tylko tę wersję (poprawka 22.11.2026: wcześniej znikały też starsze nieopublikowane wersje, a Piotr
-  odebrał to jako usunięcie wszystkich szkiców). Starsza wersja z historii po prostu znika; bieżący grafik bez zmian. Zmiany i przypisania idą kaskadą; `AssignmentEvent` powstaje dopiero
-  przy publikacji, oddania zmian wiszą tylko na opublikowanych wersjach.
-- Po usunięciu bieżącego szkicu bieżąca jest znów wersja sprzed niego: nieopublikowana zastąpiona (`superseded`, `published_at` puste) wraca do
-  `draft` i da się ją edytować; opublikowana zostaje opublikowana (okres `published`). Wersja sprzed ostatniej
-  publikacji nigdy nie wraca, bo najnowsza zostająca jest wtedy opublikowana. Gdy nie zostaje żadna wersja, okres
-  wraca do `collecting` (pracownicy znów zmieniają dyspozycje, "Poproś o dyspozycje" działa).
-- Ekran: czerwona ikona kosza "Usuń szkic" (sam kosz, opis w `aria-label`/`title`, prośba Piotra) przy każdej nieopublikowanej wersji (przy bieżącym szkicu ukryty w trakcie układania);
-  `ConfirmSheet` "Usunąć szkic grafiku?" z jednym zdaniem o skutku (wraca poprzedni szkic, wersja N z datą, z poprawkami i przypięciami / zostaje opublikowany grafik / okres wraca do zbierania dyspozycji / przy starszej wersji: "Wersja N zniknie na dobre z historii. Bieżący grafik zostaje bez zmian.") i zdaniem "Obsada dni i zmiany w grafikach innych lokali zostają." i "Tak, usuń szkic" / "Zostaw".
+- `DELETE /versions/{id}` (`delete_schedule_version`, logika w `editing.delete_version`): kierownik lokalu,
+  `require_writable`. Opublikowaną wersję usuwa tylko `?published=true`, czyli gdy ekran pokazywał ją jako opublikowaną.
+  Inny stan niż na ekranie to 409, więc „Usuń szkic” w starej karcie nie skasuje grafiku, który ktoś w tym czasie
+  opublikował. Bieżący szkic i opublikowany grafik dają 409 także w trakcie układania tego okresu.
+- **Starsza wersja** z historii (także kiedyś opublikowana) znika, a bieżący grafik zostaje bez zmian.
+- **Co jest bieżące potem** (`editing._settle`): najnowsza zostająca wersja. Zastąpiona (`superseded`) wraca do `draft`
+  z pustym `published_at`, także gdy była kiedyś opublikowana, bo nikt jej już nie widzi i sama się nie publikuje.
+  Bez szkicu i bez opublikowanego grafiku okres wraca do `collecting` (pracownicy znów zmieniają dyspozycje).
+- **Opublikowany grafik** (`editing._withdraw`, `what_goes`):
+  - Nikt jeszcze nie pracował: znika cała wersja. Zaczęta zmiana bez osoby niczego nie trzyma.
+  - Ktoś już pracował: wersja zostaje `published` tylko ze zmianami, które się zaczęły, bo z niej liczą się godziny
+    i wypłata, a generator zamraża je jak zawsze (`Problem.started`). Okres przestaje być `published`
+    (`collecting` albo `draft`). **Opublikowana wersja w nieopublikowanym okresie znaczy więc „usunięty, zostały
+    zaczęte zmiany”**: takiego okresu nie liczą „Wolne” w „Mój grafik”, podgląd skutków zasad ani panel zespołu.
+  - Zaczęły się wszystkie zmiany: 409, a kosza nie ma na ekranie. `VersionOut.deletes` mówi ekranowi, co zniknie
+    (`everything`, `not_started`, `nothing`).
+  - Zapisuje `AssignmentEvent` (osoba → nikt, `manual`) za każdą usuniętą zmianę z osobą. Oddania i zgłoszenia idą
+    kaskadą; oddanie, wzięcie albo decyzja wysłane w tej samej chwili dostają 409 (`marketplace.services._still_there`).
+    Inne godziny usuniętych zmian wygasają (`worktime.services.shifts_deleted`, `hours_lost`), a zaczętych zostają.
+  - `schedule_deleted` dostają wszyscy, którzy widzieli grafik (osoby ze zmianą i pracownicy lokalu), oraz chętni na
+    oddane zmiany z innych lokali. Otwiera „Mój grafik”.
+  - Ustalenia z rozmowy z asystentem, zużyte przy publikacji, wracają (`agreements.reopen`) i liczą się do nowego
+    grafiku. Jego publikacja mówi „Jest nowy grafik”, nie „poprawiony”.
+- Ekran: czerwona ikona kosza (opis w `aria-label` i `title`): „Usuń szkic”, „Usuń grafik” albo „Usuń wersję”.
+  `ConfirmSheet` mówi, co zniknie, co zobaczą pracownicy i która wersja zostaje. Po usunięciu grafiku z zaczętymi
+  zmianami „Grafik” pokazuje je jako „Usunięty”, bez ocen i zasad, z przyciskiem „Ułóż od nowa”.
+- `DELETE /periods/{id}` (sekcja 25) działa też po usunięciu opublikowanego grafiku, o ile nikt w nim nie pracował.
 
-Założenia: usunięcie szkicu nie cofa tego, co poprawki w nim zrobiły poza nim samym: obsada dnia z "Dodaj
-miejsce" / "Usuń miejsce" (to ustawienie lokalu) i zdjęcie osoby z opublikowanego grafiku innego lokalu po
-potwierdzonym konflikcie (razem z jej innymi godzinami tamtej zmiany) zostają. Ustalenia asystenta i inne godziny opublikowanych zmian zmieniają się dopiero przy publikacji, więc szkic
-niczego w nich nie zużył.
+Założenia: usunięcie nie cofa tego, co poprawki zrobiły poza samym grafikiem: obsada dnia z „Dodaj miejsce” / „Usuń
+miejsce” (to ustawienie lokalu) i zdjęcie osoby z opublikowanego grafiku innego lokalu po potwierdzonym konflikcie
+zostają.
 
 <a id="s34"></a>
 
@@ -1882,13 +1912,13 @@ Założenia etapu 2 („Mój grafik”, `lib/features/schedule/`):
 
 Założenia etapu 3 („Kiedy mogę”, `lib/features/availability/`):
 
-- Ekran, słowa i zasady jak `AvailabilityScreen` na stronie (miesiące, termin, szare dni, kilka lokali, „Godziny
-  dnia”, „Dni z godzinami”, „Wyślij kierownikowi”); `marks.ts` przeniesiony z tymi samymi przypadkami w testach,
+- Ekran, słowa i zasady jak `AvailabilityScreen` na stronie (miesiące, termin, szare dni, kilka lokali,
+  „Godziny”, „Dni z godzinami”, „Wyślij kierownikowi”); `marks.ts` przeniesiony z tymi samymi przypadkami w testach,
   testy ekranu, kalendarza i arkusza godzin z `AvailabilityScreen.test.tsx`, `AvailabilityCalendar.test.tsx` i
   `DayHoursSheet.test.tsx`. `/kiedy-moge?miesiac=` otwiera miesiąc z powiadomienia jak na stronie.
-- Stuknięcie zaznacza jeden dzień, a przesunięcie palcem przewija ekran (jak palcem na stronie; przeciągania myszą
-  po wielu dniach w aplikacji nie ma). Pasek trzech stanów stoi na dole nad zakładkami jak `sticky` na stronie; na
-  niskim ekranie (poniżej 800 px) jest niższy i bez linii podpowiedzi.
+- Stuknięcie zaznacza jeden dzień, palec ruszający w bok wszystkie dni po drodze, a w górę albo w dół przewija ekran
+  (sekcja 12, jak na stronie). Pasek stanów z „Godzinami” stoi na dole nad zakładkami jak `sticky` na stronie; na
+  niskim ekranie (poniżej 800 px) jest niższy, a linię podpowiedzi ma tylko z wybranymi godzinami.
 - Godziny wybiera się z listy co pół godziny, jak na stronie, razem z zapisaną godziną pomiędzy. Zapisane godziny
   bez początku albo końca („do 15:00”) otwierają się od albo do północy (od 25.12.2026 na stronie tak samo).
 - Każde stuknięcie zapisuje się samo, po kolei (późniejszy wybór dnia nie wyprzedzi wcześniejszego). Aplikacja nie
@@ -2479,7 +2509,7 @@ Błędy, które blokowały publikowanie grafiku, i czytanie plików XLSX opisuje
 Zakres: spec.md, „Generator”, „Edycja i publikacja”, „Słaba sieć i praca kilku osób naraz”. Bez migracji i bez zmian w API. (Sekcja 60: przygotowanie produkcji.)
 
 1. **Kolejność blokad**, wszędzie ta sama: firma → okres (kilka: według id) → oddana zmiana i zgłoszenie albo
-   przypisanie → osoba. Zaczyna ją `editing.lock_period` (edycja, przypięcie, miejsca, publikacja, usuwanie szkicu,
+   przypisanie → osoba. Zaczyna ją `editing.lock_period` (edycja, przypięcie, miejsca, publikacja, usuwanie grafiku,
    zapis wyniku układania), a w oddawaniu zmian i w godzinach `_lock_period` (sam okres). Dane, od których zależy
    decyzja, czytamy dopiero po blokadzie. Blokady firmy, okresu i osoby są `no_key=True` (`FOR NO KEY UPDATE`), więc nie
    czekają na nie wiersze, które tylko na nie wskazują. Testy z dwoma wątkami: `tests/test_schedule_races.py`
@@ -2893,12 +2923,12 @@ Zakres: spec.md, „Kierownik zmienia dyspozycje pracowników”.
 4. **Powiadomienie** `availability_set`: jedno na zapis i tylko, gdy coś się naprawdę zmieniło; do pięciu dni z nazwy,
    dalej liczba. Otwiera „Kiedy mogę” na miesiącu pierwszego dnia.
 5. **Strona**: okno `features/manager/PersonAvailabilitySheet.tsx`. Kalendarz, godziny i malowanie dni są wspólne z ekranem
-   pracownika (`features/availability/painting.ts`, `HoursTool.tsx`, `DaysWithHours.tsx`, `DayHoursSheet` z `about="person"`).
+   pracownika (`features/availability/painting.ts`, `BrushPicker.tsx`, `DaysWithHours.tsx`, `DayHoursSheet` z `about="person"`).
    Na telefonie przycisk „Zmień” przy osobie to sam ołówek. Okno czyta od razu wszystkie dostępne miesiące, więc strzałki
    (`MonthPager`, wspólny z „Kiedy mogę”) nic nie wczytują, a zmiany z kilku miesięcy idą jednym zapisem. Odpowiedź zapisu
    wchodzi do siatki od razu (`setQueryData`), zanim reszta się odświeży.
 6. **Aplikacja Flutter**: „Kierownik wpisał Twoje dyspozycje…” w „Kiedy mogę” i „Zobacz „Kiedy mogę”” przy powiadomieniu.
-   Kierownik zmienia dyspozycje na stronie (tak jak cały ekran „Dyspozycje”). Starsza aplikacja pokazuje „Wysłane do
+   Kierownik zmienia dyspozycje na stronie (tak jak cały ekran „Dyspozycje”) albo przez asystenta (sekcja 74). Starsza aplikacja pokazuje „Wysłane do
    kierownika” i „Zaznacz, kiedy możesz”; działa tak samo.
 
 Założenia: bez osobnego przełącznika i bez zgody pracownika na zmianę; wygrywa ostatni zapis; kierownik jednego lokalu
@@ -2992,3 +3022,158 @@ Spec: „Konto i panel zespołu Grafikomatu”, punkt „Środki na kontach”. 
 5. **Aplikacja Flutter.** Tylko nowy wygenerowany klient.
 
 Koszty asystenta w rozbiciu na firmy zostają tylko w adminie (sekcja 38).
+
+<a id="s72"></a>
+
+## 72. Cel godzin z etatu (28.12.2026)
+
+Spec: „Pracownicy”, punkt „Cel godzin w miesiącu”. Testy: `tests/test_working_time.py`, `test_generation.py`,
+`test_manager_api.py`, `test_schedule_editing.py`, `EmployeesScreen.test.tsx`.
+
+1. **Reguła.** Art. 130 Kodeksu pracy: 40 godzin na każdy pełny tydzień okresu, po 8 za pozostałe dni od poniedziałku do
+   piątku, minus 8 za każde święto w innym dniu niż niedziela (także w sobotę). To zawsze 8 godzin za dzień od
+   poniedziałku do piątku, więc części miesiąca sumują się do miesiąca. Niepełny etat to ta sama część tych godzin; wynik
+   jest zawsze wielokrotnością 8, więc 3/4 i 1/2 to pełne godziny. Święta: `core/holidays.py` (14 dni, z Wigilią).
+   Sprawdzone 28.12.2026 z
+   [tabelą na 2027 r.](https://kadry.infor.pl/wiadomosci/7707315,czas-pracy-2027-dni-pracy-godziny-pracy-swieta-okresy-rozliczeniowe-niedziele-handlowe.html);
+   ta tabela jest w teście.
+2. **Dane.** `EmployeeProfile.target_fte` (100, 75, 50 albo puste; staffing 0010) zamiast `target_hours_month`; więzy
+   bazy pilnują, że nie ma obu. Godzin nie zapisujemy: `core/working_time.py` liczy pełny etat dla dowolnych dni,
+   `staffing/targets.py` cel osoby. `PATCH /employees/{id}` z jednym rodzajem celu czyści drugi, z oboma naraz daje 400.
+3. **Silnik** nie zna świąt. Dostaje `Employee.target_hours_by_month`: godziny na dni okresu w każdym miesiącu. Cel
+   i maksimum okresu podają `Problem.target_hours` i `Problem.max_hours`; biorą je solver, walidator i wyjaśnienia.
+   Zwykła liczba nadal rozkłada się po równo na dni miesiąca, a etat na dni robocze: tydzień bez świąt to 40 godzin,
+   tydzień z jednym świętem 32.
+4. **Maksimum osoby** jest ważniejsze: cel z etatu to najwyżej maksimum na te same dni, bo wyższego nie dałoby się
+   osiągnąć. Dlatego przy etacie nie ma błędu „cel większy niż maksimum”.
+5. **`GET /job-hours`**: pełny etat, 3/4 i 1/2 w tym i w 11 następnych miesiącach. Bierze je podpowiedź pod wyborem
+   (`features/manager/TargetFields.tsx`) i asystent kierownika, żeby nikt nie liczył tego drugi raz.
+6. **Błąd poprawiony przy okazji.** „Cel / maks.” pod grafikiem i w karcie zmiany pokazywały liczby na cały miesiąc obok
+   godzin z okresu, więc przy grafiku na tydzień albo na przełomie miesięcy nic nie mówiły, a czerwone „ponad maksimum”
+   zapalało się źle. Teraz `target_hours` i `max_hours` w `VersionOut` i `CandidateOut` są na dni grafiku.
+
+Założenia: bez 1/4 etatu; pracownik nie widzi swojego celu, jak dotąd; aplikacja na telefon nie ma ekranu „Pracownicy”.
+
+<a id="s73"></a>
+
+## 73. Jedna zmiana dziennie (28.12.2026)
+
+Spec: „Reguły i zasady”, „Jedna osoba na cały dzień”. Testy: `tests/engine/test_one_shift_a_day.py`,
+`tests/test_one_shift_a_day.py`.
+
+Dlaczego sama kolejność zasad nie wystarczała: kara każdej zasady to *udział* miejsc, w których jest złamana (sekcja 10,
+punkt 8). Jedna podwójna zmiana na kilkaset kosztowała ok. 0,1 punktu, a jeden krok w „równym podziale” od 1 do 7
+punktów, więc generator wyrównywał weekendy czyimś całym dniem w pracy.
+
+1. **Zasada katalogu** `one_shift_a_day`, miękka, dobra praktyka, pierwsza na liście. Naruszenie to para kolejnych zmian
+   osoby, które zaczynają się tego samego dnia albo dzieli je mniej niż 4 godziny (`validator.STRAIGHT_AFTER`: rano zaraz
+   po nocce). Trzy zmiany jednego dnia to dwa naruszenia. Liczą się też zmiany w innych lokalach.
+2. **Punkty za każde naruszenie**: `RuleDefinition.points_each` (tu 25) razy waga miejsca na liście, ponad zwykły udział
+   (`scoring.points_for_breaches`, część `penalty()`). Procenty na ekranie liczą się jak dotąd, z samego udziału. Niższe
+   miejsce na liście osłabia zasadę, wyłączenie ją wyłącza, „bez wyjątków” robi z niej ograniczenie.
+3. **Obsada przed tą zasadą.** Kara działa dopiero w fazie 2, przy najmniejszej możliwej liczbie braków, więc pustych miejsc
+   przez nią nie przybywa.
+4. **Życzenie dwóch zmian** (`chce_pracowac` z `shifts_per_day` ≥ 2) wyłącza te dni osoby z zasady
+   (`Problem.wanted_shifts`). Przy „bez wyjątków” liczy się tylko polecenie kierownika.
+5. **Podpowiedzi osób** (`engine/explain.py`): kto miałby tego dnia drugą zmianę, jest na liście za innymi.
+6. **Lokale, które już działają**: migracja `rules.0007` wstawia zasadę na pierwsze miejsce w każdej grupie i w każdym
+   lokalu bez grupy, reszta kolejności się nie zmienia. Okres opublikowany z „Ustaleniami” sprzed tej zasady bierze ją
+   z bieżącej listy lokalu (`agreements.rule_items`).
+
+Pomiar na danych demo i testowych (6 piekarni, miesiąc, zmiany 6–13 i 13–21, 10 s na lokal; braki bez zmian w każdym lokalu):
+
+| Lokal | Bez obsady przed i po | Podwójne przed | Podwójne po | Najmniej możliwe przy tej obsadzie |
+|---|---|---|---|---|
+| Niepołomice | 6 | 8 | 6 | 6 |
+| Rynek | 3 | 11 | 1 | 1 |
+| Wieliczka | 1 | 21 | 6 | 6 |
+| Dworcowa | 4 | 5 | 4 | 4 |
+| Skawina | 1 | 18 | 11 | 11 |
+| Zielonki | 0 | 8 | 0 | 0 |
+| Razem | 15 | 71 | 28 | 28 |
+
+Przy tak krótkim czasie wynik jednego lokalu waha się między uruchomieniami o kilka zmian. Z własnymi zasadami tych lokali:
+62 przed i ok. 30 po, braki też bez zmian.
+
+Błędy znalezione przy okazji:
+
+- **Grupa bez zasad.** `POST /groups` tworzył grupę bez żadnych zasad, a lokal założony w grupie nie ma własnych, więc
+  generator nie pilnował tam niczego: ani odpoczynku, ani celu godzin (w pomiarze 310 podwójnych zmian zamiast 71). Nowa grupa
+  dostaje teraz zasady „na start” (`rules/defaults.py`), a `rules.0007` daje je grupom i lokalom bez grupy, które nie mają
+  żadnego wiersza. Lokal, który do grupy dołącza, zachowuje swoje ustawienia, także wyłączone
+  (`tenancy/api._keep_switched_off`).
+- **Zasady bez niczego do zmierzenia** (np. równe zamknięcia bez zmian zamykających) zabierały w solverze wagę zasadom pod
+  nimi, choć ocena ich nie liczy. Teraz solver pomija je tak samo (`solver._idle_rules`).
+- **Puste miejsce, które dało się obsadzić.** Gdy faza 1 nie zdążyła udowodnić, że mniej braków się nie da (zajęty serwer,
+  duży lokal), faza 2 nie szukała już lepszej obsady. Teraz szuka jej do końca czasu: każdy brak kosztuje wtedy
+  `solver.HOLE_POINTS`, więcej niż cokolwiek innego.
+
+<a id="s74"></a>
+
+## 74. Asystent zmienia dyspozycje za kierownika (28.12.2026)
+
+Spec: „Kierownik zmienia dyspozycje pracowników” i „Asystent kierownika”. Testy: `tests/test_assistant_availability.py`,
+`Assistant.test.tsx`, `manager_chat_test.dart`.
+
+1. **Odpowiedź modelu.** `CommandPlan.availability_changes`: osoba, stan (`cannot` / `neutral` / `prefer`), dni (daty
+   i zakresy), dni tygodnia, godziny, `one_shift` i `complete`. Pola są w schemacie wymagane, bo limit pól opcjonalnych
+   jest prawie zużyty, a braki uzupełnia `AvailabilityChange._fill`. Punkt 6 polecenia dla modelu odróżnia dyspozycje („nie może”)
+   od polecenia o osobie („daj jej wolne”).
+2. **Sprawdzenie** (`apps/assistant/calendars.py`, `check`, w workerze). Dni liczy aplikacja: dni tygodnia zawężają zakresy,
+   miesiąc bez dat bierze z treści (`_months`, z pominięciem imion „Maja” i nazwisk „Kwiecień”), a gdy i jego nie ma,
+   z okresu na ekranie. Ze zmian o tym samym dniu wygrywa ta, która dotyczy mniejszej liczby dni. „Nie może” w godzinach
+   wycina `readings.windows_left`. Dni, które minęły, dalsze niż rok i ułożone przez innego kierownika są pominięte
+   z dopiskiem. Nieznana osoba, niezrozumiałe dni albo godziny blokują cały plan.
+3. **Plan** ma `availability`: osoba, dni do zapisania (tylko te, które się zmienią), `seen` (co było w nich przy
+   przygotowaniu) i okres, dla którego zapisać komplet. Kierownik widzi linie „Zmienię dyspozycje: …”.
+4. **Zapis** (`calendars.apply`, na końcu transakcji `apply_command`) idzie przez `availability.api.change_person_days`,
+   tę samą funkcję co okno „Zmień”: te same prawa, blokada osoby, zamknięte dni, `source = "manager"` i jedno
+   powiadomienie. Dzień, który zmienił się od `seen` na coś innego niż w planie, daje 409 i nie zapisuje się nic z planu.
+5. **Plan bez ustaleń.** Sama zmiana dyspozycji nie zależy od okresu ustaleń (`outside_agreements`), więc działa też po
+   publikacji. Strona i aplikacja pozwalają ją wtedy zatwierdzić (tak samo godziny i zaproszenia). `has_availability`
+   mówi ekranom, co napisać po zatwierdzeniu.
+6. **Odczyt.** Narzędzie `person_calendar` (`GET /periods/{id}/availability/{employee_id}` ze `start` i `end`) pokazuje
+   modelowi dni jednej osoby także w miesiącu bez okresu.
+
+Założenia: ta sama propozycja do zatwierdzenia co przy innych zmianach, bez zapisu od razu; „na stałe” to zakres na rok
+naprzód, bo tyle sięga kalendarz; zapisany grafik się nie zmienia, a plan wymienia zmiany tej osoby w te dni. Po wdrożeniu
+powtarzamy rozmowy na serwerze, bo w testach model ma zastępnika.
+
+<a id="s75"></a>
+
+## 75. Zmiany w dowolnych godzinach (28.12.2026)
+
+Spec: „Edycja i publikacja”, punkt „Dowolne godziny”. Testy: `tests/test_schedule_own_hours.py`, `OwnHours.test.tsx`,
+`schedule-grid.test.ts`.
+
+1. **Dane.** `Shift.own_hours` (migracja `scheduling.0013`). Dwa przypadki:
+   - bez `shift_type`: zmiana spoza ustawień lokalu. Jej `slot_key` to `{dzień}/{uuid}/{stanowisko}/1`, więc jest osobną
+     grupą z jednym miejscem i nie wchodzi w obsadę dnia;
+   - z `shift_type`: inne godziny jednego miejsca zwykłej zmiany. Gdy wrócą godziny z ustawień, pole wraca na `False`.
+
+   Zmiana usuniętego typu też nie ma `shift_type`, ale ma `own_hours=False`. `StaffingException` nie powstaje.
+2. **API.** `POST /versions/{id}/shifts` (`add_shift`) i `PUT /versions/{id}/shifts/{shift_id}/hours`
+   (`change_shift_hours`), każde z `…/check`, które nic nie zapisuje. `force` i `remove_clashes` działają jak przy zmianie
+   osoby. Odmowy: 409 poza najnowszym szkicem, w czasie układania i w dniu zamknięcia (dodawanie), 400 dla dnia poza
+   okresem i dla takiego samego początku i końca. Koniec przed początkiem to następny dzień.
+3. **Edycja.** `editing.add_shift` i `change_hours` zapisują godziny, a osobę wpisują przez `apply_changes` z raportem
+   sprzed zmiany (`before`), więc pytania o przeszkody i o dwie zmiany naraz są te same. Osoba zostaje przypięta. `add_seat`
+   bierze godziny z miejsc bez `own_hours`, a `remove_seat` przenosi godziny razem z osobą z ostatniego miejsca. Zmianę
+   dodaną ręcznie można usunąć także w minionym dniu.
+4. **Układanie.** `problem_builder.slots` dokłada zmiany i godziny z najnowszej wersji (`_with_own_hours`); usunięta
+   zmiana nie wraca z opublikowanej wersji. `generation._decided` pilnuje, czy ktoś nie zmienił ich w trakcie liczenia.
+5. **Silnik.** `Slot.shift_type == ""` pomijają zasady i prośby o rodzajach zmian (`experience_mix`,
+   `preferred_shift_type_for_position`, `same_shift_type_in_week`, `SAME_SHIFT_TYPE`), tak samo w walidatorze i solverze.
+6. **Publikacja.** Oddanie zmiany wygasa, gdy zmieniły się jej godziny (`marketplace.refresh_after_publish`), a zgłoszone
+   i zatwierdzone inne godziny, gdy zmienił się plan (`worktime.refresh_after_publish`, powiadomienie `hours_lost`
+   z `replanned`). `changed_people` liczy też zmianę godzin. Przed tą sekcją godziny opublikowanej zmiany mogły się zmienić
+   tylko przez ustawienia lokalu i ponowne układanie, i wtedy te trzy rzeczy były pomijane.
+7. **Strona.** `features/manager/OwnHours.tsx` (okno „Dodaj zmianę”, „Zmień godziny” w karcie zmiany szkicu), kolumna
+   `OWN_HOURS_COLUMN` w `schedule-grid.ts` (w szkicu zawsze, w opublikowanym tylko gdy są takie zmiany). Szkic bez zmian
+   pokazuje siatkę, żeby dało się go wypełnić ręcznie. Na kafelku godziny inne niż w nagłówku są pod nazwiskiem, bo obok
+   niego w wąskiej kolumnie nazwisko znikało, a karta przeciągana nad ostatnią kolumną nie wychodzi poza okno.
+8. **Aplikacja Flutter.** Tylko nowy wygenerowany klient: ekrany pracownika pokazują zmianę bez nazwy godzinami
+   i stanowiskiem.
+
+Założenia: stanowisko nadal musi być wśród stanowisk osoby (jak przy każdej zmianie w szkicu), a opublikowany grafik
+zmienia się przez „Popraw grafik”. Asystent takich zmian nie wpisuje, tylko mówi, gdzie to zrobić.

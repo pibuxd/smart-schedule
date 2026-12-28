@@ -192,6 +192,7 @@ def company_rows(companies: Iterable[Company]) -> list[SupportCompanyOut]:
         ScheduleVersion.objects.filter(
             company_id__in=ids,
             status=ScheduleVersion.Status.PUBLISHED,
+            period__status=SchedulePeriod.Status.PUBLISHED,  # not only started shifts left by "Usuń grafik"
             period__location__archived_at__isnull=True,
         )
         .values("company_id")
@@ -273,7 +274,11 @@ def company_detail(company: Company) -> SupportCompanyDetailOut:
         for location in membership.locations.all():
             managers[location.pk].append(_person(membership.user))
     published = dict(
-        ScheduleVersion.objects.filter(period__location_id__in=ids, status=ScheduleVersion.Status.PUBLISHED)
+        ScheduleVersion.objects.filter(
+            period__location_id__in=ids,
+            status=ScheduleVersion.Status.PUBLISHED,
+            period__status=SchedulePeriod.Status.PUBLISHED,
+        )
         .values("period__location_id")
         .annotate(until=Max("period__end"))
         .values_list("period__location_id", "until")

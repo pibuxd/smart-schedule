@@ -4,10 +4,9 @@ payroll.
 Approved other hours of a shift (overtime, leaving early; `apps.worktime`) count instead of the schedule's. Pay is
 those hours times the rate of each shift on its day, plus supplements (`apps.pay.services`)."""
 
-import csv
-import io
 from collections import defaultdict
 from datetime import date
+from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
@@ -16,6 +15,7 @@ from django.http import HttpResponse
 from ninja import Router, Schema
 
 from apps.accounts.models import bank_account_text
+from apps.core.csv_file import csv_file
 from apps.core.months import month_range
 from apps.core.names import polish_order
 from apps.core.schemas import ErrorOut
@@ -245,46 +245,35 @@ def hours_report(request, company_id: UUID, month: str):
     return _report(request, company_id, month)
 
 
-FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
-
-
-def _text(value: str) -> str:
-    """A name a spreadsheet must show as text: a leading = + - @ would make Excel run it as a formula."""
-    return "'" + value if value.startswith(FORMULA_START) else value
-
-
-def _number(value: float) -> str:
-    return f"{value:.2f}".replace(".", ",")
+def _number(value: float) -> Decimal:
+    return Decimal(f"{value:.2f}")
 
 
 @router.get("/reports/hours.csv", response={200: str, 400: ErrorOut, 403: ErrorOut, 404: ErrorOut})
 def hours_report_csv(request, company_id: UUID, month: str):
     """The same report as a CSV file (semicolons and decimal commas, so a Polish spreadsheet opens it as is)."""
     report = _report(request, company_id, month)
-    buffer = io.StringIO()
-    writer = csv.writer(buffer, delimiter=";")
-    writer.writerow(
-        [
-            "Osoba",
-            "Lokal domowy",
-            "Zmiany",
-            *[_text(loc.name) for loc in report.locations],
-            "Razem",
-            "Nadgodziny (ponad grafik)",
-            "Krótsze zmiany",
-            "Wypłata brutto, zł",
-            "W tym dodatki, zł",
-            "Godziny bez stawki",
-            "Numer konta",
-            "Uwagi",
-        ]
-    )
+    header = [
+        "Osoba",
+        "Lokal domowy",
+        "Zmiany",
+        *[loc.name for loc in report.locations],
+        "Razem",
+        "Nadgodziny (ponad grafik)",
+        "Krótsze zmiany",
+        "Wypłata brutto, zł",
+        "W tym dodatki, zł",
+        "Godziny bez stawki",
+        "Numer konta",
+        "Uwagi",
+    ]
+    rows = []
     for row in report.rows:
         by_location = {h.location_id: h.hours for h in row.by_location}
-        writer.writerow(
+        rows.append(
             [
-                _text(row.name),
-                _text(row.home_location_name),
+                row.name,
+                row.home_location_name,
                 row.shifts,
                 *[_number(by_location.get(loc.id, 0.0)) for loc in report.locations],
                 _number(row.total),
@@ -293,10 +282,10 @@ def hours_report_csv(request, company_id: UUID, month: str):
                 _number(row.pay) if row.pay is not None else "",
                 _number(row.supplements_pay) if row.supplements_pay is not None else "",
                 _number(row.unpriced_hours),
-                _text(bank_account_text(row.bank_account)),
+                bank_account_text(row.bank_account),
                 ELSEWHERE_NOTE if row.elsewhere else "",
             ]
         )
-    response = HttpResponse("﻿" + buffer.getvalue(), content_type="text/csv; charset=utf-8")
+    response = HttpResponse(csv_file([header, *rows]), content_type="text/csv; charset=utf-8")
     response["Content-Disposition"] = f'attachment; filename="godziny-{report.month}.csv"'
     return response

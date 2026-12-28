@@ -5,6 +5,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { EmployeeOutExperience } from './employeeOutExperience';
+import type { EmployeeOutTargetFte } from './employeeOutTargetFte';
 import type { PositionLevel } from './positionLevel';
 
 export interface EmployeeOut {
@@ -20,6 +21,7 @@ export interface EmployeeOut {
   position_experience: PositionLevel[];
   max_hours_month: number | null;
   target_hours_month: number | null;
+  target_fte?: EmployeeOutTargetFte;
   is_active: boolean;
   is_manager: boolean;
   draft_shifts?: number;

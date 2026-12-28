@@ -99,6 +99,15 @@ def _lock_period(company_id, **assignment) -> None:
         SchedulePeriod.objects.select_for_update(no_key=True).filter(pk=period_id).first()
 
 
+def _still_there(rows, pk):
+    """The row read again under the period's lock; a clear answer when the manager has just deleted the published
+    schedule and its offers with it (`editing.delete_version`)."""
+    row = rows.filter(pk=pk).first()
+    if row is None:
+        raise HttpError(409, GONE)
+    return row
+
+
 def expire_started(company_id) -> None:
     """Offers of shifts that have already started cannot be taken any more, and nobody waits for a decision on them."""
     now = timezone.now()
@@ -246,11 +255,9 @@ def offer_shift(assignment: Assignment, profile: EmployeeProfile, by_manager=Non
     `by_manager`: the manager's user who looks for someone on the employee's behalf (the employee is told)."""
     with transaction.atomic():
         _lock_period(profile.company_id, pk=assignment.pk)
-        assignment = (
-            Assignment.objects.for_company(profile.company_id)
-            .select_for_update(of=("self",))
-            .select_related("shift__version", "shift__location", "shift__position")
-            .get(pk=assignment.pk)
+        rows = Assignment.objects.for_company(profile.company_id).select_for_update(of=("self",))
+        assignment = _still_there(
+            rows.select_related("shift__version", "shift__location", "shift__position"), assignment.pk
         )
         if assignment.employee_id != profile.pk:
             raise HttpError(404, "Nie znaleziono.")
@@ -279,7 +286,7 @@ def cancel_offer(offer: ShiftOffer, profile: EmployeeProfile) -> ShiftOffer:
     """The giver keeps the shift after all (only before the manager approves someone)."""
     with transaction.atomic():
         _lock_period(offer.company_id, offers=offer.pk)
-        offer = offer_query(offer.company_id).select_for_update(of=("self",)).get(pk=offer.pk)
+        offer = _still_there(offer_query(offer.company_id).select_for_update(of=("self",)), offer.pk)
         if offer.offered_by_id != profile.pk:
             raise HttpError(404, "Nie znaleziono.")
         if offer.status not in ACTIVE:
@@ -302,7 +309,7 @@ def claim_offer(offer: ShiftOffer, profile: EmployeeProfile) -> ShiftClaim:
     rule "bez zatwierdzania" the shift is the taker's at once (the returned claim is then approved)."""
     with transaction.atomic():
         _lock_period(offer.company_id, offers=offer.pk)
-        offer = offer_query(offer.company_id).select_for_update(of=("self",)).get(pk=offer.pk)
+        offer = _still_there(offer_query(offer.company_id).select_for_update(of=("self",)), offer.pk)
         _require_current(offer)
         if offer.offered_by_id == profile.pk:
             raise HttpError(409, "To Twoja zmiana.")
@@ -355,7 +362,7 @@ def _reopen_if_nobody_waits(offer: ShiftOffer) -> None:
 def withdraw_claim(claim: ShiftClaim, profile: EmployeeProfile) -> ShiftClaim:
     with transaction.atomic():
         _lock_period(claim.company_id, offers__claims=claim.pk)
-        claim = ShiftClaim.objects.for_company(claim.company_id).select_for_update().get(pk=claim.pk)
+        claim = _still_there(ShiftClaim.objects.for_company(claim.company_id).select_for_update(), claim.pk)
         if claim.employee_id != profile.pk:
             raise HttpError(404, "Nie znaleziono.")
         if claim.status != ShiftClaim.Status.PENDING:
@@ -469,7 +476,7 @@ def approve_claim(claim: ShiftClaim, user) -> ShiftOffer:
     """The taker gets the shift in the published schedule (checked again now)."""
     with transaction.atomic():
         _lock_period(claim.company_id, offers__claims=claim.pk)
-        claim = ShiftClaim.objects.for_company(claim.company_id).select_for_update().get(pk=claim.pk)
+        claim = _still_there(ShiftClaim.objects.for_company(claim.company_id).select_for_update(), claim.pk)
         offer = offer_query(claim.company_id).select_for_update(of=("self",)).get(pk=claim.offer_id)
         if claim.status != ShiftClaim.Status.PENDING:
             raise HttpError(409, "O tej osobie już zdecydowano.")
@@ -487,7 +494,7 @@ def approve_claim(claim: ShiftClaim, user) -> ShiftOffer:
 def reject_claim(claim: ShiftClaim, user) -> ShiftClaim:
     with transaction.atomic():
         _lock_period(claim.company_id, offers__claims=claim.pk)
-        claim = ShiftClaim.objects.for_company(claim.company_id).select_for_update().get(pk=claim.pk)
+        claim = _still_there(ShiftClaim.objects.for_company(claim.company_id).select_for_update(), claim.pk)
         if claim.status != ShiftClaim.Status.PENDING:
             raise HttpError(409, "O tej osobie już zdecydowano.")
         claim.status = ShiftClaim.Status.REJECTED
@@ -651,7 +658,7 @@ def manager_close_offer(offer: ShiftOffer, user) -> ShiftOffer:
     """The manager ends an offer: the shift stays with the giver, the volunteers are turned down."""
     with transaction.atomic():
         _lock_period(offer.company_id, offers=offer.pk)
-        offer = offer_query(offer.company_id).select_for_update(of=("self",)).get(pk=offer.pk)
+        offer = _still_there(offer_query(offer.company_id).select_for_update(of=("self",)), offer.pk)
         if offer.status not in ACTIVE:
             raise HttpError(409, "To oddanie jest już zakończone.")
         now = timezone.now()
@@ -673,7 +680,8 @@ def manager_close_offer(offer: ShiftOffer, user) -> ShiftOffer:
 
 def refresh_after_publish(version: ScheduleVersion, previous: ScheduleVersion | None) -> None:
     """Open offers of the previous published version follow the slot into the new one when the giver still has
-    it there; otherwise they end and the giver and the volunteers are told."""
+    it there with the same hours; otherwise they end and the giver and the volunteers are told (whoever wanted the
+    shift agreed to its hours)."""
     if previous is None:
         return
     offers = list(offer_query(version.company_id).filter(assignment__shift__version=previous, status__in=ACTIVE))
@@ -686,8 +694,10 @@ def refresh_after_publish(version: ScheduleVersion, previous: ScheduleVersion | 
         .select_related("shift")
     }
     for offer in offers:
-        row = rows.get(offer.assignment.shift.slot_key)
-        if row is not None and row.employee_id == offer.offered_by_id:
+        was = offer.assignment.shift
+        row = rows.get(was.slot_key)
+        same_hours = row is not None and (row.shift.start_at, row.shift.end_at) == (was.start_at, was.end_at)
+        if row is not None and row.employee_id == offer.offered_by_id and same_hours:
             offer.assignment = row
             offer.save(update_fields=["assignment"])
             continue

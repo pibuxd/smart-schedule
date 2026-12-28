@@ -2,28 +2,32 @@
 
 from collections import Counter, defaultdict
 from collections.abc import Sequence
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from django.db import transaction
+from django.http import HttpResponse
 from django.utils import timezone
+from django.utils.http import content_disposition_header
 from ninja import Field, Router, Schema
 from ninja.errors import HttpError
 from ninja.responses import Status
 
+from apps.core import xlsx
 from apps.core.names import polish_order
 from apps.core.schemas import ErrorOut
 from apps.scheduling.editing import manual_changes_in
 from apps.scheduling.generation import ACTIVE, cancel_generation, request_generation
-from apps.scheduling.models import Assignment, GenerationRun, SchedulePeriod, ScheduleVersion, Shift
+from apps.scheduling.models import Assignment, AssignmentEvent, GenerationRun, SchedulePeriod, ScheduleVersion, Shift
 from apps.staffing.me import employee_context
 from apps.staffing.models import EmployeeProfile, Position, ShiftType, works_in_q
 from apps.staffing.shortage import ExperiencedShortOut, experienced_shortages
 from apps.tenancy.context import context_for
 from apps.tenancy.models import Location
+from apps.worktime.models import HoursChange
 from apps.worktime.schemas import WaitingHoursOut, WorkedOut, report_out, worked_out
 
 router = Router(tags=["scheduling"])
@@ -301,19 +305,25 @@ def update_period(request, period_id: UUID, payload: PeriodUpdateIn):
     "/periods/{uuid:period_id}", response={204: None, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut}
 )
 def delete_period(request, period_id: UUID):
-    """Delete a period added by mistake (e.g. wrong dates), with its drafts. A period whose schedule was ever
-    published stays: employees saw it and hours are counted from it."""
+    """Delete a period added by mistake (e.g. wrong dates), with its drafts. A period with a published schedule stays:
+    employees see it and hours are counted from it. After "Usuń grafik" it can go, unless somebody worked by it."""
     ctx, period = context_for(request, SchedulePeriod, period_id)
     ctx.require_manager_of(period.location)
     ctx.require_writable()
     with transaction.atomic():
         period = ctx.qs(SchedulePeriod).select_for_update().get(pk=period.pk)
         versions = ctx.qs(ScheduleVersion).filter(period=period)
-        if versions.filter(published_at__isnull=False).exists():
-            raise HttpError(409, "Ten grafik był już opublikowany, więc okresu nie można usunąć.")
+        published = versions.filter(status=ScheduleVersion.Status.PUBLISHED).first()
+        if published is not None and period.status == SchedulePeriod.Status.PUBLISHED:
+            raise HttpError(409, "Ten okres ma opublikowany grafik. Najpierw usuń go koszem w „Grafik”.")
+        if published is not None:
+            raise HttpError(409, "W tym okresie ktoś już pracował i liczą się z tego godziny, więc zostaje.")
         if period.generation_runs.filter(status__in=ACTIVE).exists():
             raise HttpError(409, "Grafik na ten okres właśnie się układa. Poczekaj albo przerwij układanie.")
         versions.delete()
+        # What a deleted schedule left behind: nobody worked by it.
+        ctx.qs(AssignmentEvent).filter(period=period).delete()
+        ctx.qs(HoursChange).filter(period=period).delete()
         period.delete()
     return Status(204, None)
 
@@ -645,6 +655,7 @@ def my_schedule(request, company_id: UUID):
         ctx.qs(SchedulePeriod)
         .filter(
             location_id__in=profile.location_ids(),
+            status=SchedulePeriod.Status.PUBLISHED,  # not one with only started shifts left by "Usuń grafik"
             versions__status=ScheduleVersion.Status.PUBLISHED,
             end__gte=today,
             start__lte=horizon,
@@ -724,6 +735,8 @@ class VersionShiftOut(Schema):
     worked: WorkedOut | None = None
     # The person reported other hours that wait for the manager ("Godziny").
     hours_report: WaitingHoursOut | None = None
+    # The manager wrote the hours by hand; without a shift type it is a shift outside the location's settings.
+    own_hours: bool = False
 
 
 class VersionEmployeeOut(Schema):
@@ -732,6 +745,7 @@ class VersionEmployeeOut(Schema):
     position_ids: list[UUID]
     hours: float
     shifts: int
+    # For the days of this period: a part of the month has a part of the month's hours, two months have both.
     target_hours: float | None
     max_hours: float | None
     active: bool
@@ -804,6 +818,9 @@ class VersionOut(Schema):
     history: list[VersionSummaryOut]
     # An older draft the manager can go back to ("Wróć do tej wersji").
     restorable: bool
+    # What the bin takes: in a published schedule the shifts that have started stay ("not_started" = only the rest
+    # goes, "nothing" = all have started).
+    deletes: Literal["everything", "not_started", "nothing"]
     today: date  # days before it have passed: their shifts and places cannot be changed
     # A correction of a published schedule: people whose shifts would change on publishing.
     changed_people: list[str]
@@ -937,6 +954,28 @@ class SeatIn(Schema):
     position_id: UUID
 
 
+class NewShiftIn(Schema):
+    """A shift outside the location's settings. An end at or before the start is the next day."""
+
+    date: date
+    start_time: time
+    end_time: time
+    position_id: UUID
+    # None: an empty shift.
+    employee_id: UUID | None = None
+    force: bool = False  # as in ChangesIn
+    remove_clashes: bool = False
+
+
+class ShiftHoursIn(Schema):
+    """Other hours of one place of the schedule. An end at or before the start is the next day."""
+
+    start_time: time
+    end_time: time
+    force: bool = False  # as in ChangesIn
+    remove_clashes: bool = False
+
+
 def _scores_out(scores) -> ScoresOut:
     return ScoresOut(**{**scores.as_dict(), "notes": []})
 
@@ -1011,6 +1050,7 @@ def _shift_rows(loaded, today: date) -> dict[str, VersionShiftOut]:
             assignment_id=assignment.pk,
             worked=worked_out(worked.get(assignment.pk), shift),
             hours_report=report_out(waiting.get(assignment.pk), shift),
+            own_hours=shift.own_hours,
         )
     return rows
 
@@ -1100,7 +1140,15 @@ def _history(version: ScheduleVersion) -> list[VersionSummaryOut]:
 
 def _version_out(ctx, loaded, today: date) -> VersionOut:
     from apps.billing.services import subscription_state
-    from apps.scheduling.editing import changed_people, is_editable, restore_refusal, stops_publishing, to_fix
+    from apps.scheduling.editing import (
+        changed_people,
+        is_editable,
+        restore_refusal,
+        stops_publishing,
+        to_fix,
+        what_goes,
+    )
+    from engine.problem import period_hours
 
     version, problem = loaded.version, loaded.problem
     period = version.period
@@ -1119,8 +1167,8 @@ def _version_out(ctx, loaded, today: date) -> VersionOut:
             position_ids=sorted(e.positions),
             hours=round(hours.get(e.id, 0.0), 2),
             shifts=shift_count[e.id],
-            target_hours=e.target_hours_month,
-            max_hours=e.max_hours_month,
+            target_hours=period_hours(problem.target_hours(e)),
+            max_hours=period_hours(problem.max_hours(e)),
             active=e.available,
             hours_elsewhere=round(
                 sum(problem.minutes_elsewhere(e.id, problem.period_start, problem.period_end).values()) / 60, 2
@@ -1166,6 +1214,7 @@ def _version_out(ctx, loaded, today: date) -> VersionOut:
         notes=notes,
         history=_history(version),
         restorable=version.status == ScheduleVersion.Status.SUPERSEDED and not restore_refusal(version),
+        deletes=what_goes(version),
         today=today,
         changed_people=changed_people(loaded),
         not_joined=[e.name for e in employees if str(e.id) in invited],
@@ -1179,6 +1228,20 @@ def schedule_version(request, version_id: UUID):
 
     ctx, version = _version_context(request, version_id)
     return _version_out(ctx, load_version(version), timezone.localdate())
+
+
+@router.get("/versions/{version_id}/schedule.xlsx", response={200: str, 403: ErrorOut, 404: ErrorOut})
+def schedule_xlsx(request, version_id: UUID):
+    """The same version as an Excel file for the manager: a sheet of days and a sheet of people. Drafts too."""
+    from apps.scheduling.editing import load_version
+    from apps.scheduling.export import file_name, schedule_workbook
+
+    ctx, version = _version_context(request, version_id)
+    now = timezone.localtime()
+    data = _version_out(ctx, load_version(version), now.date())
+    response = HttpResponse(schedule_workbook(data, now), content_type=xlsx.CONTENT_TYPE)
+    response["Content-Disposition"] = content_disposition_header(True, file_name(data))
+    return response
 
 
 @router.get(
@@ -1315,6 +1378,92 @@ def change_assignments(request, version_id: UUID, payload: ChangesIn):
     return _check_out(result)
 
 
+def _new_shift(ctx, version: ScheduleVersion, payload: NewShiftIn) -> dict:
+    position = ctx.get(Position, pk=payload.position_id, location=version.period.location, removed_at__isnull=True)
+    if payload.employee_id is not None:
+        ctx.get(EmployeeProfile, pk=payload.employee_id)  # 404 for another company's person
+    return {
+        "day": payload.date,
+        "start": payload.start_time,
+        "end": payload.end_time,
+        "position": position,
+        "employee": str(payload.employee_id) if payload.employee_id else None,
+        "manages": _managed_ids(ctx),
+    }
+
+
+@router.post(
+    "/versions/{version_id}/shifts/check",
+    response={200: CheckOut, 400: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut},
+)
+def check_new_shift(request, version_id: UUID, payload: NewShiftIn):
+    """What adding this shift would break, and the person's other shifts at the same time. Nothing is saved."""
+    from apps.scheduling import editing
+
+    ctx, version = _version_context(request, version_id)
+    return _check_out(editing.check_new_shift(version, **_new_shift(ctx, version, payload)))
+
+
+@router.post(
+    "/versions/{version_id}/shifts",
+    response={201: VersionShiftOut, 400: ErrorOut, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut},
+)
+def add_shift(request, version_id: UUID, payload: NewShiftIn):
+    """A shift outside the location's settings: any day of the period, any hours and position, with a person or empty.
+    Arranging the schedule again keeps it. `force` and `remove_clashes` as in `change_assignments`."""
+    from apps.scheduling import editing
+
+    ctx, version = _version_context(request, version_id)
+    ctx.require_writable()
+    shift = editing.add_shift(
+        version,
+        **_new_shift(ctx, version, payload),
+        user=ctx.user,
+        force=payload.force,
+        remove_clashes=payload.remove_clashes,
+    )
+    return Status(201, _shift_rows(editing.load_version(version), timezone.localdate())[shift.slot_key])
+
+
+@router.post(
+    "/versions/{version_id}/shifts/{shift_id}/hours/check",
+    response={200: CheckOut, 400: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut},
+)
+def check_shift_hours(request, version_id: UUID, shift_id: UUID, payload: ShiftHoursIn):
+    """What other hours of this shift would break, and the person's other shifts then. Nothing is saved."""
+    from apps.scheduling import editing
+
+    ctx, version = _version_context(request, version_id)
+    shift = ctx.get(Shift, pk=shift_id, version=version)
+    return _check_out(
+        editing.check_hours(version, str(shift.pk), payload.start_time, payload.end_time, _managed_ids(ctx))
+    )
+
+
+@router.put(
+    "/versions/{version_id}/shifts/{shift_id}/hours",
+    response={200: VersionShiftOut, 400: ErrorOut, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut},
+)
+def change_shift_hours(request, version_id: UUID, shift_id: UUID, payload: ShiftHoursIn):
+    """Other hours of one place in the draft, for whoever has it; the location's settings stay as they are. Arranging
+    the schedule again keeps them. `force` and `remove_clashes` as in `change_assignments`."""
+    from apps.scheduling import editing
+
+    ctx, version = _version_context(request, version_id)
+    ctx.require_writable()
+    shift = editing.change_hours(
+        version,
+        str(ctx.get(Shift, pk=shift_id, version=version).pk),
+        payload.start_time,
+        payload.end_time,
+        ctx.user,
+        force=payload.force,
+        remove_clashes=payload.remove_clashes,
+        manages=_managed_ids(ctx),
+    )
+    return _shift_rows(editing.load_version(version), timezone.localdate())[shift.slot_key]
+
+
 @router.get(
     "/versions/{version_id}/employees/{employee_id}/fit",
     response={200: list[ShiftFitOut], 403: ErrorOut, 404: ErrorOut},
@@ -1396,7 +1545,7 @@ def add_schedule_seat(request, version_id: UUID, payload: SeatIn):
 )
 def remove_schedule_seat(request, version_id: UUID, shift_id: UUID):
     """One person fewer needed on a shift that day: the place leaves the draft (with whoever had it) and the
-    date's staffing gets the same number."""
+    date's staffing gets the same number. Also removes a shift outside the location's settings."""
     from apps.scheduling.editing import remove_seat
 
     ctx, version = _version_context(request, version_id)
@@ -1436,15 +1585,16 @@ def restore_version(request, version_id: UUID):
 @router.delete(
     "/versions/{version_id}", response={204: None, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut}
 )
-def delete_schedule_draft(request, version_id: UUID):
-    """ "Usuń szkic": remove the chosen version if it was never published. After the newest draft the version before
-    it is current again (an earlier draft is editable again, a published schedule stays); an older attempt just goes.
-    With no version left the period goes back to collecting."""
-    from apps.scheduling.editing import delete_draft
+def delete_schedule_version(request, version_id: UUID, published: bool = False):
+    """The bin in "Grafik": remove the version on screen. After the newest draft the version before it is current again;
+    an older one just goes. The published schedule goes only with `published=true` (the manager saw it as published):
+    people no longer see it and are told, but shifts that have started stay, because hours are counted from them.
+    With no draft and no published schedule left the period goes back to collecting."""
+    from apps.scheduling.editing import delete_version
 
     ctx, version = _version_context(request, version_id)
     ctx.require_writable()
-    delete_draft(version)
+    delete_version(version, ctx.user, published=published)
     return Status(204, None)
 
 

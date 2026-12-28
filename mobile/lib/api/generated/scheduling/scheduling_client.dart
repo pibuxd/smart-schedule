@@ -12,6 +12,7 @@ import 'models/drop_check_out.dart' as models show DropCheckOut;
 import 'models/generate_in.dart' as models show GenerateIn;
 import 'models/generation_run_out.dart' as models show GenerationRunOut;
 import 'models/my_schedule_out.dart' as models show MyScheduleOut;
+import 'models/new_shift_in.dart' as models show NewShiftIn;
 import 'models/period_in.dart' as models show PeriodIn;
 import 'models/period_out.dart' as models show PeriodOut;
 import 'models/period_update_in.dart' as models show PeriodUpdateIn;
@@ -19,6 +20,7 @@ import 'models/pin_in.dart' as models show PinIn;
 import 'models/seat_in.dart' as models show SeatIn;
 import 'models/shift_explanation_out.dart' as models show ShiftExplanationOut;
 import 'models/shift_fit_out.dart' as models show ShiftFitOut;
+import 'models/shift_hours_in.dart' as models show ShiftHoursIn;
 import 'models/version_out.dart' as models show VersionOut;
 import 'models/version_shift_out.dart' as models show VersionShiftOut;
 import 'models/version_summary_out.dart' as models show VersionSummaryOut;
@@ -103,8 +105,8 @@ class SchedulingClient {
 
   /// Delete Period
   ///
-  /// Delete a period added by mistake (e.g. wrong dates), with its drafts. A period whose schedule was ever
-  /// published stays: employees saw it and hours are counted from it.
+  /// Delete a period added by mistake (e.g. wrong dates), with its drafts. A period with a published schedule stays:
+  /// employees see it and hours are counted from it. After "Usuń grafik" it can go, unless somebody worked by it.
   Future<void> deletePeriod({
     Map<String, Object?> extra = const {
       "openapi.security": [
@@ -392,12 +394,48 @@ class SchedulingClient {
     return models.VersionOut.fromJson(response.data as Map<String, Object?>);
   }
 
-  /// Delete Schedule Draft
+  /// Delete Schedule Version
   ///
-  /// "Usuń szkic": remove the chosen version if it was never published. After the newest draft the version before
-  /// it is current again (an earlier draft is editable again, a published schedule stays); an older attempt just goes.
-  /// With no version left the period goes back to collecting.
-  Future<void> deleteScheduleDraft({
+  /// The bin in "Grafik": remove the version on screen. After the newest draft the version before it is current again;
+  /// an older one just goes. The published schedule goes only with `published=true` (the manager saw it as published):
+  /// people no longer see it and are told, but shifts that have started stay, because hours are counted from them.
+  /// With no draft and no published schedule left the period goes back to collecting.
+  Future<void> deleteScheduleVersion({
+    Map<String, Object?> extra = const {
+      "openapi.security": [
+        {"SessionAuth": []},
+      ],
+      "openapi.securitySchemes": {
+        "SessionAuth": {"type": "apiKey", "name": "sessionid", "in": "cookie"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required String versionId,
+    bool? published,
+  }) async {
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(versionId))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    final _options = (options ?? Options()).copyWith(
+      method: "DELETE",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+      validateStatus: (status) => status != null && (status == 204),
+    );
+    await _transport.request<dynamic>(
+      "/api/versions/" + Uri.encodeComponent(versionId),
+      options: _options,
+      queryParameters: <String, Object?>{if (published != null) "published": published},
+      cancelToken: cancelToken,
+    );
+  }
+
+  /// Schedule Xlsx
+  ///
+  /// The same version as an Excel file for the manager: a sheet of days and a sheet of people. Drafts too.
+  Future<String> scheduleXlsx({
     Map<String, Object?> extra = const {
       "openapi.security": [
         {"SessionAuth": []},
@@ -414,17 +452,18 @@ class SchedulingClient {
       throw ArgumentError('Invalid path segment.');
     }
     final _options = (options ?? Options()).copyWith(
-      method: "DELETE",
+      method: "GET",
       responseType: ResponseType.json,
       extra: {...?options?.extra, ...extra},
       headers: {...?options?.headers, 'Accept': "application/json"},
-      validateStatus: (status) => status != null && (status == 204),
+      validateStatus: (status) => status != null && (status == 200),
     );
-    await _transport.request<dynamic>(
-      "/api/versions/" + Uri.encodeComponent(versionId),
+    final response = await _transport.request<dynamic>(
+      "/api/versions/" + Uri.encodeComponent(versionId) + "/schedule.xlsx",
       options: _options,
       cancelToken: cancelToken,
     );
+    return response.data as String;
   }
 
   /// Explain Shift
@@ -592,6 +631,180 @@ class SchedulingClient {
     return models.CheckOut.fromJson(response.data as Map<String, Object?>);
   }
 
+  /// Check New Shift
+  ///
+  /// What adding this shift would break, and the person's other shifts at the same time. Nothing is saved.
+  Future<models.CheckOut> checkNewShift({
+    Map<String, Object?> extra = const {
+      "openapi.security": [
+        {"SessionAuth": []},
+      ],
+      "openapi.securitySchemes": {
+        "SessionAuth": {"type": "apiKey", "name": "sessionid", "in": "cookie"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required String versionId,
+    required models.NewShiftIn body,
+  }) async {
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(versionId))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    final _options = (options ?? Options()).copyWith(
+      method: "POST",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      contentType: "application/json",
+      headers: {
+        for (final entry in (options?.headers ?? const <String, Object?>{}).entries)
+          if (entry.key.toLowerCase() != 'content-type') entry.key: entry.value,
+        'Accept': "application/json",
+      },
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/versions/" + Uri.encodeComponent(versionId) + "/shifts/check",
+      options: _options,
+      data: convert.jsonEncode(body),
+      cancelToken: cancelToken,
+    );
+    return models.CheckOut.fromJson(response.data as Map<String, Object?>);
+  }
+
+  /// Add Shift
+  ///
+  /// A shift outside the location's settings: any day of the period, any hours and position, with a person or empty.
+  /// Arranging the schedule again keeps it. `force` and `remove_clashes` as in `change_assignments`.
+  Future<models.VersionShiftOut> addShift({
+    Map<String, Object?> extra = const {
+      "openapi.security": [
+        {"SessionAuth": []},
+      ],
+      "openapi.securitySchemes": {
+        "SessionAuth": {"type": "apiKey", "name": "sessionid", "in": "cookie"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required String versionId,
+    required models.NewShiftIn body,
+  }) async {
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(versionId))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    final _options = (options ?? Options()).copyWith(
+      method: "POST",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      contentType: "application/json",
+      headers: {
+        for (final entry in (options?.headers ?? const <String, Object?>{}).entries)
+          if (entry.key.toLowerCase() != 'content-type') entry.key: entry.value,
+        'Accept': "application/json",
+      },
+      validateStatus: (status) => status != null && (status == 201),
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/versions/" + Uri.encodeComponent(versionId) + "/shifts",
+      options: _options,
+      data: convert.jsonEncode(body),
+      cancelToken: cancelToken,
+    );
+    return models.VersionShiftOut.fromJson(response.data as Map<String, Object?>);
+  }
+
+  /// Check Shift Hours
+  ///
+  /// What other hours of this shift would break, and the person's other shifts then. Nothing is saved.
+  Future<models.CheckOut> checkShiftHours({
+    Map<String, Object?> extra = const {
+      "openapi.security": [
+        {"SessionAuth": []},
+      ],
+      "openapi.securitySchemes": {
+        "SessionAuth": {"type": "apiKey", "name": "sessionid", "in": "cookie"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required String versionId,
+    required String shiftId,
+    required models.ShiftHoursIn body,
+  }) async {
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(versionId))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(shiftId))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    final _options = (options ?? Options()).copyWith(
+      method: "POST",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      contentType: "application/json",
+      headers: {
+        for (final entry in (options?.headers ?? const <String, Object?>{}).entries)
+          if (entry.key.toLowerCase() != 'content-type') entry.key: entry.value,
+        'Accept': "application/json",
+      },
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/versions/" + Uri.encodeComponent(versionId) + "/shifts/" + Uri.encodeComponent(shiftId) + "/hours/check",
+      options: _options,
+      data: convert.jsonEncode(body),
+      cancelToken: cancelToken,
+    );
+    return models.CheckOut.fromJson(response.data as Map<String, Object?>);
+  }
+
+  /// Change Shift Hours
+  ///
+  /// Other hours of one place in the draft, for whoever has it; the location's settings stay as they are. Arranging
+  /// the schedule again keeps them. `force` and `remove_clashes` as in `change_assignments`.
+  Future<models.VersionShiftOut> changeShiftHours({
+    Map<String, Object?> extra = const {
+      "openapi.security": [
+        {"SessionAuth": []},
+      ],
+      "openapi.securitySchemes": {
+        "SessionAuth": {"type": "apiKey", "name": "sessionid", "in": "cookie"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required String versionId,
+    required String shiftId,
+    required models.ShiftHoursIn body,
+  }) async {
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(versionId))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(shiftId))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    final _options = (options ?? Options()).copyWith(
+      method: "PUT",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      contentType: "application/json",
+      headers: {
+        for (final entry in (options?.headers ?? const <String, Object?>{}).entries)
+          if (entry.key.toLowerCase() != 'content-type') entry.key: entry.value,
+        'Accept': "application/json",
+      },
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/versions/" + Uri.encodeComponent(versionId) + "/shifts/" + Uri.encodeComponent(shiftId) + "/hours",
+      options: _options,
+      data: convert.jsonEncode(body),
+      cancelToken: cancelToken,
+    );
+    return models.VersionShiftOut.fromJson(response.data as Map<String, Object?>);
+  }
+
   /// Employee Fit
   ///
   /// Where one person could work in this schedule, for colouring the grid while the manager moves them: every
@@ -727,7 +940,7 @@ class SchedulingClient {
   /// Remove Schedule Seat
   ///
   /// One person fewer needed on a shift that day: the place leaves the draft (with whoever had it) and the
-  /// date's staffing gets the same number.
+  /// date's staffing gets the same number. Also removes a shift outside the location's settings.
   Future<void> removeScheduleSeat({
     Map<String, Object?> extra = const {
       "openapi.security": [

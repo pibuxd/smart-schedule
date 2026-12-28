@@ -679,13 +679,18 @@ def _save_unique(obj, message: str) -> None:
     "/groups", response={201: GroupOut, 400: ErrorOut, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut}
 )
 def create_group(request, payload: GroupIn):
+    from apps.rules.defaults import add_good_practice_rules
+
     ctx = tenant_context(request, payload.company_id)
     _require_owner(ctx)
     ctx.require_writable()
     group = LocationGroup(company=ctx.company, name=payload.name.strip())
     if not group.name:
         raise HttpError(400, "Podaj nazwę grupy.")
-    _save_unique(group, "Grupa o tej nazwie już jest.")
+    with transaction.atomic():
+        _save_unique(group, "Grupa o tej nazwie już jest.")
+        # A location created in the group gets no rules of its own, so without these nothing would hold there.
+        add_good_practice_rules(group)
     return Status(201, GroupOut(id=group.pk, name=group.name))
 
 
@@ -765,6 +770,8 @@ def update_location(request, location_id: UUID, payload: LocationUpdateIn):
             if before is not None and location.group is None:
                 _leave_group(ctx, location, before)
             elif location.group is not None and location.group != before:
+                if before is None:
+                    _keep_switched_off(ctx, location)
                 _join_group(ctx, location)
         _save_unique(location, "Lokal o tej nazwie już jest w firmie.")
     return _location_out(location)
@@ -798,6 +805,19 @@ def _leave_group(ctx, location: Location, group: LocationGroup) -> None:
             rank_decay=weights.rank_decay,
             stability_penalty=weights.stability_penalty,
         ).save()
+
+
+def _keep_switched_off(ctx, location: Location) -> None:
+    """A location outside a group saves a rule that is off as no row at all. In a group that would mean "as in the
+    group", so the starting rules its manager switched off are written down before it joins one."""
+    from apps.rules.models import RuleSetting
+    from engine.rules_catalog import RULES
+
+    own = dict(ctx.qs(RuleSetting).filter(location=location).values_list("rule_code", "position"))
+    shared = set(ctx.qs(RuleSetting).filter(group=location.group).values_list("rule_code", flat=True))
+    off = [rule.code for rule in RULES if rule.default_enabled and rule.code in shared and rule.code not in own]
+    for place, code in enumerate(off, start=max(own.values(), default=0) + 1):
+        RuleSetting(company=ctx.company, location=location, rule_code=code, enabled=False, position=place).save()
 
 
 def _join_group(ctx, location: Location) -> None:

@@ -29,10 +29,24 @@ Future<Mark?> showDayHoursSheet(BuildContext context, {required String date, req
   );
 }
 
+/// The hours to mark many days with ("Godziny" in the bar of states): the same window, but always hours, so without
+/// "Nie mogę" (a whole day) and "Cały dzień".
+Future<Mark?> showHoursSheet(BuildContext context, {required Mark mark}) {
+  return showAppSheet<Mark>(
+    context,
+    title: 'Wybierz godziny',
+    description: 'Potem zaznacz dni, w które możesz w tych godzinach.',
+    builder: (context) => DayHours(mark: mark, many: true, onSave: (mark) => Navigator.of(context).pop(mark)),
+  );
+}
+
 class DayHours extends StatefulWidget {
-  const DayHours({super.key, required this.mark, required this.onSave});
+  const DayHours({super.key, required this.mark, required this.onSave, this.many = false});
 
   final Mark mark;
+
+  /// See [showHoursSheet].
+  final bool many;
   final ValueChanged<Mark> onSave;
 
   @override
@@ -52,6 +66,7 @@ class _DayHoursState extends State<DayHours> {
 
   @override
   Widget build(BuildContext context) {
+    final many = widget.many;
     final wholeDay = _state == AvailabilityState.cannot;
     final hours = _limited && !wholeDay;
     final two = hours && _second;
@@ -75,15 +90,19 @@ class _DayHoursState extends State<DayHours> {
         Semantics(
           label: 'Stan dnia',
           container: true,
-          child: StateButtons(value: _state, onChanged: (state) => setState(() => _state = state)),
+          child: StateButtons(
+            value: _state,
+            onChanged: (state) => setState(() => _state = state),
+            states: many ? const [AvailabilityState.neutral, AvailabilityState.prefer] : AvailabilityState.values,
+          ),
         ),
-        const SizedBox(height: 20),
+        if (!many) const SizedBox(height: 20),
         if (wholeDay)
           const Text(
             '„Nie mogę” jest na cały dzień. Możesz w części dnia? Wybierz „Mogę” i godziny, w których możesz.',
             style: TextStyle(fontSize: 14, color: AppColors.inkMuted),
           )
-        else ...[
+        else if (!many) ...[
           const Text('Godziny', style: TextStyle(fontWeight: FontWeight.w600)),
           const SizedBox(height: 8),
           _Option(chosen: !_limited, title: 'Cały dzień', onTap: () => setState(() => _limited = false)),
@@ -209,7 +228,8 @@ class _DayHoursState extends State<DayHours> {
               ),
               child: Text(
                 'Zmiany spoza godzin ${shortTime(_from)}–${_endWords(_to)}'
-                '${two ? ' i ${shortTime(_from2)}–${_endWords(_to2)}' : ''} tego dnia nie dostaniesz.',
+                '${two ? ' i ${shortTime(_from2)}–${_endWords(_to2)}' : ''} '
+                '${many ? 'w te dni' : 'tego dnia'} nie dostaniesz.',
               ),
             ),
           ],
@@ -217,7 +237,13 @@ class _DayHoursState extends State<DayHours> {
         const SizedBox(height: 20),
         FilledButton(
           onPressed: empty ? null : () => widget.onSave(draft),
-          child: Text(longNight ? 'Tak, do ${shortTime(_to)} następnego dnia. Zapisz' : 'Zapisz ten dzień'),
+          child: Text(
+            longNight
+                ? 'Tak, do ${shortTime(_to)} następnego dnia. ${many ? 'Wybierz dni' : 'Zapisz'}'
+                : many
+                ? 'Wybierz dni'
+                : 'Zapisz ten dzień',
+          ),
         ),
       ],
     );

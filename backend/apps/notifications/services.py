@@ -26,6 +26,7 @@ LINKS = {
     "availability_requested": "availability",
     "availability_set": "availability",
     "schedule_published": "schedule",
+    "schedule_deleted": "schedule",
     "shift_offered": "schedule",
     "shift_claimed": "offers",
     "offer_made": "offers",
@@ -122,6 +123,8 @@ def push_path(kind: str, payload: dict) -> str:
         case "schedule_published":
             start = p.get("start")
             return f"/grafik?dzien={q(max(str(start), timezone.localdate().isoformat()))}" if start else "/grafik"
+        case "schedule_deleted":
+            return "/grafik"
         case "shift_offered":
             return f"/grafik?oferta={q(p['offer_id'])}" if p.get("offer_id") else "/grafik"
         case "request_ended" | "request_to_assistant":
@@ -295,6 +298,14 @@ def notification_text(kind: str, payload: dict) -> str:
             if p.get("changed"):
                 return f"Grafik {where} został poprawiony. Sprawdź swoje zmiany."
             return f"Jest nowy grafik {where}. Sprawdź swoje zmiany."
+        case "schedule_deleted":
+            where = f"na okres {_range(p)} ({p.get('location_name', '')})"
+            if p.get("started_stay"):
+                return (
+                    f"Kierownik usunął grafik {where}. Zostały tylko zmiany, które już się zaczęły. "
+                    "Poczekaj na nowy grafik."
+                )
+            return f"Kierownik usunął grafik {where}. Te zmiany są nieaktualne. Poczekaj na nowy grafik."
         case "shift_offered":
             return f"{giver} oddaje zmianę: {shift}. Jeśli możesz ją wziąć, naciśnij „Weź zmianę” w „Mój grafik”."
         case "offer_made":
@@ -412,6 +423,12 @@ def notification_text(kind: str, payload: dict) -> str:
                 return (
                     f"Po zmianie grafiku Twoje zatwierdzone godziny nachodzą na inną Twoją zmianę, więc już się nie "
                     f"liczą: {hours_words(p)}. Liczą się godziny z grafiku."
+                )
+            if p.get("replanned"):
+                what = "zatwierdzone godziny już się nie liczą" if p.get("approved") else "zgłoszenie godzin wygasło"
+                return (
+                    f"Kierownik zmienił w grafiku godziny tej zmiany, więc Twoje {what}: {hours_words(p)}. "
+                    "Liczą się godziny z grafiku."
                 )
             where = f" lokalu {p['location_name']}" if p.get("location_name") else ""
             if p.get("approved"):

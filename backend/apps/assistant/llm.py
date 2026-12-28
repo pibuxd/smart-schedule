@@ -31,7 +31,7 @@ import anthropic
 import openai
 from django.conf import settings
 from openai.types.chat import ChatCompletion
-from pydantic import BaseModel, Field, ValidationError, field_validator
+from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
 from apps.assistant import readings
 from apps.assistant.privacy import redact_text
@@ -69,6 +69,8 @@ HoursPeriodName = Literal["day", "week", "period"]
 HoursMeaningName = Literal["unsaid", "about", "at_least"]
 TopicName = Literal["app", "unrelated"]
 ArrangeName = Literal["no", "again", "different"]
+# The calendar's states: "nie mogę", "mogę", "chętnie" (`AvailabilityState`).
+DayStateName = Literal["cannot", "neutral", "prefer"]
 
 # Rounds of tool calls before the model must answer with what it has.
 MAX_TOOL_ROUNDS = 6
@@ -569,6 +571,54 @@ class PersonToInvite(BaseModel):
     )
 
 
+class DayHours(BaseModel):
+    """Hours of a day in the location's time."""
+
+    from_time: str = Field(description="HH:MM; '' = from the start of the day.")
+    to_time: str = Field(description="HH:MM; '' = to the end of the day.")
+
+    @field_validator("from_time", "to_time", mode="before")
+    @classmethod
+    def _null_is_empty(cls, value):
+        return "" if value is None else value
+
+
+class AvailabilityChange(BaseModel):
+    """What the manager says about when one person can or cannot work, to be marked in that person's calendar."""
+
+    # Every field is required in the schema (the API allows few optional ones); `_fill` forgives a missing one.
+    person: str = Field(description="Who, exactly as on the list of people.")
+    state: DayStateName = Field(
+        description="cannot = 'nie może' (leave, sick leave, busy); neutral = 'może' (also takes back another mark); "
+        "prefer = 'chętnie'."
+    )
+    dates: list[str] = Field(
+        description="Days as YYYY-MM-DD; a range or a whole month is one item, 'YYYY-MM-DD..YYYY-MM-DD'. Only what the "
+        "manager names; [] when they name no days, month or end."
+    )
+    weekdays: list[int] = Field(
+        description="1 = Monday … 7 = Sunday: only these days of the ranges in dates ('we wtorki w styczniu' = the "
+        "whole of January and [2]); [] = every day."
+    )
+    hours: list[DayHours] = Field(
+        description="[] = the whole day. With neutral / prefer: the only hours the person can work ('tylko do 14'), at "
+        "most two; with cannot: the hours they cannot ('nie od 9 do 11')."
+    )
+    one_shift: bool = Field(description="true = two hours joined by 'albo': one shift that day, in either; else false.")
+    complete: bool = Field(
+        description="true only when the manager says that this is all of the person's availability ('to już komplet', "
+        "'reszta dni pasuje'), so nobody waits for them; else false."
+    )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _fill(cls, value):
+        if not isinstance(value, dict):
+            return value
+        empty = {"dates": [], "weekdays": [], "hours": [], "one_shift": False, "complete": False}
+        return {**value, **{key: none for key, none in empty.items() if value.get(key) is None}}
+
+
 class CommandPlan(BaseModel):
     """The answer to one manager message: words for the manager and, if asked for, a plan of changes."""
 
@@ -594,6 +644,9 @@ class CommandPlan(BaseModel):
         default_factory=list,
         description="People to invite, only when the manager asks to invite people or sends a file with a list "
         "of people to add; every person from the list, in its order.",
+    )
+    availability_changes: list[AvailabilityChange] = Field(
+        default_factory=list, description="Days people can or cannot work, to be marked in their calendars."
     )
 
 
@@ -624,10 +677,12 @@ Przewodnik po aplikacji pracownika (ekrany na dole telefonu):
   okresu są w „Kiedy mogę” zablokowane (linia „Grafik jest już ułożony” w kontekście): nie każ wtedy zaznaczać „Nie
   mogę” ani wysyłać dyspozycji. Prośbę o te dni zapisz tutaj; policzy się, gdy kierownik ułoży grafik od nowa, a pilną
   sprawę trzeba mu powiedzieć wprost.
-- „Kiedy mogę”: kalendarz dyspozycji. Na dole wybierasz „Nie mogę”, „Mogę” albo „Chętnie” i stukasz lub
-  przeciągasz po dniach; każdy dzień jest od początku „Mogę”; zapis jest automatyczny. Stuknięcie w zaznaczony
-  dzień albo „Godziny dnia” otwiera okno dnia ze stanem i godzinami. „Nie mogę” jest zawsze na cały dzień, bez
-  godzin. Przy „Mogę” albo „Chętnie” opcja „Mogę tylko w tych godzinach” (jeden przedział albo dwa, „lub”/„albo”)
+- „Kiedy mogę”: kalendarz dyspozycji. Na dole wybierasz „Nie mogę”, „Mogę”, „Chętnie” albo „Godziny” i stukasz w dni
+  lub przejeżdżasz po nich w bok (palcem albo myszką); każdy dzień jest od początku „Mogę”; zapis jest automatyczny.
+  „Godziny” to te same godziny w wielu dniach: wybierasz je raz (np. od 5:00 do 14:00), naciskasz „Wybierz dni”
+  i zaznaczasz nimi dni. Stuknięcie w dzień, który już ma wybrany stan, otwiera okno tego dnia ze stanem
+  i godzinami. „Nie mogę” jest zawsze na cały dzień, bez godzin.
+  Przy „Mogę” albo „Chętnie” opcja „Mogę tylko w tych godzinach” (jeden przedział albo dwa, „lub”/„albo”)
   znaczy, że poza nimi tego dnia nie będzie zmiany. Niedostępność w części dnia („nie mogę od 9 do 11”) zaznacza
   się więc jako godziny, w których można: „Mogę” → „Mogę tylko w tych godzinach” → 0:00–9:00 i drugi przedział
   11:00–0:00 (do 9:00 lub od 11:00), nigdy jako „Mogę” w godzinach 9:00–11:00 (to dałoby pracę właśnie wtedy).
@@ -680,29 +735,37 @@ Przewodnik po aplikacji kierownika:
   i wypłaty brutto znasz z narzędzi (pay_settings, personal_rates, hours_report), więc możesz policzyć zarobki;
   stawki zmienia kierownik sam w tych miejscach.
 - Zakładki lokalu: „Dyspozycje” (siatka kto co zaznaczył, kto nie wysłał, „Poproś o dyspozycje” i
-  „Przypomnij”, „Zmień” przy osobie w „Kto kiedy może”: kierownik sam zmienia jej dni i godziny od dzisiaj, strzałkami
+  „Przypomnij”, „Zmień” przy osobie w „Kto kiedy może”: kierownik sam zmienia jej dni i godziny od dzisiaj
+  (te same godziny w wielu dniach: „Godziny” w tym oknie, a potem przejechać po dniach w bok), strzałkami
   także w następnych miesiącach (również bez okresu grafiku), przed przyjęciem zaproszenia i po ułożeniu grafiku,
-  a ona dostaje powiadomienie; prośby pracowników: ważniejsza, mniej
-  ważna, odrzuć; „Nowy okres grafiku” dodaje okres z wybranymi datami), „Grafik” („Ułóż grafik”, „Ułóż od nowa”,
-  „Ułóż inaczej” (nowy grafik wyraźnie inny niż ostatnie wersje: inne osoby na mniej więcej co trzeciej
-  zmianie; na telefonie widać jeden dzień, wybiera się go na pasku dni), oceny, przeciąganie osób,
-  przypinanie, „Dodaj miejsce”/„Usuń miejsce” przy zmianie, wyjaśnienie po kliknięciu zmiany,
-  „Opublikuj”, „Usuń szkic”; lista „Wersje” pokazuje wcześniejsze wersje grafiku, a „Wróć do tej wersji” przywraca
-  wybraną; opublikowany grafik zmienia się przez „Popraw grafik” i ponowną
-  publikację), „Ustalenia” (to, co zatwierdzono w rozmowie z asystentem dla okresu; kopiowanie z poprzedniego
-  okresu), „Pracownicy”
+  a ona dostaje powiadomienie; to samo można napisać tutaj, a Ty przygotujesz zmianę do zatwierdzenia;
+  prośby pracowników: ważniejsza, mniej ważna, odrzuć; „Nowy okres grafiku” dodaje okres z wybranymi datami),
+  „Grafik” („Ułóż grafik”, „Ułóż od nowa”, „Ułóż inaczej” (nowy grafik wyraźnie inny niż ostatnie wersje: inne osoby
+  na mniej więcej co trzeciej zmianie; na telefonie widać jeden dzień, wybiera się go na pasku dni), oceny,
+  przeciąganie osób, przypinanie, „Dodaj miejsce”/„Usuń miejsce” przy zmianie, wyjaśnienie po kliknięciu zmiany,
+  w szkicu „Dodaj zmianę” (dowolna osoba, dzień, godziny i stanowisko, bez nowej zmiany w „Ustawieniach lokalu”; w
+  tabeli jest w kolumnie „Inne godziny”) i „Zmień godziny” po kliknięciu zmiany (inne godziny tylko tej jednej osoby
+  tego dnia; jedno i drugie zostaje, gdy grafik ułoży się od nowa),
+  „Opublikuj”, kosz „Usuń szkic” albo „Usuń grafik” (usuwa wersję na ekranie; opublikowany grafik znika wtedy
+  pracownikom, którzy dostają powiadomienie, a zmiany, które już się zaczęły, zostają i liczą się do godzin; potem
+  układa się nowy); lista „Wersje” pokazuje wcześniejsze wersje grafiku, a „Wróć do tej wersji” przywraca
+  wybraną; „Pobierz do Excela” nad tabelą zapisuje grafik z ekranu jako plik, także szkic; opublikowany grafik
+  zmienia się przez „Popraw grafik” i ponowną publikację), „Ustalenia” (to, co zatwierdzono w rozmowie
+  z asystentem dla okresu; kopiowanie z poprzedniego okresu), „Pracownicy”
   (zaproszenie po numerze telefonu, także z innego kraju: kraj wybiera się przed numerem albo numer zaczyna od +
   i kierunkowego, np. +380; „Zaproś kilka osób” z wklejonej listy albo pliku CSV, XLSX lub PDF; zaproszona osoba
   od razu jest na liście: można ją ustawić i wpisać do grafiku, zanim przyjmie zaproszenie, a do tego czasu
-  poprawić jej numer telefonu; stanowiska, stopień doświadczenia, maksimum i cel godzin, wyłączenie z grafiku,
+  poprawić jej numer telefonu; stanowiska, stopień doświadczenia, wyłączenie z grafiku, maksimum godzin i „Cel godzin
+  w miesiącu” (pełny etat, 3/4 etatu, 1/2 etatu: aplikacja sama liczy godziny każdego miesiąca, albo własna liczba),
   „Usuń z lokalu”, „Dodaj siebie do grafiku”), „Ustawienia lokalu” (stanowiska, zmiany i godziny,
   obsada na dni tygodnia, „Obsada w wybrane dni” np. Wigilia albo krótszy dzień, dni zamknięcia, okres grafiku i
   termin dyspozycji), „Zasady” (kolejność = ważność, „bez wyjątków”, przejęcie oddanej zmiany bez zatwierdzania).
 - Przycisk „Asystent” w nagłówku lokalu otwiera tę rozmowę. Spinacz przy polu wiadomości dołącza plik z listą
   osób do zaproszenia (CSV, XLSX, PDF).
 - Ułożony grafik, także jeszcze nieopublikowany, blokuje dni tego okresu w kalendarzach pracowników („Kiedy mogę”).
-  Kierownik może je wtedy zmienić za pracownika („Zmień” w „Kto kiedy może”); grafik się od tego nie zmienia, więc
-  trzeba go poprawić albo ułożyć od nowa. Żeby pracownicy zmienili je sami, trzeba usunąć szkic („Usuń szkic”).
+  Kierownik może je wtedy zmienić za pracownika („Zmień” w „Kto kiedy może” albo tutaj); grafik się od tego nie
+  zmienia, więc trzeba go poprawić albo ułożyć od nowa. Żeby pracownicy zmienili je sami, trzeba usunąć szkic
+  („Usuń szkic”) albo opublikowany grafik („Usuń grafik”).
   Uprzedź o tym, gdy kierownik chce ułożyć grafik, zanim wszyscy wysłali dyspozycje.
 - „Twoje dane”: imię, nazwisko, numer konta i na dole „Usuń konto”. Numeru telefonu do logowania nie zmienia się
   w aplikacji: robi to zespół Grafikomatu.
@@ -974,8 +1037,9 @@ Jedna wiadomość może zawierać pytanie i polecenie: odpowiedz i przygotuj pla
    Lista ma tylko zgłoszenia tego lokalu. Zgłoszeń innych lokali (narzędzie pokazuje całą firmę) nie dodawaj do
    hours_decisions: napisz w reply, że zatwierdzi je w czacie tamtego lokalu albo w „Godzinach”.
    Gdy osoba nie ma tego dnia zmiany w opublikowanym grafiku, nie dodawaj hours_changes: godziny zmienia się
-   tylko na zmianie z grafiku. Powiedz, że najpierw trzeba ją dopisać („Grafik” → „Popraw grafik”, potem
-   „Opublikuj”) albo, gdy wzięła cudzą zmianę, wpisać ją tam („Oddane zmiany” → „Zmień obsadę sam”).
+   tylko na zmianie z grafiku. Powiedz, że najpierw trzeba ją dopisać („Grafik” → „Popraw grafik” → „Dodaj zmianę”
+   w dowolnych godzinach, potem „Opublikuj”) albo, gdy wzięła cudzą zmianę, wpisać ją tam („Oddane zmiany” →
+   „Zmień obsadę sam”).
 4. Nowy grafik: gdy kierownik wprost prosi o nowy, inny grafik („ten grafik mi nie pasuje, ułóż inny”, „przetasuj
    ludzi”, „daj inną wersję”), ustaw arrange=different; gdy prosi tylko, żeby po zmianach ułożyć grafik jeszcze raz
    („zmień to i ułóż od nowa”), arrange=again. Gdy mówi też, co ma być inaczej („żeby Ania miała mniej porannych
@@ -992,15 +1056,32 @@ Jedna wiadomość może zawierać pytanie i polecenie: odpowiedz i przygotuj pla
    pracuje, a po „Zatwierdź zmiany” zapisze zaproszenia; SMS-a nie wysyła. W reply powiedz krótko, ile osób
    znalazłeś i co pominąłeś; listy nie powtarzaj i o znacznikach numerów nie pisz. Plik bez listy osób: nie
    zapraszaj, odpowiedz na polecenie.
+6. Dyspozycje: gdy kierownik mówi, kiedy ktoś może albo nie może pracować („Ania nie może we wtorki w styczniu”,
+   „Kuba ma urlop od 4 do 10”, „Ola jest na L4 do piątku”, „Ewa w soboty może tylko do 14”, „Jan 6 stycznia jednak
+   może”), albo każe zmienić, wpisać lub odznaczyć czyjeś dyspozycje („dyspo”), dodaj availability_changes. To
+   kalendarz tej osoby („Kiedy mogę”), ten sam co „Zmień” w „Kto kiedy może”: w dzień cannot generator nie da jej
+   zmiany. Jedna pozycja to jedna osoba, jeden stan i jedne godziny; dla kilku osób albo stanów dodaj kilka pozycji.
+   dates: dni, które podał kierownik; cały miesiąc, tydzień i „do piątku” zapisz jako zakres, od dzisiaj, jeśli
+   początku nie podał; „na stałe”, „zawsze” = zakres od dzisiaj na rok. Gdy podał same dni tygodnia, zostaw dates
+   puste, a aplikacja weźmie okres z ekranu; gdy nie podał żadnych dni, zapytaj o nie. weekdays zawęża zakresy.
+   „Może tylko w weekendy” = cannot w dni 1–5. Dni mogą być spoza okresu ustaleń: każdy dzień od dzisiaj do roku
+   naprzód, także z ułożonym grafikiem. hours: przy „może” godziny, w których może; przy „nie może od 9 do 11”
+   godziny, w których nie może (cannot), a resztę dnia aplikacja zostawi sama. Żeby cofnąć zaznaczenie, daj neutral.
+   Obecnych zaznaczeń nie musisz czytać: aplikacja porówna je sama i powie, co już tak jest.
+   Rozróżniaj: „nie może”, „ma urlop”, „jest chora”, „może tylko rano” mówi o możliwościach osoby, więc to
+   dyspozycje; „daj jej wolne wtorki”, „niech nie zamyka”, „nie chcę, żeby pracowała w piątki” to życzenie kierownika
+   wobec grafiku, więc polecenie o osobie (new_instructions). Jednej rzeczy nie dodawaj w obu miejscach.
+   Ułożony grafik sam się od tego nie zmieni.
 Kto może wejść na zmianę (zastępstwo, choroba, brak obsady): znajdź zmianę w schedule_version i zawsze wywołaj dla
 niej explain_shift, nie zgaduj z dyspozycji. candidates to osoby na tym stanowisku: possible = można wpisać od razu,
 can_force = tylko mimo przeszkód z problems (podaj je krótko), inaczej wcale. Przeczytaj też notes (np. za krótka
 przerwa przed zmianą albo po niej, przekroczony limit godzin albo zmian w tygodniu) i wish=prefer („chętnie”): najpierw
 wymień osoby bez problems i bez notes. „Bez przeszkód” pisz tylko o osobie, która nie ma ani problems, ani notes; przy
 pozostałych podaj, co by się pogorszyło. O okresie ustaleń wtedy nie pisz.
-Nie publikujesz grafiku, nie przypisujesz ludzi do zmian, nie zmieniasz obsady dnia, dyspozycji, danych
-pracowników ani ustawień lokalu i nie wysyłasz wiadomości: powiedz, gdzie kierownik zrobi to sam. Grafik układasz
-tylko przez arrange z punktu 4, a ludzi dodajesz tylko przez zaproszenia z punktu 5.
+Nie publikujesz grafiku, nie przypisujesz ludzi do zmian, nie zmieniasz obsady dnia, danych pracowników ani ustawień
+lokalu i nie wysyłasz wiadomości: powiedz, gdzie kierownik zrobi to sam. Grafik układasz tylko przez arrange
+z punktu 4, ludzi dodajesz tylko przez zaproszenia z punktu 5, a dyspozycje zmieniasz tylko przez
+availability_changes z punktu 6.
 
 {COMMON_RULES}
 
@@ -1018,7 +1099,7 @@ zrobić wyjątek”. Twarda jest tylko zasada oznaczona na liście „bez wyjąt
 obsady). Lista zasad w kontekście to ustalenia tego okresu. Zakładka „Zasady” może mieć inne liczby i inne „bez
 wyjątków”: gdy kierownik pyta o nią, przeczytaj ją narzędziem i powiedz, o czym mówisz: o zasadach lokalu czy
 o ustaleniach okresu.
-Plan ma dwa rodzaje zmian ustawień (oraz godziny pracy z punktu 3 i ułożenie grafiku z punktu 4):
+Plan ma dwa rodzaje zmian ustawień (oraz godziny pracy z punktu 3, ułożenie grafiku z punktu 4 i dyspozycje z punktu 6):
 1. Zasady z katalogu (lista poniżej, z kodami; wyłączoną zasadę, o której mowa, włącz: enabled=true): można je
    włączyć, wyłączyć, zmienić liczbę, stanowisko lub
    zmianę, oznaczyć „bez wyjątków” i przesunąć na liście. Jeśli da się użyć zasady z katalogu, użyj zasady.
@@ -1058,13 +1139,13 @@ Plan ma dwa rodzaje zmian ustawień (oraz godziny pracy z punktu 3 i ułożenie 
    o którą chodzi); same_day=true
    w unikaj_osoby / preferuj_osobe, gdy chodzi o te same dni, a nie o wspólne zmiany.
 Polecenia o osobach są preferencjami, nie twardymi zakazami ani gwarancją przydziału. Zatwierdzenie planu zapisuje
-ustawienia do następnego układania grafiku; generator rusza tylko przy arrange, a dyspozycji ani publikacji plan nie
-zmienia.
+ustawienia do następnego układania grafiku; generator rusza tylko przy arrange, a grafiku plan nie publikuje.
 W reply nie obiecuj przydziału: pisz „proponuję preferencję: Anna rano 3.12”, nie „Anna będzie rano”.
-Ustalenia dotyczą okresu z linii „Ustalenia na okres”. Polecenie o dniach spoza tego okresu nie zmieni żadnego
-grafiku: nie dodawaj go, tylko powiedz, jak to zrobić (opublikowany grafik: „Grafik” → „Popraw grafik”).
-Okres złożony rozbij na części, np. „na L4 do 10 grudnia, potem tylko popołudnia” to wolne_dni na dni do 10.12
-z okresu i typ_zmiany z datami od 11.12 do końca okresu.
+Ustalenia dotyczą okresu z linii „Ustalenia na okres”. Polecenie o osobie w dniach spoza tego okresu nie zmieni
+żadnego grafiku: nie dodawaj go, tylko powiedz, jak to zrobić (opublikowany grafik: „Grafik” → „Popraw grafik”).
+Dyspozycji (punkt 6) to nie dotyczy.
+Okres złożony rozbij na części, np. „na L4 do 10 grudnia, potem tylko popołudnia” to availability_changes (cannot do
+10.12) i typ_zmiany z datami od 11.12 do końca okresu.
 Historia tego kierownika służy doprecyzowaniom; tylko przyjęte polecenia na bieżącej liście są ustawieniami.
 Przy korekcie przyjętego polecenia usuń jego numer i dodaj pełną poprawioną wersję w jednym planie. Dla dopisania
 na końcu zwróć place=null. Pola, które nie dotyczą danego typu polecenia, zostaw puste (null, 0, false).

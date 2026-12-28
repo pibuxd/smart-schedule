@@ -30,6 +30,7 @@ const COPY = {
     bothHint: 'Możesz dostać zmianę w każdym z przedziałów.',
     oneHint: 'Dostaniesz najwyżej jedną zmianę, w jednym z tych przedziałów.',
     outside: 'nie dostaniesz',
+    many: 'Potem zaznacz dni, w które możesz w tych godzinach.',
   },
   person: {
     wholeDay: '„Nie mogę” jest na cały dzień. Ta osoba może w części dnia? Wybierz „Mogę” i godziny, w których może.',
@@ -39,12 +40,14 @@ const COPY = {
     bothHint: 'Może dostać zmianę w każdym z przedziałów.',
     oneHint: 'Dostanie najwyżej jedną zmianę, w jednym z tych przedziałów.',
     outside: 'ta osoba nie dostanie',
+    many: 'Potem zaznacz dni, w które ta osoba może w tych godzinach.',
   },
 }
 
 /**
  * One day in detail: the state and, if needed, the hours. "Chętnie"/"Mogę" with hours = "I can only then";
  * "Nie mogę" is always the whole day (Piotr, 25.11.2026), so hours someone cannot work are marked as the hours they can.
+ * Without a `date` it asks for the hours to mark many days with ("Godziny"): always hours, never "Nie mogę".
  */
 export function DayHoursSheet({
   date,
@@ -53,13 +56,14 @@ export function DayHoursSheet({
   onClose,
   onSave,
 }: {
-  date: string
+  date?: string
   mark: Mark
   about?: keyof typeof COPY
   onClose: () => void
   onSave: (mark: Mark) => void
 }) {
   const copy = COPY[about]
+  const many = date === undefined
   const [state, setState] = useState<AvailabilityState>(mark.state)
   const [limited, setLimited] = useState(hasHours(mark))
   // Hours saved with one end only ("do 15:00") run from or to midnight.
@@ -87,14 +91,19 @@ export function DayHoursSheet({
   const longNight = hours && !empty && overnight(draft) && spanHours(from, to) > 12
 
   return (
-    <Sheet open onOpenChange={(open) => !open && onClose()} title={dayTitle(parseDate(date))}>
+    <Sheet
+      open
+      onOpenChange={(open) => !open && onClose()}
+      title={many ? 'Wybierz godziny' : dayTitle(parseDate(date))}
+      description={many ? copy.many : undefined}
+    >
       <div className="grid gap-5">
-        <StatePicker label="Stan dnia" value={state} onChange={setState} />
+        <StatePicker label="Stan dnia" value={state} onChange={setState} states={many ? ['neutral', 'prefer'] : undefined} />
         {wholeDay ? (
           <p className="m-0 text-sm text-ink-muted">
             {copy.wholeDay}
           </p>
-        ) : (
+        ) : many ? null : (
           <fieldset className="m-0 grid gap-2 border-0 p-0">
             <legend className="mb-2 font-semibold">Godziny</legend>
             {[false, true].map((option) => (
@@ -201,13 +210,15 @@ export function DayHoursSheet({
             {!empty && (
               <p className="m-0 rounded-md border border-line bg-paper px-3 py-2">
                 Zmiany spoza godzin {shortTime(from)}–{to === '00:00' ? '24:00' : shortTime(to)}
-                {two && ` i ${shortTime(from2)}–${to2 === '00:00' ? '24:00' : shortTime(to2)}`} tego dnia {copy.outside}.
+                {two && ` i ${shortTime(from2)}–${to2 === '00:00' ? '24:00' : shortTime(to2)}`} {many ? 'w te dni' : 'tego dnia'} {copy.outside}.
               </p>
             )}
           </div>
         )}
         <Button wide disabled={empty} onClick={() => onSave(draft)}>
-          {longNight ? `Tak, do ${shortTime(to)} następnego dnia. Zapisz` : 'Zapisz ten dzień'}
+          {longNight
+            ? `Tak, do ${shortTime(to)} następnego dnia. ${many ? 'Wybierz dni' : 'Zapisz'}`
+            : many ? 'Wybierz dni' : 'Zapisz ten dzień'}
         </Button>
       </div>
     </Sheet>

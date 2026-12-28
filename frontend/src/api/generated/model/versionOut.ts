@@ -10,6 +10,7 @@ import type { RuleResultOut } from './ruleResultOut';
 import type { ScoresOut } from './scoresOut';
 import type { UnmetRequestOut } from './unmetRequestOut';
 import type { VersionEmployeeOut } from './versionEmployeeOut';
+import type { VersionOutDeletes } from './versionOutDeletes';
 import type { VersionOutStatus } from './versionOutStatus';
 import type { VersionShiftOut } from './versionShiftOut';
 import type { VersionSummaryOut } from './versionSummaryOut';
@@ -36,6 +37,7 @@ export interface VersionOut {
   notes: string[];
   history: VersionSummaryOut[];
   restorable: boolean;
+  deletes: VersionOutDeletes;
   today: string;
   changed_people: string[];
   not_joined: string[];

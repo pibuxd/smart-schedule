@@ -29,6 +29,7 @@ const command: AssistantCommandOut = {
   has_hours: false,
   hours_only: false,
   has_invites: false,
+  has_availability: false,
   outside_agreements: false,
   file_name: null,
   changes_agreements: true,
@@ -56,10 +57,14 @@ const panel = (readOnly = false) =>
     </AsManager>,
   );
 
-function chatApi(initial: AssistantCommandOut[] = []) {
+function chatApi(
+  initial: AssistantCommandOut[] = [],
+  agreements: Partial<InstructionsOut> = {},
+) {
   let rows = [...initial];
   const calls = mockApi((method, path, body) => {
-    if (path.endsWith("/instructions")) return [200, instructions()];
+    if (path.endsWith("/instructions"))
+      return [200, { ...instructions(), ...agreements }];
     if (path === "/api/locations/l1/assistant-commands") {
       if (method === "GET") return [200, rows];
       const row = {
@@ -397,6 +402,45 @@ it("keeps a plan of hours open after the period is published and says where the 
     await screen.findByText("Zapisane. Godziny liczą się od razu, zobaczysz je w „Godzinach”."),
   ).toBeInTheDocument();
   expect(calls.some((c) => c.method === "POST" && c.url.endsWith("/cmd1/apply"))).toBe(true);
+});
+
+it("keeps a plan about availability open after the period is published and says where it is saved", async () => {
+  const calls = chatApi(
+    [
+      {
+        ...command,
+        text: "Ewa nie może 5 i 12 stycznia",
+        lines: ["Zmienię dyspozycje: Ewa Nowak, wt. 05.01, wt. 12.01: „nie mogę”."],
+        consumed_at: new Date().toISOString(),
+        has_availability: true,
+        outside_agreements: true,
+        changes_agreements: false,
+      },
+    ],
+    { closed: true },
+  );
+  panel();
+  expect(await screen.findByText("Do zatwierdzenia")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Zatwierdź zmiany" }));
+  expect(await screen.findByText("Dyspozycje są zmienione. Zobaczysz je w „Dyspozycjach”.")).toBeInTheDocument();
+  expect(screen.queryByText(/ustaleniach/)).not.toBeInTheDocument();
+  expect(calls.some((c) => c.method === "POST" && c.url.endsWith("/cmd1/apply"))).toBe(true);
+});
+
+it("says that nothing changed when a plan about availability is rejected", async () => {
+  chatApi([{ ...command, has_availability: true, outside_agreements: true, changes_agreements: false }]);
+  panel();
+  fireEvent.click(await screen.findByRole("button", { name: "Odrzuć" }));
+  expect(await screen.findByText("Propozycja odrzucona. Nic się nie zmieniło.")).toBeInTheDocument();
+});
+
+it("starts a message about somebody's availability", async () => {
+  chatApi();
+  panel();
+  const starter = await screen.findByRole("button", { name: "Zmień dyspozycje" });
+  await waitFor(() => expect(starter).toBeEnabled());
+  fireEvent.click(starter);
+  expect(screen.getByLabelText("Twoja wiadomość")).toHaveValue("Zmień dyspozycje osoby: ");
 });
 
 it("follows the arranging an accepted plan started, with a link to the new draft", async () => {

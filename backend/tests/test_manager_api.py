@@ -88,6 +88,7 @@ class TestOverviewAndLocations:
             RuleSetting.objects.filter(location=location).order_by("position").values_list("rule_code", flat=True)
         )
         assert codes == [
+            "one_shift_a_day",  # first: the generator avoids two shifts in a day the most
             "min_rest_between_shifts",
             "max_consecutive_days",
             "fair_weekends",
@@ -489,6 +490,34 @@ class TestEmployees:
         subscribe(shop["company"], days=-1)
         api.login(shop["manager"])
         assert api.post(url).status_code == 402
+
+    def test_target_from_the_size_of_a_job_replaces_the_number(self, api, shop):
+        url = f"/api/employees/{shop['employee'].pk}"
+        as_manager(api, shop)
+        first = api.patch(url, {"target_hours_month": 120, "max_hours_month": 150}).json()
+        assert (first["target_hours_month"], first["target_fte"]) == (120, None)
+        # A full-time job has more hours than 150 in most months; the maximum then is the target.
+        job = api.patch(url, {"target_fte": 100, "revision": first["revision"]}).json()
+        assert (job["target_hours_month"], job["target_fte"], job["max_hours_month"]) == (None, 100, 150)
+        assert job["revision"] != first["revision"]
+        [listed] = api.get(f"/api/locations/{shop['location'].pk}/employees").json()
+        assert listed["target_fte"] == 100
+
+        number = api.patch(url, {"target_hours_month": 100}).json()
+        assert (number["target_hours_month"], number["target_fte"]) == (100, None)
+        assert api.patch(url, {"target_fte": 50}).json()["target_fte"] == 50
+        cleared = api.patch(url, {"target_fte": None}).json()
+        assert (cleared["target_hours_month"], cleared["target_fte"]) == (None, None)
+
+        assert api.patch(url, {"target_fte": 60}).status_code == 422
+        assert api.patch(url, {"target_fte": 50, "target_hours_month": 80}).status_code == 400
+
+    def test_only_the_main_location_sets_the_target_from_a_job(self, api, shop):
+        other = Location.objects.create(company=shop["company"], name="Inny lokal")
+        shop["employee"].extra_locations.add(other)
+        payload = {"target_fte": 75, "location_id": str(other.pk)}
+        response = as_manager(api, shop).patch(f"/api/employees/{shop['employee'].pk}", payload)
+        assert response.status_code == 409 and "lokalu głównego" in response.json()["detail"]
 
     def test_target_above_max_is_refused(self, api, shop):
         response = as_manager(api, shop).patch(

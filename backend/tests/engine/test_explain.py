@@ -59,7 +59,8 @@ def test_assigned_slot_lists_the_person_first_and_who_else_could_work():
     assert rest[1].wish == AvailabilityState.NEUTRAL  # Ola asked in words for this day off
     assert rest[1].scores.employee_requests < first.scores.employee_requests
     assert "Anna chętnie pracuje tego dnia" in explanation.summary
-    assert "cel na miesiąc: 40 h" in explanation.summary
+    # One day of November: a thirtieth of the month's 40 hours, next to the hours of the same day.
+    assert "W tym grafiku ma 8 h (cel: 1,3 h)" in explanation.summary and first.target_hours == 1.3
     assert "jeszcze 2 osoby" in explanation.summary
 
 

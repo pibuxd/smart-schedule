@@ -5,6 +5,7 @@ The calendar (`/me/calendar`) is always open: days can be marked ahead of time, 
 Only past days and days of a period whose schedule is already arranged are closed.
 """
 
+from collections.abc import Iterable
 from datetime import date, datetime, time, timedelta
 from typing import Literal
 from uuid import UUID
@@ -36,6 +37,7 @@ from apps.staffing.me import employee_context
 from apps.staffing.models import EmployeeProfile, works_in_q
 from apps.staffing.removal import lock_person
 from apps.tenancy.context import TenantContext, context_for
+from apps.tenancy.models import Location
 
 router = Router(tags=["availability"])
 
@@ -349,7 +351,7 @@ CANNOT_HOURS = (
 )
 
 
-def _hours_in(day: DayIn) -> Hours:
+def hours_in(day: DayIn) -> Hours:
     """The hours of one marked day, checked; a day without hours has no second window and no "albo". "Nie mogę" is
     always the whole day (Piotr, 25.11.2026)."""
     if day.state == AvailabilityState.CANNOT and any(
@@ -445,7 +447,7 @@ def save_my_availability(request, payload: AvailabilityIn):
     for day in payload.days:
         if not period.start <= day.date <= period.end:
             raise HttpError(400, "Można zaznaczać tylko dni z tego okresu.")
-        states[day.date] = (day.state, _hours_in(day))
+        states[day.date] = (day.state, hours_in(day))
     with transaction.atomic():
         _save_days(ctx, profile, states, AvailabilityDay.Source.MANUAL)
     return _availability_out(ctx, profile, period)
@@ -543,7 +545,7 @@ def save_my_calendar(request, payload: CalendarIn):
         raise HttpError(409, ARRANGED)
     states = {}
     for day in payload.days:
-        states[day.date] = (day.state, _hours_in(day))
+        states[day.date] = (day.state, hours_in(day))
     with transaction.atomic():
         _save_days(ctx, profile, states, AvailabilityDay.Source.MANUAL)
     return Status(204, None)
@@ -1368,13 +1370,14 @@ PAST = "Dni, które już minęły, nie da się zmienić."
 ARRANGED_ELSEWHERE = (
     "Grafik na część tych dni ułożył już kierownik innego lokalu tej osoby. Uzgodnij z nim zmianę jej dyspozycji."
 )
+CHANGED_SINCE = "Dyspozycje tej osoby zmieniły się od przygotowania propozycji."
 
 
-def _person_in(ctx: TenantContext, period: SchedulePeriod, employee_id: UUID) -> EmployeeProfile:
-    """An active person of the period's location, as the grid lists them."""
+def _person_in(ctx: TenantContext, location: Location, employee_id: UUID) -> EmployeeProfile:
+    """An active person of the location, as the grid lists them."""
     profile = (
         ctx.qs(EmployeeProfile)
-        .filter(works_in_q(period.location), pk=employee_id, is_active=True)
+        .filter(works_in_q(location), pk=employee_id, is_active=True)
         .select_related("membership__user")
         .first()
     )
@@ -1383,25 +1386,25 @@ def _person_in(ctx: TenantContext, period: SchedulePeriod, employee_id: UUID) ->
     return profile
 
 
-def _closed_and_arranged(
+def closed_and_arranged(
     ctx: TenantContext, profile: EmployeeProfile, start: date, end: date
 ) -> tuple[set[date], set[date]]:
     """Days this manager cannot change: past ones, and ones arranged in a location of the person that somebody else
     manages (availability is shared, so the change would silently differ from what that schedule used). And the days
     arranged in the manager's own locations, which stay open: they see the schedule and correct it themselves."""
     today = timezone.localdate()
-    asked = _days_between(start, end)
+    asked = days_between(start, end)
     closed = {day for day in asked if day < today}
     arranged: set[date] = set()
     managed = set(ctx.managed_locations().values_list("pk", flat=True))
     periods = ctx.qs(SchedulePeriod).filter(location__in=profile.location_ids(), start__lte=end, end__gte=start)
     for period in periods.exclude(status=SchedulePeriod.Status.COLLECTING):
         days = arranged if period.location_id in managed else closed
-        days.update(_days_between(period.start, period.end) & asked)
+        days.update(days_between(period.start, period.end) & asked)
     return closed, arranged
 
 
-def _days_between(start: date, end: date) -> set[date]:
+def days_between(start: date, end: date) -> set[date]:
     return {start + timedelta(days=i) for i in range((end - start).days + 1)}
 
 
@@ -1414,7 +1417,7 @@ def _person_out(
 ) -> PersonAvailabilityOut:
     start, end = start or period.start, end or period.end
     [row] = _grid_rows(ctx, period, [profile], start, end)
-    closed, arranged = _closed_and_arranged(ctx, profile, start, end)
+    closed, arranged = closed_and_arranged(ctx, profile, start, end)
     return PersonAvailabilityOut(**row.dict(), locked=sorted(closed), arranged=sorted(arranged))
 
 
@@ -1431,7 +1434,7 @@ def person_availability(
     first, last = start or period.start, end or period.end
     if last < first or (last - first).days > MAX_AHEAD_DAYS:
         raise HttpError(400, "Kalendarz pokazuje najwyżej rok naraz.")
-    return _person_out(ctx, period, _person_in(ctx, period, employee_id), first, last)
+    return _person_out(ctx, period, _person_in(ctx, period.location, employee_id), first, last)
 
 
 @router.put(
@@ -1444,21 +1447,43 @@ def save_person_availability(request, period_id: UUID, employee_id: UUID, payloa
     notification for the whole save."""
     ctx, period = _managed_period(request, period_id)
     ctx.require_writable()
+    states = {day.date: (day.state, hours_in(day)) for day in payload.days}
+    profile = change_person_days(ctx, period.location, employee_id, states, period=period, complete=payload.complete)
+    return _person_out(ctx, period, profile)
+
+
+DayValue = tuple[str, Hours]
+
+
+def change_person_days(
+    ctx: TenantContext,
+    location: Location,
+    employee_id: UUID,
+    states: dict[date, DayValue],
+    period: SchedulePeriod | None = None,
+    complete: bool | None = None,
+    seen: dict[date, DayValue] | None = None,
+) -> EmployeeProfile:
+    """A manager of the location changes a person's days: the window "Zmień" and an accepted plan of the assistant
+    (`apps/assistant/calendars.py`). `period`: the one `complete` is about. `seen`: what the days were when the plan was
+    made; a day changed since then (to something else than wanted) refuses everything."""
     today = timezone.localdate()
-    states = {day.date: (day.state, _hours_in(day)) for day in payload.days}
     if states and max(states) > today + timedelta(days=MAX_AHEAD_DAYS):
         raise HttpError(400, "Można zaznaczać najwyżej rok naprzód.")
     with transaction.atomic():
-        lock_person(_person_in(ctx, period, employee_id))
-        profile = _person_in(ctx, period, employee_id)  # as the last change left it
-        changed = _changed_days(ctx, profile, states)
+        lock_person(_person_in(ctx, location, employee_id))
+        profile = _person_in(ctx, location, employee_id)  # as the last change left it
+        changed = changed_days(ctx, profile, states)
+        if seen is not None and set(changed) & set(changed_days(ctx, profile, seen)):
+            raise HttpError(409, CHANGED_SINCE)
         if changed:
-            closed = _closed_and_arranged(ctx, profile, min(changed), max(changed))[0] & set(changed)
+            closed = closed_and_arranged(ctx, profile, min(changed), max(changed))[0] & set(changed)
             if closed:
                 raise HttpError(409, PAST if min(closed) < today else ARRANGED_ELSEWHERE)
             _write_days(ctx, profile, changed, AvailabilityDay.Source.MANAGER)
-        completed = _set_complete(ctx, period, profile, payload.complete)
+        completed = period is not None and _set_complete(ctx, period, profile, complete)
         if (changed or completed) and profile.membership.user_id != ctx.user.pk:
+            about = {"start": period.start.isoformat(), "end": period.end.isoformat()} if period is not None else {}
             notify(
                 ctx.company.pk,
                 [profile.membership.user_id],
@@ -1466,22 +1491,27 @@ def save_person_availability(request, period_id: UUID, employee_id: UUID, payloa
                 {
                     "days": [day.isoformat() for day in sorted(changed)],
                     "complete": completed,
-                    "start": period.start.isoformat(),
-                    "end": period.end.isoformat(),
-                    "location_name": period.location.name,
+                    **about,
+                    "location_name": location.name,
                 },
             )
-    return _person_out(ctx, period, profile)
+    return profile
 
 
-def _changed_days(
-    ctx: TenantContext, profile: EmployeeProfile, states: dict[date, tuple[str, Hours]]
-) -> dict[date, tuple[str, Hours]]:
+# A day without a row: "mogę", the whole day.
+UNMARKED: DayValue = (AvailabilityState.NEUTRAL.value, NO_HOURS)
+
+
+def marked_days(ctx: TenantContext, profile: EmployeeProfile, days: Iterable[date]) -> dict[date, DayValue]:
+    """What the person's calendar has on these days; days without a row are left out (`UNMARKED`)."""
+    rows = ctx.qs(AvailabilityDay).filter(employee=profile, date__in=list(days))
+    return {day: (state, tuple(hours)) for day, state, *hours in rows.values_list("date", "state", *HOUR_FIELDS)}
+
+
+def changed_days(ctx: TenantContext, profile: EmployeeProfile, states: dict[date, DayValue]) -> dict[date, DayValue]:
     """The days that really differ from the calendar: a day sent as it is keeps who marked it and when."""
-    rows = ctx.qs(AvailabilityDay).filter(employee=profile, date__in=list(states))
-    now = {day: (state, tuple(hours)) for day, state, *hours in rows.values_list("date", "state", *HOUR_FIELDS)}
-    unmarked = (AvailabilityState.NEUTRAL.value, NO_HOURS)
-    return {day: value for day, value in states.items() if value != now.get(day, unmarked)}
+    now = marked_days(ctx, profile, states)
+    return {day: value for day, value in states.items() if value != now.get(day, UNMARKED)}
 
 
 def _set_complete(ctx: TenantContext, period: SchedulePeriod, profile: EmployeeProfile, complete: bool | None) -> bool:

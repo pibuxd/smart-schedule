@@ -255,6 +255,82 @@ void main() {
     expect(find.text('Mój grafik'), findsWidgets);
   });
 
+  group('invited to several locations at once', () {
+    const places = ['Rynek', 'Dworcowa', 'Kazimierz', 'Podgórze'];
+
+    /// The server with a manager's invitation to each of [places]; [refuse] answers for those that cannot be accepted.
+    (FakeServer, Set<String>) invited({Map<String, Reply> refuse = const {}}) {
+      final waiting = {...places};
+      var joined = false;
+      final server = FakeServer()
+        ..on(
+          'GET /api/me',
+          (_) => Reply(
+            200,
+            meJson(
+              companies: [
+                if (joined) {'id': 'c1', 'name': 'Piekarnia', 'role': 'employee', 'read_only': false},
+              ],
+              pendingInvitations: waiting.length,
+            ),
+          ),
+        )
+        ..on(
+          'GET /api/me/invitations',
+          (_) => Reply(200, [
+            for (final place in places)
+              if (waiting.contains(place)) _managerInvitation(place),
+          ]),
+        );
+      for (final (i, place) in places.indexed) {
+        server.on('POST /api/invitations/i$i/accept', (_) {
+          final refusal = refuse[place];
+          if (refusal == null || refusal.status == 409) waiting.remove(place);
+          if (refusal != null) return refusal;
+          joined = true;
+          return Reply(200, _managerInvitation(place));
+        });
+      }
+      return (server, waiting);
+    }
+
+    testWidgets('says first how many wait and where, and accepts them with one button', (tester) async {
+      final (server, waiting) = invited();
+      await pumpApp(tester, server, stored: {Prefs.sessionKey: 'k'});
+      expect(find.text('Masz 4 zaproszenia'), findsOneWidget);
+      for (final place in places) {
+        expect(find.text('$place, kierownik', findRichText: true), findsOneWidget);
+      }
+      await tester.tap(find.text('Przyjmij wszystkie'));
+      await settle(tester);
+      expect(waiting, isEmpty);
+      expect(find.text('Mój grafik'), findsWidgets);
+    });
+
+    testWidgets('accepts the rest when one has been taken back, and says which', (tester) async {
+      final (server, waiting) = invited(
+        refuse: {
+          'Dworcowa': const Reply(409, {'detail': 'To zaproszenie nie jest już aktualne.'}),
+        },
+      );
+      await pumpApp(tester, server, stored: {Prefs.sessionKey: 'k'});
+      await tester.tap(find.text('Przyjmij wszystkie'));
+      await settle(tester);
+      expect(waiting, isEmpty);
+      expect(find.text('Dworcowa: To zaproszenie nie jest już aktualne.'), findsOneWidget);
+    });
+
+    testWidgets('stops when the server fails and keeps what still waits', (tester) async {
+      final (server, waiting) = invited(refuse: {'Kazimierz': const Reply(500, {})});
+      await pumpApp(tester, server, stored: {Prefs.sessionKey: 'k'});
+      await tester.tap(find.text('Przyjmij wszystkie'));
+      await settle(tester);
+      expect(waiting, {'Kazimierz', 'Podgórze'});
+      expect(find.text('Masz 2 zaproszenia'), findsOneWidget);
+      expect(find.textContaining('Kazimierz: '), findsOneWidget);
+    });
+  });
+
   testWidgets('an invitation taken back meanwhile goes away with a reason', (tester) async {
     var cancelled = false;
     final server = FakeServer()
@@ -789,3 +865,13 @@ void main() {
     });
   });
 }
+
+Map<String, Object?> _managerInvitation(String place) => {
+  'id': 'i${const ['Rynek', 'Dworcowa', 'Kazimierz', 'Podgórze'].indexOf(place)}',
+  'company_name': 'Piekarnia',
+  'location_name': place,
+  'location_address': '',
+  'role': 'manager',
+  'invited_by_name': '',
+  'created_at': '2026-12-28T10:00:00Z',
+};

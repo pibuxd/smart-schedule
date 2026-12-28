@@ -1,3 +1,7 @@
+import 'dart:math' as math;
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/dates.dart';
@@ -5,9 +9,10 @@ import '../../ui/theme.dart';
 import 'marks.dart';
 import 'state_look.dart';
 
-/// The month as a squared-paper grid (the website's `AvailabilityCalendar`). A tap marks one day; moving the finger
-/// scrolls the screen, so marking never fights scrolling. A screen reader reads each day with its state.
-class AvailabilityCalendar extends StatelessWidget {
+/// The month as a squared-paper grid (the website's `AvailabilityCalendar`). A tap marks one day. A finger that starts
+/// sideways marks every day it touches, also in other weeks it then goes to; one that starts up or down scrolls the
+/// screen, so marking never fights scrolling. A screen reader reads each day with its state.
+class AvailabilityCalendar extends StatefulWidget {
   const AvailabilityCalendar({
     super.key,
     required this.start,
@@ -17,6 +22,8 @@ class AvailabilityCalendar extends StatelessWidget {
     required this.disabled,
     required this.locked,
     required this.onTapDay,
+    required this.onStrokeDay,
+    required this.onStrokeEnd,
   });
 
   final String start;
@@ -27,87 +34,153 @@ class AvailabilityCalendar extends StatelessWidget {
   final Marks marks;
   final bool disabled;
 
-  /// Days that cannot be changed (past days, days with an arranged schedule): dimmed, taps do nothing.
+  /// Days that cannot be changed (past days, days with an arranged schedule): dimmed, nothing marks them.
   final Set<String> locked;
   final ValueChanged<String> onTapDay;
+
+  /// A day under the finger in a stroke, as it passes and maybe more than once; [onStrokeEnd] when the finger is up.
+  final ValueChanged<String> onStrokeDay;
+  final VoidCallback onStrokeEnd;
+
+  @override
+  State<AvailabilityCalendar> createState() => _AvailabilityCalendarState();
+}
+
+class _AvailabilityCalendarState extends State<AvailabilityCalendar> {
+  /// Points checked along the way between two moves, so a quick finger does not jump over a day.
+  static const double _step = 16;
+
+  /// A thumb moves in an arc: a stroke stays in its week until the finger is this far (in day heights) from its middle.
+  static const double _weekReach = 0.85;
+
+  Offset _finger = Offset.zero;
+  ({double middle, double height})? _week;
+
+  void _start(DragStartDetails details) {
+    _finger = details.globalPosition;
+    _week = null;
+    _strokeTo(_finger);
+  }
+
+  void _strokeTo(Offset to) {
+    final from = _finger;
+    final steps = math.max(1, ((to - from).distance / _step).ceil());
+    for (var i = 1; i <= steps; i++) {
+      final at = Offset.lerp(from, to, i / steps)!;
+      final week = _week;
+      final inWeek = week != null && (at.dy - week.middle).abs() < week.height * _weekReach;
+      final day = _dayAt(inWeek ? Offset(at.dx, week.middle) : at);
+      if (day == null) continue;
+      if (!inWeek) {
+        _week = (middle: day.localToGlobal(day.size.center(Offset.zero)).dy, height: day.size.height);
+      }
+      final date = day.metaData as String;
+      if (!widget.locked.contains(date)) widget.onStrokeDay(date);
+    }
+    _finger = to;
+  }
+
+  /// The day drawn at this point of the screen: not one hidden under the bar of states.
+  RenderMetaData? _dayAt(Offset point) {
+    final hits = HitTestResult();
+    WidgetsBinding.instance.hitTestInView(hits, point, View.of(context).viewId);
+    for (final hit in hits.path) {
+      if (hit.target case final RenderMetaData cell when cell.metaData is String) return cell;
+    }
+    return null;
+  }
 
   static const double _gap = 3;
   static const _headers = TextStyle(fontFamily: appFont, fontSize: 12, fontWeight: FontWeight.w600);
 
   @override
   Widget build(BuildContext context) {
+    final AvailabilityCalendar(:start, :end, :from, :marks, :disabled, :locked, :onTapDay) = widget;
     return Semantics(
       label: 'Kalendarz dni',
       container: true,
-      child: LayoutBuilder(
-        builder: (context, box) {
-          final weeks = calendarWeeks(start, end, from: from);
-          final cell = (box.maxWidth - 6 * _gap) / 7 - 1;
-          final headers = scalerThatFits(context, weekdayHeaders, _headers, cell);
-          final numbers = scalerThatFits(context, const ['28'], _DayCell.numberStyle, cell);
-          // The hours grow with the phone's text size, but only as far as "13:30–" still fits a day.
-          final hours = scalerThatFits(
-            context,
-            [
-              for (final date in weeks.expand((week) => week).nonNulls)
-                ...(cellHours(markOf(marks, date)) ?? '').split(RegExp('(?<=[–/])')),
-            ],
-            _DayCell.hoursStyle,
-            cell,
-          );
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              ExcludeSemantics(
-                child: Row(
-                  children: [
-                    for (final (i, name) in weekdayHeaders.indexed) ...[
-                      if (i > 0) const SizedBox(width: _gap),
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.only(bottom: 2),
-                          child: Text(
-                            name,
-                            textAlign: TextAlign.center,
-                            textScaler: headers,
-                            style: _headers.copyWith(color: i > 4 ? AppColors.ink : AppColors.inkMuted),
+      child: GestureDetector(
+        // The whole grid: a stroke may start beside the first day or on a locked one.
+        behavior: HitTestBehavior.opaque,
+        // A screen reader marks days one by one; a drag would be read out as scrolling.
+        excludeFromSemantics: true,
+        dragStartBehavior: DragStartBehavior.down,
+        onHorizontalDragStart: disabled ? null : _start,
+        onHorizontalDragUpdate: disabled ? null : (details) => _strokeTo(details.globalPosition),
+        onHorizontalDragEnd: disabled ? null : (_) => widget.onStrokeEnd(),
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final weeks = calendarWeeks(start, end, from: from);
+            final cell = (box.maxWidth - 6 * _gap) / 7 - 1;
+            final headers = scalerThatFits(context, weekdayHeaders, _headers, cell);
+            final numbers = scalerThatFits(context, const ['28'], _DayCell.numberStyle, cell);
+            // The hours grow with the phone's text size, but only as far as "13:30–" still fits a day.
+            final hours = scalerThatFits(
+              context,
+              [
+                for (final date in weeks.expand((week) => week).nonNulls)
+                  ...(cellHours(markOf(marks, date)) ?? '').split(RegExp('(?<=[–/])')),
+              ],
+              _DayCell.hoursStyle,
+              cell,
+            );
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ExcludeSemantics(
+                  child: Row(
+                    children: [
+                      for (final (i, name) in weekdayHeaders.indexed) ...[
+                        if (i > 0) const SizedBox(width: _gap),
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.only(bottom: 2),
+                            child: Text(
+                              name,
+                              textAlign: TextAlign.center,
+                              textScaler: headers,
+                              style: _headers.copyWith(color: i > 4 ? AppColors.ink : AppColors.inkMuted),
+                            ),
                           ),
                         ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              for (final week in weeks)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: IntrinsicHeight(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        for (final (i, date) in week.indexed) ...[
-                          if (i > 0) const SizedBox(width: _gap),
-                          Expanded(
-                            child: date == null
-                                ? const SizedBox.shrink()
-                                : _DayCell(
-                                    key: ValueKey(date),
-                                    date: date,
-                                    mark: markOf(marks, date),
-                                    disabled: disabled || locked.contains(date),
-                                    numberScaler: numbers,
-                                    hoursScaler: hours,
-                                    onTap: () => onTapDay(date),
-                                  ),
-                          ),
-                        ],
                       ],
-                    ),
+                    ],
                   ),
                 ),
-            ],
-          );
-        },
+                for (final week in weeks)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (final (i, date) in week.indexed) ...[
+                            if (i > 0) const SizedBox(width: _gap),
+                            Expanded(
+                              child: date == null
+                                  ? const SizedBox.shrink()
+                                  : MetaData(
+                                      metaData: date,
+                                      child: _DayCell(
+                                        key: ValueKey(date),
+                                        date: date,
+                                        mark: markOf(marks, date),
+                                        disabled: disabled || locked.contains(date),
+                                        numberScaler: numbers,
+                                        hoursScaler: hours,
+                                        onTap: () => onTapDay(date),
+                                      ),
+                                    ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }

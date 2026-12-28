@@ -7,7 +7,7 @@
 import type { RuleItemIn } from './ruleItemIn';
 
 export interface RulesIn {
-  /** @maxItems 13 */
+  /** @maxItems 14 */
   items: RuleItemIn[];
   local_overrides?: string[] | null;
 }

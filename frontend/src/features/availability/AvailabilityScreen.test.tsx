@@ -1,6 +1,6 @@
 import { onlineManager } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { MyCalendarOut } from '../../api/generated/model'
@@ -21,6 +21,8 @@ const period = {
 }
 
 const TODAY = new Date(2026, 10, 13)
+
+const HINT = 'Wybierz i stuknij dni albo przejedź po nich w bok:'
 
 type Server = {
   period?: typeof period | null
@@ -75,6 +77,12 @@ const show = (readOnly = false) =>
     </EmployeeChatProvider>,
   )
 
+/** A day that already is "mogę", tapped with "Mogę", opens. */
+async function openFirst() {
+  fireEvent.click(await screen.findByRole('button', { name: 'Mogę' }))
+  fireEvent.click(screen.getByRole('button', { name: 'wtorek 1 grudnia: mogę' }))
+}
+
 describe('AvailabilityScreen', () => {
   afterEach(() => vi.unstubAllGlobals())
 
@@ -84,7 +92,7 @@ describe('AvailabilityScreen', () => {
     expect(await screen.findByRole('heading', { name: 'Listopad 2026' })).toBeInTheDocument()
     // No note: marking days needs no explanation.
     expect(screen.queryByText(/Zaznacz, kiedy możesz pracować/)).not.toBeInTheDocument()
-    expect(await screen.findByText('Wybierz, a potem zaznacz dni:')).toBeInTheDocument()
+    expect(await screen.findByText(HINT)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Wyślij kierownikowi/ })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Następny miesiąc' }))
     expect(screen.getByRole('heading', { name: 'Grudzień 2026' })).toBeInTheDocument()
@@ -166,7 +174,7 @@ describe('AvailabilityScreen', () => {
   it('does not let days with an arranged schedule be changed', async () => {
     const calls = api({ locked: ['2026-12-01', '2026-12-02'] })
     show()
-    await screen.findByText('Wybierz, a potem zaznacz dni:')
+    await screen.findByText(HINT)
     fireEvent.click(screen.getByRole('button', { name: 'wtorek 1 grudnia: mogę, nie da się zmienić' }), { detail: 0 })
     expect(screen.getByRole('button', { name: 'wtorek 1 grudnia: mogę, nie da się zmienić' })).toBeInTheDocument()
     expect(calls.filter((c) => c.method === 'PUT')).toHaveLength(0)
@@ -181,7 +189,7 @@ describe('AvailabilityScreen', () => {
     show()
     expect(await screen.findByText(/na szare dni grafik jest już ułożony\. Wyślij mu odpowiedź bez zaznaczania/)).toBeInTheDocument()
     expect(screen.queryByText(/Zaznacz, kiedy możesz pracować/)).not.toBeInTheDocument()
-    expect(screen.queryByText('Wybierz, a potem zaznacz dni:')).not.toBeInTheDocument()
+    expect(screen.queryByText(HINT)).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Wyślij kierownikowi' }))
     await waitFor(() => expect(calls.some((c) => c.url.endsWith('/api/me/availability/submit'))).toBe(true))
   })
@@ -211,7 +219,7 @@ describe('AvailabilityScreen', () => {
     api({ period: { ...period, start: '2026-12-15' }, locked: first })
     show()
     expect(await screen.findByRole('heading', { name: 'Grudzień 2026' })).toBeInTheDocument()
-    await screen.findByText('Wybierz, a potem zaznacz dni:')
+    await screen.findByText(HINT)
     expect(screen.queryByRole('button', { name: /^niedziela 13 grudnia/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^wtorek 1 grudnia/ })).not.toBeInTheDocument()
     // The week of 15 December starts on Monday the 14th, already arranged.
@@ -228,7 +236,7 @@ describe('AvailabilityScreen', () => {
       </EmployeeChatProvider>,
     )
     expect(await screen.findByRole('heading', { name: 'Grudzień 2026' })).toBeInTheDocument()
-    await screen.findByText('Wybierz, a potem zaznacz dni:')
+    await screen.findByText(HINT)
     expect(screen.queryByRole('button', { name: /^niedziela 6 grudnia/ })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'poniedziałek 7 grudnia: mogę, nie da się zmienić' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'czwartek 10 grudnia: mogę' })).toBeInTheDocument()
@@ -260,7 +268,7 @@ describe('AvailabilityScreen', () => {
   it('marks a day with the chosen state and saves it', async () => {
     const calls = api()
     show()
-    await screen.findByText('Wybierz, a potem zaznacz dni:')
+    await screen.findByText(HINT)
     fireEvent.click(screen.getByRole('button', { name: 'Nie mogę' }))
     // A keyboard press (detail 0) paints one day, like a tap does.
     fireEvent.click(screen.getByRole('button', { name: 'wtorek 1 grudnia: mogę' }), { detail: 0 })
@@ -392,8 +400,8 @@ describe('AvailabilityScreen', () => {
     const thursday = screen.getByRole('button', { name: 'czwartek 10 grudnia: mogę' })
     // One drag over both days.
     document.elementFromPoint = () => thursday
-    fireEvent.pointerDown(wednesday, { pointerType: 'mouse' })
-    fireEvent.pointerMove(wednesday, { pointerType: 'mouse' })
+    fireEvent.pointerDown(wednesday, { pointerType: 'mouse', isPrimary: true, button: 0, buttons: 1 })
+    fireEvent.pointerMove(wednesday, { pointerType: 'mouse', buttons: 1 })
     fireEvent.pointerUp(wednesday, { pointerType: 'mouse' })
     Reflect.deleteProperty(document, 'elementFromPoint')
 
@@ -440,7 +448,7 @@ describe('AvailabilityScreen', () => {
   it('holds marks back without internet, says so and saves them once it is back', async () => {
     const calls = api()
     show()
-    await screen.findByText('Wybierz, a potem zaznacz dni:')
+    await screen.findByText(HINT)
     onlineManager.setOnline(false)
     try {
       fireEvent.click(screen.getByRole('button', { name: 'wtorek 1 grudnia: mogę' }), { detail: 0 })
@@ -456,9 +464,8 @@ describe('AvailabilityScreen', () => {
   it('warns plainly that "chętnie" with hours blocks other shifts that day', async () => {
     api()
     show()
-    fireEvent.click(await screen.findByRole('button', { name: /Godziny dnia/ }))
-    fireEvent.click(screen.getByRole('button', { name: 'wtorek 1 grudnia: mogę' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Chętnie' }))
+    await openFirst()
+    fireEvent.click(await screen.findByRole('button', { name: 'Chętnie' })) // the screen behind is hidden from the reader
     fireEvent.click(screen.getByRole('radio', { name: /Mogę tylko w tych godzinach/ }))
     expect(screen.getByText('Zmiany spoza godzin 14:00–22:00 tego dnia nie dostaniesz.')).toBeInTheDocument()
   })
@@ -466,8 +473,7 @@ describe('AvailabilityScreen', () => {
   it('keeps "nie mogę" for the whole day and points to "mogę" for part of a day', async () => {
     const calls = api()
     show()
-    fireEvent.click(await screen.findByRole('button', { name: /Godziny dnia/ }))
-    fireEvent.click(screen.getByRole('button', { name: 'wtorek 1 grudnia: mogę' }))
+    await openFirst()
     fireEvent.click(await screen.findByRole('radio', { name: /Mogę tylko w tych godzinach/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Nie mogę' }))
     expect(screen.queryByRole('radio', { name: /w tych godzinach/ })).not.toBeInTheDocument()
@@ -482,8 +488,7 @@ describe('AvailabilityScreen', () => {
   it('saves two windows in a day with "albo" (only one shift)', async () => {
     const calls = api()
     show()
-    fireEvent.click(await screen.findByRole('button', { name: /Godziny dnia/ }))
-    fireEvent.click(screen.getByRole('button', { name: 'wtorek 1 grudnia: mogę' }))
+    await openFirst()
     fireEvent.click(await screen.findByRole('radio', { name: /Mogę tylko w tych godzinach/ }))
     await chooseOption('Od', '6:00')
     await chooseOption('Do', '10:00')
@@ -508,6 +513,71 @@ describe('AvailabilityScreen', () => {
     })
   })
 
+  it('puts hours chosen once on every day of a stroke, then opens a day that already has them', async () => {
+    const calls = api()
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: 'Godziny' }))
+    const window = await screen.findByRole('dialog', { name: 'Wybierz godziny' })
+    // Always hours, so neither "Nie mogę" (a whole day) nor "Cały dzień".
+    expect(within(window).queryByRole('button', { name: 'Nie mogę' })).not.toBeInTheDocument()
+    expect(within(window).queryByRole('radio')).not.toBeInTheDocument()
+    await chooseOption('Od', '5:00')
+    await chooseOption('Do', '14:00')
+    fireEvent.click(screen.getByRole('button', { name: 'Wybierz dni' }))
+    expect(await screen.findByText('Mogę 5–14: przejedź w bok po dniach')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Godziny' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Mogę' })).toHaveAttribute('aria-pressed', 'false')
+    expect(calls.filter((c) => c.method === 'PUT')).toHaveLength(0)
+
+    const thursday = screen.getByRole('button', { name: 'czwartek 3 grudnia: mogę' })
+    const friday = screen.getByRole('button', { name: /^piątek 4 grudnia: chętnie/ })
+    document.elementFromPoint = (x) => (x < 50 ? thursday : friday)
+    fireEvent.pointerDown(thursday, { pointerType: 'touch', isPrimary: true, clientX: 20, clientY: 10 })
+    fireEvent.pointerMove(thursday, { pointerType: 'touch', clientX: 80, clientY: 12 })
+    fireEvent.pointerUp(thursday, { pointerType: 'touch' })
+    Reflect.deleteProperty(document, 'elementFromPoint')
+    await waitFor(() => expect(calls.filter((c) => c.method === 'PUT')).toHaveLength(1))
+    expect(calls.find((c) => c.method === 'PUT')!.body).toMatchObject({
+      days: ['2026-12-03', '2026-12-04'].map((date) => ({ date, state: 'neutral', from_time: '05:00', to_time: '14:00' })),
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'czwartek 3 grudnia: mogę, tylko 05:00–14:00' }), { detail: 0 })
+    expect(await screen.findByRole('dialog', { name: 'czwartek 3 grudnia' })).toBeInTheDocument()
+  })
+
+  it('keeps the chosen hours in the next month and offers them again after another state', async () => {
+    api()
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: 'Godziny' }))
+    await chooseOption('Od', '5:00')
+    fireEvent.click(screen.getByRole('button', { name: 'Chętnie' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Wybierz dni' }))
+    expect(await screen.findByText('Chętnie 5–22: przejedź w bok po dniach')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Następny miesiąc' }))
+    expect(await screen.findByRole('heading', { name: 'Styczeń 2027' })).toBeInTheDocument()
+    expect(await screen.findByText('Chętnie 5–22: przejedź w bok po dniach')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Godziny' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Zamknij' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Nie mogę' }))
+    expect(screen.getByText(HINT)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Godziny' }))
+    expect(await findSelect('Od')).toHaveTextContent('5:00')
+  })
+
+  it('folds a long list of days with hours', async () => {
+    const days = [1, 2, 3, 4, 5].map((n) => ({
+      date: `2026-12-0${n}`,
+      state: 'neutral' as const,
+      from_time: '05:00:00',
+      to_time: '14:00:00',
+    }))
+    api({ days })
+    show()
+    const heading = await screen.findByText('Dni z godzinami (5)')
+    expect(heading.closest('details')).not.toHaveAttribute('open')
+  })
+
   it('opens a day with its hours when it is tapped with the state it already has', async () => {
     api()
     show()
@@ -524,7 +594,7 @@ describe('AvailabilityScreen', () => {
     show(true)
     expect(await screen.findByText(/wstrzymany dostęp/)).toBeInTheDocument()
     expect(await screen.findByRole('grid')).toBeInTheDocument()
-    expect(screen.queryByText('Wybierz, a potem zaznacz dni:')).not.toBeInTheDocument()
+    expect(screen.queryByText(HINT)).not.toBeInTheDocument()
   })
 
   it('asks before leaving when the last marks were not saved', async () => {
@@ -546,7 +616,7 @@ describe('AvailabilityScreen', () => {
         <AvailabilityScreen companyId="c1" readOnly={false} today={TODAY} />
       </EmployeeChatProvider>,
     )
-    await screen.findByText('Wybierz, a potem zaznacz dni:')
+    await screen.findByText(HINT)
     fireEvent.click(screen.getByRole('button', { name: 'Nie mogę' }))
     fireEvent.click(screen.getByRole('button', { name: 'czwartek 10 grudnia: mogę' }), { detail: 0 })
     expect(await screen.findByText('Nie zapisano')).toBeInTheDocument()

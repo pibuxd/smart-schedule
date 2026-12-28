@@ -434,7 +434,7 @@ class TestMySchedule:
         today = timezone.localdate()
         location, position, shift_type = shop["location"], shop["position"], shop["shift_type"]
         period = SchedulePeriod.objects.create(
-            location=location, start=today - timedelta(days=3), end=today + timedelta(days=20)
+            location=location, start=today - timedelta(days=3), end=today + timedelta(days=20), status="published"
         )
         version = ScheduleVersion.objects.create(period=period, number=1, status=ScheduleVersion.Status.PUBLISHED)
         draft = ScheduleVersion.objects.create(period=period, number=2)

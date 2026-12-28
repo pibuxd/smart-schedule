@@ -193,14 +193,16 @@ MANAGER_TOOLS = (
         "location_periods",
         "/api/locations/{location_id}/periods",
         "Okresy grafiku tego lokalu z identyfikatorami wersji (published_version_id, latest_version_id), "
-        "terminem dyspozycji i listą osób bez dyspozycji.",
+        "terminem dyspozycji i listą osób bez dyspozycji. Gdy jest published_version_id, a status okresu to nie "
+        "published, kierownik usunął opublikowany grafik i zostały w nim tylko zmiany, które już się zaczęły.",
         fixed={"location_id": "location_id"},
     ),
     ApiTool(
         "schedule_version",
         "/api/versions/{version_id}",
-        "Jedna wersja grafiku (zakładka „Grafik”): zmiany z osobami, godziny osób w okresie (employees), trzy "
-        "oceny, zasady i ich złamania, niespełnione prośby. Zmiany bez obsady mają unstaffed i są wszystkie w "
+        "Jedna wersja grafiku (zakładka „Grafik”): zmiany z osobami, godziny osób w okresie (employees; ich "
+        "target_hours i max_hours też są na dni tego okresu), trzy oceny, zasady i ich złamania, niespełnione prośby. "
+        "Zmiany bez obsady mają unstaffed i są wszystkie w "
         "unstaffed_shifts, także gdy lista zmian jest przycięta (dlaczego nikt: explain_shift). Długi: zawęź datami, "
         "osobą, stanowiskiem albo zmianą. Po zawężeniu datami, stanowiskiem albo zmianą employees i unmet_requests "
         "mają tylko osoby z pokazanych zmian, a listed_shifts mówi, ile z tych zmian ma każda (wszystkie osoby lokalu: "
@@ -243,6 +245,19 @@ MANAGER_TOOLS = (
         ),
     ),
     ApiTool(
+        "person_calendar",
+        "/api/periods/{period_id}/availability/{employee_id}",
+        "Kalendarz jednej osoby w dowolnych dniach, także w miesiącu bez okresu grafiku (cannot = nie może, prefer = "
+        "chętnie, brak = może). employee_id: id osoby z availability_grid albo location_employees, period_id: dowolny "
+        "okres lokalu. locked = dni, których kierownik nie zmieni; arranged = dni z ułożonym grafikiem.",
+        params={
+            "period_id": ID,
+            "employee_id": ID,
+            "start": {**NULLABLE_DATE, "description": "Pierwszy dzień (YYYY-MM-DD); null = początek okresu."},
+            "end": {**NULLABLE_DATE, "description": "Ostatni dzień (YYYY-MM-DD); null = koniec okresu."},
+        },
+    ),
+    ApiTool(
         "period_requests",
         "/api/periods/{period_id}/requests",
         "Prośby tekstem pracowników na okres i to, jak asystent je zrozumiał.",
@@ -252,12 +267,21 @@ MANAGER_TOOLS = (
     ApiTool(
         "location_employees",
         "/api/locations/{location_id}/employees",
-        "Zakładka „Pracownicy”: osoby lokalu, stanowiska (positions), stopień doświadczenia, maksimum i cel godzin. "
+        "Zakładka „Pracownicy”: osoby lokalu, stanowiska (positions), stopień doświadczenia, maksimum i cel godzin "
+        "w miesiącu: target_hours_month (własna liczba) albo target_fte (procent etatu: 100, 75, 50; ile to godzin "
+        "w danym miesiącu: job_hours). "
         "switched_off = na liście „Wyłączeni z grafiku”: nie dostaje zmian, więc nie licz tej osoby i nie proponuj "
         "o niej poleceń. invited = nie przyjęła jeszcze zaproszenia, więc nie loguje się i nie widzi grafiku, ale jest "
         "już na liście i dostaje zmiany jak inni.",
         fixed={"location_id": "location_id"},
         narrow=(Narrow("", person=("first_name", "last_name"), position=("positions",)),),
+    ),
+    ApiTool(
+        "job_hours",
+        "/api/job-hours",
+        "Ile godzin ma pełny etat (full), 3/4 etatu (three_quarters) i 1/2 etatu (half) w tym i w następnych "
+        "miesiącach: dni robocze bez świąt. Taki cel godzin w miesiącu ma osoba z target_fte, chyba że jej maksimum "
+        "jest niższe (wtedy maksimum).",
     ),
     ApiTool(
         "location_invitations",

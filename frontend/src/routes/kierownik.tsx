@@ -6,6 +6,7 @@ import { Select } from '../components/ui/select'
 import { ErrorState, Loading } from '../components/ui/status'
 import { Wordmark } from '../components/Wordmark'
 import { LoginRedirect } from '../features/auth/LoginRedirect'
+import { NewInvitations } from '../features/auth/NewInvitations'
 import { ProfileNameForm } from '../features/auth/ProfileNameForm'
 import { storeCompany, useSession } from '../features/auth/session'
 import { SignOutFailed } from '../features/auth/SignOutButton'
@@ -126,6 +127,7 @@ function ManagerLayout() {
           key={company.id}
           className="mx-auto grid max-w-(--wide) grid-cols-1 gap-6 px-4 pt-5 pb-[calc(92px+env(safe-area-inset-bottom))] md:pb-24"
         >
+          <NewInvitations me={me} className="justify-self-start" />
           {me.first_name ? (
             // "Dostęp" has the agreement in a section of its own.
             !onAccess && <AgreementPrompt needed={company.agreement_needed ?? false} />

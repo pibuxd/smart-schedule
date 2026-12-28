@@ -8,6 +8,7 @@ from dataclasses import replace
 from datetime import date, time, timedelta
 
 import pytest
+from ortools.sat.python import cp_model
 
 from engine.problem import (
     Availability,
@@ -21,7 +22,7 @@ from engine.problem import (
     with_exceptions,
 )
 from engine.scoring import penalty, score
-from engine.solver import SolveStatus, changed_shifts, solve
+from engine.solver import SolveStatus, _solver, changed_shifts, solve
 from engine.validator import validate
 from tests.engine.factory import BAKER, LOC, SALES, employee, problem, slot
 
@@ -489,6 +490,28 @@ def test_time_limit_is_kept_on_a_big_problem():
         assert validate(p, result.schedule).ok
 
 
+def test_looks_for_fewer_holes_to_the_end_when_the_first_phase_ran_out_of_time(monkeypatch):
+    """A busy server may stop phase 1 at a schedule with holes that could be filled; phase 2 must still fill them."""
+    p = problem([employee(f"e{i}") for i in range(2)], week(5), rules=(RuleConfig("one_shift_a_day", LOC, 1),))
+
+    class OutOfTime:
+        """Phase 1 that only came across the schedule with nobody in it."""
+
+        objective_value = float(len(p.slots))
+
+        def solve(self, model):
+            return cp_model.FEASIBLE
+
+        def boolean_value(self, var):
+            return False
+
+    solvers = itertools.chain([lambda *_: OutOfTime()], itertools.repeat(_solver))
+    monkeypatch.setattr("engine.solver._solver", lambda *args: next(solvers)(*args))
+    result, report = solved(p)
+    assert report.holes == ()
+    assert result.objective < 25  # the holes' own cost is not part of the penalty
+
+
 def test_search_stops_soon_after_the_caller_asks(monkeypatch):
     monkeypatch.setattr("engine.solver.STOP_POLL_S", 0.2)
     asked = []
@@ -606,6 +629,17 @@ def test_hours_target_is_met_when_possible():
     _result, report = solved(p)
     assert report.hours["anna"] == pytest.approx(16)
     assert report.hours["ewa"] == pytest.approx(40)
+
+
+def test_hours_target_of_a_job_is_met_when_possible():
+    people = [
+        employee("anna", target_hours_by_month={(MON.year, MON.month): 40}),
+        employee("ewa", target_hours_by_month={(MON.year, MON.month): 16}),
+        employee("ola"),
+    ]
+    p = problem(people, week(), start=MON, end=day(6), rules=[RuleConfig("target_hours", LOC, rank=1)])
+    _result, report = solved(p)
+    assert (report.hours["anna"], report.hours["ewa"]) == (pytest.approx(40), pytest.approx(16))
 
 
 def test_hours_target_nobody_has_takes_no_weight_from_the_other_rules():
@@ -756,6 +790,7 @@ def test_personal_maximum_keeps_the_tolerance(tolerance, holes):
 # ----------------------------------------------------------------- hard rules never broken (random problems)
 
 HARD_SAFE_RULES = [
+    ("one_shift_a_day", {}),
     ("min_rest_between_shifts", {"hours": 11}),
     ("max_consecutive_days", {"days": 4}),
     ("fair_weekends", {}),

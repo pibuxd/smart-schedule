@@ -11,7 +11,7 @@ from ninja import Field, File, Form, Router, Schema, UploadedFile
 from ninja.errors import HttpError
 from ninja.responses import Status
 
-from apps.assistant import agreements, llm, services
+from apps.assistant import agreements, calendars, llm, services
 from apps.assistant.models import AssistantCommand, ManagerInstruction
 from apps.core.schemas import ErrorOut
 from apps.staffing.models import EmployeeProfile, ShiftType, works_in_q
@@ -59,7 +59,9 @@ class AssistantCommandOut(Schema):
     hours_only: bool
     # The plan invites people (saved at once on acceptance).
     has_invites: bool
-    # Only hours and invitations: a published period does not close the plan.
+    # The plan changes people's availability (saved at once on acceptance).
+    has_availability: bool
+    # Only hours, invitations and availability: a published period does not close the plan.
     outside_agreements: bool
     # The plan changes the period's agreements (rules, instructions about people).
     changes_agreements: bool
@@ -118,11 +120,12 @@ class InstructionOrderIn(Schema):
 
 
 def _notes(command: AssistantCommand, plan: dict) -> list[str]:
-    """The plan's notes. The one about what accepting hours will do is dropped once the manager has decided."""
+    """The plan's notes. The ones about what accepting it will do are dropped once the manager has decided."""
     notes = plan.get("notes") or []
     if command.status == AssistantCommand.Status.READY:
         return notes
-    return [note for note in notes if note not in (services.HOURS_NOTE, services.INVITES_NOTE)]
+    promises = (services.HOURS_NOTE, services.INVITES_NOTE, calendars.SAVED_NOTE)
+    return [note for note in notes if not note.startswith(promises)]
 
 
 def _command_out(command: AssistantCommand) -> AssistantCommandOut:
@@ -156,6 +159,7 @@ def _command_out(command: AssistantCommand) -> AssistantCommandOut:
         has_hours=services.has_hours(plan),
         hours_only=hours_only,
         has_invites=services.has_invites(plan),
+        has_availability=services.has_availability(plan),
         outside_agreements=outside,
         changes_agreements=services.needs_rule_set(plan),
         arranges=services.arranges(plan),
@@ -375,8 +379,8 @@ def assistant_command(request, command_id: UUID):
     },
 )
 def apply_assistant_command(request, command_id: UUID):
-    """Accept the plan: the rule list, the instructions and the hours change as the plan's lines say, and the
-    arranging it asks for starts (when it cannot start, nothing is saved)."""
+    """Accept the plan: the rule list, the instructions, the hours and people's availability change as the plan's
+    lines say, and the arranging it asks for starts (when it cannot start, nothing is saved)."""
     ctx, command = _managed_command(request, command_id)
     ctx.require_writable()
     services.apply_command(ctx, command)

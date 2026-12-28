@@ -993,6 +993,7 @@ void main() {
       await tap(tester, within(waiting, find.text('Napisz ją od nowa')));
       expect(find.textContaining('Napisz całą prośbę razem z odpowiedzią na pytanie.'), findsOneWidget);
       await tester.enterText(field('Treść prośby'), 'Najwyżej 30 godzin w tygodniu.');
+      await settle(tester); // the page scrolls to the field first
       await tap(tester, find.text('Zapisz prośbę'));
       expect(body(api, 'PATCH /api/me/requests/q'), {'text': 'Najwyżej 30 godzin w tygodniu.'});
     });

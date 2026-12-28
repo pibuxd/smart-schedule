@@ -21,7 +21,8 @@ index at the top): `docs/plan.md`. Server: `docs/deploy.md`. Phone apps and stor
 ## Stack
 
 - Backend (`backend/`): Python 3.13, Django + Django Ninja (OpenAPI), PostgreSQL 16, Django sessions, dependencies managed with `uv`.
-  `pypdf` reads text from PDF lists of people (`apps/tenancy/people_list.py`); XLSX and CSV use the standard library.
+  `pypdf` reads text from PDF lists of people (`apps/tenancy/people_list.py`); XLSX and CSV, read and written, use the
+  standard library.
 - Background jobs: Procrastinate on Postgres (no Redis). Worker = `manage.py procrastinate worker`, same code as the API.
   Save data and defer the job in one `transaction.atomic()` block.
 - Scheduling engine (`backend/engine/`): pure Python, must not import Django. OR-Tools CP-SAT runs only in the worker.
@@ -197,6 +198,11 @@ public address, never commit server addresses, passwords or keys.
 - A person can work in several locations of a company: `EmployeeProfile.home_location` (main) plus
   `extra_locations`. "People of a location" is `works_in_q(location)` / `profile.works_in(location)`, never
   `home_location=` alone; in the engine `Employee.works_in`. Availability and monthly hours are per person.
+- A person's target of hours is a number (`target_hours_month`) or the size of a job (`target_fte`: 100, 75, 50), never
+  both (docs/plan.md 72). The hours of a job come only from `core/working_time.py` (working days without public
+  holidays) through `staffing/targets.py`, for the days asked about; never save them or count them again elsewhere. In
+  the engine ask `Problem.target_hours` / `Problem.max_hours` (the period's days), not the monthly fields. It is not a
+  kind of contract: the Labour Code's limits stay out.
 - People may hold several positions (`EmployeeProfile.positions`). An employee's wish about one of them ("nie chcę
   być sprzedawcą w tym tygodniu", reading type `stanowisko`) is `engine.problem.Request(type=POSITION, positions=…)`,
   soft like `shift_type`; with one position the assistant explains instead of saving it (`services._position_question`).
@@ -218,13 +224,17 @@ public address, never commit server addresses, passwords or keys.
   null: the API allows at most 24 optional and 16 union fields
   (`test_each_request_stays_within_the_structured_output_limits`).
 - Managers (and the Grafikomat team) change anyone's availability, also of people who have not accepted the invitation yet
-  (docs/plan.md 68): only through `PUT /periods/{id}/availability/{employee_id}` (`save_person_availability`), which saves
+  (docs/plan.md 68): only through `change_person_days` (`PUT /periods/{id}/availability/{employee_id}`), which saves
   `AvailabilityDay.source="manager"`, optionally the person's answer (`AvailabilitySubmission.by_manager`) and one
   `availability_set` notification. Days of an arranged schedule stay open to them (the schedule does not change by it),
   except days arranged in a location they do not manage. The period in the address decides who may do it and what
   "komplet" is about, not which days: any day from today up to a year ahead is open (`GET` takes `start` / `end`), also in
   months without a period; past days stay closed. The calendar itself is shared by both screens
-  (`features/availability/painting.ts`, `MonthPager`, `HoursTool`, `DaysWithHours`). The assistant only says where to do it.
+  (`features/availability/painting.ts`, `MonthPager`, `BrushPicker`, `DaysWithHours`). A finger that starts sideways marks the
+  days it touches, one that starts up or down scrolls (docs/plan.md 12); the app does the same. The manager's assistant
+  proposes the same change (`CommandPlan.availability_changes` → `apps/assistant/calendars.py`, docs/plan.md 74) and an
+  accepted plan saves it through the same `availability.api.change_person_days`, refusing days changed since the proposal
+  (`seen`); an employee's assistant still never touches the calendar.
 - Schedules arranged but not published (period status `draft`) lock their days in "Kiedy mogę" (`unpublished`) and
   are named in "Mój grafik" (`preparing`); employees only ever see published shifts. The requests of an
   arranged period stay on the list of its months as `MyRequestOut.closed` (`TextRequest.for_month`). "Mój grafik" says "Wolne" only
@@ -236,7 +246,10 @@ public address, never commit server addresses, passwords or keys.
 - Rules a location can use come only from `engine/rules_catalog.py`; `RuleSetting.rule_code` must be in it.
   Each catalog rule needs a `rule_<code>` method in `engine/validator.py` and a `_rule_<code>` method in
   `engine/solver.py` (hard: a constraint; soft: a penalty matching the validator's degree), checked by a test.
-  `default_enabled` rules start switched on in a new location (`apps/rules/defaults.py`).
+  `default_enabled` rules start switched on in a new location and a new group (`apps/rules/defaults.py`; a location in a
+  group follows the group's rows, so a group without rows would mean no rules at all). A rule's penalty is the share of
+  places where it is broken; `points_each` adds points for every single breach ("Jedna zmiana dziennie", docs/plan.md 73).
+  A new rule needs a migration that puts it in existing groups and ungrouped locations (`rules.0007`).
 - Engine: the Django layer builds an `engine.problem.Problem`; `engine.validator.validate` checks a schedule and
   `engine.scoring.score` turns the report into the three numbers. Durations always in UTC, dates in local time.
   `engine.solver.solve` (CP-SAT, worker only) builds a schedule; `apps/scheduling/problem_builder.py` reads the
@@ -324,14 +337,26 @@ public address, never commit server addresses, passwords or keys.
   company, period and person; read what decides only after locking. Races are tested with two threads (`at_once` and
   `behind` in `tests/conftest.py`, `tests/test_schedule_races.py`).
   Shifts that have started are facts: `editing.to_fix`, `validator.is_past`, `Problem.started`, `Violation.counted`.
+  "Usuń grafik" (`editing.delete_version`, docs/plan.md 33) keeps the started shifts people worked: the version stays
+  `published` in a period that is not. So "the schedule is out" is the period's status `published`, never the version's
+  alone; what somebody worked (hours, pay) is read from the version.
   What stops a publication is `editing.stops_publishing`: a draft that corrects a published schedule may keep the
   `FORCEABLE` problems that schedule already has.
   A person put on a shift while they have another one at the same time (here, or another location's draft or published
   schedule) is a clash: it cannot be forced, but `check` lists `clashes`, the screen asks, and `remove_clashes: true`
   takes them off the other one (with `force` too when `can_force_if_removed`). Shift explanations come from `engine/explain.py` (one validator run per candidate).
+- Files to download: a schedule version as .xlsx (`apps/scheduling/export.py`, built from the screen's `VersionOut`, drafts
+  too) through the writer `apps/core/xlsx.py` (standard library, no `openpyxl`); every CSV through `apps/core/csv_file.py`
+  (what a Polish Excel opens, no formulas from people's text).
 - Staffing of one date (the calendar in location settings, and "Dodaj miejsce" / "Usuń miejsce" in the schedule editor)
   is written only through `apps/staffing/day_staffing.py`: a `StaffingException` row exists only while the date differs
   from its weekday. Seats of a draft change in `editing.add_seat` / `remove_seat` (place numbers stay 1…n).
+- Hours written by hand in a draft (docs/plan.md 75): `Shift.own_hours`; without a `shift_type` it is a shift outside the
+  location's settings ("Dodaj zmianę", any day, hours and position; `slot_key` with a uuid of its own), with one it is other
+  hours of a single place ("Zmień godziny" in the shift sheet). Written only by `editing.add_shift` / `change_hours`, kept
+  when arranging again (`problem_builder._with_own_hours`); the staffing of the day does not change. In the engine
+  `Slot.shift_type == ""` is left alone by rules about kinds of shift, in the validator and the solver alike. A published
+  shift whose hours change loses its open offer and its reported hours (`refresh_after_publish` in both apps).
 - Given-away shifts: `apps/marketplace/services.py`. The only changes to a published version in place are an approved
   handover (checked by the validator, pinned, `AssignmentEvent` reason `offer`), the manager's own change there
   (`manager_reassign` / `manager_swap`: the validator's objections are shown but the manager may overrule them with

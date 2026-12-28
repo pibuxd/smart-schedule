@@ -11,6 +11,7 @@ date it starts on, also when it ends after midnight.
 
 from __future__ import annotations
 
+import calendar
 from collections import defaultdict
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
@@ -99,6 +100,11 @@ def _freeze(mapping: Mapping[Any, Any] | None) -> Mapping[Any, Any]:
     return MappingProxyType(dict(mapping or {}))
 
 
+def period_hours(by_month: Mapping[tuple[int, int], float] | None) -> float | None:
+    """`Problem.target_hours` or `Problem.max_hours` of the whole period as one number to show."""
+    return None if by_month is None else round(sum(by_month.values()), 1)
+
+
 def local_datetime(day: date, at: time, tz: ZoneInfo) -> datetime:
     """`day` + `at` on the location's wall clock. A time skipped by DST (02:30 in spring) maps to the instant
     an hour later (03:30); a repeated time (02:30 in autumn) is its first occurrence."""
@@ -134,6 +140,9 @@ class Employee:
     positions: frozenset[str]
     max_hours_month: float | None = None  # personal maximum (soft rule personal_max_hours)
     target_hours_month: float | None = None  # soft rule target_hours
+    # A target that follows the working time of a job (full, 3/4, half): the hours on the period's days in each month
+    # (year, month). It replaces `target_hours_month`, which spreads evenly over the days of a month.
+    target_hours_by_month: Mapping[tuple[int, int], float] | None = None
     # Experience level set by the manager (rule experience_mix); the employee never sees it.
     experience: int = SKILLED
     # Levels that differ from `experience` on single positions (position id -> level).
@@ -150,6 +159,8 @@ class Employee:
         object.__setattr__(self, "positions", frozenset(self.positions))
         object.__setattr__(self, "experience_by_position", _freeze(self.experience_by_position))
         object.__setattr__(self, "extra_locations", frozenset(self.extra_locations))
+        if self.target_hours_by_month is not None:
+            object.__setattr__(self, "target_hours_by_month", _freeze(self.target_hours_by_month))
 
     def works_in(self, location: str) -> bool:
         return location == self.home_location or location in self.extra_locations
@@ -161,7 +172,10 @@ class Employee:
 
 @dataclass(frozen=True)
 class Slot:
-    """One person needed on one shift: date × shift type × position × place number (`id` is the stable slot key)."""
+    """One person needed on one shift: date × shift type × position × place number (`id` is the stable slot key).
+
+    `shift_type` is empty for a shift the manager wrote with hours of its own, outside the location's settings (or when
+    the type was deleted since): the rules about kinds of shift leave it alone."""
 
     id: str
     location: str
@@ -739,6 +753,18 @@ class Problem:
             return employee.home_location
         return next((loc for loc in sorted(employee.extra_locations) if loc in here), employee.home_location)
 
+    def wanted_shifts(self, employee_id: str, *, by_manager_only: bool = False) -> dict[date, int]:
+        """Days on which the person (or the manager about them) asked for more than one shift -> how many."""
+        result: dict[date, int] = {}
+        for request in self.requests:
+            if request.employee != employee_id or request.type != RequestType.WANT_WORK or request.shifts_per_day < 2:
+                continue
+            if by_manager_only and not request.by_manager:
+                continue
+            for day in request.dates:
+                result[day] = max(result.get(day, 1), request.shifts_per_day)
+        return result
+
     def request_location(self, request: Request) -> str:
         return request.location or self.main_location(request.employee)
 
@@ -752,6 +778,30 @@ class Problem:
                     (shift.end_utc - shift.start_utc).total_seconds() / 60
                 )
         return result
+
+    @cached_property
+    def month_shares(self) -> Mapping[tuple[int, int], float]:
+        """Part of each calendar month the period covers (1.0 for a whole month)."""
+        covered: dict[tuple[int, int], int] = defaultdict(int)
+        day = self.period_start
+        while day <= self.period_end:
+            covered[(day.year, day.month)] += 1
+            day += timedelta(days=1)
+        return _freeze({(y, m): n / calendar.monthrange(y, m)[1] for (y, m), n in covered.items()})
+
+    def target_hours(self, employee: Employee) -> dict[tuple[int, int], float] | None:
+        """The person's target on the days of this period, per calendar month (None: no target)."""
+        if employee.target_hours_by_month is not None:
+            return {month: employee.target_hours_by_month.get(month, 0.0) for month in self.month_shares}
+        if employee.target_hours_month is None:
+            return None
+        return {month: employee.target_hours_month * share for month, share in self.month_shares.items()}
+
+    def max_hours(self, employee: Employee) -> dict[tuple[int, int], float] | None:
+        """The person's maximum on the days of this period, per calendar month (None: no maximum)."""
+        if employee.max_hours_month is None:
+            return None
+        return {month: employee.max_hours_month * share for month, share in self.month_shares.items()}
 
     @cached_property
     def locations(self) -> tuple[str, ...]:

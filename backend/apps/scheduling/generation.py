@@ -225,16 +225,20 @@ def run_generation(
 
 
 def _decided(periods: Sequence[SchedulePeriod]) -> list[tuple]:
-    """What the new schedule is built around: the people of the published version, and who is pinned or put there
-    anyway in the newest one. Handing a shift over or publishing goes on while a schedule is being arranged, so this is
-    read before building the problem and again (periods locked) before saving the result."""
+    """What the new schedule is built around: the people of the published version, who is pinned or put there anyway in
+    the newest one, and the hours written there by hand. Handing a shift over or publishing goes on while a schedule is
+    being arranged, so this is read before building the problem and again (periods locked) before saving the result."""
     versions = ScheduleVersion.objects.filter(period__in=periods)  # the run's own periods
     newest = versions.order_by("period_id", "-number").distinct("period_id").values("pk")
     rows = Assignment.objects.filter(
         Q(shift__version__in=versions.filter(status=ScheduleVersion.Status.PUBLISHED))
         | Q(Q(pinned=True) | Q(forced=True), shift__version__in=newest)
     )
-    return sorted(rows.values_list("shift", "employee", "pinned", "forced"), key=str)
+    by_hand = Shift.objects.filter(own_hours=True, version__in=newest)
+    return [
+        *sorted(rows.values_list("shift", "employee", "pinned", "forced"), key=str),
+        *sorted(by_hand.values_list("pk", "start_at", "end_at"), key=str),
+    ]
 
 
 def _earlier_versions(periods: Sequence[SchedulePeriod]) -> dict:
@@ -336,6 +340,7 @@ def _save_versions(
                 end_at=slot.end,
                 slot_key=slot.id,
                 needs_experienced=slot.needs_experienced,
+                own_hours=built.sources[slot.id].own_hours,
             )
             for slot in slots
         )

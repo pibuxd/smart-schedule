@@ -2095,7 +2095,7 @@
             }
           }
         },
-        "description": "Delete a period added by mistake (e.g. wrong dates), with its drafts. A period whose schedule was ever\npublished stays: employees saw it and hours are counted from it.",
+        "description": "Delete a period added by mistake (e.g. wrong dates), with its drafts. A period with a published schedule stays:\nemployees see it and hours are counted from it. After \"Usuń grafik\" it can go, unless somebody worked by it.",
         "tags": [
           "scheduling"
         ],
@@ -2522,8 +2522,8 @@
         ]
       },
       "delete": {
-        "operationId": "delete_schedule_draft",
-        "summary": "Delete Schedule Draft",
+        "operationId": "delete_schedule_version",
+        "summary": "Delete Schedule Version",
         "parameters": [
           {
             "in": "path",
@@ -2534,6 +2534,16 @@
               "type": "string"
             },
             "required": true
+          },
+          {
+            "in": "query",
+            "name": "published",
+            "schema": {
+              "default": false,
+              "title": "Published",
+              "type": "boolean"
+            },
+            "required": false
           }
         ],
         "responses": {
@@ -2581,7 +2591,67 @@
             }
           }
         },
-        "description": "\"Usuń szkic\": remove the chosen version if it was never published. After the newest draft the version before\nit is current again (an earlier draft is editable again, a published schedule stays); an older attempt just goes.\nWith no version left the period goes back to collecting.",
+        "description": "The bin in \"Grafik\": remove the version on screen. After the newest draft the version before it is current again;\nan older one just goes. The published schedule goes only with `published=true` (the manager saw it as published):\npeople no longer see it and are told, but shifts that have started stay, because hours are counted from them.\nWith no draft and no published schedule left the period goes back to collecting.",
+        "tags": [
+          "scheduling"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/versions/{version_id}/schedule.xlsx": {
+      "get": {
+        "operationId": "schedule_xlsx",
+        "summary": "Schedule Xlsx",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "version_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Version Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "The same version as an Excel file for the manager: a sheet of days and a sheet of people. Drafts too.",
         "tags": [
           "scheduling"
         ],
@@ -2890,6 +2960,402 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ChangesIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/versions/{version_id}/shifts/check": {
+      "post": {
+        "operationId": "check_new_shift",
+        "summary": "Check New Shift",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "version_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Version Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "What adding this shift would break, and the person's other shifts at the same time. Nothing is saved.",
+        "tags": [
+          "scheduling"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewShiftIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/versions/{version_id}/shifts": {
+      "post": {
+        "operationId": "add_shift",
+        "summary": "Add Shift",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "version_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Version Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionShiftOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "A shift outside the location's settings: any day of the period, any hours and position, with a person or empty.\nArranging the schedule again keeps it. `force` and `remove_clashes` as in `change_assignments`.",
+        "tags": [
+          "scheduling"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewShiftIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/versions/{version_id}/shifts/{shift_id}/hours/check": {
+      "post": {
+        "operationId": "check_shift_hours",
+        "summary": "Check Shift Hours",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "version_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Version Id",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "shift_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Shift Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "What other hours of this shift would break, and the person's other shifts then. Nothing is saved.",
+        "tags": [
+          "scheduling"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShiftHoursIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/versions/{version_id}/shifts/{shift_id}/hours": {
+      "put": {
+        "operationId": "change_shift_hours",
+        "summary": "Change Shift Hours",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "version_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Version Id",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "shift_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Shift Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionShiftOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Other hours of one place in the draft, for whoever has it; the location's settings stay as they are. Arranging\nthe schedule again keeps them. `force` and `remove_clashes` as in `change_assignments`.",
+        "tags": [
+          "scheduling"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShiftHoursIn"
               }
             }
           },
@@ -3271,7 +3737,7 @@
             }
           }
         },
-        "description": "One person fewer needed on a shift that day: the place leaves the draft (with whoever had it) and the\ndate's staffing gets the same number.",
+        "description": "One person fewer needed on a shift that day: the place leaves the draft (with whoever had it) and the\ndate's staffing gets the same number. Also removes a shift outside the location's settings.",
         "tags": [
           "scheduling"
         ],
@@ -5983,6 +6449,38 @@
         ]
       }
     },
+    "/api/job-hours": {
+      "get": {
+        "operationId": "job_hours_by_month",
+        "summary": "Job Hours By Month",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/JobHoursOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "description": "Hours of a full, 3/4 and 1/2 job in this month and the next ones: working days without public holidays, the same\nfor everyone (docs/plan.md, section 72).",
+        "tags": [
+          "staffing"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
     "/api/locations/{location_id}/employees": {
       "get": {
         "operationId": "location_employees",
@@ -8515,7 +9013,7 @@
             }
           }
         },
-        "description": "Accept the plan: the rule list, the instructions and the hours change as the plan's lines say, and the\narranging it asks for starts (when it cannot start, nothing is saved).",
+        "description": "Accept the plan: the rule list, the instructions, the hours and people's availability change as the plan's\nlines say, and the arranging it asks for starts (when it cannot start, nothing is saved).",
         "tags": [
           "assistant"
         ],
@@ -13312,6 +13810,15 @@
             "title": "Restorable",
             "type": "boolean"
           },
+          "deletes": {
+            "enum": [
+              "everything",
+              "not_started",
+              "nothing"
+            ],
+            "title": "Deletes",
+            "type": "string"
+          },
           "today": {
             "format": "date",
             "title": "Today",
@@ -13354,6 +13861,7 @@
           "notes",
           "history",
           "restorable",
+          "deletes",
           "today",
           "changed_people",
           "not_joined"
@@ -13507,6 +14015,11 @@
                 "type": "null"
               }
             ]
+          },
+          "own_hours": {
+            "default": false,
+            "title": "Own Hours",
+            "type": "boolean"
           }
         },
         "required": [
@@ -14031,6 +14544,92 @@
           "shift_id"
         ],
         "title": "DropCheckOut",
+        "type": "object"
+      },
+      "NewShiftIn": {
+        "description": "A shift outside the location's settings. An end at or before the start is the next day.",
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "start_time": {
+            "format": "time",
+            "title": "Start Time",
+            "type": "string"
+          },
+          "end_time": {
+            "format": "time",
+            "title": "End Time",
+            "type": "string"
+          },
+          "position_id": {
+            "format": "uuid",
+            "title": "Position Id",
+            "type": "string"
+          },
+          "employee_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Employee Id"
+          },
+          "force": {
+            "default": false,
+            "title": "Force",
+            "type": "boolean"
+          },
+          "remove_clashes": {
+            "default": false,
+            "title": "Remove Clashes",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "date",
+          "start_time",
+          "end_time",
+          "position_id"
+        ],
+        "title": "NewShiftIn",
+        "type": "object"
+      },
+      "ShiftHoursIn": {
+        "description": "Other hours of one place of the schedule. An end at or before the start is the next day.",
+        "properties": {
+          "start_time": {
+            "format": "time",
+            "title": "Start Time",
+            "type": "string"
+          },
+          "end_time": {
+            "format": "time",
+            "title": "End Time",
+            "type": "string"
+          },
+          "force": {
+            "default": false,
+            "title": "Force",
+            "type": "boolean"
+          },
+          "remove_clashes": {
+            "default": false,
+            "title": "Remove Clashes",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "start_time",
+          "end_time"
+        ],
+        "title": "ShiftHoursIn",
         "type": "object"
       },
       "ShiftFitOut": {
@@ -16237,6 +16836,39 @@
         "title": "ClosureIn",
         "type": "object"
       },
+      "JobHoursOut": {
+        "properties": {
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          },
+          "month": {
+            "title": "Month",
+            "type": "integer"
+          },
+          "full": {
+            "title": "Full",
+            "type": "number"
+          },
+          "three_quarters": {
+            "title": "Three Quarters",
+            "type": "number"
+          },
+          "half": {
+            "title": "Half",
+            "type": "number"
+          }
+        },
+        "required": [
+          "year",
+          "month",
+          "full",
+          "three_quarters",
+          "half"
+        ],
+        "title": "JobHoursOut",
+        "type": "object"
+      },
       "EmployeeOut": {
         "properties": {
           "revision": {
@@ -16315,6 +16947,22 @@
               }
             ],
             "title": "Target Hours Month"
+          },
+          "target_fte": {
+            "anyOf": [
+              {
+                "enum": [
+                  50,
+                  75,
+                  100
+                ],
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Fte"
           },
           "is_active": {
             "title": "Is Active",
@@ -16554,6 +17202,22 @@
               }
             ],
             "title": "Target Hours Month"
+          },
+          "target_fte": {
+            "anyOf": [
+              {
+                "enum": [
+                  50,
+                  75,
+                  100
+                ],
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Fte"
           },
           "is_active": {
             "anyOf": [
@@ -16807,7 +17471,7 @@
             "items": {
               "$ref": "#/components/schemas/RuleItemIn"
             },
-            "maxItems": 13,
+            "maxItems": 14,
             "title": "Items",
             "type": "array"
           },
@@ -16817,7 +17481,7 @@
                 "items": {
                   "type": "string"
                 },
-                "maxItems": 13,
+                "maxItems": 14,
                 "type": "array"
               },
               {
@@ -17841,6 +18505,10 @@
             "title": "Has Invites",
             "type": "boolean"
           },
+          "has_availability": {
+            "title": "Has Availability",
+            "type": "boolean"
+          },
           "outside_agreements": {
             "title": "Outside Agreements",
             "type": "boolean"
@@ -17886,6 +18554,7 @@
           "has_hours",
           "hours_only",
           "has_invites",
+          "has_availability",
           "outside_agreements",
           "changes_agreements",
           "arranges",
