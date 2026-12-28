@@ -14,7 +14,7 @@
   date's staffing (`apps.staffing.day_staffing`), so arranging the schedule again keeps it.
 - `add_shift` / `change_hours`: a shift outside the location's settings (any day, hours and position), or other hours of
   one place. Both are the manager's own (`Shift.own_hours`), checked like any manual change of people, and stay when
-  the schedule is arranged again (docs/plan.md, section 72).
+  the schedule is arranged again (docs/plan.md, section 75).
 - `start_draft`: editing a published schedule starts a new draft copy (publishing makes it the published one).
 - `delete_draft`: "Usuń szkic" removes the chosen unpublished version; after the newest one, the one before is current.
 - `publish`: the draft becomes the published version, the previous one is kept as history, the history of

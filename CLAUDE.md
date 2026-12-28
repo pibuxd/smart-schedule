@@ -332,7 +332,7 @@ public address, never commit server addresses, passwords or keys.
 - Staffing of one date (the calendar in location settings, and "Dodaj miejsce" / "Usuń miejsce" in the schedule editor)
   is written only through `apps/staffing/day_staffing.py`: a `StaffingException` row exists only while the date differs
   from its weekday. Seats of a draft change in `editing.add_seat` / `remove_seat` (place numbers stay 1…n).
-- Hours written by hand in a draft (docs/plan.md 72): `Shift.own_hours`; without a `shift_type` it is a shift outside the
+- Hours written by hand in a draft (docs/plan.md 75): `Shift.own_hours`; without a `shift_type` it is a shift outside the
   location's settings ("Dodaj zmianę", any day, hours and position; `slot_key` with a uuid of its own), with one it is other
   hours of a single place ("Zmień godziny" in the shift sheet). Written only by `editing.add_shift` / `change_hours`, kept
   when arranging again (`problem_builder._with_own_hours`); the staffing of the day does not change. In the engine

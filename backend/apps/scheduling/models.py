@@ -155,7 +155,7 @@ class Shift(CompanyOwnedModel):
     )
     # The staffing asked for an experienced person on this place (kept so a saved version is checked as arranged).
     needs_experienced = models.BooleanField("dla doświadczonej osoby", default=False)
-    # The manager wrote the hours by hand (docs/plan.md section 72): other hours for one place of a shift of the
+    # The manager wrote the hours by hand (docs/plan.md section 75): other hours for one place of a shift of the
     # settings, or (without `shift_type`) a shift of its own outside the settings. Arranging again keeps it.
     own_hours = models.BooleanField("godziny wpisane ręcznie", default=False)
 

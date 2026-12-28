@@ -17,7 +17,7 @@ angielsku, teksty interfejsu po polsku.
 | Lokal i ludzie | [13](#s13) ekrany kierownika · [26](#s26) obsada dnia · [16](#s16) i [21](#s21) doświadczenie · [27](#s27) kilka lokali · [40](#s40) i [69](#s69) zaproszenia · [25](#s25) usuwanie · [42](#s42) numer konta i stawki |
 | Dyspozycje | [12](#s12), [15](#s15) i [15a](#s15a) „Kiedy mogę” · [44](#s44) i [45](#s45) „nie mogę” na cały dzień · [68](#s68) zmiany przez kierownika |
 | Silnik i układanie | [10](#s10) walidator i ocena · [11](#s11) generator · [17](#s17) zasady zamiast Kodeksu pracy · [36](#s36) „Ułóż inaczej” · [39](#s39) bez limitu · [33](#s33) usuwanie szkicu |
-| Grafik, oddawanie, godziny, pieniądze | [14](#s14) edycja i publikacja · [72](#s72) dowolne godziny · [18](#s18), [23](#s23) i [24](#s24) oddawanie i zamiany · [31](#s31) nadgodziny · [35](#s35) wypłata |
+| Grafik, oddawanie, godziny, pieniądze | [14](#s14) edycja i publikacja · [75](#s75) dowolne godziny · [18](#s18), [23](#s23) i [24](#s24) oddawanie i zamiany · [31](#s31) nadgodziny · [35](#s35) wypłata |
 | Asystent | [20](#s20) podstawy · [20a](#s20a) rozmowa, ustalenia, odczyt danych · [30](#s30) OpenRouter · [29](#s29), [47](#s47) i [50](#s50) rodzaje próśb · [34](#s34) dopytywanie · [37](#s37) prośby na stałe · [38](#s38) koszty · [51](#s51) duże lokale · [59](#s59), [63](#s63) i [70](#s70) przeglądy |
 | Aplikacje i sklepy | [46](#s46) sesja aplikacji i push po stronie serwera · [48](#s48) przełącznik push · [49](#s49) Flutter · [54](#s54) sklepy |
 | Strona i wygląd | [12](#s12) tokeny · [28](#s28) i [32](#s32) zwijane sekcje, mniej napisów · [64](#s64) przyciski · [65](#s65) wygląd · [55](#s55) ikony · [67](#s67) strona główna |
@@ -836,7 +836,7 @@ Założenia:
    a osoba jest na liście osób, którym zmienia się grafik (`changed_people`).
 5. Kolumnę, której w grafiku jeszcze nie ma (zmiana i stanowisko bez żadnego miejsca w okresie), dodaje się
    w kalendarzu obsady i przez "Ułóż od nowa". Zmianę w innych godzinach albo na minionym dniu dodaje się bez
-   ustawień lokalu (sekcja 72). Na telefonie pustych komórek siatki nie pokazujemy.
+   ustawień lokalu (sekcja 75). Na telefonie pustych komórek siatki nie pokazujemy.
 6. Zmiana obsady w kalendarzu nie rusza gotowych szkiców; działa od następnego ułożenia grafiku (jak dotąd).
    Po przeglądzie Prelinta (PR #39): arkusz dnia mówi to wprost, gdy data jest w okresie z ułożonym grafikiem
    (`LocationSetupOut.arranged`), także przy "Zamknij lokal w ten dzień".
@@ -2994,9 +2994,9 @@ Spec: „Konto i panel zespołu Grafikomatu”, punkt „Środki na kontach”. 
 
 Koszty asystenta w rozbiciu na firmy zostają tylko w adminie (sekcja 38).
 
-<a id="s72"></a>
+<a id="s75"></a>
 
-## 72. Zmiany w dowolnych godzinach (28.12.2026)
+## 75. Zmiany w dowolnych godzinach (28.12.2026)
 
 Spec: „Edycja i publikacja”, punkt „Dowolne godziny”. Testy: `tests/test_schedule_own_hours.py`, `OwnHours.test.tsx`,
 `schedule-grid.test.ts`.
