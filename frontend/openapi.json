@@ -10313,6 +10313,44 @@
         ]
       }
     },
+    "/api/support/balances": {
+      "get": {
+        "operationId": "support_balances",
+        "summary": "Support Balances",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BalancesOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "What is left on the SMS gateway's account and on OpenRouter, read from them now.",
+        "tags": [
+          "support"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
     "/api/support/companies": {
       "get": {
         "operationId": "support_companies",
@@ -18901,6 +18939,68 @@
           "value"
         ],
         "title": "SupplementChangeIn",
+        "type": "object"
+      },
+      "BalanceOut": {
+        "properties": {
+          "state": {
+            "enum": [
+              "ok",
+              "off",
+              "refused",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "key_left": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key Left"
+          }
+        },
+        "required": [
+          "state",
+          "currency"
+        ],
+        "title": "BalanceOut",
+        "type": "object"
+      },
+      "BalancesOut": {
+        "properties": {
+          "sms": {
+            "$ref": "#/components/schemas/BalanceOut"
+          },
+          "assistant": {
+            "$ref": "#/components/schemas/BalanceOut"
+          }
+        },
+        "required": [
+          "sms",
+          "assistant"
+        ],
+        "title": "BalancesOut",
         "type": "object"
       },
       "AccessOut": {

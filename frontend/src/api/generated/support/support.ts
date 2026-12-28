@@ -26,6 +26,7 @@ import type {
 import type {
   AccessIn,
   AccessOut,
+  BalancesOut,
   ErrorOut,
   SupportCompanyDetailOut,
   SupportCompanyOut
@@ -52,6 +53,138 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export type supportBalancesResponse200 = {
+  data: BalancesOut
+  status: 200
+}
+
+export type supportBalancesResponse403 = {
+  data: ErrorOut
+  status: 403
+}
+
+export type supportBalancesResponseSuccess = (supportBalancesResponse200) & {
+  headers: Headers;
+};
+export type supportBalancesResponseError = (supportBalancesResponse403) & {
+  headers: Headers;
+};
+
+export type supportBalancesResponse = (supportBalancesResponseSuccess | supportBalancesResponseError)
+
+export const getSupportBalancesUrl = () => {
+
+
+
+
+  return `/api/support/balances`
+}
+
+/**
+ * What is left on the SMS gateway's account and on OpenRouter, read from them now.
+ * @summary Support Balances
+ */
+export const supportBalances = async ( options?: Parameters<typeof apiFetch>[1]): Promise<supportBalancesResponse> => {
+
+  return apiFetch<supportBalancesResponse>(getSupportBalancesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getSupportBalancesQueryKey = () => {
+    return [
+    `/api/support/balances`
+    ] as const;
+    }
+
+
+export const getSupportBalancesQueryOptions = <TData = Awaited<ReturnType<typeof supportBalances>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof supportBalances>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getSupportBalancesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof supportBalances>>> = ({ signal }) => supportBalances({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof supportBalances>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type SupportBalancesQueryResult = NonNullable<Awaited<ReturnType<typeof supportBalances>>>
+export type SupportBalancesQueryError = ErrorOut
+
+
+/**
+ * What is left on the SMS gateway's account and on OpenRouter, read from them now.
+ * @summary Support Balances
+ */
+export function useSupportBalances<TData = Awaited<ReturnType<typeof supportBalances>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof supportBalances>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof supportBalances>>,
+          TError,
+          Awaited<ReturnType<typeof supportBalances>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What is left on the SMS gateway's account and on OpenRouter, read from them now.
+ * @summary Support Balances
+ */
+export function useSupportBalances<TData = Awaited<ReturnType<typeof supportBalances>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof supportBalances>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof supportBalances>>,
+          TError,
+          Awaited<ReturnType<typeof supportBalances>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What is left on the SMS gateway's account and on OpenRouter, read from them now.
+ * @summary Support Balances
+ */
+export function useSupportBalances<TData = Awaited<ReturnType<typeof supportBalances>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof supportBalances>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What is left on the SMS gateway's account and on OpenRouter, read from them now.
+ * @summary Support Balances
+ */
+export function useSupportBalances<TData = Awaited<ReturnType<typeof supportBalances>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof supportBalances>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getSupportBalancesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
 
 export type supportCompaniesResponse200 = {
   data: SupportCompanyOut[]

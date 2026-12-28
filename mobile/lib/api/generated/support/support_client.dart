@@ -6,6 +6,7 @@ import 'package:dio/dio.dart' show Dio, Options, ResponseType, CancelToken;
 
 import 'models/access_in.dart' as models show AccessIn;
 import 'models/access_out.dart' as models show AccessOut;
+import 'models/balances_out.dart' as models show BalancesOut;
 import 'models/support_company_detail_out.dart' as models show SupportCompanyDetailOut;
 import 'models/support_company_out.dart' as models show SupportCompanyOut;
 
@@ -13,6 +14,36 @@ class SupportClient {
   SupportClient(this._transport);
 
   final Dio _transport;
+
+  /// Support Balances
+  ///
+  /// What is left on the SMS gateway's account and on OpenRouter, read from them now.
+  Future<models.BalancesOut> supportBalances({
+    Map<String, Object?> extra = const {
+      "openapi.security": [
+        {"SessionAuth": []},
+      ],
+      "openapi.securitySchemes": {
+        "SessionAuth": {"type": "apiKey", "name": "sessionid", "in": "cookie"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "GET",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/support/balances",
+      options: _options,
+      cancelToken: cancelToken,
+    );
+    return models.BalancesOut.fromJson(response.data as Map<String, Object?>);
+  }
 
   /// Support Companies
   ///

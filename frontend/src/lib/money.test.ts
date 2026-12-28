@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { fullDay, moneyText, parseRate, rateInput, rateText, stepOn, stepsAfter } from './money'
+import { amountText, fullDay, moneyText, parseRate, rateInput, rateText, stepOn, stepsAfter } from './money'
 
 const plain = (text: string) => text.replace(/\s/g, ' ')
 
@@ -9,6 +9,12 @@ describe('money', () => {
     expect(plain(moneyText(3768))).toBe('3768,00 zł')
     expect(plain(moneyText(12345.5))).toBe('12 345,50 zł')
     expect(plain(rateText(31.4))).toBe('31,40 zł/h')
+  })
+
+  it('writes other currencies with a decimal comma too', () => {
+    expect(plain(amountText(12.3, 'USD'))).toBe('12,30 USD')
+    expect(plain(amountText(-0.42, 'USD'))).toBe('-0,42 USD')
+    expect(plain(amountText(130.44, 'PLN'))).toBe('130,44 zł')
   })
 
   it('reads a rate typed with a comma, a dot or the currency', () => {

@@ -2940,3 +2940,22 @@ Spec: „Asystent po teście 10 osób”. Testy: `tests/test_assistant_ten_teste
 
 Zachowanie modelu sprawdza się tylko na serwerze (w testach jest zastępnik): po wdrożeniu powtarzamy rozmowy, które
 wyszły źle.
+
+## 71. Środki na kontach usług (28.12.2026)
+
+Spec: „Panel zespołu do wdrażania nowych firm”, punkt „Środki na kontach”. Testy: `tests/test_support_balances.py`,
+`ServiceBalances.test.tsx`.
+
+1. **Backend.** `apps/support/balances.py`, `GET /support/balances` (`support_balances`, konto bez `is_support`: 403).
+   Czyta na żywo, bez zapisu w bazie, kluczami, które serwer już ma: szybkisms.pl `GET /account` (`credit`,
+   `currency`), OpenRouter `GET /credits` (`total_credits` − `total_usage`) i `GET /key` (`limit_remaining` = limit samego
+   klucza). To nie są zapytania do modelu, więc idą w żądaniu, a nie przez `llm.py` i worker. Czas na odpowiedź: 5 s.
+2. **Stany** każdej usługi osobno: `ok`, `off` (brak klucza), `refused` (401/403), `failed` (brak odpowiedzi albo
+   nieczytelna). Powód jest w logu serwera, bez klucza. Nazwa i login konta z odpowiedzi nie wychodzą poza moduł.
+3. **Strona.** `features/team/ServiceBalances.tsx` nad `CompaniesScreen`, osobne zapytanie, więc wolna usługa nie
+   wstrzymuje listy firm. Po powrocie do karty (np. po doładowaniu) pyta jeszcze raz, najwyżej raz na minutę.
+4. **Aplikacja Flutter.** Tylko nowy wygenerowany klient.
+
+Założenia: konto OpenRouter jest prywatne, więc wystarczy zwykły klucz; konto organizacji wymaga klucza zarządzającego
+albo klucza założonego przez administratora organizacji (dokumentacja OpenRouter, sprawdzone 28.12.2026) i wtedy panel
+pokaże `refused`. Koszty asystenta w rozbiciu na firmy zostają tylko w adminie (sekcja 38).
