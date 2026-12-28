@@ -21,6 +21,7 @@ if TYPE_CHECKING:
 
 WEEKDAYS = ("pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz.")
 NOBODY = "Bez obsady"
+OWN_HOURS = ("Inne godziny", None)  # the last column: shifts the manager added by hand (docs/plan.md 75)
 WEEKEND, HEADING, MISSING = "F0F2F4", "DCE4F7", "FBE3E1"
 
 TITLE = Style(bold=True, size=14)
@@ -88,26 +89,42 @@ def _short_hours(start: str, end: str) -> str:
     return f"{_clock(start).removesuffix(':00')}–{'24' if end == '00:00' else _clock(end).removesuffix(':00')}"
 
 
+def _column(shift: VersionShiftOut) -> tuple:
+    """As `columnKey` on the screen: a shift whose type was deleted later keeps a column of its position."""
+    if shift.own_hours and not shift.shift_type_id:
+        return OWN_HOURS
+    return shift.shift_type_name, shift.position_id
+
+
 def _days_sheet(data: VersionOut, days: list[date], top: list[list[Cell | None]]) -> Sheet:
     columns: dict[tuple, list[VersionShiftOut]] = defaultdict(list)
     for shift in data.shifts:
-        columns[shift.shift_type_name, shift.position_id].append(shift)
+        columns[_column(shift)].append(shift)
     # The usual hours of a column stand in its heading; a shift with other hours says its own.
     usual = {
         key: min(Counter((s.start_time, s.end_time) for s in shifts).items(), key=lambda item: (-item[1], item[0]))[0]
         for key, shifts in columns.items()
     }
-    keys = sorted(columns, key=lambda key: (usual[key][0], polish_order(columns[key][0].position_name)))
+    keys = sorted(
+        columns, key=lambda key: (key == OWN_HOURS, usual[key][0], polish_order(columns[key][0].position_name))
+    )
     cells: dict[tuple, list[VersionShiftOut]] = defaultdict(list)
     for shift in data.shifts:
-        cells[shift.date, shift.shift_type_name, shift.position_id].append(shift)
+        cells[shift.date, *_column(shift)].append(shift)
 
     def words(shift: VersionShiftOut, key: tuple) -> str:
         name = shift.employee_name if shift.employee_id else NOBODY
+        if key == OWN_HOURS:
+            return f"{name}, {_hours(shift.start_time, shift.end_time)}, {shift.position_name}"
         other = (shift.start_time, shift.end_time) != usual[key]
         return f"{name}, {_hours(shift.start_time, shift.end_time)}" if other else name
 
-    headings = [f"{key[0] or 'Zmiana'} · {columns[key][0].position_name}\n{_hours(*usual[key])}" for key in keys]
+    headings = [
+        OWN_HOURS[0]
+        if key == OWN_HOURS
+        else f"{key[0] or 'Zmiana'} · {columns[key][0].position_name}\n{_hours(*usual[key])}"
+        for key in keys
+    ]
     rows = [*top, [Cell("Dzień", HEAD), *(Cell(heading, HEAD) for heading in headings)]]
     merged = []
     longest = [14] * len(keys)

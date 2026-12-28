@@ -216,3 +216,19 @@ def test_the_schedule_can_be_taken_out_also_when_the_access_has_ended(api, shop,
     api.login(shop["manager"])
     assert api.get(f"/api/versions/{draft.pk}").json()["editable"] is False
     assert api.get(url(draft)).status_code == 200
+
+
+@pytest.mark.django_db
+def test_shifts_written_by_hand_stand_in_their_own_last_column(api, shop, draft):
+    api.login(shop["manager"])
+    day = MON + timedelta(days=1)
+    body = {"date": str(day), "start_time": "15:00", "end_time": "19:30", "position_id": str(shop["position"].id)}
+    added = api.post(f"/api/versions/{draft.pk}/shifts", {**body, "employee_id": None})
+    assert added.status_code == 201, added.json()
+
+    cells = read(api.get(url(draft)).content)["Grafik"]
+
+    headings = [value for ref, value in cells.items() if re.fullmatch(r"[A-Z]+4", ref)]
+    assert headings[-1] == "Inne godziny"
+    row = row_of(cells, f"wt. {day.day}.")
+    assert cells[column_of(cells, "Inne godziny") + row] == f"Bez obsady, 15:00–19:30, {shop['position'].name}"
