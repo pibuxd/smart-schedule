@@ -149,7 +149,10 @@ dostać błąd.
 - Wdrożenia tylko w nocy (zalecane, odkąd z aplikacji korzystają prawdziwi ludzie): `DEPLOY_WINDOW=3-4` w `.env`
   (tak jest na grafikomat.app od 26.12.2026). Automat zaczyna wtedy wdrożenie tylko między 3:00 a 3:59 czasu serwera
   (`timedatectl`), bo druga liczba to godzina, od której już nie wdraża. Pilną poprawkę wdróż ręcznie.
-- Ręcznie, bez czekania: `/opt/grafikomat/deploy/update.sh`.
+- Ręcznie, bez czekania: `/opt/grafikomat/deploy/update.sh`. Po merge'u testy na `main` lecą jeszcze raz (zwykle kilka
+  minut) i dopóki nie są zielone, skrypt niczego nie wdraża. Pisze wtedy dlaczego (testy jeszcze nie ruszyły, trwają,
+  nie przeszły albo GitHub nie odpowiada) i podaje link do nich; uruchom go ponownie, gdy będą zielone. Automat zapisuje
+  ten sam powód w logu.
 - Wyłączenie automatu: `rm /etc/cron.d/grafikomat-auto-update`. Ponowne włączenie: uruchom jeszcze raz polecenie z punktu 1.
 - Nie zmieniaj na serwerze plików śledzonych w repo (np. `deploy/Caddyfile`): `git pull` zatrzyma się na nich i automat
   przestanie wdrażać. Dodatki tylko dla tego serwera (np. własna strona) wpisz w pliku `deploy/local/<nazwa>.caddy`
