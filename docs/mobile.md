@@ -78,15 +78,16 @@ cd mobile && python3 tool/tour.py --device <UDID albo emulator-5554>
 
 ## Wersje
 
-`version:` w `mobile/pubspec.yaml`, np. `1.0.4+7`: wersja w sklepie 1.0.4, numer kompilacji 7. Numer kompilacji musi
+`version:` w `mobile/pubspec.yaml`, np. `1.0.5+8`: wersja w sklepie 1.0.5, numer kompilacji 8. Numer kompilacji musi
 rosnąć przy każdym wysłaniu do TestFlight albo Google Play, a Apple zamyka wersję po zatwierdzeniu, więc każda następna
-ma też wyższy numer wersji. Z tego pola czyta też badge „wersja” w README, ale pokazuje samo 1.0.4: numer
-kompilacji jest tylko dla sklepów.
+ma też wyższy numer wersji. Dotyczy to także samych zrzutów: w zatwierdzonej wersji App Store już ich nie zmienisz, a
+Google Play przyjmie nowe bez nowej kompilacji. Z pola `version:` czyta też badge „wersja” w README, bez numeru
+kompilacji, bo ten jest tylko dla sklepów.
 
 | Wersja | Kiedy | Gdzie |
 |---|---|---|
-| 1.0.4 (7) | 27.12.2026 | wysłana do obu sklepów |
-| 1.0.3 (6) | 27.12.2026 | w obu sklepach |
+| 1.0.4 (7) | 28.12.2026 | w obu sklepach |
+| 1.0.3 (6) | 27.12.2026 | w obu sklepach, zastąpiona przez 1.0.4 |
 | 1.0.2 (5) | 24.12.2026 | Google Play, pierwsza na produkcji (od 2.12 w teście zamkniętym) |
 | 1.0.1 (4) i 1.0.0 (4) | 2.12.2026 | App Store i test zamknięty Google Play, ten sam kod |
 

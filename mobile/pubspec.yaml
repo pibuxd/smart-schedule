@@ -8,7 +8,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # grow with every build sent to TestFlight or Google Play, and Apple closes a version once it is approved, so the next
 # build needs both higher. --build-name and --build-number override both. The table in docs/mobile.md says which build is
 # where. The "wersja" badge in README.md reads this field from the main branch, without the build number.
-version: 1.0.4+7
+version: 1.0.5+8
 
 environment:
   sdk: ^3.14.0

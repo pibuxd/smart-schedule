@@ -71,10 +71,10 @@ Zaznacz, kiedy możesz pracować, a asystentowi AI przekaż indywidualne prośby
 zmiany,dyspozycje,piekarnia,kawiarnia,restauracja,hotel,zespół,godziny,nadgodziny,kierownik,dyżur
 <!-- /keywords -->
 
-### Co nowego w tej wersji (1.0.4)
+### Co nowego w tej wersji (1.0.5)
 
 <!-- release_notes -->
-Drobne poprawki dla pracowników. Gdy kierownik wpisze Twoje dyspozycje, zobaczysz to w „Kiedy mogę” i nie musisz ich już wysyłać. Po ułożeniu grafiku od razu widać, których próśb nie da się już zmienić. Rozmowa z asystentem otwiera się na najbliższym miesiącu bez opublikowanego grafiku. Zgłoszenie innych godzin do późniejszej zmiany możesz teraz zmienić albo wycofać.
+Drobna poprawka: podpowiedź przy asystencie mówi teraz, że w jednej wiadomości możesz napisać do pięciu próśb.
 <!-- /release_notes -->
 
 ### Pozostałe pola
@@ -116,7 +116,11 @@ Grafik zmian, który układa się sam. AI zamienia prośby zespołu w dyspozycje
 
 ### Informacje o wersji (1.0.4)
 
-Jak „Co nowego” w App Store (1.0.2 miała: „Pierwsza wersja Grafikomatu na telefon z Androidem.”).
+Wersja 1.0.5 jest tylko w App Store, więc na Google Play zostaje 1.0.4 z tym opisem:
+
+> Drobne poprawki dla pracowników. Gdy kierownik wpisze Twoje dyspozycje, zobaczysz to w „Kiedy mogę” i nie musisz ich już wysyłać. Po ułożeniu grafiku od razu widać, których próśb nie da się już zmienić. Rozmowa z asystentem otwiera się na najbliższym miesiącu bez opublikowanego grafiku. Zgłoszenie innych godzin do późniejszej zmiany możesz teraz zmienić albo wycofać.
+
+Następna kompilacja na Androida przyniesie też zmiany z 1.0.5, więc opisz je razem z nowymi.
 
 ### Pozostałe pola
 
@@ -172,12 +176,19 @@ Dane i powody są te same co w polityce prywatności (`/prywatnosc`) i w `ios/Ru
 
 ## Zrzuty ekranu
 
-Robi je `python3 tool/tour.py` na symulatorze albo emulatorze (serwer z `seed_demo` na :8080). Kolejność i
-podpisy (jeśli sklep pozwala na tekst na zrzucie, krótki napis nad ekranem):
+Robi je `python3 tool/tour.py` na symulatorze albo emulatorze (serwer z `seed_demo` na :8080). Kolejność w obu
+sklepach:
 
-1. „Mój grafik”: „Twoje zmiany zawsze pod ręką”.
-2. „Kiedy mogę”: „Zaznacz palcem, kiedy możesz”.
-3. „Zmiany do wzięcia”: „Oddaj zmianę albo weź cudzą”.
-4. Asystent pracownika: „Napisz prośbę zwykłymi słowami”.
-5. „Powiadomienia”: „Nowy grafik? Wiesz od razu”.
-6. Kierownik, „Oddane zmiany”: „Zatwierdzasz jednym dotknięciem”.
+1. „Mój grafik”.
+2. „Kiedy mogę”, z dniami „Nie mogę”, „Mogę” i „Chętnie”.
+3. Pracownik pisze prośbę do asystenta.
+4. „Powiadomienia” pracownika.
+5. Pracownik pyta asystenta.
+6. Kierownik ustala zasadę z asystentem.
+7. „Oddane zmiany” kierownika.
+8. „Powiadomienia” kierownika.
+
+Google Play przyjmuje najwyżej 8 zrzutów, więc tylko w App Store są jeszcze:
+
+9. Kierownik pyta asystenta.
+10. „Godziny” kierownika.
