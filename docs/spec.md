@@ -95,12 +95,17 @@ Pracownik używa Grafikomatu głównie na telefonie: w aplikacji albo na stronie
 - Dyspozycje zaznacza się wyłącznie w kalendarzu, bez asystenta. Dzień ma jeden z trzech stanów: **nie mogę**, **mogę**
   albo **chętnie**. Każdy dzień jest od początku „mogę”, więc nie ma pustych dni. Życzenia typu „wolałbym mieć wolne”
   to prośba do asystenta, a nie stan w kalendarzu.
-- **Zaznaczanie pędzlem**: pracownik wybiera na dole stan, a potem stuka w dni. Myszką można przeciągnąć po kilku dniach;
-  palcem nie, bo przesunięcie palcem przewija ekran. Wszystko zapisuje się od razu. Nie ma „Cofnij”: dzień poprawia się
-  jednym stuknięciem.
+- **Zaznaczanie pędzlem**: pracownik wybiera na dole „Nie mogę”, „Mogę”, „Chętnie” albo „Godziny”, a potem stuka w dni
+  albo przejeżdża po nich palcem. Palec, który rusza w bok, zaznacza każdy dzień po drodze (dalej może zejść do innych
+  tygodni), a ruszający w górę albo w dół przewija ekran. Myszką przeciąga się w dowolną stronę. Wszystko zapisuje się od
+  razu. Nie ma „Cofnij”: dzień poprawia się jednym stuknięciem.
+- **Te same godziny w wielu dniach** (Piotr, 28.12.2026): „Godziny” pyta raz, np. „Mogę” od 5:00 do 14:00, i potem
+  zaznacza się nimi dni tak samo jak stanem. Wybrane godziny zostają też w następnym miesiącu. Stuknięcie w dzień, który
+  już ma to, co jest wybrane, otwiera ten jeden dzień.
 - **Godziny** ma tylko „mogę” i „chętnie”. Znaczą „tylko w tych godzinach”: zmiana spoza nich liczy się tego dnia jak
   „nie mogę”. Dzień może mieć dwa przedziały: przy „lub” można dostać zmianę w każdym z nich, przy „albo” najwyżej jedną.
-  Koniec przed początkiem to godziny do rana. Pod kalendarzem jest lista „Dni z godzinami”.
+  Koniec przed początkiem to godziny do rana. Pod kalendarzem jest lista „Dni z godzinami”, zwinięta, gdy dni jest
+  więcej niż cztery.
 - **„Nie mogę” jest zawsze na cały dzień** (Piotr, 25.11.2026). Kto nie może tylko od 9 do 11, ma „mogę” w pozostałych
   godzinach dnia. Gdy napisze to asystentowi, dostaje przycisk, który tak zaznaczy te dni.
 - Kalendarz jest otwarty zawsze: od bieżącego miesiąca do trzech naprzód, także zanim kierownik o coś poprosi. Zamknięte

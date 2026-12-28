@@ -9,6 +9,7 @@ import '../../api/generated/exports.dart';
 import '../../session/prefs.dart';
 import '../../session/session.dart';
 import '../../shared/dates.dart';
+import '../../ui/fold.dart';
 import '../../ui/sheet.dart';
 import '../../ui/status.dart';
 import '../../ui/theme.dart';
@@ -18,6 +19,7 @@ import '../requests/requests_window.dart';
 import '../schedule/schedule_data.dart';
 import 'availability_calendar.dart';
 import 'availability_data.dart';
+import 'brush.dart';
 import 'day_hours_sheet.dart';
 import 'marks.dart';
 import 'pending_days.dart';
@@ -53,6 +55,9 @@ class _AvailabilityTabState extends ConsumerState<AvailabilityTab> {
   /// must not turn the page under the person's finger.
   ({String company, String month})? _chosen;
 
+  /// What a finger marks. Kept here, so the hours chosen in one month also mark the next one.
+  Brush _brush = const Brush();
+
   /// The month a notification opened.
   late String? _linked = widget.month;
 
@@ -86,6 +91,7 @@ class _AvailabilityTabState extends ConsumerState<AvailabilityTab> {
     setState(() {
       _chosen = null;
       _linked = null;
+      _brush = const Brush();
     });
   }
 
@@ -149,6 +155,8 @@ class _AvailabilityTabState extends ConsumerState<AvailabilityTab> {
       today: today,
       assistantReads: data.assistantReads,
       onUsed: () => _chosen = (company: company.id, month: month),
+      brush: _brush,
+      onBrush: (brush) => setState(() => _brush = brush),
       pager: ({required bool busy, Future<bool> Function()? leave}) => _MonthPager(
         month: month,
         onChange: (month) async {
@@ -212,6 +220,8 @@ class _MonthEditor extends ConsumerWidget {
     required this.today,
     required this.assistantReads,
     required this.onUsed,
+    required this.brush,
+    required this.onBrush,
     required this.pager,
   });
 
@@ -224,6 +234,8 @@ class _MonthEditor extends ConsumerWidget {
 
   /// The person marks or sends something in this month, or writes in "Twoje prośby": the screen stays on it.
   final VoidCallback onUsed;
+  final Brush brush;
+  final ValueChanged<Brush> onBrush;
   final _PagerBuilder pager;
 
   @override
@@ -262,6 +274,8 @@ class _MonthEditor extends ConsumerWidget {
       assistantReads: assistantReads,
       initial: initial,
       onUsed: onUsed,
+      brush: brush,
+      onBrush: onBrush,
       pager: pager,
     );
   }
@@ -279,6 +293,8 @@ class _Editor extends ConsumerStatefulWidget {
     required this.assistantReads,
     required this.initial,
     required this.onUsed,
+    required this.brush,
+    required this.onBrush,
     required this.pager,
   });
 
@@ -289,6 +305,8 @@ class _Editor extends ConsumerStatefulWidget {
   final bool assistantReads;
   final MyCalendarOut initial;
   final VoidCallback onUsed;
+  final Brush brush;
+  final ValueChanged<Brush> onBrush;
   final PendingDays pendingDays;
   final _PagerBuilder pager;
 
@@ -329,7 +347,7 @@ class _EditorState extends ConsumerState<_Editor> {
 
   void _resume() {
     _resumeMarks = {
-      for (final date in {..._failed.keys, ..._sending.keys}) date: markOf(_marks, date),
+      for (final date in {..._failed.keys, ..._sending.keys, ..._stroke.keys}) date: markOf(_marks, date),
     };
     final key = (companyId: widget.companyId, month: widget.month);
     ref.invalidate(myAvailabilityProvider(widget.companyId));
@@ -355,12 +373,13 @@ class _EditorState extends ConsumerState<_Editor> {
     if (!identical(oldWidget.initial, widget.initial)) _load(widget.initial);
   }
 
-  /// What the server has, except the days still on their way or not saved: those keep what the employee chose.
+  /// What the server has, except the days being marked, still on their way or not saved: those keep what the employee
+  /// chose.
   void _load(MyCalendarOut initial) {
     _locked = initial.locked.toSet();
     _letGoOfClosedDays();
     final kept = {
-      for (final date in {..._failed.keys, ..._sending.keys}) date: markOf(_marks, date),
+      for (final date in {..._failed.keys, ..._sending.keys, ..._stroke.keys}) date: markOf(_marks, date),
     };
     _marks = {...marksFromServer(initial.days), ...?_resumeMarks, ...kept};
     _resumeMarks = null;
@@ -395,10 +414,6 @@ class _EditorState extends ConsumerState<_Editor> {
     }
   }
 
-  /// What a tap marks; [_hoursTool] = a tap opens the day's hours instead ("Godziny dnia").
-  AvailabilityState _tool = AvailabilityState.cannot;
-  bool _hoursTool = false;
-
   _SaveStatus _status = _SaveStatus.saved;
   String? _saveError;
 
@@ -408,6 +423,9 @@ class _EditorState extends ConsumerState<_Editor> {
   final Marks _failed = {};
   // Days with a write on its way (how many), kept like [_failed] when the calendar is read again meanwhile.
   final Map<String, int> _sending = {};
+
+  /// Days the finger has touched in the stroke under way, as they were before it.
+  final Marks _stroke = {};
 
   bool _submitting = false;
   Object? _submitError;
@@ -466,6 +484,7 @@ class _EditorState extends ConsumerState<_Editor> {
     }();
   }
 
+  /// Shows the mark at once; [_send] saves it.
   void _apply(String date, Mark mark) {
     widget.onUsed();
     _resumeMarks?[date] = mark;
@@ -473,18 +492,34 @@ class _EditorState extends ConsumerState<_Editor> {
       _marks = {..._marks, date: mark};
       _letGo = null;
     });
-    _send({date: mark});
+  }
+
+  void _strokeDay(String date) {
+    if (!_editable || _locked.contains(date) || _stroke.containsKey(date)) return;
+    final before = markOf(_marks, date);
+    _stroke[date] = before;
+    if (!widget.brush.covers(before)) _apply(date, widget.brush.mark);
+  }
+
+  /// All the days of one stroke go in one save.
+  void _endStroke() {
+    final touched = Map.of(_stroke);
+    _stroke.clear();
+    final changes = {
+      for (final MapEntry(key: date, value: before) in touched.entries)
+        if (markOf(_marks, date) != before) date: markOf(_marks, date),
+    };
+    // A tap on a day that already is what the brush marks opens it: its hours can be seen and changed.
+    if (changes.isEmpty && touched.length == 1) {
+      _openDay(touched.keys.single);
+      return;
+    }
+    _send(changes);
   }
 
   void _tapDay(String date) {
-    if (!_editable || _locked.contains(date)) return;
-    final before = markOf(_marks, date);
-    // A tap on a day that already shows the chosen state opens it: its hours can be seen and changed.
-    if (_hoursTool || before.state == _tool) {
-      _openDay(date);
-      return;
-    }
-    _apply(date, Mark(_tool));
+    _strokeDay(date);
+    _endStroke();
   }
 
   Future<void> _openDay(String date) async {
@@ -492,6 +527,12 @@ class _EditorState extends ConsumerState<_Editor> {
     final mark = await showDayHoursSheet(context, date: date, mark: markOf(_marks, date));
     if (mark == null || !mounted || mark == markOf(_marks, date)) return;
     _apply(date, mark);
+    _send({date: mark});
+  }
+
+  Future<void> _chooseHours() async {
+    final hours = await showHoursSheet(context, mark: widget.brush.hours);
+    if (hours != null && mounted) widget.onBrush(Brush.withHours(hours));
   }
 
   Future<void> _submit(AvailabilityPeriodOut period) async {
@@ -602,11 +643,9 @@ class _EditorState extends ConsumerState<_Editor> {
     final place = stateBarPlace(context);
     Widget stateBar() => StateBar(
       place: place,
-      tool: _hoursTool ? null : _tool,
-      onChanged: (state) => setState(() {
-        _tool = state;
-        _hoursTool = false;
-      }),
+      mark: widget.brush.mark,
+      onState: (state) => widget.onBrush(widget.brush.withState(state)),
+      onHours: _chooseHours,
     );
 
     return TabScreen(
@@ -673,6 +712,8 @@ class _EditorState extends ConsumerState<_Editor> {
           disabled: !editable,
           locked: _locked,
           onTapDay: _tapDay,
+          onStrokeDay: _strokeDay,
+          onStrokeEnd: _endStroke,
         ),
         _DaysWithHours(marks: _marks, dates: shown, locked: _locked, editable: editable, onOpen: _openDay),
         if (open.isNotEmpty) ...[
@@ -700,36 +741,6 @@ class _EditorState extends ConsumerState<_Editor> {
                     ),
                     style: muted,
                   ),
-              ],
-            ),
-          ),
-        ],
-        if (editable) ...[
-          gap,
-          ChoiceBox(
-            chosen: _hoursTool,
-            onTap: () => setState(() => _hoursTool = !_hoursTool),
-            minHeight: touchMain,
-            alignment: Alignment.centerLeft,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            child: Row(
-              children: [
-                const Icon(Icons.schedule, size: 26, color: AppColors.accent),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text('Godziny dnia', style: TextStyle(fontWeight: FontWeight.w600)),
-                      Text(
-                        _hoursTool
-                            ? 'Stuknij dzień w kalendarzu. Stuknij tu, żeby wrócić.'
-                            : 'Gdy możesz tylko przez część dnia',
-                        style: muted,
-                      ),
-                    ],
-                  ),
-                ),
               ],
             ),
           ),
@@ -924,9 +935,9 @@ class _Sent extends StatelessWidget {
   }
 }
 
-/// Where "Nie mogę / Mogę / Chętnie" goes: at the bottom of the screen while the calendar scrolls, so the chosen state
-/// is always in sight; beside the column on a wide screen (it would cover the last weeks there); in the list right
-/// above the calendar on a phone on its side, where a fixed bar would leave no room for the calendar.
+/// Where "Nie mogę / Mogę / Chętnie / Godziny" goes: at the bottom of the screen while the calendar scrolls, so what
+/// is chosen is always in sight; beside the column on a wide screen (it would cover the last weeks there); in the list
+/// right above the calendar on a phone on its side, where a fixed bar would leave no room for the calendar.
 enum StateBarPlace { bottom, side, inline }
 
 StateBarPlace stateBarPlace(BuildContext context) => hasRoomBeside(context)
@@ -935,19 +946,28 @@ StateBarPlace stateBarPlace(BuildContext context) => hasRoomBeside(context)
     ? StateBarPlace.inline
     : StateBarPlace.bottom;
 
-/// What a tap marks ([StateBarPlace]). A short screen gets a lower bar (icon beside the word, no words above).
+/// What a tap or a stroke marks ([StateBarPlace]): the website's `BrushPicker`. The line above says what to do now ("w
+/// bok", because a finger that goes up or down scrolls); a short screen shows it only with hours, which are not written
+/// anywhere else, and gets lower buttons.
 class StateBar extends StatelessWidget {
-  const StateBar({super.key, required this.tool, required this.onChanged, this.place = StateBarPlace.bottom});
+  const StateBar({
+    super.key,
+    required this.mark,
+    required this.onState,
+    required this.onHours,
+    this.place = StateBarPlace.bottom,
+  });
 
-  /// Null while "Godziny dnia" is on.
-  final AvailabilityState? tool;
-  final ValueChanged<AvailabilityState> onChanged;
+  /// What the brush marks now.
+  final Mark mark;
+  final ValueChanged<AvailabilityState> onState;
+  final VoidCallback onHours;
   final StateBarPlace place;
 
   @override
   Widget build(BuildContext context) {
     final compact = MediaQuery.sizeOf(context).height < 800 && place != StateBarPlace.side;
-    final hours = tool == null;
+    final hours = cellHours(mark);
     return Container(
       decoration: BoxDecoration(
         color: AppColors.paper,
@@ -967,14 +987,21 @@ class StateBar extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (hours || !compact) ...[
+          if (hours != null || !compact) ...[
             Text(
-              hours ? 'Stuknij dzień, żeby ustawić godziny.' : 'Wybierz, a potem zaznacz dni:',
+              hours == null
+                  ? 'Wybierz i stuknij dni albo przejedź po nich w bok:'
+                  : '${mark.state.label} $hours: przejedź w bok po dniach',
               style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 6),
           ],
-          StateButtons(value: tool, onChanged: onChanged, compact: compact),
+          StateButtons(
+            value: hours == null ? mark.state : null,
+            onChanged: onState,
+            onHours: onHours,
+            compact: compact,
+          ),
         ],
       ),
     );
@@ -997,60 +1024,72 @@ class _DaysWithHours extends StatelessWidget {
   final bool editable;
   final ValueChanged<String> onOpen;
 
+  /// One stroke can put hours on a whole month: a longer list folds, so it does not push the rest of the screen away.
+  static const _shownAtOnce = 4;
+
   @override
   Widget build(BuildContext context) {
     final withHours = dates.where((date) => hasHours(markOf(marks, date))).toList();
     if (withHours.isEmpty) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(top: 16),
+    final list = Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        border: Border.all(color: AppColors.line),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Semantics(
-            header: true,
-            child: const Text('Dni z godzinami', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-          ),
-          const SizedBox(height: 8),
-          Container(
-            clipBehavior: Clip.antiAlias,
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              border: Border.all(color: AppColors.line),
-              borderRadius: BorderRadius.circular(AppRadius.md),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final (i, date) in withHours.indexed)
-                  Container(
-                    decoration: BoxDecoration(
-                      border: i == 0 ? null : const Border(top: BorderSide(color: AppColors.grid)),
-                    ),
-                    padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
-                    child: Row(
+          for (final (i, date) in withHours.indexed)
+            Container(
+              decoration: BoxDecoration(
+                border: i == 0 ? null : const Border(top: BorderSide(color: AppColors.grid)),
+              ),
+              padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(dayTitle(parseDate(date)), style: const TextStyle(fontWeight: FontWeight.w600)),
-                              Text(
-                                describeMark(markOf(marks, date)),
-                                style: const TextStyle(fontSize: 14, color: AppColors.inkMuted),
-                              ),
-                            ],
-                          ),
+                        Text(dayTitle(parseDate(date)), style: const TextStyle(fontWeight: FontWeight.w600)),
+                        Text(
+                          describeMark(markOf(marks, date)),
+                          style: const TextStyle(fontSize: 14, color: AppColors.inkMuted),
                         ),
-                        if (editable && !locked.contains(date))
-                          TextButton(onPressed: () => onOpen(date), child: const Text('Zmień')),
                       ],
                     ),
                   ),
-              ],
+                  if (editable && !locked.contains(date))
+                    TextButton(onPressed: () => onOpen(date), child: const Text('Zmień')),
+                ],
+              ),
             ),
-          ),
         ],
       ),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: withHours.length > _shownAtOnce
+          ? InlineFold(
+              summary: Text(
+                'Dni z godzinami (${withHours.length})',
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              child: Padding(padding: const EdgeInsets.only(top: 8), child: list),
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Semantics(
+                  header: true,
+                  child: const Text('Dni z godzinami', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                ),
+                const SizedBox(height: 8),
+                list,
+              ],
+            ),
     );
   }
 }

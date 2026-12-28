@@ -211,7 +211,7 @@ void main() {
     await settle(tester);
     container.read(routerProvider).go('/kiedy-moge');
     await settle(tester);
-    await tapOn(tester, find.text('Godziny dnia'));
+    await tapOn(tester, find.descendant(of: find.byType(StateButtons), matching: find.text('Mogę')));
     await tapOn(tester, find.text('20').first);
     final times = find.byType(DropdownButtonFormField<String>);
     expect(times, findsNWidgets(4));

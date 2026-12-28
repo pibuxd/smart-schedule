@@ -332,7 +332,8 @@ Założenia:
 
 - Kierunek wizualny "kartka z zaplecza" zaakceptowany przez Piotra 12.11.2026 (podgląd: https://claude.ai/artifact/1oXFa1qyj6754qT9KLoKrx). Tokeny: `frontend/src/styles/tokens.css` (blok `@theme` Tailwinda z wyłączonymi domyślnymi kolorami, rozmiarami pisma, promieniami i cieniami, więc klasy spoza tokenów nie istnieją). Krój Atkinson Hyperlegible Next z paczki `@fontsource-variable` (bez zapytań do Google Fonts). Komponenty w stylu shadcn/ui: `src/components/ui/` (przycisk na `class-variance-authority`, panel na Radix Dialog).
 - Ekrany: `/logowanie` (numer, potem kod: sześć pól, wpisanie szóstej cyfry loguje, odliczanie do ponownego wysłania), `/zaproszenia`, `/grafik` ("Mój grafik"), `/kiedy-moge`. Ekrany pracownika mają zakładki na dole na telefonie i u góry na komputerze, kolumna do 560 px. `/` kieruje do zaproszeń albo grafiku, a niezalogowanemu pokazuje stronę główną z logowaniem (od 26.12.2026, sekcja 67). Każdy ekran po zalogowaniu ma "Wyloguj", także zaproszenia i "Załóż firmę" (osoba bez firmy, np. zalogowana innym numerem, musi móc się wylogować; prośba Piotra z 25.11.2026). Pusty stan zaproszeń podaje numer, na który ktoś się zalogował, a "Wróć do grafiku" pokazuje tylko osobie z firmą (bez firmy `/` wraca do zaproszeń). Kilka zaproszeń naraz (kierownik czterech lokali, 28.12.2026): na górze `AllInvitations` z liczbą, listą lokali i "Przyjmij wszystkie" (zaproszenia po kolei, `useAcceptAll`; nieaktualne nie zatrzymuje reszty, brak sieci tak), pod spodem osobne karty. Bez tego na ekranie laptopa mieściły się dwie karty i nic nie mówiło o następnych. Listę czyta `useWaitingInvitations` (co minutę i po powrocie do karty), a `NewInvitations` prowadzi do niej z ekranów pracownika i z panelu kierownika. W aplikacji to samo w `invitations_screen.dart`; odświeża ją powrót do aplikacji (`push_events.dart`).
-- "Kiedy mogę": pasek stanów ("pędzel") przyklejony do dołu ekranu, przeciąganie po dniach (tylko myszką; palcem stuknięcie, a przesunięcie przewija), zapis od razu po każdym ruchu, "Godziny dnia" (panel z godzinami jednego dnia; otwiera go też stuknięcie w dzień, który już ma wybrany stan, i lista "Dni z godzinami" pod kalendarzem), "Wyślij kierownikowi", a pod kalendarzem "Twoje prośby". Dzisiejszy kształt ekranu opisuje sekcja 15a.
+- "Kiedy mogę": pasek z "pędzlem" przyklejony do dołu ekranu (`BrushPicker`: trzy stany i "Godziny"), zaznaczanie dni stuknięciem albo jednym ruchem po wielu dniach, zapis od razu po każdym ruchu (jeden `PUT` na ruch), godziny jednego dnia (`DayHoursSheet`; otwiera go stuknięcie w dzień, który już ma to, czym się maluje, i lista "Dni z godzinami" pod kalendarzem), "Wyślij kierownikowi", a pod kalendarzem "Twoje prośby". Dzisiejszy kształt ekranu opisuje sekcja 15a.
+- Ruch palcem po dniach (Piotr, 28.12.2026; wcześniej palcem tylko stuknięcie, bo malowanie w każdą stronę blokowało przewijanie): o tym, co znaczy ruch, decyduje jego początek. W bok = malowanie, także gdy palec zejdzie potem do innego tygodnia; w górę albo w dół = przewijanie. `AvailabilityCalendar`: `touch-action: pan-y pinch-zoom` oraz `preventDefault` na `touchmove` w trakcie malowania (Safari). Malowane są też dni między dwoma odczytami palca, a pas trzyma się swojego tygodnia, dopóki palec nie wejdzie wyraźnie w następny (kciuk rusza się po łuku). "Godziny" (`painting.ts`, `Brush`): godziny wybiera się raz w `DayHoursSheet` bez daty (bez "Nie mogę" i "Cały dzień"), a pędzel żyje w ekranie, nie w miesiącu. To samo w oknie kierownika (sekcja 68) i w aplikacji (`brush.dart`, `GestureDetector.onHorizontalDrag…`, który o ruch palca rywalizuje z przewijaniem listy).
 - Nowe endpointy pracownika (zawsze z `company_id`, na własnym profilu pracownika w tej firmie; bez profilu 404 z wyjaśnieniem): `GET /me/schedule`, `GET/PUT /me/availability`, `POST /me/availability/pattern`, `POST /me/availability/copy-previous`, `POST /me/availability/submit`, `GET/POST /me/requests`, `DELETE /me/requests/{id}`. `MyInvitationOut` podaje też, kto zaprasza.
 - `manage.py generate_schedule ... --publish` od razu publikuje wynik, żeby na danych demo "Mój grafik" miał co pokazać.
 
@@ -427,7 +428,7 @@ Piotr z kolegą przetestowali wdrożoną aplikację. Zmiany w tej części:
 5. Kierownik czyta powiadomienia w panelu kierownika (`/kierownik/powiadomienia`), a nie na ekranach pracownika.
 
 6. Anulowanie układania grafiku: `POST /generation-runs/{id}/cancel` (kierownik lokalu, firma z dostępem) ustawia `GenerationRun.status = cancelled`. Zadanie w kolejce po prostu nic nie zrobi; liczący solver pyta o anulowanie mniej więcej co sekundę (`engine.solver.solve(should_stop=...)`, wątek pomocniczy wywołuje `stop_search`) i kończy bez wyniku. Wynik, który dotarł już po anulowaniu, nie jest zapisywany. Ekran: przycisk "Anuluj" obok "Układam grafik…" na liście lokali i w zakładce "Grafik".
-7. Pędzel nadal zdejmuje godziny dnia przy zmianie stanu (uwaga Prelinta do PR #20: bez "Cofnij" źle przeciągnięty palec kasuje godziny i trzeba je wpisać jeszcze raz).
+7. Pędzel ze stanem zdejmuje godziny dnia, który miał inny stan (uwaga Prelinta do PR #20: bez "Cofnij" źle przeciągnięty palec kasuje godziny i trzeba je wpisać jeszcze raz; od 28.12.2026 pędzlem "Godziny" wraca się do nich jednym ruchem).
 
 8. Kierownik jako pracownik (prośba Piotra z 13.11.2026: w kawiarniach kierownik często sam staje na zmianie i każdego zastąpi): w zakładce "Pracownicy" przycisk "Dodaj mnie jako pracownika" (`POST /locations/{id}/employees/me`) zakłada kierownikowi profil pracownika w tym lokalu ze wszystkimi stanowiskami lokalu, bez zaproszenia na własny numer. Profil wyłączony wcześniej włącza się z powrotem. Jedna osoba ma jeden lokal główny; kierownik, który jest już pracownikiem innego lokalu, dodaje się tym przyciskiem jako lokal dodatkowy (od 19.11.2026).
 
@@ -1893,13 +1894,13 @@ Założenia etapu 2 („Mój grafik”, `lib/features/schedule/`):
 
 Założenia etapu 3 („Kiedy mogę”, `lib/features/availability/`):
 
-- Ekran, słowa i zasady jak `AvailabilityScreen` na stronie (miesiące, termin, szare dni, kilka lokali, „Godziny
-  dnia”, „Dni z godzinami”, „Wyślij kierownikowi”); `marks.ts` przeniesiony z tymi samymi przypadkami w testach,
+- Ekran, słowa i zasady jak `AvailabilityScreen` na stronie (miesiące, termin, szare dni, kilka lokali,
+  „Godziny”, „Dni z godzinami”, „Wyślij kierownikowi”); `marks.ts` przeniesiony z tymi samymi przypadkami w testach,
   testy ekranu, kalendarza i arkusza godzin z `AvailabilityScreen.test.tsx`, `AvailabilityCalendar.test.tsx` i
   `DayHoursSheet.test.tsx`. `/kiedy-moge?miesiac=` otwiera miesiąc z powiadomienia jak na stronie.
-- Stuknięcie zaznacza jeden dzień, a przesunięcie palcem przewija ekran (jak palcem na stronie; przeciągania myszą
-  po wielu dniach w aplikacji nie ma). Pasek trzech stanów stoi na dole nad zakładkami jak `sticky` na stronie; na
-  niskim ekranie (poniżej 800 px) jest niższy i bez linii podpowiedzi.
+- Stuknięcie zaznacza jeden dzień, palec ruszający w bok wszystkie dni po drodze, a w górę albo w dół przewija ekran
+  (sekcja 12, jak na stronie). Pasek stanów z „Godzinami” stoi na dole nad zakładkami jak `sticky` na stronie; na
+  niskim ekranie (poniżej 800 px) jest niższy, a linię podpowiedzi ma tylko z wybranymi godzinami.
 - Godziny wybiera się z listy co pół godziny, jak na stronie, razem z zapisaną godziną pomiędzy. Zapisane godziny
   bez początku albo końca („do 15:00”) otwierają się od albo do północy (od 25.12.2026 na stronie tak samo).
 - Każde stuknięcie zapisuje się samo, po kolei (późniejszy wybór dnia nie wyprzedzi wcześniejszego). Aplikacja nie
@@ -2904,7 +2905,7 @@ Zakres: spec.md, „Kierownik zmienia dyspozycje pracowników”.
 4. **Powiadomienie** `availability_set`: jedno na zapis i tylko, gdy coś się naprawdę zmieniło; do pięciu dni z nazwy,
    dalej liczba. Otwiera „Kiedy mogę” na miesiącu pierwszego dnia.
 5. **Strona**: okno `features/manager/PersonAvailabilitySheet.tsx`. Kalendarz, godziny i malowanie dni są wspólne z ekranem
-   pracownika (`features/availability/painting.ts`, `HoursTool.tsx`, `DaysWithHours.tsx`, `DayHoursSheet` z `about="person"`).
+   pracownika (`features/availability/painting.ts`, `BrushPicker.tsx`, `DaysWithHours.tsx`, `DayHoursSheet` z `about="person"`).
    Na telefonie przycisk „Zmień” przy osobie to sam ołówek. Okno czyta od razu wszystkie dostępne miesiące, więc strzałki
    (`MonthPager`, wspólny z „Kiedy mogę”) nic nie wczytują, a zmiany z kilku miesięcy idą jednym zapisem. Odpowiedź zapisu
    wchodzi do siatki od razu (`setQueryData`), zanim reszta się odświeży.

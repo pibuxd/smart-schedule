@@ -15,7 +15,6 @@ import { Button } from '../../components/ui/button'
 import { Sheet } from '../../components/ui/sheet'
 import { ErrorState, InlineError, Loading, Note } from '../../components/ui/status'
 import { errorMessage, failedToRead, NETWORK_PROBLEM, shouldRetry } from '../../lib/api-error'
-import { cn } from '../../lib/cn'
 import {
   addDays,
   dayAndMonth,
@@ -26,15 +25,13 @@ import {
   weekdayGenitive,
 } from '../../lib/dates'
 import { AvailabilityCalendar } from './AvailabilityCalendar'
+import { BrushPicker } from './BrushPicker'
 import { firstGridDay, firstShownDay } from '../../lib/calendar-weeks'
 import { DayHoursSheet } from './DayHoursSheet'
 import { DaysWithHours } from './DaysWithHours'
-import { HoursTool } from './HoursTool'
 import {
   countStates,
   markOf,
-  STATE_LABEL,
-  STATES,
   type Marks,
   marksFromServer,
   sameMark,
@@ -42,9 +39,8 @@ import {
 } from './marks'
 import { MonthPager } from './MonthPager'
 import { monthBounds, monthOf, MONTHS_AHEAD } from './months'
-import { type Tool, useDayPainting } from './painting'
+import { type Brush, FIRST_BRUSH, useDayPainting } from './painting'
 import { RequestsSection } from './RequestsSection'
-import { StateIcon } from './StateIcon'
 
 type SaveStatus = 'saved' | 'saving' | 'failed'
 /** Marks the server does not have yet; `retry` sends the ones it did not take again. Null when everything is saved. */
@@ -81,6 +77,8 @@ export function AvailabilityScreen({
   // Days the server does not have: leaving the calendar (another tab, another month) could lose them.
   const [unsaved, setUnsaved] = useState<Unsaved>(null)
   const [otherMonth, setOtherMonth] = useState<string | null>(null)
+  // Kept here, so the hours chosen in one month also mark the next one.
+  const [brush, setBrush] = useState(FIRST_BRUSH)
   const leaving = useBlocker({
     // The login screen after a session that ended must still open.
     shouldBlockFn: ({ next }) => unsaved !== null && next.pathname !== '/logowanie',
@@ -145,6 +143,8 @@ export function AvailabilityScreen({
         today={today}
         assistantReads={data.assistant_reads ?? false}
         onUnsaved={setUnsaved}
+        brush={brush}
+        onBrush={setBrush}
       />
       <Sheet
         open={leaving.status === 'blocked' || otherMonth !== null}
@@ -246,6 +246,8 @@ function MonthEditor(props: {
   today: Date
   assistantReads: boolean
   onUnsaved: (unsaved: Unsaved) => void
+  brush: Brush
+  onBrush: (brush: Brush) => void
 }) {
   const { start, end } = monthBounds(props.month)
   const calendar = useMyCalendar({ company_id: props.companyId, start, end }, { query: { gcTime: 0 } })
@@ -278,6 +280,8 @@ function AvailabilityEditor({
   readOnly,
   assistantReads,
   onUnsaved,
+  brush,
+  onBrush,
   initial,
   readAt,
   today: now,
@@ -286,6 +290,8 @@ function AvailabilityEditor({
   readOnly: boolean
   assistantReads: boolean
   onUnsaved: (unsaved: Unsaved) => void
+  brush: Brush
+  onBrush: (brush: Brush) => void
   initial: MyCalendarOut
   /** When `initial` came from the server. */
   readAt: number
@@ -309,7 +315,6 @@ function AvailabilityEditor({
   const onlyAnswer = !readOnly && nothingToMark(initial)
   const [marks, setMarks] = useState<Marks>(() => marksFromServer(initial.days))
   const marksRef = useRef(marks)
-  const [tool, setTool] = useState<Tool>('cannot')
   const [openDay, setOpenDay] = useState<string | null>(null)
   const [status, setStatus] = useState<SaveStatus>('saved')
   const [saveError, setSaveError] = useState<string | null>(null)
@@ -396,7 +401,7 @@ function AvailabilityEditor({
     }
   }, [status, onUnsaved, send])
 
-  const { paint, endStroke } = useDayPainting({ tool, locked, marksRef, stroke, apply, onChanged: send, onOpenDay: setOpenDay })
+  const { paint, endStroke } = useDayPainting({ brush, locked, marksRef, stroke, apply, onChanged: send, onOpenDay: setOpenDay })
 
   const open = dates.filter((date) => !locked.has(date))
   const counts = countStates(marks, open)
@@ -470,7 +475,6 @@ function AvailabilityEditor({
         locked={locked}
         onPaint={paint}
         onStroke={endStroke}
-        onOpenDay={tool === 'hours' ? setOpenDay : undefined}
       />
 
       <DaysWithHours marks={marks} dates={shown} locked={locked} editable={editable} onOpen={setOpenDay} />
@@ -490,10 +494,16 @@ function AvailabilityEditor({
       )}
 
       {editable && (
-        <>
-          <ToolBar tool={tool} onChange={setTool} />
-          <HoursTool tool={tool} onChange={setTool} />
-        </>
+        // Stays at the bottom of the screen while scrolling, so what a finger marks is always in sight.
+        <div
+          className={
+            'sticky bottom-[calc(65px+env(safe-area-inset-bottom))] z-20 -mx-4 border-t border-line bg-paper px-4 pt-2 pb-2.5 md:bottom-0 ' +
+            // A short phone screen keeps more of the calendar in sight; lying on its side, the bar scrolls with the page.
+            '[@media(max-height:800px)]:pt-1.5 [@media(max-height:800px)]:pb-1.5 [@media(max-height:500px)]:static'
+          }
+        >
+          <BrushPicker brush={brush} onChange={onBrush} />
+        </div>
       )}
 
       {(editable || onlyAnswer) &&
@@ -588,48 +598,5 @@ function SaveIndicator({ status }: { status: SaveStatus }) {
       <Check aria-hidden="true" size={16} />
       Zapisane
     </span>
-  )
-}
-
-/**
- * What a tap or a drag marks. Stays at the bottom of the screen while scrolling,
- * so the chosen state is always in sight.
- */
-function ToolBar({ tool, onChange }: { tool: Tool; onChange: (tool: Tool) => void }) {
-  return (
-    <div
-      className={
-        'sticky bottom-[calc(65px+env(safe-area-inset-bottom))] z-20 -mx-4 border-t border-line bg-paper px-4 pt-2 pb-2.5 md:bottom-0 ' +
-        // A short phone screen keeps more of the calendar in sight; lying on its side, the bar scrolls with the page.
-        '[@media(max-height:800px)]:pt-1.5 [@media(max-height:800px)]:pb-1.5 [@media(max-height:500px)]:static'
-      }
-    >
-      <p
-        className={cn('m-0 mb-1.5 text-sm font-semibold', tool !== 'hours' && '[@media(max-height:800px)]:sr-only')}
-        id="tool-label"
-      >
-        {tool === 'hours' ? 'Stuknij dzień, żeby ustawić godziny.' : 'Wybierz, a potem zaznacz dni:'}
-      </p>
-      <div role="group" aria-labelledby="tool-label" className="grid grid-cols-3 gap-1.5">
-        {STATES.map((t) => (
-          <button
-            key={t}
-            type="button"
-            aria-pressed={tool === t}
-            onClick={() => onChange(t)}
-            className={cn(
-              'choice grid min-h-16 min-w-0 cursor-pointer place-items-center gap-0.5 rounded-md border-2 border-control bg-surface px-0.5 py-1.5 text-sm font-semibold',
-              '[@media(max-height:800px)]:flex [@media(max-height:800px)]:min-h-(--touch) [@media(max-height:800px)]:justify-center [@media(max-height:800px)]:gap-1.5 [@media(max-height:800px)]:py-1',
-              tool === t && 'border-accent bg-accent-soft ring-3 ring-accent-soft',
-            )}
-          >
-            <i className={cn(`avail-${t}`, 'grid size-7 place-items-center rounded-sm border-2')}>
-              <StateIcon state={t} size={16} />
-            </i>
-            {STATE_LABEL[t]}
-          </button>
-        ))}
-      </div>
-    </div>
   )
 }

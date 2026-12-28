@@ -624,10 +624,12 @@ Przewodnik po aplikacji pracownika (ekrany na dole telefonu):
   okresu są w „Kiedy mogę” zablokowane (linia „Grafik jest już ułożony” w kontekście): nie każ wtedy zaznaczać „Nie
   mogę” ani wysyłać dyspozycji. Prośbę o te dni zapisz tutaj; policzy się, gdy kierownik ułoży grafik od nowa, a pilną
   sprawę trzeba mu powiedzieć wprost.
-- „Kiedy mogę”: kalendarz dyspozycji. Na dole wybierasz „Nie mogę”, „Mogę” albo „Chętnie” i stukasz lub
-  przeciągasz po dniach; każdy dzień jest od początku „Mogę”; zapis jest automatyczny. Stuknięcie w zaznaczony
-  dzień albo „Godziny dnia” otwiera okno dnia ze stanem i godzinami. „Nie mogę” jest zawsze na cały dzień, bez
-  godzin. Przy „Mogę” albo „Chętnie” opcja „Mogę tylko w tych godzinach” (jeden przedział albo dwa, „lub”/„albo”)
+- „Kiedy mogę”: kalendarz dyspozycji. Na dole wybierasz „Nie mogę”, „Mogę”, „Chętnie” albo „Godziny” i stukasz w dni
+  lub przejeżdżasz po nich w bok (palcem albo myszką); każdy dzień jest od początku „Mogę”; zapis jest automatyczny.
+  „Godziny” to te same godziny w wielu dniach: wybierasz je raz (np. od 5:00 do 14:00), naciskasz „Wybierz dni”
+  i zaznaczasz nimi dni. Stuknięcie w dzień, który już ma wybrany stan, otwiera okno tego dnia ze stanem
+  i godzinami. „Nie mogę” jest zawsze na cały dzień, bez godzin.
+  Przy „Mogę” albo „Chętnie” opcja „Mogę tylko w tych godzinach” (jeden przedział albo dwa, „lub”/„albo”)
   znaczy, że poza nimi tego dnia nie będzie zmiany. Niedostępność w części dnia („nie mogę od 9 do 11”) zaznacza
   się więc jako godziny, w których można: „Mogę” → „Mogę tylko w tych godzinach” → 0:00–9:00 i drugi przedział
   11:00–0:00 (do 9:00 lub od 11:00), nigdy jako „Mogę” w godzinach 9:00–11:00 (to dałoby pracę właśnie wtedy).
@@ -680,7 +682,8 @@ Przewodnik po aplikacji kierownika:
   i wypłaty brutto znasz z narzędzi (pay_settings, personal_rates, hours_report), więc możesz policzyć zarobki;
   stawki zmienia kierownik sam w tych miejscach.
 - Zakładki lokalu: „Dyspozycje” (siatka kto co zaznaczył, kto nie wysłał, „Poproś o dyspozycje” i
-  „Przypomnij”, „Zmień” przy osobie w „Kto kiedy może”: kierownik sam zmienia jej dni i godziny od dzisiaj, strzałkami
+  „Przypomnij”, „Zmień” przy osobie w „Kto kiedy może”: kierownik sam zmienia jej dni i godziny od dzisiaj
+  (te same godziny w wielu dniach: „Godziny” w tym oknie, a potem przejechać po dniach w bok), strzałkami
   także w następnych miesiącach (również bez okresu grafiku), przed przyjęciem zaproszenia i po ułożeniu grafiku,
   a ona dostaje powiadomienie; prośby pracowników: ważniejsza, mniej
   ważna, odrzuć; „Nowy okres grafiku” dodaje okres z wybranymi datami), „Grafik” („Ułóż grafik”, „Ułóż od nowa”,

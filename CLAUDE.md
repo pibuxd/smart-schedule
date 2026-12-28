@@ -230,7 +230,8 @@ public address, never commit server addresses, passwords or keys.
   except days arranged in a location they do not manage. The period in the address decides who may do it and what
   "komplet" is about, not which days: any day from today up to a year ahead is open (`GET` takes `start` / `end`), also in
   months without a period; past days stay closed. The calendar itself is shared by both screens
-  (`features/availability/painting.ts`, `MonthPager`, `HoursTool`, `DaysWithHours`). The assistant only says where to do it.
+  (`features/availability/painting.ts`, `MonthPager`, `BrushPicker`, `DaysWithHours`). A finger that starts sideways marks the
+  days it touches, one that starts up or down scrolls (docs/plan.md 12); the app does the same. The assistant only says where to do it.
 - Schedules arranged but not published (period status `draft`) lock their days in "Kiedy mogę" (`unpublished`) and
   are named in "Mój grafik" (`preparing`); employees only ever see published shifts. The requests of an
   arranged period stay on the list of its months as `MyRequestOut.closed` (`TextRequest.for_month`). "Mój grafik" says "Wolne" only

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 
 import { cn } from '../../lib/cn'
 import { dayTitle, parseDate, WEEKDAY_HEADERS } from '../../lib/dates'
@@ -6,10 +6,51 @@ import { calendarWeeks } from '../../lib/calendar-weeks'
 import { cellHours, describeMark, type Mark, markOf, type Marks } from './marks'
 import { StateIcon } from './StateIcon'
 
+/** How far a finger moves before it is clear whether it goes sideways (marks days) or up and down (scrolls). */
+const DECIDE_PX = 8
+/** Points checked along the way between two moves, so a quick finger does not jump over a day. */
+const STEP_PX = 16
+/** A thumb moves in an arc: a stroke stays in its week until the finger is this far (in day heights) from its middle. */
+const WEEK_REACH = 0.85
+
+/** The mouse button or the finger that is down on the calendar. */
+type Press = {
+  id: number
+  mouse: boolean
+  /** Marks days now; a finger that has not moved yet may still turn out to scroll. */
+  painting: boolean
+  x: number
+  y: number
+  week: { middle: number; height: number } | null
+}
+
+const dayAt = (x: number, y: number) => document.elementFromPoint?.(x, y)?.closest<HTMLElement>('[data-date]') ?? null
+
+/** The day a press points at, there and everywhere between it and the last point. */
+function daysOnTheWay(press: Press, x: number, y: number): string[] {
+  const steps = Math.max(1, Math.ceil(Math.hypot(x - press.x, y - press.y) / STEP_PX))
+  const dates: string[] = []
+  for (let i = 1; i <= steps; i++) {
+    const atX = press.x + ((x - press.x) * i) / steps
+    const atY = press.y + ((y - press.y) * i) / steps
+    const inWeek = !press.mouse && press.week && Math.abs(atY - press.week.middle) < press.week.height * WEEK_REACH
+    const day = dayAt(atX, inWeek ? press.week!.middle : atY)
+    if (!day) continue
+    if (!inWeek) {
+      const { top, height } = day.getBoundingClientRect()
+      press.week = { middle: top + height / 2, height }
+    }
+    dates.push(day.dataset.date!)
+  }
+  press.x = x
+  press.y = y
+  return dates
+}
+
 /**
- * The period as a squared-paper grid. A tap marks one day. With a mouse, press on a day and drag across
- * others to mark them all (`onStroke` gets every day touched in one movement, once, when the button is
- * released). A finger or a pen only taps: moving it scrolls the page, so marking never fights scrolling.
+ * The period as a squared-paper grid. A tap marks one day; a stroke marks every day it touches (`onStroke` comes once,
+ * at its end). With a mouse a stroke goes any way. A finger starts it sideways and may then go down to other weeks:
+ * a finger that starts up or down scrolls the page, so marking never fights scrolling.
  * Keyboard: Tab to a day and press Enter or Space.
  */
 export function AvailabilityCalendar({
@@ -21,7 +62,6 @@ export function AvailabilityCalendar({
   locked,
   onPaint,
   onStroke,
-  onOpenDay,
 }: {
   start: string
   end: string
@@ -29,45 +69,90 @@ export function AvailabilityCalendar({
   from?: string
   marks: Marks
   disabled: boolean
-  /** Days that cannot be changed (past days, days with an arranged schedule): dimmed, taps do nothing. */
+  /** Days that cannot be changed (past days, days with an arranged schedule): dimmed, nothing marks them. */
   locked?: Set<string>
   /** Called for each day as the finger passes, so it changes colour at once. */
   onPaint: (date: string) => void
   onStroke: () => void
-  /** When set, a tap opens the day instead of painting (the "Godziny dnia" tool). */
-  onOpenDay?: (date: string) => void
 }) {
-  const painting = useRef(false)
-  /** What pressed a day last: only a mouse paints on press and drag, anything else paints on the tap's click. */
-  const lastPointer = useRef<string | null>(null)
+  const grid = useRef<HTMLDivElement>(null)
+  const press = useRef<Press | null>(null)
+  /** The last press has marked its days itself, so the click that may follow adds nothing. */
+  const painted = useRef(false)
+
+  const paint = useCallback(
+    (dates: string[]) => {
+      for (const date of dates) if (!locked?.has(date)) onPaint(date)
+    },
+    [locked, onPaint],
+  )
 
   useEffect(() => {
-    const move = (event: PointerEvent) => {
-      if (!painting.current) return
-      const element = document.elementFromPoint?.(event.clientX, event.clientY)
-      const date = element?.closest<HTMLElement>('[data-date]')?.dataset.date
-      if (date) onPaint(date)
+    const release = (event: PointerEvent) => {
+      const at = press.current
+      if (at?.id !== event.pointerId) return
+      press.current = null
+      if (at.painting) onStroke()
     }
-    const up = () => {
-      if (!painting.current) return
-      painting.current = false
-      onStroke()
+    const move = (event: PointerEvent) => {
+      const at = press.current
+      if (at?.id !== event.pointerId) return
+      // The button went up where the page could not see it (over a system menu).
+      if (at.mouse && event.buttons === 0) return release(event)
+      if (!at.painting) {
+        const sideways = Math.abs(event.clientX - at.x)
+        const along = Math.abs(event.clientY - at.y)
+        if (Math.max(sideways, along) < DECIDE_PX) return
+        if (sideways <= along) {
+          press.current = null // The page scrolls.
+          return
+        }
+        at.painting = true
+        painted.current = true
+        paint(daysOnTheWay(at, at.x, at.y))
+      }
+      paint(daysOnTheWay(at, event.clientX, event.clientY))
     }
     window.addEventListener('pointermove', move)
-    window.addEventListener('pointerup', up)
-    window.addEventListener('pointercancel', up)
+    window.addEventListener('pointerup', release)
+    window.addEventListener('pointercancel', release)
     return () => {
       window.removeEventListener('pointermove', move)
-      window.removeEventListener('pointerup', up)
-      window.removeEventListener('pointercancel', up)
+      window.removeEventListener('pointerup', release)
+      window.removeEventListener('pointercancel', release)
     }
-  }, [onPaint, onStroke])
+  }, [paint, onStroke])
+
+  useEffect(() => {
+    // `touch-action` keeps the page still for a stroke that starts sideways; Safari also needs to hear it here, or it
+    // may take the finger over once it goes down to another week. React's own touch listeners cannot stop anything.
+    const element = grid.current
+    const hold = (event: TouchEvent) => {
+      if (press.current?.painting && event.cancelable) event.preventDefault()
+    }
+    element?.addEventListener('touchmove', hold, { passive: false })
+    return () => element?.removeEventListener('touchmove', hold)
+  }, [])
 
   return (
     <div
+      ref={grid}
       role="grid"
       aria-label="Kalendarz dni"
-      className="-mx-3 grid touch-manipulation grid-cols-7 gap-x-0 gap-y-1 select-none min-[400px]:mx-0 min-[400px]:gap-1"
+      onPointerDown={(event) => {
+        if (!event.isPrimary) return // A second finger (zooming) marks nothing.
+        const mouse = event.pointerType === 'mouse'
+        painted.current = false
+        press.current = null
+        if (disabled || (mouse && event.button !== 0)) return
+        press.current = { id: event.pointerId, mouse, painting: mouse, x: event.clientX, y: event.clientY, week: null }
+        if (!mouse) return
+        event.preventDefault()
+        painted.current = true
+        const day = (event.target as HTMLElement).closest<HTMLElement>('[data-date]')
+        if (day) paint([day.dataset.date!])
+      }}
+      className="-mx-3 grid touch-pan-y touch-pinch-zoom grid-cols-7 gap-x-0 gap-y-1 select-none min-[400px]:mx-0 min-[400px]:gap-1"
     >
       <div role="row" className="contents">
         {WEEKDAY_HEADERS.map((name, i) => (
@@ -90,22 +175,11 @@ export function AvailabilityCalendar({
                 date={date}
                 mark={markOf(marks, date)}
                 disabled={off}
-                onPointerDown={(event) => {
-                  lastPointer.current = event.pointerType
-                  // A finger waits for the click: the browser sends one only for a tap, not when the page scrolls.
-                  if (off || onOpenDay || event.pointerType !== 'mouse') return
-                  event.preventDefault()
-                  painting.current = true
-                  onPaint(date)
-                }}
                 onClick={(event) => {
-                  if (off) return
-                  if (onOpenDay) onOpenDay(date)
-                  else if (event.detail === 0 || lastPointer.current !== 'mouse') {
-                    // A tap, the keyboard (Enter/Space) or a screen reader: paint this one day.
-                    onPaint(date)
-                    onStroke()
-                  }
+                  // A tap, the keyboard (no `detail`) or a screen reader: mark this one day.
+                  if (off || (painted.current && event.detail !== 0)) return
+                  onPaint(date)
+                  onStroke()
                 }}
               />
             ) : (
@@ -122,13 +196,11 @@ function DayCell({
   date,
   mark,
   disabled,
-  onPointerDown,
   onClick,
 }: {
   date: string
   mark: Mark
   disabled: boolean
-  onPointerDown: (event: React.PointerEvent) => void
   onClick: (event: React.MouseEvent) => void
 }) {
   const day = parseDate(date)
@@ -147,7 +219,6 @@ function DayCell({
           'transition-colors duration-75',
           disabled && 'cursor-default opacity-45',
         )}
-        onPointerDown={onPointerDown}
         onClick={onClick}
       >
         <span className="text-base leading-tight font-extrabold text-ink tabular-nums">{day.getDate()}</span>
