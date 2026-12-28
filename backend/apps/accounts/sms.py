@@ -42,6 +42,11 @@ class MemorySmsSender:
         self.outbox.append((phone_e164, text))
 
 
+def gateway_url() -> str:
+    """Where the szybkisms.pl API is: its production, or the test system that sends nothing."""
+    return f"https://api.szybkisms.pl/{'rest-sandbox' if settings.SZYBKISMS_SANDBOX else 'rest'}"
+
+
 class SzybkiSmsSender:
     """The szybkisms.pl gateway, REST API 1.3 (https://api.szybkisms.pl/rest/): `POST /messages/sms` with the
     account's API token (`SZYBKISMS_TOKEN`) as a Bearer token.
@@ -52,8 +57,6 @@ class SzybkiSmsSender:
     a failure like a refused request. `SZYBKISMS_SANDBOX` uses the gateway's test system, which sends nothing.
     """
 
-    PRODUCTION_URL = "https://api.szybkisms.pl/rest"
-    SANDBOX_URL = "https://api.szybkisms.pl/rest-sandbox"
     TIMEOUT_S = 10
 
     def __init__(self, client: httpx2.Client | None = None):
@@ -66,7 +69,7 @@ class SzybkiSmsSender:
         body: dict = {"recipients": phone_e164, "message": plain(text), "unicode": False}
         if settings.SZYBKISMS_SENDER:
             body["sender"] = settings.SZYBKISMS_SENDER
-        base = self.SANDBOX_URL if settings.SZYBKISMS_SANDBOX else self.PRODUCTION_URL
+        base = gateway_url()
         headers = {"Authorization": f"Bearer {token}"}
         if self.client is not None:
             response = self.client.post(f"{base}/messages/sms", json=body, headers=headers)

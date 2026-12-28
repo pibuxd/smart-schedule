@@ -377,6 +377,11 @@ Piotr: „przygotuj panel […] do administrowania lokalami dla mnie, żebym mó
   historię: kiedy, do kiedy, co było wcześniej, kto z zespołu i notatka (w panelu admina „Dostępy od zespołu”).
 - Poza dostępem panel niczego nie zmienia: resztę zespół ustawia w panelu kierownika tej firmy, jak dotąd. Samo
   oglądanie panelu nie dopisuje zespołu do żadnej firmy.
+- **Środki na kontach** (prośba Piotra z 28.12.2026: „ile zostało creditsów na szybki sms i openrouter”): nad listą firm
+  widać, ile zostało na koncie Szybkiego SMS-a (kody logowania, w złotych) i OpenRouter (asystent, w dolarach). Kwoty są
+  czytane z tych usług przy każdym wejściu, a „Doładuj” otwiera ich strony. Gdy klucz OpenRouter ma własny limit
+  wydatków, obok widać też, ile z niego zostało, bo asystent staje, gdy skończy się jedno albo drugie. Gdy usługa nie
+  odpowiada, panel pisze to zamiast kwoty, a reszta działa. Widzi to tylko zespół.
 - Panel jest tylko na stronie (aplikacje na telefon go nie mają) i nie ma asystenta, bo nie dotyczy jednej firmy.
 
 ## Bez wylogowania co 60 dni (prośba Piotra z 14.12.2026)

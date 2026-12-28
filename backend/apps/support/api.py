@@ -1,5 +1,6 @@
 """The Grafikomat team's panel ("Panel zespołu", docs/plan.md section 62): every company, how far its setup has got,
-and its access. Only for accounts with `User.is_support`; the reads across companies live in `overview.py`."""
+and its access. Only for accounts with `User.is_support`; the reads across companies live in `overview.py`, what is
+left on the SMS and OpenRouter accounts in `balances.py`."""
 
 from datetime import date
 from uuid import UUID
@@ -10,7 +11,8 @@ from ninja.errors import HttpError
 
 from apps.billing.services import AccessRejected, set_access
 from apps.core.schemas import ErrorOut
-from apps.support import overview
+from apps.support import balances, overview
+from apps.support.balances import BalancesOut
 from apps.support.overview import AccessOut, SupportCompanyDetailOut, SupportCompanyOut
 
 router = Router(tags=["support"])
@@ -25,6 +27,13 @@ class AccessIn(Schema):
 def require_support(request) -> None:
     if not request.user.is_support:
         raise HttpError(403, "To jest panel zespołu Grafikomatu.")
+
+
+@router.get("/support/balances", response={200: BalancesOut, 403: ErrorOut})
+def support_balances(request):
+    """What is left on the SMS gateway's account and on OpenRouter, read from them now."""
+    require_support(request)
+    return balances.all_balances()
 
 
 @router.get("/support/companies", response={200: list[SupportCompanyOut], 403: ErrorOut})

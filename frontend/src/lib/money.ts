@@ -9,6 +9,11 @@ export function moneyText(value: number): string {
   return PLN.format(value)
 }
 
+/** An amount in any currency: (12.34, 'USD') -> "12,34 USD", (130.44, 'PLN') -> "130,44 zł". */
+export function amountText(value: number, currency: string): string {
+  return new Intl.NumberFormat('pl-PL', { style: 'currency', currency }).format(value)
+}
+
 /** An hourly rate: 31.4 -> "31,40 zł/h". */
 export function rateText(value: number): string {
   return `${moneyText(value)}/h`
