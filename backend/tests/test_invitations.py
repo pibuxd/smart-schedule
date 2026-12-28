@@ -87,6 +87,33 @@ def test_one_pending_invitation_per_location_and_number(api, a):
     assert invite(api, other).status_code == 201
 
 
+@pytest.mark.parametrize(
+    ("first", "second", "word"), [("employee", "manager", "pracownik"), ("manager", "employee", "kierownik")]
+)
+def test_a_number_waiting_in_the_other_role_says_what_to_do(api, a, first, second, word):
+    api.login(a["manager"])
+    assert invite(api, a["location"], role=first).status_code == 201
+
+    refused = invite(api, a["location"], role=second)
+    assert refused.status_code == 409
+    problem = refused.json()["detail"]
+    assert f"jako {word}. Gdy ta osoba je przyjmie, zaproś ją jeszcze raz" in problem
+    assert invitations.short_problem(problem) == f"ma już zaproszenie jako {word}"
+
+    # And that way works.
+    person = User.objects.create_user(PHONE)
+    api.login(person)
+    assert api.post(f"/api/invitations/{Invitation.objects.get().id}/accept").status_code == 200
+    api.login(a["manager"])
+    assert invite(api, a["location"], role=second).status_code == 201
+    api.login(person)
+    waiting = Invitation.objects.get(status=InvitationStatus.PENDING)
+    assert api.post(f"/api/invitations/{waiting.id}/accept").status_code == 200
+    membership = Membership.objects.get(user=person)
+    assert membership.role == Role.MANAGER and list(membership.locations.all()) == [a["location"]]
+    assert membership.employee_profile.works_in(a["location"])
+
+
 def test_invalid_phone_number_is_refused(api, a):
     api.login(a["manager"])
     assert invite(api, a["location"], "12345").status_code == 400
@@ -275,6 +302,34 @@ def test_owner_invites_a_manager_for_a_location(api, a):
     assert not EmployeeProfile.objects.filter(membership=membership).exists()
     # The new manager can now invite employees to that location.
     assert invite(api, a["location"], "+48602300401").status_code == 201
+
+
+def test_a_manager_invited_to_every_location_gets_them_all(api, a):
+    """A manager of four locations sees all four invitations, also those sent after the first ones were accepted."""
+    places = [a["location"], *(Location.objects.create(company=a["company"], name=f"Lokal {i}") for i in range(3))]
+    person = User.objects.create_user(PHONE)
+
+    def waiting():
+        api.login(person)
+        rows = api.get("/api/me/invitations").json()
+        assert api.get("/api/me").json()["pending_invitations"] == len(rows)
+        return rows
+
+    api.login(a["manager"])
+    for place in places[:2]:
+        assert invite(api, place, role="manager").status_code == 201
+    assert [i["location_name"] for i in waiting()] == [place.name for place in places[:2]]
+    for i in waiting():
+        assert api.post(f"/api/invitations/{i['id']}/accept").status_code == 200
+    api.login(a["manager"])
+    for place in places[2:]:
+        assert invite(api, place, role="manager").status_code == 201
+    assert [i["location_name"] for i in waiting()] == [place.name for place in places[2:]]
+    for i in waiting():
+        assert api.post(f"/api/invitations/{i['id']}/accept").status_code == 200
+
+    overview = api.get(f"/api/manager/overview?company_id={a['company'].id}").json()
+    assert {row["name"] for row in overview["locations"]} == {place.name for place in places}
 
 
 def test_employee_invited_as_manager_keeps_the_employee_profile(api, a):

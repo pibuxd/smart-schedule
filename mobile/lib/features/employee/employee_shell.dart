@@ -10,6 +10,7 @@ import '../../ui/app_tabs.dart';
 import '../../ui/bar_line.dart';
 import '../../ui/status.dart';
 import '../../ui/theme.dart';
+import '../auth/invitations_screen.dart';
 import '../auth/profile_name_form.dart';
 import '../availability/availability_data.dart';
 import '../notifications/notifications_data.dart';
@@ -151,7 +152,7 @@ class TabScreen extends ConsumerWidget {
           if (session.me.pendingInvitations > 0) ...[
             OutlinedButton(
               onPressed: () => context.push('/zaproszenia'),
-              child: const Text('Masz nowe zaproszenie do pracy. Zobacz'),
+              child: Text(newInvitationsWords(session.me.pendingInvitations)),
             ),
             const SizedBox(height: 16),
           ],

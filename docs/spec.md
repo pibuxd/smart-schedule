@@ -597,6 +597,12 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
   ani e-mailem.
 - **Zaproszenie** kierownik wysyła na numer telefonu, bez SMS-a. Osoba widzi je po zalogowaniu i przyjmuje albo odrzuca.
   Pracownika zaprasza kierownik lokalu, kierownika tylko właściciel firmy, a właściciela tylko zespół Grafikomatu.
+  - Do każdego lokalu jest osobne zaproszenie. Gdy czeka ich kilka, ekran zaczyna się od liczby i listy lokali, a „Przyjmij
+    wszystkie” załatwia je naraz. Na każde można też odpowiedzieć osobno.
+  - Kto już gdzieś pracuje albo zarządza, widzi czekające zaproszenia na górze swoich ekranów, także w panelu kierownika.
+    Nowe pojawia się samo, bez odświeżania strony.
+  - Na jeden numer czeka w lokalu jedno zaproszenie. Drugą rolę (np. kierownik, który też staje na zmianie) dostaje się
+    kolejnym zaproszeniem, po przyjęciu pierwszego.
 - **Zmiana numeru telefonu**: robi ją superadmin w panelu admina. Konto i historia zostają, a osoba loguje się nowym numerem.
   Numer osoby, która nie przyjęła jeszcze zaproszenia, poprawia sam kierownik.
 - **Wspólny komputer**: gdy w jednej karcie zaloguje się inna osoba, pozostałe karty zaczynają od nowa.

@@ -26,6 +26,13 @@ from apps.tenancy.models import Invitation, InvitationStatus, Location, Membersh
 
 ALREADY_DECIDED = "To zaproszenie nie jest już aktualne."
 ALREADY_PENDING = "Ten numer ma już oczekujące zaproszenie do tego lokalu."
+# In the other role: the way out is to wait for the answer, not to give up on the second role.
+PENDING_AS = {
+    Role.EMPLOYEE: "Ten numer ma już zaproszenie do tego lokalu jako pracownik. Gdy ta osoba je przyjmie, zaproś ją "
+    "jeszcze raz w nowej roli.",
+    Role.MANAGER: "Ten numer ma już zaproszenie do tego lokalu jako kierownik. Gdy ta osoba je przyjmie, zaproś ją "
+    "jeszcze raz w nowej roli.",
+}
 ALREADY_OWNER = "Ta osoba jest już właścicielem tej firmy."
 ALREADY_IN_COMPANY = "Osoba z tym numerem jest już w tej firmie."
 NUMBER_IS_LOGIN = "Ta osoba loguje się tym numerem, więc zmienia go tylko administrator Grafikomatu."
@@ -65,8 +72,9 @@ def invitation_problem(location: Location, phone_e164: str, role: str) -> str | 
     pending = Invitation.objects.for_company(location.company_id).filter(
         location=location, phone_e164=phone_e164, status=InvitationStatus.PENDING
     )
-    if pending.exists():
-        return ALREADY_PENDING
+    waiting_as = pending.values_list("role", flat=True).first()
+    if waiting_as is not None:
+        return ALREADY_PENDING if waiting_as == role else PENDING_AS.get(waiting_as, ALREADY_PENDING)
     membership = member_with_number(location.company_id, phone_e164)
     if membership is not None:
         if role == Role.OWNER and membership.role == Role.OWNER:
@@ -202,6 +210,8 @@ SHORT_PROBLEMS = {
     "Ta osoba już pracuje w tym lokalu.": "już pracuje w tym lokalu",
     "Ta osoba już zarządza tym lokalem.": "już zarządza tym lokalem",
     ALREADY_PENDING: "ma już zaproszenie",
+    PENDING_AS[Role.EMPLOYEE]: "ma już zaproszenie jako pracownik",
+    PENDING_AS[Role.MANAGER]: "ma już zaproszenie jako kierownik",
     "Brak numeru telefonu.": "brak numeru",
     REPEATED: "numer powtarza się na liście",
     "Nie zarządzasz tym lokalem.": "nie zarządzasz tym lokalem",

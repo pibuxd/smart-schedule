@@ -8,6 +8,7 @@ import { EmployeeContext } from '../features/auth/EmployeeContext'
 import { LoginRedirect } from '../features/auth/LoginRedirect'
 import { EmployeeChatProvider, EmployeeChatTab } from '../features/availability/EmployeeChat'
 import { MyDataButton } from '../features/auth/MyData'
+import { NewInvitations } from '../features/auth/NewInvitations'
 import { ProfileNameForm } from '../features/auth/ProfileNameForm'
 import { storeCompany, useSession } from '../features/auth/session'
 import { SignOutFailed } from '../features/auth/SignOutButton'
@@ -88,14 +89,7 @@ function EmployeeLayout() {
                 Przejdź do panelu kierownika
               </Link>
             )}
-            {me.pending_invitations > 0 && (
-              <Link
-                to="/zaproszenia"
-                className={buttonLook({ variant: 'secondary', size: 'normal' })}
-              >
-                Masz nowe zaproszenie do pracy. Zobacz
-              </Link>
-            )}
+            <NewInvitations me={me} />
           </header>
           <nav
             aria-label="Ekrany"
