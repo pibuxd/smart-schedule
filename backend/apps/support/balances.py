@@ -1,7 +1,7 @@
 """What is left on the two accounts Grafikomat pays from (docs/plan.md section 71): the szybkisms.pl gateway, which
 sends the login codes, and OpenRouter, which the assistant runs on.
 
-Read at the moment the team looks, with the keys the server already has. Each service answers for itself: one that
+Read at the moment the team looks. Each service answers for itself: one that
 is down or refuses the key does not hide the other. Only the amounts leave this module, never the account's name.
 """
 
@@ -26,8 +26,6 @@ class BalanceOut(Schema):
     state: Literal["ok", "off", "refused", "failed"]
     amount: float | None = None
     currency: str
-    # What the key's own spending limit still allows; None: the key has no limit of its own.
-    key_left: float | None = None
 
 
 class BalancesOut(Schema):
@@ -64,13 +62,7 @@ def _sms(token: str) -> BalanceOut:
 
 def _assistant(token: str) -> BalanceOut:
     credits = _get(f"{OPENROUTER_URL}/credits", token)["data"]
-    key_left = _get(f"{OPENROUTER_URL}/key", token)["data"].get("limit_remaining")
-    return BalanceOut(
-        state="ok",
-        amount=_money(credits["total_credits"] - credits["total_usage"]),
-        currency="USD",
-        key_left=None if key_left is None else _money(key_left),
-    )
+    return BalanceOut(state="ok", amount=_money(credits["total_credits"] - credits["total_usage"]), currency="USD")
 
 
 def _ask(service: str, read, token: str, currency: str) -> BalanceOut:
@@ -89,5 +81,6 @@ def _ask(service: str, read, token: str, currency: str) -> BalanceOut:
 def all_balances() -> BalancesOut:
     return BalancesOut(
         sms=_ask("szybkisms.pl", _sms, settings.SZYBKISMS_TOKEN, "PLN"),
-        assistant=_ask("OpenRouter", _assistant, settings.OPENROUTER_API_KEY, "USD"),
+        # OpenRouter may refuse the balance to a key that runs models, so there is a key that only reads it.
+        assistant=_ask("OpenRouter", _assistant, settings.OPENROUTER_BALANCE_KEY or settings.OPENROUTER_API_KEY, "USD"),
     )

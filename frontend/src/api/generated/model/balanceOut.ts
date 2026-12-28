@@ -10,5 +10,4 @@ export interface BalanceOut {
   state: BalanceOutState;
   amount?: number | null;
   currency: string;
-  key_left?: number | null;
 }
