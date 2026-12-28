@@ -5,12 +5,9 @@ description: "Grafikomat: grafik pracy w aplikacji na telefon."
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 
 # The version the stores show, then the build number after "+" (docs/mobile.md, "Wersje"). The build number must
-# grow with every build sent to TestFlight or Google Play; it started at 2, above the Capacitor app's 1.0.0 (1), whose
-# id this app takes over. --build-name and --build-number override both.
-# 1.0.0 (4) went to Google Play and 1.0.1 (4) to the App Store, both built from main fe7b78c (2.12.2026): Apple closes
-# a version once it is approved, and 1.0.0 (3) had been approved with code from before main. 1.0.2 (5) is
-# on Google Play since 2.12.2026 (production since 24.12). The next build needs a higher version and a higher build
-# number in both stores.
+# grow with every build sent to TestFlight or Google Play, and Apple closes a version once it is approved, so the next
+# build needs both higher. --build-name and --build-number override both. The table in docs/mobile.md says which build is
+# where. The "wersja" badge in README.md reads this field from the main branch.
 version: 1.0.4+7
 
 environment:

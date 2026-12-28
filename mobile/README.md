@@ -1,7 +1,12 @@
 # Grafikomat: aplikacja na iPhone'a i Androida (Flutter)
 
-Natywna aplikacja Grafikomatu. Rozmawia z tym samym API Django co strona, przez HTTPS. Zakres: `docs/spec.md`
-(„Aplikacje na iPhone'a i Androida”), technika i etapy: `docs/plan.md` (sekcja 49), budowanie i sklepy: `docs/mobile.md`.
+Natywna aplikacja Grafikomatu. Rozmawia z tym samym API co strona, przez HTTPS. Pracownik robi w niej wszystko, kierownik
+szybkie sprawy; grafik układa się na stronie.
+
+- Co robi: [docs/spec.md](../docs/spec.md#aplikacje-na-iphonea-i-androida)
+- Jak jest zbudowana: [docs/plan.md, sekcja 49](../docs/plan.md#s49)
+- Uruchamianie, wersje, push i sklepy: [docs/mobile.md](../docs/mobile.md)
+- Teksty kart w sklepach: [store/listing.md](store/listing.md)
 
 ```bash
 cp config/example.json config/local.json      # raz; wpisz adres serwera w API_ORIGIN
