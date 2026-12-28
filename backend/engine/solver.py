@@ -601,7 +601,7 @@ class _Builder:
         position, shift_type = rule.params.get("position"), rule.params.get("shift_type")
         if not position or not shift_type:
             return
-        slots = [s for s in self.slots_of(rule.location) if s.position == position]
+        slots = [s for s in self.slots_of(rule.location) if s.position == position and s.shift_type]
         for slot in slots:
             if slot.shift_type == shift_type:
                 continue
@@ -677,6 +677,7 @@ class _Builder:
         for employee in self.employees_of(rule.location):
             for monday, items in self._weeks_of(employee.id).items():
                 by_type: dict[str, list[cp_model.IntVar]] = defaultdict(list)
+                items = [(slot, var) for slot, var in items if slot.shift_type]
                 for slot, var in items:
                     by_type[slot.shift_type].append(var)
                 if len(by_type) < 2:
@@ -1068,7 +1069,8 @@ class _Builder:
             case RequestType.SAME_SHIFT_TYPE:
                 weeks: dict[date, dict[str, list[cp_model.IntVar]]] = defaultdict(lambda: defaultdict(list))
                 for slot, var in own:
-                    weeks[_week_start(slot.date)][slot.shift_type].append(var)
+                    if slot.shift_type:
+                        weeks[_week_start(slot.date)][slot.shift_type].append(var)
                 for monday, by_type in sorted(weeks.items()):
                     if len(by_type) < 2:
                         continue

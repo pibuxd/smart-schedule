@@ -925,7 +925,8 @@ describe('ScheduleScreen', () => {
       return { scrolls: tabIndex === 0, min: style.getPropertyValue('--grid-min') }
     }
 
-    expect(await grid(14)).toEqual({ scrolls: true, min: 'calc(7.5rem + 14 * 8.5rem)' }) // 78 px a column before: "Alek…"
+    // One more than the shifts have: "Inne godziny".
+    expect(await grid(14)).toEqual({ scrolls: true, min: 'calc(7.5rem + 15 * 8.5rem)' }) // 78 px a column before: "Alek…"
     expect(await grid(6)).toEqual({ scrolls: false, min: '0px' })
     vi.restoreAllMocks()
   })

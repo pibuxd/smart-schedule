@@ -2,7 +2,7 @@
 
 from collections import Counter, defaultdict
 from collections.abc import Sequence
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Literal
 from uuid import UUID
@@ -735,6 +735,8 @@ class VersionShiftOut(Schema):
     worked: WorkedOut | None = None
     # The person reported other hours that wait for the manager ("Godziny").
     hours_report: WaitingHoursOut | None = None
+    # The manager wrote the hours by hand; without a shift type it is a shift outside the location's settings.
+    own_hours: bool = False
 
 
 class VersionEmployeeOut(Schema):
@@ -952,6 +954,28 @@ class SeatIn(Schema):
     position_id: UUID
 
 
+class NewShiftIn(Schema):
+    """A shift outside the location's settings. An end at or before the start is the next day."""
+
+    date: date
+    start_time: time
+    end_time: time
+    position_id: UUID
+    # None: an empty shift.
+    employee_id: UUID | None = None
+    force: bool = False  # as in ChangesIn
+    remove_clashes: bool = False
+
+
+class ShiftHoursIn(Schema):
+    """Other hours of one place of the schedule. An end at or before the start is the next day."""
+
+    start_time: time
+    end_time: time
+    force: bool = False  # as in ChangesIn
+    remove_clashes: bool = False
+
+
 def _scores_out(scores) -> ScoresOut:
     return ScoresOut(**{**scores.as_dict(), "notes": []})
 
@@ -1026,6 +1050,7 @@ def _shift_rows(loaded, today: date) -> dict[str, VersionShiftOut]:
             assignment_id=assignment.pk,
             worked=worked_out(worked.get(assignment.pk), shift),
             hours_report=report_out(waiting.get(assignment.pk), shift),
+            own_hours=shift.own_hours,
         )
     return rows
 
@@ -1353,6 +1378,92 @@ def change_assignments(request, version_id: UUID, payload: ChangesIn):
     return _check_out(result)
 
 
+def _new_shift(ctx, version: ScheduleVersion, payload: NewShiftIn) -> dict:
+    position = ctx.get(Position, pk=payload.position_id, location=version.period.location, removed_at__isnull=True)
+    if payload.employee_id is not None:
+        ctx.get(EmployeeProfile, pk=payload.employee_id)  # 404 for another company's person
+    return {
+        "day": payload.date,
+        "start": payload.start_time,
+        "end": payload.end_time,
+        "position": position,
+        "employee": str(payload.employee_id) if payload.employee_id else None,
+        "manages": _managed_ids(ctx),
+    }
+
+
+@router.post(
+    "/versions/{version_id}/shifts/check",
+    response={200: CheckOut, 400: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut},
+)
+def check_new_shift(request, version_id: UUID, payload: NewShiftIn):
+    """What adding this shift would break, and the person's other shifts at the same time. Nothing is saved."""
+    from apps.scheduling import editing
+
+    ctx, version = _version_context(request, version_id)
+    return _check_out(editing.check_new_shift(version, **_new_shift(ctx, version, payload)))
+
+
+@router.post(
+    "/versions/{version_id}/shifts",
+    response={201: VersionShiftOut, 400: ErrorOut, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut},
+)
+def add_shift(request, version_id: UUID, payload: NewShiftIn):
+    """A shift outside the location's settings: any day of the period, any hours and position, with a person or empty.
+    Arranging the schedule again keeps it. `force` and `remove_clashes` as in `change_assignments`."""
+    from apps.scheduling import editing
+
+    ctx, version = _version_context(request, version_id)
+    ctx.require_writable()
+    shift = editing.add_shift(
+        version,
+        **_new_shift(ctx, version, payload),
+        user=ctx.user,
+        force=payload.force,
+        remove_clashes=payload.remove_clashes,
+    )
+    return Status(201, _shift_rows(editing.load_version(version), timezone.localdate())[shift.slot_key])
+
+
+@router.post(
+    "/versions/{version_id}/shifts/{shift_id}/hours/check",
+    response={200: CheckOut, 400: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut},
+)
+def check_shift_hours(request, version_id: UUID, shift_id: UUID, payload: ShiftHoursIn):
+    """What other hours of this shift would break, and the person's other shifts then. Nothing is saved."""
+    from apps.scheduling import editing
+
+    ctx, version = _version_context(request, version_id)
+    shift = ctx.get(Shift, pk=shift_id, version=version)
+    return _check_out(
+        editing.check_hours(version, str(shift.pk), payload.start_time, payload.end_time, _managed_ids(ctx))
+    )
+
+
+@router.put(
+    "/versions/{version_id}/shifts/{shift_id}/hours",
+    response={200: VersionShiftOut, 400: ErrorOut, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut},
+)
+def change_shift_hours(request, version_id: UUID, shift_id: UUID, payload: ShiftHoursIn):
+    """Other hours of one place in the draft, for whoever has it; the location's settings stay as they are. Arranging
+    the schedule again keeps them. `force` and `remove_clashes` as in `change_assignments`."""
+    from apps.scheduling import editing
+
+    ctx, version = _version_context(request, version_id)
+    ctx.require_writable()
+    shift = editing.change_hours(
+        version,
+        str(ctx.get(Shift, pk=shift_id, version=version).pk),
+        payload.start_time,
+        payload.end_time,
+        ctx.user,
+        force=payload.force,
+        remove_clashes=payload.remove_clashes,
+        manages=_managed_ids(ctx),
+    )
+    return _shift_rows(editing.load_version(version), timezone.localdate())[shift.slot_key]
+
+
 @router.get(
     "/versions/{version_id}/employees/{employee_id}/fit",
     response={200: list[ShiftFitOut], 403: ErrorOut, 404: ErrorOut},
@@ -1434,7 +1545,7 @@ def add_schedule_seat(request, version_id: UUID, payload: SeatIn):
 )
 def remove_schedule_seat(request, version_id: UUID, shift_id: UUID):
     """One person fewer needed on a shift that day: the place leaves the draft (with whoever had it) and the
-    date's staffing gets the same number."""
+    date's staffing gets the same number. Also removes a shift outside the location's settings."""
     from apps.scheduling.editing import remove_seat
 
     ctx, version = _version_context(request, version_id)

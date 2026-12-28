@@ -548,20 +548,21 @@ def set_hours(
     return Worked(start_at, end_at, None if to_plan else change)
 
 
-def _holders(version: ScheduleVersion) -> set[tuple[str, str]]:
-    """(slot_key, employee id) of every filled shift of a version."""
+def _holders(version: ScheduleVersion) -> dict[tuple[str, str], tuple[datetime, datetime]]:
+    """(slot_key, employee id) of every filled shift of a version -> its planned hours."""
     return {
-        (key, str(employee))
-        for key, employee in Assignment.objects.for_company(version.company_id)
+        (key, str(employee)): (start, end)
+        for key, employee, start, end in Assignment.objects.for_company(version.company_id)
         .filter(shift__version=version, employee__isnull=False)
-        .values_list("shift__slot_key", "employee_id")
+        .values_list("shift__slot_key", "employee_id", "shift__start_at", "shift__end_at")
     }
 
 
-def _expire(changes: list[HoursChange], *, overlap: bool = False) -> None:
+def _expire(changes: list[HoursChange], *, overlap: bool = False, replanned: bool = False) -> None:
     """End waiting reports and approved hours for good (`expired`): they never count again, even if the shift
     comes back to the person (the manager sets the hours again, checked against the person's hours then). Each
-    person is told. `overlap`: the person still has the shift, but the hours run into another shift of theirs."""
+    person is told. The person still has the shift when `overlap` (the hours run into another shift of theirs) or
+    `replanned` (the manager gave the shift other hours in the schedule)."""
     if not changes:
         return
     HoursChange.objects.for_company(changes[0].company_id).filter(pk__in=[c.pk for c in changes]).update(
@@ -572,7 +573,12 @@ def _expire(changes: list[HoursChange], *, overlap: bool = False) -> None:
             change.company_id,
             [_user_of(change.employee)],
             "hours_lost",
-            {**payload(change), "approved": change.status == HoursChange.Status.APPROVED, "overlap": overlap},
+            {
+                **payload(change),
+                "approved": change.status == HoursChange.Status.APPROVED,
+                "overlap": overlap,
+                "replanned": replanned,
+            },
         )
 
 
@@ -675,12 +681,19 @@ def hours_conflicts(shift: Shift, employee_ids, *, exclude=(), changed=None) -> 
 
 def refresh_after_publish(version: ScheduleVersion) -> int:
     """A newly published version: waiting reports and approved hours of people who no longer have that shift
-    expire, and so do approved hours that the corrected schedule makes run into another shift of the person.
+    expire, and so do the ones written for other planned hours than it has now (the manager's newer decision counts)
+    and approved hours that the corrected schedule makes run into another shift of the person.
     Everyone is told. Returns how many changes expired."""
     holders = _holders(version)
     open_changes = _open_changes(version.company_id, period_id=version.period_id)
     lost = [c for c in open_changes if (c.slot_key, str(c.employee_id)) not in holders]
     _expire(lost)
+    replanned = [
+        c
+        for c in open_changes
+        if c not in lost and holders[c.slot_key, str(c.employee_id)] != (c.planned_start_at, c.planned_end_at)
+    ]
+    _expire(replanned, replanned=True)
     # Approved hours of the people of this schedule around its days, in any location (a shift here may now run
     # into hours approved elsewhere).
     period = version.period
@@ -690,6 +703,6 @@ def refresh_after_publish(version: ScheduleVersion) -> int:
         employee_id__in={employee for _, employee in holders},
         date__range=(period.start - timedelta(days=1), period.end + timedelta(days=1)),
     )
-    overlapping = _running_into_others([c for c in nearby if c not in lost])
+    overlapping = _running_into_others([c for c in nearby if c not in lost and c not in replanned])
     _expire(overlapping, overlap=True)
-    return len(lost) + len(overlapping)
+    return len(lost) + len(replanned) + len(overlapping)
