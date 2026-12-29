@@ -23,7 +23,7 @@ const _muted = TextStyle(fontSize: 14, color: AppColors.inkMuted);
 /// The same words as the website's fold, in short paragraphs for a phone.
 String aboutRequests({required bool assistantReads, required bool month}) => [
   'W jednej wiadomości możesz zapytać o coś i napisać do pięciu próśb. Napisz też powód, jeśli jest ważny. '
-      'Dyspozycje zaznacz w kalendarzu.',
+      '${assistantReads ? 'Dyspozycje zaznacz w kalendarzu albo napisz tutaj, np. „zaznacz, że 5 i 6 nie mogę”.' : 'Dyspozycje zaznacz w kalendarzu.'}',
   'Prośba „Na stałe” liczy się też w kolejnych miesiącach, dopóki jej nie zakończysz w „Twoich prośbach”.'
       '${month ? ' Prośba dotyczy tego miesiąca. Kierownik weźmie ją pod uwagę, gdy będzie układać na niego grafik.' : ''}',
   if (assistantReads) ...[

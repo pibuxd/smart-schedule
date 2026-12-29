@@ -15,10 +15,10 @@ angielsku, teksty interfejsu po polsku.
 | Logowanie, numery, sesja, konto | [9](#s9) logowanie · [43](#s43) numery z innych krajów · [57](#s57) sesja · [52](#s52) usuwanie konta · [53](#s53) i [56](#s56) bramka SMS, testerzy, konto recenzenta |
 | Firma, dostęp, zespół | [14](#s14) okres próbny · [58](#s58) konto zespołu · [62](#s62) panel zespołu · [71](#s71) środki na kontach usług · [66](#s66) umowa powierzenia |
 | Lokal i ludzie | [13](#s13) ekrany kierownika · [26](#s26) obsada dnia · [16](#s16) i [21](#s21) doświadczenie · [27](#s27) kilka lokali · [40](#s40) i [69](#s69) zaproszenia · [25](#s25) usuwanie · [42](#s42) numer konta i stawki · [72](#s72) cel godzin z etatu |
-| Dyspozycje | [12](#s12), [15](#s15) i [15a](#s15a) „Kiedy mogę” · [44](#s44) i [45](#s45) „nie mogę” na cały dzień · [68](#s68) zmiany przez kierownika · [74](#s74) zmiany przez asystenta · [77](#s77) przypomnienie z rozmowy |
+| Dyspozycje | [12](#s12), [15](#s15) i [15a](#s15a) „Kiedy mogę” · [44](#s44) i [45](#s45) „nie mogę” na cały dzień · [68](#s68) zmiany przez kierownika · [74](#s74) zmiany przez asystenta · [77](#s77) i [80](#s80) przypomnienie i prośba z rozmowy, zaznaczanie z rozmowy |
 | Silnik i układanie | [10](#s10) walidator i ocena · [11](#s11) generator · [17](#s17) zasady zamiast Kodeksu pracy · [73](#s73) jedna zmiana dziennie · [36](#s36) „Ułóż inaczej” · [39](#s39) bez limitu · [33](#s33) usuwanie szkicu i opublikowanego grafiku |
-| Grafik, oddawanie, godziny, pieniądze | [14](#s14) edycja i publikacja · [75](#s75) dowolne godziny · [18](#s18), [23](#s23) i [24](#s24) oddawanie i zamiany · [76](#s76) i [78](#s78) to samo z rozmowy z asystentem · [31](#s31) nadgodziny · [35](#s35) wypłata |
-| Asystent | [20](#s20) podstawy · [20a](#s20a) rozmowa, ustalenia, odczyt danych · [30](#s30) OpenRouter · [29](#s29), [47](#s47) i [50](#s50) rodzaje próśb · [34](#s34) dopytywanie · [37](#s37) prośby na stałe · [38](#s38) koszty · [51](#s51) duże lokale · [74](#s74) zmiana dyspozycji za kierownika · [76](#s76) obsada zmian · [77](#s77) przypomnienie o dyspozycjach · [78](#s78) oddanie zmiany · [79](#s79) próba na prawdziwym modelu · [59](#s59), [63](#s63) i [70](#s70) przeglądy |
+| Grafik, oddawanie, godziny, pieniądze | [14](#s14) edycja i publikacja · [75](#s75) dowolne godziny · [18](#s18), [23](#s23) i [24](#s24) oddawanie i zamiany · [76](#s76), [78](#s78) i [80](#s80) to samo z rozmowy z asystentem · [31](#s31) nadgodziny · [35](#s35) wypłata |
+| Asystent | [20](#s20) podstawy · [20a](#s20a) rozmowa, ustalenia, odczyt danych · [30](#s30) OpenRouter · [29](#s29), [47](#s47) i [50](#s50) rodzaje próśb · [34](#s34) dopytywanie · [37](#s37) prośby na stałe · [38](#s38) koszty · [51](#s51) duże lokale · [74](#s74) zmiana dyspozycji za kierownika · [76](#s76) obsada zmian · [77](#s77) przypomnienie o dyspozycjach · [78](#s78) oddanie zmiany · [80](#s80) cały miesiąc w rozmowie · [79](#s79) próba na prawdziwym modelu · [59](#s59), [63](#s63) i [70](#s70) przeglądy |
 | Aplikacje i sklepy | [46](#s46) sesja aplikacji i push po stronie serwera · [48](#s48) przełącznik push · [49](#s49) Flutter · [54](#s54) sklepy |
 | Strona i wygląd | [12](#s12) tokeny · [28](#s28) i [32](#s32) zwijane sekcje, mniej napisów · [64](#s64) przyciski · [65](#s65) wygląd · [55](#s55) ikony · [67](#s67) strona główna |
 | Serwer i niezawodność | [19](#s19) wdrożenie · [63a](#s63a) kopia bazy · [60](#s60) i [61](#s61) przeglądy, blokady i wyścigi |
@@ -1342,8 +1342,8 @@ dawało prawie ten sam grafik (kara stabilności liczy się tylko względem opub
 
 Piotr (22.11.2026): 30 % zostaje; „Ułóż inaczej” ma dawać ciągle nowe grafiki (kierownik klika do skutku), więc
 porównanie obejmuje wszystkie wersje zamiast trzech, a wszystkie szkice zostają i da się do nich wrócić.
-Założenia: asystent nie układa
-pierwszego grafiku okresu (to dalej przycisk z ostrzeżeniami o terminie i brakujących dyspozycjach). Okres
+Założenia: pierwszy grafik okresu
+asystent układa od 29.12.2026 z tymi samymi ostrzeżeniami co przycisk ([80](#s80)). Okres
 opublikowany zamyka ustalenia, więc z czatu da się układać tylko przed publikacją; przycisk „Ułóż inaczej” działa
 też przy poprawkach opublikowanego grafiku (tak jak „Ułóż od nowa”), a odmowa czatu go wskazuje
 (`ARRANGE_PUBLISHED`), arkusz nie pokazuje wtedy „Napisz asystentowi”. Linia planu nie podaje numeru wersji, bo do
@@ -3207,8 +3207,8 @@ Spec: „Asystent kierownika”, „Wpisanie na zmianę i zamiana”. Testy: `te
    obsada, a reszta planu na końcu. Inna wersja, inna osoba na miejscu albo przeszkoda, której plan nie wymienił, daje 409
    i nie zapisuje nic. Gdy ten sam plan układa okres od nowa, wpisane osoby są przypięte.
 
-Założenia: zatwierdzenie planu znaczy „Wpisz mimo to”, bo plan pokazuje przeszkody; zdjęcia osoby bez zastępstwa nie ma,
-bo robi dziurę, którą lepiej widać w „Grafiku”.
+Założenie: zatwierdzenie planu znaczy „Wpisz mimo to”, bo plan pokazuje przeszkody. Zdjęcie osoby bez zastępstwa
+(`take_off`) opisuje [80](#s80).
 
 <a id="s77"></a>
 
@@ -3220,7 +3220,7 @@ Spec: „Asystent kierownika”, „Przypomnienie o dyspozycjach”. Testy: `tes
 1. **Odpowiedź modelu.** `CommandPlan.remind_availability`: `["*"]` (wszyscy, którzy nie wysłali) albo osoby.
 2. **Sprawdzenie** (`apps/assistant/reminders.py`, `check`). Okres to ten z ekranu, a bez niego ten, który zbiera dyspozycje.
    Plan wymienia osoby. Kto już wysłał albo nie przyjął zaproszenia, jest pominięty z dopiskiem. Bez wcześniejszej prośby
-   o dyspozycje (`availability_requested_at`) plan nic nie proponuje i wskazuje „Poproś o dyspozycje”.
+   o dyspozycje (`availability_requested_at`) „przypomnij wszystkim” staje się pierwszą prośbą ([80](#s80)).
 3. **Wysłanie** (`apply`) idzie przez `scheduling.asking.ask`, tę samą funkcję co przycisk „Przypomnij”, tylko do osób z planu,
    które nadal nie wysłały. `has_reminder` mówi ekranom, co napisać.
 
@@ -3236,7 +3236,7 @@ Spec: „Prośby pracownika”, „Oddaj moją zmianę w piątek”. Testy: `tes
 2. **Sprawdzenie** (`apps/assistant/giveaway.py`, `check`). Liczą się tylko własne zmiany z opublikowanego grafiku. Bez godziny
    pokazują się wszystkie zmiany dnia, najwyżej 3 dni w wiadomości. Zmiana zaczęta, już oddawana albo nieistniejąca
    dostaje zdanie z powodem.
-3. **Karta.** `TextRequest.give_away` (migracja `availability.0019`) pamięta okres i `slot_key`, a stan czyta się na bieżąco
+3. **Karta.** `TextRequest.cards` (kolumna `give_away`, migracje `availability.0019` i `0020`) pamięta okres i `slot_key`, a stan czyta się na bieżąco
    (`proposals_now`: `open`, `claimed`, `given`, `started`, `gone` albo nic). Oddaje dopiero przycisk, przez
    `POST /me/shifts/{id}/offer`, jak w „Mój grafik”. Cofnięcie jest w „Mój grafik”.
 4. **Słowa.** Zdania modelu, że zmiana jest już oddana, znikają (`giveaway.reply`), a aplikacja dopisuje, że zmiana jest nadal
@@ -3260,9 +3260,49 @@ więc nową umiejętność asystenta sprawdza `backend/tryouts/assistant.py`, za
 3. **Prawdziwa droga.** Wiadomość idzie przez API i `services.run_command` albo `interpret_request`, a „OK” przez
    `POST /assistant-commands/{id}/apply`. Wydruk pokazuje grafik przed i po, odpowiedź, plan, dopiski i to, co podał model.
    Dni i osoby dobiera do obsady (`pick`). `published=True` usuwa najpierw szkic, żeby zmieniać opublikowany grafik.
-4. **Uruchomienie.** Pięć części (`PART=1`…`5`), każda ok. minuty. Na małym serwerze jedna po drugiej, z pustym
+   Oddane zmiany i chętnych tworzy `given_away`, a „KLIK” naciska przyciski kart pracownika (`press`).
+4. **Uruchomienie.** Siedem części (`PART=1`…`7`), każda ok. minuty. Na małym serwerze jedna po drugiej, z pustym
    `DEPLOY_ALERT_URL`; po poprawce wystarczą wybrane rozmowy (`ONLY="M8 E3"`). Kod gałęzi montuje się w jednorazowym
    kontenerze w miejsce kodu obrazu; polecenie jest na górze pliku. Gałąź z nową migracją tak nie ruszy: najpierw trzeba
    ją wdrożyć.
 5. **Nowa umiejętność** dostaje tu kilka rozmów, a błąd modelu, który da się poprawić w kodzie, test
    w `tests/test_assistant_real_model.py`.
+
+<a id="s80"></a>
+
+## 80. Asystent prowadzi cały miesiąc (29.12.2026)
+
+Piotr: „a co mógłby jeszcze zrobić sam a nie robi?”, potem „tak, zrób to” o pięciu brakach z listy. Spec: „Asystent
+kierownika”, „Prośby pracownika”. Nic nie dzieje się bez „Zatwierdź zmiany” kierownika albo przycisku pracownika.
+
+1. **Zdjęcie ze zmiany** (`shifts.py`, `take_off`). Osoba schodzi ze wszystkich zmian dnia albo z tej, którą kierownik
+   nazwał. W opublikowanym grafiku powstaje szkic (`new_draft`), tak jak w „Popraw grafik”. Zdjęcia idą przed wpisaniami,
+   więc „zdejmij Anię i wpisz tam Kubę” to jedno zastępstwo. Testy: `tests/test_assistant_shifts.py`.
+2. **Pierwszy grafik** (`first_schedule.py`). Modelu nie pytamy, czy to pierwszy raz: `arrange` ma te same wartości.
+   Okres to miesiąc z wiadomości (`calendars.months_asked`), potem ekran, potem okres ustaleń, potem najbliższy bez
+   grafiku. Uwagi są te same co przy „Ułóż grafik”. Ustalenia dla jednego okresu i układanie innego w jednej wiadomości są
+   odrzucone (`TWO_PERIODS`). Gdy do zatwierdzenia ktoś już ułożył grafik, jest 409. Testy: `test_assistant_arrange.py`.
+3. **Pierwsza prośba o dyspozycje** (`collecting.py`, `CommandPlan.ask_availability`). Okres, którego nie ma, powstaje przy
+   zatwierdzeniu. Zasady dat i terminu są wspólne z ekranem (`scheduling/periods.py`; `next_dates` to
+   `nextPeriodDates` ze strony). Termin liczy się tylko wtedy, gdy wiadomość go podaje. Prośba już wysłana zmienia się
+   w przypomnienie. Prośba i układanie tego samego okresu naraz: najpierw prośba. Testy: `test_assistant_first_ask.py`.
+4. **Oddane zmiany** (`claims.py`, `CommandPlan.claim_decisions`). Model dostaje ponumerowaną listę chętnych lokalu i oddaje
+   numery. Decyzje wykonują się na próbę w transakcji, która się cofa, więc plan zna każdą przeszkodę. Zapis idzie przez
+   `marketplace.services` jak w „Oddane zmiany”. Testy: `test_assistant_claims.py`.
+5. **Wzięcie zmiany** (`takeover.py`, `EmployeeReply.take_shift`). Karta z „Weź zmianę” woła `POST /offers/{id}/claim`. Stan
+   czyta się na bieżąco (`waiting`, `mine`, `rejected`, `started`, `gone`). Testy: `test_assistant_takeover.py`.
+6. **Kalendarz pracownika** (`marking.py`, `EmployeeReply.calendar_changes`). Karta z „Zapisz w kalendarzu” woła
+   `PUT /me/calendar` z gotowymi dniami. Najwyżej 62 dni, wygasa po 24 godzinach. Dni liczą te same funkcje co przy zmianie
+   przez kierownika ([74](#s74)). „Nie mogę” zapisane jako prośba ma swój przycisk, więc druga karta o tych samych dniach nie
+   powstaje (`services._marks_asked_for`). Testy: `test_assistant_marking.py`.
+
+**Karty pracownika** (`give`, `take`, `calendar`) są w jednym polu `TextRequest.cards`. Baza trzyma je w kolumnie
+`give_away`: migracja `availability.0020` zmienia tylko nazwę w kodzie, więc gałąź dało się sprawdzić na serwerze bez
+wdrożenia. Na stronie są to `ShiftsToTake` i `DaysToMark`, w aplikacji `shifts_to_take.dart` i `days_to_mark.dart`.
+Starsza aplikacja kart nie pokaże, więc odpowiedź wskazuje też „Mój grafik” albo „Kiedy mogę”.
+
+Limit 24 pól opcjonalnych w schemacie odpowiedzi jest zużyty w obu modelach: nowe listy są wymagane, a brak uzupełnia
+`_fill`.
+
+Założenia: nowy okres dodany razem z prośbą nie był na liście, ale bez niego „poproś o dyspozycje na luty” zwykle nie
+miałoby czego zapisać. Publikacja, stawki oraz usuwanie ludzi i grafików zostają poza asystentem.

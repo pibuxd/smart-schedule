@@ -1343,7 +1343,10 @@ export function RequestsChat({
         >
           <p className="mt-0 mb-2 leading-relaxed">
             W jednej wiadomości możesz zapytać o coś i napisać do pięciu próśb.
-            Napisz też powód, jeśli jest ważny. Dyspozycje zaznacz w kalendarzu.
+            Napisz też powód, jeśli jest ważny.{" "}
+            {assistantReads
+              ? "Dyspozycje zaznacz w kalendarzu albo napisz tutaj, np. „zaznacz, że 5 i 6 nie mogę”."
+              : "Dyspozycje zaznacz w kalendarzu."}{" "}
             Prośba „Na stałe” liczy się też w kolejnych miesiącach, dopóki jej
             nie zakończysz w „Twoich prośbach”.{" "}
             {!periodId &&
