@@ -29,8 +29,10 @@ import { InlineError } from "../../components/ui/status";
 import { errorMessage, failedToRead, NETWORK_PROBLEM } from "../../lib/api-error";
 import { periodWords, shortTime, sinceWords } from "../../lib/dates";
 import { useEmployeeChat, useScreenChatScope } from "./employee-chat";
+import { DaysToMark } from "./DaysToMark";
 import { HoursProposals } from "./HoursProposals";
 import { ShiftsToGive } from "./ShiftsToGive";
+import { ShiftsToTake } from "./ShiftsToTake";
 
 /** Requests that count: understood by the assistant (they reach the generator) or left for the manager. */
 const isSaved = (request: MyRequestOut) =>
@@ -1292,6 +1294,11 @@ export function RequestsChat({
                 />
                 <HoursProposals request={request} />
                 <ShiftsToGive shifts={request.give_away ?? []} />
+                <ShiftsToTake shifts={request.take_shifts ?? []} />
+                <DaysToMark
+                  companyId={companyId}
+                  marks={request.calendar_marks ?? null}
+                />
               </RequestReply>
             </li>
           ))}
@@ -1336,7 +1343,10 @@ export function RequestsChat({
         >
           <p className="mt-0 mb-2 leading-relaxed">
             W jednej wiadomości możesz zapytać o coś i napisać do pięciu próśb.
-            Napisz też powód, jeśli jest ważny. Dyspozycje zaznacz w kalendarzu.
+            Napisz też powód, jeśli jest ważny.{" "}
+            {assistantReads
+              ? "Dyspozycje zaznacz w kalendarzu albo napisz tutaj, np. „zaznacz, że 5 i 6 nie mogę”."
+              : "Dyspozycje zaznacz w kalendarzu."}{" "}
             Prośba „Na stałe” liczy się też w kolejnych miesiącach, dopóki jej
             nie zakończysz w „Twoich prośbach”.{" "}
             {!periodId &&

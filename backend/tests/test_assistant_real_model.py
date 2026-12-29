@@ -7,13 +7,14 @@ from datetime import date, time, timedelta
 import pytest
 from django.utils import timezone
 
-from apps.assistant import calendars, giveaway, readings, services, tools
+from apps.assistant import calendars, giveaway, marking, readings, services, takeover, tools
 from apps.availability.models import AvailabilityDay, AvailabilitySubmission
 from tests.test_assistant import instruction, plan, run
 from tests.test_assistant import shop as cafe  # noqa: F401  (fixture)
 from tests.test_assistant import with_key as with_key
 from tests.test_assistant_availability import ask as ask_days
 from tests.test_assistant_availability import calendar, change, hours_on
+from tests.test_assistant_availability import on as on_days
 from tests.test_assistant_shifts import DAY, accept, ask, on, put, staff, swap
 from tests.test_assistant_shifts import people as people
 from tests.test_generation import MON, shop  # noqa: F401  (fixture of `draft`)
@@ -155,6 +156,83 @@ def test_a_call_to_the_manager_stays_without_a_second_way_to_the_same_card():
 
 
 @pytest.mark.parametrize(
+    ("text", "said", "kept"),
+    [
+        ("Nie dam rady przyjść w piątek, niech ktoś weźmie moją zmianę", "", giveaway.CALL),
+        ("jestem chora, nie przyjde w czwartek", "Współczuję.", f"Współczuję. {giveaway.CALL}"),
+        ("jestem chora", "Zadzwoń od razu do kierownika.", "Zadzwoń od razu do kierownika."),
+        ("Oddaj moją zmianę w piątek", "", ""),
+    ],
+)
+def test_somebody_who_cannot_come_is_always_told_to_call(text, said, kept):
+    """The model gave this advice in two tries of the same message out of three (E2)."""
+    assert giveaway.with_a_call(said, text) == kept
+
+
+def test_a_shift_still_theirs_is_said_once():
+    said = "Skoro nie możesz przyjść, od razu zadzwoń do kierownika. Ta zmiana jest jeszcze Twoja, dopóki ktoś jej "
+    assert giveaway.words(said + "nie weźmie.", [{}]) == "Skoro nie możesz przyjść, od razu zadzwoń do kierownika."
+
+
+@pytest.mark.parametrize(
+    ("said", "kept"),
+    [
+        ("Zaznaczę 4–10 lutego jako „Nie mogę”. Sprawdzisz to w „Kiedy mogę”.", ""),
+        (
+            "18 lutego zaznaczę tylko godziny 14–21. Poza nimi generator nie da Ci wtedy zmiany. Sprawdzisz to w "
+            "„Kiedy mogę”.",
+            "",
+        ),
+        (
+            "Zaznaczę te dni. Generator nie da wtedy zmiany wychodzącej poza te godziny. Sprawdzisz to w „Kiedy mogę”.",
+            "",
+        ),
+        (
+            "Zaznaczę te dni. W piątek pracujesz do 14:00. Sprawdzisz to w „Mój grafik”.",
+            "W piątek pracujesz do 14:00. Sprawdzisz to w „Mój grafik”.",
+        ),
+    ],
+)
+def test_nothing_is_left_of_a_sentence_the_card_replaces(said, kept):
+    assert marking.words(said, [{}]) == kept
+
+
+@pytest.mark.parametrize(
+    ("said", "kept"),
+    [
+        (
+            "Na środę 6 stycznia nie widzę teraz żadnej zmiany oddanej do wzięcia, więc aplikacja pokaże, czemu nie "
+            "można jej wziąć. Gdy ktoś odda zmianę na ten dzień, zobaczysz ją w „Zmiany do wzięcia” w „Mój grafik”.",
+            "",
+        ),
+        (
+            "Na czwartek 7 stycznia nie widzę teraz żadnej oddanej zmiany do wzięcia. Sprawdzisz to w „Mój grafik”, "
+            "w sekcji „Zmiany do wzięcia”.",
+            "",
+        ),
+        ("W piątek pracujesz do 14:00. W środę nikt nie oddaje zmiany.", "W piątek pracujesz do 14:00."),
+        (
+            "Sprawdź „Zmiany do wzięcia” w „Mój grafik” – jeśli zmiana pojawi się później, tam będzie przycisk „Weź "
+            "zmianę”.",
+            "",
+        ),
+        ("Grafik jest już opublikowany, więc zmiana musi najpierw zostać oddana, żeby można ją było wziąć.", ""),
+        ("Gdy tylko ktoś odda zmianę na ten dzień, zobaczysz ją w „Mój grafik”. Sprawdzisz to w „Mój grafik”.", ""),
+    ],
+)
+def test_the_app_alone_says_why_a_shift_cannot_be_taken(said, kept):
+    assert takeover.words(said, [], ["Zmiany w śr. 06.01 nie możesz wziąć."]) == kept
+
+
+def test_the_card_of_a_shift_to_take_says_where_it_is():
+    said = "W czwartek jest zmiana do wzięcia. Na środę 6 stycznia nie widzę żadnej oddanej zmiany. Sprawdzisz to w "
+    said += "„Mój grafik”."
+    reason = ["Zmiany w śr. 06.01 nie możesz wziąć."]
+    assert takeover.words(said, [{}], reason) == "W czwartek jest zmiana do wzięcia."
+    assert takeover.words(said, [{}]) == said  # without the app's own word about it the model's stays
+
+
+@pytest.mark.parametrize(
     ("said", "question", "kept"),
     [
         (
@@ -194,3 +272,17 @@ def test_accepting_an_instruction_arranges_nothing(api, cafe, with_key, monkeypa
     asked = plan(new_instructions=[instruction(person="Kasia", type="wolne_dni", weekdays=[7])], reply=reply)
     body = run(api, cafe, monkeypatch, asked, text="Nie chcę, żeby Kasia pracowała w niedziele.")
     assert body["can_apply"] and body["reply"] == "Proponuję wolne niedziele dla Kasi."
+
+
+@pytest.mark.parametrize(
+    ("words", "told"), [("od", True), ("w", False), ("od 7 do 28", False)], ids=["from", "in", "from day to day"]
+)
+def test_from_a_month_on_says_where_the_days_end(api, cafe, with_key, monkeypatch, words, told):
+    """ "Od lutego nie pracuje w niedziele" came back as February alone, without a word about March (D21)."""
+    period = cafe["period"]
+    month = ["stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca", "lipca", "sierpnia", "września"]
+    month = [*month, "października", "listopada", "grudnia"][period.start.month - 1]
+    days = change(dates=[f"{period.start}..{period.end}"], weekdays=[7])
+    body = ask_days(api, cafe, monkeypatch, days, text=f"Anna {words} {month} nie pracuje w niedziele")
+    last = max(on_days(period, 7))
+    assert body["can_apply"] and (calendars.UNTIL.format(last=last) in body["notes"]) == told

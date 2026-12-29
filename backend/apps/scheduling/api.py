@@ -23,6 +23,7 @@ from apps.scheduling import asking
 from apps.scheduling.editing import manual_changes_in
 from apps.scheduling.generation import ACTIVE, cancel_generation, request_generation
 from apps.scheduling.models import Assignment, AssignmentEvent, GenerationRun, SchedulePeriod, ScheduleVersion, Shift
+from apps.scheduling.periods import add_period, move_deadline
 from apps.staffing.me import employee_context
 from apps.staffing.models import EmployeeProfile, Position, ShiftType, works_in_q
 from apps.staffing.shortage import ExperiencedShortOut, experienced_shortages
@@ -34,7 +35,6 @@ from apps.worktime.schemas import WaitingHoursOut, WorkedOut, report_out, worked
 router = Router(tags=["scheduling"])
 
 # Longest period one generation covers (a month plus a few days of slack).
-MAX_PERIOD_DAYS = 62
 
 PeriodStatus = Literal["collecting", "draft", "published"]
 RunStatus = Literal["queued", "running", "succeeded", "failed", "cancelled"]
@@ -241,48 +241,8 @@ def create_period(request, location_id: UUID, payload: PeriodIn):
     ctx, location = context_for(request, Location, location_id)
     ctx.require_manager_of(location)
     ctx.require_writable()
-    if payload.end < payload.start:
-        raise HttpError(400, "Koniec okresu nie może być przed jego początkiem.")
-    _check_period_dates(payload.start, payload.end)
-    if payload.end - payload.start >= timedelta(days=MAX_PERIOD_DAYS):
-        raise HttpError(400, f"Okres grafiku może mieć najwyżej {MAX_PERIOD_DAYS} dni.")
-    if payload.availability_deadline is not None:
-        _check_deadline(payload.availability_deadline, payload.start)
-    with transaction.atomic():
-        Location.objects.for_company(ctx.company).select_for_update().get(pk=location.pk)
-        overlapping = ctx.qs(SchedulePeriod).filter(location=location, start__lte=payload.end, end__gte=payload.start)
-        if overlapping.exists():
-            raise HttpError(409, "Ten lokal ma już okres grafiku obejmujący część tych dni.")
-        period = SchedulePeriod.objects.for_company(ctx.company).create(
-            company=ctx.company,
-            location=location,
-            start=payload.start,
-            end=payload.end,
-            availability_deadline=payload.availability_deadline,
-            deadline_set_at=timezone.now(),
-        )
+    period = add_period(ctx, location, payload.start, payload.end, payload.availability_deadline)
     return Status(201, _period_out(period))
-
-
-# Periods are planned around today: a typo like year 0001 or 9999 would break date arithmetic everywhere.
-PERIOD_PAST_DAYS = 366
-PERIOD_FUTURE_DAYS = 2 * 366
-DEADLINE_BEFORE_START_DAYS = 120
-
-
-def _check_period_dates(start: date, end: date) -> None:
-    today = timezone.localdate()
-    if start < today - timedelta(days=PERIOD_PAST_DAYS):
-        raise HttpError(400, "Okres grafiku może zaczynać się najwcześniej rok temu. Sprawdź rok.")
-    if end > today + timedelta(days=PERIOD_FUTURE_DAYS):
-        raise HttpError(400, "Okres grafiku może kończyć się najpóźniej za dwa lata. Sprawdź rok.")
-
-
-def _check_deadline(deadline: date, start: date) -> None:
-    if deadline > start:
-        raise HttpError(400, "Termin dyspozycji musi być najpóźniej w pierwszym dniu okresu.")
-    if deadline < start - timedelta(days=DEADLINE_BEFORE_START_DAYS):
-        raise HttpError(400, "Termin dyspozycji może być najwcześniej 120 dni przed początkiem okresu. Sprawdź rok.")
 
 
 @router.patch(
@@ -294,11 +254,7 @@ def update_period(request, period_id: UUID, payload: PeriodUpdateIn):
     ctx, period = context_for(request, SchedulePeriod, period_id)
     ctx.require_manager_of(period.location)
     ctx.require_writable()
-    _check_deadline(payload.availability_deadline, period.start)
-    if period.availability_deadline != payload.availability_deadline:
-        period.availability_deadline = payload.availability_deadline
-        period.deadline_set_at = timezone.now()
-        period.save(update_fields=["availability_deadline", "deadline_set_at"])
+    move_deadline(period, payload.availability_deadline)
     return _period_out(period)
 
 

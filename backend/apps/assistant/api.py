@@ -11,7 +11,7 @@ from ninja import Field, File, Form, Router, Schema, UploadedFile
 from ninja.errors import HttpError
 from ninja.responses import Status
 
-from apps.assistant import agreements, calendars, llm, reminders, services, shifts
+from apps.assistant import agreements, calendars, claims, collecting, llm, reminders, services, shifts
 from apps.assistant.models import AssistantCommand, ManagerInstruction
 from apps.core.schemas import ErrorOut
 from apps.staffing.models import EmployeeProfile, ShiftType, works_in_q
@@ -64,8 +64,12 @@ class AssistantCommandOut(Schema):
     # The plan puts people on shifts or swaps them: in the published schedule at once, or in a draft the manager still
     # has to publish.
     shifts_in: Literal["published", "draft"] | None
+    # The plan approves or turns down volunteers for given-away shifts (at once, in the published schedule).
+    decides_claims: bool
     # The plan reminds people about their availability (sent at once on acceptance).
     has_reminder: bool
+    # Accepting asks people for their availability for the first time.
+    asks_availability: bool
     # Nothing about the period's agreements: a published period does not close the plan.
     outside_agreements: bool
     # The plan changes the period's agreements (rules, instructions about people).
@@ -129,7 +133,15 @@ def _notes(command: AssistantCommand, plan: dict) -> list[str]:
     notes = plan.get("notes") or []
     if command.status == AssistantCommand.Status.READY:
         return notes
-    promises = (services.HOURS_NOTE, services.INVITES_NOTE, calendars.SAVED_NOTE, reminders.SENT_NOTE)
+    promises = (
+        services.HOURS_NOTE,
+        services.INVITES_NOTE,
+        calendars.SAVED_NOTE,
+        reminders.SENT_NOTE,
+        collecting.SENT_NOTE,
+        claims.SAVED_NOTE,
+        claims.OTHERS_NOTE.split("{")[0],
+    )
     about_shifts = {entry["note"] for entry in plan.get("shifts") or []}
     return [note for note in notes if not note.startswith(promises) and note not in about_shifts]
 
@@ -167,7 +179,9 @@ def _command_out(command: AssistantCommand) -> AssistantCommandOut:
         has_invites=services.has_invites(plan),
         has_availability=services.has_availability(plan),
         shifts_in=shifts.where_saved(plan),
+        decides_claims=services.decides_claims(plan),
         has_reminder=services.has_reminder(plan),
+        asks_availability=services.asks_availability(plan),
         outside_agreements=outside,
         changes_agreements=services.needs_rule_set(plan),
         arranges=services.arranges(plan),

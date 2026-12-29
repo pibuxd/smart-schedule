@@ -37,6 +37,8 @@ Map<String, Object?> command([Map<String, Object?> over = const {}]) => {
   'has_availability': false,
   'shifts_in': null,
   'has_reminder': false,
+  'asks_availability': false,
+  'decides_claims': false,
   'outside_agreements': false,
   'changes_agreements': true,
   'arranges': false,
@@ -284,6 +286,8 @@ void main() {
         'Zapisane w szkicu, na stronie, w „Grafiku”. Pracownicy zobaczą zmianę, gdy naciśniesz tam „Opublikuj”.',
       ),
       ({'has_reminder': true}, 'Przypomnienie wysłane.'),
+      ({'asks_availability': true}, 'Prośba o dyspozycje wysłana. Odpowiedzi zobaczysz na stronie, w „Dyspozycjach”.'),
+      ({'decides_claims': true}, 'Decyzja zapisana. Osoby z tej zmiany dostały powiadomienie.'),
     ]) {
       testWidgets('says what an accepted plan did: $fields', (tester) async {
         final server = chatApi(

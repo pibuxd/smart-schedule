@@ -19,7 +19,7 @@ from ninja import Field, Router, Schema
 from ninja.errors import HttpError
 from ninja.responses import Status
 
-from apps.assistant import giveaway, llm
+from apps.assistant import giveaway, llm, marking, takeover
 from apps.assistant.context import MAX_CONVERSATION
 from apps.assistant.services import queue_request
 from apps.availability.models import (
@@ -211,6 +211,33 @@ class ShiftToGiveOut(Schema):
     status: Literal["open", "claimed", "given", "started", "gone"] | None
 
 
+class ShiftToTakeOut(Schema):
+    """A given-away shift I asked the assistant for (only "Weź zmianę" takes it: `POST /offers/{id}/claim`)."""
+
+    offer_id: UUID
+    date: date
+    start_time: str
+    end_time: str
+    location_name: str
+    position_name: str
+    offered_by_name: str
+    # The location's rule "bez zatwierdzania": it is mine at once.
+    at_once: bool
+    # None = I can take it; waiting = the manager decides, mine = I have it, rejected = the manager said no,
+    # started = too late, gone = somebody else has it or it is no longer given away.
+    status: Literal["waiting", "mine", "rejected", "started", "gone"] | None
+
+
+class CalendarMarksOut(Schema):
+    """Days I asked the assistant to mark (only "Zapisz w kalendarzu" does it: `PUT /me/calendar` with `days`)."""
+
+    days: list["DayIn"]  # what is still to save; empty when nothing can be saved any more
+    lines: list[str]  # the same in words: "pt. 08.01, pt. 15.01: „mogę” tylko 6:00–14:00"
+    # None = they can be saved; done = the calendar shows it, closed = the schedule for these days is arranged or
+    # they have passed, expired = the message is older than a day.
+    status: Literal["done", "closed", "expired"] | None
+
+
 class WindowOut(Schema):
     start: str  # "HH:MM"
     end: str  # "HH:MM"; "00:00" = midnight
@@ -278,6 +305,10 @@ class MyRequestOut(Schema):
     hours_reports: list[HoursProposalOut] = Field(default_factory=list)
     # Shifts to give away with "Oddaj zmianę", named in this message.
     give_away: list[ShiftToGiveOut] = Field(default_factory=list)
+    # Shifts others give away that this message asks for, to take with "Weź zmianę".
+    take_shifts: list[ShiftToTakeOut] = Field(default_factory=list)
+    # Days this message asks to mark in my calendar.
+    calendar_marks: CalendarMarksOut | None = None
     # The assistant was not sure what the person meant and asks them this (nothing is saved until they answer).
     question: str | None = None
     # The question has no answer yet: "Twoje prośby" lists the message as not saved, so it is not lost quietly.
@@ -732,6 +763,8 @@ def _request_out(
         created_at=text_request.created_at,
         hours_reports=_hours_proposals(text_request),
         give_away=[ShiftToGiveOut(**item) for item in giveaway.proposals_now(text_request)],
+        take_shifts=[ShiftToTakeOut(**card) for card in takeover.cards_now(text_request)],
+        calendar_marks=CalendarMarksOut(**card) if (card := marking.card_now(text_request)) else None,
         question=question,
         waiting=waiting,
         can_answer=waiting and later < MAX_CONVERSATION,
@@ -1097,7 +1130,7 @@ def update_my_request(request, request_id: UUID, payload: RequestChangeIn):
             text_request.interpretation = None
             text_request.question = ""
             text_request.reply = ""  # answers to the old words
-            text_request.hours_reports, text_request.give_away = None, None
+            text_request.hours_reports, text_request.cards = None, None
             text_request.employee_corrected = True
             text_request.save(
                 update_fields=[
@@ -1108,7 +1141,7 @@ def update_my_request(request, request_id: UUID, payload: RequestChangeIn):
                     "question",
                     "reply",
                     "hours_reports",
-                    "give_away",
+                    "cards",
                     "employee_corrected",
                     "updated_at",
                 ]

@@ -5,12 +5,14 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { AskedOut } from './askedOut';
+import type { CalendarMarksOut } from './calendarMarksOut';
 import type { CannotMarkOut } from './cannotMarkOut';
 import type { HoursProposalOut } from './hoursProposalOut';
 import type { MyRequestOutEndedBy } from './myRequestOutEndedBy';
 import type { MyRequestOutStatus } from './myRequestOutStatus';
 import type { RequestPartOut } from './requestPartOut';
 import type { ShiftToGiveOut } from './shiftToGiveOut';
+import type { ShiftToTakeOut } from './shiftToTakeOut';
 
 export interface MyRequestOut {
   id: string;
@@ -25,6 +27,8 @@ export interface MyRequestOut {
   created_at: string;
   hours_reports?: HoursProposalOut[];
   give_away?: ShiftToGiveOut[];
+  take_shifts?: ShiftToTakeOut[];
+  calendar_marks?: CalendarMarksOut | null;
   question?: string | null;
   waiting?: boolean;
   can_answer?: boolean;

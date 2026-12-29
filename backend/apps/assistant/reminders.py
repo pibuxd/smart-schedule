@@ -23,8 +23,8 @@ EVERYONE = "*"
 SENT_NOTE = "Przypomnienie wyślę od razu po zatwierdzeniu. To powiadomienie w Grafikomacie, nie SMS."
 NOBODY_COLLECTS = "Ten lokal nie zbiera teraz dyspozycji, więc nie ma o czym przypominać."
 NOT_ASKED = (
-    "O dyspozycje na okres {label} jeszcze nie było prośby. Najpierw naciśnij „Poproś o dyspozycje” w zakładce "
-    "„Dyspozycje”."
+    "O dyspozycje na okres {label} jeszcze nie było prośby, a pierwsza idzie do wszystkich. Napisz „poproś "
+    "o dyspozycje”, a ją przygotuję."
 )
 ALL_SENT = "wszyscy wysłali już dyspozycje na okres {label}"
 NOT_ACCEPTED = (
@@ -76,7 +76,7 @@ def check(
         result.refuse(NOBODY_COLLECTS)
         return result
     period = next((p for p in waiting if p.availability_requested_at is not None), None)
-    if period is None:
+    if period is None:  # the names of some people; for everyone it would be the first request (`collecting`)
         result.refuse(NOT_ASKED.format(label=services._period_label(waiting[0])))
         return result
     label = services._period_label(period)
@@ -107,7 +107,7 @@ def check(
     unreachable = [names[pid] for pid in chosen if not missing[pid]]
     chosen = [pid for pid in chosen if missing[pid]]
     if unreachable:
-        words = NOT_ACCEPTED.format(names=_listed(unreachable))
+        words = NOT_ACCEPTED.format(names=listed(unreachable))
         if not chosen:
             result.refuse(words)
             return result
@@ -115,13 +115,13 @@ def check(
     result.entry = {"period_id": str(period.pk), "employees": chosen}
     result.lines.append(
         f"Przypomnę o dyspozycjach na okres {label} (termin {period.deadline:%d.%m}): "
-        f"{_listed([names[pid] for pid in chosen])}."
+        f"{listed([names[pid] for pid in chosen])}."
     )
     result.notes.insert(0, SENT_NOTE)
     return result
 
 
-def _listed(names: list[str]) -> str:
+def listed(names: list[str]) -> str:
     more = f" i {len(names) - MAX_LISTED} innych" if len(names) > MAX_LISTED else ""
     return ", ".join(names[:MAX_LISTED]) + more
 

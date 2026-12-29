@@ -4,6 +4,7 @@ away with "Oddaj zmianę" under the answer, which is the same endpoint as the bu
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from datetime import date
 from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
@@ -17,6 +18,7 @@ if TYPE_CHECKING:
     from apps.assistant import llm
     from apps.availability.models import TextRequest
 
+KIND = "give"
 MAX_SHIFTS = 3
 
 # Only the button gives a shift away, so the words above it must not say that it is done. In the phone app of an
@@ -33,12 +35,19 @@ _DONE = re.compile(r"\b(?:odda(?:ł\w*|ję|m|no|n[aey]|jemy|my)|powiadomi\w*|zg�
 _READY = re.compile(r"\bprzygotow|\bnaciśnij|\bniżej\b", re.I)
 # What the card and `READY_ONE` say themselves: the model said it all again above them (29.12.2026).
 _CARD = re.compile(
-    r"„Oddaj zmianę”|\bzosta[jn]\w* (?:nadal )?Twoj|\bnadal (?:jest |są )?Twoj|\bprzyjść na ni[ąe]|\bna ni[ąe] przyjść"
+    r"„Oddaj zmianę”|\bzosta[jn]\w* (?:nadal )?Twoj|\bnadal (?:jest |są )?Twoj|\bjest (?:jeszcze|nadal|wciąż) Twoj"
+    r"|\bprzyjść na ni[ąe]|\bna ni[ąe] przyjść"
     r"|\bSprawdzisz to w\b|\baplikacja\b.*\bpoka[żz]|^[^;]*\bmożesz (?:też )?(?:ją |je )?oddać\b[^;]*„Mój grafik”",
     re.I,
 )
 # Somebody ill has to hear it whatever else the sentence says.
 _CALL = re.compile(r"\bzadzwo", re.I)
+CALL = "Skoro nie możesz przyjść, zadzwoń od razu do kierownika."
+# "Jestem chora", "nie dam rady przyjść", "coś mi wypadło".
+_CANNOT_COME = re.compile(
+    r"\bchor(?:y|a|uj\w*)\b|\b(?:za|roz)chorowa|\bl4\b|\bnie dam rady\b|\bnie (?:mogę |zdołam )?przyj[dś]|\bwypadł",
+    re.I,
+)
 # "Zadzwoń do kierownika; możesz też oddać tę zmianę w „Mój grafik”.": the card is right below.
 _ALSO = re.compile(r"\s*[;,–-]\s*(?:a |i )?możesz też (?:ją |je )?oddać\b[^.;!?]*", re.I)
 
@@ -115,6 +124,7 @@ def check(items: list[llm.ShiftToGive], row: TextRequest) -> tuple[list[dict[str
             else:
                 begins, ends = _hours(shift)
                 found[str(assignment.pk)] = {
+                    "kind": KIND,
                     "period_id": str(shift.version.period_id),
                     "slot_key": shift.slot_key,
                     "date": day.isoformat(),
@@ -129,14 +139,27 @@ def check(items: list[llm.ShiftToGive], row: TextRequest) -> tuple[list[dict[str
 
 
 def reply(answer: str, proposals: list[dict[str, Any]], notes: list[str]) -> str:
-    """The answer with what the person has to do next, without claims that a shift was given away already."""
+    """The answer with what the person has to do next."""
+    return " ".join(filter(None, [words(answer, proposals), ready(proposals), *notes]))
+
+
+def words(answer: str, proposals: list[dict[str, Any]], notes: Sequence[str] = ()) -> str:
+    """The model's answer without claims that a shift was given away already."""
     sentences = [x for x in readings.sentences(answer) if not _DONE.search(x)]
     sentences = [x for x in sentences if _CALL.search(x) or not (_CARD if proposals else _READY).search(x)]
     said = " ".join(sentences)
-    if proposals:
-        said = _ALSO.sub("", said)
-    ready = "" if not proposals else READY_ONE if len(proposals) == 1 else READY_MANY
-    return " ".join(filter(None, [said, ready, *notes]))
+    return _ALSO.sub("", said) if proposals else said
+
+
+def with_a_call(answer: str, text: str) -> str:
+    """The advice to call the manager for whoever wrote (`text`) that they cannot come, when the model left it out."""
+    if _CANNOT_COME.search(text) and not _CALL.search(answer):
+        return " ".join(filter(None, [answer, CALL]))
+    return answer
+
+
+def ready(proposals: list[dict[str, Any]]) -> str:
+    return "" if not proposals else READY_ONE if len(proposals) == 1 else READY_MANY
 
 
 def proposals_now(row: TextRequest) -> list[dict[str, Any]]:
@@ -145,7 +168,9 @@ def proposals_now(row: TextRequest) -> list[dict[str, Any]]:
     from apps.marketplace.services import ACTIVE
 
     result = []
-    for item in row.give_away or []:
+    for item in row.cards or []:
+        if item.get("kind", KIND) != KIND:
+            continue
         slot = {"slot_key": item.get("slot_key"), "version__period_id": item.get("period_id")}
         mine = _published(row).filter(**{f"shift__{name}": value for name, value in slot.items()}).first()
         offer = (

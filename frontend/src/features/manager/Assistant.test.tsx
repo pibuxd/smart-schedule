@@ -32,6 +32,8 @@ const command: AssistantCommandOut = {
   has_availability: false,
   shifts_in: null,
   has_reminder: false,
+  asks_availability: false,
+  decides_claims: false,
   outside_agreements: false,
   file_name: null,
   changes_agreements: true,
@@ -453,6 +455,18 @@ it("says that the reminder went out, and that a rejected one did not", async () 
   panel();
   fireEvent.click(await screen.findByRole("button", { name: "Zatwierdź zmiany" }));
   expect(await screen.findByText("Przypomnienie wysłane.")).toBeInTheDocument();
+  expect(screen.getByText("Propozycja odrzucona. Nic się nie zmieniło.")).toBeInTheDocument();
+});
+
+it.each([
+  [{ asks_availability: true }, "Prośba o dyspozycje wysłana. Odpowiedzi zobaczysz w „Dyspozycjach”."],
+  [{ decides_claims: true }, "Decyzja zapisana. Osoby z tej zmiany dostały powiadomienie."],
+])("says what an accepted plan did, and that a rejected one did nothing: %o", async (fields, words) => {
+  const plan = { ...command, ...fields, outside_agreements: true, changes_agreements: false };
+  chatApi([plan, { ...plan, id: "cmd2", status: "dismissed" }]);
+  panel();
+  fireEvent.click(await screen.findByRole("button", { name: "Zatwierdź zmiany" }));
+  expect(await screen.findByText(words)).toBeInTheDocument();
   expect(screen.getByText("Propozycja odrzucona. Nic się nie zmieniło.")).toBeInTheDocument();
 });
 

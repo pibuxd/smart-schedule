@@ -67,7 +67,7 @@ DJANGO_DEBUG=1 uv run python manage.py runserver          # API on :8000
 DJANGO_DEBUG=1 uv run python manage.py procrastinate worker   # all queues (in Docker: `worker`, `assistant`, `solver`)
 uv run python manage.py assistant_misses --days 30 > misses.csv   # what the assistant could not turn into settings
 uv run python manage.py assistant_costs --month 2026-11 --by person > costs.csv   # what the assistant cost (also --by location|company)
-docker compose exec -T -e PART=1 api python manage.py shell < tryouts/assistant.py   # talk to the real model, saves nothing (parts 1-5, docs/plan.md 79)
+docker compose exec -T -e PART=1 api python manage.py shell < tryouts/assistant.py   # talk to the real model, saves nothing (parts 1-7, docs/plan.md 79)
 uv run python manage.py generate_schedule --company 6a1e0000-0000-4000-8000-000000000001  # try the generator now
 uv run python manage.py tester_location [--name "…"] [--days 90]   # the store testers' location: create it or see places
 uv run python manage.py review_account [--reset|--delete]  # the store reviewers' demo company (REVIEW_LOGIN_* set)
@@ -235,13 +235,18 @@ public address, never commit server addresses, passwords or keys.
   days it touches, one that starts up or down scrolls (docs/plan.md 12); the app does the same. The manager's assistant
   proposes the same change (`CommandPlan.availability_changes` → `apps/assistant/calendars.py`, docs/plan.md 74) and an
   accepted plan saves it through the same `availability.api.change_person_days`, refusing days changed since the proposal
-  (`seen`); an employee's assistant still never touches the calendar.
-- The manager's assistant also puts people on shifts and swaps them (`CommandPlan.shift_changes` → `apps/assistant/shifts.py`,
-  docs/plan.md 76) and reminds about availability (`remind_availability` → `assistant/reminders.py`, 77), always through the
+  (`seen`); an employee's assistant only prepares the days (`EmployeeReply.calendar_changes` → `assistant/marking.py`,
+  docs/plan.md 80), "Zapisz w kalendarzu" under the answer saves them.
+- The manager's assistant also puts people on shifts, swaps them and takes them off (`CommandPlan.shift_changes` →
+  `apps/assistant/shifts.py`, docs/plan.md 76 and 80) and reminds about availability (`remind_availability` → `assistant/reminders.py`, 77), always through the
   services the screens use (`scheduling.editing`, `manager_reassign` / `manager_swap`, `scheduling.asking.ask`). The plan is
   tried out in a rolled-back transaction, so it names every problem it will force; anything new at acceptance is a 409. The
-  app, not the model, asks which place is meant. An employee's "oddaj moją zmianę" (`EmployeeReply.give_away` →
-  `assistant/giveaway.py`, 78) only shows the shift with "Oddaj zmianę"; the assistant itself gives nothing away.
+  app, not the model, asks which place is meant. It also (80) arranges a period's first schedule (`arrange` →
+  `first_schedule.py`), asks for availability the first time, adding the period (`ask_availability` → `collecting.py`,
+  dates and deadline checked by `scheduling/periods.py`, shared with the API), and decides about volunteers
+  (`claim_decisions` → `claims.py`). An employee's "oddaj moją zmianę" (`EmployeeReply.give_away` → `assistant/giveaway.py`,
+  78), "wezmę zmianę Ewy" (`take_shift` → `takeover.py`, 80) and marked days are cards in `TextRequest.cards` (column
+  `give_away`, `kind` = `give|take|calendar`) with a button; the assistant itself gives, takes and saves nothing.
 - Schedules arranged but not published (period status `draft`) lock their days in "Kiedy mogę" (`unpublished`) and
   are named in "Mój grafik" (`preparing`); employees only ever see published shifts. The requests of an
   arranged period stay on the list of its months as `MyRequestOut.closed` (`TextRequest.for_month`). "Mój grafik" says "Wolne" only

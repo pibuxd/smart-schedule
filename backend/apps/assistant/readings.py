@@ -34,7 +34,7 @@ anything that cannot be checked makes the reading unusable (`clean` returns None
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import date, timedelta
 from typing import Any
 
@@ -48,6 +48,25 @@ _SENTENCE_END = re.compile(
 def sentences(text: str) -> list[str]:
     """The sentences of a model's reply, so that one of them can be left out and the others stay whole."""
     return [part for part in _SENTENCE_END.split(text.strip()) if part]
+
+
+# "Poza nimi generator nie da Ci zmiany", "Sprawdzisz to w „Kiedy mogę”": they mean nothing without the sentence before.
+_HANGS = re.compile(
+    r"(?:poza ni(?:mi|m|ą)|[^„]*\bwtedy|dzięki temu|w ten sposób|tym samym|wystarczy|potem"
+    r"|(?:sprawdzisz|zobaczysz|znajdziesz) (?:to|je|ją|go))\b",
+    re.I,
+)
+
+
+def without(text: str, drop: Callable[[str], object]) -> str:
+    """The sentences of a model's reply without those to `drop` and those that only went on about them."""
+    kept: list[str] = []
+    after_dropped = False
+    for part in sentences(text):
+        after_dropped = bool(drop(part) or (after_dropped and _HANGS.match(part)))
+        if not after_dropped:
+            kept.append(part)
+    return " ".join(kept)
 
 
 TYPES = (

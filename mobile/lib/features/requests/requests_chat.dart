@@ -10,10 +10,12 @@ import '../../ui/status.dart';
 import '../../ui/theme.dart';
 import '../schedule/schedule_data.dart';
 import 'chat_parts.dart';
+import 'days_to_mark.dart';
 import 'request_status.dart';
 import 'request_words.dart';
 import 'requests_data.dart';
 import 'shifts_to_give.dart';
+import 'shifts_to_take.dart';
 
 const _muted = TextStyle(fontSize: 14, color: AppColors.inkMuted);
 
@@ -21,7 +23,7 @@ const _muted = TextStyle(fontSize: 14, color: AppColors.inkMuted);
 /// The same words as the website's fold, in short paragraphs for a phone.
 String aboutRequests({required bool assistantReads, required bool month}) => [
   'W jednej wiadomości możesz zapytać o coś i napisać do pięciu próśb. Napisz też powód, jeśli jest ważny. '
-      'Dyspozycje zaznacz w kalendarzu.',
+      '${assistantReads ? 'Dyspozycje zaznacz w kalendarzu albo napisz tutaj, np. „zaznacz, że 5 i 6 nie mogę”.' : 'Dyspozycje zaznacz w kalendarzu.'}',
   'Prośba „Na stałe” liczy się też w kolejnych miesiącach, dopóki jej nie zakończysz w „Twoich prośbach”.'
       '${month ? ' Prośba dotyczy tego miesiąca. Kierownik weźmie ją pod uwagę, gdy będzie układać na niego grafik.' : ''}',
   if (assistantReads) ...[
@@ -238,6 +240,7 @@ class _RequestsChatState extends ConsumerState<RequestsChat> {
             final request = list[list.length - 1 - index];
             return _Exchange(
               key: ValueKey(request.id),
+              companyId: widget.companyId,
               request: request,
               assistantReads: assistantReads,
               readOnly: widget.readOnly,
@@ -320,6 +323,7 @@ class _RequestsChatState extends ConsumerState<RequestsChat> {
 class _Exchange extends StatelessWidget {
   const _Exchange({
     super.key,
+    required this.companyId,
     required this.request,
     required this.assistantReads,
     required this.status,
@@ -327,12 +331,13 @@ class _Exchange extends StatelessWidget {
     this.readOnly = false,
   });
 
+  final String companyId;
   final MyRequestOut request;
   final bool assistantReads;
   final Widget status;
   final Widget? remove;
 
-  /// The company's access has expired: prepared reports of other hours cannot be sent.
+  /// The company's access has expired: nothing the assistant prepared can be sent, taken or saved.
   final bool readOnly;
 
   @override
@@ -356,6 +361,8 @@ class _Exchange extends StatelessWidget {
         status,
         HoursProposals(request: request, readOnly: readOnly),
         ShiftsToGive(shifts: request.giveAway ?? const [], readOnly: readOnly),
+        ShiftsToTake(shifts: request.takeShifts ?? const [], readOnly: readOnly),
+        if (request.calendarMarks case final marks?) DaysToMark(companyId: companyId, marks: marks, readOnly: readOnly),
       ],
     );
     final fromAssistant =

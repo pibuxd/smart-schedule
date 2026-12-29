@@ -29,7 +29,9 @@ export interface AssistantCommandOut {
   has_invites: boolean;
   has_availability: boolean;
   shifts_in: AssistantCommandOutShiftsIn;
+  decides_claims: boolean;
   has_reminder: boolean;
+  asks_availability: boolean;
   outside_agreements: boolean;
   changes_agreements: boolean;
   arranges: boolean;

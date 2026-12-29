@@ -1344,6 +1344,226 @@ void main() {
     });
   });
 
+  group('shifts to take in the chat', () {
+    Map<String, Object?> shift([Map<String, Object?> over = const {}]) => {
+      'offer_id': 'o1',
+      'date': '2026-11-20',
+      'start_time': '06:00',
+      'end_time': '14:00',
+      'location_name': 'Rynek',
+      'position_name': 'Sprzedawca',
+      'offered_by_name': 'Ewa Nowak',
+      'at_once': false,
+      'status': null,
+      ...over,
+    };
+    Map<String, Object?> answer(List<Map<String, Object?>> shifts) => request({
+      'text': 'Wezmę zmianę Ewy w piątek.',
+      'status': 'answered',
+      'summary': null,
+      'reply': 'Zmianę weźmiesz przyciskiem.',
+      'take_shifts': shifts,
+    });
+
+    testWidgets('takes a shift only when the person presses the button', (tester) async {
+      var taken = false;
+      final api =
+          server(
+            asked: null,
+            assistantReads: true,
+            rows: () => [
+              answer([
+                shift(taken ? {'status': 'waiting'} : {}),
+              ]),
+            ],
+          )..on('POST /api/offers/o1/claim', (_) {
+            taken = true;
+            return Reply(201, {
+              'id': 'o1',
+              'offered_by_name': 'Ewa Nowak',
+              'away': false,
+              'at_once': false,
+              'my_claim_id': 'cl1',
+              'my_claim_status': 'pending',
+              'shift': {
+                'date': '2026-11-20',
+                'start_time': '06:00',
+                'end_time': '14:00',
+                'hours': 8,
+                'location_id': 'l1',
+                'location_name': 'Rynek',
+                'position_name': 'Sprzedawca',
+                'shift_type_name': 'Ranna',
+              },
+            });
+          });
+      await open(tester, api);
+      await openChat(tester);
+      final card = part('Zmiany do wzięcia');
+      expect(within(card, find.text('piątek 20 listopada, 6:00–14:00')), findsOneWidget);
+      expect(within(card, find.text('Sprzedawca, Rynek. Oddaje: Ewa Nowak')), findsOneWidget);
+      expect(within(card, find.textContaining('dopiero, gdy kierownik się zgodzi')), findsOneWidget);
+      expect(api.sent('POST /api/offers/o1/claim'), isEmpty); // nothing goes by itself
+
+      await tap(tester, within(card, find.text('Weź zmianę')));
+      expect(api.sent('POST /api/offers/o1/claim'), hasLength(1));
+      expect(within(card, find.textContaining('Kierownik musi to zatwierdzić')), findsOneWidget);
+      expect(within(card, find.text('Weź zmianę')), findsNothing);
+    });
+
+    testWidgets('says why a shift was not taken', (tester) async {
+      final api = server(
+        asked: null,
+        assistantReads: true,
+        rows: () => [
+          answer([shift()]),
+        ],
+      )..on('POST /api/offers/o1/claim', (_) => const Reply(409, {'detail': 'Masz wtedy inną zmianę.'}));
+      await open(tester, api);
+      await openChat(tester);
+      await tap(tester, find.text('Weź zmianę'));
+      expect(find.text('Masz wtedy inną zmianę.'), findsOneWidget);
+    });
+
+    testWidgets('shows what became of the shifts', (tester) async {
+      await open(
+        tester,
+        server(
+          asked: null,
+          assistantReads: true,
+          rows: () => [
+            answer([
+              shift({'status': 'mine'}),
+              shift({'offer_id': 'o2', 'status': 'rejected'}),
+              shift({'offer_id': 'o3', 'status': 'started'}),
+              shift({'offer_id': 'o4', 'status': 'gone'}),
+            ]),
+          ],
+        ),
+      );
+      await openChat(tester);
+      expect(find.text('Ta zmiana jest Twoja. Zobaczysz ją w „Mój grafik”.'), findsOneWidget);
+      expect(find.text('Kierownik nie zgodził się na to zgłoszenie.'), findsOneWidget);
+      expect(find.text('Ta zmiana już się zaczęła, więc nie można jej wziąć.'), findsOneWidget);
+      expect(find.textContaining('Tej zmiany nie można już wziąć'), findsOneWidget);
+      expect(find.text('Weź zmianę'), findsNothing);
+    });
+
+    testWidgets('takes nothing while the company has no access', (tester) async {
+      await open(
+        tester,
+        server(
+          asked: null,
+          assistantReads: true,
+          readOnly: true,
+          rows: () => [
+            request(),
+            {
+              ...answer([shift()]),
+              'id': 'r2',
+            },
+          ],
+        ),
+      );
+      await tap(tester, find.text('Pokaż rozmowę'));
+      expect(part('Zmiany do wzięcia'), findsOneWidget);
+      expect(find.text('Weź zmianę'), findsNothing);
+      expect(find.textContaining('więc tej zmiany nie weźmiesz'), findsOneWidget);
+    });
+  });
+
+  group('days to mark in the chat', () {
+    Map<String, Object?> answer(String? status, {List<Map<String, Object?>> days = const []}) => request({
+      'text': 'Zaznacz, że 21 listopada nie mogę.',
+      'status': 'answered',
+      'summary': null,
+      'reply': 'Dni zapiszesz przyciskiem.',
+      'calendar_marks': {
+        'days': days,
+        'lines': ['sob. 21.11: „nie mogę”'],
+        'status': status,
+      },
+    });
+    const saturday = {'date': '2026-11-21', 'state': 'cannot'};
+
+    testWidgets('saves the days only when the person presses the button', (tester) async {
+      var saved = false;
+      final api =
+          server(
+            asked: null,
+            assistantReads: true,
+            rows: () => [
+              saved ? answer('done') : answer(null, days: const [saturday]),
+            ],
+          )..on('PUT /api/me/calendar', (_) {
+            saved = true;
+            return const Reply(204);
+          });
+      await open(tester, api);
+      await openChat(tester);
+      final card = part('Dni do zaznaczenia');
+      expect(within(card, find.text('sob. 21.11: „nie mogę”')), findsOneWidget);
+      expect(api.sent('PUT /api/me/calendar'), isEmpty);
+
+      await tap(tester, within(card, find.text('Zapisz w kalendarzu')));
+      final put = api.sent('PUT /api/me/calendar').single;
+      final body = put.body as Map<String, Object?>;
+      expect(body['company_id'], 'c1');
+      expect((body['days'] as List).single, containsPair('state', 'cannot'));
+      expect((body['days'] as List).single, containsPair('date', '2026-11-21'));
+      expect(within(card, find.text('Zapisane w „Kiedy mogę”.')), findsOneWidget);
+      expect(within(card, find.text('Zapisz w kalendarzu')), findsNothing);
+    });
+
+    testWidgets('says why the days were not saved', (tester) async {
+      final api = server(
+        asked: null,
+        assistantReads: true,
+        rows: () => [
+          answer(null, days: const [saturday]),
+        ],
+      )..on('PUT /api/me/calendar', (_) => const Reply(409, {'detail': 'Grafik na te dni jest już ułożony.'}));
+      await open(tester, api);
+      await openChat(tester);
+      await tap(tester, find.text('Zapisz w kalendarzu'));
+      expect(find.text('Grafik na te dni jest już ułożony.'), findsOneWidget);
+    });
+
+    for (final (status, words) in [
+      ('closed', 'Tych dni nie można już zmienić: minęły albo ich grafik jest już ułożony.'),
+      ('expired', 'Ta propozycja wygasła po 24 godzinach. Napisz o tych dniach jeszcze raz.'),
+    ]) {
+      testWidgets('shows what became of the days: $status', (tester) async {
+        await open(tester, server(asked: null, assistantReads: true, rows: () => [answer(status)]));
+        await openChat(tester);
+        expect(find.text(words), findsOneWidget);
+        expect(find.text('Zapisz w kalendarzu'), findsNothing);
+      });
+    }
+
+    testWidgets('saves nothing while the company has no access', (tester) async {
+      await open(
+        tester,
+        server(
+          asked: null,
+          assistantReads: true,
+          readOnly: true,
+          rows: () => [
+            request(),
+            {
+              ...answer(null, days: const [saturday]),
+              'id': 'r2',
+            },
+          ],
+        ),
+      );
+      await tap(tester, find.text('Pokaż rozmowę'));
+      expect(part('Dni do zaznaczenia'), findsOneWidget);
+      expect(find.text('Zapisz w kalendarzu'), findsNothing);
+      expect(find.textContaining('więc tych dni nie zapiszesz'), findsOneWidget);
+    });
+  });
+
   group('requests that last', () {
     testWidgets('switches a saved request between this month only and lasting', (tester) async {
       final api = server(

@@ -524,4 +524,4 @@ def test_the_assistant_reads_one_person_in_any_month(cafe):
     ],
 )
 def test_months_are_told_from_names(text, months):
-    assert calendars._months(text) == months
+    assert calendars.months_named(text) == months
