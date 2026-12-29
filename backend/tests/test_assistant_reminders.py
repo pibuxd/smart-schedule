@@ -53,7 +53,7 @@ def test_only_the_people_named(api, shop, with_key, monkeypatch):  # noqa: F811
     AvailabilitySubmission.objects.create(employee=shop["kasia"], period=shop["period"])
     body = ask(api, shop, monkeypatch, "Anna", "Kasia")
     assert body["lines"][0].endswith(": Anna.")
-    assert body["notes"][0].startswith("To już jest ustawione: Kasia ma już wysłane dyspozycje")
+    assert body["notes"][0].startswith("Bez przypomnienia: Kasia ma już wysłane dyspozycje")
     unknown = ask(api, shop, monkeypatch, "Zenon")
     assert "Nie znalazłem w tym lokalu osoby „Zenon”." in unknown["notes"] and not unknown["can_apply"]
 

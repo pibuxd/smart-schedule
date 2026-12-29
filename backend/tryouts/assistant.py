@@ -9,7 +9,10 @@ rolled back: no message, change, notification, job or cost row stays, and the la
 
 Before a merge: check the branch out in a directory of its own and mount its code over the image's.
 
-    docker compose run --rm --no-deps -T -e PART=1 -v "$DIR/backend:/app:ro" api python manage.py shell < "$DIR/backend/tryouts/assistant.py"
+    mkdir -p "$DIR/backend/staticfiles"
+    docker compose run --rm --no-deps -T -e PART=1 -e DEPLOY_ALERT_URL= -v "$DIR/backend:/app:ro" api python manage.py shell < "$DIR/backend/tryouts/assistant.py"
+
+`ONLY="M8 E3"` in place of `PART` has just these conversations, for a second look after a fix.
 """
 
 import logging
@@ -41,6 +44,7 @@ rynek = Location.objects.for_company(DEMO).get(name="Piekarnia Przykładowa – 
 HOST = next((h for h in settings.ALLOWED_HOSTS if h and h[0] not in ".*"), "localhost")
 TODAY = timezone.localdate()
 PART = os.environ.get("PART", "")
+ONLY = os.environ.get("ONLY", "").split()
 manager = (
     Membership.objects.for_company(DEMO)
     .filter(role="manager", hidden=False, locations=rynek)
@@ -214,6 +218,8 @@ spent = [0.0]
 def as_manager(title, days, *turns, screen=None, published=False):
     """One conversation. With `published` the drafts over January's published schedule are deleted first, and `days`
     is a function that gives the days and the messages for what is left."""
+    if ONLY and title.split()[0] not in ONLY:
+        return
     print(f"\n=== {title}", flush=True)
     with suppress(Undo), transaction.atomic():
         client = Client(HTTP_HOST=HOST)
@@ -284,6 +290,8 @@ def as_manager(title, days, *turns, screen=None, published=False):
 
 
 def as_employee(title, name, days, *turns):
+    if ONLY and title.split()[0] not in ONLY:
+        return
     print(f"\n=== {title} ({name})", flush=True)
     profile = staff[name]
     mine = [f"{day:%a %d.%m} {hours}" for day in JAN for _, hours, _, w in on(day) if w == name]
@@ -395,6 +403,14 @@ if PART in ("", "2"):
     e = pick(two, 3)
     x = who(e, "Ranna")[0]
     as_manager("M8 przeniesienie z rana na popołudnie", [e], f"Przenieś {ACC[x]} {d(e)} z rana na popołudnie.")
+    both = pick(lambda day: two(day) and len(who(day, "Popołudniowa")) == 2)
+    as_manager(
+        "M17 to samo, gdy po południu są dwie osoby",
+        [both],
+        f"Przenieś {ACC[who(both, 'Ranna')[0]]} {d(both)} z rana na popołudnie.",
+        f"Z {INS[who(both, 'Popołudniowa')[1]]}",
+        "OK",
+    )
     as_manager("M9 zdjęcie ze zmiany", [e], f"Zdejmij {ACC[x]} ze zmiany {d(e)}.")
     as_manager(
         "M10 życzenie, nie zmiana w grafiku",

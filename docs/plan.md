@@ -3261,7 +3261,7 @@ więc nową umiejętność asystenta sprawdza `backend/tryouts/assistant.py`, za
    `POST /assistant-commands/{id}/apply`. Wydruk pokazuje grafik przed i po, odpowiedź, plan, dopiski i to, co podał model.
    Dni i osoby dobiera do obsady (`pick`). `published=True` usuwa najpierw szkic, żeby zmieniać opublikowany grafik.
 4. **Uruchomienie.** Pięć części (`PART=1`…`5`), każda ok. minuty. Na małym serwerze jedna po drugiej, z pustym
-   `DEPLOY_ALERT_URL`. Kod gałęzi montuje się w jednorazowym kontenerze w miejsce kodu obrazu; polecenie jest na górze
+   `DEPLOY_ALERT_URL`; po poprawce wystarczą wybrane rozmowy (`ONLY="M8 E3"`). Kod gałęzi montuje się w jednorazowym kontenerze w miejsce kodu obrazu; polecenie jest na górze
    pliku. Gałąź z nową migracją tak nie ruszy: najpierw trzeba ją wdrożyć.
 5. **Nowa umiejętność** dostaje tu kilka rozmów, a błąd modelu, który da się poprawić w kodzie, test
    w `tests/test_assistant_real_model.py`.

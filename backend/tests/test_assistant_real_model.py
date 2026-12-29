@@ -9,7 +9,7 @@ from django.utils import timezone
 
 from apps.assistant import calendars, giveaway, readings, services, tools
 from apps.availability.models import AvailabilityDay, AvailabilitySubmission
-from tests.test_assistant import plan, run
+from tests.test_assistant import instruction, plan, run
 from tests.test_assistant import shop as cafe  # noqa: F401  (fixture)
 from tests.test_assistant import with_key as with_key
 from tests.test_assistant_availability import ask as ask_days
@@ -142,6 +142,41 @@ def test_the_answer_above_a_shift_to_give_away_says_nothing_twice():
     )
 
 
+def test_a_call_to_the_manager_stays_without_a_second_way_to_the_same_card():
+    said = (
+        "Skoro nie możesz wtedy przyjść, zadzwoń od razu do kierownika; możesz też oddać tę zmianę w „Mój grafik”. "
+        "Aplikacja pokaże ją teraz u Ciebie. Swoją zmianę w piątek 8.01 (6:00–14:00) możesz oddać w „Mój grafik”."
+    )
+    assert giveaway.reply(said, [{"date": "2027-01-08"}], []) == (
+        "Skoro nie możesz wtedy przyjść, zadzwoń od razu do kierownika. " + giveaway.READY_ONE
+    )
+
+
+@pytest.mark.parametrize(
+    ("said", "question", "kept"),
+    [
+        (
+            "Nie widzę na liście osób nikogo o imieniu Krzyś, więc nie wiem, kogo wpisać na czwartek 7 stycznia. Podaj "
+            "imię i nazwisko z listy osób, a przygotuję wpisanie na zmianę Ranna.",
+            "Nie widzę na liście osób nikogo o imieniu Krzyś. Kogo masz na myśli?",
+            "",
+        ),
+        (
+            "Napisz, którą zmianę chcesz oddać – wystarczy data. Zmiany zobaczysz w „Mój grafik”.",
+            "Którą zmianę chcesz oddać? Podaj datę, np. 7.01.",
+            "Zmiany zobaczysz w „Mój grafik”.",
+        ),
+        (
+            "Marta ma w czwartek 7.01 zmianę Ranna 06:00–14:00. Za nią mogą wejść: Alicja Nowicka i Ewa Majewska.",
+            "Kogo wpisać na zmianę 7.01 za Martę?",
+            "Marta ma w czwartek 7.01 zmianę Ranna 06:00–14:00. Za nią mogą wejść: Alicja Nowicka i Ewa Majewska.",
+        ),
+    ],
+)
+def test_the_question_is_asked_once(said, question, kept):
+    assert services._without_the_question(said, question) == kept
+
+
 def test_a_reminder_does_not_promise_a_message_to_everybody(api, cafe, with_key, monkeypatch):
     cafe["period"].availability_requested_at = timezone.now()
     cafe["period"].save()
@@ -149,3 +184,11 @@ def test_a_reminder_does_not_promise_a_message_to_everybody(api, cafe, with_key,
     reply = "Proponuję przypomnienie o dyspozycjach. Po zatwierdzeniu wszyscy dostaną powiadomienie."
     body = run(api, cafe, monkeypatch, plan(remind_availability=["*"], reply=reply), text="Przypomnij im.")
     assert body["has_reminder"] and body["reply"] == "Proponuję przypomnienie o dyspozycjach."
+
+
+def test_accepting_an_instruction_arranges_nothing(api, cafe, with_key, monkeypatch):
+    api.login(cafe["manager"])
+    reply = "Proponuję wolne niedziele dla Kasi. Po zatwierdzeniu zapisze się to i ułoży się według tego grafik."
+    asked = plan(new_instructions=[instruction(person="Kasia", type="wolne_dni", weekdays=[7])], reply=reply)
+    body = run(api, cafe, monkeypatch, asked, text="Nie chcę, żeby Kasia pracowała w niedziele.")
+    assert body["can_apply"] and body["reply"] == "Proponuję wolne niedziele dla Kasi."
