@@ -3241,7 +3241,8 @@ Spec: „Prośby pracownika”, „Oddaj moją zmianę w piątek”. Testy: `tes
    `POST /me/shifts/{id}/offer`, jak w „Mój grafik”. Cofnięcie jest w „Mój grafik”.
 4. **Słowa.** Zdania modelu, że zmiana jest już oddana, znikają (`giveaway.reply`), a aplikacja dopisuje, że zmiana jest nadal
    tej osoby i gdzie nacisnąć. Wskazuje też „Mój grafik”, bo starsza aplikacja na telefon nie pokazuje karty. Zdania
-   modelu, które powtarzają kartę, też znikają (`_CARD`).
+   modelu, które powtarzają kartę, też znikają (`_CARD`). Kto pisze, że nie przyjdzie, zawsze dostaje radę, żeby od razu
+   zadzwonić do kierownika, także gdy model ją pominie (`with_a_call`).
 
 Przewodniki (`EMPLOYEE_GUIDE`, `MANAGER_GUIDE`) opisują też ekran „Zaproszenia do pracy” i „Przyjmij wszystkie”.
 Rozmowy z prawdziwym modelem: [79](#s79).
@@ -3287,7 +3288,8 @@ kierownika”, „Prośby pracownika”. Nic nie dzieje się bez „Zatwierdź z
    `nextPeriodDates` ze strony). Termin liczy się tylko wtedy, gdy wiadomość go podaje. Prośba już wysłana zmienia się
    w przypomnienie. Prośba i układanie tego samego okresu naraz: najpierw prośba. Testy: `test_assistant_first_ask.py`.
 4. **Oddane zmiany** (`claims.py`, `CommandPlan.claim_decisions`). Model dostaje ponumerowaną listę chętnych lokalu i oddaje
-   numery. Decyzje wykonują się na próbę w transakcji, która się cofa, więc plan zna każdą przeszkodę. Zapis idzie przez
+   numery. Lista mówi też, co stoi na przeszkodzie danej osobie (`marketplace.check_offers`, jak w „Oddane zmiany”).
+   Decyzje wykonują się na próbę w transakcji, która się cofa, więc plan zna każdą przeszkodę. Zapis idzie przez
    `marketplace.services` jak w „Oddane zmiany”. Testy: `test_assistant_claims.py`.
 5. **Wzięcie zmiany** (`takeover.py`, `EmployeeReply.take_shift`). Karta z „Weź zmianę” woła `POST /offers/{id}/claim`. Stan
    czyta się na bieżąco (`waiting`, `mine`, `rejected`, `started`, `gone`). Testy: `test_assistant_takeover.py`.

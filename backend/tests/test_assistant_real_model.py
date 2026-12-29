@@ -14,6 +14,7 @@ from tests.test_assistant import shop as cafe  # noqa: F401  (fixture)
 from tests.test_assistant import with_key as with_key
 from tests.test_assistant_availability import ask as ask_days
 from tests.test_assistant_availability import calendar, change, hours_on
+from tests.test_assistant_availability import on as on_days
 from tests.test_assistant_shifts import DAY, accept, ask, on, put, staff, swap
 from tests.test_assistant_shifts import people as people
 from tests.test_generation import MON, shop  # noqa: F401  (fixture of `draft`)
@@ -154,6 +155,20 @@ def test_a_call_to_the_manager_stays_without_a_second_way_to_the_same_card():
     assert giveaway.reply(said, [{"date": "2027-01-08"}], []).startswith(said)
 
 
+@pytest.mark.parametrize(
+    ("text", "said", "kept"),
+    [
+        ("Nie dam rady przyjść w piątek, niech ktoś weźmie moją zmianę", "", giveaway.CALL),
+        ("jestem chora, nie przyjde w czwartek", "Współczuję.", f"Współczuję. {giveaway.CALL}"),
+        ("jestem chora", "Zadzwoń od razu do kierownika.", "Zadzwoń od razu do kierownika."),
+        ("Oddaj moją zmianę w piątek", "", ""),
+    ],
+)
+def test_somebody_who_cannot_come_is_always_told_to_call(text, said, kept):
+    """The model gave this advice in two tries of the same message out of three (E2)."""
+    assert giveaway.with_a_call(said, text) == kept
+
+
 def test_a_shift_still_theirs_is_said_once():
     said = "Skoro nie możesz przyjść, od razu zadzwoń do kierownika. Ta zmiana jest jeszcze Twoja, dopóki ktoś jej "
     assert giveaway.words(said + "nie weźmie.", [{}]) == "Skoro nie możesz przyjść, od razu zadzwoń do kierownika."
@@ -166,6 +181,10 @@ def test_a_shift_still_theirs_is_said_once():
         (
             "18 lutego zaznaczę tylko godziny 14–21. Poza nimi generator nie da Ci wtedy zmiany. Sprawdzisz to w "
             "„Kiedy mogę”.",
+            "",
+        ),
+        (
+            "Zaznaczę te dni. Generator nie da wtedy zmiany wychodzącej poza te godziny. Sprawdzisz to w „Kiedy mogę”.",
             "",
         ),
         (
@@ -192,6 +211,12 @@ def test_nothing_is_left_of_a_sentence_the_card_replaces(said, kept):
             "",
         ),
         ("W piątek pracujesz do 14:00. W środę nikt nie oddaje zmiany.", "W piątek pracujesz do 14:00."),
+        (
+            "Sprawdź „Zmiany do wzięcia” w „Mój grafik” – jeśli zmiana pojawi się później, tam będzie przycisk „Weź "
+            "zmianę”.",
+            "",
+        ),
+        ("Gdy tylko ktoś odda zmianę na ten dzień, zobaczysz ją w „Mój grafik”. Sprawdzisz to w „Mój grafik”.", ""),
     ],
 )
 def test_the_app_alone_says_why_a_shift_cannot_be_taken(said, kept):
@@ -246,3 +271,17 @@ def test_accepting_an_instruction_arranges_nothing(api, cafe, with_key, monkeypa
     asked = plan(new_instructions=[instruction(person="Kasia", type="wolne_dni", weekdays=[7])], reply=reply)
     body = run(api, cafe, monkeypatch, asked, text="Nie chcę, żeby Kasia pracowała w niedziele.")
     assert body["can_apply"] and body["reply"] == "Proponuję wolne niedziele dla Kasi."
+
+
+@pytest.mark.parametrize(
+    ("words", "told"), [("od", True), ("w", False), ("od 7 do 28", False)], ids=["from", "in", "from day to day"]
+)
+def test_from_a_month_on_says_where_the_days_end(api, cafe, with_key, monkeypatch, words, told):
+    """ "Od lutego nie pracuje w niedziele" came back as February alone, without a word about March (D21)."""
+    period = cafe["period"]
+    month = ["stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca", "lipca", "sierpnia", "września"]
+    month = [*month, "października", "listopada", "grudnia"][period.start.month - 1]
+    days = change(dates=[f"{period.start}..{period.end}"], weekdays=[7])
+    body = ask_days(api, cafe, monkeypatch, days, text=f"Anna {words} {month} nie pracuje w niedziele")
+    last = max(on_days(period, 7))
+    assert body["can_apply"] and (calendars.UNTIL.format(last=last) in body["notes"]) == told

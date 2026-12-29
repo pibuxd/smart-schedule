@@ -195,3 +195,11 @@ def test_a_complaint_about_the_manager_keeps_no_card(api, bakery, with_key, monk
     row, _ = write(api, b, monkeypatch, reply((day, ""), answer="Nie przekazuję tej wiadomości kierownikowi."))
 
     assert row["give_away"] == [] and services.COMPLAINT_NOTE in row["reply"]
+
+
+def test_somebody_ill_reads_to_call_the_manager_above_the_card(api, bakery, with_key, monkeypatch):
+    b = bakery
+    day = b["today"] + timedelta(days=2)
+    b["shift"](b["ola"], day)
+    row, _ = write(api, b, monkeypatch, reply((day, "")), text="Jestem chora, nie przyjdę pojutrze.")
+    assert row["reply"] == f"{giveaway.CALL} {giveaway.READY_ONE}" and len(row["give_away"]) == 1

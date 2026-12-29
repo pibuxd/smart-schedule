@@ -21,6 +21,7 @@ from apps.availability import api as availability
 from apps.availability.api import MAX_AHEAD_DAYS, NO_HOURS, UNMARKED, DayIn, DayValue
 from apps.availability.models import AvailabilityState, AvailabilitySubmission
 from apps.scheduling.models import Assignment, SchedulePeriod
+from apps.scheduling.periods import month_end
 from apps.staffing.models import EmployeeProfile
 from apps.tenancy.context import TenantContext
 from apps.tenancy.models import Location
@@ -29,6 +30,7 @@ SAVED_NOTE = "Dyspozycje zapiszę w kalendarzu od razu po zatwierdzeniu."
 TOLD_NOTE = " Pracownik dostanie powiadomienie."
 NO_DAYS = "Dyspozycje osoby {name}: napisz, o które dni albo o który miesiąc chodzi."
 BAD_DAYS = "Dyspozycje osoby {name}: nie rozumiem dni. Podaj daty, dni tygodnia albo miesiąc."
+UNTIL = "Zmienię dni tylko do {last:%d.%m.%Y}. Jeśli ma tak zostać dłużej, napisz, do kiedy."
 BAD_HOURS = "Dyspozycje osoby {name}: nie rozumiem godzin. Podaj najwyżej dwa przedziały, na przykład 8:00–16:00."
 NOBODY_COLLECTS = "Ten lokal nie zbiera teraz dyspozycji, więc nie ma czego oznaczyć jako komplet."
 GONE = "Okresu z tego planu już nie ma."
@@ -48,6 +50,8 @@ GLADLY = re.compile(r"\bchętn|\bchetn|\bwol[ią]|\bnajlepiej|\blubi|\bchc[eą]"
 # A person's name looks like one too: "Maja nie może we wtorki", "Jan Kwiecień ma urlop".
 BEFORE_A_MONTH = re.compile(r"(?:\b(?:w|we|na|do|od|przez|cały|całego|końca|początku|i|oraz)|\d\.?|,)\s*$", re.I)
 ALSO_A_NAME = re.compile(r"(?:\b(?:i|oraz)|,)\s*maja\b", re.I)
+# "Od lutego nie pracuje w niedziele": without an end, so the plan says where it ends.
+FROM_A_MONTH = re.compile(rf"\bod\s+(?:początku\s+)?(?:{'|'.join(tools.MONTH_WORDS)})(?!.*\bdo\b)", re.I | re.S)
 MIDNIGHT = "00:00"
 Window = tuple[str, str]  # "HH:MM", an end "00:00" = midnight, an end before the start = the next morning
 
@@ -148,6 +152,8 @@ def check(
                 result.note(
                     f"Zmienię tylko dni {first:%d.%m}–{last:%d.%m.%Y}. Jeśli chodzi o inne, napisz, od kiedy do kiedy."
                 )
+            elif FROM_A_MONTH.search(text) and max(days) <= month_end(min(days)):
+                result.note(UNTIL.format(last=max(days)))
         else:
             result.refuse(NO_DAYS.format(name=names[employee]))
     told = False

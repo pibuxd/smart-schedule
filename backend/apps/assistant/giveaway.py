@@ -42,6 +42,12 @@ _CARD = re.compile(
 )
 # Somebody ill has to hear it whatever else the sentence says.
 _CALL = re.compile(r"\bzadzwo", re.I)
+CALL = "Skoro nie możesz przyjść, zadzwoń od razu do kierownika."
+# "Jestem chora", "nie dam rady przyjść", "coś mi wypadło".
+_CANNOT_COME = re.compile(
+    r"\bchor(?:y|a|uj\w*)\b|\b(?:za|roz)chorowa|\bl4\b|\bnie dam rady\b|\bnie (?:mogę |zdołam )?przyj[dś]|\bwypadł",
+    re.I,
+)
 # "Zadzwoń do kierownika; możesz też oddać tę zmianę w „Mój grafik”.": the card is right below.
 _ALSO = re.compile(r"\s*[;,–-]\s*(?:a |i )?możesz też (?:ją |je )?oddać\b[^.;!?]*", re.I)
 
@@ -143,6 +149,13 @@ def words(answer: str, proposals: list[dict[str, Any]], notes: Sequence[str] = (
     sentences = [x for x in sentences if _CALL.search(x) or not (_CARD if proposals else _READY).search(x)]
     said = " ".join(sentences)
     return _ALSO.sub("", said) if proposals else said
+
+
+def with_a_call(answer: str, text: str) -> str:
+    """The advice to call the manager for whoever wrote (`text`) that they cannot come, when the model left it out."""
+    if _CANNOT_COME.search(text) and not _CALL.search(answer):
+        return " ".join(filter(None, [answer, CALL]))
+    return answer
 
 
 def ready(proposals: list[dict[str, Any]]) -> str:

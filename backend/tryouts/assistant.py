@@ -663,13 +663,25 @@ if PART in ("", "6"):
     as_manager("Z3 samo miejsce", [s], f"Usuń jedno miejsce z rannej zmiany {d(s)}.")
     as_manager("Z4 niech nie pracuje", [s], f"Niech {x} jednak nie przychodzi {d(s)}, damy radę bez niej.", "OK")
 
-    def offered(after, *texts, volunteers=1):
-        """A shift given away in the published schedule, with that many volunteers; {y} is the first of them."""
+    def offered(after, *texts, volunteers=1, refused=False):
+        """A shift given away in the published schedule, with that many volunteers; {y} is the first of them, who can
+        take it or, with `refused`, cannot."""
 
         def ready():
-            day = pick(lambda day: who(day, "Ranna") and len(off(day)) > volunteers, after)
-            x, free = who(day, "Ranna")[0], off(day)
-            given_away(day, x, *free[:volunteers])
+            for day in JAN[after:]:
+                x, free = next(iter(who(day, "Ranna")), None), off(day)
+                if x is None or len(free) <= volunteers:
+                    continue
+                offer = given_away(day, x)
+                checked = marketplace.check_offers([(offer, [staff[name] for name in free])])[offer.pk]
+                can = {v.employee.membership.user.first_name for v in checked if not v.problems}
+                free.sort(key=lambda name: (name in can) == refused)
+                if not volunteers or (free[0] in can) != refused:
+                    break
+                offer.delete()
+            if volunteers:
+                offer.delete()
+                given_away(day, x, *free[:volunteers])
             names = {"x": ACC[x], "xg": GEN[x], "xd": DAT[x], "y": ACC[free[0]], "yg": GEN[free[0]]}
             return [day], [t.format(**names, z=ACC[free[volunteers]], day=d(day)) for t in texts]
 
@@ -689,6 +701,10 @@ if PART in ("", "6"):
     claims(
         "C4 dwie osoby na jedną zmianę",
         offered(5, "Zatwierdź kogoś na zmianę {xg} {day}", "Wybieram {y}", "OK", volunteers=2),
+    )
+    claims(
+        "C6 chętny, który nie może",
+        offered(2, "zatwierdź {y} za {x} {day}", "Tak, wpisz mimo to", "OK", refused=True),
     )
     claims("C5 osoba, która się nie zgłosiła", offered(2, "Zatwierdź {z} za {x} {day}", "Tak, wpisz mimo to", "OK"))
 

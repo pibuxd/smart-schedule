@@ -122,7 +122,14 @@ def test_somebody_who_cannot_take_it_any_more(api, shop, published, people, with
     AvailabilityDay.objects.create(employee=jan, date=MON, state="cannot")
     body = decide(api, shop, monkeypatch, (1, True))
     assert not body["can_apply"] and "„nie mogę”" in body["notes"][0]
-    assert body["notes"][0].endswith("Jeśli mimo to ma ją wziąć, napisz: wpisz Jan Nowak za osobę Ola Nowak.")
+    assert body["notes"][0].endswith("Jeśli mimo to ma ją wziąć, napisz „wpisz mimo to”.")
+
+
+def test_the_model_sees_who_of_the_volunteers_cannot_take_it(shop, published, two):
+    """Asked "Annę czy Katarzynę?", the manager chose the one who cannot (real model, C4)."""
+    AvailabilityDay.objects.create(employee=two[0].employee, date=MON, state="cannot")
+    jan, ala = claims.lines_for(claims.waiting(shop["location"]))
+    assert "Przeszkoda: Jan Nowak ma zaznaczone „nie mogę”" in jan and "Przeszkoda" not in ala
 
 
 def test_a_number_that_is_not_on_the_list(api, shop, published, people, with_key, monkeypatch):

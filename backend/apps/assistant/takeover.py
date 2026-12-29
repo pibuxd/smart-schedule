@@ -36,8 +36,9 @@ _CARD = re.compile(r"„Weź zmianę”|\bnaciśnij|\bniżej\b|\bzatwierdzi\b|\b
 
 # "Nie widzę żadnej oddanej zmiany" above the app's own reason why that shift cannot be taken (29.12.2026).
 _NONE = re.compile(
-    r"\b(?:nie (?:widzę|ma|widać)|nikt nie|brak)\b.*\b(?:zmian\w*|oddan\w*|oddaje|wzięcia)\b|\bgdy ktoś odda\b"
-    r"|\baplikacja\b.*\bpoka[żz]",
+    r"\b(?:nie (?:widzę|ma|widać)|nikt nie|brak)\b.*\b(?:zmian\w*|oddan\w*|oddaje|wzięcia)\b"
+    r"|\bgdy (?:tylko )?ktoś odda\b"
+    r"|\baplikacja\b.*\bpoka[żz]|„Zmiany do wzięcia”",
     re.I,
 )
 

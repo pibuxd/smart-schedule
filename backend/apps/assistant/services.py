@@ -964,6 +964,8 @@ def _checked_reply(
         said = "" if outcome.reply.startswith(NOT_UNDERSTOOD_REPLY) else outcome.reply
         for module, cards, notes in used:
             said = module.words(said, cards, notes)
+            if module is giveaway and cards:
+                said = giveaway.with_a_call(said, row.text)
         outcome.cards = [card for _, cards, _ in used for card in cards]
         added = [words for module, cards, notes in used for words in (module.ready(cards), *notes)]
         outcome.reply = " ".join(filter(None, [said, *added]))

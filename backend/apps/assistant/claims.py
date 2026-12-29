@@ -70,10 +70,21 @@ def waiting(location: Location) -> list[ShiftClaim]:
 
 
 def lines_for(rows: list[ShiftClaim]) -> list[str]:
-    """The numbered list for the assistant's context."""
-    return [
-        f"{n}. {_taker(claim)} za osobę {_giver(claim)}: {_shift_words(claim)}." for n, claim in enumerate(rows, 1)
-    ] or ["(brak)"]
+    """The numbered list for the assistant's context, with what stands in the way of each person, as in "Oddane
+    zmiany"."""
+    offers = {claim.offer_id: claim.offer for claim in rows}
+    asked = [(offer, [c.employee for c in rows if c.offer_id == pk]) for pk, offer in offers.items()]
+    problems = {
+        (pk, verdict.employee.pk): " ".join(verdict.problems)
+        for pk, verdicts in marketplace.check_offers(asked).items()
+        for verdict in verdicts
+    }
+    lines = []
+    for number, claim in enumerate(rows, 1):
+        why = problems.get((claim.offer_id, claim.employee_id))
+        obstacle = f" Przeszkoda: {why}" if why else ""
+        lines.append(f"{number}. {_taker(claim)} za osobę {_giver(claim)}: {_shift_words(claim)}.{obstacle}")
+    return lines or ["(brak)"]
 
 
 def _taker(claim: ShiftClaim) -> str:
@@ -137,8 +148,8 @@ def _try_out(ctx: TenantContext, result: Decisions, approved: list[ShiftClaim], 
                 marketplace.approve_claim(claim, ctx.user)
             except HttpError as exc:
                 result.refuse(
-                    f"{_taker(claim)}, {_shift_words(claim)}: {exc.message} Jeśli mimo to ma ją wziąć, napisz: wpisz "
-                    f"{_taker(claim)} za osobę {_giver(claim)}."
+                    f"{_taker(claim)}, {_shift_words(claim)}: {exc.message} Jeśli mimo to ma ją wziąć, napisz „wpisz "
+                    "mimo to”."
                 )
         transaction.set_rollback(True)  # with the notifications and the history of the schedule
 

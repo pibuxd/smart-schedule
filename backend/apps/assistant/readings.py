@@ -52,7 +52,7 @@ def sentences(text: str) -> list[str]:
 
 # "Poza nimi generator nie da Ci zmiany", "Sprawdzisz to w „Kiedy mogę”": they mean nothing without the sentence before.
 _HANGS = re.compile(
-    r"(?:poza ni(?:mi|m|ą)|wtedy|dzięki temu|w ten sposób|tym samym|wystarczy|potem"
+    r"(?:poza ni(?:mi|m|ą)|[^„]*\bwtedy|dzięki temu|w ten sposób|tym samym|wystarczy|potem"
     r"|(?:sprawdzisz|zobaczysz|znajdziesz) (?:to|je|ją|go))\b",
     re.I,
 )
