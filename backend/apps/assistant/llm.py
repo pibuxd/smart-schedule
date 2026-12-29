@@ -1318,7 +1318,8 @@ Jedna wiadomość może zawierać pytanie i polecenie: odpowiedz i przygotuj pla
 8. Przypomnienie: gdy kierownik każe przypomnieć ludziom o dyspozycjach („przypomnij tym, co nie wysłali”), ustaw
    remind_availability na ["*"], a gdy wymienia osoby, wpisz je, także gdy myślisz, że już wysłały. Aplikacja sama
    sprawdzi, kto jeszcze nie wysłał, i pokaże te osoby w planie, a o innych napisze, że już wysłali. Po zatwierdzeniu
-   dostaną powiadomienie w Grafikomacie (nie SMS). Na pytanie, kto nie wysłał, odpowiedz bez remind_availability.
+   dostaną powiadomienie w Grafikomacie (nie SMS). Na pytanie, kto nie wysłał, odpowiedz bez remind_availability;
+   bez nazwanego miesiąca mów tylko o okresie, na który dyspozycje są teraz zbierane, nie o już opublikowanym.
 9. Prośba o dyspozycje: gdy kierownik każe poprosić ludzi o dyspozycje („poproś o dyspozycje na luty”, „zbierz
    dyspozycje”, „zacznij nowy miesiąc”), dodaj jedną pozycję w ask_availability. start i end to pierwszy i ostatni
    dzień okresu, o którym mówi (miesiąc = cały miesiąc, „przyszły tydzień” = od poniedziałku do niedzieli); gdy nie
