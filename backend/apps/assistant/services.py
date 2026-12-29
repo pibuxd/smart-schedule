@@ -713,8 +713,7 @@ NOTHING_MORE = re.compile(r"\s*\bnic więcej nie (?:trzeba|musisz|potrzeba)\b[^.
 def without_promises(answer: str) -> str:
     """The model's words without the sentences saying the wish is (will be) saved or passed on, for a message of
     which the app saved nothing: "Zapisałem Twoją prośbę." above "O którą osobę chodzi?" would not be true."""
-    sentences = re.split(r"(?<=[.!?…])\s+", answer.strip())
-    return " ".join(x for x in sentences if x and not _PROMISE.search(x))
+    return " ".join(x for x in readings.sentences(answer) if not _PROMISE.search(x))
 
 
 UNCLEAR_QUESTION = "Nie wiem na pewno, o co chodzi. Napisz dokładniej: kogo, kiedy albo której zmiany to dotyczy?"
@@ -974,19 +973,33 @@ def _kept_from_the_manager(reply: llm.EmployeeReply, answer: str, raw: dict[str,
     """A complaint about the manager: only an answer, which managers never see. A saved wish or a question whose
     answer goes to the manager would show them the whole message (24.12.2026)."""
     outcome = _Outcome(TextRequest.Status.ANSWERED)
-    sentences = re.split(r"(?<=[.!?…])\s+", answer)
-    said = [x for x in sentences if NOT_PASSED_ON.search(x) or not _PROMISE.search(x)]
+    said = [x for x in readings.sentences(answer) if NOT_PASSED_ON.search(x) or not _PROMISE.search(x)]
     asked = reply.preferences or reply.hours_changes or reply.give_away or reply.question
     outcome.reply = " ".join([*said, COMPLAINT_NOTE] if asked else said)
     outcome.raw = raw
     return outcome
 
 
+_ASKS_TOO = re.compile(r"(?:napisz|podaj|powiedz|wskaż|daj znać|odpowiedz)\b", re.I)
+
+
+def _without_the_question(answer: str, question: str) -> str:
+    """The model's words above a question, without the sentences that ask it too: "Nie widzę nikogo o imieniu Krzyś.
+    Podaj imię i nazwisko." stood above "Nie widzę nikogo o imieniu Krzyś. Kogo masz na myśli?" (29.12.2026)."""
+    asked = set(re.findall(r"\w{4,}", question.lower()))
+
+    def repeats(sentence: str) -> bool:
+        words = re.findall(r"\w{4,}", sentence.lower())
+        return len(words) > 4 and sum(word in asked for word in words) * 2 >= len(words)
+
+    return " ".join(x for x in readings.sentences(answer) if not (_ASKS_TOO.match(x) or repeats(x)))
+
+
 def _asking(question: str, answer: str, raw: dict[str, Any], why: str = "") -> _Outcome:
     """A question back to the person instead of a reading: nothing of the message is saved until they answer.
     `why`: set when the app asks by itself (kept in `assistant_answer` to see why it asked)."""
     outcome = _Outcome(TextRequest.Status.ANSWERED)
-    outcome.question, outcome.reply, outcome.raw = question, answer, raw
+    outcome.question, outcome.reply, outcome.raw = question, _without_the_question(answer, question), raw
     if why:
         outcome.answer = {"why": why, **raw, "question": question}
     return outcome
@@ -1553,8 +1566,8 @@ def _until_month(text: str, span: tuple[date, date]) -> date | None:
 
 def _without_lasting(answer: str) -> str:
     """The model's sentences without those saying a wish goes on after the month, when the app saved it for one."""
-    sentences = re.split(r"(?<=[.!?…])\s+", answer)
-    return " ".join(x for x in sentences if not re.search(r"\bna stałe|\b(?:kolejn|następn)\w* miesi", x, re.I))
+    said = readings.sentences(answer)
+    return " ".join(x for x in said if not re.search(r"\bna stałe|\b(?:kolejn|następn)\w* miesi", x, re.I))
 
 
 def _join_days(data: dict[str, Any], span: tuple[date, date], today: date | None) -> None:
@@ -2021,14 +2034,30 @@ def without_phone_marks(text: str) -> str:
 
 def _without_arranging(reply: str) -> str:
     """The model's sentences without those about arranging a schedule or accepting a plan."""
-    sentences = re.split(r"(?<=[.!?…])\s+", reply)
-    return " ".join(x for x in sentences if not re.search(r"\bu(?:kład|łoż|łóż)|zatwierdz|propon|przypięt", x, re.I))
+    said = readings.sentences(reply)
+    return " ".join(x for x in said if not re.search(r"\bu(?:kład|łoż|łóż)|zatwierdz|propon|przypięt", x, re.I))
 
 
 def _without_proposals(reply: str) -> str:
     """The model's sentences without those that announce a change, when the app has to ask before it proposes one."""
     announces = r"\b(?:proponuj|przygotowa|zatwierdz|zapi[sz]|wpis|dopis|zamieni|zastąpi|gotowe)"
-    return " ".join(x for x in re.split(r"(?<=[.!?…])\s+", reply) if not re.search(announces, x, re.I))
+    return " ".join(x for x in readings.sentences(reply) if not re.search(announces, x, re.I))
+
+
+# "Po zatwierdzeniu zapisze się w „Ustaleniach” i ułoży się według niego grafik": accepting arranges nothing by itself.
+_ARRANGES = re.compile(r"\bpo zatwierdzeniu\b.*\buł[oó]ż(?:y|ę|ymy|ony zostanie)\b", re.I)
+
+
+def _without_app_claims(reply: str) -> str:
+    """The model's sentences without those about what the app is going to check and where a change of shifts is saved:
+    it was checked already, and only the plan knows where ("od razu w opublikowanym grafiku" stood next to the plan's
+    "zmienię szkic", 29.12.2026)."""
+    claims = (
+        r"\baplikacja\b.*\b(?:sprawdzi|poka[żz]e|znajdzie|zapisze|zapyta|wpisze|ustali)\b|\bpo zatwierdzeniu\b"
+        r"|\b(?:sprawdzisz|zobaczysz)\b.*\b(?:grafiku?\b|planie)|\bopublikowan\w+ grafik\w*.*\bod razu\b"
+        r"|\bod razu\b.*\bopublikowan\w+ grafik"
+    )
+    return " ".join(x for x in readings.sentences(reply) if not re.search(claims, x, re.I))
 
 
 # The guide's words, in the form a person can look for: the button is „Wyślij kierownikowi” ("Wyślij kierownikiem" in a
@@ -2037,7 +2066,9 @@ _WORDS = (
     (re.compile(r"„Wyślij kierowni\w+”"), "„Wyślij kierownikowi”"),
     (
         re.compile(
-            r"\b((?:zmieni|poprawi|robi|ustawi|układa|decyduj|dopisuj|wpisuj|zatwierdza)(?:asz|esz|sz)) sama?\b"
+            r"\b((?:zmieni|poprawi|z?robi|ustawi|układa|decyduj|dopisuj|wpisuj|zatwierdza|opublikuj|publikuj)"
+            r"(?:asz|esz|sz)(?: (?:to|go|ją|je))?) sama?\b",
+            re.I,
         ),
         r"\1",
     ),
@@ -2714,7 +2745,7 @@ def check_plan(
     if moves.entries and not (rejected or hours.rejected or marks.rejected or reminder.rejected):
         shifts.try_out(inviter, location, moves, availability, arranging=period if answer.arrange != "no" else None)
     lines += moves.lines + reminder.lines
-    already += moves.already + reminder.already
+    already += moves.already
     shift_changes, remind = moves.entries, reminder.entry
     rejected = rejected or hours.rejected or marks.rejected or moves.rejected or reminder.rejected
     # A list of people is not one instruction: whoever cannot be invited is left out with a note, the rest stays.
@@ -2837,6 +2868,8 @@ def check_plan(
         notes.insert(0, INVITES_NOTE)
     if already and (only_arrange or not rejected):
         notes.insert(0, f"To już jest ustawione: {'; '.join(already)}.")
+    if reminder.already and not rejected:
+        notes.insert(0, f"Bez przypomnienia: {'; '.join(reminder.already)}.")
     changes = bool(
         rule_changes
         or new_instructions
@@ -2859,14 +2892,25 @@ def check_plan(
     elif rejected:
         reply = BLOCKED_REPLY
     elif asks:
-        reply = _without_proposals(reply)
+        reply = _without_proposals(_without_app_claims(reply))
     elif first_arrange:
         reply = f"{CHANGES_REPLY} {first_arrange}"
     elif changes:
+        if availability or shift_changes or remind:
+            reply = _without_app_claims(reply)
+        if not arrange:
+            reply = " ".join(x for x in readings.sentences(reply) if not _ARRANGES.search(x))
         reply = reply or CHANGES_REPLY
     elif not question and (not reply or skipped or (_only_proposes(reply) and not _only_replies(answer))):
         # Everything in the plan was already so or was left out: the notes say why, nothing waits for acceptance.
-        reply = "Nic się nie zmieniło." if already else NO_INVITES_REPLY if answer.invitations else NO_CHANGES_REPLY
+        if already:
+            reply = "Nic się nie zmieniło."
+        elif reminder.already:
+            reply = "Nie ma komu przypominać."
+        else:
+            reply = NO_INVITES_REPLY if answer.invitations else NO_CHANGES_REPLY
+    if question:
+        reply = _without_the_question(reply, question)
     return {
         "scope": "rules",
         "topic": answer.topic,

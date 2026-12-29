@@ -354,6 +354,14 @@ class _Finder:
         one, two = self.names[first], self.names[second]
         gives = self._shift_of(item, first, one, day)
         takes = self._shift_of(None if other_day != day else item, second, two, other_day)
+        if day != other_day and gives is None and takes is None:
+            # "Marta przyjdzie we wtorek za Tomka, a Tomek w czwartek za Martę": the days they come, not the days they
+            # have now. Nobody has a shift on the days as read, so only the other way round can be meant.
+            gives, takes = self._shift_of(None, first, one, other_day), self._shift_of(None, second, two, day)
+            if gives is not None and takes is not None:
+                day, other_day = other_day, day
+            else:
+                gives = takes = None
         if gives is None or takes is None:
             if day != other_day or gives is takes:
                 who, when = (one, day) if gives is None else (two, other_day)

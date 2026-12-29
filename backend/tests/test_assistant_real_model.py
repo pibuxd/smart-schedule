@@ -1,0 +1,196 @@
+# ruff: noqa: F811  (the `draft` fixture and its bakery are imported)
+"""What conversations with the real model got wrong on 29.12.2026 (docs/plan.md 79, `tryouts/assistant.py`)."""
+
+import json
+from datetime import date, time, timedelta
+
+import pytest
+from django.utils import timezone
+
+from apps.assistant import calendars, giveaway, readings, services, tools
+from apps.availability.models import AvailabilityDay, AvailabilitySubmission
+from tests.test_assistant import instruction, plan, run
+from tests.test_assistant import shop as cafe  # noqa: F401  (fixture)
+from tests.test_assistant import with_key as with_key
+from tests.test_assistant_availability import ask as ask_days
+from tests.test_assistant_availability import calendar, change, hours_on
+from tests.test_assistant_shifts import DAY, accept, ask, on, put, staff, swap
+from tests.test_assistant_shifts import people as people
+from tests.test_generation import MON, shop  # noqa: F401  (fixture of `draft`)
+from tests.test_schedule_editing import draft  # noqa: F401  (fixture)
+
+pytestmark = pytest.mark.django_db
+
+
+class TestSentences:
+    @pytest.mark.parametrize(
+        ("text", "parts"),
+        [
+            ("Proponuję przenieść Martę w czw. 7.01 z rana. Sprawdź plan.", 2),
+            ("W pt. Ania ma wolne, a w sob. pracuje.", 1),
+            ("Gotowe! „Grafik” pokaże resztę. – I tyle.", 3),
+            ("", 0),
+        ],
+    )
+    def test_a_short_day_name_ends_no_sentence(self, text, parts):
+        assert len(readings.sentences(text)) == parts and " ".join(readings.sentences(text)) == text
+
+    @pytest.mark.parametrize(
+        ("said", "kept"),
+        [
+            (
+                "Proponuję wpisać Annę za Ewę. Aplikacja sama sprawdzi, czy nic nie stoi na przeszkodzie; po "
+                "zatwierdzeniu zmiana w opublikowanym grafiku zmieni się od razu. Szczegóły zobaczysz w planie.",
+                "Proponuję wpisać Annę za Ewę.",
+            ),
+            ("Po zatwierdzeniu dostaną powiadomienie.", ""),
+            (
+                "Marta pracuje już w sobotę. Proponuję wpisać Annę.",
+                "Marta pracuje już w sobotę. Proponuję wpisać Annę.",
+            ),
+        ],
+    )
+    def test_the_plan_says_where_a_change_is_saved_not_the_model(self, said, kept):
+        assert services._without_app_claims(said) == kept
+
+    def test_a_reply_does_not_guess_who_reads_it(self):
+        assert services.right_words("Robisz to sam w „Grafik”. Zrobisz to sama.") == "Robisz to w „Grafik”. Zrobisz to."
+
+
+class TestShifts:
+    def test_the_reply_keeps_only_what_is_proposed(self, api, shop, draft, people, with_key, monkeypatch):
+        ola, ewa, _ = people.values()
+        staff(shop, draft, MON, ola, ewa)
+        reply = "Proponuję wpisać Jana za Olę. Po zatwierdzeniu zmiana w opublikowanym grafiku zmieni się od razu."
+        body = ask(api, shop, monkeypatch, put("Jan", other_person="Ola"), reply=reply)
+        assert body["shifts_in"] == "draft" and body["reply"] == "Proponuję wpisać Jana za Olę."
+
+    def test_days_people_come_instead_of_days_they_have(self, api, shop, draft, people, with_key, monkeypatch):
+        """ "Jan przyjdzie w poniedziałek za Olę, a Ola we wtorek za Jana" came back with the days crossed."""
+        ola, ewa, jan = people.values()
+        tuesday = MON + timedelta(days=1)
+        staff(shop, draft, MON, ola, ewa)
+        staff(shop, draft, tuesday, ewa, jan)
+
+        body = ask(api, shop, monkeypatch, swap("Jan", "Ola", MON, tuesday))
+
+        assert body["lines"][0] == (
+            f"Zamienię: Jan Nowak dostanie zmianę {DAY(MON)}, 06:00–14:00, Sprzedawca, a Ola Nowak zmianę "
+            f"{DAY(tuesday)}, 06:00–14:00, Sprzedawca."
+        )
+        assert accept(api, body).status_code == 200
+        assert (sorted(on(draft, MON)), sorted(on(draft, tuesday))) == (["Ewa", "Jan"], ["Ewa", "Ola"])
+
+    def test_a_person_without_a_shift_is_still_refused(self, api, shop, draft, people, with_key, monkeypatch):
+        ola, ewa, _ = people.values()
+        tuesday = MON + timedelta(days=1)
+        staff(shop, draft, MON, ola, ewa)
+        staff(shop, draft, tuesday, ewa, None)
+        body = ask(api, shop, monkeypatch, swap("Jan", "Ola", MON, tuesday))
+        assert not body["can_apply"] and f"Jan Nowak nie ma zmiany w {DAY(MON)}" in body["notes"][0]
+
+
+class TestDays:
+    def test_only_can_is_not_gladly(self, api, cafe, with_key, monkeypatch):
+        day, anna = cafe["period"].start, cafe["employee"]
+        only = change(state="prefer", dates=[day], hours=[("05:00", "14:00")])
+
+        body = ask_days(api, cafe, monkeypatch, only, text="Anna 4 stycznia może tylko od 5 do 14")
+        assert body["lines"] == [f"Zmienię dyspozycje: Anna, {DAY(day)}: „mogę” tylko 5:00–14:00."]
+        assert accept(api, body).status_code == 200
+        assert calendar(anna) == {day: "neutral"} and hours_on(anna, day)[:2] == [time(5), time(14)]
+
+        body = ask_days(api, cafe, monkeypatch, only, text="Anna może od 5 do 14, i to chętnie")
+        assert body["lines"][0].startswith(f"Zmienię dyspozycje: Anna, {DAY(day)}: „chętnie” tylko 5:00–14:00.")
+
+    def test_hours_somebody_cannot_open_no_day_off(self, api, cafe, with_key, monkeypatch):
+        day, anna = cafe["period"].start, cafe["employee"]
+        AvailabilityDay.objects.create(employee=anna, date=day, state="cannot", source="manual")
+        body = ask_days(api, cafe, monkeypatch, change(dates=[day], hours=[("09:00", "12:00")]))
+        assert not body["can_apply"] and "To już jest ustawione" in body["notes"][0]
+        assert calendar(anna) == {day: "cannot"}
+
+    def test_a_year_of_one_weekday_is_one_line_even_with_a_day_marked_before(self):
+        wednesdays = [date(2026, 12, 30) + timedelta(weeks=n) for n in range(52)]
+        assert calendars.days_words(wednesdays) == "w środy od 30.12.2026 do 22.12.2027 (52 dni)"
+        gone = wednesdays[:3] + wednesdays[4:]
+        assert calendars.days_words(gone) == "w środy od 30.12.2026 do 22.12.2027 (51 dni, bez śr. 20.01)"
+
+
+def test_a_table_narrowed_to_one_person_still_says_who_has_not_sent_theirs(shop):
+    """Asked to remind Kasia, who had sent it, the model read an empty list and wrote that nobody was missing."""
+    person = shop["people"][0]
+    AvailabilitySubmission.objects.create(period=shop["period"], employee=person, submitted_at=timezone.now())
+    box = tools.manager_toolbox(shop["manager"], shop["company"].pk, shop["location"].pk)
+    name = person.membership.user.full_name
+    text, error = box.run("availability_grid", {"period_id": str(shop["period"].pk), "person": name})
+    assert not error, text
+    read = json.loads(text)
+    assert len(read["employees"]) == 1 and read["not_submitted_count"] == len(shop["people"]) - 1
+
+
+def test_the_answer_above_a_shift_to_give_away_says_nothing_twice():
+    card = [{"date": "2027-01-08"}]
+    said = (
+        "Na piątek 8.01 masz zmianę 6:00–14:00. Oddanie pokaże się z przyciskiem „Oddaj zmianę” – zmiana zostaje "
+        "Twoja, dopóki kierownik tego nie zatwierdzi. Skoro nie dasz rady przyjść, zadzwoń od razu do kierownika. "
+        "Sprawdzisz to w „Mój grafik”."
+    )
+    assert giveaway.reply(said, card, []) == (
+        "Na piątek 8.01 masz zmianę 6:00–14:00. Skoro nie dasz rady przyjść, zadzwoń od razu do kierownika. "
+        + giveaway.READY_ONE
+    )
+
+
+def test_a_call_to_the_manager_stays_without_a_second_way_to_the_same_card():
+    said = (
+        "Skoro nie możesz wtedy przyjść, zadzwoń od razu do kierownika; możesz też oddać tę zmianę w „Mój grafik”. "
+        "Aplikacja pokaże ją teraz u Ciebie. Swoją zmianę w piątek 8.01 (6:00–14:00) możesz też oddać w „Mój grafik”."
+    )
+    assert giveaway.reply(said, [{"date": "2027-01-08"}], []) == (
+        "Skoro nie możesz wtedy przyjść, zadzwoń od razu do kierownika. " + giveaway.READY_ONE
+    )
+    said = "Zadzwoń od razu do kierownika albo naciśnij „Oddaj zmianę”."
+    assert giveaway.reply(said, [{"date": "2027-01-08"}], []).startswith(said)
+
+
+@pytest.mark.parametrize(
+    ("said", "question", "kept"),
+    [
+        (
+            "Nie widzę na liście osób nikogo o imieniu Krzyś, więc nie wiem, kogo wpisać na czwartek 7 stycznia. Podaj "
+            "imię i nazwisko z listy osób, a przygotuję wpisanie na zmianę Ranna.",
+            "Nie widzę na liście osób nikogo o imieniu Krzyś. Kogo masz na myśli?",
+            "",
+        ),
+        (
+            "Napisz, którą zmianę chcesz oddać – wystarczy data. Zmiany zobaczysz w „Mój grafik”.",
+            "Którą zmianę chcesz oddać? Podaj datę, np. 7.01.",
+            "Zmiany zobaczysz w „Mój grafik”.",
+        ),
+        (
+            "Marta ma w czwartek 7.01 zmianę Ranna 06:00–14:00. Za nią mogą wejść: Alicja Nowicka i Ewa Majewska.",
+            "Kogo wpisać na zmianę 7.01 za Martę?",
+            "Marta ma w czwartek 7.01 zmianę Ranna 06:00–14:00. Za nią mogą wejść: Alicja Nowicka i Ewa Majewska.",
+        ),
+    ],
+)
+def test_the_question_is_asked_once(said, question, kept):
+    assert services._without_the_question(said, question) == kept
+
+
+def test_a_reminder_does_not_promise_a_message_to_everybody(api, cafe, with_key, monkeypatch):
+    cafe["period"].availability_requested_at = timezone.now()
+    cafe["period"].save()
+    api.login(cafe["manager"])
+    reply = "Proponuję przypomnienie o dyspozycjach. Po zatwierdzeniu wszyscy dostaną powiadomienie."
+    body = run(api, cafe, monkeypatch, plan(remind_availability=["*"], reply=reply), text="Przypomnij im.")
+    assert body["has_reminder"] and body["reply"] == "Proponuję przypomnienie o dyspozycjach."
+
+
+def test_accepting_an_instruction_arranges_nothing(api, cafe, with_key, monkeypatch):
+    api.login(cafe["manager"])
+    reply = "Proponuję wolne niedziele dla Kasi. Po zatwierdzeniu zapisze się to i ułoży się według tego grafik."
+    asked = plan(new_instructions=[instruction(person="Kasia", type="wolne_dni", weekdays=[7])], reply=reply)
+    body = run(api, cafe, monkeypatch, asked, text="Nie chcę, żeby Kasia pracowała w niedziele.")
+    assert body["can_apply"] and body["reply"] == "Proponuję wolne niedziele dla Kasi."

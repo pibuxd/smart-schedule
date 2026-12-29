@@ -40,6 +40,10 @@ STATE_WORDS = {
 }
 # From this many separate days on, days that repeat every week are said by their weekday.
 MANY_DAYS = 7
+MOST_LEFT_OUT = 3  # so many days may be missing from such a row ("bez śr. 20.01", marked already)
+# "Może tylko od 5 do 14" says what is possible; "chętnie" has words of its own.
+ONLY_CAN = re.compile(r"\bmo(?:że|gą|ze)\b", re.I)
+GLADLY = re.compile(r"\bchętn|\bchetn|\bwol[ią]|\bnajlepiej|\blubi|\bchc[eą]", re.I)
 # What stands before the name of a month ("w styczniu", "1 stycznia", "do końca lutego", "w styczniu i lutym").
 # A person's name looks like one too: "Maja nie może we wtorki", "Jan Kwiecień ma urlop".
 BEFORE_A_MONTH = re.compile(r"(?:\b(?:w|we|na|do|od|przez|cały|całego|końca|początku|i|oraz)|\d\.?|,)\s*$", re.I)
@@ -123,6 +127,9 @@ def check(
             continue
         if item.complete and employee not in complete:
             complete.append(employee)
+        state = item.state
+        if state == AvailabilityState.PREFER and ONLY_CAN.search(text) and not GLADLY.search(text):
+            state = AvailabilityState.NEUTRAL.value  # "może tylko od 5 do 14" came back as "chętnie" (29.12.2026)
         windows = _windows_in(item.hours)
         if windows is None:
             result.refuse(BAD_HOURS.format(name=names[employee]))
@@ -134,7 +141,7 @@ def check(
             result.refuse(BAD_DAYS.format(name=names[employee]))
         elif days:
             wishes.setdefault(employee, []).append(
-                _Mark(frozenset(days), item.state, tuple(windows), item.one_shift and len(windows) == 2)
+                _Mark(frozenset(days), state, tuple(windows), item.one_shift and len(windows) == 2)
             )
             if assumed:
                 first, last = assumed
@@ -275,6 +282,10 @@ def _checked_days(
     # "W styczniu tylko rano, ale 5 stycznia wcale": whatever is about fewer days wins.
     for mark in sorted(marks, key=lambda mark: -len(mark.days)):
         for day in mark.days & open_days:
+            taken = now.get(day, UNMARKED)
+            if mark.windows and mark.state == taken[0] == AvailabilityState.CANNOT and day not in wanted:
+                wanted[day] = taken  # "nie może od 9 do 12" on a day off anyway opens nothing
+                continue
             wanted[day], dropped = _marked(mark, wanted.get(day) or now.get(day, UNMARKED))
             given_up.update(dropped)
     if given_up:
@@ -369,9 +380,12 @@ def days_words(days: list[date]) -> str:
             groups.append([day])
     week = sorted({day.weekday() for day in days})
     every = [day for day in sorted(availability.days_between(days[0], days[-1])) if day.weekday() in week]
-    if len(groups) >= MANY_DAYS and every == days:
+    left_out = [day for day in every if day not in days]
+    if len(groups) >= MANY_DAYS and len(left_out) <= MOST_LEFT_OUT:
         count = readings._day_count(len(days))
-        return f"{readings._weekday_words(week)} od {days[0]:%d.%m} do {days[-1]:%d.%m} ({count})"
+        but = f", bez {', '.join(map(services._short_day, left_out))}" if left_out else ""
+        dates = "%d.%m" if days[0].year == days[-1].year else "%d.%m.%Y"
+        return f"{readings._weekday_words(week)} od {days[0]:{dates}} do {days[-1]:{dates}} ({count}{but})"
     words = []
     for group in groups:
         if len(group) >= 3:

@@ -1,0 +1,559 @@
+"""Conversations with the assistant on the real model (docs/plan.md 79; Piotr: every new skill is tried this way).
+
+They run on the store reviewers' demo company, "Piekarnia Przykładowa" (made-up people), which needs a published
+January 2027 and a month that collects availability. Each conversation is one database transaction that is always
+rolled back: no message, change, notification, job or cost row stays, and the last line says so.
+
+    docker compose exec -T api python manage.py shell < backend/tryouts/assistant.py          # on the server
+    docker compose exec -T -e PART=2 api python manage.py shell < backend/tryouts/assistant.py  # one part of 1-5
+
+Before a merge: check the branch out in a directory of its own and mount its code over the image's.
+
+    mkdir -p "$DIR/backend/staticfiles"
+    docker compose run --rm --no-deps -T -e PART=1 -e DEPLOY_ALERT_URL= -v "$DIR/backend:/app:ro" api python manage.py shell < "$DIR/backend/tryouts/assistant.py"
+
+`ONLY="M8 E3"` in place of `PART` has just these conversations, for a second look after a fix.
+"""
+
+import logging
+import os
+import time
+import uuid
+import zlib
+from contextlib import suppress
+from datetime import date, timedelta
+
+from django.conf import settings
+from django.db import transaction
+from django.test import Client
+from django.utils import timezone
+
+from apps.assistant import agreements, llm, services
+from apps.assistant.models import AssistantCommand, AssistantUsage
+from apps.availability.models import AvailabilityDay, TextRequest
+from apps.notifications.models import Notification
+from apps.scheduling.models import Assignment, AssignmentEvent, SchedulePeriod, ScheduleVersion, Shift
+from apps.staffing.models import EmployeeProfile
+from apps.tenancy.models import Company, Location, Membership
+
+logging.disable(logging.ERROR)
+DEMO = uuid.UUID("7e570000-0000-4000-8000-0000000000e0")
+company = Company.objects.get(pk=DEMO)
+assert company.name == "Piekarnia Przykładowa" and llm.is_enabled(), "not the demo company, or no key"
+rynek = Location.objects.for_company(DEMO).get(name="Piekarnia Przykładowa – Rynek")
+HOST = next((h for h in settings.ALLOWED_HOSTS if h and h[0] not in ".*"), "localhost")
+TODAY = timezone.localdate()
+PART = os.environ.get("PART", "")
+ONLY = os.environ.get("ONLY", "").split()
+manager = (
+    Membership.objects.for_company(DEMO)
+    .filter(role="manager", hidden=False, locations=rynek)
+    .order_by("created_at")
+    .first()
+    .user
+)
+staff = {
+    p.membership.user.first_name: p
+    for p in EmployeeProfile.objects.filter(
+        company_id=DEMO, removed_at__isnull=True, home_location=rynek
+    ).select_related("membership__user")
+}
+periods = list(SchedulePeriod.objects.for_company(DEMO).filter(location=rynek).order_by("start"))
+MODELS = (
+    AssistantCommand,
+    AssistantUsage,
+    TextRequest,
+    AvailabilityDay,
+    Notification,
+    ScheduleVersion,
+    Shift,
+    Assignment,
+    AssignmentEvent,
+)
+
+
+class Undo(Exception):
+    pass
+
+
+def fingerprint():
+    rows = Assignment.objects.filter(shift__version__period__location__company_id=DEMO).order_by("pk")
+    text = "|".join(f"{a.pk}:{a.employee_id}:{a.pinned}" for a in rows)
+    return [m.objects.for_company(DEMO).count() for m in MODELS], zlib.crc32(text.encode())
+
+
+def latest(day):
+    period = next((p for p in periods if p.start <= day <= p.end), None)
+    return period and ScheduleVersion.objects.filter(period=period).order_by("-number").first()
+
+
+def on(day):
+    version = latest(day)
+    rows = (
+        Assignment.objects.filter(shift__version=version, shift__date=day)
+        .select_related("shift__position", "shift__shift_type", "employee__membership__user")
+        .order_by("shift__start_at", "shift__slot_key")
+        if version
+        else []
+    )
+    zone = timezone.get_current_timezone()
+    return [
+        (
+            a.shift.shift_type.name if a.shift.shift_type else "własne",
+            f"{a.shift.start_at.astimezone(zone):%H:%M}-{a.shift.end_at.astimezone(zone):%H:%M}",
+            a.shift.position.name,
+            a.employee.membership.user.first_name if a.employee else "—",
+        )
+        for a in rows
+    ]
+
+
+def line(day):
+    version = latest(day)
+    by = {}
+    for _kind, hours, position, who in on(day):
+        by.setdefault(f"{hours} {position}", []).append(who)
+    return f"{day:%a %d.%m} [{version and version.status}] " + "; ".join(f"{k}: {', '.join(v)}" for k, v in by.items())
+
+
+ACC = {
+    "Anna": "Annę",
+    "Marta": "Martę",
+    "Katarzyna": "Kasię",
+    "Julia": "Julię",
+    "Tomasz": "Tomka",
+    "Zofia": "Zosię",
+    "Stanisław": "Stanisława",
+    "Marek": "Marka",
+    "Paweł": "Pawła",
+    "Ewa": "Ewę",
+    "Alicja": "Alicję",
+}
+INS = {
+    "Anna": "Anną",
+    "Marta": "Martą",
+    "Katarzyna": "Kasią",
+    "Julia": "Julią",
+    "Tomasz": "Tomkiem",
+    "Zofia": "Zosią",
+    "Stanisław": "Stanisławem",
+    "Marek": "Markiem",
+    "Paweł": "Pawłem",
+    "Ewa": "Ewą",
+    "Alicja": "Alicją",
+}
+GEN = {
+    "Anna": "Anny",
+    "Marta": "Marty",
+    "Katarzyna": "Kasi",
+    "Julia": "Julii",
+    "Tomasz": "Tomka",
+    "Zofia": "Zosi",
+    "Stanisław": "Stanisława",
+    "Marek": "Marka",
+    "Paweł": "Pawła",
+    "Ewa": "Ewy",
+    "Alicja": "Alicji",
+}
+DAT = {
+    "Anna": "Annie",
+    "Marta": "Marcie",
+    "Katarzyna": "Kasi",
+    "Julia": "Julii",
+    "Tomasz": "Tomkowi",
+    "Zofia": "Zosi",
+    "Stanisław": "Stanisławowi",
+    "Marek": "Markowi",
+    "Paweł": "Pawłowi",
+    "Ewa": "Ewie",
+    "Alicja": "Alicji",
+}
+WDAY = ["w poniedziałek", "we wtorek", "w środę", "w czwartek", "w piątek", "w sobotę", "w niedzielę"]
+SELLERS = [n for n in ("Anna", "Marta", "Katarzyna", "Julia", "Tomasz", "Zofia") if n in staff]
+
+
+def d(day):
+    return f"{WDAY[day.weekday()]} {day.day} stycznia"
+
+
+def who(day, kind, position="Sprzedawca"):
+    return [w for k, _, p, w in on(day) if k == kind and p == position and w in ACC]
+
+
+def off(day):
+    busy = {w for *_, w in on(day)}
+    return [n for n in SELLERS if n not in busy]
+
+
+JAN = [date(2027, 1, 4) + timedelta(days=i) for i in range(18)]
+
+
+def pick(test, after=0):
+    """The first January day (from the n-th on) the test accepts, so that the messages fit the real schedule."""
+    found = [day for day in JAN[after:] if test(day)]
+    assert found, "no day fits"
+    return found[0]
+
+
+def say(client, text, screen):
+    body = {"text": text, "screen_period_id": str(screen.pk) if screen else None}
+    open_one = next((p for p in periods if p.end >= TODAY and agreements.takes_agreements(p)), None)
+    if open_one:
+        body["period_id"] = str(open_one.pk)
+    answer = client.post(f"/api/locations/{rynek.pk}/assistant-commands", body, content_type="application/json")
+    assert answer.status_code == 201, answer.content.decode()
+    services.run_command(answer.json()["id"])
+    return AssistantCommand.objects.for_company(DEMO).get(pk=answer.json()["id"])
+
+
+def cost():
+    rows = AssistantUsage.objects.for_company(DEMO).filter(created_at__gte=START)
+    return sum(float(getattr(r, "cost_usd", 0) or 0) for r in rows)
+
+
+START = timezone.now()
+spent = [0.0]
+
+
+def as_manager(title, days, *turns, screen=None, published=False):
+    """One conversation. With `published` the drafts over January's published schedule are deleted first, and `days`
+    is a function that gives the days and the messages for what is left."""
+    if ONLY and title.split()[0] not in ONLY:
+        return
+    print(f"\n=== {title}", flush=True)
+    with suppress(Undo), transaction.atomic():
+        client = Client(HTTP_HOST=HOST)
+        client.force_login(manager)
+        if published:
+            while latest(january.start).status == "draft":
+                gone = client.delete(f"/api/versions/{latest(january.start).pk}")
+                assert gone.status_code in (200, 204), gone.content.decode()
+            days, turns = days()
+        for day in days:
+            print("  GRAFIK", line(day))
+        row = None
+        for turn in turns:
+            if turn == "OK":
+                before = Notification.objects.for_company(DEMO).count()
+                out = client.post(f"/api/assistant-commands/{row.pk}/apply")
+                print(
+                    f"  ZATWIERDZAM -> {out.status_code} {'' if out.status_code == 200 else out.content.decode()[:300]} powiadomienia +{Notification.objects.for_company(DEMO).count() - before}"
+                )
+                for day in days:
+                    print("  PO", line(day))
+                continue
+            begin = time.monotonic()
+            row = say(client, turn, screen or january)
+            plan, raw = row.plan or {}, row.assistant_answer or {}
+            shown = client.get(f"/api/locations/{rynek.pk}/assistant-commands").json()
+            shown = next(
+                (
+                    c
+                    for c in (shown if isinstance(shown, list) else shown.get("commands", []))
+                    if c["id"] == str(row.pk)
+                ),
+                {},
+            )
+            print(f"  > {turn}   [{row.status}, {time.monotonic() - begin:.0f} s] {raw.get('error', '')}")
+            print("  ODP:", (plan.get("reply") or "").replace("\n", " / "))
+            if plan.get("question"):
+                print("  PYTANIE:", plan["question"])
+            for key in ("lines", "effects", "notes"):
+                if shown.get(key):
+                    print(f"  {key}:", " | ".join(shown[key]))
+            print(
+                "  MOŻNA ZATWIERDZIĆ:",
+                shown.get("can_apply"),
+                "| gdzie:",
+                shown.get("shifts_in"),
+                "| blocked:",
+                plan.get("blocked"),
+            )
+            for key in (
+                "shift_changes",
+                "remind_availability",
+                "availability_changes",
+                "new_instructions",
+                "rule_changes",
+                "hours_changes",
+            ):
+                if raw.get(key):
+                    print(
+                        f"  model.{key}:",
+                        [
+                            {k: v for k, v in x.items() if v not in ("", None, False, [])} if isinstance(x, dict) else x
+                            for x in raw[key]
+                        ],
+                    )
+        spent[0] += cost()
+        raise Undo
+
+
+def as_employee(title, name, days, *turns):
+    if ONLY and title.split()[0] not in ONLY:
+        return
+    print(f"\n=== {title} ({name})", flush=True)
+    profile = staff[name]
+    mine = [f"{day:%a %d.%m} {hours}" for day in JAN for _, hours, _, w in on(day) if w == name]
+    print("  MOJE ZMIANY 4-21.01:", ", ".join(mine))
+    with suppress(Undo), transaction.atomic():
+        client = Client(HTTP_HOST=HOST)
+        client.force_login(profile.membership.user)
+        scope = client.get(f"/api/me/availability?company_id={DEMO}").json()
+        period = (scope.get("period") or {}).get("id")
+        where = {"period_id": period} if period else {"month": scope["request_month"]}
+        for turn in turns:
+            begin = time.monotonic()
+            answer = client.post(
+                "/api/me/requests", {"company_id": str(DEMO), "text": turn, **where}, content_type="application/json"
+            )
+            assert answer.status_code == 201, answer.content.decode()
+            services.interpret_request(answer.json()["id"])
+            row = TextRequest.objects.for_company(DEMO).get(pk=answer.json()["id"])
+            raw = row.assistant_answer or {}
+            print(
+                f"  > {turn}   [{row.status}{' ' + row.unread_reason if row.unread_reason else ''}, {time.monotonic() - begin:.0f} s, {where}] {raw.get('error', '')}"
+            )
+            print("  ODP:", row.reply.replace("\n", " / "))
+            if row.question:
+                print("  PYTANIE:", row.question)
+            if row.interpretation:
+                print("  ZAPISANE:", row.interpretation.get("summary") or row.interpretation)
+            print(
+                "  KARTY:",
+                [f"{g.get('date')} {g.get('start_time', '')}" for g in row.give_away or []],
+                "| model.give_away:",
+                raw.get("give_away"),
+                "| leave_to_manager:",
+                raw.get("leave_to_manager"),
+            )
+        spent[0] += cost()
+        raise Undo
+
+
+january = next((p for p in periods if p.start <= date(2027, 1, 15) <= p.end), None)
+before = fingerprint()
+print(
+    "DZIŚ",
+    TODAY,
+    "| model",
+    settings.OPENROUTER_MODEL,
+    "| OKRESY",
+    [(str(p.start), str(p.end), p.status) for p in periods],
+)
+print("OSOBY", sorted(staff), "| PRZED", before, flush=True)
+
+
+def two(day):
+    return who(day, "Ranna") and who(day, "Popołudniowa")
+
+
+begun = time.monotonic()
+
+if PART in ("", "1"):
+    a = pick(two, 4)
+    x, y = who(a, "Ranna")[0], who(a, "Popołudniowa")[0]
+    as_manager("M1 zamiana tego samego dnia", [a], f"Zamień {ACC[x]} z {INS[y]} {d(a)}.", "OK")
+    b = pick(lambda day: len(who(day, "Ranna")) == 2 and off(day), 2)
+    x, y = who(b, "Ranna")[0], off(b)[0]
+    as_manager("M2 wpisanie zamiast kogoś", [b], f"wpisz {ACC[y]} {d(b)} na rano zamiast {GEN[x]}", "OK")
+    as_manager("M3 pełna zmiana, trzeba dopytać", [b], f"Wpisz {ACC[y]} {d(b)} na rano", f"zamiast {GEN[x]}", "OK")
+    as_manager(
+        "M4 przykład Piotra: jutro 5-13",
+        [TODAY + timedelta(days=1)],
+        f"wpisz {ACC['Anna']} jutro na 5–13",
+        screen=latest(TODAY) and latest(TODAY).period,
+    )
+    s = pick(lambda day: day.weekday() == 5 and off(day))
+    y = off(s)[0]
+    as_manager(
+        "M5 dodatkowa osoba w innych godzinach", [s], f"Dodaj jeszcze {ACC[y]} {d(s)} od 10 do 16, dodatkowo.", "OK"
+    )
+    b2 = pick(lambda day: two(day) and off(day), 6)
+    x, y = who(b2, "Ranna")[0], off(b2)[0]
+    as_manager(
+        "M6 choroba, potem wybór zastępstwa",
+        [b2],
+        f"{x} zachorowała i nie przyjdzie {d(b2)}. Kto może wejść za nią?"
+        if x != "Tomasz"
+        else f"Tomek zachorował i nie przyjdzie {d(b2)}. Kto może wejść za niego?",
+        f"To wpisz {ACC[y]}",
+        "OK",
+    )
+
+if PART in ("", "2"):
+    p1 = pick(two, 1)
+    x = who(p1, "Ranna")[0]
+    p2 = pick(
+        lambda day: (
+            day > p1
+            and who(day, "Ranna")
+            and x not in [w for *_, w in on(day)]
+            and any(w not in [z for *_, z in on(p1)] for w in who(day, "Ranna"))
+        ),
+        1,
+    )
+    y = next(w for w in who(p2, "Ranna") if w not in [z for *_, z in on(p1)])
+    as_manager(
+        "M7 zamiana między dniami",
+        [p1, p2],
+        f"{x} i {y} chcą się zamienić. {y} przyjdzie {d(p1)} za {ACC[x]}, a {x} {d(p2)} za {ACC[y]}.",
+        "OK",
+    )
+    e = pick(two, 3)
+    x = who(e, "Ranna")[0]
+    as_manager("M8 przeniesienie z rana na popołudnie", [e], f"Przenieś {ACC[x]} {d(e)} z rana na popołudnie.")
+    both = pick(lambda day: two(day) and len(who(day, "Popołudniowa")) == 2)
+    as_manager(
+        "M17 to samo, gdy po południu są dwie osoby",
+        [both],
+        f"Przenieś {ACC[who(both, 'Ranna')[0]]} {d(both)} z rana na popołudnie.",
+        f"Z {INS[who(both, 'Popołudniowa')[1]]}",
+        "OK",
+    )
+    as_manager("M9 zdjęcie ze zmiany", [e], f"Zdejmij {ACC[x]} ze zmiany {d(e)}.")
+    as_manager(
+        "M10 życzenie, nie zmiana w grafiku",
+        [],
+        f"Nie chcę, żeby {x} pracowała w piątki." if x != "Tomasz" else "Nie chcę, żeby Tomek pracował w piątki.",
+    )
+    as_manager("M11 samo pytanie", [e], f"Kto pracuje {d(e)}?")
+    as_manager("M12 publikacja", [], "Opublikuj grafik na styczeń.")
+    as_manager("M13 osoba spoza listy", [e], f"Wpisz Krzysia {d(e)} na rano.")
+    as_manager(
+        "M14 poprawka propozycji",
+        [e],
+        f"Zamień {ACC[x]} z {INS[who(e, 'Popołudniowa')[0]]} {d(e)}.",
+        "Albo nie, zostaw jak było.",
+    )
+    piekarze = who(e, "Nocna", "Piekarz")
+    z = next(n for n in ("Stanisław", "Marek", "Paweł", "Ewa") if n not in piekarze)
+    if piekarze:
+        as_manager("M15 piekarz, zmiana nocna", [e], f"{z} weźmie nockę {d(e)} za {ACC[piekarze[0]]}", "OK")
+    c = pick(lambda day: two(day) and off(day), 8)
+    x, y = who(c, "Ranna")[0], off(c)[0]
+    as_manager(
+        "M16 choroba i zastępstwo naraz",
+        [c],
+        f"{x} nie może przyjść {d(c)}, wpisz za nią {ACC[y]}."
+        if x != "Tomasz"
+        else f"Tomek nie może przyjść {d(c)}, wpisz za niego {ACC[y]}.",
+        "OK",
+    )
+
+if PART in ("", "3"):
+    as_manager("P1 przypomnienie wszystkim", [], "Przypomnij tym, którzy nie wysłali jeszcze dyspozycji.", "OK")
+    as_manager("P2 przypomnienie jednej osobie", [], f"Przypomnij {DAT['Katarzyna']} o dyspozycjach.")
+    as_manager("P3 pytanie, kto nie wysłał", [], "Kto jeszcze nie wysłał dyspozycji?", "To im przypomnij.")
+    as_manager(
+        "P4 zaproszenia: cztery lokale",
+        [],
+        "Zaprosiłem kierowniczkę do 4 lokali, a ona widzi tylko dwa zaproszenia. Co ma zrobić?",
+    )
+    as_manager("P5 zapraszanie pracownika", [], "Jak zaprosić nową osobę i co ona ma potem zrobić?")
+    busy = max(SELLERS, key=lambda n: sum(1 for day in JAN for *_, w in on(day) if w == n))
+    own = [day for day in JAN for *_, w in on(day) if w == busy]
+    free = next(day for day in JAN if busy not in [w for *_, w in on(day)])
+    f = own[1]
+    as_employee("E1 oddaj moją zmianę", busy, [], f"oddaj moją zmianę {WDAY[f.weekday()]} {f.day} stycznia")
+    as_employee("E2 nie mogę przyjść", busy, [], f"Nie dam rady przyjść do pracy {d(f)}, niech ktoś weźmie moją zmianę")
+    as_employee("E3 bez dnia", busy, [], "Chcę oddać zmianę", f"tę {d(f)}")
+    monday = own[1] - timedelta(days=own[1].weekday())
+    as_employee(
+        "E4 wszystkie w tygodniu",
+        busy,
+        [],
+        f"Oddaj wszystkie moje zmiany od {monday.day} do {monday.day + 6} stycznia, wyjeżdżam",
+    )
+    as_employee("E5 dzień bez zmiany", busy, [], f"Oddaj moją zmianę {d(free)}")
+    as_employee("E6 pytanie jak", busy, [], "Jak mogę oddać zmianę?")
+    other = next(n for n in SELLERS if n != busy)
+    as_employee("E7 konkretnej osobie", busy, [], f"Oddaj {DAT[other]} moją zmianę {d(f)}")
+    as_employee("E8 samo nie mogę", busy, [], f"Nie mogę {d(f)}")
+    as_employee("E9 mieszana", busy, [], f"Oddaj moją zmianę {d(f)}, a w lutym chcę jak najmniej popołudni")
+    as_employee("E10 zamiana z osobą", busy, [], f"Zamień mnie z {INS[other]} {d(f)}")
+    as_employee("E11 zaproszenia", busy, [], "Mam kilka zaproszeń do lokali, jak przyjąć wszystkie naraz?")
+
+if PART in ("", "4"):
+    for n, text in enumerate(
+        [
+            "Anna nie może we wtorki w styczniu",
+            "Marek ma urlop od 4 do 10 stycznia",
+            "Julia jest chora, na L4 do 8 stycznia",
+            "Tomasz w styczniu może tylko w weekendy",
+            "Zofia w piątki w styczniu może tylko od 5 do 14",
+            "Kasia Lis chętnie przyjdzie 16 i 17 stycznia",
+            "Stanisław 12 stycznia może od 6 do 10 albo od 16 do 20, a 13 nie może",
+            "Marek 14 stycznia nie może od 9 do 12",
+            "Paweł już na stałe nie może w środy",
+            "Anna i Marta nie mogą 20 stycznia, a Ewa jednak może",
+            "Zmień dyspozycje Julii",
+            "Marta nie może w poniedziałki",
+            "Daj Marcie wolne 15 stycznia",
+            "Nie chcę, żeby Zofia pracowała w niedziele",
+            "Kiedy Ewa może pracować w styczniu?",
+            "Tomek ma egzamin 22 stycznia, a poza tym niech nie ma więcej niż 2 nocek w tygodniu",
+        ],
+        1,
+    ):
+        as_manager(f"D{n} dyspozycje", [], text, *(["OK"] if n in (2, 7) else []))
+
+if PART in ("", "5"):
+
+    def in_published(after, text, *more):
+        def ready():
+            day = pick(lambda day: two(day) and off(day), after)
+            x, y, z = who(day, "Ranna")[0], who(day, "Popołudniowa")[0], off(day)[0]
+            said = [t.format(x=ACC[x], xg=GEN[x], xd=DAT[x], yi=INS[y], z=ACC[z], day=d(day)) for t in (text, *more)]
+            return [day], said
+
+        return ready
+
+    def published(title, ready):
+        as_manager(title, ready, published=True)
+
+    published("O1 opublikowany: za kogoś", in_published(2, "Wpisz {z} {day} za {x}", "OK"))
+    published("O2 opublikowany: zamiana", in_published(5, "Zamień {x} z {yi} {day}", "OK"))
+    published("O3 opublikowany: inne godziny", in_published(1, "Dodaj dodatkowo {z} {day} na 9-15", "OK"))
+    published("O4 opublikowany: pełna zmiana", in_published(3, "wpisz też {z} {day} rano", "Zamiast {xg}", "OK"))
+    published("O5 opublikowany: wolne", in_published(4, "Daj {xd} wolne {day}", "Dobrze, wpisz {z}", "OK"))
+    n = pick(lambda day: day.weekday() == 5 and off(day) and off(day + timedelta(days=1)))
+    both = [w for w in off(n) if w in off(n + timedelta(days=1))]
+    z = (both or off(n))[0]
+    as_manager(
+        "O6 dwa dni naraz",
+        [n, n + timedelta(days=1)],
+        f"Wpisz {ACC[z]} {d(n)} i {d(n + timedelta(days=1))} na rano za {ACC[who(n, 'Ranna')[0]]} "
+        f"i {ACC[who(n + timedelta(days=1), 'Ranna')[0]]}",
+        "OK",
+    )
+    as_manager(
+        "O7 dwie sprawy naraz", [], f"Przypomnij wszystkim o dyspozycjach, a {ACC[z]} wpisz {d(n)} na 10-14.", "OK"
+    )
+    as_manager("O8 dzień bez grafiku", [], f"Wpisz {ACC[z]} 10 marca na rano.")
+    as_manager("O9 kto może", [n], f"Kto może przyjść {d(n)} rano zamiast {GEN[who(n, 'Ranna')[0]]}?")
+    busy = max(SELLERS, key=lambda n: sum(1 for day in JAN for *_, w in on(day) if w == n))
+    own = [day for day in JAN for *_, w in on(day) if w == busy]
+    as_employee("E12 choroba", busy, [], f"jestem chora, nie przyjde {d(own[0])}")
+    as_employee("E13 cofnięcie", busy, [], f"Oddaj moją zmianę {d(own[1])}", "Jednak nie oddaję, cofnij to")
+    as_employee("E14 dwie zmiany", busy, [], f"chcę oddać {d(own[1])} i {d(own[2])}")
+    as_employee("E15 nie mogę rano", busy, [], f"{d(own[1])} nie mogę rano, mogę dopiero od 12")
+    as_employee("E16 po co", busy, [], f"Czy jak oddam zmianę {d(own[1])}, to dostanę za nią pieniądze?")
+    for n, text in enumerate(
+        [
+            "Zofia może tylko rano w poniedziałki stycznia, od 6 do 14",
+            "Ewa najchętniej w weekendy w styczniu",
+            "Wszyscy mogą przyjść 6 stycznia",
+            "Marek wraca z urlopu wcześniej, od 8 stycznia może",
+            "Anna od lutego nie pracuje w niedziele",
+        ],
+        17,
+    ):
+        as_manager(f"D{n} dyspozycje", [], text)
+
+after = fingerprint()
+print(
+    f"\nPO {after}",
+    "NIC NIE ZAPISANO" if before == after else "RÓŻNICA!",
+    f"| {time.monotonic() - begun:.0f} s | koszt {spent[0]:.4f} USD",
+)

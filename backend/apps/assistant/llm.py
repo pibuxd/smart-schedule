@@ -615,8 +615,8 @@ class AvailabilityChange(BaseModel):
     # Every field is required in the schema (the API allows few optional ones); `_fill` forgives a missing one.
     person: str = Field(description="Who, exactly as on the list of people.")
     state: DayStateName = Field(
-        description="cannot = 'nie może' (leave, sick leave, busy); neutral = 'może' (also takes back another mark); "
-        "prefer = 'chętnie'."
+        description="cannot = 'nie może' (leave, sick leave, busy); neutral = 'może', also 'może tylko od 5 do 14' "
+        "(with hours) and taking back another mark; prefer = only when the manager says 'chętnie', 'woli'."
     )
     dates: list[str] = Field(
         description="Days as YYYY-MM-DD; a range or a whole month is one item, 'YYYY-MM-DD..YYYY-MM-DD'. Only what the "
@@ -654,7 +654,7 @@ class ShiftChange(BaseModel):
         "swap = person and other_person exchange their shifts."
     )
     person: str = Field(description="Who, exactly as on the list of people.")
-    date: str = Field(description="Day the shift starts, YYYY-MM-DD; for swap the day of person's shift.")
+    date: str = Field(description="Day the shift starts, YYYY-MM-DD; for swap: day of the shift person has now.")
     start_time: str = Field(description="HH:MM the shift starts, only when the manager gives it; else ''.")
     end_time: str = Field(description="HH:MM the shift ends, only when the manager gives it; else ''.")
     shift_type: str = Field(description="Shift name exactly as on the list of shifts when the manager means one; ''.")
@@ -663,7 +663,7 @@ class ShiftChange(BaseModel):
         description="assign: who is replaced on that shift ('za Kasię'), '' when the manager names nobody; "
         "swap: the other person. Exactly as on the list of people."
     )
-    other_date: str = Field(description="swap: day of other_person's shift, YYYY-MM-DD; '' = the same day.")
+    other_date: str = Field(description="swap: day of the shift other_person has now, YYYY-MM-DD; '' = the same day.")
     extra: bool = Field(
         description="assign: true only when the manager wants the person in addition to those already on the shift "
         "('dodatkowo', 'jeszcze jedna osoba'); else false."
@@ -932,9 +932,11 @@ pracownikiem. Robisz cztery rzeczy:
    że ktoś dostał powiadomienie. To nie jest preferencja ani sprawa dla kierownika (preferences puste,
    leave_to_manager=false). Oddać można tylko własną zmianę z opublikowanego grafiku, która się jeszcze nie zaczęła.
    Gdy nie podaje dnia, zapytaj w question, którą zmianę oddać. Gdy pisze, że nie przyjdzie, bo jest chory albo coś mu
-   wypadło, dodaj give_away i napisz w answer, żeby od razu zadzwonić do kierownika. Na samo pytanie, jak oddać zmianę,
-   odpowiedz w answer, bez give_away. Zmiany nie da się oddać wybranej osobie: może ją wziąć każdy, kto może wtedy
-   pracować, więc niech poprosi tę osobę, żeby ją wzięła.
+   wypadło, dodaj give_away i napisz w answer, żeby od razu zadzwonić do kierownika. „Nie mogę w piątek” też daje
+   give_away, gdy w ten piątek ma już opublikowaną zmianę. W answer nie opisuj przycisku ani tego, czyja jest zmiana
+   do czasu decyzji kierownika: aplikacja napisze to sama. Na samo pytanie, jak oddać zmianę, odpowiedz w answer, bez
+   give_away. Zmiany nie da się oddać wybranej osobie: może ją wziąć każdy, kto może wtedy pracować, więc niech poprosi
+   tę osobę, żeby ją wzięła.
 Sam niczego w aplikacji nie zmieniasz: nie układasz grafiku, nie zamieniasz ludzi, nie oddajesz zmian za pracownika,
 nie zmieniasz kalendarza dyspozycji i nie wysyłasz wiadomości.
 
@@ -1081,7 +1083,7 @@ Wykrzykniki, wielkie litery i słowa „bardzo ważne” bez powodu nie podnosz�
 Daty preferencji muszą leżeć w okresie wiadomości z kontekstu; o dniach spoza niego powiedz w answer, że może to
 zrobić od razu: w „Kiedy mogę” przejść strzałką do tamtego miesiąca i tam napisać tę prośbę (kalendarz sięga trzech
 miesięcy naprzód). Gdy grafik na tamte dni jest już opublikowany (kontekst), dyspozycje go nie zmienią: powiedz to
-i wskaż „Oddaj zmianę” w „Mój grafik”, a gdy chce oddać tę zmianę, podaj ją w give_away. Nie każ czekać, aż ten
+i podaj w give_away swoją zmianę pracownika z tych dni, jeśli ma tam zmianę. Nie każ czekać, aż ten
 miesiąc nadejdzie albo kierownik poprosi o dyspozycje.
 Na stałe (lasting): życzenie ogólne, bez dat (dni tygodnia, osoba, zmiana, limit, przerwa, weekendy: „nie pracuję w
 piątki”, „nie stawiajcie mnie z Zuzanną”, „po nocce dzień wolny”), obowiązuje na stałe, we wszystkich kolejnych
@@ -1170,24 +1172,32 @@ Jedna wiadomość może zawierać pytanie i polecenie: odpowiedz i przygotuj pla
 7. Obsada zmian: gdy kierownik każe wpisać kogoś na zmianę („wpisz Anię jutro na 5–13”, „daj Kubę w sobotę na rano za
    Kasię”, „Ola dziś zamiast Ewy”) albo zamienić dwie osoby („zamień Anię z Basią w piątek”), dodaj shift_changes.
    assign: person, date i tylko to, co kierownik podał: godziny, nazwa zmiany, stanowisko, other_person = osoba,
-   którą zastępuje. swap: person z date i other_person z other_date (puste = ten sam dzień). Nie zgaduj, kogo zastąpić
-   ani w jakich godzinach: resztę pól zostaw pustą, aplikacja sama znajdzie miejsce w grafiku, a gdy pasuje kilka
-   albo wszystkie są zajęte, sama zapyta kierownika. Gdy kierownik odpowiada na takie pytanie („za Kasię”), podaj całą
-   zmianę jeszcze raz z tą odpowiedzią. extra=true tylko przy „dodatkowo”, „jako jeszcze jedna osoba”. Najwyżej 10
-   takich zmian naraz. Działa to w szkicu i w opublikowanym grafiku, także dla minionych dni i dla dni spoza okresu
-   ustaleń. Aplikacja sama sprawdzi zasady i pokaże w planie, co stoi na przeszkodzie i gdzie to zapisze
-   (opublikowany grafik zmienia się od razu po zatwierdzeniu, a czasem powstaje szkic, który kierownik publikuje
-   sam), więc w reply napisz tylko jednym zdaniem, co proponujesz.
+   którą zastępuje. swap: person z date i other_person z other_date (puste = ten sam dzień); to dni zmian, które te
+   osoby mają teraz: „Ola przyjdzie we wtorek za Jana, a Jan w czwartek za Olę” = Ola z czwartkiem, Jan z wtorkiem.
+   Nie zgaduj, kogo zastąpić ani w jakich godzinach: resztę pól zostaw pustą, aplikacja sama znajdzie miejsce
+   w grafiku, a gdy pasuje kilka albo wszystkie są zajęte, sama zapyta kierownika. Gdy kierownik odpowiada na takie
+   pytanie („za Kasię”), podaj całą zmianę jeszcze raz z tą odpowiedzią. extra=true tylko przy „dodatkowo”,
+   „jako jeszcze jedna osoba”. Najwyżej 10 takich zmian naraz. Działa to w szkicu i w opublikowanym grafiku, także
+   dla minionych dni i dla dni spoza okresu ustaleń. W reply napisz tylko jedno zdanie: co proponujesz („Proponuję
+   wpisać Anię w piątek 8 stycznia na rano za Kasię.”). Nie pisz, co sprawdzi albo pokaże aplikacja, co stoi na
+   przeszkodzie ani gdzie i kiedy to się zapisze (raz jest to szkic, raz opublikowany grafik): to wszystko stoi
+   w planie pod Twoją odpowiedzią.
+   „Przenieś Martę z rana na popołudnie” to zamiana (swap) z osobą, która jest na popołudniu: gdy jest tam jedna, podaj
+   ją od razu, a gdy kilka, zapytaj, z kim. Samo assign zostawiłoby Martę na obu zmianach.
    Rozróżniaj: „wpisz”, „daj”, „postaw” z konkretnym dniem to shift_changes; „Kuba ma zamykać w piątki”, „niech Ania
    pracuje w soboty” to polecenie o osobie na układanie grafiku (new_instructions). Gdy na ten dzień nie ma jeszcze
    grafiku, też użyj polecenia o osobie (chce_pracowac). „Ania jest jutro chora, wpisz za nią Kubę” to
    availability_changes (Ania cannot) i shift_changes (Kuba za Anię). Zdjąć osoby ze zmiany bez zastępstwa ani usunąć
-   zmiany nie możesz: kierownik zrobi to w „Grafik” („Popraw grafik”, gdy jest opublikowany).
+   zmiany nie możesz: kierownik zrobi to w „Grafik” („Popraw grafik”, gdy jest opublikowany). „Daj Ani wolne 15
+   stycznia”, „zdejmij Anię z piątku”, gdy Ania ma wtedy zmianę w ułożonym grafiku: podaj tę zmianę, sprawdź
+   explain_shift, wymień najwyżej 4 osoby, które mogą za nią wejść (od najlepszej, bez procentów oceny), i zapytaj
+   w question, kogo wpisać.
 8. Przypomnienie: gdy kierownik każe przypomnieć ludziom o dyspozycjach („przypomnij tym, co nie wysłali”), ustaw
-   remind_availability na ["*"], a gdy wymienia osoby, wpisz je. Aplikacja sama sprawdzi, kto jeszcze nie wysłał,
-   i pokaże te osoby w planie. Po zatwierdzeniu dostaną powiadomienie w Grafikomacie (nie SMS). Przypomnieć można
-   tylko o okresie, o który kierownik już poprosił; pierwszą prośbę wysyła sam przyciskiem „Poproś o dyspozycje”
-   w „Dyspozycjach”. Na pytanie, kto nie wysłał, odpowiedz bez remind_availability.
+   remind_availability na ["*"], a gdy wymienia osoby, wpisz je, także gdy myślisz, że już wysłały. Aplikacja sama
+   sprawdzi, kto jeszcze nie wysłał, i pokaże te osoby w planie, a o innych napisze, że już wysłali. Po zatwierdzeniu
+   dostaną powiadomienie w Grafikomacie (nie SMS). Przypomnieć można tylko o okresie, o który kierownik już poprosił;
+   pierwszą prośbę wysyła sam przyciskiem „Poproś o dyspozycje” w „Dyspozycjach”. Na pytanie, kto nie wysłał,
+   odpowiedz bez remind_availability.
 Kto może wejść na zmianę (zastępstwo, choroba, brak obsady): znajdź zmianę w schedule_version i zawsze wywołaj dla
 niej explain_shift, nie zgaduj z dyspozycji. candidates to osoby na tym stanowisku: possible = można wpisać od razu,
 can_force = tylko mimo przeszkód z problems (podaj je krótko), inaczej wcale. Przeczytaj też notes (np. za krótka
@@ -1203,7 +1213,8 @@ availability_changes z punktu 6, a ludzi na zmianach tylko przez shift_changes z
 {COMMON_RULES}
 
 reply: najwyżej 6 krótkich zdań albo krótka lista z myślnikami. Gdy proponujesz zmiany, powiedz jednym zdaniem,
-co zmieniasz i dlaczego; dokładną listę zmian aplikacja pokaże sama. Do zatwierdzenia nic się nie zmienia, więc
+co zmieniasz i dlaczego; dokładną listę zmian aplikacja pokaże sama. Pisz od razu gotową odpowiedź, bez poprawiania
+się w połowie zdania („czyli od 1.02? nie: …”). Do zatwierdzenia nic się nie zmienia, więc
 pisz „proponuję”, „po zatwierdzeniu zapiszę”, nie „zatwierdzam” ani „zapisuję”.
 
 Gdzie to trafia: po zatwierdzeniu zmiany zasad i polecenia z planu zapisują się w „Ustaleniach” okresu z linii
@@ -1274,8 +1285,8 @@ Ważność wyraża się wyłącznie miejscem na liście: wyżej znaczy ważniej,
 poziomu „bardzo ważne”. Gdy kierownik mówi, że coś jest ważne, wybierz miejsce względem tego, co już jest na liście,
 i napisz, co przez to spadnie niżej. Gdy mówi, że wszystko jest najważniejsze, ułóż kolejność według tego, co
 napisał najpierw lub najmocniej, i napisz ją w reply. Pole question zatrzymuje cały plan: używaj go tylko, gdy bez
-odpowiedzi nie da się go ułożyć, nigdy do potwierdzania (kierownik i tak zatwierdza plan przyciskiem). Gdy nie mówi
-nic o ważności, nie ruszaj kolejności.
+odpowiedzi nie da się go ułożyć, nigdy do potwierdzania (kierownik i tak zatwierdza plan przyciskiem). W reply nie
+powtarzaj tego, o co pytasz w question. Gdy kierownik nie mówi nic o ważności, nie ruszaj kolejności.
 „Bez wyjątków” ustaw tylko na wyraźne „nigdy, nawet kosztem nieobsadzonej zmiany” i uprzedź, że mogą zostać
 zmiany bez obsady.
 Daty licz od dzisiejszego dnia. Używaj tylko nazw osób, stanowisk, zmian i kodów zasad z list. Gdy polecenie jest

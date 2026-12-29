@@ -237,7 +237,7 @@ MANAGER_TOOLS = (
         "Zakładka „Dyspozycje”: kto co zaznaczył w okresie (cannot = nie może, prefer = chętnie, brak = może), "
         "kto wysłał dyspozycje przyciskiem „Wyślij kierownikowi” (submitted_at) i zmiany po terminie. Przy osobie "
         "liczba dni cannot_days i prefer_days (po zawężeniu datami: tylko w tych dniach). Kto jeszcze nie wysłał: "
-        "not_submitted (imiona i nazwiska) i not_submitted_count.",
+        "not_submitted (imiona i nazwiska) i not_submitted_count, zawsze z całego okresu, także po zawężeniu do osoby.",
         params={"period_id": ID},
         narrow=(
             Narrow("employees[].days", date="date"),
@@ -488,9 +488,12 @@ class Toolbox:
             self.calls[-1]["status"] = 400
             return problem, True
         nobody = missing_person(tool, body, arguments)
+        # Asked about one person, "not_submitted" still names everyone: an empty list next to Kasia read as "everybody
+        # has sent it" (29.12.2026).
+        everyone = _not_submitted(body) if tool.name == "availability_grid" and arguments.get("person") else None
         body = narrowed(tool, body, arguments)
         if tool.name == "availability_grid":
-            _count_days(body)
+            _count_days(body, everyone)
         elif tool.name == "my_schedule":
             _add_sums(body, arguments)
         elif tool.name == "hours_report":
@@ -1658,17 +1661,24 @@ def _follow(body: Any, follow: Follow) -> None:
     body[follow.path] = kept
 
 
-def _count_days(body: Any) -> None:
+def _not_submitted(body: Any) -> list[Any] | None:
+    people = body.get("employees") if isinstance(body, dict) else None
+    if not isinstance(people, list):
+        return None
+    return [p.get("name") for p in people if isinstance(p, dict) and not p.get("submitted_at")]
+
+
+def _count_days(body: Any, not_submitted: list[Any] | None = None) -> None:
     """Days of "nie mogę" and "chętnie" of each person in the availability grid (after narrowing by dates), so
-    "who cannot most often" needs no counting by the model."""
+    "who cannot most often" needs no counting by the model. `not_submitted`: who has not sent it when the list of
+    people is narrowed to some of them."""
     for person in body.get("employees") or [] if isinstance(body, dict) else []:
         if isinstance(person, dict) and isinstance(person.get("days"), list):
             states = Counter(day.get("state") for day in person["days"] if isinstance(day, dict))
             person["cannot_days"], person["prefer_days"] = states["cannot"], states["prefer"]
-    if isinstance(body, dict) and isinstance(body.get("employees"), list):
-        people = [p for p in body["employees"] if isinstance(p, dict)]
-        body["not_submitted"] = [p.get("name") for p in people if not p.get("submitted_at")]
-        body["not_submitted_count"] = len(body["not_submitted"])
+    missing = _not_submitted(body) if not_submitted is None else not_submitted
+    if missing is not None:
+        body["not_submitted"], body["not_submitted_count"] = missing, len(missing)
 
 
 # Room left for the note that follows a cut result.
