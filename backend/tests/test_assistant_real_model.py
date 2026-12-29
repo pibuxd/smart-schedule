@@ -145,11 +145,13 @@ def test_the_answer_above_a_shift_to_give_away_says_nothing_twice():
 def test_a_call_to_the_manager_stays_without_a_second_way_to_the_same_card():
     said = (
         "Skoro nie możesz wtedy przyjść, zadzwoń od razu do kierownika; możesz też oddać tę zmianę w „Mój grafik”. "
-        "Aplikacja pokaże ją teraz u Ciebie. Swoją zmianę w piątek 8.01 (6:00–14:00) możesz oddać w „Mój grafik”."
+        "Aplikacja pokaże ją teraz u Ciebie. Swoją zmianę w piątek 8.01 (6:00–14:00) możesz też oddać w „Mój grafik”."
     )
     assert giveaway.reply(said, [{"date": "2027-01-08"}], []) == (
         "Skoro nie możesz wtedy przyjść, zadzwoń od razu do kierownika. " + giveaway.READY_ONE
     )
+    said = "Zadzwoń od razu do kierownika albo naciśnij „Oddaj zmianę”."
+    assert giveaway.reply(said, [{"date": "2027-01-08"}], []).startswith(said)
 
 
 @pytest.mark.parametrize(
