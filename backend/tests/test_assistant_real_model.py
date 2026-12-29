@@ -216,6 +216,7 @@ def test_nothing_is_left_of_a_sentence_the_card_replaces(said, kept):
             "zmianę”.",
             "",
         ),
+        ("Grafik jest już opublikowany, więc zmiana musi najpierw zostać oddana, żeby można ją było wziąć.", ""),
         ("Gdy tylko ktoś odda zmianę na ten dzień, zobaczysz ją w „Mój grafik”. Sprawdzisz to w „Mój grafik”.", ""),
     ],
 )
