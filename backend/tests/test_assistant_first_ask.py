@@ -140,6 +140,23 @@ def test_somebody_asked_already_gets_a_reminder(api, shop, with_key, monkeypatch
     assert collecting.ASKED_BEFORE.format(label=label(shop["period"])) in body["notes"]
 
 
+def test_the_answer_does_not_promise_a_request_that_became_a_reminder(api, shop, with_key, monkeypatch):  # noqa: F811
+    """Real model: "Proponuję poprosić wszystkich" stood over a plan that reminds two people."""
+    said = "Proponuję poprosić wszystkich o dyspozycje na luty (1–28.02.2027)."
+    body = ask(api, shop, monkeypatch, reply=said)
+    assert body["has_reminder"] and body["reply"] == collecting.REMINDS_REPLY
+    body = ask(api, shop, monkeypatch, reply=f"W piątek pracuje Anna. {said}")
+    assert body["reply"] == f"W piątek pracuje Anna. {collecting.REMINDS_REPLY}"
+
+
+@pytest.mark.parametrize(
+    ("count", "words"),
+    [(1, "dostanie 1 osoba"), (3, "dostaną 3 osoby"), (12, "dostanie 12 osób"), (22, "dostaną 22 osoby")],
+)
+def test_how_many_people_get_it_in_good_polish(count, words):
+    assert collecting.get_it(count) == words
+
+
 def test_a_reminder_nobody_was_asked_about_is_the_first_request(api, quiet, with_key, monkeypatch):
     api.login(quiet["manager"])
     body = run(api, quiet, monkeypatch, plan(remind_availability=["*"]), text="Przypomnij o dyspozycjach.")

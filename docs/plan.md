@@ -3300,6 +3300,8 @@ kierownika”, „Prośby pracownika”. Nic nie dzieje się bez „Zatwierdź z
 `give_away`: migracja `availability.0020` zmienia tylko nazwę w kodzie, więc gałąź dało się sprawdzić na serwerze bez
 wdrożenia. Na stronie są to `ShiftsToTake` i `DaysToMark`, w aplikacji `shifts_to_take.dart` i `days_to_mark.dart`.
 Starsza aplikacja kart nie pokaże, więc odpowiedź wskazuje też „Mój grafik” albo „Kiedy mogę”.
+Zdania modelu, które powtarzają kartę albo przeczą uwadze aplikacji („nie widzę oddanej zmiany” nad powodem, czemu nie
+można jej wziąć), wycina `words` tej karty, a razem z nimi te, które bez nich nic nie znaczą (`readings.without`).
 
 Limit 24 pól opcjonalnych w schemacie odpowiedzi jest zużyty w obu modelach: nowe listy są wymagane, a brak uzupełnia
 `_fill`.

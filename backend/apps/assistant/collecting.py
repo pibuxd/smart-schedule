@@ -23,9 +23,10 @@ from apps.tenancy.models import Location
 
 SENT_NOTE = "Prośbę wyślę od razu po zatwierdzeniu. To powiadomienie w Grafikomacie, nie SMS."
 ASKED_BEFORE = (
-    "O dyspozycje na okres {label} już było prośby, więc przypomnę tylko osobom, które ich nie wysłały. Gdy chodzi "
+    "Prośba o dyspozycje na okres {label} już poszła, więc przypomnę tylko osobom, które ich nie wysłały. Gdy chodzi "
     "o inny miesiąc, napisz, o jaki."
 )
+REMINDS_REPLY = "Proponuję przypomnieć o dyspozycjach tym, którzy ich nie wysłali."
 ARRANGED = "Grafik na okres {label} jest już ułożony, więc nie zbieramy na niego dyspozycji."
 BAD_DATES = (
     "Te dni już się zaczęły albo minęły. Daty takiego okresu ustawisz w zakładce „Dyspozycje” przyciskiem „Nowy okres "
@@ -183,11 +184,22 @@ def _propose(
         if period._state.adding
         else f"Poproszę o dyspozycje na okres {label}"
     )
-    get = "dostanie 1 osoba" if count == 1 else f"dostaną {readings._plural(count, 'osoba', 'osoby', 'osób')}"
-    result.lines.append(f"{what}, termin {deadline:%d.%m}. Prośbę {get}.")
+    result.lines.append(f"{what}, termin {deadline:%d.%m}. Prośbę {get_it(count)}.")
     result.notes.append(SENT_NOTE)
     if unreachable := [name for pid, name in names.items() if accepted.get(pid) is False]:
         result.notes.append(NOT_ACCEPTED.format(names=reminders.listed(unreachable)))
+
+
+def get_it(count: int) -> str:
+    """ "dostaną 3 osoby", "dostanie 12 osób"."""
+    people = readings._plural(count, "osoba", "osoby", "osób")
+    return f"{'dostaną' if people.endswith('osoby') else 'dostanie'} {people}"
+
+
+def without_the_request(reply: str) -> str:
+    """The model's answer about a request that became a reminder: its sentences about asking people go."""
+    kept = [x for x in readings.sentences(reply) if not re.search(r"\b(?:popro[sś]|prośb)", x, re.I)]
+    return " ".join([*kept, REMINDS_REPLY])
 
 
 def apply(ctx: TenantContext, location: Location, plan: dict[str, Any]) -> None:

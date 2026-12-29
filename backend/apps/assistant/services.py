@@ -962,8 +962,8 @@ def _checked_reply(
     used = [(module, cards, notes) for module, cards, notes in prepared if cards or notes]
     if used:
         said = "" if outcome.reply.startswith(NOT_UNDERSTOOD_REPLY) else outcome.reply
-        for module, cards, _ in used:
-            said = module.words(said, cards)
+        for module, cards, notes in used:
+            said = module.words(said, cards, notes)
         outcome.cards = [card for _, cards, _ in used for card in cards]
         added = [words for module, cards, notes in used for words in (module.ready(cards), *notes)]
         outcome.reply = " ".join(filter(None, [said, *added]))
@@ -2960,6 +2960,8 @@ def check_plan(
     elif changes:
         if availability or shift_changes or decided or remind or ask:
             reply = _without_app_claims(reply)
+        if first_ask.remind and remind:
+            reply = collecting.without_the_request(reply)
         if not arrange:
             reply = " ".join(x for x in readings.sentences(reply) if not _ARRANGES.search(x))
         reply = reply or CHANGES_REPLY

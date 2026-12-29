@@ -31,6 +31,7 @@ from django.utils import timezone
 from apps.assistant import agreements, llm, services
 from apps.assistant.models import AssistantCommand, AssistantUsage
 from apps.availability.models import AvailabilityDay, TextRequest
+from apps.marketplace import services as marketplace
 from apps.marketplace.models import ShiftClaim, ShiftOffer
 from apps.notifications.models import Notification
 from apps.scheduling.models import (
@@ -237,9 +238,11 @@ def only_published(client):
 def given_away(day, name, *volunteers):
     """`name` gives their shift of that day away and the volunteers want it (undone with the conversation)."""
     row = Assignment.objects.get(shift__version=latest(day), shift__date=day, employee=staff[name])
-    offer = ShiftOffer.objects.create(assignment=row, offered_by=staff[name])
+    status = ShiftOffer.Status.CLAIMED if volunteers else ShiftOffer.Status.OPEN
+    offer = ShiftOffer.objects.create(assignment=row, offered_by=staff[name], status=status)
     for one in volunteers:
         ShiftClaim.objects.create(offer=offer, employee=staff[one])
+    return offer
 
 
 def as_manager(title, days, *turns, screen=None, published=False):
@@ -692,16 +695,22 @@ if PART in ("", "6"):
 if PART in ("", "7"):
     taker = min(SELLERS, key=lambda n: sum(1 for day in JAN for *_, w in on(day) if w == n))
 
-    def to_take(*texts, count=1):
-        """Shifts others give away on days the taker is free: {day}, {xg} of the first and {day2} of the second."""
+    def to_take(*texts, count=1, refused=False):
+        """Shifts others give away on days the taker is free: {day}, {xg} of the first and {day2} of the second.
+        `refused`: such that the app does not let the taker have ("nie mogę", nobody experienced left)."""
 
         def ready():
-            # Anna is the experienced one of the morning: her shifts often need somebody as experienced.
-            can = {day: [w for w in who(day, "Ranna") if w != "Anna"] for day in JAN[2:] if taker in off(day)}
-            days = [day for day in can if can[day]][:count]
-            givers = [can[day][0] for day in days]
-            for day, giver in zip(days, givers, strict=True):
-                given_away(day, giver)
+            days, givers = [], []
+            for day, giver in [(x, w) for x in JAN[2:] if taker in off(x) for w in who(x, "Ranna")]:
+                if day in days or len(days) == count:
+                    continue
+                offer = given_away(day, giver)
+                [verdict] = marketplace.check_offers([(offer, [staff[taker]])])[offer.pk]
+                if bool(verdict.problems) == refused:
+                    days.append(day)
+                    givers.append(giver)
+                else:
+                    offer.delete()
             empty = next(day for day in JAN[2:] if day not in days and taker in off(day))
             names = {"xg": GEN[givers[0]], "day": d(days[0]), "day2": d(days[-1]), "empty": d(empty)}
             return [t.format(**names) for t in texts]
@@ -714,6 +723,7 @@ if PART in ("", "7"):
     as_employee("T4 kilka zmian", taker, [], setup=to_take("wezmę jakąś zmianę", "tę {day2}", "KLIK", count=2))
     as_employee("T5 życzenie, nie zmiana", taker, [], setup=to_take("Chcę pracować w sobotę 13 lutego"))
     as_employee("T6 obie naraz", taker, [], setup=to_take("Biorę obie zmiany, {day} i {day2}", "KLIK", count=2))
+    as_employee("T7 nie wolno", taker, [], setup=to_take("Wezmę zmianę {xg} {day}", refused=True))
 
     def marked():
         for day in (12, 13):

@@ -4,6 +4,7 @@ takes it with "Weź zmianę" under the answer, which is the same endpoint as the
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
 
 from django.utils import timezone
@@ -32,6 +33,13 @@ _DONE = re.compile(
 )
 # What the card and `READY_ONE` say themselves.
 _CARD = re.compile(r"„Weź zmianę”|\bnaciśnij|\bniżej\b|\bzatwierdzi\b|\bdecy(?:zj|duj)\w*", re.I)
+
+# "Nie widzę żadnej oddanej zmiany" above the app's own reason why that shift cannot be taken (29.12.2026).
+_NONE = re.compile(
+    r"\b(?:nie (?:widzę|ma|widać)|nikt nie|brak)\b.*\b(?:zmian\w*|oddan\w*|oddaje|wzięcia)\b|\bgdy ktoś odda\b"
+    r"|\baplikacja\b.*\bpoka[żz]",
+    re.I,
+)
 
 
 def check(items: list[llm.ShiftToTake], row: TextRequest) -> tuple[list[dict[str, Any]], list[str]]:
@@ -99,10 +107,13 @@ def check(items: list[llm.ShiftToTake], row: TextRequest) -> tuple[list[dict[str
     return list(found.values()), list(dict.fromkeys(notes))
 
 
-def words(answer: str, cards: list[dict[str, Any]]) -> str:
-    """The model's answer without claims that the shift is taken, and without what the card says itself."""
-    said = [x for x in readings.sentences(answer) if not _DONE.search(x)]
-    return " ".join(x for x in said if not (cards and _CARD.search(x)))
+def words(answer: str, cards: list[dict[str, Any]], notes: Sequence[str] = ()) -> str:
+    """The model's answer without claims that the shift is taken, and without what the card or `notes` say."""
+
+    def drop(x: str) -> bool:
+        return bool(_DONE.search(x) or (cards and _CARD.search(x)) or (notes and _NONE.search(x)))
+
+    return readings.without(answer, drop)
 
 
 def ready(cards: list[dict[str, Any]]) -> str:

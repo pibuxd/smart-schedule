@@ -7,7 +7,7 @@ from datetime import date, time, timedelta
 import pytest
 from django.utils import timezone
 
-from apps.assistant import calendars, giveaway, readings, services, tools
+from apps.assistant import calendars, giveaway, marking, readings, services, takeover, tools
 from apps.availability.models import AvailabilityDay, AvailabilitySubmission
 from tests.test_assistant import instruction, plan, run
 from tests.test_assistant import shop as cafe  # noqa: F401  (fixture)
@@ -152,6 +152,58 @@ def test_a_call_to_the_manager_stays_without_a_second_way_to_the_same_card():
     )
     said = "Zadzwoń od razu do kierownika albo naciśnij „Oddaj zmianę”."
     assert giveaway.reply(said, [{"date": "2027-01-08"}], []).startswith(said)
+
+
+def test_a_shift_still_theirs_is_said_once():
+    said = "Skoro nie możesz przyjść, od razu zadzwoń do kierownika. Ta zmiana jest jeszcze Twoja, dopóki ktoś jej "
+    assert giveaway.words(said + "nie weźmie.", [{}]) == "Skoro nie możesz przyjść, od razu zadzwoń do kierownika."
+
+
+@pytest.mark.parametrize(
+    ("said", "kept"),
+    [
+        ("Zaznaczę 4–10 lutego jako „Nie mogę”. Sprawdzisz to w „Kiedy mogę”.", ""),
+        (
+            "18 lutego zaznaczę tylko godziny 14–21. Poza nimi generator nie da Ci wtedy zmiany. Sprawdzisz to w "
+            "„Kiedy mogę”.",
+            "",
+        ),
+        (
+            "Zaznaczę te dni. W piątek pracujesz do 14:00. Sprawdzisz to w „Mój grafik”.",
+            "W piątek pracujesz do 14:00. Sprawdzisz to w „Mój grafik”.",
+        ),
+    ],
+)
+def test_nothing_is_left_of_a_sentence_the_card_replaces(said, kept):
+    assert marking.words(said, [{}]) == kept
+
+
+@pytest.mark.parametrize(
+    ("said", "kept"),
+    [
+        (
+            "Na środę 6 stycznia nie widzę teraz żadnej zmiany oddanej do wzięcia, więc aplikacja pokaże, czemu nie "
+            "można jej wziąć. Gdy ktoś odda zmianę na ten dzień, zobaczysz ją w „Zmiany do wzięcia” w „Mój grafik”.",
+            "",
+        ),
+        (
+            "Na czwartek 7 stycznia nie widzę teraz żadnej oddanej zmiany do wzięcia. Sprawdzisz to w „Mój grafik”, "
+            "w sekcji „Zmiany do wzięcia”.",
+            "",
+        ),
+        ("W piątek pracujesz do 14:00. W środę nikt nie oddaje zmiany.", "W piątek pracujesz do 14:00."),
+    ],
+)
+def test_the_app_alone_says_why_a_shift_cannot_be_taken(said, kept):
+    assert takeover.words(said, [], ["Zmiany w śr. 06.01 nie możesz wziąć."]) == kept
+
+
+def test_the_card_of_a_shift_to_take_says_where_it_is():
+    said = "W czwartek jest zmiana do wzięcia. Na środę 6 stycznia nie widzę żadnej oddanej zmiany. Sprawdzisz to w "
+    said += "„Mój grafik”."
+    reason = ["Zmiany w śr. 06.01 nie możesz wziąć."]
+    assert takeover.words(said, [{}], reason) == "W czwartek jest zmiana do wzięcia."
+    assert takeover.words(said, [{}]) == said  # without the app's own word about it the model's stays
 
 
 @pytest.mark.parametrize(

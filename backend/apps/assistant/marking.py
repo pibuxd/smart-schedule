@@ -4,6 +4,7 @@ saves them with "Zapisz w kalendarzu" under the answer, which is the same endpoi
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from datetime import date, timedelta
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
@@ -111,9 +112,9 @@ def _lines(days: dict[date, Any]) -> list[str]:
     return [f"{calendars.days_words(group)}: {words}" for words, group in groups.items()]
 
 
-def words(answer: str, cards: list[dict[str, Any]]) -> str:
+def words(answer: str, cards: list[dict[str, Any]], notes: Sequence[str] = ()) -> str:
     """The model's answer without claims that the days are marked."""
-    return " ".join(x for x in readings.sentences(answer) if not _DONE.search(x))
+    return readings.without(answer, _DONE.search)
 
 
 def ready(cards: list[dict[str, Any]]) -> str:
