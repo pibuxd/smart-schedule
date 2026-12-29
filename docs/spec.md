@@ -256,7 +256,9 @@ czekać, aż wszyscy się zalogują, a kartki od kogoś bez telefonu nie było g
   pokazuje, komu, w które dni i na co zmieni dyspozycje, a zapisuje je dopiero „Zatwierdź zmiany”. Prawa, zamknięte dni
   i powiadomienie są takie same jak w oknie „Zmień”.
   - Bez podanego miesiąca chodzi o okres na ekranie, a plan mówi, które to dni. Bez żadnych dni asystent o nie pyta.
-  - „Nie może od 9 do 11” wycina te godziny z dnia, bo „nie mogę” jest zawsze na cały dzień.
+  - „Nie może od 9 do 11” wycina te godziny z dnia, bo „nie mogę” jest zawsze na cały dzień. Dnia, który jest już „nie
+    mogę”, to nie otwiera.
+  - „Może tylko od 5 do 14” to „mogę” w tych godzinach. „Chętnie” wpisuje się tylko, gdy kierownik tak napisze.
   - Gdy pracownik zmienił te same dni po przygotowaniu propozycji, nic się nie zapisuje i trzeba napisać jeszcze raz.
   - Gdy osoba ma już w grafiku zmianę w taki dzień, plan ją wymienia: grafik poprawia kierownik.
 
@@ -481,7 +483,8 @@ Zasady:
   kalendarz się nie zmienia. Kilka takich godzin jednego dnia łączy się w jedną propozycję, najwyżej z dwoma przedziałami.
 - **„Oddaj moją zmianę w piątek”**: pod odpowiedzią jest ta zmiana z przyciskiem „Oddaj zmianę”, który działa jak ten
   w „Mój grafik”. Do naciśnięcia nic się nie dzieje, a potem karta mówi, co się stało ze zmianą. Przy dwóch zmianach tego
-  dnia widać obie. Zmiany, która już się zaczęła albo jest już oddawana, asystent nie pokazuje i mówi dlaczego.
+  dnia widać obie. Zmiany, która już się zaczęła albo jest już oddawana, asystent nie pokazuje i mówi dlaczego. Samo „nie
+  mogę w piątek” też pokazuje opublikowaną zmianę z tego dnia.
 - **Dni z opublikowanym grafikiem**: prośba niczego w nim nie zmieni, więc asystent to mówi, wskazuje „Oddaj zmianę” albo
   „Zmiany do wzięcia”, a prośbę przekazuje kierownikowi z powiadomieniem.
 - **Poprawka** („jednak czwartki, nie środy”) zastępuje wcześniejszą prośbę. Stara zostaje w historii rozmowy i się nie liczy.
@@ -574,7 +577,8 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
   - Aplikacja nie zgaduje. Gdy pasuje kilka miejsc, wszystkie są zajęte albo brakuje godzin, asystent pyta.
   - Plan wymienia wszystko, co stoi na przeszkodzie („nie mogę”, zasada bez wyjątków, druga zmiana w tym czasie).
     Zatwierdzenie znaczy „zapisz mimo to”. Gdy od przygotowania planu grafik się zmienił, nie zapisuje się nic.
-  - Zdjęcie osoby bez zastępstwa kierownik robi w „Grafiku”.
+  - Zdjęcie osoby bez zastępstwa kierownik robi w „Grafiku”. Na „daj Ani wolne w piątek”, gdy Ania ma wtedy zmianę
+    w ułożonym grafiku, asystent wymienia osoby, które mogą za nią wejść, i pyta, kogo wpisać.
 - **Przypomnienie o dyspozycjach** („przypomnij tym, co nie wysłali”) wysyła to samo powiadomienie co „Przypomnij”
   w „Dyspozycjach”: wszystkim, którzy nie wysłali, albo wybranym z nich. Plan wymienia te osoby. Pierwszą prośbę kierownik
   wysyła sam przyciskiem „Poproś o dyspozycje”.

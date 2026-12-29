@@ -67,6 +67,7 @@ DJANGO_DEBUG=1 uv run python manage.py runserver          # API on :8000
 DJANGO_DEBUG=1 uv run python manage.py procrastinate worker   # all queues (in Docker: `worker`, `assistant`, `solver`)
 uv run python manage.py assistant_misses --days 30 > misses.csv   # what the assistant could not turn into settings
 uv run python manage.py assistant_costs --month 2026-11 --by person > costs.csv   # what the assistant cost (also --by location|company)
+docker compose exec -T -e PART=1 api python manage.py shell < tryouts/assistant.py   # talk to the real model, saves nothing (parts 1-5, docs/plan.md 79)
 uv run python manage.py generate_schedule --company 6a1e0000-0000-4000-8000-000000000001  # try the generator now
 uv run python manage.py tester_location [--name "…"] [--days 90]   # the store testers' location: create it or see places
 uv run python manage.py review_account [--reset|--delete]  # the store reviewers' demo company (REVIEW_LOGIN_* set)
@@ -391,6 +392,9 @@ public address, never commit server addresses, passwords or keys.
   supplements to work out earnings (`assistant/tools.DROPPED_KEYS` drops only phone and bank account numbers and
   screen fields).
 - Assistant (a language model): only `apps/assistant/llm.py` calls the API, always from a worker job, never in a request.
+  Every new skill and every change of its instructions is tried on the real model before the merge (Piotr, 29.12.2026):
+  add conversations to `backend/tryouts/assistant.py` and run it on the server with the branch's code (docs/plan.md 79);
+  what the model got wrong and the code now corrects gets a test in `tests/test_assistant_real_model.py`.
   On OpenRouter the structured answer is a call of the `final_answer` tool (never `response_format` next to tools:
   providers then force JSON on every round and no tool gets called); on Anthropic it is `output_config.format`.
   Its main power is unchanged: a manager's command becomes a proposal (`apps/assistant/services.py` checks names

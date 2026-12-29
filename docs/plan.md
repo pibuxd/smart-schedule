@@ -18,7 +18,7 @@ angielsku, teksty interfejsu po polsku.
 | Dyspozycje | [12](#s12), [15](#s15) i [15a](#s15a) „Kiedy mogę” · [44](#s44) i [45](#s45) „nie mogę” na cały dzień · [68](#s68) zmiany przez kierownika · [74](#s74) zmiany przez asystenta · [77](#s77) przypomnienie z rozmowy |
 | Silnik i układanie | [10](#s10) walidator i ocena · [11](#s11) generator · [17](#s17) zasady zamiast Kodeksu pracy · [73](#s73) jedna zmiana dziennie · [36](#s36) „Ułóż inaczej” · [39](#s39) bez limitu · [33](#s33) usuwanie szkicu i opublikowanego grafiku |
 | Grafik, oddawanie, godziny, pieniądze | [14](#s14) edycja i publikacja · [75](#s75) dowolne godziny · [18](#s18), [23](#s23) i [24](#s24) oddawanie i zamiany · [76](#s76) i [78](#s78) to samo z rozmowy z asystentem · [31](#s31) nadgodziny · [35](#s35) wypłata |
-| Asystent | [20](#s20) podstawy · [20a](#s20a) rozmowa, ustalenia, odczyt danych · [30](#s30) OpenRouter · [29](#s29), [47](#s47) i [50](#s50) rodzaje próśb · [34](#s34) dopytywanie · [37](#s37) prośby na stałe · [38](#s38) koszty · [51](#s51) duże lokale · [74](#s74) zmiana dyspozycji za kierownika · [76](#s76) obsada zmian · [77](#s77) przypomnienie o dyspozycjach · [78](#s78) oddanie zmiany · [59](#s59), [63](#s63) i [70](#s70) przeglądy |
+| Asystent | [20](#s20) podstawy · [20a](#s20a) rozmowa, ustalenia, odczyt danych · [30](#s30) OpenRouter · [29](#s29), [47](#s47) i [50](#s50) rodzaje próśb · [34](#s34) dopytywanie · [37](#s37) prośby na stałe · [38](#s38) koszty · [51](#s51) duże lokale · [74](#s74) zmiana dyspozycji za kierownika · [76](#s76) obsada zmian · [77](#s77) przypomnienie o dyspozycjach · [78](#s78) oddanie zmiany · [79](#s79) próba na prawdziwym modelu · [59](#s59), [63](#s63) i [70](#s70) przeglądy |
 | Aplikacje i sklepy | [46](#s46) sesja aplikacji i push po stronie serwera · [48](#s48) przełącznik push · [49](#s49) Flutter · [54](#s54) sklepy |
 | Strona i wygląd | [12](#s12) tokeny · [28](#s28) i [32](#s32) zwijane sekcje, mniej napisów · [64](#s64) przyciski · [65](#s65) wygląd · [55](#s55) ikony · [67](#s67) strona główna |
 | Serwer i niezawodność | [19](#s19) wdrożenie · [63a](#s63a) kopia bazy · [60](#s60) i [61](#s61) przeglądy, blokady i wyścigi |
@@ -3122,10 +3122,12 @@ Spec: „Kierownik zmienia dyspozycje pracowników” i „Asystent kierownika�
 2. **Sprawdzenie** (`apps/assistant/calendars.py`, `check`, w workerze). Dni liczy aplikacja: dni tygodnia zawężają zakresy,
    miesiąc bez dat bierze z treści (`_months`, z pominięciem imion „Maja” i nazwisk „Kwiecień”), a gdy i jego nie ma,
    z okresu na ekranie. Ze zmian o tym samym dniu wygrywa ta, która dotyczy mniejszej liczby dni. „Nie może” w godzinach
-   wycina `readings.windows_left`. Dni, które minęły, dalsze niż rok i ułożone przez innego kierownika są pominięte
+   wycina `readings.windows_left`, ale dnia, który jest już „nie mogę”, nie otwiera. „Chętnie” przy samym „może tylko”
+   wraca na „mogę” (`ONLY_CAN`, `GLADLY`). Dni, które minęły, dalsze niż rok i ułożone przez innego kierownika są pominięte
    z dopiskiem. Nieznana osoba, niezrozumiałe dni albo godziny blokują cały plan.
 3. **Plan** ma `availability`: osoba, dni do zapisania (tylko te, które się zmienią), `seen` (co było w nich przy
-   przygotowaniu) i okres, dla którego zapisać komplet. Kierownik widzi linie „Zmienię dyspozycje: …”.
+   przygotowaniu) i okres, dla którego zapisać komplet. Kierownik widzi linie „Zmienię dyspozycje: …”; ponad 7 równych dni
+   tygodnia to jedno zdanie, także gdy brakuje w nich do 3 dni (`days_words`: „w środy od … do … (51 dni, bez śr. 20.01)”).
 4. **Zapis** (`calendars.apply`, na końcu transakcji `apply_command`) idzie przez `availability.api.change_person_days`,
    tę samą funkcję co okno „Zmień”: te same prawa, blokada osoby, zamknięte dni, `source = "manager"` i jedno
    powiadomienie. Dzień, który zmienił się od `seen` na coś innego niż w planie, daje 409 i nie zapisuje się nic z planu.
@@ -3136,8 +3138,8 @@ Spec: „Kierownik zmienia dyspozycje pracowników” i „Asystent kierownika�
    modelowi dni jednej osoby także w miesiącu bez okresu.
 
 Założenia: ta sama propozycja do zatwierdzenia co przy innych zmianach, bez zapisu od razu; „na stałe” to zakres na rok
-naprzód, bo tyle sięga kalendarz; zapisany grafik się nie zmienia, a plan wymienia zmiany tej osoby w te dni. Po wdrożeniu
-powtarzamy rozmowy na serwerze, bo w testach model ma zastępnika.
+naprzód, bo tyle sięga kalendarz; zapisany grafik się nie zmienia, a plan wymienia zmiany tej osoby w te dni. Rozmowy
+z prawdziwym modelem: [79](#s79).
 
 <a id="s75"></a>
 
@@ -3191,13 +3193,16 @@ Spec: „Asystent kierownika”, „Wpisanie na zmianę i zamiana”. Testy: `te
 2. **Szukanie miejsca** (`apps/assistant/shifts.py`, `check`, w workerze). Wersja jest ta, którą pokazuje „Grafik”
    (`editing.latest_version`). Jedno wolne miejsce na stanowisku osoby jest wybrane od razu. Gdy pasuje kilka, wszystkie są
    zajęte albo brakuje godzin, pyta aplikacja, nie model. Zmiana spoza ustawień to `editing.add_shift` ([75](#s75)).
-   Najwyżej `MAX_CHANGES` = 10. Dzień bez grafiku, trwające układanie i nieznana osoba blokują plan.
+   Najwyżej `MAX_CHANGES` = 10. Dzień bez grafiku, trwające układanie i nieznana osoba blokują plan. Przy zamianie między
+   dniami model podaje czasem dni, w które osoby przyjdą, zamiast tych, które mają; gdy żadna nie ma zmiany w podanym
+   dniu, a na krzyż mają obie, aplikacja zamienia te dni miejscami.
 3. **Trzy tryby** (`mode`): `draft` (szkic, `editing.apply_changes`), `published` (na miejscu,
    `marketplace.services.manager_reassign` i `manager_swap`, z powiadomieniem) i `new_draft` (opublikowany grafik, w którym
    trzeba dodać zmianę albo zdjąć kogoś z innej: powstaje szkic do opublikowania). `shifts_in` mówi ekranom, co napisać.
 4. **Próba** (`try_out`). Zmiany wykonują się naprawdę w transakcji, która się cofa, razem z dyspozycjami z tego samego planu
    („Ania jest chora, wpisz za nią Kubę”). Dzięki temu plan wymienia dokładnie te przeszkody, które zapis pominie
-   (`force`, `remove_clashes`), a odmowa wychodzi przed zatwierdzeniem.
+   (`force`, `remove_clashes`), a odmowa wychodzi przed zatwierdzeniem. Z odpowiedzi modelu znikają zdania o tym, co
+   sprawdzi aplikacja i gdzie się to zapisze (`services._without_app_claims`), bo mówi to plan.
 5. **Zapis** (`apply` w `apply_command`). Najpierw blokady: firma, okresy po kolei, potem osoby ([61](#s61)). Potem dyspozycje,
    obsada, a reszta planu na końcu. Inna wersja, inna osoba na miejscu albo przeszkoda, której plan nie wymienił, daje 409
    i nie zapisuje nic. Gdy ten sam plan układa okres od nowa, wpisane osoby są przypięte.
@@ -3235,7 +3240,28 @@ Spec: „Prośby pracownika”, „Oddaj moją zmianę w piątek”. Testy: `tes
    (`proposals_now`: `open`, `claimed`, `given`, `started`, `gone` albo nic). Oddaje dopiero przycisk, przez
    `POST /me/shifts/{id}/offer`, jak w „Mój grafik”. Cofnięcie jest w „Mój grafik”.
 4. **Słowa.** Zdania modelu, że zmiana jest już oddana, znikają (`giveaway.reply`), a aplikacja dopisuje, że zmiana jest nadal
-   tej osoby i gdzie nacisnąć. Wskazuje też „Mój grafik”, bo starsza aplikacja na telefon nie pokazuje karty.
+   tej osoby i gdzie nacisnąć. Wskazuje też „Mój grafik”, bo starsza aplikacja na telefon nie pokazuje karty. Zdania
+   modelu, które powtarzają kartę, też znikają (`_CARD`).
 
 Przewodniki (`EMPLOYEE_GUIDE`, `MANAGER_GUIDE`) opisują też ekran „Zaproszenia do pracy” i „Przyjmij wszystkie”.
-Po wdrożeniu powtarzamy rozmowy na serwerze (76–78), bo w testach model ma zastępnika.
+Rozmowy z prawdziwym modelem: [79](#s79).
+
+<a id="s79"></a>
+
+## 79. Próba asystenta na prawdziwym modelu (29.12.2026)
+
+Piotr: „zawsze testuj na modelu nowe featury czy działają”. W testach model ma zastępnika, a klucz jest tylko na serwerze,
+więc nową umiejętność asystenta sprawdza `backend/tryouts/assistant.py`, zanim gałąź trafi do `main`.
+
+1. **Gdzie.** Firma pokazowa „Piekarnia Przykładowa” z opublikowanym styczniem 2027. Skrypt odmawia innej firmie i pracy
+   bez klucza. Prawdziwych klientów nie dotyka.
+2. **Nic nie zostaje.** Każda rozmowa jest transakcją, która zawsze się cofa: wiadomości, zmiany, powiadomienia, zadania
+   i koszty. Na końcu skrypt porównuje liczbę wierszy i sumę kontrolną obsady i pisze „NIC NIE ZAPISANO”.
+3. **Prawdziwa droga.** Wiadomość idzie przez API i `services.run_command` albo `interpret_request`, a „OK” przez
+   `POST /assistant-commands/{id}/apply`. Wydruk pokazuje grafik przed i po, odpowiedź, plan, dopiski i to, co podał model.
+   Dni i osoby dobiera do obsady (`pick`). `published=True` usuwa najpierw szkic, żeby zmieniać opublikowany grafik.
+4. **Uruchomienie.** Pięć części (`PART=1`…`5`), każda ok. minuty. Na małym serwerze jedna po drugiej, z pustym
+   `DEPLOY_ALERT_URL`. Kod gałęzi montuje się w jednorazowym kontenerze w miejsce kodu obrazu; polecenie jest na górze
+   pliku. Gałąź z nową migracją tak nie ruszy: najpierw trzeba ją wdrożyć.
+5. **Nowa umiejętność** dostaje tu kilka rozmów, a błąd modelu, który da się poprawić w kodzie, test
+   w `tests/test_assistant_real_model.py`.
