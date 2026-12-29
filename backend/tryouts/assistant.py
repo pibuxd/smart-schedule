@@ -5,7 +5,7 @@ January 2027 and a month that collects availability. Each conversation is one da
 rolled back: no message, change, notification, job or cost row stays, and the last line says so.
 
     docker compose exec -T api python manage.py shell < backend/tryouts/assistant.py          # on the server
-    docker compose exec -T -e PART=2 api python manage.py shell < backend/tryouts/assistant.py  # one part of 1-5
+    docker compose exec -T -e PART=2 api python manage.py shell < backend/tryouts/assistant.py  # one part of 1-7
 
 Before a merge: check the branch out in a directory of its own and mount its code over the image's.
 
@@ -31,8 +31,16 @@ from django.utils import timezone
 from apps.assistant import agreements, llm, services
 from apps.assistant.models import AssistantCommand, AssistantUsage
 from apps.availability.models import AvailabilityDay, TextRequest
+from apps.marketplace.models import ShiftClaim, ShiftOffer
 from apps.notifications.models import Notification
-from apps.scheduling.models import Assignment, AssignmentEvent, SchedulePeriod, ScheduleVersion, Shift
+from apps.scheduling.models import (
+    Assignment,
+    AssignmentEvent,
+    GenerationRun,
+    SchedulePeriod,
+    ScheduleVersion,
+    Shift,
+)
 from apps.staffing.models import EmployeeProfile
 from apps.tenancy.models import Company, Location, Membership
 
@@ -65,10 +73,14 @@ MODELS = (
     TextRequest,
     AvailabilityDay,
     Notification,
+    SchedulePeriod,
+    GenerationRun,
     ScheduleVersion,
     Shift,
     Assignment,
     AssignmentEvent,
+    ShiftOffer,
+    ShiftClaim,
 )
 
 
@@ -215,6 +227,21 @@ START = timezone.now()
 spent = [0.0]
 
 
+def only_published(client):
+    """What the employees see: the drafts over January's published schedule go (inside the undone transaction)."""
+    while latest(january.start).status == "draft":
+        gone = client.delete(f"/api/versions/{latest(january.start).pk}")
+        assert gone.status_code in (200, 204), gone.content.decode()
+
+
+def given_away(day, name, *volunteers):
+    """`name` gives their shift of that day away and the volunteers want it (undone with the conversation)."""
+    row = Assignment.objects.get(shift__version=latest(day), shift__date=day, employee=staff[name])
+    offer = ShiftOffer.objects.create(assignment=row, offered_by=staff[name])
+    for one in volunteers:
+        ShiftClaim.objects.create(offer=offer, employee=staff[one])
+
+
 def as_manager(title, days, *turns, screen=None, published=False):
     """One conversation. With `published` the drafts over January's published schedule are deleted first, and `days`
     is a function that gives the days and the messages for what is left."""
@@ -225,9 +252,7 @@ def as_manager(title, days, *turns, screen=None, published=False):
         client = Client(HTTP_HOST=HOST)
         client.force_login(manager)
         if published:
-            while latest(january.start).status == "draft":
-                gone = client.delete(f"/api/versions/{latest(january.start).pk}")
-                assert gone.status_code in (200, 204), gone.content.decode()
+            only_published(client)
             days, turns = days()
         for day in days:
             print("  GRAFIK", line(day))
@@ -241,6 +266,10 @@ def as_manager(title, days, *turns, screen=None, published=False):
                 )
                 for day in days:
                     print("  PO", line(day))
+                for now in SchedulePeriod.objects.for_company(DEMO).filter(location=rynek).order_by("start"):
+                    runs = now.generation_runs.filter(created_at__gte=START).count()
+                    if now.pk not in {p.pk for p in periods} or runs:
+                        print(f"  OKRES {now.start}..{now.end} termin {now.deadline} układanie: {runs}")
                 continue
             begin = time.monotonic()
             row = say(client, turn, screen or january)
@@ -270,14 +299,20 @@ def as_manager(title, days, *turns, screen=None, published=False):
                 plan.get("blocked"),
             )
             for key in (
+                "arrange",
                 "shift_changes",
+                "claim_decisions",
                 "remind_availability",
+                "ask_availability",
                 "availability_changes",
                 "new_instructions",
                 "rule_changes",
                 "hours_changes",
             ):
-                if raw.get(key):
+                if isinstance(raw.get(key), str):
+                    if raw[key] != "no":
+                        print(f"  model.{key}:", raw[key])
+                elif raw.get(key):
                     print(
                         f"  model.{key}:",
                         [
@@ -289,7 +324,32 @@ def as_manager(title, days, *turns, screen=None, published=False):
         raise Undo
 
 
-def as_employee(title, name, days, *turns):
+def press(client, where, row):
+    """What the person's taps on the message's cards do: "Weź zmianę", "Zapisz w kalendarzu"."""
+
+    def card():
+        rows = client.get("/api/me/requests", {"company_id": str(DEMO), **where}).json()
+        return next(r for r in rows if r["id"] == str(row.pk))
+
+    for shift in card()["take_shifts"]:
+        if shift["status"] is None:
+            out = client.post(f"/api/offers/{shift['offer_id']}/claim")
+            print("  KLIK Weź zmianę ->", out.status_code, "" if out.status_code == 201 else out.content.decode()[:200])
+    marks = card()["calendar_marks"]
+    if marks and marks["status"] is None:
+        body = {"company_id": str(DEMO), "days": marks["days"]}
+        out = client.put("/api/me/calendar", body, content_type="application/json")
+        print(
+            "  KLIK Zapisz w kalendarzu ->",
+            out.status_code,
+            "" if out.status_code == 204 else out.content.decode()[:200],
+        )
+    now = card()
+    print("  PO KLIKU:", [t["status"] for t in now["take_shifts"]], (now["calendar_marks"] or {}).get("status"))
+
+
+def as_employee(title, name, days, *turns, setup=None):
+    """`setup` prepares given-away shifts or marked days first (on the published schedule) and gives the messages."""
     if ONLY and title.split()[0] not in ONLY:
         return
     print(f"\n=== {title} ({name})", flush=True)
@@ -298,11 +358,19 @@ def as_employee(title, name, days, *turns):
     print("  MOJE ZMIANY 4-21.01:", ", ".join(mine))
     with suppress(Undo), transaction.atomic():
         client = Client(HTTP_HOST=HOST)
+        if setup:
+            client.force_login(manager)
+            only_published(client)
+            turns = setup()
         client.force_login(profile.membership.user)
         scope = client.get(f"/api/me/availability?company_id={DEMO}").json()
         period = (scope.get("period") or {}).get("id")
         where = {"period_id": period} if period else {"month": scope["request_month"]}
+        row = None
         for turn in turns:
+            if turn == "KLIK":
+                press(client, where, row)
+                continue
             begin = time.monotonic()
             answer = client.post(
                 "/api/me/requests", {"company_id": str(DEMO), "text": turn, **where}, content_type="application/json"
@@ -321,12 +389,27 @@ def as_employee(title, name, days, *turns):
                 print("  ZAPISANE:", row.interpretation.get("summary") or row.interpretation)
             print(
                 "  KARTY:",
-                [f"{g.get('date')} {g.get('start_time', '')}" for g in row.give_away or []],
-                "| model.give_away:",
-                raw.get("give_away"),
+                [
+                    f"{g.get('kind', 'give')} {g.get('date', '')} {g.get('start_time', '')}".strip()
+                    if g.get("kind") != "calendar"
+                    else f"kalendarz: {len(g['days'])} dni"
+                    for g in row.cards or []
+                ],
                 "| leave_to_manager:",
                 raw.get("leave_to_manager"),
             )
+            marks = client.get("/api/me/requests", {"company_id": str(DEMO), **where}).json()
+            marks = next(r for r in marks if r["id"] == str(row.pk))
+            if marks["calendar_marks"]:
+                print("  DNI:", " | ".join(marks["calendar_marks"]["lines"]))
+            if marks["cannot_marks"]:
+                print("  PRZYCISK „nie mogę”:", [m["days"] for m in marks["cannot_marks"]])
+            for key in ("give_away", "take_shift", "calendar_changes"):
+                if raw.get(key):
+                    print(
+                        f"  model.{key}:",
+                        [{k: v for k, v in x.items() if v not in ("", None, False, [])} for x in raw[key]],
+                    )
         spent[0] += cost()
         raise Undo
 
@@ -411,7 +494,7 @@ if PART in ("", "2"):
         f"Z {INS[who(both, 'Popołudniowa')[1]]}",
         "OK",
     )
-    as_manager("M9 zdjęcie ze zmiany", [e], f"Zdejmij {ACC[x]} ze zmiany {d(e)}.")
+    as_manager("M9 zdjęcie ze zmiany", [e], f"Zdejmij {ACC[x]} ze zmiany {d(e)}.", "OK")
     as_manager(
         "M10 życzenie, nie zmiana w grafiku",
         [],
@@ -550,6 +633,117 @@ if PART in ("", "5"):
         17,
     ):
         as_manager(f"D{n} dyspozycje", [], text)
+
+if PART in ("", "6"):
+    february = next((p for p in periods if p.start <= date(2027, 2, 15) <= p.end), None)
+    as_manager("U1 pierwszy grafik", [], "Ułóż grafik na luty", "OK", screen=february)
+    as_manager("U2 pierwszy grafik bez miesiąca", [], "ułóż grafik", screen=february)
+    as_manager(
+        "U3 pierwszy grafik z życzeniem",
+        [],
+        "Ułóż grafik na luty tak, żeby Anna miała mniej porannych zmian.",
+        "OK",
+        screen=february,
+    )
+    as_manager("U4 miesiąc bez okresu", [], "ułóż grafik na marzec")
+    as_manager("U5 samo pytanie", [], "Czy mogę już ułożyć grafik na luty? Kto jeszcze nie wysłał dyspozycji?")
+    as_manager("A1 prośba, termin osobno", [], "Poproś o dyspozycje na marzec", "Termin do 20 lutego", "OK")
+    as_manager("A2 prośba z terminem", [], "zbierz dyspozycje na marzec, mają czas do 15 lutego", "OK")
+    as_manager("A3 ten miesiąc już był", [], "Poproś wszystkich o dyspozycje na luty", "OK")
+    as_manager("A4 nowy miesiąc", [], "Zaczynamy marzec, niech ludzie wpiszą, kiedy mogą pracować.")
+    as_manager("A5 dwie sprawy naraz", [], "Poproś o dyspozycje na marzec i ułóż luty.", "OK", screen=february)
+    s = pick(lambda day: day.weekday() == 5 and who(day, "Ranna") and who(day + timedelta(days=1), "Ranna"))
+    t = s + timedelta(days=1)
+    x, y = who(s, "Ranna")[0], who(t, "Ranna")[-1]
+    as_manager("Z1 dwie osoby, dwa dni", [s, t], f"Wykreśl {ACC[x]} {d(s)} i {ACC[y]} {d(t)}.", "OK")
+    as_manager("Z2 wolne bez zastępstwa", [s], f"Daj {DAT[x]} wolne {d(s)}, bez zastępstwa.", "OK")
+    as_manager("Z3 samo miejsce", [s], f"Usuń jedno miejsce z rannej zmiany {d(s)}.")
+    as_manager("Z4 niech nie pracuje", [s], f"Niech {x} jednak nie przychodzi {d(s)}, damy radę bez niej.", "OK")
+
+    def offered(after, *texts, volunteers=1):
+        """A shift given away in the published schedule, with that many volunteers; {y} is the first of them."""
+
+        def ready():
+            day = pick(lambda day: who(day, "Ranna") and len(off(day)) > volunteers, after)
+            x, free = who(day, "Ranna")[0], off(day)
+            given_away(day, x, *free[:volunteers])
+            names = {"x": ACC[x], "xg": GEN[x], "xd": DAT[x], "y": ACC[free[0]], "yg": GEN[free[0]]}
+            return [day], [t.format(**names, z=ACC[free[volunteers]], day=d(day)) for t in texts]
+
+        return ready
+
+    def claims(title, ready):
+        as_manager(title, ready, published=True)
+
+    claims("Z5 opublikowany: zdjęcie", offered(3, "Zdejmij {x} {day}", "OK", volunteers=0))
+    claims(
+        "Z6 opublikowany: wolne, potem bez zastępstwa",
+        offered(4, "Daj {xd} wolne {day}", "Nikogo, zdejmij bez zastępstwa", "OK", volunteers=0),
+    )
+    claims("C1 zatwierdzenie", offered(2, "zatwierdź {y} za {x} {day}", "OK"))
+    claims("C2 odmowa", offered(3, "Nie zgadzam się na {y} {day}, odrzuć to zgłoszenie", "OK"))
+    claims("C3 pytanie, potem zgoda", offered(4, "Ktoś chce wziąć jakąś oddaną zmianę?", "To zatwierdź", "OK"))
+    claims(
+        "C4 dwie osoby na jedną zmianę",
+        offered(5, "Zatwierdź kogoś na zmianę {xg} {day}", "Wybieram {y}", "OK", volunteers=2),
+    )
+    claims("C5 osoba, która się nie zgłosiła", offered(2, "Zatwierdź {z} za {x} {day}", "Tak, wpisz mimo to", "OK"))
+
+if PART in ("", "7"):
+    taker = min(SELLERS, key=lambda n: sum(1 for day in JAN for *_, w in on(day) if w == n))
+
+    def to_take(*texts, count=1):
+        """Shifts others give away on days the taker is free: {day}, {xg} of the first and {day2} of the second."""
+
+        def ready():
+            # Anna is the experienced one of the morning: her shifts often need somebody as experienced.
+            can = {day: [w for w in who(day, "Ranna") if w != "Anna"] for day in JAN[2:] if taker in off(day)}
+            days = [day for day in can if can[day]][:count]
+            givers = [can[day][0] for day in days]
+            for day, giver in zip(days, givers, strict=True):
+                given_away(day, giver)
+            empty = next(day for day in JAN[2:] if day not in days and taker in off(day))
+            names = {"xg": GEN[givers[0]], "day": d(days[0]), "day2": d(days[-1]), "empty": d(empty)}
+            return [t.format(**names) for t in texts]
+
+        return ready
+
+    as_employee("T1 wezmę zmianę", taker, [], setup=to_take("Wezmę zmianę {xg} {day}", "KLIK"))
+    as_employee("T2 pytanie, potem biorę", taker, [], setup=to_take("Są jakieś zmiany do wzięcia?", "Biorę ją", "KLIK"))
+    as_employee("T3 nic do wzięcia", taker, [], setup=to_take("Chcę wziąć czyjąś zmianę {empty}"))
+    as_employee("T4 kilka zmian", taker, [], setup=to_take("wezmę jakąś zmianę", "tę {day2}", "KLIK", count=2))
+    as_employee("T5 życzenie, nie zmiana", taker, [], setup=to_take("Chcę pracować w sobotę 13 lutego"))
+    as_employee("T6 obie naraz", taker, [], setup=to_take("Biorę obie zmiany, {day} i {day2}", "KLIK", count=2))
+
+    def marked():
+        for day in (12, 13):
+            AvailabilityDay.objects.update_or_create(
+                employee=staff[taker], date=date(2027, 2, day), defaults={"state": "cannot"}
+            )
+        return "12 lutego jednak mogę", "KLIK"
+
+    as_employee("K1 zakres", taker, [], "zaznacz, że od 4 do 10 lutego nie mogę", "KLIK")
+    as_employee("K2 godziny w piątki", taker, [], "W piątki w lutym mogę tylko od 6 do 14, zaznacz to", "KLIK")
+    as_employee("K3 samo nie mogę", taker, [], "nie mogę 5 i 6 lutego, mam egzamin")
+    as_employee("K4 jednak mogę", taker, [], setup=marked)
+    as_employee("K5 chętnie", taker, [], "9 i 10 lutego chętnie przyjdę, zaznacz", "KLIK")
+    as_employee(
+        "K6 cały miesiąc",
+        taker,
+        [],
+        "Wpisz mi dyspozycje na luty: w poniedziałki nie mogę, w środy mogę tylko do 14, w soboty chętnie",
+        "KLIK",
+    )
+    as_employee("K7 ułożony miesiąc", taker, [], "Zaznacz, że 15 stycznia nie mogę")
+    as_employee("K8 dni tygodnia bez zaznaczania", taker, [], "Nie mogę we wtorki")
+    as_employee("K9 wolę to nie zaznaczenie", taker, [], "Wolę nie pracować w piątki")
+    as_employee(
+        "K10 mieszana", taker, [], "Zaznacz, że w weekendy w marcu nie mogę, a w lutym wolę ranne zmiany", "KLIK"
+    )
+    as_employee(
+        "K11 bez dni", taker, [], "Zaznacz mi, kiedy mogę pracować", "od 15 do 20 lutego tylko rano, 6-14", "KLIK"
+    )
+    as_employee("K12 mogę tylko", taker, [], "18 lutego mogę tylko od 14 do 21")
 
 after = fingerprint()
 print(

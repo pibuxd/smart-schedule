@@ -26,7 +26,9 @@ class AssistantCommandOut {
     required this.hasInvites,
     required this.hasAvailability,
     required this.shiftsIn,
+    required this.decidesClaims,
     required this.hasReminder,
+    required this.asksAvailability,
     required this.outsideAgreements,
     required this.changesAgreements,
     required this.arranges,
@@ -78,7 +80,9 @@ class AssistantCommandOut {
       hasInvites: json["has_invites"] as bool,
       hasAvailability: json["has_availability"] as bool,
       shiftsIn: json["shifts_in"] == null ? null : AssistantCommandOutShiftsIn.fromJson(json["shifts_in"]),
+      decidesClaims: json["decides_claims"] as bool,
       hasReminder: json["has_reminder"] as bool,
+      asksAvailability: json["asks_availability"] as bool,
       outsideAgreements: json["outside_agreements"] as bool,
       changesAgreements: json["changes_agreements"] as bool,
       arranges: json["arranges"] as bool,
@@ -132,7 +136,11 @@ class AssistantCommandOut {
 
   final AssistantCommandOutShiftsIn? shiftsIn;
 
+  final bool decidesClaims;
+
   final bool hasReminder;
+
+  final bool asksAvailability;
 
   final bool outsideAgreements;
 
@@ -164,7 +172,9 @@ class AssistantCommandOut {
     "has_invites",
     "has_availability",
     "shifts_in",
+    "decides_claims",
     "has_reminder",
+    "asks_availability",
     "outside_agreements",
     "changes_agreements",
     "arranges",
@@ -197,7 +207,9 @@ class AssistantCommandOut {
     "has_invites": this.hasInvites,
     "has_availability": this.hasAvailability,
     "shifts_in": this.shiftsIn?.toJson(),
+    "decides_claims": this.decidesClaims,
     "has_reminder": this.hasReminder,
+    "asks_availability": this.asksAvailability,
     "outside_agreements": this.outsideAgreements,
     "changes_agreements": this.changesAgreements,
     "arranges": this.arranges,

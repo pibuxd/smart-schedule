@@ -1,4 +1,5 @@
-"""The manager's chat puts people on shifts and swaps them ("wpisz Anię jutro na 5–13 za Kasię", docs/plan.md 76).
+"""The manager's chat puts people on shifts, swaps them ("wpisz Anię jutro na 5–13 za Kasię", docs/plan.md 76) and takes
+them off ("zdejmij Anię z piątku", 80).
 
 `check` (worker) finds the places the assistant's words are about in the schedule on the screen "Grafik" (the newest
 version of the period of that day), or the question to ask when they fit several. `try_out` then makes the changes for
@@ -7,8 +8,8 @@ the services the screens use (`scheduling.editing`, `marketplace.services`) and 
 the plan said.
 
 A draft is changed as in "Grafik". A published schedule is changed in place, as with "Zmień obsadę sam" in "Oddane
-zmiany"; what cannot be done there (a shift that does not exist yet, taking a person off another shift) goes to a draft
-that corrects it, which the manager publishes themselves.
+zmiany"; what cannot be done there (a shift that does not exist yet, a place left empty, taking a person off another
+shift) goes to a draft that corrects it, which the manager publishes themselves.
 """
 
 from __future__ import annotations
@@ -36,7 +37,7 @@ from engine.problem import shift_bounds
 
 # Each change is checked against the whole schedule; more of them is work for "Grafik", where they can be seen.
 MAX_CHANGES = 10
-TOO_MANY = f"Naraz wpiszę albo zamienię najwyżej {MAX_CHANGES} osób. Podziel polecenie na mniejsze części."
+TOO_MANY = f"Naraz zmienię najwyżej {MAX_CHANGES} zmian. Podziel polecenie na mniejsze części."
 
 DRAFT, PUBLISHED, NEW_DRAFT = "draft", "published", "new_draft"
 NOTES = {
@@ -60,6 +61,10 @@ SAME_SHIFT = "{first} i {second} mają w {day} tę samą zmianę, więc nie ma c
 OTHER_SCHEDULE = "Zamienić można tylko zmiany z jednego grafiku, a te dwa dni są w różnych okresach."
 TWICE = "Ta sama zmiana jest w tym planie dwa razy: {shift}. Napisz, kto ma na niej być."
 STALE = "Grafik zmienił się od przygotowania propozycji."
+FILLED_AGAIN = (
+    "Przy nowym układaniu na puste miejsce może wejść każdy, także osoba, którą zdejmę. Jeśli ma tego dnia nie "
+    "pracować, napisz, że nie może."
+)
 
 
 @dataclass
@@ -105,7 +110,8 @@ def check(
         result.refuse(TOO_MANY)
         return result
     finder = _Finder(ctx, location, people, today, result)
-    for item in items:
+    # Whoever leaves goes first: "zdejmij Ewę, a wpisz Jana" gives Jan the place that is free by then.
+    for item in sorted(items, key=lambda item: item.action != "take_off"):
         try:
             finder.find(item)
         except _Stop:
@@ -130,7 +136,8 @@ class _Finder:
         self.positions = {p.name: p for p in rows.order_by("name")}
         self.versions: dict[Any, ScheduleVersion] = {}  # period -> the version its changes are found in
         self.seats: dict[date, list[Shift]] = {}
-        self.used: dict[Any, str] = {}  # place -> who the plan puts there
+        self.used: dict[Any, str | None] = {}  # place -> who the plan puts there (None: nobody, it stays empty)
+        self.emptied: dict[Any, tuple[dict[str, Any], str]] = {}  # place left empty -> its step and line
         self.steps: dict[Any, list[dict[str, Any]]] = {}  # period -> what to do there
         self.lines: dict[Any, list[str]] = {}
         self.gained: list[tuple[str, date, datetime, datetime]] = []  # who, day, from when to when
@@ -144,7 +151,9 @@ class _Finder:
         other_day = readings._parse_date(item.other_date) if item.other_date.strip() else day
         if day is None or other_day is None:
             self._refuse(NO_DAY.format(name=self.names[employee]))
-        if item.action == "swap" and other is not None:
+        if item.action == "take_off":
+            self._take_off(item, employee, day)
+        elif item.action == "swap" and other is not None:
             self._swap(item, employee, day, other, other_day)
         else:
             self._assign(item, employee, day, other)
@@ -281,7 +290,11 @@ class _Finder:
             self._refuse(f"{name} nie ma stanowiska w tym lokalu. Dodasz je w zakładce „Pracownicy”.")
         if asked["position"] is None:
             fitting = [seat for seat in fitting if str(seat.position_id) in held]
-        free = [seat for seat in fitting if seat.assignment.employee_id is None and seat.pk not in self.used]
+        free = [
+            seat
+            for seat in fitting
+            if seat.pk in self.emptied or (seat.assignment.employee_id is None and seat.pk not in self.used)
+        ]
         if len(self._groups(free)) == 1:
             self._put(free[0], employee)
             return
@@ -350,6 +363,22 @@ class _Finder:
         step = {"do": "put", "key": seat.slot_key, "employee": employee, "was": str(before) if before else None}
         self._step(self._version(seat.date).period_id, step, line)
 
+    def _take_off(self, item: llm.ShiftChange, employee: str, day: date) -> None:
+        """Off every shift of that day, or only the one the words name; nobody comes instead."""
+        name, when = self.names[employee], services._short_day(day)
+        theirs = [seat for seat in self._seats(day) if str(seat.assignment.employee_id) == employee]
+        if not theirs:
+            self._refuse(f"{name} nie ma zmiany w {when} w grafiku tego lokalu.")
+        named = self._fitting(item, name, theirs)[0]
+        if not named:
+            self._ask(f"{name} ma w {when} zmianę {self._group_words(theirs)}. Zdjąć tę osobę z tej zmiany?")
+        for seat in named:
+            self._use(seat, None)
+            step = {"do": "put", "key": seat.slot_key, "employee": None, "was": employee}
+            line = f"Zdejmę ze zmiany bez zastępstwa: {name}, {self._seat_words(seat)}. To miejsce zostanie puste."
+            self._step(self._version(day).period_id, step, line)
+            self.emptied[seat.pk] = (step, line)
+
     def _swap(self, item: llm.ShiftChange, first: str, day: date, second: str, other_day: date) -> None:
         one, two = self.names[first], self.names[second]
         gives = self._shift_of(item, first, one, day)
@@ -385,11 +414,17 @@ class _Finder:
             f"Zamienię: {one} dostanie zmianę {self._seat_words(takes)}, a {two} zmianę {self._seat_words(gives)}.",
         )
 
-    def _use(self, seat: Shift, employee: str) -> None:
-        if seat.pk in self.used:
+    def _use(self, seat: Shift, employee: str | None) -> None:
+        if employee is not None and seat.pk in self.emptied:  # somebody comes after all: one change, not two
+            step, line = self.emptied.pop(seat.pk)
+            period_id = self._version(seat.date).period_id
+            self.steps[period_id].remove(step)
+            self.lines[period_id].remove(line)
+        elif seat.pk in self.used:
             self._refuse(TWICE.format(shift=self._seat_words(seat)))
         self.used[seat.pk] = employee
-        self.gained.append((employee, seat.date, seat.start_at, seat.end_at))
+        if employee is not None:
+            self.gained.append((employee, seat.date, seat.start_at, seat.end_at))
 
     def _step(self, period_id, step: dict[str, Any], line: str) -> None:
         self.steps.setdefault(period_id, []).append(step)
@@ -417,7 +452,7 @@ class _Finder:
                 if holder == person and seat.date == day and not (seat.start_at < end and start < seat.end_at):
                     self.result.note(
                         f"{self.names[person]} ma tego dnia też zmianę {self._seat_words(seat)} i na niej zostaje. "
-                        "Zdejmiesz z niej w zakładce „Grafik”."
+                        "Napisz, jeśli mam z niej zdjąć tę osobę."
                     )
         for period_id, steps in self.steps.items():
             version = self.versions[period_id]
@@ -434,7 +469,7 @@ class _Finder:
     def _mode(self, version: ScheduleVersion, steps: list[dict[str, Any]]) -> str:
         if version.status != ScheduleVersion.Status.PUBLISHED:
             return DRAFT
-        if any(step["do"] == "add" for step in steps):
+        if any(step["do"] == "add" or _empties(step) for step in steps):
             return NEW_DRAFT
         # In place nobody can be taken off another shift at the same time, so they would be on both.
         loaded = editing.load_version(version)
@@ -450,8 +485,13 @@ def _managed(ctx: TenantContext) -> set[str]:
     return {str(pk) for pk in ctx.managed_locations().values_list("pk", flat=True)}
 
 
-def _by_key(steps: list[dict[str, Any]]) -> dict[str, str]:
-    """slot key -> who gets it, for the changes on places that exist."""
+def _empties(step: dict[str, Any]) -> bool:
+    """Somebody leaves the place and nobody comes instead."""
+    return step["do"] == "put" and step["employee"] is None
+
+
+def _by_key(steps: list[dict[str, Any]]) -> dict[str, str | None]:
+    """slot key -> who gets it (None: nobody), for the changes on places that exist."""
     result = {}
     for step in steps:
         if step["do"] == "put":
@@ -519,10 +559,12 @@ def _describe(ctx: TenantContext, entry: dict[str, Any], found: _Found, again: b
         result.lines.append(f"Zapiszę to mimo przeszkód: {' '.join(found.problems)}")
     period = ctx.qs(SchedulePeriod).get(pk=entry["period_id"])
     entry["note"] = NOTES[entry["mode"]].format(label=services._period_label(period))
-    if again:
+    if again and not all(map(_empties, entry["steps"])):
         entry["note"] += " Te zmiany przypnę, więc nowe układanie ich nie ruszy."
     if entry["note"] not in result.notes:
         result.notes.insert(0, entry["note"])
+    if again and any(map(_empties, entry["steps"])):
+        result.note(FILLED_AGAIN)
     for warning in found.warnings[:3]:
         result.note(f"Po tej zmianie: {warning}")
 
@@ -635,7 +677,7 @@ def _in_draft(
         check, _ = editing.check_changes(editing.load_version(version), changes, manages)
         editing.apply_changes(version, changes, ctx.user, manages=manages, **accept(check))
         if pin:
-            ctx.qs(Assignment).filter(shift__in=list(changes)).update(pinned=True)
+            ctx.qs(Assignment).filter(shift__in=list(changes), employee__isnull=False).update(pinned=True)
     for step in steps:
         if step["do"] != "add":
             continue

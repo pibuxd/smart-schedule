@@ -17,6 +17,7 @@ if TYPE_CHECKING:
     from apps.assistant import llm
     from apps.availability.models import TextRequest
 
+KIND = "give"
 MAX_SHIFTS = 3
 
 # Only the button gives a shift away, so the words above it must not say that it is done. In the phone app of an
@@ -115,6 +116,7 @@ def check(items: list[llm.ShiftToGive], row: TextRequest) -> tuple[list[dict[str
             else:
                 begins, ends = _hours(shift)
                 found[str(assignment.pk)] = {
+                    "kind": KIND,
                     "period_id": str(shift.version.period_id),
                     "slot_key": shift.slot_key,
                     "date": day.isoformat(),
@@ -129,14 +131,20 @@ def check(items: list[llm.ShiftToGive], row: TextRequest) -> tuple[list[dict[str
 
 
 def reply(answer: str, proposals: list[dict[str, Any]], notes: list[str]) -> str:
-    """The answer with what the person has to do next, without claims that a shift was given away already."""
+    """The answer with what the person has to do next."""
+    return " ".join(filter(None, [words(answer, proposals), ready(proposals), *notes]))
+
+
+def words(answer: str, proposals: list[dict[str, Any]]) -> str:
+    """The model's answer without claims that a shift was given away already."""
     sentences = [x for x in readings.sentences(answer) if not _DONE.search(x)]
     sentences = [x for x in sentences if _CALL.search(x) or not (_CARD if proposals else _READY).search(x)]
     said = " ".join(sentences)
-    if proposals:
-        said = _ALSO.sub("", said)
-    ready = "" if not proposals else READY_ONE if len(proposals) == 1 else READY_MANY
-    return " ".join(filter(None, [said, ready, *notes]))
+    return _ALSO.sub("", said) if proposals else said
+
+
+def ready(proposals: list[dict[str, Any]]) -> str:
+    return "" if not proposals else READY_ONE if len(proposals) == 1 else READY_MANY
 
 
 def proposals_now(row: TextRequest) -> list[dict[str, Any]]:
@@ -145,7 +153,9 @@ def proposals_now(row: TextRequest) -> list[dict[str, Any]]:
     from apps.marketplace.services import ACTIVE
 
     result = []
-    for item in row.give_away or []:
+    for item in row.cards or []:
+        if item.get("kind", KIND) != KIND:
+            continue
         slot = {"slot_key": item.get("slot_key"), "version__period_id": item.get("period_id")}
         mine = _published(row).filter(**{f"shift__{name}": value for name, value in slot.items()}).first()
         offer = (

@@ -725,9 +725,19 @@ function CommandReply({
             : "Zapisane w szkicu, w „Grafiku”. Pracownicy zobaczą zmianę, gdy naciśniesz „Opublikuj”."}
         </p>
       )}
+      {applied && data.decides_claims && (
+        <p role="status" className="m-0 text-sm text-prefer">
+          Decyzja zapisana. Osoby z tej zmiany dostały powiadomienie.
+        </p>
+      )}
       {applied && data.has_reminder && (
         <p role="status" className="m-0 text-sm text-prefer">
           Przypomnienie wysłane.
+        </p>
+      )}
+      {applied && data.asks_availability && (
+        <p role="status" className="m-0 text-sm text-prefer">
+          Prośba o dyspozycje wysłana. Odpowiedzi zobaczysz w „Dyspozycjach”.
         </p>
       )}
       {applied && data.has_invites && (
@@ -744,7 +754,9 @@ function CommandReply({
           {data.has_hours ||
           data.has_availability ||
           data.shifts_in ||
-          data.has_reminder
+          data.decides_claims ||
+          data.has_reminder ||
+          data.asks_availability
             ? "Propozycja odrzucona. Nic się nie zmieniło."
             : "Propozycja odrzucona. Ustawienia pozostały bez zmian."}
         </p>

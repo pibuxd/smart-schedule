@@ -75,7 +75,7 @@ def test_when_there_is_nobody_to_remind(api, shop, with_key, monkeypatch):  # no
 def test_periods_nobody_is_asked_about(api, shop, with_key, monkeypatch):  # noqa: F811
     period = SchedulePeriod.objects.filter(pk=shop["period"].pk)
     period.update(availability_requested_at=None)
-    assert ask(api, shop, monkeypatch, "*")["notes"] == [reminders.NOT_ASKED.format(label=label(shop["period"]))]
+    assert ask(api, shop, monkeypatch, "Anna")["notes"] == [reminders.NOT_ASKED.format(label=label(shop["period"]))]
     period.update(status="published")
     assert ask(api, shop, monkeypatch, "*")["notes"] == [reminders.NOBODY_COLLECTS]
 

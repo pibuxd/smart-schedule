@@ -184,7 +184,7 @@ def test_a_rewritten_message_forgets_the_old_card(api, bakery, with_key, monkeyp
     changed = api.patch(f"/api/me/requests/{row['id']}", {"text": "Jednak przyjdę."})
 
     assert changed.status_code == 200, changed.json()
-    assert changed.json()["give_away"] == [] and TextRequest.objects.get().give_away is None
+    assert changed.json()["give_away"] == [] and TextRequest.objects.get().cards is None
 
 
 def test_a_complaint_about_the_manager_keeps_no_card(api, bakery, with_key, monkeypatch):

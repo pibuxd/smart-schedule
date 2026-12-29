@@ -928,6 +928,66 @@ describe("reports of other hours in the chat", () => {
     expect(calls.filter((c) => c.method === "POST")).toHaveLength(1);
   });
 
+  it("takes a given-away shift and marks days only when the person presses the buttons", async () => {
+    let taken = false;
+    let saved = false;
+    const calls = mockApi((method, path) => {
+      if (method === "POST" && path === "/api/offers/o1/claim") {
+        taken = true;
+        return [201, {}];
+      }
+      if (method === "PUT" && path === "/api/me/calendar") {
+        saved = true;
+        return [200, {}];
+      }
+      return [
+        200,
+        [
+          request({
+            text: "Wezmę zmianę Ewy w piątek, a w sobotę nie mogę, zaznacz.",
+            status: "answered",
+            summary: null,
+            reply: "Zmianę weźmiesz przyciskiem.",
+            take_shifts: [
+              {
+                offer_id: "o1",
+                date: "2026-11-20",
+                start_time: "06:00",
+                end_time: "14:00",
+                location_name: "Rynek",
+                position_name: "Sprzedawca",
+                offered_by_name: "Ewa Nowak",
+                at_once: false,
+                status: taken ? "waiting" : null,
+              },
+            ],
+            calendar_marks: {
+              days: saved ? [] : [{ date: "2026-11-21", state: "cannot" }],
+              lines: ["sob. 21.11: „nie mogę”"],
+              status: saved ? "done" : null,
+            },
+          }),
+        ],
+      ];
+    });
+    renderSection(<RequestsSection companyId="c1" month="2026-11-01" editable assistantReads />);
+    await openChat();
+    const shift = await screen.findByRole("list", { name: "Zmiany do wzięcia" });
+    expect(shift).toHaveTextContent("piątek 20 listopada, 6:00–14:00");
+    expect(shift).toHaveTextContent("Sprzedawca, Rynek. Oddaje: Ewa Nowak");
+    expect(calls.every((c) => c.method === "GET")).toBe(true); // nothing goes by itself
+
+    fireEvent.click(within(shift).getByRole("button", { name: "Weź zmianę" }));
+    expect(await within(shift).findByText(/Kierownik musi to zatwierdzić/)).toBeInTheDocument();
+
+    const days = screen.getByRole("group", { name: "Dni do zaznaczenia" });
+    fireEvent.click(within(days).getByRole("button", { name: "Zapisz w kalendarzu" }));
+    expect(await within(days).findByText("Zapisane w „Kiedy mogę”.")).toBeInTheDocument();
+    expect(calls.filter((c) => c.method === "PUT").map((c) => c.body)).toEqual([
+      { company_id: "c1", days: [{ date: "2026-11-21", state: "cannot" }] },
+    ]);
+  });
+
   it("says when the shift is gone or the manager decided", async () => {
     mockApi(() => [
       200,

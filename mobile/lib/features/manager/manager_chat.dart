@@ -750,8 +750,18 @@ class _CommandReplyState extends ConsumerState<CommandReply> {
               : 'Zapisane w szkicu, na stronie, w „Grafiku”. Pracownicy zobaczą zmianę, gdy naciśniesz tam „Opublikuj”.',
           style: const TextStyle(fontSize: 14, color: AppColors.prefer),
         ),
+      if (applied && row.decidesClaims)
+        const Text(
+          'Decyzja zapisana. Osoby z tej zmiany dostały powiadomienie.',
+          style: TextStyle(fontSize: 14, color: AppColors.prefer),
+        ),
       if (applied && row.hasReminder)
         const Text('Przypomnienie wysłane.', style: TextStyle(fontSize: 14, color: AppColors.prefer)),
+      if (applied && row.asksAvailability)
+        const Text(
+          'Prośba o dyspozycje wysłana. Odpowiedzi zobaczysz na stronie, w „Dyspozycjach”.',
+          style: TextStyle(fontSize: 14, color: AppColors.prefer),
+        ),
       if (applied && row.hasInvites)
         const Text(
           'Zaproszenia czekają na stronie, w „Pracownikach”. SMS-a nie wysyłamy: powiedz tym osobom, żeby zalogowały się '
@@ -761,7 +771,12 @@ class _CommandReplyState extends ConsumerState<CommandReply> {
       if (applied && row.runId != null) RunProgress(runId: row.runId!, locationId: widget.locationId),
       if (dismissed)
         Text(
-          row.hasHours || row.hasAvailability || row.shiftsIn != null || row.hasReminder
+          row.hasHours ||
+                  row.hasAvailability ||
+                  row.shiftsIn != null ||
+                  row.decidesClaims ||
+                  row.hasReminder ||
+                  row.asksAvailability
               ? 'Propozycja odrzucona. Nic się nie zmieniło.'
               : 'Propozycja odrzucona. Ustawienia pozostały bez zmian.',
           style: _muted,

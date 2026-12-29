@@ -16,7 +16,7 @@ from apps.staffing.models import Position, ShiftType
 from tests.test_assistant import plan, run
 from tests.test_assistant import with_key as with_key
 from tests.test_generation import MON, shop  # noqa: F401  (fixture of `draft`)
-from tests.test_schedule_editing import draft, free_person  # noqa: F401  (fixture)
+from tests.test_schedule_editing import draft, free_person, someone_responsible  # noqa: F401  (fixture)
 
 pytestmark = pytest.mark.django_db
 DAY = services._short_day
@@ -29,6 +29,10 @@ def put(person, day=MON, **more) -> llm.ShiftChange:
 def swap(person, other, day=MON, other_day=None) -> llm.ShiftChange:
     more = {"other_date": str(other_day)} if other_day else {}
     return llm.ShiftChange(action="swap", person=person, other_person=other, date=str(day), **more)
+
+
+def off(person, day=MON, **more) -> llm.ShiftChange:
+    return llm.ShiftChange(action="take_off", person=person, date=str(day), **more)
 
 
 def ask(api, shop, monkeypatch, *changes, text="Zmień grafik.", **more):
@@ -290,6 +294,102 @@ class TestInThePublishedSchedule:
         assert shifts.STALE in accept(api, body).json()["detail"]
 
 
+class TestTakingSomebodyOff:
+    """ "Zdejmij Ewę z poniedziałku", with nobody instead (docs/plan.md 80)."""
+
+    def test_the_place_in_a_draft_stays_empty(self, api, shop, draft, people, with_key, monkeypatch):
+        ola, ewa, _jan = people.values()
+        staff(shop, draft, MON, ola, ewa)
+
+        body = ask(api, shop, monkeypatch, off("Ewa"))
+
+        assert body["lines"] == [
+            f"Zdejmę ze zmiany bez zastępstwa: Ewa Nowak, {DAY(MON)}, 06:00–14:00, Sprzedawca. "
+            "To miejsce zostanie puste."
+        ]
+        assert body["can_apply"] and body["shifts_in"] == "draft" and on(draft, MON) == ["Ola", "Ewa"]
+        assert accept(api, body).status_code == 200
+        assert on(draft, MON) == ["Ola", ""] and not Notification.objects.exists()
+
+    def test_the_published_schedule_gets_a_draft_to_publish(self, api, shop, published, people, with_key, monkeypatch):
+        """Employees see the empty place only after the manager publishes: until then the person has to come."""
+        body = ask(api, shop, monkeypatch, off("Ewa"))
+        assert body["shifts_in"] == "draft" and "w nowym szkicu" in body["notes"][0]
+        assert ScheduleVersion.objects.count() == 1
+
+        assert accept(api, body).status_code == 200
+
+        newest = editing.latest_version(shop["period"])
+        assert newest.status == "draft" and on(newest, MON) == ["Ola", ""] and on(published, MON) == ["Ola", "Ewa"]
+        assert not Notification.objects.exists()
+
+    def test_every_shift_of_the_day_unless_the_hours_are_named(self, api, shop, draft, people, with_key, monkeypatch):
+        ola, ewa, _jan = people.values()
+        staff(shop, draft, MON, ola, ewa)
+        editing.add_shift(
+            draft, MON, time(15), time(20), shop["position"], str(ewa.pk), shop["manager"], manages=None, force=True
+        )
+        assert len(ask(api, shop, monkeypatch, off("Ewa"))["lines"]) == 2
+        evening = ask(api, shop, monkeypatch, off("Ewa", start_time="15:00", end_time="20:00"))
+        assert len(evening["lines"]) == 1 and "15:00–20:00" in evening["lines"][0]
+        # Hours nobody has are not a reason to take the person off something else.
+        other = ask(api, shop, monkeypatch, off("Ewa", start_time="9:00", end_time="12:00"))
+        assert not other["can_apply"] and "06:00–14:00" in other["question"]
+
+    def test_somebody_without_a_shift_that_day(self, api, shop, draft, people, with_key, monkeypatch):
+        ola, ewa, _jan = people.values()
+        staff(shop, draft, MON, ola, ewa)
+        body = ask(api, shop, monkeypatch, off("Jan"))
+        assert body["notes"] == [f"Jan Nowak nie ma zmiany w {DAY(MON)} w grafiku tego lokalu."]
+        assert not body["can_apply"]
+
+    def test_the_place_changed_hands_meanwhile(self, api, shop, draft, people, with_key, monkeypatch):
+        ola, ewa, jan = people.values()
+        staff(shop, draft, MON, ola, ewa)
+        body = ask(api, shop, monkeypatch, off("Ewa"))
+        staff(shop, draft, MON, ola, jan)
+        assert shifts.STALE in accept(api, body).json()["detail"] and on(draft, MON) == ["Ola", "Jan"]
+
+    def test_moving_somebody_to_other_hours(self, api, shop, draft, people, with_key, monkeypatch):
+        """ "Przenieś Ewę z rana na 15–20": off one shift, on another, in one plan and with no note about the first."""
+        ola, ewa, _jan = people.values()
+        staff(shop, draft, MON, ola, ewa)
+        there = put("Ewa", start_time="15:00", end_time="20:00")
+        body = ask(api, shop, monkeypatch, off("Ewa", start_time="06:00"), there)
+        assert len(body["lines"]) == 2 and not any("na niej zostaje" in note for note in body["notes"])
+        assert accept(api, body).status_code == 200
+        assert on(draft, MON) == ["Ola", "", "Ewa"]
+
+    def test_ill_and_nobody_instead(self, api, shop, draft, people, with_key, monkeypatch):
+        ola, ewa, _jan = people.values()
+        staff(shop, draft, MON, ola, ewa)
+        ill = llm.AvailabilityChange(person="Ewa", state="cannot", dates=[str(MON)])
+        body = ask(api, shop, monkeypatch, off("Ewa"), availability_changes=[ill])
+        assert not any("ma już w grafiku zmiany" in note for note in body["notes"])
+        assert accept(api, body).status_code == 200 and on(draft, MON) == ["Ola", ""]
+        assert AvailabilityDay.objects.get(employee=ewa, date=MON).state == "cannot"
+
+    def test_nobody_responsible_left_at_closing_is_said_and_saved(
+        self, api, shop, draft, people, with_key, monkeypatch
+    ):
+        """The rule binds the generator, not the manager: the plan names it and accepting overrules it."""
+        ola, ewa, _jan = people.values()
+        staff(shop, draft, MON, ola, ewa)
+        someone_responsible(shop, ewa)
+        body = ask(api, shop, monkeypatch, off("Ewa"))
+        assert body["lines"][1].startswith("Zapiszę to mimo przeszkód: ") and "Zmianowy" in body["lines"][1]
+        assert accept(api, body).status_code == 200 and on(draft, MON) == ["Ola", ""]
+
+    def test_arranging_again_fills_the_empty_place(self, api, shop, draft, people, with_key, monkeypatch):
+        SchedulePeriod.objects.filter(pk=draft.period_id).update(availability_requested_at=timezone.now())
+        ola, ewa, _jan = people.values()
+        staff(shop, draft, MON, ola, ewa)
+        body = ask(api, shop, monkeypatch, off("Ewa"), arrange="again")
+        assert shifts.FILLED_AGAIN in body["notes"] and "przypnę" not in " ".join(body["notes"])
+        assert accept(api, body).status_code == 200
+        assert not Assignment.objects.get(shift__version=draft, shift__date=MON, employee=None).pinned
+
+
 class TestWhatItCannotDo:
     def test_a_day_without_a_schedule(self, api, shop, with_key, people, monkeypatch):
         body = ask(api, shop, monkeypatch, put("Ewa"))
@@ -380,3 +480,14 @@ def test_a_shift_kind_gives_the_hours(api, shop, draft, people, with_key, monkey
     ShiftType.objects.create(location=shop["location"], name="Popołudniowa", start_time=time(14), end_time=time(20))
     body = ask(api, shop, monkeypatch, put("Ewa", shift_type="popołudniowa"))
     assert f"{DAY(MON)}, 14:00–20:00, Sprzedawca." in body["lines"][0]
+
+
+def test_somebody_taken_off_and_somebody_else_named_is_one_change(api, shop, draft, people, with_key, monkeypatch):
+    ola, ewa, _jan = people.values()
+    staff(shop, draft, MON, ola, ewa)
+    for jan in (put("Jan"), put("Jan", other_person="Ewa")):
+        body = ask(api, shop, monkeypatch, jan, off("Ewa"), text="Zdejmij Ewę, a wpisz Jana.")
+        assert body["lines"] == [
+            f"Wpiszę do grafiku: Jan Nowak, {DAY(MON)}, 06:00–14:00, Sprzedawca. Zastąpi osobę: Ewa Nowak."
+        ]
+    assert accept(api, body).status_code == 200 and on(draft, MON) == ["Ola", "Jan"]

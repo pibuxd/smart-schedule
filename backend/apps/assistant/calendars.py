@@ -192,7 +192,7 @@ def _windows_in(hours: list[llm.DayHours]) -> list[Window] | None:
 
 
 def _days_of(
-    item: llm.AvailabilityChange, text: str, today: date, periods: list[SchedulePeriod | None]
+    item: llm.AvailabilityChange | llm.CalendarMark, text: str, today: date, periods: list[SchedulePeriod | None]
 ) -> tuple[set[date] | None, tuple[date, date] | None]:
     """(the days a change is about, the span the app chose itself for a message that names none). Weekdays narrow the
     ranges; a day given by its date always counts. None = days that cannot be read, an empty set = no days at all."""
@@ -215,7 +215,7 @@ def _days_of(
     assumed = None
     if not ranges and (week or not days) and not (days and all(day.weekday() in week for day in days)):
         # "Ania nie może we wtorki (w styczniu)": the months the message names, else the period on the screen.
-        if months := _months(text):
+        if months := months_named(text):
             ranges = [_month(today, month) for month in months]
         elif week and (span := _open_period(periods, today)):
             ranges, assumed = [span], span
@@ -231,11 +231,25 @@ def _days_of(
     return days, assumed
 
 
-def _months(text: str) -> set[int]:
+def months_named(text: str) -> set[int]:
+    """The months a message is about ("w styczniu"), without names of people that sound like one."""
     return {
         int(match.lastgroup[1:])
         for match in tools.MONTH_WORD.finditer(text)
         if (before := BEFORE_A_MONTH.search(text, 0, match.start())) and not ALSO_A_NAME.match(text, before.start())
+    }
+
+
+# Which month's schedule or availability is meant: "na luty", "ułóż luty", "grafik lutowy"; not "termin do 20 stycznia".
+ASKED_MONTH = re.compile(r"\b(?:na|za|ułóż|grafik|miesiąc|cały|całego|następny|przyszły|poproś o)\s+$", re.I)
+
+
+def months_asked(text: str) -> set[int]:
+    """The months a message wants something done for as a whole."""
+    return {
+        int(match.lastgroup[1:])
+        for match in tools.MONTH_WORD.finditer(text)
+        if ASKED_MONTH.search(text, 0, match.start())
     }
 
 
@@ -277,17 +291,7 @@ def _checked_days(
     if not open_days:
         return entry
     now = availability.marked_days(ctx, profile, open_days)
-    wanted: dict[date, DayValue] = {}
-    given_up: set[Window] = set()
-    # "W styczniu tylko rano, ale 5 stycznia wcale": whatever is about fewer days wins.
-    for mark in sorted(marks, key=lambda mark: -len(mark.days)):
-        for day in mark.days & open_days:
-            taken = now.get(day, UNMARKED)
-            if mark.windows and mark.state == taken[0] == AvailabilityState.CANNOT and day not in wanted:
-                wanted[day] = taken  # "nie może od 9 do 12" on a day off anyway opens nothing
-                continue
-            wanted[day], dropped = _marked(mark, wanted.get(day) or now.get(day, UNMARKED))
-            given_up.update(dropped)
+    wanted, given_up = wanted_days(marks, open_days, now)
     if given_up:
         hours = " i ".join(readings.hours_words({"from_time": a, "to_time": b}) for a, b in sorted(given_up))
         result.note(
@@ -309,6 +313,24 @@ def _checked_days(
     ]
     result.already += [f"dyspozycje osoby {name}, {days_words(days)}: {words}" for words, days in same.items()]
     return entry
+
+
+def wanted_days(
+    marks: list[_Mark], open_days: set[date], now: dict[date, DayValue]
+) -> tuple[dict[date, DayValue], set[Window]]:
+    """What the marked days become, and the hours given up because a day has at most two windows. "W styczniu tylko
+    rano, ale 5 stycznia wcale": whatever is about fewer days wins."""
+    wanted: dict[date, DayValue] = {}
+    given_up: set[Window] = set()
+    for mark in sorted(marks, key=lambda mark: -len(mark.days)):
+        for day in mark.days & open_days:
+            taken = now.get(day, UNMARKED)
+            if mark.windows and mark.state == taken[0] == AvailabilityState.CANNOT and day not in wanted:
+                wanted[day] = taken  # "nie może od 9 do 12" on a day off anyway opens nothing
+                continue
+            wanted[day], dropped = _marked(mark, wanted.get(day) or now.get(day, UNMARKED))
+            given_up.update(dropped)
+    return wanted, given_up
 
 
 def _marked(mark: _Mark, before: DayValue) -> tuple[DayValue, list[Window]]:

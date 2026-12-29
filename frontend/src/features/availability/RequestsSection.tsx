@@ -29,8 +29,10 @@ import { InlineError } from "../../components/ui/status";
 import { errorMessage, failedToRead, NETWORK_PROBLEM } from "../../lib/api-error";
 import { periodWords, shortTime, sinceWords } from "../../lib/dates";
 import { useEmployeeChat, useScreenChatScope } from "./employee-chat";
+import { DaysToMark } from "./DaysToMark";
 import { HoursProposals } from "./HoursProposals";
 import { ShiftsToGive } from "./ShiftsToGive";
+import { ShiftsToTake } from "./ShiftsToTake";
 
 /** Requests that count: understood by the assistant (they reach the generator) or left for the manager. */
 const isSaved = (request: MyRequestOut) =>
@@ -1292,6 +1294,11 @@ export function RequestsChat({
                 />
                 <HoursProposals request={request} />
                 <ShiftsToGive shifts={request.give_away ?? []} />
+                <ShiftsToTake shifts={request.take_shifts ?? []} />
+                <DaysToMark
+                  companyId={companyId}
+                  marks={request.calendar_marks ?? null}
+                />
               </RequestReply>
             </li>
           ))}
