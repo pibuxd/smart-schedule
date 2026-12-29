@@ -882,6 +882,52 @@ describe("reports of other hours in the chat", () => {
     });
   });
 
+  it("gives a shift away only when the person presses the button", async () => {
+    let offered = false;
+    const shift = {
+      assignment_id: "as1",
+      date: "2026-11-20",
+      start_time: "06:00",
+      end_time: "14:00",
+      location_name: "Rynek",
+      position_name: "Sprzedawca",
+      at_once: false,
+    };
+    const calls = mockApi((method, path) => {
+      if (method === "POST" && path === "/api/me/shifts/as1/offer") {
+        offered = true;
+        return [201, { id: "o1", status: "open", notified: 2, notified_here: 2, at_once: false }];
+      }
+      return [
+        200,
+        [
+          request({
+            text: "Oddaj moją zmianę w piątek.",
+            status: "answered",
+            summary: null,
+            reply: "Ta zmiana jest nadal Twoja.",
+            give_away: [{ ...shift, status: offered ? "open" : null }],
+          }),
+        ],
+      ];
+    });
+    renderSection(
+      <RequestsSection companyId="c1" month="2026-11-01" editable assistantReads />,
+    );
+    await openChat();
+    const card = await screen.findByRole("list", { name: "Zmiany do oddania" });
+    expect(card).toHaveTextContent("piątek 20 listopada, 6:00–14:00");
+    expect(card).toHaveTextContent("Sprzedawca, Rynek");
+    expect(card).toHaveTextContent("Dopóki kierownik nie zdecyduje, to nadal Twoja zmiana.");
+    expect(calls.some((c) => c.method === "POST")).toBe(false); // nothing goes by itself
+
+    fireEvent.click(within(card).getByRole("button", { name: "Oddaj zmianę" }));
+
+    expect(await within(card).findByText(/Daliśmy znać 2 osobom z Twojego lokalu/)).toBeInTheDocument();
+    expect(within(card).queryByRole("button")).not.toBeInTheDocument();
+    expect(calls.filter((c) => c.method === "POST")).toHaveLength(1);
+  });
+
   it("says when the shift is gone or the manager decided", async () => {
     mockApi(() => [
       200,

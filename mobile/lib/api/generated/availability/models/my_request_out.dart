@@ -6,6 +6,7 @@ import 'hours_proposal_out.dart';
 import 'my_request_out_ended_by.dart';
 import 'my_request_out_status.dart';
 import 'request_part_out.dart';
+import 'shift_to_give_out.dart';
 
 class MyRequestOut {
   const MyRequestOut({
@@ -20,6 +21,7 @@ class MyRequestOut {
     required this.notes,
     required this.createdAt,
     this.hoursReports,
+    this.giveAway,
     this.question,
     this.waiting = false,
     this.canAnswer = false,
@@ -67,6 +69,11 @@ class MyRequestOut {
                 .map((item) => HoursProposalOut.fromJson(item as Map<String, Object?>))
                 .toList()
           : null,
+      giveAway: json.containsKey("give_away")
+          ? (json["give_away"] as List<Object?>)
+                .map((item) => ShiftToGiveOut.fromJson(item as Map<String, Object?>))
+                .toList()
+          : null,
       question: json.containsKey("question") ? json["question"] as String? : null,
       waiting: json.containsKey("waiting") ? json["waiting"] as bool : false,
       canAnswer: json.containsKey("can_answer") ? json["can_answer"] as bool : false,
@@ -111,6 +118,8 @@ class MyRequestOut {
 
   final List<HoursProposalOut>? hoursReports;
 
+  final List<ShiftToGiveOut>? giveAway;
+
   final String? question;
 
   final bool waiting;
@@ -145,6 +154,7 @@ class MyRequestOut {
     "notes",
     "created_at",
     "hours_reports",
+    "give_away",
     "question",
     "waiting",
     "can_answer",
@@ -174,6 +184,7 @@ class MyRequestOut {
     "notes": this.notes.map((item) => item).toList(),
     "created_at": this.createdAt.toUtc().toIso8601String(),
     if (this.hoursReports != null) "hours_reports": this.hoursReports?.map((item) => item.toJson()).toList(),
+    if (this.giveAway != null) "give_away": this.giveAway?.map((item) => item.toJson()).toList(),
     if (this.question != null) "question": this.question,
     "waiting": this.waiting,
     "can_answer": this.canAnswer,

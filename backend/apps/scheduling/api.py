@@ -19,6 +19,7 @@ from ninja.responses import Status
 from apps.core import xlsx
 from apps.core.names import polish_order
 from apps.core.schemas import ErrorOut
+from apps.scheduling import asking
 from apps.scheduling.editing import manual_changes_in
 from apps.scheduling.generation import ACTIVE, cancel_generation, request_generation
 from apps.scheduling.models import Assignment, AssignmentEvent, GenerationRun, SchedulePeriod, ScheduleVersion, Shift
@@ -336,45 +337,11 @@ def ask_for_availability(request, period_id: UUID, payload: AskAvailabilityIn):
     """ "Poproś o dyspozycje": an in-app notice with the period and the deadline for every active employee of the
     location (or only those who have not finished). Nothing is arranged automatically: the manager arranges the
     schedule when the deadline has passed or everyone has answered."""
-    from apps.availability.api import lasting_cannot_left
-    from apps.availability.models import AvailabilitySubmission
-    from apps.notifications.services import notify
-
     ctx, period = context_for(request, SchedulePeriod, period_id)
     ctx.require_manager_of(period.location)
     ctx.require_writable()
-    if period.status != SchedulePeriod.Status.COLLECTING:
-        raise HttpError(409, "Grafik na ten okres jest już ułożony, więc nie zbieramy dyspozycji.")
-    people = ctx.qs(EmployeeProfile).filter(works_in_q(period.location), is_active=True)
-    if payload.only_missing:
-        done = ctx.qs(AvailabilitySubmission).filter(period=period).values_list("employee_id", flat=True)
-        people = people.exclude(pk__in=list(done))
-    people = list(people.values_list("pk", "membership__user_id"))
-    note = {
-        "period_id": str(period.pk),
-        "location_name": period.location.name,
-        "start": period.start.isoformat(),
-        "end": period.end.isoformat(),
-        "deadline": period.deadline.isoformat(),
-    }
-    with transaction.atomic():
-        from apps.assistant import agreements
-
-        agreements.lock_location(period.location)
-        period = ctx.qs(SchedulePeriod).select_for_update().get(pk=period.pk)
-        if period.status != SchedulePeriod.Status.COLLECTING:
-            raise HttpError(409, "Grafik na ten okres jest już ułożony.")
-        agreements.bind_pending(period)
-        # A lasting "nie mogę" from an earlier month is not in this period's calendar until the person marks it:
-        # those people get a reminder in the same notice (`lasting_cannot`).
-        remind = lasting_cannot_left(ctx, period, [pk for pk, _ in people])
-        notified = 0
-        for flag, payload in ((False, note), (True, {**note, "lasting_cannot": True})):
-            users = [user_id for pk, user_id in people if (pk in remind) == flag]
-            if users:
-                notified += notify(ctx.company.pk, users, "availability_requested", payload)
-        period.availability_requested_at = timezone.now()
-        period.save(update_fields=["availability_requested_at"])
+    notified = asking.ask(ctx, period, only_missing=payload.only_missing)
+    period.refresh_from_db()
     return AskAvailabilityOut(period=_period_out(period), notified=notified)
 
 

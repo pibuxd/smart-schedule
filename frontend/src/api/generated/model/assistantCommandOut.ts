@@ -4,6 +4,7 @@
  * Grafikomat API
  * OpenAPI spec version: 0.1.0
  */
+import type { AssistantCommandOutShiftsIn } from './assistantCommandOutShiftsIn';
 import type { AssistantCommandOutStatus } from './assistantCommandOutStatus';
 
 export interface AssistantCommandOut {
@@ -27,6 +28,8 @@ export interface AssistantCommandOut {
   hours_only: boolean;
   has_invites: boolean;
   has_availability: boolean;
+  shifts_in: AssistantCommandOutShiftsIn;
+  has_reminder: boolean;
   outside_agreements: boolean;
   changes_agreements: boolean;
   arranges: boolean;

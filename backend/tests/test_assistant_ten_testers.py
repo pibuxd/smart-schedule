@@ -495,6 +495,10 @@ REPO = Path(__file__).resolve().parents[2]
 EMPLOYEE_PLACES = (
     "Usuń konto",
     "Jednak nie oddaję",
+    "Oddaj zmianę",
+    "Masz nowe zaproszenie do pracy. Zobacz",
+    "Przyjmij zaproszenie",
+    "Przyjmij wszystkie",
     "Wycofaj zgłoszenie",
     "Na tym telefonie",
     "Google Play",
@@ -513,6 +517,11 @@ MANAGER_PLACES = (
     "Zmień godziny",
     "Usuń konto",
     "Google Play",
+    "Masz nowe zaproszenie do pracy. Zobacz",
+    "Przyjmij zaproszenie",
+    "Przyjmij wszystkie",
+    "Zmień obsadę sam",
+    "Poproś o dyspozycje",
 )
 
 

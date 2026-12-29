@@ -35,6 +35,8 @@ Map<String, Object?> command([Map<String, Object?> over = const {}]) => {
   'hours_only': false,
   'has_invites': false,
   'has_availability': false,
+  'shifts_in': null,
+  'has_reminder': false,
   'outside_agreements': false,
   'changes_agreements': true,
   'arranges': false,
@@ -270,6 +272,27 @@ void main() {
         await openChat(tester, server);
         await tapOn(tester, find.text(button));
         expect(server.sent('POST /api/assistant-commands/cmd1/$action'), hasLength(1));
+        expect(find.text(words), findsOneWidget);
+        expect(find.textContaining('Zapisane w ustaleniach'), findsNothing);
+      });
+    }
+
+    for (final (fields, words) in [
+      ({'shifts_in': 'published'}, 'Opublikowany grafik jest zmieniony. Osoby z tych zmian dostały powiadomienie.'),
+      (
+        {'shifts_in': 'draft'},
+        'Zapisane w szkicu, na stronie, w „Grafiku”. Pracownicy zobaczą zmianę, gdy naciśniesz tam „Opublikuj”.',
+      ),
+      ({'has_reminder': true}, 'Przypomnienie wysłane.'),
+    ]) {
+      testWidgets('says what an accepted plan did: $fields', (tester) async {
+        final server = chatApi(
+          history: [
+            command({...fields, 'outside_agreements': true, 'changes_agreements': false}),
+          ],
+        );
+        await openChat(tester, server);
+        await tapOn(tester, find.text('Zatwierdź zmiany'));
         expect(find.text(words), findsOneWidget);
         expect(find.textContaining('Zapisane w ustaleniach'), findsNothing);
       });

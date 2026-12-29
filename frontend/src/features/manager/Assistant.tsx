@@ -7,6 +7,7 @@ import {
   CalendarSearch,
   FileText,
   Paperclip,
+  UserPen,
   UserPlus,
   X,
 } from "lucide-react";
@@ -67,6 +68,11 @@ const STARTERS = [
     icon: CalendarCog,
     title: "Zmień dyspozycje",
     text: "Zmień dyspozycje osoby: ",
+  },
+  {
+    icon: UserPen,
+    title: "Wpisz na zmianę",
+    text: "Wpisz na zmianę osobę: ",
   },
   {
     icon: UserPlus,
@@ -712,6 +718,18 @@ function CommandReply({
           Dyspozycje są zmienione. Zobaczysz je w „Dyspozycjach”.
         </p>
       )}
+      {applied && data.shifts_in && (
+        <p role="status" className="m-0 text-sm text-prefer">
+          {data.shifts_in === "published"
+            ? "Opublikowany grafik jest zmieniony. Osoby z tych zmian dostały powiadomienie."
+            : "Zapisane w szkicu, w „Grafiku”. Pracownicy zobaczą zmianę, gdy naciśniesz „Opublikuj”."}
+        </p>
+      )}
+      {applied && data.has_reminder && (
+        <p role="status" className="m-0 text-sm text-prefer">
+          Przypomnienie wysłane.
+        </p>
+      )}
       {applied && data.has_invites && (
         <p role="status" className="m-0 text-sm text-prefer">
           Zaproszone osoby są już w „Pracownicy”. SMS-a nie wysyłamy: powiedz
@@ -723,7 +741,10 @@ function CommandReply({
       )}
       {dismissed && (
         <p role="status" className="m-0 text-sm text-ink-muted">
-          {data.has_hours || data.has_availability
+          {data.has_hours ||
+          data.has_availability ||
+          data.shifts_in ||
+          data.has_reminder
             ? "Propozycja odrzucona. Nic się nie zmieniło."
             : "Propozycja odrzucona. Ustawienia pozostały bez zmian."}
         </p>

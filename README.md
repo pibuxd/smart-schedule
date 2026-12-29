@@ -18,8 +18,8 @@ w telefonie, kiedy może pracować, a kierownik jednym przyciskiem dostaje gotow
   układa grafik, poprawia go z podpowiedziami na żywo, publikuje i zamyka godziny miesiąca plikiem CSV.
 - **Generator** (OR-Tools CP-SAT) najpierw obsadza jak najwięcej zmian, potem godzi zasady kierownika z prośbami
   pracowników. Każdy wynik sprawdza osobny walidator.
-- **Asystent** (model językowy) zamienia słowa na ustawienia i odpowiada na pytania o grafik. Sam nic nie zmienia:
-  kierownik zatwierdza plan, a grafik zawsze układa generator.
+- **Asystent** (model językowy) zamienia słowa na ustawienia i zmiany w grafiku, odpowiada na pytania. Sam nic nie
+  zmienia: kierownik zatwierdza plan, a grafik zawsze układa generator.
 
 ## Uruchomienie
 

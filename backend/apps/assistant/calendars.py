@@ -102,9 +102,11 @@ def check(
     period: SchedulePeriod | None = None,
     screen: SchedulePeriod | None = None,
     arranging: bool = False,
+    freed: dict[str, set[date]] | None = None,
 ) -> Changes:
     """`people`: label -> id of the location's active people. `period`: of the agreements; `screen`: on the manager's
-    screen, both only for a message that names no days. `arranging`: the plan arranges the agreements' period too."""
+    screen, both only for a message that names no days. `arranging`: the plan arranges the agreements' period too.
+    `freed`: person -> days on which the same plan gives their shifts to somebody else."""
     result = Changes()
     switched_off = services._people(location, active=False) if items else {}
     names = {pid: label for label, pid in people.items()}
@@ -153,7 +155,8 @@ def check(
         changed = {date.fromisoformat(day["date"]): day for day in entry["days"]}
         if changed:
             again = (period.start, period.end) if arranging and period is not None else None
-            _say_what_stays(ctx, profile, names[employee], changed, again, result)
+            off = (freed or {}).get(employee, set())
+            _say_what_stays(ctx, profile, names[employee], changed, again, result, off)
         if employee in complete:
             _complete(ctx, location, profile, names[employee], set(changed), [screen, period], today, entry, result)
         if entry["days"] or "complete" in entry:
@@ -385,13 +388,14 @@ def _say_what_stays(
     changed: dict[date, dict[str, Any]],
     again: tuple[date, date] | None,
     result: Changes,
+    off: set[date],
 ) -> None:
     """A schedule already arranged for these days does not change by itself: name the person's shifts on the days they
-    can now work less. `again`: days the same plan arranges anew."""
+    can now work less. `again`: days the same plan arranges anew; `off`: days it takes the person's shifts from them."""
     from apps.scheduling.editing import latest_version
 
     _, arranged = availability.closed_and_arranged(ctx, profile, min(changed), max(changed))
-    days = {day for day in arranged & set(changed) if again is None or not again[0] <= day <= again[1]}
+    days = {day for day in arranged & set(changed) if again is None or not again[0] <= day <= again[1]} - off
     if not days:
         return
     periods = (

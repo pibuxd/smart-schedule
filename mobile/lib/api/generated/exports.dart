@@ -3,6 +3,7 @@
 export 'assistant/assistant_client.dart';
 export 'assistant/models/agreed_rule_out.dart';
 export 'assistant/models/assistant_command_out.dart';
+export 'assistant/models/assistant_command_out_shifts_in.dart';
 export 'assistant/models/assistant_command_out_status.dart';
 export 'assistant/models/command_in.dart';
 export 'assistant/models/copy_agreements_in.dart';
@@ -67,6 +68,8 @@ export 'availability/models/request_end_decision_in.dart';
 export 'availability/models/request_end_in.dart';
 export 'availability/models/request_in.dart';
 export 'availability/models/request_part_out.dart';
+export 'availability/models/shift_to_give_out.dart';
+export 'availability/models/shift_to_give_out_status.dart';
 export 'availability/models/window_out.dart';
 export 'billing/billing_client.dart';
 export 'billing/models/redeem_in.dart';

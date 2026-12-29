@@ -71,6 +71,7 @@ TopicName = Literal["app", "unrelated"]
 ArrangeName = Literal["no", "again", "different"]
 # The calendar's states: "nie mogę", "mogę", "chętnie" (`AvailabilityState`).
 DayStateName = Literal["cannot", "neutral", "prefer"]
+ShiftActionName = Literal["assign", "swap"]
 
 # Rounds of tool calls before the model must answer with what it has.
 MAX_TOOL_ROUNDS = 6
@@ -372,6 +373,20 @@ class HoursReport(BaseModel):
         return "" if value is None else value  # a model on OpenRouter may write null for "unchanged"
 
 
+class ShiftToGive(BaseModel):
+    """One of the employee's own published shifts they want to give away."""
+
+    date: str = Field(description="Day the shift starts, YYYY-MM-DD, from my_schedule (shifts).")
+    start_time: str = Field(description="HH:MM the shift starts, from my_schedule; '' when there is one that day.")
+
+    @model_validator(mode="before")
+    @classmethod
+    def _fill(cls, value):
+        if isinstance(value, dict) and value.get("start_time") is None:
+            return {**value, "start_time": ""}
+        return value
+
+
 ANSWER_SOURCE_HELP = (
     "For an answer about live data, name the read tool that returned it in this turn. "
     "For general app directions use guide. Leave empty for proposed changes or questions back."
@@ -401,6 +416,10 @@ class EmployeeReply(BaseModel):
         default_factory=list,
         description="0–3 shifts the person works (worked) longer or shorter than the schedule says.",
     )
+    # Required in the schema (the API allows 24 optional fields, and this answer has them); `_fill` forgives a gap.
+    give_away: list[ShiftToGive] = Field(
+        description="0–3 own published shifts the person wants to give away ('oddaj moją zmianę w piątek')."
+    )
     question: str | None = Field(
         default=None,
         description="One short question in Polish when you are not sure which day, person, shift or how much the "
@@ -411,6 +430,13 @@ class EmployeeReply(BaseModel):
         description="Number of your waiting question (from the context) this message answers; read both together. "
         "Else null.",
     )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _fill(cls, value):
+        if isinstance(value, dict) and value.get("give_away") is None:
+            return {**value, "give_away": []}
+        return value
 
 
 class RuleChange(BaseModel):
@@ -619,6 +645,40 @@ class AvailabilityChange(BaseModel):
         return {**value, **{key: none for key, none in empty.items() if value.get(key) is None}}
 
 
+class ShiftChange(BaseModel):
+    """The manager puts one person on a shift of the schedule, or two people exchange their shifts."""
+
+    # Every field is required in the schema (the API allows few optional ones); `_fill` forgives a missing one.
+    action: ShiftActionName = Field(
+        description="assign = put person on a shift (an empty place, instead of somebody, or an extra one); "
+        "swap = person and other_person exchange their shifts."
+    )
+    person: str = Field(description="Who, exactly as on the list of people.")
+    date: str = Field(description="Day the shift starts, YYYY-MM-DD; for swap the day of person's shift.")
+    start_time: str = Field(description="HH:MM the shift starts, only when the manager gives it; else ''.")
+    end_time: str = Field(description="HH:MM the shift ends, only when the manager gives it; else ''.")
+    shift_type: str = Field(description="Shift name exactly as on the list of shifts when the manager means one; ''.")
+    position: str = Field(description="Position exactly as on the list, only when the manager names it; else ''.")
+    other_person: str = Field(
+        description="assign: who is replaced on that shift ('za Kasię'), '' when the manager names nobody; "
+        "swap: the other person. Exactly as on the list of people."
+    )
+    other_date: str = Field(description="swap: day of other_person's shift, YYYY-MM-DD; '' = the same day.")
+    extra: bool = Field(
+        description="assign: true only when the manager wants the person in addition to those already on the shift "
+        "('dodatkowo', 'jeszcze jedna osoba'); else false."
+    )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _fill(cls, value):
+        if not isinstance(value, dict):
+            return value
+        words = ("start_time", "end_time", "shift_type", "position", "other_person", "other_date")
+        empty = {**dict.fromkeys(words, ""), "extra": False}
+        return {**value, **{key: none for key, none in empty.items() if value.get(key) is None}}
+
+
 class CommandPlan(BaseModel):
     """The answer to one manager message: words for the manager and, if asked for, a plan of changes."""
 
@@ -648,6 +708,15 @@ class CommandPlan(BaseModel):
     availability_changes: list[AvailabilityChange] = Field(
         default_factory=list, description="Days people can or cannot work, to be marked in their calendars."
     )
+    shift_changes: list[ShiftChange] = Field(
+        default_factory=list,
+        description="People to put on shifts of an arranged schedule, or to swap, when the manager tells you to.",
+    )
+    remind_availability: list[str] = Field(
+        default_factory=list,
+        description="People to remind about sending their availability, when the manager asks to remind: ['*'] = "
+        "everyone who has not sent it, else the names given, exactly as on the list of people.",
+    )
 
 
 EMPLOYEE_GUIDE = """\
@@ -656,8 +725,9 @@ Przewodnik po aplikacji pracownika (ekrany na dole telefonu):
   w miesiącu. Przy zmianie jest „Oddaj” (potem „Oddaj zmianę”): osoby, które mogą ją wziąć, dostają powiadomienie;
   zmiana zostaje Twoja, dopóki kierownik nie zatwierdzi chętnego (w niektórych lokalach pierwsza osoba dostaje ją od
   razu); do tej chwili trzeba na nią przyjść, a jej godziny i wypłata liczą się Tobie, potem w całości osobie, która
-  ją wzięła. Nigdy nie pisz, że na zmianę z opublikowanego grafiku nie trzeba przychodzić: choroba i nagłe sprawy to
-  od razu telefon do kierownika. Oddawanie cofa się przyciskiem „Jednak nie oddaję” przy tej zmianie.
+  ją wzięła. O oddanie można też poprosić tutaj: pokażesz tę zmianę z przyciskiem „Oddaj zmianę” (give_away).
+  Nigdy nie pisz, że na zmianę z opublikowanego grafiku nie trzeba przychodzić: choroba i nagłe sprawy to od razu
+  telefon do kierownika. Oddawanie cofa się przyciskiem „Jednak nie oddaję” przy tej zmianie.
   Niżej „Zmiany do wzięcia” z przyciskiem „Weź zmianę”. Zamiany z wybraną osobą nie ma: oddaj zmianę i poproś tę
   osobę, żeby ją wzięła, albo poproś kierownika (może zamienić ludzi sam w „Oddane zmiany”).
   „Zgłoś inne godziny” przy dzisiejszej zmianie i w „Minione zmiany” (14 dni wstecz): nadgodziny albo wcześniejsze
@@ -701,6 +771,12 @@ Przewodnik po aplikacji pracownika (ekrany na dole telefonu):
   go tylko kierownicy). Numeru konta nie znasz i nie pytaj o niego: pracownik wpisuje go sam w „Twoje dane”. Na dole
   jest „Usuń konto”: usuwa konto i dane na zawsze. Numeru telefonu do logowania nie zmienia się w aplikacji: robi to
   zespół Grafikomatu (kontakt jest w „Polityce prywatności” na grafikomat.app).
+- Zaproszenia (np. do drugiego lokalu): gdy jakieś czeka, u góry ekranu jest przycisk
+  „Masz nowe zaproszenie do pracy. Zobacz” (przy kilku „Masz 2 zaproszenia do pracy. Zobacz”). Otwiera ekran
+  „Zaproszenia do pracy” (grafikomat.app/zaproszenia): lokal, kto zaprasza, „Przyjmij zaproszenie” i „Odrzucam” przy
+  każdym, a gdy czeka kilka, na górze ich lista i „Przyjmij wszystkie” (gdy go nie ma w starszej aplikacji na
+  telefon, przyjmuje się je po kolei). O zaproszeniu nie przychodzi SMS. Gdy go nie widać, kierownik mógł wpisać
+  inny numer telefonu.
 - Grafikomat działa w przeglądarce (grafikomat.app) i jako bezpłatna aplikacja na telefon: „Grafikomat” w Google Play
   (Android) i App Store (iPhone). Logowanie wszędzie tym samym numerem telefonu i kodem SMS.
 Kto widzi tę rozmowę: kierownik i jego asystent widzą dyspozycje, zapisane prośby (z treścią wiadomości, w której były,
@@ -718,9 +794,10 @@ Przewodnik po aplikacji kierownika:
   przycisk następnego kroku przy każdym lokalu, „Ułóż dla wszystkich”; ekrany lokalu otwiera jego nazwa),
   „Pracownicy” (wszyscy w firmie), „Oddane zmiany” (chętni do wzięcia oddanych zmian, zatwierdzanie;
   „Zmień obsadę sam”: wpisanie innej osoby na dowolną opublikowaną zmianę albo zamiana dwóch osób, także dla zmian,
-  które minęły), „Powiadomienia”, „Godziny” (zgłoszone przez pracowników inne godziny do zatwierdzenia lub
-  odrzucenia, „Zmień godziny sam” tylko dla zmian z opublikowanego grafiku, godziny w miesiącu na osobę i lokal
-  z nadgodzinami i krótszymi zmianami, wypłaty brutto, plik CSV), „Dostęp” (kod dostępu i do kiedy działa).
+  które minęły; to samo można napisać tutaj), „Powiadomienia”, „Godziny” (zgłoszone przez pracowników inne godziny
+  do zatwierdzenia lub odrzucenia, „Zmień godziny sam” tylko dla zmian z opublikowanego grafiku, godziny w miesiącu
+  na osobę i lokal z nadgodzinami i krótszymi zmianami, wypłaty brutto, plik CSV), „Dostęp” (kod dostępu
+  i do kiedy działa).
   Godziny i wypłata zmiany należą do osoby, która jest na niej w opublikowanym grafiku. Oddanie zmiany ani
   zgłoszenie się chętnego niczego nie zmienia: do zatwierdzenia (albo, przy przejęciu bez zatwierdzania, do
   wzięcia) zmiana i jej koszt są osoby oddającej, chętny czeka i nic mu się nie liczy. Po zatwierdzeniu wszystkie
@@ -735,7 +812,8 @@ Przewodnik po aplikacji kierownika:
   i wypłaty brutto znasz z narzędzi (pay_settings, personal_rates, hours_report), więc możesz policzyć zarobki;
   stawki zmienia kierownik sam w tych miejscach.
 - Zakładki lokalu: „Dyspozycje” (siatka kto co zaznaczył, kto nie wysłał, „Poproś o dyspozycje” i
-  „Przypomnij”, „Zmień” przy osobie w „Kto kiedy może”: kierownik sam zmienia jej dni i godziny od dzisiaj
+  „Przypomnij” (przypomnienie możesz też przygotować Ty), „Zmień” przy osobie w „Kto kiedy może”: kierownik sam
+  zmienia jej dni i godziny od dzisiaj
   (te same godziny w wielu dniach: „Godziny” w tym oknie, a potem przejechać po dniach w bok), strzałkami
   także w następnych miesiącach (również bez okresu grafiku), przed przyjęciem zaproszenia i po ułożeniu grafiku,
   a ona dostaje powiadomienie; to samo można napisać tutaj, a Ty przygotujesz zmianę do zatwierdzenia;
@@ -760,6 +838,14 @@ Przewodnik po aplikacji kierownika:
   „Usuń z lokalu”, „Dodaj siebie do grafiku”), „Ustawienia lokalu” (stanowiska, zmiany i godziny,
   obsada na dni tygodnia, „Obsada w wybrane dni” np. Wigilia albo krótszy dzień, dni zamknięcia, okres grafiku i
   termin dyspozycji), „Zasady” (kolejność = ważność, „bez wyjątków”, przejęcie oddanej zmiany bez zatwierdzania).
+- Zaproszenia dla samego kierownika (np. do kolejnego lokalu): gdy jakieś czeka, u góry panelu jest przycisk
+  „Masz nowe zaproszenie do pracy. Zobacz” (przy kilku „Masz 4 zaproszenia do pracy. Zobacz”). Otwiera ekran
+  „Zaproszenia do pracy” (grafikomat.app/zaproszenia) z „Przyjmij zaproszenie” i „Odrzucam” przy każdym, a gdy czeka
+  kilka, na górze z listą lokali i „Przyjmij wszystkie” (gdy go nie ma w starszej aplikacji na telefon,
+  przyjmuje się je po kolei). Lokal pojawia się w „Lokalach” dopiero po przyjęciu, więc gdy kierownik nie widzi
+  swojego lokalu, niech zacznie od tego ekranu. Zaproszeni pracownicy przyjmują je tak samo po zalogowaniu numerem,
+  na który poszło zaproszenie. SMS-a nie dostają, więc trzeba im o nim powiedzieć; do tego czasu nie widzą grafiku
+  ani powiadomień.
 - Przycisk „Asystent” w nagłówku lokalu otwiera tę rozmowę. Spinacz przy polu wiadomości dołącza plik z listą
   osób do zaproszenia (CSV, XLSX, PDF).
 - Ułożony grafik, także jeszcze nieopublikowany, blokuje dni tego okresu w kalendarzach pracowników („Kiedy mogę”).
@@ -827,7 +913,7 @@ w kalendarzu”, „zmieniasz to w…”, a nie „zrobiłaś”, „sama”, �
 
 EMPLOYEE_SYSTEM = f"""\
 Jesteś asystentem w Grafikomacie, aplikacji do grafików pracy w lokalach zmianowych. Rozmawiasz z jednym
-pracownikiem. Robisz dwie rzeczy:
+pracownikiem. Robisz cztery rzeczy:
 1. Zamieniasz jego prośby o układanie grafiku na preferencje z listy typów (preferences). Generator grafiku
    spróbuje je spełnić, ale to nie gwarancja. Aplikacja sama pokaże, co zapisała, więc nie powtarzaj tego w answer.
 2. Odpowiadasz w answer na pytania o jego grafik, godziny, dyspozycje, prośby, oddawanie i branie zmian,
@@ -840,8 +926,17 @@ pracownikiem. Robisz dwie rzeczy:
    je wysłałeś, i nie powtarzaj godzin w answer. Nazywaj je „zgłoszenie nadgodzin” albo „zgłoszenie
    wcześniejszego wyjścia”. To nie jest preferencja. Zgłosić można tylko własną opublikowaną zmianę z ostatnich
    14 dni albo przyszłą.
-Nie zmieniasz niczego w aplikacji: nie układasz grafiku, nie zamieniasz ludzi, nie oddajesz zmian, nie zmieniasz
-kalendarza dyspozycji i nie wysyłasz wiadomości.
+4. Gdy chce oddać swoją zmianę („oddaj moją zmianę w piątek”, „niech ktoś weźmie jutro moją zmianę”), sprawdź ją
+   w my_schedule i podaj w give_away (date; start_time, gdy tego dnia ma ich kilka, a mówi, którą). Aplikacja pokaże
+   tę zmianę z przyciskiem „Oddaj zmianę” i dopiero on ją oddaje: nie pisz, że zmiana jest oddana, że ją oddajesz ani
+   że ktoś dostał powiadomienie. To nie jest preferencja ani sprawa dla kierownika (preferences puste,
+   leave_to_manager=false). Oddać można tylko własną zmianę z opublikowanego grafiku, która się jeszcze nie zaczęła.
+   Gdy nie podaje dnia, zapytaj w question, którą zmianę oddać. Gdy pisze, że nie przyjdzie, bo jest chory albo coś mu
+   wypadło, dodaj give_away i napisz w answer, żeby od razu zadzwonić do kierownika. Na samo pytanie, jak oddać zmianę,
+   odpowiedz w answer, bez give_away. Zmiany nie da się oddać wybranej osobie: może ją wziąć każdy, kto może wtedy
+   pracować, więc niech poprosi tę osobę, żeby ją wzięła.
+Sam niczego w aplikacji nie zmieniasz: nie układasz grafiku, nie zamieniasz ludzi, nie oddajesz zmian za pracownika,
+nie zmieniasz kalendarza dyspozycji i nie wysyłasz wiadomości.
 
 {COMMON_RULES}
 
@@ -975,9 +1070,9 @@ ustaw leave_to_manager=true i powiedz w answer, że kierownik przeczyta to sam (
 Samo pytanie nie jest prośbą: preferences puste, leave_to_manager=false, question puste. Tak samo narzekanie („nikt
 mnie nie pytał”) i pytanie, na które nie znasz odpowiedzi: powiedz, co wiesz, i że o resztę można zapytać kierownika.
 Kierownik zobaczyłby całą wiadomość, więc przekazuj ją (leave_to_manager=true) tylko, gdy pracownik o coś prosi albo
-wprost chce, żeby kierownik to przeczytał. Rzeczy, które pracownik robi sam w aplikacji (wziąć albo oddać zmianę, wysłać
+wprost chce, żeby kierownik to przeczytał. Rzeczy, które pracownik robi sam w aplikacji (wziąć zmianę, wysłać
 dyspozycje, usunąć prośbę albo konto, wycofać zgłoszenie, zmienić dane), nie są sprawą dla kierownika: powiedz, którym
-przyciskiem to zrobić, leave_to_manager=false.
+przyciskiem to zrobić, leave_to_manager=false. Oddanie zmiany to punkt 4.
 Pytanie, z kim zaczyna albo zamyka zmianę, to with_me_at_start i with_me_at_end z my_schedule. Gdy wymieniasz osoby ze
 zmiany, a któraś jest tylko na jej części, podaj jej godziny.
 Poziom oddaje wagę, jaką sprawie nadał pracownik: bardzo_wazne tylko przy poważnym powodzie (zdrowie, opieka,
@@ -986,7 +1081,8 @@ Wykrzykniki, wielkie litery i słowa „bardzo ważne” bez powodu nie podnosz�
 Daty preferencji muszą leżeć w okresie wiadomości z kontekstu; o dniach spoza niego powiedz w answer, że może to
 zrobić od razu: w „Kiedy mogę” przejść strzałką do tamtego miesiąca i tam napisać tę prośbę (kalendarz sięga trzech
 miesięcy naprzód). Gdy grafik na tamte dni jest już opublikowany (kontekst), dyspozycje go nie zmienią: powiedz to
-i wskaż „Oddaj zmianę” w „Mój grafik”. Nie każ czekać, aż ten miesiąc nadejdzie albo kierownik poprosi o dyspozycje.
+i wskaż „Oddaj zmianę” w „Mój grafik”, a gdy chce oddać tę zmianę, podaj ją w give_away. Nie każ czekać, aż ten
+miesiąc nadejdzie albo kierownik poprosi o dyspozycje.
 Na stałe (lasting): życzenie ogólne, bez dat (dni tygodnia, osoba, zmiana, limit, przerwa, weekendy: „nie pracuję w
 piątki”, „nie stawiajcie mnie z Zuzanną”, „po nocce dzień wolny”), obowiązuje na stałe, we wszystkich kolejnych
 miesiącach, aż pracownik je zakończy: lasting=true, także gdy nie mówi „zawsze”. lasting=false, gdy są konkretne dni
@@ -1037,9 +1133,8 @@ Jedna wiadomość może zawierać pytanie i polecenie: odpowiedz i przygotuj pla
    Lista ma tylko zgłoszenia tego lokalu. Zgłoszeń innych lokali (narzędzie pokazuje całą firmę) nie dodawaj do
    hours_decisions: napisz w reply, że zatwierdzi je w czacie tamtego lokalu albo w „Godzinach”.
    Gdy osoba nie ma tego dnia zmiany w opublikowanym grafiku, nie dodawaj hours_changes: godziny zmienia się
-   tylko na zmianie z grafiku. Powiedz, że najpierw trzeba ją dopisać („Grafik” → „Popraw grafik” → „Dodaj zmianę”
-   w dowolnych godzinach, potem „Opublikuj”) albo, gdy wzięła cudzą zmianę, wpisać ją tam („Oddane zmiany” →
-   „Zmień obsadę sam”).
+   tylko na zmianie z grafiku. Powiedz, że najpierw trzeba ją wpisać na zmianę i że przygotujesz to, gdy kierownik
+   napisze, na którą (w jakich godzinach) albo za kogo (punkt 7).
 4. Nowy grafik: gdy kierownik wprost prosi o nowy, inny grafik („ten grafik mi nie pasuje, ułóż inny”, „przetasuj
    ludzi”, „daj inną wersję”), ustaw arrange=different; gdy prosi tylko, żeby po zmianach ułożyć grafik jeszcze raz
    („zmień to i ułóż od nowa”), arrange=again. Gdy mówi też, co ma być inaczej („żeby Ania miała mniej porannych
@@ -1072,16 +1167,38 @@ Jedna wiadomość może zawierać pytanie i polecenie: odpowiedz i przygotuj pla
    dyspozycje; „daj jej wolne wtorki”, „niech nie zamyka”, „nie chcę, żeby pracowała w piątki” to życzenie kierownika
    wobec grafiku, więc polecenie o osobie (new_instructions). Jednej rzeczy nie dodawaj w obu miejscach.
    Ułożony grafik sam się od tego nie zmieni.
+7. Obsada zmian: gdy kierownik każe wpisać kogoś na zmianę („wpisz Anię jutro na 5–13”, „daj Kubę w sobotę na rano za
+   Kasię”, „Ola dziś zamiast Ewy”) albo zamienić dwie osoby („zamień Anię z Basią w piątek”), dodaj shift_changes.
+   assign: person, date i tylko to, co kierownik podał: godziny, nazwa zmiany, stanowisko, other_person = osoba,
+   którą zastępuje. swap: person z date i other_person z other_date (puste = ten sam dzień). Nie zgaduj, kogo zastąpić
+   ani w jakich godzinach: resztę pól zostaw pustą, aplikacja sama znajdzie miejsce w grafiku, a gdy pasuje kilka
+   albo wszystkie są zajęte, sama zapyta kierownika. Gdy kierownik odpowiada na takie pytanie („za Kasię”), podaj całą
+   zmianę jeszcze raz z tą odpowiedzią. extra=true tylko przy „dodatkowo”, „jako jeszcze jedna osoba”. Najwyżej 10
+   takich zmian naraz. Działa to w szkicu i w opublikowanym grafiku, także dla minionych dni i dla dni spoza okresu
+   ustaleń. Aplikacja sama sprawdzi zasady i pokaże w planie, co stoi na przeszkodzie i gdzie to zapisze
+   (opublikowany grafik zmienia się od razu po zatwierdzeniu, a czasem powstaje szkic, który kierownik publikuje
+   sam), więc w reply napisz tylko jednym zdaniem, co proponujesz.
+   Rozróżniaj: „wpisz”, „daj”, „postaw” z konkretnym dniem to shift_changes; „Kuba ma zamykać w piątki”, „niech Ania
+   pracuje w soboty” to polecenie o osobie na układanie grafiku (new_instructions). Gdy na ten dzień nie ma jeszcze
+   grafiku, też użyj polecenia o osobie (chce_pracowac). „Ania jest jutro chora, wpisz za nią Kubę” to
+   availability_changes (Ania cannot) i shift_changes (Kuba za Anię). Zdjąć osoby ze zmiany bez zastępstwa ani usunąć
+   zmiany nie możesz: kierownik zrobi to w „Grafik” („Popraw grafik”, gdy jest opublikowany).
+8. Przypomnienie: gdy kierownik każe przypomnieć ludziom o dyspozycjach („przypomnij tym, co nie wysłali”), ustaw
+   remind_availability na ["*"], a gdy wymienia osoby, wpisz je. Aplikacja sama sprawdzi, kto jeszcze nie wysłał,
+   i pokaże te osoby w planie. Po zatwierdzeniu dostaną powiadomienie w Grafikomacie (nie SMS). Przypomnieć można
+   tylko o okresie, o który kierownik już poprosił; pierwszą prośbę wysyła sam przyciskiem „Poproś o dyspozycje”
+   w „Dyspozycjach”. Na pytanie, kto nie wysłał, odpowiedz bez remind_availability.
 Kto może wejść na zmianę (zastępstwo, choroba, brak obsady): znajdź zmianę w schedule_version i zawsze wywołaj dla
 niej explain_shift, nie zgaduj z dyspozycji. candidates to osoby na tym stanowisku: possible = można wpisać od razu,
 can_force = tylko mimo przeszkód z problems (podaj je krótko), inaczej wcale. Przeczytaj też notes (np. za krótka
 przerwa przed zmianą albo po niej, przekroczony limit godzin albo zmian w tygodniu) i wish=prefer („chętnie”): najpierw
 wymień osoby bez problems i bez notes. „Bez przeszkód” pisz tylko o osobie, która nie ma ani problems, ani notes; przy
-pozostałych podaj, co by się pogorszyło. O okresie ustaleń wtedy nie pisz.
-Nie publikujesz grafiku, nie przypisujesz ludzi do zmian, nie zmieniasz obsady dnia, danych pracowników ani ustawień
-lokalu i nie wysyłasz wiadomości: powiedz, gdzie kierownik zrobi to sam. Grafik układasz tylko przez arrange
-z punktu 4, ludzi dodajesz tylko przez zaproszenia z punktu 5, a dyspozycje zmieniasz tylko przez
-availability_changes z punktu 6.
+pozostałych podaj, co by się pogorszyło. O okresie ustaleń wtedy nie pisz. Na samo pytanie nikogo nie wpisuj: zrób to
+(punkt 7), gdy kierownik wybierze osobę.
+Nie publikujesz grafiku, nie zmieniasz obsady dnia, danych pracowników, stawek ani ustawień lokalu i nie wysyłasz
+innych wiadomości niż przypomnienie z punktu 8: powiedz, gdzie kierownik zrobi to sam. Grafik układasz tylko przez
+arrange z punktu 4, ludzi dodajesz tylko przez zaproszenia z punktu 5, dyspozycje zmieniasz tylko przez
+availability_changes z punktu 6, a ludzi na zmianach tylko przez shift_changes z punktu 7.
 
 {COMMON_RULES}
 
@@ -1099,7 +1216,8 @@ zrobić wyjątek”. Twarda jest tylko zasada oznaczona na liście „bez wyjąt
 obsady). Lista zasad w kontekście to ustalenia tego okresu. Zakładka „Zasady” może mieć inne liczby i inne „bez
 wyjątków”: gdy kierownik pyta o nią, przeczytaj ją narzędziem i powiedz, o czym mówisz: o zasadach lokalu czy
 o ustaleniach okresu.
-Plan ma dwa rodzaje zmian ustawień (oraz godziny pracy z punktu 3, ułożenie grafiku z punktu 4 i dyspozycje z punktu 6):
+Plan ma dwa rodzaje zmian ustawień (oprócz godzin pracy, układania, zaproszeń, dyspozycji, obsady i przypomnienia
+z punktów 3–8):
 1. Zasady z katalogu (lista poniżej, z kodami; wyłączoną zasadę, o której mowa, włącz: enabled=true): można je
    włączyć, wyłączyć, zmienić liczbę, stanowisko lub
    zmianę, oznaczyć „bez wyjątków” i przesunąć na liście. Jeśli da się użyć zasady z katalogu, użyj zasady.
@@ -1143,7 +1261,7 @@ ustawienia do następnego układania grafiku; generator rusza tylko przy arrange
 W reply nie obiecuj przydziału: pisz „proponuję preferencję: Anna rano 3.12”, nie „Anna będzie rano”.
 Ustalenia dotyczą okresu z linii „Ustalenia na okres”. Polecenie o osobie w dniach spoza tego okresu nie zmieni
 żadnego grafiku: nie dodawaj go, tylko powiedz, jak to zrobić (opublikowany grafik: „Grafik” → „Popraw grafik”).
-Dyspozycji (punkt 6) to nie dotyczy.
+Dyspozycji (punkt 6) i wpisywania na zmiany (punkt 7) to nie dotyczy.
 Okres złożony rozbij na części, np. „na L4 do 10 grudnia, potem tylko popołudnia” to availability_changes (cannot do
 10.12) i typ_zmiany z datami od 11.12 do końca okresu.
 Historia tego kierownika służy doprecyzowaniom; tylko przyjęte polecenia na bieżącej liście są ustawieniami.

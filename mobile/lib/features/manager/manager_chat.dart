@@ -43,6 +43,7 @@ const _starters = [
   ),
   (icon: Icons.event_note_outlined, title: 'Sprawdź dyspozycje', text: 'Kto jeszcze nie wysłał dyspozycji?'),
   (icon: Icons.edit_calendar_outlined, title: 'Zmień dyspozycje', text: 'Zmień dyspozycje osoby: '),
+  (icon: Icons.person_pin_outlined, title: 'Wpisz na zmianę', text: 'Wpisz na zmianę osobę: '),
 ];
 
 /// The fine print of the manager's chat ("Jak działa asystent"), as on the website.
@@ -742,6 +743,15 @@ class _CommandReplyState extends ConsumerState<CommandReply> {
           'Dyspozycje są zmienione. Zobaczysz je na stronie, w „Dyspozycjach”.',
           style: TextStyle(fontSize: 14, color: AppColors.prefer),
         ),
+      if (applied && row.shiftsIn != null)
+        Text(
+          row.shiftsIn == AssistantCommandOutShiftsIn.published
+              ? 'Opublikowany grafik jest zmieniony. Osoby z tych zmian dostały powiadomienie.'
+              : 'Zapisane w szkicu, na stronie, w „Grafiku”. Pracownicy zobaczą zmianę, gdy naciśniesz tam „Opublikuj”.',
+          style: const TextStyle(fontSize: 14, color: AppColors.prefer),
+        ),
+      if (applied && row.hasReminder)
+        const Text('Przypomnienie wysłane.', style: TextStyle(fontSize: 14, color: AppColors.prefer)),
       if (applied && row.hasInvites)
         const Text(
           'Zaproszenia czekają na stronie, w „Pracownikach”. SMS-a nie wysyłamy: powiedz tym osobom, żeby zalogowały się '
@@ -751,7 +761,7 @@ class _CommandReplyState extends ConsumerState<CommandReply> {
       if (applied && row.runId != null) RunProgress(runId: row.runId!, locationId: widget.locationId),
       if (dismissed)
         Text(
-          row.hasHours || row.hasAvailability
+          row.hasHours || row.hasAvailability || row.shiftsIn != null || row.hasReminder
               ? 'Propozycja odrzucona. Nic się nie zmieniło.'
               : 'Propozycja odrzucona. Ustawienia pozostały bez zmian.',
           style: _muted,

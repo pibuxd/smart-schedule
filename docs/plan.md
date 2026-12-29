@@ -15,10 +15,10 @@ angielsku, teksty interfejsu po polsku.
 | Logowanie, numery, sesja, konto | [9](#s9) logowanie · [43](#s43) numery z innych krajów · [57](#s57) sesja · [52](#s52) usuwanie konta · [53](#s53) i [56](#s56) bramka SMS, testerzy, konto recenzenta |
 | Firma, dostęp, zespół | [14](#s14) okres próbny · [58](#s58) konto zespołu · [62](#s62) panel zespołu · [71](#s71) środki na kontach usług · [66](#s66) umowa powierzenia |
 | Lokal i ludzie | [13](#s13) ekrany kierownika · [26](#s26) obsada dnia · [16](#s16) i [21](#s21) doświadczenie · [27](#s27) kilka lokali · [40](#s40) i [69](#s69) zaproszenia · [25](#s25) usuwanie · [42](#s42) numer konta i stawki · [72](#s72) cel godzin z etatu |
-| Dyspozycje | [12](#s12), [15](#s15) i [15a](#s15a) „Kiedy mogę” · [44](#s44) i [45](#s45) „nie mogę” na cały dzień · [68](#s68) zmiany przez kierownika · [74](#s74) zmiany przez asystenta |
+| Dyspozycje | [12](#s12), [15](#s15) i [15a](#s15a) „Kiedy mogę” · [44](#s44) i [45](#s45) „nie mogę” na cały dzień · [68](#s68) zmiany przez kierownika · [74](#s74) zmiany przez asystenta · [77](#s77) przypomnienie z rozmowy |
 | Silnik i układanie | [10](#s10) walidator i ocena · [11](#s11) generator · [17](#s17) zasady zamiast Kodeksu pracy · [73](#s73) jedna zmiana dziennie · [36](#s36) „Ułóż inaczej” · [39](#s39) bez limitu · [33](#s33) usuwanie szkicu i opublikowanego grafiku |
-| Grafik, oddawanie, godziny, pieniądze | [14](#s14) edycja i publikacja · [75](#s75) dowolne godziny · [18](#s18), [23](#s23) i [24](#s24) oddawanie i zamiany · [31](#s31) nadgodziny · [35](#s35) wypłata |
-| Asystent | [20](#s20) podstawy · [20a](#s20a) rozmowa, ustalenia, odczyt danych · [30](#s30) OpenRouter · [29](#s29), [47](#s47) i [50](#s50) rodzaje próśb · [34](#s34) dopytywanie · [37](#s37) prośby na stałe · [38](#s38) koszty · [51](#s51) duże lokale · [74](#s74) zmiana dyspozycji za kierownika · [59](#s59), [63](#s63) i [70](#s70) przeglądy |
+| Grafik, oddawanie, godziny, pieniądze | [14](#s14) edycja i publikacja · [75](#s75) dowolne godziny · [18](#s18), [23](#s23) i [24](#s24) oddawanie i zamiany · [76](#s76) i [78](#s78) to samo z rozmowy z asystentem · [31](#s31) nadgodziny · [35](#s35) wypłata |
+| Asystent | [20](#s20) podstawy · [20a](#s20a) rozmowa, ustalenia, odczyt danych · [30](#s30) OpenRouter · [29](#s29), [47](#s47) i [50](#s50) rodzaje próśb · [34](#s34) dopytywanie · [37](#s37) prośby na stałe · [38](#s38) koszty · [51](#s51) duże lokale · [74](#s74) zmiana dyspozycji za kierownika · [76](#s76) obsada zmian · [77](#s77) przypomnienie o dyspozycjach · [78](#s78) oddanie zmiany · [59](#s59), [63](#s63) i [70](#s70) przeglądy |
 | Aplikacje i sklepy | [46](#s46) sesja aplikacji i push po stronie serwera · [48](#s48) przełącznik push · [49](#s49) Flutter · [54](#s54) sklepy |
 | Strona i wygląd | [12](#s12) tokeny · [28](#s28) i [32](#s32) zwijane sekcje, mniej napisów · [64](#s64) przyciski · [65](#s65) wygląd · [55](#s55) ikony · [67](#s67) strona główna |
 | Serwer i niezawodność | [19](#s19) wdrożenie · [63a](#s63a) kopia bazy · [60](#s60) i [61](#s61) przeglądy, blokady i wyścigi |
@@ -3176,4 +3176,66 @@ Spec: „Edycja i publikacja”, punkt „Dowolne godziny”. Testy: `tests/test
    i stanowiskiem.
 
 Założenia: stanowisko nadal musi być wśród stanowisk osoby (jak przy każdej zmianie w szkicu), a opublikowany grafik
-zmienia się przez „Popraw grafik”. Asystent takich zmian nie wpisuje, tylko mówi, gdzie to zrobić.
+zmienia się przez „Popraw grafik”. Zmianę w dowolnych godzinach może też przygotować asystent ([76](#s76)).
+
+<a id="s76"></a>
+
+## 76. Asystent wpisuje na zmiany i zamienia osoby (29.12.2026)
+
+Spec: „Asystent kierownika”, „Wpisanie na zmianę i zamiana”. Testy: `tests/test_assistant_shifts.py`,
+`Assistant.test.tsx`, `manager_chat_test.dart`.
+
+1. **Odpowiedź modelu.** `CommandPlan.shift_changes`: `assign` albo `swap`, osoba, dzień i tylko to, co kierownik podał
+   (godziny, nazwa zmiany, stanowisko, kogo zastąpić, `extra`). Pola są wymagane w schemacie, braki uzupełnia
+   `ShiftChange._fill` (jak w [74](#s74)). Punkt 7 polecenia odróżnia „wpisz w sobotę” od polecenia o osobie.
+2. **Szukanie miejsca** (`apps/assistant/shifts.py`, `check`, w workerze). Wersja jest ta, którą pokazuje „Grafik”
+   (`editing.latest_version`). Jedno wolne miejsce na stanowisku osoby jest wybrane od razu. Gdy pasuje kilka, wszystkie są
+   zajęte albo brakuje godzin, pyta aplikacja, nie model. Zmiana spoza ustawień to `editing.add_shift` ([75](#s75)).
+   Najwyżej `MAX_CHANGES` = 10. Dzień bez grafiku, trwające układanie i nieznana osoba blokują plan.
+3. **Trzy tryby** (`mode`): `draft` (szkic, `editing.apply_changes`), `published` (na miejscu,
+   `marketplace.services.manager_reassign` i `manager_swap`, z powiadomieniem) i `new_draft` (opublikowany grafik, w którym
+   trzeba dodać zmianę albo zdjąć kogoś z innej: powstaje szkic do opublikowania). `shifts_in` mówi ekranom, co napisać.
+4. **Próba** (`try_out`). Zmiany wykonują się naprawdę w transakcji, która się cofa, razem z dyspozycjami z tego samego planu
+   („Ania jest chora, wpisz za nią Kubę”). Dzięki temu plan wymienia dokładnie te przeszkody, które zapis pominie
+   (`force`, `remove_clashes`), a odmowa wychodzi przed zatwierdzeniem.
+5. **Zapis** (`apply` w `apply_command`). Najpierw blokady: firma, okresy po kolei, potem osoby ([61](#s61)). Potem dyspozycje,
+   obsada, a reszta planu na końcu. Inna wersja, inna osoba na miejscu albo przeszkoda, której plan nie wymienił, daje 409
+   i nie zapisuje nic. Gdy ten sam plan układa okres od nowa, wpisane osoby są przypięte.
+
+Założenia: zatwierdzenie planu znaczy „Wpisz mimo to”, bo plan pokazuje przeszkody; zdjęcia osoby bez zastępstwa nie ma,
+bo robi dziurę, którą lepiej widać w „Grafiku”.
+
+<a id="s77"></a>
+
+## 77. Asystent przypomina o dyspozycjach (29.12.2026)
+
+Spec: „Asystent kierownika”, „Przypomnienie o dyspozycjach”. Testy: `tests/test_assistant_reminders.py`,
+`Assistant.test.tsx`, `manager_chat_test.dart`.
+
+1. **Odpowiedź modelu.** `CommandPlan.remind_availability`: `["*"]` (wszyscy, którzy nie wysłali) albo osoby.
+2. **Sprawdzenie** (`apps/assistant/reminders.py`, `check`). Okres to ten z ekranu, a bez niego ten, który zbiera dyspozycje.
+   Plan wymienia osoby. Kto już wysłał albo nie przyjął zaproszenia, jest pominięty z dopiskiem. Bez wcześniejszej prośby
+   o dyspozycje (`availability_requested_at`) plan nic nie proponuje i wskazuje „Poproś o dyspozycje”.
+3. **Wysłanie** (`apply`) idzie przez `scheduling.asking.ask`, tę samą funkcję co przycisk „Przypomnij”, tylko do osób z planu,
+   które nadal nie wysłały. `has_reminder` mówi ekranom, co napisać.
+
+<a id="s78"></a>
+
+## 78. Oddanie zmiany z rozmowy z asystentem (29.12.2026)
+
+Spec: „Prośby pracownika”, „Oddaj moją zmianę w piątek”. Testy: `tests/test_assistant_giveaway.py`, `ShiftsToGive.test.tsx`,
+`RequestsSection.test.tsx`, `requests_test.dart`.
+
+1. **Odpowiedź modelu.** `EmployeeReply.give_away`: dzień i godzina początku. Pole jest wymagane w schemacie (limit 24 pól
+   opcjonalnych jest zużyty), a brak uzupełnia `EmployeeReply._fill`.
+2. **Sprawdzenie** (`apps/assistant/giveaway.py`, `check`). Liczą się tylko własne zmiany z opublikowanego grafiku. Bez godziny
+   pokazują się wszystkie zmiany dnia, najwyżej 3 dni w wiadomości. Zmiana zaczęta, już oddawana albo nieistniejąca
+   dostaje zdanie z powodem.
+3. **Karta.** `TextRequest.give_away` (migracja `availability.0019`) pamięta okres i `slot_key`, a stan czyta się na bieżąco
+   (`proposals_now`: `open`, `claimed`, `given`, `started`, `gone` albo nic). Oddaje dopiero przycisk, przez
+   `POST /me/shifts/{id}/offer`, jak w „Mój grafik”. Cofnięcie jest w „Mój grafik”.
+4. **Słowa.** Zdania modelu, że zmiana jest już oddana, znikają (`giveaway.reply`), a aplikacja dopisuje, że zmiana jest nadal
+   tej osoby i gdzie nacisnąć. Wskazuje też „Mój grafik”, bo starsza aplikacja na telefon nie pokazuje karty.
+
+Przewodniki (`EMPLOYEE_GUIDE`, `MANAGER_GUIDE`) opisują też ekran „Zaproszenia do pracy” i „Przyjmij wszystkie”.
+Po wdrożeniu powtarzamy rozmowy na serwerze (76–78), bo w testach model ma zastępnika.
