@@ -235,6 +235,12 @@ public address, never commit server addresses, passwords or keys.
   proposes the same change (`CommandPlan.availability_changes` → `apps/assistant/calendars.py`, docs/plan.md 74) and an
   accepted plan saves it through the same `availability.api.change_person_days`, refusing days changed since the proposal
   (`seen`); an employee's assistant still never touches the calendar.
+- The manager's assistant also puts people on shifts and swaps them (`CommandPlan.shift_changes` → `apps/assistant/shifts.py`,
+  docs/plan.md 76) and reminds about availability (`remind_availability` → `assistant/reminders.py`, 77), always through the
+  services the screens use (`scheduling.editing`, `manager_reassign` / `manager_swap`, `scheduling.asking.ask`). The plan is
+  tried out in a rolled-back transaction, so it names every problem it will force; anything new at acceptance is a 409. The
+  app, not the model, asks which place is meant. An employee's "oddaj moją zmianę" (`EmployeeReply.give_away` →
+  `assistant/giveaway.py`, 78) only shows the shift with "Oddaj zmianę"; the assistant itself gives nothing away.
 - Schedules arranged but not published (period status `draft`) lock their days in "Kiedy mogę" (`unpublished`) and
   are named in "Mój grafik" (`preparing`); employees only ever see published shifts. The requests of an
   arranged period stay on the list of its months as `MyRequestOut.closed` (`TextRequest.for_month`). "Mój grafik" says "Wolne" only

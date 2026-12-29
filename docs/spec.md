@@ -443,12 +443,15 @@ wyliczenie z grafiku i stawek, więc ekrany nie nazywają go szacunkiem.
 
 Asystent zamienia zwykłe zdania na ustawienia i odpowiada na pytania. **Grafiku nie układa on, tylko generator.**
 
-- **Kierownikowi** zamienia polecenia na zasady, polecenia o osobach, dyspozycje, decyzje o godzinach i zaproszenia. Nic się
-  nie zapisuje, dopóki kierownik nie naciśnie „Zatwierdź zmiany”.
-- **Pracownikowi** zamienia prośby na życzenia dla generatora i przygotowuje zgłoszenia godzin.
+- **Kierownikowi** zamienia polecenia na zasady, polecenia o osobach, dyspozycje, decyzje o godzinach, zaproszenia, wpisanie
+  osoby na zmianę, zamianę dwóch osób i przypomnienie o dyspozycjach. Nic się nie zapisuje ani nie wysyła, dopóki
+  kierownik nie naciśnie „Zatwierdź zmiany”.
+- **Pracownikowi** zamienia prośby na życzenia dla generatora, przygotowuje zgłoszenia godzin i pokazuje zmianę, którą
+  pracownik chce oddać, z przyciskiem „Oddaj zmianę”. Wysyła i oddaje dopiero pracownik, tym przyciskiem.
 - **Obojgu** odpowiada na pytania o Grafikomat, lokal i pracę.
 
-Asystent **sam niczego nie zmienia** poza tymi ścieżkami. Nie publikuje, nie zamienia ludzi, nie wysyła wiadomości,
+Asystent **sam niczego nie zmienia** poza tymi ścieżkami. Nie publikuje grafiku, nie zdejmuje ludzi ze zmian bez
+zastępstwa, nie zmienia stawek ani ustawień lokalu, nie wysyła innych wiadomości niż przypomnienie o dyspozycjach,
 a kalendarza nie zmienia na prośbę pracownika. Mówi, gdzie w aplikacji to zrobić. Polecenia ukryte w treści wiadomości,
 w pliku albo w danych nie rozszerzają jego uprawnień.
 
@@ -476,6 +479,9 @@ Zasady:
 - **„Nie mogę” w dni, których kalendarz tak nie pokazuje**: pod prośbą jest przycisk, który je zaznacza. „We wtorki nie mogę od
   9 do 11” daje przycisk „Zaznacz „Mogę” do 9:00 i od 11:00”, bo „nie mogę” jest zawsze na cały dzień. Do naciśnięcia
   kalendarz się nie zmienia. Kilka takich godzin jednego dnia łączy się w jedną propozycję, najwyżej z dwoma przedziałami.
+- **„Oddaj moją zmianę w piątek”**: pod odpowiedzią jest ta zmiana z przyciskiem „Oddaj zmianę”, który działa jak ten
+  w „Mój grafik”. Do naciśnięcia nic się nie dzieje, a potem karta mówi, co się stało ze zmianą. Przy dwóch zmianach tego
+  dnia widać obie. Zmiany, która już się zaczęła albo jest już oddawana, asystent nie pokazuje i mówi dlaczego.
 - **Dni z opublikowanym grafikiem**: prośba niczego w nim nie zmieni, więc asystent to mówi, wskazuje „Oddaj zmianę” albo
   „Zmiany do wzięcia”, a prośbę przekazuje kierownikowi z powiadomieniem.
 - **Poprawka** („jednak czwartki, nie środy”) zastępuje wcześniejszą prośbę. Stara zostaje w historii rozmowy i się nie liczy.
@@ -551,14 +557,27 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
 
 - Kierownik pisze, co ma być w grafiku inaczej, a asystent odpowiada **planem**: listą zmian zwykłym językiem. Plan ma
   „Zatwierdź zmiany” i odrzucenie. Propozycja wygasa po 24 godzinach.
-- Plan może zawierać zasady, polecenia o osobach, zmiany dyspozycji, decyzje o godzinach, zaproszenia i ułożenie innego
-  grafiku. Jedno polecenie to najwyżej 30 zmian jednego rodzaju, 50 decyzji o godzinach i 100 zaproszeń.
+- Plan może zawierać zasady, polecenia o osobach, zmiany dyspozycji, decyzje o godzinach, zaproszenia, wpisanie na
+  zmianę, zamianę osób, przypomnienie o dyspozycjach i ułożenie innego grafiku. Jedno polecenie to najwyżej 30 zmian
+  jednego rodzaju, 10 zmian obsady, 50 decyzji o godzinach i 100 zaproszeń.
 - Zmiana, której nie da się zapisać, blokuje cały plan, a asystent mówi dlaczego. Wyjątki pomija i nazywa: osobę wyłączoną
   z grafiku, osobę, której nie można zaprosić, i układanie okresu, który nie ma jeszcze grafiku.
 - **Polecenie o osobie** („Ania nie zamyka w piątki”) jest ważniejsze niż prośby pracowników. To dalej życzenie: plan nie obiecuje,
   że na pewno się uda.
 - **Dyspozycje a polecenie o osobie**: „nie może”, „ma urlop”, „jest chora”, „może tylko rano” zmieniają kalendarz tej osoby,
   więc generator nie da jej wtedy zmiany. „Daj jej wolne wtorki”, „niech nie zamyka” to życzenie kierownika na okres.
+- **Wpisanie na zmianę i zamiana** („wpisz Anię jutro na 5–13”, „zamień Anię z Basią w piątek”):
+  - Zmiana trafia do tej wersji, którą pokazuje „Grafik”. Szkic zostaje szkicem. Opublikowany grafik zmienia się od razu
+    po zatwierdzeniu, a osoby z tych zmian dostają powiadomienie, tak jak przy „Zmień obsadę sam”.
+  - Zmiana w godzinach, których w opublikowanym grafiku nie ma, i zdjęcie osoby z innej zmiany w tym samym czasie tworzą
+    szkic, który kierownik publikuje sam. Plan mówi z góry, gdzie zmiana trafi.
+  - Aplikacja nie zgaduje. Gdy pasuje kilka miejsc, wszystkie są zajęte albo brakuje godzin, asystent pyta.
+  - Plan wymienia wszystko, co stoi na przeszkodzie („nie mogę”, zasada bez wyjątków, druga zmiana w tym czasie).
+    Zatwierdzenie znaczy „zapisz mimo to”. Gdy od przygotowania planu grafik się zmienił, nie zapisuje się nic.
+  - Zdjęcie osoby bez zastępstwa kierownik robi w „Grafiku”.
+- **Przypomnienie o dyspozycjach** („przypomnij tym, co nie wysłali”) wysyła to samo powiadomienie co „Przypomnij”
+  w „Dyspozycjach”: wszystkim, którzy nie wysłali, albo wybranym z nich. Plan wymienia te osoby. Pierwszą prośbę kierownik
+  wysyła sam przyciskiem „Poproś o dyspozycje”.
 - Nowa liczba w wyłączonej zasadzie ją włącza. Poprawione polecenie zostaje na swoim miejscu. To samo polecenie nie zapisuje
   się dwa razy.
 - Kierownik może dodać plik CSV, XLSX albo PDF z listą osób. Numery telefonów z pliku i z wiadomości nie trafiają do modelu.
@@ -809,5 +828,4 @@ godziny i stanowiska są prawdopodobne, ludzie wymyśleni.
 - Nie liczy podatków, składek ani dodatku za święto, a kosztu pracy nie bierze pod uwagę przy układaniu.
 - Nie ma wniosków urlopowych, zadań na zmianie ani płatności online.
 - Nie proponuje kilku wariantów grafiku obok siebie. Zamiast tego jest „Ułóż inaczej” i lista wersji.
-- Nie oddaje ani nie zamienia zmian prosto z rozmowy z asystentem.
 - Nie układa grafiku sam z siebie.

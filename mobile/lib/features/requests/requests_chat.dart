@@ -13,6 +13,7 @@ import 'chat_parts.dart';
 import 'request_status.dart';
 import 'request_words.dart';
 import 'requests_data.dart';
+import 'shifts_to_give.dart';
 
 const _muted = TextStyle(fontSize: 14, color: AppColors.inkMuted);
 
@@ -354,6 +355,7 @@ class _Exchange extends StatelessWidget {
       children: [
         status,
         HoursProposals(request: request, readOnly: readOnly),
+        ShiftsToGive(shifts: request.giveAway ?? const [], readOnly: readOnly),
       ],
     );
     final fromAssistant =

@@ -1230,6 +1230,120 @@ void main() {
     });
   });
 
+  group('shifts to give away in the chat', () {
+    Map<String, Object?> shift([Map<String, Object?> over = const {}]) => {
+      'assignment_id': 'as1',
+      'date': '2026-11-20',
+      'start_time': '06:00',
+      'end_time': '14:00',
+      'location_name': 'Rynek',
+      'position_name': 'Sprzedawca',
+      'at_once': false,
+      'status': null,
+      ...over,
+    };
+    Map<String, Object?> answer(List<Map<String, Object?>> shifts) => request({
+      'text': 'Oddaj moją zmianę w piątek.',
+      'status': 'answered',
+      'summary': null,
+      'reply': 'Ta zmiana jest nadal Twoja.',
+      'give_away': shifts,
+    });
+
+    testWidgets('gives a shift away only when the person presses the button', (tester) async {
+      var offered = false;
+      final api =
+          server(
+            asked: null,
+            assistantReads: true,
+            rows: () => [
+              answer([
+                shift(offered ? {'status': 'open'} : {}),
+              ]),
+            ],
+          )..on('POST /api/me/shifts/as1/offer', (_) {
+            offered = true;
+            return const Reply(201, {
+              'id': 'o1',
+              'status': 'open',
+              'notified': 2,
+              'notified_here': 2,
+              'at_once': false,
+            });
+          });
+      await open(tester, api);
+      await openChat(tester);
+      final card = part('Zmiany do oddania');
+      expect(within(card, find.text('piątek 20 listopada, 6:00–14:00')), findsOneWidget);
+      expect(within(card, find.text('Sprzedawca, Rynek')), findsOneWidget);
+      expect(within(card, find.textContaining('Dopóki kierownik nie zdecyduje')), findsOneWidget);
+      expect(api.sent('POST /api/me/shifts/as1/offer'), isEmpty); // nothing goes by itself
+
+      await tap(tester, within(card, find.text('Oddaj zmianę')));
+      expect(api.sent('POST /api/me/shifts/as1/offer'), hasLength(1));
+      expect(within(card, find.textContaining('Daliśmy znać 2 osobom z Twojego lokalu')), findsOneWidget);
+      expect(within(card, find.text('Oddaj zmianę')), findsNothing);
+    });
+
+    testWidgets('says why a shift was not given away', (tester) async {
+      final api = server(
+        asked: null,
+        assistantReads: true,
+        rows: () => [
+          answer([shift()]),
+        ],
+      )..on('POST /api/me/shifts/as1/offer', (_) => const Reply(409, {'detail': 'Ta zmiana jest już oddawana.'}));
+      await open(tester, api);
+      await openChat(tester);
+      await tap(tester, find.text('Oddaj zmianę'));
+      expect(find.text('Ta zmiana jest już oddawana.'), findsOneWidget);
+    });
+
+    testWidgets('shows what became of the shifts', (tester) async {
+      await open(
+        tester,
+        server(
+          asked: null,
+          assistantReads: true,
+          rows: () => [
+            answer([
+              shift({'status': 'claimed'}),
+              shift({'status': 'given', 'assignment_id': null}),
+              shift({'status': 'gone', 'assignment_id': null}),
+            ]),
+          ],
+        ),
+      );
+      await openChat(tester);
+      expect(find.text('Ktoś chce wziąć tę zmianę. Teraz decyduje kierownik.'), findsOneWidget);
+      expect(find.text('Ktoś inny wziął tę zmianę. Nie jest już Twoja.'), findsOneWidget);
+      expect(find.text('Grafik się zmienił i nie masz już tej zmiany.'), findsOneWidget);
+      expect(find.text('Oddaj zmianę'), findsNothing);
+    });
+
+    testWidgets('gives nothing away while the company has no access', (tester) async {
+      await open(
+        tester,
+        server(
+          asked: null,
+          assistantReads: true,
+          readOnly: true,
+          rows: () => [
+            request(),
+            {
+              ...answer([shift()]),
+              'id': 'r2',
+            },
+          ],
+        ),
+      );
+      await tap(tester, find.text('Pokaż rozmowę'));
+      expect(part('Zmiany do oddania'), findsOneWidget);
+      expect(find.text('Oddaj zmianę'), findsNothing);
+      expect(find.textContaining('wstrzymany dostęp do aplikacji, więc tej zmiany nie oddasz'), findsOneWidget);
+    });
+  });
+
   group('requests that last', () {
     testWidgets('switches a saved request between this month only and lasting', (tester) async {
       final api = server(

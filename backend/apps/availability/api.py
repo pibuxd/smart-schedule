@@ -19,7 +19,7 @@ from ninja import Field, Router, Schema
 from ninja.errors import HttpError
 from ninja.responses import Status
 
-from apps.assistant import llm
+from apps.assistant import giveaway, llm
 from apps.assistant.context import MAX_CONVERSATION
 from apps.assistant.services import queue_request
 from apps.availability.models import (
@@ -194,6 +194,23 @@ class HoursProposalOut(Schema):
     sent_status: Literal["pending", "approved", "rejected", "cancelled", "replaced", "expired"] | None
 
 
+class ShiftToGiveOut(Schema):
+    """My published shift I asked the assistant to give away (only "Oddaj zmianę" does it)."""
+
+    # My shift now, for `POST /me/shifts/{id}/offer` (None: I no longer have it).
+    assignment_id: UUID | None
+    date: date
+    start_time: str
+    end_time: str
+    location_name: str
+    position_name: str
+    # The location's rule "bez zatwierdzania": whoever takes it has it at once.
+    at_once: bool
+    # None = it can be given away; open = nobody yet, claimed = someone wants it, given = someone took it over,
+    # started = too late, gone = the schedule changed and it is not mine.
+    status: Literal["open", "claimed", "given", "started", "gone"] | None
+
+
 class WindowOut(Schema):
     start: str  # "HH:MM"
     end: str  # "HH:MM"; "00:00" = midnight
@@ -259,6 +276,8 @@ class MyRequestOut(Schema):
     created_at: datetime
     # Reports of other hours the assistant prepared from this message, to send with "Wyślij kierownikowi".
     hours_reports: list[HoursProposalOut] = Field(default_factory=list)
+    # Shifts to give away with "Oddaj zmianę", named in this message.
+    give_away: list[ShiftToGiveOut] = Field(default_factory=list)
     # The assistant was not sure what the person meant and asks them this (nothing is saved until they answer).
     question: str | None = None
     # The question has no answer yet: "Twoje prośby" lists the message as not saved, so it is not lost quietly.
@@ -712,6 +731,7 @@ def _request_out(
         notes=[*((text_request.interpretation or {}).get("notes") or [] if interpreted else []), *notes],
         created_at=text_request.created_at,
         hours_reports=_hours_proposals(text_request),
+        give_away=[ShiftToGiveOut(**item) for item in giveaway.proposals_now(text_request)],
         question=question,
         waiting=waiting,
         can_answer=waiting and later < MAX_CONVERSATION,
@@ -1076,7 +1096,8 @@ def update_my_request(request, request_id: UUID, payload: RequestChangeIn):
             text_request.status = TextRequest.Status.NEW
             text_request.interpretation = None
             text_request.question = ""
-            text_request.reply, text_request.hours_reports = "", None  # answers to the old words
+            text_request.reply = ""  # answers to the old words
+            text_request.hours_reports, text_request.give_away = None, None
             text_request.employee_corrected = True
             text_request.save(
                 update_fields=[
@@ -1087,6 +1108,7 @@ def update_my_request(request, request_id: UUID, payload: RequestChangeIn):
                     "question",
                     "reply",
                     "hours_reports",
+                    "give_away",
                     "employee_corrected",
                     "updated_at",
                 ]

@@ -10,6 +10,7 @@ import type { HoursProposalOut } from './hoursProposalOut';
 import type { MyRequestOutEndedBy } from './myRequestOutEndedBy';
 import type { MyRequestOutStatus } from './myRequestOutStatus';
 import type { RequestPartOut } from './requestPartOut';
+import type { ShiftToGiveOut } from './shiftToGiveOut';
 
 export interface MyRequestOut {
   id: string;
@@ -23,6 +24,7 @@ export interface MyRequestOut {
   notes: string[];
   created_at: string;
   hours_reports?: HoursProposalOut[];
+  give_away?: ShiftToGiveOut[];
   question?: string | null;
   waiting?: boolean;
   can_answer?: boolean;

@@ -30,6 +30,8 @@ const command: AssistantCommandOut = {
   hours_only: false,
   has_invites: false,
   has_availability: false,
+  shifts_in: null,
+  has_reminder: false,
   outside_agreements: false,
   file_name: null,
   changes_agreements: true,
@@ -432,6 +434,35 @@ it("says that nothing changed when a plan about availability is rejected", async
   panel();
   fireEvent.click(await screen.findByRole("button", { name: "Odrzuć" }));
   expect(await screen.findByText("Propozycja odrzucona. Nic się nie zmieniło.")).toBeInTheDocument();
+});
+
+it.each([
+  ["published", "Opublikowany grafik jest zmieniony. Osoby z tych zmian dostały powiadomienie."],
+  ["draft", "Zapisane w szkicu, w „Grafiku”. Pracownicy zobaczą zmianę, gdy naciśniesz „Opublikuj”."],
+] as const)("says where a person was put on a shift: %s", async (shifts_in, words) => {
+  chatApi([{ ...command, shifts_in, outside_agreements: true, changes_agreements: false }]);
+  panel();
+  fireEvent.click(await screen.findByRole("button", { name: "Zatwierdź zmiany" }));
+  expect(await screen.findByText(words)).toBeInTheDocument();
+  expect(screen.queryByText(/ustaleniach/)).not.toBeInTheDocument();
+});
+
+it("says that the reminder went out, and that a rejected one did not", async () => {
+  const plan = { ...command, has_reminder: true, outside_agreements: true, changes_agreements: false };
+  chatApi([plan, { ...plan, id: "cmd2", status: "dismissed" }]);
+  panel();
+  fireEvent.click(await screen.findByRole("button", { name: "Zatwierdź zmiany" }));
+  expect(await screen.findByText("Przypomnienie wysłane.")).toBeInTheDocument();
+  expect(screen.getByText("Propozycja odrzucona. Nic się nie zmieniło.")).toBeInTheDocument();
+});
+
+it("starts a message about putting somebody on a shift", async () => {
+  chatApi();
+  panel();
+  const starter = await screen.findByRole("button", { name: "Wpisz na zmianę" });
+  await waitFor(() => expect(starter).toBeEnabled());
+  fireEvent.click(starter);
+  expect(screen.getByLabelText("Twoja wiadomość")).toHaveValue("Wpisz na zmianę osobę: ");
 });
 
 it("starts a message about somebody's availability", async () => {

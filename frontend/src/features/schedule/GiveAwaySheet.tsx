@@ -8,6 +8,7 @@ import { Sheet } from '../../components/ui/sheet'
 import { InlineError } from '../../components/ui/status'
 import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
 import { dayTitle, parseDate, shortTime } from '../../lib/dates'
+import { sentText, stillMine } from './give-away'
 
 /**
  * "Oddaj zmianę": everyone who could take the shift gets a notification; the shift stays mine until the manager
@@ -41,9 +42,7 @@ function GiveAway({ shift, onClose }: { shift: MyShiftOut; onClose: () => void }
     return (
       <div className="grid gap-4">
         <p role="status" className="m-0">
-          {sent.notified > 0
-            ? `${toldText(sent.notified, sent.notified_here ?? 0)} ${sent.at_once ? 'Gdy ktoś ją weźmie, od razu będzie jego, a Ty dostaniesz powiadomienie.' : 'Gdy ktoś się zgłosi, dostaniesz powiadomienie. Potem zdecyduje kierownik.'}`
-            : 'Teraz nikt nie może wziąć tej zmiany: inni pracują, zaznaczyli „nie mogę” albo mają inne stanowisko. Zmiana czeka w „Zmiany do wzięcia”. Najlepiej porozmawiaj też z kierownikiem.'}
+          {sentText(sent)}
         </p>
         <p className="m-0 font-semibold">{stillMine(Boolean(sent.at_once))}</p>
         <Button wide onClick={onClose}>
@@ -119,23 +118,4 @@ function GiveAway({ shift, onClose }: { shift: MyShiftOut; onClose: () => void }
       </Button>
     </div>
   )
-}
-
-function stillMine(atOnce: boolean): string {
-  return atOnce
-    ? 'Dopóki nikt jej nie weźmie, to nadal Twoja zmiana.'
-    : 'Dopóki kierownik nie zdecyduje, to nadal Twoja zmiana.'
-}
-
-function dative(count: number): string {
-  return count === 1 ? 'jednej osobie' : `${count} osobom`
-}
-
-/** "Daliśmy znać 38 osobom: 2 z Twojego lokalu i 36 z innych lokali firmy." */
-function toldText(all: number, here: number): string {
-  const elsewhere = all - here
-  if (elsewhere === 0)
-    return `Daliśmy znać ${dative(all)} z Twojego lokalu, ${all === 1 ? 'która może' : 'które mogą'} wziąć tę zmianę.`
-  if (here === 0) return `Daliśmy znać ${dative(all)} z innych lokali firmy. Z Twojego lokalu nikt nie może teraz jej wziąć.`
-  return `Daliśmy znać ${dative(all)}: ${here} z Twojego lokalu i ${elsewhere} z innych lokali firmy.`
 }

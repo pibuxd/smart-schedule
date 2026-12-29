@@ -30,6 +30,7 @@ import { errorMessage, failedToRead, NETWORK_PROBLEM } from "../../lib/api-error
 import { periodWords, shortTime, sinceWords } from "../../lib/dates";
 import { useEmployeeChat, useScreenChatScope } from "./employee-chat";
 import { HoursProposals } from "./HoursProposals";
+import { ShiftsToGive } from "./ShiftsToGive";
 
 /** Requests that count: understood by the assistant (they reach the generator) or left for the manager. */
 const isSaved = (request: MyRequestOut) =>
@@ -1290,6 +1291,7 @@ export function RequestsChat({
                   }
                 />
                 <HoursProposals request={request} />
+                <ShiftsToGive shifts={request.give_away ?? []} />
               </RequestReply>
             </li>
           ))}

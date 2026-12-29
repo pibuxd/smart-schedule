@@ -15451,6 +15451,13 @@
             "title": "Hours Reports",
             "type": "array"
           },
+          "give_away": {
+            "items": {
+              "$ref": "#/components/schemas/ShiftToGiveOut"
+            },
+            "title": "Give Away",
+            "type": "array"
+          },
           "question": {
             "anyOf": [
               {
@@ -15568,6 +15575,78 @@
           "summary"
         ],
         "title": "RequestPartOut",
+        "type": "object"
+      },
+      "ShiftToGiveOut": {
+        "description": "My published shift I asked the assistant to give away (only \"Oddaj zmianę\" does it).",
+        "properties": {
+          "assignment_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignment Id"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "start_time": {
+            "title": "Start Time",
+            "type": "string"
+          },
+          "end_time": {
+            "title": "End Time",
+            "type": "string"
+          },
+          "location_name": {
+            "title": "Location Name",
+            "type": "string"
+          },
+          "position_name": {
+            "title": "Position Name",
+            "type": "string"
+          },
+          "at_once": {
+            "title": "At Once",
+            "type": "boolean"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "open",
+                  "claimed",
+                  "given",
+                  "started",
+                  "gone"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "required": [
+          "assignment_id",
+          "date",
+          "start_time",
+          "end_time",
+          "location_name",
+          "position_name",
+          "at_once",
+          "status"
+        ],
+        "title": "ShiftToGiveOut",
         "type": "object"
       },
       "WindowOut": {
@@ -18509,6 +18588,25 @@
             "title": "Has Availability",
             "type": "boolean"
           },
+          "shifts_in": {
+            "anyOf": [
+              {
+                "enum": [
+                  "published",
+                  "draft"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shifts In"
+          },
+          "has_reminder": {
+            "title": "Has Reminder",
+            "type": "boolean"
+          },
           "outside_agreements": {
             "title": "Outside Agreements",
             "type": "boolean"
@@ -18555,6 +18653,8 @@
           "hours_only",
           "has_invites",
           "has_availability",
+          "shifts_in",
+          "has_reminder",
           "outside_agreements",
           "changes_agreements",
           "arranges",

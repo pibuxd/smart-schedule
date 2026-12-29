@@ -183,6 +183,10 @@ class TextRequest(CompanyOwnedModel):
     # Each: assignment_id, date, start_time, end_time, planned_start_time, planned_end_time, location_name,
     # position_name, reason.
     hours_reports = models.JSONField("zgłoszenia godzin do wysłania", null=True, blank=True)
+    # Own published shifts the person asked to give away ("oddaj moją zmianę w piątek"), shown under the answer with
+    # "Oddaj zmianę" (nothing is given away by itself). Each: period_id, slot_key, date, start_time, end_time,
+    # location_name, position_name; what became of them is read live (`assistant.giveaway.proposals_now`).
+    give_away = models.JSONField("zmiany do oddania", null=True, blank=True)
     # The assistant was not sure what the person meant and asked them one question back (status `answered`): nothing
     # of this message is saved until they answer. Their next message is read together with it (`answer_to`).
     question = models.TextField("pytanie asystenta do pracownika", max_length=500, blank=True, default="")
