@@ -38,6 +38,18 @@ from collections.abc import Iterable, Mapping, Sequence
 from datetime import date, timedelta
 from typing import Any
 
+# Where a sentence ends: not after a short form of a day ("w czw. 7.01", "w pt. Ania") or before a small letter.
+_SHORT_FORMS = ("pon", "wt", "śr", "czw", "pt", "sob", "niedz", "np", "godz", "ok", "tzw", "nr", "os")
+_SENTENCE_END = re.compile(
+    "".join(rf"(?<!\b{short}\.)" for short in _SHORT_FORMS) + r'(?<=[.!?…])\s+(?=[„"(–-]*\s*[^\W\d_a-ząćęłńóśźż])'
+)
+
+
+def sentences(text: str) -> list[str]:
+    """The sentences of a model's reply, so that one of them can be left out and the others stay whole."""
+    return [part for part in _SENTENCE_END.split(text.strip()) if part]
+
+
 TYPES = (
     "unikaj_osoby",
     "preferuj_osobe",

@@ -5,7 +5,11 @@ January 2027 and a month that collects availability. Each conversation is one da
 rolled back: no message, change, notification, job or cost row stays, and the last line says so.
 
     docker compose exec -T api python manage.py shell < backend/tryouts/assistant.py          # on the server
-    docker compose exec -T -e PART=2 api python manage.py shell < backend/tryouts/assistant.py  # one part of 1-4
+    docker compose exec -T -e PART=2 api python manage.py shell < backend/tryouts/assistant.py  # one part of 1-5
+
+Before a merge: check the branch out in a directory of its own and mount its code over the image's.
+
+    docker compose run --rm --no-deps -T -e PART=1 -v "$DIR/backend:/app:ro" api python manage.py shell < "$DIR/backend/tryouts/assistant.py"
 """
 
 import logging
@@ -207,13 +211,20 @@ START = timezone.now()
 spent = [0.0]
 
 
-def as_manager(title, days, *turns, screen=None):
+def as_manager(title, days, *turns, screen=None, published=False):
+    """One conversation. With `published` the drafts over January's published schedule are deleted first, and `days`
+    is a function that gives the days and the messages for what is left."""
     print(f"\n=== {title}", flush=True)
-    for day in days:
-        print("  GRAFIK", line(day))
     with suppress(Undo), transaction.atomic():
         client = Client(HTTP_HOST=HOST)
         client.force_login(manager)
+        if published:
+            while latest(january.start).status == "draft":
+                gone = client.delete(f"/api/versions/{latest(january.start).pk}")
+                assert gone.status_code in (200, 204), gone.content.decode()
+            days, turns = days()
+        for day in days:
+            print("  GRAFIK", line(day))
         row = None
         for turn in turns:
             if turn == "OK":
@@ -470,6 +481,59 @@ if PART in ("", "4"):
         1,
     ):
         as_manager(f"D{n} dyspozycje", [], text, *(["OK"] if n in (2, 7) else []))
+
+if PART in ("", "5"):
+
+    def in_published(after, text, *more):
+        def ready():
+            day = pick(lambda day: two(day) and off(day), after)
+            x, y, z = who(day, "Ranna")[0], who(day, "Popołudniowa")[0], off(day)[0]
+            said = [t.format(x=ACC[x], xg=GEN[x], xd=DAT[x], yi=INS[y], z=ACC[z], day=d(day)) for t in (text, *more)]
+            return [day], said
+
+        return ready
+
+    def published(title, ready):
+        as_manager(title, ready, published=True)
+
+    published("O1 opublikowany: za kogoś", in_published(2, "Wpisz {z} {day} za {x}", "OK"))
+    published("O2 opublikowany: zamiana", in_published(5, "Zamień {x} z {yi} {day}", "OK"))
+    published("O3 opublikowany: inne godziny", in_published(1, "Dodaj dodatkowo {z} {day} na 9-15", "OK"))
+    published("O4 opublikowany: pełna zmiana", in_published(3, "wpisz też {z} {day} rano", "Zamiast {xg}", "OK"))
+    published("O5 opublikowany: wolne", in_published(4, "Daj {xd} wolne {day}", "Dobrze, wpisz {z}", "OK"))
+    n = pick(lambda day: day.weekday() == 5 and off(day) and off(day + timedelta(days=1)))
+    both = [w for w in off(n) if w in off(n + timedelta(days=1))]
+    z = (both or off(n))[0]
+    as_manager(
+        "O6 dwa dni naraz",
+        [n, n + timedelta(days=1)],
+        f"Wpisz {ACC[z]} {d(n)} i {d(n + timedelta(days=1))} na rano za {ACC[who(n, 'Ranna')[0]]} "
+        f"i {ACC[who(n + timedelta(days=1), 'Ranna')[0]]}",
+        "OK",
+    )
+    as_manager(
+        "O7 dwie sprawy naraz", [], f"Przypomnij wszystkim o dyspozycjach, a {ACC[z]} wpisz {d(n)} na 10-14.", "OK"
+    )
+    as_manager("O8 dzień bez grafiku", [], f"Wpisz {ACC[z]} 10 marca na rano.")
+    as_manager("O9 kto może", [n], f"Kto może przyjść {d(n)} rano zamiast {GEN[who(n, 'Ranna')[0]]}?")
+    busy = max(SELLERS, key=lambda n: sum(1 for day in JAN for *_, w in on(day) if w == n))
+    own = [day for day in JAN for *_, w in on(day) if w == busy]
+    as_employee("E12 choroba", busy, [], f"jestem chora, nie przyjde {d(own[0])}")
+    as_employee("E13 cofnięcie", busy, [], f"Oddaj moją zmianę {d(own[1])}", "Jednak nie oddaję, cofnij to")
+    as_employee("E14 dwie zmiany", busy, [], f"chcę oddać {d(own[1])} i {d(own[2])}")
+    as_employee("E15 nie mogę rano", busy, [], f"{d(own[1])} nie mogę rano, mogę dopiero od 12")
+    as_employee("E16 po co", busy, [], f"Czy jak oddam zmianę {d(own[1])}, to dostanę za nią pieniądze?")
+    for n, text in enumerate(
+        [
+            "Zofia może tylko rano w poniedziałki stycznia, od 6 do 14",
+            "Ewa najchętniej w weekendy w styczniu",
+            "Wszyscy mogą przyjść 6 stycznia",
+            "Marek wraca z urlopu wcześniej, od 8 stycznia może",
+            "Anna od lutego nie pracuje w niedziele",
+        ],
+        17,
+    ):
+        as_manager(f"D{n} dyspozycje", [], text)
 
 after = fingerprint()
 print(

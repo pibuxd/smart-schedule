@@ -31,6 +31,12 @@ READY_MANY = (
 _DONE = re.compile(r"\b(?:odda(?:ł\w*|ję|m|no|n[aey]|jemy|my)|powiadomi\w*|zgłosi\w*|dostan\w*|przekaza\w*)\b", re.I)
 # "Przygotowałem oddanie zmiany" with no shift to give away below.
 _READY = re.compile(r"\bprzygotow|\bnaciśnij|\bniżej\b", re.I)
+# What the card and `READY_ONE` say themselves: the model said it all again above them (29.12.2026).
+_CARD = re.compile(
+    r"„Oddaj zmianę”|\bzosta[jn]\w* (?:nadal )?Twoj|\bnadal (?:jest |są )?Twoj|\bprzyjść na ni[ąe]|\bna ni[ąe] przyjść"
+    r"|\bSprawdzisz to w\b",
+    re.I,
+)
 
 
 def _on(day: date) -> str:
@@ -120,9 +126,8 @@ def check(items: list[llm.ShiftToGive], row: TextRequest) -> tuple[list[dict[str
 
 def reply(answer: str, proposals: list[dict[str, Any]], notes: list[str]) -> str:
     """The answer with what the person has to do next, without claims that a shift was given away already."""
-    sentences = [x for x in re.split(r"(?<=[.!?…])\s+", answer.strip()) if x and not _DONE.search(x)]
-    if not proposals:
-        sentences = [x for x in sentences if not _READY.search(x)]
+    sentences = [x for x in readings.sentences(answer) if not _DONE.search(x)]
+    sentences = [x for x in sentences if not (_CARD if proposals else _READY).search(x)]
     said = " ".join(sentences)
     ready = "" if not proposals else READY_ONE if len(proposals) == 1 else READY_MANY
     return " ".join(filter(None, [said, ready, *notes]))
