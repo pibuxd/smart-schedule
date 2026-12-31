@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from apps.deletions import periods, rates, schedules
+from apps.deletions import company, location_setup, periods, rates, schedules
 from apps.deletions.models import Deletion
 
 
@@ -24,4 +24,10 @@ KINDS: dict[str, Kind] = {
     rates.POSITION_RATE: Kind(rates.rate_title, rates.restore_rate),
     rates.PERSONAL_RATE: Kind(rates.rate_title, rates.restore_rate),
     rates.SUPPLEMENT: Kind(rates.supplement_title, rates.restore_supplement),
+    location_setup.POSITION: Kind(location_setup.position_title, location_setup.restore_position),
+    location_setup.SHIFT_TYPE: Kind(location_setup.shift_type_title, location_setup.restore_shift_type),
+    location_setup.CLOSURE: Kind(location_setup.closure_title, location_setup.restore_closure),
+    location_setup.SHIFT_SET: Kind(location_setup.set_title, location_setup.restore_set),
+    company.GROUP: Kind(company.group_title, company.restore_group),
+    company.LOCATION: Kind(company.location_title, company.restore_location),
 }

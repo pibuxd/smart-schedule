@@ -42,7 +42,19 @@ from tests.test_worktime import bakery  # noqa: F401  (fixture)
 pytestmark = pytest.mark.django_db
 
 # Everything the apps keep about a company, except what only tells people about changes.
-KEPT = {"accounts", "tenancy", "staffing", "scheduling", "availability", "assistant", "marketplace", "worktime", "pay"}
+KEPT = {
+    "accounts",
+    "tenancy",
+    "staffing",
+    "scheduling",
+    "availability",
+    "assistant",
+    "marketplace",
+    "worktime",
+    "pay",
+    "rules",
+    "leave",
+}
 
 
 def everything() -> dict:
