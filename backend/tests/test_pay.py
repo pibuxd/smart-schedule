@@ -189,7 +189,7 @@ def test_a_longer_record_gets_an_own_rate_from_a_day(api, bakery):
     baker = Position.objects.create(location=b["location"], name="Piekarz")  # not hers
     refused = api.post(path, {"position_id": str(baker.id), "hourly_rate": 40})
     assert refused.status_code == 400 and "na którym ta osoba pracuje" in refused.json()["detail"]
-    assert api.client.delete(f"/api/personal-rates/{listed[0]['id']}").status_code == 204
+    assert api.client.delete(f"/api/personal-rates/{listed[0]['id']}").status_code == 200
     assert row_of(report(api, b, first), "Ewa Nowak")["pay"] == 24 * 30
 
 
@@ -413,9 +413,9 @@ def test_a_supplement_changes_and_ends_from_a_day(api, bakery):
         (None, f"{tenth - timedelta(days=1)}"),
         (f"{tenth}", None),
     ]
-    assert api.client.delete(f"/api/supplements/{raised.json()['id']}?end_from={twentieth}").status_code == 204
+    assert api.client.delete(f"/api/supplements/{raised.json()['id']}?end_from={twentieth}").status_code == 200
     assert extra() == 48 + 64  # none from the 20th
-    assert api.client.delete(f"/api/supplements/{raised.json()['id']}?end_from={tenth}").status_code == 204
+    assert api.client.delete(f"/api/supplements/{raised.json()['id']}?end_from={tenth}").status_code == 200
     assert extra() == 48 and PaySupplement.objects.count() == 1  # it would start on that day: gone
 
 

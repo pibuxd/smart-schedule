@@ -50,6 +50,7 @@ import {
   stepsAfter,
 } from '../../lib/money'
 import { useManager } from './ManagerContext'
+import { CAN_RESTORE, deletionId, useUndo } from './undo'
 
 const hhmm = (value: string) => value.slice(0, 5)
 
@@ -256,7 +257,12 @@ export function PositionForm({
 }) {
   const rename = useUpdatePosition()
   const save = useSetPositionRate()
-  const removeRate = useDeletePositionRate()
+  const undo = useUndo()
+  const removeRate = useDeletePositionRate({
+    mutation: {
+      onSuccess: (response) => undo.offer(deletionId(response), 'Usunięto stawkę stanowiska.'),
+    },
+  })
   const remove = useDeletePosition()
   const queryClient = useQueryClient()
   const refresh = () => void queryClient.invalidateQueries()
@@ -405,7 +411,12 @@ export function OwnRates({
   const settings = usePaySettings(locationId, { query: { enabled: open } })
   const personal = usePersonalRates(locationId, { query: { enabled: open } })
   const save = useSetPersonalRate()
-  const remove = useDeletePersonalRate()
+  const undo = useUndo()
+  const remove = useDeletePersonalRate({
+    mutation: {
+      onSuccess: (response) => undo.offer(deletionId(response), 'Usunięto własną stawkę.'),
+    },
+  })
   const queryClient = useQueryClient()
   const [saving, setSaving] = useState<string | null>(null)
   const refresh = () => void queryClient.invalidateQueries()
@@ -517,7 +528,12 @@ function Supplements({ locationId, data, today }: { locationId: string; data: Pa
   const { readOnly } = useManager()
   const create = useCreateSupplement()
   const update = useUpdateSupplement()
-  const end = useEndSupplement()
+  const undo = useUndo()
+  const end = useEndSupplement({
+    mutation: {
+      onSuccess: (response) => undo.offer(deletionId(response), 'Zakończono dodatek.'),
+    },
+  })
   const queryClient = useQueryClient()
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState<string | null>(null)
@@ -650,7 +666,7 @@ function Supplements({ locationId, data, today }: { locationId: string; data: Pa
           )
         }
       >
-        <p className="m-0">Zmiany przed tym dniem zachowają dodatek.</p>
+        <p className="m-0">Zmiany przed tym dniem zachowają dodatek. {CAN_RESTORE}</p>
         <DateField label="Bez dodatku od dnia" value={endFrom} onChange={setEndFrom} required />
         {endFrom && inPastMonth(endFrom, today) && <PastMonthsNote />}
       </ConfirmSheet>

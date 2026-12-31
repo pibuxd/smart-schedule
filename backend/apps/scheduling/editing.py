@@ -31,7 +31,7 @@ from dataclasses import dataclass, field, replace
 from datetime import date, datetime, time, timedelta
 from functools import partial
 from time import monotonic
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
@@ -41,6 +41,7 @@ from django.utils import timezone
 from ninja.errors import HttpError
 
 from apps.scheduling.models import Assignment, AssignmentEvent, GenerationRun, SchedulePeriod, ScheduleVersion, Shift
+from apps.scheduling.periods import ARRANGING
 from apps.scheduling.problem_builder import BuiltProblem, build_problem_for_version, slot_key
 from apps.staffing import day_staffing
 from apps.staffing.models import EmployeeProfile, LocationClosure, Position, ShiftType, works_in_q
@@ -48,6 +49,9 @@ from engine.explain import added_violations, new_soft_violations, new_waived_vio
 from engine.problem import Problem, Slot, shift_bounds
 from engine.scoring import Scores, score
 from engine.validator import FORCEABLE, WAIVABLE, Code, ValidationReport, Violation, position_violation, validate
+
+if TYPE_CHECKING:
+    from apps.deletions.models import Deletion
 
 # Hard rules the manager may break by hand (docs/plan.md, section 26, point 7): the generator always keeps them,
 # but a manual change, a removed place or publishing is not refused; the manager sees them as a warning. The target of
@@ -236,16 +240,20 @@ def _when(start: datetime, end: datetime, tz: str) -> str:
 
 
 def _other_version_ids(version: ScheduleVersion) -> list:
+    return _versions_around(version.period)
+
+
+def _versions_around(period: SchedulePeriod) -> list:
     """Versions of other periods around this one that hold people's shifts: each published schedule, and its
     newest draft when that is newer."""
     other_versions: dict = {}
     for version_id, period_id, status in (
-        ScheduleVersion.objects.for_company(version.company_id)
+        ScheduleVersion.objects.for_company(period.company_id)
         .filter(status__in=[ScheduleVersion.Status.DRAFT, ScheduleVersion.Status.PUBLISHED])
-        .exclude(period_id=version.period_id)
+        .exclude(period_id=period.pk)
         .filter(
-            period__start__lte=version.period.end + timedelta(days=1),
-            period__end__gte=version.period.start - timedelta(days=1),
+            period__start__lte=period.end + timedelta(days=1),
+            period__end__gte=period.start - timedelta(days=1),
         )
         .order_by("number")
         .values_list("pk", "period_id", "status")
@@ -255,6 +263,19 @@ def _other_version_ids(version: ScheduleVersion) -> list:
             kept.clear()  # an older draft is history once a newer version is published
         kept[status] = version_id
     return [v for kept in other_versions.values() for v in kept.values()]
+
+
+def busy_elsewhere(period: SchedulePeriod, people, start: datetime, end: datetime) -> list[tuple]:
+    """Shifts these people have between `start` and `end` in the schedules of other periods (published, or a newer
+    draft): (employee id, start, end). A deleted schedule that comes back gives no shift to somebody busy by now
+    (docs/plan.md, section 87)."""
+    rows = Assignment.objects.for_company(period.company_id).filter(
+        shift__version__in=_versions_around(period),
+        employee__in=people,
+        shift__start_at__lt=end,
+        shift__end_at__gt=start,
+    )
+    return list(rows.values_list("employee_id", "shift__start_at", "shift__end_at"))
 
 
 @dataclass(frozen=True)
@@ -1049,7 +1070,7 @@ def restore_refusal(version: ScheduleVersion) -> str:
     if published is not None and version.number < published:
         return "Ta wersja powstała przed publikacją, więc nie da się do niej wrócić."
     if period.generation_runs.filter(status__in=(GenerationRun.Status.QUEUED, GenerationRun.Status.RUNNING)).exists():
-        return "Grafik na ten okres właśnie się układa. Poczekaj albo przerwij układanie."
+        return ARRANGING
     return ""
 
 
@@ -1111,31 +1132,42 @@ ALL_STARTED = (
 )
 
 
-def delete_version(version: ScheduleVersion, user, *, published: bool = False) -> SchedulePeriod:
-    """The bin in "Grafik": only the version the manager is looking at goes, for good.
+def delete_version(version: ScheduleVersion, user, *, published: bool = False, via: str = "screen") -> Deletion:
+    """The bin in "Grafik": only the version the manager is looking at goes. For a day it can be restored
+    (`apps/deletions/schedules.py`, docs/plan.md, section 87); the result is the entry of the list "Usunięte".
 
     - The newest draft ("Usuń szkic"): the version before it is current again (`_settle`).
     - An older version from the history just disappears.
     - The published schedule ("Usuń grafik"): `_withdraw`. `published` says that the manager saw it as published and
-      confirmed that; a screen opened before somebody published it must not delete what people already see."""
+      confirmed that; a screen opened before somebody published it must not delete what people already see.
+
+    `via`: on a screen, or by the assistant's plan that the person approved."""
+    from apps.deletions.schedules import Taking
+
     with transaction.atomic():
         version = _locked(version)
         period = version.period
         is_published = version.status == ScheduleVersion.Status.PUBLISHED
         if is_published != published:
             raise HttpError(409, PUBLISHED_MEANWHILE if is_published else UNPUBLISHED_MEANWHILE)
+        now = timezone.now()
         if not is_published and latest_version(period).pk != version.pk:
+            taking = Taking(version, user, via, "version", now)
             version.delete()
-            return period
+            return taking.done()
         arranging = (GenerationRun.Status.QUEUED, GenerationRun.Status.RUNNING)
         if period.generation_runs.filter(status__in=arranging).exists():
-            raise HttpError(409, "Grafik na ten okres właśnie się układa. Poczekaj albo przerwij układanie.")
+            raise HttpError(409, ARRANGING)
         if is_published:
-            _withdraw(version, user)
+            if what_goes(version, now) == "nothing":
+                raise HttpError(409, ALL_STARTED)
+            taking = Taking(version, user, via, "published", now)
+            taking.events = _withdraw(version, user, now)
         else:
+            taking = Taking(version, user, via, "draft", now)
             version.delete()
         _settle(period)
-    return period
+        return taking.done()
 
 
 def what_goes(version: ScheduleVersion, now: datetime | None = None) -> Literal["everything", "not_started", "nothing"]:
@@ -1166,21 +1198,19 @@ def _settle(period: SchedulePeriod) -> None:
     period.save(update_fields=["status"])
 
 
-def _withdraw(version: ScheduleVersion, user) -> None:
+def _withdraw(version: ScheduleVersion, user, now: datetime) -> list[AssignmentEvent]:
     """Take a published schedule back (the caller holds the locks and settles the period). Shifts that have started are
     facts, so when somebody worked any, the version stays published with those only: hours and pay count from them and
     arranging again keeps them. The period is not published any more, so nothing calls its other days free. Offers and
-    other hours of the shifts that go end with them, and everyone who saw the schedule is told."""
+    other hours of the shifts that go end with them, and everyone who saw the schedule is told. Returns what it wrote
+    into the history of the places."""
     from apps.assistant.agreements import reopen
     from apps.marketplace.models import ShiftClaim
     from apps.notifications.services import notify
     from apps.worktime.services import shifts_deleted
 
-    period, now = version.period, timezone.now()
-    goes = what_goes(version, now)
-    if goes == "nothing":
-        raise HttpError(409, ALL_STARTED)
-    worked = goes == "not_started"
+    period = version.period
+    worked = what_goes(version, now) == "not_started"
     going = Shift.objects.for_company(version.company_id).filter(version=version)
     if worked:
         going = going.filter(start_at__gt=now)
@@ -1195,7 +1225,7 @@ def _withdraw(version: ScheduleVersion, user) -> None:
         .values_list("employee__membership__user_id", flat=True)
     )
     shifts_deleted(version.company_id, period.pk, [row.shift.slot_key for row in rows])
-    AssignmentEvent.objects.bulk_create(
+    events = AssignmentEvent.objects.bulk_create(
         AssignmentEvent(
             company_id=version.company_id,
             location_id=row.shift.location_id,
@@ -1216,6 +1246,7 @@ def _withdraw(version: ScheduleVersion, user) -> None:
     period.status = SchedulePeriod.Status.COLLECTING
     reopen(period)
     notify(version.company_id, readers, "schedule_deleted", {**_period_payload(period), "started_stay": worked})
+    return events
 
 
 def publish(version: ScheduleVersion, user, *, notify: bool = True) -> ScheduleVersion:
@@ -1355,6 +1386,18 @@ def _period_payload(period: SchedulePeriod) -> dict:
         "start": period.start.isoformat(),
         "end": period.end.isoformat(),
     }
+
+
+def notify_restored(version: ScheduleVersion) -> None:
+    """The deleted published schedule is back (docs/plan.md, section 87): whoever was told it was deleted is told."""
+    from apps.marketplace.models import ShiftClaim
+    from apps.notifications.services import notify
+
+    volunteers = ShiftClaim.objects.for_company(version.company_id).filter(
+        offer__assignment__shift__version=version, status=ShiftClaim.Status.PENDING
+    )
+    readers = _readers(version) | set(volunteers.values_list("employee__membership__user_id", flat=True))
+    notify(version.company_id, readers, "schedule_restored", _period_payload(version.period))
 
 
 def _notify_published(version: ScheduleVersion, *, first: bool) -> None:

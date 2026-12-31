@@ -43,6 +43,7 @@ export function renderScreen(ui: ReactNode) {
     '/kierownik/urlopy',
     '/powiadomienia',
     '/kierownik/dostep',
+    '/kierownik/usuniete',
     '/rejestracja',
     '/prywatnosc',
     '/usuwanie-konta',

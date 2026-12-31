@@ -298,7 +298,8 @@ o dyspozycje, zapytaj go, czy to urlop, a gdy to potwierdzi, daj to u kierownika
 
 ## Usuwanie
 
-Kierownik może usunąć wszystko, co dodał, a historia grafików i godzin zostaje.
+Kierownik może usunąć wszystko, co dodał, a historia grafików i godzin zostaje. Usunięcie grafiku, okresu, stawki
+i dodatku da się przez 24 godziny cofnąć („Cofanie usunięć”).
 
 - **Osoba** („Usuń z lokalu”): bez żadnej zmiany w zapisanych grafikach znika całkiem. Ze zmianami znika z list i traci
   dostęp, ale jej dawne zmiany i godziny zostają; wraca tylko przez nowe zaproszenie. Kto pracuje w kilku lokalach,
@@ -319,6 +320,35 @@ Kierownik może usunąć wszystko, co dodał, a historia grafików i godzin zost
   - Z usuniętymi zmianami znikają ich oddania i zgłoszenia chętnych, a inne godziny tych zmian wygasają. Osoby, których
     to dotyczy, dostają powiadomienie.
   - **Starsza wersja** z historii po prostu znika, a bieżący grafik zostaje bez zmian.
+
+## Cofanie usunięć
+
+Usuniętą rzecz da się przywrócić przez 24 godziny. Potem jej dane znikają na dobre.
+
+- **Co da się przywrócić**: grafik (szkic, starszą wersję, opublikowany), okres grafiku, stawkę stanowiska, własną stawkę
+  osoby, dodatek do stawek i jego zakończenie. Usunięcie osoby, stanowiska, zmiany, grupy i lokalu jest na stałe.
+- **„Cofnij”** pojawia się od razu po usunięciu. Lista **„Usunięte”** w panelu kierownika pokazuje, co usunięto, kto, kiedy
+  i ile czasu zostało, z przyciskiem „Przywróć”. Pod spodem jest historia z 30 dni: co wróciło, a czego już się nie da
+  przywrócić.
+- **Rzecz wraca ze wszystkim, co z nią zniknęło**:
+  - grafik: zmiany, ludzie, przypięcia, oddania i zgłoszenia chętnych, inne godziny. Opublikowany wraca jako opublikowany,
+    a każdy, kto dostał powiadomienie o usunięciu, dostaje nowe, że grafik wrócił;
+  - okres: szkice, prośby pracowników na ten okres, zgłoszony „komplet” dyspozycji i ustalenia z asystentem;
+  - stawka i dodatek: od tych samych dni, więc wypłaty liczą się jak przed usunięciem.
+- **Kto może przywrócić**: ten, kto mógłby to dziś usunąć, czyli kierownik w swoim lokalu i właściciel w całej firmie.
+- **Gdy coś się w tym czasie zmieniło, nowsze zostaje**:
+  - nowy grafik ułożony albo opublikowany na ten okres, inny okres na te same dni, inna stawka od tego samego dnia:
+    aplikacja odmawia i mówi, co stoi na przeszkodzie. Po usunięciu nowszej rzeczy stara znów może wrócić;
+  - osoba, której nie ma już w firmie albo która ma w tym czasie inną zmianę, nie dostaje zmian z powrotem. Miejsce wraca
+    puste, a aplikacja mówi, ile jest takich miejsc;
+  - zmiany, które zaczęły się, kiedy grafiku nie było, wracają z uwagą, żeby sprawdzić, kto wtedy pracował;
+  - nic nie wraca w połowie.
+- **Czego nie da się cofnąć**: wysłanych powiadomień (ludzie dostają nowe), pobranych plików i tego, co inni zrobili
+  w międzyczasie.
+- **Po 24 godzinach** dane usuniętej rzeczy są kasowane. W kopii bazy zostają najdłużej 14 dni, jak wszystko. Przez rok
+  zostaje sam wpis: co usunięto, w którym lokalu, kto usunął i kto przywrócił.
+- **Usunięcie konta** działa od razu i nie da się go cofnąć. Prośby, dyspozycje i wiadomości tej osoby znikają też
+  z usuniętych rzeczy, które jeszcze czekają, więc nie wrócą razem z przywróconym okresem.
 
 # Grafik
 
@@ -769,6 +799,7 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
 - **Właściciel** firmy, w której ktoś jeszcze pracuje, przekazuje ją przy usuwaniu jednemu z kierowników. Bez kierownika konta
   nie usunie.
 - Ten sam numer może potem założyć nowe konto i zaczyna od zera. Konto administratora usuwa się tylko w panelu admina.
+- Usunięcie konta nie czeka 24 godzin jak inne usunięcia i czyści też to, co czeka na liście „Usunięte” („Cofanie usunięć”).
 
 ## Dostęp i subskrypcja
 

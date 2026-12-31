@@ -18,6 +18,7 @@ from ninja.responses import Status
 from apps.accounts.models import bank_account_ending, normalize_bank_account
 from apps.core.names import by_surname
 from apps.core.schemas import ErrorOut
+from apps.deletions import services as deletions
 from apps.notifications.services import notify
 from apps.rules.models import RuleSetting
 from apps.scheduling.models import Assignment, SchedulePeriod, ScheduleVersion, Shift
@@ -408,7 +409,9 @@ def delete_position(request, position_id: UUID):
     ctx, position, _ = _change(request, Position, position_id)
     with transaction.atomic():
         _check_rule_references(ctx, position, "position")
-        if not ctx.qs(Shift).filter(position=position).exists():
+        # A deleted schedule that can still come back (docs/plan.md, section 87) uses it like a saved one.
+        in_schedules = ctx.qs(Shift).filter(position=position).exists() or deletions.holds(ctx.company.pk, position.pk)
+        if not in_schedules:
             position.delete()
         else:
             ctx.qs(StaffingRule).filter(position=position).delete()

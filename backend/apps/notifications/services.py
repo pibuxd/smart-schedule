@@ -26,6 +26,7 @@ LINKS = {
     "availability_requested": "availability",
     "availability_set": "availability",
     "schedule_published": "schedule",
+    "schedule_restored": "schedule",
     "schedule_deleted": "schedule",
     "shift_offered": "schedule",
     "shift_claimed": "offers",
@@ -128,6 +129,8 @@ def push_path(kind: str, payload: dict) -> str:
             start = p.get("start")
             return f"/grafik?dzien={q(max(str(start), timezone.localdate().isoformat()))}" if start else "/grafik"
         case "schedule_deleted":
+            return "/grafik"
+        case "schedule_restored":
             return "/grafik"
         case "shift_offered":
             return f"/grafik?oferta={q(p['offer_id'])}" if p.get("offer_id") else "/grafik"
@@ -331,6 +334,9 @@ def notification_text(kind: str, payload: dict) -> str:
                     "Poczekaj na nowy grafik."
                 )
             return f"Kierownik usunął grafik {where}. Te zmiany są nieaktualne. Poczekaj na nowy grafik."
+        case "schedule_restored":
+            where = f"na okres {_range(p)} ({p.get('location_name', '')})"
+            return f"Kierownik przywrócił usunięty grafik {where}. Jest znowu aktualny. Sprawdź swoje zmiany."
         case "shift_offered":
             return f"{giver} oddaje zmianę: {shift}. Jeśli możesz ją wziąć, naciśnij „Weź zmianę” w „Mój grafik”."
         case "offer_made":

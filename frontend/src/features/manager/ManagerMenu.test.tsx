@@ -48,7 +48,7 @@ describe('manager menu', () => {
     const menu = await tabs()
     expect(menu.getByRole('link', { name: 'Godziny' })).toHaveAttribute('aria-current', 'page')
     expect(menu.getByRole('link', { name: 'Godziny' })).toHaveClass('text-accent')
-    for (const name of ['Lokale', 'Pracownicy', 'Oddane zmiany', 'Powiadomienia', 'Dostęp']) {
+    for (const name of ['Lokale', 'Pracownicy', 'Oddane zmiany', 'Powiadomienia', 'Usunięte', 'Dostęp']) {
       expect(menu.getByRole('link', { name })).not.toHaveAttribute('aria-current')
       expect(menu.getByRole('link', { name })).not.toHaveClass('text-accent')
     }

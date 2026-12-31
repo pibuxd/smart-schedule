@@ -2052,8 +2052,15 @@
           }
         ],
         "responses": {
-          "204": {
-            "description": "No Content"
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletedOut"
+                }
+              }
+            }
           },
           "402": {
             "description": "Payment Required",
@@ -2096,7 +2103,7 @@
             }
           }
         },
-        "description": "Delete a period added by mistake (e.g. wrong dates), with its drafts. A period with a published schedule stays:\nemployees see it and hours are counted from it. After \"Usuń grafik\" it can go, unless somebody worked by it.",
+        "description": "Delete a period added by mistake (e.g. wrong dates), with its drafts. A period with a published schedule stays:\nemployees see it and hours are counted from it. After \"Usuń grafik\" it can go, unless somebody worked by it.\nFor 24 hours it can be restored (`POST /deletions/{id}/restore`).",
         "tags": [
           "scheduling"
         ],
@@ -2548,8 +2555,15 @@
           }
         ],
         "responses": {
-          "204": {
-            "description": "No Content"
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletedOut"
+                }
+              }
+            }
           },
           "402": {
             "description": "Payment Required",
@@ -2592,7 +2606,7 @@
             }
           }
         },
-        "description": "The bin in \"Grafik\": remove the version on screen. After the newest draft the version before it is current again;\nan older one just goes. The published schedule goes only with `published=true` (the manager saw it as published):\npeople no longer see it and are told, but shifts that have started stay, because hours are counted from them.\nWith no draft and no published schedule left the period goes back to collecting.",
+        "description": "The bin in \"Grafik\": remove the version on screen. After the newest draft the version before it is current again;\nan older one just goes. The published schedule goes only with `published=true` (the manager saw it as published):\npeople no longer see it and are told, but shifts that have started stay, because hours are counted from them.\nWith no draft and no published schedule left the period goes back to collecting. For 24 hours the version can be\nrestored (`POST /deletions/{id}/restore`).",
         "tags": [
           "scheduling"
         ],
@@ -10707,7 +10721,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PositionRatesOut"
+                  "$ref": "#/components/schemas/DeletedOut"
                 }
               }
             }
@@ -10743,7 +10757,7 @@
             }
           }
         },
-        "description": "Removes one step (e.g. a mistake): the step before it counts again until the next one.",
+        "description": "Removes one step (e.g. a mistake): the step before it counts again until the next one. For 24 hours it can be\nrestored (`POST /deletions/{id}/restore`).",
         "tags": [
           "pay"
         ],
@@ -10927,8 +10941,15 @@
           }
         ],
         "responses": {
-          "204": {
-            "description": "No Content"
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletedOut"
+                }
+              }
+            }
           },
           "402": {
             "description": "Payment Required",
@@ -10961,6 +10982,7 @@
             }
           }
         },
+        "description": "Removes one step of a person's own rate. For 24 hours it can be restored.",
         "tags": [
           "pay"
         ],
@@ -11181,8 +11203,15 @@
           }
         ],
         "responses": {
-          "204": {
-            "description": "No Content"
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletedOut"
+                }
+              }
+            }
           },
           "402": {
             "description": "Payment Required",
@@ -11215,9 +11244,147 @@
             }
           }
         },
-        "description": "No supplement from `end_from` on; shifts before keep it. Without a day, or when it would only start on that\nday or later, the supplement is deleted.",
+        "description": "No supplement from `end_from` on; shifts before keep it. Without a day, or when it would only start on that\nday or later, the supplement is deleted. For 24 hours either can be undone (`POST /deletions/{id}/restore`).",
         "tags": [
           "pay"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/companies/{company_id}/deletions": {
+      "get": {
+        "operationId": "deletions",
+        "summary": "Deletions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletionsOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "What I may restore: everything in the company for the owner, the things of their locations for a manager.",
+        "tags": [
+          "deletions"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/deletions/{deletion_id}/restore": {
+      "post": {
+        "operationId": "restore_deletion",
+        "summary": "Restore Deletion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deletion_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Deletion Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestoredOut"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "\"Cofnij\" / \"Przywróć\": the deleted thing comes back as it was, with everything that went with it. Refused (409)\nafter 24 hours, and when something newer is in its place: a new schedule of the period, a period on the same days,\nanother rate from the same day. Nothing ever comes back half.",
+        "tags": [
+          "deletions"
         ],
         "security": [
           {
@@ -13168,6 +13335,28 @@
           "availability_deadline"
         ],
         "title": "PeriodUpdateIn",
+        "type": "object"
+      },
+      "DeletedOut": {
+        "description": "What an endpoint that deletes something restorable answers: the entry of the list \"Usunięte\" (docs/plan.md,\nsection 87), so the screen can offer \"Cofnij\" at once. None when nothing was deleted or changed.",
+        "properties": {
+          "deletion_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deletion Id"
+          }
+        },
+        "required": [
+          "deletion_id"
+        ],
+        "title": "DeletedOut",
         "type": "object"
       },
       "AskAvailabilityOut": {
@@ -20517,6 +20706,141 @@
           "value"
         ],
         "title": "SupplementChangeIn",
+        "type": "object"
+      },
+      "DeletionOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "location_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Id"
+          },
+          "location_name": {
+            "title": "Location Name",
+            "type": "string"
+          },
+          "via": {
+            "enum": [
+              "screen",
+              "assistant"
+            ],
+            "title": "Via",
+            "type": "string"
+          },
+          "deleted_by_name": {
+            "title": "Deleted By Name",
+            "type": "string"
+          },
+          "deleted_at": {
+            "format": "date-time",
+            "title": "Deleted At",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "can_restore": {
+            "title": "Can Restore",
+            "type": "boolean"
+          },
+          "restored_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Restored At"
+          },
+          "restored_by_name": {
+            "title": "Restored By Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "location_id",
+          "location_name",
+          "via",
+          "deleted_by_name",
+          "deleted_at",
+          "expires_at",
+          "can_restore",
+          "restored_at",
+          "restored_by_name"
+        ],
+        "title": "DeletionOut",
+        "type": "object"
+      },
+      "DeletionsOut": {
+        "properties": {
+          "waiting": {
+            "items": {
+              "$ref": "#/components/schemas/DeletionOut"
+            },
+            "title": "Waiting",
+            "type": "array"
+          },
+          "earlier": {
+            "items": {
+              "$ref": "#/components/schemas/DeletionOut"
+            },
+            "title": "Earlier",
+            "type": "array"
+          }
+        },
+        "required": [
+          "waiting",
+          "earlier"
+        ],
+        "title": "DeletionsOut",
+        "type": "object"
+      },
+      "RestoredOut": {
+        "properties": {
+          "deletion": {
+            "$ref": "#/components/schemas/DeletionOut"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "deletion",
+          "notes"
+        ],
+        "title": "RestoredOut",
         "type": "object"
       },
       "BalanceOut": {
