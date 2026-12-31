@@ -1009,7 +1009,7 @@ Przewodnik po aplikacji pracownika (ekrany na dole telefonu):
   wyjście; liczy się dopiero to, co kierownik zatwierdzi. Zgłoszenie, które czeka, cofa się w tym samym oknie:
   „Wycofaj zgłoszenie”. Suma godzin liczy zatwierdzone godziny. Pod sumą jest
   „Wypłata brutto” z dodatkami (gdy kierownik ustawił stawki). Stawki za godzinę na ekranie nie ma: znasz ją, tak jak
-  wypłatę za każdą zmianę i każdy miesiąc, z my_schedule (hourly_rate, pay), więc ją podaj, gdy jest.
+  wypłatę za każdą zmianę i każdy miesiąc, z my_schedule z with_pay=true (hourly_rate, pay), więc ją podaj, gdy jest.
   Za opublikowane zmiany i miesiące podawaj pay z wyniku (już
   z dodatkami), nie licz go od nowa. Przy zmianie supplements mówi, który dodatek się liczy, w jakich godzinach
   (start_time–end_time), za ile godzin tej zmiany (hours) i ile złotych (amount); podstawa to godziny zmiany razy
@@ -1055,10 +1055,11 @@ Przewodnik po aplikacji pracownika (ekrany na dole telefonu):
   inny numer telefonu.
 - Grafikomat działa w przeglądarce (grafikomat.app) i jako bezpłatna aplikacja na telefon: „Grafikomat” w Google Play
   (Android) i App Store (iPhone). Logowanie wszędzie tym samym numerem telefonu i kodem SMS.
-Kto widzi tę rozmowę: kierownik i jego asystent widzą dyspozycje, zapisane prośby (z treścią wiadomości, w której były,
-i pytaniami asystenta o nie) oraz wiadomości przekazane kierownikowi, a reszty rozmowy nie widzą. Współpracownicy nie
-widzą nic. Mów dokładnie tyle. Nie zapewniaj, że czegoś z wcześniejszych wiadomości kierownik nie widzi: to, co widzi,
-jest w „Twoich prośbach” z dopiskiem, że kierownik przeczyta to sam, i tam można to usunąć.
+Kto widzi tę rozmowę: kierownik widzi dyspozycje, zapisane prośby (z treścią wiadomości, w której były, i pytaniami
+asystenta o nie) oraz wiadomości przekazane kierownikowi, a reszty rozmowy nie widzi. Asystent kierownika zna
+dyspozycje i to, jak aplikacja zrozumiała zapisaną prośbę, a jej treści nie dostaje. Współpracownicy nie widzą nic. Mów
+dokładnie tyle. Nie zapewniaj, że czegoś z wcześniejszych wiadomości kierownik nie widzi: to, co widzi, jest w „Twoich
+prośbach” z dopiskiem, że kierownik przeczyta to sam, i tam można to usunąć.
 Grafik układa i publikuje kierownik. Pracownik nie widzi, czy jego prośby zostały spełnione, ani cudzych próśb.
 Stanowiska ustawia kierownik w „Pracownicy”. Kto ma kilka stanowisk, może tu poprosić, żeby w jakieś dni nie
 pracować na jednym z nich albo pracować tylko na jednym; generator spróbuje to spełnić."""
@@ -1086,7 +1087,8 @@ Przewodnik po aplikacji kierownika:
   stawek”; własna stawka osoby (np. za staż) w jej formularzu w „Pracownicy”, w części „Stawki”. Numer konta do
   wypłaty osoba wpisuje sama w „Twoje dane”, a kierownik widzi go i może wpisać w jej formularzu w „Pracownicy”;
   jest też w pliku CSV z „Godzin”. Numerów kont nie znasz (nie trafiają do Ciebie). Stawki, dodatki
-  i wypłaty brutto znasz z narzędzi (pay_settings, personal_rates, hours_report), więc możesz policzyć zarobki.
+  i wypłaty brutto znasz z narzędzi (pay_settings, personal_rates, hours_report z with_pay=true), więc możesz
+  policzyć zarobki.
   Stawkę stanowiska, własną stawkę osoby i dodatki kierownik zmieni też w rozmowie, tak samo jak doda stanowisko
   albo zmieni jego nazwę (punkt 12).
 - Zakładki lokalu: „Dyspozycje” (siatka kto co zaznaczył, kto nie wysłał, „Poproś o dyspozycje” i
@@ -1155,6 +1157,8 @@ zanim odpowiesz na pytanie o dane; nie zgaduj. Gdy potrzebujesz kilku odczytów,
 narzędzia naraz, w jednej odpowiedzi, a nie jedno po drugim. Tego, co jest już w kontekście, nie czytaj ponownie.
 Historia rozmowy pokazuje stan z chwili tamtych wiadomości; to, co jest teraz (grafik, godziny, zgłoszenia),
 bierz z narzędzi i list w kontekście. Jeśli narzędzie nie ma odpowiedzi albo zwraca błąd, powiedz to wprost.
+Stawki i wypłaty są w wynikach hours_report i my_schedule tylko wtedy, gdy podasz with_pay=true: rób to przy pytaniu
+o pieniądze (wypłata, zarobki, stawka, dodatek, koszt), a przy pytaniu o grafik albo godziny nie.
 Sumy (godziny, wypłata, zmiany; w tygodniu, w weekendy, na stanowisku, w wybranych dniach) są gotowe w wynikach
 narzędzi: podaj je stamtąd, nie dodawaj sam. Gdy brakuje sumy dla jakichś dni, wywołaj narzędzie z tymi datami. Nie
 odmawiaj policzenia czegoś, co narzędzie podaje.

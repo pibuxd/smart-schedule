@@ -18,7 +18,7 @@ angielsku, teksty interfejsu po polsku.
 | Dyspozycje | [12](#s12), [15](#s15) i [15a](#s15a) „Kiedy mogę” · [44](#s44) i [45](#s45) „nie mogę” na cały dzień · [68](#s68) zmiany przez kierownika · [74](#s74) zmiany przez asystenta · [77](#s77) i [80](#s80) przypomnienie i prośba z rozmowy, zaznaczanie z rozmowy · [86](#s86) urlopy |
 | Silnik i układanie | [10](#s10) walidator i ocena · [11](#s11) generator · [17](#s17) zasady zamiast Kodeksu pracy · [73](#s73) jedna zmiana dziennie · [83](#s83) wybór zestawu zmian · [36](#s36) „Ułóż inaczej” · [39](#s39) bez limitu · [33](#s33) usuwanie szkicu i opublikowanego grafiku |
 | Grafik, oddawanie, godziny, pieniądze | [14](#s14) edycja i publikacja · [75](#s75) dowolne godziny · [18](#s18), [23](#s23) i [24](#s24) oddawanie i zamiany · [76](#s76), [78](#s78) i [80](#s80) to samo z rozmowy z asystentem · [31](#s31) nadgodziny · [35](#s35) wypłata · [82](#s82) suma godzin i niedobory |
-| Asystent | [20](#s20) podstawy · [20a](#s20a) rozmowa, ustalenia, odczyt danych · [30](#s30) OpenRouter · [29](#s29), [47](#s47) i [50](#s50) rodzaje próśb · [34](#s34) dopytywanie · [37](#s37) prośby na stałe · [38](#s38) koszty · [51](#s51) duże lokale · [74](#s74) zmiana dyspozycji za kierownika · [76](#s76) obsada zmian · [81](#s81) zasady wielu lokali · [77](#s77) przypomnienie o dyspozycjach · [78](#s78) oddanie zmiany · [80](#s80) cały miesiąc w rozmowie · [79](#s79) próba na prawdziwym modelu · [59](#s59), [63](#s63) i [70](#s70) przeglądy · [88](#s88) lista działań i dwie części · [89](#s89) potrzebne godziny, dni zamknięcia i obsada dnia · [90](#s90) zabezpieczenia · [92](#s92) jak długo trzymamy rozmowy · [93](#s93) stawki, dodatki i stanowiska z rozmowy |
+| Asystent | [20](#s20) podstawy · [20a](#s20a) rozmowa, ustalenia, odczyt danych · [30](#s30) OpenRouter · [29](#s29), [47](#s47) i [50](#s50) rodzaje próśb · [34](#s34) dopytywanie · [37](#s37) prośby na stałe · [38](#s38) koszty · [51](#s51) duże lokale · [74](#s74) zmiana dyspozycji za kierownika · [76](#s76) obsada zmian · [81](#s81) zasady wielu lokali · [77](#s77) przypomnienie o dyspozycjach · [78](#s78) oddanie zmiany · [80](#s80) cały miesiąc w rozmowie · [79](#s79) próba na prawdziwym modelu · [59](#s59), [63](#s63) i [70](#s70) przeglądy · [88](#s88) lista działań i dwie części · [89](#s89) potrzebne godziny, dni zamknięcia i obsada dnia · [90](#s90) zabezpieczenia · [92](#s92) jak długo trzymamy rozmowy · [93](#s93) stawki, dodatki i stanowiska z rozmowy · [94](#s94) mniej danych dla modelu |
 | Aplikacje i sklepy | [46](#s46) sesja aplikacji i push po stronie serwera · [48](#s48) przełącznik push · [49](#s49) Flutter · [54](#s54) sklepy |
 | Strona i wygląd | [12](#s12) tokeny · [28](#s28) i [32](#s32) zwijane sekcje, mniej napisów · [64](#s64) przyciski · [65](#s65) wygląd · [55](#s55) ikony · [67](#s67) strona główna |
 | Serwer i niezawodność | [19](#s19) wdrożenie · [63a](#s63a) kopia bazy · [60](#s60) i [61](#s61) przeglądy, blokady i wyścigi |
@@ -3286,7 +3286,7 @@ więc nową umiejętność asystenta sprawdza `backend/tryouts/assistant.py`, za
    Dni i osoby dobiera do obsady (`pick`). `published=True` usuwa najpierw szkic, żeby zmieniać opublikowany grafik.
    Oddane zmiany i chętnych tworzy `given_away`, a „KLIK” naciska przyciski kart pracownika (`press`) albo własny przycisk
    ważnej zmiany kierownika ([90](#s90)). Plik to krotka (wiadomość, nazwa, treść).
-4. **Uruchomienie.** Jedenaście części (`PART=1`…`11`), każda ok. minuty. Na małym serwerze jedna po drugiej, z pustym
+4. **Uruchomienie.** Dwanaście części (`PART=1`…`12`), każda ok. minuty. Na małym serwerze jedna po drugiej, z pustym
    `DEPLOY_ALERT_URL`; po poprawce wystarczą wybrane rozmowy (`ONLY="M8 E3"`). Kod gałęzi montuje się w jednorazowym
    kontenerze w miejsce kodu obrazu; polecenie jest na górze pliku. Gałąź z nową migracją tak nie ruszy: najpierw trzeba
    ją wdrożyć.
@@ -3855,6 +3855,34 @@ Testy: `tests/test_assistant_rates.py`, `tests/test_assistant_written.py`. Prób
    zatwierdzeniu odmawia (409), gdy stanowisko nazywa się już inaczej. Stawka albo dodatek dla stanowiska, które ten sam
    plan dopiero dodaje, nie blokuje planu: aplikacja mówi, żeby napisać je po zatwierdzeniu (`rates.not_yet`).
    Usuwanie stanowiska zostaje na ekranie do czasu cofania usunięć.
+
+<a id="s94"></a>
+
+## 94. Mniej danych dla modelu (31.12.2026)
+
+Piotr: model ma dostawać tylko to, czego potrzebuje pytanie. Spec: „Asystent odpowiada na wszystko o Grafikomacie i lokalu”.
+Testy: `tests/test_assistant_less_data.py`. Próba na modelu: `PART=12` (rozmowy D1–D6), a po tej zmianie także
+pozostałe części, bo każda dostaje teraz mniej ([79](#s79)).
+
+1. **Kwoty tylko na pytanie o pieniądze.** `hours_report` i `my_schedule` mają parametr `with_pay`. Bez `true` aplikacja
+   wycina z wyniku stawki, wypłaty i dodatki (`tools.PAY_KEYS`: `pay`, `supplements_pay`, `unpriced_hours`, `hourly_rate`,
+   `supplements`) i dopisuje jedno zdanie, że kwoty są do odczytania z `with_pay`. Sumy liczone przez aplikację też są
+   wtedy bez kwot. `pay_settings` i `personal_rates` czytają same stawki, więc model sięga po nie tylko przy takim pytaniu.
+   Odpowiedź z kwotą, której nie było w odczycie, zatrzymuje `check_answer` ([59](#s59)), więc model nie poda kwoty z głowy.
+   Lista odczytów zapisana przy odpowiedzi (`tools`) ma `with_pay` tam, gdzie odczyt niósł kwoty.
+2. **Cudze prośby jako podsumowanie.** Z `ManagerRequestOut` do modelu idzie `summary`, czyli zdanie, które aplikacja sama
+   złożyła z odczytanych pól (`readings.describe`), oraz status. Dosłowny tekst pracownika (`text`) i wymiana pytań
+   (`asked`, `exchange`) zostają na serwerze (`sent_fields.KEPT_BACK`). Prośbę bez podsumowania (`unread_reason`) asystent
+   tylko wymienia: kierownik czyta ją w „Dyspozycjach”. Przy okazji znika droga, którą tekst pracownika trafiał do modelu
+   kierownika.
+3. **Krótsza historia** (`context.command_history`). Nadal 10 ostatnich wiadomości. Ostatni plan wchodzi w całości (do
+   `LATEST_LINES` = 20 zdań), bo następna wiadomość zwykle go poprawia; ze starszych po `OLDER_LINES` = 5 zdań i `more_lines`,
+   czyli liczba pozostałych.
+4. **Wyłączone zasady bez opisu.** W kontekście części codziennej włączona zasada ma opis, a wyłączona tylko nazwę, kod
+   i ustawienia. Opis doczyta przez `location_rules`. Katalog dla części „Ustawienia” zostaje z opisami, bo z niego dobiera
+   zasadę do słów właściciela.
+5. **Kontekst osobno dla każdej części** jest już w [88](#s88) i [93](#s93): część „Ustawienia” nie dostaje zgłoszeń godzin
+   ani chętnych, a część „Ludzie i pieniądze” niczego poza nazwami i słowami kierownika.
 
 <a id="s96"></a>
 

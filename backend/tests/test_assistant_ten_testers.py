@@ -292,7 +292,7 @@ class TestSumsOfMySchedule:
         box = tools.employee_toolbox(None, "tenant")
         body = json.loads(json.dumps(MY_SCHEDULE))
         monkeypatch.setattr(tools.Toolbox, "_get", lambda self, tool, arguments: (200, body))
-        text, failed = box.run("my_schedule", {"date_from": None, "date_to": None, **arguments})
+        text, failed = box.run("my_schedule", {"date_from": None, "date_to": None, "with_pay": True, **arguments})
         assert not failed
         return box, json.loads(text)
 

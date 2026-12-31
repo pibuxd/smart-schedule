@@ -85,9 +85,10 @@ _SENT = {
     "ManagerOfferOut": "id status shift offered_by_name created_at decided_at claims auto_approved",
     "ManagerOffersOut": "offers waiting",
     "ManagerOverviewOut": "company_id company_name role subscription groups locations archived",
+    # Without the person's own words (`KEPT_BACK`): the manager's assistant reads what the app understood.
     "ManagerRequestOut": (
-        "id employee_id employee_name text status summary employee_corrected unread_reason can_reread "
-        "manager_priority manager_rejected created_at asked exchange lasting carried_from ended ended_by"
+        "id employee_id employee_name status summary employee_corrected unread_reason can_reread "
+        "manager_priority manager_rejected created_at lasting carried_from ended ended_by"
     ),
     "ManagerShiftOut": "id version_id shift employee_id employee_name started offer_id worked hours_report",
     "MonthHoursOut": "month hours pay supplements_pay unpriced_hours",
@@ -176,7 +177,8 @@ _SENT = {
     "WorkedOut": "start_at end_at start_time end_time hours difference_minutes by_manager",
 }
 
-# Never the numbers of phones and bank accounts, also when somebody asks for them.
+# Never the numbers of phones and bank accounts, also when somebody asks for them. And what an employee wrote in a
+# request never reaches the manager's assistant as written (docs/plan.md 94): the manager reads it on the screen.
 _KEPT_BACK = {
     "ChangeRecordOut": "id kind location_id",
     "EmployeeHoursOut": "bank_account",
@@ -186,6 +188,7 @@ _KEPT_BACK = {
     "HoursProposalOut": "assignment_id",
     "InvitationOut": "phone",
     "ManagerOfferOut": "assignment_id",
+    "ManagerRequestOut": "text asked exchange",
     # Leave is a person's private matter (docs/plan.md 86): the model reads only "nie mogę" on those days.
     "MyCalendarOut": "leaves leave_askable leave_needs_approval",
     "MyLeaveOut": "id days status own_decision",

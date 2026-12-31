@@ -1841,7 +1841,8 @@ def command_context(
         f"Zmiany: {_shift_lines(shift_types)}.",
         holidays_line([today, today + timedelta(days=92), *(p.end for p in periods)]),
         "",
-        "Zasady z katalogu w tych ustaleniach (kolejność = ważność, 1 = najważniejsza):",
+        "Zasady z katalogu w tych ustaleniach (kolejność = ważność, 1 = najważniejsza; wyłączone są bez opisu, "
+        "przeczytasz go w location_rules):",
     ]
     for place, item in enumerate(_rule_items(sc), start=1):
         rule = RULES_BY_CODE[item.code]
@@ -1856,7 +1857,9 @@ def command_context(
             elif name == "shift_type":
                 settings_.append(f"zmiana: {shift_names.get(str(value), 'nie wybrano')}")
         extra = f"; {'; '.join(settings_)}" if settings_ else ""
-        lines.append(f"{place}. [{rule.code}] {rule.label}: {state}{extra}. {rule.description}")
+        # A switched-off rule goes by its name; its description is a read away (docs/plan.md 94).
+        about = f" {rule.description}" if item.enabled else ""
+        lines.append(f"{place}. [{rule.code}] {rule.label}: {state}{extra}.{about}")
     lines += ["", "Polecenia o osobach (kolejność = ważność):"]
     for number, row in enumerate(instructions, start=1):
         lines.append(f"{number}. {instruction_text(row, names, shift_names)}")

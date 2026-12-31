@@ -46,6 +46,17 @@ UNSTAFFED_KEYS = ("id", "date", "start_time", "end_time", "shift_type_name", "po
 NULLABLE_DATE = {"anyOf": [{"type": "string"}, {"type": "null"}], "description": "YYYY-MM-DD albo null"}
 NULLABLE_ID = {"anyOf": [{"type": "string"}, {"type": "null"}], "description": "Identyfikator (UUID) albo null"}
 ID = {"type": "string", "description": "Identyfikator (UUID) z kontekstu albo z wyniku innego narzędzia"}
+WITH_PAY = {
+    "anyOf": [{"type": "boolean"}, {"type": "null"}],
+    "description": "true tylko wtedy, gdy pytanie dotyczy pieniędzy (wypłata, zarobki, stawka, dodatek, koszt): wynik "
+    "ma wtedy kwoty. false albo null: wynik bez stawek i wypłat.",
+}
+# What a result says about money; cut out of a read that did not ask for it.
+PAY_KEYS = frozenset({"pay", "supplements_pay", "unpriced_hours", "hourly_rate", "supplements"})
+PAY_LEFT_OUT = (
+    "Stawki i wypłaty pominięto, bo with_pay nie było true. Gdy pytanie dotyczy pieniędzy, odczytaj jeszcze raz "
+    "z with_pay=true; nie pisz, że kwot nie ma."
+)
 
 
 @dataclass(frozen=True)
@@ -83,6 +94,8 @@ class ApiTool:
     fixed: dict[str, str] = field(default_factory=dict)  # filled by the server: name -> key in `Toolbox.ids`
     narrow: tuple[Narrow, ...] = ()
     follow: tuple[Follow, ...] = ()
+    # The result holds rates and pay: they are cut out unless the model asks with `with_pay` (docs/plan.md 94).
+    pay: bool = False
 
     def schema(self) -> dict:
         properties = dict(self.params)
@@ -104,6 +117,8 @@ class ApiTool:
                 "anyOf": [{"type": "string"}, {"type": "null"}],
                 "description": "Tylko zmiany o tej nazwie (np. Nocna).",
             }
+        if self.pay:
+            properties["with_pay"] = WITH_PAY
         # Not `strict`: the API allows at most 16 union-typed parameters across all strict schemas of a request,
         # and the answer schema (`output_config.format`) already uses most of them. `argument_error` checks each
         # call against this schema instead, and a wrong argument comes back to the model as a tool error.
@@ -138,9 +153,10 @@ EMPLOYEE_TOOLS = (
         "(by_position) i weekendy całkiem wolne (free_weekends, sobota/niedziela). Tydzień albo kilka dni: podaj "
         "date_from i date_to, a sums będzie tylko z tych dni; nie sumuj sam. Kto jest, gdy moja zmiana się zaczyna: "
         "with_me_at_start; kto jest do jej końca (z kim zamykam): with_me_at_end; coworker_shifts to wszyscy, których "
-        "godziny choć trochę pokrywają się z moimi.",
+        "godziny choć trochę pokrywają się z moimi. Stawka, wypłaty i dodatki są w wyniku tylko z with_pay=true.",
         fixed=_company(),
         narrow=(Narrow("shifts", date="date"), Narrow("recent", date="date")),
+        pay=True,
     ),
     ApiTool(
         "my_availability",
@@ -260,7 +276,9 @@ MANAGER_TOOLS = (
     ApiTool(
         "period_requests",
         "/api/periods/{period_id}/requests",
-        "Prośby tekstem pracowników na okres i to, jak asystent je zrozumiał.",
+        "Prośby pracowników na okres tak, jak zrozumiała je aplikacja (summary: kto, kiedy, co). Dosłownego tekstu "
+        "nie dostajesz: kierownik czyta go w „Dyspozycjach”. Prośba bez summary (unread_reason) czeka tam na "
+        "przeczytanie przez kierownika.",
         params={"period_id": ID},
         narrow=(Narrow("", person=("employee_name",)),),
     ),
@@ -349,7 +367,8 @@ MANAGER_TOOLS = (
         "godzin (total), ze stanowiskami (positions). Gotowe sumy: by_location (na lokal), by_position (zmiany na "
         "danym stanowisku w danym lokalu) i by_day (każdy dzień w bieżącym lokalu). Tydzień, kilka dni albo część "
         "miesiąca: podaj date_from i date_to (także na przełomie miesięcy), a wszystkie sumy i osoby będą tylko "
-        "z tych dni; nie sumuj sam. Z position wszystko liczy się tylko ze zmian na tym stanowisku.",
+        "z tych dni; nie sumuj sam. Z position wszystko liczy się tylko ze zmian na tym stanowisku. Wypłaty są "
+        "w wyniku tylko z with_pay=true.",
         params={
             "month": {"type": "string", "description": "RRRR-MM (przy date_from i date_to: miesiąc pierwszego dnia)"},
             "date_from": {**NULLABLE_DATE, "description": "Pierwszy dzień (YYYY-MM-DD); null = cały miesiąc."},
@@ -360,6 +379,7 @@ MANAGER_TOOLS = (
             Narrow("rows", person=("name",), position=("worked_as",)),
             Narrow("by_position", position=("position",)),
         ),
+        pay=True,
     ),
     ApiTool(
         "manager_offers",
@@ -431,14 +451,15 @@ MANAGER_TOOLS = (
     ApiTool(
         "my_schedule",
         "/api/me/schedule",
-        "Moje własne opublikowane zmiany, jeśli sam pracuję na zmianach.",
+        "Moje własne opublikowane zmiany, jeśli sam pracuję na zmianach. Moja stawka i wypłata tylko z with_pay=true.",
         fixed=_company(),
         narrow=(Narrow("shifts", date="date"),),
+        pay=True,
     ),
 )
 
 
-JSON_TYPES = {"string": str, "null": type(None)}
+JSON_TYPES = {"string": str, "null": type(None), "boolean": bool}
 
 
 LOCATION_SETTINGS = ("location_setup", "location_rules")
@@ -525,6 +546,8 @@ class Toolbox:
             return "Nie ma takiego narzędzia.", True
         if isinstance(arguments, dict):
             arguments = {k: None if str(v).strip().casefold() in NO_VALUE else v for k, v in arguments.items()}
+            if isinstance(arguments.get("with_pay"), str):  # "true" in quotes is still an answer
+                arguments["with_pay"] = arguments["with_pay"].strip().casefold() in ("true", "tak", "1")
         problem = argument_error(tool, arguments)
         if problem:
             self.calls.append({"tool": name, "status": 400})
@@ -542,6 +565,11 @@ class Toolbox:
             detail = body.get("detail") if isinstance(body, dict) else None
             return f"Błąd {status}: {detail or 'nie udało się odczytać danych'}", True
         body = self._prepared(tool, body, arguments)
+        no_pay = tool.pay and arguments.get("with_pay") is not True
+        if no_pay:
+            body = without_pay(body)
+        elif tool.pay:
+            self.calls[-1]["with_pay"] = True  # kept with the answer: which reads carried money
         problem = narrowing_error(tool, body, arguments)
         if problem:
             self.calls[-1]["status"] = 400
@@ -566,6 +594,8 @@ class Toolbox:
             self.evidence[name].add(read)  # two months or two people compared: both reads support the answer
         else:
             self.evidence[name] = read
+        if no_pay and isinstance(cleaned, dict):
+            cleaned = {**cleaned, "pay_left_out": PAY_LEFT_OUT}  # after the evidence: a note, not data
         return fit(cleaned, hint=narrowing_hint(tool, arguments)) + nobody, False
 
     def _prepared(self, tool: ApiTool, body: Any, arguments: dict) -> Any:
@@ -1404,6 +1434,15 @@ def settings_toolbox(everyday: Toolbox) -> Toolbox:
 
 
 WEEKDAYS = ("poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela")
+
+
+def without_pay(value: Any) -> Any:
+    """The same result without rates, pay and supplements, at every depth."""
+    if isinstance(value, dict):
+        return {key: without_pay(item) for key, item in value.items() if key not in PAY_KEYS}
+    if isinstance(value, list):
+        return [without_pay(item) for item in value]
+    return value
 
 
 def clean(value: Any) -> Any:

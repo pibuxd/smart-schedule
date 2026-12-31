@@ -834,6 +834,11 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
   innego lokalu niż ten z rozmowy czyta tylko właściciel i zespół Grafikomatu. Numery telefonów i kont nie trafiają do modelu.
 - **Sumy liczy aplikacja, nie model**: godziny i wypłaty z dowolnego zakresu dni, według lokalu, stanowiska, dnia i osoby. Kwota
   albo suma, której nie ma w danych, zatrzymuje odpowiedź: model poprawia ją raz, a potem kierownik dostaje raport aplikacji.
+- **Model dostaje tylko to, czego potrzebuje pytanie.** Stawki i wypłaty trafiają do niego dopiero, gdy pytanie dotyczy
+  pieniędzy: zwykłe pytanie o grafik albo godziny ich nie niesie. Prośby pracowników asystent kierownika zna tak, jak
+  zrozumiała je aplikacja (kto, kiedy, co), bez dosłownego tekstu; pełny tekst kierownik czyta w „Dyspozycjach”. Z wcześniejszych
+  planów tej rozmowy pamięta kilka pierwszych zmian i liczbę pozostałych, a ostatni plan w całości. Wyłączone zasady zna
+  z nazwy, a ich opis doczytuje, gdy jest potrzebny.
 - **Ile godzin pracy potrzeba** w miesiącu albo w innych dniach, mówi także wtedy, gdy nie ma jeszcze grafiku. Aplikacja liczy
   to z obsady, bez dni zamknięcia, razem i na stanowisko, tak samo jak przy układaniu grafiku. Gdy dzień tygodnia ma
   zapasowy [zestaw zmian](#zestawy-zmian), liczy główny (albo ten wybrany dla daty) i mówi, że ułożony grafik może mieć

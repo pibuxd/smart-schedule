@@ -16,6 +16,9 @@ from apps.tenancy.people_list import without_numbers
 
 # How many earlier messages of the same chat (and their replies) the assistant reads, however old (Piotr, 20.11.2026).
 MAX_CONVERSATION = 10
+# How much of an earlier plan the history carries (docs/plan.md 94): the last one whole, because the next message
+# usually corrects it; of the older ones the first few sentences and how many more there were.
+LATEST_LINES, OLDER_LINES = 20, 5
 
 
 def as_json(value) -> str:
@@ -162,8 +165,16 @@ def command_history(command: AssistantCommand) -> str:
     if command.created_by_id is None:
         return ""
     rows = _earlier_commands(command)
+    latest = rows[0].pk if rows else None
+
+    def lines_of(row: AssistantCommand) -> dict:
+        lines = [without_numbers(line) for line in (row.plan or {}).get("lines", [])]
+        limit = LATEST_LINES if row.pk == latest else OLDER_LINES
+        return {"lines": lines[:limit], **({"more_lines": len(lines) - limit} if len(lines) > limit else {})}
+
     return (
-        f"Ostatnie wiadomości tego kierownika (maks. {MAX_CONVERSATION}; tylko applied oznacza przyjęty plan). "
+        f"Ostatnie wiadomości tego kierownika (maks. {MAX_CONVERSATION}; tylko applied oznacza przyjęty plan; "
+        "more_lines = ile dalszych zmian tamtego planu tu nie pokazano). "
         "To stan z chwili tamtych wiadomości: godziny i grafik mogły się potem zmienić, także poza czatem, "
         "więc obecny stan bierz z list w kontekście i z narzędzi:\n"
     ) + as_json(
@@ -175,7 +186,7 @@ def command_history(command: AssistantCommand) -> str:
                 "status": row.status,
                 "reply": without_leave((row.plan or {}).get("reply")),
                 "question": (row.plan or {}).get("question"),
-                "lines": [without_numbers(line) for line in (row.plan or {}).get("lines", [])],
+                **lines_of(row),
                 # Each has a button of its own, whatever the status of the plan says.
                 **(
                     {
