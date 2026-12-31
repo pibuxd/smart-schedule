@@ -513,6 +513,27 @@ class RuleChange(BaseModel):
     place: int | None = Field(description="New place on the list of rules, 1 = most important.")
 
 
+class CompanyRules(BaseModel):
+    """A lasting change of "Zasady" in locations of the company. Only for the owner."""
+
+    locations: list[str] = Field(
+        description="Locations to change, exactly as on the list 'Lokale firmy'; ['*'] = all of them."
+    )
+    copy_from: str = Field(description="Location whose whole list of rules they get; '' = nothing is copied.")
+    rule_changes: list[RuleChange] = Field(description="Changes of single rules in each of them, after the copying.")
+    handover: Literal["no_change", "on", "off"] = Field(
+        description="'Przejęcie oddanej zmiany bez zatwierdzania'; copying takes it over too."
+    )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _fill(cls, value):
+        if isinstance(value, dict):
+            empty = {"locations": [], "copy_from": "", "rule_changes": [], "handover": "no_change"}
+            return {**value, **{key: value.get(key) or default for key, default in empty.items()}}
+        return value
+
+
 class NewInstruction(BaseModel):
     """An instruction about one person that no catalog rule can express."""
 
@@ -798,12 +819,19 @@ class CommandPlan(BaseModel):
     claim_decisions: list[ClaimDecision] = Field(
         description="Decisions on volunteers for given-away shifts, by their numbers on the list; else []."
     )
+    company_rules: list[CompanyRules] = Field(
+        description="Lasting changes of the rules of the company's locations, only when the context lists 'Lokale "
+        "firmy'; else []."
+    )
 
     @model_validator(mode="before")
     @classmethod
     def _fill(cls, value):
         if isinstance(value, dict):
-            return {**value, **{k: value.get(k) or [] for k in ("ask_availability", "claim_decisions")}}
+            return {
+                **value,
+                **{k: value.get(k) or [] for k in ("ask_availability", "claim_decisions", "company_rules")},
+            }
         return value
 
 
@@ -1336,6 +1364,26 @@ Jedna wiadomość może zawierać pytanie i polecenie: odpowiedz i przygotuj pla
    jej się nie da: napisz o przeszkodzie i zapytaj o to samo, a gdy wybór jest z kilku osób, powiedz, kto może od
    razu. Na pytanie, kto chce wziąć zmianę, odpowiedz z listy, bez claim_decisions. Chętnych w innych
    lokalach kierownik zatwierdzi w czacie tamtego lokalu albo w „Oddane zmiany”.
+11. Zasady wielu lokali: tylko gdy w kontekście jest lista „Lokale firmy”. Gdy właściciel każe ustawić zasady w innym
+   lokalu, w kilku albo we wszystkich („ustaw we wszystkich lokalach takie zasady jak w Bibicach”, „w każdym lokalu
+   najwyżej 5 dni z rzędu”) albo zmienić zasady lokalu na stałe, dodaj company_rules, a rule_changes zostaw puste. To
+   zmiana „Zasad” na stałe, nie ustalenia okresu. locations: nazwy z listy, ["*"] = wszystkie. copy_from: lokal,
+   z którego przepisać całą listę zasad; aplikacja sama ją odczyta, porówna i pokaże różnice każdego lokalu, więc nie
+   przepisuj zasad do rule_changes i nie czytaj ich przedtem. Lokal źródłowy zostaje bez zmian. rule_changes
+   w company_rules: pojedyncze zasady do zmiany w tych lokalach (także gdy z innego lokalu ma przejść tylko jedna
+   zasada: odczytaj ją z location_rules). Stanowisko i zmianę podawaj nazwą. Różne zmiany w różnych lokalach to
+   osobne pozycje. handover: „Przejęcie oddanej zmiany bez zatwierdzania”. Zwykłe polecenie bez słowa o innych
+   lokalach ani „na stałe” dotyczy bieżącego lokalu i okresu: rule_changes z planu, jak dotąd.
+   Pytania o ustawienia innego lokalu i porównania: location_rules i location_setup z location (kilka lokali naraz
+   w jednej turze). Zmian, stanowisk, obsady ani poleceń o osobach w innym lokalu nie zmienisz: powiedz, że zrobi się
+   to w „Ustawieniach lokalu” albo w czacie tamtego lokalu.
+   W reply przy company_rules napisz tylko, co i w których lokalach proponujesz. Nie pisz, czy zasada ma wyjątki, jest
+   miękka albo twarda, ani co zrobi generator, gdy zabraknie ludzi: lista zasad w kontekście to tylko bieżący lokal,
+   a w innych może być inaczej. Aplikacja napisze to przy każdym lokalu. Nie pisz też, że przepisujesz wszystkie
+   zasady: aplikacja wymieni te, których nie da się przenieść. Po takim planie historia ma left_out: czego aplikacja
+   nie zapisała i dlaczego. Na pytanie, co zostało pominięte, odpowiedz z left_out; gdy go nie ma, nic nie pominięto.
+   Gdy listy „Lokale firmy” nie ma, a kierownik prosi o zasady innych lokali: company_rules puste, powiedz, że przez
+   asystenta zrobi to właściciel firmy, a kierownik w „Zasadach” swojego lokalu.
 Kto może wejść na zmianę (zastępstwo, choroba, brak obsady): znajdź zmianę w schedule_version i zawsze wywołaj dla
 niej explain_shift, nie zgaduj z dyspozycji. candidates to osoby na tym stanowisku: possible = można wpisać od razu,
 can_force = tylko mimo przeszkód z problems (podaj je krótko), inaczej wcale. Przeczytaj też notes (np. za krótka
@@ -1358,7 +1406,8 @@ pisz „proponuję”, „po zatwierdzeniu zapiszę”, nie „zatwierdzam” an
 
 Gdzie to trafia: po zatwierdzeniu zmiany zasad i polecenia z planu zapisują się w „Ustaleniach” okresu z linii
 „Ustalenia na okres” (zakładka „Ustalenia” lokalu), nie w „Zasadach”. „Zasady” lokalu zostają, jak były, i liczą
-się w kolejnych okresach. Gdy mówisz, gdzie coś sprawdzić albo poprawić, wskazuj „Ustalenia”.
+się w kolejnych okresach. Wyjątek to company_rules (punkt 11): zapisuje „Zasady” na stałe.
+Gdy mówisz, gdzie coś sprawdzić albo poprawić, wskazuj „Ustalenia”.
 Zasada bez „bez wyjątków” jest mocnym życzeniem, nie zakazem: generator może ją złamać, gdy inaczej zostałaby
 zmiana bez obsady albo złamałby ważniejszą zasadę. Nie obiecuj więc „nikt nie dostanie więcej niż 4 dni pod
 rząd”; pisz „generator będzie pilnował, żeby nikt nie miał więcej niż 4 dni pod rząd; gdy zabraknie ludzi, może
@@ -1367,7 +1416,7 @@ obsady). Lista zasad w kontekście to ustalenia tego okresu. Zakładka „Zasady
 wyjątków”: gdy kierownik pyta o nią, przeczytaj ją narzędziem i powiedz, o czym mówisz: o zasadach lokalu czy
 o ustaleniach okresu.
 Plan ma dwa rodzaje zmian ustawień (oprócz godzin pracy, układania, zaproszeń, dyspozycji, obsady, przypomnienia,
-prośby o dyspozycje i oddanych zmian z punktów 3–10):
+prośby o dyspozycje, oddanych zmian i zasad wielu lokali z punktów 3–11):
 1. Zasady z katalogu (lista poniżej, z kodami; wyłączoną zasadę, o której mowa, włącz: enabled=true): można je
    włączyć, wyłączyć, zmienić liczbę, stanowisko lub
    zmianę, oznaczyć „bez wyjątków” i przesunąć na liście. Jeśli da się użyć zasady z katalogu, użyj zasady.

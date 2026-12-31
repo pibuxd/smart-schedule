@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import logging
 import re
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -40,7 +41,7 @@ from apps.staffing.models import (
     works_in_q,
 )
 from apps.tenancy import invitations, people_list
-from apps.tenancy.context import TenantContext
+from apps.tenancy.context import TenantContext, has_access
 from apps.tenancy.models import Location, Membership, Role
 from engine.rules_catalog import RULES_BY_CODE
 
@@ -604,7 +605,7 @@ def _only_replies(plan: llm.CommandPlan) -> bool:
         and not (plan.question or plan.rule_changes or plan.new_instructions or plan.remove_instructions)
         and not (plan.hours_changes or plan.hours_decisions or plan.invitations or plan.arrange != "no")
         and not (plan.availability_changes or plan.shift_changes or plan.remind_availability or plan.ask_availability)
-        and not plan.claim_decisions
+        and not (plan.claim_decisions or plan.company_rules)
     )
 
 
@@ -1878,7 +1879,7 @@ def screen_line(period: SchedulePeriod | None) -> str:
 
 def run_command(command_id: str, today: date | None = None) -> str:
     """Worker: ask the assistant, check its plan and save it for the manager to accept. Safe to run twice."""
-    from apps.assistant import claims
+    from apps.assistant import claims, companywide
 
     command = (
         AssistantCommand.objects.select_related(
@@ -1908,7 +1909,12 @@ def run_command(command_id: str, today: date | None = None) -> str:
     status, plan, raw = AssistantCommand.Status.FAILED, None, None
     # Reads run as the manager who wrote: the assistant sees what they see in the app, nothing more.
     toolbox = (
-        tools.manager_toolbox(command.created_by, command.company_id, command.location_id)
+        tools.manager_toolbox(
+            command.created_by,
+            command.company_id,
+            command.location_id,
+            locations={location.name: str(location.pk) for location in companywide.locations_of(inviter)},
+        )
         if command.created_by is not None
         else None
     )
@@ -1931,6 +1937,7 @@ def run_command(command_id: str, today: date | None = None) -> str:
                 command_context(
                     command.location, sc, today, instructions, reports, managed, command.created_at, volunteers
                 ),
+                *companywide.context_lines(inviter),
                 facts.command_history(command),
             ]
         )
@@ -2032,7 +2039,8 @@ def manager_context(command: AssistantCommand) -> TenantContext | None:
         .select_related("user", "company")
         .first()
     )
-    return TenantContext(company=membership.company, membership=membership) if membership else None
+    # A hidden membership of an account that is no longer the Grafikomat team's opens nothing.
+    return TenantContext(company=membership.company, membership=membership) if has_access(membership) else None
 
 
 def _number_param(code: str) -> str | None:
@@ -2443,6 +2451,100 @@ def _hours_summary(decided: dict[str, dict[str, Any]], minutes: dict[str, int]) 
     return f"Razem: {' i '.join(parts)}."
 
 
+@dataclass
+class RuleChanges:
+    """Checked changes of one list of rules (`_changed_items` makes them), and the plan's words about them."""
+
+    entries: list[dict[str, Any]] = field(default_factory=list)
+    lines: list[str] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)
+    already: list[str] = field(default_factory=list)
+    rejected: bool = False
+
+
+def checked_rule_changes(
+    items: list, changes: list[llm.RuleChange], positions: dict[str, str], shift_types: dict[str, str]
+) -> RuleChanges:
+    """The model's rule changes against the list `items` and the names of the location's positions and shifts."""
+    out = RuleChanges()
+    by_code = {item.code: item for item in items}
+    for change in changes:
+        item = by_code.get(change.code)
+        if item is None:
+            out.notes.append("Pominąłem zmianę zasady, której nie ma na liście zasad.")
+            out.rejected = True
+            continue
+        rule = RULES_BY_CODE[change.code]
+        entry: dict[str, Any] = {"code": rule.code}
+        said, same = [], []
+        settings_given = (change.number, change.position or None, change.shift_type or None, change.no_exceptions)
+        if change.enabled is None and not item.enabled and any(v is not None for v in (*settings_given, change.place)):
+            change.enabled = True  # "najwyżej 5 dni z rzędu" about a rule that is off: it has to be on to count
+        if change.enabled is not None:
+            if change.enabled != item.enabled:
+                entry["enabled"] = change.enabled
+                said.append("włączę" if change.enabled else "wyłączę")
+            else:
+                same.append("włączona" if item.enabled else "wyłączona")
+        enabled = entry.get("enabled", item.enabled)
+        params = {}
+        number = _number_param(rule.code)
+        if (
+            (change.number is not None and number is None)
+            or (change.position and "position" not in rule.params)
+            or (change.shift_type and "shift_type" not in rule.params)
+        ):
+            out.notes.append(f"„{rule.label}”: ta zasada nie obsługuje wszystkich podanych ustawień.")
+            out.rejected = True
+            continue
+        if change.number is not None and number:
+            before = item.params.get(number)
+            if change.number != before:
+                params[number] = change.number
+                was = f" (teraz {before})" if item.enabled and before is not None else ""
+                said.append(f"{NUMBER_PARAMS[number][2]}: {change.number}{was}")
+            else:
+                same.append(f"{NUMBER_PARAMS[number][2]}: {change.number}")
+        for name, given, known, what in (  # a rule has one position and one shift: a new one replaces the old one
+            ("position", change.position, positions, "stanowisko"),
+            ("shift_type", change.shift_type, shift_types, "zmiana"),
+        ):
+            if given and name in rule.params:
+                found = readings._lookup(given, known)
+                if found is None:
+                    out.notes.append(f"„{rule.label}”: nie ma tu takiej pozycji jak „{given}” ({what}).")
+                    out.rejected = True
+                elif found != item.params.get(name):
+                    params[name] = found
+                    before = next((label for label, pk in known.items() if pk == str(item.params.get(name))), None)
+                    was = f" (zamiast: {before})" if item.enabled and before else ""
+                    said.append(f"{what}: {given}{was}")
+                else:
+                    same.append(f"{what}: {given}")
+        if params:
+            entry["params"] = params
+        if change.no_exceptions is not None and enabled:
+            if change.no_exceptions != item.is_hard:
+                entry["is_hard"] = change.no_exceptions
+                said.append("bez wyjątków" if change.no_exceptions else "z wyjątkami (już nie „bez wyjątków”)")
+            else:
+                same.append("bez wyjątków" if item.is_hard else "z wyjątkami")
+        if change.place is not None and enabled:
+            place = min(max(1, change.place), len(items))
+            others_move = sum(c.place is not None for c in changes) > 1
+            if place != items.index(item) + 1 or "enabled" in entry or others_move:
+                entry["place"] = place
+                said.append(f"miejsce {place} na liście zasad")
+            else:
+                same.append(f"miejsce {place} na liście zasad")
+        if len(entry) > 1:
+            out.entries.append(entry)
+            out.lines.append(f"Zasada „{rule.label}”: {', '.join(said)}.")
+        elif same:
+            out.already.append(f"„{rule.label}” ({', '.join(same)})")
+    return out
+
+
 def check_plan(
     location: Location,
     sc,
@@ -2467,7 +2569,7 @@ def check_plan(
     manager who wrote (who may be invited where, whose calendars they may change) and `phones` the numbers hidden from
     the assistant. `screen` is the period on the manager's screen.
     """
-    from apps.assistant import calendars, claims, collecting, reminders, shifts
+    from apps.assistant import calendars, claims, collecting, companywide, reminders, shifts
     from apps.rules.api import RulesIn, _clean_items, _location_preview
 
     if answer.topic == "unrelated":
@@ -2500,82 +2602,12 @@ def check_plan(
     periods = list(SchedulePeriod.objects.for_company(location.company_id).filter(location=location, end__gte=today))
 
     items = _rule_items(sc)
-    by_code = {item.code: item for item in items}
-    rule_changes = []
-    for change in answer.rule_changes[:MAX_ACTIONS]:
-        item = by_code.get(change.code)
-        if item is None:
-            notes.append("Pominąłem zmianę zasady, której nie ma na liście zasad.")
-            rejected = True
-            continue
-        rule = RULES_BY_CODE[change.code]
-        entry: dict[str, Any] = {"code": rule.code}
-        said, same = [], []
-        settings_given = (change.number, change.position or None, change.shift_type or None, change.no_exceptions)
-        if change.enabled is None and not item.enabled and any(v is not None for v in (*settings_given, change.place)):
-            change.enabled = True  # "najwyżej 5 dni z rzędu" about a rule that is off: it has to be on to count
-        if change.enabled is not None:
-            if change.enabled != item.enabled:
-                entry["enabled"] = change.enabled
-                said.append("włączę" if change.enabled else "wyłączę")
-            else:
-                same.append("włączona" if item.enabled else "wyłączona")
-        enabled = entry.get("enabled", item.enabled)
-        params = {}
-        number = _number_param(rule.code)
-        if (
-            (change.number is not None and number is None)
-            or (change.position and "position" not in rule.params)
-            or (change.shift_type and "shift_type" not in rule.params)
-        ):
-            notes.append(f"„{rule.label}”: ta zasada nie obsługuje wszystkich podanych ustawień.")
-            rejected = True
-            continue
-        if change.number is not None and number:
-            before = item.params.get(number)
-            if change.number != before:
-                params[number] = change.number
-                was = f" (teraz {before})" if item.enabled and before is not None else ""
-                said.append(f"{NUMBER_PARAMS[number][2]}: {change.number}{was}")
-            else:
-                same.append(f"{NUMBER_PARAMS[number][2]}: {change.number}")
-        for name, given, known, what in (  # a rule has one position and one shift: a new one replaces the old one
-            ("position", change.position, positions, "stanowisko"),
-            ("shift_type", change.shift_type, shift_types, "zmiana"),
-        ):
-            if given and name in rule.params:
-                found = readings._lookup(given, known)
-                if found is None:
-                    notes.append(f"„{rule.label}”: nie ma tu takiej pozycji jak „{given}” ({what}).")
-                    rejected = True
-                elif found != item.params.get(name):
-                    params[name] = found
-                    before = next((label for label, pk in known.items() if pk == str(item.params.get(name))), None)
-                    was = f" (zamiast: {before})" if item.enabled and before else ""
-                    said.append(f"{what}: {given}{was}")
-                else:
-                    same.append(f"{what}: {given}")
-        if params:
-            entry["params"] = params
-        if change.no_exceptions is not None and enabled:
-            if change.no_exceptions != item.is_hard:
-                entry["is_hard"] = change.no_exceptions
-                said.append("bez wyjątków" if change.no_exceptions else "z wyjątkami (już nie „bez wyjątków”)")
-            else:
-                same.append("bez wyjątków" if item.is_hard else "z wyjątkami")
-        if change.place is not None and enabled:
-            place = min(max(1, change.place), len(items))
-            others_move = sum(c.place is not None for c in answer.rule_changes) > 1
-            if place != items.index(item) + 1 or "enabled" in entry or others_move:
-                entry["place"] = place
-                said.append(f"miejsce {place} na liście zasad")
-            else:
-                same.append(f"miejsce {place} na liście zasad")
-        if len(entry) > 1:
-            rule_changes.append(entry)
-            lines.append(f"Zasada „{rule.label}”: {', '.join(said)}.")
-        elif same:
-            already.append(f"„{rule.label}” ({', '.join(same)})")
+    checked = checked_rule_changes(items, answer.rule_changes[:MAX_ACTIONS], positions, shift_types)
+    rule_changes = checked.entries
+    lines += checked.lines
+    notes += checked.notes
+    already += checked.already
+    rejected = rejected or checked.rejected
 
     removed = []
     for number in dict.fromkeys(answer.remove_instructions[:MAX_ACTIONS]):
@@ -2805,7 +2837,13 @@ def check_plan(
     already += moves.already
     shift_changes, remind, ask = moves.entries, reminder.entry, first_ask.entry
     decided = handovers.entries
-    rejected = rejected or any(part.rejected for part in (hours, marks, moves, handovers, reminder, first_ask))
+    everywhere = companywide.check(inviter, answer.company_rules)
+    lines += everywhere.lines
+    already += everywhere.already
+    company_rules = everywhere.entries
+    rejected = rejected or any(
+        part.rejected for part in (hours, marks, moves, handovers, reminder, first_ask, everywhere)
+    )
     # A list of people is not one instruction: whoever cannot be invited is left out with a note, the rest stays.
     invites, invite_lines, invite_notes = _checked_invites(location, answer, inviter, phones)
     lines += invite_lines
@@ -2845,6 +2883,7 @@ def check_plan(
             or decided
             or remind
             or ask
+            or company_rules
         )
         if arrange is not None:
             lines.append(line)
@@ -2873,6 +2912,7 @@ def check_plan(
         or decided
         or remind
         or ask
+        or company_rules
     ):
         rejected = True  # a clarification must not leave a partial plan available for acceptance
         notes.append("Najpierw odpowiedz na pytanie asystenta. Nie można jeszcze zatwierdzić tego planu.")
@@ -2880,9 +2920,12 @@ def check_plan(
         rule_changes, new_instructions, removed, lines, effects = [], [], [], [], []
         hours_changes, hours_decisions, availability, shift_changes = [], [], [], []
         arrange, arrange_note, remind, ask, decided = None, "", None, None, []
+        company_rules = []
         invites, invite_notes = [], invite_notes if only_arrange else []
     if asks:
         notes, already = [], []
+    if company_rules:
+        effects.extend(everywhere.effects)
     if new_instructions or removed:
         effects.extend(_personal_effects(sc, location, new_instructions, removed, names, shift_names, period))
     changed = _changed_items(items, rule_changes)
@@ -2925,7 +2968,7 @@ def check_plan(
     if hours_changes or hours_decisions:
         notes.insert(0, HOURS_NOTE)
     if not asks:
-        for part in (marks, reminder, first_ask, handovers, moves):
+        for part in (marks, reminder, first_ask, handovers, moves, everywhere):
             notes[:0] = part.reasons if rejected else part.notes
     notes += invite_notes
     if invites:
@@ -2947,9 +2990,10 @@ def check_plan(
         or decided
         or remind
         or ask
+        or company_rules
     )
     reply = without_phone_marks(answer.reply.strip())[:1500]
-    if rule_changes:
+    if rule_changes and not company_rules:
         reply = SAVED_IN_RULES.sub(r"\1w „Ustaleniach” okresu", reply)
     if only_arrange:
         # The answer to a question of the same message stays; words about the schedule being arranged do not.
@@ -2962,6 +3006,8 @@ def check_plan(
     elif changes:
         if availability or shift_changes or decided or remind or ask:
             reply = _without_app_claims(reply)
+        if company_rules:
+            reply = companywide.own_words(reply, everywhere)
         if first_ask.remind and remind:
             reply = collecting.without_the_request(reply)
         if not arrange:
@@ -2997,6 +3043,8 @@ def check_plan(
         "claims": decided,
         "reminder": remind,
         "ask": ask,
+        "company_rules": company_rules,
+        "left_out": [] if rejected or asks else everywhere.left_out,
         "lines": lines,
         "effects": effects,
         "notes": notes,
@@ -3329,6 +3377,7 @@ def has_changes(plan: dict[str, Any] | None) -> bool:
         or decides_claims(plan)
         or has_reminder(plan)
         or asks_availability(plan)
+        or changes_company_rules(plan)
     )
 
 
@@ -3350,6 +3399,11 @@ def has_reminder(plan: dict[str, Any] | None) -> bool:
 def asks_availability(plan: dict[str, Any] | None) -> bool:
     """The plan asks people for their availability for the first time (sent at once on acceptance)."""
     return bool((plan or {}).get("ask"))
+
+
+def changes_company_rules(plan: dict[str, Any] | None) -> bool:
+    """The plan changes "Zasady" of locations of the company for good (docs/plan.md 81)."""
+    return bool((plan or {}).get("company_rules"))
 
 
 def has_availability(plan: dict[str, Any] | None) -> bool:
@@ -3388,10 +3442,11 @@ def has_hours(plan: dict[str, Any] | None) -> bool:
 
 
 def apply_command(ctx: TenantContext, command: AssistantCommand) -> None:
-    """The manager accepted the plan: change the rule list, the instructions, the hours, people's shifts and their
-    availability, send the reminder or the first request for availability and queue the arranging the plan asks for,
-    in one transaction (when arranging cannot start, nothing is saved)."""
-    from apps.assistant import calendars, claims, collecting, reminders, shifts
+    """The manager accepted the plan: change the rule list (the owner: also "Zasady" of other locations), the
+    instructions, the hours, people's shifts and their availability, send the reminder or the first request for
+    availability and queue the arranging the plan asks for, in one transaction (when arranging cannot start, nothing
+    is saved)."""
+    from apps.assistant import calendars, claims, collecting, companywide, reminders, shifts
 
     with transaction.atomic():
         agreements.lock_location(command.location)
@@ -3409,6 +3464,7 @@ def apply_command(ctx: TenantContext, command: AssistantCommand) -> None:
             shifts.apply(ctx, location, plan)
         if needs_rule_set(plan):
             _apply_agreements(ctx, command, locked, location, plan)
+        companywide.apply(ctx, plan)
         _apply_hours(ctx, location, plan)
         if arranges(plan):
             locked.generation_run = _apply_arrange(ctx, locked, location, plan["arrange"])

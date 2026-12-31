@@ -29,6 +29,7 @@ class AssistantCommandOut {
     required this.decidesClaims,
     required this.hasReminder,
     required this.asksAvailability,
+    required this.changesCompanyRules,
     required this.outsideAgreements,
     required this.changesAgreements,
     required this.arranges,
@@ -83,6 +84,7 @@ class AssistantCommandOut {
       decidesClaims: json["decides_claims"] as bool,
       hasReminder: json["has_reminder"] as bool,
       asksAvailability: json["asks_availability"] as bool,
+      changesCompanyRules: json["changes_company_rules"] as bool,
       outsideAgreements: json["outside_agreements"] as bool,
       changesAgreements: json["changes_agreements"] as bool,
       arranges: json["arranges"] as bool,
@@ -142,6 +144,8 @@ class AssistantCommandOut {
 
   final bool asksAvailability;
 
+  final bool changesCompanyRules;
+
   final bool outsideAgreements;
 
   final bool changesAgreements;
@@ -175,6 +179,7 @@ class AssistantCommandOut {
     "decides_claims",
     "has_reminder",
     "asks_availability",
+    "changes_company_rules",
     "outside_agreements",
     "changes_agreements",
     "arranges",
@@ -210,6 +215,7 @@ class AssistantCommandOut {
     "decides_claims": this.decidesClaims,
     "has_reminder": this.hasReminder,
     "asks_availability": this.asksAvailability,
+    "changes_company_rules": this.changesCompanyRules,
     "outside_agreements": this.outsideAgreements,
     "changes_agreements": this.changesAgreements,
     "arranges": this.arranges,

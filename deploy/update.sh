@@ -10,6 +10,14 @@ refuse() {
   exit 1
 }
 
+# At most 3 GB of build cache besides the layers of the current images; the longest unused go first. A limit by age
+# was not enough: with frequent deploys nothing got old and the cache took 8 GB of a 20 GB disk (31.12.2026).
+# Only the build cache: images, containers and volumes stay. For builds made outside this script cron runs the same
+# command once a day (/etc/cron.d/grafikomat-build-cache, written by deploy/setup-server.sh).
+clean_build_cache() {
+  docker builder prune -f --max-used-space 3gb >/dev/null || echo "The build cache could not be cleaned." >&2
+}
+
 # Inside main() so the whole file is read before it runs: `git pull` may replace this script mid-run.
 main() {
 cd "$(dirname "$0")/.."
@@ -28,6 +36,10 @@ python3 deploy/ci-ready.py "$(git remote get-url origin)" "$branch" "$revision" 
   refuse "Gdy testy będą zielone, uruchom ten skrypt jeszcze raz."
 GRAFIKOMAT_OFFSITE=0 ./deploy/backup.sh
 git merge --ff-only "$revision"
+# From the first build on, the build cache is cleaned when this script ends, however it ends: a deploy that failed
+# after building used to leave its layers behind. The exit code stays the one the script ended with, also when the
+# cleaning itself fails.
+trap 'code=$?; clean_build_cache || true; exit "$code"' EXIT
 # One build at a time keeps memory use down on the small server, which still runs the old version meanwhile: the
 # backend first (the workers' images then come from its cache), then the website.
 docker compose build api
@@ -55,8 +67,6 @@ docker compose up -d --remove-orphans
 sh deploy/check-health.sh
 
 docker image prune -f >/dev/null
-# Layers no build has used for a week: the cache grew to 8 GB on a 20 GB disk (24.12.2026).
-docker builder prune -f --filter until=168h >/dev/null || echo "The build cache could not be cleaned." >&2
 # Remember what is running, for deploy/auto-update.sh.
 git rev-parse HEAD > .deployed-commit
 docker compose ps

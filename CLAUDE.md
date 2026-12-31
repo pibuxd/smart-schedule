@@ -67,7 +67,7 @@ DJANGO_DEBUG=1 uv run python manage.py runserver          # API on :8000
 DJANGO_DEBUG=1 uv run python manage.py procrastinate worker   # all queues (in Docker: `worker`, `assistant`, `solver`)
 uv run python manage.py assistant_misses --days 30 > misses.csv   # what the assistant could not turn into settings
 uv run python manage.py assistant_costs --month 2026-11 --by person > costs.csv   # what the assistant cost (also --by location|company)
-docker compose exec -T -e PART=1 api python manage.py shell < tryouts/assistant.py   # talk to the real model, saves nothing (parts 1-7, docs/plan.md 79)
+docker compose exec -T -e PART=1 api python manage.py shell < tryouts/assistant.py   # talk to the real model, saves nothing (parts 1-8, docs/plan.md 79)
 uv run python manage.py generate_schedule --company 6a1e0000-0000-4000-8000-000000000001  # try the generator now
 uv run python manage.py tester_location [--name "…"] [--days 90]   # the store testers' location: create it or see places
 uv run python manage.py review_account [--reset|--delete]  # the store reviewers' demo company (REVIEW_LOGIN_* set)
@@ -187,8 +187,9 @@ public address, never commit server addresses, passwords or keys.
   `~…`, never active; `create_invited`). Accepting moves the same profile to the real account (`invitations._join`);
   declining, cancelling and "Usuń z lokalu" all end in `removal.remove_from_location`. So: show a person's number with
   `User.shown_phone`, never `phone_e164`; never show the company anything from the account behind an invited number;
-  `notify` skips stand-ins; "who can log in" is `user__invited_phone=""`. Whatever changes who works in a company takes
-  `removal.lock_company` first, then the person.
+  `notify` skips stand-ins; "who can log in" is `user__invited_phone=""`. Who sends, cancels and readdresses an
+  invitation in a role is `invitations.may_decide`; somebody invited back keeps their number (`number_can_change`).
+  Whatever changes who works in a company takes `removal.lock_company` first, then the person.
 - Users: `apps.accounts.User`, login field `phone_e164` (E.164, normalized with `normalize_phone`: no
   code = Polish; another country needs its code, and invitations also a mobile number, `mobile=False` for the
   account, admin and login; `invitations.invitable_phone` lets in a number with an account; a list may say its
@@ -197,8 +198,9 @@ public address, never commit server addresses, passwords or keys.
   have no password; only the Django admin superuser has one.
   `User.bank_account` (optional plain text as written, any bank; `normalize_bank_account` only tidies spaces) belongs
   to the person like the name: set in "Twoje dane" (`PATCH /me`) or by a manager with the name's rule
-  (`staffing.api._changed_account`, `EmployeeOut.other_company`; the person gets `bank_account_set`). Only the person
-  and the managers of their locations see it; never put it in the assistant's tool results (`tools.DROPPED_KEYS`).
+  (`staffing.api._changed_account`, `EmployeeOut.other_company`; the person gets `bank_account_set`). Which manager
+  changes the name and the number is decided only by `staffing/personal_data.py` (`PersonalData`). Only the person and
+  the managers of their locations see it; never put it in the assistant's tool results (`tools.DROPPED_KEYS`).
 - Lists of people the API sends are in the Polish alphabet: sort with `apps/core/names.py` (`by_surname`,
   `polish_order`), never with the database's or Python's order of characters.
 - A person can work in several locations of a company: `EmployeeProfile.home_location` (main) plus
@@ -249,7 +251,10 @@ public address, never commit server addresses, passwords or keys.
   app, not the model, asks which place is meant. It also (80) arranges a period's first schedule (`arrange` →
   `first_schedule.py`), asks for availability the first time, adding the period (`ask_availability` → `collecting.py`,
   dates and deadline checked by `scheduling/periods.py`, shared with the API), and decides about volunteers
-  (`claim_decisions` → `claims.py`). An employee's "oddaj moją zmianę" (`EmployeeReply.give_away` → `assistant/giveaway.py`,
+  (`claim_decisions` → `claims.py`). The owner and the Grafikomat team (never a manager) also change "Zasady" of any
+  locations of the company for good and read their settings (`company_rules` → `companywide.py`, docs/plan.md 81): who may
+  is `companywide.may_use`, and a location is only ever looked up by name in `companywide.locations_of`, never by an id
+  from the model. An employee's "oddaj moją zmianę" (`EmployeeReply.give_away` → `assistant/giveaway.py`,
   78), "wezmę zmianę Ewy" (`take_shift` → `takeover.py`, 80) and marked days are cards in `TextRequest.cards` (column
   `give_away`, `kind` = `give|take|calendar`) with a button; the assistant itself gives, takes and saves nothing.
 - Schedules arranged but not published (period status `draft`) lock their days in "Kiedy mogę" (`unpublished`) and
