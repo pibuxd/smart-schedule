@@ -1,0 +1,45 @@
+/* The Django admin of Grafikomat (docs/plan.md section 87). Colours are Django's variables, so both themes work. */
+
+/* Lists: headings, names and dates may break into two lines, so that the company at the end fits next to the menu and
+   the filters. */
+#changelist #result_list thead th { white-space: normal; }
+#result_list td, #result_list tbody th { padding-left: 6px; padding-right: 6px; }
+#result_list .nowrap { white-space: normal; min-width: 5rem; }
+#result_list .field-hours { white-space: nowrap; }
+#result_list .field-long_text, #result_list .field-reply { min-width: 8.5rem; }
+
+@media (min-width: 1025px) {
+    .change-list #content { padding-left: 1.5rem; padding-right: 1.5rem; }
+}
+
+/* Start page: "Co nowego" and next to it the menu. */
+.dashboard #content { width: auto; }
+.start { display: grid; grid-template-columns: minmax(0, 11fr) minmax(0, 9fr); gap: 2rem; align-items: start; }
+.start .to-menu { display: none; }
+.start .news h3 { margin: 1.25rem 0 0.25rem; padding: 0 0.5rem; color: var(--body-medium-color); }
+.start .news ul { margin: 0; padding: 0; }
+.start .news li {
+    display: grid;
+    grid-template-columns: 2.5rem minmax(0, 6fr) minmax(0, 4fr) minmax(0, 5fr);
+    gap: 0 0.75rem;
+    padding: 0.45rem 0.5rem;
+    border-bottom: 1px solid var(--hairline-color);
+    list-style: none;
+}
+.start .news time { font-variant-numeric: tabular-nums; }
+.start .news time, .start .news .state { color: var(--body-quiet-color); }
+.start .news .failed, .start .news .failed a:link, .start .news .failed a:visited { color: var(--error-fg); font-weight: bold; }
+.start .news .failed .state { color: inherit; }
+.start .menu { columns: 2 15rem; column-gap: 1.5rem; }
+.start .menu .module { break-inside: avoid; margin-bottom: 1.5rem; scroll-margin-top: 1rem; }
+.start .menu table { width: 100%; }
+
+@media (max-width: 1024px) {
+    .start { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 767px) {
+    .start .to-menu { display: block; margin: 0 0 1rem; }
+    .start .news li { grid-template-columns: 2.5rem minmax(0, 1fr); padding: 0.6rem 0.5rem; }
+    .start .news .who, .start .news .where { grid-column: 2; }
+}
