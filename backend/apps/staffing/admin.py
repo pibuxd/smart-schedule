@@ -27,7 +27,7 @@ class ShiftTypeAdmin(CompanyOwnedAdmin):
 
 @admin.register(StaffingRule)
 class StaffingRuleAdmin(CompanyOwnedAdmin):
-    list_display = ("location", "weekday", "shift_type", "position", "count")
+    list_display = ("location", "staffing_set", "weekday", "shift_type", "position", "count")
     list_filter = ("company", "location", "weekday")
     list_select_related = ("company", "location", "shift_type", "position")
 

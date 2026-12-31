@@ -4,6 +4,7 @@ import 'arranged_out.dart';
 import 'closure_out.dart';
 import 'position_out.dart';
 import 'shift_type_out.dart';
+import 'spare_staffing_cell_out.dart';
 import 'staffing_cell_out.dart';
 import 'staffing_exception_out.dart';
 
@@ -12,6 +13,7 @@ class LocationSetupOut {
     required this.positions,
     required this.shiftTypes,
     required this.staffing,
+    required this.spareStaffing,
     required this.exceptions,
     required this.closures,
     required this.arranged,
@@ -27,6 +29,9 @@ class LocationSetupOut {
         .toList(),
     staffing: (json["staffing"] as List<Object?>)
         .map((item) => StaffingCellOut.fromJson(item as Map<String, Object?>))
+        .toList(),
+    spareStaffing: (json["spare_staffing"] as List<Object?>)
+        .map((item) => SpareStaffingCellOut.fromJson(item as Map<String, Object?>))
         .toList(),
     exceptions: (json["exceptions"] as List<Object?>)
         .map((item) => StaffingExceptionOut.fromJson(item as Map<String, Object?>))
@@ -49,13 +54,23 @@ class LocationSetupOut {
 
   final List<StaffingCellOut> staffing;
 
+  final List<SpareStaffingCellOut> spareStaffing;
+
   final List<StaffingExceptionOut> exceptions;
 
   final List<ClosureOut> closures;
 
   final List<ArrangedOut> arranged;
 
-  static const _knownKeys = <String>{"positions", "shift_types", "staffing", "exceptions", "closures", "arranged"};
+  static const _knownKeys = <String>{
+    "positions",
+    "shift_types",
+    "staffing",
+    "spare_staffing",
+    "exceptions",
+    "closures",
+    "arranged",
+  };
 
   final Map<String, Object?> additionalProperties;
 
@@ -65,6 +80,7 @@ class LocationSetupOut {
     "positions": this.positions.map((item) => item.toJson()).toList(),
     "shift_types": this.shiftTypes.map((item) => item.toJson()).toList(),
     "staffing": this.staffing.map((item) => item.toJson()).toList(),
+    "spare_staffing": this.spareStaffing.map((item) => item.toJson()).toList(),
     "exceptions": this.exceptions.map((item) => item.toJson()).toList(),
     "closures": this.closures.map((item) => item.toJson()).toList(),
     "arranged": this.arranged.map((item) => item.toJson()).toList(),

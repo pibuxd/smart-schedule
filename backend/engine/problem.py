@@ -189,6 +189,16 @@ class Slot:
     # The staffing asks for an experienced person here. Counted per group (see `experienced_groups`): of the
     # slots of one location, day, shift type and position, as many people must be experienced as slots are marked.
     needs_experienced: bool = False
+    # The day has several equivalent sets of shifts and this place belongs to set `staffing_set` (1 = the main one):
+    # it is needed only when the day uses that set. 0 = always needed. Only the generator sees such slots; it picks
+    # one set for each day and `Problem.with_sets` leaves the slots of that set.
+    staffing_set: int = 0
+    # The stable slot key when `id` differs from it (the same place in several sets of a day has several ids).
+    place_key: str = ""
+
+    @property
+    def key(self) -> str:
+        return self.place_key or self.id
 
     def matches_pair(self, other: Slot, *, avoid: bool) -> bool:
         if self.location != other.location:
@@ -682,6 +692,9 @@ class Problem:
     external_shifts: tuple[ExternalShift, ...] = ()
     # Display names for messages (position id -> name); ids are used where a name is missing.
     position_names: Mapping[str, str] = field(default_factory=dict)
+    # (location, day) -> the set of shifts to use there when it leaves no more holes than another (`Slot.staffing_set`);
+    # days with several sets that are missing here prefer the lowest number, the main set.
+    preferred_sets: Mapping[tuple[str, date], int] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         for name in ("employees", "slots", "availability", "rules", "requests", "external_shifts"):
@@ -691,6 +704,7 @@ class Problem:
         object.__setattr__(self, "forced", _freeze(self.forced))
         object.__setattr__(self, "started", frozenset(self.started))
         object.__setattr__(self, "position_names", _freeze(self.position_names))
+        object.__setattr__(self, "preferred_sets", _freeze(self.preferred_sets))
         self._check()
 
     def _check(self) -> None:
@@ -723,6 +737,40 @@ class Problem:
         for slot_id, employee_id in self.forced.items():
             if slot_id not in self.slot_by_id or (employee_id is not None and employee_id not in known):
                 raise ProblemError(f"Forced assignment on {slot_id} refers to an unknown slot or employee")
+
+        decided = {*self.pinned, *self.forced, *self.started}
+        if any(s.staffing_set and s.id in decided for s in self.slots):
+            raise ProblemError("A day with a decided shift cannot choose between sets of shifts")
+        for day, number in self.preferred_sets.items():
+            if number not in self.day_sets.get(day, ()):
+                raise ProblemError(f"Preferred set {number} is not a set of {day}")
+
+    @cached_property
+    def day_sets(self) -> Mapping[tuple[str, date], tuple[int, ...]]:
+        """(location, day) -> the numbers of the sets of shifts to choose from (only days with a choice)."""
+        sets: dict[tuple[str, date], set[int]] = defaultdict(set)
+        for slot in self.slots:
+            if slot.staffing_set:
+                sets[(slot.location, slot.date)].add(slot.staffing_set)
+        return _freeze({day: tuple(sorted(numbers)) for day, numbers in sorted(sets.items())})
+
+    def preferred_set(self, day: tuple[str, date]) -> int:
+        return self.preferred_sets.get(day, self.day_sets[day][0])
+
+    def with_sets(self, chosen: Mapping[tuple[str, date], int]) -> Problem:
+        """The problem once every day uses one set of shifts (`chosen`, or the preferred one): what the validator, the
+        scores and the saved schedule are about."""
+        if not self.day_sets:
+            return self
+        used = {day: chosen.get(day, self.preferred_set(day)) for day in self.day_sets}
+        slots = tuple(
+            replace(s, id=s.key, place_key="", staffing_set=0) if s.staffing_set else s
+            for s in self.slots
+            if not s.staffing_set or used[(s.location, s.date)] == s.staffing_set
+        )
+        ids = {s.id for s in slots}
+        published = {key: employee for key, employee in self.published.items() if key in ids}
+        return replace(self, slots=slots, published=published, preferred_sets={})
 
     @cached_property
     def tz(self) -> ZoneInfo:
@@ -814,9 +862,10 @@ class Problem:
     @cached_property
     def experienced_groups(self) -> tuple[tuple[Slot, ...], ...]:
         """Slots of one location, day, shift type and position where the staffing asks for experienced people."""
-        groups: dict[tuple[str, date, str, str], list[Slot]] = {}
+        groups: dict[tuple[str, date, str, str, int], list[Slot]] = {}
         for slot in self.slots:
-            groups.setdefault((slot.location, slot.date, slot.shift_type, slot.position), []).append(slot)
+            key = (slot.location, slot.date, slot.shift_type, slot.position, slot.staffing_set)
+            groups.setdefault(key, []).append(slot)
         return tuple(tuple(g) for g in groups.values() if any(s.needs_experienced for s in g))
 
     def rules_for(self, location: str) -> tuple[RuleConfig, ...]:

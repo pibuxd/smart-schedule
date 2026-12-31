@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ReadAgain } from '../../test/ReadAgain'
 import { mockApi, renderScreen } from '../../test/render'
@@ -16,7 +16,7 @@ it('keeps each weekday’s hours and experience quota when saving the staffing f
   const setup = {
     positions: [{ id: 'p', name: 'Kasa', employees: 1 }],
     shift_types: [{ id: 's', name: 'Dostawa', kind: 'flexible', start_time: null, end_time: null }],
-    staffing: [monday, saturday], closures: [], exceptions: [], arranged: [],
+    staffing: [monday, saturday], closures: [], exceptions: [], arranged: [], spare_staffing: [],
   }
   const calls = mockApi((_method, path) => {
     if (path.endsWith('/setup') || path.endsWith('/staffing')) return [200, setup]
@@ -27,11 +27,11 @@ it('keeps each weekday’s hours and experience quota when saving the staffing f
   renderScreen(<AsManager><LocationSettingsScreen locationId="l" /></AsManager>)
 
   fireEvent.click(await screen.findByRole('button', { name: 'Zapisz obsadę' }))
-  await waitFor(() => expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ cells: [monday, saturday] }))
+  await waitFor(() => expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ cells: [monday, saturday], spare: [] }))
   fireEvent.change(screen.getByRole('spinbutton', { name: 'Dostawa, Kasa, sob: w tym doświadczonych' }), { target: { value: '1' } })
   fireEvent.click(screen.getByRole('button', { name: 'Zapisz obsadę' }))
   await waitFor(() => expect(calls.filter((c) => c.method === 'PUT')[1]?.body)
-    .toEqual({ cells: [monday, { ...saturday, experienced: 1 }] }))
+    .toEqual({ cells: [monday, { ...saturday, experienced: 1 }], spare: [] }))
 })
 
 it('shows the staffing as one table, with the rarer fields only where they are used', async () => {
@@ -43,7 +43,7 @@ it('shows the staffing as one table, with the rarer fields only where they are u
       { id: 'd', name: 'Dostawa', kind: 'flexible', start_time: null, end_time: null },
     ],
     staffing: [{ ...cell, weekday: 0, count: 2, experienced: 1 }, { ...cell, shift_type_id: 'd', weekday: 2, count: 1 }],
-    closures: [], exceptions: [], arranged: [],
+    closures: [], exceptions: [], arranged: [], spare_staffing: [],
   }
   const calls = mockApi((_method, path) => {
     if (path.endsWith('/setup') || path.endsWith('/staffing')) return [200, setup]
@@ -75,12 +75,79 @@ it('shows the staffing as one table, with the rarer fields only where they are u
   expect(saved.every((c) => c.experienced === 0)).toBe(true)
 })
 
+describe('spare sets of shifts', () => {
+  const cell = { position_id: 'p', count: 1, experienced: 0, start_time: null, end_time: null }
+  const shift = (id: string, name: string) => ({ id, name, kind: 'fixed', start_time: '06:00:00', end_time: '14:00:00' })
+  const morning = { ...cell, shift_type_id: 's', weekday: 0 }
+  const long = { ...cell, shift_type_id: 'd', weekday: 0 }
+  const open = async (spare: object[]) => {
+    const setup = {
+      positions: [{ id: 'p', name: 'Kasa', employees: 1 }],
+      shift_types: [shift('s', 'Ranna'), shift('d', 'Długa')],
+      staffing: [morning], spare_staffing: spare, closures: [], exceptions: [], arranged: [],
+    }
+    const calls = mockApi((_method, path) => {
+      if (path.endsWith('/setup') || path.endsWith('/staffing')) return [200, setup]
+      if (path.endsWith('/overview')) return [200, { groups: [] }]
+      if (path.endsWith('/pay-settings')) return [200, { positions: [], supplements: [] }]
+      return [200, { id: 'l', name: 'Lokal', address: '', schedule_period: 'month', availability_deadline_days: 7 }]
+    })
+    renderScreen(<AsManager><LocationSettingsScreen locationId="l" /></AsManager>)
+    await screen.findByRole('button', { name: 'Zapisz obsadę' })
+    return calls
+  }
+  const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+  const field = (name: string) => screen.getByRole('spinbutton', { name })
+  const sent = async (calls: Awaited<ReturnType<typeof open>>) => {
+    press('Zapisz obsadę')
+    await waitFor(() => expect(calls.some((c) => c.method === 'PUT')).toBe(true))
+    return calls.find((c) => c.method === 'PUT')?.body
+  }
+
+  it('starts a day of a new set as a copy of the main one and saves it next to it', async () => {
+    const calls = await open([])
+    expect(screen.queryByRole('group', { name: 'Zestaw zmian' })).toBeNull()
+    press('Dodaj zapasowy zestaw zmian')
+    expect(screen.getByRole('button', { name: 'Zestaw zapasowy 1' })).toHaveAttribute('aria-pressed', 'true')
+    expect(field('Ranna, Kasa, pon')).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'wt' })).toBeDisabled() // nobody works on Tuesdays in the main set
+
+    press('pon')
+    expect(field('Ranna, Kasa, pon')).toHaveValue(1)
+    expect(screen.getByText(/Taki sam jak główny: pon/)).toBeInTheDocument()
+    // Emptying the only number of the day does not switch the day off under the cursor.
+    fireEvent.change(field('Ranna, Kasa, pon'), { target: { value: '' } })
+    expect(field('Ranna, Kasa, pon')).toBeEnabled()
+    fireEvent.change(field('Długa, Kasa, pon'), { target: { value: '1' } })
+    expect(screen.queryByText(/Taki sam jak główny/)).toBeNull()
+
+    expect(await sent(calls)).toEqual({ cells: [morning], spare: [{ ...long, staffing_set: 2 }] })
+  })
+
+  it('makes a spare set the main one', async () => {
+    const calls = await open([{ ...long, staffing_set: 2 }])
+    press('Zestaw zapasowy 1')
+    press('Ustaw jako główny')
+    expect(field('Długa, Kasa, pon')).toHaveValue(1)
+    expect(screen.getByText(/Zestawy zamienione/)).toBeInTheDocument()
+    expect(await sent(calls)).toEqual({ cells: [long], spare: [{ ...morning, staffing_set: 2 }] })
+  })
+
+  it('removes a spare set', async () => {
+    const calls = await open([{ ...long, staffing_set: 2 }])
+    press('Zestaw zapasowy 1')
+    press('Usuń ten zestaw')
+    expect(screen.queryByRole('button', { name: 'Zestaw zapasowy 1' })).toBeNull()
+    expect(await sent(calls)).toEqual({ cells: [morning], spare: [] })
+  })
+})
+
 it('says that the staffing is saved, and keeps numbers typed but not saved when a position is removed', async () => {
   const cell = { shift_type_id: 's', experienced: 0, start_time: null, end_time: null }
   let setup = {
     positions: [{ id: 'p', name: 'Kasa', employees: 1 }, { id: 'q', name: 'Piec', employees: 0 }],
     shift_types: [{ id: 's', name: 'Ranna', kind: 'fixed', start_time: '06:00:00', end_time: '14:00:00' }],
-    staffing: [{ ...cell, position_id: 'q', weekday: 0, count: 1 }], closures: [], exceptions: [], arranged: [],
+    staffing: [{ ...cell, position_id: 'q', weekday: 0, count: 1 }], closures: [], exceptions: [], arranged: [], spare_staffing: [],
   }
   mockApi((method, path, body) => {
     if (method === 'PUT') setup = { ...setup, staffing: (body as { cells: typeof setup.staffing }).cells }
@@ -120,7 +187,7 @@ it('keeps numbers typed but not saved when reading the settings again fails', as
       return [200, {
         positions: [{ id: 'p', name: 'Kasa', employees: 1 }],
         shift_types: [{ id: 's', name: 'Ranna', kind: 'fixed', start_time: '06:00:00', end_time: '14:00:00' }],
-        staffing: [], closures: [], exceptions: [], arranged: [],
+        staffing: [], closures: [], exceptions: [], arranged: [], spare_staffing: [],
       }]
     }
     if (path.endsWith('/overview')) return [200, { groups: [] }]
@@ -142,7 +209,7 @@ it('keeps numbers typed but not saved when reading the settings again fails', as
 it('asks for the availability deadline instead of saving an empty field as 0 days', async () => {
   mockApi((_method, path) => {
     if (path.endsWith('/setup')) {
-      return [200, { positions: [], shift_types: [], staffing: [], closures: [], exceptions: [], arranged: [] }]
+      return [200, { positions: [], shift_types: [], staffing: [], closures: [], exceptions: [], arranged: [], spare_staffing: [] }]
     }
     if (path.endsWith('/overview')) return [200, { groups: [] }]
     if (path.endsWith('/pay-settings')) return [200, { positions: [], supplements: [] }]
@@ -160,7 +227,7 @@ it('does not say that a shift until midnight lasts till the morning', async () =
   mockApi((_method, path) => {
     if (path.endsWith('/setup')) {
       return [200, {
-        positions: [], staffing: [], closures: [], exceptions: [], arranged: [],
+        positions: [], staffing: [], closures: [], exceptions: [], arranged: [], spare_staffing: [],
         shift_types: [
           { id: 's', name: 'Wieczorna', kind: 'fixed', start_time: '16:00:00', end_time: '00:00:00' },
           { id: 't', name: 'Nocna', kind: 'fixed', start_time: '22:00:00', end_time: '06:00:00' },
@@ -191,7 +258,7 @@ it('shows each day’s staffing in a calendar and saves one day with other numbe
     staffing: [0, 1, 2, 3, 4].map((weekday) => ({ ...cell, weekday, count: 2 })),
     exceptions: [{ ...cell, id: 'x', date: '2026-12-24', count: 1, note: 'Wigilia' }],
     closures: [{ id: 'c', date: '2026-12-25', note: 'Boże Narodzenie', in_draft: false, in_published: false }],
-    arranged: [{ start: '2026-12-21', end: '2026-12-27' }],
+    spare_staffing: [], arranged: [{ start: '2026-12-21', end: '2026-12-27' }],
   }
   const calls = mockApi((_method, path) => {
     if (path.endsWith('/setup') || path.includes('/staffing-days/')) return [200, setup]
@@ -224,7 +291,7 @@ it('keeps “Doświadczeni i inne godziny” open while a number in it is being 
     staffing: [0, 1, 2, 3, 4].map((weekday) => ({
       shift_type_id: 's', position_id: 'p', weekday, count: 3, experienced: 1, start_time: null, end_time: null,
     })),
-    exceptions: [], closures: [], arranged: [],
+    exceptions: [], closures: [], arranged: [], spare_staffing: [],
   }
   renderScreen(<AsManager><StaffingCalendar locationId="l" setup={setup as never} today={new Date(2026, 11, 1)} /></AsManager>)
 
@@ -238,7 +305,7 @@ it('keeps “Doświadczeni i inne godziny” open while a number in it is being 
 it('shows each position’s rate in “Stanowiska i stawki” and changes it behind one “Zmień”', async () => {
   const setup = {
     positions: [{ id: 'p', name: 'Kasa', employees: 2 }, { id: 'q', name: 'Piec', employees: 1 }],
-    shift_types: [], staffing: [], closures: [], exceptions: [], arranged: [],
+    shift_types: [], staffing: [], closures: [], exceptions: [], arranged: [], spare_staffing: [],
   }
   const pay = {
     positions: [

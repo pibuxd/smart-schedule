@@ -249,6 +249,8 @@ export * from './shiftTypeOut';
 export * from './shiftTypeOutKind';
 export * from './slotEventOut';
 export * from './slotEventOutReason';
+export * from './spareStaffingCellIn';
+export * from './spareStaffingCellOut';
 export * from './staffingCellIn';
 export * from './staffingCellOut';
 export * from './staffingExceptionOut';

@@ -19,7 +19,8 @@ from __future__ import annotations
 import logging
 import math
 import threading
-from collections.abc import Sequence
+from collections import defaultdict
+from collections.abc import Mapping, Sequence
 from datetime import date, timedelta
 
 from django.conf import settings
@@ -30,6 +31,7 @@ from ninja.errors import HttpError
 
 from apps.scheduling.models import Assignment, GenerationRun, SchedulePeriod, ScheduleVersion, Shift
 from apps.scheduling.problem_builder import BuildError, BuiltProblem, build_problem
+from apps.staffing.models import MAIN_SET
 from apps.tenancy.context import TenantContext
 from apps.tenancy.models import Company
 from engine.scoring import Scores, score
@@ -187,6 +189,7 @@ def run_generation(
             return run
         if not result.has_schedule:
             return _fail(run, "\n".join(result.messages), result.status)
+        built = built.with_sets(result.sets)
         report = validate(built.problem, result.schedule)
         if not report.ok:
             logger.error(
@@ -210,6 +213,9 @@ def run_generation(
                 )
                 for pk, versions in earlier.items()
             }
+            for period in periods:
+                used = _spare_set_notes({**built.settled_sets, **result.sets}, locations[period.pk])
+                notes[period.pk] = [*notes.get(period.pk, []), *used]
             _save_versions(run, built, result.schedule, report, notes)
             run.status = GenerationRun.Status.SUCCEEDED
             run.solver_status = result.status
@@ -296,6 +302,18 @@ def _difference_notes(built: BuiltProblem, versions, schedule, scores: Scores) -
     if lower:
         note += f" Słabiej niż w wersji {version.number}: {', '.join(lower)}."
     return [note]
+
+
+def _spare_set_notes(sets: Mapping[tuple[str, date], int], location_id: str) -> list[str]:
+    """Which days use a spare set of shifts instead of the main one, a sentence for each set."""
+    days: dict[int, list[date]] = defaultdict(list)
+    for (location, day), number in sets.items():
+        if location == location_id and number != MAIN_SET:
+            days[number].append(day)
+    return [
+        f"Zestaw zapasowy {number - 1} zamiast głównego: {', '.join(f'{day:%d.%m}' for day in sorted(dates))}."
+        for number, dates in sorted(days.items())
+    ]
 
 
 def _percent(value: float) -> str:

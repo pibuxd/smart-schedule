@@ -6169,7 +6169,7 @@
             }
           }
         },
-        "description": "The whole weekly table at once: how many people of each position every shift needs on each weekday.\nCells with 0 (or left out) mean nobody.",
+        "description": "The whole weekly table at once: how many people of each position every shift needs on each weekday, and the spare\nsets of shifts. Cells with 0 (or left out) mean nobody.",
         "tags": [
           "staffing"
         ],
@@ -16542,6 +16542,13 @@
             "title": "Staffing",
             "type": "array"
           },
+          "spare_staffing": {
+            "items": {
+              "$ref": "#/components/schemas/SpareStaffingCellOut"
+            },
+            "title": "Spare Staffing",
+            "type": "array"
+          },
           "exceptions": {
             "items": {
               "$ref": "#/components/schemas/StaffingExceptionOut"
@@ -16568,6 +16575,7 @@
           "positions",
           "shift_types",
           "staffing",
+          "spare_staffing",
           "exceptions",
           "closures",
           "arranged"
@@ -16656,6 +16664,72 @@
           "is_closing"
         ],
         "title": "ShiftTypeOut",
+        "type": "object"
+      },
+      "SpareStaffingCellOut": {
+        "properties": {
+          "weekday": {
+            "title": "Weekday",
+            "type": "integer"
+          },
+          "shift_type_id": {
+            "format": "uuid",
+            "title": "Shift Type Id",
+            "type": "string"
+          },
+          "position_id": {
+            "format": "uuid",
+            "title": "Position Id",
+            "type": "string"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "experienced": {
+            "title": "Experienced",
+            "type": "integer"
+          },
+          "start_time": {
+            "anyOf": [
+              {
+                "format": "time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Time"
+          },
+          "end_time": {
+            "anyOf": [
+              {
+                "format": "time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Time"
+          },
+          "staffing_set": {
+            "title": "Staffing Set",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "weekday",
+          "shift_type_id",
+          "position_id",
+          "count",
+          "experienced",
+          "start_time",
+          "end_time",
+          "staffing_set"
+        ],
+        "title": "SpareStaffingCellOut",
         "type": "object"
       },
       "StaffingCellOut": {
@@ -16860,6 +16934,78 @@
         "title": "ShiftTypeIn",
         "type": "object"
       },
+      "SpareStaffingCellIn": {
+        "properties": {
+          "weekday": {
+            "maximum": 6,
+            "minimum": 0,
+            "title": "Weekday",
+            "type": "integer"
+          },
+          "shift_type_id": {
+            "format": "uuid",
+            "title": "Shift Type Id",
+            "type": "string"
+          },
+          "position_id": {
+            "format": "uuid",
+            "title": "Position Id",
+            "type": "string"
+          },
+          "count": {
+            "maximum": 50,
+            "minimum": 0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "experienced": {
+            "default": 0,
+            "maximum": 50,
+            "minimum": 0,
+            "title": "Experienced",
+            "type": "integer"
+          },
+          "start_time": {
+            "anyOf": [
+              {
+                "format": "time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Time"
+          },
+          "end_time": {
+            "anyOf": [
+              {
+                "format": "time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Time"
+          },
+          "staffing_set": {
+            "maximum": 5,
+            "minimum": 2,
+            "title": "Staffing Set",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "weekday",
+          "shift_type_id",
+          "position_id",
+          "count",
+          "staffing_set"
+        ],
+        "title": "SpareStaffingCellIn",
+        "type": "object"
+      },
       "StaffingCellIn": {
         "properties": {
           "weekday": {
@@ -16934,6 +17080,21 @@
             "maxItems": 2000,
             "title": "Cells",
             "type": "array"
+          },
+          "spare": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SpareStaffingCellIn"
+                },
+                "maxItems": 8000,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spare"
           }
         },
         "required": [

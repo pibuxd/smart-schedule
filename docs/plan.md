@@ -14,9 +14,9 @@ angielsku, teksty interfejsu po polsku.
 |---|---|
 | Logowanie, numery, sesja, konto | [9](#s9) logowanie · [43](#s43) numery z innych krajów · [57](#s57) sesja · [52](#s52) usuwanie konta · [53](#s53) i [56](#s56) bramka SMS, testerzy, konto recenzenta |
 | Firma, dostęp, zespół | [14](#s14) okres próbny · [58](#s58) konto zespołu · [62](#s62) panel zespołu · [71](#s71) środki na kontach usług · [66](#s66) umowa powierzenia |
-| Lokal i ludzie | [13](#s13) ekrany kierownika · [26](#s26) obsada dnia · [16](#s16) i [21](#s21) doświadczenie · [27](#s27) kilka lokali · [40](#s40) i [69](#s69) zaproszenia · [25](#s25) usuwanie · [42](#s42) numer konta i stawki · [72](#s72) cel godzin z etatu |
+| Lokal i ludzie | [13](#s13) ekrany kierownika · [26](#s26) obsada dnia · [81](#s81) zestawy zmian · [16](#s16) i [21](#s21) doświadczenie · [27](#s27) kilka lokali · [40](#s40) i [69](#s69) zaproszenia · [25](#s25) usuwanie · [42](#s42) numer konta i stawki · [72](#s72) cel godzin z etatu |
 | Dyspozycje | [12](#s12), [15](#s15) i [15a](#s15a) „Kiedy mogę” · [44](#s44) i [45](#s45) „nie mogę” na cały dzień · [68](#s68) zmiany przez kierownika · [74](#s74) zmiany przez asystenta · [77](#s77) i [80](#s80) przypomnienie i prośba z rozmowy, zaznaczanie z rozmowy |
-| Silnik i układanie | [10](#s10) walidator i ocena · [11](#s11) generator · [17](#s17) zasady zamiast Kodeksu pracy · [73](#s73) jedna zmiana dziennie · [36](#s36) „Ułóż inaczej” · [39](#s39) bez limitu · [33](#s33) usuwanie szkicu i opublikowanego grafiku |
+| Silnik i układanie | [10](#s10) walidator i ocena · [11](#s11) generator · [17](#s17) zasady zamiast Kodeksu pracy · [73](#s73) jedna zmiana dziennie · [81](#s81) wybór zestawu zmian · [36](#s36) „Ułóż inaczej” · [39](#s39) bez limitu · [33](#s33) usuwanie szkicu i opublikowanego grafiku |
 | Grafik, oddawanie, godziny, pieniądze | [14](#s14) edycja i publikacja · [75](#s75) dowolne godziny · [18](#s18), [23](#s23) i [24](#s24) oddawanie i zamiany · [76](#s76), [78](#s78) i [80](#s80) to samo z rozmowy z asystentem · [31](#s31) nadgodziny · [35](#s35) wypłata |
 | Asystent | [20](#s20) podstawy · [20a](#s20a) rozmowa, ustalenia, odczyt danych · [30](#s30) OpenRouter · [29](#s29), [47](#s47) i [50](#s50) rodzaje próśb · [34](#s34) dopytywanie · [37](#s37) prośby na stałe · [38](#s38) koszty · [51](#s51) duże lokale · [74](#s74) zmiana dyspozycji za kierownika · [76](#s76) obsada zmian · [77](#s77) przypomnienie o dyspozycjach · [78](#s78) oddanie zmiany · [80](#s80) cały miesiąc w rozmowie · [79](#s79) próba na prawdziwym modelu · [59](#s59), [63](#s63) i [70](#s70) przeglądy |
 | Aplikacje i sklepy | [46](#s46) sesja aplikacji i push po stronie serwera · [48](#s48) przełącznik push · [49](#s49) Flutter · [54](#s54) sklepy |
@@ -125,7 +125,7 @@ Tabele firmowe mają `company`, pominięte niżej. `id` to UUID, czasy `timestam
 | **Lokal i ludzie** | | |
 | `Position` | location, name, removed_at | usunięte stanowisko zostaje w dawnych grafikach |
 | `ShiftType` | location, name, kind (fixed, flexible), start_time, end_time, is_closing | koniec przed początkiem = przez północ |
-| `StaffingRule` | location, weekday, shift_type, position, count, experienced, godziny | zwykła obsada tygodnia |
+| `StaffingRule` | location, staffing_set, weekday, shift_type, position, count, experienced, godziny | zwykła obsada tygodnia; `staffing_set` 1 = główny zestaw zmian, 2–5 = zapasowe ([81](#s81)) |
 | `StaffingException`, `LocationClosure` | location, date, … | wiersz istnieje tylko, gdy dzień różni się od swojego dnia tygodnia ([26](#s26)) |
 | `EmployeeProfile` | membership, home_location, extra_locations, positions, experience, max_hours_month, target_hours_month, target_fte, is_active, removed_at | cel to liczba albo procent etatu, nigdy oba ([72](#s72)) |
 | `PositionExperience` | employee, position, level | tylko stopień inny niż domyślny |
@@ -182,6 +182,7 @@ kara = manager_share × Σ_z  w_z × naruszenie_z            (zasady i polecenia
 - `w_p` zależy od poziomu prośby i korekty kierownika, a prośby jednej osoby mieszczą się we wspólnym budżecie.
 - Faza 1 ma do 40% limitu czasu, a jej wynik jest podpowiedzią dla fazy 2. Gdy nie zdąży udowodnić, że mniej braków się
   nie da, faza 2 szuka dalej także mniejszej liczby braków. Limit to `SOLVER_TIME_LIMIT_S` (30 s).
+- Gdy jakiś dzień ma kilka zestawów zmian, między fazami jest wybór zestawów ([81](#s81)).
 - „Ułóż inaczej” dokłada między fazami trzecią, która oddala grafik od wcześniejszych wersji ([36](#s36)).
 - Każdy lokal układa się osobno. Zmiany osób w innych lokalach i sąsiednich okresach wchodzą jako `ExternalShift`.
 
@@ -3310,3 +3311,30 @@ Limit 24 pól opcjonalnych w schemacie odpowiedzi jest zużyty w obu modelach: n
 
 Założenia: nowy okres dodany razem z prośbą nie był na liście, ale bez niego „poproś o dyspozycje na luty” zwykle nie
 miałoby czego zapisać. Publikacja, stawki oraz usuwanie ludzi i grafików zostają poza asystentem.
+
+<a id="s81"></a>
+
+## 81. Kilka zestawów zmian na dzień (31.12.2026)
+
+Spec: „Zestawy zmian”. Testy: `tests/engine/test_shift_sets.py`, `tests/test_shift_sets.py`, `SettingsScreen.test.tsx`.
+
+1. **Zapis.** `StaffingRule.staffing_set` (migracja `staffing.0011`, dotychczasowe wiersze to zestaw 1). `PUT …/staffing`
+   ma główny zestaw w `cells`, a zapasowe w `spare`; bez `spare` (karta otwarta przed zmianą) zapasowe zostają. Tak samo
+   `staffing` i `spare_staffing` w `GET …/setup`. Zapasowy zestaw w dniu, w którym główny jest pusty, daje 400.
+   `day_staffing.weekly_sets` czyta zestawy i pomija te, które nic nie wnoszą (kopia innego, dzień bez głównego).
+2. **Silnik.** `Slot.staffing_set` i `place_key`: miejsca wszystkich zestawów dnia są w jednym `Problem`, a `uses[lokal, dzień,
+   zestaw]` wybiera dokładnie jeden. Miejsce niewybranego zestawu nie ma ani osoby, ani braku. Kolejność celów: braki,
+   potem naruszenia „Jedna zmiana dziennie”, potem liczba dni poza preferowanym zestawem, potem „Ułóż inaczej” i kara. Faza
+   wyboru ma do 20% limitu czasu (`SETS_SHARE`). `Problem.with_sets(result.sets)` zostawia miejsca wybranych zestawów:
+   walidator, ocena i zapis znają tylko zwykłe miejsca ze zwykłym `slot_key`.
+3. **Dni bez wyboru** (`problem_builder._settle_sets`): przypięcie, godziny wpisane ręcznie, zmiana, która się zaczęła,
+   i data z `StaffingException`. Opublikowany dzień ma swój zestaw jako preferowany (`Problem.preferred_sets`).
+4. **Który zestaw ma zapisany dzień**, nie jest nigdzie zapisane: `day_staffing.closest_set` rozpoznaje go po zmianach, więc
+   zamiana albo poprawka zestawów w ustawieniach niczego nie psuje. Korzystają z tego układanie i `editing.used_set`.
+5. **Zmiana miejsc w szkicu.** Wyjątek daty to zawsze różnica względem głównego zestawu. Przed `add_seat` i `remove_seat`
+   w dniu z zapasowym `day_staffing.fix_day_set` zapisuje więc cały ten zestaw jako obsadę daty.
+6. **Brak doświadczonych** (`shortage.py`) ostrzega tylko wtedy, gdy wymaga ich każdy zestaw dnia.
+
+Założenia: „Jedna zmiana dziennie” liczy się przy wyborze, bo jedna osoba na dwóch zmianach pod rząd
+wyglądałaby na pełną obsadę głównego zestawu. Asystent widzi zapasowe zestawy w `location_setup`, ale jego instrukcje jeszcze o nich nie mówią: zmiana
+instrukcji wymaga próby na prawdziwym modelu ([79](#s79)).

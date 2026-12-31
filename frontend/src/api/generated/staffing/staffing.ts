@@ -966,8 +966,8 @@ export const getSaveStaffingUrl = (locationId: string,) => {
 }
 
 /**
- * The whole weekly table at once: how many people of each position every shift needs on each weekday.
- * Cells with 0 (or left out) mean nobody.
+ * The whole weekly table at once: how many people of each position every shift needs on each weekday, and the spare
+ * sets of shifts. Cells with 0 (or left out) mean nobody.
  * @summary Save Staffing
  */
 export const saveStaffing = async (locationId: string,
@@ -1035,8 +1035,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type SaveStaffingMutationVariables = {locationId: string;data: StaffingIn}
 
     /**
- * The whole weekly table at once: how many people of each position every shift needs on each weekday.
- * Cells with 0 (or left out) mean nobody.
+ * The whole weekly table at once: how many people of each position every shift needs on each weekday, and the spare
+ * sets of shifts. Cells with 0 (or left out) mean nobody.
  * @summary Save Staffing
  */
 export const useSaveStaffing = <TError = ErrorOut,

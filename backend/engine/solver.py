@@ -6,6 +6,12 @@ Two phases, as in docs/plan.md section 3:
 2. with that many holes at most, minimise the penalty: manager rules and employee requests weighed by the
    location's weight profile (80 : 20 by default), plus a cost for every changed published assignment.
 
+A day may have several equivalent sets of shifts (`Slot.staffing_set`, docs/plan.md section 81). The model chooses one
+whole set for each such day. Between the phases, with no more holes, as many days as possible get their preferred set.
+Another set is used only where the preferred one would leave more places empty in the whole schedule, or somebody with
+more shifts in one day than the rule "one shift a day" allows (when that rule is on). Other rules that are not "no
+exceptions" and requests never change the set.
+
 With `diversity_from` ("Ułóż inaczej", docs/plan.md section 36) a phase runs between them: with no more holes, keep
 as few of the earlier schedules' person-shifts beyond the allowed share as possible; the penalty phase then keeps
 that difference.
@@ -30,7 +36,7 @@ import threading
 import time as clock
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, time, timedelta
 from enum import StrEnum
 
@@ -70,6 +76,8 @@ PHASE_1_SHARE = 0.4
 HOLE_POINTS = 1000
 # With `diversity_from`: at most this share of the time limit for the phase that makes the schedule different.
 DIFFERENCE_SHARE = 0.2
+# With a choice of sets of shifts: at most this share for the phase that keeps the preferred ones.
+SETS_SHARE = 0.2
 # Time for each quick check that looks for the "no exceptions" rule that makes the problem impossible.
 DIAGNOSIS_TIME_S = 2.0
 DEFAULT_WORKERS = 8
@@ -114,6 +122,9 @@ class SolveResult:
     time_ms: int = 0
     # Polish sentences for the manager when there is no schedule (why it is impossible / what to change).
     messages: tuple[str, ...] = ()
+    # (location, day) -> the set of shifts chosen, for days with several. `schedule` is about the slots of
+    # `problem.with_sets(sets)`.
+    sets: Mapping[tuple[str, date], int] = field(default_factory=dict)
 
     @property
     def has_schedule(self) -> bool:
@@ -160,6 +171,10 @@ class _Builder:
         self.x_of_slot: dict[str, list[tuple[str, cp_model.IntVar]]] = defaultdict(list)
         self.x_of_emp: dict[str, list[tuple[Slot, cp_model.IntVar]]] = defaultdict(list)
         self.u: dict[str, cp_model.IntVar] = {}
+        # (location, day, set) -> whether the day uses that set of shifts; exactly one for each day with a choice.
+        self.uses: dict[tuple[str, date, int], cp_model.IntVar] = {}
+        # Breaches of the ordinary rule "one shift a day": a reason to use another set of shifts.
+        self.doubled: list[cp_model.LinearExprT] = []
         # Person-shifts kept from each earlier schedule beyond the allowed share (`diversity_from`).
         self.shortfall: list[cp_model.IntVar] = []
         self._own_day: dict[tuple[str, date], cp_model.IntVar] = {}
@@ -171,7 +186,9 @@ class _Builder:
         self.externals = defaultdict(list)
         for ext in problem.external_shifts:
             self.externals[ext.employee].append(ext)
-        self.baseline = validate(problem, {})  # schedule-independent request weights
+        # Counts and shares are estimated on the preferred sets of shifts (the whole problem when no day has a choice).
+        self.usual = problem.with_sets({})
+        self.baseline = validate(self.usual, {})  # schedule-independent request weights
         self.share = problem.weights.manager_share
         # (location, rule code) -> weight of every soft rule from its place on the list; set by _rule_points.
         self.rule_weights: dict[tuple[str, str], float] = {}
@@ -204,6 +221,10 @@ class _Builder:
 
     def _variables(self) -> None:
         p, m = self.p, self.m
+        for (location, day), numbers in p.day_sets.items():
+            for number in numbers:
+                self.uses[(location, day, number)] = m.new_bool_var(f"set[{location},{day},{number}]")
+            m.add_exactly_one(self.uses[(location, day, number)] for number in numbers)
         for slot in p.slots:
             self.u[slot.id] = m.new_bool_var(f"hole[{slot.id}]")
             if slot.id in self.fixed:
@@ -217,7 +238,11 @@ class _Builder:
                 if self._eligible(employee, slot):
                     self._add_x(employee.id, slot)
         for slot in p.slots:
-            m.add(sum(v for _, v in self.x_of_slot[slot.id]) + self.u[slot.id] == 1)
+            m.add(sum(v for _, v in self.x_of_slot[slot.id]) + self.u[slot.id] == self.needed(slot))
+
+    def needed(self, slot: Slot) -> cp_model.IntVar | int:
+        """1 when the day uses this slot: always, unless it belongs to one of several sets of shifts."""
+        return self.uses[(slot.location, slot.date, slot.staffing_set)] if slot.staffing_set else 1
 
     def _add_x(self, employee_id: str, slot: Slot, fixed: bool = False) -> None:
         var = self.m.new_bool_var(f"x[{employee_id},{slot.id}]")
@@ -388,10 +413,14 @@ class _Builder:
     def slots_of(self, location: str) -> list[Slot]:
         return [s for s in self.p.slots if s.location == location]
 
+    def _count(self, location: str, counted: Callable[[Slot], bool] = lambda _: True) -> int:
+        """How many slots of the location there are to fill (at least 1), with the preferred sets of shifts."""
+        return max(1, sum(1 for s in self.usual.slots if s.location == location and counted(s)))
+
     def _per_person_estimate(self, location: str) -> float:
         """How many shifts one person of the location gets on average (to turn counts into shares)."""
         people = [e for e in self.employees_of(location) if self.x_of_emp.get(e.id)]
-        return max(1.0, len(self.slots_of(location)) / max(1, len(people)))
+        return max(1.0, self._count(location) / max(1, len(people)))
 
     def _rules(self) -> None:
         for location in self.p.locations:
@@ -406,7 +435,7 @@ class _Builder:
         """Strong on purpose (Piotr, 28.12.2026): besides the share, `points_each` for every breach, so that only a
         hole, or a wish for two shifts that day, is a reason for it."""
         weight = self.rule_weights.get((rule.location, rule.code), 0.0)
-        cost = points / max(1, len(self.slots_of(rule.location))) + RULES_BY_CODE[rule.code].points_each * weight
+        cost = points / self._count(rule.location) + RULES_BY_CODE[rule.code].points_each * weight
         for employee in self.employees_of(rule.location):
             wanted = self.p.wanted_shifts(employee.id, by_manager_only=rule.hard)
             elsewhere = Counter(e.date for e in self.externals.get(employee.id, ()))
@@ -423,6 +452,7 @@ class _Builder:
                     more = self.m.new_int_var(0, len(items), f"more_shifts[{employee.id},{day}]")
                     self.m.add(more >= sum(v for _, v in items) - room)
                     self.add_penalty(cost, more)
+                    self.doubled.append(more)
             self._straight_after(employee.id, hard, cost)
 
     def _straight_after(self, employee_id: str, hard: bool, cost: float) -> None:
@@ -441,6 +471,7 @@ class _Builder:
                     self._at_most([(1, s, self.x[(employee_id, s.id)]) for s in first.slots], 0)
                 else:
                     self.add_penalty(cost, self.work(employee_id, first))
+                    self.doubled.append(self.work(employee_id, first))
             for second in intervals[i + 1 :]:
                 if second.start >= first.end + STRAIGHT_AFTER:
                     break
@@ -453,10 +484,11 @@ class _Builder:
                     pair = self.m.new_bool_var(f"straight[{employee_id}]")
                     self.m.add(pair >= self.work(employee_id, first) + self.work(employee_id, second) - 1)
                     self.add_penalty(cost, pair)
+                    self.doubled.append(pair)
 
     def _rule_min_rest_between_shifts(self, rule: RuleConfig, hard: bool, points: float) -> None:
         need = timedelta(hours=float(rule.params["hours"]))
-        estimate = max(1, len(self.slots_of(rule.location)))
+        estimate = self._count(rule.location)
         for employee in self.employees_of(rule.location):
             terms = self._rest(employee.id, self._intervals[employee.id], need, hard=hard)
             for term in terms:
@@ -464,7 +496,7 @@ class _Builder:
 
     def _rule_max_consecutive_days(self, rule: RuleConfig, hard: bool, points: float) -> None:
         limit = int(rule.params["days"])
-        estimate = max(1, len(self.slots_of(rule.location)))
+        estimate = self._count(rule.location)
         for employee in self.employees_of(rule.location):
             items = self.x_of_emp.get(employee.id, ())
             own_days = {s.date for s, _ in items}
@@ -601,44 +633,46 @@ class _Builder:
         position, shift_type = rule.params.get("position"), rule.params.get("shift_type")
         if not position or not shift_type:
             return
-        slots = [s for s in self.slots_of(rule.location) if s.position == position and s.shift_type]
-        for slot in slots:
-            if slot.shift_type == shift_type:
+        count = self._count(rule.location, lambda s: s.position == position and bool(s.shift_type))
+        for slot in self.slots_of(rule.location):
+            if slot.position != position or slot.shift_type in ("", shift_type):
                 continue
             for _, var in self.x_of_slot[slot.id]:
                 if hard:
                     self._at_most([(1, slot, var)], 0)
                 else:
-                    self.add_penalty(points / len(slots), var)
+                    self.add_penalty(points / count, var)
 
     def _rule_min_position_on_closing(self, rule: RuleConfig, hard: bool, points: float) -> None:
         position = rule.params.get("position")
         if not position:
             return
         need = int(rule.params.get("count") or 1)
-        closings: dict[tuple[date, str], list[Slot]] = defaultdict(list)
+        closings: dict[tuple[date, str, int], list[Slot]] = defaultdict(list)
         for slot in self.slots_of(rule.location):
             if slot.is_closing:
-                closings[(slot.date, slot.shift_type)].append(slot)
+                closings[(slot.date, slot.shift_type, slot.staffing_set)].append(slot)
+        shifts = {(s.date, s.shift_type) for s in self.usual.slots if s.location == rule.location and s.is_closing}
         for key, slots in closings.items():
             by_person: dict[str, list[cp_model.IntVar]] = defaultdict(list)
             for slot in slots:
                 for employee_id, var in self.x_of_slot[slot.id]:
                     if position in self.p.employee_by_id[employee_id].positions:
                         by_person[employee_id].append(var)
-            have = self.m.new_int_var(0, len(by_person), f"closers[{key[0]},{key[1]}]")
-            self.m.add(have == sum(self._or(v, f"closer[{e},{key[0]}]") for e, v in by_person.items()))
+            have = self.m.new_int_var(0, len(by_person), f"closers[{key}]")
+            self.m.add(have == sum(self._or(v, f"closer[{e},{key}]") for e, v in by_person.items()))
             if hard and not self._overruled(slots):
-                self.m.add(have >= need)
+                self.m.add(have >= need * self.needed(slots[0]))
             else:
-                missing = self.m.new_bool_var(f"no_closer[{key[0]},{key[1]}]")
-                self.m.add(need * missing >= need - have)
-                self.add_penalty(OVERRULED_POINTS if hard else points / len(closings), missing)
+                missing = self.m.new_bool_var(f"no_closer[{key}]")
+                self.m.add(need * missing >= need * self.needed(slots[0]) - have)
+                self.add_penalty(OVERRULED_POINTS if hard else points / max(1, len(shifts)), missing)
 
     def _rule_experience_mix(self, rule: RuleConfig, hard: bool, points: float) -> None:
         shifts = experience_shifts(self.p, rule)
         for (day, shift_type), slots in shifts.items():
             # One person works at most one slot of a shift (no overlap), so summing the slot variables counts people.
+            # Slots of several sets of a day may meet here: only those of the chosen set have people.
             beginners, experienced = [], []
             for slot in slots:
                 for employee_id, var in self.x_of_slot[slot.id]:
@@ -713,7 +747,7 @@ class _Builder:
 
     def _rule_max_hours_per_day(self, rule: RuleConfig, hard: bool, points: float) -> None:
         limit = round(float(rule.params["max_hours"]) * 60)
-        estimate = max(1, len(self.slots_of(rule.location)))
+        estimate = self._count(rule.location)
         for employee in self.employees_of(rule.location):
             external: dict[date, int] = defaultdict(int)
             for ext in self.externals.get(employee.id, ()):
@@ -1085,7 +1119,7 @@ class _Builder:
                     others = [
                         o for o in self.slots_of(slot.location) if o.id != slot.id and slot.matches_pair(o, avoid=True)
                     ]
-                    filled = [(1 - self.u[o.id]) - self.x.get((me, o.id), 0) for o in others]
+                    filled = [(self.needed(o) - self.u[o.id]) - self.x.get((me, o.id), 0) for o in others]
                     alone = self.m.new_bool_var(f"alone[{request.id},{slot.id}]")
                     self.m.add(alone >= var - sum(filled))
                     self.add_penalty(weight / estimate, alone)
@@ -1120,13 +1154,14 @@ class _Builder:
 
     def _stability(self) -> None:
         points = self.p.weights.stability_penalty
-        for slot_id, before in self.p.published.items():
-            if slot_id not in self.u or slot_id in self.fixed:
+        for slot in self.p.slots:  # a place that several sets of the day have counts in whichever is used
+            if slot.key not in self.p.published or slot.id in self.fixed:
                 continue
+            before = self.p.published[slot.key]
             if before is None:
-                self.add_penalty(points, 1 - self.u[slot_id])
-            elif (before, slot_id) in self.x:
-                self.add_penalty(points, 1 - self.x[(before, slot_id)])
+                self.add_penalty(points, self.needed(slot) - self.u[slot.id])
+            elif (before, slot.id) in self.x:
+                self.add_penalty(points, self.needed(slot) - self.x[(before, slot.id)])
 
     def _diversity(self, previous: Schedule, min_difference: float) -> None:
         """Soft: every person-shift of `previous` kept beyond (1 - min_difference) of them is one unit of
@@ -1146,21 +1181,37 @@ class _Builder:
     def holes(self) -> cp_model.LinearExprT:
         return sum(self.u.values())
 
+    def set_choice(self) -> cp_model.LinearExprT:
+        """What decides about the sets of shifts once the holes are settled: first the days somebody works too many
+        shifts, then the days that do not use their preferred set."""
+        others = sum(1 - self.uses[(*day, self.p.preferred_set(day))] for day in self.p.day_sets)
+        return (len(self.p.day_sets) + 1) * sum(self.doubled) + others
+
     def objective(self) -> cp_model.LinearExprT:
         return sum(coef * expr for coef, expr in self.penalty)
 
     def read(self, solver: cp_model.CpSolver) -> dict[str, str | None]:
+        """Who works the slots that are needed (those of the sets of shifts in use)."""
         schedule: dict[str, str | None] = {}
         for slot in self.p.slots:
+            if slot.staffing_set and not solver.boolean_value(self.needed(slot)):
+                continue
             schedule[slot.id] = next((e for e, v in self.x_of_slot[slot.id] if solver.boolean_value(v)), None)
         return schedule
 
+    def sets_in(self, schedule: Mapping[str, str | None]) -> dict[tuple[str, date], int]:
+        """The set of shifts each day with a choice uses in `schedule` (as `read` gives it)."""
+        return {(s.location, s.date): s.staffing_set for s in self.p.slots if s.staffing_set and s.id in schedule}
+
     def hint(self, schedule: Mapping[str, str | None]) -> None:
         self.m.clear_hints()
+        sets = self.sets_in(schedule)
+        for (location, day, number), var in self.uses.items():
+            self.m.add_hint(var, sets[(location, day)] == number)
         for (employee_id, slot_id), var in self.x.items():
             self.m.add_hint(var, schedule.get(slot_id) == employee_id)
         for slot_id, var in self.u.items():
-            self.m.add_hint(var, schedule.get(slot_id) is None)
+            self.m.add_hint(var, slot_id in schedule and schedule[slot_id] is None)
 
 
 def _solver(time_limit: float, workers: int, seed: int) -> cp_model.CpSolver:
@@ -1219,14 +1270,15 @@ def _compared(
     still in the problem, is not fixed (pinned, a day that has passed) and no seat of that shift holds that person
     fixed."""
     seats: dict[tuple, list[str]] = defaultdict(list)
+    places: dict[str, list[Slot]] = defaultdict(list)  # the same place may be in several sets of shifts
     for slot in problem.slots:
         seats[_shift_of(slot)].append(slot.id)
+        places[slot.key].append(slot)
     compared = []
     for slot_id, employee_id in previous.items():
-        slot = problem.slot_by_id.get(slot_id)
-        if employee_id is None or slot is None or slot_id in fixed:
+        if employee_id is None or slot_id not in places or slot_id in fixed:
             continue
-        group = tuple(seats[_shift_of(slot)])
+        group = tuple(dict.fromkeys(s for slot in places[slot_id] for s in seats[_shift_of(slot)]))
         if any(fixed.get(s) == employee_id for s in group):
             continue
         compared.append((employee_id, group))
@@ -1323,7 +1375,7 @@ def solve(
         return round((clock.monotonic() - started) * 1000)
 
     builder = _Builder(problem, diversity_from=tuple(diversity_from), min_difference=min_difference)
-    conflicts = _fixed_conflicts(problem, builder.fixed)
+    conflicts = _fixed_conflicts(builder.usual, builder.fixed)
     if conflicts:
         intro = "Przypięte zmiany albo dni, które już minęły, łamią reguły, więc grafiku nie da się ułożyć:"
         return SolveResult(SolveStatus.INFEASIBLE, None, time_ms=elapsed_ms(), messages=(intro, *conflicts))
@@ -1355,6 +1407,23 @@ def solve(
     schedule = builder.read(first)
     builder.m.add(builder.holes() <= best_holes)
 
+    if problem.day_sets:
+        # Between the phases: which sets of shifts, with no more holes.
+        builder.m.minimize(builder.set_choice())
+        builder.hint(schedule)
+        budget = min(time_limit_s * SETS_SHARE, time_limit_s - (clock.monotonic() - started))
+        chooser = _solver(budget, workers, seed)
+        status = search.run(chooser, builder.m)
+        if search.stopped:
+            return SolveResult(SolveStatus.STOPPED, None, time_ms=elapsed_ms())
+        if status in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+            schedule = builder.read(chooser)
+            builder.m.add(builder.set_choice() <= round(chooser.objective_value))
+        else:  # out of time: the sets found so far stay, so the last phase does not choose them by its own points
+            for day, number in builder.sets_in(schedule).items():
+                builder.m.add(builder.uses[(*day, number)] == 1)
+        optimal = optimal and status == cp_model.OPTIMAL
+
     if builder.shortfall:
         # Between the phases: as different from the earlier schedules as asked, with no more holes.
         builder.m.minimize(sum(builder.shortfall))
@@ -1385,10 +1454,11 @@ def solve(
     holes = sum(1 for v in schedule.values() if v is None)
     return SolveResult(
         SolveStatus.OPTIMAL if optimal else SolveStatus.FEASIBLE,
-        schedule,
+        {problem.slot_by_id[slot_id].key: employee for slot_id, employee in schedule.items()},
         holes=holes,
         objective=objective,
         time_ms=elapsed_ms(),
+        sets=builder.sets_in(schedule),
     )
 
 

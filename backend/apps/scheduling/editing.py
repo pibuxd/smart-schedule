@@ -41,9 +41,9 @@ from django.utils import timezone
 from ninja.errors import HttpError
 
 from apps.scheduling.models import Assignment, AssignmentEvent, GenerationRun, SchedulePeriod, ScheduleVersion, Shift
-from apps.scheduling.problem_builder import BuiltProblem, build_problem_for_version, slot_key
+from apps.scheduling.problem_builder import BuiltProblem, build_problem_for_version, saved_places, slot_key
 from apps.staffing import day_staffing
-from apps.staffing.models import EmployeeProfile, LocationClosure, Position, ShiftType, works_in_q
+from apps.staffing.models import MAIN_SET, EmployeeProfile, LocationClosure, Position, ShiftType, works_in_q
 from engine.explain import added_violations, new_soft_violations, new_waived_violations, without_pin
 from engine.problem import Problem, Slot, shift_bounds
 from engine.scoring import Scores, score
@@ -858,7 +858,7 @@ def change_hours(
         location, tz = version.period.location, ZoneInfo(version.period.location.timezone)
         shift.start_at, shift.end_at = shift_bounds(shift.date, start, end, tz)
         shift.own_hours = shift.shift_type is None or (start, end) != day_staffing.day_hours(
-            location, shift.date, shift.shift_type, shift.position
+            location, shift.date, shift.shift_type, shift.position, used_set(version, shift.date)
         )
         shift.save(update_fields=["start_at", "end_at", "own_hours"])
         assignment = shift.assignment
@@ -875,6 +875,16 @@ def change_hours(
 # ----------------------------------------------------------------------------------------------- places on a shift
 
 DAY_PASSED = "Ten dzień już minął, więc jego obsady nie można zmienić."
+
+
+def used_set(version: ScheduleVersion, day: date) -> int:
+    """The set of shifts of the location's settings that this day of the schedule follows (docs/plan.md section 81)."""
+    location = version.period.location
+    sets = day_staffing.weekly_sets(version.company_id, location.pk)[day.weekday()]
+    if len(sets) == 1 or day_staffing.has_exceptions(location, day):
+        return MAIN_SET
+    shifts = Shift.objects.for_company(version.company_id).filter(version=version, date=day)
+    return day_staffing.closest_set(sets, saved_places(shifts, ZoneInfo(location.timezone)))
 
 
 def _seats(version: ScheduleVersion, prefix: str) -> list[Shift]:
@@ -905,6 +915,7 @@ def add_seat(version: ScheduleVersion, day: date, shift_type: ShiftType, positio
         if day < timezone.localdate():
             raise HttpError(409, DAY_PASSED)
         _refuse_closed_day(version, day)
+        day_staffing.fix_day_set(location, day, used_set(version, day))
         seats = _seats(version, slot_key(day, str(shift_type.pk), str(position.pk), 0)[:-1])
         usual = next((seat for seat in seats if not seat.own_hours), None)  # hours written by hand are one person's
         if usual is not None:
@@ -953,6 +964,8 @@ def remove_seat(version: ScheduleVersion, shift_id: str) -> None:
         if shift.date < timezone.localdate() and not outside_settings:
             raise HttpError(409, DAY_PASSED)
         before = load_version(version).report
+        if shift.shift_type_id is not None:
+            day_staffing.fix_day_set(version.period.location, shift.date, used_set(version, shift.date))
         seats = _seats(version, shift.slot_key.rsplit("/", 1)[0] + "/")
         last = seats[-1]
         if last.pk != shift.pk:

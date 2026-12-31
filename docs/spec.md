@@ -183,10 +183,31 @@ Aplikacja niczego nie zakłada z góry. Kierownik ustawia:
 - **stanowiska** i ich stawki,
 - **zmiany** z godzinami: stałymi albo dowolnymi, także przez północ, z oznaczeniem, które zamykają lokal,
 - **obsadę**: ile osób na każdym stanowisku i zmianie w każdy dzień tygodnia, w tym ilu doświadczonych,
+- **zapasowe zestawy zmian** na dzień tygodnia, gdy ten sam dzień można obsadzić na kilka sposobów
+  ([Zestawy zmian](#zestawy-zmian)),
 - **inną obsadę wybranego dnia** w kalendarzu (tak samo działa „Dodaj miejsce” i „Usuń miejsce” w edycji grafiku),
 - **dni zamknięcia** lokalu, cały dzień bez obsady,
 - okres grafiku (tydzień albo miesiąc) i na ile dni przed nim mija termin dyspozycji,
 - dodatki do stawek ([Oczekiwana wypłata](#oczekiwana-wypłata)).
+
+### Zestawy zmian
+
+Dzień tygodnia może mieć kilka równoważnych zestawów zmian z obsadą, np. 5:30–12:30 + 8:00–16:00 + 12:30–20:00 albo
+5:30–15:00 + 8:00–16:00 + 15:00–20:00. Jeden jest **główny**, do czterech jest **zapasowych**. Lokal z jednym zestawem
+działa bez zmian.
+
+- Generator bierze na każdą datę jeden cały zestaw i nigdy nie miesza zmian z dwóch.
+- **Główny ma pierwszeństwo.** Zapasowy wchodzi tylko wtedy, gdy przy głównym w całym grafiku zostałoby więcej zmian bez
+  obsady (przez dyspozycje, doświadczenie, zasady „bez wyjątków”) albo ktoś musiałby mieć więcej zmian jednego dnia, niż
+  pozwala zasada „Jedna zmiana dziennie”. Prośby, cele godzin i pozostałe zwykłe zasady nie zmieniają zestawu.
+- Zapasowe są między sobą równe: generator bierze ten, z którym grafik wychodzi lepiej.
+- W „Obsadzie” włączenie dnia w zestawie zapasowym kopiuje do niego główny zestaw tego dnia, żeby zmienić tylko to, co
+  inne. „Ustaw jako główny” zamienia zestawy miejscami. Zapasowy zestaw nie otwiera dnia, w którym główny jest pusty.
+- Uwagi nad grafikiem mówią, w które dni wszedł zestaw zapasowy.
+- Zestaw dnia zostaje przy ponownym układaniu, gdy jest w nim przypięta zmiana, godziny wpisane ręcznie albo zmiana,
+  która już się zaczęła. W opublikowanym grafiku pierwszeństwo ma zestaw, który ludzie już znają.
+- Data z własną obsadą w kalendarzu nie ma wyboru: liczy się główny zestaw z jej zmianami. „Dodaj miejsce” i „Usuń miejsce”
+  w dniu z zestawem zapasowym zapisują cały ten zestaw jako obsadę daty.
 
 ## Pracownicy
 
@@ -340,6 +361,7 @@ zostają puste miejsca. Nie liczy się dzień, w którym ktoś sam prosi o dwie 
   naszym serwerze, do 30 sekund na lokal. Układanie w trakcie można anulować.
 - **Kolejność ważności**: najpierw jak najmniej zmian bez obsady, potem zasady kierownika i prośby pracowników
   w proporcji 80 do 20. Gdy ludzi brakuje, grafik i tak powstaje, z wyraźnie zaznaczonymi lukami.
+- Gdy dzień ma kilka [zestawów zmian](#zestawy-zmian), generator wybiera jeden, a główny ma pierwszeństwo.
 - **Każdy lokal osobno**, z własnymi zasadami. „Ułóż dla wszystkich” uruchamia osobne układanie dla każdego. Zmiany, które
   osoba ma w innych lokalach (opublikowane i w najnowszych szkicach), są zajęte i liczą się do jej godzin i odpoczynku.
 - **Ocena** to trzy liczby: zmiany bez obsady, „Zasady kierownika” w % i „Prośby pracowników” w %. Grafik z lukami jest

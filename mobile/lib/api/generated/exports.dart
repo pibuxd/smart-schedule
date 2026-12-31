@@ -205,6 +205,8 @@ export 'staffing/models/shift_type_in.dart';
 export 'staffing/models/shift_type_in_kind.dart';
 export 'staffing/models/shift_type_out.dart';
 export 'staffing/models/shift_type_out_kind.dart';
+export 'staffing/models/spare_staffing_cell_in.dart';
+export 'staffing/models/spare_staffing_cell_out.dart';
 export 'staffing/models/staffing_cell_in.dart';
 export 'staffing/models/staffing_cell_out.dart';
 export 'staffing/models/staffing_exception_out.dart';

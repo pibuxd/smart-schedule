@@ -2,20 +2,131 @@
 
 A `StaffingException` row is kept only while the date really differs (people, experienced, or hours); setting a
 date back to the usual numbers removes the row. Both the calendar in the location's settings and adding or
-removing a place in the schedule editor write through here, so they always show the same thing."""
+removing a place in the schedule editor write through here, so they always show the same thing.
 
+A weekday may have several sets of shifts (`StaffingRule.staffing_set`, docs/plan.md section 81). Exceptions are always
+differences from the main set, and a date that has any uses only that: the main set with its changes, no spare ones."""
+
+from collections import Counter, defaultdict
+from collections.abc import Collection
 from datetime import date, time
+from typing import NamedTuple
+from uuid import UUID
 
-from apps.staffing.models import Position, ShiftType, StaffingException, StaffingRule
+from apps.staffing.models import MAIN_SET, Position, ShiftType, StaffingException, StaffingRule
 from apps.tenancy.models import Location
 
 
-def _usual(location: Location, day: date, shift_type: ShiftType, position: Position) -> StaffingRule | None:
+class Need(NamedTuple):
+    """What one shift and position needs; the hours are the shift type's when the staffing has none of its own."""
+
+    count: int
+    experienced: int
+    start: time | None
+    end: time | None
+
+
+class Place(NamedTuple):
+    """One place of a saved schedule, to tell which set of shifts its day follows."""
+
+    slot_key: str
+    shift_type_id: UUID
+    position_id: UUID
+    start: time
+    end: time
+
+
+# (shift type id, position id) -> what it needs
+DaySet = dict[tuple[UUID, UUID], Need]
+
+
+def weekly_sets(company_id, location_id) -> dict[int, dict[int, DaySet]]:
+    """Weekday -> number of the set -> its staffing. The main set is always there (empty when nobody works that day).
+    A spare set is left out where it says nothing: the same as an earlier one, or on a day without the main set."""
+    rows = StaffingRule.objects.for_company(company_id).filter(location=location_id).select_related("shift_type")
+    read: dict[int, dict[int, DaySet]] = defaultdict(dict)
+    for rule in rows.order_by("staffing_set", "pk"):
+        own = rule.start_time is not None
+        need = Need(
+            rule.count,
+            rule.experienced,
+            rule.start_time if own else rule.shift_type.start_time,
+            rule.end_time if own else rule.shift_type.end_time,
+        )
+        read[rule.weekday].setdefault(rule.staffing_set, {})[(rule.shift_type_id, rule.position_id)] = need
+    result: dict[int, dict[int, DaySet]] = {}
+    for weekday in range(7):
+        sets = {MAIN_SET: read[weekday].get(MAIN_SET, {})}
+        seen = [_open(sets[MAIN_SET])]
+        for number, cells in read[weekday].items():
+            if number != MAIN_SET and seen[0] and _open(cells) and _open(cells) not in seen:
+                sets[number] = _open(cells)
+                seen.append(sets[number])
+        result[weekday] = sets
+    return result
+
+
+def _open(cells: DaySet) -> DaySet:
+    return {key: need for key, need in cells.items() if need.count}
+
+
+def closest_set(sets: dict[int, DaySet], places: Collection[Place], keep: Collection[str] = ()) -> int:
+    """Which of the day's sets of shifts a saved schedule follows: the one that has the places in `keep` (slot keys)
+    and otherwise differs least from `places`. Read from the schedule instead of remembered in it, so it stays
+    true when the manager swaps or changes the sets later."""
+    if len(sets) == 1 or not places:
+        return MAIN_SET
+    have = Counter((p.shift_type_id, p.position_id, p.start, p.end) for p in places)
+
+    def difference(number: int) -> tuple[int, int, int]:
+        cells = sets[number]
+        lost = 0
+        for place in places:
+            need = cells.get((place.shift_type_id, place.position_id))
+            place_number = int(place.slot_key.rsplit("/", 1)[1])
+            lost += place.slot_key in keep and (need is None or place_number > need.count)
+        needs = Counter({(*key, need.start, need.end): need.count for key, need in cells.items()})
+        return lost, ((have - needs) + (needs - have)).total(), number
+
+    return min(sets, key=difference)
+
+
+def _usual(
+    location: Location, day: date, shift_type: ShiftType, position: Position, used: int = MAIN_SET
+) -> StaffingRule | None:
     return (
         StaffingRule.objects.for_company(location.company_id)
-        .filter(location=location, weekday=day.weekday(), shift_type=shift_type, position=position)
+        .filter(location=location, staffing_set=used, weekday=day.weekday(), shift_type=shift_type, position=position)
         .first()
     )
+
+
+def has_exceptions(location: Location, day: date) -> bool:
+    return StaffingException.objects.for_company(location.company_id).filter(location=location, date=day).exists()
+
+
+def fix_day_set(location: Location, day: date, used: int) -> None:
+    """The date follows the spare set `used` and the manager is about to change its staffing by hand: write down the
+    whole set as the date's own staffing, so that arranging again starts from the shifts the manager saw."""
+    if used == MAIN_SET or has_exceptions(location, day):
+        return
+    sets = weekly_sets(location.company_id, location.pk)[day.weekday()]
+    main, chosen = sets[MAIN_SET], sets[used]
+    company = location.company_id
+    kinds = ShiftType.objects.for_company(company).filter(location=location).in_bulk()
+    positions = Position.objects.for_company(company).filter(location=location).in_bulk()
+    for st, position in {**main, **chosen}:
+        need = chosen.get((st, position), Need(0, 0, None, None))
+        save_day_cell(
+            location,
+            day,
+            kinds[st],
+            positions[position],
+            count=need.count,
+            experienced=need.experienced,
+            start=need.start,
+            end=need.end,
+        )
 
 
 def _exception(location: Location, day: date, shift_type: ShiftType, position: Position) -> StaffingException | None:
@@ -27,10 +138,11 @@ def _exception(location: Location, day: date, shift_type: ShiftType, position: P
 
 
 def day_hours(
-    location: Location, day: date, shift_type: ShiftType, position: Position
+    location: Location, day: date, shift_type: ShiftType, position: Position, used: int = MAIN_SET
 ) -> tuple[time | None, time | None]:
-    """The hours this shift has on this date: the date's own, else the weekday's, else the shift type's."""
-    for row in (_exception(location, day, shift_type, position), _usual(location, day, shift_type, position)):
+    """The hours this shift has on this date: the date's own, else the weekday's (of the set of shifts `used` that
+    day), else the shift type's."""
+    for row in (_exception(location, day, shift_type, position), _usual(location, day, shift_type, position, used)):
         if row is not None and row.start_time is not None:
             return row.start_time, row.end_time
     return shift_type.start_time, shift_type.end_time

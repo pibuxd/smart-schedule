@@ -18,6 +18,8 @@ class Weekday(models.IntegerChoices):
 
 
 WEEKDAY_RANGE = Q(weekday__gte=0, weekday__lte=6)
+# Equivalent sets of shifts for one weekday: the main one and up to four spare ones (docs/plan.md section 81).
+MAIN_SET, MAX_SETS = 1, 5
 
 
 class Position(CompanyOwnedModel):
@@ -83,12 +85,16 @@ class ShiftType(CompanyOwnedModel):
 
 
 class StaffingRule(CompanyOwnedModel):
-    """How many people of a position a shift needs on a weekday. Hours only for flexible shift types."""
+    """How many people of a position a shift needs on a weekday. Hours only for flexible shift types.
+
+    A weekday may have several whole sets of shifts (`staffing_set`); the generator uses one of them on each date, the
+    main one unless another leaves fewer places empty."""
 
     company_from = "location"
 
     location = models.ForeignKey(Location, on_delete=models.CASCADE, related_name="staffing_rules")
     weekday = models.PositiveSmallIntegerField("dzień tygodnia", choices=Weekday.choices)
+    staffing_set = models.PositiveSmallIntegerField("zestaw zmian (1 = główny)", default=MAIN_SET)
     shift_type = models.ForeignKey(ShiftType, on_delete=models.CASCADE, related_name="staffing_rules")
     position = models.ForeignKey(Position, on_delete=models.CASCADE, related_name="staffing_rules")
     count = models.PositiveSmallIntegerField("liczba osób")
@@ -100,10 +106,14 @@ class StaffingRule(CompanyOwnedModel):
     class Meta:
         verbose_name = "obsada"
         verbose_name_plural = "obsada"
-        ordering = ["location", "weekday", "shift_type"]
+        ordering = ["location", "staffing_set", "weekday", "shift_type"]
         constraints = [
             models.UniqueConstraint(
-                fields=["location", "weekday", "shift_type", "position"], name="staffing_rule_unique_slot"
+                fields=["location", "staffing_set", "weekday", "shift_type", "position"],
+                name="staffing_rule_unique_slot",
+            ),
+            models.CheckConstraint(
+                condition=Q(staffing_set__gte=MAIN_SET, staffing_set__lte=MAX_SETS), name="staffing_rule_set_range"
             ),
             models.CheckConstraint(condition=WEEKDAY_RANGE, name="staffing_rule_weekday_range"),
             models.CheckConstraint(
