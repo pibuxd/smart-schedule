@@ -195,6 +195,8 @@ PROCRASTINATE_AUTODISCOVER_MODULE_NAME = "tasks"
 # Scheduling engine: time limit of one generation and CPU threads CP-SAT may use for it.
 SOLVER_TIME_LIMIT_S = int(env("SOLVER_TIME_LIMIT_S", "30"))
 SOLVER_WORKERS = int(env("SOLVER_WORKERS", "8"))
+# The search ends with a message for the manager when the whole worker process holds more than this (0 = no limit).
+SOLVER_MEMORY_LIMIT_MB = int(env("SOLVER_MEMORY_LIMIT_MB", "900"))
 
 # The assistant (a language model) reads employees' text requests and the manager's commands. Without a key it is
 # off: requests go to the manager as written and the manager sets rules by hand. OpenRouter is used when its key is
