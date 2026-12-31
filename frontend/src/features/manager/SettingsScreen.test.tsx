@@ -305,8 +305,10 @@ it('chooses the set of shifts of one date', async () => {
     shift_types: [{ id: 's', name: 'Ranna', kind: 'fixed', start_time: '06:00:00', end_time: '14:00:00' }],
     staffing: [1, 2].map((weekday) => ({ ...cell, weekday, count: 2 })),
     spare_staffing: [{ ...cell, weekday: 2, count: 3, staffing_set: 2 }],
-    exceptions: [], closures: [], arranged: [],
-    day_sets: [{ date: '2026-12-16', staffing_set: 1 }, { date: '2026-12-30', staffing_set: 2 }],
+    exceptions: [{ ...cell, id: 'x', date: '2026-12-09', count: 1, note: '' }], closures: [], arranged: [],
+    day_sets: [
+      { date: '2026-12-09', staffing_set: 2 }, { date: '2026-12-16', staffing_set: 1 }, { date: '2026-12-30', staffing_set: 2 },
+    ],
   }
   const calls = mockApi((_method, path) => {
     if (path.endsWith('/setup') || path.includes('/staffing-days/')) return [200, setup]
@@ -319,6 +321,8 @@ it('chooses the set of shifts of one date', async () => {
   expect(await screen.findByRole('button', { name: 'środa 16 grudnia: 2 os., wybrany zestaw główny' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'środa 30 grudnia: 3 os., wybrany zestaw zapasowy 1' })).toBeInTheDocument()
   expect(screen.getByText('wybrany zestaw zmian')).toBeInTheDocument()
+  // A date with staffing of its own is the main set with changes, whatever spare set was chosen for it.
+  expect(screen.getByRole('button', { name: 'środa 9 grudnia: 1 os., inaczej niż zwykle' })).toBeInTheDocument()
 
   // A weekday without spare sets has nothing to choose, and sends no choice.
   fireEvent.click(screen.getByRole('button', { name: 'wtorek 22 grudnia: 2 os.' }))
