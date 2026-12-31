@@ -274,8 +274,9 @@ public address, never commit server addresses, passwords or keys.
   `apply` and a row there. The chat is one, the assistant has two parts: `everyday` (`llm.CommandPlan`) and `settings`
   (`llm.SettingsPlan`, called only when the first one passes on `settings_request` and the person may change settings).
   Lasting settings go only to `SettingsPlan`; `CommandPlan` must not be able to express them. A plan remembers what it was
-  compared with, and saving it over something changed meanwhile is a 409. What stays manual (Piotr's list,
-  31.12.2026): removing anything, roles, rates for past days, bank accounts, the agreement and access codes.
+  compared with, and saving it over something changed meanwhile is a 409. The aim (Piotr,
+  31.12.2026) is everything the person may do in the app, always through an accepted plan; removing only what can be
+  restored for 24 hours. Manual stay bank accounts, access codes and accepting the agreement.
 - What only the operator can fix (the model's service refuses: no credit, a bad key) goes through `apps/core/alerts.py`
   to `DEPLOY_ALERT_URL`, without personal data; tests read it from the `alerts` fixture.
 - Rules a location can use come only from `engine/rules_catalog.py`; `RuleSetting.rule_code` must be in it.

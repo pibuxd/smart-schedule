@@ -3631,8 +3631,8 @@ nowego rodzaju danych, a termin usunięcia kopii (14 dni) zostaje. Testy: `tests
 
 ## 88. Wspólna lista działań asystenta i dwie części (31.12.2026)
 
-Spec: „Asystent kierownika”. Testy: `tests/test_assistant_actions.py`. Zakres docelowy: asystent obsłuży całą aplikację poza
-tym, czego nie da się cofnąć.
+Spec: „Asystent kierownika”. Testy: `tests/test_assistant_actions.py`. Zakres docelowy: asystent obsłuży całą aplikację, z
+prawami osoby, która pisze, i po jej zatwierdzeniu.
 
 1. **Lista** (`apps/assistant/actions.py`, `ACTIONS`). Działanie ma pola odpowiedzi modelu, klucze w planie, zapis i część.
    Z listy wynika, czy plan ma co zatwierdzać, co pokazują ekrany (`api._command_out`), czy publikacja okresu go zamyka
@@ -3645,6 +3645,16 @@ tym, czego nie da się cofnąć.
    `AssistantUsage`. Awaria drugiej części to awaria całej wiadomości: połowy planu nie pokazujemy.
 3. **Zasada zmieniona w międzyczasie.** Plan zapisuje `rules_before`: ustawienia zmienianych zasad, a gdy zmienia miejsce,
    także kolejność włączonych. Przy zatwierdzeniu inny stan to 409 (`STALE_RULES`). Zmiana innej zasady nie przeszkadza.
-4. **Dalej, po kolei:** ustawienia lokalu razem z zapasowymi zestawami zmian (odczyt, dodanie, zmiana, wybór głównego), ludzie
-   i ich urlopy (kto i kiedy, zatwierdzenie, odmowa), stawki od dziś (stara i nowa kwota, zapis kto i kiedy zatwierdził),
-   publikacja i przypinanie, potem brakujące działania pracownika, w tym prośba o urlop i jej wycofanie.
+4. **Dalej, po kolei** (każdy krok to osobny PR i próba na prawdziwym modelu):
+   1. ustawienia lokalu: dni zamknięcia, obsada, rodzaje zmian i ich zapasowe zestawy, stanowiska, okres i termin dyspozycji,
+      nowy lokal; do tego gotowa suma potrzebnych godzin w wybranych dniach, także bez grafiku;
+   2. ludzie: stanowiska, doświadczenie, cel i maksimum godzin, lokale, wyłączenie z grafiku, prośby, zaproszenia, urlopy,
+      rola kierownika;
+   3. stawki i dodatki od wybranego dnia, także minionego;
+   4. grafik: publikacja, przypinanie, dodatkowe miejsca, plik z grafikiem (Excel i CSV);
+   5. pracownik: wysłanie i skopiowanie dyspozycji, urlop, wycofanie oddanej zmiany, chęci i zgłoszenia, koniec prośby;
+   6. usuwanie, dopiero gdy aplikacja umie przez 24 godziny przywrócić usuniętą rzecz, i tylko to, co umie przywrócić.
+5. **Role i stawki wstecz.** Plan nazywa wprost, co osoba zyska albo straci, a przy stawkach starą i nową kwotę oraz o ile zmienią
+   się wypłaty już policzone. Zapis mówi, kto i kiedy to zatwierdził.
+6. **Poza asystentem.** Numery kont i kody dostępu, bo trafiłyby do zewnętrznego modelu, oraz akceptacja umowy powierzenia, bo to
+   oświadczenie właściciela.
