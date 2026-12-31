@@ -1461,8 +1461,8 @@ function PeopleHours({ data }: { data: VersionOut }) {
     <Section
       title="Godziny osób w tym grafiku"
       description={
-        'Suma to godziny z tego grafiku i z opublikowanych grafików innych lokali w tych samych dniach, bez nadgodzin ' +
-        'i innych zmian wpisanych w „Godziny”. Cel i maksimum są na dni tego grafiku. Etat to 8 godzin za każdy dzień ' +
+        'Suma to godziny z tego grafiku i z opublikowanych grafików innych lokali w tych samych dniach, także zmienione ' +
+        'później (np. nadgodziny). Cel i maksimum są na dni tego grafiku. Etat to 8 godzin za każdy dzień ' +
         'od poniedziałku do piątku, minus 8 za każde święto poza niedzielą (Kodeks pracy, art. 130). Urlop i zwolnienie ' +
         'lekarskie zmniejszają te godziny, ale aplikacja ich nie odejmuje. Jeśli okres rozliczeniowy jest dłuższy niż ' +
         'ten grafik, brakujące godziny można zaplanować później w tym okresie.'

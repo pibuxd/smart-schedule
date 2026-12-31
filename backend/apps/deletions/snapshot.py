@@ -120,6 +120,74 @@ class Watch:
         return result
 
 
+def every_field(model) -> list[str]:
+    return [f.attname for f in model._meta.local_concrete_fields if not f.primary_key]
+
+
+class Taking:
+    """What one deletion takes, gathered while it goes on: rows copied right before they are deleted (`take`), rows it
+    changes and keeps (`changing`) and rows it makes (`making`). A caller that cannot tell beforehand which rows go
+    may copy more: `payload` keeps only the ones that are gone by then."""
+
+    def __init__(self) -> None:
+        self._rows: dict = {}
+        self._nulled: list[dict] = []
+        self._watch = Watch()
+        self._made: list[tuple] = []
+
+    def take(self, *groups: Iterable[models.Model]) -> None:
+        got = taken(groups)
+        for row in got.rows:
+            self._rows.setdefault((row["model"], str(row["pk"])), row)
+        self._nulled += [link for link in got.nulled if link not in self._nulled]
+
+    def changing(self, rows: Iterable[models.Model], *names: str) -> None:
+        rows = list(rows)
+        if rows:
+            self._watch.add(rows, *(names or every_field(type(rows[0]))))
+
+    def making(self, rows: Iterable[models.Model]) -> None:
+        self._made += [(type(obj), obj.pk) for obj in rows]
+
+    def gone(self) -> Taken:
+        """The copied rows that are deleted by now, and the links that are empty by now."""
+        by_model: dict = defaultdict(list)
+        for name, pk in self._rows:
+            by_model[name].append(pk)
+        there = set()
+        for name, pks in by_model.items():
+            found = apps.get_model(name)._base_manager.filter(pk__in=pks).values_list("pk", flat=True)
+            there |= {(name, str(pk)) for pk in found}
+        result = Taken(rows=[row for key, row in self._rows.items() if key not in there])
+        for link in self._nulled:
+            model = apps.get_model(link["model"])
+            if model._base_manager.filter(pk=link["pk"], **{f"{link['field']}__isnull": True}).exists():
+                result.nulled.append(link)
+        return result
+
+    def payload(self, **state) -> dict:
+        gone = self.gone()
+        made: dict = defaultdict(list)
+        for model, pk in self._made:
+            made[model].append(pk)
+        return {
+            "rows": gone.rows,
+            "nulled": gone.nulled,
+            "changed": self._watch.changes(),
+            "made": [row for model, pks in made.items() for row in _copied(model, pks)],
+            "state": plain(state),
+        }
+
+
+def unmake(made: list[dict]) -> None:
+    """Rows a deletion made go again, where nobody has changed them since."""
+    for row in made:
+        model = apps.get_model(row["model"])
+        now = _copied(model, [row["pk"]])
+        if now and now[0]["fields"] == row["fields"]:
+            model._base_manager.filter(pk=row["pk"]).delete()
+
+
 def set_back(changes: list[dict]) -> list[dict]:
     """Give the watched rows the values they had. A row that is gone, or that somebody has changed since the deletion,
     is left as it is and returned: the newer change wins."""

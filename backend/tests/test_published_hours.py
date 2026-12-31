@@ -1,5 +1,5 @@
 # ruff: noqa: F811  (the `shop` and `draft` fixtures are imported)
-"""Hours are always changed in the published schedule itself (docs/plan.md, section 88): what the schedule shows, what
+"""Hours are always changed in the published schedule itself (docs/plan.md, section 97): what the schedule shows, what
 the rules say, and what happens to drafts, given-away shifts and arranging again."""
 
 import importlib

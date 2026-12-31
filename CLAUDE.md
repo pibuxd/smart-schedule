@@ -344,18 +344,25 @@ public address, never commit server addresses, passwords or keys.
   (always with `is_active=False`; set by `apps/staffing/removal.py`, a removed plain employee gets 404 from `tenant_context`;
   a person with several locations only leaves the one they are removed from, `removal.leave_location`)
   and `Position.removed_at` (read live positions with `removed_at__isnull=True`). Locations with history are archived.
-- What is deleted can be restored for 24 hours (docs/plan.md 87, `apps/deletions`; so far schedule versions, periods,
-  rates and supplements). A deletion really deletes; right before, its rows are copied into one `Deletion` row
-  (`snapshot.taken`, plus `Watch` for rows the deletion only changes) and `services.record` writes it right after.
-  Whatever deletes such a thing is one service function that returns that `Deletion` (`editing.delete_version`,
-  `periods.delete_period`, `pay.removal`; `via` = `screen` or `assistant`), and its endpoint answers `DeletedOut`, so the
-  screen can offer "Cofnij" (`useUndo().offer`); the list is "Usunięte" (`/kierownik/usuniete`). A new kind needs a
-  `Kind` in `kinds.KINDS` (title + restore) and a test that the database is the same after "Przywróć"
-  (`tests/test_restoring.py`, `changed(before) == {}`). Restoring checks rights again, refuses with a Polish 409 when
+- What is deleted can be restored for 24 hours (docs/plan.md 87 and 96, `apps/deletions`: schedule versions, periods,
+  rates, supplements, people taken off a location, cancelled employee invitations, managers' roles, positions, kinds
+  of shift, closed days, spare sets, groups and locations). A deletion really deletes; right before, its rows are
+  copied into one `Deletion` row (`snapshot.taken`, plus `Watch` for rows the deletion only changes; `snapshot.Taking`
+  when one deletion may go several ways: it copies what may go and keeps what really went) and `services.record`
+  writes it right after. Whatever deletes such a thing is one service function that returns that `Deletion`
+  (`editing.delete_version`, `periods.delete_period`, `pay.removal`, `staffing/deleting.py`, `tenancy/deleting.py`,
+  `removal.remove_from_location`, `managers.take_role`, `invitations.cancel_invitation`; `via` = `screen` or
+  `assistant`), and its endpoint answers `DeletedOut`, so the screen can offer "Cofnij" (`useUndo().offer`); the list
+  is "Usunięte" (`/kierownik/usuniete`). Whatever takes a person off a location or out of its managers makes a
+  `deletions.people.Leaving` under its locks before it changes anything and calls `done` after. A new kind needs a
+  `Kind` in `kinds.KINDS` (title + restore), a Polish name in `deletions/admin.py` and a test that the database is the
+  same after "Przywróć" (`tests/test_restoring*.py`, `changed(before) == {}`). Restoring checks rights again (an
+  entry with `facts.owner_only`, or without a location, only by the owner), refuses with a Polish 409 when
   something newer is in the way (the newer thing stays), never brings half back, and takes the `Deletion` row before
-  any other lock. `facts` never hold a person's name or words. Deleting an account stays immediate and also takes the
-  person's requests, availability and messages out of what waits there (`services.Forgetting`, first and last step of
-  `delete_account`). `deletions.effects` says what a deletion would take before it happens.
+  any other lock. `facts` never hold a person's name or words: a title reads the name live. Deleting an account stays
+  immediate and also takes the person's requests, availability and messages out of what waits there, and the whole
+  copy of an entry about their own removal (`services.Forgetting`, first and last step of `delete_account`).
+  `deletions.effects` says what a deletion would take before it happens.
 - Store release (docs/plan.md 54): the privacy policy `/prywatnosc` and `/usuwanie-konta` are public pages
   (`frontend/src/features/legal/`, the controller's data in `operator.ts`). A new kind of data or a new recipient
   changes the policy and `POLICY_DATE`, the data processing agreement (next point), `mobile/store/listing.md` (store forms) and `ios/Runner/PrivacyInfo.xcprivacy`.
@@ -420,17 +427,20 @@ public address, never commit server addresses, passwords or keys.
   (`manager_reassign` / `manager_swap`: the validator's objections are shown but the manager may overrule them with
   `force`; a forced change is not pinned; shifts that have started can be corrected too) and taking a person off a
   published shift of another location after the manager confirmed a clash (`editing.take_off_published`, reason
-  `manual`). In-app notifications are written with
+  `manual`) and new hours (`worktime.services._write`, next point). In-app notifications are written with
   `apps.notifications.services.notify`; their Polish text is built on read in `notification_text` (add a case per kind).
-- Other hours of a published shift (overtime, leaving early): `apps/worktime` (`HoursChange`, keyed by period +
-  `slot_key` + employee like `AssignmentEvent`). The published shift keeps its planned hours (generator, validator,
-  scores); counting hours (reports, CSV, "Mój grafik", the assistant) goes through `worktime.services.worked_hours`.
+- Other hours of a published shift (overtime, leaving early; docs/plan.md 97): `apps/worktime`. There is one set of hours,
+  the published shift's own `start_at` / `end_at`: approving a report and the manager's own change write them there (only
+  `services._write`; newer drafts follow), so never keep hours beside the schedule. `HoursChange` (keyed by period +
+  `slot_key` + employee like `AssignmentEvent`) remembers what the schedule said before; overtime is that difference
+  (`services.worked_hours` → `Worked`). The manager's change before the shift starts is a new plan without overtime
+  (status `plan`, `in_advance` in the API). Rules the hours break are asked about (`check_rules`, `force`; `None` = the
+  app up to 1.0.7, saves as before); only overlapping another shift and over 24 h are refused outright.
   Employees report (`report`, at most 14 days back), managers decide (`decide`) or set hours at once (`set_hours`);
   every check lives in `check_report` / `check_set` / `check_approve`, which the assistant reuses before proposing.
   The assistant only prepares: an employee sends a prepared report with "Wyślij kierownikowi" (`request_id`), a
   manager's hours plan applies on "Zatwierdź zmiany" and does not need an open rule set. A person who loses a shift
-  loses its other hours for good (`expired`, never revived), so no time counts twice; gaining a shift that approved
-  hours run into is a problem in `check_assignment` and expires them when forced (`person_got_shift`).
+  loses their report and overtime for good (`expired`, never revived); the hours stay with the shift.
 - Pay ("Mój grafik", "Godziny", CSV; gross, never called an estimate): `apps/pay` (`services.PayRules` + `Pay`), the
   hours from `worked_hours` times the shift's rate on `Shift.date`, plus `PaySupplement`s for the part of the shift
   inside their hours. Rates are steps from a day (`PositionRate`, `PersonalRate`; `valid_from` null = from the start),

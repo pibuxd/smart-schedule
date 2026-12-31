@@ -275,7 +275,7 @@ def test_removing_from_an_extra_location_keeps_the_main_one(api, two):
 
     response = api.client.delete(f"/api/employees/{kasia.pk}?location_id={two['market'].id}")
 
-    assert response.status_code == 204
+    assert response.status_code == 200
     kasia.refresh_from_db()
     assert kasia.removed_at is None and kasia.is_active and kasia.home_location == two["location"]
     assert not kasia.extra_locations.exists()
@@ -291,7 +291,7 @@ def test_removing_from_the_main_location_makes_an_extra_one_main(api, two):
 
     response = api.client.delete(f"/api/employees/{kasia.pk}?location_id={two['location'].id}")
 
-    assert response.status_code == 204
+    assert response.status_code == 200
     kasia.refresh_from_db()
     assert kasia.removed_at is None and kasia.is_active and kasia.home_location == two["market"]
     assert not kasia.extra_locations.exists()

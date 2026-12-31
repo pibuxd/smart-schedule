@@ -42,7 +42,19 @@ from tests.test_worktime import bakery  # noqa: F401  (fixture)
 pytestmark = pytest.mark.django_db
 
 # Everything the apps keep about a company, except what only tells people about changes.
-KEPT = {"accounts", "tenancy", "staffing", "scheduling", "availability", "assistant", "marketplace", "worktime", "pay"}
+KEPT = {
+    "accounts",
+    "tenancy",
+    "staffing",
+    "scheduling",
+    "availability",
+    "assistant",
+    "marketplace",
+    "worktime",
+    "pay",
+    "rules",
+    "leave",
+}
 
 
 def everything() -> dict:
@@ -341,7 +353,7 @@ def test_given_away_shifts_and_other_hours_come_back_with_the_schedule(api, mark
 
 
 def test_hours_approved_before_they_were_written_into_the_schedule(api, market):
-    """A schedule deleted by the version before section 88 has the planned hours in its copy: the approved ones are
+    """A schedule deleted by the version before section 97 has the planned hours in its copy: the approved ones are
     written into it when it comes back, so nothing is lost."""
     m = market
     row = Assignment.objects.filter(shift__version=m["version"], shift__date=MON + timedelta(days=1)).first()
@@ -697,7 +709,7 @@ def test_a_position_of_a_deleted_schedule_is_hidden_instead_of_deleted(api, shop
     deleted = api.client.delete(url(draft))
     assert services.holds(shop["company"].pk, shop["position"].pk)
 
-    assert api.client.delete(f"/api/positions/{shop['position'].pk}").status_code == 204
+    assert api.client.delete(f"/api/positions/{shop['position'].pk}").status_code == 200
 
     assert Position.objects.get().removed_at is not None
     assert restore(api, deleted).status_code == 200 and Shift.objects.exists()

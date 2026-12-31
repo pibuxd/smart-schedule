@@ -73,12 +73,14 @@ Map<String, Object?> hoursReport({
   num? pay,
   String month = '2026-11',
   String? latest,
+  List<Map<String, Object?>> weeks = const [],
 }) => {
   'month': month,
   'locations': [
     {'id': 'l1', 'name': 'Rynek'},
   ],
   'rows': rows,
+  'weeks': weeks,
   'total': rows.fold<num>(0, (sum, row) => sum + (row['total'] as num)),
   'latest_month': latest,
   'pay': pay,

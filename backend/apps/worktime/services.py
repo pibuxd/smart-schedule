@@ -707,7 +707,7 @@ def shifts_deleted(company_id, period_id, slot_keys: Sequence[str]) -> None:
 def hours_came_back(company_id, change_ids) -> None:
     """A deleted published schedule is back with the waiting reports and approved changes of its shifts, as they were
     (docs/plan.md, section 87; the caller has set their status back). A schedule deleted before hours were written
-    into it (docs/plan.md, section 88) gets the approved ones now."""
+    into it (docs/plan.md, section 97) gets the approved ones now."""
     back = [c for c in _open_changes(company_id, pk__in=list(change_ids)) if c.status == HoursChange.Status.APPROVED]
     current = current_assignments(back)
     for change in back:

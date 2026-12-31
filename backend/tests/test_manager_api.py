@@ -159,7 +159,7 @@ class TestSettings:
         assert api.post(url, {"name": "Piekarz"}).status_code == 409
         position_id = created.json()["id"]
         assert api.patch(f"/api/positions/{position_id}", {"name": "Piekarz nocny"}).json()["name"] == "Piekarz nocny"
-        assert api.client.delete(f"/api/positions/{position_id}").status_code == 204
+        assert api.client.delete(f"/api/positions/{position_id}").status_code == 200
 
     def test_position_used_in_a_schedule_is_hidden_instead_of_deleted(self, api, shop):
         version = ScheduleVersion.objects.create(period=shop["period"], number=1)
@@ -178,7 +178,7 @@ class TestSettings:
         )
         setup = f"/api/locations/{shop['location'].pk}/setup"
         response = as_manager(api, shop).client.delete(f"/api/positions/{shop['position'].pk}")
-        assert response.status_code == 204
+        assert response.status_code == 200
         # The schedule keeps the position; settings, staffing and people no longer have it.
         assert Shift.objects.filter(position=shop["position"]).exists()
         body = api.get(setup).json()
@@ -284,7 +284,7 @@ class TestSettings:
         assert api.post(url, {"date": "0001-01-01"}).status_code == 400
         setup = api.get(f"/api/locations/{shop['location'].pk}/setup").json()
         assert [c["date"] for c in setup["closures"]] == [str(day)]
-        assert api.client.delete(f"/api/closures/{created.json()['id']}").status_code == 204
+        assert api.client.delete(f"/api/closures/{created.json()['id']}").status_code == 200
         assert not LocationClosure.objects.exists()
 
     def test_closed_day_with_people_in_the_draft(self, api, shop):

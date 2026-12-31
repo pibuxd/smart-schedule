@@ -337,11 +337,11 @@ o dyspozycje, zapytaj go, czy to urlop, a gdy to potwierdzi, daj to u kierownika
 
 ## Usuwanie
 
-Kierownik może usunąć wszystko, co dodał, a historia grafików i godzin zostaje. Usunięcie grafiku, okresu, stawki
-i dodatku da się przez 24 godziny cofnąć („Cofanie usunięć”).
+Kierownik może usunąć wszystko, co dodał, a historia grafików i godzin zostaje. Każde z tych usunięć da się przez
+24 godziny cofnąć („Cofanie usunięć”).
 
 - **Osoba** („Usuń z lokalu”): bez żadnej zmiany w zapisanych grafikach znika całkiem. Ze zmianami znika z list i traci
-  dostęp, ale jej dawne zmiany i godziny zostają; wraca tylko przez nowe zaproszenie. Kto pracuje w kilku lokalach,
+  dostęp, ale jej dawne zmiany i godziny zostają; po 24 godzinach wraca tylko przez nowe zaproszenie. Kto pracuje w kilku lokalach,
   odchodzi tylko z tego jednego. **Zmiany, które się jeszcze nie zaczęły, stają się wolne**, w szkicach i w opublikowanym
   grafiku, a pozostali kierownicy dostają o tym powiadomienie. Tak samo przy anulowanym i odrzuconym zaproszeniu,
   także w innym lokalu, który tę osobę pożyczył.
@@ -367,7 +367,8 @@ i dodatku da się przez 24 godziny cofnąć („Cofanie usunięć”).
 Usuniętą rzecz da się przywrócić przez 24 godziny. Potem jej dane znikają na dobre.
 
 - **Co da się przywrócić**: grafik (szkic, starszą wersję, opublikowany), okres grafiku, stawkę stanowiska, własną stawkę
-  osoby, dodatek do stawek i jego zakończenie. Usunięcie osoby, stanowiska, zmiany, grupy i lokalu jest na stałe.
+  osoby, dodatek do stawek i jego zakończenie, osobę usuniętą z lokalu, anulowane zaproszenie pracownika, rolę kierownika,
+  stanowisko, rodzaj zmiany, dzień zamknięcia, zestaw zapasowy zmian, grupę lokali i lokal.
 - **„Cofnij”** pojawia się od razu po usunięciu. Lista **„Usunięte”** w panelu kierownika pokazuje, co usunięto, kto, kiedy
   i ile czasu zostało, z przyciskiem „Przywróć”. Pod spodem jest historia z 30 dni: co wróciło, a czego już się nie da
   przywrócić.
@@ -375,21 +376,40 @@ Usuniętą rzecz da się przywrócić przez 24 godziny. Potem jej dane znikają 
   - grafik: zmiany, ludzie, przypięcia, oddania i zgłoszenia chętnych, inne godziny. Opublikowany wraca jako opublikowany,
     a każdy, kto dostał powiadomienie o usunięciu, dostaje nowe, że grafik wrócił;
   - okres: szkice, prośby pracowników na ten okres, zgłoszony „komplet” dyspozycji i ustalenia z asystentem;
-  - stawka i dodatek: od tych samych dni, więc wypłaty liczą się jak przed usunięciem.
+  - stawka i dodatek: od tych samych dni, więc wypłaty liczą się jak przed usunięciem;
+  - osoba: stanowiska, doświadczenie, dyspozycje, prośby, urlopy, własne stawki i dostęp do firmy. Dostaje z powrotem
+    zmiany, które po niej zostały wolne i jeszcze się nie zaczęły, razem z ich oddaniami i innymi godzinami. Dostaje też
+    powiadomienie, że znów pracuje w lokalu. Anulowane zaproszenie znów czeka na przyjęcie;
+  - rola kierownika: osoba znów zarządza lokalem i dostaje o tym powiadomienie;
+  - stanowisko i rodzaj zmiany: obsada, wyjątki dni i osoby, które miały to stanowisko;
+  - grupa lokali: jej zasady, a lokale znów idą za grupą;
+  - lokal: ustawienia, zasady i kierownicy.
 - **Kto może przywrócić**: ten, kto mógłby to dziś usunąć, czyli kierownik w swoim lokalu i właściciel w całej firmie.
+  Kierownika, właściciela usuniętego z listy pracowników, rolę kierownika, grupę i lokal przywraca tylko właściciel,
+  a zwykły kierownik nie widzi ich na liście.
 - **Gdy coś się w tym czasie zmieniło, nowsze zostaje**:
   - nowy grafik ułożony albo opublikowany na ten okres, inny okres na te same dni, inna stawka od tego samego dnia:
     aplikacja odmawia i mówi, co stoi na przeszkodzie. Po usunięciu nowszej rzeczy stara znów może wrócić;
   - osoba, której nie ma już w firmie albo która ma w tym czasie inną zmianę, nie dostaje zmian z powrotem. Miejsce wraca
     puste, a aplikacja mówi, ile jest takich miejsc;
   - zmiany, które zaczęły się, kiedy grafiku nie było, wracają z uwagą, żeby sprawdzić, kto wtedy pracował;
+  - przywrócona osoba nie dostaje zmiany, którą ma już ktoś inny, która się zaczęła albo która koliduje z jej inną
+    zmianą. Aplikacja mówi, ile zmian nie wróciło;
+  - osoba, która jest już z powrotem inną drogą (nowe zaproszenie albo znów pracuje w lokalu), nie wraca drugi raz;
+  - stanowisko, zmiana, grupa albo lokal nie wracają obok czegoś o tej samej nazwie, a dzień zamknięcia i zestaw
+    zapasowy obok takiego samego, dodanego od nowa;
+  - lokal, który po usunięciu grupy dostał inną grupę albo zmienione zasady, zostaje poza przywróconą grupą;
+  - stanowiska ukryte w międzyczasie i osoby, które odeszły, nie wracają do przywróconej obsady;
   - nic nie wraca w połowie.
 - **Czego nie da się cofnąć**: wysłanych powiadomień (ludzie dostają nowe), pobranych plików i tego, co inni zrobili
-  w międzyczasie.
+  w międzyczasie. Bez „Cofnij” zostają też: zaproszenie odrzucone przez osobę, anulowane zaproszenie kierownika (wysyła
+  się je od nowa), miejsce albo zmiana usunięte ze szkicu, prośba wycofana przez pracownika i ustalenie cofnięte
+  w rozmowie z asystentem.
 - **Po 24 godzinach** dane usuniętej rzeczy są kasowane. W kopii bazy zostają najdłużej 14 dni, jak wszystko. Przez rok
   zostaje sam wpis: co usunięto, w którym lokalu, kto usunął i kto przywrócił.
 - **Usunięcie konta** działa od razu i nie da się go cofnąć. Prośby, dyspozycje i wiadomości tej osoby znikają też
-  z usuniętych rzeczy, które jeszcze czekają, więc nie wrócą razem z przywróconym okresem.
+  z usuniętych rzeczy, które jeszcze czekają, więc nie wrócą razem z przywróconym okresem. Osoby, która po usunięciu
+  z lokalu skasowała konto, nie da się już przywrócić.
 
 # Grafik
 
@@ -490,7 +510,7 @@ zostają puste miejsca. Nie liczy się dzień, w którym ktoś sam prosi o dwie 
   Gdy poprawka zmienia godziny zmiany, którą ktoś właśnie oddaje, oddanie się kończy, z powiadomieniem.
 - **Pobierz do Excela** nad tabelą zapisuje grafik z ekranu jako plik .xlsx, także szkic i starszą wersję (Piotr,
   28.12.2026). Arkusz „Grafik” ma dni i zmiany jak na ekranie, arkusz „Osoby” godziny każdej osoby dzień po dniu i ich
-  sumę. Na górze stoi, czy to szkic i z kiedy. Są w nim godziny z grafiku, bez nadgodzin; te są w pliku z „Godzin”. Plik
+  sumę. Na górze stoi, czy to szkic i z kiedy. W opublikowanym są też zmienione później godziny. Plik
   można pobrać także po wygaśnięciu dostępu. Zmian zrobionych w Excelu aplikacja nie wczytuje.
 
 ### Godziny osób pod grafikiem
@@ -526,13 +546,22 @@ z jakiegoś powodu nie pasuje, kierownik ma trzy drogi:
   będzie pracował, i powód, jeśli chce. „Wychodzę teraz” wpisuje bieżącą godzinę. Zgłosić można najwyżej 14 dni wstecz.
   Czekające zgłoszenie można zmienić albo wycofać.
 - **Kierownik** zatwierdza albo odrzuca na ekranie „Godziny”. Może też sam zmienić godziny osoby na dowolnej opublikowanej
-  zmianie swojego lokalu, także po fakcie. Pracownik dostaje powiadomienie.
-- **Liczą się tylko zatwierdzone godziny**: na ekranie „Godziny”, w pliku CSV, w „Mój grafik”, w wypłacie i w odpowiedziach
-  asystenta. Grafik jako plan się nie zmienia, a generator i oceny liczą godziny z grafiku.
-- Zmiana trwa najdłużej 24 godziny i nie może nachodzić na inną zmianę tej osoby.
-- Gdy zmianę dostaje ktoś inny, zgłoszenie i zatwierdzone godziny poprzedniej osoby wygasają na stałe, z powiadomieniem.
-  Tak żadna godzina nie liczy się dwa razy. Wygasają też, gdy kierownik zmieni w grafiku godziny tej zmiany, bo dotyczyły
-  starego planu.
+  zmianie swojego lokalu („Zmień godziny sam” i karta zmiany w „Grafiku”), także po fakcie. Pracownik dostaje
+  powiadomienie.
+- **Nowe godziny są od razu w opublikowanym grafiku** (Piotr, 1.01.2027: „najlepiej zawsze zmiany w opublikowanym grafiku po
+  prostu”), i te od kierownika, i te zatwierdzone. Widzi je cały zespół, liczą się z nich godziny, wypłata i oceny,
+  a generator układa resztę wokół nich. Nie ma drugich godzin „obok grafiku”. Zgłoszenie, które czeka, niczego nie zmienia.
+- **Zasady są sprawdzane.** Gdy nowe godziny łamią odpoczynek, „nie mogę” albo inną zasadę „bez wyjątków”, aplikacja mówi
+  którą i pyta „Zapisać mimo to?”. Tak samo przy zatwierdzaniu zgłoszenia. Bez pytania odmawia tylko wtedy, gdy zmiana
+  miałaby ponad 24 godziny albo nachodziłaby na inną zmianę tej osoby.
+- **Nadgodziny i krótsza zmiana** to różnica względem wcześniejszych godzin z grafiku. Liczy się przy zatwierdzonym
+  zgłoszeniu i przy zmianie po rozpoczęciu zmiany. Gdy kierownik zmienia godziny, zanim zmiana się zacznie, to po prostu
+  nowy plan, bez nadgodzin. „Przywróć 6:00–14:00” cofa zmianę.
+- Zmiana z nowymi godzinami zostaje na swoim miejscu (np. dalej jest „Ranna”) i jest przypięta, więc „Ułóż od nowa” jej nie
+  ruszy. Zaczęty szkic dostaje te same godziny, chyba że kierownik wpisał w nim inne. Jeśli ktoś chciał oddać tę
+  zmianę, oddanie wygasa, bo chętny zgadzał się na inne godziny.
+- Gdy zmianę dostaje ktoś inny, godziny zostają przy zmianie, a zgłoszenie i nadgodziny poprzedniej osoby wygasają na
+  stałe, z powiadomieniem. Wygasają też, gdy kierownik opublikuje poprawkę z innymi godzinami tej zmiany.
 - „Nadgodziny” to godziny ponad grafik, a nie nadgodziny z Kodeksu pracy. Ekran i plik CSV to mówią.
 - Pracownik może napisać asystentowi „zostałem godzinę dłużej” i dostaje gotowe zgłoszenie z przyciskiem „Wyślij
   kierownikowi”. Kierownik może napisać „zatwierdź nadgodziny Kasi” i zatwierdza plan jak każdy inny.
@@ -557,6 +586,9 @@ wyliczenie z grafiku i stawek, więc ekrany nie nazywają go szacunkiem.
   bez stawki i numer konta. Przy osobie z lokalu innego kierownika uwaga mówi, że kwota nie jest pełna.
   Pod podsumowaniem miesiąca plik ma drugą tabelę: ile godzin każda osoba pracowała każdego dnia, z sumami osób i dni.
   Liczą się te same godziny co wyżej, a zmiana przez północ należy do dnia, w którym się zaczyna.
+- **Dwa widoki godzin** na ekranie „Godziny”, na stronie i w aplikacji: „Cały miesiąc” (podział na lokale, nadgodziny,
+  wypłata) i „Tygodnie” (godziny każdej osoby w każdym tygodniu od poniedziałku do niedzieli i suma). Tydzień na przełomie
+  miesięcy ma tylko dni z tego miesiąca, więc tygodnie sumują się do miesiąca. Ekran o tym mówi.
 - Ustawienia stawek widzi tylko kierownik. Pracownik widzi swoje kwoty, a o swoją stawkę może zapytać asystenta.
 
 # Asystent

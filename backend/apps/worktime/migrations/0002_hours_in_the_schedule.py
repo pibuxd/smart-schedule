@@ -1,4 +1,4 @@
-"""Hours of published shifts are written into the schedule itself (docs/plan.md, section 88).
+"""Hours of published shifts are written into the schedule itself (docs/plan.md, section 97).
 
 Until now an approved change counted beside the schedule, which kept the planned hours. Every shift that counted with
 other hours gets them here, in the published version and in the drafts made from it, and the change remembers what the

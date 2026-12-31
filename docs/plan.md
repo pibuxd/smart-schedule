@@ -14,10 +14,10 @@ angielsku, teksty interfejsu po polsku.
 |---|---|
 | Logowanie, numery, sesja, konto | [9](#s9) logowanie · [43](#s43) numery z innych krajów · [57](#s57) sesja · [52](#s52) usuwanie konta · [53](#s53) i [56](#s56) bramka SMS, testerzy, konto recenzenta |
 | Firma, dostęp, zespół | [14](#s14) okres próbny · [58](#s58) konto zespołu · [62](#s62) panel zespołu · [85](#s85) panel admina · [71](#s71) środki na kontach usług · [66](#s66) umowa powierzenia |
-| Lokal i ludzie | [13](#s13) ekrany kierownika · [26](#s26) obsada dnia · [83](#s83) zestawy zmian · [16](#s16) i [21](#s21) doświadczenie · [27](#s27) kilka lokali · [40](#s40) i [69](#s69) zaproszenia · [87](#s87) cofanie usunięć · [25](#s25) usuwanie · [84](#s84) awans, odebranie roli, zwalnianie zmian · [42](#s42) numer konta i stawki · [72](#s72) cel godzin z etatu |
+| Lokal i ludzie | [13](#s13) ekrany kierownika · [26](#s26) obsada dnia · [83](#s83) zestawy zmian · [16](#s16) i [21](#s21) doświadczenie · [27](#s27) kilka lokali · [40](#s40) i [69](#s69) zaproszenia · [87](#s87) i [96](#s96) cofanie usunięć · [25](#s25) usuwanie · [84](#s84) awans, odebranie roli, zwalnianie zmian · [42](#s42) numer konta i stawki · [72](#s72) cel godzin z etatu |
 | Dyspozycje | [12](#s12), [15](#s15) i [15a](#s15a) „Kiedy mogę” · [44](#s44) i [45](#s45) „nie mogę” na cały dzień · [68](#s68) zmiany przez kierownika · [74](#s74) zmiany przez asystenta · [77](#s77) i [80](#s80) przypomnienie i prośba z rozmowy, zaznaczanie z rozmowy · [86](#s86) urlopy |
 | Silnik i układanie | [10](#s10) walidator i ocena · [11](#s11) generator · [17](#s17) zasady zamiast Kodeksu pracy · [73](#s73) jedna zmiana dziennie · [83](#s83) wybór zestawu zmian · [36](#s36) „Ułóż inaczej” · [39](#s39) bez limitu · [33](#s33) usuwanie szkicu i opublikowanego grafiku |
-| Grafik, oddawanie, godziny, pieniądze | [14](#s14) edycja i publikacja · [75](#s75) dowolne godziny · [18](#s18), [23](#s23) i [24](#s24) oddawanie i zamiany · [76](#s76), [78](#s78) i [80](#s80) to samo z rozmowy z asystentem · [31](#s31) nadgodziny · [35](#s35) wypłata · [82](#s82) suma godzin i niedobory |
+| Grafik, oddawanie, godziny, pieniądze | [14](#s14) edycja i publikacja · [75](#s75) dowolne godziny · [18](#s18), [23](#s23) i [24](#s24) oddawanie i zamiany · [76](#s76), [78](#s78) i [80](#s80) to samo z rozmowy z asystentem · [31](#s31) i [97](#s97) nadgodziny i zmiana godzin · [35](#s35) wypłata · [82](#s82) suma godzin i niedobory |
 | Asystent | [20](#s20) podstawy · [20a](#s20a) rozmowa, ustalenia, odczyt danych · [30](#s30) OpenRouter · [29](#s29), [47](#s47) i [50](#s50) rodzaje próśb · [34](#s34) dopytywanie · [37](#s37) prośby na stałe · [38](#s38) koszty · [51](#s51) duże lokale · [74](#s74) zmiana dyspozycji za kierownika · [76](#s76) obsada zmian · [81](#s81) zasady wielu lokali · [77](#s77) przypomnienie o dyspozycjach · [78](#s78) oddanie zmiany · [80](#s80) cały miesiąc w rozmowie · [79](#s79) próba na prawdziwym modelu · [59](#s59), [63](#s63) i [70](#s70) przeglądy |
 | Aplikacje i sklepy | [46](#s46) sesja aplikacji i push po stronie serwera · [48](#s48) przełącznik push · [49](#s49) Flutter · [54](#s54) sklepy |
 | Strona i wygląd | [12](#s12) tokeny · [28](#s28) i [32](#s32) zwijane sekcje, mniej napisów · [64](#s64) przyciski · [65](#s65) wygląd · [55](#s55) ikony · [67](#s67) strona główna |
@@ -62,7 +62,7 @@ backend/
     rules/           zasady lokalu i grupy, profil wag
     scheduling/      okresy, układanie, wersje grafiku, edycja, publikacja
     marketplace/     oddawanie i zamiany zmian
-    worktime/        inne godziny zmiany niż w grafiku
+    worktime/        zmiany godzin w opublikowanym grafiku, nadgodziny
     pay/             stawki, dodatki, wypłata
     deletions/       usunięte rzeczy przez 24 godziny i ich przywracanie
     reports/         „Godziny” i CSV (grafik do Excela: scheduling/export.py)
@@ -211,7 +211,7 @@ się z kodem. Z `DJANGO_DEBUG=1` dokumentacja jest też pod `/api/docs`. Nazwa w
 | `rules` | zasady lokalu i grupy, podgląd skutku |
 | `scheduling` | okresy, układanie, wersje, edycja, publikacja, `GET /me/schedule` |
 | `marketplace` | oddawanie, branie, decyzje, zamiany w opublikowanym grafiku |
-| `worktime` | zgłoszenia innych godzin i decyzje |
+| `worktime` | zgłoszenia innych godzin, decyzje i godziny sprzed zmiany |
 | `leave` | urlopy: prośba pracownika, decyzja kierownika |
 | `pay` | stawki stanowisk i osób, dodatki |
 | `deletions` | lista „Usunięte” i przywracanie |
@@ -388,7 +388,7 @@ Założenia:
 4. Publikacja jest możliwa z dziurami (kierownik dostaje ostrzeżenie), ale nie z naruszeniem twardej reguły; wyjątki: brak doświadczonych po ręcznej zmianie kierownika (sekcja 26, punkt 7) i cel godzin (sekcja 61). Historia przypisań (`AssignmentEvent`) jest zapisywana przy publikacji, dla każdej zmienionej względem poprzedniej publikacji zmiany, z powodem "ręcznie" albo "ułożone". Publikacja zapisuje powiadomienie `schedule_published` dla pracowników lokalu (sekcja 18).
 5. Okres próbny dostaje tylko pierwsza firma danej osoby; kolejne firmy bez kodu są od razu tylko do odczytu.
 6. Wyjaśnienie zmiany liczy szybkie sprawdzenie walidatorem dla każdej osoby (ok. 5 ms na osobę). Głębsza analiza ("kto by mógł, gdyby przestawić inne zmiany") wymaga solvera w workerze i zostaje na później.
-7. Raport godzin liczy tylko opublikowane zmiany w lokalach, którymi zarządza kierownik, w podanym miesiącu kalendarzowym (zmiana należy do dnia, w którym się zaczyna). CSV: średniki, przecinek dziesiętny, BOM, żeby Excel otworzył polskie znaki. Pod podsumowaniem miesiąca, po pustym wierszu, plik ma tabelę „Godziny każdego dnia” (`reports.api._daily_table`): wiersz na osobę, kolumna na każdy dzień miesiąca („pon 7.12”, żeby Excel nie zrobił z tego daty), sumy osób i dni; dni dodają się do „Razem” (`_rounded_days`: trzy dni po 7 h 20 min to 7,33, 7,34 i 7,33, razem 22,00); dzień bez zmiany jest pusty, a pusty miesiąc nie ma tej tabeli.
+7. Raport godzin liczy tylko opublikowane zmiany w lokalach, którymi zarządza kierownik, w podanym miesiącu kalendarzowym (zmiana należy do dnia, w którym się zaczyna). CSV: średniki, przecinek dziesiętny, BOM, żeby Excel otworzył polskie znaki. Pod podsumowaniem miesiąca, po pustym wierszu, plik ma tabelę „Godziny każdego dnia” (`reports.api._daily_table`): wiersz na osobę, kolumna na każdy dzień miesiąca („pon 7.12”, żeby Excel nie zrobił z tego daty), sumy osób i dni; dni dodają się do „Razem” (`_rounded_days`: trzy dni po 7 h 20 min to 7,33, 7,34 i 7,33, razem 22,00); dzień bez zmiany jest pusty, a pusty miesiąc nie ma tej tabeli. Widok „Tygodnie” bierze z tych samych dni `weeks` (tygodnie od poniedziałku, przycięte do miesiąca: `_weeks`) i `by_week` każdej osoby, w tej samej kolejności; asystent ich nie dostaje, bo o tydzień pyta datami.
 
 Grafik w pliku Excela (Piotr, 28.12.2026; spec „Edycja i publikacja”, testy `tests/test_schedule_export.py`):
 - `GET /versions/{id}/schedule.xlsx` (`schedule_xlsx`) daje dowolną wersję, także szkic, kierownikowi lokalu, również
@@ -1045,6 +1045,9 @@ OpenRouter z DeepSeek V4.1 Flash. Identyfikator sprawdzony 21.11.2026 w `GET htt
 ## 31. Nadgodziny i krótsza zmiana (20.11.2026)
 
 Zakres produktu: spec.md, „Nadgodziny i krótsza zmiana”.
+
+> Od 1.01.2027 ([97](#s97)) godziny zmienia się w samym opublikowanym grafiku. Nieaktualne są niżej: godziny nakładane
+> obok grafiku (`worked_hours` jako drugi zestaw, `WorkedOut`), `hours_conflicts`, `person_got_shift` i `overlap`.
 
 - Nowa aplikacja `apps/worktime`. Model `HoursChange` (firma, lokal, okres, `slot_key`, pracownik, `date`, godziny z
   grafiku w chwili zapisu `planned_start_at`/`planned_end_at`, godziny naprawdę `start_at`/`end_at`, `reason`,
@@ -3185,7 +3188,8 @@ Spec: „Edycja i publikacja”, punkt „Dowolne godziny”. Testy: `tests/test
    `preferred_shift_type_for_position`, `same_shift_type_in_week`, `SAME_SHIFT_TYPE`), tak samo w walidatorze i solverze.
 6. **Publikacja.** Oddanie zmiany wygasa, gdy zmieniły się jej godziny (`marketplace.refresh_after_publish`), a zgłoszone
    i zatwierdzone inne godziny, gdy zmienił się plan (`worktime.refresh_after_publish`, powiadomienie `hours_lost`
-   z `replanned`). `changed_people` liczy też zmianę godzin. Przed tą sekcją godziny opublikowanej zmiany mogły się zmienić
+   z `replanned`). `changed_people` liczy też zmianę godzin. Od 1.01.2027 godziny zmienia się też wprost
+   w opublikowanym grafiku ([97](#s97)). Przed tą sekcją godziny opublikowanej zmiany mogły się zmienić
    tylko przez ustawienia lokalu i ponowne układanie, i wtedy te trzy rzeczy były pomijane.
 7. **Strona.** `features/manager/OwnHours.tsx` (okno „Dodaj zmianę”, „Zmień godziny” w karcie zmiany szkicu), kolumna
    `OWN_HOURS_COLUMN` w `schedule-grid.ts` (w szkicu zawsze, w opublikowanym tylko gdy są takie zmiany). Szkic bez zmian
@@ -3194,8 +3198,8 @@ Spec: „Edycja i publikacja”, punkt „Dowolne godziny”. Testy: `tests/test
 8. **Aplikacja Flutter.** Tylko nowy wygenerowany klient: ekrany pracownika pokazują zmianę bez nazwy godzinami
    i stanowiskiem.
 
-Założenia: stanowisko nadal musi być wśród stanowisk osoby (jak przy każdej zmianie w szkicu), a opublikowany grafik
-zmienia się przez „Popraw grafik”. Zmianę w dowolnych godzinach może też przygotować asystent ([76](#s76)).
+Założenia: stanowisko nadal musi być wśród stanowisk osoby (jak przy każdej zmianie w szkicu). „Dodaj zmianę” działa tylko
+w szkicu, więc w opublikowanym grafiku przez „Popraw grafik”. Zmianę w dowolnych godzinach może też przygotować asystent ([76](#s76)).
 
 <a id="s76"></a>
 
@@ -3543,8 +3547,8 @@ ich treść się nie zmienia.
 
 ## 87. Cofanie usunięć przez 24 godziny (31.12.2026)
 
-Spec: „Cofanie usunięć”. Krok 1: mechanizm, lista „Usunięte”, grafiki, okresy, stawki i dodatki. Osoby, stanowiska,
-zmiany, grupy i lokale dojdą osobno, bo te same miejsca zmieniają otwarte gałęzie.
+Spec: „Cofanie usunięć”. Tu jest mechanizm, lista „Usunięte”, grafiki, okresy, stawki i dodatki. Osoby, kierowników,
+stanowiska, zmiany, dni zamknięcia, zestawy zapasowe, grupy i lokale opisuje [96](#s96).
 
 **Gdzie leżą usunięte dane.** W tej samej bazie, w jednej tabeli `deletions.Deletion` (aplikacja `apps/deletions`), bez
 nowego programu na serwerze. Usunięcie naprawdę usuwa wiersze, więc żaden ekran ani zapytanie nie musi wiedzieć
@@ -3626,3 +3630,138 @@ w menu panelu i w „Menu” na telefonie. Potwierdzenia usuwania mówią, że p
 Założenia: wpis bez danych zostaje rok, żeby dało się sprawdzić, kto co usunął (spec nie mówił, jak długo). Polityka
 prywatności dostała zdanie o 24 godzinach i nową datę. Umowa powierzenia się nie zmienia: nie ma nowego podmiotu ani
 nowego rodzaju danych, a termin usunięcia kopii (14 dni) zostaje. Testy: `tests/test_restoring.py`.
+
+<a id="s96"></a>
+
+## 96. Cofanie usunięć: osoby, ustawienia lokalu, grupy i lokale (1.01.2027)
+
+Spec: „Cofanie usunięć”. Mechanizm z [87](#s87) bez zmian w bazie: ta sama tabela, te same 24 godziny, to samo
+`services.restore`. Dochodzi osiem rodzajów wpisu i sposób kopiowania dla usunięć, które robią kilka rzeczy naraz.
+
+**`snapshot.Taking`.** Usunięcie osoby raz kasuje wiersze, raz je tylko ukrywa, a po drodze zwalnia zmiany i zamyka
+oddania. Zamiast przewidywać, którą drogą pójdzie, `Taking` kopiuje przed usunięciem wszystko, co może zniknąć (`take`),
+zapamiętuje wiersze, które mogą się zmienić (`changing`), i te, które usunięcie tworzy (`making`). Po usunięciu `payload()`
+zostawia w kopii tylko to, czego naprawdę już nie ma, powiązania, które baza wyzerowała, i zmienione pola. `unmake` kasuje
+przy powrocie wiersze utworzone przez usunięcie, o ile nikt ich od tamtej pory nie zmienił.
+
+**Jedna funkcja na każde usunięcie** (ekran i asystent, `via=`), każda zwraca wpis `Deletion`:
+
+| Co | Funkcja | `kind` |
+|---|---|---|
+| stanowisko | `staffing.deleting.delete_position(position, user, via=)` | `position` |
+| rodzaj zmiany z obsadą | `staffing.deleting.delete_shift_type(shift_type, user, via=)` | `shift_type` |
+| dzień zamknięcia | `staffing.deleting.delete_closure(closure, user, via=)` | `closure` |
+| zestaw zapasowy, który zniknął przy zapisie obsady | `staffing.deleting.SpareSets(location)` przed zapisem, `.removed(user, via=)` po nim | `shift_set` (jeden wpis na zestaw) |
+| grupa lokali | `tenancy.deleting.delete_group(ctx, group, via=)` | `group` |
+| lokal bez ludzi i okresów | `tenancy.deleting.delete_location(ctx, location, via=)` | `location` |
+| osoba („Usuń z lokalu”) | `staffing.removal.remove_from_location(profile, location, by, via=)` | `person` |
+| anulowane zaproszenie pracownika | `tenancy.invitations.cancel_invitation(invitation, by, via=)`, wpis w `invitation.deletion` | `person` |
+| rola kierownika, także z pracą w lokalu | `tenancy.managers.take_role(membership, location, by, leave=, via=)` | `manager` |
+
+Endpointy tych usunięć odpowiadają `DeletedOut {deletion_id}` (wcześniej 204), a `POST /invitations/{id}/cancel` ma
+`deletion_id` w `InvitationOut`. `deletions.effects` dostało `of_person` (ile zmian się zwolni, ile oddań się skończy,
+czy osoba odchodzi z firmy) i `of_position` (ile osób je ma, zdanie odmowy, gdy używa go włączona zasada).
+
+**Ustawienia lokalu** (`deletions/location_setup.py`). Usuwanie i przywracanie biorą blokadę wiersza lokalu.
+
+- Stanowisko: bez zapisanych grafików jest kasowane i wraca z obsadą, wyjątkami dni, doświadczeniem i osobami, które je
+  miały; z grafikami jest ukrywane (`removed_at`) i wraca przez zdjęcie ukrycia. Odmowa, gdy lokal ma już stanowisko o tej
+  nazwie. Wiersze o zmianach albo osobach, których w lokalu już nie ma, nie wracają, a aplikacja mówi o tym w uwadze.
+  Zasada lokalu, która była wyłączona i wskazywała stanowisko, dostaje je z powrotem, jeśli nikt jej nie zmienił.
+- Rodzaj zmiany: wraca z obsadą każdego dnia tygodnia, zestawów zapasowych i wyjątków. Odmowa przy tej samej nazwie.
+- Dzień zamknięcia: odmowa, gdy ten dzień znów jest na liście.
+- Zestaw zapasowy: `PUT /locations/{id}/staffing` zapisuje całą tabelę naraz, więc `SpareSets` porównuje numery zestawów
+  przed zapisem i po nim. Odmowa, gdy zestaw o tym numerze znów istnieje albo nie ma już żadnej z jego zmian.
+
+**Grupy i lokale** (`deletions/company.py`). Wpis nie ma lokalu, więc przywraca tylko właściciel.
+
+- Grupa: wraca z własnymi zasadami i wagami. Lokal wraca do grupy tylko wtedy, gdy od usunięcia nie dostał innej grupy
+  i nikt nie zmienił zasad, które przejął po grupie (`tenancy.deleting.leave_group` zwraca te wiersze, są w `made`); wtedy
+  przejęte zasady znikają i lokal znów idzie za grupą. Pozostałe lokale wymienia uwaga.
+- Lokal: usunąć da się tylko lokal bez pracowników i okresów, więc wraca z ustawieniami, zasadami, przypisanymi
+  kierownikami i ich czekającymi zaproszeniami. Odmowa przy tej samej nazwie. Inne wpisy „Usunięte” tego lokalu dostają
+  lokal z powrotem, więc jego kierownicy znów je widzą.
+
+**Osoby i kierownicy** (`deletions/people.py`). `Leaving(membership, location, by, via)` powstaje pod blokadami usunięcia
+(firma, grafiki), zanim cokolwiek się zmieni, a `done(kind)` zapisuje wpis po wszystkim. Kopiuje to, co osoba wpisała
+(profil ze stanowiskami i doświadczeniem, dyspozycje, prośby, urlopy, własne stawki, powiadomienia, przypisanie do lokali;
+przy numerze, który nie przyjął zaproszenia, także konto zastępcze z [69](#s69)), i obserwuje rolę, zaproszenie, profil,
+przyszłe zmiany, oddania, zgłoszenia chętnych, inne godziny i oceny grafików. `facts`: `left` (`role`, `location`,
+`company`), `shifts` (ile zmian się zwolniło) i `owner_only`. Imienia nie ma we wpisie: tytuł na liście czyta je na
+bieżąco, więc po 24 godzinach wpis o osobie, której nie ma już w firmie, mówi tylko „Osoba”.
+
+Przywrócenie bierze blokady firmy i grafików, potem:
+
+1. Odmawia, gdy lokalu nie ma albo jest w archiwum, gdy osoba usunęła konto, gdy jest już z powrotem inną drogą (nowe
+   zaproszenie, przyjęte zaproszenie, znów pracuje w lokalu) albo gdy od usunięcia zmieniła się jej rola lub lokale.
+2. Wstawia skopiowane wiersze i przywraca rolę, główny lokal, `is_active` i anulowane zaproszenie. Stanowiska ukryte
+   w międzyczasie i lokale przeniesione do archiwum nie wracają do osoby.
+3. `_shifts_back` oddaje zmiany, które usunięcie zwolniło, ale tylko tam, gdzie miejsce jest takie, jak zostawiło je
+   usunięcie, zmiana się nie zaczęła i osoba nie ma wtedy innej zmiany (w szkicach i w opublikowanym grafiku). Z takimi
+   zmianami wracają ich oddania ze zgłoszeniami i inne godziny, a wpis historii „od osoby do nikogo” znika. Reszta zostaje
+   wolna i jest policzona w uwadze. Oceny grafików wracają albo są liczone od nowa.
+4. Powiadomienia: osoba dostaje `back_in_location` (albo `made_manager`, gdy wróciła sama rola), a pozostali kierownicy
+   lokalu `person_back`, gdy wróciły zmiany.
+
+**Kto przywraca.** Jak w [87](#s87), z jednym zaostrzeniem: wpis z `facts.owner_only` (rola kierownika, usunięcie
+kierownika albo właściciela z listy pracowników) widzi i przywraca tylko właściciel, bo tylko on mógł to usunąć
+([84](#s84)). `services.visible` chowa te wpisy przed kierownikiem.
+
+**Usunięcie konta.** `Forgetting` czyści całą kopię wpisów `person` i `manager` o tej osobie (po koncie, profilu albo
+numerze telefonu), także w firmach, z których już ją usunięto. Przywrócenie takiego wpisu kończy się 409 z osobnym
+zdaniem. Wpisy o innych rzeczach tracą jej dane jak dotąd.
+
+**Czego to nie obejmuje.** Odrzucone zaproszenie (to decyzja osoby, nie kierownika) i anulowane zaproszenie kierownika
+albo właściciela (nie ma jeszcze profilu ani niczego do odtworzenia; wysyła się je od nowa). Urlop nie ma usuwania:
+wycofanie i odmowa to zmiany statusu. Miejsca i zmiany usuwane ze szkicu, wycofana prośba pracownika, zamknięte
+powiadomienie i cofnięte ustalenie z asystentem zostają bez „Cofnij”.
+
+**Ekrany.** Każde z tych usunięć pokazuje po sobie „Cofnij” (`useUndo().offer`) i mówi w pytaniu, że przez 24 godziny da
+się to przywrócić. Wyjątek: zestaw zapasowy znika przy „Zapisz obsadę”, więc jest tylko na liście „Usunięte”. Panel admina
+ma polskie nazwy nowych rodzajów (`deletions/admin.py`, test pilnuje kompletu).
+
+Założenia: przywrócony kierownik nie dostaje z powrotem roli po cichu, tylko z powiadomieniem jak nowy. Polityka
+prywatności mówi teraz wprost, że usunięta z lokalu osoba czeka 24 godziny razem z dyspozycjami i prośbami. Umowa
+powierzenia się nie zmienia. Testy: `tests/test_restoring_setup.py`, `tests/test_restoring_people.py`.
+
+<a id="s97"></a>
+
+## 97. Godziny zmieniane w opublikowanym grafiku (1.01.2027)
+
+Spec: „Nadgodziny i krótsza zmiana”. Do tej pory „Zmień godziny sam” i zatwierdzone zgłoszenie zapisywały godziny obok
+grafiku ([31](#s31)): siatka i zespół widzieli 9:00–16:00, a godziny i wypłata liczyły 11:00–18:00. Teraz jest jeden zestaw
+godzin: ten w `Shift.start_at/end_at` opublikowanej wersji. Czytają go siatka, współpracownicy, walidator, generator, oceny,
+raporty i wypłata.
+
+1. **Zapis.** Jedyne miejsce to `worktime.services._write`, wołane przez `set_hours` (kierownik) i `decide` (zatwierdzenie),
+   także z rozmowy z asystentem. Pod blokadą okresu i osoby: zmienia godziny zmiany, ustawia `Shift.own_hours` (chyba że to
+   godziny z ustawień lokalu), przypina osobę, kończy otwarte oddanie, liczy oceny wersji. Nowsze szkice okresu dostają to
+   samo, jeśli ta osoba ma tam tę zmianę w tych samych godzinach co dotąd; szkic z innymi godzinami zostaje przy swoich.
+2. **`HoursChange`** mówi już tylko, kto zmienił godziny i co było przedtem (`planned_start_at`/`planned_end_at`). Z tego
+   są „Nadgodziny” i „Krótsze zmiany”. Zatwierdzone zgłoszenie i zmiana kierownika po rozpoczęciu mają status `approved`
+   i różnicę względem planu. Zmiana kierownika przed rozpoczęciem ma nowy status `plan`: różnica 0, a następna zmiana liczy
+   się już od nowych godzin. W API to `status: approved` z `in_advance: true`, bo starsza aplikacja nie zna nowego statusu.
+   Powrót do godzin sprzed zmiany nie zostawia wiersza `approved`.
+3. **Zasady.** `check_rules` porównuje raport walidatora przed zmianą i po niej (`editing.problems_with_hours`), więc mówi
+   tylko o nowych problemach. `POST /assignments/{id}/hours/check` zwraca je bez zapisu; `force: false` przy problemach daje
+   409, `force: true` zapisuje i oznacza zmianę jako wpisaną mimo przeszkód (`Assignment.forced`), więc poprawkę grafiku
+   nadal da się opublikować. Brak `force` (aplikacja do 1.0.7) zapisuje bez pytania, jak dawniej. Zmiana na godziny już
+   zaczętej zmiany nie pyta o to, co dotyczy tylko przeszłości. Plan asystenta wymienia problemy w swoim punkcie („Zapiszę
+   to mimo przeszkód: …”), a nowy problem przy zatwierdzaniu planu daje 409.
+4. **Dzień.** `resolve` bierze początek z dnia zmiany. Dzień wcześniej albo później tylko wtedy, gdy ta godzina jest
+   najwyżej 4 godziny od obecnego początku (nocna zmiana tuż przed północą albo po niej). Dawniej najbliższa godzina
+   wygrywała zawsze, więc 19:00 przy zmianie od 6:00 trafiało na poprzedni wieczór.
+5. **Zmiana osoby.** Godziny zostają przy zmianie, a zgłoszenie i nadgodziny poprzedniej osoby wygasają. Odpadły
+   `hours_conflicts`, `person_got_shift` i wygasanie przez nachodzenie: walidator widzi prawdziwe godziny, więc nachodzenie
+   to zwykły problem. Gdy kierownik je wymusi, liczą się obie zmiany, jak zawsze przy dwóch zmianach naraz.
+6. **API odczytu.** Przy zmianach zamiast `worked` jest `changed_from` (godziny sprzed zmiany, różnica, `by_manager`), tylko
+   dla statusu `approved`.
+7. **Dane.** Migracja `worktime.0002` wpisuje do grafiku godziny zatwierdzone do tej pory (opublikowana wersja i szkice
+   z niej), a w `HoursChange` zapisuje plan. Sumy i wypłaty się nie zmieniają. Jest odwracalna. Grafik usunięty przed tą
+   zmianą dostaje te godziny przy „Przywróć” (`hours_came_back`).
+8. **Ekrany.** Strona: `WorkedHours.tsx` („Teraz w grafiku … Wcześniej było …”, pytanie „Zapisać mimo to?”, „Przywróć
+   6:00–14:00”), karta zmiany i „Mój grafik”. Aplikacja: to samo w `worked_hours.dart`, `hours_sheet.dart`
+   i `my_schedule_screen.dart`.
+
+Testy: `tests/test_published_hours.py`, `tests/test_worktime.py`, `tests/test_assistant_hours.py`, `HoursScreen.test.tsx`,
+`mobile/test/manager/hours_test.dart`.

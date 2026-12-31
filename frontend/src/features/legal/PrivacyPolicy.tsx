@@ -157,8 +157,9 @@ export function PrivacyPolicy() {
           </li>
           <li>Kody logowania: do doby. Kopie zapasowe bazy: najdłużej 14 dni.</li>
           <li>
-            To, co kierownik usunie w panelu, na przykład grafik albo okres z prośbami, czeka jeszcze 24 godziny, żeby dało
-            się to przywrócić. Potem znika. Gdy usuniesz konto, Twoje prośby i dyspozycje znikają stamtąd od razu.
+            To, co kierownik usunie w panelu, na przykład grafik, okres z prośbami albo osobę z listy lokalu razem z jej
+            dyspozycjami i prośbami, czeka jeszcze 24 godziny, żeby dało się to przywrócić. Potem znika. Gdy usuniesz
+            konto, Twoje prośby i dyspozycje znikają stamtąd od razu.
           </li>
           <li>Akceptacja umowy powierzenia: dopóki mamy dane firmy, także po usunięciu Twojego konta.</li>
           <li>

@@ -12,7 +12,7 @@ from uuid import UUID
 
 from django.db.models import Max
 from django.http import HttpResponse
-from ninja import Router, Schema
+from ninja import Field, Router, Schema
 
 from apps.accounts.models import bank_account_text
 from apps.core.csv_file import csv_file
@@ -44,6 +44,15 @@ class LocationHoursOut(Schema):
     hours: float
 
 
+class WeekHoursOut(Schema):
+    """A week from Monday to Sunday, or the part of it inside the days of the report."""
+
+    start: date
+    end: date
+    # Hours of everybody in the report.
+    hours: float
+
+
 class EmployeeHoursOut(Schema):
     employee_id: UUID
     name: str
@@ -55,6 +64,8 @@ class EmployeeHoursOut(Schema):
     longer: float = 0
     shorter: float = 0
     by_location: list[LocationHoursOut]
+    # Of the total: hours in each of the report's `weeks`, in their order (0: none). They add up to the total.
+    by_week: list[float] = Field(default_factory=list)
     # Also worked this month in locations this manager does not run: the total here is not the whole month.
     elsewhere: bool
     # Pay in złoty before tax (hours that count × the shift's rate, plus supplements); None when no shift had a rate.
@@ -71,6 +82,8 @@ class HoursReportOut(Schema):
     month: str
     locations: list[LocationColumnOut]
     rows: list[EmployeeHoursOut]
+    # Every week of the report, also one without a shift; a week on the turn of the month has only this month's days.
+    weeks: list[WeekHoursOut] = Field(default_factory=list)
     total: float
     # Sum of the people's pay; None when no shift of the month had a rate (the screen then says where to set one).
     pay: float | None = None
@@ -198,6 +211,8 @@ def _report_and_days(ctx: TenantContext, first: date, nxt: date) -> tuple[HoursR
         for employee_id, by_location in seconds.items()
     }
     used = [loc for loc in locations if any(loc.pk in h for h in hours.values())]
+    by_day = {employee_id: _rounded_days(days) for employee_id, days in day_seconds.items()}
+    weeks = _weeks(first, nxt)
     result = []
     for employee_id, profile in people.items():
         result.append(
@@ -213,6 +228,10 @@ def _report_and_days(ctx: TenantContext, first: date, nxt: date) -> tuple[HoursR
                     LocationHoursOut(location_id=loc.pk, hours=round(hours[employee_id][loc.pk], 2))
                     for loc in used
                     if hours[employee_id].get(loc.pk)
+                ],
+                by_week=[
+                    round(sum(value for day, value in by_day[employee_id].items() if start <= day <= end), 2)
+                    for start, end in weeks
                 ],
                 elsewhere=employee_id in elsewhere,
                 pay=pay[employee_id].amount,
@@ -235,13 +254,27 @@ def _report_and_days(ctx: TenantContext, first: date, nxt: date) -> tuple[HoursR
         month=f"{first:%Y-%m}",
         locations=[LocationColumnOut(id=loc.pk, name=loc.name) for loc in used],
         rows=result,
+        weeks=[
+            WeekHoursOut(start=start, end=end, hours=round(sum(row.by_week[n] for row in result), 2))
+            for n, (start, end) in enumerate(weeks)
+        ],
         total=round(sum(r.total for r in result), 2),
         latest_month=f"{latest:%Y-%m}" if latest else None,
         pay=amounts_total(r.pay for r in result),
         supplements_pay=amounts_total(r.supplements_pay for r in result),
         unpriced_hours=round(sum(p.unpriced_seconds for p in pay.values()) / 3600, 2),
     )
-    return report, {employee_id: _rounded_days(days) for employee_id, days in day_seconds.items()}
+    return report, by_day
+
+
+def _weeks(first: date, nxt: date) -> list[tuple[date, date]]:
+    """Weeks from Monday to Sunday between `first` and the day before `nxt`, cut to these days."""
+    result, start = [], first
+    while start < nxt:
+        end = min(start + timedelta(days=6 - start.weekday()), nxt - timedelta(days=1))
+        result.append((start, end))
+        start = end + timedelta(days=1)
+    return result
 
 
 def _rounded_days(seconds: dict[date, float]) -> dict[date, float]:

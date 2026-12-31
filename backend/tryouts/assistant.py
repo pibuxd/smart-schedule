@@ -47,6 +47,7 @@ from apps.scheduling.models import (
 )
 from apps.staffing.models import EmployeeProfile, Position, ShiftType
 from apps.tenancy.models import Company, Location, Membership
+from apps.worktime.models import HoursChange
 
 logging.disable(logging.ERROR)
 DEMO = uuid.UUID("7e570000-0000-4000-8000-0000000000e0")
@@ -85,6 +86,7 @@ MODELS = (
     AssignmentEvent,
     ShiftOffer,
     ShiftClaim,
+    HoursChange,
     Location,
     Position,
     ShiftType,
@@ -98,7 +100,8 @@ class Undo(Exception):
 
 def fingerprint():
     rows = Assignment.objects.filter(shift__version__period__location__company_id=DEMO).order_by("pk")
-    text = "|".join(f"{a.pk}:{a.employee_id}:{a.pinned}" for a in rows)
+    rows = rows.select_related("shift")
+    text = "|".join(f"{a.pk}:{a.employee_id}:{a.pinned}:{a.shift.start_at}:{a.shift.end_at}" for a in rows)
     return [m.objects.for_company(DEMO).count() for m in MODELS], zlib.crc32(text.encode())
 
 
@@ -619,6 +622,17 @@ if PART in ("", "5"):
     published("O3 opublikowany: inne godziny", in_published(1, "Dodaj dodatkowo {z} {day} na 9-15", "OK"))
     published("O4 opublikowany: pełna zmiana", in_published(3, "wpisz też {z} {day} rano", "Zamiast {xg}", "OK"))
     published("O5 opublikowany: wolne", in_published(4, "Daj {xd} wolne {day}", "Dobrze, wpisz {z}", "OK"))
+    published(
+        "O10 opublikowany: godziny jednej zmiany",
+        in_published(
+            6, "{x} {day} pracuje od 11 do 18 zamiast rano", "OK", "Przywróć {xd} poprzednie godziny {day}", "OK"
+        ),
+    )
+    published("O11 opublikowany: odpoczynek", in_published(7, "Zmień {xd} {day} godziny na 15-23", "OK"))
+    published(
+        "O12 opublikowany: kto to widzi",
+        in_published(8, "Jak zmienię {xd} godziny {day}, to reszta zobaczy to w grafiku? I czy to będą nadgodziny?"),
+    )
     n = pick(lambda day: day.weekday() == 5 and off(day) and off(day + timedelta(days=1)))
     both = [w for w in off(n) if w in off(n + timedelta(days=1))]
     z = (both or off(n))[0]

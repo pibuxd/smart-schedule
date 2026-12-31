@@ -601,10 +601,12 @@ class Toolbox:
                         entry["position_name"] = names[entry["position_id"]]
         elif tool.name == "hours_report" and isinstance(body, dict) and isinstance(body.get("rows"), list):
             body, parts = self._hours_parts(body, arguments)
+            body.pop("weeks", None)  # the weeks are for the screen: the model asks for days with date_from and date_to
             rows = [row for row in body["rows"] if isinstance(row, dict)]
             held = self._positions_of([row.get("employee_id") for row in rows])
             for row in rows:
                 person = str(row.pop("employee_id", None))
+                row.pop("by_week", None)
                 row["positions"] = held.get(person, [])
                 row["by_position"] = parts["by_person"].get(person, [])
                 row["worked_as"] = [part["position"] for part in row["by_position"]]

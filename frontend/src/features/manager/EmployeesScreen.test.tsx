@@ -5,6 +5,7 @@ import { mockApi, renderScreen } from '../../test/render'
 import { chooseOption, findSelect } from '../../test/select'
 import { EmployeesScreen } from './EmployeesScreen'
 import { AsManager } from './test-utils'
+import { UndoProvider } from './Undo'
 
 const person = (id: string, first: string, experience: 1 | 2 | 3) => ({
   id,
@@ -577,6 +578,42 @@ describe('EmployeesScreen', () => {
 
     await vi.waitFor(() => expect(calls.find((c) => c.method === 'DELETE')?.url).toBe('/api/employees/e1?location_id=l1'))
     await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it('offers "Cofnij" after removing a person and after cancelling an invitation', async () => {
+    const waiting = { id: 'i1', phone: '+48601000001', first_name: '', last_name: '', role: 'employee', status: 'pending', position_ids: [] }
+    const calls = mockApi((method, path) => {
+      if (method === 'DELETE') return [200, { deletion_id: 'd-person' }]
+      if (method === 'POST' && path === '/api/invitations/i1/cancel') return [200, { ...waiting, status: 'cancelled', deletion_id: 'd-invited' }]
+      if (method === 'POST' && path.endsWith('/restore')) return [200, { deletion: {}, notes: [] }]
+      if (path.endsWith('/employees')) return [200, [person('e1', 'Ala', 2)]]
+      if (path.endsWith('/setup')) return [200, setup]
+      if (path.endsWith('/invitations')) return [200, [waiting]]
+      return [404, { detail: 'Nie ma' }]
+    })
+    renderScreen(
+      <AsManager>
+        <UndoProvider>
+          <EmployeesScreen locationId="l1" />
+        </UndoProvider>
+      </AsManager>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Zmień: Ala Nowak' }))
+    const sheet = await screen.findByRole('dialog')
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Usuń z lokalu' }))
+    const question = within(sheet).getByRole('alert')
+    expect(question).toHaveTextContent('Przez 24 godziny możesz to przywrócić w „Usunięte”.')
+    expect(question).not.toHaveTextContent('tylko przez nowe zaproszenie')
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Tak, usuń z lokalu' }))
+    expect(await screen.findByText('Usunięto osobę z lokalu.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Cofnij' }))
+    await vi.waitFor(() => expect(calls.some((c) => c.url === '/api/deletions/d-person/restore')).toBe(true))
+
+    const row = (await screen.findByText('+48 601 000 001')).closest('li')!
+    fireEvent.click(within(row).getByRole('button', { name: 'Anuluj zaproszenie' }))
+    expect(await screen.findByText('Anulowano zaproszenie.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Cofnij' }))
+    await vi.waitFor(() => expect(calls.some((c) => c.url === '/api/deletions/d-invited/restore')).toBe(true))
   })
 
   it('says where a person who works in several locations stays after removal from this one', async () => {
