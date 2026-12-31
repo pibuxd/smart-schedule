@@ -20,8 +20,9 @@ class ReadContext:
 
 
 def lock_location(location):
-    # Same order as generation/publication; callers must already be inside atomic().
-    Company.objects.select_for_update().get(pk=location.company_id)
+    # Same order as generation/publication; callers must already be inside atomic(). `no_key`: somebody who holds the
+    # location (a list of rules being saved) still adds rows of this company, so nobody waits for the other forever.
+    Company.objects.select_for_update(no_key=True).get(pk=location.company_id)
     Location.objects.for_company(location.company_id).select_for_update().get(pk=location.pk)
 
 
