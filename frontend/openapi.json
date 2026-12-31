@@ -1101,6 +1101,7 @@
             }
           }
         },
+        "description": "Take back an unanswered invitation: an employee's any manager of the location, a manager's only the owner, an\nowner's only the Grafikomat team, like sending them.",
         "tags": [
           "tenancy"
         ],
@@ -17110,6 +17111,16 @@
             "title": "Other Company",
             "type": "boolean"
           },
+          "can_change_account": {
+            "default": true,
+            "title": "Can Change Account",
+            "type": "boolean"
+          },
+          "can_change_phone": {
+            "default": false,
+            "title": "Can Change Phone",
+            "type": "boolean"
+          },
           "position_ids": {
             "items": {
               "format": "uuid",
@@ -18744,6 +18755,10 @@
             "title": "Asks Availability",
             "type": "boolean"
           },
+          "changes_company_rules": {
+            "title": "Changes Company Rules",
+            "type": "boolean"
+          },
           "outside_agreements": {
             "title": "Outside Agreements",
             "type": "boolean"
@@ -18794,6 +18809,7 @@
           "decides_claims",
           "has_reminder",
           "asks_availability",
+          "changes_company_rules",
           "outside_agreements",
           "changes_agreements",
           "arranges",

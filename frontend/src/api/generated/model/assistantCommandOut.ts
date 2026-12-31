@@ -32,6 +32,7 @@ export interface AssistantCommandOut {
   decides_claims: boolean;
   has_reminder: boolean;
   asks_availability: boolean;
+  changes_company_rules: boolean;
   outside_agreements: boolean;
   changes_agreements: boolean;
   arranges: boolean;

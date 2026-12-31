@@ -36,7 +36,8 @@ Skrypt `deploy/setup-server.sh`:
 4. sprawdza, czy ta wersja ma na GitHubie zielone testy,
 5. buduje i uruchamia kontenery (`docker-compose.yml` + `docker-compose.prod.yml`: porty 80 i 443, baza niewidoczna
    z zewnątrz), a potem sprawdza publiczny adres i każdą kolejkę zadań,
-6. ustawia codzienną kopię bazy o 03:15 i automatyczne wdrażanie nowych wersji (sekcja 3).
+6. ustawia codzienną kopię bazy o 03:15, codzienne przycinanie cache budowania o 04:43 i automatyczne wdrażanie nowych
+   wersji (sekcja 3).
 
 Pierwsze budowanie trwa kilka minut. Skrypt można uruchomić ponownie: istniejącego `.env` i bazy nie rusza.
 
@@ -148,6 +149,13 @@ czas, a zapytania do API czekają na start nowej wersji (kilkanaście sekund, na
   budowania i ponad 2 minuty startu). Gdy trwa to ponad minutę, strona i aplikacje dostają błąd 502 i piszą
   „To błąd po naszej stronie”. `update.sh` uruchamia najpierw samo API, a worker, asystenta, solver i Caddy dopiero,
   gdy ono odpowiada, żeby nie zostały wyłączone.
+- Po udanym wdrożeniu `update.sh` usuwa stare obrazy. Cache budowania przycina do 3 GB (warstwy obecnych obrazów się w
+  to nie wliczają) na końcu każdego wdrożenia, które zaczęło budować, także nieudanego; kod wyjścia skryptu zostaje
+  ten sam. Poza wdrożeniami robi to cron codziennie o 04:43 (`/etc/cron.d/grafikomat-build-cache`), pod tą samą blokadą
+  co wdrożenie, więc nigdy w trakcie budowania. Minuta nie dzieli się przez 5, bo wtedy blokadę bierze na chwilę
+  `auto-update.sh`. Jedno i drugie usuwa tylko cache: obrazy, kontenery i wolumeny zostają. Ile zajmuje:
+  `docker system df`. Na serwerze postawionym wcześniej plik crona trzeba utworzyć raz ręcznie (wiersz jest w
+  `deploy/setup-server.sh`); wyłączenie: `rm /etc/cron.d/grafikomat-build-cache`.
 - Co się działo, także dlaczego coś nie weszło: `tail -n 50 /var/log/grafikomat-update.log`.
 - Jeśli wdrożenie się nie uda (także wtedy, gdy API nie wstanie po aktualizacji), automat próbuje jeszcze raz
   po 5 minutach. Po drugiej porażce zostawia tę wersję i czeka na następny commit (poprawkę). W logu jest wtedy
