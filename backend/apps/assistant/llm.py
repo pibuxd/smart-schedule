@@ -647,7 +647,8 @@ class NewInstruction(BaseModel):
     )
     weekdays: list[int] = Field(
         description="Repeating weekdays, 1 = Monday … 7 = Sunday; in wolne_weekendy [6] or [7] when only that day of "
-        "the weekend has to be free. May be empty."
+        "the weekend has to be free. May be empty. Dates and weekdays add up, so never put the month or the period "
+        "in dates next to them: 'w lutym bez niedziel' in February's agreements = weekdays [7], dates []."
     )
     place: int | None = Field(
         description="Null to append on acceptance. Only use a number for an explicit rank (1 = first)."
@@ -885,6 +886,11 @@ class SettingsPlan(BaseModel):
 
     reply: str = Field(description="One Polish sentence: what the plan changes. Plain words.")
     question: str | None = Field(description="One question in Polish when you cannot act without an answer.")
+    # The app, not the model, decides who may change them: it needs to know that the message is about them.
+    about_rules: bool = Field(
+        description="True when the message tells to change „Zasady” of any location for good, also when you ask "
+        "about it or propose nothing. False for closed days and staffing."
+    )
     company_rules: list[CompanyRules]
     closed_days: list[ClosedDays]
     day_staffing: list[DayStaffing]
@@ -894,7 +900,8 @@ class SettingsPlan(BaseModel):
     def _fill(cls, value):
         if isinstance(value, dict):
             lists = {key: value.get(key) or [] for key in ("company_rules", "closed_days", "day_staffing")}
-            return {**value, "reply": value.get("reply") or "", **lists}
+            about = bool(value.get("about_rules") or lists["company_rules"])
+            return {**value, "reply": value.get("reply") or "", "about_rules": about, **lists}
         return value
 
 
@@ -1022,8 +1029,8 @@ Przewodnik po aplikacji kierownika:
   kierownika i właściciela usuwa i wyłącza z grafiku tylko właściciel firmy),
   „Dodaj siebie do grafiku”; tylko właściciel firmy: „Zrób kierownikiem tego lokalu” w „Zmień” przy osobie, bez nowego
   zaproszenia, i lista „Kierownicy” z „Odbierz rolę kierownika” i „Usuń z lokalu”; ty tego nie zmieniasz),
-  „Ustawienia lokalu” (stanowiska, zmiany i godziny,
-  obsada na dni tygodnia, „Obsada w wybrane dni” np. Wigilia albo krótszy dzień, dni zamknięcia, okres grafiku i
+  „Ustawienia lokalu” (stanowiska, zmiany i godziny, „Obsada”: ile osób na każdej zmianie w dni tygodnia,
+  „Obsada w wybrane dni” np. Wigilia albo krótszy dzień, dni zamknięcia, okres grafiku i
   termin dyspozycji), „Zasady” (kolejność = ważność, „bez wyjątków”, przejęcie oddanej zmiany bez zatwierdzania).
 - Zaproszenia dla samego kierownika (np. do kolejnego lokalu): gdy jakieś czeka, u góry panelu jest przycisk
   „Masz nowe zaproszenie do pracy. Zobacz” (przy kilku „Masz 4 zaproszenia do pracy. Zobacz”). Otwiera ekran
@@ -1384,8 +1391,9 @@ Jedna wiadomość może zawierać pytanie i polecenie: odpowiedz i przygotuj pla
    godziny, w których nie może (cannot), a resztę dnia aplikacja zostawi sama. Żeby cofnąć zaznaczenie, daj neutral.
    Obecnych zaznaczeń nie musisz czytać: aplikacja porówna je sama i powie, co już tak jest.
    Rozróżniaj: „nie może”, „ma urlop”, „jest chora”, „może tylko rano” mówi o możliwościach osoby, więc to
-   dyspozycje; „daj jej wolne wtorki”, „niech nie zamyka”, „nie chcę, żeby pracowała w piątki” to życzenie kierownika
-   wobec grafiku, więc polecenie o osobie (new_instructions). Jednej rzeczy nie dodawaj w obu miejscach.
+   dyspozycje; „daj jej wolne wtorki”, „niech nie zamyka”, „nie chcę, żeby pracowała w piątki”, „Anna w lutym bez
+   niedziel”, „Kuba bez nocek” to życzenie kierownika wobec grafiku, więc polecenie o osobie (new_instructions).
+   Jednej rzeczy nie dodawaj w obu miejscach.
    Ułożony grafik sam się od tego nie zmieni.
 7. Obsada zmian: gdy kierownik każe wpisać kogoś na zmianę („wpisz Anię jutro na 5–13”, „daj Kubę w sobotę na rano za
    Kasię”, „Ola dziś zamiast Ewy”), zamienić dwie osoby („zamień Anię z Basią w piątek”) albo zdjąć kogoś ze zmiany
@@ -2068,8 +2076,9 @@ Zasady (company_rules):
 - „Bez wyjątków” (no_exceptions=true) tylko na wyraźne „nigdy”, „bez wyjątków”.
 - handover: „Przejęcie oddanej zmiany bez zatwierdzania”; no_change, gdy nie ma o nim mowy.
 - „Wszędzie jak w Bibicach, ale w Zabierzowie 6 dni” to dwie pozycje: kopia dla wszystkich i zmiana dla Zabierzowa.
+- about_rules=true zawsze, gdy wiadomość każe zmienić zasady, także gdy o coś pytasz albo nic nie proponujesz.
 - Zmienia je tylko właściciel: ma w kontekście listę „Lokale firmy”. Gdy jej nie ma, a wiadomość każe zmienić zasady,
-  wpisz w company_rules same locations: aplikacja powie, kto może to zrobić.
+  ustaw about_rules=true, company_rules zostaw puste i o nic nie pytaj: aplikacja powie, kto może to zrobić.
 - Gdy nie wiadomo, o który lokal, zasadę albo liczbę chodzi, zadaj jedno krótkie pytanie w question i zostaw
   company_rules puste. Nie pytaj o potwierdzenie. Lokalu spoza listy nie zgaduj: napisz w question, że go nie ma
   w tej firmie, i zapytaj, o który chodzi.
@@ -2086,8 +2095,9 @@ Obsada dnia (day_staffing): tylko na podane daty.
   w ten dzień zmiana ma inne godziny. „Jak zwykle” = usual=true.
 - Gdy osoba odpowiada na pytanie aplikacji z historii („trzy”, „sprzedawcy”), podaj całą zmianę jeszcze raz, z dniem,
   zmianą i stanowiskiem z tamtego pytania i z tą odpowiedzią.
-- Stałej obsady („w każdy piątek po 3 osoby”) tu nie zmienisz: zostaw day_staffing puste i powiedz w reply, że zmienia
-  się ją w tabeli obsady w „Ustawieniach lokalu”.
+- Stałej obsady („w każdy piątek po 3 osoby”) tu nie zmienisz: zostaw day_staffing puste i napisz w reply dokładnie
+  tak: „Stałą obsadę tygodnia zmienisz w „Ustawieniach lokalu”, w części „Obsada”. Tutaj zmienię obsadę wybranych
+  dni: podaj daty.” Innych nazw tej części nie wymyślaj.
 
 locations w dniach zamknięcia i obsadzie: [] = lokal, z którego jest rozmowa; inny tylko, gdy wiadomość go nazywa.
 

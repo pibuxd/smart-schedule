@@ -282,6 +282,42 @@ def range_as_written(dates: Sequence[str], text: str) -> list[str]:
     return (day_range(first, last) if (first.day, last.day) in written else []) or list(dates)
 
 
+def weekdays_in_ranges(
+    dates: Sequence[str], weekdays: Sequence[int], span: tuple[date, date] | None
+) -> tuple[list[str], list[int]]:
+    """The days of a wish whose weekdays stand next to a long range: "Anna w lutym bez niedziel" came back as Sundays
+    and every day of February, and the plan read "wolne w niedziele i 1.02–28.02" (try-out of 1.01.2027). Dates and
+    weekdays add up, so a range that already holds every such weekday of `span` (the period, when known), or that is
+    whole calendar months, makes the weekdays say nothing: they were meant to narrow it. Such a range becomes its days
+    of those weekdays; when that is every such day of the period, the weekdays alone say it. Shorter ranges stay
+    ("w niedziele i od 8 do 14 lutego"). `weekdays`: 1 = Monday … 7 = Sunday."""
+    week = {w - 1 for w in weekdays if isinstance(w, int) and 1 <= w <= 7}
+    days = sorted({d for d in map(_parse_date, dates) if d is not None})
+    if not week or len(days) < 7 or len(days) != len(set(dates)):
+        return list(dates), list(weekdays)
+    runs: list[list[date]] = []
+    for day in days:
+        if runs and day == runs[-1][-1] + timedelta(days=1):
+            runs[-1].append(day)
+        else:
+            runs.append([day])
+    in_span: set[date] = set()
+    if span is not None:
+        in_span = {day for day in map(_parse_date, day_range(*span)) if day is not None and day.weekday() in week}
+
+    def narrows(run: list[date]) -> bool:
+        months = run[0].day == 1 and (run[-1] + timedelta(days=1)).day == 1
+        return len(run) >= 7 and (months or (bool(in_span) and in_span <= set(run)))
+
+    narrowed = {day for run in runs if narrows(run) for day in run if day.weekday() in week}
+    rest = [day for run in runs if not narrows(run) for day in run]
+    if len(rest) == len(days):
+        return list(dates), list(weekdays)
+    if in_span and narrowed >= in_span:
+        return [day.isoformat() for day in rest], list(weekdays)
+    return [day.isoformat() for day in sorted({*narrowed, *rest})], []
+
+
 def clean(
     *,
     type: str,

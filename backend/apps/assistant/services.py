@@ -1460,6 +1460,8 @@ def _checked_preference(
     confidence = min(1.0, max(0.0, float(preference.confidence)))
     if any(not start <= d <= end for d in preference.dates):
         return None, "dni spoza okresu"
+    if preference.type != "wolne_weekendy":
+        preference.dates, preference.weekdays = readings.weekdays_in_ranges(preference.dates, preference.weekdays, span)
     data = readings.clean(
         type=preference.type,
         person=preference.person,
@@ -2110,6 +2112,23 @@ def _without_proposals(reply: str) -> str:
     return " ".join(x for x in readings.sentences(reply) if not re.search(announces, x, re.I))
 
 
+def _about_the_planned(reply: str, people: dict[str, str], writer: str, shown: str) -> str:
+    """The model's sentences without a proposal that names somebody the plan is not about: "Proponuję dopisać Annie
+    Nowickiej…" stood over the plan's "Anna Wiśniewska", with the surname of the manager who wrote (try-out of
+    1.01.2027). `people`: the location's people by label; `writer`: the full name of who wrote; `shown`: the plan's own
+    lines and the message, where a person may be named."""
+    surnames = {name.split()[-1] for name in (*people, writer) if len(name.split()) > 1}
+    forms = {surname: rf"\b{tools._name_forms(surname)}\b" for surname in surnames}
+    # In the answer a surname has its capital letter; the manager may have written it without one.
+    others = [re.compile(form) for form in forms.values() if not re.search(form, shown, re.I)]
+    announces = r"\b(?:proponuj|przygotowa|zapi[sz]|wpis|dopis|zamieni|zastąpi|zdejm)"
+    return " ".join(
+        sentence
+        for sentence in readings.sentences(reply)
+        if not (re.search(announces, sentence, re.I) and any(pattern.search(sentence) for pattern in others))
+    )
+
+
 # "Po zatwierdzeniu zapisze się w „Ustaleniach” i ułoży się według niego grafik": accepting arranges nothing by itself.
 _ARRANGES = re.compile(r"\bpo zatwierdzeniu\b.*\buł[oó]ż(?:y|ę|ymy|ony zostanie)\b", re.I)
 
@@ -2127,9 +2146,12 @@ def _without_app_claims(reply: str) -> str:
 
 
 # The guide's words, in the form a person can look for: the button is „Wyślij kierownikowi” ("Wyślij kierownikiem" in a
-# live answer), and "zmieniasz sam" says a gender nobody told the assistant.
+# live answer), the parts of "Ustawienia lokalu" are „Obsada” and „Obsada w wybrane dni” ("Obsada na dni tygodnia" and
+# "Obsada w wybór dni" in the try-out of 1.01.2027), and "zmieniasz sam" says a gender nobody told the assistant.
 _WORDS = (
     (re.compile(r"„Wyślij kierowni\w+”"), "„Wyślij kierownikowi”"),
+    (re.compile(r"„Obsada w wyb\w+ dni\w*”"), "„Obsada w wybrane dni”"),
+    (re.compile(r"„Obsada (?:na|w) dni\w* tygodnia”"), "„Obsada”"),
     (
         re.compile(
             r"\b((?:zmieni|poprawi|z?robi|ustawi|układa|decyduj|dopisuj|wpisuj|zatwierdza|opublikuj|publikuj)"
@@ -2745,6 +2767,10 @@ def check_plan(
             .filter(location=location, removed_at__isnull=True, employees__pk=employee)
             .values_list("name", "pk")
         )
+        if new.type != "wolne_weekendy":
+            new.dates, new.weekdays = readings.weekdays_in_ranges(
+                new.dates, new.weekdays, (period.start, period.end) if period is not None else None
+            )
         if not new.weekdays and new.min_days is None:
             new.dates = readings.range_as_written(new.dates, text)
         places = {}
@@ -2903,8 +2929,11 @@ def check_plan(
     decided = handovers.entries
     everywhere = companywide.check(inviter, settings.company_rules if settings else [])
     dates = location_days.check(inviter, location, settings, today) if inviter else location_days.Changes()
-    unanswered = not (location_days.asked_for(settings) or (settings and settings.question))
-    if answer.settings_request.strip() and unanswered and not companywide.may_use(inviter):
+    # Who may change "Zasady" for good is the app's decision. The settings part says only that the message is about
+    # them (`about_rules`); whatever else it answered or asked, somebody without the right hears the refusal, and a
+    # message about something else (the staffing of every week) never does (try-out of 1.01.2027).
+    no_right = settings is not None and settings.about_rules and not companywide.may_use(inviter)
+    if no_right and not everywhere.rejected:
         everywhere.refuse(companywide.OWNER_ONLY)
     lines += everywhere.lines + dates.lines
     already += everywhere.already + dates.already
@@ -2972,7 +3001,7 @@ def check_plan(
             arrange_note = ""
             rejected = True
     question = model_question(answer.question, strict=False) or (
-        model_question(settings.question, strict=False) if settings else ""
+        model_question(settings.question, strict=False) if settings and not no_right else ""
     )
     # Several places on the schedule fit the words, or none without an answer: the app asks, and proposes nothing yet.
     asks = "" if rejected else moves.question or first_ask.question or hours.question or dates.question
@@ -3066,6 +3095,8 @@ def check_plan(
             reply = collecting.without_the_request(reply)
         if not arrange:
             reply = " ".join(x for x in readings.sentences(reply) if not _ARRANGES.search(x))
+        writer = inviter.user.full_name if inviter is not None else ""
+        reply = _about_the_planned(reply, people, writer, "\n".join([text, *lines]))
         reply = reply or CHANGES_REPLY
     elif not question and (not reply or skipped or (_only_proposes(reply) and not _only_replies(answer))):
         # Everything in the plan was already so or was left out: the notes say why, nothing waits for acceptance.

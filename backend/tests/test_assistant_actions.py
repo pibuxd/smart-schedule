@@ -4,7 +4,7 @@ changed meanwhile (docs/plan.md 88)."""
 import pytest
 
 from apps.accounts.models import User
-from apps.assistant import actions, llm, services, tools
+from apps.assistant import actions, companywide, llm, services, tools
 from apps.assistant.models import AssistantCommand, ManagerInstruction
 from apps.rules.models import RuleSetting
 from apps.tenancy.models import Membership, Role
@@ -26,7 +26,7 @@ def test_only_its_own_part_can_express_an_action(action):
 
 
 def test_every_field_that_changes_something_is_on_the_list():
-    words = {"answer_source", "topic", "reply", "question", "settings_request"}
+    words = {"answer_source", "topic", "reply", "question", "settings_request", "about_rules"}
     listed = {name for action in actions.ACTIONS for name in action.answers}
     assert {name for answer in ANSWERS.values() for name in answer.model_fields} - words == listed
 
@@ -45,12 +45,13 @@ class TestTwoParts:
     def talk(self, api, shop, with_key, monkeypatch):
         """Sends a message; the second part answers with `changes` and its calls are kept in `talk.asked`."""
 
-        def send(answer, *changes, user=None, fails=False):
+        def send(answer, *changes, user=None, fails=False, **said):
             def settings(text, asked, context, toolbox):
                 send.asked.append((text, asked, context, toolbox))
                 if fails:
                     raise llm.AssistantError("down")
-                return llm.SettingsPlan(reply="Proponuję zmianę zasad.", question=None, company_rules=list(changes))
+                words = {"reply": "Proponuję zmianę zasad.", "question": None, **said}
+                return llm.SettingsPlan(**words, company_rules=list(changes))
 
             api.login(user or shop["manager"])
             monkeypatch.setattr(llm, "plan_command", lambda text, context, toolbox=None: answer)
@@ -86,9 +87,25 @@ class TestTwoParts:
     def test_a_manager_is_refused_the_rules_of_locations(self, shop, talk):
         user = User.objects.create_user(next_phone(), first_name="Kierownik")
         Membership.objects.create(company=shop["company"], user=user, role=Role.MANAGER).locations.add(shop["bibice"])
-        for changes in ([change("*", copy_from="Bibice")], []):  # also when the settings part leaves it out
-            body = talk(plan(settings_request="we wszystkich lokalach"), *changes, user=user)
-            assert not body["can_apply"] and "właściciel firmy" in body["notes"][0]
+        asked = plan(reply="", settings_request="we wszystkich lokalach")
+        body = talk(asked, change("*", copy_from="Bibice"), user=user)
+        assert not body["can_apply"] and body["notes"] == [companywide.OWNER_ONLY]
+        # Also when the settings part proposes nothing, or asks about a location it cannot see (try-out of 1.01.2027:
+        # "Nie ma w tej firmie lokalu Bibice — o który lokal chodzi?" stood in place of the refusal).
+        for said in ({}, {"question": "Nie ma w tej firmie lokalu Bibice. O który lokal chodzi?"}):
+            body = talk(asked, user=user, about_rules=True, **said)
+            assert not body["can_apply"] and body["notes"] == [companywide.OWNER_ONLY]
+            assert body["question"] is None
+
+    def test_a_manager_who_asks_about_something_else_hears_no_word_about_rules(self, shop, talk):
+        """ "Od lutego w każdy piątek mają być 3 osoby na popołudniu": the staffing of every week is not changed in the
+        chat, and the answer says where it is. The refusal about "Zasady" stood there instead (try-out of 1.01.2027)."""
+        user = User.objects.create_user(next_phone(), first_name="Kierownik")
+        Membership.objects.create(company=shop["company"], user=user, role=Role.MANAGER).locations.add(shop["bibice"])
+        where = "Stałą obsadę tygodnia zmienisz w „Ustawieniach lokalu”, w części „Obsada”."
+        body = talk(plan(reply="", settings_request="w każdy piątek 3 osoby na popołudniu"), user=user, reply=where)
+        assert body["reply"] == where and body["notes"] == [] and not body["can_apply"]
+        assert body["status"] == "ready" and body["question"] is None
 
     def test_no_half_of_a_plan_when_the_second_part_fails(self, talk):
         body = talk(

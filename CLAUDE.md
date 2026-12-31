@@ -273,7 +273,7 @@ public address, never commit server addresses, passwords or keys.
   answer's fields, the plan's keys, the function that saves it and its part. A new skill is a module with `check` and
   `apply` and a row there. The chat is one, the assistant has two parts: `everyday` (`llm.CommandPlan`) and `settings`
   (`llm.SettingsPlan`, called only when the first one passes on `settings_request`; the app then refuses what the person
-  may not change). Settings go only to `SettingsPlan`; `CommandPlan` must not be able to express them. Besides the
+  may not change: the part says that a message is about "Zasady", `about_rules`, and never who may). Settings go only to `SettingsPlan`; `CommandPlan` must not be able to express them. Besides the
   owner's rules they are closed days and the staffing of a date, for any manager of the location
   (`assistant/location_days.py`, docs/plan.md 89). A plan remembers what it was
   compared with, and saving it over something changed meanwhile is a 409. The aim (Piotr,
@@ -484,7 +484,9 @@ public address, never commit server addresses, passwords or keys.
   failures of the service are retried (`llm.may_retry`). Names in tool calls go through `tools.chosen_names` /
   `chosen_people`. A wish about days whose schedule is published (of any month) goes to the managers with a notification.
   The app corrects what the model tends to get wrong: weekdays must be the ones written (`readings.weekdays_as_written`),
-  a wish that names one month is never lasting (`services._one_month_only`), and a complaint about the manager is only
+  weekdays next to a whole month mean those days of the month, not the month too (`readings.weekdays_in_ranges`),
+  a wish that names one month is never lasting (`services._one_month_only`), a proposal that names somebody the plan
+  is not about is dropped (`services._about_the_planned`), and a complaint about the manager is only
   answered, with nothing saved, because managers see the text of saved requests (`_kept_from_the_manager`).
   A question the model would leave to the manager is passed on only after a "tak" to `ASK_TO_PASS_ON`
   (docs/plan.md 70). Buttons named in the guides (`llm.EMPLOYEE_GUIDE`, `MANAGER_GUIDE`) must exist on the screens

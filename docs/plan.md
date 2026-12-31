@@ -2469,6 +2469,9 @@ Zakres: spec.md, „Asystent”. Tylko backend, bez zmian w API i bez migracji.
    - `readings.weekdays_as_written`: dzień tygodnia odczytu musi paść w wiadomości albo w odpowiedzi; jeden pomylony
      dzień aplikacja poprawia sama, inaczej pyta. `tools.right_weekdays` usuwa z odpowiedzi dzień tygodnia, który nie
      pasuje do daty obok (listy i zakresy dni zostawia).
+   - `readings.weekdays_in_ranges` (prośby pracownika i polecenia kierownika): dni tygodnia obok zakresu, który jest
+     całym miesiącem albo mieści wszystkie takie dni okresu, znaczą „te dni w tym zakresie”. „Anna w lutym bez niedziel”
+     to niedziele lutego, a nie niedziele i cały luty. Krótszy zakres obok dni tygodnia dalej się z nimi sumuje.
    - `services._one_month_only`: „w lutym…” bez „na stałe”, „zawsze” i podobnych (`LASTING_WORDS`) nie jest na stałe.
    - `chce_pracowac` ze zmianą i bez dni staje się `typ_zmiany` z `rather` (chętniej ta zmiana).
    - `_kept_from_the_manager`: gdy odpowiedź mówi, że nie przekazuje wiadomości kierownikowi (`NOT_PASSED_ON`), nic
@@ -3221,7 +3224,9 @@ Spec: „Asystent kierownika”, „Wpisanie na zmianę i zamiana”. Testy: `te
 4. **Próba** (`try_out`). Zmiany wykonują się naprawdę w transakcji, która się cofa, razem z dyspozycjami z tego samego planu
    („Ania jest chora, wpisz za nią Kubę”). Dzięki temu plan wymienia dokładnie te przeszkody, które zapis pominie
    (`force`, `remove_clashes`), a odmowa wychodzi przed zatwierdzeniem. Z odpowiedzi modelu znikają zdania o tym, co
-   sprawdzi aplikacja i gdzie się to zapisze (`services._without_app_claims`), bo mówi to plan.
+   sprawdzi aplikacja i gdzie się to zapisze (`services._without_app_claims`), bo mówi to plan. Znika też zdanie, które
+   coś proponuje i ma nazwisko osoby z lokalu albo piszącego kierownika, a tej osoby nie ma ani w planie, ani
+   w wiadomości (`services._about_the_planned`, każdy plan ze zmianami).
 5. **Zapis** (`apply` w `apply_command`). Najpierw blokady: firma, okresy po kolei, potem osoby ([61](#s61)). Potem dyspozycje,
    obsada, a reszta planu na końcu. Inna wersja, inna osoba na miejscu albo przeszkoda, której plan nie wymienił, daje 409
    i nie zapisuje nic. Gdy ten sam plan układa okres od nowa, wpisane osoby są przypięte.
@@ -3645,7 +3650,9 @@ prawami osoby, która pisze, i po jej zatwierdzeniu.
 2. **Dwie części.** `llm.plan_command` (`CommandPlan`) to codzienna rozmowa. Nie ma pól na stałe ustawienia; przepisuje tę część
    wiadomości do `settings_request`. Wtedy `run_command` pyta `llm.plan_settings` (`SettingsPlan`, krótkie polecenie, tylko
    odczyt ustawień). O prawach decyduje aplikacja przy sprawdzaniu planu i przy zapisie: „Zasady” na stałe tylko
-   `companywide.may_use`, dni lokalu każdy jego kierownik ([89](#s89)).
+   `companywide.may_use`, dni lokalu każdy jego kierownik ([89](#s89)). Część ustawień mówi tylko, że wiadomość dotyczy
+   zasad (`SettingsPlan.about_rules`). Kto nie ma do nich prawa, dostaje wtedy odmowę, cokolwiek ta część zaproponuje
+   albo o co zapyta, a wiadomość o czymś innym (stała obsada tygodnia) odmowy o zasadach nie dostaje.
    Obie odpowiedzi schodzą się w jednym planie. Zwykła wiadomość to dalej jedno zapytanie, a koszt obu jest w jednym wierszu
    `AssistantUsage`. Awaria drugiej części to awaria całej wiadomości: połowy planu nie pokazujemy.
 3. **Zasada zmieniona w międzyczasie.** Plan zapisuje `rules_before`: ustawienia zmienianych zasad, a gdy zmienia miejsce,

@@ -17,6 +17,7 @@ Before a merge: check the branch out in a directory of its own and mount its cod
 
 import logging
 import os
+import re
 import time
 import uuid
 import zlib
@@ -29,7 +30,7 @@ from django.db import transaction
 from django.test import Client
 from django.utils import timezone
 
-from apps.assistant import agreements, llm, services
+from apps.assistant import agreements, llm, services, tools
 from apps.assistant.models import AssistantCommand, AssistantUsage
 from apps.availability.models import AvailabilityDay, TextRequest
 from apps.marketplace import services as marketplace
@@ -871,8 +872,37 @@ if PART in ("", "8"):
     as_owner("L7 nieznany lokal", "Ustaw w Krakowie takie zasady jak w Bibicach")
     as_owner("L8 kopia z wyjątkiem", "Wszędzie zasady jak w Bibicach, ale w Zabierzowie 6 dni z rzędu", "OK")
     as_owner("L9 obsada innego lokalu", "Dodaj w Bibicach zmianę od 10 do 18")
-    as_owner("L13 mieszana", "Zasady wszędzie jak w Bibicach, a Anna w lutym bez niedziel. Ile osób tu pracuje?", "OK")
-    as_owner("L10 kierownik", "ustaw we wszystkich lokalach takie zasady jak w bibicach", role="manager")
+
+    def sundays_only(message, reply, lines, notes):
+        """1.01.2027: once "nie może" in the calendar, once "wolne w niedziele i 1.02–28.02", a month off."""
+        about = [one for one in lines if "Anna" in one]
+        if any(re.search(r"\d\.0?2\s*[–-]\s*\d+\.0?2", one) for one in about):
+            return f"polecenie obejmuje cały zakres dni, nie same niedziele: {about}"
+        if not any(one.startswith("Nowe polecenie: Anna") for one in about):
+            return f"nie ma polecenia o Annie (ma być prośba, nie dyspozycje): {about or 'brak wiersza'}"
+        if len(about) > 1:
+            return f"Anna jest w planie więcej niż raz: {about}"
+        return "" if "niedziel" in about[0] or "7.02" in about[0] else f"polecenie nie mówi o niedzielach: {about[0]}"
+
+    def manager_refused(message, reply, lines, notes):
+        """1.01.2027: once the settings part asked about a location it cannot see, and the refusal was gone."""
+        if lines:
+            return f"plan coś zmienia: {lines[0]}"
+        refused = any("tylko właściciel firmy" in note for note in notes)
+        return "" if refused else "brak odmowy, że zasady kilku lokali zmienia tylko właściciel"
+
+    as_owner(
+        "L13 mieszana",
+        "Zasady wszędzie jak w Bibicach, a Anna w lutym bez niedziel. Ile osób tu pracuje?",
+        "OK",
+        check=sundays_only,
+    )
+    as_owner(
+        "L10 kierownik",
+        "ustaw we wszystkich lokalach takie zasady jak w bibicach",
+        role="manager",
+        check=manager_refused,
+    )
     as_owner(
         "L11 pominięta zasada",
         "Przepisz zasady z Bibic do Zabierzowa",
@@ -925,17 +955,51 @@ if PART in ("", "9"):
         "OK",
     )
     as_manager("X6b od razu z liczbą", [], "10 lutego o jednego sprzedawcę więcej na rano", "OK")
-    as_manager("X6c pytanie o stałą obsadę", [], "Od lutego w każdy piątek mają być 3 osoby na popołudniu")
+    PARTS = {"Ustawieniach lokalu", "Ustawienia lokalu", "Obsada", "Obsada w wybrane dni"}
+
+    def weekly_staffing(message, reply, lines, notes):
+        """1.01.2027: twice the refusal about "Zasady", once parts of the settings that do not exist."""
+        said = " ".join([reply, *notes])
+        if "Zasady" in said or "właściciel" in said:
+            return "odmowa o „Zasadach”, choć pytanie jest o stałą obsadę"
+        if lines:
+            return f"plan coś zmienia: {lines[0]}"
+        if "„Obsada”" not in reply:
+            return "odpowiedź nie mówi, że stałą obsadę zmienia się w części „Obsada”"
+        made_up = sorted(set(re.findall(r"„([^”]+)”", reply)) - PARTS)
+        return f"nazwy, których może nie być w aplikacji: {', '.join(made_up)}" if made_up else ""
+
+    as_manager(
+        "X6c pytanie o stałą obsadę",
+        [],
+        "Od lutego w każdy piątek mają być 3 osoby na popołudniu",
+        check=weekly_staffing,
+    )
     as_manager("X7 zamknięte", [second], f"ustaw ze {second.day} stycznia mamy zamkniete", "OK")
     as_manager("X7b kilka dni i powód", [], "Od 15 do 17 lutego remont, lokal zamknięty", "OK")
     as_boss("X7c wszystkie lokale", "W Wielkanoc 28 marca wszystkie lokale są zamknięte", "OK")
     monday = pick(lambda day: day.weekday() == 0 and off(day))
+
+    def right_surname(message, reply, lines, notes):
+        """1.01.2027: "Proponuję dopisać Annie Nowickiej…" over the plan's "Anna Wiśniewska"."""
+        users = [m.user for m in Membership.objects.for_company(DEMO).select_related("user")]
+        shown = "\n".join(lines)
+        wrong = sorted(
+            user.last_name
+            for user in users
+            if user.last_name
+            and user.last_name not in shown
+            and re.search(rf"\b{tools._name_forms(user.last_name)}\b", reply)
+        )
+        return f"odpowiedź ma nazwisko spoza planu: {', '.join(wrong)}" if lines and wrong else ""
+
     as_manager(
         "X8 zmiana w poniedziałek",
         [monday],
         f"{off(monday)[0]} dopisz zmiane w pon {monday.day} stycznia 12-16",
         "Sprzedawca",
         "OK",
+        check=right_surname,
     )
     as_manager("X9 pół godziny bez dnia", [], "chce dopisac pol godziny pracy Marcie bo zostala dluzej")
     as_manager("X9b pół godziny z dniem", [], "Marta wczoraj została pół godziny dłużej")
