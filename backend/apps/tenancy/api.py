@@ -24,6 +24,7 @@ from apps.core.http import client_ip
 from apps.core.names import by_surname
 from apps.core.schemas import ErrorOut
 from apps.staffing.models import Position
+from apps.staffing.removal import lock_company
 from apps.staffing.setup import SetupStep, missing_steps
 from apps.staffing.shortage import ExperiencedShortOut, experienced_shortage
 from apps.tenancy import data_agreement, invitations, people_list
@@ -845,7 +846,9 @@ def delete_group(request, group_id: UUID):
     _require_owner(ctx)
     ctx.require_writable()
     with transaction.atomic():
-        for location in ctx.qs(Location).select_for_update().filter(group=group):
+        # The company first, like everything that holds several locations at once (the assistant's plan for them).
+        lock_company(ctx.company.pk)
+        for location in ctx.qs(Location).select_for_update(no_key=True).filter(group=group).order_by("pk"):
             _leave_group(ctx, location, group)
         group.delete()  # locations: group -> NULL; the group's own rules and weights go with it
     return Status(204, None)

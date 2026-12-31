@@ -8,17 +8,21 @@ import pytest
 from django.utils import timezone
 
 from apps.accounts.models import User
-from apps.assistant import companywide, llm, services, tools
+from apps.assistant import agreements, companywide, llm, services, tools
 from apps.assistant.models import AssistantCommand, AssistantRuleSet
+from apps.rules import api as rules_api
+from apps.rules.api import RuleItemIn, RulesIn
 from apps.rules.models import RuleSetting
 from apps.scheduling.models import SchedulePeriod
 from apps.staffing.models import Position, ShiftType
+from apps.tenancy import api as tenancy_api
 from apps.tenancy.context import TenantContext
 from apps.tenancy.models import Location, LocationGroup, Membership, Role
 from engine.rules_catalog import RULES
 from tests.conftest import next_phone
 from tests.test_assistant import plan, rule_change
 from tests.test_assistant import with_key as with_key
+from tests.test_schedule_races import at_once, hold
 
 pytestmark = pytest.mark.django_db
 
@@ -335,3 +339,75 @@ class TestGroups:
 def test_the_owners_tools_differ_only_by_the_location():
     changed = [t.name for t, was in zip(tools.OWNER_TOOLS, tools.MANAGER_TOOLS, strict=True) if t != was]
     assert changed == ["location_setup", "location_rules"]
+
+
+@pytest.mark.django_db(transaction=True)
+class TestTwoSavesAtOnce:
+    """The plan is accepted in the second in which somebody saves the same rules on their screen: one waits for the
+    other. Never a deadlock, which would be an error 500 for one of them."""
+
+    @pytest.fixture
+    def body(self, api, shop, with_key, monkeypatch):
+        rule(shop["bibice"], "max_consecutive_days", params={"days": 5})
+        shop["group"] = LocationGroup.objects.create(company=shop["company"], name="Krakowskie")
+        rule(shop["group"], "fair_closings")
+        Location.objects.filter(pk__in=[shop["bibice"].pk, shop["centrum"].pk]).update(group=shop["group"])
+        return ask(api, shop, monkeypatch, change("*", rules=[rule_change("max_consecutive_days", number=4)]))
+
+    def screen(self, shop, scope, obj):
+        obj = type(obj).objects.get(pk=obj.pk)
+        items = [RuleItemIn(code="fair_weekends", enabled=True)]
+        rules_api.save_rules(rules_api._Scope(owner_of(shop), scope, obj), RulesIn(items=items))
+        return 200
+
+    def accepted(self, shop, body):
+        services.apply_command(owner_of(shop), AssistantCommand.objects.get(pk=body["id"]))
+        return 200
+
+    @pytest.mark.parametrize("name", ["bibice", "centrum", "zabierzów", "group"])
+    def test_the_screen_first(self, shop, body, monkeypatch, name):
+        saving = hold(monkeypatch, rules_api, "_clean_items")
+        scope = "group" if name == "group" else "location"
+
+        def accept_meanwhile():
+            assert saving.wait(20)
+            return self.accepted(shop, body)
+
+        assert at_once(lambda: self.screen(shop, scope, shop[name]), accept_meanwhile) == (200, 409)
+        # The screen's list is saved, and nothing of the plan in any location.
+        assert not RuleSetting.objects.filter(company=shop["company"], params={"days": 4}).exists()
+        assert RuleSetting.objects.filter(**{scope: shop[name]}, rule_code="fair_weekends").exists()
+        assert AssistantCommand.objects.get(pk=body["id"]).status == "ready"
+
+    @pytest.mark.parametrize("name", ["bibice", "centrum", "zabierzów", "group"])
+    def test_the_plan_first(self, shop, body, monkeypatch, name):
+        saving = hold(monkeypatch, companywide, "save")
+        scope = "group" if name == "group" else "location"
+
+        def save_meanwhile():
+            assert saving.wait(20)
+            return self.screen(shop, scope, shop[name])
+
+        assert at_once(lambda: self.accepted(shop, body), save_meanwhile) == (200, 200)
+        saved = RuleSetting.objects.filter(company=shop["company"], params={"days": 4})
+        assert saved.count() == (3 if name == "group" else 2)
+
+    def test_the_group_is_deleted_first(self, api, shop, body, monkeypatch):
+        deleting = hold(monkeypatch, tenancy_api, "_leave_group", before=True)
+
+        def accept_meanwhile():
+            assert deleting.wait(20)
+            return self.accepted(shop, body)
+
+        delete = lambda: api.client.delete(f"/api/groups/{shop['group'].pk}").status_code  # noqa: E731
+        # Each location keeps the rules the group gave it, so the plan still says the truth.
+        assert at_once(delete, accept_meanwhile) == (204, 200)
+
+    def test_the_group_is_deleted_second(self, api, shop, body, monkeypatch):
+        saving = hold(monkeypatch, agreements, "lock_location")
+
+        def delete_meanwhile():
+            assert saving.wait(20)
+            return api.client.delete(f"/api/groups/{shop['group'].pk}").status_code
+
+        assert at_once(lambda: self.accepted(shop, body), delete_meanwhile) == (200, 204)

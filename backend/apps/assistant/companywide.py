@@ -389,13 +389,15 @@ def apply(ctx: TenantContext, plan: dict[str, Any]) -> None:
     if not may_use(ctx):
         raise HttpError(403, OWNER_ONLY)
     ids = [entry["location"] for entry in entries]
-    rows = ctx.qs(Location).filter(pk__in=ids, archived_at__isnull=True).order_by("pk").select_for_update()
+    # `no_key`: other people's rows that only point at these locations do not wait for the plan.
+    live = ctx.qs(Location).filter(pk__in=ids, archived_at__isnull=True)
+    rows = live.order_by("pk").select_for_update(no_key=True)
     locations = {str(location.pk): location for location in rows}
     if set(locations) != set(ids):
         raise HttpError(409, GONE)
     # A group's rules are these locations' rules too: nobody changes them between the comparison and the save.
     groups = {location.group_id for location in locations.values() if location.group_id}
-    list(ctx.qs(LocationGroup).filter(pk__in=groups).order_by("pk").select_for_update())
+    list(ctx.qs(LocationGroup).filter(pk__in=groups).order_by("pk").select_for_update(no_key=True))
     for entry in entries:
         location = locations[entry["location"]]
         now = {"rules": signature(current_items(ctx, location)), "handover": location.handover_without_approval}

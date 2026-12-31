@@ -3334,6 +3334,9 @@ Spec: „Asystent kierownika”, „Zasady wielu lokali”. Testy: `tests/test_a
 6. **Zapis.** `apply` w transakcji `apply_command`: blokady lokali, potem ich grup. Inny stan niż `before` albo lokal
    w archiwum to 409 i brak zmian. `save` idzie przez `rules.api.save_rules` i zostawia lokal przy grupie wszędzie, gdzie
    lista wychodzi taka sama. Zasad grupy asystent nie zmienia.
+   Zapis „Zasad” na ekranie w tej samej chwili czeka na plan albo plan na niego. Gdy ekran był pierwszy, plan dostaje 409.
+   Kolejność blokad: firma, lokale, grupy, zasady. Firma, lokale i grupy z `no_key=True`, bo zapis zasad dodaje wiersze, które
+   na nie wskazują, i przy zwykłej blokadzie oba zapisy czekałyby na siebie bez końca (`TestTwoSavesAtOnce`).
 7. **Ekrany.** `changes_company_rules` w `AssistantCommandOut` mówi stronie i aplikacji, co napisać po zatwierdzeniu.
 
 Założenie: „takie zasady jak w Bibicach” to zakładka „Zasady” Bibic, bez ustaleń na okres.
