@@ -283,8 +283,8 @@ class StaffingClient {
 
   /// Save Staffing
   ///
-  /// The whole weekly table at once: how many people of each position every shift needs on each weekday.
-  /// Cells with 0 (or left out) mean nobody.
+  /// The whole weekly table at once: how many people of each position every shift needs on each weekday, and the spare
+  /// sets of shifts. Cells with 0 (or left out) mean nobody.
   Future<models.LocationSetupOut> saveStaffing({
     Map<String, Object?> extra = const {
       "openapi.security": [

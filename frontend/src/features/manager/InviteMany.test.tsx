@@ -7,7 +7,7 @@ import { EmployeesScreen } from './EmployeesScreen'
 import { AsManager } from './test-utils'
 import { persons } from './words'
 
-const setup = { positions: [{ id: 'p1', name: 'Kasa', employees: 0 }], shift_types: [], staffing: [], exceptions: [], closures: [], arranged: [] }
+const setup = { positions: [{ id: 'p1', name: 'Kasa', employees: 0 }], shift_types: [], staffing: [], exceptions: [], day_sets: [], closures: [], arranged: [], spare_staffing: [] }
 const listed = (first: string, phone: string, problem: string | null = null, position_ids: string[] = []) => ({
   first_name: first,
   last_name: 'Nowak',

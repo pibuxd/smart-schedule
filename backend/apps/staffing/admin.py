@@ -2,10 +2,12 @@ from django.contrib import admin
 
 from apps.core.admin_base import column
 from apps.staffing.models import (
+    DaySetChoice,
     EmployeeProfile,
     LocationClosure,
     Position,
     ShiftType,
+    SpareStaffingRule,
     StaffingException,
     StaffingRule,
 )
@@ -32,6 +34,18 @@ class StaffingRuleAdmin(CompanyOwnedAdmin):
     list_filter = ("company", "location", "weekday")
     list_select_related = ("location", "shift_type", "position__location")
     raw_id_fields = ("shift_type", "position")
+
+
+@admin.register(DaySetChoice)
+class DaySetChoiceAdmin(CompanyOwnedAdmin):
+    list_display = ("location", "date", "staffing_set")
+    list_filter = ("company", "location")
+    list_select_related = ("company", "location")
+
+
+@admin.register(SpareStaffingRule)
+class SpareStaffingRuleAdmin(StaffingRuleAdmin):
+    list_display = ("location", "staffing_set", "weekday", "shift_type", "position", "count")
 
 
 @admin.register(StaffingException)

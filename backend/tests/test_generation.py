@@ -624,7 +624,7 @@ def test_the_notes_say_when_rules_or_requests_came_out_lower(shop):
 
     def notes(manager_rules, employee_requests):
         scores = Scores(12, 12, manager_rules, employee_requests, 0, 0)
-        return _difference_notes(built, [(first, schedule)], schedule, scores)[0]
+        return _difference_notes(built.problem, [(first, schedule)], schedule, {}, scores)[0]
 
     assert notes(85.54, 75.31).endswith("Słabiej niż w wersji 1: zasady kierownika 85,5 % zamiast 90 %.")
     assert notes(85.54, 70.0).endswith(
