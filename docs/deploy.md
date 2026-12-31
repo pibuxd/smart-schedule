@@ -148,6 +148,8 @@ czas, a zapytania do API czekają na start nowej wersji (kilkanaście sekund, na
   budowania i ponad 2 minuty startu). Gdy trwa to ponad minutę, strona i aplikacje dostają błąd 502 i piszą
   „To błąd po naszej stronie”. `update.sh` uruchamia najpierw samo API, a worker, asystenta, solver i Caddy dopiero,
   gdy ono odpowiada, żeby nie zostały wyłączone.
+- Po udanym wdrożeniu `update.sh` usuwa stare obrazy i przycina cache budowania do 3 GB (warstwy obecnych obrazów się w to
+  nie wliczają). Ile zajmuje: `docker system df`.
 - Co się działo, także dlaczego coś nie weszło: `tail -n 50 /var/log/grafikomat-update.log`.
 - Jeśli wdrożenie się nie uda (także wtedy, gdy API nie wstanie po aktualizacji), automat próbuje jeszcze raz
   po 5 minutach. Po drugiej porażce zostawia tę wersję i czeka na następny commit (poprawkę). W logu jest wtedy
