@@ -6,16 +6,28 @@ in saved schedules cannot be deleted (hours and history would be lost), so the p
 set, switched off, without positions, offers or manager instructions. A plain employee then loses access to the
 company.
 
+Either way their shifts that have not started yet become empty places (`apps/scheduling/freeing.py`, docs/plan.md,
+section 81); the ones that have started stay theirs.
+
 People who have not accepted their invitation yet work in the location like anyone else (docs/plan.md, section 69), so
 the same removal ends their invitation.
 """
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 from ninja.errors import HttpError
 
+from apps.accounts.models import phone_for_text
 from apps.staffing.models import EmployeeProfile, Position, PositionExperience
 from apps.tenancy.models import Company, Invitation, InvitationStatus, Location, Role
+
+if TYPE_CHECKING:
+    from apps.scheduling.freeing import Freed
 
 
 def lock_company(company_id) -> None:
@@ -39,11 +51,15 @@ def lock_person(profile: EmployeeProfile) -> EmployeeProfile:
 
 
 @transaction.atomic
-def remove_from_location(profile: EmployeeProfile, location: Location) -> None:
+def remove_from_location(profile: EmployeeProfile, location: Location, by=None) -> None:
     """ "Usuń z lokalu": the person leaves this location, and with their only one the company's schedules. Two managers
     who remove the same person at once wait for each other; the second one decides on what the first one left. An
-    invitation to this location that the person has not answered is cancelled."""
+    invitation to this location that the person has not answered is cancelled. `by`: the manager who removes them; the
+    other managers hear about shifts that are empty now (without `by` the caller tells them)."""
+    from apps.scheduling.freeing import free_shifts, lock_schedules, rescore, tell_managers
+
     lock_company(profile.company_id)
+    lock_schedules(profile.company_id)
     profile = lock_person(profile)
     if profile.removed_at is not None or not profile.works_in(location):
         raise HttpError(404, "Nie znaleziono.")
@@ -53,25 +69,48 @@ def remove_from_location(profile: EmployeeProfile, location: Location) -> None:
         role=Role.EMPLOYEE,
         status=InvitationStatus.PENDING,
     ).update(status=InvitationStatus.CANCELLED, decided_at=timezone.now())
-    if profile.extra_locations.exists():
+    user = profile.membership.user
+    stays = profile.extra_locations.exists()
+    freed = free_shifts(profile, by, location if stays else None)
+    if stays:
         leave_location(profile, location)
     else:
-        remove_employee(profile)
+        remove_employee(profile, keep=freed.anything)
+    rescore(freed)
+    if by is not None:
+        tell_managers(freed, user.full_name or phone_for_text(user.shown_phone), by)
+        if freed.published and user.pk != by.pk and (stays or profile.membership.is_manager):
+            _tell_person(user, location, freed)
+
+
+def _tell_person(user, location: Location, freed: Freed) -> None:
+    """Somebody who still opens the company (another location, or a manager) sees fewer shifts and should know why."""
+    from apps.notifications.services import notify
+
+    payload = {
+        "location_name": location.name,
+        "count": len(freed.published),
+        "date": freed.published[0].shift.date.isoformat(),
+    }
+    notify(location.company_id, [user.pk], "shifts_taken_off", payload)
 
 
 @transaction.atomic
-def remove_employee(profile: EmployeeProfile) -> bool:
-    """True when the person is gone entirely, False when the profile stays hidden for the schedule history."""
+def remove_employee(profile: EmployeeProfile, *, keep: bool = False) -> bool:
+    """True when the person is gone entirely, False when the profile stays hidden for the schedule history. `keep`: they
+    had shifts until a moment ago, so the history of those names them."""
     from apps.assistant.models import ManagerInstruction
     from apps.marketplace.models import ShiftClaim, ShiftOffer
     from apps.marketplace.services import ACTIVE, cancel_offer, withdraw_claim
     from apps.notifications.models import Notification
-    from apps.scheduling.models import Assignment
+    from apps.scheduling.models import Assignment, AssignmentEvent
 
     company_id = profile.company_id
     profile = lock_person(profile)
     membership = profile.membership
-    if not Assignment.objects.for_company(company_id).filter(employee=profile).exists():
+    held = AssignmentEvent.objects.for_company(company_id).filter(Q(from_employee=profile) | Q(to_employee=profile))
+    scheduled = Assignment.objects.for_company(company_id).filter(employee=profile).exists() or held.exists()
+    if not keep and not scheduled:
         if membership.role == Role.EMPLOYEE:
             Notification.objects.for_company(company_id).filter(user_id=membership.user_id).delete()
             membership.delete()  # takes the profile and everything the person entered with it
@@ -97,7 +136,7 @@ def remove_employee(profile: EmployeeProfile) -> bool:
 def leave_location(profile: EmployeeProfile, location: Location) -> None:
     """The person stops working in one of their locations and keeps the others (docs/plan.md, section 27). From an
     extra location only that location goes; from the main one, an extra location becomes the main one. Their
-    positions there and the manager's instructions about them there go too. Shifts in saved schedules stay."""
+    positions there and the manager's instructions about them there go too. Shifts that have started stay."""
     from apps.assistant.models import ManagerInstruction
 
     company_id = profile.company_id

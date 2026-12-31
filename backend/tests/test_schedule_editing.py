@@ -16,6 +16,7 @@ from apps.rules.models import RuleSetting
 from apps.scheduling import editing
 from apps.scheduling.generation import request_generation, run_generation
 from apps.scheduling.models import Assignment, AssignmentEvent, SchedulePeriod, ScheduleVersion, Shift
+from apps.staffing import removal
 from apps.staffing.models import (
     EmployeeProfile,
     LocationClosure,
@@ -1206,7 +1207,7 @@ def test_the_month_goes_on_after_someone_leaves(api, shop, running, change):
         assert ahead(version) == []
 
 
-@pytest.mark.parametrize("change", ["left", "moved to another position"])
+@pytest.mark.parametrize("change", ["left", "deleted the account", "moved to another position"])
 def test_a_pin_of_someone_who_left_does_not_stop_arranging(api, shop, running, change):
     """Nobody can keep such a pin: the place goes to someone else, and the new draft says so."""
     today = timezone.localdate()
@@ -1216,6 +1217,10 @@ def test_a_pin_of_someone_who_left_does_not_stop_arranging(api, shop, running, c
     person = ahead.employee
     if change == "left":
         assert api.client.delete(f"/api/employees/{person.pk}").status_code == 204
+        ahead.refresh_from_db()
+        assert ahead.employee is None and not ahead.pinned  # "Usuń z lokalu" has emptied the place already
+    elif change == "deleted the account":
+        assert not removal.remove_employee(person)  # as `accounts.deletion` does: their shifts stay
     else:
         cashier = Position.objects.create(location=shop["location"], name="Kasjer")
         assert api.patch(f"/api/employees/{person.pk}", {"position_ids": [str(cashier.pk)]}).status_code == 200
@@ -1226,5 +1231,6 @@ def test_a_pin_of_someone_who_left_does_not_stop_arranging(api, shop, running, c
     version = again.versions.get()
     assert not Assignment.objects.filter(shift__version=version, shift__date__gt=today, employee=person).exists()
     notes = version.scores["notes"]
-    assert any(f"{ahead.shift.date:%d.%m}" in note and "przypięcie znika" in note for note in notes), notes
+    told = any(f"{ahead.shift.date:%d.%m}" in note and "przypięcie znika" in note for note in notes)
+    assert told == (change != "left"), notes
     assert api.post(url(version, "/publish")).status_code == 200

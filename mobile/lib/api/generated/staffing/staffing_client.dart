@@ -545,9 +545,9 @@ class StaffingClient {
   /// Remove Employee
   ///
   /// Remove the person from a location (`location_id`, by default their main one). From their only location
-  /// it is for good: shifts in saved schedules and their hours stay; a plain employee loses access to the company
-  /// and can come back only through a new invitation. From one of several locations only that location goes; the
-  /// person keeps working in the others (docs/plan.md, section 27).
+  /// it is for good: past shifts and their hours stay, shifts ahead become empty places; a plain employee loses
+  /// access to the company and can come back only through a new invitation. From one of several locations only that
+  /// location goes; the person keeps working in the others (docs/plan.md, section 27).
   Future<void> removeEmployee({
     Map<String, Object?> extra = const {
       "openapi.security": [

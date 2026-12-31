@@ -316,6 +316,10 @@ public address, never commit server addresses, passwords or keys.
   changes them too; no keyword lists, no competitors' names or slogans. Titles and descriptions for search engines are in
   the two HTML files (`src/index-html.test.ts`). The home page's pictures are real screens with `seed_demo` data. Both
   pages end with the same footer; its contact is `OPERATOR` in `features/legal/operator.ts`, copied by hand to the plain page.
+- Managers of a location (docs/plan.md 81): the role is given and taken only in `apps/tenancy/managers.py`, only by the
+  owner or the team (`_require_owner`), never by a manager or the assistant. "Usuń z lokalu" also empties the person's shifts
+  that have not started (`apps/scheduling/freeing.py`, through `removal.remove_from_location(…, by)`), in the published
+  schedule and every draft; deleting one's own account does not.
 - Removing keeps schedule history: where the database blocks a delete (`RESTRICT`), hide instead. `EmployeeProfile.removed_at`
   (always with `is_active=False`; set by `apps/staffing/removal.py`, a removed plain employee gets 404 from `tenant_context`;
   a person with several locations only leaves the one they are removed from, `removal.leave_location`)

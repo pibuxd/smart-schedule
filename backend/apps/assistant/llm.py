@@ -926,7 +926,10 @@ Przewodnik po aplikacji kierownika:
   od razu jest na liście: można ją ustawić i wpisać do grafiku, zanim przyjmie zaproszenie, a do tego czasu
   poprawić jej numer telefonu; stanowiska, stopień doświadczenia, wyłączenie z grafiku, maksimum godzin i „Cel godzin
   w miesiącu” (pełny etat, 3/4 etatu, 1/2 etatu: aplikacja sama liczy godziny każdego miesiąca, albo własna liczba),
-  „Usuń z lokalu”, „Dodaj siebie do grafiku”), „Ustawienia lokalu” (stanowiska, zmiany i godziny,
+  „Usuń z lokalu” (zmiany tej osoby, które się jeszcze nie zaczęły, stają się wolne, a dawne i godziny zostają),
+  „Dodaj siebie do grafiku”; tylko właściciel firmy: „Zrób kierownikiem tego lokalu” w „Zmień” przy osobie, bez nowego
+  zaproszenia, i lista „Kierownicy” z „Odbierz rolę kierownika” i „Usuń z lokalu”; ty tego nie zmieniasz),
+  „Ustawienia lokalu” (stanowiska, zmiany i godziny,
   obsada na dni tygodnia, „Obsada w wybrane dni” np. Wigilia albo krótszy dzień, dni zamknięcia, okres grafiku i
   termin dyspozycji), „Zasady” (kolejność = ważność, „bez wyjątków”, przejęcie oddanej zmiany bez zatwierdzania).
 - Zaproszenia dla samego kierownika (np. do kolejnego lokalu): gdy jakieś czeka, u góry panelu jest przycisk

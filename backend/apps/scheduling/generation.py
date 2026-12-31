@@ -30,6 +30,7 @@ from ninja.errors import HttpError
 
 from apps.scheduling.models import Assignment, GenerationRun, SchedulePeriod, ScheduleVersion, Shift
 from apps.scheduling.problem_builder import BuildError, BuiltProblem, build_problem
+from apps.staffing.models import EmployeeProfile
 from apps.tenancy.context import TenantContext
 from apps.tenancy.models import Company
 from engine.scoring import Scores, score
@@ -49,6 +50,7 @@ INVALID_RESULT = (
 )
 NO_SLOTS = "W tym okresie nie ma żadnych zmian do obsadzenia. Ustaw obsadę w ustawieniach lokalu."
 STALE = "Układanie grafiku zostało przerwane. Spróbuj ponownie."
+SOMEBODY_LEFT = "W czasie układania ktoś usunął z lokalu osobę z tego grafiku. Ułóż grafik jeszcze raz."
 CHANGED_MEANWHILE = (
     "W czasie układania ktoś zmienił ten grafik, np. przejął zmianę. Nowy szkic by tego nie uwzględnił, więc go nie "
     "zapisaliśmy. Ułóż grafik jeszcze raz."
@@ -203,6 +205,8 @@ def run_generation(
                 SchedulePeriod.objects.select_for_update(no_key=True).filter(pk=period.pk).first()
             if _decided(periods) != decided:
                 raise BuildError(CHANGED_MEANWHILE)
+            if _somebody_left(built, result.schedule):
+                raise BuildError(SOMEBODY_LEFT)
             locations = {period.pk: str(period.location_id) for period in periods}
             notes = {
                 pk: _difference_notes(
@@ -239,6 +243,24 @@ def _decided(periods: Sequence[SchedulePeriod]) -> list[tuple]:
         *sorted(rows.values_list("shift", "employee", "pinned", "forced"), key=str),
         *sorted(by_hand.values_list("pk", "start_at", "end_at"), key=str),
     ]
+
+
+def _somebody_left(built: BuiltProblem, schedule) -> bool:
+    """Somebody the new schedule gives a shift ahead has been removed from that location while it was being arranged
+    ("Usuń z lokalu" holds the same periods, so it is either seen here or sees the saved draft)."""
+    now = timezone.now()
+    gives = {(schedule.get(s.id), s.location) for s in built.problem.slots if s.start_utc > now}
+    people = {
+        str(p.pk): p
+        for p in EmployeeProfile.objects.filter(pk__in={e for e, _ in gives if e}).prefetch_related("extra_locations")
+    }
+    for employee, location in gives:
+        if employee is None or not built.problem.employee_by_id[employee].works_in(location):
+            continue  # an empty place, or somebody lent there by the manager
+        person = people.get(employee)
+        if person is None or person.removed_at or location not in {str(pk) for pk in person.location_ids()}:
+            return True
+    return False
 
 
 def _earlier_versions(periods: Sequence[SchedulePeriod]) -> dict:

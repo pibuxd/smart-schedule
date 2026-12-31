@@ -14,7 +14,7 @@ angielsku, teksty interfejsu po polsku.
 |---|---|
 | Logowanie, numery, sesja, konto | [9](#s9) logowanie · [43](#s43) numery z innych krajów · [57](#s57) sesja · [52](#s52) usuwanie konta · [53](#s53) i [56](#s56) bramka SMS, testerzy, konto recenzenta |
 | Firma, dostęp, zespół | [14](#s14) okres próbny · [58](#s58) konto zespołu · [62](#s62) panel zespołu · [71](#s71) środki na kontach usług · [66](#s66) umowa powierzenia |
-| Lokal i ludzie | [13](#s13) ekrany kierownika · [26](#s26) obsada dnia · [16](#s16) i [21](#s21) doświadczenie · [27](#s27) kilka lokali · [40](#s40) i [69](#s69) zaproszenia · [25](#s25) usuwanie · [42](#s42) numer konta i stawki · [72](#s72) cel godzin z etatu |
+| Lokal i ludzie | [13](#s13) ekrany kierownika · [26](#s26) obsada dnia · [16](#s16) i [21](#s21) doświadczenie · [27](#s27) kilka lokali · [40](#s40) i [69](#s69) zaproszenia · [25](#s25) usuwanie · [81](#s81) awans, odebranie roli, zwalnianie zmian · [42](#s42) numer konta i stawki · [72](#s72) cel godzin z etatu |
 | Dyspozycje | [12](#s12), [15](#s15) i [15a](#s15a) „Kiedy mogę” · [44](#s44) i [45](#s45) „nie mogę” na cały dzień · [68](#s68) zmiany przez kierownika · [74](#s74) zmiany przez asystenta · [77](#s77) i [80](#s80) przypomnienie i prośba z rozmowy, zaznaczanie z rozmowy |
 | Silnik i układanie | [10](#s10) walidator i ocena · [11](#s11) generator · [17](#s17) zasady zamiast Kodeksu pracy · [73](#s73) jedna zmiana dziennie · [36](#s36) „Ułóż inaczej” · [39](#s39) bez limitu · [33](#s33) usuwanie szkicu i opublikowanego grafiku |
 | Grafik, oddawanie, godziny, pieniądze | [14](#s14) edycja i publikacja · [75](#s75) dowolne godziny · [18](#s18), [23](#s23) i [24](#s24) oddawanie i zamiany · [76](#s76), [78](#s78) i [80](#s80) to samo z rozmowy z asystentem · [31](#s31) nadgodziny · [35](#s35) wypłata |
@@ -813,8 +813,8 @@ zapisane grafiki i godziny nie giną, więc tam, gdzie baza blokuje usunięcie (
   liście lokali, "Usuń lokal" w ustawieniach, "Usuń ten okres" w dyspozycjach, pytanie przed usunięciem stanowiska
   (`components/ui/confirm.tsx`).
 
-Założenia: usunięcie osoby nie zmienia zapisanych grafików, więc jej przyszłe zmiany kierownik przenosi ręcznie albo
-układa grafik od nowa (tak samo jak przy wyłączeniu z grafiku). Zmiany, które ta osoba już przepracowała, są faktem
+Założenia: przyszłe zmiany usuniętej osoby stają się wolne ([81](#s81)); przy wyłączeniu z grafiku zostają i kierownik
+przenosi je ręcznie albo układa grafik od nowa. Zmiany, które ta osoba już przepracowała, są faktem
 (poprawka po przeglądzie z 24.12.2026): brak stanowiska, „nie mogę” albo zasada włączona później nie zatrzymują przez nie
 ani publikacji poprawki (`editing.to_fix`: zmiany, które już się zaczęły), ani układania reszty okresu
 (`engine.validator.is_past`: dni przed dzisiejszym). Dwie zmiany w tym samym czasie nadal trzeba poprawić. Działało już wcześniej i zostało bez zmian: usuwanie
@@ -3310,3 +3310,34 @@ Limit 24 pól opcjonalnych w schemacie odpowiedzi jest zużyty w obu modelach: n
 
 Założenia: nowy okres dodany razem z prośbą nie był na liście, ale bez niego „poproś o dyspozycje na luty” zwykle nie
 miałoby czego zapisać. Publikacja, stawki oraz usuwanie ludzi i grafików zostają poza asystentem.
+
+<a id="s81"></a>
+
+## 81. Awans na kierownika i zmiany osoby, która odchodzi (31.12.2026)
+
+Prośba: awans pracownika bez dodatkowego zaproszenia oraz usuwanie pracownika albo kierownika. Potwierdzone na karcie
+31.12.2026: decyduje tylko właściciel, a przyszłe zmiany usuniętej osoby stają się wolne. Spec: „Firma, lokale i ludzie”,
+„Usuwanie”.
+
+1. **API** (`apps/tenancy/managers.py`, tylko właściciel i zespół): `GET /locations/{id}/managers`,
+   `POST /locations/{id}/managers` (`employee_id`), `DELETE /locations/{id}/managers/{membership}` (`leave=true` = także
+   koniec pracy na zmianach). Rola jest na lokal (`Membership.locations`). Właściciela nie ma na liście, a próba jego zmiany to
+   409; ukryte konto zespołu to 404.
+2. **Awans** wymaga pracy w tym lokalu i przyjętego zaproszenia (konto zastępcze nie może mieć roli). Czekające
+   zaproszenie na kierownika tego lokalu jest anulowane, przy odebraniu roli też: przyjęte później oddałoby ją z powrotem.
+3. **Odebranie roli.** Bez innego lokalu do zarządzania członkostwo wraca do roli `employee`; bez profilu pracownika
+   znika, a z profilem ukrytym (`removed_at`) nie daje dostępu (`removed_from_company`). Prawa liczą się przy każdym żądaniu,
+   więc działa od razu, także w otwartej sesji.
+4. **Zwalnianie zmian** (`apps/scheduling/freeing.py`, wołane z `removal.remove_from_location`): zmiany przed rozpoczęciem
+   w opublikowanym grafiku i we wszystkich nieopublikowanych wersjach (do starszego szkicu można wrócić) tracą osobę
+   i przypięcie. W opublikowanym dochodzi wiersz `AssignmentEvent` (osoba → nikt), otwarte oddanie i inne godziny wygasają.
+   Przy odejściu z jednego z kilku lokali tylko zmiany tego lokalu. Usunięcie własnego konta zostaje bez zmian
+   ([52](#s52)).
+5. **Historia.** Profil osoby, która miała zmiany, zostaje ukryty także wtedy, gdy wszystkie były w przyszłości, żeby
+   historia miała na kogo wskazywać.
+6. **Blokady**: firma → wszystkie niezakończone okresy firmy → osoba. Układanie, które trwało w tym czasie, nie zapisze
+   szkicu z tą osobą (`generation._somebody_left`).
+7. **Powiadomienia**: `made_manager`, `manager_role_taken`, `shifts_freed` (inni kierownicy lokalu, raz na okres),
+   `shifts_taken_off` (osoba, która dalej ma dostęp do firmy).
+
+Testy: `tests/test_managers.py`. Asystent mówi, gdzie to zrobić, ale sam roli nie zmienia; rozmowa próbna: `G1`.

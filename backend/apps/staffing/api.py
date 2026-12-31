@@ -188,6 +188,8 @@ class EmployeeOut(Schema):
     is_active: bool
     # True for the owner or a manager who also works shifts.
     is_manager: bool
+    # The owner runs every location already, so there is nothing to promote them to and no role to take away.
+    is_owner: bool = False
     # Shifts from today on in drafts not published yet: switching the person off leaves them to be moved.
     draft_shifts: int = 0
     # The person's main location. In the list of another location the person works there as an extra location
@@ -195,7 +197,7 @@ class EmployeeOut(Schema):
     home_location_id: UUID | None = None
     home_location_name: str = ""
     is_home: bool = True
-    # Shifts from today on in published schedules: removing the person leaves them on these shifts.
+    # Shifts from today on in published schedules: removing the person empties the ones that have not started.
     published_shifts: int = 0
     # The person's other locations (main and extra, without the listed one): removing them from the listed location
     # keeps them there.
@@ -631,6 +633,7 @@ def _employee_out(
         target_fte=profile.target_fte,
         is_active=profile.is_active,
         is_manager=profile.membership.is_manager,
+        is_owner=profile.membership.role == Role.OWNER,
     )
 
 
@@ -947,12 +950,12 @@ def update_employee(request, employee_id: UUID, payload: EmployeeIn):
 )
 def remove_employee(request, employee_id: UUID, location_id: UUID | None = None):
     """Remove the person from a location (`location_id`, by default their main one). From their only location
-    it is for good: shifts in saved schedules and their hours stay; a plain employee loses access to the company
-    and can come back only through a new invitation. From one of several locations only that location goes; the
-    person keeps working in the others (docs/plan.md, section 27)."""
+    it is for good: past shifts and their hours stay, shifts ahead become empty places; a plain employee loses
+    access to the company and can come back only through a new invitation. From one of several locations only that
+    location goes; the person keeps working in the others (docs/plan.md, section 27)."""
     ctx, profile = context_for(request, EmployeeProfile, employee_id)
     location = ctx.get(Location, pk=location_id) if location_id else profile.home_location
     ctx.require_manager_of(location)
     ctx.require_writable()
-    removal.remove_from_location(profile, location)
+    removal.remove_from_location(profile, location, ctx.user)
     return Status(204, None)
