@@ -364,7 +364,7 @@ Założenia:
 4. Podgląd skutku zasad nie układa grafiku od nowa (solver działa tylko w workerze): sprawdza walidatorem ostatni grafik lokalu (opublikowany, a bez niego najnowszy szkic) z obecnymi i z nowymi zasadami i mówi, ile razy każda zmieniona zasada byłaby złamana, oraz jak zmieni się ocena "zasady kierownika". Bez ułożonego grafiku podgląd mówi, że nie ma na czym sprawdzić. Pełne "co by było" (np. ile próśb przestałoby być spełnionych po ponownym ułożeniu) wymagałoby solvera, więc go nie ma.
 5. Formularz obsady i API przechowują liczbę osób, wymaganą liczbę doświadczonych i godziny zmiany z dowolnymi godzinami osobno dla każdego dnia tygodnia, stanowiska i typu zmiany. Przycisk „Cały tydzień jak pon.”, który je kopiował, usunięty (Piotr, 26.12.2026). Gdy dzień wymaga obsady, a godziny nie wynikają ani z komórki, ani z typu zmiany, formularz wskazuje brak. Godziny można uzupełnić przed układaniem grafiku. Usunięcie stanowiska użytego w ułożonym grafiku jest odrzucane (409), można zmienić nazwę; usunięcie zmiany zostawia ułożone grafiki (godziny są w nich skopiowane).
 6. Lokal archiwizuje tylko właściciel; archiwalny lokal znika z listy i z generowania (409), historia zostaje. Grupę lokali zakłada i zmienia tylko właściciel.
-7. Pracownika "wyłącza z grafiku" kierownik jego lokalu (`is_active = false`); jego dawne zmiany zostają.
+7. Pracownika "wyłącza z grafiku" kierownik jego lokalu (`is_active = false`); jego dawne zmiany zostają. Kierownika i właściciela tylko właściciel ([81](#s81)).
 
 <a id="s14"></a>
 
@@ -3330,7 +3330,8 @@ Prośba: awans pracownika bez dodatkowego zaproszenia oraz usuwanie pracownika a
    więc działa od razu, także w otwartej sesji.
    **Kto kogo usuwa** (`removal.may_remove`, sprawdzane po blokadzie firmy, więc świeżo awansowana osoba jest już chroniona):
    kierownika dowolnego lokalu i właściciela tylko właściciel; każdy siebie. Wyjątek: kierownik innego lokalu, który nie
-   odpowiedział jeszcze na zaproszenie do tego, bo zapraszający może je cofnąć. Anulowanie zaproszenia sprawdza to samo.
+   odpowiedział jeszcze na zaproszenie do tego, bo zapraszający może je cofnąć. Anulowanie zaproszenia sprawdza to samo,
+   a także wyłączenie z grafiku i przywrócenie do niego (`is_active` w `PATCH /employees/{id}`, też po blokadzie firmy).
    Ekran wie to z `EmployeeOut.can_remove`.
 4. **Zwalnianie zmian** (`apps/scheduling/freeing.py`, wołane z `removal.remove_from_location`): zmiany przed rozpoczęciem
    w opublikowanym grafiku i we wszystkich nieopublikowanych wersjach (do starszego szkicu można wrócić) tracą osobę

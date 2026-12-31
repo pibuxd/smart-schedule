@@ -927,7 +927,7 @@ Przewodnik po aplikacji kierownika:
   poprawić jej numer telefonu; stanowiska, stopień doświadczenia, wyłączenie z grafiku, maksimum godzin i „Cel godzin
   w miesiącu” (pełny etat, 3/4 etatu, 1/2 etatu: aplikacja sama liczy godziny każdego miesiąca, albo własna liczba),
   „Usuń z lokalu” (zmiany tej osoby, które się jeszcze nie zaczęły, stają się wolne, a dawne i godziny zostają;
-  kierownika i właściciela usuwa tylko właściciel firmy),
+  kierownika i właściciela usuwa i wyłącza z grafiku tylko właściciel firmy),
   „Dodaj siebie do grafiku”; tylko właściciel firmy: „Zrób kierownikiem tego lokalu” w „Zmień” przy osobie, bez nowego
   zaproszenia, i lista „Kierownicy” z „Odbierz rolę kierownika” i „Usuń z lokalu”; ty tego nie zmieniasz),
   „Ustawienia lokalu” (stanowiska, zmiany i godziny,

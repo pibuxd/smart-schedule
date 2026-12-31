@@ -70,14 +70,14 @@ grafik czterech lokali w mniej niż 15 minut.
     do niej dostęp.
   - „Usuń z lokalu” przy kierowniku zabiera rolę i pracę w tym lokalu naraz; inne lokale tej osoby zostają.
   - Ostatniego kierownika też można usunąć, bo właściciel zarządza każdym lokalem. Właściciela nie da się odwołać.
-  - Zwykły kierownik nie usunie z lokalu ani innego kierownika, ani właściciela, także gdy pracują tu na zmianach. Siebie
-    może zdjąć ze zmian i dalej zarządza.
+  - Zwykły kierownik nie usunie z lokalu ani nie wyłączy z grafiku innego kierownika ani właściciela, także gdy pracują
+    tu na zmianach. Siebie może zdjąć ze zmian i dalej zarządza.
 - Jedna osoba to jedno konto na numer telefonu w całym systemie. Może pracować w kilku firmach (wybiera firmę
   w nagłówku, a ekran startowy zależy od firmy wybranej ostatnio na tym urządzeniu) i w kilku lokalach jednej firmy.
 - Pracownik ma jeden **lokal główny** i dowolnie wiele **dodatkowych**. Dyspozycje, stopień, cel i maksimum godzin
-  oraz wyłączenie z grafiku są wspólne i ustawia je kierownik lokalu głównego; stanowiska ustawia kierownik każdego
-  lokalu u siebie. Generator każdego z lokali osoby może ją układać. Praca w lokalu, do którego ktoś nie należy, to
-  wyjątek: wzięcie oddanej zmiany.
+  oraz wyłączenie z grafiku są wspólne i ustawia je kierownik lokalu głównego (kierownika i właściciela wyłącza tylko
+  właściciel); stanowiska ustawia kierownik każdego lokalu u siebie. Generator każdego z lokali osoby może ją układać.
+  Praca w lokalu, do którego ktoś nie należy, to wyjątek: wzięcie oddanej zmiany.
 - Grafikomat nie zna typu umowy i nie sprawdza Kodeksu pracy (Piotr, 13.11.2026). Limity czasu pracy to zwykłe zasady,
   a za zgodność grafiku z prawem odpowiada kierownik.
 

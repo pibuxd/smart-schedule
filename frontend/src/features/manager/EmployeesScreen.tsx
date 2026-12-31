@@ -418,12 +418,15 @@ function EmployeeForm({
             {`Lokal główny tej osoby to ${employee.home_location_name}. Tu ustawiasz jej stanowiska w swoim lokalu. Doświadczenie, godziny i wyłączenie z grafiku ustawia kierownik lokalu głównego.`}
           </p>
         ) : (
-          <CheckField
-            label="W grafiku"
-            hint="Dawne zmiany tej osoby zostaną."
-            checked={active}
-            onChange={(e) => setActive(e.target.checked)}
-          />
+          // Managers and the owner are switched off only by the owner; `RemoveEmployee` below says so.
+          employee.can_remove !== false && (
+            <CheckField
+              label="W grafiku"
+              hint="Dawne zmiany tej osoby zostaną."
+              checked={active}
+              onChange={(e) => setActive(e.target.checked)}
+            />
+          )
         )}
         {!active && employee.is_active && (employee.draft_shifts ?? 0) > 0 && (
           <p role="alert" className="m-0 rounded-sm bg-prefer-not-soft px-3 py-2 text-ink">

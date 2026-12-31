@@ -200,10 +200,12 @@ export function RemoveEmployee({
   const unknown = role === 'owner' && employee.is_manager && !employee.is_owner && !managers
   const pending = removeEmployee.isPending || removeManager.isPending
   const error = removeEmployee.error ?? removeManager.error
-  // Managers and the owner are taken off the list only by the owner.
+  // Managers and the owner are taken off the list, and switched off the schedule, only by the owner.
   if (employee.can_remove === false) {
     return (
-      <p className="m-0 text-sm text-ink-muted">Tę osobę może usunąć z lokalu tylko właściciel firmy.</p>
+      <p className="m-0 text-sm text-ink-muted">
+        {`Tylko właściciel firmy może tę osobę ${employee.is_active ? 'wyłączyć z grafiku' : 'przywrócić do grafiku'} albo usunąć z lokalu.`}
+      </p>
     )
   }
   if (!asking) {

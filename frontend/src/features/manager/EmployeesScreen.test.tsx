@@ -377,16 +377,21 @@ describe('EmployeesScreen', () => {
       )
     })
 
-    it('does not let a manager remove another manager or the owner', async () => {
+    it('does not let a manager remove another manager or the owner, or switch them off', async () => {
       const boss = { ...person('e1', 'Ala', 1), is_manager: true, can_remove: false }
       show([], [boss, person('e2', 'Ola', 1)], 'manager')
       const sheet = await open('Ala Nowak')
-      expect(within(sheet).getByText('Tę osobę może usunąć z lokalu tylko właściciel firmy.')).toBeInTheDocument()
+      expect(
+        within(sheet).getByText('Tylko właściciel firmy może tę osobę wyłączyć z grafiku albo usunąć z lokalu.'),
+      ).toBeInTheDocument()
+      expect(within(sheet).queryByRole('checkbox', { name: /W grafiku/ })).not.toBeInTheDocument()
       expect(within(sheet).queryByRole('button', { name: 'Usuń z lokalu' })).not.toBeInTheDocument()
       expect(within(sheet).getByRole('button', { name: 'Zapisz' })).toBeEnabled()
       fireEvent.keyDown(sheet, { key: 'Escape' })
       await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-      expect(within(await open('Ola Nowak')).getByRole('button', { name: 'Usuń z lokalu' })).toBeEnabled()
+      const plain = await open('Ola Nowak')
+      expect(within(plain).getByRole('button', { name: 'Usuń z lokalu' })).toBeEnabled()
+      expect(within(plain).getByRole('checkbox', { name: /W grafiku/ })).toBeChecked()
     })
 
     it('is not there for a manager', async () => {

@@ -30,6 +30,7 @@ if TYPE_CHECKING:
     from apps.scheduling.freeing import Freed
 
 ONLY_THE_OWNER = "Kierownika i właściciela może usunąć z lokalu tylko właściciel firmy."
+ONLY_THE_OWNER_SWITCHES = "O wyłączeniu kierownika i właściciela z grafiku decyduje tylko właściciel firmy."
 
 
 def lock_company(company_id) -> None:
@@ -53,9 +54,10 @@ def lock_person(profile: EmployeeProfile) -> EmployeeProfile:
 
 
 def may_remove(by: Membership, person: Membership, location: Location, *, waiting: bool) -> bool:
-    """Whether `by`, who runs the location, may take the person off its people list. Managers and the owner only by the
-    owner (docs/plan.md, section 81); anybody may take themselves off the shifts. `waiting`: the person has not answered
-    the invitation to this location. Whoever invited a manager of another location may still think again."""
+    """Whether `by`, who runs the location, may take the person off its people list, or switch them off the schedule and
+    back on when it is their main one. Managers and the owner only by the owner (docs/plan.md, section 81); anybody may
+    take themselves off the shifts. `waiting`: the person has not answered the invitation to this location. Whoever
+    invited a manager of another location may still think again."""
     if by.role == Role.OWNER or by.pk == person.pk or not person.is_manager:
         return True
     return waiting and person.role == Role.MANAGER and location not in person.locations.all()

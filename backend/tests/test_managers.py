@@ -4,6 +4,7 @@
 from datetime import timedelta
 
 import pytest
+from django.test import Client
 from django.utils import timezone
 
 from apps.accounts.models import User
@@ -15,7 +16,7 @@ from apps.scheduling import generation
 from apps.scheduling.models import Assignment, AssignmentEvent, SchedulePeriod, ScheduleVersion, Shift
 from apps.staffing.models import EmployeeProfile, Position
 from apps.tenancy.models import Invitation, InvitationStatus, Location, Membership, Role
-from tests.conftest import at_once, next_phone
+from tests.conftest import at_once, behind, next_phone
 from tests.test_removing import me_companies, schedule, shop  # noqa: F401
 
 pytestmark = pytest.mark.django_db
@@ -35,6 +36,10 @@ def add_manager(shop, *locations, first_name="Beata"):  # noqa: F811
     membership = Membership.objects.create(company=shop["company"], user=user, role=Role.MANAGER)
     membership.locations.set(locations or [shop["location"]])
     return membership
+
+
+def works_here(shop, membership):  # noqa: F811
+    return EmployeeProfile.objects.create(membership=membership, home_location=shop["location"])
 
 
 class TestPromote:
@@ -300,6 +305,23 @@ def test_promoted_and_removed_at_once(shop):  # noqa: F811
     assert (kept is not None and kept.role == Role.MANAGER) == ("made" in results)
 
 
+@pytest.mark.django_db(transaction=True)
+def test_somebody_just_made_a_manager_is_not_switched_off(shop):  # noqa: F811
+    from apps.tenancy import managers
+
+    person, boss = shop["employee"], add_manager(shop)
+
+    def switch_off():
+        client = Client()
+        client.force_login(boss.user)
+        body = {"is_active": False}
+        return client.patch(f"/api/employees/{person.pk}", body, content_type="application/json").status_code
+
+    assert behind(lambda: managers.promote(person, shop["location"]).role, switch_off) == (Role.MANAGER, 403)
+    person.refresh_from_db()
+    assert person.is_active
+
+
 class TestWhoRemovesAManager:
     """Only the owner takes a manager off a location's people list, and nobody but the owner takes the owner off."""
 
@@ -309,9 +331,6 @@ class TestWhoRemovesAManager:
     def shown(self, api, shop, by) -> dict:  # noqa: F811
         rows = api.login(by).get(f"/api/locations/{shop['location'].pk}/employees").json()
         return {row["id"]: row["can_remove"] for row in rows}
-
-    def works_here(self, shop, membership):  # noqa: F811
-        return EmployeeProfile.objects.create(membership=membership, home_location=shop["location"])
 
     def test_another_manager_cannot_and_the_shifts_stay(self, api, shop):  # noqa: F811
         assignment = schedule(shop, published=True)
@@ -333,7 +352,7 @@ class TestWhoRemovesAManager:
         assert self.remove(api, shop, shop["manager"], shop["employee"]).status_code == 204
 
     def test_nobody_removes_the_owner_but_the_owner(self, api, shop):  # noqa: F811
-        owner = self.works_here(shop, Membership.objects.get(user=shop["manager"]))
+        owner = works_here(shop, Membership.objects.get(user=shop["manager"]))
         boss = add_manager(shop)
         assert self.shown(api, shop, boss.user) == {str(shop["employee"].pk): True, str(owner.pk): False}
         assert self.remove(api, shop, boss.user, owner).status_code == 403
@@ -343,14 +362,14 @@ class TestWhoRemovesAManager:
 
     def test_a_manager_of_another_location_who_works_here(self, api, shop):  # noqa: F811
         rynek = Location.objects.create(company=shop["company"], name="Rynek")
-        person = self.works_here(shop, add_manager(shop, rynek, first_name="Jan"))
+        person = works_here(shop, add_manager(shop, rynek, first_name="Jan"))
         boss = add_manager(shop)
         assert not self.shown(api, shop, boss.user)[str(person.pk)]
         assert self.remove(api, shop, boss.user, person).status_code == 403
 
     def test_a_manager_takes_themselves_off_the_shifts(self, api, shop):  # noqa: F811
         boss = add_manager(shop)
-        own = self.works_here(shop, boss)
+        own = works_here(shop, boss)
         assert self.shown(api, shop, boss.user)[str(own.pk)]
         assert self.remove(api, shop, boss.user, own).status_code == 204
         assert Membership.objects.filter(pk=boss.pk, role=Role.MANAGER, locations=shop["location"]).exists()
@@ -380,6 +399,50 @@ class TestWhoRemovesAManager:
         assert not self.shown(api, shop, boss.user)[str(profile.pk)]
         assert self.remove(api, shop, boss.user, profile).status_code == 403
         assert EmployeeProfile.objects.get(pk=profile.pk).removed_at is None
+
+
+class TestWhoSwitchesAManagerOff:
+    """Switching off the schedule and back on ("W grafiku") follows the same rule as removing."""
+
+    def switch(self, api, by, person, active=False):
+        return api.login(by).client.patch(
+            f"/api/employees/{person.pk}", {"is_active": active}, content_type="application/json"
+        )
+
+    def test_a_manager_or_the_owner_only_by_the_owner(self, api, shop):  # noqa: F811
+        rynek = Location.objects.create(company=shop["company"], name="Rynek")
+        boss = add_manager(shop)
+        make(api, shop)
+        people = [
+            shop["employee"],  # runs this location too
+            works_here(shop, add_manager(shop, rynek, first_name="Jan")),
+            works_here(shop, Membership.objects.get(user=shop["manager"])),
+        ]
+        for person in people:
+            refused = self.switch(api, boss.user, person)
+            assert refused.status_code == 403 and "tylko właściciel" in refused.json()["detail"]
+            person.refresh_from_db()
+            assert person.is_active
+            assert self.switch(api, shop["manager"], person).json()["is_active"] is False
+            assert self.switch(api, boss.user, person, active=True).status_code == 403
+            person.refresh_from_db()
+            assert not person.is_active
+            # Everything else about the person still saves, also with the switch sent as it is.
+            same = api.login(boss.user).client.patch(
+                f"/api/employees/{person.pk}",
+                {"is_active": False, "max_hours_month": 100},
+                content_type="application/json",
+            )
+            assert same.status_code == 200 and same.json()["max_hours_month"] == 100
+
+    def test_the_team_themselves_and_a_plain_employee(self, api, shop):  # noqa: F811
+        boss = add_manager(shop)
+        own = works_here(shop, boss)
+        owner = works_here(shop, Membership.objects.get(user=shop["manager"]))
+        team = User.objects.create_user(next_phone(), first_name="Zespół", is_support=True)
+        for by, person in [(team, own), (team, owner), (boss.user, own), (boss.user, shop["employee"])]:
+            for active in (False, True):
+                assert self.switch(api, by, person, active).json()["is_active"] is active
 
 
 def test_declining_tells_the_managers_of_every_location_with_an_empty_place(api, shop):  # noqa: F811
