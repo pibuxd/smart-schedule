@@ -13,6 +13,8 @@ class EmployeeOut {
     required this.phone,
     this.bankAccount = "",
     this.otherCompany = false,
+    this.canChangeAccount = true,
+    this.canChangePhone = false,
     required this.positionIds,
     required this.experience,
     required this.positionExperience,
@@ -45,8 +47,10 @@ class EmployeeOut {
       firstName: json["first_name"] as String,
       lastName: json["last_name"] as String,
       phone: json["phone"] as String,
-      bankAccount: json.containsKey("bank_account") ? json["bank_account"] as String : "",
+      bankAccount: json.containsKey("bank_account") ? json["bank_account"] as String? : "",
       otherCompany: json.containsKey("other_company") ? json["other_company"] as bool : false,
+      canChangeAccount: json.containsKey("can_change_account") ? json["can_change_account"] as bool : true,
+      canChangePhone: json.containsKey("can_change_phone") ? json["can_change_phone"] as bool : false,
       positionIds: (json["position_ids"] as List<Object?>).map((item) => item as String).toList(),
       experience: EmployeeOutExperience.fromJson(json["experience"]),
       positionExperience: (json["position_experience"] as List<Object?>)
@@ -88,9 +92,13 @@ class EmployeeOut {
 
   final String phone;
 
-  final String bankAccount;
+  final String? bankAccount;
 
   final bool otherCompany;
+
+  final bool canChangeAccount;
+
+  final bool canChangePhone;
 
   final List<String> positionIds;
 
@@ -132,6 +140,8 @@ class EmployeeOut {
     "phone",
     "bank_account",
     "other_company",
+    "can_change_account",
+    "can_change_phone",
     "position_ids",
     "experience",
     "position_experience",
@@ -162,6 +172,8 @@ class EmployeeOut {
     "phone": this.phone,
     "bank_account": this.bankAccount,
     "other_company": this.otherCompany,
+    "can_change_account": this.canChangeAccount,
+    "can_change_phone": this.canChangePhone,
     "position_ids": this.positionIds.map((item) => item).toList(),
     "experience": this.experience.toJson(),
     "position_experience": this.positionExperience.map((item) => item.toJson()).toList(),

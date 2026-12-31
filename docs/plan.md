@@ -1577,13 +1577,20 @@ Spec: „Twoje dane”, „Oczekiwana wypłata”.
   same cyfry po cztery („61 1090 1014 …”), żeby arkusz nie zrobił z nich liczby, a inny tekst zostawia;
   `bank_account_ending` to cztery ostatnie znaki bez spacji. Admin Django pokazuje pole w „Dane osobowe”.
 - API: `MeOut.bank_account`; `PATCH /me` zmienia tylko wysłane pola (imię, nazwisko, `bank_account`, "" usuwa numer).
-  `EmployeeOut.bank_account` (tylko kierownicy lokalu, jak cała lista) i `EmployeeIn.bank_account` z tą samą zasadą co
-  imię (`_changed_account`: 409, gdy osoba ma członkostwo w innej firmie; `EmployeeOut.other_company` mówi to
-  formularzowi z góry, więc imię, nazwisko i numer są tam wyszarzone z wyjaśnieniem). Numer wchodzi do `revision`, więc formularz
+  `EmployeeOut.bank_account` i `EmployeeIn.bank_account` z tą samą zasadą co imię (`_changed_account`: 409, gdy osoba ma
+  członkostwo w innej firmie, `EmployeeOut.other_company`). Numer wchodzi do `revision`, więc formularz
   otwarty przed zmianą numeru dostaje 409 zamiast go cofnąć. Zmiana cudzego numeru przez kierownika zapisuje
   powiadomienie `bank_account_set` z `ending` (cztery ostatnie znaki, nigdy cały numer; puste = usunięty).
   `EmployeeHoursOut.bank_account` i kolumna CSV „Numer konta” przed „Uwagi” (same cyfry ze spacjami, więc arkusz
   trzyma tekst, a nie 6,11E+25).
+- Kto zmienia imię i numer, a kto widzi numer, rozstrzyga tylko `staffing/personal_data.py` (`PersonalData`), wspólny dla
+  listy pracowników, zapisu i raportu godzin. Zmienia: sama osoba, kierownik jej lokalu głównego (`home_location`),
+  właściciel i zespół Grafikomatu; dane kierownika i właściciela tylko dwaj ostatni i sama osoba. Inaczej 403 ze zdaniem,
+  kto może. Widzi także kierownik lokalu dodatkowego (`extra_locations`). Czekające zaproszenie do lokalu nie daje jego
+  kierownikowi ani jednego, ani drugiego, dopóki osoba ma własne konto; dane wpisane przy osobie bez konta (sekcja 69)
+  widzi kierownik lokalu głównego. Kto numeru nie widzi, dostaje `bank_account: null` (nie "", bo to znaczy „nie podała”),
+  a CSV dopisuje w „Uwagi” `ACCOUNT_NOTE`. `EmployeeOut.can_change_account` mówi formularzowi z góry, że imię, nazwisko
+  i numer są wyszarzone; powód dobiera `whyAccountLocked` w `EmployeesScreen`.
 - Asystent: `tools.DROPPED_KEYS` wycina `bank_account` z każdego wyniku narzędzia; przewodniki mówią, gdzie wpisać
   numer, i że asystent go nie zna.
 - UI pracownika: `features/auth/MyData.tsx`, przycisk „Twoje dane” obok „Wyloguj” w nagłówku ekranów pracownika
@@ -2954,8 +2961,12 @@ Zakres: spec.md, „Pracownicy”.
    a to z kolei anuluje czekające zaproszenie. Gdy znika członkostwo, sygnał `forget_invited_person` usuwa zastępczy
    wiersz (numer i nazwisko osoby, która nigdy nie dołączyła); zostaje tylko dla zmian w zapisanych grafikach.
    Powiadomienie `invitation_declined` dla kierowników lokalu.
-4. **Numer** (`EmployeeIn.phone`, `change_invited_phone`): tylko przy `invited_phone`, inaczej 409. Przenosi wszystkie
-   czekające zaproszenia firmy na nowy numer.
+4. **Numer** (`EmployeeIn.phone`, `change_invited_phone`): tylko gdy `number_can_change`, inaczej 409; formularz wie to z
+   `EmployeeOut.can_change_phone`. Warunek to `invited_phone` i członkostwo nie starsze niż zastępczy wiersz: starsze
+   znaczy, że osoba już tu pracowała i ma historię, więc numer zostaje jej, także dla właściciela. Na nowy numer
+   przechodzą tylko zaproszenia w rolach, które ten kierownik może wysłać (`may_decide`: pracownik – kierownik lokalu,
+   kierownik – właściciel, właściciel – zespół Grafikomatu); pozostałe zostają przy swoim numerze. Ta sama funkcja
+   decyduje, kto anuluje zaproszenie (`cancel_invitation`, inaczej 403), a ekran nie pokazuje wtedy przycisku.
 5. **Kolejność blokad**: konto (przy przyjęciu) → firma (`removal.lock_company`) → osoba (`lock_person`) → zaproszenie.
    Zapraszanie, odpowiadanie, anulowanie, usuwanie i zmiana numeru biorą firmę, więc dwa wiersze na jeden numer nie
    powstaną.
@@ -2966,7 +2977,7 @@ Zakres: spec.md, „Pracownicy”.
    firmie: ich zaproszenie do kolejnego lokalu działa po dawnemu, przy przyjęciu.
 8. Usunięcie konta (`accounts/deletion.py`) zapomina też zastępcze wiersze z tym numerem w innych firmach.
 
-Testy: `tests/test_invited_people.py`, `EmployeesScreen.test.tsx`.
+Testy: `tests/test_invited_people.py`, `tests/test_personal_data.py`, `EmployeesScreen.test.tsx`.
 
 <a id="s70"></a>
 

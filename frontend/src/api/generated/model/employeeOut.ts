@@ -14,8 +14,10 @@ export interface EmployeeOut {
   first_name: string;
   last_name: string;
   phone: string;
-  bank_account?: string;
+  bank_account?: string | null;
   other_company?: boolean;
+  can_change_account?: boolean;
+  can_change_phone?: boolean;
   position_ids: string[];
   experience: EmployeeOutExperience;
   position_experience: PositionLevel[];

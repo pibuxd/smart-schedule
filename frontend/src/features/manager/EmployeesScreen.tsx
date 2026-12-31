@@ -199,6 +199,20 @@ function EmployeeList({
 
 type Level = 1 | 2 | 3
 
+/** Why this manager does not change the person's name and bank account number, or null when they may. The server
+ * decides (`can_change_account`, `staffing/personal_data.py`); the form says it before anything is typed. */
+function whyAccountLocked(employee: EmployeeOut): string | null {
+  if (employee.other_company) {
+    return 'Ta osoba ma konto także w innej firmie, więc imię i numer konta zmienia tylko ona sama w „Twoje dane”.'
+  }
+  if (employee.can_change_account !== false) return null
+  if (employee.is_manager) return 'Imię i numer konta kierownika albo właściciela zmienia tylko ta osoba albo właściciel firmy.'
+  if (employee.is_home === false) {
+    return `Imię i numer konta zmienia ta osoba albo kierownik jej lokalu głównego (${employee.home_location_name}).`
+  }
+  return 'Ta osoba nie przyjęła jeszcze zaproszenia, więc imię i numer konta zmienia tylko ona sama.'
+}
+
 function EmployeeForm({
   employee,
   positions,
@@ -268,9 +282,9 @@ function EmployeeForm({
   const toggle = (id: string) => setChosen((now) => (now.includes(id) ? now.filter((x) => x !== id) : [...now, id]))
   // Experience, hours and switching off are shared by all the person's locations: the main location sets them.
   const shared = employee.is_home !== false
-  // The account is shared with another company: only the person changes their name and bank account number.
-  const ownData = Boolean(employee.other_company)
-  const phoneEditable = Boolean(employee.invited) && shared
+  const accountLocked = whyAccountLocked(employee)
+  // Not after the person accepts, and not when they worked here before: then the number is their login.
+  const phoneEditable = Boolean(employee.can_change_phone) && shared
   // A target counts only while its rule is on, so a switched-off rule is said where the target is typed.
   const rules = useScopeRules('location', locationId, { query: { enabled: shared && target.kind !== 'none' } })
   const listed = (rules.data?.data as RulesOut | undefined)?.items ?? []
@@ -287,8 +301,8 @@ function EmployeeForm({
       )}
       <form onSubmit={submit} className="grid gap-5">
         <div className="grid gap-4 sm:grid-cols-2">
-          <TextField label="Imię" value={first} onChange={(e) => setFirst(e.target.value)} maxLength={80} required disabled={ownData} />
-          <TextField label="Nazwisko" value={last} onChange={(e) => setLast(e.target.value)} maxLength={80} disabled={ownData} />
+          <TextField label="Imię" value={first} onChange={(e) => setFirst(e.target.value)} maxLength={80} required disabled={Boolean(accountLocked)} />
+          <TextField label="Nazwisko" value={last} onChange={(e) => setLast(e.target.value)} maxLength={80} disabled={Boolean(accountLocked)} />
           {phoneEditable ? (
             <div className="grid content-start gap-1 sm:col-span-2">
               <label htmlFor={phoneId} className="text-sm font-semibold">
@@ -311,25 +325,27 @@ function EmployeeForm({
             </div>
           ) : (
             <p className="m-0 text-sm text-ink-muted sm:col-span-2">
-              {employee.invited
+              {employee.invited && !shared
                 ? `Numer ${prettyPhone(employee.phone)} poprawia kierownik lokalu głównego.`
                 : `Numer ${prettyPhone(employee.phone)} służy do logowania, więc zmienia go tylko administrator Grafikomatu.`}
             </p>
           )}
-          <TextField
-            label="Numer konta do wypłaty"
-            className="sm:col-span-2"
-            autoComplete="off"
-            maxLength={100}
-            value={account}
-            onChange={(e) => setAccount(e.target.value)}
-            disabled={ownData}
-            hint={
-              ownData
-                ? 'Ta osoba ma konto także w innej firmie, więc imię i numer konta zmienia tylko ona sama w „Twoje dane”.'
-                : 'Nieobowiązkowy. Pracownik może go wpisać sam w „Twoje dane”.'
-            }
-          />
+          {employee.bank_account === null ? (
+            <p className="m-0 text-sm text-ink-muted sm:col-span-2">
+              {accountLocked} Numer konta zobaczysz, gdy ta osoba przyjmie zaproszenie.
+            </p>
+          ) : (
+            <TextField
+              label="Numer konta do wypłaty"
+              className="sm:col-span-2"
+              autoComplete="off"
+              maxLength={100}
+              value={account}
+              onChange={(e) => setAccount(e.target.value)}
+              disabled={Boolean(accountLocked)}
+              hint={accountLocked ?? 'Nieobowiązkowy. Pracownik może go wpisać sam w „Twoje dane”.'}
+            />
+          )}
         </div>
         <fieldset className="m-0 grid gap-1 border-0 p-0">
           <legend className="mb-1 font-semibold">Stanowiska</legend>
@@ -673,7 +689,9 @@ function PendingInvitation({
   names: Map<string, string>
   decision: RowOptions
 }) {
-  const { readOnly } = useManager()
+  const { readOnly, role, support } = useManager()
+  // Whoever may send an invitation in this role may take it back: a manager's the owner, an owner's our team.
+  const mayCancel = i.role === 'owner' ? support : i.role === 'employee' || role === 'owner'
   const cancel = useCancelInvitation({ mutation: decision })
   const queryClient = useQueryClient()
   return (
@@ -690,14 +708,16 @@ function PendingInvitation({
             <Tag key={id}>{names.get(id) ?? 'Stanowisko'}</Tag>
           ))}
         </span>
-        <Button
-          variant="quiet"
-          size="normal"
-          disabled={cancel.isPending || readOnly}
-          onClick={() => cancel.mutate({ invitationId: i.id }, { onSuccess: () => void queryClient.invalidateQueries() })}
-        >
-          Anuluj zaproszenie
-        </Button>
+        {mayCancel && (
+          <Button
+            variant="quiet"
+            size="normal"
+            disabled={cancel.isPending || readOnly}
+            onClick={() => cancel.mutate({ invitationId: i.id }, { onSuccess: () => void queryClient.invalidateQueries() })}
+          >
+            Anuluj zaproszenie
+          </Button>
+        )}
       </div>
       {cancel.isError && <InlineError>{errorMessage(cancel.error, NETWORK_PROBLEM)}</InlineError>}
     </li>

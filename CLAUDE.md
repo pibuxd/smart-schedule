@@ -182,8 +182,9 @@ public address, never commit server addresses, passwords or keys.
   `~…`, never active; `create_invited`). Accepting moves the same profile to the real account (`invitations._join`);
   declining, cancelling and "Usuń z lokalu" all end in `removal.remove_from_location`. So: show a person's number with
   `User.shown_phone`, never `phone_e164`; never show the company anything from the account behind an invited number;
-  `notify` skips stand-ins; "who can log in" is `user__invited_phone=""`. Whatever changes who works in a company takes
-  `removal.lock_company` first, then the person.
+  `notify` skips stand-ins; "who can log in" is `user__invited_phone=""`. Who sends, cancels and readdresses an
+  invitation in a role is `invitations.may_decide`; somebody invited back keeps their number (`number_can_change`).
+  Whatever changes who works in a company takes `removal.lock_company` first, then the person.
 - Users: `apps.accounts.User`, login field `phone_e164` (E.164, normalized with `normalize_phone`: no
   code = Polish; another country needs its code, and invitations also a mobile number, `mobile=False` for the
   account, admin and login; `invitations.invitable_phone` lets in a number with an account; a list may say its
@@ -192,8 +193,10 @@ public address, never commit server addresses, passwords or keys.
   have no password; only the Django admin superuser has one.
   `User.bank_account` (optional plain text as written, any bank; `normalize_bank_account` only tidies spaces) belongs
   to the person like the name: set in "Twoje dane" (`PATCH /me`) or by a manager with the name's rule
-  (`staffing.api._changed_account`, `EmployeeOut.other_company`; the person gets `bank_account_set`). Only the person
-  and the managers of their locations see it; never put it in the assistant's tool results (`tools.DROPPED_KEYS`).
+  (`staffing.api._changed_account`, `EmployeeOut.other_company`; the person gets `bank_account_set`). Which manager
+  changes the name and the number, and which sees the number, is decided only by `staffing/personal_data.py`
+  (`PersonalData`): never send `user.bank_account` to a manager without it (None = they do not see it), and never put
+  it in the assistant's tool results (`tools.DROPPED_KEYS`).
 - Lists of people the API sends are in the Polish alphabet: sort with `apps/core/names.py` (`by_surname`,
   `polish_order`), never with the database's or Python's order of characters.
 - A person can work in several locations of a company: `EmployeeProfile.home_location` (main) plus

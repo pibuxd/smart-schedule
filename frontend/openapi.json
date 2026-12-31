@@ -1101,6 +1101,7 @@
             }
           }
         },
+        "description": "Take back an unanswered invitation: an employee's any manager of the location, a manager's only the owner, an\nowner's only the Grafikomat team, like sending them.",
         "tags": [
           "tenancy"
         ],
@@ -17101,13 +17102,30 @@
             "type": "string"
           },
           "bank_account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "default": "",
-            "title": "Bank Account",
-            "type": "string"
+            "title": "Bank Account"
           },
           "other_company": {
             "default": false,
             "title": "Other Company",
+            "type": "boolean"
+          },
+          "can_change_account": {
+            "default": true,
+            "title": "Can Change Account",
+            "type": "boolean"
+          },
+          "can_change_phone": {
+            "default": false,
+            "title": "Can Change Phone",
             "type": "boolean"
           },
           "position_ids": {
@@ -17829,9 +17847,16 @@
             "type": "number"
           },
           "bank_account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "default": "",
-            "title": "Bank Account",
-            "type": "string"
+            "title": "Bank Account"
           }
         },
         "required": [

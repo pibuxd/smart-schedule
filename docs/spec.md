@@ -153,10 +153,12 @@ które już się zaczęły albo minęły, żeby godziny zgadzały się z tym, kt
   i link do polityki prywatności.
 - Numer konta to zwykły tekst, zapisany tak, jak ktoś go wpisał, bo ludzie mają konta w różnych bankach, także
   zagranicznych. Aplikacja porządkuje tylko spacje i pilnuje długości (100 znaków).
-- Numer należy do osoby, tak jak imię: jest jeden we wszystkich firmach. Kierownik może wpisać go za kogoś tylko wtedy, gdy
-  ta osoba nie pracuje też w innej firmie, a ona dostaje powiadomienie z czterema ostatnimi znakami.
-- Widzą go tylko: sama osoba, kierownicy lokali, w których pracuje (także w pliku CSV z „Godzin”), i administrator
-  Grafikomatu. Asystent nigdy go nie dostaje.
+- Imię i numer należą do osoby: są jedne we wszystkich firmach. Za kogoś zmienia je tylko kierownik jego lokalu głównego
+  albo właściciel firmy, a imię i numer kierownika i właściciela tylko właściciel. Nikt nie zmienia ich za osobę, która
+  pracuje też w innej firmie. O zmianie numeru osoba dostaje powiadomienie z czterema ostatnimi znakami.
+- Numer widzą tylko: sama osoba, właściciel, kierownicy lokali, do których ona należy (także w pliku CSV z „Godzin”),
+  i administrator Grafikomatu. Samo zaproszenie bez odpowiedzi ani jedna wzięta zmiana w cudzym lokalu numeru nie
+  odsłania; w CSV uwaga mówi wtedy, kto go zna. Asystent nigdy go nie dostaje.
 
 # Kierownik
 
@@ -205,7 +207,9 @@ Aplikacja niczego nie zakłada z góry. Kierownik ustawia:
   na liście oznaczenie „Zaproszenie czeka” i można ustawić mu wszystko, wpisać dyspozycje i dać zmiany.
   - Zanim przyjmie zaproszenie, nic nie widzi i nie dostaje powiadomień. Przy publikowaniu kierownik czyta, komu trzeba
     powiedzieć o zmianach samemu.
-  - Literówkę w numerze poprawia kierownik. Po przyjęciu numer jest loginem i zmienia go tylko administrator Grafikomatu.
+  - Literówkę w numerze poprawia kierownik lokalu głównego. Razem z nią na nowy numer przechodzą tylko te zaproszenia,
+    które on sam może wysłać. Po przyjęciu numer jest loginem i zmienia go tylko administrator Grafikomatu. Tak samo jest
+    u kogoś, kto już tu pracował i wraca: jego dawne zmiany i prośby otworzy tylko ten sam numer.
   - Gdy numer ma już konto, kierownik widzi tylko to, co sam wpisał, a nie dane z tamtego konta.
   - Po przyjęciu osoba ma wszystko, co jej ustawiono. Imię, nazwisko i numer konta uzupełniają tylko puste pola konta,
     a numer konta tylko wtedy, gdy osoba nie pracuje w innej firmie.
@@ -689,6 +693,7 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
   ani e-mailem.
 - **Zaproszenie** kierownik wysyła na numer telefonu, bez SMS-a. Osoba widzi je po zalogowaniu i przyjmuje albo odrzuca.
   Pracownika zaprasza kierownik lokalu, kierownika tylko właściciel firmy, a właściciela tylko zespół Grafikomatu.
+  Zaproszenie anuluje ten, kto może je wysłać.
   - Do każdego lokalu jest osobne zaproszenie. Gdy czeka ich kilka, ekran zaczyna się od liczby i listy lokali, a „Przyjmij
     wszystkie” załatwia je naraz. Na każde można też odpowiedzieć osobno.
   - Kto już gdzieś pracuje albo zarządza, widzi czekające zaproszenia na górze swoich ekranów, także w panelu kierownika.
