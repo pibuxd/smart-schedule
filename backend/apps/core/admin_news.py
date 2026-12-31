@@ -16,6 +16,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
 
+from apps.deletions.admin import KIND_NAMES
 from apps.scheduling.models import GenerationRun
 
 LINES = 40
@@ -151,6 +152,25 @@ KINDS = (
         who=_employee,
         location=attrgetter("location"),
         state=status,
+    ),
+    # A leave belongs to the person; the manager of their main location decides about it.
+    Kind(
+        "leave.LeaveRequest",
+        "created_at",
+        "Urlop",
+        related=("employee__membership__user", "employee__home_location"),
+        who=_employee,
+        location=attrgetter("employee.home_location"),
+        state=status,
+    ),
+    Kind(
+        "deletions.Deletion",
+        "deleted_at",
+        "Usunięto",
+        related=("deleted_by", "location"),
+        who=lambda row: _name(row.deleted_by),
+        location=attrgetter("location"),
+        state=lambda row: KIND_NAMES.get(row.kind, row.kind) + (", przywrócone" if row.restored_at else ""),
     ),
     Kind(
         "marketplace.ShiftOffer",

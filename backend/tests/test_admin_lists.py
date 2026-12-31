@@ -22,6 +22,8 @@ from apps.billing.models import AccessCode, AccessGrant, CodeAttempt, CodeRedemp
 from apps.core import admin_news, admin_site
 from apps.core.admin_base import NewestFirstAdmin
 from apps.core.demo_data import BAKERY_COMPANY_ID, create_demo_data
+from apps.deletions.models import Deletion
+from apps.leave.models import LeaveRequest
 from apps.marketplace.models import ShiftClaim, ShiftOffer
 from apps.notifications.models import Notification, PushDevice
 from apps.pay.models import PersonalRate, PositionRate
@@ -34,7 +36,14 @@ from apps.scheduling.models import (
     Shift,
 )
 from apps.scheduling.tasks import solve_schedule
-from apps.staffing.models import EmployeeProfile, LocationClosure, Position
+from apps.staffing.models import (
+    DaySetChoice,
+    EmployeeProfile,
+    LocationClosure,
+    Position,
+    ShiftType,
+    SpareStaffingRule,
+)
 from apps.tenancy.invitations import MAX_PEOPLE
 from apps.tenancy.models import (
     Company,
@@ -125,6 +134,21 @@ def one_of_each(n: int, at: datetime) -> dict:
         location=location, text=MESSAGE, plan={"reply": MESSAGE}, created_by=user, created_at=at
     )
     TextRequest.objects.create(employee=worker, month=day.replace(day=1), text=MESSAGE, reply=MESSAGE, created_at=at)
+    leave = LeaveRequest(employee=worker, created_at=at)
+    leave.set_dates([day])
+    leave.save()
+    Deletion.objects.create(
+        company_id=BAKERY_COMPANY_ID, kind="schedule", location=location, deleted_by=user, deleted_at=at
+    )
+    DaySetChoice.objects.create(location=location, date=day, staffing_set=1)
+    SpareStaffingRule.objects.create(
+        location=location,
+        weekday=n,
+        staffing_set=2,
+        shift_type=ShiftType.objects.filter(location=location).first(),
+        position=position,
+        count=1,
+    )
     AssistantUsage.objects.create(
         kind="employee",
         location=location,
@@ -274,6 +298,12 @@ def test_a_long_message_is_cut_in_the_list_and_whole_on_its_page(client, busy):
     assert "Bardzo długa prośba. Bardzo" in page and text.strip() not in page
     change = client.get(reverse("admin:availability_textrequest_change", args=[request.pk]))
     assert text.strip() in change.content.decode()
+
+
+def test_deletions_are_filtered_by_what_was_deleted_in_polish(client, busy):
+    page = client.get(list_url(Deletion), {"kind": "schedule"})
+    assert page.context["cl"].result_count == 3 and "stawka stanowiska" in page.content.decode()
+    assert client.get(list_url(Deletion), {"kind": "period"}).context["cl"].result_count == 0
 
 
 def test_hours_of_a_shift_are_shown_in_polish_time(client, boss, make_company):
