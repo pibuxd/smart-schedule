@@ -755,6 +755,7 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
 - **Dni zamknięcia i obsada wybranego dnia** („2 stycznia mamy zamknięte”, „5 stycznia o osobę więcej na popołudniu”):
   - Zmienia to samo co „Dni zamknięcia” i „Obsada w wybrane dni” w „Ustawieniach lokalu”, w każdym lokalu, który ta osoba
     prowadzi. Dni od dzisiaj do roku naprzód. Lokal można też otworzyć z powrotem, a dzień wrócić do zwykłej obsady.
+    Usunięty tak dzień zamknięcia czeka 24 godziny w „Usunięte”, jak po usunięciu na ekranie.
   - Gdy brakuje liczby osób, zmiany albo stanowiska, asystent pyta i podaje, ile osób jest teraz.
   - Ułożony grafik sam się od tego nie zmienia. Plan to mówi, a przy zamknięciu wymienia osoby, które mają tego dnia zmianę.
   - Stałą obsadę tygodnia zmienia się w „Ustawieniach lokalu”.

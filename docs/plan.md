@@ -3691,7 +3691,9 @@ Dziesięć prawdziwych poleceń kierownika sprawdzono na asystencie; tu jest to,
    szuka się po nazwie tylko wśród tych, które osoba prowadzi (`_places`), także przy zapisie. Model podaje to, co usłyszał
    (`people=-1` = bez liczby, `more` = o ile więcej). Resztę znajduje aplikacja albo pyta, podając obecne liczby. Plan pamięta
    obsadę każdej daty (`before`); inna przy zatwierdzeniu to 409. Dopisek o ułożonym grafiku (`about_schedules`) nie
-   pojawia się dla okresu, który ten sam plan układa. Testy: `tests/test_assistant_location_days.py`.
+   pojawia się dla okresu, który ten sam plan układa. Otwarcie zamkniętego dnia usuwa go tak jak ekran
+   (`staffing.deleting.delete_closure`, `via="assistant"`), więc przez 24 godziny czeka w „Usunięte” ([96](#s96)).
+   Testy: `tests/test_assistant_location_days.py`.
 5. **Której zmiany dotyczą godziny** (`which_shift.py`). Puste `HoursSet.date`, albo dzień, którego nie ma ani w wiadomości,
    ani wcześniej w rozmowie (`context.said_before`), to pytanie z listą zmian z 14 dni. Zmiana z odpowiedzi jest już znana,
    bo wymieniło ją pytanie. Testy: `TestWhichShift` w `tests/test_assistant_hours.py`.

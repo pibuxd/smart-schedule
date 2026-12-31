@@ -20,7 +20,7 @@ from ninja.errors import HttpError
 from apps.assistant import llm, readings
 from apps.core.names import polish_order
 from apps.scheduling.models import Assignment, SchedulePeriod, ScheduleVersion
-from apps.staffing import day_staffing
+from apps.staffing import day_staffing, deleting
 from apps.staffing.day_staffing import MAX_PEOPLE, Cell, Key
 from apps.staffing.models import LocationClosure, StaffingException
 from apps.tenancy.context import TenantContext
@@ -388,7 +388,9 @@ def apply(ctx: TenantContext, plan: dict[str, Any]) -> None:
         if entry["closed"]:
             day_staffing.close(place, day, entry["reason"])
         else:
-            ctx.qs(LocationClosure).filter(location=place, date=day).delete()
+            # As the screen does it, so the closed day waits a day in "Usunięte" (docs/plan.md 96).
+            for closure in ctx.qs(LocationClosure).filter(location=place, date=day):
+                deleting.delete_closure(closure, ctx.user, via="assistant")
     for entry in staffing:
         place, day, calendar = (
             places[entry["location"]],

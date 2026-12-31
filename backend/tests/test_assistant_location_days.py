@@ -6,6 +6,7 @@ import pytest
 from django.utils import timezone
 
 from apps.assistant import llm, location_days, services
+from apps.deletions.models import Deletion
 from apps.scheduling.models import Assignment, SchedulePeriod, ScheduleVersion, Shift
 from apps.staffing.models import (
     DaySetChoice,
@@ -123,6 +124,12 @@ class TestClosing:
         assert body["lines"] == [f"Otworzę z powrotem lokal Bibice: {words(day)}."]
         assert accept(api, body).status_code == 200
         assert not LocationClosure.objects.filter(date=day).exists() and LocationClosure.objects.count() == 3
+        # Like "Usuń" on the screen: the closed day waits a day in "Usunięte".
+        [gone] = Deletion.objects.all()
+        assert (gone.kind, gone.via, gone.facts["date"]) == ("closure", "assistant", str(day))
+        assert api.post(f"/api/deletions/{gone.pk}/restore").status_code == 200
+        assert LocationClosure.objects.filter(date=day).exists()
+        assert accept(api, ask(closed=[{"dates": [str(day)], "reopen": True}])).status_code == 200
 
         same = ask(closed=[{"dates": [str(day)], "reopen": True}])
         assert not same["can_apply"] and same["reply"] == "Nic się nie zmieniło."
