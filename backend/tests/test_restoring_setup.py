@@ -1,5 +1,6 @@
 # ruff: noqa: F811  (fixtures are imported from the other test modules)
-""" "Usunięte" for a location's settings: positions, kinds of shift, closed days, spare sets (docs/plan.md section 88)."""
+""" "Usunięte" for a location's settings: positions, kinds of shift, closed days, spare sets, and for groups and
+locations (docs/plan.md section 88)."""
 
 from datetime import time, timedelta
 
@@ -32,7 +33,7 @@ def waiting(api, company):
 
 @pytest.fixture
 def cook(shop):
-    """A second position with staffing in the main and a spare set, an exception, two people and a rule that names it."""
+    """A second position with staffing in the main and a spare set, an exception, two people and a rule naming it."""
     company, location, morning = shop["company"], shop["location"], shop["shift_type"]
     position = Position.objects.create(location=location, name="Kucharz")
     ewa, jan = shop["people"][1], shop["people"][2]

@@ -680,7 +680,7 @@ def test_a_position_of_a_deleted_schedule_is_hidden_instead_of_deleted(api, shop
     deleted = api.client.delete(url(draft))
     assert services.holds(shop["company"].pk, shop["position"].pk)
 
-    assert api.client.delete(f"/api/positions/{shop['position'].pk}").status_code == 204
+    assert api.client.delete(f"/api/positions/{shop['position'].pk}").status_code == 200
 
     assert Position.objects.get().removed_at is not None
     assert restore(api, deleted).status_code == 200 and Shift.objects.exists()

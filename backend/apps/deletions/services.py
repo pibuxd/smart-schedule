@@ -29,6 +29,7 @@ SCREEN, ASSISTANT = Deletion.Via.SCREEN, Deletion.Via.ASSISTANT
 
 TOO_LATE = "Minęły 24 godziny od usunięcia, więc tego nie da się już przywrócić."
 ALREADY_BACK = "To już zostało przywrócone."
+FORGOTTEN = "Tego nie da się już przywrócić, bo ta osoba usunęła konto."
 IN_THE_WAY = "Nie da się tego przywrócić, bo w tym czasie powstało coś, co się z tym kłóci."
 NOT_YOURS = "Przywrócić to może tylko kierownik tego lokalu albo właściciel firmy."
 
@@ -60,7 +61,7 @@ def may_restore(ctx: TenantContext, deletion: Deletion) -> bool:
     """Whoever could delete the thing today: the owner anything, a manager what belongs to a location they run."""
     if ctx.role == Role.OWNER:
         return True
-    if not ctx.is_manager or deletion.location_id is None:
+    if not ctx.is_manager or deletion.location_id is None or deletion.facts.get("owner_only"):
         return False
     return ctx.managed_locations().filter(pk=deletion.location_id).exists()
 
@@ -74,7 +75,8 @@ def visible(ctx: TenantContext) -> QuerySet[Deletion]:
         return rows
     if not ctx.is_manager:
         return rows.none()
-    return rows.filter(location__in=ctx.managed_locations())
+    # `owner_only`: what only the owner may do, like taking a manager off a location (docs/plan.md, section 84).
+    return rows.filter(location__in=ctx.managed_locations()).exclude(facts__has_key="owner_only")
 
 
 def holds(company_id, pk, now: datetime | None = None) -> bool:
@@ -100,7 +102,7 @@ def restore(ctx: TenantContext, deletion_id) -> tuple[Deletion, list[str]]:
         if row.restored_at is not None:
             raise HttpError(409, ALREADY_BACK)
         if not row.restorable():
-            raise HttpError(409, TOO_LATE)
+            raise HttpError(409, TOO_LATE if row.expires_at <= timezone.now() else FORGOTTEN)
         row.payload["rows"] = without_deleted_accounts(row.payload.get("rows", []))
         try:
             with transaction.atomic():
@@ -136,6 +138,8 @@ OWN_WORDS = (
     "availability.availabilitysubmission",
 )
 COMMAND, INSTRUCTION = "assistant.assistantcommand", "assistant.managerinstruction"
+# Kinds whose copy is a person's whole place in a company (`people.py`).
+ABOUT_A_PERSON = ("person", "manager")
 
 
 def without_people(rows: list[dict], profiles: set[str], users: set[str]) -> list[dict]:
@@ -165,6 +169,8 @@ def without_gone(rows: list[dict]) -> tuple[list[dict], list[dict]]:
     from apps.accounts.models import User
 
     people = (EmployeeProfile, Membership, User)
+    # A removed person's own rows are in the copy: they come back together.
+    copied = {(apps.get_model(item["model"]), str(item["pk"])) for item in rows}
     wanted: dict = {}
     for item in rows:
         for fk in links(apps.get_model(item["model"])):
@@ -174,7 +180,7 @@ def without_gone(rows: list[dict]) -> tuple[list[dict], list[dict]]:
     gone = set()
     for model, ids in wanted.items():
         there = {str(pk) for pk in model._base_manager.filter(pk__in=ids).values_list("pk", flat=True)}
-        gone |= {(model, pk) for pk in ids - there}
+        gone |= {(model, pk) for pk in ids - there} - copied
     emptied = []
     while gone:
         kept, lost = [], set()
@@ -234,6 +240,11 @@ class Forgetting:
         self.profiles = {str(pk) for pk in profiles.values_list("pk", flat=True)}
         self.companies = set(Membership.objects.filter(user=user).values_list("company_id", flat=True))
         self.companies |= set(profiles.values_list("company_id", flat=True))
+        # Companies the person was taken off not long ago: their place there waits to be restored (`people.py`).
+        self.phone = user.phone_e164
+        left = Deletion.objects.filter(kind__in=ABOUT_A_PERSON, payload__isnull=False)
+        left = left.filter(Q(payload__state__user__in=sorted(self.users)) | Q(payload__state__phone=self.phone))
+        self.companies |= set(left.values_list("company_id", flat=True))
         self.seen: set = set()
         self._forget()
 
@@ -243,6 +254,13 @@ class Forgetting:
             waiting = waiting.exclude(pk__in=self.seen)
         for row in waiting.select_for_update().order_by("pk"):
             self.seen.add(row.pk)
+            state = row.payload.get("state") or {}
+            theirs = state.get("user") in self.users or state.get("profile") in self.profiles
+            if row.kind in ABOUT_A_PERSON and (theirs or (self.phone and state.get("phone") == self.phone)):
+                # The person's own removal from a location: nothing of them waits, and nothing can bring them back.
+                row.payload, row.needs = None, []
+                row.save(update_fields=["payload", "needs"])
+                continue
             rows = without_people(row.payload.get("rows", []), self.profiles, self.users)
             emptied = []
             if gone:

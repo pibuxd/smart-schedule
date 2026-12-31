@@ -27,6 +27,8 @@ from apps.staffing.models import EmployeeProfile, Position, PositionExperience
 from apps.tenancy.models import Company, Invitation, InvitationStatus, Location, Membership, Role
 
 if TYPE_CHECKING:
+    from apps.deletions.models import Deletion
+    from apps.deletions.people import Leaving
     from apps.scheduling.freeing import Freed
 
 ONLY_THE_OWNER = "Kierownika i właściciela może usunąć z lokalu tylko właściciel firmy."
@@ -64,14 +66,27 @@ def may_remove(by: Membership, person: Membership, location: Location, *, waitin
 
 
 @transaction.atomic
-def remove_from_location(profile: EmployeeProfile, location: Location, by=None, *, waiting: bool = False) -> None:
+def remove_from_location(
+    profile: EmployeeProfile,
+    location: Location,
+    by=None,
+    *,
+    waiting: bool = False,
+    via: str = "screen",
+    leaving: Leaving | None = None,
+) -> Deletion | None:
     """ "Usuń z lokalu": the person leaves this location, and with their only one the company's schedules. Two managers
     who remove the same person at once wait for each other; the second one decides on what the first one left. An
     invitation to this location that the person has not answered is cancelled.
 
     `by`: the manager who removes them (403 when they may not, `may_remove`), None when the person declined an
     invitation. `waiting`: that invitation has just been cancelled. The other managers of each location hear about
-    shifts that are empty now; about a declined invitation the caller tells the managers of this location."""
+    shifts that are empty now; about a declined invitation the caller tells the managers of this location.
+
+    A manager's removal can be restored for a day (docs/plan.md, section 88): the result is its entry of "Usunięte",
+    None for the person's own answer, and None when it is a part of a bigger removal that writes its own
+    (`leaving`: taking a manager off a location)."""
+    from apps.deletions import people
     from apps.scheduling.freeing import free_shifts, lock_schedules, rescore, tell_managers
 
     lock_company(profile.company_id)
@@ -87,6 +102,9 @@ def remove_from_location(profile: EmployeeProfile, location: Location, by=None, 
         remover = Membership.objects.for_company(profile.company_id).get(user=by)
         if not may_remove(remover, profile.membership, location, waiting=waiting or unanswered.exists()):
             raise HttpError(403, ONLY_THE_OWNER)
+    own = None
+    if by is not None and leaving is None:
+        own = people.Leaving(profile.membership, location, by, via)
     unanswered.update(status=InvitationStatus.CANCELLED, decided_at=timezone.now())
     stays = profile.extra_locations.exists()
     freed = free_shifts(profile, by, location if stays else None)
@@ -99,6 +117,7 @@ def remove_from_location(profile: EmployeeProfile, location: Location, by=None, 
     tell_managers(freed, name, by, told=location if by is None else None)
     if by is not None and freed.published and user.pk != by.pk and (stays or profile.membership.is_manager):
         _tell_person(user, location, freed)
+    return own.done(people.PERSON) if own is not None else None
 
 
 def _tell_person(user, location: Location, freed: Freed) -> None:

@@ -117,6 +117,9 @@ class InvitationOut(Schema):
     position_ids: list[UUID]
     created_at: datetime
     decided_at: datetime | None
+    # Only in the answer to cancelling: the invited employee left the location's list with the invitation, and for a
+    # day "Cofnij" brings them back (`POST /deletions/{id}/restore`).
+    deletion_id: UUID | None = None
 
 
 class ListedPersonIn(Schema):
@@ -441,7 +444,11 @@ def cancel_invitation(request, invitation_id: UUID):
     ctx.require_writable()
     if not invitations.may_decide(ctx, invitation.role):
         raise HttpError(403, invitations.CANCELLED_BY[invitation.role])
-    return _invitation_out(invitations.cancel_invitation(invitation, ctx.user))
+    cancelled = invitations.cancel_invitation(invitation, ctx.user)
+    out = _invitation_out(cancelled)
+    # The invited employee left the location's list: for a day they can come back (docs/plan.md, section 88).
+    out.deletion_id = cancelled.deletion.pk if cancelled.deletion is not None else None
+    return out
 
 
 # --- Managers of a location: only the owner sees the list and changes it --------------------------------------
@@ -505,7 +512,7 @@ def make_manager(request, location_id: UUID, payload: PromoteIn):
 
 @router.delete(
     "/locations/{location_id}/managers/{manager_id}",
-    response={204: None, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut},
+    response={200: DeletedOut, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut},
 )
 def remove_manager(request, location_id: UUID, manager_id: UUID, leave: bool = False):
     """The person stops running the location (owner only); with `leave` they stop working shifts there too. Whoever
@@ -513,8 +520,8 @@ def remove_manager(request, location_id: UUID, manager_id: UUID, leave: bool = F
     ctx, location = context_for(request, Location, location_id)
     _require_owner(ctx)
     ctx.require_writable()
-    managers.take_role(ctx.get(Membership, pk=manager_id), location, ctx.user, leave=leave)
-    return Status(204, None)
+    taken = managers.take_role(ctx.get(Membership, pk=manager_id), location, ctx.user, leave=leave)
+    return DeletedOut(deletion_id=taken.pk)
 
 
 # --- The manager's panel: locations at a glance, adding and changing locations and groups ---------------------

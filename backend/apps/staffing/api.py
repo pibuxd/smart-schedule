@@ -1033,17 +1033,17 @@ def update_employee(request, employee_id: UUID, payload: EmployeeIn):
 
 
 @router.delete(
-    "/employees/{employee_id}", response={204: None, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut}
+    "/employees/{employee_id}",
+    response={200: DeletedOut, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut},
 )
 def remove_employee(request, employee_id: UUID, location_id: UUID | None = None):
     """Remove the person from a location (`location_id`, by default their main one). From their only location
     it is for good: past shifts and their hours stay, shifts ahead become empty places; a plain employee loses
     access to the company and can come back only through a new invitation. From one of several locations only that
     location goes; the person keeps working in the others (docs/plan.md, section 27). Managers and the owner are
-    removed only by the owner (section 84)."""
+    removed only by the owner (section 84). For a day the removal can be undone (section 88)."""
     ctx, profile = context_for(request, EmployeeProfile, employee_id)
     location = ctx.get(Location, pk=location_id) if location_id else profile.home_location
     ctx.require_manager_of(location)
     ctx.require_writable()
-    removal.remove_from_location(profile, location, ctx.user)
-    return Status(204, None)
+    return DeletedOut(deletion_id=removal.remove_from_location(profile, location, ctx.user).pk)
