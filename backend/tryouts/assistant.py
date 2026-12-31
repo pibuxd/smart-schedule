@@ -5,7 +5,7 @@ January 2027 and a month that collects availability. Each conversation is one da
 rolled back: no message, change, notification, job or cost row stays, and the last line says so.
 
     docker compose exec -T api python manage.py shell < backend/tryouts/assistant.py          # on the server
-    docker compose exec -T -e PART=2 api python manage.py shell < backend/tryouts/assistant.py  # one part of 1-7
+    docker compose exec -T -e PART=2 api python manage.py shell < backend/tryouts/assistant.py  # one part of 1-8
 
 Before a merge: check the branch out in a directory of its own and mount its code over the image's.
 
@@ -22,6 +22,7 @@ import uuid
 import zlib
 from contextlib import suppress
 from datetime import date, timedelta
+from datetime import time as time_of
 
 from django.conf import settings
 from django.db import transaction
@@ -34,6 +35,8 @@ from apps.availability.models import AvailabilityDay, TextRequest
 from apps.marketplace import services as marketplace
 from apps.marketplace.models import ShiftClaim, ShiftOffer
 from apps.notifications.models import Notification
+from apps.rules.defaults import add_good_practice_rules
+from apps.rules.models import RuleSetting
 from apps.scheduling.models import (
     Assignment,
     AssignmentEvent,
@@ -42,7 +45,7 @@ from apps.scheduling.models import (
     ScheduleVersion,
     Shift,
 )
-from apps.staffing.models import EmployeeProfile
+from apps.staffing.models import EmployeeProfile, Position, ShiftType
 from apps.tenancy.models import Company, Location, Membership
 
 logging.disable(logging.ERROR)
@@ -82,6 +85,10 @@ MODELS = (
     AssignmentEvent,
     ShiftOffer,
     ShiftClaim,
+    Location,
+    Position,
+    ShiftType,
+    RuleSetting,
 )
 
 
@@ -245,15 +252,18 @@ def given_away(day, name, *volunteers):
     return offer
 
 
-def as_manager(title, days, *turns, screen=None, published=False):
+def as_manager(title, days, *turns, screen=None, published=False, setup=None):
     """One conversation. With `published` the drafts over January's published schedule are deleted first, and `days`
-    is a function that gives the days and the messages for what is left."""
+    is a function that gives the days and the messages for what is left. `setup` prepares the
+    company inside the undone transaction."""
     if ONLY and title.split()[0] not in ONLY:
         return
     print(f"\n=== {title}", flush=True)
     with suppress(Undo), transaction.atomic():
         client = Client(HTTP_HOST=HOST)
         client.force_login(manager)
+        if setup:
+            setup()
         if published:
             only_published(client)
             days, turns = days()
@@ -310,6 +320,7 @@ def as_manager(title, days, *turns, screen=None, published=False):
                 "availability_changes",
                 "new_instructions",
                 "rule_changes",
+                "company_rules",
                 "hours_changes",
             ):
                 if isinstance(raw.get(key), str):
@@ -770,6 +781,39 @@ if PART in ("", "7"):
         "K11 bez dni", taker, [], "Zaznacz mi, kiedy mogę pracować", "od 15 do 20 lutego tylko rano, 6-14", "KLIK"
     )
     as_employee("K12 mogę tylko", taker, [], "18 lutego mogę tylko od 14 do 21")
+
+if PART in ("", "8"):
+    # The owner's chat about several locations (docs/plan.md 81). The demo company has one and no owner, so
+    # each conversation adds two more and makes the manager who writes the owner (undone with it).
+    def more_locations():
+        for name in ("Bibice", "Zabierzów"):
+            place = Location.objects.create(company=company, name=name)
+            add_good_practice_rules(place)
+            Position.objects.create(location=place, name="Sprzedawca")
+            ShiftType.objects.create(location=place, name="Ranna", start_time=time_of(6), end_time=time_of(14))
+        bibice = Location.objects.for_company(DEMO).get(name="Bibice")
+        RuleSetting.objects.for_company(DEMO).filter(location=bibice, rule_code="max_consecutive_days").delete()
+        RuleSetting.objects.create(
+            location=bibice, rule_code="max_consecutive_days", position=1, is_hard=True, params={"days": 4}
+        )
+
+    def as_owner(title, *turns, role="owner"):
+        def ready():
+            more_locations()
+            Membership.objects.for_company(DEMO).filter(user=manager).update(role=role)
+
+        as_manager(title, [], *turns, setup=ready)
+
+    as_owner("L1 wszystkie jak w jednym", "ustaw we wszystkich lokalach takie zasady jak są w bibicach", "OK")
+    as_owner("L2 jeden lokal", "Przepisz zasady z Bibic do Zabierzowa", "OK")
+    as_owner("L3 jedna zasada wszędzie", "W każdym naszym lokalu najwyżej 5 dni pracy z rzędu, na stałe", "OK")
+    as_owner("L4 pytanie", "Czym różnią się zasady w Bibicach i w Zabierzowie?")
+    as_owner("L5 zmiany innego lokalu", "Jakie zmiany i stanowiska są w Bibicach?")
+    as_owner("L6 zwykłe polecenie", "Najwyżej 5 dni pracy z rzędu")
+    as_owner("L7 nieznany lokal", "Ustaw w Krakowie takie zasady jak w Bibicach")
+    as_owner("L8 kopia z wyjątkiem", "Wszędzie zasady jak w Bibicach, ale w Zabierzowie 6 dni z rzędu", "OK")
+    as_owner("L9 obsada innego lokalu", "Dodaj w Bibicach zmianę od 10 do 18")
+    as_owner("L10 kierownik", "ustaw we wszystkich lokalach takie zasady jak w bibicach", role="manager")
 
 after = fingerprint()
 print(

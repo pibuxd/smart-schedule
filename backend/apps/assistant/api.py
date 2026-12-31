@@ -11,7 +11,7 @@ from ninja import Field, File, Form, Router, Schema, UploadedFile
 from ninja.errors import HttpError
 from ninja.responses import Status
 
-from apps.assistant import agreements, calendars, claims, collecting, llm, reminders, services, shifts
+from apps.assistant import agreements, calendars, claims, collecting, companywide, llm, reminders, services, shifts
 from apps.assistant.models import AssistantCommand, ManagerInstruction
 from apps.core.schemas import ErrorOut
 from apps.staffing.models import EmployeeProfile, ShiftType, works_in_q
@@ -70,6 +70,8 @@ class AssistantCommandOut(Schema):
     has_reminder: bool
     # Accepting asks people for their availability for the first time.
     asks_availability: bool
+    # Accepting changes "Zasady" of locations of the company for good (only the owner's plans).
+    changes_company_rules: bool
     # Nothing about the period's agreements: a published period does not close the plan.
     outside_agreements: bool
     # The plan changes the period's agreements (rules, instructions about people).
@@ -140,6 +142,7 @@ def _notes(command: AssistantCommand, plan: dict) -> list[str]:
         reminders.SENT_NOTE,
         collecting.SENT_NOTE,
         claims.SAVED_NOTE,
+        companywide.SAVED_NOTE,
         claims.OTHERS_NOTE.split("{")[0],
     )
     about_shifts = {entry["note"] for entry in plan.get("shifts") or []}
@@ -182,6 +185,7 @@ def _command_out(command: AssistantCommand) -> AssistantCommandOut:
         decides_claims=services.decides_claims(plan),
         has_reminder=services.has_reminder(plan),
         asks_availability=services.asks_availability(plan),
+        changes_company_rules=services.changes_company_rules(plan),
         outside_agreements=outside,
         changes_agreements=services.needs_rule_set(plan),
         arranges=services.arranges(plan),
