@@ -300,6 +300,13 @@ def test_a_long_message_is_cut_in_the_list_and_whole_on_its_page(client, busy):
     assert text.strip() in change.content.decode()
 
 
+def test_every_kind_of_deletion_has_a_polish_name_in_the_admin():
+    from apps.deletions.admin import KIND_NAMES
+    from apps.deletions.kinds import KINDS
+
+    assert set(KINDS) == set(KIND_NAMES)
+
+
 def test_deletions_are_filtered_by_what_was_deleted_in_polish(client, busy):
     page = client.get(list_url(Deletion), {"kind": "schedule"})
     assert page.context["cl"].result_count == 3 and "stawka stanowiska" in page.content.decode()
