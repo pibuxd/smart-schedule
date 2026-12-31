@@ -29,6 +29,7 @@ import type {
   ChangesIn,
   CheckOut,
   DeleteScheduleVersionParams,
+  DeletedOut,
   DropCheckOut,
   EmployeeFitParams,
   ErrorOut,
@@ -450,9 +451,9 @@ export const useUpdatePeriod = <TError = ErrorOut,
       > => {
       return useMutation(getUpdatePeriodMutationOptions(options), queryClient);
     }
-    export type deletePeriodResponse204 = {
-  data: void
-  status: 204
+    export type deletePeriodResponse200 = {
+  data: DeletedOut
+  status: 200
 }
 
 export type deletePeriodResponse402 = {
@@ -475,7 +476,7 @@ export type deletePeriodResponse409 = {
   status: 409
 }
 
-export type deletePeriodResponseSuccess = (deletePeriodResponse204) & {
+export type deletePeriodResponseSuccess = (deletePeriodResponse200) & {
   headers: Headers;
 };
 export type deletePeriodResponseError = (deletePeriodResponse402 | deletePeriodResponse403 | deletePeriodResponse404 | deletePeriodResponse409) & {
@@ -495,6 +496,7 @@ export const getDeletePeriodUrl = (periodId: string,) => {
 /**
  * Delete a period added by mistake (e.g. wrong dates), with its drafts. A period with a published schedule stays:
  * employees see it and hours are counted from it. After "Usuń grafik" it can go, unless somebody worked by it.
+ * For 24 hours it can be restored (`POST /deletions/{id}/restore`).
  * @summary Delete Period
  */
 export const deletePeriod = async (periodId: string, options?: Parameters<typeof apiFetch>[1]): Promise<deletePeriodResponse> => {
@@ -549,6 +551,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     /**
  * Delete a period added by mistake (e.g. wrong dates), with its drafts. A period with a published schedule stays:
  * employees see it and hours are counted from it. After "Usuń grafik" it can go, unless somebody worked by it.
+ * For 24 hours it can be restored (`POST /deletions/{id}/restore`).
  * @summary Delete Period
  */
 export const useDeletePeriod = <TError = ErrorOut,
@@ -1328,9 +1331,9 @@ export function useScheduleVersion<TData = Awaited<ReturnType<typeof scheduleVer
 
 
 
-export type deleteScheduleVersionResponse204 = {
-  data: void
-  status: 204
+export type deleteScheduleVersionResponse200 = {
+  data: DeletedOut
+  status: 200
 }
 
 export type deleteScheduleVersionResponse402 = {
@@ -1353,7 +1356,7 @@ export type deleteScheduleVersionResponse409 = {
   status: 409
 }
 
-export type deleteScheduleVersionResponseSuccess = (deleteScheduleVersionResponse204) & {
+export type deleteScheduleVersionResponseSuccess = (deleteScheduleVersionResponse200) & {
   headers: Headers;
 };
 export type deleteScheduleVersionResponseError = (deleteScheduleVersionResponse402 | deleteScheduleVersionResponse403 | deleteScheduleVersionResponse404 | deleteScheduleVersionResponse409) & {
@@ -1382,7 +1385,8 @@ export const getDeleteScheduleVersionUrl = (versionId: string,
  * The bin in "Grafik": remove the version on screen. After the newest draft the version before it is current again;
  * an older one just goes. The published schedule goes only with `published=true` (the manager saw it as published):
  * people no longer see it and are told, but shifts that have started stay, because hours are counted from them.
- * With no draft and no published schedule left the period goes back to collecting.
+ * With no draft and no published schedule left the period goes back to collecting. For 24 hours the version can be
+ * restored (`POST /deletions/{id}/restore`).
  * @summary Delete Schedule Version
  */
 export const deleteScheduleVersion = async (versionId: string,
@@ -1439,7 +1443,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * The bin in "Grafik": remove the version on screen. After the newest draft the version before it is current again;
  * an older one just goes. The published schedule goes only with `published=true` (the manager saw it as published):
  * people no longer see it and are told, but shifts that have started stay, because hours are counted from them.
- * With no draft and no published schedule left the period goes back to collecting.
+ * With no draft and no published schedule left the period goes back to collecting. For 24 hours the version can be
+ * restored (`POST /deletions/{id}/restore`).
  * @summary Delete Schedule Version
  */
 export const useDeleteScheduleVersion = <TError = ErrorOut,

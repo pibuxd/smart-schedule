@@ -6,6 +6,7 @@ import { chooseDate } from '../../test/date'
 import { chooseOption, findSelect, openSelect } from '../../test/select'
 import { ScheduleScreen } from './ScheduleScreen'
 import { AsManager } from './test-utils'
+import { UndoProvider } from './Undo'
 
 const period = {
   id: 'p1',
@@ -534,6 +535,31 @@ describe('ScheduleScreen', () => {
     await waitFor(() => expect(calls.some((c) => c.method === 'DELETE' && c.url === '/api/versions/v1')).toBe(true))
   })
 
+  it('offers "Cofnij" right after deleting, and it restores what the server wrote down', async () => {
+    const calls = mockApi((method, path) => {
+      if (method === 'GET' && path === '/api/locations/l1/periods') return [200, [period]]
+      if (method === 'GET' && path === '/api/versions/v1') return [200, version]
+      if (method === 'DELETE' && path === '/api/versions/v1') return [200, { deletion_id: 'd1' }]
+      if (method === 'POST' && path === '/api/deletions/d1/restore') return [200, { deletion: {}, notes: [] }]
+      return [404, { detail: 'Nie ma.' }]
+    })
+    renderScreen(
+      <AsManager>
+        <UndoProvider>
+          <ScheduleScreen locationId="l1" today={new Date(2026, 10, 26)} />
+        </UndoProvider>
+      </AsManager>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Usuń szkic' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Usunąć szkic grafiku?' })
+    expect(within(sheet).getByText('Przez 24 godziny możesz to przywrócić w „Usunięte”.')).toBeInTheDocument()
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Tak, usuń szkic' }))
+    expect(await screen.findByText('Usunięto szkic grafiku.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Cofnij' }))
+    expect(await screen.findByText('Przywrócono.')).toBeInTheDocument()
+    expect(calls.some((c) => c.method === 'POST' && c.url === '/api/deletions/d1/restore')).toBe(true)
+  })
+
   it('says the attempt before the draft comes back', async () => {
     const h = version.history[0]
     api({
@@ -570,7 +596,7 @@ describe('ScheduleScreen', () => {
     show()
     fireEvent.click(await screen.findByRole('button', { name: 'Usuń szkic' }))
     const sheet = await screen.findByRole('dialog')
-    expect(within(sheet).getByText(/Wersja 1 zniknie na dobre z historii\. Bieżący grafik zostaje bez zmian/)).toBeInTheDocument()
+    expect(within(sheet).getByText(/Wersja 1 zniknie z historii\. Bieżący grafik zostaje bez zmian/)).toBeInTheDocument()
     fireEvent.click(within(sheet).getByRole('button', { name: 'Tak, usuń szkic' }))
     await waitFor(() => expect(calls.some((c) => c.method === 'DELETE' && c.url === '/api/versions/v1')).toBe(true))
   })
@@ -686,7 +712,8 @@ describe('ScheduleScreen', () => {
       const calls = api({ version: published })
       show()
       const sheet = await ask()
-      expect(sheet.getByText('Grafik zniknie na dobre razem z poprawkami.')).toBeInTheDocument()
+      expect(sheet.getByText('Grafik zniknie razem z poprawkami.')).toBeInTheDocument()
+      expect(sheet.getByText('Przez 24 godziny możesz to przywrócić w „Usunięte”.')).toBeInTheDocument()
       expect(sheet.getByText(/Pracownicy nie zobaczą już usuniętych zmian .* i dostaną powiadomienie/)).toBeInTheDocument()
       expect(sheet.getByText(/Okres wróci do zbierania dyspozycji\. Potem możesz ułożyć nowy grafik/)).toBeInTheDocument()
       expect(calls.some((c) => c.method === 'DELETE')).toBe(false)

@@ -16,6 +16,7 @@ import { AssistantDrawerProvider } from '../features/manager/AssistantDrawer'
 import { AgreementPrompt } from '../features/manager/CompanyAgreement'
 import { isManagerRole, ManagerContext } from '../features/manager/ManagerContext'
 import { ManagerAccount, ManagerMenuButton, ManagerTabs } from '../features/manager/ManagerMenu'
+import { UndoProvider } from '../features/manager/Undo'
 
 export const Route = createFileRoute('/kierownik')({
   component: ManagerLayout,
@@ -134,7 +135,9 @@ function ManagerLayout() {
           ) : (
             <ProfileNameForm me={me} />
           )}
-          <Outlet />
+          <UndoProvider key={company.id}>
+            <Outlet />
+          </UndoProvider>
         </main>
       </AssistantDrawerProvider>
     </ManagerContext.Provider>

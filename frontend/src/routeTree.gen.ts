@@ -28,6 +28,7 @@ import { Route as KierownikGodzinyRouteImport } from './routes/kierownik/godziny
 import { Route as KierownikOddaneZmianyRouteImport } from './routes/kierownik/oddane-zmiany'
 import { Route as KierownikPowiadomieniaRouteImport } from './routes/kierownik/powiadomienia'
 import { Route as KierownikPracownicyRouteImport } from './routes/kierownik/pracownicy'
+import { Route as KierownikUsunieteRouteImport } from './routes/kierownik/usuniete'
 import { Route as ZespolIndexRouteImport } from './routes/zespol/index'
 import { Route as KierownikLokalLocationIdRouteImport } from './routes/kierownik/lokal.$locationId'
 import { Route as ZespolFirmaCompanyIdRouteImport } from './routes/zespol/firma.$companyId'
@@ -134,6 +135,11 @@ const KierownikPracownicyRoute = KierownikPracownicyRouteImport.update({
   path: '/pracownicy',
   getParentRoute: () => KierownikRoute,
 } as any)
+const KierownikUsunieteRoute = KierownikUsunieteRouteImport.update({
+  id: '/usuniete',
+  path: '/usuniete',
+  getParentRoute: () => KierownikRoute,
+} as any)
 const ZespolIndexRoute = ZespolIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -217,6 +223,7 @@ export interface FileRoutesByFullPath {
   '/kierownik/oddane-zmiany': typeof KierownikOddaneZmianyRoute
   '/kierownik/powiadomienia': typeof KierownikPowiadomieniaRoute
   '/kierownik/pracownicy': typeof KierownikPracownicyRoute
+  '/kierownik/usuniete': typeof KierownikUsunieteRoute
   '/kierownik/': typeof KierownikIndexRoute
   '/zespol/': typeof ZespolIndexRoute
   '/kierownik/lokal/$locationId': typeof KierownikLokalLocationIdRouteWithChildren
@@ -246,6 +253,7 @@ export interface FileRoutesByTo {
   '/kierownik/oddane-zmiany': typeof KierownikOddaneZmianyRoute
   '/kierownik/powiadomienia': typeof KierownikPowiadomieniaRoute
   '/kierownik/pracownicy': typeof KierownikPracownicyRoute
+  '/kierownik/usuniete': typeof KierownikUsunieteRoute
   '/kierownik': typeof KierownikIndexRoute
   '/zespol': typeof ZespolIndexRoute
   '/zespol/firma/$companyId': typeof ZespolFirmaCompanyIdRoute
@@ -278,6 +286,7 @@ export interface FileRoutesById {
   '/kierownik/oddane-zmiany': typeof KierownikOddaneZmianyRoute
   '/kierownik/powiadomienia': typeof KierownikPowiadomieniaRoute
   '/kierownik/pracownicy': typeof KierownikPracownicyRoute
+  '/kierownik/usuniete': typeof KierownikUsunieteRoute
   '/kierownik/': typeof KierownikIndexRoute
   '/zespol/': typeof ZespolIndexRoute
   '/kierownik/lokal/$locationId': typeof KierownikLokalLocationIdRouteWithChildren
@@ -311,6 +320,7 @@ export interface FileRouteTypes {
     | '/kierownik/oddane-zmiany'
     | '/kierownik/powiadomienia'
     | '/kierownik/pracownicy'
+    | '/kierownik/usuniete'
     | '/kierownik/'
     | '/zespol/'
     | '/kierownik/lokal/$locationId'
@@ -340,6 +350,7 @@ export interface FileRouteTypes {
     | '/kierownik/oddane-zmiany'
     | '/kierownik/powiadomienia'
     | '/kierownik/pracownicy'
+    | '/kierownik/usuniete'
     | '/kierownik'
     | '/zespol'
     | '/zespol/firma/$companyId'
@@ -371,6 +382,7 @@ export interface FileRouteTypes {
     | '/kierownik/oddane-zmiany'
     | '/kierownik/powiadomienia'
     | '/kierownik/pracownicy'
+    | '/kierownik/usuniete'
     | '/kierownik/'
     | '/zespol/'
     | '/kierownik/lokal/$locationId'
@@ -533,6 +545,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof KierownikPracownicyRouteImport
       parentRoute: typeof KierownikRoute
     }
+    '/kierownik/usuniete': {
+      id: '/kierownik/usuniete'
+      path: '/usuniete'
+      fullPath: '/kierownik/usuniete'
+      preLoaderRoute: typeof KierownikUsunieteRouteImport
+      parentRoute: typeof KierownikRoute
+    }
     '/zespol/': {
       id: '/zespol/'
       path: '/'
@@ -665,6 +684,7 @@ interface KierownikRouteChildren {
   KierownikOddaneZmianyRoute: typeof KierownikOddaneZmianyRoute
   KierownikPowiadomieniaRoute: typeof KierownikPowiadomieniaRoute
   KierownikPracownicyRoute: typeof KierownikPracownicyRoute
+  KierownikUsunieteRoute: typeof KierownikUsunieteRoute
   KierownikIndexRoute: typeof KierownikIndexRoute
   KierownikLokalLocationIdRoute: typeof KierownikLokalLocationIdRouteWithChildren
   KierownikGrupaGroupIdZasadyRoute: typeof KierownikGrupaGroupIdZasadyRoute
@@ -676,6 +696,7 @@ const KierownikRouteChildren: KierownikRouteChildren = {
   KierownikOddaneZmianyRoute: KierownikOddaneZmianyRoute,
   KierownikPowiadomieniaRoute: KierownikPowiadomieniaRoute,
   KierownikPracownicyRoute: KierownikPracownicyRoute,
+  KierownikUsunieteRoute: KierownikUsunieteRoute,
   KierownikIndexRoute: KierownikIndexRoute,
   KierownikLokalLocationIdRoute: KierownikLokalLocationIdRouteWithChildren,
   KierownikGrupaGroupIdZasadyRoute: KierownikGrupaGroupIdZasadyRoute,
