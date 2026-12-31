@@ -1,5 +1,5 @@
 # ruff: noqa: F811  (the `shop` fixture is imported)
-"""Several equivalent sets of shifts for a weekday (docs/plan.md section 81): saving them, and what arranging, pins,
+"""Several equivalent sets of shifts for a weekday (docs/plan.md section 83): saving them, and what arranging, pins,
 publishing and changing places in the schedule do with them."""
 
 from datetime import UTC, datetime, time, timedelta

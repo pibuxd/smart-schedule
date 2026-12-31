@@ -20,7 +20,7 @@ type Cell = { count: number; experienced: number; start: string; end: string }
 const pairKey = (shiftTypeId: string, positionId: string) => `${shiftTypeId}|${positionId}`
 const hhmm = (value: string | null | undefined) => (value ? value.slice(0, 5) : '')
 
-/** The number of the main set of shifts; the spare ones of a weekday have the next numbers (docs/plan.md section 81). */
+/** The number of the main set of shifts; the spare ones of a weekday have the next numbers (docs/plan.md section 83). */
 const MAIN = 1
 const setName = (number: number) => (number === MAIN ? 'Zestaw główny' : `Zestaw zapasowy ${number - 1}`)
 /** The spare sets somebody works in on the weekday of `date`. */

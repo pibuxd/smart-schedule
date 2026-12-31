@@ -4,7 +4,7 @@ A `StaffingException` row is kept only while the date really differs (people, ex
 date back to the usual numbers removes the row. Both the calendar in the location's settings and adding or
 removing a place in the schedule editor write through here, so they always show the same thing.
 
-A weekday may have several sets of shifts (`SpareStaffingRule`, docs/plan.md section 81). Exceptions are always
+A weekday may have several sets of shifts (`SpareStaffingRule`, docs/plan.md section 83). Exceptions are always
 differences from the main set, and a date that has any uses only that: the main set with its changes, no spare ones.
 The manager may also choose the set of a date (`DaySetChoice`); arranging then does not choose there."""
 

@@ -18,7 +18,7 @@ class Weekday(models.IntegerChoices):
 
 
 WEEKDAY_RANGE = Q(weekday__gte=0, weekday__lte=6)
-# Equivalent sets of shifts for one weekday: the main one and up to four spare ones (docs/plan.md section 81).
+# Equivalent sets of shifts for one weekday: the main one and up to four spare ones (docs/plan.md section 83).
 MAIN_SET, MAX_SETS = 1, 5
 
 

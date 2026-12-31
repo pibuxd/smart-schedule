@@ -1,4 +1,4 @@
-"""Several equivalent sets of shifts for one day (docs/plan.md section 81): one whole set is chosen, the preferred
+"""Several equivalent sets of shifts for one day (docs/plan.md section 83): one whole set is chosen, the preferred
 one unless another leaves fewer places empty."""
 
 from dataclasses import replace

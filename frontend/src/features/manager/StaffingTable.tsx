@@ -49,7 +49,7 @@ const NUMBER =
  * "Obsada": how many people each shift needs, as one table with the days in columns. The rarer things come only where
  * they are used: how many of them must be experienced, and the hours of a shift without fixed ones.
  *
- * A weekday may have spare sets of shifts (docs/plan.md section 81). One set is on screen at a time; a spare one works
+ * A weekday may have spare sets of shifts (docs/plan.md section 83). One set is on screen at a time; a spare one works
  * only on the days switched on in it, each of which starts as a copy of the main set.
  */
 export function StaffingTable({ locationId, setup }: { locationId: string; setup: LocationSetupOut }) {

@@ -335,7 +335,7 @@ def _setup_out(ctx: TenantContext, location: Location) -> LocationSetupOut:
         ],
         spare_staffing=[
             SpareStaffingCellOut(staffing_set=r.staffing_set, **_staffing_fields(r))
-            # A version without spare sets hides a position and leaves its rows here (rollback, docs/plan.md 81).
+            # A version without spare sets hides a position and leaves its rows here (rollback, docs/plan.md 83).
             for r in ctx.qs(SpareStaffingRule)
             .filter(location=location, position__removed_at__isnull=True)
             .order_by("weekday")

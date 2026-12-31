@@ -6,7 +6,7 @@ from django.db import migrations, models
 
 
 # The foreign keys are made here and not by Django, because only the database can delete these rows when the app runs
-# in an older version that does not know the table: rolling back the code alone keeps working (docs/plan.md section 81).
+# in an older version that does not know the table: rolling back the code alone keeps working (docs/plan.md section 83).
 TABLE = "staffing_sparestaffingrule"
 PARENTS = {
     "company_id": "tenancy_company",

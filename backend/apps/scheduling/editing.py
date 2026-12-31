@@ -878,7 +878,7 @@ DAY_PASSED = "Ten dzień już minął, więc jego obsady nie można zmienić."
 
 
 def used_set(version: ScheduleVersion, day: date) -> int:
-    """The set of shifts of the location's settings that this day of the schedule follows (docs/plan.md section 81)."""
+    """The set of shifts of the location's settings that this day of the schedule follows (docs/plan.md section 83)."""
     location = version.period.location
     sets = day_staffing.weekly_sets(version.company_id, location.pk)[day.weekday()]
     if len(sets) == 1 or day_staffing.has_exceptions(location, day):

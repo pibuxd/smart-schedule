@@ -6,7 +6,7 @@ Two phases, as in docs/plan.md section 3:
 2. with that many holes at most, minimise the penalty: manager rules and employee requests weighed by the
    location's weight profile (80 : 20 by default), plus a cost for every changed published assignment.
 
-A day may have several equivalent sets of shifts (`Slot.staffing_set`, docs/plan.md section 81). Phase 1 always runs on
+A day may have several equivalent sets of shifts (`Slot.staffing_set`, docs/plan.md section 83). Phase 1 always runs on
 the preferred sets alone, exactly as if there were no others. Only when that leaves holes or breaks one of
 the rules about one shift a day and rest (`DECIDE_SETS`, when they are on), a second model with all the sets looks for
 fewer of them, using another set on as few days as it can (`_choose_sets`), in time of its own. What it finds counts
