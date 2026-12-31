@@ -442,6 +442,8 @@ wyliczenie z grafiku i stawek, więc ekrany nie nazywają go szacunkiem.
   dodatków. Bez żadnej stawki linii nie ma, a gdy części zmian brakuje stawki, ekran mówi, ilu godzin nie liczy.
 - **Kierownik** widzi na ekranie „Godziny” kwotę na osobę i sumę z lokali, które prowadzi. Plik CSV ma też dodatki, godziny
   bez stawki i numer konta. Przy osobie z lokalu innego kierownika uwaga mówi, że kwota nie jest pełna.
+  Pod podsumowaniem miesiąca plik ma drugą tabelę: ile godzin każda osoba pracowała każdego dnia, z sumami osób i dni.
+  Liczą się te same godziny co wyżej, a zmiana przez północ należy do dnia, w którym się zaczyna.
 - Ustawienia stawek widzi tylko kierownik. Pracownik widzi swoje kwoty, a o swoją stawkę może zapytać asystenta.
 
 # Asystent
