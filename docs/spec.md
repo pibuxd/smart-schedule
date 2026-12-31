@@ -15,6 +15,7 @@ w historii gita.
 3. Kierownik: [Panel i lokale](#panel-i-lokale) · [Ustawienia lokalu](#ustawienia-lokalu) · [Pracownicy](#pracownicy)
    · [Zapraszanie wielu osób naraz](#zapraszanie-wielu-osób-naraz) · [Zbieranie dyspozycji](#zbieranie-dyspozycji)
    · [Kierownik zmienia dyspozycje pracowników](#kierownik-zmienia-dyspozycje-pracowników) · [Usuwanie](#usuwanie)
+   · [Historia zmian](#historia-zmian)
 4. Grafik: [Reguły i zasady](#reguły-i-zasady) · [Generator](#generator) · [Edycja i publikacja](#edycja-i-publikacja)
    · [Inny grafik na prośbę kierownika](#inny-grafik-na-prośbę-kierownika)
 5. Godziny i pieniądze: [Nadgodziny i krótsza zmiana](#nadgodziny-i-krótsza-zmiana)
@@ -151,7 +152,8 @@ które już się zaczęły albo minęły, żeby godziny zgadzały się z tym, kt
 ## Powiadomienia
 
 - Lista w aplikacji i na stronie, z licznikiem nowych: prośba o dyspozycje, nowy albo poprawiony grafik, zmiana do
-  wzięcia, decyzje kierownika, zgłoszone godziny, zmiana numeru konta, dyspozycje wpisane przez kierownika i inne. Każdy
+  wzięcia, decyzje kierownika, zgłoszone godziny, zmiana numeru konta, dyspozycje wpisane przez kierownika, zmiana
+  „Zasad” lokalu przez właściciela albo zespół (dla kierowników tego lokalu) i inne. Każdy
   usuwa swoje powiadomienia pojedynczo albo wszystkie naraz.
 - Telefon z aplikacją iOS albo Android dostaje ten sam tekst jako push
   ([Aplikacje na iPhone'a i Androida](#aplikacje-na-iphonea-i-androida)). SMS-em idzie tylko kod logowania, a e-maili nie
@@ -410,6 +412,19 @@ Usuniętą rzecz da się przywrócić przez 24 godziny. Potem jej dane znikają 
 - **Usunięcie konta** działa od razu i nie da się go cofnąć. Prośby, dyspozycje i wiadomości tej osoby znikają też
   z usuniętych rzeczy, które jeszcze czekają, więc nie wrócą razem z przywróconym okresem. Osoby, która po usunięciu
   z lokalu skasowała konto, nie da się już przywrócić.
+
+## Historia zmian
+
+„Historia zmian” w panelu mówi, kto, kiedy i co zmienił oraz jak było przedtem. Jest jedna dla zmian z ekranu i z asystenta.
+
+- **Co zapisuje**: zasady lokalu i grupy (także kolejność i przejęcie oddanej zmiany bez zatwierdzania), stawki stanowisk,
+  własne stawki osób, dodatki (także ich usunięcie i [przywrócenie](#cofanie-usunięć)), publikację grafiku i zaproszenie
+  kierownika. Kolejne rodzaje zmian dojdą później.
+- **Każda pozycja** ma czas, osobę i jej rolę w tej chwili, lokal, wartość przed i po oraz dopisek, gdy zmiana przeszła przez
+  asystenta. Zespół Grafikomatu podpisuje się jako „Zespół Grafikomatu”.
+- **Kto widzi**: właściciel całą firmę, kierownik swoje lokale, pracownik nic.
+- Pozycji nie da się zmienić ani usunąć. Zostają tak długo, jak grafik i godziny firmy. Nie ma w nich numerów telefonów ani
+  kont, a imię osoby, która usunęła konto, znika też stąd.
 
 # Grafik
 
@@ -810,6 +825,7 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
   to z obsady, bez dni zamknięcia, razem i na stanowisko, tak samo jak przy układaniu grafiku. Gdy dzień tygodnia ma
   zapasowy [zestaw zmian](#zestawy-zmian), liczy główny (albo ten wybrany dla daty) i mówi, że ułożony grafik może mieć
   inne godziny.
+- **Kto co zmienił** („kto zmienił stawkę sprzedawcy?”): czyta „Historię zmian” lokalu z rozmowy, tyle ile widzi pytający.
 - **Długie listy** da się zawęzić datą, osobą, stanowiskiem i zmianą. Gdy lista i tak jest za długa, asystent wie, ile
   pozycji pominięto.
 - O funkcji, której nie zna, mówi, że jej nie zna. Na sprawy niezwiązane z pracą odpowiada krótką, stałą odmową.

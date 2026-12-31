@@ -24,6 +24,7 @@ const LINKS = {
   offers: { to: '/kierownik/oddane-zmiany', label: 'Otwórz „Oddane zmiany”' },
   leaves: { to: '/kierownik/urlopy', label: 'Otwórz „Urlopy”' },
   hours: { to: '/kierownik/godziny', label: 'Otwórz „Godziny”' },
+  changes: { to: '/kierownik/historia', label: 'Otwórz „Historia zmian”' },
 } as const
 
 /** The manager has marked the days or decided about leave: there is something to look at, nothing to mark. */

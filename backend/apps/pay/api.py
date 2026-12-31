@@ -14,6 +14,7 @@ from ninja.errors import HttpError
 from ninja.responses import Status
 
 from apps.core.schemas import DeletedOut, ErrorOut
+from apps.history import pay as history
 from apps.pay import removal
 from apps.pay.models import PaySupplement, PersonalRate, PositionRate
 from apps.staffing.models import EmployeeProfile, Position
@@ -203,7 +204,7 @@ def set_position_rate(request, position_id: UUID, payload: RateIn):
     if position.removed_at is not None:
         raise HttpError(404, "Nie znaleziono.")
     rate = _rate(payload.hourly_rate)
-    with transaction.atomic():
+    with transaction.atomic(), history.tracked_rate(ctx, position, payload.valid_from):
         ctx.qs(PositionRate).update_or_create(
             position=position,
             valid_from=payload.valid_from,
@@ -219,7 +220,9 @@ def delete_position_rate(request, rate_id: UUID):
     ctx, step = context_for(request, PositionRate, rate_id)
     ctx.require_manager_of(step.position.location)
     ctx.require_writable()
-    return DeletedOut(deletion_id=removal.delete_rate(step, ctx.user).pk)
+    with transaction.atomic(), history.tracked_rate(ctx, step.position, step.valid_from):
+        deletion = removal.delete_rate(step, ctx.user)
+    return DeletedOut(deletion_id=deletion.pk)
 
 
 # ------------------------------------------------------------------------------------------------ own rates
@@ -251,7 +254,7 @@ def set_personal_rate(request, employee_id: UUID, payload: PersonalRateIn):
     if not profile.positions.filter(pk=position.pk).exists():
         raise HttpError(400, NOT_THEIR_POSITION)
     rate = _rate(payload.hourly_rate)
-    with transaction.atomic():
+    with transaction.atomic(), history.tracked_rate(ctx, position, payload.valid_from, profile):
         ctx.qs(PersonalRate).update_or_create(
             employee=profile,
             position=position,
@@ -268,7 +271,9 @@ def delete_personal_rate(request, rate_id: UUID):
     ctx, step = context_for(request, PersonalRate, rate_id)
     ctx.require_manager_of(step.position.location)
     ctx.require_writable()
-    return DeletedOut(deletion_id=removal.delete_rate(step, ctx.user).pk)
+    with transaction.atomic(), history.tracked_rate(ctx, step.position, step.valid_from, step.employee):
+        deletion = removal.delete_rate(step, ctx.user)
+    return DeletedOut(deletion_id=deletion.pk)
 
 
 # ------------------------------------------------------------------------------------------------ supplements
@@ -348,6 +353,8 @@ def create_supplement(request, location_id: UUID, payload: SupplementIn):
     with transaction.atomic():
         supplement = PaySupplement(company=ctx.company, location=location, valid_from=payload.valid_from)
         _save_supplement(supplement, values)
+        terms = history.terms(supplement)
+        history.supplement(ctx, location, supplement.name, supplement.valid_from, ("Dodatek", "", terms))
     return Status(201, _supplement_out(supplement))
 
 
@@ -374,28 +381,42 @@ def update_supplement(request, supplement_id: UUID, payload: SupplementChangeIn)
             "all_positions": supplement.all_positions,
             "positions": [] if supplement.all_positions else list(supplement.positions.all()),
         }
+        name, terms = supplement.name, history.terms(supplement)
         if _pay_terms(values) == _pay_terms(now):
             supplement.name = values["name"]
             supplement.save(update_fields=["name"])
+            history.supplement(ctx, location, supplement.name, None, ("Nazwa", name, supplement.name))
             return _supplement_out(supplement)
         if day is None:
             raise HttpError(400, "Podaj, od którego dnia liczy się zmiana dodatku.")
         if supplement.valid_until is not None and day > supplement.valid_until:
             raise HttpError(400, "Ten dodatek kończy się przed tym dniem.")
         if supplement.valid_from is not None and day <= supplement.valid_from:
-            return _supplement_out(_save_supplement(supplement, values))
-        until = supplement.valid_until
-        supplement.valid_until = day - timedelta(days=1)
-        supplement.save(update_fields=["valid_until"])
-        changed = PaySupplement(company=ctx.company, location=location, valid_from=day, valid_until=until)
-        return _supplement_out(_save_supplement(changed, values))
+            changed = supplement
+        else:
+            until = supplement.valid_until
+            supplement.valid_until = day - timedelta(days=1)
+            supplement.save(update_fields=["valid_until"])
+            changed = PaySupplement(company=ctx.company, location=location, valid_from=day, valid_until=until)
+        _save_supplement(changed, values)
+        lines = ("Nazwa", name, changed.name), ("Dodatek", terms, history.terms(changed))
+        history.supplement(ctx, location, changed.name, changed.valid_from, *lines)
+        return _supplement_out(changed)
 
 
 @router.delete("/supplements/{supplement_id}", response={200: DeletedOut, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut})
 def end_supplement(request, supplement_id: UUID, end_from: date | None = None):
     """No supplement from `end_from` on; shifts before keep it. Without a day, or when it would only start on that
     day or later, the supplement is deleted. For 24 hours either can be undone (`POST /deletions/{id}/restore`)."""
-    ctx, supplement, _ = _manage(request, PaySupplement, supplement_id)
+    ctx, supplement, location = _manage(request, PaySupplement, supplement_id)
     ctx.require_writable()
-    deletion = removal.end_supplement(supplement, ctx.user, end_from)
+    with transaction.atomic():
+        supplement = _locked_supplement(ctx, supplement)
+        name, terms, since = supplement.name, history.terms(supplement), supplement.valid_from
+        deletion = removal.end_supplement(supplement, ctx.user, end_from)
+        if deletion is not None:
+            # `ended_from` is the last day it now counts; without it the whole supplement is gone.
+            ended = deletion.facts.get("ended_from") is not None
+            words = ("Dodatek", terms, "zakończony" if ended else "usunięty")
+            history.supplement(ctx, location, name, end_from if ended else since, words)
     return DeletedOut(deletion_id=deletion.pk if deletion else None)

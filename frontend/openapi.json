@@ -11921,6 +11921,145 @@
         ]
       }
     },
+    "/api/companies/{company_id}/changes": {
+      "get": {
+        "operationId": "company_changes",
+        "summary": "Company Changes",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "location_id",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Location Id"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "date_from",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date From"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "date_to",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date To"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 50,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangesOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Who changed the rules, the rates and the schedules, and what they were before. The owner reads the whole\ncompany, a manager the locations they manage.",
+        "tags": [
+          "history"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
     "/api/support/balances": {
       "get": {
         "operationId": "support_balances",
@@ -20155,6 +20294,7 @@
               "offers",
               "hours",
               "leaves",
+              "changes",
               "none"
             ],
             "title": "Link",
@@ -21879,6 +22019,139 @@
           "notes"
         ],
         "title": "RestoredOut",
+        "type": "object"
+      },
+      "ChangeLineOut": {
+        "properties": {
+          "what": {
+            "title": "What",
+            "type": "string"
+          },
+          "before": {
+            "title": "Before",
+            "type": "string"
+          },
+          "after": {
+            "title": "After",
+            "type": "string"
+          }
+        },
+        "required": [
+          "what",
+          "before",
+          "after"
+        ],
+        "title": "ChangeLineOut",
+        "type": "object"
+      },
+      "ChangeRecordOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "location_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Id"
+          },
+          "location_name": {
+            "title": "Location Name",
+            "type": "string"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/ChangeLineOut"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "by_name": {
+            "title": "By Name",
+            "type": "string"
+          },
+          "by_role": {
+            "enum": [
+              "owner",
+              "manager",
+              "support",
+              ""
+            ],
+            "title": "By Role",
+            "type": "string"
+          },
+          "via": {
+            "enum": [
+              "screen",
+              "assistant"
+            ],
+            "title": "Via",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "kind",
+          "title",
+          "location_id",
+          "location_name",
+          "changes",
+          "by_name",
+          "by_role",
+          "via"
+        ],
+        "title": "ChangeRecordOut",
+        "type": "object"
+      },
+      "ChangesOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ChangeRecordOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "older_before": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Older Before"
+          }
+        },
+        "required": [
+          "items",
+          "older_before"
+        ],
+        "title": "ChangesOut",
         "type": "object"
       },
       "BalanceOut": {

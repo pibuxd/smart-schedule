@@ -31,6 +31,9 @@ _SENT = {
         "manager_rules employee_requests"
     ),
     "CannotMarkOut": "days from_time to_time hours windows prefer_days one_shift_days dropped whole_day own",
+    "ChangeLineOut": "what before after",
+    "ChangeRecordOut": "at title location_name changes by_name by_role via",
+    "ChangesOut": "items older_before",
     "ClaimOut": "id employee_id name home_location_name status created_at problems",
     "ClosureOut": "id date note in_draft in_published",
     "CoworkerOut": "name position_name start_time end_time",
@@ -175,6 +178,7 @@ _SENT = {
 
 # Never the numbers of phones and bank accounts, also when somebody asks for them.
 _KEPT_BACK = {
+    "ChangeRecordOut": "id kind location_id",
     "EmployeeHoursOut": "bank_account",
     # `can_…`: what the "Pracownicy" form may change, only the screen needs it.
     "EmployeeOut": "revision phone bank_account other_company can_change_account can_change_phone can_remove",

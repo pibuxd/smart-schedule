@@ -25,6 +25,7 @@ import { Route as PracownikPowiadomieniaRouteImport } from './routes/_pracownik/
 import { Route as KierownikIndexRouteImport } from './routes/kierownik/index'
 import { Route as KierownikDostepRouteImport } from './routes/kierownik/dostep'
 import { Route as KierownikGodzinyRouteImport } from './routes/kierownik/godziny'
+import { Route as KierownikHistoriaRouteImport } from './routes/kierownik/historia'
 import { Route as KierownikOddaneZmianyRouteImport } from './routes/kierownik/oddane-zmiany'
 import { Route as KierownikPowiadomieniaRouteImport } from './routes/kierownik/powiadomienia'
 import { Route as KierownikPracownicyRouteImport } from './routes/kierownik/pracownicy'
@@ -119,6 +120,11 @@ const KierownikDostepRoute = KierownikDostepRouteImport.update({
 const KierownikGodzinyRoute = KierownikGodzinyRouteImport.update({
   id: '/godziny',
   path: '/godziny',
+  getParentRoute: () => KierownikRoute,
+} as any)
+const KierownikHistoriaRoute = KierownikHistoriaRouteImport.update({
+  id: '/historia',
+  path: '/historia',
   getParentRoute: () => KierownikRoute,
 } as any)
 const KierownikOddaneZmianyRoute = KierownikOddaneZmianyRouteImport.update({
@@ -226,6 +232,7 @@ export interface FileRoutesByFullPath {
   '/powiadomienia': typeof PracownikPowiadomieniaRoute
   '/kierownik/dostep': typeof KierownikDostepRoute
   '/kierownik/godziny': typeof KierownikGodzinyRoute
+  '/kierownik/historia': typeof KierownikHistoriaRoute
   '/kierownik/oddane-zmiany': typeof KierownikOddaneZmianyRoute
   '/kierownik/powiadomienia': typeof KierownikPowiadomieniaRoute
   '/kierownik/pracownicy': typeof KierownikPracownicyRoute
@@ -257,6 +264,7 @@ export interface FileRoutesByTo {
   '/powiadomienia': typeof PracownikPowiadomieniaRoute
   '/kierownik/dostep': typeof KierownikDostepRoute
   '/kierownik/godziny': typeof KierownikGodzinyRoute
+  '/kierownik/historia': typeof KierownikHistoriaRoute
   '/kierownik/oddane-zmiany': typeof KierownikOddaneZmianyRoute
   '/kierownik/powiadomienia': typeof KierownikPowiadomieniaRoute
   '/kierownik/pracownicy': typeof KierownikPracownicyRoute
@@ -291,6 +299,7 @@ export interface FileRoutesById {
   '/_pracownik/powiadomienia': typeof PracownikPowiadomieniaRoute
   '/kierownik/dostep': typeof KierownikDostepRoute
   '/kierownik/godziny': typeof KierownikGodzinyRoute
+  '/kierownik/historia': typeof KierownikHistoriaRoute
   '/kierownik/oddane-zmiany': typeof KierownikOddaneZmianyRoute
   '/kierownik/powiadomienia': typeof KierownikPowiadomieniaRoute
   '/kierownik/pracownicy': typeof KierownikPracownicyRoute
@@ -326,6 +335,7 @@ export interface FileRouteTypes {
     | '/powiadomienia'
     | '/kierownik/dostep'
     | '/kierownik/godziny'
+    | '/kierownik/historia'
     | '/kierownik/oddane-zmiany'
     | '/kierownik/powiadomienia'
     | '/kierownik/pracownicy'
@@ -357,6 +367,7 @@ export interface FileRouteTypes {
     | '/powiadomienia'
     | '/kierownik/dostep'
     | '/kierownik/godziny'
+    | '/kierownik/historia'
     | '/kierownik/oddane-zmiany'
     | '/kierownik/powiadomienia'
     | '/kierownik/pracownicy'
@@ -390,6 +401,7 @@ export interface FileRouteTypes {
     | '/_pracownik/powiadomienia'
     | '/kierownik/dostep'
     | '/kierownik/godziny'
+    | '/kierownik/historia'
     | '/kierownik/oddane-zmiany'
     | '/kierownik/powiadomienia'
     | '/kierownik/pracownicy'
@@ -534,6 +546,13 @@ declare module '@tanstack/react-router' {
       path: '/godziny'
       fullPath: '/kierownik/godziny'
       preLoaderRoute: typeof KierownikGodzinyRouteImport
+      parentRoute: typeof KierownikRoute
+    }
+    '/kierownik/historia': {
+      id: '/kierownik/historia'
+      path: '/historia'
+      fullPath: '/kierownik/historia'
+      preLoaderRoute: typeof KierownikHistoriaRouteImport
       parentRoute: typeof KierownikRoute
     }
     '/kierownik/oddane-zmiany': {
@@ -700,6 +719,7 @@ const KierownikLokalLocationIdRouteWithChildren =
 interface KierownikRouteChildren {
   KierownikDostepRoute: typeof KierownikDostepRoute
   KierownikGodzinyRoute: typeof KierownikGodzinyRoute
+  KierownikHistoriaRoute: typeof KierownikHistoriaRoute
   KierownikOddaneZmianyRoute: typeof KierownikOddaneZmianyRoute
   KierownikPowiadomieniaRoute: typeof KierownikPowiadomieniaRoute
   KierownikPracownicyRoute: typeof KierownikPracownicyRoute
@@ -713,6 +733,7 @@ interface KierownikRouteChildren {
 const KierownikRouteChildren: KierownikRouteChildren = {
   KierownikDostepRoute: KierownikDostepRoute,
   KierownikGodzinyRoute: KierownikGodzinyRoute,
+  KierownikHistoriaRoute: KierownikHistoriaRoute,
   KierownikOddaneZmianyRoute: KierownikOddaneZmianyRoute,
   KierownikPowiadomieniaRoute: KierownikPowiadomieniaRoute,
   KierownikPracownicyRoute: KierownikPracownicyRoute,

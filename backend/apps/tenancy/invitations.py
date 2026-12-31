@@ -185,6 +185,16 @@ def create_invitation(
         positions = live_positions(location, position_ids)
         invitation.positions.set(positions)
         _add_invited(invitation, positions)
+    else:
+        from apps.history.services import record
+
+        record(
+            f"{role}_invited",
+            company_id=location.company_id,
+            user=invited_by,
+            location=location,
+            invitation=invitation,
+        )
     return invitation
 
 

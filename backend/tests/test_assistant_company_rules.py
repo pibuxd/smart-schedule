@@ -421,7 +421,7 @@ class TestGroups:
             for scope in (group, shop["centrum"], shop["bibice"]):
                 fill(scope)
             wanted = companywide.current_items(ctx, shop["bibice"])
-            names = [companywide._Names.of(ctx, shop[n]) for n in ("bibice", "centrum")]
+            names = [companywide.Names.of(ctx, shop[n]) for n in ("bibice", "centrum")]
             before = companywide.current_items(ctx, shop["centrum"])
             items, left_out = companywide.copied(wanted, names[0], before, names[1])
             assert left_out == {}
@@ -431,7 +431,7 @@ class TestGroups:
 
 def test_the_owners_tools_differ_only_by_the_location():
     changed = [t.name for t, was in zip(tools.OWNER_TOOLS, tools.MANAGER_TOOLS, strict=True) if t != was]
-    assert sorted(changed) == ["location_periods", "location_rules", "location_setup", "needed_hours"]
+    assert sorted(changed) == ["change_history", "location_periods", "location_rules", "location_setup", "needed_hours"]
 
 
 def test_the_owner_reads_periods_and_schedules_of_every_location(shop, foreign):

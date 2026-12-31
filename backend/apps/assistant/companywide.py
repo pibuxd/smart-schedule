@@ -13,7 +13,6 @@ all locations or none. A location whose rules changed since the plan was made is
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
 from dataclasses import dataclass, field
 from difflib import SequenceMatcher
 from typing import Any
@@ -24,9 +23,10 @@ from ninja.errors import HttpError
 
 from apps.assistant import llm, readings
 from apps.assistant.models import AssistantRuleSet
+from apps.history.rules import tracked
 from apps.rules.services import NUMBER_PARAMS
+from apps.rules.words import Names, settings, signature
 from apps.scheduling.models import SchedulePeriod
-from apps.staffing.models import Position, ShiftType
 from apps.tenancy.context import TenantContext, has_access
 from apps.tenancy.models import Location, LocationGroup, Role
 from engine.rules_catalog import RULES, RULES_BY_CODE
@@ -122,33 +122,7 @@ def current_items(ctx: TenantContext, location: Location) -> list:
     return _rule_items(_scope(ctx, location))
 
 
-def signature(items: Iterable) -> list[list]:
-    """What the generator would see: the rules that are on, in order, with their settings (JSON values)."""
-    return [
-        [i.code, bool(i.is_hard), {k: v if isinstance(v, int) or v is None else str(v) for k, v in i.params.items()}]
-        for i in items
-        if i.enabled
-    ]
-
-
-@dataclass
-class _Names:
-    """The live positions and the shifts of one location: name -> id."""
-
-    position: dict[str, str]
-    shift_type: dict[str, str]
-
-    @classmethod
-    def of(cls, ctx: TenantContext, location: Location) -> _Names:
-        positions = ctx.qs(Position).filter(location=location, removed_at__isnull=True)
-        shifts = ctx.qs(ShiftType).filter(location=location)
-        return cls({p.name: str(p.pk) for p in positions}, {s.name: str(s.pk) for s in shifts})
-
-    def label(self, param: str, value: Any) -> str | None:
-        return next((name for name, pk in getattr(self, param).items() if pk == str(value)), None)
-
-
-def copied(source: list, source_names: _Names, target: list, names: _Names) -> tuple[list, dict[str, list[str]]]:
+def copied(source: list, source_names: Names, target: list, names: Names) -> tuple[list, dict[str, list[str]]]:
     """The source's list for another location: its order, switches, numbers and "bez wyjątków". Positions and shifts
     are matched by name; a rule about one the location does not have stays there as it is (the second value: code ->
     what the location lacks, "stanowiska „Cukiernik”")."""
@@ -175,19 +149,7 @@ def copied(source: list, source_names: _Names, target: list, names: _Names) -> t
     return result, left_out
 
 
-def _settings(item, names: _Names) -> dict[str, str]:
-    said = {}
-    for param, value in item.params.items():
-        if param in NUMBER_PARAMS:
-            said[NUMBER_PARAMS[param][2]] = str(value)
-        elif param == "position":
-            said["stanowisko"] = names.label(param, value) or "wszystkie"
-        elif param == "shift_type":
-            said["zmiana"] = names.label(param, value) or "nie wybrano"
-    return said
-
-
-def differences(before: list, after: list, names: _Names) -> list[str]:
+def differences(before: list, after: list, names: Names) -> list[str]:
     """What changes in one location, in plain words; empty when the generator would see no difference."""
     old = {item.code: item for item in before}
     on = [item for item in after if item.enabled]
@@ -202,7 +164,7 @@ def differences(before: list, after: list, names: _Names) -> list[str]:
     said = []
     for item in after:
         was, label = old[item.code], RULES_BY_CODE[item.code].label
-        now = _settings(item, names)
+        now = settings(item, names)
         if not item.enabled:
             if was.enabled:
                 said.append(f"wyłączę „{label}”")
@@ -212,7 +174,7 @@ def differences(before: list, after: list, names: _Names) -> list[str]:
             details += [] if reordered else [f"miejsce {on.index(item) + 1} na liście"]
             said.append(f"włączę „{label}”" + (f" ({', '.join(details)})" if details else ""))
         else:
-            then = _settings(was, names)
+            then = settings(was, names)
             details = [f"{what}: {value} (teraz {then[what]})" for what, value in now.items() if value != then[what]]
             if item.is_hard != was.is_hard:
                 details.append("bez wyjątków" if item.is_hard else "z wyjątkami (już nie „bez wyjątków”)")
@@ -254,14 +216,14 @@ def check(ctx: TenantContext | None, answers: list[llm.CompanyRules]) -> Changes
     locations = locations_of(ctx)
     ids = {location.name: str(location.pk) for location in locations}
     by_id = {str(location.pk): location for location in locations}
-    names: dict[str, _Names] = {}
+    names: dict[str, Names] = {}
     before: dict[str, list] = {}
     wanted: dict[str, list] = {}
     handover: dict[str, bool] = {}
 
     def read(pk: str) -> None:
         if pk not in before:
-            names[pk] = _Names.of(ctx, by_id[pk])
+            names[pk] = Names.of(ctx, by_id[pk])
             before[pk] = wanted[pk] = current_items(ctx, by_id[pk])
             handover[pk] = by_id[pk].handover_without_approval
 
@@ -458,15 +420,16 @@ def apply(ctx: TenantContext, plan: dict[str, Any]) -> None:
     # A group's rules are these locations' rules too: nobody changes them between the comparison and the save.
     groups = {location.group_id for location in locations.values() if location.group_id}
     list(ctx.qs(LocationGroup).filter(pk__in=groups).order_by("pk").select_for_update(no_key=True))
-    for entry in entries:
-        location = locations[entry["location"]]
-        now = {"rules": signature(current_items(ctx, location)), "handover": location.handover_without_approval}
-        if now != entry["before"]:
-            raise HttpError(409, STALE.format(name=location.name))
-        save(ctx, location, entry["items"])
-        if entry["handover"] != location.handover_without_approval:
-            location.handover_without_approval = entry["handover"]
-            location.save(update_fields=["handover_without_approval"])
+    with tracked(ctx, *locations.values()):
+        for entry in entries:
+            location = locations[entry["location"]]
+            now = {"rules": signature(current_items(ctx, location)), "handover": location.handover_without_approval}
+            if now != entry["before"]:
+                raise HttpError(409, STALE.format(name=location.name))
+            save(ctx, location, entry["items"])
+            if entry["handover"] != location.handover_without_approval:
+                location.handover_without_approval = entry["handover"]
+                location.save(update_fields=["handover_without_approval"])
 
 
 def save(ctx: TenantContext, location: Location, items: list[dict[str, Any]]) -> None:

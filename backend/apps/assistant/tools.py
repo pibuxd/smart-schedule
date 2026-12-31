@@ -404,6 +404,19 @@ MANAGER_TOOLS = (
         ),
     ),
     ApiTool(
+        "change_history",
+        "/api/companies/{company_id}/changes",
+        "„Historia zmian” tego lokalu: kto i kiedy zmienił „Zasady”, stawki, dodatki, opublikował grafik albo zaprosił "
+        "kierownika, z wartością przed (before) i po (after), od najnowszych. via=assistant: zatwierdzony plan "
+        "asystenta. Starsze niż older_before: podaj date_to. Zmian wcześniejszych niż najstarsza na liście aplikacja "
+        "nie zapisywała.",
+        params={
+            "date_from": {**NULLABLE_DATE, "description": "Od tego dnia (YYYY-MM-DD); null = bez ograniczenia."},
+            "date_to": {**NULLABLE_DATE, "description": "Do tego dnia (YYYY-MM-DD); null = do dzisiaj."},
+        },
+        fixed=_company(location_id="location_id"),
+    ),
+    ApiTool(
         "subscription",
         "/api/companies/{company_id}/subscription",
         "Dostęp firmy: do kiedy działa i czy to okres próbny.",
@@ -431,7 +444,7 @@ JSON_TYPES = {"string": str, "null": type(None)}
 LOCATION_SETTINGS = ("location_setup", "location_rules")
 # The owner's chat reads these of any location of the company (docs/plan.md 81 and 89); a schedule of another location
 # by the id of its version from `location_periods`.
-OF_ANY_LOCATION = (*LOCATION_SETTINGS, "location_periods", "needed_hours")
+OF_ANY_LOCATION = (*LOCATION_SETTINGS, "location_periods", "needed_hours", "change_history")
 OWNER_TOOLS = tuple(
     replace(
         tool,
@@ -727,7 +740,7 @@ HOUR_FIELDS = {
     "half",
 }
 # Reads that can support an amount of money.
-PAY_TOOLS = ("my_schedule", "hours_report", "pay_settings", "personal_rates")
+PAY_TOOLS = ("my_schedule", "hours_report", "pay_settings", "personal_rates", "change_history")
 _AMOUNT = r"((?:\d{1,3}(?:[ \xa0\u202f]\d{3})+|\d+)(?:[.,]\d+)?)"  # also "11 728"
 MONEY_CLAIM = re.compile(rf"(?<![\w.,]){_AMOUNT}\s*(?:zł|pln)", re.I)
 HOUR_CLAIM = re.compile(rf"(?<![\w.,:]){_AMOUNT}\s*(?:godz\w*|h\b)", re.I)
@@ -819,6 +832,10 @@ def read_evidence(value, scope: str) -> ReadEvidence:
             for entry in item:
                 visit(entry)
         elif isinstance(item, dict):
+            if "before" in item and "after" in item:  # change_history writes the old and the new rate in words
+                amounts = MONEY_CLAIM.findall(f"{item['before']} {item['after']}")
+                evidence.money.update(map(_number, amounts))
+                evidence.rates.update(map(_number, amounts))
             counted = [s for s in item.get("supplements") or [] if isinstance(s, dict) and s.get("amount")]
             extra = item.get("supplements_pay") or sum(s["amount"] for s in counted)
             # What a supplement gives an hour, for "ile za 3 niedziele po 8 godzin".

@@ -1296,6 +1296,15 @@ def publish(version: ScheduleVersion, user, *, notify: bool = True) -> ScheduleV
         consume(version.period, version.published_at)
         period.status = SchedulePeriod.Status.PUBLISHED
         period.save(update_fields=["status"])
+        from apps.history.services import record
+
+        record(
+            "schedule_published",
+            company_id=version.company_id,
+            user=user,
+            location=period.location,
+            facts={"start": period.start.isoformat(), "end": period.end.isoformat(), "correction": correction},
+        )
         from apps.marketplace.services import refresh_after_publish
 
         refresh_after_publish(version, previous)

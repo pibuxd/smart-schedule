@@ -57,6 +57,7 @@ LINKS = {
     "leave_cancelled": "leaves",
     "leave_approved": "availability",
     "leave_rejected": "availability",
+    "rules_changed": "changes",
 }
 
 
@@ -159,6 +160,8 @@ def push_path(kind: str, payload: dict) -> str:
             return "/kierownik"
         case "invitation_declined":
             return f"/kierownik/lokal/{q(p['location_id'])}/pracownicy" if p.get("location_id") else "/kierownik"
+        case "rules_changed":
+            return f"/kierownik/historia?lokal={q(p['location_id'])}" if p.get("location_id") else "/kierownik/historia"
         case "borrowed":
             return "/kierownik/oddane-zmiany"
         case "company_taken_over" | "made_manager":
@@ -555,6 +558,12 @@ def notification_text(kind: str, payload: dict) -> str:
             return (
                 f"Firma „{p.get('company_name', '')}” należy teraz do Ciebie, bo dotychczasowy właściciel usunął konto."
             )
+        case "rules_changed":
+            names = [str(name) for name in p.get("location_names") or ()]
+            rules = [f"„{rule}”" for rule in p.get("rules") or ()]
+            where = f"lokalu {names[0]}" if len(names) == 1 else f"{len(names)} Twoich lokali ({', '.join(names)})"
+            what = ", ".join(rules[:3]) + (f" i jeszcze {len(rules) - 3}" if len(rules) > 3 else "")
+            return f"Zmiana w „Zasadach” {where}: {what}. Zapisane przez: {p.get('by') or 'właściciel'}."
         case "bank_account_set":
             if not p.get("ending"):
                 return "Kierownik usunął Twój numer konta do wypłaty. Możesz go wpisać w „Twoje dane” na górze ekranu."

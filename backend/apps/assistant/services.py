@@ -29,6 +29,7 @@ from apps.assistant.models import AssistantCommand, AssistantUsage, ManagerInstr
 from apps.assistant.privacy import redact_accounts
 from apps.availability.models import AvailabilityDay, AvailabilityState, TextRequest
 from apps.core.holidays import holidays_line
+from apps.history.services import through_assistant
 from apps.notifications.services import tell_managers_of_request
 from apps.rules.services import NUMBER_PARAMS
 from apps.scheduling.models import SchedulePeriod
@@ -3483,7 +3484,8 @@ def _saving(ctx: TenantContext, command: AssistantCommand, *statuses: str):
         if timezone.now() >= locked.created_at + COMMAND_MAX_AGE:
             raise HttpError(409, "Propozycja wygasła po 24 godzinach. Wyślij polecenie ponownie, aby przygotować nową.")
         location = ctx.qs(Location).select_for_update().get(pk=command.location_id)
-        yield actions.Saving(ctx, locked, location, locked.plan or {})
+        with through_assistant(locked):
+            yield actions.Saving(ctx, locked, location, locked.plan or {})
         locked.save(update_fields=["status", "decided_at", "generation_run", "plan"])
     command.status, command.decided_at = locked.status, locked.decided_at
     command.generation_run, command.plan = locked.generation_run, locked.plan

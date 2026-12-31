@@ -283,6 +283,11 @@ public address, never commit server addresses, passwords or keys.
   leaves it alone and each entry has its own button (`actions.sensitive_entry`, `services.confirm_command`, docs/plan.md
   90); the web and the app show such entries by themselves. A new place where the model reads what other people wrote gets
   a conversation in `PART=10` of the try-outs.
+- "Historia zmian" (`apps/history`, docs/plan.md 91): a change of rules, pay, rights, a publication or a deletion is
+  written with `history.services.record` in the same transaction, with the old and the new value; `ChangeRecord` rows are
+  only ever added. Rules go through `history.rules.tracked` (it also notifies the location's managers when the owner or
+  the team changed them), rates and supplements through `history.pay`. Never put a person's name or number in a record:
+  link the person. That a change came from the assistant is known by itself (`through_assistant` around an accepted plan).
 - What only the operator can fix (the model's service refuses: no credit, a bad key) goes through `apps/core/alerts.py`
   to `DEPLOY_ALERT_URL`, without personal data; tests read it from the `alerts` fixture.
 - Rules a location can use come only from `engine/rules_catalog.py`; `RuleSetting.rule_code` must be in it.
