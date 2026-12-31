@@ -435,6 +435,11 @@ def notification_text(kind: str, payload: dict) -> str:
                 "Zatwierdź albo odrzuć w „Urlopy”."
             )
         case "leave_cancelled":
+            if p.get("opened"):
+                return (
+                    f"{p.get('employee_name') or 'Pracownik'} nie ma już urlopu: "
+                    f"{_stretches_words(p.get('days') or [])}. Inny kierownik zmienił te dni w dyspozycjach."
+                )
             return (
                 f"{p.get('employee_name') or 'Pracownik'} rezygnuje z zatwierdzonego urlopu: "
                 f"{_stretches_words(p.get('days') or [])}."

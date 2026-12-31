@@ -8,7 +8,7 @@ import 'availability_screen_test.dart' show day, inSheet, open, rich, server, ta
 // The website's `MyLeaves.test.tsx`.
 
 /// December, where nobody has asked about any day after the 7th. The server keeps marks and leaves.
-FakeServer december([List<Map<String, Object?>> already = const []]) {
+FakeServer december([List<Map<String, Object?>> already = const [], bool manager = false]) {
   var leaves = [...already];
   final marks = <String, Object?>{
     for (final leave in already)
@@ -29,6 +29,7 @@ FakeServer december([List<Map<String, Object?>> already = const []]) {
         'location_names': ['Rynek'],
         'leave_askable': [for (var i = 8; i <= 31; i++) '2026-12-${'$i'.padLeft(2, '0')}'],
         'leaves': leaves,
+        'leave_needs_approval': !manager,
       }),
     )
     ..on('PUT /api/me/calendar', (sent) {
@@ -38,12 +39,21 @@ FakeServer december([List<Map<String, Object?>> already = const []]) {
       return const Reply(204);
     })
     ..on('POST /api/me/leaves', (sent) {
-      final leave = {'id': 'u9', 'status': 'pending', 'days': (sent.body! as Map)['days']};
+      final leave = {
+        'id': 'u9',
+        'status': manager ? 'approved' : 'pending',
+        'days': (sent.body! as Map)['days'],
+        'own_decision': manager,
+      };
       leaves = [...leaves, leave];
       return Reply(201, leave);
     })
     ..on('POST /api/leaves/u1/cancel', (_) {
       final leave = leaves.removeAt(0);
+      return Reply(200, {...leave, 'status': 'cancelled'});
+    })
+    ..on('POST /api/leaves/u9/cancel', (_) {
+      final leave = leaves.removeLast();
       return Reply(200, {...leave, 'status': 'cancelled'});
     });
 }
@@ -111,6 +121,18 @@ void main() {
     await tap(tester, inSheet(withdraw));
     expect(api.sent('POST /api/leaves/u1/cancel'), hasLength(1));
     expect(find.text('Twoje urlopy'), findsNothing);
+  });
+
+  testWidgets("does not ask anybody about a manager's own leave", (tester) async {
+    final api = december(const [], true);
+    await open(tester, api);
+    await tap(tester, day('wtorek 8 grudnia: mogę'));
+    await tap(tester, find.text('Tak, to urlop'));
+    await tester.scrollUntilVisible(find.text('Wycofaj urlop'), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.text('Zatwierdzony'), findsOneWidget);
+    // Nobody else agreed to it, so withdrawing needs no question.
+    await tap(tester, find.text('Wycofaj urlop'));
+    expect(api.sent('POST /api/leaves/u9/cancel'), hasLength(1));
   });
 
   testWidgets('fits a small phone with large text', (tester) async {

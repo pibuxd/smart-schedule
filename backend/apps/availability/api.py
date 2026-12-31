@@ -117,6 +117,8 @@ class MyCalendarOut(Schema):
     # My leaves that are not over, also outside this range. Days of a waiting or approved one do not change until I
     # withdraw it.
     leaves: list[MyLeaveOut] = Field(default_factory=list)
+    # False when I manage my main location: my leave is approved at once.
+    leave_needs_approval: bool = True
 
 
 class CalendarIn(Schema):
@@ -593,6 +595,7 @@ def my_calendar(request, company_id: UUID, start: date, end: date):
         ],
         leave_askable=leave.askable_days(profile, start, end, locked),
         leaves=[my_leave_out(row) for row in leave.shown_to_employee(profile)],
+        leave_needs_approval=not leave.needs_no_approval(profile),
     )
 
 
@@ -720,7 +723,8 @@ class _Calendar:
                     self.windows[day].append((_clock(start_2) or "00:00", _clock(end_2) or "00:00"))
             if one_shift:
                 self.one_shift.add(day)
-        self.locked = _locked_days(ctx, profile, start, end)
+        # A leave is withdrawn first, so nothing is offered for its days.
+        self.locked = _locked_days(ctx, profile, start, end) | leave.leave_days(profile)
 
     def offer(self, day: date, hours: list[tuple[str | None, str | None]] | None) -> tuple | None:
         """What to offer for a day the request says the person cannot work (`hours`; None = the whole day), as
@@ -1298,6 +1302,8 @@ class PersonAvailabilityOut(GridEmployeeOut):
 
     # Days the manager cannot change: past ones, and ones arranged by the manager of another location.
     locked: list[date]
+    # Of `locked`: days of a leave this manager does not decide about (docs/plan.md 86).
+    leave: list[date] = Field(default_factory=list)
     # Days with a schedule already arranged in this manager's locations: changing them does not change that schedule.
     arranged: list[date]
 
@@ -1489,7 +1495,10 @@ def _person_out(
     start, end = start or period.start, end or period.end
     [row] = _grid_rows(ctx, period, [profile], start, end)
     closed, arranged = closed_and_arranged(ctx, profile, start, end)
-    return PersonAvailabilityOut(**row.dict(), locked=sorted(closed), arranged=sorted(arranged))
+    on_leave = {day for day in leave.days_not_mine(ctx, profile) if start <= day <= end} - closed
+    return PersonAvailabilityOut(
+        **row.dict(), locked=sorted(closed | on_leave), leave=sorted(on_leave), arranged=sorted(arranged)
+    )
 
 
 @router.get(
@@ -1551,8 +1560,12 @@ def change_person_days(
             closed = closed_and_arranged(ctx, profile, min(changed), max(changed))[0] & set(changed)
             if closed:
                 raise HttpError(409, PAST if min(closed) < today else ARRANGED_ELSEWHERE)
+            if leave.days_not_mine(ctx, profile) & set(changed):  # always "nie mogę", so a change opens them
+                raise HttpError(409, leave.NOT_YOURS)
             _write_days(ctx, profile, changed, AvailabilityDay.Source.MANAGER)
-            leave.release(profile, {day for day, (state, _) in changed.items() if state != AvailabilityState.CANNOT})
+            leave.release(
+                profile, {day for day, (state, _) in changed.items() if state != AvailabilityState.CANNOT}, ctx.user
+            )
         completed = period is not None and _set_complete(ctx, period, profile, complete)
         if (changed or completed) and profile.membership.user_id != ctx.user.pk:
             about = {"start": period.start.isoformat(), "end": period.end.isoformat()} if period is not None else {}

@@ -10,7 +10,7 @@ const TODAY = new Date(2026, 10, 13)
 const day = (n: number) => `2026-12-${String(n).padStart(2, '0')}`
 
 /** December, where nobody has asked about any day after the 7th. The server keeps marks and leaves. */
-function api(leaves: MyLeaveOut[] = [], refuse = false) {
+function api(leaves: MyLeaveOut[] = [], refuse = false, manager = false) {
   const marks: Record<string, string> = {}
   for (const leave of leaves) for (const date of leave.days) marks[date] = 'cannot'
   return mockApi((method, path, body) => {
@@ -21,7 +21,12 @@ function api(leaves: MyLeaveOut[] = [], refuse = false) {
     }
     if (path === '/api/me/leaves') {
       if (refuse) return [400, { detail: 'Nie tym razem.' }]
-      leaves = [...leaves, { id: 'u9', status: 'pending', days: (body as { days: string[] }).days }]
+      leaves = [...leaves, {
+        id: 'u9',
+        status: manager ? 'approved' : 'pending',
+        days: (body as { days: string[] }).days,
+        own_decision: manager,
+      }]
       return [201, leaves.at(-1)]
     }
     if (path.endsWith('/cancel')) {
@@ -42,6 +47,7 @@ function api(leaves: MyLeaveOut[] = [], refuse = false) {
           location_names: ['Rynek'],
           leave_askable: Array.from({ length: 24 }, (_, i) => day(i + 8)),
           leaves,
+          leave_needs_approval: !manager,
         },
       ]
     }
@@ -132,6 +138,19 @@ describe('leave in "Kiedy mogę"', () => {
     fireEvent.click(sheet.getByRole('button', { name: 'Wycofaj urlop' }))
     await tap('wtorek 8 grudnia: nie mogę')
     await waitFor(() => expect(calls.some((c) => c.method === 'PUT')).toBe(true))
+  })
+
+  it("does not ask anybody about a manager's own leave", async () => {
+    const calls = api([], false, true)
+    show()
+    await tap('wtorek 8 grudnia: mogę')
+    const yes = screen.getByRole('button', { name: 'Tak, to urlop' })
+    await waitFor(() => expect(yes).toBeEnabled())
+    fireEvent.click(yes)
+    expect(await screen.findByText('Zatwierdzony')).toBeInTheDocument()
+    // Nobody else agreed to it, so withdrawing needs no question.
+    await tap('Wycofaj urlop')
+    await waitFor(() => expect(calls.some((c) => c.url === '/api/leaves/u9/cancel')).toBe(true))
   })
 
   it('says what a refused leave means for the calendar', async () => {

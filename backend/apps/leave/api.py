@@ -39,6 +39,8 @@ class ManagerLeaveOut(Schema):
     created_at: datetime
     decided_at: datetime | None
     decided_by_name: str
+    # A leave of somebody who manages this location: approved without asking, and only they withdraw it.
+    own_decision: bool
 
 
 class ManagerLeavesOut(Schema):
@@ -67,12 +69,14 @@ def _leave_out(leave: LeaveRequest) -> ManagerLeaveOut:
         created_at=leave.created_at,
         decided_at=leave.decided_at,
         decided_by_name=leave.decided_by.shown_name if leave.decided_by else "",
+        own_decision=services.is_own_decision(leave),
     )
 
 
 @router.post("/me/leaves", response={201: MyLeaveOut, **ERRORS})
 def request_my_leave(request, payload: LeaveIn):
-    """My "nie mogę" days are leave: they go to the manager's tab "Urlopy" and wait for a decision."""
+    """My "nie mogę" days are leave: they go to the manager's tab "Urlopy" and wait for a decision. In a location I
+    manage myself they are approved at once."""
     ctx, profile = employee_context(request, payload.company_id)
     ctx.require_writable()
     return Status(201, my_leave_out(services.request_leave(profile, payload.days, ctx.user)))

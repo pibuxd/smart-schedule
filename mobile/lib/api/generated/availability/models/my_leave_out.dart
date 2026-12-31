@@ -3,12 +3,19 @@
 import 'my_leave_out_status.dart';
 
 class MyLeaveOut {
-  const MyLeaveOut({required this.id, required this.status, required this.days, this.additionalProperties = const {}});
+  const MyLeaveOut({
+    required this.id,
+    required this.status,
+    required this.days,
+    this.ownDecision = false,
+    this.additionalProperties = const {},
+  });
 
   factory MyLeaveOut.fromJson(Map<String, Object?> json) => MyLeaveOut(
     id: json["id"] as String,
     status: MyLeaveOutStatus.fromJson(json["status"]),
     days: (json["days"] as List<Object?>).map((item) => item as String).toList(),
+    ownDecision: json.containsKey("own_decision") ? json["own_decision"] as bool : false,
     additionalProperties: {
       for (final entry in json.entries)
         if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
@@ -21,7 +28,9 @@ class MyLeaveOut {
 
   final List<String> days;
 
-  static const _knownKeys = <String>{"id", "status", "days"};
+  final bool ownDecision;
+
+  static const _knownKeys = <String>{"id", "status", "days", "own_decision"};
 
   final Map<String, Object?> additionalProperties;
 
@@ -31,5 +40,6 @@ class MyLeaveOut {
     "id": this.id,
     "status": this.status.toJson(),
     "days": this.days.map((item) => item).toList(),
+    "own_decision": this.ownDecision,
   };
 }

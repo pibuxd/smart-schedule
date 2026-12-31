@@ -693,6 +693,7 @@ class _EditorState extends ConsumerState<_Editor> {
           : LeaveQuestion(
               companyId: widget.companyId,
               days: widget.maybeLeave,
+              needsApproval: widget.initial.leaveNeedsApproval,
               ready: _status == _SaveStatus.saved,
               onAnswered: () => widget.onMaybeLeave(const []),
             ),

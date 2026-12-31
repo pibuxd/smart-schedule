@@ -27,7 +27,10 @@ class LeaveRequest(CompanyOwnedModel):
 
     company_from = "employee"
 
-    employee = models.ForeignKey(EmployeeProfile, on_delete=models.CASCADE, related_name="leaves")
+    # The constraints of `employee` and `decided_by` are written by hand in migration 0001 (`db_constraint=False` only
+    # keeps Django from adding its own): the database itself deletes or empties them. So a version of the code from
+    # before this table, put back in an emergency, can still remove a person or an account.
+    employee = models.ForeignKey(EmployeeProfile, on_delete=models.CASCADE, db_constraint=False, related_name="leaves")
     # In order, not always one after another: "4–8 i 11–15 lutego" is one question and one decision.
     # ISO dates, as in notifications; `dates` reads them.
     days = models.JSONField("dni")
@@ -36,7 +39,12 @@ class LeaveRequest(CompanyOwnedModel):
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.PENDING)
     created_at = models.DateTimeField(default=timezone.now)
     decided_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        db_constraint=False,
+        null=True,
+        blank=True,
+        related_name="+",
     )
     decided_at = models.DateTimeField(null=True, blank=True)
 

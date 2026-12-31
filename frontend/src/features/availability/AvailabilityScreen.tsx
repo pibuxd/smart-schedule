@@ -546,6 +546,7 @@ function AvailabilityEditor({
             <LeaveQuestion
               companyId={companyId}
               days={maybeLeave}
+              needsApproval={initial.leave_needs_approval ?? true}
               ready={status === 'saved'}
               onAnswered={() => onMaybeLeave(() => [])}
             />

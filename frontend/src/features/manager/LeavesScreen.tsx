@@ -105,8 +105,11 @@ function LeaveCard({ leave, readOnly, options }: { leave: ManagerLeaveOut; readO
           {dayRanges(leave.days)} ({countWords(leave.days.length, ['dzień', 'dni', 'dni'])})
         </span>
         <span className="text-sm text-ink-muted">
-          {leave.location_name}, prośba z {shortDay(toIsoDate(new Date(leave.created_at)))}
-          {leave.decided_by_name && `, decyzja: ${leave.decided_by_name}`}
+          {leave.location_name},{' '}
+          {leave.own_decision
+            ? 'własny urlop kierownika'
+            : `prośba z ${shortDay(toIsoDate(new Date(leave.created_at)))}`}
+          {!leave.own_decision && leave.decided_by_name && `, decyzja: ${leave.decided_by_name}`}
         </span>
       </div>
       {waiting && !readOnly && (
@@ -119,7 +122,7 @@ function LeaveCard({ leave, readOnly, options }: { leave: ManagerLeaveOut; readO
           </Button>
         </div>
       )}
-      {leave.status === 'approved' && !readOnly && (
+      {leave.status === 'approved' && !leave.own_decision && !readOnly && (
         <div>
           <Button variant="quiet" size="normal" disabled={busy} onClick={() => setTakingBack(true)}>
             Cofnij zgodę

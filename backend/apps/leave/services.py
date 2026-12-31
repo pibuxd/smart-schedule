@@ -17,6 +17,8 @@ from apps.notifications.services import location_manager_ids, notify
 from apps.scheduling.models import SchedulePeriod
 from apps.staffing.models import EmployeeProfile
 from apps.staffing.removal import lock_person
+from apps.tenancy.context import TenantContext
+from apps.tenancy.models import Location, Role
 
 Status = LeaveRequest.Status
 
@@ -24,11 +26,16 @@ Status = LeaveRequest.Status
 RECENT_DAYS = 14
 
 ON_LEAVE = "Na te dni masz urlop. Żeby je zmienić, najpierw wycofaj urlop w „Kiedy mogę” albo powiedz kierownikowi."
+NOT_YOURS = (
+    "Część tych dni to urlop, o którym nie decydujesz. Zmieni je ta osoba, gdy wycofa urlop, albo kierownik, który "
+    "o nim decyduje."
+)
 NOT_MARKED = "Urlop można zgłosić tylko na dni zaznaczone jako „nie mogę”. Sprawdź kalendarz i spróbuj jeszcze raz."
 PAST = "Dni, które już minęły, nie da się zgłosić jako urlop."
 TAKEN = "Część tych dni jest już zgłoszona jako urlop."
 DECIDED = "Ten urlop jest już rozpatrzony albo wycofany."
 OVER = "Ten urlop już minął."
+OWN = "To urlop kierownika, o którym decyduje on sam. Wycofać go może tylko w „Kiedy mogę”."
 
 
 def _active(company_id, employee_id):
@@ -74,18 +81,52 @@ def guard(profile: EmployeeProfile, changed: Iterable[date]) -> None:
         raise HttpError(409, ON_LEAVE)
 
 
-def release(profile: EmployeeProfile, opened: set[date]) -> None:
-    """A manager opened these days in the person's calendar: they are no longer leave. The person learns it from
-    the notification about the calendar. The caller holds the person's lock."""
+def days_not_mine(ctx: TenantContext, profile: EmployeeProfile) -> set[date]:
+    """Leave days this manager cannot open in the person's calendar, because they do not decide about the leave: they
+    manage only another location of the person, or it is a manager's own leave (`is_own_decision`)."""
+    if profile.membership.user_id == ctx.user.pk and needs_no_approval(profile):
+        return set()
+    decides = ctx.managed_locations().filter(pk=profile.home_location_id).exists()
+    rows = _active(profile.company_id, profile.pk).select_related("employee__membership")
+    return {day for leave in rows if not decides or is_own_decision(leave) for day in leave.dates}
+
+
+def release(profile: EmployeeProfile, opened: set[date], user) -> None:
+    """A manager who decides about the person's leave (`days_not_mine` stops the others) opened these days in their
+    calendar: they are no longer leave. The person learns it from the notification about the calendar, and a manager
+    who had approved the leave from one of their own. The caller holds the person's lock."""
     for leave in _active(profile.company_id, profile.pk).select_for_update():
         left = [day for day in leave.dates if day not in opened]
         if len(left) == len(leave.days):
             continue
+        if leave.status == Status.APPROVED and leave.decided_by_id not in (user.pk, profile.membership.user_id):
+            deciders = {leave.decided_by_id} & set(location_manager_ids(profile.home_location))
+            gone = [day.isoformat() for day in leave.dates if day in opened]
+            notify(leave.company_id, deciders, "leave_cancelled", {**_payload(leave), "days": gone, "opened": True})
         if left:
             leave.set_dates(left)
         else:
             leave.status, leave.decided_at = Status.CANCELLED, timezone.now()
         leave.save()
+
+
+# ------------------------------------------------------------------------------------------- a manager's own leave
+
+
+def needs_no_approval(profile: EmployeeProfile) -> bool:
+    """The person manages their own main location (an owner manages all), so their leave is approved at once. A manager
+    of another location only asks like anybody else."""
+    membership = profile.membership
+    if membership.role == Role.OWNER:
+        return True
+    return membership.role == Role.MANAGER and membership.locations.filter(pk=profile.home_location_id).exists()
+
+
+def is_own_decision(leave: LeaveRequest) -> bool:
+    """Approved by the very person, who still manages the location: nobody else takes it back."""
+    if leave.status != Status.APPROVED or leave.decided_by_id != leave.employee.membership.user_id:
+        return False
+    return needs_no_approval(leave.employee)
 
 
 # ----------------------------------------------------------------------------------------------- the employee
@@ -106,6 +147,15 @@ def _tell_managers(leave: LeaveRequest, kind: str, user) -> None:
     notify(leave.company_id, managers, kind, _payload(leave))
 
 
+def tell_new_managers(profile: EmployeeProfile, before: Location) -> None:
+    """The person's main location changed from `before`: whoever decides now, and did not until now, learns about the
+    leaves that wait. The caller holds the person's lock."""
+    managers = set(location_manager_ids(profile.home_location)) - set(location_manager_ids(before))
+    for leave in _active(profile.company_id, profile.pk).filter(status=Status.PENDING):
+        leave.employee = profile
+        notify(leave.company_id, managers - {profile.membership.user_id}, "leave_requested", _payload(leave))
+
+
 def _locked(leave: LeaveRequest) -> LeaveRequest:
     """The leave as it is now, with the person locked before it."""
     lock_person(leave.employee)
@@ -119,7 +169,8 @@ def _locked(leave: LeaveRequest) -> LeaveRequest:
 
 @transaction.atomic
 def request_leave(profile: EmployeeProfile, days: Iterable[date], user) -> LeaveRequest:
-    """ "Tak, to urlop": the marked days wait for the manager's decision."""
+    """ "Tak, to urlop": the marked days wait for the manager's decision. A manager's own leave waits for nobody: it is
+    approved at once and only shows in "Urlopy"."""
     from apps.availability.models import AvailabilityDay, AvailabilityState
 
     lock_person(profile)
@@ -135,6 +186,10 @@ def request_leave(profile: EmployeeProfile, days: Iterable[date], user) -> Leave
         raise HttpError(409, TAKEN)
     leave = LeaveRequest(company_id=profile.company_id, employee=profile)
     leave.set_dates(wanted)
+    if needs_no_approval(profile):
+        leave.status, leave.decided_by, leave.decided_at = Status.APPROVED, user, timezone.now()
+        leave.save()
+        return leave
     leave.save()
     _tell_managers(leave, "leave_requested", user)
     return leave
@@ -142,17 +197,17 @@ def request_leave(profile: EmployeeProfile, days: Iterable[date], user) -> Leave
 
 @transaction.atomic
 def cancel(leave: LeaveRequest, user) -> LeaveRequest:
-    """The employee takes the leave back, also an approved one (then the managers learn it). The days stay "nie mogę"
-    until the person changes them."""
+    """The employee takes the leave back, also an approved one (then the managers learn it, unless the person
+    decided alone). The days stay "nie mogę" until the person changes them."""
     leave = _locked(leave)
     if leave.status not in LeaveRequest.ACTIVE:
         raise HttpError(409, DECIDED)
     if leave.last_day < timezone.localdate():
         raise HttpError(409, OVER)
-    approved = leave.status == Status.APPROVED
+    tell = leave.status == Status.APPROVED and not is_own_decision(leave)
     leave.status, leave.decided_at = Status.CANCELLED, timezone.now()
     leave.save()
-    if approved:
+    if tell:
         _tell_managers(leave, "leave_cancelled", user)
     return leave
 
@@ -167,6 +222,8 @@ def decide(leave: LeaveRequest, user, *, approve: bool) -> LeaveRequest:
     leave = _locked(leave)
     if leave.status != Status.PENDING and (approve or leave.status != Status.APPROVED):
         raise HttpError(409, DECIDED)
+    if is_own_decision(leave):
+        raise HttpError(409, OWN)
     if leave.last_day < timezone.localdate():
         raise HttpError(409, OVER)
     withdrawn = leave.status == Status.APPROVED

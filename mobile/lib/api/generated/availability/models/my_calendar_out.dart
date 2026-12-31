@@ -17,6 +17,7 @@ class MyCalendarOut {
     required this.locationNames,
     this.leaveAskable,
     this.leaves,
+    this.leaveNeedsApproval = true,
     this.additionalProperties = const {},
   });
 
@@ -47,6 +48,7 @@ class MyCalendarOut {
       leaves: json.containsKey("leaves")
           ? (json["leaves"] as List<Object?>).map((item) => MyLeaveOut.fromJson(item as Map<String, Object?>)).toList()
           : null,
+      leaveNeedsApproval: json.containsKey("leave_needs_approval") ? json["leave_needs_approval"] as bool : true,
       additionalProperties: {
         for (final entry in json.entries)
           if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
@@ -76,6 +78,8 @@ class MyCalendarOut {
 
   final List<MyLeaveOut>? leaves;
 
+  final bool leaveNeedsApproval;
+
   static const _knownKeys = <String>{
     "start",
     "end",
@@ -88,6 +92,7 @@ class MyCalendarOut {
     "location_names",
     "leave_askable",
     "leaves",
+    "leave_needs_approval",
   };
 
   final Map<String, Object?> additionalProperties;
@@ -106,5 +111,6 @@ class MyCalendarOut {
     "location_names": this.locationNames.map((item) => item).toList(),
     if (this.leaveAskable != null) "leave_askable": this.leaveAskable?.map((item) => item).toList(),
     if (this.leaves != null) "leaves": this.leaves?.map((item) => item.toJson()).toList(),
+    "leave_needs_approval": this.leaveNeedsApproval,
   };
 }

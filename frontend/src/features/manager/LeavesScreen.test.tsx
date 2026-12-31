@@ -15,6 +15,7 @@ const leave = {
   created_at: '2026-12-30T10:00:00+01:00',
   decided_at: null,
   decided_by_name: '',
+  own_decision: false,
 }
 const approved = { ...leave, id: 'u2', status: 'approved', employee_name: 'Jan Wrona', decided_by_name: 'Teresa Gawlik' }
 
@@ -77,6 +78,13 @@ describe('LeavesScreen', () => {
     const sheet = within(await screen.findByRole('dialog', { name: 'Cofnąć zgodę na urlop?' }))
     fireEvent.click(sheet.getByRole('button', { name: 'Cofnij zgodę' }))
     await waitFor(() => expect(calls.some((c) => c.url === '/api/leaves/u2/reject')).toBe(true))
+  })
+
+  it("shows a manager's own leave without a way to take it back", async () => {
+    show({ approved: [{ ...approved, own_decision: true, decided_by_name: 'Jan Wrona' }] })
+    expect(await screen.findByText('Rynek, własny urlop kierownika')).toBeInTheDocument()
+    expect(screen.queryByText(/decyzja:/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Cofnij zgodę' })).not.toBeInTheDocument()
   })
 
   it('only shows the lists when the company is read-only', async () => {

@@ -4,8 +4,11 @@ manager (docs/plan.md 86)."""
 from datetime import timedelta
 
 import pytest
+from django.db import connection
 from django.utils import timezone
 
+from apps.assistant.services import _SystemContext
+from apps.availability.api import _Calendar
 from apps.availability.models import AvailabilityDay
 from apps.leave import services
 from apps.leave.models import LeaveRequest
@@ -90,7 +93,7 @@ def test_an_extra_locations_request_counts_too(api, bakery):
 def test_a_confirmed_leave_waits_in_the_managers_tab(api, bakery, waiting):
     days = [str(day) for day in bakery["days"]]
     body = calendar(api, bakery, bakery["days"])
-    assert body["leaves"] == [{"id": str(waiting.pk), "status": "pending", "days": days}]
+    assert body["leaves"] == [{"id": str(waiting.pk), "status": "pending", "days": days, "own_decision": False}]
     assert body["leave_askable"] == [] and body["locked"] == []
 
     note = Notification.objects.get(user=bakery["manager"])
@@ -267,3 +270,172 @@ def test_a_decision_waits_for_the_persons_own_change(api, bakery, waiting):
     )
     assert first.status == "cancelled" and second == 409
     assert not Notification.objects.filter(kind="leave_approved").exists()
+
+
+# ------------------------------------------------------------------------------------------------ whose leave it is
+
+
+def manager_of(data, *locations):
+    user = data["manager"].__class__.objects.create_user(next_phone(), first_name="Teresa")
+    membership = Membership.objects.create(company=data["company"], user=user, role=Role.MANAGER)
+    membership.locations.add(*locations)
+    return user
+
+
+def promote(data, role):
+    membership = data["employee"].membership
+    membership.role = role
+    membership.save()
+    membership.locations.add(data["location"])
+
+
+@pytest.mark.parametrize("role", [Role.MANAGER, Role.OWNER])
+def test_a_managers_own_leave_is_approved_at_once(api, bakery, role):
+    promote(bakery, role)
+    api.login(bakery["worker"])
+    days = bakery["days"]
+    mark(api, bakery, days)
+    assert calendar(api, bakery, days)["leave_needs_approval"] is False
+    created = ask(api, bakery, days).json()
+    assert (created["status"], created["own_decision"]) == ("approved", True)
+    assert not Notification.objects.exists()
+
+    # The others see whose decision it was and cannot take it back.
+    api.login(bakery["manager"])
+    listed = tab(api, bakery)
+    assert listed["waiting"] == 0
+    [row] = listed["approved"]
+    assert row["own_decision"] is True and row["decided_by_name"] == row["employee_name"]
+    assert api.post(f"/api/leaves/{created['id']}/reject").status_code == 409
+
+    api.login(bakery["worker"])
+    assert mark(api, bakery, days[:1], "prefer").status_code == 409
+    assert api.post(f"/api/leaves/{created['id']}/cancel").status_code == 200
+    assert not Notification.objects.exists()
+
+
+def test_a_manager_of_another_location_asks_in_their_main_one(api, bakery):
+    rynek = Location.objects.create(company=bakery["company"], name="Rynek")
+    membership = bakery["employee"].membership
+    membership.role = Role.MANAGER
+    membership.save()
+    membership.locations.add(rynek)
+    api.login(bakery["worker"])
+    mark(api, bakery, bakery["days"])
+    assert calendar(api, bakery, bakery["days"])["leave_needs_approval"] is True
+    leave = ask(api, bakery, bakery["days"]).json()
+    assert leave["status"] == "pending"
+    assert bakery["manager"].pk in Notification.objects.values_list("user_id", flat=True)
+    assert api.post(f"/api/leaves/{leave['id']}/approve").status_code == 403
+
+
+def test_somebody_promoted_while_their_leave_waits_approves_it_themselves(api, bakery, waiting):
+    promote(bakery, Role.MANAGER)
+    api.login(bakery["worker"])
+    assert tab(api, bakery)["waiting"] == 1
+    assert api.post(f"/api/leaves/{waiting.pk}/approve").json()["own_decision"] is True
+    # No longer a manager: the leave is decided like everybody else's again.
+    membership = bakery["employee"].membership
+    membership.role = Role.EMPLOYEE
+    membership.save()
+    api.login(bakery["manager"])
+    assert tab(api, bakery)["approved"][0]["own_decision"] is False
+    assert api.post(f"/api/leaves/{waiting.pk}/reject").status_code == 200
+
+
+@pytest.mark.parametrize("status", ["pending", "approved"])
+def test_the_new_main_locations_manager_learns_about_a_waiting_leave(api, bakery, waiting, status):
+    LeaveRequest.objects.update(status=status)
+    rynek = Location.objects.create(company=bakery["company"], name="Rynek")
+    teresa, both = manager_of(bakery, rynek), manager_of(bakery, rynek, bakery["location"])
+    bakery["employee"].extra_locations.add(rynek)
+    Notification.objects.all().delete()
+    remove_from_location(bakery["employee"], bakery["location"])
+    # Not the ones who decided about it before the move.
+    notes = Notification.objects.filter(kind="leave_requested")
+    assert [note.user for note in notes] == ([teresa] if status == "pending" else [])
+    assert all(note.payload["location_name"] == "Rynek" for note in notes)
+    assert not Notification.objects.filter(user=both).exists()
+    assert len(tab(api.login(teresa), bakery)[status]) == 1
+
+
+def test_code_from_before_leaves_can_still_remove_people(bakery, waiting):
+    """After putting back an older version Django does not know the table: the database cleans up itself."""
+    decider = manager_of(bakery, bakery["location"])
+    LeaveRequest.objects.update(decided_by=decider)
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "DELETE FROM tenancy_membership_locations WHERE membership_id IN "
+            "(SELECT id FROM tenancy_membership WHERE user_id = %s)",
+            [decider.pk],
+        )
+        cursor.execute("DELETE FROM tenancy_membership WHERE user_id = %s", [decider.pk])
+        cursor.execute("DELETE FROM accounts_user WHERE id = %s", [decider.pk])
+        waiting.refresh_from_db()
+        assert waiting.decided_by_id is None
+        cursor.execute("DELETE FROM availability_availabilityday WHERE employee_id = %s", [bakery["employee"].pk])
+        cursor.execute(
+            "DELETE FROM staffing_employeeprofile_positions WHERE employeeprofile_id = %s", [bakery["employee"].pk]
+        )
+        cursor.execute("DELETE FROM staffing_employeeprofile WHERE id = %s", [bakery["employee"].pk])
+        cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")
+    assert not LeaveRequest.objects.exists()
+
+
+# ------------------------------------------------------------------------------------- opened by somebody else
+
+
+def open_as(api, user, data, period, days):
+    api.login(user)
+    path = f"/api/periods/{period.pk}/availability/{data['employee'].pk}"
+    return put(api, path, {"days": [{"date": str(day), "state": "neutral"} for day in days]})
+
+
+def test_a_manager_of_an_extra_location_cannot_open_the_days_of_a_leave(api, bakery, waiting):
+    days = bakery["days"]
+    api.login(bakery["manager"]).post(f"/api/leaves/{waiting.pk}/approve")
+    rynek = Location.objects.create(company=bakery["company"], name="Rynek")
+    bakery["employee"].extra_locations.add(rynek)
+    period = SchedulePeriod.objects.create(location=rynek, start=days[0], end=days[-1] + timedelta(days=3))
+    teresa = manager_of(bakery, rynek)
+
+    refused = open_as(api, teresa, bakery, period, days[:1])
+    assert refused.status_code == 409 and "o którym nie decydujesz" in refused.json()["detail"]
+    shown = api.get(f"/api/periods/{period.pk}/availability/{bakery['employee'].pk}").json()
+    assert shown["leave"] == shown["locked"] == [str(day) for day in days]
+    assert open_as(api, teresa, bakery, period, []).status_code == 200
+    body = {"days": [{"date": str(period.end), "state": "prefer"}]}  # the other days stay hers to change
+    assert put(api, f"/api/periods/{period.pk}/availability/{bakery['employee'].pk}", body).status_code == 200
+    waiting.refresh_from_db()
+    assert waiting.status == "approved" and waiting.dates == days
+
+    # The owner decides about every leave; the manager who had approved this one learns about it.
+    owner = manager_of(bakery, rynek)
+    Membership.objects.filter(user=owner).update(role=Role.OWNER)
+    assert open_as(api, owner, bakery, period, days[:1]).status_code == 200
+    note = Notification.objects.get(user=bakery["manager"], kind="leave_cancelled")
+    assert note.payload["days"] == [str(days[0])]
+    assert "nie ma już urlopu" in notification_text(note.kind, note.payload)
+    waiting.refresh_from_db()
+    assert waiting.dates == days[1:]
+
+
+def test_nobody_else_opens_the_days_of_a_managers_own_leave(api, bakery):
+    promote(bakery, Role.MANAGER)
+    days = bakery["days"]
+    period = SchedulePeriod.objects.create(location=bakery["location"], start=days[0], end=days[-1])
+    api.login(bakery["worker"])
+    mark(api, bakery, days)
+    ask(api, bakery, days)
+    assert open_as(api, bakery["manager"], bakery, period, days[:1]).status_code == 409
+    assert open_as(api, bakery["worker"], bakery, period, days[:1]).status_code == 200
+    assert LeaveRequest.objects.get().dates == days[1:]
+
+
+def test_a_request_offers_nothing_on_the_days_of_a_leave(bakery, waiting):
+    """ "Nie mogę od 9 do 11" would open the rest of a day that is leave, and the save would be refused."""
+    days = bakery["days"]
+    AvailabilityDay.objects.create(employee=bakery["employee"], date=days[-1] + timedelta(days=1), state="cannot")
+    seen = _Calendar(_SystemContext(bakery["company"]), bakery["employee"], days[0], days[-1] + timedelta(days=1))
+    assert seen.offer(days[0], [("09:00", "11:00")]) is None
+    assert seen.offer(days[-1] + timedelta(days=1), [("09:00", "11:00")]) is not None

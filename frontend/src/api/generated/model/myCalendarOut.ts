@@ -20,4 +20,5 @@ export interface MyCalendarOut {
   location_names: string[];
   leave_askable?: string[];
   leaves?: MyLeaveOut[];
+  leave_needs_approval?: boolean;
 }

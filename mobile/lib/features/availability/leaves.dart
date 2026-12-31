@@ -23,12 +23,16 @@ class LeaveQuestion extends ConsumerStatefulWidget {
     super.key,
     required this.companyId,
     required this.days,
+    required this.needsApproval,
     required this.ready,
     required this.onAnswered,
   });
 
   final String companyId;
   final List<String> days;
+
+  /// False for somebody who manages their own location: the leave is approved at once.
+  final bool needsApproval;
 
   /// The marks are saved: the server takes only days that are "nie mogę" there.
   final bool ready;
@@ -101,7 +105,7 @@ class _LeaveQuestionState extends ConsumerState<LeaveQuestion> {
               children: [
                 FilledButton(
                   onPressed: widget.ready && !_sending ? _ask : null,
-                  child: const Text('Tak, poproś o urlop'),
+                  child: Text(widget.needsApproval ? 'Tak, poproś o urlop' : 'Tak, to urlop'),
                 ),
                 OutlinedButton(onPressed: _sending ? null : widget.onAnswered, child: const Text('Nie')),
               ],
@@ -160,7 +164,8 @@ class _LeaveRowState extends ConsumerState<_LeaveRow> {
 
   Future<void> _withdraw() async {
     // The manager agreed to it already, so a stray tap must not take it back.
-    if (widget.leave.status == MyLeaveOutStatus.approved && !await _sure()) return;
+    final agreed = widget.leave.status == MyLeaveOutStatus.approved && !widget.leave.ownDecision;
+    if (agreed && !await _sure()) return;
     if (!mounted) return;
     final container = ProviderScope.containerOf(context, listen: false);
     final messenger = ScaffoldMessenger.of(context);

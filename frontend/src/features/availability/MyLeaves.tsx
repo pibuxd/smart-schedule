@@ -18,11 +18,14 @@ import { isActiveLeave, LEAVE_STATUS } from './leaves'
 export function LeaveQuestion({
   companyId,
   days,
+  needsApproval,
   ready,
   onAnswered,
 }: {
   companyId: string
   days: string[]
+  /** False for somebody who manages their own location: the leave is approved at once. */
+  needsApproval: boolean
   /** The marks are saved: the server takes only days that are "nie mogę" there. */
   ready: boolean
   onAnswered: () => void
@@ -40,7 +43,7 @@ export function LeaveQuestion({
           disabled={!ready || ask.isPending}
           onClick={() => ask.mutate({ data: { company_id: companyId, days } }, { onSuccess: onAnswered })}
         >
-          Tak, poproś o urlop
+          {needsApproval ? 'Tak, poproś o urlop' : 'Tak, to urlop'}
         </Button>
         <Button variant="secondary" size="normal" disabled={ask.isPending} onClick={onAnswered}>
           Nie
@@ -89,7 +92,7 @@ function LeaveRow({ leave, readOnly, options }: { leave: MyLeaveOut; readOnly: b
             variant="secondary"
             size="normal"
             disabled={cancel.isPending}
-            onClick={() => (leave.status === 'approved' ? setAsking(true) : withdraw())}
+            onClick={() => (leave.status === 'approved' && !leave.own_decision ? setAsking(true) : withdraw())}
           >
             Wycofaj urlop
           </Button>

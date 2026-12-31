@@ -13,6 +13,7 @@ class ManagerLeaveOut {
     required this.createdAt,
     required this.decidedAt,
     required this.decidedByName,
+    required this.ownDecision,
     this.additionalProperties = const {},
   });
 
@@ -30,6 +31,7 @@ class ManagerLeaveOut {
       createdAt: DateTime.parse(json["created_at"] as String).toUtc(),
       decidedAt: json["decided_at"] == null ? null : DateTime.parse(json["decided_at"] as String).toUtc(),
       decidedByName: json["decided_by_name"] as String,
+      ownDecision: json["own_decision"] as bool,
       additionalProperties: {
         for (final entry in json.entries)
           if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
@@ -55,6 +57,8 @@ class ManagerLeaveOut {
 
   final String decidedByName;
 
+  final bool ownDecision;
+
   static const _knownKeys = <String>{
     "id",
     "status",
@@ -65,6 +69,7 @@ class ManagerLeaveOut {
     "created_at",
     "decided_at",
     "decided_by_name",
+    "own_decision",
   };
 
   final Map<String, Object?> additionalProperties;
@@ -81,5 +86,6 @@ class ManagerLeaveOut {
     "created_at": this.createdAt.toUtc().toIso8601String(),
     "decided_at": this.decidedAt?.toUtc().toIso8601String(),
     "decided_by_name": this.decidedByName,
+    "own_decision": this.ownDecision,
   };
 }

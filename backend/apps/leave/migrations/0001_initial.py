@@ -7,6 +7,16 @@ from django.conf import settings
 from django.db import migrations, models
 
 
+# The database deletes a person's leaves itself, so the code from before this table still can remove people.
+CONSTRAINTS = """
+ALTER TABLE leave_leaverequest
+    ADD CONSTRAINT leave_employee_fk FOREIGN KEY (employee_id) REFERENCES staffing_employeeprofile (id)
+        ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    ADD CONSTRAINT leave_decided_by_fk FOREIGN KEY (decided_by_id) REFERENCES accounts_user (id)
+        ON DELETE SET NULL DEFERRABLE INITIALLY DEFERRED;
+"""
+
+
 class Migration(migrations.Migration):
 
     initial = True
@@ -68,6 +78,7 @@ class Migration(migrations.Migration):
                     "decided_by",
                     models.ForeignKey(
                         blank=True,
+                        db_constraint=False,
                         null=True,
                         on_delete=django.db.models.deletion.SET_NULL,
                         related_name="+",
@@ -77,6 +88,7 @@ class Migration(migrations.Migration):
                 (
                     "employee",
                     models.ForeignKey(
+                        db_constraint=False,
                         on_delete=django.db.models.deletion.CASCADE,
                         related_name="leaves",
                         to="staffing.employeeprofile",
@@ -95,4 +107,5 @@ class Migration(migrations.Migration):
                 ],
             },
         ),
+        migrations.RunSQL(CONSTRAINTS, migrations.RunSQL.noop),
     ]

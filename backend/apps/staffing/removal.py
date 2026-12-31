@@ -101,6 +101,7 @@ def leave_location(profile: EmployeeProfile, location: Location) -> None:
     extra location only that location goes; from the main one, an extra location becomes the main one. Their
     positions there and the manager's instructions about them there go too. Shifts in saved schedules stay."""
     from apps.assistant.models import ManagerInstruction
+    from apps.leave.services import tell_new_managers
 
     company_id = profile.company_id
     profile = lock_person(profile)
@@ -113,6 +114,7 @@ def leave_location(profile: EmployeeProfile, location: Location) -> None:
         profile.extra_locations.remove(new_home)
         profile.home_location = new_home
         profile.save(update_fields=["home_location"])
+        tell_new_managers(profile, before=location)
     else:
         profile.extra_locations.remove(location)
 

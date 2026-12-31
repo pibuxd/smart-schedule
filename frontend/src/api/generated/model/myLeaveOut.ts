@@ -10,4 +10,5 @@ export interface MyLeaveOut {
   id: string;
   status: MyLeaveOutStatus;
   days: string[];
+  own_decision?: boolean;
 }

@@ -3323,17 +3323,25 @@ Zakres: spec.md, „Urlopy”.
    po kolei. Nie ma powodu, rodzaju ani wymiaru urlopu.
 2. **Kalendarz jest jedynym źródłem dla generatora.** Dzień czekającego albo zatwierdzonego urlopu jest zawsze „nie mogę”.
    Pilnują tego `services.guard` (pracownik dostaje 409, dopóki nie wycofa urlopu; powtarzanie i kopiowanie miesiąca omija te
-   dni) i `services.release` (kierownik otwiera dzień, więc dzień wypada z urlopu). Silnik i walidator nic o urlopach nie wiedzą.
+   dni) i `services.release` (kierownik otwiera dzień, więc dzień wypada z urlopu;
+   `days_not_mine` zamyka dni urlopu przed kierownikiem, który o nim nie decyduje: `leave` w `PersonAvailabilityOut`).
+   Asystent (`marking.py`, `calendars.py`) i propozycje przy prośbach (`_Calendar.offer`) takie dni pomijają. Silnik i walidator nic o urlopach nie wiedzą.
 3. **O co pytać** mówi `GET /me/calendar`: `leave_askable` (dni bez `availability_requested_at` w okresach wszystkich lokali
    osoby, otwarte w kalendarzu i bez urlopu) i `leaves` (moje urlopy, które się nie skończyły; odrzucone przez 14 dni).
 4. **API** (`apps/leave/api.py`): `POST /me/leaves`, `POST /leaves/{id}/cancel`, `GET /manager/leaves`,
    `POST /leaves/{id}/approve` i `/reject` (także cofnięcie zgody). Każda zmiana blokuje najpierw osobę
    (`removal.lock_person`), tak jak zapis kalendarza. Usunięcie osoby i konta usuwa też jej urlopy.
+   Urlop kierownika we własnym lokalu głównym: `services.needs_no_approval` (zatwierdzony przy zgłoszeniu) i
+   `is_own_decision` (`own_decision` w API; inni nie cofną zgody, dopóki ta osoba prowadzi ten lokal).
+   Zmianę lokalu głównego zgłasza `tell_new_managers` (tylko czekające i tylko tym, którzy dotąd o nich nie decydowali).
 5. **Powiadomienia**: `leave_requested`, `leave_cancelled` (tylko zatwierdzony), `leave_approved`, `leave_rejected`.
 6. **Strona**: `features/availability/MyLeaves.tsx` (`LeaveQuestion` nad pędzlem, `MyLeaves` pod kalendarzem),
    `features/manager/LeavesScreen.tsx`. Na telefonie „Urlopy” są w „Menu” z liczbą czekających, bo na pasku nie ma miejsca.
 7. **Aplikacja Flutter**: `features/availability/leaves.dart`. Kierownik otwiera „Urlopy” na stronie. Starsza aplikacja nie
    pyta, a przy zmianie dnia z urlopem pokazuje zdanie z serwera.
+8. **Powrót do starszego kodu**: klucze obce `employee` i `decided_by` mają w bazie `ON DELETE CASCADE` i `SET NULL`
+   (migracja 0001, SQL), bo starszy kod nie zna tabeli i bez tego nie usunąłby osoby z urlopem. Migracji nie trzeba cofać.
+   Starszy kod nie pilnuje dni urlopu, więc po ponownym wdrożeniu trzeba sprawdzić urlopy, których dni ktoś wtedy otworzył.
 
 Założenia: decyduje kierownik lokalu głównego; asystent nie dostaje danych o urlopach (`tools.DROPPED_KEYS`), dopóki nie
 sprawdzimy tego na prawdziwym modelu ([79](#s79)); pytanie bez odpowiedzi znika po wyjściu z ekranu, a dni zostają „nie

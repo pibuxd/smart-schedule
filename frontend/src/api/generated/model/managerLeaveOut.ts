@@ -16,4 +16,5 @@ export interface ManagerLeaveOut {
   created_at: string;
   decided_at: string | null;
   decided_by_name: string;
+  own_decision: boolean;
 }
