@@ -15,6 +15,7 @@ class InvitationOut {
     required this.positionIds,
     required this.createdAt,
     required this.decidedAt,
+    this.deletionId,
     this.additionalProperties = const {},
   });
 
@@ -33,6 +34,7 @@ class InvitationOut {
       positionIds: (json["position_ids"] as List<Object?>).map((item) => item as String).toList(),
       createdAt: DateTime.parse(json["created_at"] as String).toUtc(),
       decidedAt: json["decided_at"] == null ? null : DateTime.parse(json["decided_at"] as String).toUtc(),
+      deletionId: json.containsKey("deletion_id") ? json["deletion_id"] as String? : null,
       additionalProperties: {
         for (final entry in json.entries)
           if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
@@ -60,6 +62,8 @@ class InvitationOut {
 
   final DateTime? decidedAt;
 
+  final String? deletionId;
+
   static const _knownKeys = <String>{
     "id",
     "location_id",
@@ -71,6 +75,7 @@ class InvitationOut {
     "position_ids",
     "created_at",
     "decided_at",
+    "deletion_id",
   };
 
   final Map<String, Object?> additionalProperties;
@@ -88,5 +93,6 @@ class InvitationOut {
     "position_ids": this.positionIds.map((item) => item).toList(),
     "created_at": this.createdAt.toUtc().toIso8601String(),
     "decided_at": this.decidedAt?.toUtc().toIso8601String(),
+    if (this.deletionId != null) "deletion_id": this.deletionId,
   };
 }

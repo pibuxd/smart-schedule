@@ -446,7 +446,7 @@ def cancel_invitation(request, invitation_id: UUID):
         raise HttpError(403, invitations.CANCELLED_BY[invitation.role])
     cancelled = invitations.cancel_invitation(invitation, ctx.user)
     out = _invitation_out(cancelled)
-    # The invited employee left the location's list: for a day they can come back (docs/plan.md, section 88).
+    # The invited employee left the location's list: for a day they can come back (docs/plan.md, section 96).
     out.deletion_id = cancelled.deletion.pk if cancelled.deletion is not None else None
     return out
 
@@ -894,7 +894,7 @@ def _join_group(ctx, location: Location) -> None:
 def delete_group(request, group_id: UUID):
     """Delete a location group (owner only). Its locations stay, without a group, and keep working as before:
     each one gets the group's rules and weights it was using as its own. For a day it can be restored
-    (docs/plan.md, section 88)."""
+    (docs/plan.md, section 96)."""
     ctx, group = context_for(request, LocationGroup, group_id)
     _require_owner(ctx)
     ctx.require_writable()
@@ -908,7 +908,7 @@ def delete_group(request, group_id: UUID):
 def delete_location(request, location_id: UUID):
     """Delete a location added by mistake (owner only): one without employees and without any schedule period.
     A location that has worked is archived instead, so its schedules and hours stay. For a day it can be restored
-    (docs/plan.md, section 88)."""
+    (docs/plan.md, section 96)."""
     ctx, location = context_for(request, Location, location_id)
     _require_owner(ctx)
     ctx.require_writable()

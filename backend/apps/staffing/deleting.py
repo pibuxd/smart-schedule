@@ -1,6 +1,6 @@
 """Deleting parts of a location's settings: a position, a kind of shift, a closed day, a spare set of shifts.
 
-Each can be restored for a day (docs/plan.md, section 88). The screens and the assistant call the same function, and it
+Each can be restored for a day (docs/plan.md, section 96). The screens and the assistant call the same function, and it
 returns the `Deletion` that the list "Usunięte" shows.
 """
 

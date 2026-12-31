@@ -1,5 +1,5 @@
 """Deleted parts of a location's settings and bringing them back: a position, a kind of shift, a closed day, a spare
-set of shifts (`apps/staffing/deleting.py` deletes them; docs/plan.md, section 88).
+set of shifts (`apps/staffing/deleting.py` deletes them; docs/plan.md, section 96).
 
 Each comes back with the staffing and the people it had. A row about something that is gone by now (a shift of the
 staffing, a person of the position) stays out, and the answer says so.

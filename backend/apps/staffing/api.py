@@ -442,7 +442,7 @@ def update_position(request, position_id: UUID, payload: PositionIn):
 def delete_position(request, position_id: UUID):
     """Also removes its staffing and takes it from people. A position that a saved schedule uses is kept hidden
     (old schedules still show its name), so the manager can always get rid of it. For a day it can be restored
-    (docs/plan.md, section 88)."""
+    (docs/plan.md, section 96)."""
     ctx, position, _ = _change(request, Position, position_id)
     return DeletedOut(deletion_id=deleting.delete_position(position, ctx.user).pk)
 
@@ -487,7 +487,7 @@ def update_shift_type(request, shift_type_id: UUID, payload: ShiftTypeIn):
 )
 def delete_shift_type(request, shift_type_id: UUID):
     """Removes its staffing too. Saved schedules keep their shifts (with the hours copied). For a day it can be
-    restored (docs/plan.md, section 88)."""
+    restored (docs/plan.md, section 96)."""
     ctx, st, _ = _change(request, ShiftType, shift_type_id)
     return DeletedOut(deletion_id=deleting.delete_shift_type(st, ctx.user).pk)
 
@@ -546,7 +546,7 @@ def save_staffing(request, location_id: UUID, payload: StaffingIn):
         for row in rows.values():
             row.save()
         if spare is not None:
-            # A spare set that is no longer there can come back for a day (docs/plan.md, section 88).
+            # A spare set that is no longer there can come back for a day (docs/plan.md, section 96).
             spare.removed(ctx.user)
     return _setup_out(ctx, location)
 
@@ -1041,7 +1041,7 @@ def remove_employee(request, employee_id: UUID, location_id: UUID | None = None)
     it is for good: past shifts and their hours stay, shifts ahead become empty places; a plain employee loses
     access to the company and can come back only through a new invitation. From one of several locations only that
     location goes; the person keeps working in the others (docs/plan.md, section 27). Managers and the owner are
-    removed only by the owner (section 84). For a day the removal can be undone (section 88)."""
+    removed only by the owner (section 84). For a day the removal can be undone (section 96)."""
     ctx, profile = context_for(request, EmployeeProfile, employee_id)
     location = ctx.get(Location, pk=location_id) if location_id else profile.home_location
     ctx.require_manager_of(location)

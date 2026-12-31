@@ -1,5 +1,5 @@
 """A deleted group of locations and a deleted location, and bringing them back (`apps/tenancy/deleting.py` deletes
-them; docs/plan.md, section 88). Both belong to the whole company, so only the owner restores them."""
+them; docs/plan.md, section 96). Both belong to the whole company, so only the owner restores them."""
 
 from __future__ import annotations
 

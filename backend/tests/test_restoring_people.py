@@ -1,6 +1,6 @@
 # ruff: noqa: F811  (fixtures are imported from the other test modules)
 """ "Usunięte" for people: taken off a location's list, a cancelled invitation, a manager's role (docs/plan.md
-section 88)."""
+section 96)."""
 
 from datetime import timedelta
 from decimal import Decimal

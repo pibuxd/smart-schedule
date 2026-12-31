@@ -83,7 +83,7 @@ def remove_from_location(
     invitation. `waiting`: that invitation has just been cancelled. The other managers of each location hear about
     shifts that are empty now; about a declined invitation the caller tells the managers of this location.
 
-    A manager's removal can be restored for a day (docs/plan.md, section 88): the result is its entry of "Usunięte",
+    A manager's removal can be restored for a day (docs/plan.md, section 96): the result is its entry of "Usunięte",
     None for the person's own answer, and None when it is a part of a bigger removal that writes its own
     (`leaving`: taking a manager off a location)."""
     from apps.deletions import people

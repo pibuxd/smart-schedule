@@ -1,5 +1,5 @@
 """Deleting a group of locations and a location added by mistake. Each can be restored for a day (docs/plan.md,
-section 88); the screens and the assistant call the same function, and it returns the `Deletion` that the list
+section 96); the screens and the assistant call the same function, and it returns the `Deletion` that the list
 "Usunięte" shows. Only the owner does either, so the caller checks that (`ctx.role`)."""
 
 from __future__ import annotations

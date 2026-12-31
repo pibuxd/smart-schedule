@@ -263,7 +263,9 @@ export function PositionForm({
       onSuccess: (response) => undo.offer(deletionId(response), 'Usunięto stawkę stanowiska.'),
     },
   })
-  const remove = useDeletePosition()
+  const remove = useDeletePosition({
+    mutation: { onSuccess: (response) => undo.offer(deletionId(response), `Usunięto stanowisko „${position.name}”.`) },
+  })
   const queryClient = useQueryClient()
   const refresh = () => void queryClient.invalidateQueries()
   const now = stepOn(steps, today)
@@ -343,7 +345,7 @@ export function PositionForm({
           <p className="m-0">
             <b>{`Usunąć stanowisko „${position.name}”?`}</b> Zniknie z obsady i z wyjątków.
             {position.employees > 0 ? ` Stracą je też osoby, które je mają (${position.employees}).` : ''} W ułożonych
-            już grafikach zostaje.
+            już grafikach zostaje. {CAN_RESTORE}
           </p>
           <Button
             variant="danger"

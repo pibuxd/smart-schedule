@@ -1,5 +1,5 @@
 """A person taken off a location's list ("Usuń z lokalu", a cancelled invitation) or out of its managers, and bringing
-them back (docs/plan.md, section 88).
+them back (docs/plan.md, section 96).
 
 Removing does many things at once: it deletes what the person entered (or hides the profile when saved schedules name
 it), empties their shifts ahead in the published schedule and in every draft, ends their offers of those shifts and

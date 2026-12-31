@@ -74,7 +74,7 @@ def promote(profile: EmployeeProfile, location: Location) -> Membership:
 def take_role(membership: Membership, location: Location, by, *, leave: bool = False, via: str = "screen") -> Deletion:
     """The person no longer runs the location. `leave`: they stop working shifts there too ("Usuń z lokalu"). Whoever
     then neither runs nor works in any location of the company loses access to it. For a day it can be restored
-    (docs/plan.md, section 88): the result is the entry of the list "Usunięte"."""
+    (docs/plan.md, section 96): the result is the entry of the list "Usunięte"."""
     from apps.deletions import people
 
     company_id = location.company_id

@@ -504,7 +504,7 @@ def decline_invitation(invitation_id, user) -> Invitation:
 @transaction.atomic
 def cancel_invitation(invitation: Invitation, by=None, via: str = "screen") -> Invitation:
     """An invited employee leaves the location's list with the invitation. A manager's cancelling can be restored for
-    a day (docs/plan.md, section 88): `invitation.deletion` is then the entry of the list "Usunięte"."""
+    a day (docs/plan.md, section 96): `invitation.deletion` is then the entry of the list "Usunięte"."""
     from apps.deletions import people
 
     lock_company(invitation.company_id)

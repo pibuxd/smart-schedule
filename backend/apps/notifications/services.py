@@ -51,6 +51,7 @@ LINKS = {
     "shifts_taken_off": "schedule",
     "made_manager": "none",
     "back_in_location": "schedule",
+    "person_back": "none",
     "manager_role_taken": "none",
     "leave_requested": "leaves",
     "leave_cancelled": "leaves",

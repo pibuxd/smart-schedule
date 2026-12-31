@@ -1,6 +1,6 @@
 # ruff: noqa: F811  (fixtures are imported from the other test modules)
 """ "Usunięte" for a location's settings: positions, kinds of shift, closed days, spare sets, and for groups and
-locations (docs/plan.md section 88)."""
+locations (docs/plan.md section 96)."""
 
 from datetime import time, timedelta
 

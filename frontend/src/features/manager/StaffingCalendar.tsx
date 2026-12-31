@@ -15,6 +15,7 @@ import { calendarWeeks } from '../../lib/calendar-weeks'
 import { cn } from '../../lib/cn'
 import { dayTitle, monthName, parseDate, shortTime, toIsoDate, WEEKDAY_HEADERS, weekdayIndex } from '../../lib/dates'
 import { useManager } from './ManagerContext'
+import { deletionId, useUndo } from './undo'
 
 type Cell = { count: number; experienced: number; start: string; end: string }
 const pairKey = (shiftTypeId: string, positionId: string) => `${shiftTypeId}|${positionId}`
@@ -181,7 +182,10 @@ function DayForm({ locationId, setup, date, closure, arranged, exceptions, onDon
   const { readOnly } = useManager()
   const save = useSaveDayStaffing()
   const close = useCreateClosure()
-  const reopen = useDeleteClosure()
+  const undo = useUndo()
+  const reopen = useDeleteClosure({
+    mutation: { onSuccess: (response) => undo.offer(deletionId(response), 'Usunięto dzień zamknięcia.') },
+  })
   const queryClient = useQueryClient()
   const [{ usual, now }] = useState(() => dayCells(setup, date))
   const [cells, setCells] = useState(now)
