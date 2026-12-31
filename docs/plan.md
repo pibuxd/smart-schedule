@@ -18,7 +18,7 @@ angielsku, teksty interfejsu po polsku.
 | Dyspozycje | [12](#s12), [15](#s15) i [15a](#s15a) „Kiedy mogę” · [44](#s44) i [45](#s45) „nie mogę” na cały dzień · [68](#s68) zmiany przez kierownika · [74](#s74) zmiany przez asystenta · [77](#s77) i [80](#s80) przypomnienie i prośba z rozmowy, zaznaczanie z rozmowy |
 | Silnik i układanie | [10](#s10) walidator i ocena · [11](#s11) generator · [17](#s17) zasady zamiast Kodeksu pracy · [73](#s73) jedna zmiana dziennie · [36](#s36) „Ułóż inaczej” · [39](#s39) bez limitu · [33](#s33) usuwanie szkicu i opublikowanego grafiku |
 | Grafik, oddawanie, godziny, pieniądze | [14](#s14) edycja i publikacja · [75](#s75) dowolne godziny · [18](#s18), [23](#s23) i [24](#s24) oddawanie i zamiany · [76](#s76), [78](#s78) i [80](#s80) to samo z rozmowy z asystentem · [31](#s31) nadgodziny · [35](#s35) wypłata · [82](#s82) suma godzin i niedobory |
-| Asystent | [20](#s20) podstawy · [20a](#s20a) rozmowa, ustalenia, odczyt danych · [30](#s30) OpenRouter · [29](#s29), [47](#s47) i [50](#s50) rodzaje próśb · [34](#s34) dopytywanie · [37](#s37) prośby na stałe · [38](#s38) koszty · [51](#s51) duże lokale · [74](#s74) zmiana dyspozycji za kierownika · [76](#s76) obsada zmian · [77](#s77) przypomnienie o dyspozycjach · [78](#s78) oddanie zmiany · [80](#s80) cały miesiąc w rozmowie · [79](#s79) próba na prawdziwym modelu · [59](#s59), [63](#s63) i [70](#s70) przeglądy |
+| Asystent | [20](#s20) podstawy · [20a](#s20a) rozmowa, ustalenia, odczyt danych · [30](#s30) OpenRouter · [29](#s29), [47](#s47) i [50](#s50) rodzaje próśb · [34](#s34) dopytywanie · [37](#s37) prośby na stałe · [38](#s38) koszty · [51](#s51) duże lokale · [74](#s74) zmiana dyspozycji za kierownika · [76](#s76) obsada zmian · [81](#s81) zasady wielu lokali · [77](#s77) przypomnienie o dyspozycjach · [78](#s78) oddanie zmiany · [80](#s80) cały miesiąc w rozmowie · [79](#s79) próba na prawdziwym modelu · [59](#s59), [63](#s63) i [70](#s70) przeglądy |
 | Aplikacje i sklepy | [46](#s46) sesja aplikacji i push po stronie serwera · [48](#s48) przełącznik push · [49](#s49) Flutter · [54](#s54) sklepy |
 | Strona i wygląd | [12](#s12) tokeny · [28](#s28) i [32](#s32) zwijane sekcje, mniej napisów · [64](#s64) przyciski · [65](#s65) wygląd · [55](#s55) ikony · [67](#s67) strona główna |
 | Serwer i niezawodność | [19](#s19) wdrożenie · [63a](#s63a) kopia bazy · [60](#s60) i [61](#s61) przeglądy, blokady i wyścigi |
@@ -382,7 +382,7 @@ Założenia:
 4. Publikacja jest możliwa z dziurami (kierownik dostaje ostrzeżenie), ale nie z naruszeniem twardej reguły; wyjątki: brak doświadczonych po ręcznej zmianie kierownika (sekcja 26, punkt 7) i cel godzin (sekcja 61). Historia przypisań (`AssignmentEvent`) jest zapisywana przy publikacji, dla każdej zmienionej względem poprzedniej publikacji zmiany, z powodem "ręcznie" albo "ułożone". Publikacja zapisuje powiadomienie `schedule_published` dla pracowników lokalu (sekcja 18).
 5. Okres próbny dostaje tylko pierwsza firma danej osoby; kolejne firmy bez kodu są od razu tylko do odczytu.
 6. Wyjaśnienie zmiany liczy szybkie sprawdzenie walidatorem dla każdej osoby (ok. 5 ms na osobę). Głębsza analiza ("kto by mógł, gdyby przestawić inne zmiany") wymaga solvera w workerze i zostaje na później.
-7. Raport godzin liczy tylko opublikowane zmiany w lokalach, którymi zarządza kierownik, w podanym miesiącu kalendarzowym (zmiana należy do dnia, w którym się zaczyna). CSV: średniki, przecinek dziesiętny, BOM, żeby Excel otworzył polskie znaki.
+7. Raport godzin liczy tylko opublikowane zmiany w lokalach, którymi zarządza kierownik, w podanym miesiącu kalendarzowym (zmiana należy do dnia, w którym się zaczyna). CSV: średniki, przecinek dziesiętny, BOM, żeby Excel otworzył polskie znaki. Pod podsumowaniem miesiąca, po pustym wierszu, plik ma tabelę „Godziny każdego dnia” (`reports.api._daily_table`): wiersz na osobę, kolumna na każdy dzień miesiąca („pon 7.12”, żeby Excel nie zrobił z tego daty), sumy osób i dni; dni dodają się do „Razem” (`_rounded_days`: trzy dni po 7 h 20 min to 7,33, 7,34 i 7,33, razem 22,00); dzień bez zmiany jest pusty, a pusty miesiąc nie ma tej tabeli.
 
 Grafik w pliku Excela (Piotr, 28.12.2026; spec „Edycja i publikacja”, testy `tests/test_schedule_export.py`):
 - `GET /versions/{id}/schedule.xlsx` (`schedule_xlsx`) daje dowolną wersję, także szkic, kierownikowi lokalu, również
@@ -1577,13 +1577,17 @@ Spec: „Twoje dane”, „Oczekiwana wypłata”.
   same cyfry po cztery („61 1090 1014 …”), żeby arkusz nie zrobił z nich liczby, a inny tekst zostawia;
   `bank_account_ending` to cztery ostatnie znaki bez spacji. Admin Django pokazuje pole w „Dane osobowe”.
 - API: `MeOut.bank_account`; `PATCH /me` zmienia tylko wysłane pola (imię, nazwisko, `bank_account`, "" usuwa numer).
-  `EmployeeOut.bank_account` (tylko kierownicy lokalu, jak cała lista) i `EmployeeIn.bank_account` z tą samą zasadą co
-  imię (`_changed_account`: 409, gdy osoba ma członkostwo w innej firmie; `EmployeeOut.other_company` mówi to
-  formularzowi z góry, więc imię, nazwisko i numer są tam wyszarzone z wyjaśnieniem). Numer wchodzi do `revision`, więc formularz
+  `EmployeeOut.bank_account` i `EmployeeIn.bank_account` z tą samą zasadą co imię (`_changed_account`: 409, gdy osoba ma
+  członkostwo w innej firmie, `EmployeeOut.other_company`). Numer wchodzi do `revision`, więc formularz
   otwarty przed zmianą numeru dostaje 409 zamiast go cofnąć. Zmiana cudzego numeru przez kierownika zapisuje
   powiadomienie `bank_account_set` z `ending` (cztery ostatnie znaki, nigdy cały numer; puste = usunięty).
   `EmployeeHoursOut.bank_account` i kolumna CSV „Numer konta” przed „Uwagi” (same cyfry ze spacjami, więc arkusz
   trzyma tekst, a nie 6,11E+25).
+- Kto zmienia imię i numer, rozstrzyga tylko `staffing/personal_data.py` (`PersonalData`): sama osoba, kierownik jej
+  lokalu głównego (`home_location`), właściciel i zespół Grafikomatu; dane kierownika i właściciela tylko dwaj ostatni
+  i sama osoba. Inaczej 403 ze zdaniem, kto może. Czekające zaproszenie do lokalu nie daje tego jego kierownikowi, dopóki
+  osoba ma własne konto. Numer widzi każdy kierownik osoby. `EmployeeOut.can_change_account` mówi formularzowi z góry, że
+  imię, nazwisko i numer są wyszarzone; powód dobiera `whyAccountLocked` w `EmployeesScreen`.
 - Asystent: `tools.DROPPED_KEYS` wycina `bank_account` z każdego wyniku narzędzia; przewodniki mówią, gdzie wpisać
   numer, i że asystent go nie zna.
 - UI pracownika: `features/auth/MyData.tsx`, przycisk „Twoje dane” obok „Wyloguj” w nagłówku ekranów pracownika
@@ -2954,8 +2958,12 @@ Zakres: spec.md, „Pracownicy”.
    a to z kolei anuluje czekające zaproszenie. Gdy znika członkostwo, sygnał `forget_invited_person` usuwa zastępczy
    wiersz (numer i nazwisko osoby, która nigdy nie dołączyła); zostaje tylko dla zmian w zapisanych grafikach.
    Powiadomienie `invitation_declined` dla kierowników lokalu.
-4. **Numer** (`EmployeeIn.phone`, `change_invited_phone`): tylko przy `invited_phone`, inaczej 409. Przenosi wszystkie
-   czekające zaproszenia firmy na nowy numer.
+4. **Numer** (`EmployeeIn.phone`, `change_invited_phone`): tylko gdy `number_can_change`, inaczej 409; formularz wie to z
+   `EmployeeOut.can_change_phone`. Warunek to `invited_phone` i członkostwo nie starsze niż zastępczy wiersz: starsze
+   znaczy, że osoba już tu pracowała i ma historię, więc numer zostaje jej, także dla właściciela. Na nowy numer
+   przechodzą tylko zaproszenia w rolach, które ten kierownik może wysłać (`may_decide`: pracownik – kierownik lokalu,
+   kierownik – właściciel, właściciel – zespół Grafikomatu); pozostałe zostają przy swoim numerze. Ta sama funkcja
+   decyduje, kto anuluje zaproszenie (`cancel_invitation`, inaczej 403), a ekran nie pokazuje wtedy przycisku.
 5. **Kolejność blokad**: konto (przy przyjęciu) → firma (`removal.lock_company`) → osoba (`lock_person`) → zaproszenie.
    Zapraszanie, odpowiadanie, anulowanie, usuwanie i zmiana numeru biorą firmę, więc dwa wiersze na jeden numer nie
    powstaną.
@@ -2966,7 +2974,7 @@ Zakres: spec.md, „Pracownicy”.
    firmie: ich zaproszenie do kolejnego lokalu działa po dawnemu, przy przyjęciu.
 8. Usunięcie konta (`accounts/deletion.py`) zapomina też zastępcze wiersze z tym numerem w innych firmach.
 
-Testy: `tests/test_invited_people.py`, `EmployeesScreen.test.tsx`.
+Testy: `tests/test_invited_people.py`, `tests/test_personal_data.py`, `EmployeesScreen.test.tsx`.
 
 <a id="s70"></a>
 
@@ -3265,7 +3273,7 @@ więc nową umiejętność asystenta sprawdza `backend/tryouts/assistant.py`, za
    `POST /assistant-commands/{id}/apply`. Wydruk pokazuje grafik przed i po, odpowiedź, plan, dopiski i to, co podał model.
    Dni i osoby dobiera do obsady (`pick`). `published=True` usuwa najpierw szkic, żeby zmieniać opublikowany grafik.
    Oddane zmiany i chętnych tworzy `given_away`, a „KLIK” naciska przyciski kart pracownika (`press`).
-4. **Uruchomienie.** Siedem części (`PART=1`…`7`), każda ok. minuty. Na małym serwerze jedna po drugiej, z pustym
+4. **Uruchomienie.** Osiem części (`PART=1`…`8`), każda ok. minuty. Na małym serwerze jedna po drugiej, z pustym
    `DEPLOY_ALERT_URL`; po poprawce wystarczą wybrane rozmowy (`ONLY="M8 E3"`). Kod gałęzi montuje się w jednorazowym
    kontenerze w miejsce kodu obrazu; polecenie jest na górze pliku. Gałąź z nową migracją tak nie ruszy: najpierw trzeba
    ją wdrożyć.
@@ -3313,6 +3321,43 @@ Limit 24 pól opcjonalnych w schemacie odpowiedzi jest zużyty w obu modelach: n
 
 Założenia: nowy okres dodany razem z prośbą nie był na liście, ale bez niego „poproś o dyspozycje na luty” zwykle nie
 miałoby czego zapisać. Publikacja, stawki oraz usuwanie ludzi i grafików zostają poza asystentem.
+
+<a id="s81"></a>
+
+## 81. Asystent właściciela zmienia zasady wielu lokali (31.12.2026)
+
+Spec: „Asystent kierownika”, „Zasady wielu lokali”. Testy: `tests/test_assistant_company_rules.py`, `Assistant.test.tsx`,
+`manager_chat_test.dart`. Próba na modelu: `PART=8` ([79](#s79)).
+
+1. **Kto.** `companywide.may_use`: rola właściciela i `has_access` (ukryte członkostwo zespołu działa tylko, dopóki konto ma
+   `is_support`). Sprawdzane trzy razy: przy budowie narzędzi, przy sprawdzaniu planu i przy zatwierdzeniu. Kierownik, także
+   wszystkich lokali, dostaje `OWNER_ONLY`.
+2. **Granica firmy.** Model podaje nazwę lokalu, a aplikacja szuka jej tylko w `companywide.locations_of`: żywych lokalach
+   firmy z rozmowy. To ważne dla zespołu, którego konto otwiera każdą firmę, więc sam endpoint by go nie zatrzymał.
+3. **Odczyt.** `tools.OWNER_TOOLS` to narzędzia kierownika, w których `location_rules` i `location_setup` mają parametr
+   `location`. Lista „Lokale firmy” jest w kontekście tylko dla właściciela.
+4. **Odpowiedź modelu.** `CommandPlan.company_rules`: lokale (`["*"]` = wszystkie), `copy_from`, `rule_changes`, `handover`.
+   Kopiowanie liczy aplikacja (`copied`), model nie przepisuje zasad. Pojedyncze zmiany sprawdza ta sama funkcja co ustalenia
+   (`services.checked_rule_changes`).
+5. **Plan.** `check` zapisuje dla każdego lokalu całą docelową listę i obraz obecnej (`before`, `signature`: to, co widzi
+   generator). Słowa planu (`differences`) powstają z porównania obu list. Dopiski mówią o grupie, o ustaleniach okresu, które
+   dalej są ważniejsze, i o wielu zasadach „bez wyjątków”. Skutki na ostatnim grafiku liczą się dla 10 pierwszych lokali.
+6. **Zapis.** `apply` w transakcji `apply_command`: blokady lokali, potem ich grup. Inny stan niż `before` albo lokal
+   w archiwum to 409 i brak zmian. `save` idzie przez `rules.api.save_rules` i zostawia lokal przy grupie wszędzie, gdzie
+   lista wychodzi taka sama. Zasad grupy asystent nie zmienia.
+   Zapis „Zasad” na ekranie w tej samej chwili czeka na plan albo plan na niego. Gdy ekran był pierwszy, plan dostaje 409.
+   Kolejność blokad: firma, lokale, grupy, zasady. Firma, lokale i grupy z `no_key=True`, bo zapis zasad dodaje wiersze, które
+   na nie wskazują, i przy zwykłej blokadzie oba zapisy czekałyby na siebie bez końca (`TestTwoSavesAtOnce`).
+7. **Ekrany.** `changes_company_rules` w `AssistantCommandOut` mówi stronie i aplikacji, co napisać po zatwierdzeniu.
+8. **Co o lokalach mówi aplikacja, a nie model** (próba z 31.12.2026: „zasada zostaje miękka, generator może zrobić wyjątek”
+   o czterech lokalach, z których jeden miał ją „bez wyjątków”). Model zna zasady tylko lokalu z rozmowy, więc:
+   `differences` dopisuje „zostaje bez wyjątków” przy zmienianej zasadzie, która w tym lokalu taka jest i zostaje; uwaga
+   `SOFT_RULES_NOTE` pojawia się, gdy któraś zmieniana zasada ma gdzieś wyjątki, a `STRICT_RULES_NOTE`, gdy gdzieś ich nie ma; `companywide.own_words` usuwa z odpowiedzi
+   zdania o wyjątkach, a gdy coś pominięto, także te o przepisaniu wszystkiego. Pominięte części planu są w `left_out`
+   (i w uwagach) i idą do historii rozmowy, więc na „co pominąłeś?” model odpowiada z nich. Rozmowy L3, L11 i L12 próby
+   same piszą, czy tak wyszło („SPRAWDZENIE”).
+
+Założenie: „takie zasady jak w Bibicach” to zakładka „Zasady” Bibic, bez ustaleń na okres.
 
 <a id="s82"></a>
 

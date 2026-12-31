@@ -713,6 +713,11 @@ function CommandReply({
               : "Zapisane w ustaleniach. Tam możesz je zmienić albo usunąć."}
         </p>
       )}
+      {applied && data.changes_company_rules && (
+        <p role="status" className="m-0 text-sm text-prefer">
+          Zapisane w „Zasadach” tych lokali. Tam możesz je zmienić.
+        </p>
+      )}
       {applied && data.has_availability && (
         <p role="status" className="m-0 text-sm text-prefer">
           Dyspozycje są zmienione. Zobaczysz je w „Dyspozycjach”.
@@ -755,6 +760,7 @@ function CommandReply({
           data.has_availability ||
           data.shifts_in ||
           data.decides_claims ||
+          data.changes_company_rules ||
           data.has_reminder ||
           data.asks_availability
             ? "Propozycja odrzucona. Nic się nie zmieniło."

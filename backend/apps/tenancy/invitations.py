@@ -36,6 +36,10 @@ PENDING_AS = {
 ALREADY_OWNER = "Ta osoba jest już właścicielem tej firmy."
 ALREADY_IN_COMPANY = "Osoba z tym numerem jest już w tej firmie."
 NUMBER_IS_LOGIN = "Ta osoba loguje się tym numerem, więc zmienia go tylko administrator Grafikomatu."
+CANCELLED_BY = {
+    Role.MANAGER: "Zaproszenie kierownika anuluje tylko właściciel firmy.",
+    Role.OWNER: "Zaproszenie właściciela anuluje tylko zespół Grafikomatu.",
+}
 # Not "wyżej na liście": the first one may be invited already and gone from the screen.
 REPEATED = "Ten numer powtarza się na liście."
 # People invited at once from one list (the screen and the assistant).
@@ -184,10 +188,28 @@ def create_invitation(
     return invitation
 
 
-def change_invited_phone(profile: EmployeeProfile, raw: str) -> None:
+def may_decide(ctx, role: str) -> bool:
+    """Whether this manager of the location sends, cancels and readdresses invitations in this role: a manager's belong
+    to the owner, an owner's to the Grafikomat team. `ctx` is their TenantContext."""
+    if role == Role.OWNER:
+        return ctx.is_support
+    return role == Role.EMPLOYEE or ctx.role == Role.OWNER
+
+
+def number_can_change(profile: EmployeeProfile) -> bool:
+    """Nobody logs in to the company with this number yet, so a typo in it can be corrected. Not for somebody who worked
+    here before and was invited back: the number is the one of their account, and the profile is their own history (past
+    shifts, pay, requests), which only they may open. Their membership is then older than the stand-in that replaced
+    their account (`_add_invited`)."""
+    user = profile.membership.user
+    return bool(user.invited_phone) and user.date_joined <= profile.membership.created_at
+
+
+def change_invited_phone(ctx, profile: EmployeeProfile, raw: str) -> None:
     """The manager corrects the number of somebody who has not accepted yet (a typo would leave them without a login
-    code): their invitations wait for the new number, everything set up for them stays. Call inside a transaction
-    that holds the company (`lock_company`) and the person."""
+    code): their invitations wait for the new number, everything set up for them stays. An invitation this manager could
+    not send (`may_decide`) stays with the number it was sent to. `ctx` is the manager's TenantContext. Call inside a
+    transaction that holds the company (`lock_company`) and the person."""
     user = profile.membership.user
     try:
         phone = invitable_phone(raw)
@@ -195,12 +217,13 @@ def change_invited_phone(profile: EmployeeProfile, raw: str) -> None:
         raise HttpError(400, exc.messages[0]) from exc
     if phone == user.shown_phone:
         return
-    if not user.invited_phone:
+    if not number_can_change(profile):
         raise HttpError(409, NUMBER_IS_LOGIN)
     pending = Invitation.objects.for_company(profile.company_id).filter(status=InvitationStatus.PENDING)
     if member_with_number(profile.company_id, phone) is not None or pending.filter(phone_e164=phone).exists():
         raise HttpError(409, ALREADY_IN_COMPANY)
-    pending.filter(phone_e164=user.invited_phone).update(phone_e164=phone)
+    roles = [role for role in Role.values if may_decide(ctx, role)]
+    pending.filter(phone_e164=user.invited_phone, role__in=roles).update(phone_e164=phone)
     user.invited_phone = phone
     user.save(update_fields=["invited_phone"])
 

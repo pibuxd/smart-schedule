@@ -113,6 +113,15 @@ cat > /etc/cron.d/grafikomat-backup <<CRON
 15 3 * * * root $APP_DIR/deploy/backup.sh >> /var/log/grafikomat-backup.log 2>&1
 CRON
 chmod 644 /etc/cron.d/grafikomat-backup
+
+say "Scheduling the daily cleaning of the build cache (04:43, at most 3 GB besides the current images)"
+# The command of deploy/update.sh, for builds made outside it. Under the deploy's lock, so it never runs during a
+# build (the deploy cleans up when it ends). Not on a minute that divides by 5: auto-update.sh takes the same lock
+# then, and `flock -n` would lose to it night after night.
+cat > /etc/cron.d/grafikomat-build-cache <<CRON
+43 4 * * * root flock -n /var/lock/grafikomat-update.lock docker builder prune -f --max-used-space 3gb >/dev/null 2>&1
+CRON
+chmod 644 /etc/cron.d/grafikomat-build-cache
 git rev-parse HEAD > .deployed-commit
 
 if [ "${GRAFIKOMAT_AUTO_UPDATE:-1}" = "1" ]; then
