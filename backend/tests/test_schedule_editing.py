@@ -808,6 +808,19 @@ def test_the_sum_of_hours_and_what_is_missing_to_the_job_or_the_target(api, shop
     assert all(e["hours_missing"] == 0 for e in people().values())
 
 
+def test_the_target_and_what_is_missing_agree_in_a_week_whose_new_month_starts_with_a_holiday(api, shop):
+    """Saturday, 1 May 2027: the target said 40 hours beside a shortage counted from 32."""
+    person = shop["people"][0]
+    EmployeeProfile.objects.filter(pk=person.pk).update(target_fte=100)
+    start = datetime(2027, 4, 26).date()
+    period = SchedulePeriod.objects.create(location=shop["location"], start=start, end=start + timedelta(days=6))
+    empty = ScheduleVersion.objects.create(period=period, number=1)
+    api.login(shop["manager"])
+
+    row = next(e for e in api.get(url(empty)).json()["employees"] if e["id"] == str(person.pk))
+    assert (row["target_hours"], row["job_hours"], row["hours_missing"]) == (32, 32, 32)
+
+
 def test_the_target_of_hours_never_stops_the_manager(api, shop, draft):
     """Whoever loses a shift falls below the target, and there is no shift to put them on "anyway"."""
     api.login(shop["manager"])

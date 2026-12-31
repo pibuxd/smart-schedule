@@ -8,8 +8,9 @@ from __future__ import annotations
 
 import calendar
 from datetime import date, timedelta
+from itertools import pairwise
 
-from apps.core.working_time import full_time_hours
+from apps.core.working_time import DAY_HOURS, full_time_hours, working_days
 from apps.staffing.models import EmployeeProfile
 
 Month = tuple[int, int]
@@ -34,19 +35,36 @@ def month_days(year: int, month: int) -> tuple[date, date]:
     return date(year, month, 1), date(year, month, calendar.monthrange(year, month)[1])
 
 
+def job_hours_by_month(fte: int, start: date, end: date) -> dict[Month, float]:
+    """`job_hours` from `start` to `end` split into calendar months; the parts always add up to it.
+
+    A holiday on a Saturday can start a month that has no working day in the period (1 May 2027 in the week from
+    26 April). Its day off is then taken from the month before it, or from the next one when there is none before.
+    """
+    days: dict[Month, int] = {}
+    day = start
+    while day <= end:
+        until = min(month_days(day.year, day.month)[1], end)
+        days[day.year, day.month] = working_days(day, until)
+        day = until + timedelta(days=1)
+    months = list(days)
+    for order in (months[::-1], months):
+        for month, neighbour in pairwise(order):
+            if days[month] < 0:
+                days[neighbour] += days[month]
+                days[month] = 0
+    return {month: DAY_HOURS * max(0, n) * fte / 100 for month, n in days.items()}
+
+
 def target_by_month(profile: EmployeeProfile, start: date, end: date) -> dict[Month, float] | None:
     """The target on the days from `start` to `end` in each calendar month; None: it does not follow a job, or these
     days have no working day. The person's own maximum comes first: a target above it could never be met."""
     if profile.target_fte is None:
         return None
-    result: dict[Month, float] = {}
-    day = start
-    while day <= end:
-        last = month_days(day.year, day.month)[1]
-        until = min(last, end)
-        hours = job_hours(profile.target_fte, day, until)
-        if profile.max_hours_month is not None:
-            hours = min(hours, profile.max_hours_month * ((until - day).days + 1) / last.day)
-        result[day.year, day.month] = hours
-        day = until + timedelta(days=1)
+    result = job_hours_by_month(profile.target_fte, start, end)
+    if profile.max_hours_month is not None:
+        for month, hours in result.items():
+            first, last = month_days(*month)
+            covered = (min(last, end) - max(first, start)).days + 1
+            result[month] = min(hours, profile.max_hours_month * covered / last.day)
     return result if any(result.values()) else None

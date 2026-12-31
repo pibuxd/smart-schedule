@@ -6,7 +6,8 @@ import pytest
 from django.utils import timezone
 
 from apps.core.working_time import full_time_hours
-from apps.staffing.targets import hours_missing, job_hours, month_days
+from apps.staffing.models import EmployeeProfile
+from apps.staffing.targets import hours_missing, job_hours, month_days, target_by_month
 
 # Published tables for settlement periods of one month (kadry.infor.pl, checked on 28.12.2026).
 HOURS_2027 = [152, 160, 176, 176, 144, 176, 176, 176, 176, 168, 160, 168]
@@ -57,3 +58,26 @@ def test_hours_missing_are_counted_to_the_job_and_only_then_to_the_target():
     assert hours_missing(160, job=152, target=152) == 0
     assert hours_missing(90.5, job=None, target=100) == 9.5
     assert hours_missing(0, job=None, target=None) == 0
+
+
+def test_a_holiday_on_the_saturday_that_starts_a_month_lowers_the_target_of_its_week():
+    # 1 May 2027 is a Saturday: May has no working day in this week, so the day off comes from April's part.
+    week = date(2027, 4, 26), date(2027, 5, 2)
+    april, may = (2027, 4), (2027, 5)
+    assert job_hours(100, *week) == 32
+    assert target_by_month(EmployeeProfile(target_fte=100), *week) == {april: 32, may: 0}
+    assert target_by_month(EmployeeProfile(target_fte=50), *week) == {april: 16, may: 0}
+    # The maximum still comes first: 60 h a month is 10 h on five days of April.
+    assert target_by_month(EmployeeProfile(target_fte=100, max_hours_month=60), *week) == {april: 10, may: 0}
+    # With Monday, 3 May, there is one working day in May and two holidays.
+    assert target_by_month(EmployeeProfile(target_fte=100), week[0], date(2027, 5, 3)) == {april: 32, may: 0}
+
+
+@pytest.mark.parametrize("days", [7, 14, 31])
+def test_the_target_of_a_job_is_the_hours_of_that_job_in_every_period(days):
+    """What the manager sees as the target and what the shortage is counted from are the same number."""
+    person = EmployeeProfile(target_fte=100)
+    for n in range(6 * 366):
+        first = date(2026, 1, 1) + timedelta(days=n)
+        last = first + timedelta(days=days - 1)
+        assert sum((target_by_month(person, first, last) or {}).values()) == job_hours(100, first, last), first

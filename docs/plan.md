@@ -3051,6 +3051,9 @@ Spec: „Pracownicy”, punkt „Cel godzin w miesiącu”. Testy: `tests/test_w
 6. **Błąd poprawiony przy okazji.** „Cel / maks.” pod grafikiem i w karcie zmiany pokazywały liczby na cały miesiąc obok
    godzin z okresu, więc przy grafiku na tydzień albo na przełomie miesięcy nic nie mówiły, a czerwone „ponad maksimum”
    zapalało się źle. Teraz `target_hours` i `max_hours` w `VersionOut` i `CandidateOut` są na dni grafiku.
+7. **Święto w sobotę na początku miesiąca** (1 maja 2027 w tygodniu 26.04–2.05): majowa część tygodnia nie ma dnia
+   roboczego, więc wolne za to święto odejmuje się od kwietniowej (`targets.job_hours_by_month`). Cel tego tygodnia to 32
+   godziny, tak samo jak godziny etatu z całego okresu. Części miesięcy zawsze sumują się do `job_hours`.
 
 Założenia: bez 1/4 etatu; pracownik nie widzi swojego celu, jak dotąd; aplikacja na telefon nie ma ekranu „Pracownicy”.
 
