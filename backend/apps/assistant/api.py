@@ -60,6 +60,11 @@ class ToConfirmOut(Schema):
     saved: str
 
 
+class OtherLocationOut(Schema):
+    id: UUID
+    name: str
+
+
 class AssistantCommandOut(Schema):
     id: UUID
     text: str
@@ -111,6 +116,9 @@ class AssistantCommandOut(Schema):
     # Accepting the plan arranges the period's schedule again; `run_id` is that arranging once accepted.
     arranges: bool
     run_id: UUID | None
+    # The message is about this other location of the person: the screen offers "Przejdź do rozmowy: …" with the same
+    # text in that chat's field. Nothing of it was proposed here.
+    other_location: OtherLocationOut | None = None
 
 
 class InstructionOut(Schema):
@@ -266,6 +274,7 @@ def _command_out(command: AssistantCommand, request) -> AssistantCommandOut:
         changes_agreements="agreements" in does,
         arranges="arrange" in does,
         run_id=command.generation_run_id,
+        other_location=plan.get("other_location") or None,
     )
 
 

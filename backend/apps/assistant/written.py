@@ -126,6 +126,26 @@ def names_thing(name: str, texts: Iterable[str]) -> bool:
     return bool(stems) and all(any(w.startswith(stem) and len(w) <= len(stem) + 5 for w in said) for stem in stems)
 
 
+def names_place(name: str, texts: Iterable[str], apart_from: str = "") -> bool:
+    """The texts name the location: a word of its name stands there in any case ("w Bibicach", "na Rynku", "z Dworca"),
+    not counting the words the name shares with `apart_from`, the chat's own location ("Piekarnia Rynek" next to
+    "Piekarnia Dworzec"). A name without such a word ("Lokal 2") must stand there whole ("w lokalu 2")."""
+    shared = {fold(word) for word in _WORD.findall(apart_from)}
+    own = [word for word in map(fold, _WORD.findall(name)) if len(word) > 2 and word not in shared]
+    if not own:
+        # Its words in their order, each in any case, numbers as they are: "w lokalu 2".
+        parts = [
+            re.escape(part) if part.isdigit() else re.escape(part[: max(3, len(part) - 3)]) + r"\w{0,6}"
+            for part in re.findall(r"[^\W_]+", fold(name))
+        ]
+        pattern = re.compile(r"(?<!\w)" + r"\W+".join(parts) + r"(?!\w)") if parts else None
+        return bool(pattern) and any(pattern.search(fold(text or "")) for text in texts)
+    said = _words(texts)
+    # Place names lose more of their end than other words: "Rynek" → "Rynku", "Dworzec" → "Dworca".
+    stems = [(word[: max(3, len(word) - 3)], len(word) + 4) for word in own]
+    return any(w.startswith(stem) and len(w) <= longest for stem, longest in stems for w in said)
+
+
 _PLAIN_NAME = re.compile(r"[^\W\d_]+(?:[ -][^\W\d_]+)*")
 
 

@@ -20612,6 +20612,16 @@
               }
             ],
             "title": "Run Id"
+          },
+          "other_location": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OtherLocationOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -20648,6 +20658,25 @@
           "run_id"
         ],
         "title": "AssistantCommandOut",
+        "type": "object"
+      },
+      "OtherLocationOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "OtherLocationOut",
         "type": "object"
       },
       "ToConfirmOut": {

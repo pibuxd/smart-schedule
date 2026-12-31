@@ -242,12 +242,45 @@ void main() {
       await openChat(tester, server);
       await tapOn(tester, find.text('Rynek'));
       await tester.enterText(field, 'O Rynku');
-      await tapOn(tester, find.text('Zmień lokal'));
+      // The button above the chat names its location and opens the list of them.
+      await tapOn(tester, find.text('Rynek'));
       await tapOn(tester, find.text('Dworzec'));
       expect(fieldText(tester), isEmpty);
-      await tapOn(tester, find.text('Zmień lokal'));
+      await tapOn(tester, find.text('Dworzec'));
       await tapOn(tester, find.text('Rynek'));
       expect(fieldText(tester), 'O Rynku');
+    });
+
+    testWidgets('moves a message about another location to that location\'s chat, unsent', (tester) async {
+      const text = 'W Dworcu wpisz Ewę jutro na rano';
+      final moved = command({
+        'text': text,
+        'reply': 'To sprawa lokalu Dworzec, a ta rozmowa jest o lokalu Rynek.',
+        'lines': [],
+        'can_apply': false,
+        'other_location': {'id': 'l2', 'name': 'Dworzec'},
+      });
+      final server = chatApi(history: [moved], locations: [place('l1', 'Rynek'), place('l2', 'Dworzec')]);
+      await openChat(tester, server);
+      await tapOn(tester, find.text('Rynek'));
+      await tapOn(tester, find.text('Przejdź do rozmowy: Dworzec'));
+      expect(find.widgetWithText(OutlinedButton, 'Dworzec'), findsOneWidget);
+      expect(fieldText(tester), text);
+      // Only put into the field: the manager sends it. In that location's own chat the button is gone.
+      expect(server.requests.where((r) => r.method == 'POST'), isEmpty);
+      expect(find.text('Przejdź do rozmowy: Dworzec'), findsNothing);
+    });
+
+    testWidgets('offers no chat of a location that is no longer the manager\'s', (tester) async {
+      final gone = command({
+        'reply': 'To sprawa lokalu Huta.',
+        'lines': [],
+        'can_apply': false,
+        'other_location': {'id': 'l9', 'name': 'Huta'},
+      });
+      await openChat(tester, chatApi(history: [gone]));
+      expect(find.text('To sprawa lokalu Huta.'), findsOneWidget);
+      expect(find.textContaining('Przejdź do rozmowy'), findsNothing);
     });
 
     testWidgets('keeps informational replies without approval buttons', (tester) async {
@@ -310,7 +343,7 @@ void main() {
       ),
       ({'has_reminder': true}, 'Przypomnienie wysłane.'),
       ({'asks_availability': true}, 'Prośba o dyspozycje wysłana. Odpowiedzi zobaczysz na stronie, w „Dyspozycjach”.'),
-      ({'changes_company_rules': true}, 'Zapisane w „Zasadach” tych lokali. Zmienisz je na stronie.'),
+      ({'changes_company_rules': true}, 'Zapisane w „Zasadach”. Zmienisz je na stronie.'),
       ({'changes_days': true}, 'Zapisane w „Ustawieniach lokalu”. Zmienisz to na stronie.'),
       ({'decides_claims': true}, 'Decyzja zapisana. Osoby z tej zmiany dostały powiadomienie.'),
     ]) {
@@ -588,7 +621,7 @@ void main() {
       await openChat(tester, server);
       expect(field, findsOneWidget);
       expect(server.sent('GET /api/locations/l1/assistant-commands'), isNotEmpty);
-      expect(find.textContaining('Lokal:', findRichText: true), findsNothing);
+      expect(find.text('Lokal'), findsNothing); // one location: nothing to choose from
     });
 
     testWidgets('asks which location first when there are several, and lets the manager switch', (tester) async {
@@ -598,17 +631,22 @@ void main() {
       expect(server.requests.where((r) => r.path.endsWith('/assistant-commands')), isEmpty);
 
       await tapOn(tester, find.text('Dworzec'));
-      expect(find.text('Lokal: Dworzec', findRichText: true), findsOneWidget);
+      expect(find.text('Lokal'), findsOneWidget);
+      expect(find.widgetWithText(OutlinedButton, 'Dworzec'), findsOneWidget);
       expect(server.sent('GET /api/locations/l2/assistant-commands'), isNotEmpty);
-      await tapOn(tester, find.text('Zmień lokal'));
-      expect(find.text('Rynek'), findsOneWidget);
+      expect(server.sent('GET /api/locations/l1/assistant-commands'), isEmpty);
+      // One tap on the name opens the list, one on a location moves to its chat.
+      await tapOn(tester, find.text('Dworzec'));
+      expect(find.text('O którym lokalu rozmawiamy?'), findsOneWidget);
+      await tapOn(tester, find.text('Rynek'));
+      expect(find.widgetWithText(OutlinedButton, 'Rynek'), findsOneWidget);
+      expect(server.sent('GET /api/locations/l1/assistant-commands'), isNotEmpty);
 
       // The chat remembers the last location while the app is open.
-      await tapOn(tester, find.text('Dworzec'));
       await tester.tap(find.byType(BackButton));
       await settle(tester);
       await tapOn(tester, find.text('Asystent'));
-      expect(find.text('Lokal: Dworzec', findRichText: true), findsOneWidget);
+      expect(find.widgetWithText(OutlinedButton, 'Rynek'), findsOneWidget);
     });
 
     testWidgets('is not there while the company has no access', (tester) async {

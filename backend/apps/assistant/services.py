@@ -1989,8 +1989,8 @@ def run_command(command_id: str, today: date | None = None) -> str:
             prepared = None
             if answer.topic == "app" and answer.settings_request.strip():
                 # The other part of the assistant: only it can propose settings (docs/plan.md 88). A manager who is not
-                # the owner changes with it only days of their own locations (83).
-                owner = companywide.may_use(inviter)
+                # the owner changes with it only the rules and the days of their own locations (89, 95).
+                rules_too = companywide.may_use(inviter)
                 prepared = llm.plan_settings(
                     text,
                     answer.settings_request,
@@ -2000,7 +2000,7 @@ def run_command(command_id: str, today: date | None = None) -> str:
                             f"Lokal, z którego jest rozmowa: {command.location.name}.",
                             *location_days.context_lines(inviter, command.location),
                             *companywide.context_lines(inviter),
-                            *(companywide.catalog_lines() if owner else []),
+                            *(companywide.catalog_lines() if rules_too else []),
                             facts.command_history(command),
                         ]
                     ),
@@ -2699,6 +2699,7 @@ def check_plan(
         claims,
         collecting,
         companywide,
+        elsewhere,
         location_days,
         rates,
         reminders,
@@ -2710,6 +2711,21 @@ def check_plan(
 
     if answer.topic == "unrelated":
         return _out_of_scope_plan()
+    # A change that belongs to another location of this person is never proposed here (docs/plan.md 95). What the
+    # settings part prepared stays, because its plan names the location of every change; so does a plain answer.
+    other = elsewhere.named(inviter, location, answer.other_location, written or [text])
+    answered = other is not None and _only_replies(answer) and not _only_proposes(answer.reply)
+    if other is not None and not answered:
+        answer = llm.CommandPlan(
+            topic="app",
+            reply="",
+            question=None,
+            rule_changes=[],
+            new_instructions=[],
+            remove_instructions=[],
+            settings_request=answer.settings_request,
+        )
+        rate_answer = None
     people = _people(location)
     names = {pid: label for label, pid in people.items()}
     shift_types = {s.name: str(s.pk) for s in _shift_types(location)}
@@ -2984,7 +3000,7 @@ def check_plan(
     # message about something else (the staffing of every week) never does (try-out of 1.01.2027).
     no_right = settings is not None and settings.about_rules and not companywide.may_use(inviter)
     if no_right and not everywhere.rejected:
-        everywhere.refuse(companywide.OWNER_ONLY)
+        everywhere.refuse(companywide.NO_RIGHT)
     answering = rates.is_ours(asked_before) or supplements.is_ours(asked_before)
     own_words, day = written or [text], today or timezone.localdate()
     spots = positions_part.check(inviter, location, rate_answer, own_words, positions_part.is_ours(asked_before))
@@ -3190,7 +3206,7 @@ def check_plan(
             reply = NO_INVITES_REPLY if answer.invitations else NO_CHANGES_REPLY
     if question:
         reply = _without_the_question(reply, question)
-    return {
+    plan = {
         "scope": "rules",
         "topic": answer.topic,
         "relative_append": True,
@@ -3205,6 +3221,13 @@ def check_plan(
         "effects": effects,
         "notes": notes,
     }
+    if other is not None:
+        plan["other_location"] = elsewhere.entry(other)
+        if settings is None and not answered:
+            plan.update(reply=elsewhere.MOVE.format(other=other.name, here=location.name), notes=[])
+        elif not answered:
+            plan["notes"].append(elsewhere.REST.format(other=other.name))
+    return plan
 
 
 def _full_stop(text: str) -> str:

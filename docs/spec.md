@@ -798,8 +798,10 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
   osoby z ostatnich 14 dni i pyta, której to dotyczy. Gdy jest tylko jedna i znane są godziny, bierze ją od razu.
 - **Usuwanie grafików**: na razie asystent wymienia grafiki, o które chodzi (lokal, okres, szkic czy opublikowany), i mówi,
   gdzie je usunąć.
-- **Zasady wielu lokali** („ustaw we wszystkich lokalach takie zasady jak w Bibicach”, „w każdym lokalu najwyżej 5 dni
-  z rzędu”): tylko właściciel firmy i zespół Grafikomatu, i tylko w lokalach tej firmy, z której jest rozmowa.
+- **„Zasady” na stałe, także wielu lokali naraz** („ustaw we wszystkich lokalach takie zasady jak w Bibicach”, „w każdym
+  lokalu najwyżej 5 dni z rzędu”, „u nas na stałe najwyżej 5 dni z rzędu”): właściciel firmy i zespół Grafikomatu
+  w każdym lokalu firmy, z której jest rozmowa, a kierownik w lokalach, które prowadzi. To te same prawa co w zakładce
+  „Zasady”. „Wszystkie lokale” kierownika to jego lokale i plan to pisze, gdy firma ma ich więcej.
   - Zmienia **„Zasady” na stałe**, nie ustalenia okresu: włączenie, liczby, „bez wyjątków”, kolejność i „Przejęcie oddanej
     zmiany bez zatwierdzania”. Zmian, stanowisk i obsady innych lokali asystent nie zmienia, tylko je czyta.
   - Plan pokazuje różnice osobno dla każdego lokalu. Zatwierdzenie zapisuje wszystkie lokale albo żaden. Gdy zasady
@@ -816,7 +818,7 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
 ## Ustalenia asystenta na okres grafiku
 
 - To, co kierownik zatwierdził w rozmowie, obowiązuje **w jednym okresie** i jest w zakładce „Ustalenia”. „Zasady” lokalu się
-  od tego nie zmieniają. Wyjątkiem są zasady wielu lokali, które właściciel zmienia na stałe.
+  od tego nie zmieniają. Wyjątkiem jest polecenie „na stałe” albo o kilku lokalach: ono zmienia same „Zasady”.
 - Okres pamięta tylko zasady zmienione w rozmowie. Resztę bierze na bieżąco z „Zasad”.
 - Ustalenia zatwierdzone, zanim kierownik poprosił o dyspozycje, czekają i trafiają do okresu, o który poprosi.
 - Kierownik może w „Ustaleniach” zmienić kolejność, usunąć polecenie i przywrócić zasadzie ustawienie lokalu. „Zmień” otwiera
@@ -830,8 +832,9 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
 - Odpowiada na pytania o grafik, godziny, dyspozycje, prośby, oddane zmiany, powody braków i o to, gdzie co jest w aplikacji.
   Zna też święta w Polsce i podstawy prawa pracy, ale nie ocenia, czy konkretny grafik jest zgodny z prawem.
 - **Czyta te same dane co ekrany, z prawami osoby, która pisze.** Pracownik dowie się tylko tego, co widzi u siebie, i dodatkowo
-  zna swoją stawkę i wypłatę za każdą zmianę. Kierownik pyta o swoje lokale, a ustawienia, okresy i grafiki
-  innego lokalu niż ten z rozmowy czyta tylko właściciel i zespół Grafikomatu. Numery telefonów i kont nie trafiają do modelu.
+  zna swoją stawkę i wypłatę za każdą zmianę. Ustawienia, okresy i grafiki innego lokalu niż ten z rozmowy
+  asystent czyta właścicielowi i zespołowi Grafikomatu w całej firmie, a kierownikowi w lokalach, które prowadzi
+  („kto pracuje jutro w Bibicach?”). Numery telefonów i kont nie trafiają do modelu.
 - **Sumy liczy aplikacja, nie model**: godziny i wypłaty z dowolnego zakresu dni, według lokalu, stanowiska, dnia i osoby. Kwota
   albo suma, której nie ma w danych, zatrzymuje odpowiedź: model poprawia ją raz, a potem kierownik dostaje raport aplikacji.
 - **Model dostaje tylko to, czego potrzebuje pytanie.** Stawki i wypłaty trafiają do niego dopiero, gdy pytanie dotyczy
@@ -853,8 +856,15 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
 
 - „Asystent” jest **na każdym ekranie po zalogowaniu**: na telefonie to ostatnia zakładka na dole, na komputerze przycisk
   w prawym dolnym rogu. Rozmowa wysuwa się z prawej, a strona pod nią działa dalej.
-- Rozmowa kierownika dotyczy jednego lokalu: tego na ekranie, a poza lokalem ostatnio używanego. Przy kilku lokalach nad
-  rozmową jest jego nazwa. „Ten grafik” to okres z ekranu „Grafik” albo „Dyspozycje”.
+- Rozmowa kierownika dotyczy jednego lokalu: tego na ekranie, a poza lokalem ostatnio używanego. „Ten grafik” to okres
+  z ekranu „Grafik” albo „Dyspozycje”.
+- **Kto ma kilka lokali, ma nad rozmową listę „Lokal”** i przełącza rozmowę jednym wyborem, także wtedy, gdy na ekranie
+  jest inny lokal. Zawsze widać, o którym lokalu się pisze. Niewysłana wiadomość każdego lokalu zostaje w jego rozmowie.
+- **Jeden plan zmienia jeden lokal.** Gdy polecenie każe coś zmienić w innym lokalu tej osoby, asystent niczego nie
+  proponuje. Aplikacja mówi, którego lokalu to dotyczy, i pokazuje przycisk „Przejdź do rozmowy: Bibice”, który otwiera
+  tamtą rozmowę z tą wiadomością w polu do wysłania. Dzięki temu nie da się przez pomyłkę zatwierdzić zmiany w złym
+  lokalu. Wyjątkiem są ustawienia, które plan wymienia przy nazwie lokalu: „Zasady”, dni zamknięcia i obsada dnia.
+  Samo zdanie asystenta wystarcza też w starszej aplikacji na telefonie, która tego przycisku nie ma.
 - Rozmowa pracownika ma pod tytułem miesiąc albo okres, którego dotyczy.
 - Rozmowa należy do **jednej osoby w jednej firmie**. Nikt inny w firmie jej nie czyta, także właściciel ani drugi kierownik
   tego lokalu; z rozmowy pracownika kierownik widzi tylko zapisane prośby („Kto co czyta” w [Prośbach pracownika](#prośby-pracownika)).

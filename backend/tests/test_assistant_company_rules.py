@@ -1,5 +1,5 @@
 """The owner's assistant changes "Zasady" of several locations of the company, and reads their settings
-(docs/plan.md 81)."""
+(docs/plan.md 81). A manager's own locations: `test_assistant_own_locations.py` (95)."""
 
 import random
 from datetime import time, timedelta
@@ -257,22 +257,23 @@ def test_the_plan_names_only_the_rules_that_move(api, shop, with_key, monkeypatc
 
 
 class TestWhoMay:
-    def test_a_manager_of_every_location_may_not(self, api, shop, with_key, monkeypatch):
-        rule(shop["bibice"], "fair_weekends")
-        user = manager_of(shop, shop["bibice"], shop["centrum"], shop["zabierzów"])
-        body = ask(api, shop, monkeypatch, change("*", copy_from="Bibice"), user=user)
-        assert not body["can_apply"] and body["lines"] == [] and body["notes"] == [companywide.OWNER_ONLY]
-        assert accept(api, body).status_code == 409
-
-    def test_the_owner_who_is_only_a_manager_when_accepting(self, api, shop, with_key, monkeypatch):
+    def test_the_owner_who_manages_only_a_part_when_accepting(self, api, shop, with_key, monkeypatch):
         rule(shop["bibice"], "fair_weekends")
         body = ask(api, shop, monkeypatch, change("*", copy_from="Bibice"))
         member = Membership.objects.get(user=shop["manager"])
         member.role = Role.MANAGER
         member.save()
-        member.locations.set([shop["bibice"], shop["centrum"], shop["zabierzów"]])
-        assert accept(api, body).status_code == 403
-        assert works(shop, shop["centrum"]) == []
+        member.locations.set([shop["bibice"], shop["centrum"]])
+        refused = accept(api, body)
+        assert refused.status_code == 403 and refused.json()["detail"] == companywide.NOT_YOURS
+        assert works(shop, shop["centrum"]) == [] and works(shop, shop["zabierzów"]) == []
+
+    def test_an_employee_never(self, shop):
+        user = User.objects.create_user(next_phone(), first_name="Pracownik")
+        member = Membership.objects.create(company=shop["company"], user=user, role=Role.EMPLOYEE)
+        ctx = TenantContext(company=shop["company"], membership=member)
+        assert not companywide.may_use(ctx) and companywide.locations_of(ctx) == []
+        assert companywide.check(ctx, [change("*", copy_from="Bibice")]).reasons == [companywide.NO_RIGHT]
 
     def test_the_team_until_the_account_is_no_longer_theirs(self, api, shop, with_key, monkeypatch):
         rule(shop["bibice"], "fair_weekends")
@@ -285,7 +286,7 @@ class TestWhoMay:
         User.objects.filter(pk=team.pk).update(is_support=False)
         assert services.run_command(waiting["id"]) == "failed"
 
-    def test_only_the_owner_gets_the_list_of_locations(self, api, shop, with_key, monkeypatch):
+    def test_the_owner_gets_the_companys_locations_and_a_manager_their_own(self, api, shop, with_key, monkeypatch):
         seen = []
 
         def answer(text, context, toolbox=None):
@@ -299,9 +300,15 @@ class TestWhoMay:
             services.run_command(api.post(path, {"text": "Jakie mamy zasady?"}).json()["id"])
         (context, box), (managers_context, managers_box) = seen
         assert "Lokale firmy (" in context and "- Zabierzów (bez grupy;" in context
-        assert "Lokale firmy (" not in managers_context
-        assert "location" in str(next(d for d in box.definitions() if d["name"] == "location_rules")["input_schema"])
-        assert managers_box.run("location_rules", {"location": "Centrum"})[1]
+        assert "Lokale firmy (" not in managers_context and "Zabierzów" not in managers_context
+        assert "Twoje lokale (" in managers_context and "- Centrum (bez grupy;" in managers_context
+        for one in (box, managers_box):
+            assert "location" in str(
+                next(d for d in one.definitions() if d["name"] == "location_rules")["input_schema"]
+            )
+        assert not managers_box.run("location_rules", {"location": "Centrum"})[1]
+        text, error = managers_box.run("location_rules", {"location": "Zabierzów"})
+        assert error and text == "Błąd: nie ma takiego lokalu na liście. Lokale: Bibice, Centrum."
 
 
 class TestOtherCompanies:
@@ -351,7 +358,7 @@ class TestOtherCompanies:
             for name in ("location_rules", "location_setup"):
                 for wanted in (foreign["location"].name, str(foreign["location"].pk)):
                     text, error = box.run(name, {"location": wanted})
-                    assert error and text.startswith("Błąd: w tej firmie nie ma takiego lokalu.")
+                    assert error and text.startswith("Błąd: nie ma takiego lokalu na liście.")
 
 
 class TestSavedTogetherOrNotAtAll:

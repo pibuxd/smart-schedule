@@ -2,6 +2,7 @@
 
 import 'assistant_command_out_shifts_in.dart';
 import 'assistant_command_out_status.dart';
+import 'other_location_out.dart';
 import 'to_confirm_out.dart';
 
 class AssistantCommandOut {
@@ -37,6 +38,7 @@ class AssistantCommandOut {
     required this.changesAgreements,
     required this.arranges,
     required this.runId,
+    this.otherLocation,
     this.additionalProperties = const {},
   });
 
@@ -96,6 +98,11 @@ class AssistantCommandOut {
       changesAgreements: json["changes_agreements"] as bool,
       arranges: json["arranges"] as bool,
       runId: json["run_id"] as String?,
+      otherLocation: json.containsKey("other_location")
+          ? json["other_location"] == null
+                ? null
+                : OtherLocationOut.fromJson(json["other_location"] as Map<String, Object?>)
+          : null,
       additionalProperties: {
         for (final entry in json.entries)
           if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
@@ -165,6 +172,8 @@ class AssistantCommandOut {
 
   final String? runId;
 
+  final OtherLocationOut? otherLocation;
+
   static const _knownKeys = <String>{
     "id",
     "text",
@@ -197,6 +206,7 @@ class AssistantCommandOut {
     "changes_agreements",
     "arranges",
     "run_id",
+    "other_location",
   };
 
   final Map<String, Object?> additionalProperties;
@@ -235,5 +245,6 @@ class AssistantCommandOut {
     "changes_agreements": this.changesAgreements,
     "arranges": this.arranges,
     "run_id": this.runId,
+    if (this.otherLocation != null) "other_location": this.otherLocation?.toJson(),
   };
 }

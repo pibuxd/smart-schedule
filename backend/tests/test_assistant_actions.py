@@ -30,7 +30,16 @@ def test_only_its_own_part_can_express_an_action(action):
 
 
 def test_every_field_that_changes_something_is_on_the_list():
-    words = {"answer_source", "topic", "reply", "question", "settings_request", "about_rules", "people_request"}
+    words = {
+        "answer_source",
+        "topic",
+        "reply",
+        "question",
+        "settings_request",
+        "about_rules",
+        "people_request",
+        "other_location",
+    }
     listed = {name for action in actions.ACTIONS for name in action.answers}
     assert {name for answer in ANSWERS.values() for name in answer.model_fields} - words == listed
 
@@ -88,18 +97,15 @@ class TestTwoParts:
         assert works(shop, shop["centrum"]) == works(shop, shop["bibice"])
         assert ManagerInstruction.objects.count() == 1
 
-    def test_a_manager_is_refused_the_rules_of_locations(self, shop, talk):
+    def test_a_manager_gets_the_rules_of_their_location_from_the_second_part_too(self, shop, talk):
         user = User.objects.create_user(next_phone(), first_name="Kierownik")
         Membership.objects.create(company=shop["company"], user=user, role=Role.MANAGER).locations.add(shop["bibice"])
-        asked = plan(reply="", settings_request="we wszystkich lokalach")
-        body = talk(asked, change("*", copy_from="Bibice"), user=user)
-        assert not body["can_apply"] and body["notes"] == [companywide.OWNER_ONLY]
-        # Also when the settings part proposes nothing, or asks about a location it cannot see (try-out of 1.01.2027:
-        # "Nie ma w tej firmie lokalu Bibice — o który lokal chodzi?" stood in place of the refusal).
-        for said in ({}, {"question": "Nie ma w tej firmie lokalu Bibice. O który lokal chodzi?"}):
-            body = talk(asked, user=user, about_rules=True, **said)
-            assert not body["can_apply"] and body["notes"] == [companywide.OWNER_ONLY]
-            assert body["question"] is None
+        five = change("*", rules=[rule_change("max_consecutive_days", number=5)])
+        body = talk(plan(reply="", settings_request="u nas na stałe 5 dni z rzędu"), five, user=user)
+        assert body["can_apply"] and body["changes_company_rules"] and not body["changes_agreements"]
+        assert [line.split(":")[0] for line in body["lines"]] == ["Bibice"]  # "*" is what this manager manages
+        other = talk(plan(reply="", settings_request="w Centrum 5 dni"), change("Centrum", copy_from=""), user=user)
+        assert not other["can_apply"] and other["notes"] == ["Nie prowadzisz lokalu „Centrum”. Twoje lokale: Bibice."]
 
     def test_a_manager_who_asks_about_something_else_hears_no_word_about_rules(self, shop, talk):
         """ "Od lutego w każdy piątek mają być 3 osoby na popołudniu": the staffing of every week is not changed in the
@@ -110,6 +116,16 @@ class TestTwoParts:
         body = talk(plan(reply="", settings_request="w każdy piątek 3 osoby na popołudniu"), user=user, reply=where)
         assert body["reply"] == where and body["notes"] == [] and not body["can_apply"]
         assert body["status"] == "ready" and body["question"] is None
+
+    def test_without_the_right_the_refusal_comes_whatever_the_second_part_says(self, shop, talk, monkeypatch):
+        """The settings part only says that the message is about "Zasady". In the try-out of 1.01.2027 its question
+        about a location it could not see stood in place of the refusal."""
+        monkeypatch.setattr(companywide, "locations_of", lambda ctx: [])
+        asked = plan(reply="", settings_request="we wszystkich lokalach")
+        for said in ({}, {"question": "Nie ma w tej firmie lokalu Bibice. O który lokal chodzi?"}):
+            body = talk(asked, about_rules=True, **said)
+            assert not body["can_apply"] and body["notes"] == [companywide.NO_RIGHT]
+            assert body["question"] is None
 
     def test_no_half_of_a_plan_when_the_second_part_fails(self, talk):
         body = talk(

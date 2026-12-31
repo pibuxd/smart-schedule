@@ -473,7 +473,7 @@ OWNER_TOOLS = tuple(
             **tool.params,
             "location": {
                 "anyOf": [{"type": "string"}, {"type": "null"}],
-                "description": "Nazwa innego lokalu z listy „Lokale firmy”; null = bieżący lokal.",
+                "description": "Nazwa innego lokalu z listy „Lokale firmy” albo „Twoje lokale”; null = bieżący lokal.",
             },
         },
     )
@@ -557,7 +557,7 @@ class Toolbox:
             found = next((pk for n, pk in self.locations.items() if n.casefold() == wanted.strip().casefold()), None)
             if found is None:
                 self.calls.append({"tool": name, "status": 404})
-                return f"Błąd: w tej firmie nie ma takiego lokalu. Lokale: {', '.join(self.locations)}.", True
+                return f"Błąd: nie ma takiego lokalu na liście. Lokale: {', '.join(self.locations)}.", True
             arguments["location"] = found
         status, body = self._get(tool, arguments)
         self.calls.append({"tool": name, "status": status})
@@ -1412,8 +1412,10 @@ def employee_toolbox(user, company_id) -> Toolbox:
 
 
 def manager_toolbox(user, company_id, location_id, locations: dict[str, str] | None = None) -> Toolbox:
-    """`locations`: name -> id of the company's locations whose settings the owner may read from this chat
-    (`companywide.locations_of`); empty for a manager, whose chat is about one location."""
+    """`locations`: name -> id of the locations whose settings the person may read from this chat
+    (`companywide.locations_of`: the company's for the owner, the managed ones for a manager). Only somebody with
+    another location than the chat's gets the tools that take a location's name."""
+    locations = locations if locations and set(locations.values()) - {str(location_id)} else None
     return Toolbox(
         user=user,
         tools=OWNER_TOOLS if locations else MANAGER_TOOLS,

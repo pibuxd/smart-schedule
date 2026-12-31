@@ -6,6 +6,7 @@
  */
 import type { AssistantCommandOutShiftsIn } from './assistantCommandOutShiftsIn';
 import type { AssistantCommandOutStatus } from './assistantCommandOutStatus';
+import type { OtherLocationOut } from './otherLocationOut';
 import type { ToConfirmOut } from './toConfirmOut';
 
 export interface AssistantCommandOut {
@@ -40,4 +41,5 @@ export interface AssistantCommandOut {
   changes_agreements: boolean;
   arranges: boolean;
   run_id: string | null;
+  other_location?: OtherLocationOut | null;
 }

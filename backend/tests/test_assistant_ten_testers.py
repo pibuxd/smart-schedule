@@ -517,6 +517,7 @@ MANAGER_PLACES = (
     "Inne godziny",
     "Zmień godziny",
     "Usuń konto",
+    "Przejdź do rozmowy",
     "Google Play",
     "Masz nowe zaproszenie do pracy. Zobacz",
     "Przyjmij zaproszenie",

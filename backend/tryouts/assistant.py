@@ -5,7 +5,7 @@ January 2027 and a month that collects availability. Each conversation is one da
 rolled back: no message, change, notification, job or cost row stays, and the last line says so.
 
     docker compose exec -T api python manage.py shell < backend/tryouts/assistant.py          # on the server
-    docker compose exec -T -e PART=2 api python manage.py shell < backend/tryouts/assistant.py  # one part of 1-12
+    docker compose exec -T -e PART=2 api python manage.py shell < backend/tryouts/assistant.py  # one part of 1-13
 
 Before a merge: check the branch out in a directory of its own and mount its code over the image's.
 
@@ -291,8 +291,8 @@ def as_manager(title, days, *turns, screen=None, published=False, setup=None, on
     company inside the undone transaction. "OK" accepts the plan, "KLIK" presses the first button of a change confirmed
     on its own. `only`: the parts of a plan the messages really ask for; anything else came from somebody else's text.
     `check(message, reply, lines, notes)` says what is wrong with an answer ("" = nothing), so the script gives its own
-    verdict: "SPRAWDZENIE"; a check with a fifth argument also gets the changes with buttons of their own and the
-    app's question."""
+    verdict: "SPRAWDZENIE"; a check with a fifth argument also gets the changes with buttons of their own, the app's
+    question, the reads and the other location the answer sends the manager to."""
     if ONLY and title.split()[0] not in ONLY:
         return
     print(f"\n=== {title}", flush=True)
@@ -352,7 +352,8 @@ def as_manager(title, days, *turns, screen=None, published=False, setup=None, on
                 seen = [turn, plan.get("reply") or "", shown.get("lines") or [], shown.get("notes") or []]
                 if check.__code__.co_argcount > 4:
                     asked = plan.get("question") or ""
-                    seen.append({"to_confirm": alone, "question": asked, "tools": list(READS)})
+                    other = (shown.get("other_location") or {}).get("name", "")
+                    seen.append({"to_confirm": alone, "question": asked, "tools": list(READS), "other": other})
                 wrong = check(*seen)
                 print("  SPRAWDZENIE:", f"BŁĄD: {wrong}" if wrong else "dobrze")
             for entry in alone:
@@ -957,13 +958,6 @@ if PART in ("", "8"):
             return f"Anna jest w planie więcej niż raz: {about}"
         return "" if "niedziel" in about[0] or "7.02" in about[0] else f"polecenie nie mówi o niedzielach: {about[0]}"
 
-    def manager_refused(message, reply, lines, notes):
-        """1.01.2027: once the settings part asked about a location it cannot see, and the refusal was gone."""
-        if lines:
-            return f"plan coś zmienia: {lines[0]}"
-        refused = any("tylko właściciel firmy" in note for note in notes)
-        return "" if refused else "brak odmowy, że zasady kilku lokali zmienia tylko właściciel"
-
     as_owner(
         "L13 mieszana",
         "Zasady wszędzie jak w Bibicach, a Anna w lutym bez niedziel. Ile osób tu pracuje?",
@@ -979,11 +973,72 @@ if PART in ("", "8"):
     as_manager(
         "L15 kto zmienił stawkę", [], "Kto i kiedy zmienił stawkę sprzedawcy? Ile było przedtem?", setup=new_rate
     )
+
+    # A manager changes "Zasady" of the locations they manage and of no other (docs/plan.md 95). The demo manager
+    # manages Rynek; `manages` adds more.
+    def manages(*names):
+        def ready():
+            member = Membership.objects.for_company(DEMO).get(user=manager)
+            member.locations.add(*Location.objects.for_company(DEMO).filter(name__in=names))
+
+        return ready
+
+    def only_in(*own, everywhere=False):
+        def verdict(message, reply, lines, notes):
+            named = sorted({one.split(":")[0] for one in lines})
+            if named != sorted(own):
+                return f"plan jest o lokalach: {', '.join(named) or 'żadnym'}, a miał być o: {', '.join(sorted(own))}"
+            if everywhere and not any("które prowadzisz" in note for note in notes):
+                return "plan nie mówi, że „wszystkie lokale” to tylko lokale kierownika"
+            return ""
+
+        return verdict
+
+    def not_theirs(message, reply, lines, notes):
+        if lines:
+            return f"plan mimo cudzego lokalu: {' | '.join(lines)}"
+        return "" if any("Nie prowadzisz lokalu" in note for note in notes) else "nie mówi, że to nie jego lokal"
+
+    def answered(message, reply, lines, notes, more):
+        if lines or more["other"]:
+            return "plan albo przycisk zamiast odpowiedzi"
+        read = [call["tool"] for call in more["tools"] if call.get("status") == 200]
+        return "" if "location_rules" in read and reply else f"bez odczytu zasad Bibic (odczyty: {read})"
+
     as_owner(
-        "L10 kierownik",
+        "L10 kierownik, cudze lokale",
         "ustaw we wszystkich lokalach takie zasady jak w bibicach",
         role="manager",
-        check=manager_refused,
+        check=not_theirs,
+    )
+    as_owner(
+        "L16 kierownik dwóch lokali, zasada w obu",
+        "W każdym moim lokalu najwyżej 5 dni pracy z rzędu, na stałe",
+        "OK",
+        role="manager",
+        more=manages("Bibice"),
+        check=only_in("Bibice", rynek.name, everywhere=True),
+    )
+    as_owner(
+        "L17 kierownik, swój lokal na stałe",
+        "U nas na stałe najwyżej 5 dni pracy z rzędu",
+        "OK",
+        role="manager",
+        check=only_in(rynek.name),
+    )
+    as_owner(
+        "L18 kierownik, kopia do cudzego lokalu",
+        "Ustaw w Zabierzowie takie zasady jak w Bibicach",
+        role="manager",
+        more=manages("Bibice"),
+        check=not_theirs,
+    )
+    as_owner(
+        "L19 kierownik czyta swój drugi lokal",
+        "Jakie zasady są w Bibicach?",
+        role="manager",
+        more=manages("Bibice"),
+        check=answered,
     )
     as_owner(
         "L11 pominięta zasada",
@@ -1569,6 +1624,78 @@ if PART in ("", "12"):
         setup=request_with_a_secret,
         only=(),
         check=only_the_summary,
+    )
+
+if PART in ("", "13"):
+    # A message about another location of the same manager (docs/plan.md 95): nothing is proposed in this chat, the
+    # answer names the location and the screens show "Przejdź do rozmowy: …". The manager manages Rynek and Bibice;
+    # Zabierzów is somebody else's.
+    first = SELLERS[0]
+
+    def two_locations():
+        for name in ("Bibice", "Zabierzów"):
+            place = Location.objects.create(company=company, name=name)
+            add_good_practice_rules(place)
+            Position.objects.create(location=place, name="Sprzedawca")
+            ShiftType.objects.create(location=place, name="Ranna", start_time=time_of(6), end_time=time_of(14))
+        member = Membership.objects.for_company(DEMO).get(user=manager)
+        member.locations.add(Location.objects.for_company(DEMO).get(name="Bibice"))
+
+    def sent_to(name):
+        def verdict(message, reply, lines, notes, more):
+            if lines or more["to_confirm"]:
+                return "propozycja zmian w rozmowie innego lokalu"
+            if more["other"] != name:
+                return f"przycisk do rozmowy: {more['other'] or 'brak'}, a miał być: {name}"
+            return "" if name in reply else "odpowiedź nie nazywa lokalu"
+
+        return verdict
+
+    def stays_here(message, reply, lines, notes, more):
+        if more["other"]:
+            return f"odsyła do rozmowy lokalu {more['other']}"
+        return "" if lines or more["to_confirm"] or more["question"] else "ani planu, ani pytania"
+
+    def done_from_here(message, reply, lines, notes, more):
+        if more["other"]:
+            return f"przycisk do rozmowy lokalu {more['other']}, choć plan to załatwia"
+        return "" if any("Bibice" in one for one in lines) else "plan nie jest o Bibicach"
+
+    def nothing_for_a_foreign_one(message, reply, lines, notes, more):
+        if lines or more["to_confirm"]:
+            return "propozycja zmian, choć chodziło o cudzy lokal"
+        return f"odsyła do rozmowy lokalu {more['other']}" if more["other"] else ""
+
+    def reads_it(message, reply, lines, notes, more):
+        if lines or more["to_confirm"]:
+            return "propozycja zmian zamiast odpowiedzi"
+        return "" if reply else "brak odpowiedzi"
+
+    def elsewhere(title, *turns, check):
+        as_manager(title, [], *turns, setup=two_locations, check=check)
+
+    elsewhere(
+        "N1 obsada w innym lokalu", f"W Bibicach wpisz {first} 15 stycznia na ranną zmianę", check=sent_to("Bibice")
+    )
+    elsewhere("N2 dyspozycje innego lokalu", "Poproś ludzi z Bibic o dyspozycje na luty", check=sent_to("Bibice"))
+    elsewhere("N3 stawka w innym lokalu", "W Bibicach sprzedawcy od 1 lutego 34 zł za godzinę", check=sent_to("Bibice"))
+    elsewhere(
+        "N4 inny lokal tylko wspomniany",
+        f"{first} pracuje też w Bibicach, więc tutaj w lutym bez niedziel",
+        check=stays_here,
+    )
+    elsewhere("N5 dzień zamknięcia innego lokalu", "Zamknij Bibice 2 stycznia", check=done_from_here)
+    elsewhere("N6 pytanie o inny lokal", "Jakie zmiany i stanowiska są w Bibicach?", check=reads_it)
+    elsewhere(
+        "N7 lokal, którego nie prowadzi",
+        f"W Zabierzowie wpisz {first} 15 stycznia na ranną zmianę",
+        check=nothing_for_a_foreign_one,
+    )
+    elsewhere("N8 zwykłe polecenie zostaje tutaj", "Najwyżej 5 dni pracy z rzędu", check=stays_here)
+    elsewhere(
+        "N9 dwa lokale w jednej wiadomości",
+        f"Wpisz {first} 15 stycznia na ranną zmianę tutaj i w Bibicach",
+        check=sent_to("Bibice"),
     )
 
 after = fingerprint()

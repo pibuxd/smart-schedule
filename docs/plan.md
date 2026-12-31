@@ -18,7 +18,7 @@ angielsku, teksty interfejsu po polsku.
 | Dyspozycje | [12](#s12), [15](#s15) i [15a](#s15a) „Kiedy mogę” · [44](#s44) i [45](#s45) „nie mogę” na cały dzień · [68](#s68) zmiany przez kierownika · [74](#s74) zmiany przez asystenta · [77](#s77) i [80](#s80) przypomnienie i prośba z rozmowy, zaznaczanie z rozmowy · [86](#s86) urlopy |
 | Silnik i układanie | [10](#s10) walidator i ocena · [11](#s11) generator · [17](#s17) zasady zamiast Kodeksu pracy · [73](#s73) jedna zmiana dziennie · [83](#s83) wybór zestawu zmian · [36](#s36) „Ułóż inaczej” · [39](#s39) bez limitu · [33](#s33) usuwanie szkicu i opublikowanego grafiku |
 | Grafik, oddawanie, godziny, pieniądze | [14](#s14) edycja i publikacja · [75](#s75) dowolne godziny · [18](#s18), [23](#s23) i [24](#s24) oddawanie i zamiany · [76](#s76), [78](#s78) i [80](#s80) to samo z rozmowy z asystentem · [31](#s31) nadgodziny · [35](#s35) wypłata · [82](#s82) suma godzin i niedobory |
-| Asystent | [20](#s20) podstawy · [20a](#s20a) rozmowa, ustalenia, odczyt danych · [30](#s30) OpenRouter · [29](#s29), [47](#s47) i [50](#s50) rodzaje próśb · [34](#s34) dopytywanie · [37](#s37) prośby na stałe · [38](#s38) koszty · [51](#s51) duże lokale · [74](#s74) zmiana dyspozycji za kierownika · [76](#s76) obsada zmian · [81](#s81) zasady wielu lokali · [77](#s77) przypomnienie o dyspozycjach · [78](#s78) oddanie zmiany · [80](#s80) cały miesiąc w rozmowie · [79](#s79) próba na prawdziwym modelu · [59](#s59), [63](#s63) i [70](#s70) przeglądy · [88](#s88) lista działań i dwie części · [89](#s89) potrzebne godziny, dni zamknięcia i obsada dnia · [90](#s90) zabezpieczenia · [92](#s92) jak długo trzymamy rozmowy · [93](#s93) stawki, dodatki i stanowiska z rozmowy · [94](#s94) mniej danych dla modelu |
+| Asystent | [20](#s20) podstawy · [20a](#s20a) rozmowa, ustalenia, odczyt danych · [30](#s30) OpenRouter · [29](#s29), [47](#s47) i [50](#s50) rodzaje próśb · [34](#s34) dopytywanie · [37](#s37) prośby na stałe · [38](#s38) koszty · [51](#s51) duże lokale · [74](#s74) zmiana dyspozycji za kierownika · [76](#s76) obsada zmian · [81](#s81) zasady wielu lokali · [77](#s77) przypomnienie o dyspozycjach · [78](#s78) oddanie zmiany · [80](#s80) cały miesiąc w rozmowie · [79](#s79) próba na prawdziwym modelu · [59](#s59), [63](#s63) i [70](#s70) przeglądy · [88](#s88) lista działań i dwie części · [89](#s89) potrzebne godziny, dni zamknięcia i obsada dnia · [90](#s90) zabezpieczenia · [92](#s92) jak długo trzymamy rozmowy · [93](#s93) stawki, dodatki i stanowiska z rozmowy · [94](#s94) mniej danych dla modelu · [95](#s95) kierownik kilku lokali |
 | Aplikacje i sklepy | [46](#s46) sesja aplikacji i push po stronie serwera · [48](#s48) przełącznik push · [49](#s49) Flutter · [54](#s54) sklepy |
 | Strona i wygląd | [12](#s12) tokeny · [28](#s28) i [32](#s32) zwijane sekcje, mniej napisów · [64](#s64) przyciski · [65](#s65) wygląd · [55](#s55) ikony · [67](#s67) strona główna |
 | Serwer i niezawodność | [19](#s19) wdrożenie · [63a](#s63a) kopia bazy · [60](#s60) i [61](#s61) przeglądy, blokady i wyścigi |
@@ -2012,8 +2012,8 @@ Założenia etapu 6 (kierownik z telefonu, `lib/features/manager/`):
   Pliku CSV do wypłat aplikacja nie zapisuje: przycisk otwiera „Godziny” na stronie.
 - Asystent kierownika jak `AssistantPanel` i `AssistantDrawer` (testy z `Assistant.test.tsx` i
   `AssistantDrawer.test.tsx`): osobny ekran nad zakładkami jak u pracownika. Przy kilku lokalach najpierw „O którym
-  lokalu rozmawiamy?”, potem „Lokal: X” i „Zmień lokal”; ostatni lokal i niewysłana wiadomość każdego lokalu zostają
-  do wylogowania. Aplikacja nie wysyła plików (listę osób do zaproszenia wysyła się ze strony), ale pokazuje je w
+  lokalu rozmawiamy?”, potem lista „Lokal” nad rozmową ([95](#s95)); ostatni lokal i niewysłana wiadomość każdego
+  lokalu zostają do wylogowania. Aplikacja nie wysyła plików (listę osób do zaproszenia wysyła się ze strony), ale pokazuje je w
   historii. Zdania po zatwierdzeniu mówią, że ustalenia, zaproszenia i szkic grafiku są na stronie; po ułożeniu
   grafiku jest „Zobacz szkic na stronie”.
 - Reszta panelu (grafik, dyspozycje, lokale, ludzie, zasady, stawki, zaproszenia) zostaje na stronie. Trasa
@@ -3286,7 +3286,7 @@ więc nową umiejętność asystenta sprawdza `backend/tryouts/assistant.py`, za
    Dni i osoby dobiera do obsady (`pick`). `published=True` usuwa najpierw szkic, żeby zmieniać opublikowany grafik.
    Oddane zmiany i chętnych tworzy `given_away`, a „KLIK” naciska przyciski kart pracownika (`press`) albo własny przycisk
    ważnej zmiany kierownika ([90](#s90)). Plik to krotka (wiadomość, nazwa, treść).
-4. **Uruchomienie.** Dwanaście części (`PART=1`…`12`), każda ok. minuty. Na małym serwerze jedna po drugiej, z pustym
+4. **Uruchomienie.** Trzynaście części (`PART=1`…`13`), każda ok. minuty. Na małym serwerze jedna po drugiej, z pustym
    `DEPLOY_ALERT_URL`; po poprawce wystarczą wybrane rozmowy (`ONLY="M8 E3"`). Kod gałęzi montuje się w jednorazowym
    kontenerze w miejsce kodu obrazu; polecenie jest na górze pliku. Gałąź z nową migracją tak nie ruszy: najpierw trzeba
    ją wdrożyć.
@@ -3342,13 +3342,15 @@ miałoby czego zapisać. Publikacja, stawki oraz usuwanie ludzi i grafików zost
 Spec: „Asystent kierownika”, „Zasady wielu lokali”. Testy: `tests/test_assistant_company_rules.py`, `Assistant.test.tsx`,
 `manager_chat_test.dart`. Próba na modelu: `PART=8` ([79](#s79)).
 
-1. **Kto.** `companywide.may_use`: rola właściciela i `has_access` (ukryte członkostwo zespołu działa tylko, dopóki konto ma
-   `is_support`). Sprawdzane trzy razy: przy budowie narzędzi, przy sprawdzaniu planu i przy zatwierdzeniu. Kierownik, także
-   wszystkich lokali, dostaje `OWNER_ONLY`.
-2. **Granica firmy.** Model podaje nazwę lokalu, a aplikacja szuka jej tylko w `companywide.locations_of`: żywych lokalach
-   firmy z rozmowy. To ważne dla zespołu, którego konto otwiera każdą firmę, więc sam endpoint by go nie zatrzymał.
+1. **Kto.** `companywide.may_use`: właściciel i zespół (`has_access`: ukryte członkostwo zespołu działa tylko, dopóki konto
+   ma `is_support`) w każdym lokalu firmy, kierownik w lokalach, którymi kieruje ([95](#s95)). Sprawdzane trzy razy: przy
+   budowie narzędzi, przy sprawdzaniu planu i przy zatwierdzeniu.
+2. **Granica firmy i praw.** Model podaje nazwę lokalu, a aplikacja szuka jej tylko w `companywide.locations_of`: żywych
+   lokalach firmy z rozmowy, którymi ta osoba kieruje (właściciel: wszystkich). To ważne dla zespołu, którego konto otwiera
+   każdą firmę, więc sam endpoint by go nie zatrzymał.
 3. **Odczyt.** `tools.OWNER_TOOLS` to narzędzia kierownika, w których `location_rules` i `location_setup` mają parametr
-   `location`. Lista „Lokale firmy” jest w kontekście tylko dla właściciela.
+   `location`. Dostaje je każdy, kto ma w `locations_of` inny lokal niż ten z rozmowy. Lista lokali w kontekście to
+   „Lokale firmy” u właściciela i „Twoje lokale” u kierownika.
 4. **Odpowiedź modelu.** `SettingsPlan.company_rules` ([88](#s88)): lokale (`["*"]` = wszystkie), `copy_from`, `rule_changes`, `handover`.
    Kopiowanie liczy aplikacja (`copied`), model nie przepisuje zasad. Pojedyncze zmiany sprawdza ta sama funkcja co ustalenia
    (`services.checked_rule_changes`).
@@ -3883,6 +3885,43 @@ pozostałe części, bo każda dostaje teraz mniej ([79](#s79)).
    zasadę do słów właściciela.
 5. **Kontekst osobno dla każdej części** jest już w [88](#s88) i [93](#s93): część „Ustawienia” nie dostaje zgłoszeń godzin
    ani chętnych, a część „Ludzie i pieniądze” niczego poza nazwami i słowami kierownika.
+
+<a id="s95"></a>
+
+## 95. Kierownik kilku lokali w rozmowie (31.12.2026)
+
+Spec: „Okno rozmowy”, „„Zasady” na stałe, także wielu lokali naraz”. Testy: `tests/test_assistant_own_locations.py`,
+`tests/test_assistant_elsewhere.py`, `AssistantDrawer.test.tsx`, `Assistant.test.tsx`, `manager_chat_test.dart`. Próba na
+modelu: `PART=8` (rozmowy L10 i L16–L19) i `PART=13` (rozmowy N1–N9, [79](#s79)).
+
+1. **Lista „Lokal” nad rozmową.** Kto ma kilka lokali, wybiera rozmowę z listy zamiast przycisku „Zmień lokal”: na
+   stronie to `Select`, w aplikacji przycisk z nazwą lokalu, który otwiera listę w arkuszu od dołu. Lokal rozmowy to ostatnio wybrany; wejście na ekran lokalu wybiera ten
+   lokal, a wybór z listy działa także wtedy, gdy na ekranie jest inny. Okres z ekranu („ten grafik”) liczy się tylko
+   w rozmowie lokalu, który jest na ekranie.
+2. **Polecenie o innym lokalu** (`apps/assistant/elsewhere.py`). Część codzienna wpisuje nazwę lokalu w
+   `CommandPlan.other_location`, gdy zmiana ma być zrobiona gdzie indziej niż w lokalu rozmowy. Aplikacja uznaje ją tylko
+   wtedy, gdy to inny żywy lokal, którym ta osoba kieruje, i gdy jego nazwa stoi w jej własnych wiadomościach
+   (`written.names_place`: słowo, którego nie ma w nazwie lokalu rozmowy). Wtedy z części codziennej i z części „Ludzie
+   i pieniądze” nie zostaje żadna zmiana, odpowiedź pisze aplikacja (`elsewhere.MOVE`), a `AssistantCommandOut.other_location`
+   (id i nazwa) daje ekranom przycisk „Przejdź do rozmowy: …”. Przycisk otwiera rozmowę tamtego lokalu z tą samą
+   wiadomością w polu; nic nie wysyła się samo. Zdanie aplikacji nie mówi o przycisku („Napisz to w rozmowie o lokalu …”),
+   więc jest prawdziwe także w starszej aplikacji na telefonie, która go nie ma. Zostaje to, co przygotowała część
+   „Ustawienia”, bo jej plan wymienia lokal
+   przy każdej zmianie; dochodzi wtedy uwaga `elsewhere.REST`. Odpowiedź na pytanie, w której nie ma żadnej propozycji,
+   zostaje słowami modelu, z przyciskiem. Nazwę, której nie ma wśród lokali tej osoby, aplikacja pomija.
+3. **„Zasady” swoich lokali.** `companywide.locations_of` to lokale, którymi osoba kieruje, więc kierownik zmienia „Zasady”
+   na stałe w jednym albo w kilku swoich lokalach jednym planem, tak jak w zakładce „Zasady” (`require_manager_of`).
+   Przepisać zasady może tylko z lokalu, którym kieruje. `apply` szuka lokali planu znowu wśród `managed_locations`: lokal,
+   którym osoba przestała kierować, to 403 (`NOT_YOURS`) i brak zmian. Gdy „wszystkie lokale” kierownika to mniej niż
+   lokale firmy, plan dopisuje, których dotyczy (`ONLY_YOURS`). Zasad grupy asystent dalej nie zmienia: lokal dostaje
+   własne ustawienie. Wpis w „Historii zmian” powstaje jak po zmianie na ekranie; powiadomienie dostają kierownicy
+   lokalu tylko wtedy, gdy zmienił właściciel albo zespół ([91](#s91)).
+4. **Odczyt.** Kierownik kilku lokali dostaje `OWNER_TOOLS` z nazwami swoich lokali: ustawienia, zasady, okresy,
+   potrzebne godziny i historię zmian innego swojego lokalu, a grafik przez `schedule_version`. Każdy odczyt idzie
+   adresem ekranu jako ta osoba, więc o prawie do lokalu rozstrzyga ten sam kod co na ekranie.
+
+Założenia: kierownik jednego lokalu też zmienia jego „Zasady” na stałe przez rozmowę (to samo prawo co na ekranie);
+polecenie bez „na stałe” i bez innych lokali dalej trafia do ustaleń okresu.
 
 <a id="s96"></a>
 

@@ -26,8 +26,11 @@ import {
 } from "../../api/generated/assistant/assistant";
 import type {
   AssistantCommandOut,
+  ManagerOverviewOut,
+  OtherLocationOut,
   ToConfirmOut,
 } from "../../api/generated/model";
+import { useManagerOverview } from "../../api/generated/tenancy/tenancy";
 import {
   ChatComposer,
   ChatMessage,
@@ -39,6 +42,7 @@ import { Disclosure } from "../../components/ui/disclosure";
 import { InlineError, Loading } from "../../components/ui/status";
 import { errorMessage, failedToRead, NETWORK_PROBLEM } from "../../lib/api-error";
 import { RunProgress } from "./ArrangeSchedule";
+import { useAssistantDrawer } from "./assistant-drawer";
 import { useManager } from "./ManagerContext";
 
 // A list of people takes the model longer to write out than a rule.
@@ -630,6 +634,9 @@ function CommandReply({
     <>
       {data.reply && <p className="m-0 whitespace-pre-wrap">{data.reply}</p>}
       {data.question && <p className="m-0 font-semibold">{data.question}</p>}
+      {data.other_location && data.other_location.id !== locationId && (
+        <OtherChat place={data.other_location} text={data.text} />
+      )}
       {data.lines.length > 0 && (
         <div className="overflow-hidden rounded-md border border-grid">
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-grid bg-paper px-4 py-3">
@@ -741,7 +748,7 @@ function CommandReply({
       )}
       {applied && data.changes_company_rules && (
         <p role="status" className="m-0 text-sm text-prefer">
-          Zapisane w „Zasadach” tych lokali. Tam możesz je zmienić.
+          Zapisane w „Zasadach”. Tam możesz je zmienić.
         </p>
       )}
       {applied && data.changes_days && (
@@ -919,6 +926,31 @@ function ConfirmedAlone({
         </div>
       )}
     </section>
+  );
+}
+
+/**
+ * The message is about another location of this person: its chat opens with the same words in the field, for the
+ * person to send (docs/plan.md 95). Nothing without the panel's drawer, or once the location is no longer theirs.
+ */
+function OtherChat({ place, text }: { place: OtherLocationOut; text: string }) {
+  const drawer = useAssistantDrawer();
+  const { companyId } = useManager();
+  const overview = useManagerOverview({ company_id: companyId });
+  const live = (overview.data?.data as ManagerOverviewOut | undefined)
+    ?.locations;
+  const there = live?.find((location) => location.id === place.id);
+  if (!drawer || !there) return null;
+  return (
+    <div>
+      <Button
+        variant="secondary"
+        size="normal"
+        onClick={() => drawer.openChat({ locationId: there.id, text })}
+      >
+        Przejdź do rozmowy: {there.name}
+      </Button>
+    </div>
   );
 }
 

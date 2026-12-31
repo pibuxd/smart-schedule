@@ -129,7 +129,8 @@ Future<void> openManagerChat(BuildContext context) =>
     Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(builder: (_) => const ManagerChatPage()));
 
 /// The manager's assistant (the website's chat that slides in from the right): about one location, the last one
-/// (or the only one); with several and none chosen yet, the manager picks one first.
+/// (or the only one); with several and none chosen yet, the manager picks one first. With several the button above
+/// the chat names its location and opens the list of them (the website's list "Lokal", docs/plan.md 95).
 class ManagerChatPage extends ConsumerStatefulWidget {
   const ManagerChatPage({super.key});
 
@@ -138,7 +139,45 @@ class ManagerChatPage extends ConsumerStatefulWidget {
 }
 
 class _ManagerChatPageState extends ConsumerState<ManagerChatPage> {
-  void _choose(String? locationId) => setState(() => ref.read(managerChatMemoryProvider).location = locationId);
+  void _choose(String locationId) => setState(() => ref.read(managerChatMemoryProvider).location = locationId);
+
+  /// The list of locations in a sheet from the bottom; a tap moves to that location's chat.
+  Future<void> _pick(List<LocationSummaryOut> live, String current) async {
+    final chosen = await showAppSheet<String>(
+      context,
+      title: 'O którym lokalu rozmawiamy?',
+      builder: (sheet) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final location in live) ...[
+            Semantics(
+              selected: location.id == current,
+              child: OutlinedButton(
+                style: OutlinedButton.styleFrom(alignment: Alignment.centerLeft),
+                onPressed: () => Navigator.of(sheet).pop(location.id),
+                child: Row(
+                  children: [
+                    Expanded(child: Text(location.name)),
+                    if (location.id == current) const Icon(Icons.check, size: 20),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ],
+      ),
+    );
+    if (chosen != null && mounted) _choose(chosen);
+  }
+
+  /// A message about another location goes into the field of that location's chat, for the manager to send.
+  void _move(String locationId, String text) {
+    final draft = ref.read(managerChatMemoryProvider).draft(locationId);
+    draft.text = text;
+    draft.selection = TextSelection.collapsed(offset: text.length);
+    _choose(locationId);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -163,25 +202,26 @@ class _ManagerChatPageState extends ConsumerState<ManagerChatPage> {
                 border: Border(bottom: BorderSide(color: AppColors.grid)),
               ),
               child: Padding(
-                padding: EdgeInsets.fromLTRB(sideGutter(context), 0, sideGutter(context) - gutter + 4, 0),
+                padding: EdgeInsets.symmetric(horizontal: sideGutter(context)),
                 child: Row(
                   children: [
+                    const Text('Lokal', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                    const SizedBox(width: 12),
                     Expanded(
-                      child: Text.rich(
-                        TextSpan(
-                          style: const TextStyle(fontSize: 14),
-                          children: [
-                            const TextSpan(text: 'Lokal: '),
-                            TextSpan(
-                              text: current.name,
-                              style: const TextStyle(fontWeight: FontWeight.w700),
-                            ),
-                          ],
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(alignment: Alignment.centerLeft),
+                          onPressed: () => _pick(live!, current.id),
+                          child: Row(
+                            children: [
+                              Expanded(child: Text(current.name, overflow: TextOverflow.ellipsis)),
+                              const Icon(Icons.expand_more, size: 20),
+                            ],
+                          ),
                         ),
-                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    TextButton(onPressed: () => _choose(null), child: const Text('Zmień lokal')),
                   ],
                 ),
               ),
@@ -198,6 +238,8 @@ class _ManagerChatPageState extends ConsumerState<ManagerChatPage> {
                 locationId: current.id,
                 draft: memory.draft(current.id),
                 readOnly: company.readOnly,
+                places: {for (final location in live!) location.id: location.name},
+                onMove: _move,
               ),
             ),
           ),
@@ -272,10 +314,22 @@ class _ManagerChatPageState extends ConsumerState<ManagerChatPage> {
 /// answer, newest at the bottom, and the field to write. Approved proposals land in the period's agreements, which
 /// the manager sees and changes on the website. The message being written lives outside ([draft]).
 class ManagerAssistantChat extends ConsumerStatefulWidget {
-  const ManagerAssistantChat({super.key, required this.locationId, required this.draft, this.readOnly = false});
+  const ManagerAssistantChat({
+    super.key,
+    required this.locationId,
+    required this.draft,
+    this.readOnly = false,
+    this.places = const {},
+    this.onMove,
+  });
 
   final String locationId;
   final ChatDraft draft;
+
+  /// The manager's live locations (id: name) and the way to another one's chat with a message in its field: for
+  /// "Przejdź do rozmowy: …" under an answer about another location.
+  final Map<String, String> places;
+  final void Function(String locationId, String text)? onMove;
 
   /// The company's access has expired.
   final bool readOnly;
@@ -411,6 +465,8 @@ class _ManagerAssistantChatState extends ConsumerState<ManagerAssistantChat> {
             now: now,
             readOnly: row.outsideAgreements ? widget.readOnly : readOnly || row.consumedAt != null,
             onRewrite: () => _write(row.text),
+            places: widget.places,
+            onMove: widget.onMove,
           ),
         );
       }
@@ -527,6 +583,8 @@ class _Exchange extends StatelessWidget {
     required this.now,
     required this.readOnly,
     required this.onRewrite,
+    this.places = const {},
+    this.onMove,
   });
 
   final AssistantCommandOut row;
@@ -534,6 +592,8 @@ class _Exchange extends StatelessWidget {
   final DateTime now;
   final bool readOnly;
   final VoidCallback onRewrite;
+  final Map<String, String> places;
+  final void Function(String locationId, String text)? onMove;
 
   @override
   Widget build(BuildContext context) {
@@ -578,6 +638,8 @@ class _Exchange extends StatelessWidget {
             expired: !now.isBefore(row.expiresAt),
             readOnly: readOnly,
             onRewrite: onRewrite,
+            places: places,
+            onMove: onMove,
           ),
         ),
       ],
@@ -596,6 +658,8 @@ class CommandReply extends ConsumerStatefulWidget {
     required this.expired,
     required this.readOnly,
     required this.onRewrite,
+    this.places = const {},
+    this.onMove,
   });
 
   final AssistantCommandOut row;
@@ -604,6 +668,8 @@ class CommandReply extends ConsumerStatefulWidget {
   final bool expired;
   final bool readOnly;
   final VoidCallback onRewrite;
+  final Map<String, String> places;
+  final void Function(String locationId, String text)? onMove;
 
   @override
   ConsumerState<CommandReply> createState() => _CommandReplyState();
@@ -689,6 +755,18 @@ class _CommandReplyState extends ConsumerState<CommandReply> {
       if (row.reply != null && row.reply!.isNotEmpty) Text(row.reply!),
       if (row.question != null && row.question!.isNotEmpty)
         Text(row.question!, style: const TextStyle(fontWeight: FontWeight.w600)),
+      // The message is about another location of this manager: its chat opens with the same words in the field.
+      if (row.otherLocation != null &&
+          row.otherLocation!.id != widget.locationId &&
+          widget.onMove != null &&
+          widget.places.containsKey(row.otherLocation!.id))
+        Align(
+          alignment: Alignment.centerLeft,
+          child: OutlinedButton(
+            onPressed: () => widget.onMove!(row.otherLocation!.id, row.text),
+            child: Text('Przejdź do rozmowy: ${widget.places[row.otherLocation!.id]}'),
+          ),
+        ),
       if (row.lines.isNotEmpty)
         _Proposal(
           row: row,
@@ -757,7 +835,7 @@ class _CommandReplyState extends ConsumerState<CommandReply> {
         ),
       if (applied && row.changesCompanyRules)
         const Text(
-          'Zapisane w „Zasadach” tych lokali. Zmienisz je na stronie.',
+          'Zapisane w „Zasadach”. Zmienisz je na stronie.',
           style: TextStyle(fontSize: 14, color: AppColors.prefer),
         ),
       if (applied && row.changesDays)

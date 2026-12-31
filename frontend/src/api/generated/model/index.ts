@@ -189,6 +189,7 @@ export * from './notificationsOut';
 export * from './offerMadeOut';
 export * from './offerMadeOutStatus';
 export * from './offerShiftOut';
+export * from './otherLocationOut';
 export * from './ownerInvitationOut';
 export * from './patternIn';
 export * from './patternInState';

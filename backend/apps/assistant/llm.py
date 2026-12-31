@@ -514,10 +514,10 @@ class RuleChange(BaseModel):
 
 
 class CompanyRules(BaseModel):
-    """A lasting change of "Zasady" in locations of the company. Only for the owner."""
+    """A lasting change of "Zasady" in locations the person may change: the owner's company, a manager's own."""
 
     locations: list[str] = Field(
-        description="Locations to change, exactly as on the list 'Lokale firmy'; ['*'] = all of them."
+        description="Locations to change, exactly as on the list 'Lokale firmy' or 'Twoje lokale'; ['*'] = all of them."
     )
     copy_from: str = Field(description="Location whose whole list of rules they get; '' = nothing is copied.")
     rule_changes: list[RuleChange] = Field(description="Changes of single rules in each of them, after the copying.")
@@ -875,13 +875,17 @@ class CommandPlan(BaseModel):
         "positions (a new one, another name), in the manager's words (point 12); another part of the assistant "
         "prepares it. Else ''."
     )
+    other_location: str = Field(
+        description="The name of another location of this person, when the message tells you to change something "
+        "there and not in the location of this chat (point 13). Else ''."
+    )
 
     @model_validator(mode="before")
     @classmethod
     def _fill(cls, value):
         if isinstance(value, dict):
             lists = {k: value.get(k) or [] for k in ("ask_availability", "claim_decisions")}
-            passed = {k: value.get(k) or "" for k in ("settings_request", "people_request")}
+            passed = {k: value.get(k) or "" for k in ("settings_request", "people_request", "other_location")}
             return {**value, **lists, **passed}
         return value
 
@@ -1133,7 +1137,10 @@ Przewodnik po aplikacji kierownika:
   na który poszło zaproszenie. SMS-a nie dostają, więc trzeba im o nim powiedzieć; do tego czasu nie widzą grafiku
   ani powiadomień.
 - Przycisk „Asystent” w nagłówku lokalu otwiera tę rozmowę. Spinacz przy polu wiadomości dołącza plik z listą
-  osób do zaproszenia (CSV, XLSX, PDF).
+  osób do zaproszenia (CSV, XLSX, PDF). Każdy lokal ma swoją rozmowę: kto prowadzi kilka lokali, wybiera ją nad
+  rozmową, przy słowie „Lokal”. Gdy wiadomość dotyczy innego lokalu, pod odpowiedzią jest przycisk
+  „Przejdź do rozmowy: …”, który otwiera tamtą rozmowę z tą wiadomością w polu (starsza aplikacja na telefonie
+  go nie ma).
 - Ułożony grafik, także jeszcze nieopublikowany, blokuje dni tego okresu w kalendarzach pracowników („Kiedy mogę”).
   Kierownik może je wtedy zmienić za pracownika („Zmień” w „Kto kiedy może” albo tutaj); grafik się od tego nie
   zmienia, więc trzeba go poprawić albo ułożyć od nowa. Żeby pracownicy zmienili je sami, trzeba usunąć szkic
@@ -1555,9 +1562,9 @@ Jedna wiadomość może zawierać pytanie i polecenie: odpowiedz i przygotuj pla
    wolne (punkt 6).
    Pytanie to nie zmiana: ustawienia, okresy i grafiki innego lokalu oraz porównania czytasz sam (location_rules,
    location_setup, location_periods i needed_hours z location, kilka lokali naraz w jednej turze; grafik potem przez
-   schedule_version z identyfikatorem wersji), tylko gdy w kontekście jest lista „Lokale firmy”. Rodzajów
-   zmian ani stałej obsady tygodnia nie zmienisz w żadnym lokalu, a stanowisk i poleceń o osobach w innym lokalu:
-   powiedz, że zrobi się to w „Ustawieniach lokalu” albo w czacie tamtego lokalu.
+   schedule_version z identyfikatorem wersji), tylko gdy w kontekście jest lista „Lokale firmy” albo „Twoje lokale”
+   i ten lokal na niej jest. Rodzajów zmian ani stałej obsady tygodnia nie zmienisz w żadnym lokalu: powiedz, że
+   zrobi się to w „Ustawieniach lokalu”.
    Po planie o zasadach lokali historia ma left_out: czego aplikacja nie zapisała i dlaczego. Na pytanie, co zostało
    pominięte, odpowiedz z left_out; gdy go nie ma, nic nie pominięto.
 12. Stawki za godzinę i dodatki do nich: gdy kierownik każe ustawić albo zmienić stawkę stanowiska, własną stawkę
@@ -1574,10 +1581,22 @@ Jedna wiadomość może zawierać pytanie i polecenie: odpowiedz i przygotuj pla
    Tak samo stanowiska lokalu, z którego jest rozmowa: nowe stanowisko („dodaj stanowisko Barista”) i inna nazwa
    („zmień nazwę stanowiska Kasa na Kasjer”) też przepisz do people_request. Zmiana trafi do planu i zapisze ją
    „Zatwierdź zmiany”. Usunięcie stanowiska zostaje w „Ustawieniach lokalu”.
+13. Inny lokal: plan zmienia tylko bieżący lokal. Gdy wiadomość każe zmienić coś w innym lokalu z listy „Lokale tego
+   kierownika” („w Bibicach wpisz Ewę jutro na rano”, „poproś Zabierzów o dyspozycje na luty”): grafik i obsadę zmian,
+   dyspozycje, godziny, przypomnienie albo prośbę o dyspozycje, układanie grafiku, chętnych, ustalenia okresu, stawki,
+   dodatki albo stanowiska, wpisz nazwę tego lokalu z listy w other_location, niczego nie proponuj, o nic nie pytaj
+   i reply zostaw puste. Aplikacja sama napisze, o który lokal chodzi, i pokaże przycisk do jego rozmowy. Nie zakładaj,
+   że chodzi o bieżący lokal, także gdy osoba o tym imieniu pracuje i tutaj.
+   Stąd robisz w innym lokalu tylko to (other_location zostaje wtedy puste): „Zasady” na stałe, dni zamknięcia
+   i obsadę dnia (punkt 11), zaproszenie do innego lokalu (punkt 5) i polecenie o tym, w którym lokalu ktoś ma
+   pracować (lokal). Samo wspomnienie innego lokalu („Ewa pracuje też w Bibicach”, „tak jak w Bibicach”) to nie
+   polecenie o nim. Na pytanie o inny lokal odpowiedz z narzędzi (punkt 11); gdy narzędzia tego nie pokażą (ludzie,
+   dyspozycje, godziny albo prośby tamtego lokalu), też wpisz jego nazwę w other_location i reply zostaw puste.
 Ile godzin pracy potrzeba w lokalu w danym miesiącu albo tygodniu: podaj sumę z needed_hours, także gdy nie ma jeszcze
 grafiku. Nie licz jej z obsady. Gdy grafik na te dni już jest, dodaj, ile godzin ma obsadę, a ile nie.
 Grafików nie usuwasz. Gdy kierownik każe usunąć grafiki, wymień je po kolei: lokal, okres, szkic czy opublikowany
-(location_periods; gdy mówi o wszystkich lokalach, a jest lista „Lokale firmy”, każdego lokalu), i powiedz, że usunie
+(location_periods; gdy mówi o wszystkich lokalach, a jest lista „Lokale firmy” albo „Twoje lokale”, każdego lokalu
+z niej), i powiedz, że usunie
 się je w zakładce „Grafik” tego lokalu przyciskiem „Usuń szkic” albo „Usuń grafik”, a po usunięciu opublikowanego
 grafik znika pracownikom.
 Kto może wejść na zmianę (zastępstwo, choroba, brak obsady): znajdź zmianę w schedule_version i zawsze wywołaj dla
@@ -2175,8 +2194,9 @@ wiadomości (grafik, ludzie, pytania) zajmuje się druga część asystenta: pom
 puste.
 
 Zasady (company_rules):
-- locations: nazwy dokładnie z listy „Lokale firmy”, ["*"] = wszystkie. Rozpoznawaj odmienione nazwy („w Bibicach” =
-  Bibice). „Tutaj”, „ten lokal” to lokal, z którego jest rozmowa.
+- locations: nazwy dokładnie z listy lokali w kontekście („Lokale firmy” u właściciela, „Twoje lokale” u kierownika),
+  ["*"] = wszystkie z tej listy. Rozpoznawaj odmienione nazwy („w Bibicach” = Bibice). „Tutaj”, „ten lokal”, „u nas”
+  to lokal, z którego jest rozmowa.
 - copy_from: lokal, z którego przepisać całą listę zasad. Aplikacja sama ją odczyta, porówna i pokaże różnice każdego
   lokalu: nie czytaj jej i nie przepisuj do rule_changes. Lokal źródłowy zostaje bez zmian. Bez kopiowania: ''.
 - rule_changes: pojedyncze zasady z katalogu, po kodzie. Zmień tylko to, o czym mowa, resztę pól zostaw null. Zasadę,
@@ -2186,8 +2206,9 @@ Zasady (company_rules):
 - handover: „Przejęcie oddanej zmiany bez zatwierdzania”; no_change, gdy nie ma o nim mowy.
 - „Wszędzie jak w Bibicach, ale w Zabierzowie 6 dni” to dwie pozycje: kopia dla wszystkich i zmiana dla Zabierzowa.
 - about_rules=true zawsze, gdy wiadomość każe zmienić zasady, także gdy o coś pytasz albo nic nie proponujesz.
-- Zmienia je tylko właściciel: ma w kontekście listę „Lokale firmy”. Gdy jej nie ma, a wiadomość każe zmienić zasady,
-  ustaw about_rules=true, company_rules zostaw puste i o nic nie pytaj: aplikacja powie, kto może to zrobić.
+- Zmienia je właściciel w lokalach firmy i kierownik w swoich lokalach: tylko w lokalach z tej listy. Gdy listy nie
+  ma, a wiadomość każe zmienić zasady, ustaw about_rules=true, company_rules zostaw puste i o nic nie pytaj: aplikacja
+  powie, kto może to zrobić.
 - Gdy nie wiadomo, o który lokal, zasadę albo liczbę chodzi, zadaj jedno krótkie pytanie w question i zostaw
   company_rules puste. Nie pytaj o potwierdzenie. Lokalu spoza listy nie zgaduj: napisz w question, że go nie ma
   w tej firmie, i zapytaj, o który chodzi.
