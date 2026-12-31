@@ -130,6 +130,7 @@ export 'reports/models/employee_hours_out.dart';
 export 'reports/models/hours_report_out.dart';
 export 'reports/models/location_column_out.dart';
 export 'reports/models/location_hours_out.dart';
+export 'reports/models/week_hours_out.dart';
 export 'reports/reports_client.dart';
 export 'rules/models/named_out.dart';
 export 'rules/models/preview_out.dart';

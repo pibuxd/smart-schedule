@@ -1,8 +1,14 @@
 # ruff: noqa: F811  (the `shop` fixture is imported from test_generation)
 """Hours report from published schedules, and its CSV."""
 
-import pytest
+from calendar import monthrange
+from datetime import date, timedelta
 
+import pytest
+from django.db.models import F
+
+from apps.core.months import month_range
+from apps.reports.api import _weeks
 from apps.scheduling.editing import publish
 from apps.scheduling.generation import request_generation, run_generation
 from tests.test_generation import FAST, MON, _ctx, shop  # noqa: F401  (fixture)
@@ -61,8 +67,6 @@ def test_csv_opens_in_a_polish_spreadsheet(api, shop, published):
 
 
 def test_csv_has_the_hours_of_each_person_on_each_day(api, shop, published):
-    from calendar import monthrange
-
     from apps.scheduling.models import Assignment
 
     api.login(shop["manager"])
@@ -86,6 +90,53 @@ def test_csv_has_the_hours_of_each_person_on_each_day(api, shop, published):
         days = [float(cell.replace(",", ".")) for cell in person[2:-2] if cell]
         assert sum(days) == float(person[-2].replace(",", "."))
     assert total[0] == "Razem" and total[monday] == f"{8 * on_monday},00" and total[-2] == "96,00"
+
+
+def test_hours_of_each_week_add_up_to_the_month(api, shop, published):
+    from apps.scheduling.models import Assignment, Shift
+
+    # 7 h 20 min each: rounded week by week on their own they would not give the person's total.
+    for shift in Shift.objects.filter(version=published):
+        Shift.objects.filter(pk=shift.pk).update(end_at=shift.start_at + timedelta(minutes=440))
+    # One shift in the week after the schedule's, so that two weeks have hours.
+    moved = Assignment.objects.filter(shift__version=published, employee__isnull=False).select_related("shift").first()
+    week = timedelta(days=7)
+    Shift.objects.filter(pk=moved.shift_id).update(
+        date=moved.shift.date + week, start_at=F("start_at") + week, end_at=F("end_at") + week
+    )
+    api.login(shop["manager"])
+
+    body = api.get(f"/api/reports/hours?company_id={shop['company'].id}&month={MON:%Y-%m}").json()
+
+    weeks = body["weeks"]
+    starts = [date.fromisoformat(w["start"]) for w in weeks]
+    ends = [date.fromisoformat(w["end"]) for w in weeks]
+    assert starts[0] == MON.replace(day=1) and ends[-1] == MON.replace(day=monthrange(MON.year, MON.month)[1])
+    assert all(start.weekday() == 0 for start in starts[1:]) and all(end.weekday() == 6 for end in ends[:-1])
+    assert all(after - before == timedelta(days=1) for before, after in zip(ends, starts[1:], strict=False))
+    for row in body["rows"]:
+        assert len(row["by_week"]) == len(weeks) and round(sum(row["by_week"]), 2) == row["total"]
+    assert [w["hours"] for w in weeks] == [
+        round(sum(row["by_week"][n] for row in body["rows"]), 2) for n in range(len(weeks))
+    ]
+    assert round(sum(w["hours"] for w in weeks), 2) == body["total"]
+    at = starts.index(MON + week)
+    assert weeks[at]["hours"] == pytest.approx(22 / 3, abs=0.01)
+    assert weeks[at - 1]["hours"] == pytest.approx(11 * 22 / 3, abs=0.03)
+    mover = next(row for row in body["rows"] if row["employee_id"] == str(moved.employee_id))
+    assert mover["by_week"][at] == pytest.approx(22 / 3, abs=0.01)
+
+
+@pytest.mark.parametrize(
+    "month, weeks",
+    [
+        ("2027-01", [(1, 3), (4, 10), (11, 17), (18, 24), (25, 31)]),
+        ("2027-02", [(1, 7), (8, 14), (15, 21), (22, 28)]),
+        ("2027-05", [(1, 2), (3, 9), (10, 16), (17, 23), (24, 30), (31, 31)]),
+    ],
+)
+def test_weeks_of_a_month(month, weeks):
+    assert [(start.day, end.day) for start, end in _weeks(*month_range(month))] == weeks
 
 
 def test_csv_of_an_empty_month_has_no_daily_table(api, shop, published):

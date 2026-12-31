@@ -74,6 +74,7 @@ FakeServer api({
   List<Map<String, Object?>>? rows,
   num? pay,
   String month = '2026-11',
+  List<Map<String, Object?>> weeks = const [],
   bool readOnly = false,
 }) {
   final waiting = pending ?? [change()];
@@ -93,7 +94,10 @@ FakeServer api({
         'worked': null,
       }),
     )
-    ..on('GET /api/reports/hours', (_) => Reply(200, hoursReport(rows: rows ?? [row()], pay: pay, month: month)))
+    ..on(
+      'GET /api/reports/hours',
+      (_) => Reply(200, hoursReport(rows: rows ?? [row()], pay: pay, month: month, weeks: weeks)),
+    )
     ..on('GET /api/locations/l1/handover-shifts', (_) => Reply(200, [handoverShift]));
 }
 
@@ -219,6 +223,59 @@ void main() {
     expect(find.textContaining('Miesiąc jeszcze trwa'), findsOneWidget);
     expect(find.textContaining('szacunek'), findsNothing);
     expect(find.textContaining('Wpisz stawki'), findsNothing);
+  });
+
+  testWidgets('switches between the whole month and every week apart, also after the month is changed', (tester) async {
+    await show(
+      tester,
+      api(
+        pending: [],
+        rows: [
+          row({
+            'longer': 0,
+            'pay': 2559.1,
+            'by_week': [0, 33.5, 48, 0, 0, 0],
+          }),
+          row({
+            'employee_id': 'e2',
+            'name': 'Ewa Nowak',
+            'longer': 0,
+            'total': 20,
+            'by_week': [0, 20, 0, 0, 0, 0],
+            'elsewhere': true,
+          }),
+        ],
+        pay: 2559.1,
+        weeks: [
+          {'start': '2026-11-01', 'end': '2026-11-01', 'hours': 0},
+          {'start': '2026-11-02', 'end': '2026-11-08', 'hours': 53.5},
+          {'start': '2026-11-09', 'end': '2026-11-15', 'hours': 48},
+          {'start': '2026-11-16', 'end': '2026-11-22', 'hours': 0},
+          {'start': '2026-11-23', 'end': '2026-11-29', 'hours': 0},
+          {'start': '2026-11-30', 'end': '2026-11-30', 'hours': 0},
+        ],
+      ),
+    );
+    expect(find.textContaining('Wypłata brutto: 2559,10'), findsNWidgets(2));
+    await tapOn(tester, find.text('Tygodnie'));
+    Finder inCard(String name, String text) => find.descendant(of: card(name), matching: find.text(text));
+    expect(inCard('Anna Wróbel', '2–8.11'), findsOneWidget);
+    expect(inCard('Anna Wróbel', '33,5 h'), findsOneWidget);
+    expect(inCard('Anna Wróbel', '81,5 h'), findsOneWidget);
+    expect(inCard('Anna Wróbel', '–'), findsNWidgets(4));
+    expect(
+      inCard('Ewa Nowak', 'Pracuje też w lokalach, których nie prowadzisz, więc suma jest niepełna.'),
+      findsOneWidget,
+    );
+    expect(inCard('Razem', '53,5 h'), findsOneWidget);
+    expect(inCard('Razem', '101,5 h'), findsOneWidget);
+    expect(find.text('Tydzień na przełomie miesięcy ma tu tylko dni z tego miesiąca.'), findsOneWidget);
+    expect(find.textContaining('Wypłata brutto'), findsNothing);
+    await tapOn(tester, find.byTooltip('Poprzedni miesiąc'));
+    expect(inCard('Razem', '53,5 h'), findsOneWidget);
+    await tapOn(tester, find.text('Cały miesiąc'));
+    expect(find.text('53,5 h'), findsNothing);
+    expect(find.textContaining('Wypłata brutto: 2559,10'), findsNWidgets(2));
   });
 
   testWidgets('says nothing about shifts ahead in a month that has ended', (tester) async {

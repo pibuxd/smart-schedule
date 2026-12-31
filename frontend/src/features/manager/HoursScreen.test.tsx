@@ -30,11 +30,12 @@ const change = (over = {}) => ({
   ...over,
 })
 
-const report = (rows: unknown[] = [], pay: number | null = null, month = '2026-11') => ({
+const report = (rows: unknown[] = [], pay: number | null = null, month = '2026-11', weeks: unknown[] = [], total = 0) => ({
   month,
   locations: [{ id: 'l1', name: 'Rynek' }],
   rows,
-  total: 0,
+  weeks,
+  total,
   latest_month: null,
   pay,
   supplements_pay: pay == null ? null : 36,
@@ -82,6 +83,8 @@ function api({
   rows = [row()],
   pay = null as number | null,
   month = '2026-11',
+  weeks = [] as unknown[],
+  total = 0,
   shifts = [handoverShift()],
 } = {}) {
   return mockApi((method, path) => {
@@ -90,7 +93,7 @@ function api({
     if (method === 'POST' && path.endsWith('/reject')) return [200, change({ status: 'rejected' })]
     if (method === 'POST' && path === '/api/assignments/as1/hours')
       return [200, { assignment_id: 'as1', planned_start_time: '06:00', planned_end_time: '14:00', worked: null }]
-    if (path === '/api/reports/hours') return [200, report(rows, pay, month)]
+    if (path === '/api/reports/hours') return [200, report(rows, pay, month, weeks, total)]
     if (path === '/api/manager/overview') return [200, { locations: [{ id: 'l1', name: 'Rynek' }] }]
     if (path === '/api/locations/l1/handover-shifts') return [200, shifts]
     return [404, { detail: 'Nie ma.' }]
@@ -187,6 +190,63 @@ describe('HoursScreen: other hours', () => {
     expect(screen.getByText(/Miesiąc jeszcze trwa/)).toBeInTheDocument()
     expect(screen.queryByText(/szacunek/)).not.toBeInTheDocument()
     expect(screen.queryByText(/Wpisz stawki/)).not.toBeInTheDocument()
+  })
+
+  it('switches between the whole month and every week apart, also after the month is changed', async () => {
+    const weeks = [
+      { start: '2026-11-01', end: '2026-11-01', hours: 0 },
+      { start: '2026-11-02', end: '2026-11-08', hours: 53.5 },
+      { start: '2026-11-09', end: '2026-11-15', hours: 48 },
+      { start: '2026-11-16', end: '2026-11-22', hours: 0 },
+      { start: '2026-11-23', end: '2026-11-29', hours: 0 },
+      { start: '2026-11-30', end: '2026-11-30', hours: 0 },
+    ]
+    const anna = row({ by_week: [0, 33.5, 48, 0, 0, 0] })
+    const ewa = row({ employee_id: 'e2', name: 'Ewa Nowak', total: 20, by_week: [0, 20, 0, 0, 0, 0], elsewhere: true })
+    api({ pending: [], rows: [anna, ewa], pay: 2559.1, weeks, total: 101.5 })
+    show()
+    const month = await screen.findByRole('button', { name: 'Cały miesiąc' })
+    expect(month).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('Wypłata brutto')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tygodnie' }))
+    const table = screen.getByRole('table', { name: 'Godziny w tygodniach' })
+    expect(within(table).getAllByRole('columnheader').map((th) => th.textContent)).toEqual([
+      'Osoba',
+      '1.11',
+      '2–8.11',
+      '9–15.11',
+      '16–22.11',
+      '23–29.11',
+      '30.11',
+      'Razem godzin',
+    ])
+    const cells = (name: string) =>
+      [...within(table).getByText(name).closest('tr')!.querySelectorAll('td')].slice(1).map((td) => td.textContent)
+    expect(cells('Anna Wróbel')).toEqual(['–', '33,5', '48', '–', '–', '–', '81,5'])
+    expect(cells('Razem')).toEqual(['–', '53,5', '48', '–', '–', '–', '101,5'])
+    expect(within(table).getByText(/więc suma jest niepełna/)).toBeInTheDocument()
+    expect(screen.getByText('Tydzień na przełomie miesięcy ma tu tylko dni z tego miesiąca.')).toBeInTheDocument()
+    expect(screen.queryByText('Wypłata brutto')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Poprzedni miesiąc' }))
+    expect(await screen.findByRole('table', { name: 'Godziny w tygodniach' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Cały miesiąc' }))
+    expect(screen.queryByRole('table', { name: 'Godziny w tygodniach' })).not.toBeInTheDocument()
+    expect(screen.getByText('Wypłata brutto')).toBeInTheDocument()
+  })
+
+  it('says nothing about cut weeks in a month of whole weeks', async () => {
+    const weeks = [1, 8, 15, 22].map((day) => ({
+      start: `2027-02-${String(day).padStart(2, '0')}`,
+      end: `2027-02-${String(day + 6).padStart(2, '0')}`,
+      hours: 8,
+    }))
+    api({ pending: [], rows: [row({ total: 32, by_week: [8, 8, 8, 8] })], weeks, month: '2027-02' })
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: 'Tygodnie' }))
+    expect(screen.getByRole('columnheader', { name: '22–28.02' })).toBeInTheDocument()
+    expect(screen.queryByText(/na przełomie miesięcy/)).not.toBeInTheDocument()
   })
 
   it('says nothing about shifts ahead in a month that has ended', async () => {

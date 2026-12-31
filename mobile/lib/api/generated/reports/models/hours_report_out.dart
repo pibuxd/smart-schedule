@@ -2,12 +2,14 @@
 
 import 'employee_hours_out.dart';
 import 'location_column_out.dart';
+import 'week_hours_out.dart';
 
 class HoursReportOut {
   const HoursReportOut({
     required this.month,
     required this.locations,
     required this.rows,
+    this.weeks,
     required this.total,
     this.pay,
     this.supplementsPay,
@@ -28,6 +30,9 @@ class HoursReportOut {
       rows: (json["rows"] as List<Object?>)
           .map((item) => EmployeeHoursOut.fromJson(item as Map<String, Object?>))
           .toList(),
+      weeks: json.containsKey("weeks")
+          ? (json["weeks"] as List<Object?>).map((item) => WeekHoursOut.fromJson(item as Map<String, Object?>)).toList()
+          : null,
       total: json["total"] as num,
       pay: json.containsKey("pay") ? json["pay"] as num? : null,
       supplementsPay: json.containsKey("supplements_pay") ? json["supplements_pay"] as num? : null,
@@ -46,6 +51,8 @@ class HoursReportOut {
 
   final List<EmployeeHoursOut> rows;
 
+  final List<WeekHoursOut>? weeks;
+
   final num total;
 
   final num? pay;
@@ -60,6 +67,7 @@ class HoursReportOut {
     "month",
     "locations",
     "rows",
+    "weeks",
     "total",
     "pay",
     "supplements_pay",
@@ -75,6 +83,7 @@ class HoursReportOut {
     "month": this.month,
     "locations": this.locations.map((item) => item.toJson()).toList(),
     "rows": this.rows.map((item) => item.toJson()).toList(),
+    if (this.weeks != null) "weeks": this.weeks?.map((item) => item.toJson()).toList(),
     "total": this.total,
     if (this.pay != null) "pay": this.pay,
     if (this.supplementsPay != null) "supplements_pay": this.supplementsPay,
