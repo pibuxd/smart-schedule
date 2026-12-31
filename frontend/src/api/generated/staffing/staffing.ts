@@ -1974,7 +1974,8 @@ export const getRemoveEmployeeUrl = (employeeId: string,
  * Remove the person from a location (`location_id`, by default their main one). From their only location
  * it is for good: past shifts and their hours stay, shifts ahead become empty places; a plain employee loses
  * access to the company and can come back only through a new invitation. From one of several locations only that
- * location goes; the person keeps working in the others (docs/plan.md, section 27).
+ * location goes; the person keeps working in the others (docs/plan.md, section 27). Managers and the owner are
+ * removed only by the owner (section 81).
  * @summary Remove Employee
  */
 export const removeEmployee = async (employeeId: string,
@@ -2031,7 +2032,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * Remove the person from a location (`location_id`, by default their main one). From their only location
  * it is for good: past shifts and their hours stay, shifts ahead become empty places; a plain employee loses
  * access to the company and can come back only through a new invitation. From one of several locations only that
- * location goes; the person keeps working in the others (docs/plan.md, section 27).
+ * location goes; the person keeps working in the others (docs/plan.md, section 27). Managers and the owner are
+ * removed only by the owner (section 81).
  * @summary Remove Employee
  */
 export const useRemoveEmployee = <TError = ErrorOut,

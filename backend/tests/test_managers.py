@@ -13,7 +13,7 @@ from apps.notifications.models import Notification
 from apps.notifications.services import LINKS, notification_text, push_path
 from apps.scheduling import generation
 from apps.scheduling.models import Assignment, AssignmentEvent, SchedulePeriod, ScheduleVersion, Shift
-from apps.staffing.models import EmployeeProfile
+from apps.staffing.models import EmployeeProfile, Position
 from apps.tenancy.models import Invitation, InvitationStatus, Location, Membership, Role
 from tests.conftest import at_once, next_phone
 from tests.test_removing import me_companies, schedule, shop  # noqa: F401
@@ -298,3 +298,132 @@ def test_promoted_and_removed_at_once(shop):  # noqa: F811
     # Promoted first: removing from the people list leaves the role; removed first: nobody to promote.
     kept = Membership.objects.filter(pk=person.membership_id).first()
     assert (kept is not None and kept.role == Role.MANAGER) == ("made" in results)
+
+
+class TestWhoRemovesAManager:
+    """Only the owner takes a manager off a location's people list, and nobody but the owner takes the owner off."""
+
+    def remove(self, api, shop, by, person):  # noqa: F811
+        return api.login(by).client.delete(f"/api/employees/{person.pk}?location_id={shop['location'].pk}")
+
+    def shown(self, api, shop, by) -> dict:  # noqa: F811
+        rows = api.login(by).get(f"/api/locations/{shop['location'].pk}/employees").json()
+        return {row["id"]: row["can_remove"] for row in rows}
+
+    def works_here(self, shop, membership):  # noqa: F811
+        return EmployeeProfile.objects.create(membership=membership, home_location=shop["location"])
+
+    def test_another_manager_cannot_and_the_shifts_stay(self, api, shop):  # noqa: F811
+        assignment = schedule(shop, published=True)
+        make(api, shop)
+        boss = add_manager(shop)
+        person = str(shop["employee"].pk)
+
+        assert self.shown(api, shop, boss.user) == {person: False}
+        refused = self.remove(api, shop, boss.user, shop["employee"])
+
+        assert refused.status_code == 403 and "tylko właściciel" in refused.json()["detail"]
+        assignment.refresh_from_db()
+        assert assignment.employee_id == shop["employee"].pk
+        assert EmployeeProfile.objects.get(pk=person).removed_at is None
+        assert not AssignmentEvent.objects.exists()
+        assert not Notification.objects.filter(kind="shifts_freed").exists()
+        # The owner still can.
+        assert self.shown(api, shop, shop["manager"]) == {person: True}
+        assert self.remove(api, shop, shop["manager"], shop["employee"]).status_code == 204
+
+    def test_nobody_removes_the_owner_but_the_owner(self, api, shop):  # noqa: F811
+        owner = self.works_here(shop, Membership.objects.get(user=shop["manager"]))
+        boss = add_manager(shop)
+        assert self.shown(api, shop, boss.user) == {str(shop["employee"].pk): True, str(owner.pk): False}
+        assert self.remove(api, shop, boss.user, owner).status_code == 403
+        assert self.shown(api, shop, shop["manager"])[str(owner.pk)]
+        assert self.remove(api, shop, shop["manager"], owner).status_code == 204
+        assert Membership.objects.get(user=shop["manager"]).role == Role.OWNER
+
+    def test_a_manager_of_another_location_who_works_here(self, api, shop):  # noqa: F811
+        rynek = Location.objects.create(company=shop["company"], name="Rynek")
+        person = self.works_here(shop, add_manager(shop, rynek, first_name="Jan"))
+        boss = add_manager(shop)
+        assert not self.shown(api, shop, boss.user)[str(person.pk)]
+        assert self.remove(api, shop, boss.user, person).status_code == 403
+
+    def test_a_manager_takes_themselves_off_the_shifts(self, api, shop):  # noqa: F811
+        boss = add_manager(shop)
+        own = self.works_here(shop, boss)
+        assert self.shown(api, shop, boss.user)[str(own.pk)]
+        assert self.remove(api, shop, boss.user, own).status_code == 204
+        assert Membership.objects.filter(pk=boss.pk, role=Role.MANAGER, locations=shop["location"]).exists()
+
+    def test_an_invitation_is_no_way_round(self, api, shop):  # noqa: F811
+        """A manager of another location invited to work here: whoever invited them may think again, until the owner
+        makes them a manager here."""
+        rynek = Location.objects.create(company=shop["company"], name="Rynek")
+        person = add_manager(shop, rynek, first_name="Jan")
+        boss = add_manager(shop)
+        invite = f"/api/locations/{shop['location'].pk}/invitations"
+
+        def invited():
+            answer = api.login(boss.user).post(invite, {"phone": person.user.phone_e164})
+            assert answer.status_code == 201
+            return f"/api/invitations/{answer.json()['id']}/cancel"
+
+        cancel = invited()
+        profile = EmployeeProfile.objects.get(membership=person)
+        assert self.shown(api, shop, boss.user)[str(profile.pk)]
+        assert api.post(cancel).status_code == 200
+        cancel = invited()
+        profile = EmployeeProfile.objects.get(membership=person)
+        assert make(api, shop, profile).status_code == 201
+        assert api.login(boss.user).post(cancel).status_code == 403
+        assert Invitation.objects.filter(location=shop["location"], status=InvitationStatus.PENDING).exists()
+        assert not self.shown(api, shop, boss.user)[str(profile.pk)]
+        assert self.remove(api, shop, boss.user, profile).status_code == 403
+        assert EmployeeProfile.objects.get(pk=profile.pk).removed_at is None
+
+
+def test_declining_tells_the_managers_of_every_location_with_an_empty_place(api, shop):  # noqa: F811
+    """Invited to one location and lent to another one: each location's managers hear about their own places."""
+    boss = add_manager(shop)
+    rynek = Location.objects.create(company=shop["company"], name="Rynek")
+    neighbour = add_manager(shop, rynek, first_name="Jan")
+    answer = api.login(shop["manager"]).post(
+        f"/api/locations/{shop['location'].pk}/invitations", {"phone": "+48602300410", "first_name": "Ewa"}
+    )
+    person = EmployeeProfile.objects.get(membership__user__invited_phone="+48602300410")
+    here = schedule(shop, published=True)
+    period = SchedulePeriod.objects.create(
+        location=rynek, start=shop["period"].start, end=shop["period"].end, status="published"
+    )
+    version = ScheduleVersion.objects.create(
+        period=period, number=1, status=ScheduleVersion.Status.PUBLISHED, published_at=timezone.now()
+    )
+    there = Shift.objects.create(
+        version=version,
+        location=rynek,
+        date=here.shift.date + timedelta(days=1),
+        shift_type=None,
+        position=Position.objects.create(location=rynek, name="Sprzedawca"),
+        start_at=here.shift.start_at + timedelta(days=1),
+        end_at=here.shift.end_at + timedelta(days=1),
+        slot_key="there",
+    )
+    lent = Assignment.objects.create(shift=there, employee=person, borrowed=True)
+    Assignment.objects.filter(pk=here.pk).update(employee=person)
+
+    invited = User.objects.create_user("+48602300410")
+    assert api.login(invited).post(f"/api/invitations/{answer.json()['id']}/decline").status_code == 200
+
+    for row in (here, lent):
+        row.refresh_from_db()
+        assert row.employee_id is None
+    kinds = {
+        user: set(Notification.objects.filter(user=user).values_list("kind", flat=True))
+        for user in (boss.user, neighbour.user, shop["manager"])
+    }
+    assert kinds[boss.user] == {"invitation_declined"}  # it says how many places are empty there
+    assert kinds[neighbour.user] == {"shifts_freed"}
+    assert kinds[shop["manager"]] == {"invitation_declined", "shifts_freed"}
+    told = Notification.objects.get(user=neighbour.user)
+    assert told.payload["location_name"] == "Rynek" and told.payload["name"] == "Ewa"
+    assert f"okres={period.pk}" in push_path(told.kind, told.payload)

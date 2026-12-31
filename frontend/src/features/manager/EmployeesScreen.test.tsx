@@ -377,6 +377,18 @@ describe('EmployeesScreen', () => {
       )
     })
 
+    it('does not let a manager remove another manager or the owner', async () => {
+      const boss = { ...person('e1', 'Ala', 1), is_manager: true, can_remove: false }
+      show([], [boss, person('e2', 'Ola', 1)], 'manager')
+      const sheet = await open('Ala Nowak')
+      expect(within(sheet).getByText('Tę osobę może usunąć z lokalu tylko właściciel firmy.')).toBeInTheDocument()
+      expect(within(sheet).queryByRole('button', { name: 'Usuń z lokalu' })).not.toBeInTheDocument()
+      expect(within(sheet).getByRole('button', { name: 'Zapisz' })).toBeEnabled()
+      fireEvent.keyDown(sheet, { key: 'Escape' })
+      await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      expect(within(await open('Ola Nowak')).getByRole('button', { name: 'Usuń z lokalu' })).toBeEnabled()
+    })
+
     it('is not there for a manager', async () => {
       const calls = show([], [person('e1', 'Ala', 1)], 'manager')
       const sheet = await open('Ala Nowak')

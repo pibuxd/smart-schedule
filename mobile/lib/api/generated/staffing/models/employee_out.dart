@@ -22,6 +22,7 @@ class EmployeeOut {
     required this.isActive,
     required this.isManager,
     this.isOwner = false,
+    this.canRemove = true,
     this.draftShifts = 0,
     this.homeLocationId,
     this.homeLocationName = "",
@@ -63,6 +64,7 @@ class EmployeeOut {
       isActive: json["is_active"] as bool,
       isManager: json["is_manager"] as bool,
       isOwner: json.containsKey("is_owner") ? json["is_owner"] as bool : false,
+      canRemove: json.containsKey("can_remove") ? json["can_remove"] as bool : true,
       draftShifts: json.containsKey("draft_shifts") ? json["draft_shifts"] as int : 0,
       homeLocationId: json.containsKey("home_location_id") ? json["home_location_id"] as String? : null,
       homeLocationName: json.containsKey("home_location_name") ? json["home_location_name"] as String : "",
@@ -112,6 +114,8 @@ class EmployeeOut {
 
   final bool isOwner;
 
+  final bool canRemove;
+
   final int draftShifts;
 
   final String? homeLocationId;
@@ -145,6 +149,7 @@ class EmployeeOut {
     "is_active",
     "is_manager",
     "is_owner",
+    "can_remove",
     "draft_shifts",
     "home_location_id",
     "home_location_name",
@@ -176,6 +181,7 @@ class EmployeeOut {
     "is_active": this.isActive,
     "is_manager": this.isManager,
     "is_owner": this.isOwner,
+    "can_remove": this.canRemove,
     "draft_shifts": this.draftShifts,
     if (this.homeLocationId != null) "home_location_id": this.homeLocationId,
     "home_location_name": this.homeLocationName,

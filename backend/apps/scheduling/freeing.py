@@ -88,8 +88,9 @@ def rescore(freed: Freed) -> None:
             save_scores(version, load_version(version).scores)
 
 
-def tell_managers(freed: Freed, name: str, by) -> None:
-    """The other managers of each location with new empty places in a published schedule, once per period."""
+def tell_managers(freed: Freed, name: str, by, told=None) -> None:
+    """The other managers of each location with new empty places in a published schedule, once per period. `told`: the
+    location whose managers hear about it in another notification."""
     from apps.notifications.services import location_manager_ids, notify
 
     periods: dict = {}
@@ -97,6 +98,8 @@ def tell_managers(freed: Freed, name: str, by) -> None:
         periods.setdefault(row.shift.version.period_id, []).append(row.shift)
     for period_id, shifts in periods.items():
         location = shifts[0].location
+        if location == told:
+            continue
         payload = {
             "name": name,
             "count": len(shifts),

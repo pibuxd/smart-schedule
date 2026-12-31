@@ -190,6 +190,8 @@ class EmployeeOut(Schema):
     is_manager: bool
     # The owner runs every location already, so there is nothing to promote them to and no role to take away.
     is_owner: bool = False
+    # In a location's list: whether I may remove the person from it (managers and the owner: only the owner may).
+    can_remove: bool = True
     # Shifts from today on in drafts not published yet: switching the person off leaves them to be moved.
     draft_shifts: int = 0
     # The person's main location. In the list of another location the person works there as an extra location
@@ -702,7 +704,7 @@ def location_employees(request, location_id: UUID):
         ctx.qs(EmployeeProfile)
         .filter(works_in_q(location), removed_at__isnull=True)
         .select_related("membership__user", "home_location")
-        .prefetch_related("extra_locations")
+        .prefetch_related("extra_locations", "membership__locations")
         .order_by("pk")
     )
     profiles.sort(key=lambda p: (not p.is_active, by_surname(p.membership.user)))
@@ -721,7 +723,15 @@ def location_employees(request, location_id: UUID):
     return [
         _employee_out(
             p, positions[p.pk], levels[p.pk], location, here, p.membership.user_id in elsewhere, waiting
-        ).model_copy(update={"draft_shifts": drafts.get(p.pk, 0), "published_shifts": published.get(p.pk, 0)})
+        ).model_copy(
+            update={
+                "draft_shifts": drafts.get(p.pk, 0),
+                "published_shifts": published.get(p.pk, 0),
+                "can_remove": removal.may_remove(
+                    ctx.membership, p.membership, location, waiting=p.membership.user.shown_phone in waiting
+                ),
+            }
+        )
         for p in profiles
     ]
 
@@ -952,7 +962,8 @@ def remove_employee(request, employee_id: UUID, location_id: UUID | None = None)
     """Remove the person from a location (`location_id`, by default their main one). From their only location
     it is for good: past shifts and their hours stay, shifts ahead become empty places; a plain employee loses
     access to the company and can come back only through a new invitation. From one of several locations only that
-    location goes; the person keeps working in the others (docs/plan.md, section 27)."""
+    location goes; the person keeps working in the others (docs/plan.md, section 27). Managers and the owner are
+    removed only by the owner (section 81)."""
     ctx, profile = context_for(request, EmployeeProfile, employee_id)
     location = ctx.get(Location, pk=location_id) if location_id else profile.home_location
     ctx.require_manager_of(location)

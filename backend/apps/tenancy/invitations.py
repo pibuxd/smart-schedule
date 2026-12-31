@@ -462,7 +462,7 @@ def _leave(invitation: Invitation, by=None) -> None:
         and profile.removed_at is None
         and profile.works_in(invitation.location)
     ):
-        remove_from_location(profile, invitation.location, by)
+        remove_from_location(profile, invitation.location, by, waiting=True)
 
 
 @transaction.atomic

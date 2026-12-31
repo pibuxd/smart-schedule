@@ -70,6 +70,8 @@ grafik czterech lokali w mniej niż 15 minut.
     do niej dostęp.
   - „Usuń z lokalu” przy kierowniku zabiera rolę i pracę w tym lokalu naraz; inne lokale tej osoby zostają.
   - Ostatniego kierownika też można usunąć, bo właściciel zarządza każdym lokalem. Właściciela nie da się odwołać.
+  - Zwykły kierownik nie usunie z lokalu ani innego kierownika, ani właściciela, także gdy pracują tu na zmianach. Siebie
+    może zdjąć ze zmian i dalej zarządza.
 - Jedna osoba to jedno konto na numer telefonu w całym systemie. Może pracować w kilku firmach (wybiera firmę
   w nagłówku, a ekran startowy zależy od firmy wybranej ostatnio na tym urządzeniu) i w kilku lokalach jednej firmy.
 - Pracownik ma jeden **lokal główny** i dowolnie wiele **dodatkowych**. Dyspozycje, stopień, cel i maksimum godzin
@@ -278,7 +280,8 @@ Kierownik może usunąć wszystko, co dodał, a historia grafików i godzin zost
 - **Osoba** („Usuń z lokalu”): bez żadnej zmiany w zapisanych grafikach znika całkiem. Ze zmianami znika z list i traci
   dostęp, ale jej dawne zmiany i godziny zostają; wraca tylko przez nowe zaproszenie. Kto pracuje w kilku lokalach,
   odchodzi tylko z tego jednego. **Zmiany, które się jeszcze nie zaczęły, stają się wolne**, w szkicach i w opublikowanym
-  grafiku, a pozostali kierownicy dostają o tym powiadomienie. Tak samo przy anulowanym i odrzuconym zaproszeniu.
+  grafiku, a pozostali kierownicy dostają o tym powiadomienie. Tak samo przy anulowanym i odrzuconym zaproszeniu,
+  także w innym lokalu, który tę osobę pożyczył.
 - **Stanowisko**: znika z ustawień i od ludzi, a dawne grafiki dalej pokazują jego nazwę.
 - **Grupa lokali** (właściciel): lokale zostają i zachowują zasady grupy jako własne. Tak samo lokal wyjęty z grupy;
   gdy wraca, zasady takie same jak w grupie znów idą za nią.

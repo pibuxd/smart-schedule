@@ -468,7 +468,7 @@ def notification_text(kind: str, payload: dict) -> str:
             count = int(p.get("count") or 1)
             empty = "jest wolna zmiana" if count == 1 else f"są wolne zmiany ({count}), najbliższa"
             return (
-                f"{p.get('name') or 'Ktoś'} już nie pracuje w lokalu {p.get('location_name', '')}, "
+                f"{p.get('name') or 'Ktoś'} nie będzie już pracować w lokalu {p.get('location_name', '')}, "
                 f"więc w grafiku {empty} {_day(p.get('date'))}. Wpisz kogoś innego w „Grafik”."
             )
         case "shifts_taken_off":

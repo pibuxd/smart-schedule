@@ -7040,7 +7040,7 @@
             }
           }
         },
-        "description": "Remove the person from a location (`location_id`, by default their main one). From their only location\nit is for good: past shifts and their hours stay, shifts ahead become empty places; a plain employee loses\naccess to the company and can come back only through a new invitation. From one of several locations only that\nlocation goes; the person keeps working in the others (docs/plan.md, section 27).",
+        "description": "Remove the person from a location (`location_id`, by default their main one). From their only location\nit is for good: past shifts and their hours stay, shifts ahead become empty places; a plain employee loses\naccess to the company and can come back only through a new invitation. From one of several locations only that\nlocation goes; the person keeps working in the others (docs/plan.md, section 27). Managers and the owner are\nremoved only by the owner (section 81).",
         "tags": [
           "staffing"
         ],
@@ -17497,6 +17497,11 @@
           "is_owner": {
             "default": false,
             "title": "Is Owner",
+            "type": "boolean"
+          },
+          "can_remove": {
+            "default": true,
+            "title": "Can Remove",
             "type": "boolean"
           },
           "draft_shifts": {

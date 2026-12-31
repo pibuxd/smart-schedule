@@ -24,10 +24,12 @@ from ninja.errors import HttpError
 
 from apps.accounts.models import phone_for_text
 from apps.staffing.models import EmployeeProfile, Position, PositionExperience
-from apps.tenancy.models import Company, Invitation, InvitationStatus, Location, Role
+from apps.tenancy.models import Company, Invitation, InvitationStatus, Location, Membership, Role
 
 if TYPE_CHECKING:
     from apps.scheduling.freeing import Freed
+
+ONLY_THE_OWNER = "Kierownika i właściciela może usunąć z lokalu tylko właściciel firmy."
 
 
 def lock_company(company_id) -> None:
@@ -50,12 +52,24 @@ def lock_person(profile: EmployeeProfile) -> EmployeeProfile:
     return locked
 
 
+def may_remove(by: Membership, person: Membership, location: Location, *, waiting: bool) -> bool:
+    """Whether `by`, who runs the location, may take the person off its people list. Managers and the owner only by the
+    owner (docs/plan.md, section 81); anybody may take themselves off the shifts. `waiting`: the person has not answered
+    the invitation to this location. Whoever invited a manager of another location may still think again."""
+    if by.role == Role.OWNER or by.pk == person.pk or not person.is_manager:
+        return True
+    return waiting and person.role == Role.MANAGER and location not in person.locations.all()
+
+
 @transaction.atomic
-def remove_from_location(profile: EmployeeProfile, location: Location, by=None) -> None:
+def remove_from_location(profile: EmployeeProfile, location: Location, by=None, *, waiting: bool = False) -> None:
     """ "Usuń z lokalu": the person leaves this location, and with their only one the company's schedules. Two managers
     who remove the same person at once wait for each other; the second one decides on what the first one left. An
-    invitation to this location that the person has not answered is cancelled. `by`: the manager who removes them; the
-    other managers hear about shifts that are empty now (without `by` the caller tells them)."""
+    invitation to this location that the person has not answered is cancelled.
+
+    `by`: the manager who removes them (403 when they may not, `may_remove`), None when the person declined an
+    invitation. `waiting`: that invitation has just been cancelled. The other managers of each location hear about
+    shifts that are empty now; about a declined invitation the caller tells the managers of this location."""
     from apps.scheduling.freeing import free_shifts, lock_schedules, rescore, tell_managers
 
     lock_company(profile.company_id)
@@ -63,13 +77,15 @@ def remove_from_location(profile: EmployeeProfile, location: Location, by=None) 
     profile = lock_person(profile)
     if profile.removed_at is not None or not profile.works_in(location):
         raise HttpError(404, "Nie znaleziono.")
-    Invitation.objects.for_company(profile.company_id).filter(
-        location=location,
-        phone_e164=profile.membership.user.shown_phone,
-        role=Role.EMPLOYEE,
-        status=InvitationStatus.PENDING,
-    ).update(status=InvitationStatus.CANCELLED, decided_at=timezone.now())
     user = profile.membership.user
+    unanswered = Invitation.objects.for_company(profile.company_id).filter(
+        location=location, phone_e164=user.shown_phone, role=Role.EMPLOYEE, status=InvitationStatus.PENDING
+    )
+    if by is not None:
+        remover = Membership.objects.for_company(profile.company_id).get(user=by)
+        if not may_remove(remover, profile.membership, location, waiting=waiting or unanswered.exists()):
+            raise HttpError(403, ONLY_THE_OWNER)
+    unanswered.update(status=InvitationStatus.CANCELLED, decided_at=timezone.now())
     stays = profile.extra_locations.exists()
     freed = free_shifts(profile, by, location if stays else None)
     if stays:
@@ -77,10 +93,10 @@ def remove_from_location(profile: EmployeeProfile, location: Location, by=None) 
     else:
         remove_employee(profile, keep=freed.anything)
     rescore(freed)
-    if by is not None:
-        tell_managers(freed, user.full_name or phone_for_text(user.shown_phone), by)
-        if freed.published and user.pk != by.pk and (stays or profile.membership.is_manager):
-            _tell_person(user, location, freed)
+    name = user.full_name or phone_for_text(user.shown_phone)
+    tell_managers(freed, name, by, told=location if by is None else None)
+    if by is not None and freed.published and user.pk != by.pk and (stays or profile.membership.is_manager):
+        _tell_person(user, location, freed)
 
 
 def _tell_person(user, location: Location, freed: Freed) -> None:

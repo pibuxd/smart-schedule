@@ -25,6 +25,7 @@ export interface EmployeeOut {
   is_active: boolean;
   is_manager: boolean;
   is_owner?: boolean;
+  can_remove?: boolean;
   draft_shifts?: number;
   home_location_id?: string | null;
   home_location_name?: string;

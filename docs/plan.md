@@ -3328,6 +3328,10 @@ Prośba: awans pracownika bez dodatkowego zaproszenia oraz usuwanie pracownika a
 3. **Odebranie roli.** Bez innego lokalu do zarządzania członkostwo wraca do roli `employee`; bez profilu pracownika
    znika, a z profilem ukrytym (`removed_at`) nie daje dostępu (`removed_from_company`). Prawa liczą się przy każdym żądaniu,
    więc działa od razu, także w otwartej sesji.
+   **Kto kogo usuwa** (`removal.may_remove`, sprawdzane po blokadzie firmy, więc świeżo awansowana osoba jest już chroniona):
+   kierownika dowolnego lokalu i właściciela tylko właściciel; każdy siebie. Wyjątek: kierownik innego lokalu, który nie
+   odpowiedział jeszcze na zaproszenie do tego, bo zapraszający może je cofnąć. Anulowanie zaproszenia sprawdza to samo.
+   Ekran wie to z `EmployeeOut.can_remove`.
 4. **Zwalnianie zmian** (`apps/scheduling/freeing.py`, wołane z `removal.remove_from_location`): zmiany przed rozpoczęciem
    w opublikowanym grafiku i we wszystkich nieopublikowanych wersjach (do starszego szkicu można wrócić) tracą osobę
    i przypięcie. W opublikowanym dochodzi wiersz `AssignmentEvent` (osoba → nikt), otwarte oddanie i inne godziny wygasają.
@@ -3337,7 +3341,8 @@ Prośba: awans pracownika bez dodatkowego zaproszenia oraz usuwanie pracownika a
    historia miała na kogo wskazywać.
 6. **Blokady**: firma → wszystkie niezakończone okresy firmy → osoba. Układanie, które trwało w tym czasie, nie zapisze
    szkicu z tą osobą (`generation._somebody_left`).
-7. **Powiadomienia**: `made_manager`, `manager_role_taken`, `shifts_freed` (inni kierownicy lokalu, raz na okres),
+7. **Powiadomienia**: `made_manager`, `manager_role_taken`, `shifts_freed` (inni kierownicy każdego lokalu ze zwolnioną
+   zmianą, raz na okres; po odrzuconym zaproszeniu kierownicy zapraszającego lokalu mają to w `invitation_declined`),
    `shifts_taken_off` (osoba, która dalej ma dostęp do firmy).
 
 Testy: `tests/test_managers.py`. Asystent mówi, gdzie to zrobić, ale sam roli nie zmienia; rozmowa próbna: `G1`.
