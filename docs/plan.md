@@ -3362,8 +3362,10 @@ Spec: „Asystent kierownika”, „Zasady wielu lokali”. Testy: `tests/test_a
    `differences` dopisuje „zostaje bez wyjątków” przy zmienianej zasadzie, która w tym lokalu taka jest i zostaje; uwaga
    `SOFT_RULES_NOTE` pojawia się, gdy któraś zmieniana zasada ma gdzieś wyjątki, a `STRICT_RULES_NOTE`, gdy gdzieś ich nie ma; `companywide.own_words` usuwa z odpowiedzi
    zdania o wyjątkach, a gdy coś pominięto, także te o przepisaniu wszystkiego. Pominięte części planu są w `left_out`
-   (i w uwagach) i idą do historii rozmowy, więc na „co pominąłeś?” model odpowiada z nich. Rozmowy L3, L11 i L12 próby
-   same piszą, czy tak wyszło („SPRAWDZENIE”).
+   (i w uwagach) i idą do historii rozmowy, więc na „co pominąłeś?” model odpowiada z nich. Zdanie mówi dokładnie, czego
+   lokalowi brakuje („nie ma tam stanowiska „Cukiernik””), bo ogólne „stanowiska albo zmiany” model powtórzył jako „ani
+   stanowiska, ani zmiany”. Gdy po wycięciu zdań z odpowiedzi zostaje mniej niż 8 słów i nic o tym, co się zmienia,
+   aplikacja wstawia własne zdanie. Rozmowy L3, L11 i L12 próby same piszą, czy tak wyszło („SPRAWDZENIE”).
 
 Założenie: „takie zasady jak w Bibicach” to zakładka „Zasady” Bibic, bez ustaleń na okres.
 

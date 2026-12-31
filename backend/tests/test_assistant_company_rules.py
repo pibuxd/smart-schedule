@@ -200,6 +200,17 @@ class TestWhatOnlyTheAppKnowsOfEachLocation:
         reply = "Proponuję zasady jak w Bibicach, z wyjątkiem Zabierzowa."
         assert ask(api, shop, monkeypatch, change("Centrum", copy_from="Bibice"), reply=reply)["reply"] == reply
 
+    def test_too_little_left_of_a_reply_becomes_the_apps_own_sentence(self, api, shop, with_key, monkeypatch):
+        """The repeated try-out of L12 (31.12.2026): only "To zmiana „Zasad” na stałe." was left of the reply."""
+        strict = change("Centrum", rules=[rule_change("fair_weekends", enabled=True, is_hard=True)])
+        thin = "Ustawię tę zasadę bez wyjątków we wszystkich lokalach. To zmiana „Zasad” na stałe."
+        assert ask(api, shop, monkeypatch, strict, reply=thin)["reply"] == services.CHANGES_REPLY
+        enough = (
+            "Ustawię tę zasadę bez wyjątków. Proponuję włączyć w lokalu Centrum zasadę o sprawiedliwych weekendach."
+        )
+        body = ask(api, shop, monkeypatch, strict, reply=enough)
+        assert body["reply"] == "Proponuję włączyć w lokalu Centrum zasadę o sprawiedliwych weekendach."
+
     def test_what_was_left_out_is_never_called_everything(self, api, shop, with_key, monkeypatch):
         baker = Position.objects.create(location=shop["bibice"], name="Piekarz")
         rule(shop["bibice"], "min_position_on_closing", 1, params={"position": str(baker.pk)})
@@ -210,8 +221,10 @@ class TestWhatOnlyTheAppKnowsOfEachLocation:
         body = ask(api, shop, monkeypatch, copy, reply=said)
 
         assert body["reply"] == services.CHANGES_REPLY
-        left_out = "Centrum: zasadę „Ktoś odpowiedzialny na zamknięciu” zostawię bez zmian"
-        assert any(note.startswith(left_out) for note in body["notes"])
+        # Exactly what Centrum lacks: the model turned "stanowiska albo zmiany" into "ani stanowiska, ani zmiany".
+        left_out = "Centrum: zasadę „Ktoś odpowiedzialny na zamknięciu” zostawię bez zmian, "
+        left_out += "bo nie ma tam stanowiska „Piekarz”."
+        assert left_out in body["notes"]
         assert accept(api, body).status_code == 200
         # The next message can ask what was left out: the history says it, in the plan's words.
         chat = {"location": shop["bibice"], "created_by": shop["manager"], "rule_set_id": body["rule_set_id"]}
@@ -411,7 +424,7 @@ class TestGroups:
             names = [companywide._Names.of(ctx, shop[n]) for n in ("bibice", "centrum")]
             before = companywide.current_items(ctx, shop["centrum"])
             items, left_out = companywide.copied(wanted, names[0], before, names[1])
-            assert left_out == []
+            assert left_out == {}
             companywide.save(ctx, shop["centrum"], [item.model_dump(mode="json") for item in items])
             assert works(shop, shop["centrum"]) == works(shop, shop["bibice"])
 

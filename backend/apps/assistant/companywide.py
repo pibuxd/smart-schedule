@@ -148,24 +148,27 @@ class _Names:
         return next((name for name, pk in getattr(self, param).items() if pk == str(value)), None)
 
 
-def copied(source: list, source_names: _Names, target: list, names: _Names) -> tuple[list, list[str]]:
+def copied(source: list, source_names: _Names, target: list, names: _Names) -> tuple[list, dict[str, list[str]]]:
     """The source's list for another location: its order, switches, numbers and "bez wyjątków". Positions and shifts
-    are matched by name; a rule about one the location does not have stays there as it is (the second value)."""
+    are matched by name; a rule about one the location does not have stays there as it is (the second value: code ->
+    what the location lacks, "stanowiska „Cukiernik”")."""
     own = {item.code: item for item in target}
-    result, left_out = [], []
+    result, left_out = [], {}
     for item in source:
         kept = own[item.code].model_copy(deep=True)
         if not item.enabled:
             kept.enabled = kept.is_hard = False
             result.append(kept)
             continue
-        params = dict(item.params)
-        for param in ("position", "shift_type"):
+        params, lacking = dict(item.params), []
+        for param, what in (("position", "stanowiska"), ("shift_type", "zmiany")):
             if params.get(param):
-                params[param] = readings._lookup(source_names.label(param, params[param]), getattr(names, param))
+                label = source_names.label(param, params[param])
+                params[param] = readings._lookup(label, getattr(names, param))
                 if params[param] is None:
-                    left_out.append(item.code)
-        if item.code in left_out:
+                    lacking.append(f"{what} „{label}”")
+        if lacking:
+            left_out[item.code] = lacking
             result.append(kept)
         else:
             result.append(item.model_copy(update={"params": params}))
@@ -288,10 +291,11 @@ def check(ctx: TenantContext | None, answers: list[llm.CompanyRules]) -> Changes
                 # What the source has now, not what an earlier part of this plan would make of it.
                 wanted[pk], left_out = copied(before[source], names[source], wanted[pk], names[pk])
                 handover[pk] = by_id[source].handover_without_approval
-                for code in left_out:
+                for code, lacking in left_out.items():
+                    # Exactly what is missing: "stanowiska albo zmiany" came back from the model as "ani" (31.12.2026).
                     out.left_out.append(
-                        f"{where}: zasadę „{RULES_BY_CODE[code].label}” zostawię bez zmian, bo nie ma tam takiego "
-                        f"stanowiska albo zmiany jak w lokalu {by_id[source].name}."
+                        f"{where}: zasadę „{RULES_BY_CODE[code].label}” zostawię bez zmian, bo nie ma tam "
+                        f"{' ani '.join(lacking)}."
                     )
             good = []
             for change in answer.rule_changes:
@@ -413,6 +417,14 @@ _EVERYTHING = re.compile(
 )
 
 
+MIN_WORDS_LEFT = 8
+# A short sentence still says what the plan does when it has one of these ("Ustawię wszędzie 5 dni.").
+_SAYS_WHAT = re.compile(
+    r"\bproponuj|\bustawi|\bzmieni[ęaćm]|\bw[łl][ąa]cz|\bwy[łl][ąa]cz|\bprzepis|\bskopiuj|\bzapisz|\bprzenios|\bdodam",
+    re.I,
+)
+
+
 def own_words(reply: str, changes: Changes) -> str:
     """The model's reply to a plan about the locations' rules without what only the app knows of each location:
     whether a rule has exceptions there and, when a part was left out, that everything was copied."""
@@ -420,7 +432,10 @@ def own_words(reply: str, changes: Changes) -> str:
     def drop(sentence: str) -> bool:
         return bool(_ABOUT_EXCEPTIONS.search(sentence) or (changes.left_out and _EVERYTHING.search(sentence)))
 
-    return readings.without(reply, drop)
+    kept = readings.without(reply, drop)
+    # What is left of a cut reply may say nothing ("To zmiana „Zasad” na stałe."): then the app's own sentence.
+    thin = len(re.findall(r"\w+", kept)) < MIN_WORDS_LEFT and not _SAYS_WHAT.search(kept)
+    return "" if kept != reply and thin else kept
 
 
 # ---------------------------------------------------------------------------------------------------- saving
