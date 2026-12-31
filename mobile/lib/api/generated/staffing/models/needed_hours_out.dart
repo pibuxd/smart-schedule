@@ -15,6 +15,7 @@ class NeededHoursOut {
     required this.closedDays,
     required this.otherStaffingDays,
     required this.shiftsWithoutHours,
+    this.daysWithSpareSets = 0,
     required this.schedules,
     this.additionalProperties = const {},
   });
@@ -34,6 +35,7 @@ class NeededHoursOut {
     closedDays: (json["closed_days"] as List<Object?>).map((item) => item as String).toList(),
     otherStaffingDays: (json["other_staffing_days"] as List<Object?>).map((item) => item as String).toList(),
     shiftsWithoutHours: (json["shifts_without_hours"] as List<Object?>).map((item) => item as String).toList(),
+    daysWithSpareSets: json.containsKey("days_with_spare_sets") ? json["days_with_spare_sets"] as int : 0,
     schedules: (json["schedules"] as List<Object?>)
         .map((item) => NeededArrangedOut.fromJson(item as Map<String, Object?>))
         .toList(),
@@ -63,6 +65,8 @@ class NeededHoursOut {
 
   final List<String> shiftsWithoutHours;
 
+  final int daysWithSpareSets;
+
   final List<NeededArrangedOut> schedules;
 
   static const _knownKeys = <String>{
@@ -76,6 +80,7 @@ class NeededHoursOut {
     "closed_days",
     "other_staffing_days",
     "shifts_without_hours",
+    "days_with_spare_sets",
     "schedules",
   };
 
@@ -94,6 +99,7 @@ class NeededHoursOut {
     "closed_days": this.closedDays.map((item) => item).toList(),
     "other_staffing_days": this.otherStaffingDays.map((item) => item).toList(),
     "shifts_without_hours": this.shiftsWithoutHours.map((item) => item).toList(),
+    "days_with_spare_sets": this.daysWithSpareSets,
     "schedules": this.schedules.map((item) => item.toJson()).toList(),
   };
 }

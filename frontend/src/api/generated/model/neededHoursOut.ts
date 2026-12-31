@@ -18,5 +18,6 @@ export interface NeededHoursOut {
   closed_days: string[];
   other_staffing_days: string[];
   shifts_without_hours: string[];
+  days_with_spare_sets?: number;
   schedules: NeededArrangedOut[];
 }

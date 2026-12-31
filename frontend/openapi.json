@@ -17729,6 +17729,11 @@
             "title": "Shifts Without Hours",
             "type": "array"
           },
+          "days_with_spare_sets": {
+            "default": 0,
+            "title": "Days With Spare Sets",
+            "type": "integer"
+          },
           "schedules": {
             "items": {
               "$ref": "#/components/schemas/NeededArrangedOut"
