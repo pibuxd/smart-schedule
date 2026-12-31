@@ -710,7 +710,7 @@ class TenancyClient {
   ///
   /// Delete a location added by mistake (owner only): one without employees and without any schedule period.
   /// A location that has worked is archived instead, so its schedules and hours stay. For a day it can be restored
-  /// (docs/plan.md, section 88).
+  /// (docs/plan.md, section 96).
   Future<models.DeletedOut> deleteLocation({
     Map<String, Object?> extra = const {
       "openapi.security": [
@@ -788,7 +788,7 @@ class TenancyClient {
   ///
   /// Delete a location group (owner only). Its locations stay, without a group, and keep working as before:
   /// each one gets the group's rules and weights it was using as its own. For a day it can be restored
-  /// (docs/plan.md, section 88).
+  /// (docs/plan.md, section 96).
   Future<models.DeletedOut> deleteGroup({
     Map<String, Object?> extra = const {
       "openapi.security": [

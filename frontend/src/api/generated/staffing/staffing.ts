@@ -495,7 +495,7 @@ export const getDeletePositionUrl = (positionId: string,) => {
 /**
  * Also removes its staffing and takes it from people. A position that a saved schedule uses is kept hidden
  * (old schedules still show its name), so the manager can always get rid of it. For a day it can be restored
- * (docs/plan.md, section 88).
+ * (docs/plan.md, section 96).
  * @summary Delete Position
  */
 export const deletePosition = async (positionId: string, options?: Parameters<typeof apiFetch>[1]): Promise<deletePositionResponse> => {
@@ -550,7 +550,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     /**
  * Also removes its staffing and takes it from people. A position that a saved schedule uses is kept hidden
  * (old schedules still show its name), so the manager can always get rid of it. For a day it can be restored
- * (docs/plan.md, section 88).
+ * (docs/plan.md, section 96).
  * @summary Delete Position
  */
 export const useDeletePosition = <TError = ErrorOut,
@@ -861,7 +861,7 @@ export const getDeleteShiftTypeUrl = (shiftTypeId: string,) => {
 
 /**
  * Removes its staffing too. Saved schedules keep their shifts (with the hours copied). For a day it can be
- * restored (docs/plan.md, section 88).
+ * restored (docs/plan.md, section 96).
  * @summary Delete Shift Type
  */
 export const deleteShiftType = async (shiftTypeId: string, options?: Parameters<typeof apiFetch>[1]): Promise<deleteShiftTypeResponse> => {
@@ -915,7 +915,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     /**
  * Removes its staffing too. Saved schedules keep their shifts (with the hours copied). For a day it can be
- * restored (docs/plan.md, section 88).
+ * restored (docs/plan.md, section 96).
  * @summary Delete Shift Type
  */
 export const useDeleteShiftType = <TError = ErrorOut,
@@ -1980,7 +1980,7 @@ export const getRemoveEmployeeUrl = (employeeId: string,
  * it is for good: past shifts and their hours stay, shifts ahead become empty places; a plain employee loses
  * access to the company and can come back only through a new invitation. From one of several locations only that
  * location goes; the person keeps working in the others (docs/plan.md, section 27). Managers and the owner are
- * removed only by the owner (section 84). For a day the removal can be undone (section 88).
+ * removed only by the owner (section 84). For a day the removal can be undone (section 96).
  * @summary Remove Employee
  */
 export const removeEmployee = async (employeeId: string,
@@ -2038,7 +2038,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * it is for good: past shifts and their hours stay, shifts ahead become empty places; a plain employee loses
  * access to the company and can come back only through a new invitation. From one of several locations only that
  * location goes; the person keeps working in the others (docs/plan.md, section 27). Managers and the owner are
- * removed only by the owner (section 84). For a day the removal can be undone (section 88).
+ * removed only by the owner (section 84). For a day the removal can be undone (section 96).
  * @summary Remove Employee
  */
 export const useRemoveEmployee = <TError = ErrorOut,
