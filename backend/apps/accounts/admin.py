@@ -4,6 +4,7 @@ from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.forms import AdminUserCreationForm, UserChangeForm
 
 from apps.accounts.models import LoginCode, User, normalize_bank_account, normalize_phone
+from apps.core.admin_base import NewestFirstAdmin
 from apps.tenancy.models import Invitation, InvitationStatus
 
 
@@ -33,23 +34,15 @@ class UserEditForm(PhoneCleanMixin, UserChangeForm):
 
 
 @admin.register(User)
-class UserAdmin(BaseUserAdmin):
+class UserAdmin(NewestFirstAdmin, BaseUserAdmin):
     form = UserEditForm
     add_form = UserCreateForm
-    ordering = ("last_name", "first_name")
-    list_display = (
-        "phone_e164",
-        "first_name",
-        "last_name",
-        "invited_phone",
-        "is_staff",
-        "is_support",
-        "is_active",
-        "date_joined",
-        "deleted_at",
-    )
-    list_filter = ("is_staff", "is_superuser", "is_support", "is_active")
-    search_fields = ("phone_e164", "invited_phone", "first_name", "last_name")
+    ordering = ()  # Django's class sorts by `username`
+    list_ordering = ("-date_joined",)
+    list_display = ("person", "phone", "date_joined", "state")
+    list_filter = ("is_active", "is_support", "is_staff", "is_superuser")
+    search_fields = ("phone_e164", "invited_phone", "first_name", "last_name", "memberships__company__name")
+    search_help_text = "Imię, nazwisko, numer telefonu albo firma"
     # Filled in = not an account yet, only a person some company invited (`User.invited_phone`).
     readonly_fields = ("invited_phone",)
     fieldsets = (
@@ -71,6 +64,23 @@ class UserAdmin(BaseUserAdmin):
         ),
     )
 
+    @admin.display(description="osoba", ordering="last_name")
+    def person(self, user: User) -> str:
+        return user.full_name or "bez imienia"
+
+    @admin.display(description="numer telefonu", ordering="phone_e164")
+    def phone(self, user: User) -> str:
+        return user.shown_phone
+
+    @admin.display(description="stan")
+    def state(self, user: User) -> str:
+        if user.deleted_at:
+            return "usunięte"
+        if user.invited_phone:
+            return "zaproszenie, jeszcze bez konta"
+        also = [user.is_support and "zespół Grafikomatu", user.is_staff and "panel admina"]
+        return ", ".join(["aktywne" if user.is_active else "wyłączone", *filter(None, also)])
+
     def save_model(self, request, obj, form, change):
         """Changing the phone number moves the whole account (memberships, schedule history) to the new number.
 
@@ -88,8 +98,8 @@ class UserAdmin(BaseUserAdmin):
 
 
 @admin.register(LoginCode)
-class LoginCodeAdmin(admin.ModelAdmin):
-    list_display = ("phone_e164", "created_at", "expires_at", "attempts", "used_at", "ip")
+class LoginCodeAdmin(NewestFirstAdmin):
+    list_display = ("created_at", "phone_e164", "used_at", "attempts", "expires_at", "ip")
     search_fields = ("phone_e164",)
     readonly_fields = ("phone_e164", "code_hash", "created_at", "expires_at", "attempts", "used_at", "ip")
 

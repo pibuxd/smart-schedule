@@ -28,7 +28,7 @@ w historii gita.
    · [Koszty asystenta](#koszty-asystenta)
 7. Konto i dostęp: [Logowanie i zaproszenia](#logowanie-i-zaproszenia) · [Usuwanie konta](#usuwanie-konta)
    · [Dostęp i subskrypcja](#dostęp-i-subskrypcja)
-   · [Konto i panel zespołu Grafikomatu](#konto-i-panel-zespołu-grafikomatu)
+   · [Konto i panel zespołu Grafikomatu](#konto-i-panel-zespołu-grafikomatu) · [Panel admina](#panel-admina)
 8. Aplikacje i strona publiczna: [Aplikacje na iPhone'a i Androida](#aplikacje-na-iphonea-i-androida)
    · [Wydanie w sklepach](#wydanie-w-sklepach) · [Konto recenzenta i lokal testerów](#konto-recenzenta-i-lokal-testerów)
    · [Strona główna z logowaniem](#strona-główna-z-logowaniem) · [Umowa powierzenia danych](#umowa-powierzenia-danych)
@@ -759,15 +759,29 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
   pomóc we wdrożeniu.
 - **Ludzie firmy go nie widzą** na listach, w grafiku ani w liczbie osób. Gdy coś zmieni, firma widzi „Zespół Grafikomatu”,
   a w bazie zostaje, która to osoba. Odznaczenie konta od razu zabiera dostęp.
-- **Panel zespołu** pokazuje wszystkie firmy z następnym krokiem wdrożenia, liczbą gotowych lokali, właścicielem i dostępem, z
-  wyszukiwaniem i filtrami. „Wdrożenie” firmy prowadzi krok po kroku: lokale, właściciel, dostęp. Lokal jest gotowy, gdy ma
-  stanowiska, zmiany, obsadę i choć jedną osobę.
+- **Panel zespołu** pokazuje wszystkie firmy, od założonej ostatnio, z datą założenia, następnym krokiem wdrożenia, liczbą
+  gotowych lokali, właścicielem i dostępem, z wyszukiwaniem i filtrami. „Wdrożenie” firmy prowadzi krok po kroku: lokale,
+  właściciel, dostęp. Lokal jest gotowy, gdy ma stanowiska, zmiany, obsadę i choć jedną osobę.
 - Zespół zakłada firmę „Załóż firmę” (każda ma okres próbny) i zaprasza właściciela.
 - **Dostęp bez kodu**: zespół wpisuje ostatni dzień i notatkę, najwyżej 3 lata naprzód. Panel pokazuje historię zmian.
 - **Środki na kontach**: na górnym pasku panelu są dwie małe liczby, ile zostało na koncie Szybkiego SMS-a (kody
   logowania, w złotych) i OpenRouter (asystent, w dolarach). Są czytane z tych usług przy każdym wejściu. Gdy którejś nie
   da się odczytać, zamiast niej jest kreska, a powód widać po najechaniu myszką. Widzi je tylko zespół.
 - Panel jest tylko na stronie i nie ma asystenta.
+
+## Panel admina
+
+- Panel pod `/api/admin/` jest dla superadmina: podgląd wszystkiego, co jest w bazie, i rzadkie poprawki. Firmy go nie widzą.
+- **Najnowsze jest na górze każdej listy** (Piotr, 31.12.2026), żeby dało się na bieżąco śledzić, co się dzieje. Data, według
+  której lista jest ułożona, stoi w pierwszej kolumnie, a w ustawieniach pierwsza jest nazwa. Ustawienia bez daty zaczynają się
+  od firm założonych ostatnio.
+- **„Co nowego”** na stronie startowej to jedna lista ostatnich zdarzeń ze wszystkich firm: nowe firmy i konta, zaproszenia,
+  umowy, dostęp, grafiki, dyspozycje, wiadomości do asystenta, inne godziny i oddane zmiany. Mówi, co się stało, gdzie i kiedy,
+  i prowadzi do szczegółów. Kilka takich samych zdarzeń z rzędu to jeden wiersz z liczbą.
+- „Co nowego” nie pokazuje treści wiadomości, numerów telefonu ani kodów. Konto z ograniczonymi prawami widzi tylko zdarzenia
+  z list, które może otworzyć.
+- Menu jest ułożone według tego, do czego lista służy: Na bieżąco, Firmy i ludzie, Grafiki i dyspozycje, Dostęp i kody,
+  Ustawienia lokali, Techniczne.
 
 # Aplikacje i strona publiczna
 

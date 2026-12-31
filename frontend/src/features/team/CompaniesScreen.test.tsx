@@ -86,6 +86,7 @@ describe('CompaniesScreen', () => {
     await screen.findByText('Piekarnia Pod Lipą')
     const first = within(rows()[0])
     expect(first.getByRole('link', { name: 'Piekarnia Pod Lipą' })).toHaveAttribute('href', '/zespol/firma/c1')
+    expect(first.getByText('Założona 1 grudnia 2026')).toBeInTheDocument()
     expect(first.getByText('Działa')).toBeInTheDocument()
     expect(first.getByText('Gotowe lokale: 2 z 2')).toBeInTheDocument()
     expect(first.getByText('W grafiku: 14 osób')).toBeInTheDocument()

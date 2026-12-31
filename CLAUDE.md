@@ -139,6 +139,11 @@ public address, never commit server addresses, passwords or keys.
   (`billing.services.set_access`, history in `AccessGrant`). What is left on the szybkisms.pl and OpenRouter accounts
   (`support/balances.py`, docs/plan.md 71) is read live and shown only there, as two small amounts in the header;
   OpenRouter's needs `OPENROUTER_BALANCE_KEY`, a management key that only reads billing.
+- Django admin (docs/plan.md 85): an admin class inherits `NewestFirstAdmin` (`apps/core/admin_base.py`), for a
+  company's rows `CompanyOwnedAdmin`: newest first, with the date as the first column and filter. Another order goes in
+  `list_ordering`, never `ordering` (it would also sort filters and form choices). Add the model to a group in
+  `GROUPS` (`apps/core/admin_site.py`) and `list_select_related` for what the columns read; an event worth
+  watching also to `KINDS` (`admin_news.py`), without message texts, phone numbers or codes.
 - Auth: every endpoint needs a session (`auth=django_auth` is the API default, CSRF included); only `health`,
   `auth/*` and `GET /me` use `auth=None`. Endpoints addressed by an object id start with
   `ctx, obj = context_for(request, Model, id)`. Every endpoint that changes company data calls

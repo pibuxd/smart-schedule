@@ -13,7 +13,7 @@ angielsku, teksty interfejsu po polsku.
 | Temat | Sekcje |
 |---|---|
 | Logowanie, numery, sesja, konto | [9](#s9) logowanie · [43](#s43) numery z innych krajów · [57](#s57) sesja · [52](#s52) usuwanie konta · [53](#s53) i [56](#s56) bramka SMS, testerzy, konto recenzenta |
-| Firma, dostęp, zespół | [14](#s14) okres próbny · [58](#s58) konto zespołu · [62](#s62) panel zespołu · [71](#s71) środki na kontach usług · [66](#s66) umowa powierzenia |
+| Firma, dostęp, zespół | [14](#s14) okres próbny · [58](#s58) konto zespołu · [62](#s62) panel zespołu · [85](#s85) panel admina · [71](#s71) środki na kontach usług · [66](#s66) umowa powierzenia |
 | Lokal i ludzie | [13](#s13) ekrany kierownika · [26](#s26) obsada dnia · [16](#s16) i [21](#s21) doświadczenie · [27](#s27) kilka lokali · [40](#s40) i [69](#s69) zaproszenia · [25](#s25) usuwanie · [42](#s42) numer konta i stawki · [72](#s72) cel godzin z etatu |
 | Dyspozycje | [12](#s12), [15](#s15) i [15a](#s15a) „Kiedy mogę” · [44](#s44) i [45](#s45) „nie mogę” na cały dzień · [68](#s68) zmiany przez kierownika · [74](#s74) zmiany przez asystenta · [77](#s77) i [80](#s80) przypomnienie i prośba z rozmowy, zaznaczanie z rozmowy |
 | Silnik i układanie | [10](#s10) walidator i ocena · [11](#s11) generator · [17](#s17) zasady zamiast Kodeksu pracy · [73](#s73) jedna zmiana dziennie · [36](#s36) „Ułóż inaczej” · [39](#s39) bez limitu · [33](#s33) usuwanie szkicu i opublikowanego grafiku |
@@ -2675,7 +2675,7 @@ Zakres: spec.md, „Konto i panel zespołu Grafikomatu”. Rozwija konto zespoł
    zapytań na całą listę, test sprawdza, że nie rośnie z liczbą firm), więc nie idzie przez `tenant_context` i nie
    zakłada ukrytych członkostw. `next_step`: `add_location` → `set_up_locations` → `invite_owner` (brak widocznego
    właściciela i czekającego zaproszenia z rolą `owner`) → `first_schedule` (żadna wersja grafiku czynnego lokalu nie
-   jest `published`) → `null` („Działa”). Firmy są w polskiej kolejności (`polish_order`).
+   jest `published`) → `null` („Działa”). Pierwsze są firmy założone ostatnio (`all_companies`, `-created_at`).
 2. **Gotowość lokalu.** `apps/staffing/setup.py` (`missing_steps`, `STEPS`) liczy brakujące kroki wielu lokali naraz;
    `manager_overview` używa tego samego (bez zapytań na każdy lokal).
 3. **Dostęp.** `Subscription.Source.TEAM`, model `billing.AccessGrant` (billing 0004: koniec, poprzedni koniec,
@@ -3382,3 +3382,32 @@ Spec: „Godziny osób pod grafikiem”. Testy: `test_schedule_editing.py`, `tes
 Założenia: „etat” ustawiony w „Pracownicy” traktujemy jak wymiar z umowy, bo innego pola nie ma. Aplikacja nie zna urlopów,
 zwolnień, dnia zatrudnienia ani okresu rozliczeniowego, więc niedobór może być zawyżony. Nieopublikowane grafiki innych
 lokali się nie liczą.
+
+<a id="s85"></a>
+
+## 85. Panel admina (31.12.2026)
+
+Zakres: spec.md, „Panel admina”. Bez migracji i bez nowych bibliotek; prawa i to, które wiersze można dodać, zmienić albo
+usunąć, są takie jak wcześniej.
+
+1. **Kolejność** (`core/admin_base.py`). Każda klasa admina dziedziczy z `NewestFirstAdmin` (dane firmy: z
+   `CompanyOwnedAdmin`, który z niej dziedziczy). Klasa bez ustawień sortuje po `-created_at`, a gdy go nie ma, po pierwszej
+   dacie, którą ma każdy wiersz; bez daty: firmy założone ostatnio, w firmie kolejność modelu (`newest_first`). Inną
+   kolejność podaje się w `list_ordering`, a nie w `ordering` Django, bo tamto przestawia też listy wyboru w filtrach
+   i formularzach, a te mają być alfabetyczne. Ostatni klucz dokłada Django (`-pk`), więc kolejność jest stała.
+2. **Kolumny.** Data z kolejności sama staje się pierwszą kolumną i pierwszym filtrem, chyba że klasa umieści ją gdzie
+   indziej. `CompanyOwnedAdmin` dokłada kolumnę firmy. Pomoce: `column` (kolumna z powiązanego obiektu, `chars` ucina długi
+   tekst), `person`, `hours`, `span`. Polskie nazwy pól bez `verbose_name` są w `core/admin_labels.py`, wpisywane przy starcie,
+   więc nie robią migracji. Daty jako `31.12.2026 14:05` ustawia `config/formats`; Django formatuje daty tylko w adminie.
+3. **Strona startowa** (`core/admin_site.py`, `GrafikomatAdminSite`; włącza ją `GrafikomatAdminConfig` w
+   `INSTALLED_APPS`). `GROUPS` dzieli listy według celu. Model, którego tam nie ma, jest w „Pozostałe”. Strony aplikacji
+   (`/api/admin/scheduling/`) działają jak w Django.
+4. **„Co nowego”** (`core/admin_news.py`). `KINDS`: jeden rodzaj zdarzenia to jedno zapytanie o `ROWS_PER_KIND` ostatnich
+   wierszy, bez pól z długim tekstem, więc liczba zapytań nie zależy od danych. Rodzaj, do którego listy konto nie ma prawa
+   (`has_view_permission`), jest pominięty. Gdy jakiś rodzaj ma więcej wierszy, niż przeczytano, lista kończy się na najstarszym
+   z nich, żeby nie było w niej dziur. Osoba jest podana tylko tam, gdzie pokazuje ją też lista.
+5. **Wygląd.** `core/templates/admin/grafikomat_index.html` rozszerza szablon Django, a `core/static/grafikomat/admin.css` używa
+   tylko jego zmiennych kolorów, więc działa też ciemny motyw. Plik zbiera `collectstatic` przy starcie `api`.
+6. **Godziny.** Nazwy zmian i innych godzin (`Shift.__str__`, `HoursChange.__str__`) są w czasie polskim, wcześniej były w UTC.
+
+Testy: `tests/test_admin_lists.py` (sprawdza wszystkie zarejestrowane klasy, także nowe) i `tests/test_admin.py`.

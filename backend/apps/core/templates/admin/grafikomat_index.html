@@ -1,0 +1,59 @@
+{% extends "admin/index.html" %}
+{% load i18n static %}
+
+{% block extrastyle %}{{ block.super }}
+<link rel="stylesheet" href="{% static "grafikomat/admin.css" %}" {% csp_nonce_attr %}>
+{% endblock %}
+
+{% block coltype %}colM{% endblock %}
+
+{% block content %}
+<div id="content-main" class="start">
+  <section class="news" aria-labelledby="co-nowego">
+    <p class="to-menu"><a href="#menu">Przejdź do wszystkich list</a></p>
+    <div class="module">
+      <h2 id="co-nowego">Co nowego</h2>
+      {% regroup news by day as days %}
+      {% for day in days %}
+        <h3>{{ day.grouper }}</h3>
+        <ul>
+          {% for event in day.list %}
+          <li>
+            <time datetime="{{ event.at|date:"c" }}">{{ event.at|date:"H:i" }}</time>
+            <div{% if event.failed %} class="failed"{% endif %}>
+              {% if event.count > 1 %}<a href="{{ event.list_url }}">{{ event.what }} × {{ event.count }}</a>
+              {% else %}<a href="{{ event.url }}">{{ event.what }}</a>{% endif %}
+              {% if event.state %}<span class="state">({{ event.state }})</span>{% endif %}
+            </div>
+            <div class="who">{{ event.who }}</div>
+            <div class="where">{{ event.company }}{% if event.location %}{% if event.company %}, {% endif %}{{ event.location }}{% endif %}</div>
+          </li>
+          {% endfor %}
+        </ul>
+      {% empty %}
+        <p>Nic się jeszcze nie wydarzyło.</p>
+      {% endfor %}
+    </div>
+  </section>
+
+  <nav class="menu" id="menu" aria-label="Wszystkie listy">
+    {% for group in app_list %}
+    <div class="module" id="{{ group.app_label }}">
+      <table>
+        <caption>{{ group.name }}</caption>
+        {% for model in group.models %}
+        <tr>
+          <th scope="row">{% if model.admin_url %}<a href="{{ model.admin_url }}">{{ model.name }}</a>{% else %}{{ model.name }}{% endif %}</th>
+          <td>{% if model.add_url %}<a href="{{ model.add_url }}" class="addlink" aria-label="Dodaj: {{ model.name }}">{% translate "Add" %}</a>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </table>
+    </div>
+    {% empty %}
+    <p>{% translate "You don’t have permission to view or edit anything." %}</p>
+    {% endfor %}
+  </nav>
+</div>
+{% endblock %}
+
+{% block sidebar %}{% endblock %}
