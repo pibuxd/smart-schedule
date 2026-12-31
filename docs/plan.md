@@ -14,7 +14,7 @@ angielsku, teksty interfejsu po polsku.
 |---|---|
 | Logowanie, numery, sesja, konto | [9](#s9) logowanie · [43](#s43) numery z innych krajów · [57](#s57) sesja · [52](#s52) usuwanie konta · [53](#s53) i [56](#s56) bramka SMS, testerzy, konto recenzenta |
 | Firma, dostęp, zespół | [14](#s14) okres próbny · [58](#s58) konto zespołu · [62](#s62) panel zespołu · [71](#s71) środki na kontach usług · [66](#s66) umowa powierzenia |
-| Lokal i ludzie | [13](#s13) ekrany kierownika · [26](#s26) obsada dnia · [16](#s16) i [21](#s21) doświadczenie · [27](#s27) kilka lokali · [40](#s40) i [69](#s69) zaproszenia · [25](#s25) usuwanie · [42](#s42) numer konta i stawki · [72](#s72) cel godzin z etatu |
+| Lokal i ludzie | [13](#s13) ekrany kierownika · [26](#s26) obsada dnia · [16](#s16) i [21](#s21) doświadczenie · [27](#s27) kilka lokali · [40](#s40) i [69](#s69) zaproszenia · [87](#s87) cofanie usunięć · [25](#s25) usuwanie · [42](#s42) numer konta i stawki · [72](#s72) cel godzin z etatu |
 | Dyspozycje | [12](#s12), [15](#s15) i [15a](#s15a) „Kiedy mogę” · [44](#s44) i [45](#s45) „nie mogę” na cały dzień · [68](#s68) zmiany przez kierownika · [74](#s74) zmiany przez asystenta · [77](#s77) i [80](#s80) przypomnienie i prośba z rozmowy, zaznaczanie z rozmowy |
 | Silnik i układanie | [10](#s10) walidator i ocena · [11](#s11) generator · [17](#s17) zasady zamiast Kodeksu pracy · [73](#s73) jedna zmiana dziennie · [36](#s36) „Ułóż inaczej” · [39](#s39) bez limitu · [33](#s33) usuwanie szkicu i opublikowanego grafiku |
 | Grafik, oddawanie, godziny, pieniądze | [14](#s14) edycja i publikacja · [75](#s75) dowolne godziny · [18](#s18), [23](#s23) i [24](#s24) oddawanie i zamiany · [76](#s76), [78](#s78) i [80](#s80) to samo z rozmowy z asystentem · [31](#s31) nadgodziny · [35](#s35) wypłata |
@@ -64,6 +64,7 @@ backend/
     marketplace/     oddawanie i zamiany zmian
     worktime/        inne godziny zmiany niż w grafiku
     pay/             stawki, dodatki, wypłata
+    deletions/       usunięte rzeczy przez 24 godziny i ich przywracanie
     reports/         „Godziny” i CSV (grafik do Excela: scheduling/export.py)
     assistant/       model językowy, odczyt próśb i poleceń, ustalenia, koszty
     notifications/   powiadomienia w aplikacji i push
@@ -209,6 +210,7 @@ się z kodem. Z `DJANGO_DEBUG=1` dokumentacja jest też pod `/api/docs`. Nazwa w
 | `marketplace` | oddawanie, branie, decyzje, zamiany w opublikowanym grafiku |
 | `worktime` | zgłoszenia innych godzin i decyzje |
 | `pay` | stawki stanowisk i osób, dodatki |
+| `deletions` | lista „Usunięte” i przywracanie |
 | `reports` | godziny miesiąca i CSV |
 | `assistant` | polecenia kierownika, plany, ustalenia, polecenia o osobach |
 | `notifications` | powiadomienia i telefony do pushy |
@@ -224,7 +226,7 @@ bez dostępu dostaje 402 na każdą zmianę; obiekt innej firmy daje 404. Admin 
 | `/grafik-pracy` | opis dla wyszukiwarek, zwykły HTML |
 | `/rejestracja`, `/zaproszenia` | „Załóż firmę”, zaproszenia |
 | `/grafik`, `/kiedy-moge`, `/powiadomienia` | pracownik: „Mój grafik”, „Kiedy mogę”, „Powiadomienia” |
-| `/kierownik` | „Lokale”, a obok „Pracownicy” (`/pracownicy`), „Oddane zmiany” (`/oddane-zmiany`), „Godziny” (`/godziny`), „Powiadomienia” (`/powiadomienia`), „Dostęp” (`/dostep`) |
+| `/kierownik` | „Lokale”, a obok „Pracownicy” (`/pracownicy`), „Oddane zmiany” (`/oddane-zmiany`), „Godziny” (`/godziny`), „Powiadomienia” (`/powiadomienia`), „Usunięte” (`/usuniete`), „Dostęp” (`/dostep`) |
 | `/kierownik/lokal/{id}/…` | zakładki lokalu: `dyspozycje`, `grafik`, `asystent` („Ustalenia”), `pracownicy`, `ustawienia`, `zasady` |
 | `/kierownik/grupa/{id}/zasady` | zasady grupy lokali |
 | `/zespol`, `/zespol/firma/{id}` | panel zespołu Grafikomatu |
@@ -3310,3 +3312,90 @@ Limit 24 pól opcjonalnych w schemacie odpowiedzi jest zużyty w obu modelach: n
 
 Założenia: nowy okres dodany razem z prośbą nie był na liście, ale bez niego „poproś o dyspozycje na luty” zwykle nie
 miałoby czego zapisać. Publikacja, stawki oraz usuwanie ludzi i grafików zostają poza asystentem.
+
+<a id="s87"></a>
+
+## 87. Cofanie usunięć przez 24 godziny (31.12.2026)
+
+Spec: „Cofanie usunięć”. Krok 1: mechanizm, lista „Usunięte”, grafiki, okresy, stawki i dodatki. Osoby, stanowiska,
+zmiany, grupy i lokale dojdą osobno, bo te same miejsca zmieniają otwarte gałęzie.
+
+**Gdzie leżą usunięte dane.** W tej samej bazie, w jednej tabeli `deletions.Deletion` (aplikacja `apps/deletions`), bez
+nowego programu na serwerze. Usunięcie naprawdę usuwa wiersze, więc żaden ekran ani zapytanie nie musi wiedzieć
+o „usuniętych, ale trzymanych”. Tuż przed usunięciem wiersze są kopiowane do `Deletion.payload` (JSON), jeden wpis na jedno
+usunięcie. Wpis ma też `kind`, lokal, `facts` (daty i liczby do tytułu na liście, nigdy imię ani treść), `via` (`screen`
+albo `assistant`), kto i kiedy usunął, do kiedy da się przywrócić (`KEEP` = 24 h) oraz kto i kiedy przywrócił.
+
+**Kopia i powrót** (`snapshot.py`):
+
+1. `taken(groups)` zbiera to, co usunie `.delete()`, kolektorem Django: wiersze nazwane, kaskady, tabele wiele-do-wielu
+   i powiązania, które baza wyzeruje (`SET_NULL`, lista `nulled`). Chwile są zapisane co do mikrosekundy.
+2. `Watch` zapisuje wiersze, które usunięcie zmienia, ale zostawia (status okresu, `consumed_at` ustaleń, wygaszone inne
+   godziny): wartości przed i po. `set_back` przywraca je tylko wtedy, gdy od usunięcia nikt ich nie zmienił.
+3. `loaded` robi z kopii wiersze z dawnymi identyfikatorami. Wiersz, który wskazuje na coś, czego już nie ma, wraca bez
+   tego powiązania, gdy jest ono opcjonalne (miejsce bez osoby), a inaczej nie wraca wcale, razem z tym, co od niego
+   zależało. Tak samo zrobiłaby to baza.
+4. `Back.insert` wstawia wiersze i od razu sprawdza klucze obce. Konflikt z czymś nowszym kończy się 409, a transakcja
+   cofa wszystko, więc nic nie wraca w połowie.
+
+**Jedna funkcja na każde usunięcie**, ta sama dla ekranów i asystenta. Każda zwraca wpis `Deletion`:
+
+| Co | Funkcja | `kind` |
+|---|---|---|
+| szkic, starsza wersja, opublikowany grafik | `scheduling.editing.delete_version(version, user, published=, via=)` | `schedule` (`facts.what`: `draft`, `version`, `published`) |
+| okres grafiku | `scheduling.periods.delete_period(period, user, via=)` | `period` |
+| stawka stanowiska i własna stawka | `pay.removal.delete_rate(step, user, via=)` | `position_rate`, `personal_rate` |
+| dodatek albo jego zakończenie od dnia | `pay.removal.end_supplement(supplement, user, end_from, via=)` | `supplement` |
+
+Endpointy usuwania odpowiadają `DeletedOut {deletion_id}` (wcześniej 204), żeby ekran mógł od razu pokazać „Cofnij”.
+`deletions.effects` (`of_version`, `of_period`) mówi przed usunięciem, co zniknie: ile zmian, ile osób dostanie
+powiadomienie, ile zmian zostanie, bo już się zaczęły, albo zdanie odmowy. Czyta bez blokad, więc usunięcie sprawdza
+wszystko jeszcze raz.
+
+**Przywracanie**: `deletions.services.restore(ctx, deletion_id)` zwraca wpis i uwagi (zdania o tym, co nie wróciło).
+Sprawdza prawa jeszcze raz (`may_restore`: właściciel wszystko, kierownik wpisy swojego lokalu), firmę i 24 godziny.
+Sposób powrotu każdego rodzaju jest w `kinds.KINDS`:
+
+- **Grafik** (`schedules.py`). Szkic i opublikowany wracają tylko wtedy, gdy grafik okresu wygląda tak, jak zostawiło go
+  usunięcie (`mark`: status okresu i lista wersji). Po nowym układaniu albo publikacji jest odmowa `CHANGED`, więc kilka
+  usunięć z jednego okresu cofa się od ostatniego. Starsza wersja wraca do historii, gdy jej numer jest wolny i jest
+  nowsza wersja. `empty_places` zostawia puste miejsca po osobach, których nie ma w firmie albo które mają już wtedy inną
+  zmianę (`editing.busy_elsewhere`), i zamyka oddania takich zmian. Wpisy historii „od osoby do nikogo” z usunięcia
+  znikają, poza miejscami, które wróciły puste. Inne godziny wracają tylko z tą samą osobą
+  (`worktime.services.hours_came_back`). Ustalenia okresu wracają do stanu „użyte”, jeśli kierownik nic w nich od
+  usunięcia nie zmienił. Opublikowany grafik wysyła powiadomienie `schedule_restored`. Ocena grafiku jest liczona od
+  nowa tylko wtedy, gdy jakieś miejsce wróciło puste.
+- **Okres** (`periods.py`). Odmowa, gdy lokal ma już inny okres na część tych dni (pod tą samą blokadą lokalu co
+  dodawanie okresu). Grafik usunięty przed okresem czeka, aż wróci okres (`PERIOD_GONE`).
+- **Stawki i dodatki** (`rates.py`). Odmowa, gdy od tego samego dnia jest już inna stawka, gdy stanowiska albo osoby na
+  nim nie ma, albo gdy zakończony dodatek zmienił się od tamtej pory.
+
+**Stanowisko potrzebne usuniętemu grafikowi.** `Deletion.needs` trzyma identyfikatory stanowisk, na które wskazują
+skopiowane zmiany. `DELETE /positions/{id}` ukrywa takie stanowisko zamiast je kasować (`services.holds`), tak jak przy
+zapisanym grafiku.
+
+**Blokady.** `restore` bierze najpierw wiersz `Deletion`, potem zwykłą kolejność firma → okres → … ([61](#s61)). Dwie
+osoby przywracające naraz: druga dostaje 409 „To już zostało przywrócone”.
+
+**Usunięcie konta** ([52](#s52)) nie czeka 24 godzin. `services.Forgetting` jest pierwszym krokiem `delete_account`,
+przed blokadą konta: blokuje czekające wpisy firm tej osoby i wycina z kopii jej prośby, dyspozycje, zgłoszony „komplet”,
+wiadomości do asystenta i polecenia kierownika o niej, a polecenia, które sama dała jako kierownik, tracą treść.
+`finish` na końcu robi to samo dla wpisów, które powstały w trakcie, i czyści powiązania z profilem i kontem, których już
+nie ma. `record` i `restore` pytają jeszcze raz (`without_deleted_accounts`), więc konto usunięte w tej samej chwili co
+okres też niczego nie zostawia.
+
+**Sprzątanie.** Zadanie `deletions.empty_old_deletions` w kolejce `default`, co godzinę: kasuje `payload` wpisów
+starszych niż 24 godziny i całe wpisy starsze niż rok (`KEEP_ENTRY`). Kopie bazy działają bez zmian (14 dni).
+
+**API i ekrany.** `GET /companies/{id}/deletions` (`waiting`: co da się przywrócić, `earlier`: 30 dni historii),
+`POST /deletions/{id}/restore` (wpis i `notes`). Na stronie: `features/manager/deleted/`: `UndoProvider` w układzie
+panelu pokazuje po usunięciu pasek „Usunięto … Cofnij” (`useUndo().offer(deletion_id)`), `DeletedScreen` to lista
+„Usunięte” pod `/kierownik/usuniete`, w menu panelu i w „Menu” na telefonie. Potwierdzenia usuwania mówią, że przez
+24 godziny da się to przywrócić. Aplikacja Flutter nie ma tych ekranów (grafik i stawki kierownika są „Na stronie”).
+
+**Dla asystenta** (osobna gałąź): te same funkcje z `via="assistant"`, `effects` do pytania przed usunięciem,
+`services.visible(ctx)` jako lista do cofnięcia i `services.restore`. Asystent nie dostaje własnej drogi do bazy.
+
+Założenia: wpis bez danych zostaje rok, żeby dało się sprawdzić, kto co usunął (spec nie mówił, jak długo). Polityka
+prywatności dostała zdanie o 24 godzinach i nową datę. Umowa powierzenia się nie zmienia: nie ma nowego podmiotu ani
+nowego rodzaju danych, a termin usunięcia kopii (14 dni) zostaje. Testy: `tests/test_restoring.py`.

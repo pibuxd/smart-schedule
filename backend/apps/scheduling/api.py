@@ -8,18 +8,16 @@ from typing import Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from django.db import transaction
 from django.http import HttpResponse
 from django.utils import timezone
 from django.utils.http import content_disposition_header
 from ninja import Field, Router, Schema
-from ninja.errors import HttpError
 from ninja.responses import Status
 
 from apps.core import xlsx
 from apps.core.names import polish_order
-from apps.core.schemas import ErrorOut
-from apps.scheduling import asking
+from apps.core.schemas import DeletedOut, ErrorOut
+from apps.scheduling import asking, periods
 from apps.scheduling.editing import manual_changes_in
 from apps.scheduling.generation import ACTIVE, cancel_generation, request_generation
 from apps.scheduling.models import Assignment, AssignmentEvent, GenerationRun, SchedulePeriod, ScheduleVersion, Shift
@@ -29,7 +27,6 @@ from apps.staffing.models import EmployeeProfile, Position, ShiftType, works_in_
 from apps.staffing.shortage import ExperiencedShortOut, experienced_shortages
 from apps.tenancy.context import context_for
 from apps.tenancy.models import Location
-from apps.worktime.models import HoursChange
 from apps.worktime.schemas import WaitingHoursOut, WorkedOut, report_out, worked_out
 
 router = Router(tags=["scheduling"])
@@ -259,30 +256,17 @@ def update_period(request, period_id: UUID, payload: PeriodUpdateIn):
 
 
 @router.delete(
-    "/periods/{uuid:period_id}", response={204: None, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut}
+    "/periods/{uuid:period_id}",
+    response={200: DeletedOut, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut},
 )
 def delete_period(request, period_id: UUID):
     """Delete a period added by mistake (e.g. wrong dates), with its drafts. A period with a published schedule stays:
-    employees see it and hours are counted from it. After "Usuń grafik" it can go, unless somebody worked by it."""
+    employees see it and hours are counted from it. After "Usuń grafik" it can go, unless somebody worked by it.
+    For 24 hours it can be restored (`POST /deletions/{id}/restore`)."""
     ctx, period = context_for(request, SchedulePeriod, period_id)
     ctx.require_manager_of(period.location)
     ctx.require_writable()
-    with transaction.atomic():
-        period = ctx.qs(SchedulePeriod).select_for_update().get(pk=period.pk)
-        versions = ctx.qs(ScheduleVersion).filter(period=period)
-        published = versions.filter(status=ScheduleVersion.Status.PUBLISHED).first()
-        if published is not None and period.status == SchedulePeriod.Status.PUBLISHED:
-            raise HttpError(409, "Ten okres ma opublikowany grafik. Najpierw usuń go koszem w „Grafik”.")
-        if published is not None:
-            raise HttpError(409, "W tym okresie ktoś już pracował i liczą się z tego godziny, więc zostaje.")
-        if period.generation_runs.filter(status__in=ACTIVE).exists():
-            raise HttpError(409, "Grafik na ten okres właśnie się układa. Poczekaj albo przerwij układanie.")
-        versions.delete()
-        # What a deleted schedule left behind: nobody worked by it.
-        ctx.qs(AssignmentEvent).filter(period=period).delete()
-        ctx.qs(HoursChange).filter(period=period).delete()
-        period.delete()
-    return Status(204, None)
+    return DeletedOut(deletion_id=periods.delete_period(period, ctx.user).pk)
 
 
 @router.post(
@@ -790,7 +774,6 @@ class ShiftExplanationOut(Schema):
 
 
 def _slot_history(ctx, shift: Shift) -> list[SlotEventOut]:
-    from apps.scheduling.models import AssignmentEvent
 
     def name(profile) -> str:
         return profile.membership.user.full_name if profile else ""
@@ -1506,19 +1489,20 @@ def restore_version(request, version_id: UUID):
 
 
 @router.delete(
-    "/versions/{version_id}", response={204: None, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut}
+    "/versions/{version_id}",
+    response={200: DeletedOut, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut},
 )
 def delete_schedule_version(request, version_id: UUID, published: bool = False):
     """The bin in "Grafik": remove the version on screen. After the newest draft the version before it is current again;
     an older one just goes. The published schedule goes only with `published=true` (the manager saw it as published):
     people no longer see it and are told, but shifts that have started stay, because hours are counted from them.
-    With no draft and no published schedule left the period goes back to collecting."""
+    With no draft and no published schedule left the period goes back to collecting. For 24 hours the version can be
+    restored (`POST /deletions/{id}/restore`)."""
     from apps.scheduling.editing import delete_version
 
     ctx, version = _version_context(request, version_id)
     ctx.require_writable()
-    delete_version(version, ctx.user, published=published)
-    return Status(204, None)
+    return DeletedOut(deletion_id=delete_version(version, ctx.user, published=published).pk)
 
 
 @router.post(

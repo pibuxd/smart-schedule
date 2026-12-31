@@ -358,7 +358,7 @@ def test_deleting_a_draft_brings_back_the_attempt_before_it(api, shop, draft):
     draft.refresh_from_db()
     assert draft.status == "superseded"
 
-    assert api.client.delete(url(newer)).status_code == 204
+    assert api.client.delete(url(newer)).status_code == 200
 
     # Only the newest draft goes: the attempt before it is the editable draft again.
     left = dict(ScheduleVersion.objects.filter(period=shop["period"]).values_list("number", "status"))
@@ -381,7 +381,7 @@ def test_deleting_a_new_draft_brings_back_the_manual_changes_of_the_one_before(a
     run = request_generation(_ctx(shop), [shop["period"]], different=True)[0]
     newer = run_generation(run.pk, **FAST).versions.get()
 
-    assert api.client.delete(url(newer)).status_code == 204
+    assert api.client.delete(url(newer)).status_code == 200
 
     taken.refresh_from_db()
     assert taken.employee_id == free.pk and taken.manual is True
@@ -445,7 +445,7 @@ def test_deleting_an_older_attempt_leaves_the_current_draft(api, shop, draft):
     api.login(shop["manager"])
     newer = run_generation(request_generation(_ctx(shop), [shop["period"]])[0].pk, **FAST).versions.get()
 
-    assert api.client.delete(url(draft)).status_code == 204  # the version on screen, not the newest
+    assert api.client.delete(url(draft)).status_code == 200  # the version on screen, not the newest
 
     left = dict(ScheduleVersion.objects.filter(period=shop["period"]).values_list("number", "status"))
     assert left == {newer.number: "draft"}
@@ -457,7 +457,7 @@ def test_deleting_an_older_attempt_leaves_the_current_draft(api, shop, draft):
 def test_deleting_the_only_draft_reopens_availability(api, shop, draft):
     api.login(shop["manager"])
 
-    assert api.client.delete(url(draft)).status_code == 204
+    assert api.client.delete(url(draft)).status_code == 200
 
     assert not ScheduleVersion.objects.filter(period=shop["period"]).exists()
     assert not Shift.objects.exists()
@@ -480,12 +480,12 @@ def test_deleting_corrections_brings_back_the_published_schedule(api, shop, draf
 
     # Without saying that it is the published one (a screen from before the publication) nothing goes.
     assert api.client.delete(url(published)).status_code == 409
-    assert api.client.delete(url(again)).status_code == 204
+    assert api.client.delete(url(again)).status_code == 200
 
     # Only the newest draft goes: the correction before it is the draft again.
     left = dict(ScheduleVersion.objects.filter(period=shop["period"]).values_list("number", "status"))
     assert left == {1: "superseded", 2: "published", 3: "draft"}
-    assert api.client.delete(url(corrected)).status_code == 204
+    assert api.client.delete(url(corrected)).status_code == 200
     left = dict(ScheduleVersion.objects.filter(period=shop["period"]).values_list("number", "status"))
     assert left == {1: "superseded", 2: "published"}  # never revives a version from before the publication
     assert Shift.objects.filter(version=published).count() == 12

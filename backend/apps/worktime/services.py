@@ -623,6 +623,13 @@ def shifts_deleted(company_id, period_id, slot_keys: Sequence[str]) -> None:
     _expire(_open_changes(company_id, period_id=period_id, slot_key__in=slot_keys))
 
 
+def hours_came_back(company_id, change_ids) -> None:
+    """A deleted published schedule is back with the waiting reports and approved hours of its shifts, as they were
+    (docs/plan.md, section 87; the caller has set their status back). Approved hours that run into another shift the
+    person has by now end after all, and the person is told."""
+    _expire(_running_into_others(_open_changes(company_id, pk__in=list(change_ids))), overlap=True)
+
+
 def person_got_shift(assignment: Assignment) -> None:
     """The person now on `assignment` (in place: a handover, the manager's change or swap) may have approved hours
     on another shift that run into this one; those expire (the plan of that shift counts), and they are told."""
