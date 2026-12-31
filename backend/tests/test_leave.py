@@ -1,19 +1,23 @@
 """Leave: "nie mogę" marked before anybody asked for availability, called leave by the employee and decided by the
 manager (docs/plan.md 86)."""
 
+import json
 from datetime import timedelta
 
 import pytest
 from django.db import connection
 from django.utils import timezone
 
+from apps.assistant import calendars, marking
+from apps.assistant.context import without_leave
 from apps.assistant.services import _SystemContext
+from apps.assistant.tools import clean, employee_toolbox, manager_toolbox
 from apps.availability.api import _Calendar
 from apps.availability.models import AvailabilityDay
 from apps.leave import services
 from apps.leave.models import LeaveRequest
 from apps.notifications.models import Notification
-from apps.notifications.services import notification_text, push_path
+from apps.notifications.services import notification_text, notify, push_path
 from apps.scheduling.models import SchedulePeriod
 from apps.staffing.removal import remove_from_location
 from apps.tenancy.models import Location, Membership, Role
@@ -439,3 +443,46 @@ def test_a_request_offers_nothing_on_the_days_of_a_leave(bakery, waiting):
     seen = _Calendar(_SystemContext(bakery["company"]), bakery["employee"], days[0], days[-1] + timedelta(days=1))
     assert seen.offer(days[0], [("09:00", "11:00")]) is None
     assert seen.offer(days[-1] + timedelta(days=1), [("09:00", "11:00")]) is not None
+
+
+def test_the_assistant_gets_no_leave_data(api, bakery, waiting):
+    """Notifications about leave, and the fields of the calendars, stay out of what the model reads."""
+    company, day = bakery["company"], str(bakery["days"][0])
+    period = SchedulePeriod.objects.create(location=bakery["location"], start=bakery["days"][0], end=bakery["days"][-1])
+    api.login(bakery["manager"])
+    api.post(f"/api/leaves/{waiting.pk}/approve")
+    api.post(f"/api/leaves/{waiting.pk}/reject")
+    notify(company.pk, [bakery["manager"].pk], "leave_cancelled", {"employee_name": "Ola", "days": [day]})
+    for user in (bakery["manager"], bakery["worker"]):
+        notify(company.pk, [user.pk], "schedule_deleted", {})
+    manager = manager_toolbox(bakery["manager"], company.pk, bakery["location"].pk)
+    employee = employee_toolbox(bakery["worker"], company.pk)
+    for box, kinds in (
+        (manager, {"leave_requested", "leave_cancelled"}),
+        (employee, {"leave_approved", "leave_rejected"}),
+    ):
+        user = bakery["manager"] if box is manager else bakery["worker"]
+        assert kinds <= set(Notification.objects.filter(user=user).values_list("kind", flat=True))
+        text, error = box.run("my_notifications", {})
+        data = json.loads(text)
+        assert not error and "urlop" not in text and "leave" not in text
+        assert [row["kind"] for row in data["notifications"]] == ["schedule_deleted"] and data["unread"] == 1
+
+    LeaveRequest.objects.update(status="approved", decided_by=None)
+    rynek = Location.objects.create(company=company, name="Rynek")
+    bakery["employee"].extra_locations.add(bakery["location"])
+    bakery["employee"].home_location = rynek
+    bakery["employee"].save()
+    Membership.objects.filter(user=bakery["manager"]).update(role=Role.MANAGER)
+    Membership.objects.get(user=bakery["manager"]).locations.add(bakery["location"])
+    path = f"/api/periods/{period.pk}/availability/{bakery['employee'].pk}"
+    api.login(bakery["manager"])
+    seen = api.get(path).json()
+    assert seen["leave"] and "leave" not in clean(seen)
+
+
+def test_earlier_answers_reach_the_model_without_leave():
+    said = f"Jasne. {marking.ON_LEAVE.format(days='pt. 08.01, pt. 15.01')} Tak już jest."
+    assert without_leave(said) == "Jasne. Tak już jest."
+    assert without_leave(calendars.ON_LEAVE.format(name="Ola", days="08.01")) == ""
+    assert without_leave("Zmienię dyspozycje.") == "Zmienię dyspozycje." and without_leave(None) is None

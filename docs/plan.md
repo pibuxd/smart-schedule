@@ -3343,7 +3343,8 @@ Zakres: spec.md, „Urlopy”.
    (migracja 0001, SQL), bo starszy kod nie zna tabeli i bez tego nie usunąłby osoby z urlopem. Migracji nie trzeba cofać.
    Starszy kod nie pilnuje dni urlopu, więc po ponownym wdrożeniu trzeba sprawdzić urlopy, których dni ktoś wtedy otworzył.
 
-Założenia: decyduje kierownik lokalu głównego; asystent nie dostaje danych o urlopach (`tools.DROPPED_KEYS`), dopóki nie
+Założenia: decyduje kierownik lokalu głównego; asystent nie dostaje danych o urlopach (`tools.DROPPED_KEYS`,
+`_without_leave` dla powiadomień, `context.without_leave` dla historii rozmowy), dopóki nie
 sprawdzimy tego na prawdziwym modelu ([79](#s79)); pytanie bez odpowiedzi znika po wyjściu z ekranu, a dni zostają „nie
 mogę”; same dni i decyzja mieszczą się w „dyspozycjach i prośbach” z polityki prywatności i umowy powierzenia, więc
 ich treść się nie zmienia.
