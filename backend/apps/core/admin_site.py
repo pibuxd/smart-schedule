@@ -1,4 +1,4 @@
-"""The Django admin of Grafikomat (docs/plan.md section 87): lists grouped by what they are for, and "Co nowego"."""
+"""The Django admin of Grafikomat (docs/plan.md section 85): lists grouped by what they are for, and "Co nowego"."""
 
 from django.contrib import admin
 from django.contrib.admin.apps import AdminConfig

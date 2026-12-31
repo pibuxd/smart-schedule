@@ -1,4 +1,4 @@
-"""The admin as a place to watch what happens (docs/plan.md section 87): newest first in every list, a menu by purpose
+"""The admin as a place to watch what happens (docs/plan.md section 85): newest first in every list, a menu by purpose
 and "Co nowego" on the start page."""
 
 import uuid

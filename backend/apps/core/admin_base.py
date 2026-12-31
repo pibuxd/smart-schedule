@@ -1,4 +1,4 @@
-"""What every list of the Django admin has in common (docs/plan.md section 87): the newest rows on top, with the date
+"""What every list of the Django admin has in common (docs/plan.md section 85): the newest rows on top, with the date
 they are sorted by as a column and the first filter."""
 
 from datetime import datetime
