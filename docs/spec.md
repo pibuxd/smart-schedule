@@ -608,6 +608,17 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
 - **Oddane zmiany** („zatwierdź Kubę za Olę w piątek”, „nie zgadzam się na Jana”): plan mówi, kto kogo zastąpi, i co stoi na
   przeszkodzie. Po zatwierdzeniu dzieje się to samo co w „Oddane zmiany”: zmiana przechodzi od razu, a osoby dostają
   powiadomienie. Dotyczy to lokalu z rozmowy. O kimś, kto się nie zgłosił, asystent to mówi i pyta, czy mimo to go wpisać.
+- **Zasady wielu lokali** („ustaw we wszystkich lokalach takie zasady jak w Bibicach”, „w każdym lokalu najwyżej 5 dni
+  z rzędu”): tylko właściciel firmy i zespół Grafikomatu, i tylko w lokalach tej firmy, z której jest rozmowa.
+  - Zmienia **„Zasady” na stałe**, nie ustalenia okresu: włączenie, liczby, „bez wyjątków”, kolejność i „Przejęcie oddanej
+    zmiany bez zatwierdzania”. Zmian, stanowisk i obsady innych lokali asystent nie zmienia, tylko je czyta.
+  - Plan pokazuje różnice osobno dla każdego lokalu. Zatwierdzenie zapisuje wszystkie lokale albo żaden. Gdy zasady
+    któregoś zmieniły się po przygotowaniu planu, nie zapisuje się nic.
+  - Stanowiska i zmiany dopasowuje po nazwie. Zasadę o stanowisku, którego lokal nie ma, zostawia tam bez zmian i to pisze.
+  - **Czy zasada ma wyjątki, mówi aplikacja, nie model.** W każdym lokalu może być inaczej, więc plan pisze przy lokalu
+    „zostaje bez wyjątków”, gdy zmienia się zasada, która tam taka jest. Zdania modelu o wyjątkach do odpowiedzi nie wchodzą.
+    Tak samo zdanie, że przepisał wszystko, gdy coś zostało pominięte. Na pytanie „co pominąłeś?” odpowiada z planu.
+  - Lokal w grupie dostaje własną zasadę tylko tam, gdzie ma być inaczej niż w grupie.
 - Nowa liczba w wyłączonej zasadzie ją włącza. Poprawione polecenie zostaje na swoim miejscu. To samo polecenie nie zapisuje
   się dwa razy.
 - Kierownik może dodać plik CSV, XLSX albo PDF z listą osób. Numery telefonów z pliku i z wiadomości nie trafiają do modelu.
@@ -615,7 +626,7 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
 ## Ustalenia asystenta na okres grafiku
 
 - To, co kierownik zatwierdził w rozmowie, obowiązuje **w jednym okresie** i jest w zakładce „Ustalenia”. „Zasady” lokalu się
-  od tego nie zmieniają.
+  od tego nie zmieniają. Wyjątkiem są zasady wielu lokali, które właściciel zmienia na stałe.
 - Okres pamięta tylko zasady zmienione w rozmowie. Resztę bierze na bieżąco z „Zasad”.
 - Ustalenia zatwierdzone, zanim kierownik poprosił o dyspozycje, czekają i trafiają do okresu, o który poprosi.
 - Kierownik może w „Ustaleniach” zmienić kolejność, usunąć polecenie i przywrócić zasadzie ustawienie lokalu. „Zmień” otwiera
@@ -629,7 +640,8 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
 - Odpowiada na pytania o grafik, godziny, dyspozycje, prośby, oddane zmiany, powody braków i o to, gdzie co jest w aplikacji.
   Zna też święta w Polsce i podstawy prawa pracy, ale nie ocenia, czy konkretny grafik jest zgodny z prawem.
 - **Czyta te same dane co ekrany, z prawami osoby, która pisze.** Pracownik dowie się tylko tego, co widzi u siebie, i dodatkowo
-  zna swoją stawkę i wypłatę za każdą zmianę. Kierownik pyta o swoje lokale. Numery telefonów i kont nie trafiają do modelu.
+  zna swoją stawkę i wypłatę za każdą zmianę. Kierownik pyta o swoje lokale, a ustawienia
+  innego lokalu niż ten z rozmowy czyta tylko właściciel i zespół Grafikomatu. Numery telefonów i kont nie trafiają do modelu.
 - **Sumy liczy aplikacja, nie model**: godziny i wypłaty z dowolnego zakresu dni, według lokalu, stanowiska, dnia i osoby. Kwota
   albo suma, której nie ma w danych, zatrzymuje odpowiedź: model poprawia ją raz, a potem kierownik dostaje raport aplikacji.
 - **Długie listy** da się zawęzić datą, osobą, stanowiskiem i zmianą. Gdy lista i tak jest za długa, asystent wie, ile
