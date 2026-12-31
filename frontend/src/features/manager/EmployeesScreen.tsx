@@ -330,22 +330,16 @@ function EmployeeForm({
                 : `Numer ${prettyPhone(employee.phone)} służy do logowania, więc zmienia go tylko administrator Grafikomatu.`}
             </p>
           )}
-          {employee.bank_account === null ? (
-            <p className="m-0 text-sm text-ink-muted sm:col-span-2">
-              {accountLocked} Numer konta zobaczysz, gdy ta osoba przyjmie zaproszenie.
-            </p>
-          ) : (
-            <TextField
-              label="Numer konta do wypłaty"
-              className="sm:col-span-2"
-              autoComplete="off"
-              maxLength={100}
-              value={account}
-              onChange={(e) => setAccount(e.target.value)}
-              disabled={Boolean(accountLocked)}
-              hint={accountLocked ?? 'Nieobowiązkowy. Pracownik może go wpisać sam w „Twoje dane”.'}
-            />
-          )}
+          <TextField
+            label="Numer konta do wypłaty"
+            className="sm:col-span-2"
+            autoComplete="off"
+            maxLength={100}
+            value={account}
+            onChange={(e) => setAccount(e.target.value)}
+            disabled={Boolean(accountLocked)}
+            hint={accountLocked ?? 'Nieobowiązkowy. Pracownik może go wpisać sam w „Twoje dane”.'}
+          />
         </div>
         <fieldset className="m-0 grid gap-1 border-0 p-0">
           <legend className="mb-1 font-semibold">Stanowiska</legend>

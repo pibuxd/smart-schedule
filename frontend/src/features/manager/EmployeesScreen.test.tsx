@@ -393,16 +393,6 @@ describe('EmployeesScreen', () => {
       expect(sheet).toHaveTextContent('Numer +48 602 300 400 służy do logowania, więc zmienia go tylko administrator Grafikomatu.')
     })
 
-    it('with an account of their own shows the number only after accepting', async () => {
-      show([{ ...person('e1', 'Ewa', 2), invitation_id: 'i1', bank_account: null, can_change_account: false }], [])
-
-      fireEvent.click(await screen.findByRole('button', { name: 'Zmień: Ewa Nowak' }))
-      const sheet = await screen.findByRole('dialog')
-      expect(within(sheet).queryByLabelText('Numer konta do wypłaty')).not.toBeInTheDocument()
-      expect(within(sheet).getByLabelText('Imię')).toBeDisabled()
-      expect(sheet).toHaveTextContent('Numer konta zobaczysz, gdy ta osoba przyjmie zaproszenie.')
-    })
-
     it.each<[string, { role: 'owner' | 'manager'; support?: boolean }, string[]]>([
       ['a manager', { role: 'manager' }, []],
       ['the owner', { role: 'owner' }, ['kierownik']],
@@ -622,6 +612,10 @@ describe('EmployeesScreen', () => {
     [
       { is_home: false, home_location_name: 'Rynek' },
       'Imię i numer konta zmienia ta osoba albo kierownik jej lokalu głównego (Rynek).',
+    ],
+    [
+      { invitation_id: 'i1' },
+      'Ta osoba nie przyjęła jeszcze zaproszenia, więc imię i numer konta zmienia tylko ona sama.',
     ],
   ])('says who changes the name and account when this manager does not (%o)', async (who, reason) => {
     const ala = { ...person('e1', 'Ala', 2), ...who, bank_account: 'PL61 1090', can_change_account: false }

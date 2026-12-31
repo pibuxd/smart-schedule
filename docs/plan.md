@@ -1583,14 +1583,11 @@ Spec: „Twoje dane”, „Oczekiwana wypłata”.
   powiadomienie `bank_account_set` z `ending` (cztery ostatnie znaki, nigdy cały numer; puste = usunięty).
   `EmployeeHoursOut.bank_account` i kolumna CSV „Numer konta” przed „Uwagi” (same cyfry ze spacjami, więc arkusz
   trzyma tekst, a nie 6,11E+25).
-- Kto zmienia imię i numer, a kto widzi numer, rozstrzyga tylko `staffing/personal_data.py` (`PersonalData`), wspólny dla
-  listy pracowników, zapisu i raportu godzin. Zmienia: sama osoba, kierownik jej lokalu głównego (`home_location`),
-  właściciel i zespół Grafikomatu; dane kierownika i właściciela tylko dwaj ostatni i sama osoba. Inaczej 403 ze zdaniem,
-  kto może. Widzi także kierownik lokalu dodatkowego (`extra_locations`). Czekające zaproszenie do lokalu nie daje jego
-  kierownikowi ani jednego, ani drugiego, dopóki osoba ma własne konto; dane wpisane przy osobie bez konta (sekcja 69)
-  widzi kierownik lokalu głównego. Kto numeru nie widzi, dostaje `bank_account: null` (nie "", bo to znaczy „nie podała”),
-  a CSV dopisuje w „Uwagi” `ACCOUNT_NOTE`. `EmployeeOut.can_change_account` mówi formularzowi z góry, że imię, nazwisko
-  i numer są wyszarzone; powód dobiera `whyAccountLocked` w `EmployeesScreen`.
+- Kto zmienia imię i numer, rozstrzyga tylko `staffing/personal_data.py` (`PersonalData`): sama osoba, kierownik jej
+  lokalu głównego (`home_location`), właściciel i zespół Grafikomatu; dane kierownika i właściciela tylko dwaj ostatni
+  i sama osoba. Inaczej 403 ze zdaniem, kto może. Czekające zaproszenie do lokalu nie daje tego jego kierownikowi, dopóki
+  osoba ma własne konto. Numer widzi każdy kierownik osoby. `EmployeeOut.can_change_account` mówi formularzowi z góry, że
+  imię, nazwisko i numer są wyszarzone; powód dobiera `whyAccountLocked` w `EmployeesScreen`.
 - Asystent: `tools.DROPPED_KEYS` wycina `bank_account` z każdego wyniku narzędzia; przewodniki mówią, gdzie wpisać
   numer, i że asystent go nie zna.
 - UI pracownika: `features/auth/MyData.tsx`, przycisk „Twoje dane” obok „Wyloguj” w nagłówku ekranów pracownika

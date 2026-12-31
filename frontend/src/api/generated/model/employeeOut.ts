@@ -14,7 +14,7 @@ export interface EmployeeOut {
   first_name: string;
   last_name: string;
   phone: string;
-  bank_account?: string | null;
+  bank_account?: string;
   other_company?: boolean;
   can_change_account?: boolean;
   can_change_phone?: boolean;

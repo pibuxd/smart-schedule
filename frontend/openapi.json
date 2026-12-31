@@ -17102,16 +17102,9 @@
             "type": "string"
           },
           "bank_account": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
             "default": "",
-            "title": "Bank Account"
+            "title": "Bank Account",
+            "type": "string"
           },
           "other_company": {
             "default": false,
@@ -17847,16 +17840,9 @@
             "type": "number"
           },
           "bank_account": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
             "default": "",
-            "title": "Bank Account"
+            "title": "Bank Account",
+            "type": "string"
           }
         },
         "required": [

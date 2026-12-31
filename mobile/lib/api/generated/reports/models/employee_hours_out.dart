@@ -35,7 +35,7 @@ class EmployeeHoursOut {
     pay: json.containsKey("pay") ? json["pay"] as num? : null,
     supplementsPay: json.containsKey("supplements_pay") ? json["supplements_pay"] as num? : null,
     unpricedHours: json.containsKey("unpriced_hours") ? json["unpriced_hours"] as num : 0,
-    bankAccount: json.containsKey("bank_account") ? json["bank_account"] as String? : "",
+    bankAccount: json.containsKey("bank_account") ? json["bank_account"] as String : "",
     additionalProperties: {
       for (final entry in json.entries)
         if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
@@ -66,7 +66,7 @@ class EmployeeHoursOut {
 
   final num unpricedHours;
 
-  final String? bankAccount;
+  final String bankAccount;
 
   static const _knownKeys = <String>{
     "employee_id",

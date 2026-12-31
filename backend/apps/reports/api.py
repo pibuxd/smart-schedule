@@ -21,14 +21,12 @@ from apps.core.names import polish_order
 from apps.core.schemas import ErrorOut
 from apps.pay.services import Pay, PayRules, amounts_total
 from apps.scheduling.models import Assignment, ScheduleVersion
-from apps.staffing.personal_data import PersonalData
 from apps.tenancy.context import TenantContext, tenant_context
 from apps.worktime.services import worked_hours
 
 router = Router(tags=["reports"])
 
 ELSEWHERE_NOTE = "pracuje też w lokalach, których nie prowadzisz; suma niepełna"
-ACCOUNT_NOTE = "numer konta zna kierownik lokalu domowego"
 
 
 class LocationColumnOut(Schema):
@@ -60,9 +58,8 @@ class EmployeeHoursOut(Schema):
     supplements_pay: float | None = None
     # Hours on shifts without a rate (not in `pay`).
     unpriced_hours: float = 0
-    # Where to send the pay (as written, any bank; "" when the person has not given it). None: the person only worked
-    # here for a while and belongs to locations this manager does not run (`staffing/personal_data.py`).
-    bank_account: str | None = ""
+    # Where to send the pay (as written, any bank; "" when the person has not given it).
+    bank_account: str = ""
 
 
 class HoursReportOut(Schema):
@@ -97,7 +94,6 @@ def _staffed_assignments(ctx: TenantContext, locations: list, first: date, nxt: 
             "employee__membership__user",
             "employee__home_location",
         )
-        .prefetch_related("employee__extra_locations")
     )
 
 
@@ -195,7 +191,6 @@ def report_between(ctx: TenantContext, first: date, nxt: date) -> HoursReportOut
         for employee_id, by_location in seconds.items()
     }
     used = [loc for loc in locations if any(loc.pk in h for h in hours.values())]
-    personal = PersonalData(ctx, people.values())
     result = []
     for employee_id, profile in people.items():
         result.append(
@@ -216,7 +211,7 @@ def report_between(ctx: TenantContext, first: date, nxt: date) -> HoursReportOut
                 pay=pay[employee_id].amount,
                 supplements_pay=pay[employee_id].supplements,
                 unpriced_hours=pay[employee_id].unpriced_hours,
-                bank_account=personal.bank_account(profile),
+                bank_account=profile.membership.user.bank_account,
             )
         )
     result.sort(key=lambda r: (polish_order(r.home_location_name), polish_order(r.name)))
@@ -254,11 +249,6 @@ def _number(value: float) -> Decimal:
     return Decimal(f"{value:.2f}")
 
 
-def _notes(row: EmployeeHoursOut) -> list[str]:
-    notes = [ELSEWHERE_NOTE] if row.elsewhere else []
-    return notes if row.bank_account is not None else [*notes, ACCOUNT_NOTE]
-
-
 @router.get("/reports/hours.csv", response={200: str, 400: ErrorOut, 403: ErrorOut, 404: ErrorOut})
 def hours_report_csv(request, company_id: UUID, month: str):
     """The same report as a CSV file (semicolons and decimal commas, so a Polish spreadsheet opens it as is)."""
@@ -292,8 +282,8 @@ def hours_report_csv(request, company_id: UUID, month: str):
                 _number(row.pay) if row.pay is not None else "",
                 _number(row.supplements_pay) if row.supplements_pay is not None else "",
                 _number(row.unpriced_hours),
-                bank_account_text(row.bank_account or ""),
-                "; ".join(_notes(row)),
+                bank_account_text(row.bank_account),
+                ELSEWHERE_NOTE if row.elsewhere else "",
             ]
         )
     response = HttpResponse(csv_file([header, *rows]), content_type="text/csv; charset=utf-8")

@@ -174,9 +174,8 @@ class EmployeeOut(Schema):
     last_name: str
     phone: str
     # For pay transfers (as written, any bank; "" when not given): the person enters it in "Twoje dane"; never shown to
-    # other employees. None: this manager does not see it, because the person has not accepted the invitation to their
-    # location yet (`staffing/personal_data.py`).
-    bank_account: str | None = ""
+    # other employees.
+    bank_account: str = ""
     # The person also has an account in another company, so only they change their name and bank account number.
     other_company: bool = False
     # Whether this manager may change the name and the bank account number: the person themselves, whoever runs their
@@ -587,8 +586,8 @@ def _employee_out(
     personal: PersonalData,
 ) -> EmployeeOut:
     """`position_ids`: all of the person's positions (the revision covers them all). With `location`, only that
-    location's positions are shown. `waiting`: `_waiting_invitations` of the listed location. `personal`: what of the
-    person's own data the manager who asks sees and may change."""
+    location's positions are shown. `waiting`: `_waiting_invitations` of the listed location. `personal`: whose name and
+    bank account number the manager who asks may change."""
     levels = levels or {}
     user = profile.membership.user
     if other_company is None:
@@ -630,7 +629,7 @@ def _employee_out(
         phone=user.shown_phone,
         invited=bool(user.invited_phone),
         invitation_id=waiting.get(user.shown_phone),
-        bank_account=personal.bank_account(profile),
+        bank_account=user.bank_account,
         other_company=other_company,
         can_change_account=personal.why_not_change(profile) is None,
         can_change_phone=personal.manages_main_location(profile) and invitations.number_can_change(profile),

@@ -47,7 +47,7 @@ class EmployeeOut {
       firstName: json["first_name"] as String,
       lastName: json["last_name"] as String,
       phone: json["phone"] as String,
-      bankAccount: json.containsKey("bank_account") ? json["bank_account"] as String? : "",
+      bankAccount: json.containsKey("bank_account") ? json["bank_account"] as String : "",
       otherCompany: json.containsKey("other_company") ? json["other_company"] as bool : false,
       canChangeAccount: json.containsKey("can_change_account") ? json["can_change_account"] as bool : true,
       canChangePhone: json.containsKey("can_change_phone") ? json["can_change_phone"] as bool : false,
@@ -92,7 +92,7 @@ class EmployeeOut {
 
   final String phone;
 
-  final String? bankAccount;
+  final String bankAccount;
 
   final bool otherCompany;
 

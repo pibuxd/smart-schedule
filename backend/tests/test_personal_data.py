@@ -1,8 +1,6 @@
-"""Which manager changes a person's name and bank account number, who sees the number, and who decides about a
-manager's or an owner's invitation (`apps/staffing/personal_data.py`, `invitations.may_decide`)."""
+"""Which manager changes a person's name and bank account number, and who decides about a manager's or an owner's
+invitation (`apps/staffing/personal_data.py`, `invitations.may_decide`)."""
 
-import csv
-import io
 from datetime import timedelta
 
 import pytest
@@ -11,7 +9,6 @@ from django.utils import timezone
 from apps.accounts.models import User
 from apps.availability.models import AvailabilityDay
 from apps.notifications.models import Notification
-from apps.reports.api import ACCOUNT_NOTE
 from apps.scheduling.models import Assignment, SchedulePeriod, ScheduleVersion, Shift
 from apps.staffing.models import EmployeeProfile, Position
 from apps.tenancy.models import Invitation, InvitationStatus, Location, Membership, Role
@@ -127,7 +124,7 @@ def test_a_managers_and_an_owners_only_the_owner_or_they_themselves(api, f, role
 
 
 @pytest.mark.parametrize("who", ["employee", "manager", "owner"])
-def test_an_unanswered_invitation_opens_neither(api, f, who):
+def test_an_unanswered_invitation_does_not_open_them(api, f, who):
     person = {
         "employee": lambda: f["person"]("Ela", works_in=[f["home"]]),
         "manager": lambda: f["home_manager"],
@@ -140,20 +137,14 @@ def test_an_unanswered_invitation_opens_neither(api, f, who):
     profile = profile_of(person)
 
     row = listed(api, f["extra_manager"], f["extra"], profile)
-    assert (row["bank_account"], row["can_change_account"], row["can_change_phone"]) == (None, False, False)
+    assert (row["can_change_account"], row["can_change_phone"]) == (False, False)
     changed = edit(api, f["extra_manager"], profile, f["extra"], bank_account=NEW, first_name="Inna")
     assert changed.status_code == 403
     saved = edit(api, f["extra_manager"], profile, f["extra"], position_ids=[str(f["extra_position"].pk)])
-    assert saved.status_code == 200 and saved.json()["bank_account"] is None
+    assert saved.status_code == 200
     person.refresh_from_db()
     assert (person.first_name, person.bank_account) == (name, ACCOUNT)
     assert not Notification.objects.filter(kind="bank_account_set").exists()
-
-    # Accepted: they work there now, so its manager sees where to send the pay.
-    api.login(person)
-    invitation = Invitation.objects.get(phone_e164=person.phone_e164)
-    assert api.post(f"/api/invitations/{invitation.pk}/accept").status_code == 200
-    assert listed(api, f["extra_manager"], f["extra"], profile)["bank_account"] == ACCOUNT
 
 
 def test_a_member_without_shifts_keeps_their_data_until_they_accept(api, f):
@@ -166,7 +157,7 @@ def test_a_member_without_shifts_keeps_their_data_until_they_accept(api, f):
     assert refused.status_code == 403 and "nie przyjęła jeszcze zaproszenia" in refused.json()["detail"]
 
 
-def test_what_the_manager_typed_for_somebody_invited_is_seen_only_in_the_main_location(api, f):
+def test_somebody_without_an_account_is_set_up_by_the_main_locations_manager(api, f):
     phone = next_phone()
     invite(api, f["home_manager"], f["home"], phone, first_name="Nowa")
     profile = EmployeeProfile.objects.get(membership__user__invited_phone=phone)
@@ -174,42 +165,9 @@ def test_what_the_manager_typed_for_somebody_invited_is_seen_only_in_the_main_lo
     invite(api, f["extra_manager"], f["extra"], phone)
 
     row = listed(api, f["extra_manager"], f["extra"], profile)
-    assert (row["bank_account"], row["can_change_account"], row["can_change_phone"]) == (None, False, False)
+    assert (row["can_change_account"], row["can_change_phone"]) == (False, False)
     row = listed(api, f["home_manager"], f["home"], profile)
-    assert (row["bank_account"], row["can_change_account"], row["can_change_phone"]) == (ACCOUNT, True, True)
-
-
-def test_a_lent_persons_account_is_not_in_the_hours_report(api, f):
-    day = timezone.localdate()
-    period = SchedulePeriod.objects.create(location=f["extra"], start=day, end=day, status="published")
-    version = ScheduleVersion.objects.create(period=period, number=1, status="published", published_at=timezone.now())
-    now = timezone.now()
-    lent = f["person"]("Ela", works_in=[f["home"]])
-    own = f["person"]("Bogna", works_in=[f["extra"]])
-    for n, user in enumerate((lent, own)):
-        shift = Shift.objects.create(
-            version=version,
-            location=f["extra"],
-            position=f["extra_position"],
-            date=day,
-            start_at=now,
-            end_at=now + timedelta(hours=8),
-            slot_key=f"{day}/x/y/{n}",
-        )
-        Assignment.objects.create(shift=shift, employee=profile_of(user))
-    report = f"/api/reports/hours?company_id={f['company'].pk}&month={day:%Y-%m}"
-
-    def accounts(by):
-        api.login(by)
-        return {row["name"]: row["bank_account"] for row in api.get(report).json()["rows"]}
-
-    assert accounts(f["extra_manager"]) == {"Ela": None, "Bogna": ACCOUNT}
-    api.login(f["extra_manager"])
-    text = api.get(report.replace("hours?", "hours.csv?")).content.decode("utf-8-sig")
-    rows = {row["Osoba"]: row for row in csv.DictReader(io.StringIO(text), delimiter=";") if row["Osoba"]}
-    assert (rows["Ela"]["Numer konta"], rows["Ela"]["Uwagi"]) == ("", ACCOUNT_NOTE)
-    assert rows["Bogna"]["Numer konta"] == ACCOUNT and ACCOUNT_NOTE not in rows["Bogna"]["Uwagi"]
-    assert accounts(f["owner"]) == {"Ela": ACCOUNT, "Bogna": ACCOUNT}
+    assert (row["can_change_account"], row["can_change_phone"]) == (True, True)
 
 
 # ----------------------------------------------------------------------- a manager's and an owner's invitation

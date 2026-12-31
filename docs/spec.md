@@ -156,9 +156,8 @@ które już się zaczęły albo minęły, żeby godziny zgadzały się z tym, kt
 - Imię i numer należą do osoby: są jedne we wszystkich firmach. Za kogoś zmienia je tylko kierownik jego lokalu głównego
   albo właściciel firmy, a imię i numer kierownika i właściciela tylko właściciel. Nikt nie zmienia ich za osobę, która
   pracuje też w innej firmie. O zmianie numeru osoba dostaje powiadomienie z czterema ostatnimi znakami.
-- Numer widzą tylko: sama osoba, właściciel, kierownicy lokali, do których ona należy (także w pliku CSV z „Godzin”),
-  i administrator Grafikomatu. Samo zaproszenie bez odpowiedzi ani jedna wzięta zmiana w cudzym lokalu numeru nie
-  odsłania; w CSV uwaga mówi wtedy, kto go zna. Asystent nigdy go nie dostaje.
+- Numer widzą tylko: sama osoba, kierownicy lokali, w których pracuje (także w pliku CSV z „Godzin”), i administrator
+  Grafikomatu. Asystent nigdy go nie dostaje.
 
 # Kierownik
 

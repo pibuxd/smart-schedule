@@ -194,9 +194,8 @@ public address, never commit server addresses, passwords or keys.
   `User.bank_account` (optional plain text as written, any bank; `normalize_bank_account` only tidies spaces) belongs
   to the person like the name: set in "Twoje dane" (`PATCH /me`) or by a manager with the name's rule
   (`staffing.api._changed_account`, `EmployeeOut.other_company`; the person gets `bank_account_set`). Which manager
-  changes the name and the number, and which sees the number, is decided only by `staffing/personal_data.py`
-  (`PersonalData`): never send `user.bank_account` to a manager without it (None = they do not see it), and never put
-  it in the assistant's tool results (`tools.DROPPED_KEYS`).
+  changes the name and the number is decided only by `staffing/personal_data.py` (`PersonalData`). Only the person and
+  the managers of their locations see it; never put it in the assistant's tool results (`tools.DROPPED_KEYS`).
 - Lists of people the API sends are in the Polish alphabet: sort with `apps/core/names.py` (`by_surname`,
   `polish_order`), never with the database's or Python's order of characters.
 - A person can work in several locations of a company: `EmployeeProfile.home_location` (main) plus
