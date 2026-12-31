@@ -612,6 +612,9 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
   - Plan pokazuje różnice osobno dla każdego lokalu. Zatwierdzenie zapisuje wszystkie lokale albo żaden. Gdy zasady
     któregoś zmieniły się po przygotowaniu planu, nie zapisuje się nic.
   - Stanowiska i zmiany dopasowuje po nazwie. Zasadę o stanowisku, którego lokal nie ma, zostawia tam bez zmian i to pisze.
+  - **Czy zasada ma wyjątki, mówi aplikacja, nie model.** W każdym lokalu może być inaczej, więc plan pisze przy lokalu
+    „zostaje bez wyjątków”, gdy zmienia się zasada, która tam taka jest. Zdania modelu o wyjątkach do odpowiedzi nie wchodzą.
+    Tak samo zdanie, że przepisał wszystko, gdy coś zostało pominięte. Na pytanie „co pominąłeś?” odpowiada z planu.
   - Lokal w grupie dostaje własną zasadę tylko tam, gdzie ma być inaczej niż w grupie.
 - Nowa liczba w wyłączonej zasadzie ją włącza. Poprawione polecenie zostaje na swoim miejscu. To samo polecenie nie zapisuje
   się dwa razy.

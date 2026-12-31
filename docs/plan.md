@@ -3338,5 +3338,12 @@ Spec: „Asystent kierownika”, „Zasady wielu lokali”. Testy: `tests/test_a
    Kolejność blokad: firma, lokale, grupy, zasady. Firma, lokale i grupy z `no_key=True`, bo zapis zasad dodaje wiersze, które
    na nie wskazują, i przy zwykłej blokadzie oba zapisy czekałyby na siebie bez końca (`TestTwoSavesAtOnce`).
 7. **Ekrany.** `changes_company_rules` w `AssistantCommandOut` mówi stronie i aplikacji, co napisać po zatwierdzeniu.
+8. **Co o lokalach mówi aplikacja, a nie model** (próba z 31.12.2026: „zasada zostaje miękka, generator może zrobić wyjątek”
+   o czterech lokalach, z których jeden miał ją „bez wyjątków”). Model zna zasady tylko lokalu z rozmowy, więc:
+   `differences` dopisuje „zostaje bez wyjątków” przy zmienianej zasadzie, która w tym lokalu taka jest i zostaje; uwaga
+   `SOFT_RULES_NOTE` pojawia się, gdy któraś zmieniana zasada ma gdzieś wyjątki, a `STRICT_RULES_NOTE`, gdy gdzieś ich nie ma; `companywide.own_words` usuwa z odpowiedzi
+   zdania o wyjątkach, a gdy coś pominięto, także te o przepisaniu wszystkiego. Pominięte części planu są w `left_out`
+   (i w uwagach) i idą do historii rozmowy, więc na „co pominąłeś?” model odpowiada z nich. Rozmowy L3, L11 i L12 próby
+   same piszą, czy tak wyszło („SPRAWDZENIE”).
 
 Założenie: „takie zasady jak w Bibicach” to zakładka „Zasady” Bibic, bez ustaleń na okres.

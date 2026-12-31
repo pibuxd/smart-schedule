@@ -3006,6 +3006,8 @@ def check_plan(
     elif changes:
         if availability or shift_changes or decided or remind or ask:
             reply = _without_app_claims(reply)
+        if company_rules:
+            reply = companywide.own_words(reply, everywhere)
         if first_ask.remind and remind:
             reply = collecting.without_the_request(reply)
         if not arrange:
@@ -3042,6 +3044,7 @@ def check_plan(
         "reminder": remind,
         "ask": ask,
         "company_rules": company_rules,
+        "left_out": [] if rejected or asks else everywhere.left_out,
         "lines": lines,
         "effects": effects,
         "notes": notes,

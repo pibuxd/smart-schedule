@@ -12,6 +12,7 @@ all locations or none. A location whose rules changed since the plan was made is
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from difflib import SequenceMatcher
@@ -41,6 +42,7 @@ SAVED_NOTE = (
     "Zapiszę to na stałe w „Zasadach” tych lokali. Gotowe grafiki się nie zmienią, nowe zasady liczą się od "
     "następnego układania."
 )
+STRICT_RULES_NOTE = " Zasady „bez wyjątków” generator nie złamie: gdy zabraknie ludzi, zmiana zostanie bez obsady."
 OWNER_ONLY = (
     "„Zasady” kilku lokali naraz zmienia przez asystenta tylko właściciel firmy. Zasady swojego lokalu zmienisz "
     "w zakładce „Zasady”."
@@ -58,6 +60,8 @@ class Changes:
     notes: list[str] = field(default_factory=list)
     already: list[str] = field(default_factory=list)
     effects: list[str] = field(default_factory=list)
+    # What the plan does not do although it was asked for, in the words of `notes`: the next message may ask about it.
+    left_out: list[str] = field(default_factory=list)
     reasons: list[str] = field(default_factory=list)
     rejected: bool = False
 
@@ -200,6 +204,9 @@ def differences(before: list, after: list, names: _Names) -> list[str]:
                 details.append("bez wyjątków" if item.is_hard else "z wyjątkami (już nie „bez wyjątków”)")
             if item.code in moved and not reordered:
                 details.append(f"miejsce {on.index(item) + 1} na liście (teraz {places[item.code]})")
+            if details and item.is_hard and was.is_hard:
+                # The model knows the rules of one location only: here the rule is strict, whatever it says of them all.
+                details.append("zostaje bez wyjątków")
             if details:
                 said.append(f"„{label}”: {', '.join(details)}")
     if reordered:
@@ -271,7 +278,7 @@ def check(ctx: TenantContext | None, answers: list[llm.CompanyRules]) -> Changes
                 wanted[pk], left_out = copied(before[source], names[source], wanted[pk], names[pk])
                 handover[pk] = by_id[source].handover_without_approval
                 for code in left_out:
-                    out.notes.append(
+                    out.left_out.append(
                         f"{where}: zasadę „{RULES_BY_CODE[code].label}” zostawię bez zmian, bo nie ma tam takiego "
                         f"stanowiska albo zmiany jak w lokalu {by_id[source].name}."
                     )
@@ -280,7 +287,7 @@ def check(ctx: TenantContext | None, answers: list[llm.CompanyRules]) -> Changes
                 # One rule at a time: a position this location does not have leaves out only this change here.
                 one = checked_rule_changes(wanted[pk], [change.model_copy()], names[pk].position, names[pk].shift_type)
                 if one.rejected:
-                    out.notes += [f"{where}: {note} Tej zmiany tam nie zapiszę." for note in one.notes]
+                    out.left_out += [f"{where}: {note} Tej zmiany tam nie zapiszę." for note in one.notes]
                 else:
                     good.append(change.model_copy())
             entries = checked_rule_changes(wanted[pk], good, names[pk].position, names[pk].shift_type).entries
@@ -313,14 +320,20 @@ def check(ctx: TenantContext | None, answers: list[llm.CompanyRules]) -> Changes
         if len(out.entries) <= MAX_PREVIEWS and not out.rejected:
             effects, _ = _location_preview(_scope(ctx, location), location, rows)
             out.effects += [f"{location.name}: {line}" for line in effects]
+    out.notes += out.left_out
     if not out.entries and not out.already and not out.rejected:
         out.rejected = True
         out.reasons += out.notes  # not one location can take the change
     if out.rejected:
-        out.entries, out.lines, out.effects, out.already = [], [], [], []
+        out.entries, out.lines, out.effects, out.already, out.left_out = [], [], [], [], []
     elif out.entries:
+        from apps.assistant.services import SOFT_RULES_NOTE
+
         changed = {entry["location"]: _changed_codes(before[entry["location"]], entry) for entry in out.entries}
-        out.notes = [SAVED_NOTE, *out.notes, *_warnings(ctx, by_id, before, wanted, changed)]
+        # Of the rules the plan changes, where it changes them: the model may not say this (`own_words`).
+        hard = {i.is_hard for pk, codes in changed.items() for i in wanted[pk] if i.enabled and i.code in codes}
+        saved = SAVED_NOTE + (SOFT_RULES_NOTE if False in hard else "") + (STRICT_RULES_NOTE if True in hard else "")
+        out.notes = [saved, *out.notes, *_warnings(ctx, by_id, before, wanted, changed)]
         if len(out.entries) > MAX_PREVIEWS:
             out.notes.append(f"Porównanie z ostatnim grafikiem jest tylko dla pierwszych {MAX_PREVIEWS} lokali.")
     return out
@@ -376,6 +389,27 @@ def _warnings(ctx, by_id, before, wanted, changed: dict[str, set[str]]) -> list[
             "zmiany bez obsady."
         )
     return notes
+
+
+# Whether a rule has exceptions is said by the plan for each location; the model's one sentence about all of them was
+# untrue on the real model (31.12.2026: "Zasada zostaje miękka… generator może zrobić wyjątek", strict in one of four).
+# "z wyjątkiem Zabierzowa" is about a location and stays.
+_ABOUT_EXCEPTIONS = re.compile(
+    r"\bmiękk|\btward|\bwyjątk(?:i|ów|ami)\b|\bwyjątek\b|\bżyczeni|\bzabraknie\b|\bz?łam(?:a|i)", re.I
+)
+_EVERYTHING = re.compile(
+    r"\bwszystkie zasady\b|\bcał\w+ list|\btak\w+ sam\w+|\btak samo\b|\bidentyczn|\bdokładnie tak", re.I
+)
+
+
+def own_words(reply: str, changes: Changes) -> str:
+    """The model's reply to a plan about the locations' rules without what only the app knows of each location:
+    whether a rule has exceptions there and, when a part was left out, that everything was copied."""
+
+    def drop(sentence: str) -> bool:
+        return bool(_ABOUT_EXCEPTIONS.search(sentence) or (changes.left_out and _EVERYTHING.search(sentence)))
+
+    return readings.without(reply, drop)
 
 
 # ---------------------------------------------------------------------------------------------------- saving

@@ -8,7 +8,7 @@ import pytest
 from django.utils import timezone
 
 from apps.accounts.models import User
-from apps.assistant import agreements, companywide, llm, services, tools
+from apps.assistant import agreements, companywide, context, llm, services, tools
 from apps.assistant.models import AssistantCommand, AssistantRuleSet
 from apps.rules import api as rules_api
 from apps.rules.api import RuleItemIn, RulesIn
@@ -106,7 +106,7 @@ def test_all_locations_get_the_rules_of_one(api, shop, with_key, monkeypatch):
     assert centrum.startswith("Centrum: ") and zabierzow.startswith("Zabierzów: ")
     assert "liczba dni: 5 (teraz 6), bez wyjątków" in centrum and "wyłączę „" in centrum
     assert "stanowisko: Sprzedawca" in centrum and "włączę „Przejęcie oddanej zmiany" in centrum
-    assert body["notes"][0] == companywide.SAVED_NOTE
+    assert body["notes"][0] == companywide.SAVED_NOTE + services.SOFT_RULES_NOTE + companywide.STRICT_RULES_NOTE
     assert works(shop, shop["centrum"])[0][2] == {"days": 6}  # nothing is saved before the owner accepts
 
     applied = accept(api, body)
@@ -143,6 +143,74 @@ def test_a_position_the_location_does_not_have(api, shop, with_key, monkeypatch)
     only = rule_change("min_position_on_closing", enabled=True, position="Piekarz")
     nowhere = ask(api, shop, monkeypatch, change("Centrum", rules=[only]))
     assert not nowhere["can_apply"] and any("Piekarz" in note for note in nowhere["notes"])
+
+
+class TestWhatOnlyTheAppKnowsOfEachLocation:
+    """The model sees the rules of the chat's location; on the real model its one sentence about all the locations was
+    untrue for one of them (31.12.2026)."""
+
+    SOFT = "Zasada zostaje miękka: gdy zabraknie ludzi, generator może zrobić wyjątek."
+
+    @pytest.fixture
+    def strict_in_centrum(self, shop):
+        rule(shop["centrum"], "max_consecutive_days", is_hard=True, params={"days": 4})
+        rule(shop["zabierzów"], "max_consecutive_days", params={"days": 6})
+
+    def test_a_rule_that_is_strict_somewhere(self, api, shop, with_key, monkeypatch, strict_in_centrum):
+        five = change("*", rules=[rule_change("max_consecutive_days", number=5)])
+        body = ask(api, shop, monkeypatch, five, reply=f"Proponuję wszędzie najwyżej 5 dni z rzędu. {self.SOFT}")
+
+        assert body["reply"] == "Proponuję wszędzie najwyżej 5 dni z rzędu."
+        bibice, centrum, zabierzow = body["lines"]
+        assert centrum == "Centrum: „Dni pracy z rzędu”: liczba dni: 5 (teraz 4), zostaje bez wyjątków."
+        assert "wyjątk" not in bibice + zabierzow
+        both = services.SOFT_RULES_NOTE + companywide.STRICT_RULES_NOTE
+        assert body["notes"][0] == companywide.SAVED_NOTE + both
+        assert accept(api, body).status_code == 200
+        assert works(shop, shop["centrum"]) == [["max_consecutive_days", True, {"days": 5}]]
+
+    def test_a_reply_with_nothing_else_becomes_the_apps(self, api, shop, with_key, monkeypatch, strict_in_centrum):
+        five = change("*", rules=[rule_change("max_consecutive_days", number=5)])
+        body = ask(api, shop, monkeypatch, five, reply=f"{self.SOFT} Dzięki temu grafik zawsze się ułoży.")
+        assert body["reply"] == services.CHANGES_REPLY and body["can_apply"]
+
+    def test_strict_everywhere_has_no_word_about_exceptions_being_made(
+        self, api, shop, with_key, monkeypatch, strict_in_centrum
+    ):
+        strict = change("*", rules=[rule_change("max_consecutive_days", number=5, no_exceptions=True)])
+        body = ask(api, shop, monkeypatch, strict, reply="Ustawię wszędzie 5 dni. W Bibicach jest już bez wyjątków.")
+        assert body["reply"] == "Ustawię wszędzie 5 dni."
+        assert all("bez wyjątków" in line for line in body["lines"])
+        assert body["notes"][0] == companywide.SAVED_NOTE + companywide.STRICT_RULES_NOTE
+
+    def test_except_in_one_location_is_not_about_exceptions(self, api, shop, with_key, monkeypatch):
+        rule(shop["bibice"], "fair_weekends")
+        reply = "Proponuję zasady jak w Bibicach, z wyjątkiem Zabierzowa."
+        assert ask(api, shop, monkeypatch, change("Centrum", copy_from="Bibice"), reply=reply)["reply"] == reply
+
+    def test_what_was_left_out_is_never_called_everything(self, api, shop, with_key, monkeypatch):
+        baker = Position.objects.create(location=shop["bibice"], name="Piekarz")
+        rule(shop["bibice"], "min_position_on_closing", 1, params={"position": str(baker.pk)})
+        rule(shop["bibice"], "fair_weekends", 2)
+        copy = change("Centrum", copy_from="Bibice")
+        said = "Przepiszę wszystkie zasady z Bibic do Centrum. Dzięki temu oba lokale będą działać tak samo."
+
+        body = ask(api, shop, monkeypatch, copy, reply=said)
+
+        assert body["reply"] == services.CHANGES_REPLY
+        left_out = "Centrum: zasadę „Ktoś odpowiedzialny na zamknięciu” zostawię bez zmian"
+        assert any(note.startswith(left_out) for note in body["notes"])
+        assert accept(api, body).status_code == 200
+        # The next message can ask what was left out: the history says it, in the plan's words.
+        chat = {"location": shop["bibice"], "created_by": shop["manager"], "rule_set_id": body["rule_set_id"]}
+        after = AssistantCommand.objects.create(text="Co pominąłeś?", **chat)
+        history = context.command_history(after)
+        assert '"left_out"' in history and left_out in history
+
+        nothing = ask(api, shop, monkeypatch, change("Zabierzów", rules=[rule_change("fair_closings", enabled=True)]))
+        assert accept(api, nothing).status_code == 200
+        later = AssistantCommand.objects.create(text="A teraz?", **chat)
+        assert context.command_history(later).count('"left_out"') == 1
 
 
 def test_nothing_to_change(api, shop, with_key, monkeypatch):

@@ -1377,6 +1377,11 @@ Jedna wiadomość może zawierać pytanie i polecenie: odpowiedz i przygotuj pla
    Pytania o ustawienia innego lokalu i porównania: location_rules i location_setup z location (kilka lokali naraz
    w jednej turze). Zmian, stanowisk, obsady ani poleceń o osobach w innym lokalu nie zmienisz: powiedz, że zrobi się
    to w „Ustawieniach lokalu” albo w czacie tamtego lokalu.
+   W reply przy company_rules napisz tylko, co i w których lokalach proponujesz. Nie pisz, czy zasada ma wyjątki, jest
+   miękka albo twarda, ani co zrobi generator, gdy zabraknie ludzi: lista zasad w kontekście to tylko bieżący lokal,
+   a w innych może być inaczej. Aplikacja napisze to przy każdym lokalu. Nie pisz też, że przepisujesz wszystkie
+   zasady: aplikacja wymieni te, których nie da się przenieść. Po takim planie historia ma left_out: czego aplikacja
+   nie zapisała i dlaczego. Na pytanie, co zostało pominięte, odpowiedz z left_out; gdy go nie ma, nic nie pominięto.
    Gdy listy „Lokale firmy” nie ma, a kierownik prosi o zasady innych lokali: company_rules puste, powiedz, że przez
    asystenta zrobi to właściciel firmy, a kierownik w „Zasadach” swojego lokalu.
 Kto może wejść na zmianę (zastępstwo, choroba, brak obsady): znajdź zmianę w schedule_version i zawsze wywołaj dla
