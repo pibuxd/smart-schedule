@@ -22,6 +22,7 @@ from apps.billing.models import AccessCode, AccessGrant, CodeAttempt, CodeRedemp
 from apps.core import admin_news, admin_site
 from apps.core.admin_base import NewestFirstAdmin
 from apps.core.demo_data import BAKERY_COMPANY_ID, create_demo_data
+from apps.deletions.models import Deletion
 from apps.leave.models import LeaveRequest
 from apps.marketplace.models import ShiftClaim, ShiftOffer
 from apps.notifications.models import Notification, PushDevice
@@ -35,7 +36,14 @@ from apps.scheduling.models import (
     Shift,
 )
 from apps.scheduling.tasks import solve_schedule
-from apps.staffing.models import EmployeeProfile, LocationClosure, Position
+from apps.staffing.models import (
+    DaySetChoice,
+    EmployeeProfile,
+    LocationClosure,
+    Position,
+    ShiftType,
+    SpareStaffingRule,
+)
 from apps.tenancy.invitations import MAX_PEOPLE
 from apps.tenancy.models import (
     Company,
@@ -129,6 +137,18 @@ def one_of_each(n: int, at: datetime) -> dict:
     leave = LeaveRequest(employee=worker, created_at=at)
     leave.set_dates([day])
     leave.save()
+    Deletion.objects.create(
+        company_id=BAKERY_COMPANY_ID, kind="schedule", location=location, deleted_by=user, deleted_at=at
+    )
+    DaySetChoice.objects.create(location=location, date=day, staffing_set=1)
+    SpareStaffingRule.objects.create(
+        location=location,
+        weekday=n,
+        staffing_set=2,
+        shift_type=ShiftType.objects.filter(location=location).first(),
+        position=position,
+        count=1,
+    )
     AssistantUsage.objects.create(
         kind="employee",
         location=location,

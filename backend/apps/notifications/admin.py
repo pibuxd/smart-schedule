@@ -26,6 +26,8 @@ KINDS = {
     "leave_cancelled": "urlop wycofany",
     "leave_rejected": "urlop odrzucony",
     "leave_requested": "prośba o urlop",
+    "made_manager": "nowy kierownik lokalu",
+    "manager_role_taken": "koniec roli kierownika",
     "offer_cancelled": "oddanie zmiany cofnięte",
     "offer_claimed": "ktoś chce wziąć zmianę (do oddającego)",
     "offer_closed": "oddawanie zmiany zakończone",
@@ -39,6 +41,7 @@ KINDS = {
     "request_to_assistant": "prośba przekazana asystentowi",
     "schedule_deleted": "grafik usunięty",
     "schedule_published": "grafik opublikowany",
+    "schedule_restored": "grafik przywrócony",
     "shift_assigned": "wpisanie na zmianę",
     "shift_claimed": "ktoś chce wziąć zmianę (do kierownika)",
     "shift_emptied": "pusta zmiana",
@@ -46,6 +49,8 @@ KINDS = {
     "shift_removed": "zdjęcie ze zmiany, praca w innym lokalu",
     "shift_swapped": "zamiana zmian",
     "shift_unassigned": "zdjęcie ze zmiany",
+    "shifts_freed": "wolne zmiany po osobie, która odeszła",
+    "shifts_taken_off": "zdjęcie ze zmian po odejściu z lokalu",
 }
 
 
