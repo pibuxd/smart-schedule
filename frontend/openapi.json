@@ -1101,6 +1101,7 @@
             }
           }
         },
+        "description": "Take back an unanswered invitation: an employee's any manager of the location, a manager's only the owner, an\nowner's only the Grafikomat team, like sending them.",
         "tags": [
           "tenancy"
         ],
@@ -10122,6 +10123,420 @@
         ]
       }
     },
+    "/api/me/leaves": {
+      "post": {
+        "operationId": "request_my_leave",
+        "summary": "Request My Leave",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyLeaveOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "My \"nie mogę\" days are leave: they go to the manager's tab \"Urlopy\" and wait for a decision. In a location I\nmanage myself they are approved at once.",
+        "tags": [
+          "leave"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LeaveIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/leaves/{leave_id}/cancel": {
+      "post": {
+        "operationId": "cancel_my_leave",
+        "summary": "Cancel My Leave",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "leave_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Leave Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyLeaveOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Take back my leave, waiting or approved. The days stay \"nie mogę\" until I change them.",
+        "tags": [
+          "leave"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/manager/leaves": {
+      "get": {
+        "operationId": "manager_leaves",
+        "summary": "Manager Leaves",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "company_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagerLeavesOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Leaves of the people whose main location I manage: waiting, approved ahead, and refused in the last two weeks.",
+        "tags": [
+          "leave"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/leaves/{leave_id}/approve": {
+      "post": {
+        "operationId": "approve_leave",
+        "summary": "Approve Leave",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "leave_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Leave Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagerLeaveOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Agree to the leave; the person is told.",
+        "tags": [
+          "leave"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/leaves/{leave_id}/reject": {
+      "post": {
+        "operationId": "reject_leave",
+        "summary": "Reject Leave",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "leave_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Leave Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagerLeaveOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Refuse a waiting leave, or take back the approval; the person is told and the days stay \"nie mogę\".",
+        "tags": [
+          "leave"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
     "/api/locations/{location_id}/pay-settings": {
       "get": {
         "operationId": "pay_settings",
@@ -13658,6 +14073,38 @@
             "title": "Hours Elsewhere",
             "type": "number"
           },
+          "hours_total": {
+            "default": 0,
+            "title": "Hours Total",
+            "type": "number"
+          },
+          "job_fte": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Fte"
+          },
+          "job_hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Hours"
+          },
+          "hours_missing": {
+            "default": 0,
+            "title": "Hours Missing",
+            "type": "number"
+          },
           "home_location_name": {
             "anyOf": [
               {
@@ -15065,6 +15512,26 @@
             },
             "title": "Location Names",
             "type": "array"
+          },
+          "leave_askable": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Leave Askable",
+            "type": "array"
+          },
+          "leaves": {
+            "items": {
+              "$ref": "#/components/schemas/MyLeaveOut"
+            },
+            "title": "Leaves",
+            "type": "array"
+          },
+          "leave_needs_approval": {
+            "default": true,
+            "title": "Leave Needs Approval",
+            "type": "boolean"
           }
         },
         "required": [
@@ -15077,6 +15544,45 @@
           "location_names"
         ],
         "title": "MyCalendarOut",
+        "type": "object"
+      },
+      "MyLeaveOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "approved",
+              "rejected",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "days": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "own_decision": {
+            "default": false,
+            "title": "Own Decision",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "days"
+        ],
+        "title": "MyLeaveOut",
         "type": "object"
       },
       "CalendarIn": {
@@ -16224,6 +16730,14 @@
             "title": "Locked",
             "type": "array"
           },
+          "leave": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Leave",
+            "type": "array"
+          },
           "arranged": {
             "items": {
               "format": "date",
@@ -17108,6 +17622,16 @@
           "other_company": {
             "default": false,
             "title": "Other Company",
+            "type": "boolean"
+          },
+          "can_change_account": {
+            "default": true,
+            "title": "Can Change Account",
+            "type": "boolean"
+          },
+          "can_change_phone": {
+            "default": false,
+            "title": "Can Change Phone",
             "type": "boolean"
           },
           "position_ids": {
@@ -18465,6 +18989,7 @@
               "availability",
               "offers",
               "hours",
+              "leaves",
               "none"
             ],
             "title": "Link",
@@ -18744,6 +19269,10 @@
             "title": "Asks Availability",
             "type": "boolean"
           },
+          "changes_company_rules": {
+            "title": "Changes Company Rules",
+            "type": "boolean"
+          },
           "outside_agreements": {
             "title": "Outside Agreements",
             "type": "boolean"
@@ -18794,6 +19323,7 @@
           "decides_claims",
           "has_reminder",
           "asks_availability",
+          "changes_company_rules",
           "outside_agreements",
           "changes_agreements",
           "arranges",
@@ -19387,6 +19917,146 @@
           "end_time"
         ],
         "title": "SetHoursIn",
+        "type": "object"
+      },
+      "LeaveIn": {
+        "properties": {
+          "company_id": {
+            "format": "uuid",
+            "title": "Company Id",
+            "type": "string"
+          },
+          "days": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "maxItems": 366,
+            "minItems": 1,
+            "title": "Days",
+            "type": "array"
+          }
+        },
+        "required": [
+          "company_id",
+          "days"
+        ],
+        "title": "LeaveIn",
+        "type": "object"
+      },
+      "ManagerLeaveOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "approved",
+              "rejected"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "employee_id": {
+            "format": "uuid",
+            "title": "Employee Id",
+            "type": "string"
+          },
+          "employee_name": {
+            "title": "Employee Name",
+            "type": "string"
+          },
+          "location_name": {
+            "title": "Location Name",
+            "type": "string"
+          },
+          "days": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "decided_by_name": {
+            "title": "Decided By Name",
+            "type": "string"
+          },
+          "own_decision": {
+            "title": "Own Decision",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "employee_id",
+          "employee_name",
+          "location_name",
+          "days",
+          "created_at",
+          "decided_at",
+          "decided_by_name",
+          "own_decision"
+        ],
+        "title": "ManagerLeaveOut",
+        "type": "object"
+      },
+      "ManagerLeavesOut": {
+        "properties": {
+          "pending": {
+            "items": {
+              "$ref": "#/components/schemas/ManagerLeaveOut"
+            },
+            "title": "Pending",
+            "type": "array"
+          },
+          "approved": {
+            "items": {
+              "$ref": "#/components/schemas/ManagerLeaveOut"
+            },
+            "title": "Approved",
+            "type": "array"
+          },
+          "rejected": {
+            "items": {
+              "$ref": "#/components/schemas/ManagerLeaveOut"
+            },
+            "title": "Rejected",
+            "type": "array"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pending",
+          "approved",
+          "rejected",
+          "waiting"
+        ],
+        "title": "ManagerLeavesOut",
         "type": "object"
       },
       "PaySettingsOut": {

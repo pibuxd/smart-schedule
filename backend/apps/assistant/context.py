@@ -5,6 +5,7 @@ permissions of the person who wrote. JSON values (including names and old messag
 """
 
 import json
+import re
 
 from django.db.models import Q
 from django.utils import timezone
@@ -19,6 +20,17 @@ MAX_CONVERSATION = 10
 
 def as_json(value) -> str:
     return json.dumps(value, ensure_ascii=False, default=str)
+
+
+def without_leave(text: str | None) -> str | None:
+    """An earlier answer without the app's own sentences about days left out because of a leave: the model gets no
+    leave data (docs/plan.md 86)."""
+    from apps.assistant import calendars, marking
+
+    for template in (marking.ON_LEAVE, calendars.ON_LEAVE):
+        words = re.escape(template).replace(r"\{name\}", ".*?").replace(r"\{days\}", ".*?")
+        text = re.sub(rf"\s*{words}", "", text) if text else text
+    return text
 
 
 def sent_at(row) -> str:
@@ -112,15 +124,23 @@ def command_history(command: AssistantCommand) -> str:
                 # Phone numbers never reach the model (invitations show them in the plan's lines).
                 "text": without_numbers(row.text),
                 "status": row.status,
-                "reply": (row.plan or {}).get("reply"),
+                "reply": without_leave((row.plan or {}).get("reply")),
                 "question": (row.plan or {}).get("question"),
                 "lines": [without_numbers(line) for line in (row.plan or {}).get("lines", [])],
                 # Why a plan could not be saved: the next message often answers exactly that.
                 **(
-                    {"notes": [without_numbers(note) for note in (row.plan or {}).get("notes", [])[:6]]}
+                    {
+                        "notes": [
+                            without_numbers(note)
+                            for note in (row.plan or {}).get("notes", [])[:6]
+                            if without_leave(note)
+                        ]
+                    }
                     if (row.plan or {}).get("blocked")
                     else {}
                 ),
+                # What a plan about several locations did not do, and why ("co pominąłeś?").
+                **({"left_out": (row.plan or {})["left_out"]} if (row.plan or {}).get("left_out") else {}),
                 **({"file": row.attachment["name"]} if row.attachment else {}),
             }
             for row in reversed(rows)
@@ -144,7 +164,7 @@ def conversation(row: TextRequest) -> str:
                 "sent_at": sent_at(r),
                 "text": r.text,
                 "status": r.status,
-                "reply": r.reply or (r.interpretation or {}).get("summary"),
+                "reply": without_leave(r.reply) or (r.interpretation or {}).get("summary"),
                 **({"question": r.question} if r.question and r.status == TextRequest.Status.ANSWERED else {}),
             }
             for r in reversed(rows)

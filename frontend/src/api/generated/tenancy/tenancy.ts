@@ -1322,6 +1322,8 @@ export const getCancelInvitationUrl = (invitationId: string,) => {
 }
 
 /**
+ * Take back an unanswered invitation: an employee's any manager of the location, a manager's only the owner, an
+ * owner's only the Grafikomat team, like sending them.
  * @summary Cancel Invitation
  */
 export const cancelInvitation = async (invitationId: string, options?: Parameters<typeof apiFetch>[1]): Promise<cancelInvitationResponse> => {
@@ -1373,7 +1375,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CancelInvitationMutationError = ErrorOut
     export type CancelInvitationMutationVariables = {invitationId: string}
 
-    /** @summary Cancel Invitation */
+    /**
+ * Take back an unanswered invitation: an employee's any manager of the location, a manager's only the owner, an
+ * owner's only the Grafikomat team, like sending them.
+ * @summary Cancel Invitation
+ */
 export const useCancelInvitation = <TError = ErrorOut,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelInvitation>>, TError,CancelInvitationMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<

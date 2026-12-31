@@ -79,7 +79,7 @@ def test_the_team_sees_every_company_and_what_it_still_lacks(api, team, a, make_
 
     found = rows(api.login(team))
 
-    assert list(found) == ["A", "B"]
+    assert list(found) == ["B", "A"]  # the newest first
     row = found["A"]
     assert row["location_names"] == ["A – lokal"]
     assert row["ready_locations"] == 0
@@ -162,11 +162,11 @@ def test_a_schedule_of_an_archived_location_does_not_count(api, team, a, make_co
     assert row["next_step"] == "first_schedule"
 
 
-def test_companies_are_in_the_polish_alphabet(api, team, make_company):
-    for name in ["Zajazd", "Łąka", "Lipa", "Świt", "Mak", "Ćma"]:
+def test_companies_start_with_the_one_registered_last(api, team, make_company):
+    for name in ["Lipa", "Zajazd", "Łąka"]:
         make_company(name)
 
-    assert list(rows(api.login(team))) == ["Ćma", "Lipa", "Łąka", "Mak", "Świt", "Zajazd"]
+    assert list(rows(api.login(team))) == ["Łąka", "Zajazd", "Lipa"]
 
 
 def test_the_list_reads_all_companies_in_the_same_few_queries(api, team, make_company):

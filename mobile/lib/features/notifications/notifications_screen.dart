@@ -51,11 +51,15 @@ class NotificationsTab extends ConsumerWidget {
     NotificationOutLinkValue.availability => (
       // A request for availability (or the manager's change of it) opens "Kiedy mogę" on its month, not on today's.
       to: notification.month == null ? '/kiedy-moge' : '/kiedy-moge?miesiac=${notification.month}',
-      // The manager has marked the days already: there is something to look at, nothing to mark.
-      label: notification.kind == 'availability_set' ? 'Zobacz „Kiedy mogę”' : 'Zaznacz, kiedy możesz',
+      // The manager has marked the days or decided about leave: there is something to look at, nothing to mark.
+      label: const {'availability_set', 'leave_approved', 'leave_rejected'}.contains(notification.kind)
+          ? 'Zobacz „Kiedy mogę”'
+          : 'Zaznacz, kiedy możesz',
     ),
     NotificationOutLinkValue.offers => (to: '/kierownik/oddane-zmiany', label: 'Otwórz „Oddane zmiany”'),
     NotificationOutLinkValue.hours => (to: '/kierownik/godziny', label: 'Otwórz „Godziny”'),
+    // The app has no "Urlopy" of the manager: it opens on the website.
+    NotificationOutLinkValue.leaves => (to: websiteRoute('/kierownik/urlopy'), label: 'Otwórz „Urlopy”'),
     NotificationOutLinkValue.none => null,
   };
 }

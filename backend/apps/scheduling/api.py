@@ -27,6 +27,7 @@ from apps.scheduling.periods import add_period, move_deadline
 from apps.staffing.me import employee_context
 from apps.staffing.models import EmployeeProfile, Position, ShiftType, works_in_q
 from apps.staffing.shortage import ExperiencedShortOut, experienced_shortages
+from apps.staffing.targets import hours_missing, job_hours
 from apps.tenancy.context import context_for
 from apps.tenancy.models import Location
 from apps.worktime.models import HoursChange
@@ -674,6 +675,15 @@ class VersionEmployeeOut(Schema):
     active: bool
     # Hours in published schedules of the person's other locations on the days of this period.
     hours_elsewhere: float = 0
+    # `hours` + `hours_elsewhere`: everything the person has on the days of this period.
+    hours_total: float = 0
+    # Size of the person's job in percent (their target follows it) and the hours of such a job on the days of this
+    # period by the Labour Code, not lowered by the person's own maximum. None: no job set.
+    job_fte: int | None = None
+    job_hours: float | None = None
+    # How many hours `hours_total` is short of `job_hours`, or of `target_hours` when no job is set.
+    # 0 also for a person switched off and for a deleted schedule, which keeps only the shifts that started.
+    hours_missing: float = 0
     # The person's main location is another one (they work here as an extra location).
     home_location_name: str | None = None
 
@@ -1083,24 +1093,46 @@ def _version_out(ctx, loaded, today: date) -> VersionOut:
     location_id = loaded.location_id
     homes = {e.home_location for e in problem.employees}
     location_names = {str(pk): name for pk, name in ctx.qs(Location).filter(pk__in=homes).values_list("pk", "name")}
-    employees = [
-        VersionEmployeeOut(
-            id=e.id,
-            name=e.name,
-            position_ids=sorted(e.positions),
-            hours=round(hours.get(e.id, 0.0), 2),
-            shifts=shift_count[e.id],
-            target_hours=period_hours(problem.target_hours(e)),
-            max_hours=period_hours(problem.max_hours(e)),
-            active=e.available,
-            hours_elsewhere=round(
-                sum(problem.minutes_elsewhere(e.id, problem.period_start, problem.period_end).values()) / 60, 2
-            ),
-            home_location_name=None if e.home_location == location_id else location_names.get(e.home_location),
-        )
+    people = [
+        e
         for e in sorted(problem.employees, key=lambda e: polish_order(e.name))
         if e.works_in(location_id) or shift_count[e.id]
     ]
+    jobs = {
+        str(pk): fte
+        for pk, fte in ctx.qs(EmployeeProfile)
+        .filter(pk__in=[e.id for e in people], target_fte__isnull=False)
+        .values_list("pk", "target_fte")
+    }
+    deleted = version.status == ScheduleVersion.Status.PUBLISHED and period.status != SchedulePeriod.Status.PUBLISHED
+    employees = []
+    for e in people:
+        here = round(hours.get(e.id, 0.0), 2)
+        elsewhere = round(
+            sum(problem.minutes_elsewhere(e.id, problem.period_start, problem.period_end).values()) / 60, 2
+        )
+        total = round(here + elsewhere, 2)
+        fte = jobs.get(e.id)
+        job = None if fte is None else job_hours(fte, period.start, period.end)
+        target = period_hours(problem.target_hours(e))
+        employees.append(
+            VersionEmployeeOut(
+                id=e.id,
+                name=e.name,
+                position_ids=sorted(e.positions),
+                hours=here,
+                shifts=shift_count[e.id],
+                target_hours=target,
+                max_hours=period_hours(problem.max_hours(e)),
+                active=e.available,
+                hours_elsewhere=elsewhere,
+                hours_total=total,
+                job_fte=fte,
+                job_hours=job,
+                hours_missing=hours_missing(total, job=job, target=target) if e.available and not deleted else 0,
+                home_location_name=None if e.home_location == location_id else location_names.get(e.home_location),
+            )
+        )
     notes = list((version.scores or {}).get("notes", []))
     position_ids = {str(s.position) for s in problem.slots}
     unmet, unmet_count = _unmet_requests(loaded)

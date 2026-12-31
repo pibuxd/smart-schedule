@@ -28,7 +28,7 @@ w historii gita.
    · [Koszty asystenta](#koszty-asystenta)
 7. Konto i dostęp: [Logowanie i zaproszenia](#logowanie-i-zaproszenia) · [Usuwanie konta](#usuwanie-konta)
    · [Dostęp i subskrypcja](#dostęp-i-subskrypcja)
-   · [Konto i panel zespołu Grafikomatu](#konto-i-panel-zespołu-grafikomatu)
+   · [Konto i panel zespołu Grafikomatu](#konto-i-panel-zespołu-grafikomatu) · [Panel admina](#panel-admina)
 8. Aplikacje i strona publiczna: [Aplikacje na iPhone'a i Androida](#aplikacje-na-iphonea-i-androida)
    · [Wydanie w sklepach](#wydanie-w-sklepach) · [Konto recenzenta i lokal testerów](#konto-recenzenta-i-lokal-testerów)
    · [Strona główna z logowaniem](#strona-główna-z-logowaniem) · [Umowa powierzenia danych](#umowa-powierzenia-danych)
@@ -117,7 +117,9 @@ Pracownik używa Grafikomatu głównie na telefonie: w aplikacji albo na stronie
   poprawiać dalej, aż grafik zostanie ułożony; kierownik widzi przy nich znak „po terminie”.
 - Odpowiedzieć da się zawsze. Gdy wszystkie dni, o które pyta drugi lokal, są już w grafiku pierwszego, ekran mówi, czemu nie
   ma czego zaznaczyć, a „Wyślij kierownikowi” zostaje.
-- Pod kalendarzem są „Twoje prośby” ([Prośby pracownika](#prośby-pracownika)).
+- **Urlop**: „nie mogę” na dni, o które kierownik jeszcze nie poprosił, wywołuje pytanie „Czy to urlop?”
+  ([Urlopy](#urlopy)).
+- Pod kalendarzem są „Twoje urlopy” i „Twoje prośby” ([Prośby pracownika](#prośby-pracownika)).
 
 ## Oddawanie i branie zmian
 
@@ -153,9 +155,10 @@ które już się zaczęły albo minęły, żeby godziny zgadzały się z tym, kt
   i link do polityki prywatności.
 - Numer konta to zwykły tekst, zapisany tak, jak ktoś go wpisał, bo ludzie mają konta w różnych bankach, także
   zagranicznych. Aplikacja porządkuje tylko spacje i pilnuje długości (100 znaków).
-- Numer należy do osoby, tak jak imię: jest jeden we wszystkich firmach. Kierownik może wpisać go za kogoś tylko wtedy, gdy
-  ta osoba nie pracuje też w innej firmie, a ona dostaje powiadomienie z czterema ostatnimi znakami.
-- Widzą go tylko: sama osoba, kierownicy lokali, w których pracuje (także w pliku CSV z „Godzin”), i administrator
+- Imię i numer należą do osoby: są jedne we wszystkich firmach. Za kogoś zmienia je tylko kierownik jego lokalu głównego
+  albo właściciel firmy, a imię i numer kierownika i właściciela tylko właściciel. Nikt nie zmienia ich za osobę, która
+  pracuje też w innej firmie. O zmianie numeru osoba dostaje powiadomienie z czterema ostatnimi znakami.
+- Numer widzą tylko: sama osoba, kierownicy lokali, w których pracuje (także w pliku CSV z „Godzin”), i administrator
   Grafikomatu. Asystent nigdy go nie dostaje.
 
 # Kierownik
@@ -169,7 +172,7 @@ telefon ma tylko szybkie sprawy kierownika; resztę otwiera na stronie.
   przyciskiem, który prowadzi do następnego kroku (poproś o dyspozycje → ułóż grafik → opublikuj). Nowy lokal ma listę
   „Zanim ułożysz pierwszy grafik”.
 - Lokal ma zakładki „Dyspozycje”, „Grafik”, „Ustalenia”, „Pracownicy”, „Ustawienia” i „Zasady”. Obok „Lokali” są
-  „Pracownicy” (wszyscy z lokali tego kierownika, z wyszukiwaniem), „Oddane zmiany”, „Godziny”, „Powiadomienia” i „Dostęp”.
+  „Pracownicy” (wszyscy z lokali tego kierownika, z wyszukiwaniem), „Oddane zmiany”, „Urlopy”, „Godziny”, „Powiadomienia” i „Dostęp”.
 - **Na telefonie** zakładki są na dole, a rzadsze miejsca pod „Menu” u góry. „Grafik” pokazuje jeden dzień: nad nim jest
   tydzień z liczbą braków przy dniach, a „Następny dzień bez pełnej obsady” prowadzi przez braki po kolei. Osobę
   przenosi się po przytrzymaniu, bo zwykłe przesunięcie palcem przewija.
@@ -205,7 +208,9 @@ Aplikacja niczego nie zakłada z góry. Kierownik ustawia:
   na liście oznaczenie „Zaproszenie czeka” i można ustawić mu wszystko, wpisać dyspozycje i dać zmiany.
   - Zanim przyjmie zaproszenie, nic nie widzi i nie dostaje powiadomień. Przy publikowaniu kierownik czyta, komu trzeba
     powiedzieć o zmianach samemu.
-  - Literówkę w numerze poprawia kierownik. Po przyjęciu numer jest loginem i zmienia go tylko administrator Grafikomatu.
+  - Literówkę w numerze poprawia kierownik lokalu głównego. Razem z nią na nowy numer przechodzą tylko te zaproszenia,
+    które on sam może wysłać. Po przyjęciu numer jest loginem i zmienia go tylko administrator Grafikomatu. Tak samo jest
+    u kogoś, kto już tu pracował i wraca: jego dawne zmiany i prośby otworzy tylko ten sam numer.
   - Gdy numer ma już konto, kierownik widzi tylko to, co sam wpisał, a nie dane z tamtego konta.
   - Po przyjęciu osoba ma wszystko, co jej ustawiono. Imię, nazwisko i numer konta uzupełniają tylko puste pola konta,
     a numer konta tylko wtedy, gdy osoba nie pracuje w innej firmie.
@@ -263,6 +268,33 @@ czekać, aż wszyscy się zalogują, a kartki od kogoś bez telefonu nie było g
   - „Może tylko od 5 do 14” to „mogę” w tych godzinach. „Chętnie” wpisuje się tylko, gdy kierownik tak napisze.
   - Gdy pracownik zmienił te same dni po przygotowaniu propozycji, nic się nie zapisuje i trzeba napisać jeszcze raz.
   - Gdy osoba ma już w grafiku zmianę w taki dzień, plan ją wymienia: grafik poprawia kierownik.
+
+## Urlopy
+
+Zlecenie z 31.12.2026: „gdy pracownik zaznaczy w „kiedy mogę” na czerwono coś w okresie, na który nie ma jeszcze prośby
+o dyspozycje, zapytaj go, czy to urlop, a gdy to potwierdzi, daj to u kierownika w zakładce urlopy do zaakceptowania”.
+
+- **Kiedy pytamy**: tylko przy „nie mogę” na dni, o które żaden lokal pracownika nie wysłał jeszcze „Poproś
+  o dyspozycje”. Okres, który kierownik tylko założył, nie jest jeszcze prośbą. Pytanie zbiera kolejno zaznaczane dni, także
+  z dwóch miesięcy, więc odpowiada się raz: „Tak, poproś o urlop” albo „Nie”.
+- **Dni od razu są „nie mogę”** i takie zostają, zanim kierownik zdecyduje. W kalendarzu mają napis „urlop”.
+- **Decyduje kierownik lokalu głównego** (albo właściciel) w zakładce „Urlopy”: „Zatwierdź urlop” albo „Odrzuć”. Dostaje
+  powiadomienie o prośbie, a pracownik o decyzji. Zgodę można cofnąć. Gdy osoba z czekającą prośbą zmienia lokal główny,
+  powiadomienie dostaje też kierownik nowego.
+- **Kierownik sam decyduje o swoim urlopie** (31.12.2026), właściciel też: urlop jest od razu zatwierdzony, nikt nie
+  dostaje prośby, a w „Urlopach” widać, że to własny urlop kierownika. Wycofać go może tylko on sam. Dotyczy to jego lokalu
+  głównego: kto prowadzi tylko inny lokal, prosi jak każdy. Kto został kierownikiem, gdy jego prośba już czekała,
+  zatwierdza ją sam w „Urlopach”.
+- **Decyzja nie zmienia grafiku ani kalendarza.** Po odmowie dni to nadal „nie mogę”: otwiera je sam pracownik albo
+  kierownik przez „Zmień” w „Dyspozycjach”.
+- **Dni z urlopem** pracownik zmienia dopiero po „Wycofaj urlop”, żeby przypadkowe stuknięcie nie skasowało zgody.
+  O wycofaniu zatwierdzonego urlopu kierownicy dostają powiadomienie. Dzień, który kierownik decydujący o urlopie
+  zmieni w „Dyspozycjach” na „mogę”, wypada z urlopu, a kierownik, który ten urlop zatwierdził, dostaje powiadomienie. Kto
+  nie decyduje o urlopie (kierownik tylko dodatkowego lokalu, albo gdy to własny urlop kierownika), tych dni nie zmieni,
+  także przez asystenta, i widzi dlaczego.
+- Urlop nie zmniejsza celu godzin z etatu. Asystent nie zna jeszcze urlopów, ale dni urlopu pomija, gdy
+  przygotowuje kalendarz: prośbę o urlop z rozmowy przekazuje
+  kierownikowi jak dotąd.
 
 ## Usuwanie
 
@@ -389,6 +421,17 @@ zostają puste miejsca. Nie liczy się dzień, w którym ktoś sam prosi o dwie 
   sumę. Na górze stoi, czy to szkic i z kiedy. Są w nim godziny z grafiku, bez nadgodzin; te są w pliku z „Godzin”. Plik
   można pobrać także po wygaśnięciu dostępu. Zmian zrobionych w Excelu aplikacja nie wczytuje.
 
+### Godziny osób pod grafikiem
+
+- Tabela pokazuje przy każdej osobie zmiany, godziny z tego grafiku i **sumę**: te godziny razem z opublikowanymi grafikami
+  innych lokali w tych samych dniach. Na dole jest suma wszystkich osób (31.12.2026).
+- **Za mało godzin** jest oznaczone przy osobie: „brakuje 12 godz. do pełnego etatu” (3/4, 1/2 etatu), a przy własnej liczbie
+  „do celu”. Nad tabelą jest liczba osób na etacie z niedoborem. To tylko ostrzeżenie: grafik można opublikować.
+- Etat liczy się z art. 130 Kodeksu pracy na dni grafiku i nie zmniejsza go maksimum osoby. Urlopów i zwolnień aplikacja nie
+  odejmuje, bo ich nie zna, a okresu rozliczeniowego firmy też nie zna: w grafiku na tydzień niedobór można wyrównać
+  później w tym okresie. Tabela mówi o tym wprost.
+- Osoba wyłączona z grafiku i usunięty grafik nie mają oznaczeń.
+
 ## Inny grafik na prośbę kierownika
 
 „Ułóż od nowa” przy tych samych ustawieniach daje prawie ten sam grafik, bo generator znów szuka najlepszego. Kiedy grafik
@@ -440,6 +483,8 @@ wyliczenie z grafiku i stawek, więc ekrany nie nazywają go szacunkiem.
   dodatków. Bez żadnej stawki linii nie ma, a gdy części zmian brakuje stawki, ekran mówi, ilu godzin nie liczy.
 - **Kierownik** widzi na ekranie „Godziny” kwotę na osobę i sumę z lokali, które prowadzi. Plik CSV ma też dodatki, godziny
   bez stawki i numer konta. Przy osobie z lokalu innego kierownika uwaga mówi, że kwota nie jest pełna.
+  Pod podsumowaniem miesiąca plik ma drugą tabelę: ile godzin każda osoba pracowała każdego dnia, z sumami osób i dni.
+  Liczą się te same godziny co wyżej, a zmiana przez północ należy do dnia, w którym się zaczyna.
 - Ustawienia stawek widzi tylko kierownik. Pracownik widzi swoje kwoty, a o swoją stawkę może zapytać asystenta.
 
 # Asystent
@@ -606,6 +651,17 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
 - **Oddane zmiany** („zatwierdź Kubę za Olę w piątek”, „nie zgadzam się na Jana”): plan mówi, kto kogo zastąpi, i co stoi na
   przeszkodzie. Po zatwierdzeniu dzieje się to samo co w „Oddane zmiany”: zmiana przechodzi od razu, a osoby dostają
   powiadomienie. Dotyczy to lokalu z rozmowy. O kimś, kto się nie zgłosił, asystent to mówi i pyta, czy mimo to go wpisać.
+- **Zasady wielu lokali** („ustaw we wszystkich lokalach takie zasady jak w Bibicach”, „w każdym lokalu najwyżej 5 dni
+  z rzędu”): tylko właściciel firmy i zespół Grafikomatu, i tylko w lokalach tej firmy, z której jest rozmowa.
+  - Zmienia **„Zasady” na stałe**, nie ustalenia okresu: włączenie, liczby, „bez wyjątków”, kolejność i „Przejęcie oddanej
+    zmiany bez zatwierdzania”. Zmian, stanowisk i obsady innych lokali asystent nie zmienia, tylko je czyta.
+  - Plan pokazuje różnice osobno dla każdego lokalu. Zatwierdzenie zapisuje wszystkie lokale albo żaden. Gdy zasady
+    któregoś zmieniły się po przygotowaniu planu, nie zapisuje się nic.
+  - Stanowiska i zmiany dopasowuje po nazwie. Zasadę o stanowisku, którego lokal nie ma, zostawia tam bez zmian i to pisze.
+  - **Czy zasada ma wyjątki, mówi aplikacja, nie model.** W każdym lokalu może być inaczej, więc plan pisze przy lokalu
+    „zostaje bez wyjątków”, gdy zmienia się zasada, która tam taka jest. Zdania modelu o wyjątkach do odpowiedzi nie wchodzą.
+    Tak samo zdanie, że przepisał wszystko, gdy coś zostało pominięte. Na pytanie „co pominąłeś?” odpowiada z planu.
+  - Lokal w grupie dostaje własną zasadę tylko tam, gdzie ma być inaczej niż w grupie.
 - Nowa liczba w wyłączonej zasadzie ją włącza. Poprawione polecenie zostaje na swoim miejscu. To samo polecenie nie zapisuje
   się dwa razy.
 - Kierownik może dodać plik CSV, XLSX albo PDF z listą osób. Numery telefonów z pliku i z wiadomości nie trafiają do modelu.
@@ -613,7 +669,7 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
 ## Ustalenia asystenta na okres grafiku
 
 - To, co kierownik zatwierdził w rozmowie, obowiązuje **w jednym okresie** i jest w zakładce „Ustalenia”. „Zasady” lokalu się
-  od tego nie zmieniają.
+  od tego nie zmieniają. Wyjątkiem są zasady wielu lokali, które właściciel zmienia na stałe.
 - Okres pamięta tylko zasady zmienione w rozmowie. Resztę bierze na bieżąco z „Zasad”.
 - Ustalenia zatwierdzone, zanim kierownik poprosił o dyspozycje, czekają i trafiają do okresu, o który poprosi.
 - Kierownik może w „Ustaleniach” zmienić kolejność, usunąć polecenie i przywrócić zasadzie ustawienie lokalu. „Zmień” otwiera
@@ -627,7 +683,8 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
 - Odpowiada na pytania o grafik, godziny, dyspozycje, prośby, oddane zmiany, powody braków i o to, gdzie co jest w aplikacji.
   Zna też święta w Polsce i podstawy prawa pracy, ale nie ocenia, czy konkretny grafik jest zgodny z prawem.
 - **Czyta te same dane co ekrany, z prawami osoby, która pisze.** Pracownik dowie się tylko tego, co widzi u siebie, i dodatkowo
-  zna swoją stawkę i wypłatę za każdą zmianę. Kierownik pyta o swoje lokale. Numery telefonów i kont nie trafiają do modelu.
+  zna swoją stawkę i wypłatę za każdą zmianę. Kierownik pyta o swoje lokale, a ustawienia
+  innego lokalu niż ten z rozmowy czyta tylko właściciel i zespół Grafikomatu. Numery telefonów i kont nie trafiają do modelu.
 - **Sumy liczy aplikacja, nie model**: godziny i wypłaty z dowolnego zakresu dni, według lokalu, stanowiska, dnia i osoby. Kwota
   albo suma, której nie ma w danych, zatrzymuje odpowiedź: model poprawia ją raz, a potem kierownik dostaje raport aplikacji.
 - **Długie listy** da się zawęzić datą, osobą, stanowiskiem i zmianą. Gdy lista i tak jest za długa, asystent wie, ile
@@ -690,6 +747,7 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
   ani e-mailem.
 - **Zaproszenie** kierownik wysyła na numer telefonu, bez SMS-a. Osoba widzi je po zalogowaniu i przyjmuje albo odrzuca.
   Pracownika zaprasza kierownik lokalu, kierownika tylko właściciel firmy, a właściciela tylko zespół Grafikomatu.
+  Zaproszenie anuluje ten, kto może je wysłać.
   - Do każdego lokalu jest osobne zaproszenie. Gdy czeka ich kilka, ekran zaczyna się od liczby i listy lokali, a „Przyjmij
     wszystkie” załatwia je naraz. Na każde można też odpowiedzieć osobno.
   - Kto już gdzieś pracuje albo zarządza, widzi czekające zaproszenia na górze swoich ekranów, także w panelu kierownika.
@@ -731,15 +789,29 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
   pomóc we wdrożeniu.
 - **Ludzie firmy go nie widzą** na listach, w grafiku ani w liczbie osób. Gdy coś zmieni, firma widzi „Zespół Grafikomatu”,
   a w bazie zostaje, która to osoba. Odznaczenie konta od razu zabiera dostęp.
-- **Panel zespołu** pokazuje wszystkie firmy z następnym krokiem wdrożenia, liczbą gotowych lokali, właścicielem i dostępem, z
-  wyszukiwaniem i filtrami. „Wdrożenie” firmy prowadzi krok po kroku: lokale, właściciel, dostęp. Lokal jest gotowy, gdy ma
-  stanowiska, zmiany, obsadę i choć jedną osobę.
+- **Panel zespołu** pokazuje wszystkie firmy, od założonej ostatnio, z datą założenia, następnym krokiem wdrożenia, liczbą
+  gotowych lokali, właścicielem i dostępem, z wyszukiwaniem i filtrami. „Wdrożenie” firmy prowadzi krok po kroku: lokale,
+  właściciel, dostęp. Lokal jest gotowy, gdy ma stanowiska, zmiany, obsadę i choć jedną osobę.
 - Zespół zakłada firmę „Załóż firmę” (każda ma okres próbny) i zaprasza właściciela.
 - **Dostęp bez kodu**: zespół wpisuje ostatni dzień i notatkę, najwyżej 3 lata naprzód. Panel pokazuje historię zmian.
 - **Środki na kontach**: na górnym pasku panelu są dwie małe liczby, ile zostało na koncie Szybkiego SMS-a (kody
   logowania, w złotych) i OpenRouter (asystent, w dolarach). Są czytane z tych usług przy każdym wejściu. Gdy którejś nie
   da się odczytać, zamiast niej jest kreska, a powód widać po najechaniu myszką. Widzi je tylko zespół.
 - Panel jest tylko na stronie i nie ma asystenta.
+
+## Panel admina
+
+- Panel pod `/api/admin/` jest dla superadmina: podgląd wszystkiego, co jest w bazie, i rzadkie poprawki. Firmy go nie widzą.
+- **Najnowsze jest na górze każdej listy** (Piotr, 31.12.2026), żeby dało się na bieżąco śledzić, co się dzieje. Data, według
+  której lista jest ułożona, stoi w pierwszej kolumnie, a w ustawieniach pierwsza jest nazwa. Ustawienia bez daty zaczynają się
+  od firm założonych ostatnio.
+- **„Co nowego”** na stronie startowej to jedna lista ostatnich zdarzeń ze wszystkich firm: nowe firmy i konta, zaproszenia,
+  umowy, dostęp, grafiki, dyspozycje, wiadomości do asystenta, inne godziny i oddane zmiany. Mówi, co się stało, gdzie i kiedy,
+  i prowadzi do szczegółów. Kilka takich samych zdarzeń z rzędu to jeden wiersz z liczbą.
+- „Co nowego” nie pokazuje treści wiadomości, numerów telefonu ani kodów. Konto z ograniczonymi prawami widzi tylko zdarzenia
+  z list, które może otworzyć.
+- Menu jest ułożone według tego, do czego lista służy: Na bieżąco, Firmy i ludzie, Grafiki i dyspozycje, Dostęp i kody,
+  Ustawienia lokali, Techniczne.
 
 # Aplikacje i strona publiczna
 
@@ -854,6 +926,7 @@ godziny i stanowiska są prawdopodobne, ludzie wymyśleni.
 
 - Nie sprawdza zgodności z Kodeksem pracy ani umów i nie prowadzi ewidencji czasu pracy.
 - Nie liczy podatków, składek ani dodatku za święto, a kosztu pracy nie bierze pod uwagę przy układaniu.
-- Nie ma wniosków urlopowych, zadań na zmianie ani płatności online.
+- Nie liczy wymiaru urlopu ani jego rodzajów: „Urlopy” to dni i zgoda kierownika. Nie ma zadań na zmianie ani płatności
+  online.
 - Nie proponuje kilku wariantów grafiku obok siebie. Zamiast tego jest „Ułóż inaczej” i lista wersji.
 - Nie układa grafiku sam z siebie.
