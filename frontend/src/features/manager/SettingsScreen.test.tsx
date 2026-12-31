@@ -133,6 +133,19 @@ describe('spare sets of shifts', () => {
     expect(await sent(calls)).toEqual({ cells: [long], spare: [{ ...morning, staffing_set: 2 }] })
   })
 
+  it('warns when a spare set has fewer places than the main one', async () => {
+    await open([{ ...long, staffing_set: 2 }])
+    const warning = () => screen.queryByText(/ma mniej miejsc niż główny/)
+    expect(warning()).toBeNull()
+    fireEvent.change(field('Ranna, Kasa, pon'), { target: { value: '3' } })
+    expect(warning()).toHaveTextContent('Zestaw zapasowy 1 ma mniej miejsc niż główny: pon.')
+    press('Zestaw zapasowy 1')
+    expect(warning()).toBeInTheDocument()
+    fireEvent.change(field('Długa, Kasa, pon'), { target: { value: '2' } })
+    fireEvent.change(field('Ranna, Kasa, pon'), { target: { value: '1' } })
+    expect(warning()).toBeNull() // as many places on other shifts
+  })
+
   it('removes a spare set', async () => {
     const calls = await open([{ ...long, staffing_set: 2 }])
     press('Zestaw zapasowy 1')

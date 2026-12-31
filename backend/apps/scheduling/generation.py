@@ -34,6 +34,7 @@ from apps.scheduling.problem_builder import BuildError, BuiltProblem, build_prob
 from apps.staffing.models import MAIN_SET
 from apps.tenancy.context import TenantContext
 from apps.tenancy.models import Company
+from engine.problem import Problem
 from engine.scoring import Scores, score
 from engine.validator import validate
 
@@ -189,7 +190,7 @@ def run_generation(
             return run
         if not result.has_schedule:
             return _fail(run, "\n".join(result.messages), result.status)
-        built = built.with_sets(result.sets)
+        whole, built = built.problem, built.with_sets(result.sets)
         report = validate(built.problem, result.schedule)
         if not report.ok:
             logger.error(
@@ -209,7 +210,11 @@ def run_generation(
             locations = {period.pk: str(period.location_id) for period in periods}
             notes = {
                 pk: _difference_notes(
-                    built, versions, result.schedule, score(built.problem, report, location=locations[pk])
+                    whole,
+                    versions,
+                    result.schedule,
+                    result.sets,
+                    score(built.problem, report, location=locations[pk]),
                 )
                 for pk, versions in earlier.items()
             }
@@ -266,13 +271,14 @@ def _earlier_versions(periods: Sequence[SchedulePeriod]) -> dict:
     return earlier
 
 
-def _difference_notes(built: BuiltProblem, versions, schedule, scores: Scores) -> list[str]:
-    """What "Ułóż inaczej" achieved: compared with the version the manager saw, then with the older ones, and the
+def _difference_notes(problem: Problem, versions, schedule, sets, scores: Scores) -> list[str]:
+    """What "Ułóż inaczej" achieved (`problem` has all the sets of shifts, `sets` are the chosen ones): compared
+    with the version the manager saw, then with the older ones, and the
     scores that came out lower than in the version the manager saw (difference goes before rules and requests)."""
     from engine.solver import changed_shifts
 
     version, before = versions[0]
-    changed, total = changed_shifts(built.problem, before, schedule)
+    changed, total = changed_shifts(problem, before, schedule, sets)
     if total == 0:
         return [
             f"Ułożony inaczej niż wersja {version.number}, ale nie było czego zmienić: wszystkie obsadzone zmiany "
@@ -282,7 +288,7 @@ def _difference_notes(built: BuiltProblem, versions, schedule, scores: Scores) -
     reached = changed >= math.ceil(DIFFERENT_SHARE * total)
     older = []
     for other, shifts in versions[1:]:
-        other_changed, other_total = changed_shifts(built.problem, shifts, schedule)
+        other_changed, other_total = changed_shifts(problem, shifts, schedule, sets)
         if other_total:
             older.append((other_changed / other_total, other.number, other_changed, other_total))
     if older:

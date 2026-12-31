@@ -7,7 +7,7 @@ import type {
 import { useSaveStaffing } from '../../api/generated/staffing/staffing'
 import { Button } from '../../components/ui/button'
 import { inputClass, Section } from '../../components/ui/field'
-import { EmptyState, InlineError } from '../../components/ui/status'
+import { EmptyState, InlineError, Note } from '../../components/ui/status'
 import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
 import { cn } from '../../lib/cn'
 import { WEEKDAY_HEADERS } from '../../lib/dates'
@@ -101,6 +101,16 @@ export function StaffingTable({ locationId, setup }: { locationId: string; setup
       rows.every(({ st, pos }) =>
         needs(cells[cellKey(shown, st.id, pos.id, day)]) === needs(cells[cellKey(MAIN, st.id, pos.id, day)])),
   )
+
+  /** Days when a set has fewer places than the main one: the schedule would show no holes with fewer people at work. */
+  const places = (number: number, day: number) =>
+    rows.reduce((sum, { st, pos }) => sum + (Number(cells[cellKey(number, st.id, pos.id, day)]?.count) || 0), 0)
+  const smaller = (shown === MAIN ? spare : [shown])
+    .map((number) => ({
+      number,
+      names: days.filter(({ day }) => isOpen(number, day) && places(number, day) < places(MAIN, day)).map(({ name }) => name),
+    }))
+    .filter(({ names }) => names.length > 0)
 
   /** Fill one day of a set from another set of that day; without `from` the day is emptied. */
   const copied = (to: number, day: number, from?: number): Cells =>
@@ -196,9 +206,16 @@ export function StaffingTable({ locationId, setup }: { locationId: string; setup
           )}
           {spare.length > 0 && shown === MAIN && (
             <p className="m-0 text-ink-muted">
-              Zapasowy zestaw wchodzi w dni, w które przy głównym zostałaby zmiana bez obsady albo ktoś miałby dwie zmiany.
+              Zapasowy zestaw wchodzi w dni, w które przy głównym zostałaby zmiana bez obsady albo ktoś miałby dwie zmiany
+              lub za krótki odpoczynek.
             </p>
           )}
+          {smaller.map(({ number, names }) => (
+            <Note key={number} tone="wait" role="status">
+              {setName(number)} ma mniej miejsc niż główny: {names.join(', ')}. Gdy wejdzie, część osób może nie dostać
+              zmiany, a grafik nie pokaże braków.
+            </Note>
+          ))}
           {shown !== MAIN && (
             <div className="grid gap-2">
               <span id="spare-days" className="font-semibold">Dni, w które można go użyć</span>

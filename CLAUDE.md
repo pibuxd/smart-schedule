@@ -366,8 +366,10 @@ public address, never commit server addresses, passwords or keys.
 - A weekday may have several equivalent sets of shifts (docs/plan.md 81): the main one (number 1) in
   `StaffingRule`, spare ones (2–5) in `SpareStaffingRule`, a table of its own so that an older version works on the same
   database. Read them through `day_staffing.weekly_sets`; `StaffingRule` alone misses the spare sets. The
-  engine gets the slots of all sets of a day (`Slot.staffing_set`) and picks one; everything after `solve` works on
-  `Problem.with_sets(result.sets)`. New code in the solver counts slots with `_count` and asks `needed(slot)`. A date with
+  engine gets the slots of all sets of a day (`Slot.staffing_set`), solves the main sets first and looks at the others
+  only when those leave holes or break a rule of `solver.DECIDE_SETS`; everything after `solve` works on
+  `Problem.with_sets(result.sets)`. New code in the solver counts slots with `_count` or on `self.usual` and asks
+  `needed(slot)`. A date with
   a `StaffingException` uses the main set with its changes only. The set of a saved day is recognised, not stored
   (`closest_set`, `editing.used_set`).
 - Hours written by hand in a draft (docs/plan.md 75): `Shift.own_hours`; without a `shift_type` it is a shift outside the

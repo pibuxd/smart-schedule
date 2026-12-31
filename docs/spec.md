@@ -199,7 +199,11 @@ działa bez zmian.
 - Generator bierze na każdą datę jeden cały zestaw i nigdy nie miesza zmian z dwóch.
 - **Główny ma pierwszeństwo.** Zapasowy wchodzi tylko wtedy, gdy przy głównym w całym grafiku zostałoby więcej zmian bez
   obsady (przez dyspozycje, doświadczenie, zasady „bez wyjątków”) albo ktoś musiałby mieć więcej zmian jednego dnia, niż
-  pozwala zasada „Jedna zmiana dziennie”. Prośby, cele godzin i pozostałe zwykłe zasady nie zmieniają zestawu.
+  pozwala zasada „Jedna zmiana dziennie”, albo odpoczywać krócej, niż każą zasady „Odpoczynek między zmianami” i „Wolne
+  w tygodniu” (gdy są włączone). Prośby, cele godzin i pozostałe zwykłe zasady nie zmieniają zestawu.
+- Zestawy zapasowe nigdy nie pogarszają obsady: gdy z nimi nie wychodzi lepiej albo brakło czasu, zostaje główny.
+- Zapasowy zestaw może mieć mniej miejsc niż główny. Braki liczą się wtedy z zapasowego, więc grafik może nie pokazać
+  braków, choć pracuje mniej osób. „Obsada” ostrzega, w które dni tak jest.
 - Zapasowe są między sobą równe: generator bierze ten, z którym grafik wychodzi lepiej.
 - W „Obsadzie” włączenie dnia w zestawie zapasowym kopiuje do niego główny zestaw tego dnia, żeby zmienić tylko to, co
   inne. „Ustaw jako główny” zamienia zestawy miejscami. Zapasowy zestaw nie otwiera dnia, w którym główny jest pusty.

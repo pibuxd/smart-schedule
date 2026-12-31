@@ -3324,10 +3324,19 @@ Spec: „Zestawy zmian”. Testy: `tests/engine/test_shift_sets.py`, `tests/test
    `staffing` i `spare_staffing` w `GET …/setup`. Zapasowy zestaw w dniu, w którym główny jest pusty, daje 400.
    `day_staffing.weekly_sets` czyta zestawy i pomija te, które nic nie wnoszą (kopia innego, dzień bez głównego).
 2. **Silnik.** `Slot.staffing_set` i `place_key`: miejsca wszystkich zestawów dnia są w jednym `Problem`, a `uses[lokal, dzień,
-   zestaw]` wybiera dokładnie jeden. Miejsce niewybranego zestawu nie ma ani osoby, ani braku. Kolejność celów: braki,
-   potem naruszenia „Jedna zmiana dziennie”, potem liczba dni poza preferowanym zestawem, potem „Ułóż inaczej” i kara. Faza
-   wyboru ma do 20% limitu czasu (`SETS_SHARE`). `Problem.with_sets(result.sets)` zostawia miejsca wybranych zestawów:
-   walidator, ocena i zapis znają tylko zwykłe miejsca ze zwykłym `slot_key`.
+   zestaw]` wybiera dokładnie jeden. Miejsce niewybranego zestawu nie ma ani osoby, ani braku. Kolejność w `solve`:
+   - Faza braków liczy same preferowane zestawy, z takim samym czasem, jakby innych nie było. Potem do 10% limitu na jak
+     najmniej naruszeń zasad z `DECIDE_SETS` (jedna zmiana dziennie, odpoczynek między zmianami, wolne w tygodniu).
+   - Tylko gdy zostały braki albo naruszenia, `_choose_sets` szuka we wszystkich zestawach: najpierw mniej braków (do 50%
+     limitu), potem mniej naruszeń i jak najmniej dni poza preferowanym zestawem (do 20%). Wynik liczy się tylko wtedy,
+     gdy jest lepszy. Ten czas jest ponad `SOLVER_TIME_LIMIT_S`, więc układanie z zestawami trwa najwyżej ok. 80% dłużej.
+   - „Ułóż inaczej” i kara widzą już tylko wybrane zestawy (dzień z zapasowym może wziąć inny zapasowy). Gdy nie ma dowodu,
+     że mniej braków się nie da, ostatnia faza szuka dalej we wszystkich zestawach (`ALL_SETS_HOLE_POINTS` i kolejne).
+   - Udziały i liczniki zasad liczą się z wybranych zestawów (`_Builder.usual`), nigdy ze wszystkich naraz: inaczej
+     nieużyty zestaw osłabiałby zasady.
+
+   `Problem.with_sets(result.sets)` zostawia miejsca wybranych zestawów: walidator, ocena i zapis znają tylko zwykłe miejsca
+   ze zwykłym `slot_key`. `changed_shifts` dostaje cały `Problem` i wybrane zestawy: zmiana całego zestawu to zmiana.
 3. **Dni bez wyboru** (`problem_builder._settle_sets`): przypięcie, godziny wpisane ręcznie, zmiana, która się zaczęła,
    i data z `StaffingException`. Opublikowany dzień ma swój zestaw jako preferowany (`Problem.preferred_sets`).
 4. **Który zestaw ma zapisany dzień**, nie jest nigdzie zapisane: `day_staffing.closest_set` rozpoznaje go po zmianach, więc
@@ -3341,6 +3350,6 @@ Spec: „Zestawy zmian”. Testy: `tests/engine/test_shift_sets.py`, `tests/test
    Po ponownym wdrożeniu zapisane zestawy zapasowe działają dalej. `migrate staffing 0010` też przechodzi, ale usuwa
    tabelę razem z zestawami zapasowymi; główne i zapisane grafiki zostają.
 
-Założenia: „Jedna zmiana dziennie” liczy się przy wyborze, bo jedna osoba na dwóch zmianach pod rząd
+Założenia: „Jedna zmiana dziennie” i odpoczynek liczą się przy wyborze, bo jedna osoba na dwóch zmianach pod rząd
 wyglądałaby na pełną obsadę głównego zestawu. Asystent widzi zapasowe zestawy w `location_setup`, ale jego instrukcje jeszcze o nich nie mówią: zmiana
 instrukcji wymaga próby na prawdziwym modelu ([79](#s79)).

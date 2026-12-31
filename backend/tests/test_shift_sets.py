@@ -8,6 +8,7 @@ import pytest
 from django.db import connection
 
 from apps.availability.models import AvailabilityDay
+from apps.rules.models import RuleSetting
 from apps.scheduling import editing
 from apps.scheduling.generation import request_generation, run_generation
 from apps.scheduling.models import Assignment, SchedulePeriod, ScheduleVersion, Shift
@@ -267,6 +268,52 @@ def test_versions_of_one_period_can_use_different_sets(sets):
     assert ScheduleVersion.objects.count() == 2 and Shift.objects.count() == 6
     sets["period"].refresh_from_db()
     assert sets["period"].status == SchedulePeriod.Status.DRAFT
+
+
+def test_arranging_differently_counts_a_change_of_the_whole_set(sets):
+    """The new schedule has none of the shifts of the last one, so everything changed, not nothing."""
+    save_sets(sets["location"], sets["position"], sets["kinds"], ["Środek"], ["Wieczór"])
+    for person in sets["people"]:
+        AvailabilityDay.objects.create(employee=person, date=MON, state="neutral", from_time=time(15), to_time=time(21))
+    assert shifts(arrange(sets)) == {"Wieczór"}
+    AvailabilityDay.objects.all().delete()
+    run = request_generation(_ctx(sets), [sets["period"]], different=True)[0]
+    again = run_generation(run.pk, **FAST).versions.get()
+    assert shifts(again) == {"Środek"}
+    assert again.scores["notes"] == ["Ułożony inaczej niż wersja 1: inne osoby na 1 z 1 zmiany."]
+
+
+def test_too_short_rest_with_the_main_set_brings_the_spare_one(sets):
+    """Closing at 22:00 on Monday; on Tuesday the main set opens at 6:00 and the spare one at 9:00."""
+    location, seller, (ola, ewa, jan) = sets["location"], sets["position"], sets["people"]
+    hours = {"Zamknięcie": (14, 22), "Otwarcie": (6, 14), "Później": (9, 17)}
+    kinds = {
+        name: ShiftType.objects.create(location=location, name=name, start_time=time(start), end_time=time(end))
+        for name, (start, end) in hours.items()
+    }
+    StaffingRule.objects.all().delete()
+    SpareStaffingRule.objects.all().delete()
+    cell = {"location": location, "position": seller, "count": 1}
+    StaffingRule.objects.create(weekday=0, shift_type=kinds["Zamknięcie"], **cell)
+    StaffingRule.objects.create(weekday=1, shift_type=kinds["Otwarcie"], **cell)
+    SpareStaffingRule.objects.create(weekday=1, staffing_set=2, shift_type=kinds["Później"], **cell)
+    tuesday = MON + timedelta(days=1)
+    for person in (ewa, jan):  # only Ola can work these two days
+        for day in (MON, tuesday):
+            AvailabilityDay.objects.create(employee=person, date=day, state="cannot")
+
+    RuleSetting.objects.all().delete()
+    assert shifts(arrange(sets)) == {"Zamknięcie", "Otwarcie"}  # no rule about rest: the main set
+    RuleSetting.objects.create(location=location, rule_code="min_rest_between_shifts", position=1, params={"hours": 11})
+    version = arrange(sets)
+    assert shifts(version) == {"Zamknięcie", "Później"}
+    assert set(version.shifts.values_list("assignment__employee", flat=True)) == {ola.pk}
+    assert version.scores["notes"] == [f"Zestaw zapasowy 1 zamiast głównego: {tuesday:%d.%m}."]
+
+    AvailabilityDay.objects.filter(employee=ewa).delete()  # Ewa can open, so the main set keeps the rule too
+    again = arrange(sets)
+    assert shifts(again) == {"Zamknięcie", "Otwarcie"}
+    assert again.shifts.values("assignment__employee").distinct().count() == 2
 
 
 # ------------------------------------------------------------------------------- going back to an older version
