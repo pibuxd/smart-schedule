@@ -5,7 +5,7 @@ import pytest
 from django.core.exceptions import ValidationError
 
 from apps.accounts.models import User, bank_account_ending, bank_account_text, normalize_bank_account
-from apps.assistant.tools import clean
+from apps.assistant.tools import manager_toolbox
 from apps.notifications.models import Notification
 from apps.notifications.services import notification_text
 from apps.tenancy.models import Membership
@@ -139,9 +139,17 @@ def test_a_manager_who_works_shifts_sets_their_own_number_without_a_notification
     assert not Notification.objects.filter(kind="bank_account_set").exists()
 
 
-def test_the_assistant_never_reads_account_numbers():
-    row = {"first_name": "Ola", "bank_account": VALID, "phone": "+48601000001", "position_ids": ["p1"]}
-    assert clean({"rows": [row]}) == {"rows": [{"first_name": "Ola", "position_ids": ["p1"]}]}
+def test_the_assistant_never_reads_account_numbers(shop, api):
+    User.objects.filter(pk=shop["worker"].pk).update(bank_account=VALID, first_name="Ola")
+    path = f"/api/locations/{shop['location'].pk}/employees"
+    api.login(shop["manager"])
+    assert VALID in api.get(path).content.decode()
+
+    toolbox = manager_toolbox(shop["manager"], shop["company"].pk, shop["location"].pk)
+    text, is_error = toolbox.run("location_employees", {})
+
+    assert not is_error and "Ola" in text
+    assert VALID not in text and "bank_account" not in text and shop["worker"].phone_e164 not in text
 
 
 def test_the_superadmin_types_a_number_in_the_admin(shop):

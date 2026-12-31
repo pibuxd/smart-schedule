@@ -202,8 +202,7 @@ class TestTools:
         assert {s["date"] for s in narrowed["shifts"]} == {f"2026-12-{n}" for n in range(11, 31, 2)}
         text = tools.fit(body, limit=400)
         assert len(text) <= 400 and "Wynik przycięty" in text
-        assert tools.clean({"phone": "+48 500", "name": "A", "x": None, "y": []}) == {"name": "A"}
-        assert tools.clean({"name": "A", "can_change_account": True, "can_change_phone": True}) == {"name": "A"}
+        assert tools.clean({"name": "A", "x": None, "y": []}) == {"name": "A"}
         # Since 23.11.2026 the assistant works out earnings: pay, hourly rates and supplements reach it (Piotr).
         month = {"month": "2026-12", "hours": 8, "pay": 251.2, "supplements_pay": 12, "unpriced_hours": 0}
         months = {"months": [month]}
@@ -249,7 +248,6 @@ class TestTools:
             "pinned": False,
             "past": True,
             "hours": 0,
-            "assignment_id": "a1",
             "version_id": "v1",
             "version_name": "1",
         }

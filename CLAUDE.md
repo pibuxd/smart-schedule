@@ -200,7 +200,7 @@ public address, never commit server addresses, passwords or keys.
   to the person like the name: set in "Twoje dane" (`PATCH /me`) or by a manager with the name's rule
   (`staffing.api._changed_account`, `EmployeeOut.other_company`; the person gets `bank_account_set`). Which manager
   changes the name and the number is decided only by `staffing/personal_data.py` (`PersonalData`). Only the person and
-  the managers of their locations see it; never put it in the assistant's tool results (`tools.DROPPED_KEYS`).
+  the managers of their locations see it; the assistant never gets it (`assistant/sent_fields.KEPT_BACK`).
 - Lists of people the API sends are in the Polish alphabet: sort with `apps/core/names.py` (`by_surname`,
   `polish_order`), never with the database's or Python's order of characters.
 - A person can work in several locations of a company: `EmployeeProfile.home_location` (main) plus
@@ -459,8 +459,7 @@ public address, never commit server addresses, passwords or keys.
   rate settings (position rates in "Stanowiska i stawki", one "Zmień" per position opens name, rate and removal;
   supplements in "Dodatki do stawek" right under it); a person's own rate and pay per shift are in `MyShiftOut` (`hourly_rate`, `pay`; not on the screen).
   The generator, validator and scores never read them. Since 23.11.2026 the assistant reads pay, rates and
-  supplements to work out earnings (`assistant/tools.DROPPED_KEYS` drops only phone and bank account numbers and
-  screen fields).
+  supplements to work out earnings.
 - Assistant (a language model): only `apps/assistant/llm.py` calls the API, always from a worker job, never in a request.
   Every new skill and every change of its instructions is tried on the real model before the merge (Piotr, 29.12.2026):
   add conversations to `backend/tryouts/assistant.py` and run it on the server with the branch's code (docs/plan.md 79);
@@ -471,7 +470,9 @@ public address, never commit server addresses, passwords or keys.
   against the location's data and builds action descriptions itself), an employee's message becomes preferences. Beyond
   that it answers anything about Grafikomat and the location, reading data only through `apps/assistant/tools.py`:
   existing `GET /api/...` endpoints run as the person who wrote (same permissions as the app, phones stripped), each
-  pinned to the company of the conversation (`Toolbox._request` → `pin_to_company`, docs/plan.md 90). Never
+  pinned to the company of the conversation (`Toolbox._request` → `pin_to_company`, docs/plan.md 90). Only the fields in
+  `assistant/sent_fields.SENT` reach the model: every new field of such an answer goes there or to `KEPT_BACK`, or
+  `tests/test_assistant_sent_fields.py` fails. Never
   give it write tools; it says where in the app to do things. Results are compact (`tools.clean` drops `false` fields
   and `<x>_id` next to `<x>_name`), narrow by date, person, position and shift (`Narrow`; side lists `Follow` the
   shifts; holes are `unstaffed` and listed whole in `unstaffed_shifts`) and are cut only past `MAX_RESULT_CHARS` with a

@@ -1287,8 +1287,7 @@ Model: aplikacja `apps/pay` (migracja `pay.0001`; staffing bez pól stawek).
   „Godziny”: kolumna „Wypłata brutto”, suma w stopce, w trwającym miesiącu zdanie, że kwota obejmuje zmiany, które
   dopiero będą, a przy osobie z innymi lokalami „bez innych lokali” pod kwotą. Kwoty `lib/money.ts` (`Intl.NumberFormat`
   pl-PL, PLN).
-- Asystent: ~~`tools.DROPPED_KEYS` usuwa z wyników narzędzi kwoty (uwaga Prelint z 22.11.2026)~~. Od 23.11.2026
-  (Piotr: asystent ma liczyć zarobki, RODO później) kwoty trafiają do modelu, sekcja 41.
+- Asystent: od 23.11.2026 (Piotr: asystent ma liczyć zarobki, RODO później) kwoty trafiają do modelu, sekcja 41.
 - Dane przykładowe (`seed_demo`) mają stawki stanowisk i dodatek nocny w piekarniach; firmy testowe
   (`seed_test_data`) nie, żeby było widać stan bez stawek.
 
@@ -1542,7 +1541,7 @@ Spec: „Mój grafik”, „Kiedy mogę”, „Rodzaje próśb”.
   i jego asystent AI widzą dyspozycje, zapisane prośby (z pytaniami asystenta, które do nich prowadziły) i to, co
   pracownik przekaże kierownikowi; resztę rozmowy nie (`period_requests` pomija `answered`, `superseded` i `out_of_scope`). Szkic to „w przygotowaniu”, bez
   „kierownik układa”, bo szkic może czekać na publikację kilka dni.
-- Kwoty dla asystenta: `tools.DROPPED_KEYS` ma już tylko telefony i pola ekranów. `MyShiftOut.hourly_rate`
+- Kwoty dla asystenta: idą do modelu z odczytami (`sent_fields.SENT`, [90](#s90)). `MyShiftOut.hourly_rate`
   (stawka osoby w dniu zmiany) i `MyShiftOut.pay` (brutto za zmianę z dodatkami) liczy `PayRules` jak miesiąc; ekran
   ich nie pokazuje. Nowe narzędzia kierownika: `pay_settings` i `personal_rates` (istniejące GET, uprawnienia
   kierownika lokalu); `hours_report` oddaje już `pay`.
@@ -1596,7 +1595,7 @@ Spec: „Twoje dane”, „Oczekiwana wypłata”.
   i sama osoba. Inaczej 403 ze zdaniem, kto może. Czekające zaproszenie do lokalu nie daje tego jego kierownikowi, dopóki
   osoba ma własne konto. Numer widzi każdy kierownik osoby. `EmployeeOut.can_change_account` mówi formularzowi z góry, że
   imię, nazwisko i numer są wyszarzone; powód dobiera `whyAccountLocked` w `EmployeesScreen`.
-- Asystent: `tools.DROPPED_KEYS` wycina `bank_account` z każdego wyniku narzędzia; przewodniki mówią, gdzie wpisać
+- Asystent: `bank_account` jest w `sent_fields.KEPT_BACK`, więc żaden odczyt go nie niesie; przewodniki mówią, gdzie wpisać
   numer, i że asystent go nie zna.
 - UI pracownika: `features/auth/MyData.tsx`, przycisk „Twoje dane” obok „Wyloguj” w nagłówku ekranów pracownika
   otwiera `Sheet` z imieniem, nazwiskiem i „Numer konta do wypłaty” (podpis tylko „Nieobowiązkowy”; kto widzi numer,
@@ -3542,7 +3541,7 @@ Zakres: spec.md, „Urlopy”.
    (migracja 0001, SQL), bo starszy kod nie zna tabeli i bez tego nie usunąłby osoby z urlopem. Migracji nie trzeba cofać.
    Starszy kod nie pilnuje dni urlopu, więc po ponownym wdrożeniu trzeba sprawdzić urlopy, których dni ktoś wtedy otworzył.
 
-Założenia: decyduje kierownik lokalu głównego; asystent nie dostaje danych o urlopach (`tools.DROPPED_KEYS`,
+Założenia: decyduje kierownik lokalu głównego; asystent nie dostaje danych o urlopach (`sent_fields.KEPT_BACK`,
 `_without_leave` dla powiadomień, `context.without_leave` dla historii rozmowy), dopóki nie
 sprawdzimy tego na prawdziwym modelu ([79](#s79)); pytanie bez odpowiedzi znika po wyjściu z ekranu, a dni zostają „nie
 mogę”; same dni i decyzja mieszczą się w „dyspozycjach i prośbach” z polityki prywatności i umowy powierzenia, więc
@@ -3730,6 +3729,13 @@ wchodzi pięć zabezpieczeń, każde osobno. O dostępie decyduje zawsze serwer,
    osoba pracuje w lokalu okresu). Gdy nie, do modelu nie idzie nic. Wiadomość pracownika zostaje u kierownika bez odczytu
    (`unread_reason="failed"`, bez powiadomienia i bez kosztu), a „daj asystentowi” (`reread_request`) odmawia
    i mówi dlaczego.
+3. **Lista dozwolonych pól.** Odczyty asystenta to adresy ekranów, więc nowe pole ekranu szłoby do modelu samo.
+   `assistant/sent_fields.py` wymienia przy każdym schemacie odpowiedzi pola, które model może czytać (`SENT`), i te, które
+   zostają na serwerze (`KEPT_BACK`: telefony, numery kont, urlopy, pola samych ekranów, a także to, że osoba pracuje w
+   innej firmie).
+   `only_sent` przepuszcza tylko `SENT`, według opisu API, zanim cokolwiek innego zobaczy wynik. Pole spoza obu list nie
+   wychodzi, a `tests/test_assistant_sent_fields.py` nie przechodzi, dopóki ktoś o nim nie zdecyduje. Kontekst wiadomości
+   (nazwy osób, zmian, okresów) buduje `services` pole po polu, więc listy nie potrzebuje.
 
 <a id="s96"></a>
 

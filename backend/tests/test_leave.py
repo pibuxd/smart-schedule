@@ -10,8 +10,9 @@ from django.utils import timezone
 
 from apps.assistant import calendars, marking
 from apps.assistant.context import without_leave
+from apps.assistant.sent_fields import only_sent
 from apps.assistant.services import _SystemContext
-from apps.assistant.tools import clean, employee_toolbox, manager_toolbox
+from apps.assistant.tools import employee_toolbox, manager_toolbox
 from apps.availability.api import _Calendar
 from apps.availability.models import AvailabilityDay
 from apps.leave import services
@@ -478,7 +479,7 @@ def test_the_assistant_gets_no_leave_data(api, bakery, waiting):
     path = f"/api/periods/{period.pk}/availability/{bakery['employee'].pk}"
     api.login(bakery["manager"])
     seen = api.get(path).json()
-    assert seen["leave"] and "leave" not in clean(seen)
+    assert seen["leave"] and "leave" not in only_sent("/api/periods/{period_id}/availability/{employee_id}", seen)
 
 
 def test_earlier_answers_reach_the_model_without_leave():

@@ -5,7 +5,8 @@ Each tool is one existing endpoint (the tool name is its operation id). The work
 so the endpoint checks permissions exactly as for the app: an employee sees what the employee's screens show, a
 manager what the manager's screens show, and a 403/404 goes back to the model as a tool error. The server fills in
 the company and the location; the model picks only periods, versions, shifts, months and how to narrow long lists.
-Every read is pinned to the company of the conversation (`Toolbox._request`), also one addressed by an object's id.
+Every read is pinned to the company of the conversation (`Toolbox._request`), also one addressed by an object's id, and
+only the fields listed in `sent_fields.py` go on.
 
 There are no write tools on purpose: changes go through the manager's proposals (`services.check_plan`) or the
 employee's preferences, and everything else the assistant only explains (where in the app to do it).
@@ -29,34 +30,14 @@ from django.test import RequestFactory
 from django.urls import Resolver404, resolve
 from django.utils import timezone
 
+from apps.assistant.sent_fields import only_sent
+
 logger = logging.getLogger(__name__)
 
 # One tool result goes back to the model in full up to this size (about 45 thousand tokens; the model takes a million);
 # larger ones are cut with a note that says how much is missing. 40 000 was too little: in a hotel of 150 people one
 # day of the schedule came back cut and the model answered from half of it (docs/plan.md section 51).
 MAX_RESULT_CHARS = 120_000
-# Never sent to the model: phone and bank account numbers (personal data) and fields that only drive the screens.
-# Pay, rates and supplements are sent since 23.11.2026 (Piotr: the assistant works out earnings; personal-data rules
-# come later, docs/plan.md section 35).
-DROPPED_KEYS = frozenset(
-    {
-        "phone",
-        "phone_e164",
-        "bank_account",
-        "revision",
-        "headers",
-        "link",
-        "assignment_id",
-        # What the "Pracownicy" form may change: only the screen needs it.
-        "can_change_account",
-        "can_change_phone",
-        # Leave stays out of the model until its guides know it (docs/plan.md 86; notifications: `_without_leave`).
-        "leaves",
-        "leave_askable",
-        "leave_needs_approval",
-        "leave",
-    }
-)
 # `<x>_id` next to `<x>_name` is dropped (the model reads the name), except the ids it passes to other tools.
 KEPT_IDS = ("version_id", "period_id", "shift_id")
 # What `unstaffed_shifts` says about each hole of a schedule version (`id` goes to explain_shift).
@@ -650,7 +631,7 @@ class Toolbox:
             end = end or max(nxt - timedelta(days=1), start)
             start, end = min(start, end), max(start, end)
             first, nxt = start, end + timedelta(days=1)
-            body = report_between(ctx, first, nxt).model_dump(mode="json")
+            body = only_sent("/api/reports/hours", report_between(ctx, first, nxt).model_dump(mode="json"))
             del body["month"]
             body.update(date_from=start.isoformat(), date_to=end.isoformat())
         return body, parts_between(ctx, first, nxt, daily=self.ids.get("location_id"))
@@ -713,7 +694,8 @@ class Toolbox:
             return 404, {"detail": "Nie znaleziono."}
         try:
             response = match.func(request, *match.args, **match.kwargs)
-            return response.status_code, json.loads(response.content or b"null")
+            body = json.loads(response.content or b"null")
+            return response.status_code, only_sent(tool.path, body) if response.status_code == 200 else body
         except Exception:
             logger.exception("assistant tool %s failed", tool.name)
             return 500, {"detail": "Błąd aplikacji."}
@@ -1408,13 +1390,13 @@ WEEKDAYS = ("poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota"
 
 
 def clean(value: Any) -> Any:
-    """Without personal and screen-only fields, empty values, nulls, `false` and ids the model never needs next to
-    their names: shorter for the model, same meaning (the prompt says a missing yes/no field means no). Every `date`
-    gets its Polish weekday next to it, so the model never works out "sobota 21.11" by itself."""
+    """Without empty values, nulls, `false` and ids the model never needs next to their names: shorter for the model,
+    same meaning (the prompt says a missing yes/no field means no). Every `date` gets its Polish weekday next to it, so
+    the model never works out "sobota 21.11" by itself. Which fields come here at all: `sent_fields.py`."""
     if isinstance(value, dict):
         result = {}
         for key, item in value.items():
-            if key in DROPPED_KEYS or _named_id(key, value):
+            if _named_id(key, value):
                 continue
             item = clean(item)
             if item is None or item is False or item == [] or item == {} or item == "":
