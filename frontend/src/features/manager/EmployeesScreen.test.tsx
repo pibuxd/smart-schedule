@@ -21,7 +21,7 @@ const person = (id: string, first: string, experience: 1 | 2 | 3) => ({
   draft_shifts: 0,
 })
 
-const setup = { positions: [{ id: 'p1', name: 'Kelner', employees: 2 }], shift_types: [], staffing: [], exceptions: [], closures: [], arranged: [] }
+const setup = { positions: [{ id: 'p1', name: 'Kelner', employees: 2 }], shift_types: [], staffing: [], exceptions: [], day_sets: [], closures: [], arranged: [], spare_staffing: [] }
 
 describe('EmployeesScreen', () => {
   afterEach(() => vi.unstubAllGlobals())
@@ -293,6 +293,115 @@ describe('EmployeesScreen', () => {
     await vi.waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url === '/api/locations/l1/employees/me')).toBe(true))
     expect(await screen.findByText('Teresa Nowak')).toBeInTheDocument()
     await vi.waitFor(() => expect(screen.queryByRole('button', { name: 'Dodaj mnie jako pracownika' })).not.toBeInTheDocument())
+  })
+
+  describe('managers of the location', () => {
+    const beata = { id: 'm1', first_name: 'Beata', last_name: 'Lis', phone: '+48602300500', employee_id: null, also_manages: [], also_works_in: [] }
+    const alaRuns = { ...beata, id: 'm2', first_name: 'Ala', last_name: 'Nowak', employee_id: 'e1', also_works_in: ['Rynek'] }
+
+    function show(managers: unknown[], people: unknown[], role: 'owner' | 'manager' = 'owner') {
+      const calls = mockApi((method, path) => {
+        if (method === 'POST') return [201, alaRuns]
+        if (method === 'DELETE') return [204, null]
+        if (path.endsWith('/managers')) return [200, managers]
+        if (path.endsWith('/employees')) return [200, people]
+        if (path.endsWith('/setup')) return [200, setup]
+        if (path.endsWith('/invitations')) return [200, []]
+        return [404, { detail: 'Nie ma' }]
+      })
+      renderScreen(
+        <AsManager role={role}>
+          <EmployeesScreen locationId="l1" />
+        </AsManager>,
+      )
+      return calls
+    }
+    const open = async (name: string) => {
+      fireEvent.click(await screen.findByRole('button', { name: `Zmień: ${name}` }))
+      return screen.findByRole('dialog')
+    }
+
+    it('makes an employee a manager after asking once more', async () => {
+      const calls = show([], [person('e1', 'Ala', 1)])
+      const sheet = await open('Ala Nowak')
+      fireEvent.click(await within(sheet).findByRole('button', { name: 'Zrób kierownikiem tego lokalu' }))
+      expect(calls.some((c) => c.method === 'POST')).toBe(false)
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Tak, zrób kierownikiem' }))
+      await vi.waitFor(() =>
+        expect(calls.find((c) => c.method === 'POST')).toMatchObject({
+          url: '/api/locations/l1/managers',
+          body: { employee_id: 'e1' },
+        }),
+      )
+    })
+
+    it('does not offer it for the owner, an invited person or a manager of this location', async () => {
+      const owner = { ...person('e2', 'Ola', 1), is_manager: true, is_owner: true }
+      const invited = { ...person('e3', 'Ewa', 1), invited: true, invitation_id: 'i1' }
+      show([alaRuns], [{ ...person('e1', 'Ala', 1), is_manager: true }, owner, invited])
+      expect(await screen.findByText('Kierownicy (1)')).toBeInTheDocument()
+      for (const name of ['Ala Nowak', 'Ola Nowak', 'Ewa Nowak']) {
+        const sheet = await open(name)
+        expect(within(sheet).queryByRole('button', { name: 'Zrób kierownikiem tego lokalu' })).not.toBeInTheDocument()
+        fireEvent.keyDown(sheet, { key: 'Escape' })
+        await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      }
+    })
+
+    it('says who loses access, and takes only the role from somebody who works shifts', async () => {
+      const calls = show([alaRuns, beata], [{ ...person('e1', 'Ala', 1), is_manager: true }])
+      // Beata works no shifts, so there is only one thing to do with her role.
+      fireEvent.click(await screen.findByRole('button', { name: 'Usuń z lokalu: Beata Lis' }))
+      expect(await screen.findByText(/Straci dostęp do firmy/)).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Odbierz rolę kierownika: Beata Lis' })).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Zostaw' }))
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Odbierz rolę kierownika: Ala Nowak' }))
+      expect(await screen.findByText(/Zostanie pracownikiem tutaj i w: Rynek\./)).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Tak, odbierz rolę' }))
+      await vi.waitFor(() =>
+        expect(calls.find((c) => c.method === 'DELETE')?.url).toBe('/api/locations/l1/managers/m2?leave=false'),
+      )
+    })
+
+    it('removes a manager from the people list together with the role', async () => {
+      const calls = show([{ ...alaRuns, also_works_in: [] }], [{ ...person('e1', 'Ala', 1), is_manager: true, published_shifts: 2 }])
+      const sheet = await open('Ala Nowak')
+      await vi.waitFor(() => expect(within(sheet).getByRole('button', { name: 'Usuń z lokalu' })).toBeEnabled())
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Usuń z lokalu' }))
+      expect(within(sheet).getByText(/staną się wolne/)).toBeInTheDocument()
+      expect(within(sheet).getByText(/ma jeszcze 2 zmiany w opublikowanym grafiku/)).toBeInTheDocument()
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Tak, usuń z lokalu' }))
+      await vi.waitFor(() =>
+        expect(calls.find((c) => c.method === 'DELETE')?.url).toBe('/api/locations/l1/managers/m2?leave=true'),
+      )
+    })
+
+    it('does not let a manager remove another manager or the owner, or switch them off', async () => {
+      const boss = { ...person('e1', 'Ala', 1), is_manager: true, can_remove: false }
+      show([], [boss, person('e2', 'Ola', 1)], 'manager')
+      const sheet = await open('Ala Nowak')
+      expect(
+        within(sheet).getByText('Tylko właściciel firmy może tę osobę wyłączyć z grafiku albo usunąć z lokalu.'),
+      ).toBeInTheDocument()
+      expect(within(sheet).queryByRole('checkbox', { name: /W grafiku/ })).not.toBeInTheDocument()
+      expect(within(sheet).queryByRole('button', { name: 'Usuń z lokalu' })).not.toBeInTheDocument()
+      expect(within(sheet).getByRole('button', { name: 'Zapisz' })).toBeEnabled()
+      fireEvent.keyDown(sheet, { key: 'Escape' })
+      await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      const plain = await open('Ola Nowak')
+      expect(within(plain).getByRole('button', { name: 'Usuń z lokalu' })).toBeEnabled()
+      expect(within(plain).getByRole('checkbox', { name: /W grafiku/ })).toBeChecked()
+    })
+
+    it('is not there for a manager', async () => {
+      const calls = show([], [person('e1', 'Ala', 1)], 'manager')
+      const sheet = await open('Ala Nowak')
+      expect(screen.queryByText(/^Kierownicy/)).not.toBeInTheDocument()
+      expect(within(sheet).queryByRole('button', { name: 'Zrób kierownikiem tego lokalu' })).not.toBeInTheDocument()
+      expect(within(sheet).getByRole('button', { name: 'Usuń z lokalu' })).toBeEnabled()
+      expect(calls.some((c) => c.url.endsWith('/managers'))).toBe(false)
+    })
   })
 
   describe('someone who has not accepted the invitation yet', () => {

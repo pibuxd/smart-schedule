@@ -19,7 +19,8 @@ from __future__ import annotations
 import logging
 import math
 import threading
-from collections.abc import Sequence
+from collections import defaultdict
+from collections.abc import Mapping, Sequence
 from datetime import date, timedelta
 
 from django.conf import settings
@@ -32,8 +33,10 @@ from apps.core import memory
 from apps.core.alerts import alert
 from apps.scheduling.models import Assignment, GenerationRun, SchedulePeriod, ScheduleVersion, Shift
 from apps.scheduling.problem_builder import BuildError, BuiltProblem, build_problem
+from apps.staffing.models import MAIN_SET, EmployeeProfile
 from apps.tenancy.context import TenantContext
 from apps.tenancy.models import Company
+from engine.problem import Problem
 from engine.scoring import Scores, score
 from engine.validator import validate
 
@@ -55,6 +58,7 @@ TOO_BIG = (
     "Jeśli to nie pomoże, napisz do nas."
 )
 STALE = "Układanie grafiku zostało przerwane. Spróbuj ponownie."
+SOMEBODY_LEFT = "W czasie układania ktoś usunął z lokalu osobę z tego grafiku. Ułóż grafik jeszcze raz."
 CHANGED_MEANWHILE = (
     "W czasie układania ktoś zmienił ten grafik, np. przejął zmianę. Nowy szkic by tego nie uwzględnił, więc go nie "
     "zapisaliśmy. Ułóż grafik jeszcze raz."
@@ -216,6 +220,7 @@ def run_generation(
             return run
         if not result.has_schedule:
             return _fail(run, "\n".join(result.messages), result.status)
+        whole, built = built.problem, built.with_sets(result.sets)
         report = validate(built.problem, result.schedule)
         if not report.ok:
             logger.error(
@@ -232,13 +237,26 @@ def run_generation(
                 SchedulePeriod.objects.select_for_update(no_key=True).filter(pk=period.pk).first()
             if _decided(periods) != decided:
                 raise BuildError(CHANGED_MEANWHILE)
+            if _somebody_left(built, result.schedule):
+                raise BuildError(SOMEBODY_LEFT)
             locations = {period.pk: str(period.location_id) for period in periods}
             notes = {
                 pk: _difference_notes(
-                    built, versions, result.schedule, score(built.problem, report, location=locations[pk])
+                    whole,
+                    versions,
+                    result.schedule,
+                    result.sets,
+                    score(built.problem, report, location=locations[pk]),
                 )
                 for pk, versions in earlier.items()
             }
+            for period in periods:
+                used = _spare_set_notes({**built.settled_sets, **result.sets}, locations[period.pk])
+                by_manager = sorted(day for (place, day) in built.chosen_sets if place == locations[period.pk])
+                if by_manager:
+                    days = ", ".join(f"{day:%d.%m}" for day in by_manager)
+                    used.append(f"Zestaw zmian wybrany w ustawieniach lokalu: {days}.")
+                notes[period.pk] = [*notes.get(period.pk, []), *used]
             _save_versions(run, built, result.schedule, report, notes)
             run.status = GenerationRun.Status.SUCCEEDED
             run.solver_status = result.status
@@ -270,6 +288,24 @@ def _decided(periods: Sequence[SchedulePeriod]) -> list[tuple]:
     ]
 
 
+def _somebody_left(built: BuiltProblem, schedule) -> bool:
+    """Somebody the new schedule gives a shift ahead has been removed from that location while it was being arranged
+    ("Usuń z lokalu" holds the same periods, so it is either seen here or sees the saved draft)."""
+    now = timezone.now()
+    gives = {(schedule.get(s.id), s.location) for s in built.problem.slots if s.start_utc > now}
+    people = {
+        str(p.pk): p
+        for p in EmployeeProfile.objects.filter(pk__in={e for e, _ in gives if e}).prefetch_related("extra_locations")
+    }
+    for employee, location in gives:
+        if employee is None or not built.problem.employee_by_id[employee].works_in(location):
+            continue  # an empty place, or somebody lent there by the manager
+        person = people.get(employee)
+        if person is None or person.removed_at or location not in {str(pk) for pk in person.location_ids()}:
+            return True
+    return False
+
+
 def _earlier_versions(periods: Sequence[SchedulePeriod]) -> dict:
     """Period id -> its versions (newest first, at most COMPARED_VERSIONS) with their schedules (slot key -> employee
     id or None). All of them, so that clicking "Ułóż inaczej" again and again keeps giving new schedules."""
@@ -289,13 +325,14 @@ def _earlier_versions(periods: Sequence[SchedulePeriod]) -> dict:
     return earlier
 
 
-def _difference_notes(built: BuiltProblem, versions, schedule, scores: Scores) -> list[str]:
-    """What "Ułóż inaczej" achieved: compared with the version the manager saw, then with the older ones, and the
+def _difference_notes(problem: Problem, versions, schedule, sets, scores: Scores) -> list[str]:
+    """What "Ułóż inaczej" achieved (`problem` has all the sets of shifts, `sets` are the chosen ones): compared
+    with the version the manager saw, then with the older ones, and the
     scores that came out lower than in the version the manager saw (difference goes before rules and requests)."""
     from engine.solver import changed_shifts
 
     version, before = versions[0]
-    changed, total = changed_shifts(built.problem, before, schedule)
+    changed, total = changed_shifts(problem, before, schedule, sets)
     if total == 0:
         return [
             f"Ułożony inaczej niż wersja {version.number}, ale nie było czego zmienić: wszystkie obsadzone zmiany "
@@ -305,7 +342,7 @@ def _difference_notes(built: BuiltProblem, versions, schedule, scores: Scores) -
     reached = changed >= math.ceil(DIFFERENT_SHARE * total)
     older = []
     for other, shifts in versions[1:]:
-        other_changed, other_total = changed_shifts(built.problem, shifts, schedule)
+        other_changed, other_total = changed_shifts(problem, shifts, schedule, sets)
         if other_total:
             older.append((other_changed / other_total, other.number, other_changed, other_total))
     if older:
@@ -325,6 +362,18 @@ def _difference_notes(built: BuiltProblem, versions, schedule, scores: Scores) -
     if lower:
         note += f" Słabiej niż w wersji {version.number}: {', '.join(lower)}."
     return [note]
+
+
+def _spare_set_notes(sets: Mapping[tuple[str, date], int], location_id: str) -> list[str]:
+    """Which days use a spare set of shifts instead of the main one, a sentence for each set."""
+    days: dict[int, list[date]] = defaultdict(list)
+    for (location, day), number in sets.items():
+        if location == location_id and number != MAIN_SET:
+            days[number].append(day)
+    return [
+        f"Zestaw zapasowy {number - 1} zamiast głównego: {', '.join(f'{day:%d.%m}' for day in sorted(dates))}."
+        for number, dates in sorted(days.items())
+    ]
 
 
 def _percent(value: float) -> str:

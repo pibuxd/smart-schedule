@@ -63,12 +63,21 @@ grafik czterech lokali w mniej niż 15 minut.
   wyłączyć. Dane firm są od siebie odizolowane.
 - Role: **właściciel** (wszystkie lokale, grupy, zapraszanie kierowników), **kierownik** (lokale, które mu przypisano;
   może ich mieć wiele) i **pracownik**. Kierownik może też sam pracować na zmianach.
+- **Kierowników mianuje i odwołuje tylko właściciel** (i zespół Grafikomatu), w „Pracownicy” lokalu:
+  - „Zrób kierownikiem tego lokalu” przy osobie, która tu pracuje: od razu, bez nowego zaproszenia, z powiadomieniem.
+    Osoba zachowuje zmiany, stanowiska i godziny. Kto nie przyjął jeszcze zaproszenia, musi to zrobić najpierw.
+  - „Odbierz rolę kierownika”: zostaje pracownikiem, jeśli pracuje na zmianach. Kto nie ma już w firmie żadnego lokalu, traci
+    do niej dostęp.
+  - „Usuń z lokalu” przy kierowniku zabiera rolę i pracę w tym lokalu naraz; inne lokale tej osoby zostają.
+  - Ostatniego kierownika też można usunąć, bo właściciel zarządza każdym lokalem. Właściciela nie da się odwołać.
+  - Zwykły kierownik nie usunie z lokalu ani nie wyłączy z grafiku innego kierownika ani właściciela, także gdy pracują
+    tu na zmianach. Siebie może zdjąć ze zmian i dalej zarządza.
 - Jedna osoba to jedno konto na numer telefonu w całym systemie. Może pracować w kilku firmach (wybiera firmę
   w nagłówku, a ekran startowy zależy od firmy wybranej ostatnio na tym urządzeniu) i w kilku lokalach jednej firmy.
 - Pracownik ma jeden **lokal główny** i dowolnie wiele **dodatkowych**. Dyspozycje, stopień, cel i maksimum godzin
-  oraz wyłączenie z grafiku są wspólne i ustawia je kierownik lokalu głównego; stanowiska ustawia kierownik każdego
-  lokalu u siebie. Generator każdego z lokali osoby może ją układać. Praca w lokalu, do którego ktoś nie należy, to
-  wyjątek: wzięcie oddanej zmiany.
+  oraz wyłączenie z grafiku są wspólne i ustawia je kierownik lokalu głównego (kierownika i właściciela wyłącza tylko
+  właściciel); stanowiska ustawia kierownik każdego lokalu u siebie. Generator każdego z lokali osoby może ją układać.
+  Praca w lokalu, do którego ktoś nie należy, to wyjątek: wzięcie oddanej zmiany.
 - Grafikomat nie zna typu umowy i nie sprawdza Kodeksu pracy (Piotr, 13.11.2026). Limity czasu pracy to zwykłe zasady,
   a za zgodność grafiku z prawem odpowiada kierownik.
 
@@ -186,10 +195,40 @@ Aplikacja niczego nie zakłada z góry. Kierownik ustawia:
 - **stanowiska** i ich stawki,
 - **zmiany** z godzinami: stałymi albo dowolnymi, także przez północ, z oznaczeniem, które zamykają lokal,
 - **obsadę**: ile osób na każdym stanowisku i zmianie w każdy dzień tygodnia, w tym ilu doświadczonych,
+- **zapasowe zestawy zmian** na dzień tygodnia, gdy ten sam dzień można obsadzić na kilka sposobów
+  ([Zestawy zmian](#zestawy-zmian)),
 - **inną obsadę wybranego dnia** w kalendarzu (tak samo działa „Dodaj miejsce” i „Usuń miejsce” w edycji grafiku),
 - **dni zamknięcia** lokalu, cały dzień bez obsady,
 - okres grafiku (tydzień albo miesiąc) i na ile dni przed nim mija termin dyspozycji,
 - dodatki do stawek ([Oczekiwana wypłata](#oczekiwana-wypłata)).
+
+### Zestawy zmian
+
+Dzień tygodnia może mieć kilka równoważnych zestawów zmian z obsadą, np. 5:30–12:30 + 8:00–16:00 + 12:30–20:00 albo
+5:30–15:00 + 8:00–16:00 + 15:00–20:00. Jeden jest **główny**, do czterech jest **zapasowych**. Lokal z jednym zestawem
+działa bez zmian.
+
+- Generator bierze na każdą datę jeden cały zestaw i nigdy nie miesza zmian z dwóch.
+- **Główny ma pierwszeństwo.** Zapasowy wchodzi tylko wtedy, gdy przy głównym w całym grafiku zostałoby więcej zmian bez
+  obsady (przez dyspozycje, doświadczenie, zasady „bez wyjątków”) albo ktoś musiałby mieć więcej zmian jednego dnia, niż
+  pozwala zasada „Jedna zmiana dziennie”, albo odpoczywać krócej, niż każą zasady „Odpoczynek między zmianami” i „Wolne
+  w tygodniu” (gdy są włączone). Prośby, cele godzin i pozostałe zwykłe zasady nie zmieniają zestawu.
+- Zestawy zapasowe nigdy nie pogarszają obsady: gdy z nimi nie wychodzi lepiej albo brakło czasu, zostaje główny.
+- Zapasowy zestaw może mieć mniej miejsc niż główny. Braki liczą się wtedy z zapasowego, więc grafik może nie pokazać
+  braków, choć pracuje mniej osób. „Obsada” ostrzega, w które dni tak jest.
+- Zapasowe są między sobą równe: generator bierze ten, z którym grafik wychodzi lepiej.
+- W „Obsadzie” włączenie dnia w zestawie zapasowym kopiuje do niego główny zestaw tego dnia, żeby zmienić tylko to, co
+  inne. „Ustaw jako główny” zamienia zestawy miejscami. Zapasowy zestaw nie otwiera dnia, w którym główny jest pusty.
+- Uwagi nad grafikiem mówią, w które dni wszedł zestaw zapasowy.
+- Zestaw dnia zostaje przy ponownym układaniu, gdy jest w nim przypięta zmiana, godziny wpisane ręcznie albo zmiana,
+  która już się zaczęła. W opublikowanym grafiku pierwszeństwo ma zestaw, który ludzie już znają.
+- **Zestaw na stałe dla daty.** W „Obsadzie w wybrane dni” kierownik może wybrać zestaw zmian jednego dnia: główny albo
+  zapasowy. „Ułóż od nowa” i „Ułóż inaczej” biorą wtedy ten zestaw, także gdy zostaną przy nim braki (widać je jak
+  zwykle), aż kierownik wróci do „Wybiera Grafikomat”. Wybór ma pierwszeństwo przed przypiętymi zmianami tego dnia, ale
+  nie przed zmianą, która już się zaczęła. Kalendarz oznacza takie dni, a uwagi pod grafikiem je wymieniają. Zapasowy
+  zestaw wchodzi na datę cały, bez własnych liczb tego dnia.
+- Data z własną obsadą w kalendarzu nie ma wyboru: liczy się główny zestaw z jej zmianami. „Dodaj miejsce” i „Usuń miejsce”
+  w dniu z zestawem zapasowym zapisują cały ten zestaw jako obsadę daty.
 
 ## Pracownicy
 
@@ -298,11 +337,14 @@ o dyspozycje, zapytaj go, czy to urlop, a gdy to potwierdzi, daj to u kierownika
 
 ## Usuwanie
 
-Kierownik może usunąć wszystko, co dodał, a historia grafików i godzin zostaje.
+Kierownik może usunąć wszystko, co dodał, a historia grafików i godzin zostaje. Usunięcie grafiku, okresu, stawki
+i dodatku da się przez 24 godziny cofnąć („Cofanie usunięć”).
 
 - **Osoba** („Usuń z lokalu”): bez żadnej zmiany w zapisanych grafikach znika całkiem. Ze zmianami znika z list i traci
   dostęp, ale jej dawne zmiany i godziny zostają; wraca tylko przez nowe zaproszenie. Kto pracuje w kilku lokalach,
-  odchodzi tylko z tego jednego.
+  odchodzi tylko z tego jednego. **Zmiany, które się jeszcze nie zaczęły, stają się wolne**, w szkicach i w opublikowanym
+  grafiku, a pozostali kierownicy dostają o tym powiadomienie. Tak samo przy anulowanym i odrzuconym zaproszeniu,
+  także w innym lokalu, który tę osobę pożyczył.
 - **Stanowisko**: znika z ustawień i od ludzi, a dawne grafiki dalej pokazują jego nazwę.
 - **Grupa lokali** (właściciel): lokale zostają i zachowują zasady grupy jako własne. Tak samo lokal wyjęty z grupy;
   gdy wraca, zasady takie same jak w grupie znów idą za nią.
@@ -319,6 +361,35 @@ Kierownik może usunąć wszystko, co dodał, a historia grafików i godzin zost
   - Z usuniętymi zmianami znikają ich oddania i zgłoszenia chętnych, a inne godziny tych zmian wygasają. Osoby, których
     to dotyczy, dostają powiadomienie.
   - **Starsza wersja** z historii po prostu znika, a bieżący grafik zostaje bez zmian.
+
+## Cofanie usunięć
+
+Usuniętą rzecz da się przywrócić przez 24 godziny. Potem jej dane znikają na dobre.
+
+- **Co da się przywrócić**: grafik (szkic, starszą wersję, opublikowany), okres grafiku, stawkę stanowiska, własną stawkę
+  osoby, dodatek do stawek i jego zakończenie. Usunięcie osoby, stanowiska, zmiany, grupy i lokalu jest na stałe.
+- **„Cofnij”** pojawia się od razu po usunięciu. Lista **„Usunięte”** w panelu kierownika pokazuje, co usunięto, kto, kiedy
+  i ile czasu zostało, z przyciskiem „Przywróć”. Pod spodem jest historia z 30 dni: co wróciło, a czego już się nie da
+  przywrócić.
+- **Rzecz wraca ze wszystkim, co z nią zniknęło**:
+  - grafik: zmiany, ludzie, przypięcia, oddania i zgłoszenia chętnych, inne godziny. Opublikowany wraca jako opublikowany,
+    a każdy, kto dostał powiadomienie o usunięciu, dostaje nowe, że grafik wrócił;
+  - okres: szkice, prośby pracowników na ten okres, zgłoszony „komplet” dyspozycji i ustalenia z asystentem;
+  - stawka i dodatek: od tych samych dni, więc wypłaty liczą się jak przed usunięciem.
+- **Kto może przywrócić**: ten, kto mógłby to dziś usunąć, czyli kierownik w swoim lokalu i właściciel w całej firmie.
+- **Gdy coś się w tym czasie zmieniło, nowsze zostaje**:
+  - nowy grafik ułożony albo opublikowany na ten okres, inny okres na te same dni, inna stawka od tego samego dnia:
+    aplikacja odmawia i mówi, co stoi na przeszkodzie. Po usunięciu nowszej rzeczy stara znów może wrócić;
+  - osoba, której nie ma już w firmie albo która ma w tym czasie inną zmianę, nie dostaje zmian z powrotem. Miejsce wraca
+    puste, a aplikacja mówi, ile jest takich miejsc;
+  - zmiany, które zaczęły się, kiedy grafiku nie było, wracają z uwagą, żeby sprawdzić, kto wtedy pracował;
+  - nic nie wraca w połowie.
+- **Czego nie da się cofnąć**: wysłanych powiadomień (ludzie dostają nowe), pobranych plików i tego, co inni zrobili
+  w międzyczasie.
+- **Po 24 godzinach** dane usuniętej rzeczy są kasowane. W kopii bazy zostają najdłużej 14 dni, jak wszystko. Przez rok
+  zostaje sam wpis: co usunięto, w którym lokalu, kto usunął i kto przywrócił.
+- **Usunięcie konta** działa od razu i nie da się go cofnąć. Prośby, dyspozycje i wiadomości tej osoby znikają też
+  z usuniętych rzeczy, które jeszcze czekają, więc nie wrócą razem z przywróconym okresem.
 
 # Grafik
 
@@ -373,6 +444,7 @@ zostają puste miejsca. Nie liczy się dzień, w którym ktoś sam prosi o dwie 
   serwera, jest przerywany z komunikatem, zanim ucierpi reszta aplikacji.
 - **Kolejność ważności**: najpierw jak najmniej zmian bez obsady, potem zasady kierownika i prośby pracowników
   w proporcji 80 do 20. Gdy ludzi brakuje, grafik i tak powstaje, z wyraźnie zaznaczonymi lukami.
+- Gdy dzień ma kilka [zestawów zmian](#zestawy-zmian), generator wybiera jeden, a główny ma pierwszeństwo.
 - **Każdy lokal osobno**, z własnymi zasadami. „Ułóż dla wszystkich” uruchamia osobne układanie dla każdego. Zmiany, które
   osoba ma w innych lokalach (opublikowane i w najnowszych szkicach), są zajęte i liczą się do jej godzin i odpoczynku.
 - **Ocena** to trzy liczby: zmiany bez obsady, „Zasady kierownika” w % i „Prośby pracowników” w %. Grafik z lukami jest
@@ -769,6 +841,7 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
 - **Właściciel** firmy, w której ktoś jeszcze pracuje, przekazuje ją przy usuwaniu jednemu z kierowników. Bez kierownika konta
   nie usunie.
 - Ten sam numer może potem założyć nowe konto i zaczyna od zera. Konto administratora usuwa się tylko w panelu admina.
+- Usunięcie konta nie czeka 24 godzin jak inne usunięcia i czyści też to, co czeka na liście „Usunięte” („Cofanie usunięć”).
 
 ## Dostęp i subskrypcja
 

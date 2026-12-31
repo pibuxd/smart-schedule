@@ -21,13 +21,13 @@ from apps.billing.services import (
     start_trial,
 )
 from apps.core.http import client_ip
-from apps.core.names import by_surname
+from apps.core.names import by_surname, polish_order
 from apps.core.schemas import ErrorOut
-from apps.staffing.models import Position
+from apps.staffing.models import EmployeeProfile, Position
 from apps.staffing.removal import lock_company
 from apps.staffing.setup import SetupStep, missing_steps
 from apps.staffing.shortage import ExperiencedShortOut, experienced_shortage
-from apps.tenancy import data_agreement, invitations, people_list
+from apps.tenancy import data_agreement, invitations, managers, people_list
 from apps.tenancy.context import context_for, tenant_context
 from apps.tenancy.models import (
     Company,
@@ -443,7 +443,80 @@ def cancel_invitation(request, invitation_id: UUID):
     ctx.require_writable()
     if not invitations.may_decide(ctx, invitation.role):
         raise HttpError(403, invitations.CANCELLED_BY[invitation.role])
-    return _invitation_out(invitations.cancel_invitation(invitation))
+    return _invitation_out(invitations.cancel_invitation(invitation, ctx.user))
+
+
+# --- Managers of a location: only the owner sees the list and changes it --------------------------------------
+
+
+class ManagerOut(Schema):
+    # The membership's id; `DELETE /locations/{id}/managers/{manager_id}` takes it.
+    id: UUID
+    first_name: str
+    last_name: str
+    phone: str
+    # Their row on the location's people list, when they also work shifts here.
+    employee_id: UUID | None
+    # Other locations they run, and other ones they only work in: what is left once they stop running this one.
+    also_manages: list[str]
+    also_works_in: list[str]
+
+
+class PromoteIn(Schema):
+    employee_id: UUID
+
+
+def _manager_out(membership: Membership, location: Location) -> ManagerOut:
+    user = membership.user
+    profile = getattr(membership, "employee_profile", None)
+    works_in = []
+    if profile is not None and profile.removed_at is None:
+        works_in = [profile.home_location, *profile.extra_locations.all()]
+    return ManagerOut(
+        id=membership.pk,
+        first_name=user.first_name,
+        last_name=user.last_name,
+        phone=user.shown_phone,
+        employee_id=profile.pk if location in works_in else None,
+        also_manages=sorted((loc.name for loc in membership.locations.all() if loc != location), key=polish_order),
+        also_works_in=sorted((loc.name for loc in works_in if loc != location), key=polish_order),
+    )
+
+
+@router.get("/locations/{location_id}/managers", response={200: list[ManagerOut], 403: ErrorOut, 404: ErrorOut})
+def location_managers(request, location_id: UUID):
+    """Who runs the location besides the owner, by surname (owner only)."""
+    ctx, location = context_for(request, Location, location_id)
+    _require_owner(ctx)
+    rows = sorted(managers.managers_of(location), key=lambda m: by_surname(m.user))
+    return [_manager_out(membership, location) for membership in rows]
+
+
+@router.post(
+    "/locations/{location_id}/managers",
+    response={201: ManagerOut, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut},
+)
+def make_manager(request, location_id: UUID, payload: PromoteIn):
+    """An employee of the location also runs it from now on, without another invitation (owner only)."""
+    ctx, location = context_for(request, Location, location_id)
+    _require_owner(ctx)
+    ctx.require_writable()
+    membership = managers.promote(ctx.get(EmployeeProfile, pk=payload.employee_id), location)
+    return Status(201, _manager_out(membership, location))
+
+
+@router.delete(
+    "/locations/{location_id}/managers/{manager_id}",
+    response={204: None, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut},
+)
+def remove_manager(request, location_id: UUID, manager_id: UUID, leave: bool = False):
+    """The person stops running the location (owner only); with `leave` they stop working shifts there too. Whoever
+    has nothing left in the company loses access to it."""
+    ctx, location = context_for(request, Location, location_id)
+    _require_owner(ctx)
+    ctx.require_writable()
+    managers.take_role(ctx.get(Membership, pk=manager_id), location, ctx.user, leave=leave)
+    return Status(204, None)
 
 
 # --- The manager's panel: locations at a glance, adding and changing locations and groups ---------------------

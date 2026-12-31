@@ -1,5 +1,19 @@
 import { Link, useLocation } from '@tanstack/react-router'
-import { ArrowLeftRight, Bell, CalendarDays, Clock, KeyRound, LogOut, Menu, Palmtree, Store, UserRound, Users, type LucideIcon } from 'lucide-react'
+import {
+  ArchiveRestore,
+  ArrowLeftRight,
+  Bell,
+  CalendarDays,
+  Clock,
+  KeyRound,
+  LogOut,
+  Menu,
+  Palmtree,
+  Store,
+  UserRound,
+  Users,
+  type LucideIcon,
+} from 'lucide-react'
 import { useState } from 'react'
 
 import type { MeOut } from '../../api/generated/model'
@@ -57,6 +71,7 @@ export function ManagerTabs({ companyId, worksShifts }: { companyId: string; wor
       />
       <Tab to="/kierownik/godziny" label="Godziny" Icon={Clock} count={hours} countLabel="czeka" />
       <Tab to="/kierownik/powiadomienia" label="Powiadomienia" Icon={Bell} count={unread} countLabel="nowe" />
+      <Tab to="/kierownik/usuniete" label="Usunięte" Icon={ArchiveRestore} className="hidden md:flex" />
       <Tab to="/kierownik/dostep" label="Dostęp" Icon={KeyRound} className="hidden md:flex" />
       {worksShifts && <Tab to="/grafik" label="Mój grafik" Icon={CalendarDays} className="hidden md:flex" />}
       <AssistantTab />
@@ -178,6 +193,10 @@ export function ManagerMenuButton({ me, companyId, companyName, worksShifts, onS
               Mój grafik
             </Link>
           )}
+          <Link to="/kierownik/usuniete" onClick={close} className={row}>
+            <ArchiveRestore aria-hidden="true" size={20} />
+            Usunięte
+          </Link>
           <Link to="/kierownik/dostep" onClick={close} className={row}>
             <KeyRound aria-hidden="true" size={20} />
             Dostęp

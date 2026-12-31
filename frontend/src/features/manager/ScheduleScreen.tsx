@@ -86,6 +86,7 @@ import { type DropCheck, dropWords, isDropTarget } from './drop-preview'
 import { AddShiftSheet } from './OwnHours'
 import { buildGrid, type GridColumn, isOwnShift, OWN_HOURS_COLUMN, percent, swapChanges } from './schedule-grid'
 import { ShiftSheet } from './ShiftSheet'
+import { CAN_RESTORE, deletionId, useUndo } from './undo'
 import { verdict } from './verdict'
 import { addedShift, countWords, daysUntil, people, PERIOD_STATUS, periodTitle, shifts as shiftsWord, shortDay } from './words'
 
@@ -586,19 +587,28 @@ function versionBefore(data: VersionOut) {
 
 /** What the bin calls the version on screen: the draft, the schedule people see now, or one they saw before. */
 const BIN = {
-  draft: { label: 'Usuń szkic', title: 'Usunąć szkic grafiku?', confirm: 'Tak, usuń szkic' },
-  published: { label: 'Usuń grafik', title: 'Usunąć opublikowany grafik?', confirm: 'Tak, usuń grafik' },
-  old: { label: 'Usuń wersję', title: 'Usunąć starszą wersję?', confirm: 'Tak, usuń wersję' },
+  draft: { label: 'Usuń szkic', title: 'Usunąć szkic grafiku?', confirm: 'Tak, usuń szkic', done: 'Usunięto szkic grafiku.' },
+  published: {
+    label: 'Usuń grafik',
+    title: 'Usunąć opublikowany grafik?',
+    confirm: 'Tak, usuń grafik',
+    done: 'Usunięto opublikowany grafik.',
+  },
+  old: { label: 'Usuń wersję', title: 'Usunąć starszą wersję?', confirm: 'Tak, usuń wersję', done: 'Usunięto starszą wersję grafiku.' },
 }
 
 /** The bin: only the version on screen goes. After the current draft or the published schedule the one before it is the
  * draft again (else the period collects availability); an older one just leaves the history. */
 function DeleteVersion({ data, current, onDeleted }: { data: VersionOut; current: boolean; onDeleted: () => void }) {
-  const remove = useDeleteScheduleVersion()
-  const queryClient = useQueryClient()
-  const [open, setOpen] = useState(false)
+  const undo = useUndo()
   const published = data.status === 'published'
   const words = BIN[published ? 'published' : data.published_at ? 'old' : 'draft']
+  const remove = useDeleteScheduleVersion({
+    // "Cofnij" also when this version's screen is gone by then.
+    mutation: { onSuccess: (response) => undo.offer(deletionId(response), words.done) },
+  })
+  const queryClient = useQueryClient()
+  const [open, setOpen] = useState(false)
   return (
     <>
       <button
@@ -637,8 +647,9 @@ function DeleteVersion({ data, current, onDeleted }: { data: VersionOut; current
         ) : current ? (
           <DeletingDraft data={data} />
         ) : (
-          <p className="m-0">{`Wersja ${data.number} zniknie na dobre z historii. Bieżący grafik zostaje bez zmian.`}</p>
+          <p className="m-0">{`Wersja ${data.number} zniknie z historii. Bieżący grafik zostaje bez zmian.`}</p>
         )}
+        <p className="m-0">{CAN_RESTORE}</p>
       </ConfirmSheet>
     </>
   )
@@ -650,10 +661,10 @@ function DeletingDraft({ data }: { data: VersionOut }) {
     <>
       <p className="m-0">
         {!before || isDeleted(before.status, data.period)
-          ? 'Szkic zniknie na dobre razem z poprawkami, a okres wróci do zbierania dyspozycji.'
+          ? 'Szkic zniknie razem z poprawkami, a okres wróci do zbierania dyspozycji.'
           : before.status === 'published'
-            ? 'Szkic zniknie na dobre razem z poprawkami. Zostaje opublikowany grafik, który widzą pracownicy.'
-            : `Szkic zniknie na dobre razem z poprawkami. Wróci poprzedni szkic, wersja ${before.number} z ${madeAt(before.created_at)}, z jego poprawkami i przypięciami.`}
+            ? 'Szkic zniknie razem z poprawkami. Zostaje opublikowany grafik, który widzą pracownicy.'
+            : `Szkic zniknie razem z poprawkami. Wróci poprzedni szkic, wersja ${before.number} z ${madeAt(before.created_at)}, z jego poprawkami i przypięciami.`}
       </p>
       <p className="m-0">Obsada dni i zmiany w grafikach innych lokali zostają.</p>
     </>
@@ -668,8 +679,8 @@ function DeletingPublished({ data }: { data: VersionOut }) {
     <>
       <p className="m-0">
         {started
-          ? 'Na dobre znikną zmiany, które się jeszcze nie zaczęły. Pozostałe zostają, bo liczą się z nich godziny.'
-          : 'Grafik zniknie na dobre razem z poprawkami.'}
+          ? 'Znikną zmiany, które się jeszcze nie zaczęły. Pozostałe zostają, bo liczą się z nich godziny.'
+          : 'Grafik zniknie razem z poprawkami.'}
       </p>
       <p className="m-0">
         Pracownicy nie zobaczą już usuniętych zmian w „Mój grafik” i dostaną powiadomienie. Oddania i zgłoszone godziny

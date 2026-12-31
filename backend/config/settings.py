@@ -52,6 +52,7 @@ INSTALLED_APPS = [
     "apps.worktime",
     "apps.leave",
     "apps.pay",
+    "apps.deletions",
     "apps.support",
 ]
 

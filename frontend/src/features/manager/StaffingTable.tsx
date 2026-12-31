@@ -1,11 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 
-import type { LocationSetupOut, PositionOut, ShiftTypeOut, StaffingCellIn } from '../../api/generated/model'
+import type {
+  LocationSetupOut, PositionOut, ShiftTypeOut, SpareStaffingCellIn, StaffingCellIn,
+} from '../../api/generated/model'
 import { useSaveStaffing } from '../../api/generated/staffing/staffing'
 import { Button } from '../../components/ui/button'
 import { inputClass, Section } from '../../components/ui/field'
-import { EmptyState, InlineError } from '../../components/ui/status'
+import { EmptyState, InlineError, Note } from '../../components/ui/status'
 import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
 import { cn } from '../../lib/cn'
 import { WEEKDAY_HEADERS } from '../../lib/dates'
@@ -15,17 +17,24 @@ import { hhmm, shiftHours } from './shift-hours'
 type Cell = { count: string; experienced: string; start: string; end: string }
 type Cells = Record<string, Cell>
 const emptyCell: Cell = { count: '', experienced: '', start: '', end: '' }
-const cellKey = (shift: string, position: string, day: number) => `${shift}|${position}|${day}`
-const staffingCells = (staffing: LocationSetupOut['staffing']): Cells =>
+/** The number of the main set of shifts; the spare ones have the next numbers, up to `MAX_SETS`. */
+const MAIN = 1
+const MAX_SETS = 5
+const dayKey = (set: number, day: number) => `${set}|${day}`
+const setName = (number: number) => (number === MAIN ? 'Zestaw główny' : `Zestaw zapasowy ${number - 1}`)
+const cellKey = (set: number, shift: string, position: string, day: number) => `${set}|${shift}|${position}|${day}`
+const staffingCells = ({ staffing, spare_staffing }: LocationSetupOut): Cells =>
   Object.fromEntries(
-    staffing.map((c) => [
-      cellKey(c.shift_type_id, c.position_id, c.weekday),
+    [...staffing.map((c) => ({ ...c, staffing_set: MAIN })), ...spare_staffing].map((c) => [
+      cellKey(c.staffing_set, c.shift_type_id, c.position_id, c.weekday),
       { count: String(c.count), experienced: String(c.experienced), start: c.start_time ?? '', end: c.end_time ?? '' },
     ]),
   )
 /** What a cell means however it is written: "" = 0, "06:00" = "06:00:00". */
 const meaning = (cell = emptyCell) =>
   [Number(cell.count), Number(cell.experienced), hhmm(cell.start), hhmm(cell.end)].join()
+/** The same for a whole day: hours and experience of a cell with nobody say nothing. */
+const needs = (cell = emptyCell) => (Number(cell.count) ? meaning(cell) : '')
 
 // One grid for every row, so that the days stand under each other. Narrower than `lg` the name of a row takes a line of
 // its own over the seven fields, which then fit side by side on a phone.
@@ -39,22 +48,31 @@ const NUMBER =
 /**
  * "Obsada": how many people each shift needs, as one table with the days in columns. The rarer things come only where
  * they are used: how many of them must be experienced, and the hours of a shift without fixed ones.
+ *
+ * A weekday may have spare sets of shifts (docs/plan.md section 83). One set is on screen at a time; a spare one works
+ * only on the days switched on in it, each of which starts as a copy of the main set.
  */
 export function StaffingTable({ locationId, setup }: { locationId: string; setup: LocationSetupOut }) {
   const { readOnly } = useManager()
   const save = useSaveStaffing()
   const queryClient = useQueryClient()
-  const [cells, setCells] = useState(() => staffingCells(setup.staffing))
+  const [cells, setCells] = useState(() => staffingCells(setup))
   const [saved, setSaved] = useState(false)
+  const [chosen, setChosen] = useState(MAIN)
+  const [added, setAdded] = useState<number[]>([])
+  // Days switched on or off here (`dayKey`); the others are on when somebody works then. A day does not go off while its
+  // only number is being typed again.
+  const [switched, setSwitched] = useState<Record<string, boolean>>({})
+  const [reminder, setReminder] = useState('')
   const [experience, setExperience] = useState(false)
   // Every change on this page reads the settings again: the new staffing comes in, but what was typed here and not
   // saved yet stays.
-  const [read, setRead] = useState(setup.staffing)
-  if (read !== setup.staffing) {
+  const [read, setRead] = useState(setup)
+  if (read !== setup) {
     const before = staffingCells(read)
     const typed = Object.entries(cells).filter(([key, cell]) => meaning(cell) !== meaning(before[key]))
-    setRead(setup.staffing)
-    setCells({ ...staffingCells(setup.staffing), ...Object.fromEntries(typed) })
+    setRead(setup)
+    setCells({ ...staffingCells(setup), ...Object.fromEntries(typed) })
   }
 
   if (!setup.shift_types.length || !setup.positions.length) {
@@ -67,20 +85,85 @@ export function StaffingTable({ locationId, setup }: { locationId: string; setup
     )
   }
 
+  const rows = setup.shift_types.flatMap((st) => setup.positions.map((pos) => ({ st, pos })))
+  const isOpen = (number: number, day: number) =>
+    rows.some(({ st, pos }) => Number(cells[cellKey(number, st.id, pos.id, day)]?.count) > 0)
+  const isOn = (number: number, day: number) => switched[dayKey(number, day)] ?? isOpen(number, day)
+  const days = WEEKDAY_HEADERS.map((name, day) => ({ name, day }))
+  const spare = Array.from({ length: MAX_SETS - 1 }, (_, i) => MAIN + 1 + i).filter(
+    (number) => added.includes(number) || days.some(({ day }) => isOpen(number, day)),
+  )
+  const shown = spare.includes(chosen) ? chosen : MAIN
+  const free = Array.from({ length: MAX_SETS - 1 }, (_, i) => MAIN + 1 + i).find((number) => !spare.includes(number))
+  const sameAsMain = days.filter(
+    ({ day }) =>
+      shown !== MAIN && isOpen(shown, day) &&
+      rows.every(({ st, pos }) =>
+        needs(cells[cellKey(shown, st.id, pos.id, day)]) === needs(cells[cellKey(MAIN, st.id, pos.id, day)])),
+  )
+
+  /** Days when a set has fewer places than the main one: the schedule would show no holes with fewer people at work. */
+  const places = (number: number, day: number) =>
+    rows.reduce((sum, { st, pos }) => sum + (Number(cells[cellKey(number, st.id, pos.id, day)]?.count) || 0), 0)
+  const smaller = (shown === MAIN ? spare : [shown])
+    .map((number) => ({
+      number,
+      names: days.filter(({ day }) => isOpen(number, day) && places(number, day) < places(MAIN, day)).map(({ name }) => name),
+    }))
+    .filter(({ names }) => names.length > 0)
+
+  /** Fill one day of a set from another set of that day; without `from` the day is emptied. */
+  const copied = (to: number, day: number, from?: number): Cells =>
+    Object.fromEntries(
+      rows.map(({ st, pos }) => [
+        cellKey(to, st.id, pos.id, day),
+        (from && cells[cellKey(from, st.id, pos.id, day)]) || emptyCell,
+      ]),
+    )
+  const update = (changes: Cells[], remind = '') => {
+    setSaved(false)
+    setReminder(remind)
+    setCells((now) => Object.assign({}, now, ...changes) as Cells)
+  }
+  const addSet = () => {
+    if (!free) return
+    setAdded((now) => [...now, free])
+    setChosen(free)
+  }
+  const switchDay = (day: number, on: boolean) => {
+    setSwitched((now) => ({ ...now, [dayKey(shown, day)]: on }))
+    update([copied(shown, day, on ? MAIN : undefined)])
+  }
+  const removeSet = () => {
+    setSwitched((now) => ({ ...now, ...Object.fromEntries(days.map(({ day }) => [dayKey(shown, day), false])) }))
+    setAdded((now) => now.filter((number) => number !== shown))
+    update(days.map(({ day }) => copied(shown, day)), `${setName(shown)} usunięty. Zapisz obsadę, żeby tak zostało.`)
+    setChosen(MAIN)
+  }
+  const makeMain = () => {
+    const swapped = days.filter(({ day }) => isOpen(shown, day))
+    update(
+      swapped.flatMap(({ day }) => [copied(MAIN, day, shown), copied(shown, day, MAIN)]),
+      'Zestawy zamienione miejscami. Zapisz obsadę, żeby tak zostało.',
+    )
+    setChosen(MAIN)
+  }
+
   const change = (key: string, field: keyof Cell, value: string) => {
     setSaved(false)
+    const [set, , , day] = key.split('|')
+    if (Number(set) !== MAIN) setSwitched((now) => ({ ...now, [dayKey(Number(set), Number(day))]: true }))
     setCells((now) => ({ ...now, [key]: { ...(now[key] ?? emptyCell), [field]: value } }))
   }
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault()
-    const values: StaffingCellIn[] = []
-    for (const st of setup.shift_types) {
-      for (const pos of setup.positions) {
-        WEEKDAY_HEADERS.forEach((_, day) => {
-          const cell = cells[cellKey(st.id, pos.id, day)]
-          if (!Number(cell?.count)) return
-          values.push({
+    const values = (number: number): StaffingCellIn[] =>
+      rows.flatMap(({ st, pos }) =>
+        days.flatMap(({ day }) => {
+          const cell = cells[cellKey(number, st.id, pos.id, day)]
+          if (!Number(cell?.count)) return []
+          return {
             weekday: day,
             shift_type_id: st.id,
             position_id: pos.id,
@@ -88,25 +171,88 @@ export function StaffingTable({ locationId, setup }: { locationId: string; setup
             experienced: Number(cell.experienced),
             start_time: cell.start || null,
             end_time: cell.end || null,
-          })
-        })
-      }
-    }
+          }
+        }),
+      )
+    const others: SpareStaffingCellIn[] = spare.flatMap((number) =>
+      values(number).map((cell) => ({ ...cell, staffing_set: number })),
+    )
     save.mutate(
-      { locationId, data: { cells: values } },
+      { locationId, data: { cells: values(MAIN), spare: others } },
       {
         onSuccess: () => {
           setSaved(true)
+          setReminder('')
           void queryClient.invalidateQueries()
         },
       },
     )
   }
 
+
   const disabled = readOnly || save.isPending
   return (
     <Section title="Obsada" alwaysExplain description="Ile osób potrzeba na każdej zmianie. Puste pole = zero.">
       <form onSubmit={submit} className="grid min-w-0 gap-4">
+        <div className="grid gap-3">
+          {spare.length > 0 && (
+            <div role="group" aria-label="Zestaw zmian" className="flex flex-wrap gap-2">
+              {[MAIN, ...spare].map((number) => (
+                <Tile key={number} pressed={number === shown} onClick={() => setChosen(number)}>
+                  {setName(number)}
+                </Tile>
+              ))}
+            </div>
+          )}
+          {spare.length > 0 && shown === MAIN && (
+            <p className="m-0 text-ink-muted">
+              Zapasowy zestaw wchodzi w dni, w które przy głównym zostałaby zmiana bez obsady albo ktoś miałby dwie zmiany
+              lub za krótki odpoczynek.
+            </p>
+          )}
+          {smaller.map(({ number, names }) => (
+            <Note key={number} tone="wait" role="status">
+              {setName(number)} ma mniej miejsc niż główny: {names.join(', ')}. Gdy wejdzie, część osób może nie dostać
+              zmiany, a grafik nie pokaże braków.
+            </Note>
+          ))}
+          {shown !== MAIN && (
+            <div className="grid gap-2">
+              <span id="spare-days" className="font-semibold">Dni, w które można go użyć</span>
+              <div role="group" aria-labelledby="spare-days" className="flex flex-wrap gap-2">
+                {days.map(({ name, day }) => {
+                  const on = isOn(shown, day)
+                  return (
+                    <Tile
+                      key={day}
+                      pressed={on}
+                      disabled={disabled || (!on && !isOpen(MAIN, day))}
+                      onClick={() => switchDay(day, !on)}
+                    >
+                      {name}
+                    </Tile>
+                  )
+                })}
+              </div>
+              <p className="m-0 text-sm text-ink-muted">
+                Włączony dzień zaczyna od kopii głównego zestawu. Zmień w nim liczby osób.
+              </p>
+              {sameAsMain.length > 0 && (
+                <p role="status" className="m-0 text-sm font-semibold text-prefer-not">
+                  Taki sam jak główny: {sameAsMain.map(({ name }) => name).join(', ')}. Bez zmian nic nie daje.
+                </p>
+              )}
+              <div className="flex flex-wrap gap-3">
+                <Button type="button" variant="quiet" size="normal" disabled={disabled || !days.some(({ day }) => isOpen(shown, day))} onClick={makeMain}>
+                  Ustaw jako główny
+                </Button>
+                <Button type="button" variant="quiet" size="normal" disabled={disabled} onClick={removeSet}>
+                  Usuń ten zestaw
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
         <fieldset disabled={disabled} className="m-0 min-w-0 rounded-md border border-line bg-surface p-0">
           <DayNames className="sticky top-0 z-10 hidden rounded-t-md border-b-2 border-ink bg-surface py-2 lg:grid" />
           {setup.shift_types.map((st) => (
@@ -121,7 +267,9 @@ export function StaffingTable({ locationId, setup }: { locationId: string; setup
               <DayNames className="lg:hidden" />
               {setup.positions.map((pos) => (
                 <PositionRows
-                  key={pos.id}
+                  key={`${shown}|${pos.id}`}
+                  set={shown}
+                  isDayOff={(day) => shown !== MAIN && !isOn(shown, day)}
                   shift={st}
                   position={pos}
                   cells={cells}
@@ -141,6 +289,12 @@ export function StaffingTable({ locationId, setup }: { locationId: string; setup
               Ustaw, ilu ma być doświadczonych
             </Button>
           )}
+          {free && (
+            <Button type="button" variant="quiet" size="normal" disabled={disabled} onClick={addSet}>
+              Dodaj zapasowy zestaw zmian
+            </Button>
+          )}
+          {reminder && <span role="status" className="font-semibold text-ink">{reminder}</span>}
           {saved && (
             <span role="status" className="font-semibold text-ink">
               Obsada zapisana.
@@ -150,6 +304,30 @@ export function StaffingTable({ locationId, setup }: { locationId: string; setup
         </div>
       </form>
     </Section>
+  )
+}
+
+/** A tile that stays pressed while chosen. */
+function Tile({ pressed, disabled, onClick, children }: {
+  pressed: boolean
+  disabled?: boolean
+  onClick: () => void
+  children: React.ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={pressed}
+      disabled={disabled}
+      onClick={onClick}
+      className={cn(
+        'choice relative min-h-(--touch) cursor-pointer rounded-md border-2 px-3 font-semibold',
+        'disabled:cursor-not-allowed disabled:opacity-60',
+        pressed ? 'border-accent bg-accent-soft text-accent' : 'border-control bg-surface hover:bg-accent-soft',
+      )}
+    >
+      {children}
+    </button>
   )
 }
 
@@ -169,12 +347,17 @@ function DayNames({ className }: { className?: string }) {
 
 /** One position on one shift: how many people each day, and under it what only some shifts need. */
 function PositionRows({
+  set,
+  isDayOff,
   shift,
   position,
   cells,
   experience,
   onChange,
 }: {
+  set: number
+  /** A spare set does not work that day, so there is nothing to fill in. */
+  isDayOff: (day: number) => boolean
   shift: ShiftTypeOut
   position: PositionOut
   cells: Cells
@@ -184,8 +367,8 @@ function PositionRows({
 }) {
   const name = `${shift.name}, ${position.name}`
   const week = WEEKDAY_HEADERS.map((day, i) => {
-    const key = cellKey(shift.id, position.id, i)
-    return { day, key, cell: cells[key] ?? emptyCell }
+    const key = cellKey(set, shift.id, position.id, i)
+    return { day, key, cell: cells[key] ?? emptyCell, off: isDayOff(i) }
   })
   // Kept while a number is being typed again: an emptied field must not take its row away.
   const [used, setUsed] = useState(false)
@@ -196,9 +379,10 @@ function PositionRows({
     <div className="grid grid-cols-1 gap-1.5">
       <div className={ROW}>
         <span className={cn(NAME, 'font-semibold')}>{position.name}</span>
-        {week.map(({ day, key, cell }) => (
+        {week.map(({ day, key, cell, off }) => (
           <input
             key={key}
+            disabled={off}
             type="number"
             inputMode="numeric"
             min={0}

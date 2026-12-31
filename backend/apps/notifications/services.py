@@ -26,6 +26,7 @@ LINKS = {
     "availability_requested": "availability",
     "availability_set": "availability",
     "schedule_published": "schedule",
+    "schedule_restored": "schedule",
     "schedule_deleted": "schedule",
     "shift_offered": "schedule",
     "shift_claimed": "offers",
@@ -47,6 +48,9 @@ LINKS = {
     "hours_set": "schedule",
     "hours_lost": "schedule",
     "bank_account_set": "none",
+    "shifts_taken_off": "schedule",
+    "made_manager": "none",
+    "manager_role_taken": "none",
     "leave_requested": "leaves",
     "leave_cancelled": "leaves",
     "leave_approved": "availability",
@@ -127,7 +131,9 @@ def push_path(kind: str, payload: dict) -> str:
         case "schedule_published":
             start = p.get("start")
             return f"/grafik?dzien={q(max(str(start), timezone.localdate().isoformat()))}" if start else "/grafik"
-        case "schedule_deleted":
+        case "schedule_deleted" | "shifts_taken_off":
+            return "/grafik"
+        case "schedule_restored":
             return "/grafik"
         case "shift_offered":
             return f"/grafik?oferta={q(p['offer_id'])}" if p.get("offer_id") else "/grafik"
@@ -141,7 +147,7 @@ def push_path(kind: str, payload: dict) -> str:
             if p.get("location_id"):
                 return f"/kierownik/lokal/{q(p['location_id'])}/dyspozycje"
             return "/kierownik"
-        case "shift_emptied" | "account_deleted":
+        case "shift_emptied" | "account_deleted" | "shifts_freed":
             if p.get("location_id") and p.get("period_id"):
                 return f"/kierownik/lokal/{q(p['location_id'])}/grafik?okres={q(p['period_id'])}"
             return "/kierownik"
@@ -149,7 +155,7 @@ def push_path(kind: str, payload: dict) -> str:
             return f"/kierownik/lokal/{q(p['location_id'])}/pracownicy" if p.get("location_id") else "/kierownik"
         case "borrowed":
             return "/kierownik/oddane-zmiany"
-        case "company_taken_over":
+        case "company_taken_over" | "made_manager":
             return "/kierownik"
     if kind in OFFER_KINDS:
         return (
@@ -331,6 +337,9 @@ def notification_text(kind: str, payload: dict) -> str:
                     "Poczekaj na nowy grafik."
                 )
             return f"Kierownik usunął grafik {where}. Te zmiany są nieaktualne. Poczekaj na nowy grafik."
+        case "schedule_restored":
+            where = f"na okres {_range(p)} ({p.get('location_name', '')})"
+            return f"Kierownik przywrócił usunięty grafik {where}. Jest znowu aktualny. Sprawdź swoje zmiany."
         case "shift_offered":
             return f"{giver} oddaje zmianę: {shift}. Jeśli możesz ją wziąć, naciśnij „Weź zmianę” w „Mój grafik”."
         case "offer_made":
@@ -504,8 +513,27 @@ def notification_text(kind: str, payload: dict) -> str:
             )
             if count := int(p.get("count") or 0):
                 shifts = "zmianę" if count == 1 else f"zmiany ({count}), najbliższą"
-                text += f" W grafiku ma jeszcze {shifts} {_day(p.get('date'))}. Wpisz kogoś innego."
+                if p.get("freed"):
+                    text += f" Zwolniliśmy {shifts} {_day(p.get('date'))}. Wpisz kogoś innego w „Grafik”."
+                else:
+                    text += f" W grafiku ma jeszcze {shifts} {_day(p.get('date'))}. Wpisz kogoś innego."
             return text
+        case "shifts_freed":
+            count = int(p.get("count") or 1)
+            empty = "jest wolna zmiana" if count == 1 else f"są wolne zmiany ({count}), najbliższa"
+            return (
+                f"{p.get('name') or 'Ktoś'} nie będzie już pracować w lokalu {p.get('location_name', '')}, "
+                f"więc w grafiku {empty} {_day(p.get('date'))}. Wpisz kogoś innego w „Grafik”."
+            )
+        case "shifts_taken_off":
+            return (
+                f"Nie pracujesz już w lokalu {p.get('location_name', '')}, więc nie masz tam zmian. "
+                "Sprawdź „Mój grafik”."
+            )
+        case "made_manager":
+            return f"Jesteś teraz kierownikiem lokalu {p.get('location_name', '')}. Znajdziesz go w panelu kierownika."
+        case "manager_role_taken":
+            return f"Nie jesteś już kierownikiem lokalu {p.get('location_name', '')}."
         case "company_taken_over":
             return (
                 f"Firma „{p.get('company_name', '')}” należy teraz do Ciebie, bo dotychczasowy właściciel usunął konto."

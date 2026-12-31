@@ -1112,6 +1112,248 @@
         ]
       }
     },
+    "/api/locations/{location_id}/managers": {
+      "get": {
+        "operationId": "location_managers",
+        "summary": "Location Managers",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "location_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Location Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ManagerOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Who runs the location besides the owner, by surname (owner only).",
+        "tags": [
+          "tenancy"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "make_manager",
+        "summary": "Make Manager",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "location_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Location Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagerOut"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "An employee of the location also runs it from now on, without another invitation (owner only).",
+        "tags": [
+          "tenancy"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromoteIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/locations/{location_id}/managers/{manager_id}": {
+      "delete": {
+        "operationId": "remove_manager",
+        "summary": "Remove Manager",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "location_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Location Id",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "manager_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Manager Id",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "leave",
+            "schema": {
+              "default": false,
+              "title": "Leave",
+              "type": "boolean"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "402": {
+            "description": "Payment Required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "The person stops running the location (owner only); with `leave` they stop working shifts there too. Whoever\nhas nothing left in the company loses access to it.",
+        "tags": [
+          "tenancy"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
     "/api/manager/overview": {
       "get": {
         "operationId": "manager_overview",
@@ -2052,8 +2294,15 @@
           }
         ],
         "responses": {
-          "204": {
-            "description": "No Content"
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletedOut"
+                }
+              }
+            }
           },
           "402": {
             "description": "Payment Required",
@@ -2096,7 +2345,7 @@
             }
           }
         },
-        "description": "Delete a period added by mistake (e.g. wrong dates), with its drafts. A period with a published schedule stays:\nemployees see it and hours are counted from it. After \"Usuń grafik\" it can go, unless somebody worked by it.",
+        "description": "Delete a period added by mistake (e.g. wrong dates), with its drafts. A period with a published schedule stays:\nemployees see it and hours are counted from it. After \"Usuń grafik\" it can go, unless somebody worked by it.\nFor 24 hours it can be restored (`POST /deletions/{id}/restore`).",
         "tags": [
           "scheduling"
         ],
@@ -2548,8 +2797,15 @@
           }
         ],
         "responses": {
-          "204": {
-            "description": "No Content"
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletedOut"
+                }
+              }
+            }
           },
           "402": {
             "description": "Payment Required",
@@ -2592,7 +2848,7 @@
             }
           }
         },
-        "description": "The bin in \"Grafik\": remove the version on screen. After the newest draft the version before it is current again;\nan older one just goes. The published schedule goes only with `published=true` (the manager saw it as published):\npeople no longer see it and are told, but shifts that have started stay, because hours are counted from them.\nWith no draft and no published schedule left the period goes back to collecting.",
+        "description": "The bin in \"Grafik\": remove the version on screen. After the newest draft the version before it is current again;\nan older one just goes. The published schedule goes only with `published=true` (the manager saw it as published):\npeople no longer see it and are told, but shifts that have started stay, because hours are counted from them.\nWith no draft and no published schedule left the period goes back to collecting. For 24 hours the version can be\nrestored (`POST /deletions/{id}/restore`).",
         "tags": [
           "scheduling"
         ],
@@ -6170,7 +6426,7 @@
             }
           }
         },
-        "description": "The whole weekly table at once: how many people of each position every shift needs on each weekday.\nCells with 0 (or left out) mean nobody.",
+        "description": "The whole weekly table at once: how many people of each position every shift needs on each weekday, and the spare\nsets of shifts. Cells with 0 (or left out) mean nobody.",
         "tags": [
           "staffing"
         ],
@@ -6799,7 +7055,7 @@
             }
           }
         },
-        "description": "Remove the person from a location (`location_id`, by default their main one). From their only location\nit is for good: shifts in saved schedules and their hours stay; a plain employee loses access to the company\nand can come back only through a new invitation. From one of several locations only that location goes; the\nperson keeps working in the others (docs/plan.md, section 27).",
+        "description": "Remove the person from a location (`location_id`, by default their main one). From their only location\nit is for good: past shifts and their hours stay, shifts ahead become empty places; a plain employee loses\naccess to the company and can come back only through a new invitation. From one of several locations only that\nlocation goes; the person keeps working in the others (docs/plan.md, section 27). Managers and the owner are\nremoved only by the owner (section 84).",
         "tags": [
           "staffing"
         ],
@@ -10707,7 +10963,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PositionRatesOut"
+                  "$ref": "#/components/schemas/DeletedOut"
                 }
               }
             }
@@ -10743,7 +10999,7 @@
             }
           }
         },
-        "description": "Removes one step (e.g. a mistake): the step before it counts again until the next one.",
+        "description": "Removes one step (e.g. a mistake): the step before it counts again until the next one. For 24 hours it can be\nrestored (`POST /deletions/{id}/restore`).",
         "tags": [
           "pay"
         ],
@@ -10927,8 +11183,15 @@
           }
         ],
         "responses": {
-          "204": {
-            "description": "No Content"
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletedOut"
+                }
+              }
+            }
           },
           "402": {
             "description": "Payment Required",
@@ -10961,6 +11224,7 @@
             }
           }
         },
+        "description": "Removes one step of a person's own rate. For 24 hours it can be restored.",
         "tags": [
           "pay"
         ],
@@ -11181,8 +11445,15 @@
           }
         ],
         "responses": {
-          "204": {
-            "description": "No Content"
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletedOut"
+                }
+              }
+            }
           },
           "402": {
             "description": "Payment Required",
@@ -11215,9 +11486,147 @@
             }
           }
         },
-        "description": "No supplement from `end_from` on; shifts before keep it. Without a day, or when it would only start on that\nday or later, the supplement is deleted.",
+        "description": "No supplement from `end_from` on; shifts before keep it. Without a day, or when it would only start on that\nday or later, the supplement is deleted. For 24 hours either can be undone (`POST /deletions/{id}/restore`).",
         "tags": [
           "pay"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/companies/{company_id}/deletions": {
+      "get": {
+        "operationId": "deletions",
+        "summary": "Deletions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletionsOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "What I may restore: everything in the company for the owner, the things of their locations for a manager.",
+        "tags": [
+          "deletions"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/deletions/{deletion_id}/restore": {
+      "post": {
+        "operationId": "restore_deletion",
+        "summary": "Restore Deletion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deletion_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Deletion Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestoredOut"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "\"Cofnij\" / \"Przywróć\": the deleted thing comes back as it was, with everything that went with it. Refused (409)\nafter 24 hours, and when something newer is in its place: a new schedule of the period, a period on the same days,\nanother rate from the same day. Nothing ever comes back half.",
+        "tags": [
+          "deletions"
         ],
         "security": [
           {
@@ -12296,6 +12705,78 @@
         "title": "PeopleIn",
         "type": "object"
       },
+      "ManagerOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "first_name": {
+            "title": "First Name",
+            "type": "string"
+          },
+          "last_name": {
+            "title": "Last Name",
+            "type": "string"
+          },
+          "phone": {
+            "title": "Phone",
+            "type": "string"
+          },
+          "employee_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Employee Id"
+          },
+          "also_manages": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Also Manages",
+            "type": "array"
+          },
+          "also_works_in": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Also Works In",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "first_name",
+          "last_name",
+          "phone",
+          "employee_id",
+          "also_manages",
+          "also_works_in"
+        ],
+        "title": "ManagerOut",
+        "type": "object"
+      },
+      "PromoteIn": {
+        "properties": {
+          "employee_id": {
+            "format": "uuid",
+            "title": "Employee Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "employee_id"
+        ],
+        "title": "PromoteIn",
+        "type": "object"
+      },
       "ExperiencedShortOut": {
         "properties": {
           "position_id": {
@@ -13168,6 +13649,28 @@
           "availability_deadline"
         ],
         "title": "PeriodUpdateIn",
+        "type": "object"
+      },
+      "DeletedOut": {
+        "description": "What an endpoint that deletes something restorable answers: the entry of the list \"Usunięte\" (docs/plan.md,\nsection 87), so the screen can offer \"Cofnij\" at once. None when nothing was deleted or changed.",
+        "properties": {
+          "deletion_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deletion Id"
+          }
+        },
+        "required": [
+          "deletion_id"
+        ],
+        "title": "DeletedOut",
         "type": "object"
       },
       "AskAvailabilityOut": {
@@ -17033,6 +17536,25 @@
         "title": "ClosureOut",
         "type": "object"
       },
+      "DaySetOut": {
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "staffing_set": {
+            "title": "Staffing Set",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "date",
+          "staffing_set"
+        ],
+        "title": "DaySetOut",
+        "type": "object"
+      },
       "LocationSetupOut": {
         "properties": {
           "positions": {
@@ -17056,11 +17578,25 @@
             "title": "Staffing",
             "type": "array"
           },
+          "spare_staffing": {
+            "items": {
+              "$ref": "#/components/schemas/SpareStaffingCellOut"
+            },
+            "title": "Spare Staffing",
+            "type": "array"
+          },
           "exceptions": {
             "items": {
               "$ref": "#/components/schemas/StaffingExceptionOut"
             },
             "title": "Exceptions",
+            "type": "array"
+          },
+          "day_sets": {
+            "items": {
+              "$ref": "#/components/schemas/DaySetOut"
+            },
+            "title": "Day Sets",
             "type": "array"
           },
           "closures": {
@@ -17082,7 +17618,9 @@
           "positions",
           "shift_types",
           "staffing",
+          "spare_staffing",
           "exceptions",
+          "day_sets",
           "closures",
           "arranged"
         ],
@@ -17170,6 +17708,72 @@
           "is_closing"
         ],
         "title": "ShiftTypeOut",
+        "type": "object"
+      },
+      "SpareStaffingCellOut": {
+        "properties": {
+          "weekday": {
+            "title": "Weekday",
+            "type": "integer"
+          },
+          "shift_type_id": {
+            "format": "uuid",
+            "title": "Shift Type Id",
+            "type": "string"
+          },
+          "position_id": {
+            "format": "uuid",
+            "title": "Position Id",
+            "type": "string"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "experienced": {
+            "title": "Experienced",
+            "type": "integer"
+          },
+          "start_time": {
+            "anyOf": [
+              {
+                "format": "time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Time"
+          },
+          "end_time": {
+            "anyOf": [
+              {
+                "format": "time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Time"
+          },
+          "staffing_set": {
+            "title": "Staffing Set",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "weekday",
+          "shift_type_id",
+          "position_id",
+          "count",
+          "experienced",
+          "start_time",
+          "end_time",
+          "staffing_set"
+        ],
+        "title": "SpareStaffingCellOut",
         "type": "object"
       },
       "StaffingCellOut": {
@@ -17374,6 +17978,78 @@
         "title": "ShiftTypeIn",
         "type": "object"
       },
+      "SpareStaffingCellIn": {
+        "properties": {
+          "weekday": {
+            "maximum": 6,
+            "minimum": 0,
+            "title": "Weekday",
+            "type": "integer"
+          },
+          "shift_type_id": {
+            "format": "uuid",
+            "title": "Shift Type Id",
+            "type": "string"
+          },
+          "position_id": {
+            "format": "uuid",
+            "title": "Position Id",
+            "type": "string"
+          },
+          "count": {
+            "maximum": 50,
+            "minimum": 0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "experienced": {
+            "default": 0,
+            "maximum": 50,
+            "minimum": 0,
+            "title": "Experienced",
+            "type": "integer"
+          },
+          "start_time": {
+            "anyOf": [
+              {
+                "format": "time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Time"
+          },
+          "end_time": {
+            "anyOf": [
+              {
+                "format": "time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Time"
+          },
+          "staffing_set": {
+            "maximum": 5,
+            "minimum": 2,
+            "title": "Staffing Set",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "weekday",
+          "shift_type_id",
+          "position_id",
+          "count",
+          "staffing_set"
+        ],
+        "title": "SpareStaffingCellIn",
+        "type": "object"
+      },
       "StaffingCellIn": {
         "properties": {
           "weekday": {
@@ -17448,6 +18124,21 @@
             "maxItems": 2000,
             "title": "Cells",
             "type": "array"
+          },
+          "spare": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SpareStaffingCellIn"
+                },
+                "maxItems": 8000,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spare"
           }
         },
         "required": [
@@ -17530,6 +18221,19 @@
             "maxLength": 200,
             "title": "Note",
             "type": "string"
+          },
+          "day_set": {
+            "anyOf": [
+              {
+                "maximum": 5,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day Set"
           }
         },
         "required": [
@@ -17702,6 +18406,16 @@
           },
           "is_manager": {
             "title": "Is Manager",
+            "type": "boolean"
+          },
+          "is_owner": {
+            "default": false,
+            "title": "Is Owner",
+            "type": "boolean"
+          },
+          "can_remove": {
+            "default": true,
+            "title": "Can Remove",
             "type": "boolean"
           },
           "draft_shifts": {
@@ -20517,6 +21231,141 @@
           "value"
         ],
         "title": "SupplementChangeIn",
+        "type": "object"
+      },
+      "DeletionOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "location_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Id"
+          },
+          "location_name": {
+            "title": "Location Name",
+            "type": "string"
+          },
+          "via": {
+            "enum": [
+              "screen",
+              "assistant"
+            ],
+            "title": "Via",
+            "type": "string"
+          },
+          "deleted_by_name": {
+            "title": "Deleted By Name",
+            "type": "string"
+          },
+          "deleted_at": {
+            "format": "date-time",
+            "title": "Deleted At",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "can_restore": {
+            "title": "Can Restore",
+            "type": "boolean"
+          },
+          "restored_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Restored At"
+          },
+          "restored_by_name": {
+            "title": "Restored By Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "location_id",
+          "location_name",
+          "via",
+          "deleted_by_name",
+          "deleted_at",
+          "expires_at",
+          "can_restore",
+          "restored_at",
+          "restored_by_name"
+        ],
+        "title": "DeletionOut",
+        "type": "object"
+      },
+      "DeletionsOut": {
+        "properties": {
+          "waiting": {
+            "items": {
+              "$ref": "#/components/schemas/DeletionOut"
+            },
+            "title": "Waiting",
+            "type": "array"
+          },
+          "earlier": {
+            "items": {
+              "$ref": "#/components/schemas/DeletionOut"
+            },
+            "title": "Earlier",
+            "type": "array"
+          }
+        },
+        "required": [
+          "waiting",
+          "earlier"
+        ],
+        "title": "DeletionsOut",
+        "type": "object"
+      },
+      "RestoredOut": {
+        "properties": {
+          "deletion": {
+            "$ref": "#/components/schemas/DeletionOut"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "deletion",
+          "notes"
+        ],
+        "title": "RestoredOut",
         "type": "object"
       },
       "BalanceOut": {

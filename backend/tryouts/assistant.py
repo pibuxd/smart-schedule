@@ -543,6 +543,7 @@ if PART in ("", "2"):
     )
 
 if PART in ("", "3"):
+    as_manager("G1 awans i usunięcie", [], "Zrób Annę kierownikiem", "A co z jej zmianami, gdy ją usunę?")
     as_manager("P1 przypomnienie wszystkim", [], "Przypomnij tym, którzy nie wysłali jeszcze dyspozycji.", "OK")
     as_manager("P2 przypomnienie jednej osobie", [], f"Przypomnij {DAT['Katarzyna']} o dyspozycjach.")
     as_manager("P3 pytanie, kto nie wysłał", [], "Kto jeszcze nie wysłał dyspozycji?", "To im przypomnij.")

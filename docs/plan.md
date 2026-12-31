@@ -14,9 +14,9 @@ angielsku, teksty interfejsu po polsku.
 |---|---|
 | Logowanie, numery, sesja, konto | [9](#s9) logowanie · [43](#s43) numery z innych krajów · [57](#s57) sesja · [52](#s52) usuwanie konta · [53](#s53) i [56](#s56) bramka SMS, testerzy, konto recenzenta |
 | Firma, dostęp, zespół | [14](#s14) okres próbny · [58](#s58) konto zespołu · [62](#s62) panel zespołu · [85](#s85) panel admina · [71](#s71) środki na kontach usług · [66](#s66) umowa powierzenia |
-| Lokal i ludzie | [13](#s13) ekrany kierownika · [26](#s26) obsada dnia · [16](#s16) i [21](#s21) doświadczenie · [27](#s27) kilka lokali · [40](#s40) i [69](#s69) zaproszenia · [25](#s25) usuwanie · [42](#s42) numer konta i stawki · [72](#s72) cel godzin z etatu |
+| Lokal i ludzie | [13](#s13) ekrany kierownika · [26](#s26) obsada dnia · [83](#s83) zestawy zmian · [16](#s16) i [21](#s21) doświadczenie · [27](#s27) kilka lokali · [40](#s40) i [69](#s69) zaproszenia · [87](#s87) cofanie usunięć · [25](#s25) usuwanie · [84](#s84) awans, odebranie roli, zwalnianie zmian · [42](#s42) numer konta i stawki · [72](#s72) cel godzin z etatu |
 | Dyspozycje | [12](#s12), [15](#s15) i [15a](#s15a) „Kiedy mogę” · [44](#s44) i [45](#s45) „nie mogę” na cały dzień · [68](#s68) zmiany przez kierownika · [74](#s74) zmiany przez asystenta · [77](#s77) i [80](#s80) przypomnienie i prośba z rozmowy, zaznaczanie z rozmowy · [86](#s86) urlopy |
-| Silnik i układanie | [10](#s10) walidator i ocena · [11](#s11) generator · [17](#s17) zasady zamiast Kodeksu pracy · [73](#s73) jedna zmiana dziennie · [36](#s36) „Ułóż inaczej” · [39](#s39) bez limitu · [33](#s33) usuwanie szkicu i opublikowanego grafiku |
+| Silnik i układanie | [10](#s10) walidator i ocena · [11](#s11) generator · [17](#s17) zasady zamiast Kodeksu pracy · [73](#s73) jedna zmiana dziennie · [83](#s83) wybór zestawu zmian · [36](#s36) „Ułóż inaczej” · [39](#s39) bez limitu · [33](#s33) usuwanie szkicu i opublikowanego grafiku |
 | Grafik, oddawanie, godziny, pieniądze | [14](#s14) edycja i publikacja · [75](#s75) dowolne godziny · [18](#s18), [23](#s23) i [24](#s24) oddawanie i zamiany · [76](#s76), [78](#s78) i [80](#s80) to samo z rozmowy z asystentem · [31](#s31) nadgodziny · [35](#s35) wypłata · [82](#s82) suma godzin i niedobory |
 | Asystent | [20](#s20) podstawy · [20a](#s20a) rozmowa, ustalenia, odczyt danych · [30](#s30) OpenRouter · [29](#s29), [47](#s47) i [50](#s50) rodzaje próśb · [34](#s34) dopytywanie · [37](#s37) prośby na stałe · [38](#s38) koszty · [51](#s51) duże lokale · [74](#s74) zmiana dyspozycji za kierownika · [76](#s76) obsada zmian · [81](#s81) zasady wielu lokali · [77](#s77) przypomnienie o dyspozycjach · [78](#s78) oddanie zmiany · [80](#s80) cały miesiąc w rozmowie · [79](#s79) próba na prawdziwym modelu · [59](#s59), [63](#s63) i [70](#s70) przeglądy |
 | Aplikacje i sklepy | [46](#s46) sesja aplikacji i push po stronie serwera · [48](#s48) przełącznik push · [49](#s49) Flutter · [54](#s54) sklepy |
@@ -64,6 +64,7 @@ backend/
     marketplace/     oddawanie i zamiany zmian
     worktime/        inne godziny zmiany niż w grafiku
     pay/             stawki, dodatki, wypłata
+    deletions/       usunięte rzeczy przez 24 godziny i ich przywracanie
     reports/         „Godziny” i CSV (grafik do Excela: scheduling/export.py)
     assistant/       model językowy, odczyt próśb i poleceń, ustalenia, koszty
     notifications/   powiadomienia w aplikacji i push
@@ -125,7 +126,9 @@ Tabele firmowe mają `company`, pominięte niżej. `id` to UUID, czasy `timestam
 | **Lokal i ludzie** | | |
 | `Position` | location, name, removed_at | usunięte stanowisko zostaje w dawnych grafikach |
 | `ShiftType` | location, name, kind (fixed, flexible), start_time, end_time, is_closing | koniec przed początkiem = przez północ |
-| `StaffingRule` | location, weekday, shift_type, position, count, experienced, godziny | zwykła obsada tygodnia |
+| `StaffingRule` | location, weekday, shift_type, position, count, experienced, godziny | zwykła obsada tygodnia (główny zestaw zmian) |
+| `SpareStaffingRule` | jak wyżej i `staffing_set` 2–5 | zapasowe zestawy zmian ([83](#s83)) |
+| `DaySetChoice` | location, date, staffing_set | zestaw zmian wybrany przez kierownika na jedną datę ([83](#s83)) |
 | `StaffingException`, `LocationClosure` | location, date, … | wiersz istnieje tylko, gdy dzień różni się od swojego dnia tygodnia ([26](#s26)) |
 | `EmployeeProfile` | membership, home_location, extra_locations, positions, experience, max_hours_month, target_hours_month, target_fte, is_active, removed_at | cel to liczba albo procent etatu, nigdy oba ([72](#s72)) |
 | `PositionExperience` | employee, position, level | tylko stopień inny niż domyślny |
@@ -182,6 +185,7 @@ kara = manager_share × Σ_z  w_z × naruszenie_z            (zasady i polecenia
 - `w_p` zależy od poziomu prośby i korekty kierownika, a prośby jednej osoby mieszczą się we wspólnym budżecie.
 - Faza 1 ma do 40% limitu czasu, a jej wynik jest podpowiedzią dla fazy 2. Gdy nie zdąży udowodnić, że mniej braków się
   nie da, faza 2 szuka dalej także mniejszej liczby braków. Limit to `SOLVER_TIME_LIMIT_S` (30 s).
+- Gdy jakiś dzień ma kilka zestawów zmian, między fazami jest wybór zestawów ([83](#s83)).
 - „Ułóż inaczej” dokłada między fazami trzecią, która oddala grafik od wcześniejszych wersji ([36](#s36)).
 - Każdy lokal układa się osobno. Zmiany osób w innych lokalach i sąsiednich okresach wchodzą jako `ExternalShift`.
 
@@ -210,6 +214,7 @@ się z kodem. Z `DJANGO_DEBUG=1` dokumentacja jest też pod `/api/docs`. Nazwa w
 | `worktime` | zgłoszenia innych godzin i decyzje |
 | `leave` | urlopy: prośba pracownika, decyzja kierownika |
 | `pay` | stawki stanowisk i osób, dodatki |
+| `deletions` | lista „Usunięte” i przywracanie |
 | `reports` | godziny miesiąca i CSV |
 | `assistant` | polecenia kierownika, plany, ustalenia, polecenia o osobach |
 | `notifications` | powiadomienia i telefony do pushy |
@@ -225,7 +230,7 @@ bez dostępu dostaje 402 na każdą zmianę; obiekt innej firmy daje 404. Admin 
 | `/grafik-pracy` | opis dla wyszukiwarek, zwykły HTML |
 | `/rejestracja`, `/zaproszenia` | „Załóż firmę”, zaproszenia |
 | `/grafik`, `/kiedy-moge`, `/powiadomienia` | pracownik: „Mój grafik”, „Kiedy mogę”, „Powiadomienia” |
-| `/kierownik` | „Lokale”, a obok „Pracownicy” (`/pracownicy`), „Oddane zmiany” (`/oddane-zmiany`), „Urlopy” (`/urlopy`), „Godziny” (`/godziny`), „Powiadomienia” (`/powiadomienia`), „Dostęp” (`/dostep`) |
+| `/kierownik` | „Lokale”, a obok „Pracownicy” (`/pracownicy`), „Oddane zmiany” (`/oddane-zmiany`), „Urlopy” (`/urlopy`), „Godziny” (`/godziny`), „Powiadomienia” (`/powiadomienia`), „Usunięte” (`/usuniete`), „Dostęp” (`/dostep`) |
 | `/kierownik/lokal/{id}/…` | zakładki lokalu: `dyspozycje`, `grafik`, `asystent` („Ustalenia”), `pracownicy`, `ustawienia`, `zasady` |
 | `/kierownik/grupa/{id}/zasady` | zasady grupy lokali |
 | `/zespol`, `/zespol/firma/{id}` | panel zespołu Grafikomatu |
@@ -365,7 +370,7 @@ Założenia:
 4. Podgląd skutku zasad nie układa grafiku od nowa (solver działa tylko w workerze): sprawdza walidatorem ostatni grafik lokalu (opublikowany, a bez niego najnowszy szkic) z obecnymi i z nowymi zasadami i mówi, ile razy każda zmieniona zasada byłaby złamana, oraz jak zmieni się ocena "zasady kierownika". Bez ułożonego grafiku podgląd mówi, że nie ma na czym sprawdzić. Pełne "co by było" (np. ile próśb przestałoby być spełnionych po ponownym ułożeniu) wymagałoby solvera, więc go nie ma.
 5. Formularz obsady i API przechowują liczbę osób, wymaganą liczbę doświadczonych i godziny zmiany z dowolnymi godzinami osobno dla każdego dnia tygodnia, stanowiska i typu zmiany. Przycisk „Cały tydzień jak pon.”, który je kopiował, usunięty (Piotr, 26.12.2026). Gdy dzień wymaga obsady, a godziny nie wynikają ani z komórki, ani z typu zmiany, formularz wskazuje brak. Godziny można uzupełnić przed układaniem grafiku. Usunięcie stanowiska użytego w ułożonym grafiku jest odrzucane (409), można zmienić nazwę; usunięcie zmiany zostawia ułożone grafiki (godziny są w nich skopiowane).
 6. Lokal archiwizuje tylko właściciel; archiwalny lokal znika z listy i z generowania (409), historia zostaje. Grupę lokali zakłada i zmienia tylko właściciel.
-7. Pracownika "wyłącza z grafiku" kierownik jego lokalu (`is_active = false`); jego dawne zmiany zostają.
+7. Pracownika "wyłącza z grafiku" kierownik jego lokalu (`is_active = false`); jego dawne zmiany zostają. Kierownika i właściciela tylko właściciel ([84](#s84)).
 
 <a id="s14"></a>
 
@@ -814,8 +819,8 @@ zapisane grafiki i godziny nie giną, więc tam, gdzie baza blokuje usunięcie (
   liście lokali, "Usuń lokal" w ustawieniach, "Usuń ten okres" w dyspozycjach, pytanie przed usunięciem stanowiska
   (`components/ui/confirm.tsx`).
 
-Założenia: usunięcie osoby nie zmienia zapisanych grafików, więc jej przyszłe zmiany kierownik przenosi ręcznie albo
-układa grafik od nowa (tak samo jak przy wyłączeniu z grafiku). Zmiany, które ta osoba już przepracowała, są faktem
+Założenia: przyszłe zmiany usuniętej osoby stają się wolne ([84](#s84)); przy wyłączeniu z grafiku zostają i kierownik
+przenosi je ręcznie albo układa grafik od nowa. Zmiany, które ta osoba już przepracowała, są faktem
 (poprawka po przeglądzie z 24.12.2026): brak stanowiska, „nie mogę” albo zasada włączona później nie zatrzymują przez nie
 ani publikacji poprawki (`editing.to_fix`: zmiany, które już się zaczęły), ani układania reszty okresu
 (`engine.validator.is_past`: dni przed dzisiejszym). Dwie zmiany w tym samym czasie nadal trzeba poprawić. Działało już wcześniej i zostało bez zmian: usuwanie
@@ -3384,6 +3389,90 @@ Założenia: „etat” ustawiony w „Pracownicy” traktujemy jak wymiar z umo
 zwolnień, dnia zatrudnienia ani okresu rozliczeniowego, więc niedobór może być zawyżony. Nieopublikowane grafiki innych
 lokali się nie liczą.
 
+<a id="s83"></a>
+
+## 83. Kilka zestawów zmian na dzień (31.12.2026)
+
+Spec: „Zestawy zmian”. Testy: `tests/engine/test_shift_sets.py`, `tests/test_shift_sets.py`, `SettingsScreen.test.tsx`.
+
+1. **Zapis.** Główny zestaw to `StaffingRule`, zapasowe (2–5) `SpareStaffingRule`, osobna tabela z migracji
+   `staffing.0011`. `PUT …/staffing` ma główny zestaw w `cells`, a zapasowe w `spare`; bez `spare` (karta otwarta przed zmianą) zapasowe zostają. Tak samo
+   `staffing` i `spare_staffing` w `GET …/setup`. Zapasowy zestaw w dniu, w którym główny jest pusty, daje 400.
+   `day_staffing.weekly_sets` czyta zestawy i pomija te, które nic nie wnoszą (kopia innego, dzień bez głównego).
+2. **Silnik.** `Slot.staffing_set` i `place_key`: miejsca wszystkich zestawów dnia są w jednym `Problem`, a `uses[lokal, dzień,
+   zestaw]` wybiera dokładnie jeden. Miejsce niewybranego zestawu nie ma ani osoby, ani braku. Kolejność w `solve`:
+   - Faza braków liczy same preferowane zestawy, z takim samym czasem, jakby innych nie było. Potem do 10% limitu na jak
+     najmniej naruszeń zasad z `DECIDE_SETS` (jedna zmiana dziennie, odpoczynek między zmianami, wolne w tygodniu).
+   - Tylko gdy zostały braki albo naruszenia, `_choose_sets` szuka we wszystkich zestawach: najpierw mniej braków (do 50%
+     limitu), potem mniej naruszeń i jak najmniej dni poza preferowanym zestawem (do 20%). Wynik liczy się tylko wtedy,
+     gdy jest lepszy. Ten czas jest ponad `SOLVER_TIME_LIMIT_S`, więc układanie z zestawami trwa najwyżej ok. 80% dłużej.
+   - „Ułóż inaczej” i kara widzą już tylko wybrane zestawy (dzień z zapasowym może wziąć inny zapasowy). Gdy nie ma dowodu,
+     że mniej braków się nie da, ostatnia faza szuka dalej we wszystkich zestawach (`ALL_SETS_HOLE_POINTS` i kolejne).
+   - Udziały i liczniki zasad liczą się z wybranych zestawów (`_Builder.usual`), nigdy ze wszystkich naraz: inaczej
+     nieużyty zestaw osłabiałby zasady.
+
+   `Problem.with_sets(result.sets)` zostawia miejsca wybranych zestawów: walidator, ocena i zapis znają tylko zwykłe miejsca
+   ze zwykłym `slot_key`. `changed_shifts` dostaje cały `Problem` i wybrane zestawy: zmiana całego zestawu to zmiana.
+3. **Dni bez wyboru** (`problem_builder._settle_sets`): przypięcie, godziny wpisane ręcznie, zmiana, która się zaczęła,
+   i data z `StaffingException`. Opublikowany dzień ma swój zestaw jako preferowany (`Problem.preferred_sets`).
+4. **Który zestaw ma zapisany dzień**, nie jest nigdzie zapisane: `day_staffing.closest_set` rozpoznaje go po zmianach, więc
+   zamiana albo poprawka zestawów w ustawieniach niczego nie psuje. Korzystają z tego układanie i `editing.used_set`.
+5. **Zmiana miejsc w szkicu.** Wyjątek daty to zawsze różnica względem głównego zestawu. Przed `add_seat` i `remove_seat`
+   w dniu z zapasowym `day_staffing.fix_day_set` zapisuje więc cały ten zestaw jako obsadę daty.
+6. **Brak doświadczonych** (`shortage.py`) ostrzega tylko wtedy, gdy wymaga ich każdy zestaw dnia.
+7. **Zestaw wybrany dla daty.** `DaySetChoice` (lokal, data, numer zestawu; migracja `staffing.0012`, osobna tabela z
+   kaskadą w bazie jak `SpareStaffingRule`). Zapis przez `PUT …/staffing-days/{dzień}`: `day_set` 1–5 ustawia, 0 zdejmuje,
+   brak pola nic nie zmienia; zestaw zapasowy kasuje własną obsadę daty. `GET …/setup` zwraca `day_sets`. W
+   `_settle_sets` wybór idzie po zmianach, które się zaczęły, a przed przypięciami; numer, którego dzień tygodnia już nie
+   ma, nic nie znaczy. Układanie dopisuje uwagę z takimi dniami (`BuiltProblem.chosen_sets`).
+8. **Powrót do wersji bez zestawów.** Wystarczy cofnąć sam kod (revert na `main`, potem zwykła aktualizacja), bazy się nie
+   rusza: starsza wersja nie widzi `SpareStaffingRule` i układa z głównych zestawów. Gdy usuwa zmianę, stanowisko, lokal
+   albo firmę, wiersze zapasowe kasuje sama baza (`ON DELETE CASCADE` z migracji, stąd `db_constraint=False` w modelu).
+   Po ponownym wdrożeniu zapisane zestawy zapasowe działają dalej. `migrate staffing 0010` też przechodzi, ale usuwa
+   tabelę razem z zestawami zapasowymi; główne i zapisane grafiki zostają. To samo dotyczy `DaySetChoice` (0012):
+   starsza wersja jej nie widzi, a cofnięcie migracji usuwa tylko wybory dla dat.
+
+Założenia: „Jedna zmiana dziennie” i odpoczynek liczą się przy wyborze, bo jedna osoba na dwóch zmianach pod rząd
+wyglądałaby na pełną obsadę głównego zestawu. Asystent widzi zapasowe zestawy w `location_setup`, ale jego instrukcje jeszcze o nich nie mówią: zmiana
+instrukcji wymaga próby na prawdziwym modelu ([79](#s79)).
+
+<a id="s84"></a>
+
+## 84. Awans na kierownika i zmiany osoby, która odchodzi (31.12.2026)
+
+Prośba: awans pracownika bez dodatkowego zaproszenia oraz usuwanie pracownika albo kierownika. Potwierdzone na karcie
+31.12.2026: decyduje tylko właściciel, a przyszłe zmiany usuniętej osoby stają się wolne. Spec: „Firma, lokale i ludzie”,
+„Usuwanie”.
+
+1. **API** (`apps/tenancy/managers.py`, tylko właściciel i zespół): `GET /locations/{id}/managers`,
+   `POST /locations/{id}/managers` (`employee_id`), `DELETE /locations/{id}/managers/{membership}` (`leave=true` = także
+   koniec pracy na zmianach). Rola jest na lokal (`Membership.locations`). Właściciela nie ma na liście, a próba jego zmiany to
+   409; ukryte konto zespołu to 404.
+2. **Awans** wymaga pracy w tym lokalu i przyjętego zaproszenia (konto zastępcze nie może mieć roli). Czekające
+   zaproszenie na kierownika tego lokalu jest anulowane, przy odebraniu roli też: przyjęte później oddałoby ją z powrotem.
+3. **Odebranie roli.** Bez innego lokalu do zarządzania członkostwo wraca do roli `employee`; bez profilu pracownika
+   znika, a z profilem ukrytym (`removed_at`) nie daje dostępu (`removed_from_company`). Prawa liczą się przy każdym żądaniu,
+   więc działa od razu, także w otwartej sesji.
+   **Kto kogo usuwa** (`removal.may_remove`, sprawdzane po blokadzie firmy, więc świeżo awansowana osoba jest już chroniona):
+   kierownika dowolnego lokalu i właściciela tylko właściciel; każdy siebie. Wyjątek: kierownik innego lokalu, który nie
+   odpowiedział jeszcze na zaproszenie do tego, bo zapraszający może je cofnąć. Anulowanie zaproszenia sprawdza to samo,
+   a także wyłączenie z grafiku i przywrócenie do niego (`is_active` w `PATCH /employees/{id}`, też po blokadzie firmy).
+   Ekran wie to z `EmployeeOut.can_remove`.
+4. **Zwalnianie zmian** (`apps/scheduling/freeing.py`, wołane z `removal.remove_from_location`): zmiany przed rozpoczęciem
+   w opublikowanym grafiku i we wszystkich nieopublikowanych wersjach (do starszego szkicu można wrócić) tracą osobę
+   i przypięcie. W opublikowanym dochodzi wiersz `AssignmentEvent` (osoba → nikt), otwarte oddanie i inne godziny wygasają.
+   Przy odejściu z jednego z kilku lokali tylko zmiany tego lokalu. Usunięcie własnego konta zostaje bez zmian
+   ([52](#s52)).
+5. **Historia.** Profil osoby, która miała zmiany, zostaje ukryty także wtedy, gdy wszystkie były w przyszłości, żeby
+   historia miała na kogo wskazywać.
+6. **Blokady**: firma → wszystkie niezakończone okresy firmy → osoba. Układanie, które trwało w tym czasie, nie zapisze
+   szkicu z tą osobą (`generation._somebody_left`).
+7. **Powiadomienia**: `made_manager`, `manager_role_taken`, `shifts_freed` (inni kierownicy każdego lokalu ze zwolnioną
+   zmianą, raz na okres; po odrzuconym zaproszeniu kierownicy zapraszającego lokalu mają to w `invitation_declined`),
+   `shifts_taken_off` (osoba, która dalej ma dostęp do firmy).
+
+Testy: `tests/test_managers.py`. Asystent mówi, gdzie to zrobić, ale sam roli nie zmienia; rozmowa próbna: `G1`.
+
 <a id="s85"></a>
 
 ## 85. Panel admina (31.12.2026)
@@ -3449,3 +3538,91 @@ Założenia: decyduje kierownik lokalu głównego; asystent nie dostaje danych o
 sprawdzimy tego na prawdziwym modelu ([79](#s79)); pytanie bez odpowiedzi znika po wyjściu z ekranu, a dni zostają „nie
 mogę”; same dni i decyzja mieszczą się w „dyspozycjach i prośbach” z polityki prywatności i umowy powierzenia, więc
 ich treść się nie zmienia.
+
+<a id="s87"></a>
+
+## 87. Cofanie usunięć przez 24 godziny (31.12.2026)
+
+Spec: „Cofanie usunięć”. Krok 1: mechanizm, lista „Usunięte”, grafiki, okresy, stawki i dodatki. Osoby, stanowiska,
+zmiany, grupy i lokale dojdą osobno, bo te same miejsca zmieniają otwarte gałęzie.
+
+**Gdzie leżą usunięte dane.** W tej samej bazie, w jednej tabeli `deletions.Deletion` (aplikacja `apps/deletions`), bez
+nowego programu na serwerze. Usunięcie naprawdę usuwa wiersze, więc żaden ekran ani zapytanie nie musi wiedzieć
+o „usuniętych, ale trzymanych”. Tuż przed usunięciem wiersze są kopiowane do `Deletion.payload` (JSON), jeden wpis na jedno
+usunięcie. Wpis ma też `kind`, lokal, `facts` (daty i liczby do tytułu na liście, nigdy imię ani treść), `via` (`screen`
+albo `assistant`), kto i kiedy usunął, do kiedy da się przywrócić (`KEEP` = 24 h) oraz kto i kiedy przywrócił.
+
+**Kopia i powrót** (`snapshot.py`):
+
+1. `taken(groups)` zbiera to, co usunie `.delete()`, kolektorem Django: wiersze nazwane, kaskady, tabele wiele-do-wielu
+   i powiązania, które baza wyzeruje (`SET_NULL`, lista `nulled`). Chwile są zapisane co do mikrosekundy.
+2. `Watch` zapisuje wiersze, które usunięcie zmienia, ale zostawia (status okresu, `consumed_at` ustaleń, wygaszone inne
+   godziny): wartości przed i po. `set_back` przywraca je tylko wtedy, gdy od usunięcia nikt ich nie zmienił.
+3. `loaded` robi z kopii wiersze z dawnymi identyfikatorami. Wiersz, który wskazuje na coś, czego już nie ma, wraca bez
+   tego powiązania, gdy jest ono opcjonalne (miejsce bez osoby), a inaczej nie wraca wcale, razem z tym, co od niego
+   zależało. Tak samo zrobiłaby to baza.
+4. `Back.insert` wstawia wiersze i od razu sprawdza klucze obce. Konflikt z czymś nowszym kończy się 409, a transakcja
+   cofa wszystko, więc nic nie wraca w połowie.
+
+**Jedna funkcja na każde usunięcie**, ta sama dla ekranów i asystenta. Każda zwraca wpis `Deletion`:
+
+| Co | Funkcja | `kind` |
+|---|---|---|
+| szkic, starsza wersja, opublikowany grafik | `scheduling.editing.delete_version(version, user, published=, via=)` | `schedule` (`facts.what`: `draft`, `version`, `published`) |
+| okres grafiku | `scheduling.periods.delete_period(period, user, via=)` | `period` |
+| stawka stanowiska i własna stawka | `pay.removal.delete_rate(step, user, via=)` | `position_rate`, `personal_rate` |
+| dodatek albo jego zakończenie od dnia | `pay.removal.end_supplement(supplement, user, end_from, via=)` | `supplement` |
+
+Endpointy usuwania odpowiadają `DeletedOut {deletion_id}` (wcześniej 204), żeby ekran mógł od razu pokazać „Cofnij”.
+`deletions.effects` (`of_version`, `of_period`) mówi przed usunięciem, co zniknie: ile zmian, ile osób dostanie
+powiadomienie, ile zmian zostanie, bo już się zaczęły, albo zdanie odmowy. Czyta bez blokad, więc usunięcie sprawdza
+wszystko jeszcze raz.
+
+**Przywracanie**: `deletions.services.restore(ctx, deletion_id)` zwraca wpis i uwagi (zdania o tym, co nie wróciło).
+Sprawdza prawa jeszcze raz (`may_restore`: właściciel wszystko, kierownik wpisy swojego lokalu), firmę i 24 godziny.
+Sposób powrotu każdego rodzaju jest w `kinds.KINDS`:
+
+- **Grafik** (`schedules.py`). Szkic i opublikowany wracają tylko wtedy, gdy grafik okresu wygląda tak, jak zostawiło go
+  usunięcie (`mark`: status okresu i lista wersji). Po nowym układaniu albo publikacji jest odmowa `CHANGED`, więc kilka
+  usunięć z jednego okresu cofa się od ostatniego. Starsza wersja wraca do historii, gdy jej numer jest wolny i jest
+  nowsza wersja. `empty_places` zostawia puste miejsca po osobach, których nie ma w firmie albo które mają już wtedy inną
+  zmianę (`editing.busy_elsewhere`), i zamyka oddania takich zmian. Wpisy historii „od osoby do nikogo” z usunięcia
+  znikają, poza miejscami, które wróciły puste. Inne godziny wracają tylko z tą samą osobą
+  (`worktime.services.hours_came_back`). Ustalenia okresu wracają do stanu „użyte”, jeśli kierownik nic w nich od
+  usunięcia nie zmienił. Opublikowany grafik wysyła powiadomienie `schedule_restored`. Ocena grafiku jest liczona od
+  nowa tylko wtedy, gdy jakieś miejsce wróciło puste.
+- **Okres** (`periods.py`). Odmowa, gdy lokal ma już inny okres na część tych dni (pod tą samą blokadą lokalu co
+  dodawanie okresu). Grafik usunięty przed okresem czeka, aż wróci okres (`PERIOD_GONE`).
+- **Stawki i dodatki** (`rates.py`). Odmowa, gdy od tego samego dnia jest już inna stawka, gdy stanowiska albo osoby na
+  nim nie ma, albo gdy zakończony dodatek zmienił się od tamtej pory.
+
+**Stanowisko potrzebne usuniętemu grafikowi.** `Deletion.needs` trzyma identyfikatory stanowisk, na które wskazują
+skopiowane zmiany. `DELETE /positions/{id}` ukrywa takie stanowisko zamiast je kasować (`services.holds`), tak jak przy
+zapisanym grafiku.
+
+**Blokady.** `restore` bierze najpierw wiersz `Deletion`, potem zwykłą kolejność firma → okres → … ([61](#s61)). Dwie
+osoby przywracające naraz: druga dostaje 409 „To już zostało przywrócone”.
+
+**Usunięcie konta** ([52](#s52)) nie czeka 24 godzin. `services.Forgetting` jest pierwszym krokiem `delete_account`,
+przed blokadą konta: blokuje czekające wpisy firm tej osoby i wycina z kopii jej prośby, dyspozycje, zgłoszony „komplet”,
+wiadomości do asystenta i polecenia kierownika o niej, a polecenia, które sama dała jako kierownik, tracą treść.
+`finish` na końcu robi to samo dla wpisów, które powstały w trakcie, i czyści powiązania z profilem i kontem, których już
+nie ma. `record` i `restore` pytają jeszcze raz (`without_deleted_accounts`), więc konto usunięte w tej samej chwili co
+okres też niczego nie zostawia.
+
+**Sprzątanie.** Zadanie `deletions.empty_old_deletions` w kolejce `default`, co godzinę: kasuje `payload` wpisów
+starszych niż 24 godziny i całe wpisy starsze niż rok (`KEEP_ENTRY`). Kopie bazy działają bez zmian (14 dni).
+
+**API i ekrany.** `GET /companies/{id}/deletions` (`waiting`: co da się przywrócić, `earlier`: 30 dni historii),
+`POST /deletions/{id}/restore` (wpis i `notes`). Na stronie, w `features/manager/`: `UndoProvider` (`Undo.tsx`) w układzie
+panelu pokazuje po usunięciu pasek „Usunięto … Cofnij” na 30 sekund (`useUndo().offer(deletionId(response), zdanie)`
+z `undo.ts`; odmowa i uwagi zostają do zamknięcia), a `DeletedScreen` to lista „Usunięte” pod `/kierownik/usuniete`,
+w menu panelu i w „Menu” na telefonie. Potwierdzenia usuwania mówią, że przez 24 godziny da się to przywrócić
+(`CAN_RESTORE`). Aplikacja Flutter nie ma tych ekranów (grafik i stawki kierownika są „Na stronie”).
+
+**Dla asystenta** (osobna gałąź): te same funkcje z `via="assistant"`, `effects` do pytania przed usunięciem,
+`services.visible(ctx)` jako lista do cofnięcia i `services.restore`. Asystent nie dostaje własnej drogi do bazy.
+
+Założenia: wpis bez danych zostaje rok, żeby dało się sprawdzić, kto co usunął (spec nie mówił, jak długo). Polityka
+prywatności dostała zdanie o 24 godzinach i nową datę. Umowa powierzenia się nie zmienia: nie ma nowego podmiotu ani
+nowego rodzaju danych, a termin usunięcia kopii (14 dni) zostaje. Testy: `tests/test_restoring.py`.

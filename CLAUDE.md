@@ -334,10 +334,28 @@ public address, never commit server addresses, passwords or keys.
   changes them too; no keyword lists, no competitors' names or slogans. Titles and descriptions for search engines are in
   the two HTML files (`src/index-html.test.ts`). The home page's pictures are real screens with `seed_demo` data. Both
   pages end with the same footer; its contact is `OPERATOR` in `features/legal/operator.ts`, copied by hand to the plain page.
+- Managers of a location (docs/plan.md 84): the role is given and taken only in `apps/tenancy/managers.py`, only by the
+  owner or the team (`_require_owner`), never by a manager or the assistant. Who may be taken off a location's list or
+  switched off the schedule (`is_active`) is decided only by `removal.may_remove` (managers and the owner: only by the
+  owner; `EmployeeOut.can_remove`). "Usuń z lokalu" also empties the person's shifts that have not started
+  (`apps/scheduling/freeing.py`, through `removal.remove_from_location(…, by)`), in the published schedule and every
+  draft; deleting one's own account does not.
 - Removing keeps schedule history: where the database blocks a delete (`RESTRICT`), hide instead. `EmployeeProfile.removed_at`
   (always with `is_active=False`; set by `apps/staffing/removal.py`, a removed plain employee gets 404 from `tenant_context`;
   a person with several locations only leaves the one they are removed from, `removal.leave_location`)
   and `Position.removed_at` (read live positions with `removed_at__isnull=True`). Locations with history are archived.
+- What is deleted can be restored for 24 hours (docs/plan.md 87, `apps/deletions`; so far schedule versions, periods,
+  rates and supplements). A deletion really deletes; right before, its rows are copied into one `Deletion` row
+  (`snapshot.taken`, plus `Watch` for rows the deletion only changes) and `services.record` writes it right after.
+  Whatever deletes such a thing is one service function that returns that `Deletion` (`editing.delete_version`,
+  `periods.delete_period`, `pay.removal`; `via` = `screen` or `assistant`), and its endpoint answers `DeletedOut`, so the
+  screen can offer "Cofnij" (`useUndo().offer`); the list is "Usunięte" (`/kierownik/usuniete`). A new kind needs a
+  `Kind` in `kinds.KINDS` (title + restore) and a test that the database is the same after "Przywróć"
+  (`tests/test_restoring.py`, `changed(before) == {}`). Restoring checks rights again, refuses with a Polish 409 when
+  something newer is in the way (the newer thing stays), never brings half back, and takes the `Deletion` row before
+  any other lock. `facts` never hold a person's name or words. Deleting an account stays immediate and also takes the
+  person's requests, availability and messages out of what waits there (`services.Forgetting`, first and last step of
+  `delete_account`). `deletions.effects` says what a deletion would take before it happens.
 - Store release (docs/plan.md 54): the privacy policy `/prywatnosc` and `/usuwanie-konta` are public pages
   (`frontend/src/features/legal/`, the controller's data in `operator.ts`). A new kind of data or a new recipient
   changes the policy and `POLICY_DATE`, the data processing agreement (next point), `mobile/store/listing.md` (store forms) and `ios/Runner/PrivacyInfo.xcprivacy`.
@@ -381,6 +399,16 @@ public address, never commit server addresses, passwords or keys.
 - Staffing of one date (the calendar in location settings, and "Dodaj miejsce" / "Usuń miejsce" in the schedule editor)
   is written only through `apps/staffing/day_staffing.py`: a `StaffingException` row exists only while the date differs
   from its weekday. Seats of a draft change in `editing.add_seat` / `remove_seat` (place numbers stay 1…n).
+- A weekday may have several equivalent sets of shifts (docs/plan.md 83): the main one (number 1) in
+  `StaffingRule`, spare ones (2–5) in `SpareStaffingRule`, a table of its own so that an older version works on the same
+  database. Read them through `day_staffing.weekly_sets`; `StaffingRule` alone misses the spare sets. The
+  engine gets the slots of all sets of a day (`Slot.staffing_set`), solves the main sets first and looks at the others
+  only when those leave holes or break a rule of `solver.DECIDE_SETS`; everything after `solve` works on
+  `Problem.with_sets(result.sets)`. New code in the solver counts slots with `_count` or on `self.usual` and asks
+  `needed(slot)`. A date with
+  a `StaffingException` uses the main set with its changes only; the manager may choose the set of a date
+  (`DaySetChoice`, written by `day_staffing.choose_day_set`, read in `problem_builder._settle_sets`). The set of a saved day is recognised, not stored
+  (`closest_set`, `editing.used_set`).
 - Hours written by hand in a draft (docs/plan.md 75): `Shift.own_hours`; without a `shift_type` it is a shift outside the
   location's settings ("Dodaj zmianę", any day, hours and position; `slot_key` with a uuid of its own), with one it is other
   hours of a single place ("Zmień godziny" in the shift sheet). Written only by `editing.add_shift` / `change_hours`, kept
