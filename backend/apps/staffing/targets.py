@@ -25,7 +25,7 @@ def hours_missing(planned: float, *, job: float | None, target: float | None) ->
     """Hours short of what the person should have on some days (0: enough, or nothing to compare with).
 
     The hours of a job come first, not lowered by the person's own maximum: this is what the employer owes a person
-    employed for that part of full time (Kodeks pracy, art. 130; docs/plan.md, section 81). Without a job: the target.
+    employed for that part of full time (Kodeks pracy, art. 130; docs/plan.md, section 82). Without a job: the target.
     """
     due = job if job is not None else target
     return 0.0 if due is None else round(max(0.0, due - planned), 2)
