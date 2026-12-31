@@ -20,6 +20,8 @@ from django.utils.cache import patch_vary_headers
 
 CLIENT_HEADER = "X-Grafikomat-Client"
 SESSION_HEADER = "X-Grafikomat-Session"
+# What this version of the app shows that an older one did not, as words apart by spaces (`app_shows`).
+SHOWS_HEADER = "X-Grafikomat-Shows"
 PLATFORMS = ("ios", "android")
 # Any other value still counts as the app (the header alone decides how the request is authenticated).
 OTHER = "app"
@@ -28,6 +30,14 @@ OTHER = "app"
 def app_platform(request: HttpRequest) -> str | None:
     """'ios' or 'android' for a request from the apps ("app" for another value), None for a browser."""
     return getattr(request, "native_app", None)
+
+
+def app_shows(request: HttpRequest, what: str) -> bool:
+    """Whether the screen that asks can show `what`. The website can: it is as new as the server. A phone keeps an
+    older app for a while, and that version names nothing it does not know, so the answer is worded for what it has."""
+    if app_platform(request) is None:
+        return True
+    return what in request.headers.get(SHOWS_HEADER, "").split()
 
 
 class NativeAppMiddleware:
@@ -67,7 +77,7 @@ class NativeAppMiddleware:
         response = HttpResponse(status=204)
         response["Access-Control-Allow-Origin"] = origin
         response["Access-Control-Allow-Methods"] = "GET, POST, PUT, PATCH, DELETE"
-        response["Access-Control-Allow-Headers"] = f"Content-Type, {CLIENT_HEADER}, {SESSION_HEADER}"
+        response["Access-Control-Allow-Headers"] = f"Content-Type, {CLIENT_HEADER}, {SESSION_HEADER}, {SHOWS_HEADER}"
         response["Access-Control-Max-Age"] = "86400"
         response["Vary"] = "Origin"
         return response

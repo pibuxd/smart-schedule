@@ -4,9 +4,11 @@ a manager."""
 from datetime import timedelta
 
 import pytest
+from django.test import Client
 from django.utils import timezone
 
 from apps.assistant import actions, llm, services
+from apps.assistant import api as assistant_api
 from apps.assistant.models import AssistantCommand
 from apps.tenancy.context import TenantContext
 from apps.tenancy.invitations import create_invitation
@@ -174,3 +176,71 @@ def test_the_button_pressed_twice_at_once_saves_one_change(a):
 
     assert sorted(map(str, at_once(press, press))) == ["409", "None"]
     assert Invitation.objects.count() == 1
+
+
+def on_a_phone(user, shows: str | None = None) -> Client:
+    """The app of that person: a version from before the buttons of important changes names nothing in the header."""
+    session = Client()
+    session.force_login(user)
+    headers = {"X-Grafikomat-Client": "ios", "X-Grafikomat-Session": session.session.session_key}
+    return Client(headers=headers | ({"X-Grafikomat-Shows": shows} if shows is not None else {}))
+
+
+WHERE_TO = (
+    "Ważne zmiany potwierdzasz osobnym przyciskiem, a ta wersja aplikacji go nie ma. Zaktualizuj aplikację albo "
+    "otwórz tę rozmowę na stronie Grafikomatu: propozycja tam czeka."
+)
+
+
+def test_an_older_app_is_told_what_waits_and_where_to_confirm_it(a, only_jan):
+    phone = on_a_phone(a["manager"])
+    old = phone.get(f"/api/assistant-commands/{only_jan['id']}").json()
+
+    # That version shows the answer, the lines and the notes, so the change and the way out stand in a note.
+    assert old["notes"][0] == f"{only_jan['to_confirm'][0]['line']} {WHERE_TO}"
+    assert "Jan Nowak" in old["notes"][0] and old["lines"] == [] and not old["can_apply"]
+    assert not any("przyciskiem: „Zaproś kierownika”" in note for note in old["notes"])
+    assert old["reply"] == only_jan["reply"]
+    listed = phone.get(f"/api/locations/{a['location'].pk}/assistant-commands").json()
+    assert listed[-1]["notes"] == old["notes"]
+
+
+def test_a_plan_without_words_of_its_own_gets_them_as_the_answer():
+    # With no answer, lines or notes that version would say "Nie mam jeszcze propozycji. Opisz dokładniej…".
+    waiting = ["Zaproszę jako kierownika lokalu Rynek: Jan Nowak, 600 100 200."]
+    button = services.CONFIRM_NOTE.format(buttons="„Zaproś kierownika”")
+
+    assert assistant_api._without_buttons("", [button, "Inna uwaga."], waiting, False) == (
+        f"{waiting[0]} {WHERE_TO}",
+        ["Inna uwaga."],
+    )
+    assert assistant_api._without_buttons(None, [button], [], False) == (None, [])
+
+
+def test_an_app_with_the_buttons_and_the_website_get_the_plan_as_it_is(api, a, only_jan):
+    new = on_a_phone(a["manager"], "confirm").get(f"/api/assistant-commands/{only_jan['id']}").json()
+
+    assert new == api.get(f"/api/assistant-commands/{only_jan['id']}").json() == only_jan
+    assert only_jan["notes"][0].endswith("przyciskiem: „Zaproś kierownika”.")
+
+
+def test_an_older_app_still_accepts_the_rest_of_the_plan(a, both):
+    phone = on_a_phone(a["manager"])
+    old = phone.get(f"/api/assistant-commands/{both['id']}").json()
+
+    assert old["can_apply"] and len(old["lines"]) == 1
+    assert old["notes"][0] == f"{both['to_confirm'][0]['line']} {WHERE_TO} „Zatwierdź zmiany” ich nie zapisze."
+    applied = phone.post(f"/api/assistant-commands/{both['id']}/apply").json()
+    assert invited() == {ANNA: "employee"}
+    # The manager's invitation still waits, on the website too; the app says so until it is confirmed or the plan ends.
+    assert WHERE_TO in " ".join([applied["reply"] or "", *applied["notes"]])
+    assert "Zatwierdź zmiany" not in " ".join(applied["notes"])
+
+
+def test_an_older_app_says_nothing_about_buttons_once_nothing_waits(api, a, only_jan):
+    confirm(api, only_jan)
+
+    done = on_a_phone(a["manager"]).get(f"/api/assistant-commands/{only_jan['id']}").json()
+
+    assert invited() == {JAN: "manager"}
+    assert WHERE_TO not in " ".join([done["reply"] or "", *done["notes"]])

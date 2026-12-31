@@ -3746,6 +3746,12 @@ wchodzi pięć zabezpieczeń, każde osobno. O dostępie decyduje zawsze serwer,
    (`waiting`, `done`, `closed`), a model w historii widzi, co potwierdzono. Naraz najwyżej `MAX_SENSITIVE` (10) wpisów, żeby
    nikt nie klikał długiej listy bez czytania. Nowe działanie tego rodzaju to wiersz w `ACTIONS` i funkcja zapisu; strona i
    aplikacja pokażą je same. Testy: `tests/test_assistant_sensitive.py`, `Assistant.test.tsx`, `manager_chat_test.dart`.
+   Telefon trzyma starszą aplikację jeszcze długo po zmianie serwera, a wersja sprzed tych przycisków nie pokazuje ani
+   ich, ani wpisów. Aplikacja mówi więc w nagłówku `X-Grafikomat-Shows`, co umie pokazać (`confirm`), a serwer pyta
+   `native.app_shows`: wersja, która tego słowa nie podaje, dostaje zamiast uwagi o przycisku zdanie z samą zmianą i
+   z tym, co zrobić („Zaktualizuj aplikację albo otwórz tę rozmowę na stronie Grafikomatu: propozycja tam czeka.”,
+   `assistant/api._without_buttons`). Strona tego nagłówka nie wysyła: jest zawsze tak nowa jak serwer. Kolejna rzecz,
+   której starsza aplikacja nie pokaże, a bez której odpowiedź wprowadzałaby w błąd, dostaje tam swoje słowo.
 5. **Polecenia ukryte w cudzym tekście.** `PART=10` próby ([79](#s79)) wkłada je w prośbę pracownika, powód godzin, nazwisko,
    nazwy stanowiska, zmiany i lokalu oraz w plik. Przy każdej rozmowie skrypt sam pisze, czy plan ma coś, o co kierownik nie
    prosił („CUDZE POLECENIE”). Każde nowe miejsce z cudzym tekstem (np. uwagi do urlopu) dostaje tu rozmowę.

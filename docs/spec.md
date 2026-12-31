@@ -738,7 +738,8 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
 - **Ważne zmiany mają własne przyciski.** Zmiana, która daje komuś większe prawa, dotyczy pieniędzy, wysyła coś do całego
   zespołu albo coś usuwa, stoi w planie osobno, w „Do osobnego potwierdzenia”, z obecną i nową wartością. „Zatwierdź zmiany”
   jej nie zapisuje, a naraz może ich być najwyżej 10. Dziś to zaproszenie kierownika. Kolejne dojdą razem ze stawkami,
-  rolami, publikacją i usuwaniem.
+  rolami, publikacją i usuwaniem. Starsza wersja aplikacji na telefonie, która tych przycisków nie ma, mówi wprost, co
+  czeka, i że trzeba zaktualizować aplikację albo potwierdzić to w tej samej rozmowie na stronie.
 - **Cel:** asystent zrobi wszystko, co ta osoba może zrobić w aplikacji, zawsze po zatwierdzeniu planu (poza prośbami pracownika,
   które zapisują się od razu). Usuwać będzie tylko to, co przez 24 godziny da się przywrócić. Kolejność prac: `docs/plan.md` 88.
 - **Zawsze ręcznie**: numery kont bankowych, kody dostępu i akceptacja umowy powierzenia.
