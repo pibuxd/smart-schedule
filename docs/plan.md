@@ -17,7 +17,7 @@ angielsku, teksty interfejsu po polsku.
 | Lokal i ludzie | [13](#s13) ekrany kierownika · [26](#s26) obsada dnia · [16](#s16) i [21](#s21) doświadczenie · [27](#s27) kilka lokali · [40](#s40) i [69](#s69) zaproszenia · [25](#s25) usuwanie · [42](#s42) numer konta i stawki · [72](#s72) cel godzin z etatu |
 | Dyspozycje | [12](#s12), [15](#s15) i [15a](#s15a) „Kiedy mogę” · [44](#s44) i [45](#s45) „nie mogę” na cały dzień · [68](#s68) zmiany przez kierownika · [74](#s74) zmiany przez asystenta · [77](#s77) i [80](#s80) przypomnienie i prośba z rozmowy, zaznaczanie z rozmowy |
 | Silnik i układanie | [10](#s10) walidator i ocena · [11](#s11) generator · [17](#s17) zasady zamiast Kodeksu pracy · [73](#s73) jedna zmiana dziennie · [36](#s36) „Ułóż inaczej” · [39](#s39) bez limitu · [33](#s33) usuwanie szkicu i opublikowanego grafiku |
-| Grafik, oddawanie, godziny, pieniądze | [14](#s14) edycja i publikacja · [75](#s75) dowolne godziny · [18](#s18), [23](#s23) i [24](#s24) oddawanie i zamiany · [76](#s76), [78](#s78) i [80](#s80) to samo z rozmowy z asystentem · [31](#s31) nadgodziny · [35](#s35) wypłata |
+| Grafik, oddawanie, godziny, pieniądze | [14](#s14) edycja i publikacja · [75](#s75) dowolne godziny · [18](#s18), [23](#s23) i [24](#s24) oddawanie i zamiany · [76](#s76), [78](#s78) i [80](#s80) to samo z rozmowy z asystentem · [31](#s31) nadgodziny · [35](#s35) wypłata · [82](#s82) suma godzin i niedobory |
 | Asystent | [20](#s20) podstawy · [20a](#s20a) rozmowa, ustalenia, odczyt danych · [30](#s30) OpenRouter · [29](#s29), [47](#s47) i [50](#s50) rodzaje próśb · [34](#s34) dopytywanie · [37](#s37) prośby na stałe · [38](#s38) koszty · [51](#s51) duże lokale · [74](#s74) zmiana dyspozycji za kierownika · [76](#s76) obsada zmian · [81](#s81) zasady wielu lokali · [77](#s77) przypomnienie o dyspozycjach · [78](#s78) oddanie zmiany · [80](#s80) cały miesiąc w rozmowie · [79](#s79) próba na prawdziwym modelu · [59](#s59), [63](#s63) i [70](#s70) przeglądy |
 | Aplikacje i sklepy | [46](#s46) sesja aplikacji i push po stronie serwera · [48](#s48) przełącznik push · [49](#s49) Flutter · [54](#s54) sklepy |
 | Strona i wygląd | [12](#s12) tokeny · [28](#s28) i [32](#s32) zwijane sekcje, mniej napisów · [64](#s64) przyciski · [65](#s65) wygląd · [55](#s55) ikony · [67](#s67) strona główna |
@@ -3059,6 +3059,9 @@ Spec: „Pracownicy”, punkt „Cel godzin w miesiącu”. Testy: `tests/test_w
 6. **Błąd poprawiony przy okazji.** „Cel / maks.” pod grafikiem i w karcie zmiany pokazywały liczby na cały miesiąc obok
    godzin z okresu, więc przy grafiku na tydzień albo na przełomie miesięcy nic nie mówiły, a czerwone „ponad maksimum”
    zapalało się źle. Teraz `target_hours` i `max_hours` w `VersionOut` i `CandidateOut` są na dni grafiku.
+7. **Święto w sobotę na początku miesiąca** (1 maja 2027 w tygodniu 26.04–2.05): majowa część tygodnia nie ma dnia
+   roboczego, więc wolne za to święto odejmuje się od kwietniowej (`targets.job_hours_by_month`). Cel tego tygodnia to 32
+   godziny, tak samo jak godziny etatu z całego okresu. Części miesięcy zawsze sumują się do `job_hours`.
 
 Założenia: bez 1/4 etatu; pracownik nie widzi swojego celu, jak dotąd; aplikacja na telefon nie ma ekranu „Pracownicy”.
 
@@ -3355,3 +3358,27 @@ Spec: „Asystent kierownika”, „Zasady wielu lokali”. Testy: `tests/test_a
    same piszą, czy tak wyszło („SPRAWDZENIE”).
 
 Założenie: „takie zasady jak w Bibicach” to zakładka „Zasady” Bibic, bez ustaleń na okres.
+
+<a id="s82"></a>
+
+## 82. Suma godzin i niedobory pod grafikiem (31.12.2026)
+
+Spec: „Godziny osób pod grafikiem”. Testy: `test_schedule_editing.py`, `test_working_time.py`, `ScheduleScreen.test.tsx`.
+
+1. **Reguła.** Kodeks pracy, [art. 130](https://arslege.pl/zasady-ustalania-wymiaru-czasu-pracy-w-okresie-rozliczeniowym/k10/a1317/):
+   § 1 i 2 to godziny etatu ([72](#s72)), § 3 obniża je o godziny usprawiedliwionej nieobecności, które osoba miała
+   przepracować. Wymiar dotyczy okresu rozliczeniowego, nie każdego miesiąca. Gdy niedobór wynika z grafiku, a pracownik był
+   gotów do pracy, należy mu się wynagrodzenie z
+   [art. 81](https://poradnikprzedsiebiorcy.pl/-umowa-o-prace-ze-stawka-godzinowa-a-niewypracowanie-pelnego-wymiaru-godzin).
+   Sprawdzone 31.12.2026.
+2. **Dane** (`VersionEmployeeOut`, liczy serwer): `hours_total` = `hours` + `hours_elsewhere`; `job_fte` i `job_hours` to
+   etat osoby na dni okresu; `hours_missing` liczy `staffing.targets.hours_missing`: do `job_hours`, a bez etatu do
+   `target_hours`. Nie ma progu: oznaczony jest każdy niedobór.
+3. **`job_hours` nie zmniejsza maksimum osoby**, inaczej niż cel z etatu. Pełny etat z maksimum 120 godzin ma cel 120, ale
+   niedobór do pełnego etatu widać.
+4. **0 zamiast niedoboru**: osoba wyłączona z grafiku i usunięty grafik, w którym zostały tylko rozpoczęte zmiany.
+5. Generator, walidator, punkty i publikacja tego nie czytają.
+
+Założenia: „etat” ustawiony w „Pracownicy” traktujemy jak wymiar z umowy, bo innego pola nie ma. Aplikacja nie zna urlopów,
+zwolnień, dnia zatrudnienia ani okresu rozliczeniowego, więc niedobór może być zawyżony. Nieopublikowane grafiki innych
+lokali się nie liczą.
