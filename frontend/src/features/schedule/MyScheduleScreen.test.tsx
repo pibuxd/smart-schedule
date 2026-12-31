@@ -435,7 +435,7 @@ describe('MyScheduleScreen', () => {
       renderScreen(<MyScheduleScreen companyId="c1" today={now} />)
       fireEvent.click(await screen.findByRole('button', { name: 'Zgłoś inne godziny' }))
       const sheet = await screen.findByRole('dialog')
-      expect(within(sheet).getByRole('status')).toHaveTextContent('To te same godziny, które liczą się teraz.')
+      expect(within(sheet).getByRole('status')).toHaveTextContent('To te same godziny, które są w grafiku.')
       expect(within(sheet).getByRole('button', { name: 'Wyślij kierownikowi' })).toBeDisabled()
 
       // The screen was opened at 11:00; the click comes at 11:15 by the location's clock.
@@ -467,14 +467,17 @@ describe('MyScheduleScreen', () => {
         {
           ...shift,
           can_report: true,
-          worked: { start_at: shift.start_at, end_at: '2026-11-13T15:00:00+01:00', start_time: '06:00', end_time: '15:00', hours: 9, difference_minutes: 60, by_manager: false },
+          end_at: '2026-11-13T15:00:00+01:00',
+          end_time: '15:00',
+          hours: 9,
+          changed_from: { start_time: '06:00', end_time: '14:00', difference_minutes: 60, by_manager: false },
           report: { id: 'h1', start_time: '06:00', end_time: '16:00', hours: 10, difference_minutes: 120, reason: '' },
         },
       ])
       renderScreen(<MyScheduleScreen companyId="c1" today={new Date(shift.start_at)} />)
       const next = await screen.findByRole('article', { name: 'Najbliższa zmiana' })
       expect(next).toHaveTextContent('6:00–15:00')
-      expect(next).toHaveTextContent('W grafiku 6:00–14:00, nadgodziny: +1 h (zatwierdzone)')
+      expect(next).toHaveTextContent('Wcześniej 6:00–14:00, nadgodziny: +1 h (zatwierdzone)')
       expect(next).toHaveTextContent('Zgłoszone 6:00–16:00: czeka na kierownika')
 
       fireEvent.click(within(next).getByRole('button', { name: 'Zgłoszone inne godziny: zmień albo wycofaj' }))

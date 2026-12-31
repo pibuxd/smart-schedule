@@ -24,6 +24,9 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  ApproveHoursIn,
+  CheckHoursIn,
+  CheckHoursOut,
   ErrorOut,
   HoursChangeOut,
   ManagerHoursChangesOut,
@@ -489,17 +492,32 @@ export const getApproveHoursChangeUrl = (changeId: string,) => {
 }
 
 /**
- * The reported hours count instead of the schedule's; the employee is told.
+ * The reported hours become the shift's hours in the published schedule; the employee is told.
  * @summary Approve Hours Change
  */
-export const approveHoursChange = async (changeId: string, options?: Parameters<typeof apiFetch>[1]): Promise<approveHoursChangeResponse> => {
+export const approveHoursChange = async (changeId: string,
+    approveHoursInNull?: ApproveHoursIn | null, options?: Parameters<typeof apiFetch>[1]): Promise<approveHoursChangeResponse> => {
 
-  return apiFetch<approveHoursChangeResponse>(getApproveHoursChangeUrl(changeId),
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<approveHoursChangeResponse>(getApproveHoursChangeUrl(changeId),
   {
     ...options,
-    method: 'POST'
-
-
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(approveHoursInNull)
   }
 );}
 
@@ -524,9 +542,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof approveHoursChange>>, ApproveHoursChangeMutationVariables> = (props) => {
-          const {changeId} = props ?? {};
+          const {changeId,data} = props ?? {};
 
-          return  approveHoursChange(changeId,requestOptions)
+          return  approveHoursChange(changeId,data,requestOptions)
         }
 
 
@@ -537,12 +555,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type ApproveHoursChangeMutationResult = NonNullable<Awaited<ReturnType<typeof approveHoursChange>>>
-
+    export type ApproveHoursChangeMutationBody = ApproveHoursIn | null | undefined
     export type ApproveHoursChangeMutationError = ErrorOut
-    export type ApproveHoursChangeMutationVariables = {changeId: string}
+    export type ApproveHoursChangeMutationVariables = {changeId: string;data?: ApproveHoursIn | null}
 
     /**
- * The reported hours count instead of the schedule's; the employee is told.
+ * The reported hours become the shift's hours in the published schedule; the employee is told.
  * @summary Approve Hours Change
  */
 export const useApproveHoursChange = <TError = ErrorOut,
@@ -669,6 +687,135 @@ export const useRejectHoursChange = <TError = ErrorOut,
       > => {
       return useMutation(getRejectHoursChangeMutationOptions(options), queryClient);
     }
+    export type checkPublishedHoursResponse200 = {
+  data: CheckHoursOut
+  status: 200
+}
+
+export type checkPublishedHoursResponse400 = {
+  data: ErrorOut
+  status: 400
+}
+
+export type checkPublishedHoursResponse402 = {
+  data: ErrorOut
+  status: 402
+}
+
+export type checkPublishedHoursResponse403 = {
+  data: ErrorOut
+  status: 403
+}
+
+export type checkPublishedHoursResponse404 = {
+  data: ErrorOut
+  status: 404
+}
+
+export type checkPublishedHoursResponse409 = {
+  data: ErrorOut
+  status: 409
+}
+
+export type checkPublishedHoursResponseSuccess = (checkPublishedHoursResponse200) & {
+  headers: Headers;
+};
+export type checkPublishedHoursResponseError = (checkPublishedHoursResponse400 | checkPublishedHoursResponse402 | checkPublishedHoursResponse403 | checkPublishedHoursResponse404 | checkPublishedHoursResponse409) & {
+  headers: Headers;
+};
+
+export type checkPublishedHoursResponse = (checkPublishedHoursResponseSuccess | checkPublishedHoursResponseError)
+
+export const getCheckPublishedHoursUrl = (assignmentId: string,) => {
+
+
+
+
+  return `/api/assignments/${assignmentId}/hours/check`
+}
+
+/**
+ * What other hours of this published shift would break; nothing is saved.
+ * @summary Check Published Hours
+ */
+export const checkPublishedHours = async (assignmentId: string,
+    checkHoursIn: CheckHoursIn, options?: Parameters<typeof apiFetch>[1]): Promise<checkPublishedHoursResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<checkPublishedHoursResponse>(getCheckPublishedHoursUrl(assignmentId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(checkHoursIn)
+  }
+);}
+
+
+
+
+
+export const getCheckPublishedHoursMutationKey = () => ['checkPublishedHours'] as const;
+
+export const getCheckPublishedHoursMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkPublishedHours>>, TError,CheckPublishedHoursMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof checkPublishedHours>>, TError,CheckPublishedHoursMutationVariables, TContext> => {
+
+const mutationKey = getCheckPublishedHoursMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof checkPublishedHours>>, CheckPublishedHoursMutationVariables> = (props) => {
+          const {assignmentId,data} = props ?? {};
+
+          return  checkPublishedHours(assignmentId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CheckPublishedHoursMutationResult = NonNullable<Awaited<ReturnType<typeof checkPublishedHours>>>
+    export type CheckPublishedHoursMutationBody = CheckHoursIn
+    export type CheckPublishedHoursMutationError = ErrorOut
+    export type CheckPublishedHoursMutationVariables = {assignmentId: string;data: CheckHoursIn}
+
+    /**
+ * What other hours of this published shift would break; nothing is saved.
+ * @summary Check Published Hours
+ */
+export const useCheckPublishedHours = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkPublishedHours>>, TError,CheckPublishedHoursMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof checkPublishedHours>>,
+        TError,
+        CheckPublishedHoursMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCheckPublishedHoursMutationOptions(options), queryClient);
+    }
     export type setShiftHoursResponse200 = {
   data: ShiftHoursOut
   status: 200
@@ -717,8 +864,8 @@ export const getSetShiftHoursUrl = (assignmentId: string,) => {
 }
 
 /**
- * The manager sets the hours one person really works on a published shift, at once (also after the fact).
- * The schedule's own hours bring the plan back; a waiting report of the shift is answered by this.
+ * The manager gives one person's shift other hours in the published schedule, at once (also after the fact).
+ * A waiting report of the shift is answered by this.
  * @summary Set Shift Hours
  */
 export const setShiftHours = async (assignmentId: string,
@@ -786,8 +933,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type SetShiftHoursMutationVariables = {assignmentId: string;data: SetHoursIn}
 
     /**
- * The manager sets the hours one person really works on a published shift, at once (also after the fact).
- * The schedule's own hours bring the plan back; a waiting report of the shift is answered by this.
+ * The manager gives one person's shift other hours in the published schedule, at once (also after the fact).
+ * A waiting report of the shift is answered by this.
  * @summary Set Shift Hours
  */
 export const useSetShiftHours = <TError = ErrorOut,

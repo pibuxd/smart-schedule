@@ -287,7 +287,7 @@ void main() {
         'employee_name': 'Aleksandra Krzyżanowska',
         'started': false,
         'offer_id': null,
-        'worked': null,
+        'changed_from': null,
         'hours_report': null,
       };
       final server = managerServer()..on('GET /api/locations/l1/handover-shifts', (_) => Reply(200, [row]));

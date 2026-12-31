@@ -64,7 +64,7 @@ final handoverShift = {
   'employee_name': 'Anna Wróbel',
   'started': true,
   'offer_id': null,
-  'worked': null,
+  'changed_from': null,
   'hours_report': null,
 };
 
@@ -75,6 +75,8 @@ FakeServer api({
   num? pay,
   String month = '2026-11',
   bool readOnly = false,
+  List<String> problems = const [],
+  Map<String, Object?>? published,
 }) {
   final waiting = pending ?? [change()];
   return managerServer(readOnly: readOnly)
@@ -88,13 +90,16 @@ FakeServer api({
       'POST /api/assignments/as1/hours',
       (_) => const Reply(200, {
         'assignment_id': 'as1',
+        'start_time': '06:00',
+        'end_time': '12:00',
+        'changed_from': null,
         'planned_start_time': '06:00',
-        'planned_end_time': '14:00',
-        'worked': null,
+        'planned_end_time': '12:00',
       }),
     )
+    ..on('POST /api/assignments/as1/hours/check', (_) => Reply(200, {'problems': problems}))
     ..on('GET /api/reports/hours', (_) => Reply(200, hoursReport(rows: rows ?? [row()], pay: pay, month: month)))
-    ..on('GET /api/locations/l1/handover-shifts', (_) => Reply(200, [handoverShift]));
+    ..on('GET /api/locations/l1/handover-shifts', (_) => Reply(200, [published ?? handoverShift]));
 }
 
 Future<void> show(WidgetTester tester, FakeServer server) =>
@@ -135,7 +140,43 @@ void main() {
     expect(find.text('6:00–15:30 zamiast 6:00–14:00: nadgodziny: +1 h 30 min', findRichText: true), findsOneWidget);
     expect(find.text('Powód: Inwentaryzacja'), findsOneWidget);
     await tapOn(tester, find.bySemanticsLabel('Zatwierdź: Anna Wróbel'));
-    expect(server.sent('POST /api/hours-changes/h1/approve'), hasLength(1));
+    expect(server.sent('POST /api/hours-changes/h1/approve').single.body, {'force': false});
+    expect(server.sent('POST /api/assignments/as1/hours/check').single.body, {
+      'start_time': '06:00',
+      'end_time': '15:30',
+    });
+  });
+
+  testWidgets('names what the reported hours break and approves them only after "Zatwierdź mimo to"', (tester) async {
+    const problem = 'Anna Wróbel ma za mało odpoczynku.';
+    final server = api(problems: [problem]);
+    await show(tester, server);
+    await tapOn(tester, find.bySemanticsLabel('Zatwierdź: Anna Wróbel'));
+    expect(find.text('Zatwierdzić mimo to?'), findsOneWidget);
+    expect(find.text(problem), findsOneWidget);
+    await tapOn(tester, find.text('Anuluj'));
+    expect(find.text(problem), findsNothing);
+    await tapOn(tester, find.bySemanticsLabel('Zatwierdź: Anna Wróbel'));
+    expect(server.sent('POST /api/hours-changes/h1/approve'), isEmpty);
+    await tapOn(tester, find.text('Zatwierdź mimo to'));
+    expect(server.sent('POST /api/hours-changes/h1/approve').single.body, {'force': true});
+  });
+
+  testWidgets('tells a changed plan from overtime among the decisions', (tester) async {
+    final plan = change({
+      'id': 'h0',
+      'status': 'approved',
+      'by_manager': true,
+      'in_advance': true,
+      'decided_by_name': 'Menedżer',
+      'start_time': '11:00',
+      'end_time': '18:00',
+      'difference_minutes': 0,
+    });
+    await show(tester, api(pending: [], recent: [plan]));
+    await tapOn(tester, find.textContaining('Ostatnie decyzje', findRichText: true));
+    expect(find.textContaining('11:00–18:00 zamiast 6:00–14:00', findRichText: true), findsOneWidget);
+    expect(find.textContaining('tyle samo', findRichText: true), findsNothing);
   });
 
   testWidgets('rejects a report, and shows decisions in a fold', (tester) async {
@@ -295,9 +336,66 @@ void main() {
       'start_time': '06:00',
       'end_time': '12:00',
       'reason': 'źle się czuła',
+      'force': false,
     });
     // The sheet closes after saving.
     expect(find.text('Zapisz godziny'), findsNothing);
+  });
+
+  testWidgets('asks before saving hours that break a rule, and forgets the question when they change', (tester) async {
+    const problem = 'Anna Wróbel ma za mało odpoczynku.';
+    final server = api(pending: [], problems: [problem]);
+    await show(tester, server);
+    await tapOn(tester, find.textContaining('Zmień godziny sam', findRichText: true));
+    await tapOn(tester, find.bySemanticsLabel('Zmień godziny: Anna Wróbel'));
+    await tester.enterText(find.widgetWithText(TextField, 'Do'), '2200');
+    await settle(tester);
+    await tapOn(tester, find.text('Zapisz godziny'));
+    expect(find.text('Zapisać mimo to?'), findsOneWidget);
+    expect(find.text(problem), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextField, 'Do'), '2100');
+    await settle(tester);
+    expect(find.text(problem), findsNothing);
+    expect(server.sent('POST /api/assignments/as1/hours'), isEmpty);
+    await tapOn(tester, find.text('Zapisz godziny'));
+    await tapOn(tester, find.text('Zapisz mimo to'));
+    expect(server.sent('POST /api/assignments/as1/hours').single.body, {
+      'employee_id': 'e1',
+      'start_time': '06:00',
+      'end_time': '21:00',
+      'reason': '',
+      'force': true,
+    });
+    expect(find.text('Zapisz mimo to'), findsNothing);
+  });
+
+  testWidgets('says a shift ahead gets longer or shorter, with no word of overtime', (tester) async {
+    await show(tester, api(pending: [], published: {...handoverShift, 'started': false}));
+    await tapOn(tester, find.textContaining('Zmień godziny sam', findRichText: true));
+    await tapOn(tester, find.bySemanticsLabel('Zmień godziny: Anna Wróbel'));
+    await tester.enterText(find.widgetWithText(TextField, 'Do'), '1600');
+    await settle(tester);
+    expect(find.text('Zmiana dłuższa o 2 h.'), findsOneWidget);
+  });
+
+  testWidgets('counts from the hours before the change and brings them back', (tester) async {
+    final changed = {
+      ...handoverShift,
+      'shift': {...handoverShift['shift']! as Map<String, Object?>, 'end_time': '15:00', 'hours': 9},
+      'changed_from': {'start_time': '06:00', 'end_time': '14:00', 'difference_minutes': 60, 'by_manager': true},
+    };
+    final server = api(pending: [], published: changed);
+    await show(tester, server);
+    await tapOn(tester, find.textContaining('Zmień godziny sam', findRichText: true));
+    expect(find.text('6:00–15:00 (wcześniej 6:00–14:00), Sprzedawca'), findsOneWidget);
+    await tapOn(tester, find.bySemanticsLabel('Zmień godziny: Anna Wróbel'));
+    expect(find.text('Teraz w grafiku 6:00–15:00. Wcześniej było 6:00–14:00.'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextField, 'Do'), '1600');
+    await settle(tester);
+    expect(find.text('Nadgodziny: +2 h'), findsOneWidget);
+    await tapOn(tester, find.text('Przywróć 6:00–14:00'));
+    final sent = server.sent('POST /api/assignments/as1/hours').single.body! as Map<String, Object?>;
+    expect((sent['start_time'], sent['end_time']), ('06:00', '14:00'));
   });
 
   testWidgets("says the person's report in the sheet with one full stop after their reason", (tester) async {

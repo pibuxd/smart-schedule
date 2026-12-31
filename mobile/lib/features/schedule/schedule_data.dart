@@ -22,9 +22,3 @@ void refreshSchedule(ProviderContainer container) {
   container.invalidate(myScheduleProvider);
   container.invalidate(availableOffersProvider);
 }
-
-/// The hours that count: approved other hours, else the schedule's.
-DateTime countedStart(MyShiftOut shift) => shift.worked?.startAt ?? shift.startAt;
-DateTime countedEnd(MyShiftOut shift) => shift.worked?.endAt ?? shift.endAt;
-String countedStartTime(MyShiftOut shift) => shift.worked?.startTime ?? shift.startTime;
-String countedEndTime(MyShiftOut shift) => shift.worked?.endTime ?? shift.endTime;

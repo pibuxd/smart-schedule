@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { clockTime, differenceSentence, differenceText, isTime, lengthText, minutesBetween } from './hours'
+import { clockTime, differenceSentence, differenceText, hasStarted, isTime, lengthText, minutesBetween, planSentence } from './hours'
 
 describe('hours', () => {
   it('reads times of day', () => {
@@ -24,8 +24,18 @@ describe('hours', () => {
     expect(lengthText(45)).toBe('45 min')
     expect(differenceText(60)).toBe('nadgodziny: +1 h')
     expect(differenceText(-150)).toBe('krócej o 2 h 30 min')
-    expect(differenceText(0)).toBe('tyle, ile w grafiku')
+    expect(differenceText(0)).toBe('tyle samo godzin')
     expect(differenceSentence(-120)).toBe('Krócej o 2 h')
+    expect(planSentence(90)).toBe('Zmiana dłuższa o 1 h 30 min.')
+    expect(planSentence(-120)).toBe('Zmiana krótsza o 2 h.')
+    expect(planSentence(0)).toBe('Tyle samo godzin, ile teraz.')
+  })
+
+  it('knows whether a shift has started', () => {
+    const at = (hour: number, minute = 0) => new Date(2026, 10, 20, hour, minute)
+    expect(hasStarted('2026-11-20', '09:00', at(8, 59))).toBe(false)
+    expect(hasStarted('2026-11-20', '09:00', at(9))).toBe(true)
+    expect(hasStarted('2026-11-21', '00:00', at(23))).toBe(false)
   })
 
   it('writes the clock time with two digits', () => {

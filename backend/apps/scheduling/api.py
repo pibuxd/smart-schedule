@@ -28,7 +28,7 @@ from apps.staffing.shortage import ExperiencedShortOut, experienced_shortages
 from apps.staffing.targets import hours_missing, job_hours
 from apps.tenancy.context import context_for
 from apps.tenancy.models import Location
-from apps.worktime.schemas import WaitingHoursOut, WorkedOut, report_out, worked_out
+from apps.worktime.schemas import ChangedFromOut, WaitingHoursOut, changed_from, report_out
 
 router = Router(tags=["scheduling"])
 
@@ -375,8 +375,8 @@ class MyShiftOut(Schema):
     offer_status: Literal["open", "claimed"] | None = None
     # The location hands given-away shifts over without the manager ("Weź zmianę" moves it at once).
     handover_at_once: bool = False
-    # Hours that count instead of the schedule's (approved overtime or a shorter shift); None: as planned.
-    worked: WorkedOut | None = None
+    # The schedule's hours before they were changed (approved overtime or a shorter shift); None: as planned.
+    changed_from: ChangedFromOut | None = None
     # My report of other hours, waiting for the manager.
     report: WaitingHoursOut | None = None
     # I may report other hours of this shift ("Zgłoś inne godziny"): published, at most 14 days back.
@@ -438,7 +438,7 @@ def _hours(shift: Shift) -> float:
 @router.get("/me/schedule", response={200: MyScheduleOut, 404: ErrorOut})
 def my_schedule(request, company_id: UUID):
     """My published shifts from today on, who works with me, my shifts of the last two weeks, and my hours per month
-    (approved other hours count instead of the schedule's) with the pay. Works in read-only mode."""
+    with the pay. Works in read-only mode."""
     from apps.pay.services import Pay, PayRules
     from apps.worktime.services import PAST_DAYS, pending_reports, worked_hours
 
@@ -455,10 +455,8 @@ def my_schedule(request, company_id: UUID):
     )
     worked = worked_hours(near)
     near_rules = PayRules(near)
-    upcoming = [a for a in near if worked[a.pk].end_at > now]
-    recent = [
-        a for a in reversed(near) if worked[a.pk].end_at <= now and a.shift.date >= today - timedelta(days=PAST_DAYS)
-    ]
+    upcoming = [a for a in near if a.shift.end_at > now]
+    recent = [a for a in reversed(near) if a.shift.end_at <= now and a.shift.date >= today - timedelta(days=PAST_DAYS)]
     waiting = pending_reports(near)
 
     others: dict = defaultdict(list)
@@ -526,7 +524,7 @@ def my_schedule(request, company_id: UUID):
             offer_id=offers.get(assignment.pk, (None, None))[0],
             offer_status=offers.get(assignment.pk, (None, None))[1],
             handover_at_once=shift.location.handover_without_approval,
-            worked=worked_out(worked[assignment.pk], shift),
+            changed_from=changed_from(worked[assignment.pk], shift),
             report=report_out(waiting.get(assignment.pk), shift),
             can_report=shift.date >= today - timedelta(days=PAST_DAYS),
             hourly_rate=float(rate) if rate is not None else None,
@@ -639,8 +637,8 @@ class VersionShiftOut(Schema):
     overridden: list[str]
     # The person's assignment on this shift (for "Zmień godziny" in a published schedule).
     assignment_id: UUID | None = None
-    # Hours that count for the person instead of the schedule's; None: as planned.
-    worked: WorkedOut | None = None
+    # The hours before a change that counts as overtime or a shorter shift; None: as planned.
+    changed_from: ChangedFromOut | None = None
     # The person reported other hours that wait for the manager ("Godziny").
     hours_report: WaitingHoursOut | None = None
     # The manager wrote the hours by hand; without a shift type it is a shift outside the location's settings.
@@ -964,7 +962,7 @@ def _shift_rows(loaded, today: date) -> dict[str, VersionShiftOut]:
             forced=assignment.forced and employee_id is not None,
             overridden=overridden_by_slot.get(shift.slot_key, []),
             assignment_id=assignment.pk,
-            worked=worked_out(worked.get(assignment.pk), shift),
+            changed_from=changed_from(worked.get(assignment.pk), shift),
             hours_report=report_out(waiting.get(assignment.pk), shift),
             own_hours=shift.own_hours,
         )

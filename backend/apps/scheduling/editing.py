@@ -118,13 +118,14 @@ def to_fix(loaded: LoadedVersion) -> list[Violation]:
     """The hard problems of a saved schedule without those only about shifts that have already started. Who worked them
     is a fact: someone removed from the location or moved to another position since still worked there, and a
     correction has to be published for the hours to count."""
-    now, slots = timezone.now(), loaded.problem.slot_by_id
+    return [v for v in loaded.report.hard if not _is_fact(loaded.problem, v)]
 
-    def is_fact(v: Violation) -> bool:
-        about = v.slots or v.counted
-        return v.code in WAIVABLE and bool(about) and all(slots[s].start_utc <= now for s in about)
 
-    return [v for v in loaded.report.hard if not is_fact(v)]
+def _is_fact(problem: Problem, violation: Violation) -> bool:
+    """Only about shifts that have already started: how they were worked cannot be arranged differently any more."""
+    now, slots = timezone.now(), problem.slot_by_id
+    about = violation.slots or violation.counted
+    return violation.code in WAIVABLE and bool(about) and all(slots[s].start_utc <= now for s in about)
 
 
 def published_version(version: ScheduleVersion) -> ScheduleVersion | None:
@@ -876,11 +877,9 @@ def change_hours(
         shift = _shift_to_change(version, shift_id)
         _refuse_hours_by_hand(version, shift.date, start, end)
         before = load_version(version).report
-        location, tz = version.period.location, ZoneInfo(version.period.location.timezone)
+        tz = ZoneInfo(version.period.location.timezone)
         shift.start_at, shift.end_at = shift_bounds(shift.date, start, end, tz)
-        shift.own_hours = shift.shift_type is None or (start, end) != day_staffing.day_hours(
-            location, shift.date, shift.shift_type, shift.position, used_set(version, shift.date)
-        )
+        shift.own_hours = hours_by_hand(shift, shift.start_at, shift.end_at)
         shift.save(update_fields=["start_at", "end_at", "own_hours"])
         assignment = shift.assignment
         employee, pinned = assignment.employee_id, assignment.pinned
@@ -891,6 +890,34 @@ def change_hours(
         if not shift.own_hours:
             Assignment.objects.for_company(version.company_id).filter(shift=shift, forced=False).update(pinned=pinned)
     return shift
+
+
+def hours_by_hand(shift: Shift, start_at: datetime, end_at: datetime) -> bool:
+    """Whether these hours of the shift are the manager's own (`Shift.own_hours`), not the ones the location's
+    settings give it that day."""
+    if shift.shift_type is None:
+        return True
+    location = shift.version.period.location
+    tz = ZoneInfo(location.timezone)
+    usual = day_staffing.day_hours(
+        location, shift.date, shift.shift_type, shift.position, used_set(shift.version, shift.date)
+    )
+    return None in usual or (start_at, end_at) != shift_bounds(shift.date, *usual, tz)
+
+
+def problems_with_hours(assignment: Assignment, start_at: datetime, end_at: datetime) -> list[str]:
+    """The hard problems that other hours of a published shift would add to its schedule for the person who has it.
+    The manager may overrule them; two shifts at once are refused before (`worktime.services`)."""
+    loaded, key = load_version(assignment.shift.version), assignment.shift.slot_key
+    person, tz = str(assignment.employee_id), loaded.problem.tz
+    slot = replace(loaded.problem.slot_by_id[key], start=start_at.astimezone(tz), end=end_at.astimezone(tz))
+    slots = tuple(slot if s.id == key else s for s in loaded.problem.slots)
+    # As in a draft: an earlier override was about the hours before.
+    forced = {k: v for k, v in loaded.problem.forced.items() if k != key}
+    problem = replace(without_pin(loaded.problem, key), slots=slots, forced=forced)
+    after, gained = validate(problem, loaded.schedule), {key: person}
+    new = [*added_violations(loaded.report, after, gained), *new_waived_violations(loaded.report, after, gained)]
+    return list(dict.fromkeys(v.message for v in blocking(new) if not _is_fact(problem, v)))
 
 
 # ----------------------------------------------------------------------------------------------- places on a shift
@@ -1450,6 +1477,7 @@ __all__ = [
     "load_version",
     "manual_changes",
     "manual_changes_in",
+    "problems_with_hours",
     "publish",
     "published_version",
     "remove_seat",

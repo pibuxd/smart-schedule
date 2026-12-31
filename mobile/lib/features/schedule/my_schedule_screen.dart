@@ -76,7 +76,7 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
     const after = Duration(milliseconds: 1);
     var delay = addDays(_now, 1).difference(_now) + after;
     for (final shift in shifts) {
-      for (final edge in [countedStart(shift), countedEnd(shift)]) {
+      for (final edge in [shift.startAt, shift.endAt]) {
         final until = edge.difference(_now) + after;
         if (!until.isNegative && until < delay) delay = until;
       }
@@ -132,7 +132,7 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
 
   List<Widget> _content(MyScheduleOut data, String companyId, bool readOnly) {
     final now = _now;
-    bool ahead(MyShiftOut shift) => countedEnd(shift).isAfter(now);
+    bool ahead(MyShiftOut shift) => shift.endAt.isAfter(now);
     final upcoming = data.shifts.where(ahead).toList();
     final next = upcoming.isEmpty ? null : upcoming.first;
     final rest = upcoming.skip(1).toList();
@@ -250,7 +250,7 @@ String preparingText(List<PreparingOut> preparing, String home) {
   return 'Grafik $when jest w przygotowaniu. Zobaczysz tu swoje zmiany, gdy kierownik go opublikuje.';
 }
 
-String _timeRange(MyShiftOut shift) => '${shortTime(countedStartTime(shift))}–${shortTime(countedEndTime(shift))}';
+String _timeRange(MyShiftOut shift) => '${shortTime(shift.startTime)}–${shortTime(shift.endTime)}';
 
 String _shiftLine(MyShiftOut shift) {
   final kind = shift.shiftTypeName.isEmpty ? '' : ', ${shift.shiftTypeName.toLowerCase()}';
@@ -319,7 +319,7 @@ class _MonthTotal extends StatelessWidget {
   }
 }
 
-/// Under a shift: the schedule's hours when others count, and my report waiting for the manager.
+/// Under a shift: its hours before a change (overtime, a shorter shift), and my report waiting for the manager.
 class _HoursNote extends StatelessWidget {
   const _HoursNote({required this.shift});
 
@@ -327,16 +327,16 @@ class _HoursNote extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final worked = shift.worked;
+    final before = shift.changedFrom;
     final report = shift.report;
-    if (worked == null && report == null) return const SizedBox.shrink();
+    if (before == null && report == null) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (worked != null)
+        if (before != null)
           Text(
-            'W grafiku ${shortTime(shift.startTime)}–${shortTime(shift.endTime)}, '
-            '${differenceText(worked.differenceMinutes)} (${worked.byManager ? 'od kierownika' : 'zatwierdzone'})',
+            'Wcześniej ${shortTime(before.startTime)}–${shortTime(before.endTime)}, '
+            '${differenceText(before.differenceMinutes)} (${before.byManager ? 'od kierownika' : 'zatwierdzone'})',
             style: _muted,
           ),
         if (report != null)

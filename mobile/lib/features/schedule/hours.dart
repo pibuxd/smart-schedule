@@ -1,4 +1,4 @@
-// Other hours of a shift (overtime, leaving early): the website's `features/schedule/hours.ts`, with the same tests.
+// Changed hours of a shift (overtime, leaving early): the website's `features/schedule/hours.ts`, with the same tests.
 
 import '../../api/generated/exports.dart';
 
@@ -33,17 +33,23 @@ String lengthText(int minutes) {
   return hours > 0 ? '$hours h' : '$rest min';
 }
 
-/// +60 -> "nadgodziny: +1 h", -120 -> "krócej o 2 h", 0 -> "tyle, ile w grafiku".
+/// +60 -> "nadgodziny: +1 h", -120 -> "krócej o 2 h", 0 -> "tyle samo godzin".
 String differenceText(int minutes) {
   if (minutes > 0) return 'nadgodziny: +${lengthText(minutes)}';
   if (minutes < 0) return 'krócej o ${lengthText(minutes)}';
-  return 'tyle, ile w grafiku';
+  return 'tyle samo godzin';
 }
 
 /// The same with a capital letter, for a line of its own.
 String differenceSentence(int minutes) {
   final text = differenceText(minutes);
   return text[0].toUpperCase() + text.substring(1);
+}
+
+/// The new length of a shift that has not started: a new plan, so no word of overtime.
+String planSentence(int minutes) {
+  if (minutes == 0) return 'Tyle samo godzin, ile teraz.';
+  return 'Zmiana ${minutes > 0 ? 'dłuższa' : 'krótsza'} o ${lengthText(minutes)}.';
 }
 
 String _pad(int value) => value.toString().padLeft(2, '0');

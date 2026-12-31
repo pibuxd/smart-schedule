@@ -127,7 +127,7 @@ void main() {
       'employee_name': name,
       'started': false,
       'offer_id': null,
-      'worked': null,
+      'changed_from': null,
       'hours_report': null,
     };
     final server = managerServer()

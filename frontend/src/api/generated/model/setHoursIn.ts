@@ -21,4 +21,5 @@ export interface SetHoursIn {
   end_time: string;
   /** @maxLength 300 */
   reason?: string;
+  force?: boolean | null;
 }

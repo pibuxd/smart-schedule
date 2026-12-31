@@ -1,7 +1,7 @@
 """Hours worked in a month, from published schedules, split by location, with the pay; also as a CSV file for
 payroll.
 
-Approved other hours of a shift (overtime, leaving early; `apps.worktime`) count instead of the schedule's. Pay is
+The schedule has the approved hours of a shift (overtime, leaving early; `apps.worktime`). Pay is
 those hours times the rate of each shift on its day, plus supplements (`apps.pay.services`)."""
 
 from collections import defaultdict
@@ -49,7 +49,7 @@ class EmployeeHoursOut(Schema):
     name: str
     home_location_name: str
     shifts: int
-    # Hours that count: the schedule's, or the approved other hours of a shift (overtime, a shorter shift).
+    # Hours of the published schedule, with approved changes of them (overtime, a shorter shift).
     total: float
     # Of the total: hours above the schedule (approved overtime) and hours below it (shorter shifts), both >= 0.
     longer: float = 0
@@ -175,7 +175,7 @@ def _report_and_days(ctx: TenantContext, first: date, nxt: date) -> tuple[HoursR
         seconds[assignment.employee_id][shift.location_id] += counted.seconds
         day_seconds[assignment.employee_id][shift.date] += counted.seconds
         rules.add(pay[assignment.employee_id], assignment, counted)
-        difference = counted.difference_minutes(shift)
+        difference = counted.difference_minutes
         if difference > 0:
             longer[assignment.employee_id] += difference
         else:
@@ -259,7 +259,7 @@ def _rounded_days(seconds: dict[date, float]) -> dict[date, float]:
 @router.get("/reports/hours", response={200: HoursReportOut, 400: ErrorOut, 403: ErrorOut, 404: ErrorOut})
 def hours_report(request, company_id: UUID, month: str):
     """Hours of published shifts in a month, per person and location (the locations this manager runs). Approved
-    other hours of a shift (overtime, a shorter shift) count instead of the schedule's; `longer`/`shorter` show them.
+    other hours of a shift (overtime, a shorter shift) are in the schedule; `longer`/`shorter` show them.
     `pay` is what to pay before tax (hours × the shift's rate on its day, plus supplements, `supplements_pay` of it);
     hours without a rate are `unpriced_hours`."""
     return report_between(tenant_context(request, company_id), *month_range(month))
