@@ -241,6 +241,26 @@ def test_the_report_counts_pay_with_own_rates_overtime_and_missing_rates(api, ba
     assert cells["Ewa Nowak"][-5:-2] == ["282,00", "0,00", "4,00"]
 
 
+def test_csv_days_add_up_to_the_totals(api, bakery):
+    """7 h 20 min is 7.333… h: rounded on their own, three such days would give 21.99 next to a total of 22.00."""
+    b = bakery
+    three = days(b)[:3]
+    for day in three:
+        b["shift"](b["ola"], day, (6, 0), (13, 20))
+        b["shift"](b["ewa"], day, (6, 0), (13, 20))
+    api.login(b["manager"])
+    url = f"/api/reports/hours.csv?company_id={b['company'].id}&month={three[0]:%Y-%m}"
+
+    summary, (_, _, *rows) = csv_tables(api.get(url).content.decode("utf-8-sig"))
+
+    cells = [[Decimal(c.replace(",", ".") or "0") for c in row.split(";")[2:-1]] for row in rows]
+    *people, total = cells
+    assert [[c for c in person if c] for person in people] == [[Decimal(c) for c in ("7.33", "7.34", "7.33", "22")]] * 2
+    assert all(sum(row[:-1]) == row[-1] for row in cells)
+    assert [sum(column) for column in zip(*people, strict=True)] == total
+    assert all(";22,00;" in line for line in summary[1:])
+
+
 def test_without_rates_there_is_no_pay(api, bakery):
     b = bakery
     day = b["today"]

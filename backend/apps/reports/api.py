@@ -241,11 +241,19 @@ def _report_and_days(ctx: TenantContext, first: date, nxt: date) -> tuple[HoursR
         supplements_pay=amounts_total(r.supplements_pay for r in result),
         unpriced_hours=round(sum(p.unpriced_seconds for p in pay.values()) / 3600, 2),
     )
-    by_day = {
-        employee_id: {day: round(value / 3600, 2) for day, value in days.items()}
-        for employee_id, days in day_seconds.items()
-    }
-    return report, by_day
+    return report, {employee_id: _rounded_days(days) for employee_id, days in day_seconds.items()}
+
+
+def _rounded_days(seconds: dict[date, float]) -> dict[date, float]:
+    """Hours of each day that add up to the person's total, rounded once: three days of 7 h 20 min are 22.00 h, so they
+    read 7.33, 7.34 and 7.33. Each day is the step of the rounded running sum, at most 0.01 h from its own hours."""
+    result, running, before = {}, 0.0, 0.0
+    for day in sorted(seconds):
+        running += seconds[day]
+        now = round(running / 3600, 2)
+        result[day] = round(now - before, 2)
+        before = now
+    return result
 
 
 @router.get("/reports/hours", response={200: HoursReportOut, 400: ErrorOut, 403: ErrorOut, 404: ErrorOut})
