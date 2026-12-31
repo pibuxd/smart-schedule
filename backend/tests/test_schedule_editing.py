@@ -764,6 +764,11 @@ def test_target_and_maximum_are_for_the_days_of_the_schedule(api, shop, draft):
 def test_the_sum_of_hours_and_what_is_missing_to_the_job_or_the_target(api, shop, draft):
     first, second, third = shop["people"]
     days = monthrange(MON.year, MON.month)[1]
+    # Who works what is fixed here, never left to the generator: two shifts of 8 hours, three, and none.
+    shifts = list(Assignment.objects.filter(shift__version=draft).order_by("shift__start_at", "pk"))
+    Assignment.objects.filter(shift__version=draft).update(employee=None)
+    Assignment.objects.filter(pk__in=[a.pk for a in shifts[:2]]).update(employee=first)
+    Assignment.objects.filter(pk__in=[a.pk for a in shifts[2:5]]).update(employee=second)
     # The maximum lowers the target that follows the job, never the hours the job itself has.
     EmployeeProfile.objects.filter(pk=first.pk).update(target_fte=100, max_hours_month=days)
     EmployeeProfile.objects.filter(pk=second.pk).update(target_hours_month=10 * days)
@@ -776,9 +781,9 @@ def test_the_sum_of_hours_and_what_is_missing_to_the_job_or_the_target(api, shop
     week = full_time_hours(MON, MON + timedelta(days=6))
     full, own, none = (before[str(p.pk)] for p in (first, second, third))
     assert (full["job_fte"], full["job_hours"], full["target_hours"]) == (100, week, 7)
-    assert full["hours_missing"] == max(0, week - full["hours"]) > 0
-    assert own["job_hours"] is None and own["hours_missing"] == max(0, 70 - own["hours"]) > 0
-    assert none["hours_missing"] == 0 and none["hours_total"] == none["hours"]
+    assert (full["hours"], full["hours_total"], full["hours_missing"]) == (16, 16, week - 16)
+    assert (own["job_hours"], own["hours"], own["hours_missing"]) == (None, 24, 70 - 24)
+    assert (none["hours_total"], none["hours_missing"]) == (0, 0)
 
     # A published shift in another location on these days counts, a draft there does not.
     other = Location.objects.create(company=shop["company"], name="Drugi")
@@ -791,10 +796,10 @@ def test_the_sum_of_hours_and_what_is_missing_to_the_job_or_the_target(api, shop
     )  # fmt: skip
     Assignment.objects.create(shift=away, employee=first)
     after = people()[str(first.pk)]
-    assert (after["hours"], after["hours_elsewhere"]) == (full["hours"], 6)
-    assert after["hours_total"] == full["hours"] + 6 and after["hours_missing"] == full["hours_missing"] - 6
+    assert (after["hours"], after["hours_elsewhere"]) == (16, 6)
+    assert (after["hours_total"], after["hours_missing"]) == (22, week - 22)
     ScheduleVersion.objects.filter(pk=version.pk).update(status="draft")
-    assert people()[str(first.pk)]["hours_total"] == full["hours"]
+    assert people()[str(first.pk)]["hours_total"] == 16
 
     # Nothing is missing for a person switched off, nor in a deleted schedule (only its started shifts are left).
     EmployeeProfile.objects.filter(pk=first.pk).update(is_active=False)
