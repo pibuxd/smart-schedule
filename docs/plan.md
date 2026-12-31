@@ -127,6 +127,7 @@ Tabele firmowe mają `company`, pominięte niżej. `id` to UUID, czasy `timestam
 | `ShiftType` | location, name, kind (fixed, flexible), start_time, end_time, is_closing | koniec przed początkiem = przez północ |
 | `StaffingRule` | location, weekday, shift_type, position, count, experienced, godziny | zwykła obsada tygodnia (główny zestaw zmian) |
 | `SpareStaffingRule` | jak wyżej i `staffing_set` 2–5 | zapasowe zestawy zmian ([81](#s81)) |
+| `DaySetChoice` | location, date, staffing_set | zestaw zmian wybrany przez kierownika na jedną datę ([81](#s81)) |
 | `StaffingException`, `LocationClosure` | location, date, … | wiersz istnieje tylko, gdy dzień różni się od swojego dnia tygodnia ([26](#s26)) |
 | `EmployeeProfile` | membership, home_location, extra_locations, positions, experience, max_hours_month, target_hours_month, target_fte, is_active, removed_at | cel to liczba albo procent etatu, nigdy oba ([72](#s72)) |
 | `PositionExperience` | employee, position, level | tylko stopień inny niż domyślny |
@@ -3344,11 +3345,17 @@ Spec: „Zestawy zmian”. Testy: `tests/engine/test_shift_sets.py`, `tests/test
 5. **Zmiana miejsc w szkicu.** Wyjątek daty to zawsze różnica względem głównego zestawu. Przed `add_seat` i `remove_seat`
    w dniu z zapasowym `day_staffing.fix_day_set` zapisuje więc cały ten zestaw jako obsadę daty.
 6. **Brak doświadczonych** (`shortage.py`) ostrzega tylko wtedy, gdy wymaga ich każdy zestaw dnia.
-7. **Powrót do wersji bez zestawów.** Wystarczy cofnąć sam kod (revert na `main`, potem zwykła aktualizacja), bazy się nie
+7. **Zestaw wybrany dla daty.** `DaySetChoice` (lokal, data, numer zestawu; migracja `staffing.0012`, osobna tabela z
+   kaskadą w bazie jak `SpareStaffingRule`). Zapis przez `PUT …/staffing-days/{dzień}`: `day_set` 1–5 ustawia, 0 zdejmuje,
+   brak pola nic nie zmienia; zestaw zapasowy kasuje własną obsadę daty. `GET …/setup` zwraca `day_sets`. W
+   `_settle_sets` wybór idzie po zmianach, które się zaczęły, a przed przypięciami; numer, którego dzień tygodnia już nie
+   ma, nic nie znaczy. Układanie dopisuje uwagę z takimi dniami (`BuiltProblem.chosen_sets`).
+8. **Powrót do wersji bez zestawów.** Wystarczy cofnąć sam kod (revert na `main`, potem zwykła aktualizacja), bazy się nie
    rusza: starsza wersja nie widzi `SpareStaffingRule` i układa z głównych zestawów. Gdy usuwa zmianę, stanowisko, lokal
    albo firmę, wiersze zapasowe kasuje sama baza (`ON DELETE CASCADE` z migracji, stąd `db_constraint=False` w modelu).
    Po ponownym wdrożeniu zapisane zestawy zapasowe działają dalej. `migrate staffing 0010` też przechodzi, ale usuwa
-   tabelę razem z zestawami zapasowymi; główne i zapisane grafiki zostają.
+   tabelę razem z zestawami zapasowymi; główne i zapisane grafiki zostają. To samo dotyczy `DaySetChoice` (0012):
+   starsza wersja jej nie widzi, a cofnięcie migracji usuwa tylko wybory dla dat.
 
 Założenia: „Jedna zmiana dziennie” i odpoczynek liczą się przy wyborze, bo jedna osoba na dwóch zmianach pod rząd
 wyglądałaby na pełną obsadę głównego zestawu. Asystent widzi zapasowe zestawy w `location_setup`, ale jego instrukcje jeszcze o nich nie mówią: zmiana

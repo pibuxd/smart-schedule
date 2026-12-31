@@ -370,7 +370,8 @@ public address, never commit server addresses, passwords or keys.
   only when those leave holes or break a rule of `solver.DECIDE_SETS`; everything after `solve` works on
   `Problem.with_sets(result.sets)`. New code in the solver counts slots with `_count` or on `self.usual` and asks
   `needed(slot)`. A date with
-  a `StaffingException` uses the main set with its changes only. The set of a saved day is recognised, not stored
+  a `StaffingException` uses the main set with its changes only; the manager may choose the set of a date
+  (`DaySetChoice`, written by `day_staffing.choose_day_set`, read in `problem_builder._settle_sets`). The set of a saved day is recognised, not stored
   (`closest_set`, `editing.used_set`).
 - Hours written by hand in a draft (docs/plan.md 75): `Shift.own_hours`; without a `shift_type` it is a shift outside the
   location's settings ("Dodaj zmianę", any day, hours and position; `slot_key` with a uuid of its own), with one it is other

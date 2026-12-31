@@ -25,6 +25,7 @@ from apps.staffing import day_staffing, removal
 from apps.staffing.models import (
     MAIN_SET,
     MAX_SETS,
+    DaySetChoice,
     EmployeeProfile,
     LocationClosure,
     Position,
@@ -132,6 +133,14 @@ class DayStaffingIn(Schema):
 
     cells: list[DayCellIn] = Field(max_length=500)
     note: str = Field("", max_length=200)
+    # The set of shifts to use on this date whatever arranging would choose: 1 = the main one, 2-5 = a spare one (the
+    # date then has no staffing of its own), 0 = arranging chooses again. Left out = the choice stays as it is.
+    day_set: int | None = Field(None, ge=0, le=MAX_SETS)
+
+
+class DaySetOut(Schema):
+    date: date
+    staffing_set: int
 
 
 class StaffingExceptionOut(Schema):
@@ -172,6 +181,7 @@ class LocationSetupOut(Schema):
     staffing: list[StaffingCellOut]  # the main set of shifts of every weekday
     spare_staffing: list[SpareStaffingCellOut]  # other sets, for weekdays that have them
     exceptions: list[StaffingExceptionOut]
+    day_sets: list[DaySetOut]  # dates with a set of shifts chosen by the manager
     closures: list[ClosureOut]
     # Periods (not over yet) that already have a schedule: staffing changed there works after arranging again.
     arranged: list[ArrangedOut]
@@ -332,6 +342,13 @@ def _setup_out(ctx: TenantContext, location: Location) -> LocationSetupOut:
         ],
         exceptions=[
             _exception_out(e) for e in ctx.qs(StaffingException).filter(location=location).order_by("date", "pk")
+        ],
+        day_sets=[
+            DaySetOut(date=day, staffing_set=number)
+            for day, number in ctx.qs(DaySetChoice)
+            .filter(location=location, date__gte=timezone.localdate())
+            .order_by("date")
+            .values_list("date", "staffing_set")
         ],
         closures=_closures_out(ctx, location),
         arranged=[
@@ -563,7 +580,14 @@ def save_day_staffing(request, location_id: UUID, day: date, payload: DayStaffin
         _check_hours(cell.start_time, cell.end_time, False, f"Zmiana „{st.name}”")
         cells[(st.pk, position.pk)] = cell
     note = payload.note.strip()
+    spare = payload.day_set is not None and payload.day_set > MAIN_SET
+    if spare:
+        if payload.day_set not in day_staffing.weekly_sets(ctx.company.pk, location.pk)[day.weekday()]:
+            raise HttpError(400, "Tego zestawu zapasowego nie ma w tym dniu tygodnia. Wybierz inny zestaw.")
+        cells = {}  # a spare set is used whole: other numbers for the date would be changes of the main one
     with transaction.atomic():
+        if payload.day_set is not None:
+            day_staffing.choose_day_set(location, day, payload.day_set or None)
         for exc in ctx.qs(StaffingException).filter(location=location, date=day):
             if (exc.shift_type_id, exc.position_id) not in cells:
                 exc.delete()

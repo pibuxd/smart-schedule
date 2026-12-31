@@ -33,7 +33,7 @@ from apps.rules.models import RuleSetting
 from apps.rules.models import WeightProfile as WeightProfileModel
 from apps.rules.services import merge, rule_configs
 from apps.scheduling.models import Assignment, SchedulePeriod, ScheduleVersion, Shift
-from apps.staffing.day_staffing import DaySet, Need, Place, closest_set, weekly_sets
+from apps.staffing.day_staffing import DaySet, Need, Place, chosen_sets, closest_set, weekly_sets
 from apps.staffing.models import (
     MAIN_SET,
     EmployeeProfile,
@@ -245,6 +245,8 @@ class BuiltProblem:
     notes: list[str] = field(default_factory=list)
     # (location, day) -> the spare set of shifts of days where it was settled before arranging (a pin, a started shift).
     settled_sets: dict[tuple[str, date], int] = field(default_factory=dict)
+    # (location, day) -> the set the manager chose for that date in the settings (also the main one).
+    chosen_sets: dict[tuple[str, date], int] = field(default_factory=dict)
 
     def with_sets(self, chosen: Mapping[tuple[str, date], int]) -> BuiltProblem:
         """The same with one set of shifts for every day, as the generator chose (`Problem.with_sets`)."""
@@ -346,6 +348,7 @@ class _Reader:
         self.started: set[str] = set()  # today's slots that keep their published people
         self.preferred_sets: dict[tuple[str, date], int] = {}
         self.settled_sets: dict[tuple[str, date], int] = {}
+        self.chosen_sets: dict[tuple[str, date], int] = {}
 
         versions = ScheduleVersion.objects.for_company(self.company_id).filter(period__in=self.periods)
         self.published = {v.period_id: v for v in versions.filter(status=ScheduleVersion.Status.PUBLISHED)}
@@ -524,12 +527,14 @@ class _Reader:
         published: ScheduleVersion | None,
         newest: ScheduleVersion | None,
     ) -> None:
-        """Leave one set of shifts in `days` where it is settled: by today's shifts that have started, and by the
-        manager's pins and hours written by hand in the newest version, because those shifts have to stay. The others
-        are for the generator to choose from; a day of a published schedule prefers the set people already know."""
+        """Leave one set of shifts in `days` where it is settled: by today's shifts that have started, then by the
+        manager's choice for the date (`DaySetChoice`), then by pins and hours written by hand in the newest version,
+        because those shifts have to stay. The others are for the generator to choose from; a day of a published
+        schedule prefers the set people already know."""
         open_days = [day for day, sets in days.items() if len(sets) > 1]
         if not open_days:
             return
+        chosen = chosen_sets(self.company_id, location.id, self.start, self.end)
 
         def of_settings(version: ScheduleVersion | None) -> dict[date, list[Shift]]:
             result: dict[date, list[Shift]] = defaultdict(list)
@@ -543,11 +548,16 @@ class _Reader:
         for day in open_days:
             here = (str(location.id), day)
             shifts, keep = known[day], [s for s in known[day] if s.slot_key in self.started]
-            if not keep:
+            by_manager = not keep and chosen.get(day) in days[day]
+            if not keep and not by_manager:
                 keep = [s for s in now[day] if s.own_hours or s.assignment.pinned]
                 shifts = now[day] if keep else known[day]
-            number = closest_set(days[day], saved_places(shifts, self.tz), {s.slot_key for s in keep})
-            if not keep:
+            if by_manager:
+                number = chosen[day]
+                self.chosen_sets[here] = number
+            else:
+                number = closest_set(days[day], saved_places(shifts, self.tz), {s.slot_key for s in keep})
+            if not keep and not by_manager:
                 self.preferred_sets[here] = number
                 continue
             days[day] = {number: days[day][number]}
@@ -962,6 +972,7 @@ class _Reader:
             sources=self.sources,
             notes=self.notes,
             settled_sets=self.settled_sets,
+            chosen_sets=self.chosen_sets,
         )
 
 

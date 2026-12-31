@@ -2,6 +2,7 @@
 
 import 'arranged_out.dart';
 import 'closure_out.dart';
+import 'day_set_out.dart';
 import 'position_out.dart';
 import 'shift_type_out.dart';
 import 'spare_staffing_cell_out.dart';
@@ -15,6 +16,7 @@ class LocationSetupOut {
     required this.staffing,
     required this.spareStaffing,
     required this.exceptions,
+    required this.daySets,
     required this.closures,
     required this.arranged,
     this.additionalProperties = const {},
@@ -35,6 +37,9 @@ class LocationSetupOut {
         .toList(),
     exceptions: (json["exceptions"] as List<Object?>)
         .map((item) => StaffingExceptionOut.fromJson(item as Map<String, Object?>))
+        .toList(),
+    daySets: (json["day_sets"] as List<Object?>)
+        .map((item) => DaySetOut.fromJson(item as Map<String, Object?>))
         .toList(),
     closures: (json["closures"] as List<Object?>)
         .map((item) => ClosureOut.fromJson(item as Map<String, Object?>))
@@ -58,6 +63,8 @@ class LocationSetupOut {
 
   final List<StaffingExceptionOut> exceptions;
 
+  final List<DaySetOut> daySets;
+
   final List<ClosureOut> closures;
 
   final List<ArrangedOut> arranged;
@@ -68,6 +75,7 @@ class LocationSetupOut {
     "staffing",
     "spare_staffing",
     "exceptions",
+    "day_sets",
     "closures",
     "arranged",
   };
@@ -82,6 +90,7 @@ class LocationSetupOut {
     "staffing": this.staffing.map((item) => item.toJson()).toList(),
     "spare_staffing": this.spareStaffing.map((item) => item.toJson()).toList(),
     "exceptions": this.exceptions.map((item) => item.toJson()).toList(),
+    "day_sets": this.daySets.map((item) => item.toJson()).toList(),
     "closures": this.closures.map((item) => item.toJson()).toList(),
     "arranged": this.arranged.map((item) => item.toJson()).toList(),
   };

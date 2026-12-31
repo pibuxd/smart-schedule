@@ -5,7 +5,8 @@ date back to the usual numbers removes the row. Both the calendar in the locatio
 removing a place in the schedule editor write through here, so they always show the same thing.
 
 A weekday may have several sets of shifts (`SpareStaffingRule`, docs/plan.md section 81). Exceptions are always
-differences from the main set, and a date that has any uses only that: the main set with its changes, no spare ones."""
+differences from the main set, and a date that has any uses only that: the main set with its changes, no spare ones.
+The manager may also choose the set of a date (`DaySetChoice`); arranging then does not choose there."""
 
 from collections import Counter, defaultdict
 from collections.abc import Collection
@@ -13,7 +14,15 @@ from datetime import date, time
 from typing import NamedTuple
 from uuid import UUID
 
-from apps.staffing.models import MAIN_SET, Position, ShiftType, SpareStaffingRule, StaffingException, StaffingRule
+from apps.staffing.models import (
+    MAIN_SET,
+    DaySetChoice,
+    Position,
+    ShiftType,
+    SpareStaffingRule,
+    StaffingException,
+    StaffingRule,
+)
 from apps.tenancy.models import Location
 
 
@@ -71,6 +80,22 @@ def weekly_sets(company_id, location_id) -> dict[int, dict[int, DaySet]]:
                 seen.append(sets[number])
         result[weekday] = sets
     return result
+
+
+def chosen_sets(company_id, location_id, start: date, end: date) -> dict[date, int]:
+    """Dates for which the manager chose the set of shifts (`DaySetChoice`). A number the weekday no longer has means
+    nothing; whoever reads this checks it against `weekly_sets`."""
+    rows = DaySetChoice.objects.for_company(company_id).filter(location=location_id, date__range=(start, end))
+    return dict(rows.values_list("date", "staffing_set"))
+
+
+def choose_day_set(location: Location, day: date, number: int | None) -> None:
+    """The set of shifts to use on this date from now on; None = arranging chooses again."""
+    rows = DaySetChoice.objects.for_company(location.company_id).filter(location=location, date=day)
+    if number is None:
+        rows.delete()
+    elif not rows.update(staffing_set=number):
+        DaySetChoice.objects.create(company_id=location.company_id, location=location, date=day, staffing_set=number)
 
 
 def _open(cells: DaySet) -> DaySet:

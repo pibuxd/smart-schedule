@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ReadAgain } from '../../test/ReadAgain'
 import { mockApi, renderScreen } from '../../test/render'
+import { chooseOption, findSelect } from '../../test/select'
 import { LocationSettingsScreen } from './SettingsScreen'
 import { StaffingCalendar } from './StaffingCalendar'
 import { AsManager } from './test-utils'
@@ -16,7 +17,7 @@ it('keeps each weekday’s hours and experience quota when saving the staffing f
   const setup = {
     positions: [{ id: 'p', name: 'Kasa', employees: 1 }],
     shift_types: [{ id: 's', name: 'Dostawa', kind: 'flexible', start_time: null, end_time: null }],
-    staffing: [monday, saturday], closures: [], exceptions: [], arranged: [], spare_staffing: [],
+    staffing: [monday, saturday], closures: [], exceptions: [], day_sets: [], arranged: [], spare_staffing: [],
   }
   const calls = mockApi((_method, path) => {
     if (path.endsWith('/setup') || path.endsWith('/staffing')) return [200, setup]
@@ -43,7 +44,7 @@ it('shows the staffing as one table, with the rarer fields only where they are u
       { id: 'd', name: 'Dostawa', kind: 'flexible', start_time: null, end_time: null },
     ],
     staffing: [{ ...cell, weekday: 0, count: 2, experienced: 1 }, { ...cell, shift_type_id: 'd', weekday: 2, count: 1 }],
-    closures: [], exceptions: [], arranged: [], spare_staffing: [],
+    closures: [], exceptions: [], day_sets: [], arranged: [], spare_staffing: [],
   }
   const calls = mockApi((_method, path) => {
     if (path.endsWith('/setup') || path.endsWith('/staffing')) return [200, setup]
@@ -84,7 +85,7 @@ describe('spare sets of shifts', () => {
     const setup = {
       positions: [{ id: 'p', name: 'Kasa', employees: 1 }],
       shift_types: [shift('s', 'Ranna'), shift('d', 'Długa')],
-      staffing: [morning], spare_staffing: spare, closures: [], exceptions: [], arranged: [],
+      staffing: [morning], spare_staffing: spare, closures: [], exceptions: [], day_sets: [], arranged: [],
     }
     const calls = mockApi((_method, path) => {
       if (path.endsWith('/setup') || path.endsWith('/staffing')) return [200, setup]
@@ -160,7 +161,7 @@ it('says that the staffing is saved, and keeps numbers typed but not saved when 
   let setup = {
     positions: [{ id: 'p', name: 'Kasa', employees: 1 }, { id: 'q', name: 'Piec', employees: 0 }],
     shift_types: [{ id: 's', name: 'Ranna', kind: 'fixed', start_time: '06:00:00', end_time: '14:00:00' }],
-    staffing: [{ ...cell, position_id: 'q', weekday: 0, count: 1 }], closures: [], exceptions: [], arranged: [], spare_staffing: [],
+    staffing: [{ ...cell, position_id: 'q', weekday: 0, count: 1 }], closures: [], exceptions: [], day_sets: [], arranged: [], spare_staffing: [],
   }
   mockApi((method, path, body) => {
     if (method === 'PUT') setup = { ...setup, staffing: (body as { cells: typeof setup.staffing }).cells }
@@ -200,7 +201,7 @@ it('keeps numbers typed but not saved when reading the settings again fails', as
       return [200, {
         positions: [{ id: 'p', name: 'Kasa', employees: 1 }],
         shift_types: [{ id: 's', name: 'Ranna', kind: 'fixed', start_time: '06:00:00', end_time: '14:00:00' }],
-        staffing: [], closures: [], exceptions: [], arranged: [], spare_staffing: [],
+        staffing: [], closures: [], exceptions: [], day_sets: [], arranged: [], spare_staffing: [],
       }]
     }
     if (path.endsWith('/overview')) return [200, { groups: [] }]
@@ -222,7 +223,7 @@ it('keeps numbers typed but not saved when reading the settings again fails', as
 it('asks for the availability deadline instead of saving an empty field as 0 days', async () => {
   mockApi((_method, path) => {
     if (path.endsWith('/setup')) {
-      return [200, { positions: [], shift_types: [], staffing: [], closures: [], exceptions: [], arranged: [], spare_staffing: [] }]
+      return [200, { positions: [], shift_types: [], staffing: [], closures: [], exceptions: [], day_sets: [], arranged: [], spare_staffing: [] }]
     }
     if (path.endsWith('/overview')) return [200, { groups: [] }]
     if (path.endsWith('/pay-settings')) return [200, { positions: [], supplements: [] }]
@@ -240,7 +241,7 @@ it('does not say that a shift until midnight lasts till the morning', async () =
   mockApi((_method, path) => {
     if (path.endsWith('/setup')) {
       return [200, {
-        positions: [], staffing: [], closures: [], exceptions: [], arranged: [], spare_staffing: [],
+        positions: [], staffing: [], closures: [], exceptions: [], day_sets: [], arranged: [], spare_staffing: [],
         shift_types: [
           { id: 's', name: 'Wieczorna', kind: 'fixed', start_time: '16:00:00', end_time: '00:00:00' },
           { id: 't', name: 'Nocna', kind: 'fixed', start_time: '22:00:00', end_time: '06:00:00' },
@@ -271,7 +272,7 @@ it('shows each day’s staffing in a calendar and saves one day with other numbe
     staffing: [0, 1, 2, 3, 4].map((weekday) => ({ ...cell, weekday, count: 2 })),
     exceptions: [{ ...cell, id: 'x', date: '2026-12-24', count: 1, note: 'Wigilia' }],
     closures: [{ id: 'c', date: '2026-12-25', note: 'Boże Narodzenie', in_draft: false, in_published: false }],
-    spare_staffing: [], arranged: [{ start: '2026-12-21', end: '2026-12-27' }],
+    spare_staffing: [], day_sets: [], arranged: [{ start: '2026-12-21', end: '2026-12-27' }],
   }
   const calls = mockApi((_method, path) => {
     if (path.endsWith('/setup') || path.includes('/staffing-days/')) return [200, setup]
@@ -297,6 +298,59 @@ it('shows each day’s staffing in a calendar and saves one day with other numbe
   await waitFor(() => expect(calls.filter((c) => c.method === 'PUT')[1]?.body).toEqual({ cells: [], note: '' }))
 })
 
+it('chooses the set of shifts of one date', async () => {
+  const cell = { shift_type_id: 's', position_id: 'p', experienced: 0, start_time: null, end_time: null }
+  const setup = {
+    positions: [{ id: 'p', name: 'Kasa', employees: 1 }],
+    shift_types: [{ id: 's', name: 'Ranna', kind: 'fixed', start_time: '06:00:00', end_time: '14:00:00' }],
+    staffing: [1, 2].map((weekday) => ({ ...cell, weekday, count: 2 })),
+    spare_staffing: [{ ...cell, weekday: 2, count: 3, staffing_set: 2 }],
+    exceptions: [], closures: [], arranged: [],
+    day_sets: [{ date: '2026-12-16', staffing_set: 1 }, { date: '2026-12-30', staffing_set: 2 }],
+  }
+  const calls = mockApi((_method, path) => {
+    if (path.endsWith('/setup') || path.includes('/staffing-days/')) return [200, setup]
+    return [200, { groups: [] }]
+  })
+  renderScreen(<AsManager><StaffingCalendar locationId="l" setup={setup as never} today={new Date(2026, 11, 1)} /></AsManager>)
+  const sent = () => calls.filter((c) => c.method === 'PUT').map((c) => c.body)
+
+  // The calendar says which dates have a set chosen, and counts the people of a chosen spare set.
+  expect(await screen.findByRole('button', { name: 'środa 16 grudnia: 2 os., wybrany zestaw główny' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'środa 30 grudnia: 3 os., wybrany zestaw zapasowy 1' })).toBeInTheDocument()
+  expect(screen.getByText('wybrany zestaw zmian')).toBeInTheDocument()
+
+  // A weekday without spare sets has nothing to choose, and sends no choice.
+  fireEvent.click(screen.getByRole('button', { name: 'wtorek 22 grudnia: 2 os.' }))
+  await screen.findByRole('button', { name: 'Zapisz obsadę dnia' })
+  expect(screen.queryByRole('combobox', { name: 'Zestaw zmian tego dnia' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Zapisz obsadę dnia' }))
+  await waitFor(() => expect(sent()).toHaveLength(1))
+  expect(sent()[0]).not.toHaveProperty('day_set')
+
+  fireEvent.click(screen.getByRole('button', { name: 'środa 23 grudnia: 2 os.' }))
+  expect(await findSelect('Zestaw zmian tego dnia')).toHaveTextContent('Wybiera Grafikomat')
+  await chooseOption('Zestaw zmian tego dnia', 'Zestaw główny')
+  fireEvent.click(screen.getByRole('button', { name: 'Zapisz obsadę dnia' }))
+  await waitFor(() => expect(sent()).toHaveLength(2))
+  expect(sent()[1]).toMatchObject({ cells: [{ count: 2 }], day_set: 1 })
+
+  // A spare set comes whole: no numbers of the date with it.
+  fireEvent.click(screen.getByRole('button', { name: 'środa 23 grudnia: 2 os.' }))
+  await chooseOption('Zestaw zmian tego dnia', 'Zestaw zapasowy 1')
+  expect(screen.getByText(/Tego dnia obowiązuje cały zestaw zapasowy 1/)).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Więcej osób: Ranna, Kasa' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Zapisz obsadę dnia' }))
+  await waitFor(() => expect(sent()).toHaveLength(3))
+  expect(sent()[2]).toEqual({ cells: [], note: '', day_set: 2 })
+
+  fireEvent.click(screen.getByRole('button', { name: 'środa 16 grudnia: 2 os., wybrany zestaw główny' }))
+  await chooseOption('Zestaw zmian tego dnia', 'Wybiera Grafikomat')
+  fireEvent.click(screen.getByRole('button', { name: 'Zapisz obsadę dnia' }))
+  await waitFor(() => expect(sent()).toHaveLength(4))
+  expect(sent()[3]).toMatchObject({ day_set: 0 })
+})
+
 it('keeps “Doświadczeni i inne godziny” open while a number in it is being changed', async () => {
   const setup = {
     positions: [{ id: 'p', name: 'Kasa', employees: 1 }],
@@ -304,7 +358,7 @@ it('keeps “Doświadczeni i inne godziny” open while a number in it is being 
     staffing: [0, 1, 2, 3, 4].map((weekday) => ({
       shift_type_id: 's', position_id: 'p', weekday, count: 3, experienced: 1, start_time: null, end_time: null,
     })),
-    exceptions: [], closures: [], arranged: [], spare_staffing: [],
+    exceptions: [], day_sets: [], closures: [], arranged: [], spare_staffing: [],
   }
   renderScreen(<AsManager><StaffingCalendar locationId="l" setup={setup as never} today={new Date(2026, 11, 1)} /></AsManager>)
 
@@ -318,7 +372,7 @@ it('keeps “Doświadczeni i inne godziny” open while a number in it is being 
 it('shows each position’s rate in “Stanowiska i stawki” and changes it behind one “Zmień”', async () => {
   const setup = {
     positions: [{ id: 'p', name: 'Kasa', employees: 2 }, { id: 'q', name: 'Piec', employees: 1 }],
-    shift_types: [], staffing: [], closures: [], exceptions: [], arranged: [], spare_staffing: [],
+    shift_types: [], staffing: [], closures: [], exceptions: [], day_sets: [], arranged: [], spare_staffing: [],
   }
   const pay = {
     positions: [

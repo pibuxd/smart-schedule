@@ -220,6 +220,10 @@ def run_generation(
             }
             for period in periods:
                 used = _spare_set_notes({**built.settled_sets, **result.sets}, locations[period.pk])
+                by_manager = sorted(day for (place, day) in built.chosen_sets if place == locations[period.pk])
+                if by_manager:
+                    days = ", ".join(f"{day:%d.%m}" for day in by_manager)
+                    used.append(f"Zestaw zmian wybrany w ustawieniach lokalu: {days}.")
                 notes[period.pk] = [*notes.get(period.pk, []), *used]
             _save_versions(run, built, result.schedule, report, notes)
             run.status = GenerationRun.Status.SUCCEEDED

@@ -2,10 +2,11 @@
 """Several equivalent sets of shifts for a weekday (docs/plan.md section 81): saving them, and what arranging, pins,
 publishing and changing places in the schedule do with them."""
 
-from datetime import time, timedelta
+from datetime import UTC, datetime, time, timedelta
 
 import pytest
 from django.db import connection
+from django.utils import timezone
 
 from apps.availability.models import AvailabilityDay
 from apps.rules.models import RuleSetting
@@ -15,6 +16,7 @@ from apps.scheduling.models import Assignment, SchedulePeriod, ScheduleVersion, 
 from apps.scheduling.problem_builder import build_problem
 from apps.staffing.models import (
     MAIN_SET,
+    DaySetChoice,
     PositionExperience,
     ShiftType,
     SpareStaffingRule,
@@ -316,6 +318,81 @@ def test_too_short_rest_with_the_main_set_brings_the_spare_one(sets):
     assert again.shifts.values("assignment__employee").distinct().count() == 2
 
 
+# ------------------------------------------------------------------- the manager's choice for one date
+
+
+def day_url(shop, day=MON):
+    return f"/api/locations/{shop['location'].pk}/staffing-days/{day}"
+
+
+def test_the_main_set_chosen_for_a_date_stays_when_arranging_again(api, sets):
+    evening_only(sets)
+    assert shifts(arrange(sets)) == set(SPARE)
+
+    api.login(sets["manager"])
+    body = put(api, day_url(sets), {"cells": [], "day_set": 1}).json()
+    assert body["day_sets"] == [{"date": str(MON), "staffing_set": 1}]
+    version = arrange(sets)
+    assert shifts(version) == set(MAIN)
+    assert version.scores["holes"] == 1  # the hole of the main set is shown as usual
+    assert version.scores["notes"] == [f"Zestaw zmian wybrany w ustawieniach lokalu: {MON:%d.%m}."]
+    run = request_generation(_ctx(sets), [sets["period"]], different=True)[0]
+    assert shifts(run_generation(run.pk, **FAST).versions.get()) == set(MAIN)  # "Ułóż inaczej" too
+
+    # Saving other things of the day (a tab opened earlier sends no choice) keeps it; 0 takes it off.
+    assert put(api, day_url(sets), {"cells": []}).json()["day_sets"] != []
+    assert put(api, day_url(sets), {"cells": [], "day_set": 0}).json()["day_sets"] == []
+    assert shifts(arrange(sets)) == set(SPARE)
+
+
+def test_a_spare_set_chosen_for_a_date(api, sets):
+    api.login(sets["manager"])
+    middle = {**cell(sets, "Środek"), "count": 2}
+    del middle["weekday"]
+    # Other numbers for the date would be changes of the main set, so a spare set comes whole.
+    assert put(api, day_url(sets), {"cells": [middle], "day_set": 2}).status_code == 200
+    assert not StaffingException.objects.exists()
+    version = arrange(sets)  # everybody can work, so arranging itself would take the main set
+    assert shifts(version) == set(SPARE)
+    assert version.scores["notes"] == [
+        f"Zestaw zapasowy 1 zamiast głównego: {MON:%d.%m}.",
+        f"Zestaw zmian wybrany w ustawieniach lokalu: {MON:%d.%m}.",
+    ]
+
+    assert put(api, day_url(sets), {"cells": [], "day_set": 3}).status_code == 400  # no such set on Mondays
+    assert put(api, day_url(sets), {"cells": [], "day_set": 6}).status_code == 422
+    assert DaySetChoice.objects.get().staffing_set == 2
+    # The set is gone from the settings: the choice means nothing and arranging chooses again.
+    SpareStaffingRule.objects.all().delete()
+    assert shifts(arrange(sets)) == set(MAIN)
+
+
+def test_the_choice_for_a_date_goes_before_a_pin_but_not_before_a_shift_that_started(sets, monkeypatch):
+    evening_only(sets)
+    version = arrange(sets)
+    Assignment.objects.filter(shift__version=version).update(pinned=True)
+    DaySetChoice.objects.create(location=sets["location"], date=MON, staffing_set=1)
+    assert shifts(arrange(sets)) == set(MAIN)
+
+    Assignment.objects.update(pinned=False)
+    DaySetChoice.objects.all().delete()
+    published = arrange(sets)
+    editing.publish(published, sets["manager"])
+    DaySetChoice.objects.create(location=sets["location"], date=MON, staffing_set=1)
+    noon = datetime.combine(MON, time(11), tzinfo=UTC)  # 5:30-15:00 goes on
+    queued = request_generation(_ctx(sets), [sets["period"]])[0]
+    monkeypatch.setattr(timezone, "now", lambda: noon)
+    run = run_generation(queued.pk, today=MON, **FAST)
+    assert shifts(run.versions.get()) == set(SPARE)
+
+
+def test_the_choice_for_a_date_of_another_company(api, sets, make_company):
+    other = make_company("Inna")
+    api.login(other["manager"])
+    assert put(api, day_url(sets), {"cells": [], "day_set": 1}).status_code == 404
+    assert not DaySetChoice.objects.exists()
+
+
 # ------------------------------------------------------------------------------- going back to an older version
 
 
@@ -331,6 +408,11 @@ def test_the_database_removes_spare_sets_for_a_version_that_does_not_know_them(s
         assert keys == dict.fromkeys(
             ["tenancy_company", "tenancy_location", "staffing_shifttype", "staffing_position"], "c"
         )
+        cursor.execute(
+            "SELECT confrelid::regclass::text, confdeltype::text FROM pg_constraint "
+            "WHERE contype = 'f' AND conrelid = 'staffing_daysetchoice'::regclass"
+        )
+        assert dict(cursor.fetchall()) == dict.fromkeys(["tenancy_company", "tenancy_location"], "c")
         cursor.execute("DELETE FROM staffing_shifttype WHERE id = %s", [sets["kinds"]["Długa"].pk])
     assert SpareStaffingRule.objects.count() == 2
 

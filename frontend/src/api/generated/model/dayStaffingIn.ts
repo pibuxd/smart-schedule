@@ -14,4 +14,5 @@ export interface DayStaffingIn {
   cells: DayCellIn[];
   /** @maxLength 200 */
   note?: string;
+  day_set?: number | null;
 }

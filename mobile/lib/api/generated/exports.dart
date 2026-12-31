@@ -188,6 +188,7 @@ export 'staffing/models/arranged_out.dart';
 export 'staffing/models/closure_in.dart';
 export 'staffing/models/closure_out.dart';
 export 'staffing/models/day_cell_in.dart';
+export 'staffing/models/day_set_out.dart';
 export 'staffing/models/day_staffing_in.dart';
 export 'staffing/models/employee_in.dart';
 export 'staffing/models/employee_in_experience.dart';

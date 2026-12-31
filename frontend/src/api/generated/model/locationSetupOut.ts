@@ -6,6 +6,7 @@
  */
 import type { ArrangedOut } from './arrangedOut';
 import type { ClosureOut } from './closureOut';
+import type { DaySetOut } from './daySetOut';
 import type { PositionOut } from './positionOut';
 import type { ShiftTypeOut } from './shiftTypeOut';
 import type { SpareStaffingCellOut } from './spareStaffingCellOut';
@@ -18,6 +19,7 @@ export interface LocationSetupOut {
   staffing: StaffingCellOut[];
   spare_staffing: SpareStaffingCellOut[];
   exceptions: StaffingExceptionOut[];
+  day_sets: DaySetOut[];
   closures: ClosureOut[];
   arranged: ArrangedOut[];
 }

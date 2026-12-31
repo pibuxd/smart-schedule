@@ -182,6 +182,40 @@ class SpareStaffingRule(CompanyOwnedModel):
         )
 
 
+class DaySetChoice(CompanyOwnedModel):
+    """The manager's choice of the set of shifts for one date: arranging uses that set there (1 = the main one) instead
+    of choosing, until the choice is taken off. A table of its own with the database's own cascade, like
+    `SpareStaffingRule`, so that a version without it works on the same database."""
+
+    company_from = "location"
+
+    company = models.ForeignKey(
+        "tenancy.Company",
+        on_delete=models.CASCADE,
+        related_name="+",
+        blank=True,
+        verbose_name="firma",
+        db_constraint=False,
+    )
+    location = models.ForeignKey(Location, on_delete=models.CASCADE, related_name="+", db_constraint=False)
+    date = models.DateField("dzień")
+    staffing_set = models.PositiveSmallIntegerField("zestaw zmian (1 = główny)")
+
+    class Meta:
+        verbose_name = "zestaw zmian wybrany na dzień"
+        verbose_name_plural = "zestawy zmian wybrane na dni"
+        ordering = ["location", "date"]
+        constraints = [
+            models.UniqueConstraint(fields=["location", "date"], name="day_set_choice_unique_day"),
+            models.CheckConstraint(
+                condition=Q(staffing_set__gte=MAIN_SET, staffing_set__lte=MAX_SETS), name="day_set_choice_set_range"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.date}: zestaw {self.staffing_set}"
+
+
 class StaffingException(CompanyOwnedModel):
     """Staffing on a specific date that replaces the weekday rule (e.g. Christmas Eve, count 0 = closed)."""
 

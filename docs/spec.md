@@ -210,6 +210,11 @@ działa bez zmian.
 - Uwagi nad grafikiem mówią, w które dni wszedł zestaw zapasowy.
 - Zestaw dnia zostaje przy ponownym układaniu, gdy jest w nim przypięta zmiana, godziny wpisane ręcznie albo zmiana,
   która już się zaczęła. W opublikowanym grafiku pierwszeństwo ma zestaw, który ludzie już znają.
+- **Zestaw na stałe dla daty.** W „Obsadzie w wybrane dni” kierownik może wybrać zestaw zmian jednego dnia: główny albo
+  zapasowy. „Ułóż od nowa” i „Ułóż inaczej” biorą wtedy ten zestaw, także gdy zostaną przy nim braki (widać je jak
+  zwykle), aż kierownik wróci do „Wybiera Grafikomat”. Wybór ma pierwszeństwo przed przypiętymi zmianami tego dnia, ale
+  nie przed zmianą, która już się zaczęła. Kalendarz oznacza takie dni, a uwagi pod grafikiem je wymieniają. Zapasowy
+  zestaw wchodzi na datę cały, bez własnych liczb tego dnia.
 - Data z własną obsadą w kalendarzu nie ma wyboru: liczy się główny zestaw z jej zmianami. „Dodaj miejsce” i „Usuń miejsce”
   w dniu z zestawem zapasowym zapisują cały ten zestaw jako obsadę daty.
 

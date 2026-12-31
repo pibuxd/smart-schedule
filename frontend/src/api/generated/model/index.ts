@@ -57,6 +57,7 @@ export * from './dataAgreementOut';
 export * from './dayCellIn';
 export * from './dayIn';
 export * from './dayInState';
+export * from './daySetOut';
 export * from './daysOut';
 export * from './dayStaffingIn';
 export * from './deleteAccountIn';
