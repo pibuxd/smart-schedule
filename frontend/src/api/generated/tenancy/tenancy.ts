@@ -37,12 +37,15 @@ import type {
   LocationIn,
   LocationOut,
   LocationUpdateIn,
+  ManagerOut,
   ManagerOverviewOut,
   ManagerOverviewParams,
   MyInvitationOut,
   PeopleIn,
   PeopleListOut,
-  ReadPeopleListBody
+  PromoteIn,
+  ReadPeopleListBody,
+  RemoveManagerParams
 } from '../model';
 
 import { apiFetch } from '../../http';
@@ -1389,6 +1392,389 @@ export const useCancelInvitation = <TError = ErrorOut,
         TContext
       > => {
       return useMutation(getCancelInvitationMutationOptions(options), queryClient);
+    }
+    export type locationManagersResponse200 = {
+  data: ManagerOut[]
+  status: 200
+}
+
+export type locationManagersResponse403 = {
+  data: ErrorOut
+  status: 403
+}
+
+export type locationManagersResponse404 = {
+  data: ErrorOut
+  status: 404
+}
+
+export type locationManagersResponseSuccess = (locationManagersResponse200) & {
+  headers: Headers;
+};
+export type locationManagersResponseError = (locationManagersResponse403 | locationManagersResponse404) & {
+  headers: Headers;
+};
+
+export type locationManagersResponse = (locationManagersResponseSuccess | locationManagersResponseError)
+
+export const getLocationManagersUrl = (locationId: string,) => {
+
+
+
+
+  return `/api/locations/${locationId}/managers`
+}
+
+/**
+ * Who runs the location besides the owner, by surname (owner only).
+ * @summary Location Managers
+ */
+export const locationManagers = async (locationId: string, options?: Parameters<typeof apiFetch>[1]): Promise<locationManagersResponse> => {
+
+  return apiFetch<locationManagersResponse>(getLocationManagersUrl(locationId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getLocationManagersQueryKey = (locationId: string,) => {
+    return [
+    `/api/locations/${locationId}/managers`
+    ] as const;
+    }
+
+
+export const getLocationManagersQueryOptions = <TData = Awaited<ReturnType<typeof locationManagers>>, TError = ErrorOut>(locationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof locationManagers>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getLocationManagersQueryKey(locationId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof locationManagers>>> = ({ signal }) => locationManagers(locationId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: locationId !== null && locationId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof locationManagers>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type LocationManagersQueryResult = NonNullable<Awaited<ReturnType<typeof locationManagers>>>
+export type LocationManagersQueryError = ErrorOut
+
+
+/**
+ * Who runs the location besides the owner, by surname (owner only).
+ * @summary Location Managers
+ */
+export function useLocationManagers<TData = Awaited<ReturnType<typeof locationManagers>>, TError = ErrorOut>(
+ locationId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof locationManagers>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof locationManagers>>,
+          TError,
+          Awaited<ReturnType<typeof locationManagers>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Who runs the location besides the owner, by surname (owner only).
+ * @summary Location Managers
+ */
+export function useLocationManagers<TData = Awaited<ReturnType<typeof locationManagers>>, TError = ErrorOut>(
+ locationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof locationManagers>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof locationManagers>>,
+          TError,
+          Awaited<ReturnType<typeof locationManagers>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Who runs the location besides the owner, by surname (owner only).
+ * @summary Location Managers
+ */
+export function useLocationManagers<TData = Awaited<ReturnType<typeof locationManagers>>, TError = ErrorOut>(
+ locationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof locationManagers>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Who runs the location besides the owner, by surname (owner only).
+ * @summary Location Managers
+ */
+export function useLocationManagers<TData = Awaited<ReturnType<typeof locationManagers>>, TError = ErrorOut>(
+ locationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof locationManagers>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getLocationManagersQueryOptions(locationId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export type makeManagerResponse201 = {
+  data: ManagerOut
+  status: 201
+}
+
+export type makeManagerResponse402 = {
+  data: ErrorOut
+  status: 402
+}
+
+export type makeManagerResponse403 = {
+  data: ErrorOut
+  status: 403
+}
+
+export type makeManagerResponse404 = {
+  data: ErrorOut
+  status: 404
+}
+
+export type makeManagerResponse409 = {
+  data: ErrorOut
+  status: 409
+}
+
+export type makeManagerResponseSuccess = (makeManagerResponse201) & {
+  headers: Headers;
+};
+export type makeManagerResponseError = (makeManagerResponse402 | makeManagerResponse403 | makeManagerResponse404 | makeManagerResponse409) & {
+  headers: Headers;
+};
+
+export type makeManagerResponse = (makeManagerResponseSuccess | makeManagerResponseError)
+
+export const getMakeManagerUrl = (locationId: string,) => {
+
+
+
+
+  return `/api/locations/${locationId}/managers`
+}
+
+/**
+ * An employee of the location also runs it from now on, without another invitation (owner only).
+ * @summary Make Manager
+ */
+export const makeManager = async (locationId: string,
+    promoteIn: PromoteIn, options?: Parameters<typeof apiFetch>[1]): Promise<makeManagerResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<makeManagerResponse>(getMakeManagerUrl(locationId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(promoteIn)
+  }
+);}
+
+
+
+
+
+export const getMakeManagerMutationKey = () => ['makeManager'] as const;
+
+export const getMakeManagerMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof makeManager>>, TError,MakeManagerMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof makeManager>>, TError,MakeManagerMutationVariables, TContext> => {
+
+const mutationKey = getMakeManagerMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof makeManager>>, MakeManagerMutationVariables> = (props) => {
+          const {locationId,data} = props ?? {};
+
+          return  makeManager(locationId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MakeManagerMutationResult = NonNullable<Awaited<ReturnType<typeof makeManager>>>
+    export type MakeManagerMutationBody = PromoteIn
+    export type MakeManagerMutationError = ErrorOut
+    export type MakeManagerMutationVariables = {locationId: string;data: PromoteIn}
+
+    /**
+ * An employee of the location also runs it from now on, without another invitation (owner only).
+ * @summary Make Manager
+ */
+export const useMakeManager = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof makeManager>>, TError,MakeManagerMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof makeManager>>,
+        TError,
+        MakeManagerMutationVariables,
+        TContext
+      > => {
+      return useMutation(getMakeManagerMutationOptions(options), queryClient);
+    }
+    export type removeManagerResponse204 = {
+  data: void
+  status: 204
+}
+
+export type removeManagerResponse402 = {
+  data: ErrorOut
+  status: 402
+}
+
+export type removeManagerResponse403 = {
+  data: ErrorOut
+  status: 403
+}
+
+export type removeManagerResponse404 = {
+  data: ErrorOut
+  status: 404
+}
+
+export type removeManagerResponse409 = {
+  data: ErrorOut
+  status: 409
+}
+
+export type removeManagerResponseSuccess = (removeManagerResponse204) & {
+  headers: Headers;
+};
+export type removeManagerResponseError = (removeManagerResponse402 | removeManagerResponse403 | removeManagerResponse404 | removeManagerResponse409) & {
+  headers: Headers;
+};
+
+export type removeManagerResponse = (removeManagerResponseSuccess | removeManagerResponseError)
+
+export const getRemoveManagerUrl = (locationId: string,
+    managerId: string,
+    params?: RemoveManagerParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/locations/${locationId}/managers/${managerId}?${stringifiedParams}` : `/api/locations/${locationId}/managers/${managerId}`
+}
+
+/**
+ * The person stops running the location (owner only); with `leave` they stop working shifts there too. Whoever
+ * has nothing left in the company loses access to it.
+ * @summary Remove Manager
+ */
+export const removeManager = async (locationId: string,
+    managerId: string,
+    params?: RemoveManagerParams, options?: Parameters<typeof apiFetch>[1]): Promise<removeManagerResponse> => {
+
+  return apiFetch<removeManagerResponse>(getRemoveManagerUrl(locationId,managerId,params),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getRemoveManagerMutationKey = () => ['removeManager'] as const;
+
+export const getRemoveManagerMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeManager>>, TError,RemoveManagerMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof removeManager>>, TError,RemoveManagerMutationVariables, TContext> => {
+
+const mutationKey = getRemoveManagerMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removeManager>>, RemoveManagerMutationVariables> = (props) => {
+          const {locationId,managerId,params} = props ?? {};
+
+          return  removeManager(locationId,managerId,params,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RemoveManagerMutationResult = NonNullable<Awaited<ReturnType<typeof removeManager>>>
+
+    export type RemoveManagerMutationError = ErrorOut
+    export type RemoveManagerMutationVariables = {locationId: string;managerId: string;params?: RemoveManagerParams}
+
+    /**
+ * The person stops running the location (owner only); with `leave` they stop working shifts there too. Whoever
+ * has nothing left in the company loses access to it.
+ * @summary Remove Manager
+ */
+export const useRemoveManager = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeManager>>, TError,RemoveManagerMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof removeManager>>,
+        TError,
+        RemoveManagerMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRemoveManagerMutationOptions(options), queryClient);
     }
     export type managerOverviewResponse200 = {
   data: ManagerOverviewOut

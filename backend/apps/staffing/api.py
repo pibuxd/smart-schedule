@@ -221,6 +221,11 @@ class EmployeeOut(Schema):
     is_active: bool
     # True for the owner or a manager who also works shifts.
     is_manager: bool
+    # The owner runs every location already, so there is nothing to promote them to and no role to take away.
+    is_owner: bool = False
+    # In a location's list: whether I may remove the person from it, and switch them off the schedule when it is their
+    # main one (managers and the owner: only the owner may).
+    can_remove: bool = True
     # Shifts from today on in drafts not published yet: switching the person off leaves them to be moved.
     draft_shifts: int = 0
     # The person's main location. In the list of another location the person works there as an extra location
@@ -228,7 +233,7 @@ class EmployeeOut(Schema):
     home_location_id: UUID | None = None
     home_location_name: str = ""
     is_home: bool = True
-    # Shifts from today on in published schedules: removing the person leaves them on these shifts.
+    # Shifts from today on in published schedules: removing the person empties the ones that have not started.
     published_shifts: int = 0
     # The person's other locations (main and extra, without the listed one): removing them from the listed location
     # keeps them there.
@@ -712,6 +717,7 @@ def _employee_out(
         target_fte=profile.target_fte,
         is_active=profile.is_active,
         is_manager=profile.membership.is_manager,
+        is_owner=profile.membership.role == Role.OWNER,
     )
 
 
@@ -780,7 +786,7 @@ def location_employees(request, location_id: UUID):
         ctx.qs(EmployeeProfile)
         .filter(works_in_q(location), removed_at__isnull=True)
         .select_related("membership__user", "home_location")
-        .prefetch_related("extra_locations")
+        .prefetch_related("extra_locations", "membership__locations")
         .order_by("pk")
     )
     profiles.sort(key=lambda p: (not p.is_active, by_surname(p.membership.user)))
@@ -807,7 +813,15 @@ def location_employees(request, location_id: UUID):
             p.membership.user_id in elsewhere,
             waiting,
             personal=personal,
-        ).model_copy(update={"draft_shifts": drafts.get(p.pk, 0), "published_shifts": published.get(p.pk, 0)})
+        ).model_copy(
+            update={
+                "draft_shifts": drafts.get(p.pk, 0),
+                "published_shifts": published.get(p.pk, 0),
+                "can_remove": removal.may_remove(
+                    ctx.membership, p.membership, location, waiting=p.membership.user.shown_phone in waiting
+                ),
+            }
+        )
         for p in profiles
     ]
 
@@ -947,8 +961,9 @@ def update_employee(request, employee_id: UUID, payload: EmployeeIn):
     """Name, positions, experience level, monthly maximum and target, or switching the person off
     (history stays). The same for a person who has not accepted the invitation yet, and then also the phone number."""
     ctx, profile = context_for(request, EmployeeProfile, employee_id)
-    if payload.phone is not None:
-        removal.lock_company(ctx.company.pk)  # another manager may be inviting the new number right now
+    if payload.phone is not None or payload.is_active is not None:
+        # Another manager may be inviting the new number, or the owner making this person a manager, right now.
+        removal.lock_company(ctx.company.pk)
     profile = removal.lock_person(profile)
     location = profile.home_location
     if payload.location_id is not None and payload.location_id != location.pk:
@@ -984,6 +999,10 @@ def update_employee(request, employee_id: UUID, payload: EmployeeIn):
             "Doświadczenie, godziny i wyłączenie z grafiku ustawia kierownik lokalu głównego tej osoby "
             f"({profile.home_location.name}).",
         )
+    if "is_active" in changed:
+        waiting = bool(_waiting_invitations(location, profile.membership.user.shown_phone))
+        if not removal.may_remove(ctx.membership, profile.membership, location, waiting=waiting):
+            raise HttpError(403, removal.ONLY_THE_OWNER_SWITCHES)
     if payload.phone is not None:
         if location.pk != profile.home_location_id:
             raise HttpError(409, f"Numer poprawia kierownik lokalu głównego tej osoby ({profile.home_location.name}).")
@@ -1041,12 +1060,13 @@ def update_employee(request, employee_id: UUID, payload: EmployeeIn):
 )
 def remove_employee(request, employee_id: UUID, location_id: UUID | None = None):
     """Remove the person from a location (`location_id`, by default their main one). From their only location
-    it is for good: shifts in saved schedules and their hours stay; a plain employee loses access to the company
-    and can come back only through a new invitation. From one of several locations only that location goes; the
-    person keeps working in the others (docs/plan.md, section 27)."""
+    it is for good: past shifts and their hours stay, shifts ahead become empty places; a plain employee loses
+    access to the company and can come back only through a new invitation. From one of several locations only that
+    location goes; the person keeps working in the others (docs/plan.md, section 27). Managers and the owner are
+    removed only by the owner (section 84)."""
     ctx, profile = context_for(request, EmployeeProfile, employee_id)
     location = ctx.get(Location, pk=location_id) if location_id else profile.home_location
     ctx.require_manager_of(location)
     ctx.require_writable()
-    removal.remove_from_location(profile, location)
+    removal.remove_from_location(profile, location, ctx.user)
     return Status(204, None)

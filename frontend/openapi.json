@@ -1112,6 +1112,248 @@
         ]
       }
     },
+    "/api/locations/{location_id}/managers": {
+      "get": {
+        "operationId": "location_managers",
+        "summary": "Location Managers",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "location_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Location Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ManagerOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Who runs the location besides the owner, by surname (owner only).",
+        "tags": [
+          "tenancy"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "make_manager",
+        "summary": "Make Manager",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "location_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Location Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagerOut"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "An employee of the location also runs it from now on, without another invitation (owner only).",
+        "tags": [
+          "tenancy"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromoteIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/locations/{location_id}/managers/{manager_id}": {
+      "delete": {
+        "operationId": "remove_manager",
+        "summary": "Remove Manager",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "location_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Location Id",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "manager_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Manager Id",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "leave",
+            "schema": {
+              "default": false,
+              "title": "Leave",
+              "type": "boolean"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "402": {
+            "description": "Payment Required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "The person stops running the location (owner only); with `leave` they stop working shifts there too. Whoever\nhas nothing left in the company loses access to it.",
+        "tags": [
+          "tenancy"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
     "/api/manager/overview": {
       "get": {
         "operationId": "manager_overview",
@@ -6813,7 +7055,7 @@
             }
           }
         },
-        "description": "Remove the person from a location (`location_id`, by default their main one). From their only location\nit is for good: shifts in saved schedules and their hours stay; a plain employee loses access to the company\nand can come back only through a new invitation. From one of several locations only that location goes; the\nperson keeps working in the others (docs/plan.md, section 27).",
+        "description": "Remove the person from a location (`location_id`, by default their main one). From their only location\nit is for good: past shifts and their hours stay, shifts ahead become empty places; a plain employee loses\naccess to the company and can come back only through a new invitation. From one of several locations only that\nlocation goes; the person keeps working in the others (docs/plan.md, section 27). Managers and the owner are\nremoved only by the owner (section 84).",
         "tags": [
           "staffing"
         ],
@@ -12463,6 +12705,78 @@
         "title": "PeopleIn",
         "type": "object"
       },
+      "ManagerOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "first_name": {
+            "title": "First Name",
+            "type": "string"
+          },
+          "last_name": {
+            "title": "Last Name",
+            "type": "string"
+          },
+          "phone": {
+            "title": "Phone",
+            "type": "string"
+          },
+          "employee_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Employee Id"
+          },
+          "also_manages": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Also Manages",
+            "type": "array"
+          },
+          "also_works_in": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Also Works In",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "first_name",
+          "last_name",
+          "phone",
+          "employee_id",
+          "also_manages",
+          "also_works_in"
+        ],
+        "title": "ManagerOut",
+        "type": "object"
+      },
+      "PromoteIn": {
+        "properties": {
+          "employee_id": {
+            "format": "uuid",
+            "title": "Employee Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "employee_id"
+        ],
+        "title": "PromoteIn",
+        "type": "object"
+      },
       "ExperiencedShortOut": {
         "properties": {
           "position_id": {
@@ -18092,6 +18406,16 @@
           },
           "is_manager": {
             "title": "Is Manager",
+            "type": "boolean"
+          },
+          "is_owner": {
+            "default": false,
+            "title": "Is Owner",
+            "type": "boolean"
+          },
+          "can_remove": {
+            "default": true,
+            "title": "Can Remove",
             "type": "boolean"
           },
           "draft_shifts": {

@@ -63,12 +63,21 @@ grafik czterech lokali w mniej niż 15 minut.
   wyłączyć. Dane firm są od siebie odizolowane.
 - Role: **właściciel** (wszystkie lokale, grupy, zapraszanie kierowników), **kierownik** (lokale, które mu przypisano;
   może ich mieć wiele) i **pracownik**. Kierownik może też sam pracować na zmianach.
+- **Kierowników mianuje i odwołuje tylko właściciel** (i zespół Grafikomatu), w „Pracownicy” lokalu:
+  - „Zrób kierownikiem tego lokalu” przy osobie, która tu pracuje: od razu, bez nowego zaproszenia, z powiadomieniem.
+    Osoba zachowuje zmiany, stanowiska i godziny. Kto nie przyjął jeszcze zaproszenia, musi to zrobić najpierw.
+  - „Odbierz rolę kierownika”: zostaje pracownikiem, jeśli pracuje na zmianach. Kto nie ma już w firmie żadnego lokalu, traci
+    do niej dostęp.
+  - „Usuń z lokalu” przy kierowniku zabiera rolę i pracę w tym lokalu naraz; inne lokale tej osoby zostają.
+  - Ostatniego kierownika też można usunąć, bo właściciel zarządza każdym lokalem. Właściciela nie da się odwołać.
+  - Zwykły kierownik nie usunie z lokalu ani nie wyłączy z grafiku innego kierownika ani właściciela, także gdy pracują
+    tu na zmianach. Siebie może zdjąć ze zmian i dalej zarządza.
 - Jedna osoba to jedno konto na numer telefonu w całym systemie. Może pracować w kilku firmach (wybiera firmę
   w nagłówku, a ekran startowy zależy od firmy wybranej ostatnio na tym urządzeniu) i w kilku lokalach jednej firmy.
 - Pracownik ma jeden **lokal główny** i dowolnie wiele **dodatkowych**. Dyspozycje, stopień, cel i maksimum godzin
-  oraz wyłączenie z grafiku są wspólne i ustawia je kierownik lokalu głównego; stanowiska ustawia kierownik każdego
-  lokalu u siebie. Generator każdego z lokali osoby może ją układać. Praca w lokalu, do którego ktoś nie należy, to
-  wyjątek: wzięcie oddanej zmiany.
+  oraz wyłączenie z grafiku są wspólne i ustawia je kierownik lokalu głównego (kierownika i właściciela wyłącza tylko
+  właściciel); stanowiska ustawia kierownik każdego lokalu u siebie. Generator każdego z lokali osoby może ją układać.
+  Praca w lokalu, do którego ktoś nie należy, to wyjątek: wzięcie oddanej zmiany.
 - Grafikomat nie zna typu umowy i nie sprawdza Kodeksu pracy (Piotr, 13.11.2026). Limity czasu pracy to zwykłe zasady,
   a za zgodność grafiku z prawem odpowiada kierownik.
 
@@ -333,7 +342,9 @@ i dodatku da się przez 24 godziny cofnąć („Cofanie usunięć”).
 
 - **Osoba** („Usuń z lokalu”): bez żadnej zmiany w zapisanych grafikach znika całkiem. Ze zmianami znika z list i traci
   dostęp, ale jej dawne zmiany i godziny zostają; wraca tylko przez nowe zaproszenie. Kto pracuje w kilku lokalach,
-  odchodzi tylko z tego jednego.
+  odchodzi tylko z tego jednego. **Zmiany, które się jeszcze nie zaczęły, stają się wolne**, w szkicach i w opublikowanym
+  grafiku, a pozostali kierownicy dostają o tym powiadomienie. Tak samo przy anulowanym i odrzuconym zaproszeniu,
+  także w innym lokalu, który tę osobę pożyczył.
 - **Stanowisko**: znika z ustawień i od ludzi, a dawne grafiki dalej pokazują jego nazwę.
 - **Grupa lokali** (właściciel): lokale zostają i zachowują zasady grupy jako własne. Tak samo lokal wyjęty z grupy;
   gdy wraca, zasady takie same jak w grupie znów idą za nią.

@@ -451,8 +451,8 @@ def accept_invitation(invitation_id, user) -> Invitation:
 
 
 def _tell_managers_declined(invitation: Invitation) -> None:
-    """The person leaves the location's list with their answer; shifts still ahead in a published schedule need
-    someone else."""
+    """The person leaves the location's list with their answer; their shifts still ahead in a published schedule
+    become empty and need someone else."""
     from apps.scheduling.models import Assignment, ScheduleVersion
 
     location = invitation.location
@@ -470,11 +470,12 @@ def _tell_managers_declined(invitation: Invitation) -> None:
         "location_id": str(location.pk),
         "count": len(dates),
         "date": dates[0].isoformat() if dates else None,
+        "freed": True,
     }
     notify(invitation.company_id, location_manager_ids(location), "invitation_declined", payload)
 
 
-def _leave(invitation: Invitation) -> None:
+def _leave(invitation: Invitation, by=None) -> None:
     """The invitation came to nothing, so the person does not work in the location after all."""
     membership = member_with_number(invitation.company_id, invitation.phone_e164)
     profile = getattr(membership, "employee_profile", None)
@@ -484,7 +485,7 @@ def _leave(invitation: Invitation) -> None:
         and profile.removed_at is None
         and profile.works_in(invitation.location)
     ):
-        remove_from_location(profile, invitation.location)
+        remove_from_location(profile, invitation.location, by, waiting=True)
 
 
 @transaction.atomic
@@ -498,7 +499,7 @@ def decline_invitation(invitation_id, user) -> Invitation:
 
 
 @transaction.atomic
-def cancel_invitation(invitation: Invitation) -> Invitation:
+def cancel_invitation(invitation: Invitation, by=None) -> Invitation:
     invitation = _decide(invitation.pk, InvitationStatus.CANCELLED)
-    _leave(invitation)
+    _leave(invitation, by)
     return invitation
