@@ -743,7 +743,8 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
 - **Dodatki z rozmowy.** „Dodatek nocny 8 zł od 22 do 6 od 1 lutego”, „dodatek Noc ma być 9 zł od marca”, „zakończ dodatek
   Noc od kwietnia”. Zasady są te same co przy stawkach: liczba, godziny, dni i stanowiska muszą być w wiadomości kierownika,
   a każda zmiana ma własny przycisk („Dodaj dodatek”, „Zmień dodatek”, „Zakończ dodatek”) i pokazuje warunki obecne i nowe.
-  Usunięcie dodatku całkiem, także za zmiany, które już były, zostaje na ekranie.
+  Zakończenie dodatku z rozmowy da się przez 24 godziny [cofnąć w „Usuniętych”](#cofanie-usunięć), tak jak zakończenie
+  na ekranie. Usunięcie dodatku całkiem, także za zmiany, które już były, zostaje na ekranie.
 - **Stanowiska z rozmowy.** „Dodaj stanowisko Barista”, „zmień nazwę stanowiska Kasa na Kasjer”. To zwykłe zmiany
   w planie, zapisuje je „Zatwierdź zmiany”. Nazwa musi być w wiadomości kierownika. Stanowisko usuwa się na ekranie.
 - Gdy ktoś zmieni zasadę z planu po jego przygotowaniu, zatwierdzenie nie zapisuje nic i prosi o nowe polecenie.

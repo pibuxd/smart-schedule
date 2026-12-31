@@ -3850,7 +3850,9 @@ Testy: `tests/test_assistant_rates.py`, `tests/test_assistant_written.py`. Prób
    Nazwę nowego dodatku aplikacja bierze ze słów kierownika, a gdy jej tam nie ma, wpisuje „Dodatek”. Każdą zmianę
    aplikacja najpierw wykonuje funkcją ekranu (`pay/supplements.py`) w transakcji, którą cofa: stąd warunki „po zmianie”
    i różnica w wypłatach za zmiany, które już były. Przyciski: „Dodaj dodatek”, „Zmień dodatek”, „Zakończ dodatek”
-   (`actions.button_of`). Usunięcie dodatku całkiem, także wstecz, zostaje na ekranie do czasu cofania usunięć.
+   (`actions.button_of`). Zakończenie idzie przez `pay.supplements.end(…, via="assistant")`, czyli przez `pay.removal`
+   jak „Zakończ dodatek” na ekranie: przez 24 godziny czeka w „Usuniętych” ([87](#s87)) z dopiskiem, że to asystent,
+   a propozycja mówi o tym od razu (`CAN_UNDO`). Usunięcie dodatku całkiem, także wstecz, zostaje na razie na ekranie.
 9. **Stanowiska.** Nowe stanowisko i inna nazwa to zwykłe zmiany: zapisuje je „Zatwierdź zmiany”, funkcjami ekranu
    (`staffing/position_names.py`). Nazwa musi stać w wiadomości kierownika (`written.has_name`): dosłownie („Kasa 2”) albo,
    gdy to same litery, w innym przypadku („dodaj stanowisko baristy”). Zmiana nazwy pamięta starą nazwę i przy
