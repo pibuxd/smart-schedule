@@ -3645,5 +3645,6 @@ tym, czego nie da się cofnąć.
    `AssistantUsage`. Awaria drugiej części to awaria całej wiadomości: połowy planu nie pokazujemy.
 3. **Zasada zmieniona w międzyczasie.** Plan zapisuje `rules_before`: ustawienia zmienianych zasad, a gdy zmienia miejsce,
    także kolejność włączonych. Przy zatwierdzeniu inny stan to 409 (`STALE_RULES`). Zmiana innej zasady nie przeszkadza.
-4. **Dalej, po kolei:** ustawienia lokalu, ludzie, stawki od dziś (stara i nowa kwota, zapis kto i kiedy zatwierdził),
-   publikacja i przypinanie, potem brakujące działania pracownika.
+4. **Dalej, po kolei:** ustawienia lokalu razem z zapasowymi zestawami zmian (odczyt, dodanie, zmiana, wybór głównego), ludzie
+   i ich urlopy (kto i kiedy, zatwierdzenie, odmowa), stawki od dziś (stara i nowa kwota, zapis kto i kiedy zatwierdził),
+   publikacja i przypinanie, potem brakujące działania pracownika, w tym prośba o urlop i jej wycofanie.

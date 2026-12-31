@@ -698,8 +698,8 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
   okresu i dyspozycji. Druga przygotowuje tylko stałe ustawienia lokali i włącza się, gdy wiadomość o nie prosi, a osoba ma
   do nich prawo. Część codzienna nie ma jak zmienić ustawień. Plan do zatwierdzenia jest zawsze jeden.
 - Gdy ktoś zmieni zasadę z planu po jego przygotowaniu, zatwierdzenie nie zapisuje nic i prosi o nowe polecenie.
-- **Zawsze ręcznie**: usuwanie ludzi, konta, lokali, grup, stanowisk, rodzajów zmian, okresów i grafików, role kierowników,
-  stawki za minione dni i usuwanie stawek, numery kont bankowych, umowa powierzenia i kody dostępu.
+- **Zawsze ręcznie**: usuwanie ludzi, konta, lokali, grup, stanowisk, rodzajów zmian i ich zestawów, okresów i grafików, role
+  kierowników,  stawki za minione dni i usuwanie stawek, numery kont bankowych, umowa powierzenia i kody dostępu.
 - Zmiana, której nie da się zapisać, blokuje cały plan, a asystent mówi dlaczego. Wyjątki pomija i nazywa: osobę wyłączoną
   z grafiku i osobę, której nie można zaprosić.
 - **Polecenie o osobie** („Ania nie zamyka w piątki”) jest ważniejsze niż prośby pracowników. To dalej życzenie: plan nie obiecuje,
