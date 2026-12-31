@@ -38,8 +38,23 @@ MAX_RESULT_CHARS = 120_000
 # Pay, rates and supplements are sent since 23.11.2026 (Piotr: the assistant works out earnings; personal-data rules
 # come later, docs/plan.md section 35).
 DROPPED_KEYS = frozenset(
-    {"phone", "phone_e164", "bank_account", "revision", "headers", "link", "assignment_id"}
-    | {"can_change_account", "can_change_phone"}
+    {
+        "phone",
+        "phone_e164",
+        "bank_account",
+        "revision",
+        "headers",
+        "link",
+        "assignment_id",
+        # What the "Pracownicy" form may change: only the screen needs it.
+        "can_change_account",
+        "can_change_phone",
+        # Leave stays out of the model until its guides know it (docs/plan.md 86; notifications: `_without_leave`).
+        "leaves",
+        "leave_askable",
+        "leave_needs_approval",
+        "leave",
+    }
 )
 # `<x>_id` next to `<x>_name` is dropped (the model reads the name), except the ids it passes to other tools.
 KEPT_IDS = ("version_id", "period_id", "shift_id")
@@ -564,6 +579,8 @@ class Toolbox:
             for row in body:
                 if isinstance(row, dict) and "id" in row:
                     row["period_id"] = row.pop("id")  # as the tools call it: the model passed it as version_id
+        elif tool.name == "my_notifications" and isinstance(body, dict):
+            _without_leave(body)
         elif tool.name == "handover_shifts" and isinstance(body, list):
             for row in body:
                 if isinstance(row, dict):
@@ -1628,6 +1645,14 @@ def _around(shift: dict) -> tuple[list[str], list[str]]:
 
 
 DAY_MINUTES = 24 * 60
+
+
+def _without_leave(body: dict) -> None:
+    """Notifications about leave name people and days (docs/plan.md 86), so the model gets neither them nor their
+    count."""
+    rows = [row for row in body.get("notifications") or [] if not str(row.get("kind")).startswith("leave_")]
+    body["notifications"] = rows
+    body["unread"] = sum(not row.get("read") for row in rows)
 
 
 def _add_sums(body: Any, arguments: dict) -> None:

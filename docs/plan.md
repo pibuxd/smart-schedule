@@ -15,7 +15,7 @@ angielsku, teksty interfejsu po polsku.
 | Logowanie, numery, sesja, konto | [9](#s9) logowanie · [43](#s43) numery z innych krajów · [57](#s57) sesja · [52](#s52) usuwanie konta · [53](#s53) i [56](#s56) bramka SMS, testerzy, konto recenzenta |
 | Firma, dostęp, zespół | [14](#s14) okres próbny · [58](#s58) konto zespołu · [62](#s62) panel zespołu · [85](#s85) panel admina · [71](#s71) środki na kontach usług · [66](#s66) umowa powierzenia |
 | Lokal i ludzie | [13](#s13) ekrany kierownika · [26](#s26) obsada dnia · [16](#s16) i [21](#s21) doświadczenie · [27](#s27) kilka lokali · [40](#s40) i [69](#s69) zaproszenia · [25](#s25) usuwanie · [42](#s42) numer konta i stawki · [72](#s72) cel godzin z etatu |
-| Dyspozycje | [12](#s12), [15](#s15) i [15a](#s15a) „Kiedy mogę” · [44](#s44) i [45](#s45) „nie mogę” na cały dzień · [68](#s68) zmiany przez kierownika · [74](#s74) zmiany przez asystenta · [77](#s77) i [80](#s80) przypomnienie i prośba z rozmowy, zaznaczanie z rozmowy |
+| Dyspozycje | [12](#s12), [15](#s15) i [15a](#s15a) „Kiedy mogę” · [44](#s44) i [45](#s45) „nie mogę” na cały dzień · [68](#s68) zmiany przez kierownika · [74](#s74) zmiany przez asystenta · [77](#s77) i [80](#s80) przypomnienie i prośba z rozmowy, zaznaczanie z rozmowy · [86](#s86) urlopy |
 | Silnik i układanie | [10](#s10) walidator i ocena · [11](#s11) generator · [17](#s17) zasady zamiast Kodeksu pracy · [73](#s73) jedna zmiana dziennie · [36](#s36) „Ułóż inaczej” · [39](#s39) bez limitu · [33](#s33) usuwanie szkicu i opublikowanego grafiku |
 | Grafik, oddawanie, godziny, pieniądze | [14](#s14) edycja i publikacja · [75](#s75) dowolne godziny · [18](#s18), [23](#s23) i [24](#s24) oddawanie i zamiany · [76](#s76), [78](#s78) i [80](#s80) to samo z rozmowy z asystentem · [31](#s31) nadgodziny · [35](#s35) wypłata · [82](#s82) suma godzin i niedobory |
 | Asystent | [20](#s20) podstawy · [20a](#s20a) rozmowa, ustalenia, odczyt danych · [30](#s30) OpenRouter · [29](#s29), [47](#s47) i [50](#s50) rodzaje próśb · [34](#s34) dopytywanie · [37](#s37) prośby na stałe · [38](#s38) koszty · [51](#s51) duże lokale · [74](#s74) zmiana dyspozycji za kierownika · [76](#s76) obsada zmian · [81](#s81) zasady wielu lokali · [77](#s77) przypomnienie o dyspozycjach · [78](#s78) oddanie zmiany · [80](#s80) cały miesiąc w rozmowie · [79](#s79) próba na prawdziwym modelu · [59](#s59), [63](#s63) i [70](#s70) przeglądy |
@@ -208,6 +208,7 @@ się z kodem. Z `DJANGO_DEBUG=1` dokumentacja jest też pod `/api/docs`. Nazwa w
 | `scheduling` | okresy, układanie, wersje, edycja, publikacja, `GET /me/schedule` |
 | `marketplace` | oddawanie, branie, decyzje, zamiany w opublikowanym grafiku |
 | `worktime` | zgłoszenia innych godzin i decyzje |
+| `leave` | urlopy: prośba pracownika, decyzja kierownika |
 | `pay` | stawki stanowisk i osób, dodatki |
 | `reports` | godziny miesiąca i CSV |
 | `assistant` | polecenia kierownika, plany, ustalenia, polecenia o osobach |
@@ -224,7 +225,7 @@ bez dostępu dostaje 402 na każdą zmianę; obiekt innej firmy daje 404. Admin 
 | `/grafik-pracy` | opis dla wyszukiwarek, zwykły HTML |
 | `/rejestracja`, `/zaproszenia` | „Załóż firmę”, zaproszenia |
 | `/grafik`, `/kiedy-moge`, `/powiadomienia` | pracownik: „Mój grafik”, „Kiedy mogę”, „Powiadomienia” |
-| `/kierownik` | „Lokale”, a obok „Pracownicy” (`/pracownicy`), „Oddane zmiany” (`/oddane-zmiany`), „Godziny” (`/godziny`), „Powiadomienia” (`/powiadomienia`), „Dostęp” (`/dostep`) |
+| `/kierownik` | „Lokale”, a obok „Pracownicy” (`/pracownicy`), „Oddane zmiany” (`/oddane-zmiany`), „Urlopy” (`/urlopy`), „Godziny” (`/godziny`), „Powiadomienia” (`/powiadomienia`), „Dostęp” (`/dostep`) |
 | `/kierownik/lokal/{id}/…` | zakładki lokalu: `dyspozycje`, `grafik`, `asystent` („Ustalenia”), `pracownicy`, `ustawienia`, `zasady` |
 | `/kierownik/grupa/{id}/zasady` | zasady grupy lokali |
 | `/zespol`, `/zespol/firma/{id}` | panel zespołu Grafikomatu |
@@ -3411,3 +3412,40 @@ usunąć, są takie jak wcześniej.
 6. **Godziny.** Nazwy zmian i innych godzin (`Shift.__str__`, `HoursChange.__str__`) są w czasie polskim, wcześniej były w UTC.
 
 Testy: `tests/test_admin_lists.py` (sprawdza wszystkie zarejestrowane klasy, także nowe) i `tests/test_admin.py`.
+
+<a id="s86"></a>
+
+## 86. Urlopy (31.12.2026)
+
+Zakres: spec.md, „Urlopy”.
+
+1. **Dane**: aplikacja `apps/leave`, `LeaveRequest` (osoba, `days` jako lista dat ISO, `first_day` i `last_day`, status
+   `pending|approved|rejected|cancelled`, kto i kiedy zdecydował). Jedna odpowiedź to jeden wiersz, także gdy dni nie są
+   po kolei. Nie ma powodu, rodzaju ani wymiaru urlopu.
+2. **Kalendarz jest jedynym źródłem dla generatora.** Dzień czekającego albo zatwierdzonego urlopu jest zawsze „nie mogę”.
+   Pilnują tego `services.guard` (pracownik dostaje 409, dopóki nie wycofa urlopu; powtarzanie i kopiowanie miesiąca omija te
+   dni) i `services.release` (kierownik otwiera dzień, więc dzień wypada z urlopu;
+   `days_not_mine` zamyka dni urlopu przed kierownikiem, który o nim nie decyduje: `leave` w `PersonAvailabilityOut`).
+   Asystent (`marking.py`, `calendars.py`) i propozycje przy prośbach (`_Calendar.offer`) takie dni pomijają. Silnik i walidator nic o urlopach nie wiedzą.
+3. **O co pytać** mówi `GET /me/calendar`: `leave_askable` (dni bez `availability_requested_at` w okresach wszystkich lokali
+   osoby, otwarte w kalendarzu i bez urlopu) i `leaves` (moje urlopy, które się nie skończyły; odrzucone przez 14 dni).
+4. **API** (`apps/leave/api.py`): `POST /me/leaves`, `POST /leaves/{id}/cancel`, `GET /manager/leaves`,
+   `POST /leaves/{id}/approve` i `/reject` (także cofnięcie zgody). Każda zmiana blokuje najpierw osobę
+   (`removal.lock_person`), tak jak zapis kalendarza. Usunięcie osoby i konta usuwa też jej urlopy.
+   Urlop kierownika we własnym lokalu głównym: `services.needs_no_approval` (zatwierdzony przy zgłoszeniu) i
+   `is_own_decision` (`own_decision` w API; inni nie cofną zgody, dopóki ta osoba prowadzi ten lokal).
+   Zmianę lokalu głównego zgłasza `tell_new_managers` (tylko czekające i tylko tym, którzy dotąd o nich nie decydowali).
+5. **Powiadomienia**: `leave_requested`, `leave_cancelled` (tylko zatwierdzony), `leave_approved`, `leave_rejected`.
+6. **Strona**: `features/availability/MyLeaves.tsx` (`LeaveQuestion` nad pędzlem, `MyLeaves` pod kalendarzem),
+   `features/manager/LeavesScreen.tsx`. Na telefonie „Urlopy” są w „Menu” z liczbą czekających, bo na pasku nie ma miejsca.
+7. **Aplikacja Flutter**: `features/availability/leaves.dart`. Kierownik otwiera „Urlopy” na stronie. Starsza aplikacja nie
+   pyta, a przy zmianie dnia z urlopem pokazuje zdanie z serwera.
+8. **Powrót do starszego kodu**: klucze obce `employee` i `decided_by` mają w bazie `ON DELETE CASCADE` i `SET NULL`
+   (migracja 0001, SQL), bo starszy kod nie zna tabeli i bez tego nie usunąłby osoby z urlopem. Migracji nie trzeba cofać.
+   Starszy kod nie pilnuje dni urlopu, więc po ponownym wdrożeniu trzeba sprawdzić urlopy, których dni ktoś wtedy otworzył.
+
+Założenia: decyduje kierownik lokalu głównego; asystent nie dostaje danych o urlopach (`tools.DROPPED_KEYS`,
+`_without_leave` dla powiadomień, `context.without_leave` dla historii rozmowy), dopóki nie
+sprawdzimy tego na prawdziwym modelu ([79](#s79)); pytanie bez odpowiedzi znika po wyjściu z ekranu, a dni zostają „nie
+mogę”; same dni i decyzja mieszczą się w „dyspozycjach i prośbach” z polityki prywatności i umowy powierzenia, więc
+ich treść się nie zmienia.

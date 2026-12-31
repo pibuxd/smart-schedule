@@ -19,5 +19,6 @@ export interface PersonAvailabilityOut {
   days: GridDayOut[];
   late_days: number;
   locked: string[];
+  leave?: string[];
   arranged: string[];
 }

@@ -117,7 +117,9 @@ Pracownik używa Grafikomatu głównie na telefonie: w aplikacji albo na stronie
   poprawiać dalej, aż grafik zostanie ułożony; kierownik widzi przy nich znak „po terminie”.
 - Odpowiedzieć da się zawsze. Gdy wszystkie dni, o które pyta drugi lokal, są już w grafiku pierwszego, ekran mówi, czemu nie
   ma czego zaznaczyć, a „Wyślij kierownikowi” zostaje.
-- Pod kalendarzem są „Twoje prośby” ([Prośby pracownika](#prośby-pracownika)).
+- **Urlop**: „nie mogę” na dni, o które kierownik jeszcze nie poprosił, wywołuje pytanie „Czy to urlop?”
+  ([Urlopy](#urlopy)).
+- Pod kalendarzem są „Twoje urlopy” i „Twoje prośby” ([Prośby pracownika](#prośby-pracownika)).
 
 ## Oddawanie i branie zmian
 
@@ -170,7 +172,7 @@ telefon ma tylko szybkie sprawy kierownika; resztę otwiera na stronie.
   przyciskiem, który prowadzi do następnego kroku (poproś o dyspozycje → ułóż grafik → opublikuj). Nowy lokal ma listę
   „Zanim ułożysz pierwszy grafik”.
 - Lokal ma zakładki „Dyspozycje”, „Grafik”, „Ustalenia”, „Pracownicy”, „Ustawienia” i „Zasady”. Obok „Lokali” są
-  „Pracownicy” (wszyscy z lokali tego kierownika, z wyszukiwaniem), „Oddane zmiany”, „Godziny”, „Powiadomienia” i „Dostęp”.
+  „Pracownicy” (wszyscy z lokali tego kierownika, z wyszukiwaniem), „Oddane zmiany”, „Urlopy”, „Godziny”, „Powiadomienia” i „Dostęp”.
 - **Na telefonie** zakładki są na dole, a rzadsze miejsca pod „Menu” u góry. „Grafik” pokazuje jeden dzień: nad nim jest
   tydzień z liczbą braków przy dniach, a „Następny dzień bez pełnej obsady” prowadzi przez braki po kolei. Osobę
   przenosi się po przytrzymaniu, bo zwykłe przesunięcie palcem przewija.
@@ -266,6 +268,33 @@ czekać, aż wszyscy się zalogują, a kartki od kogoś bez telefonu nie było g
   - „Może tylko od 5 do 14” to „mogę” w tych godzinach. „Chętnie” wpisuje się tylko, gdy kierownik tak napisze.
   - Gdy pracownik zmienił te same dni po przygotowaniu propozycji, nic się nie zapisuje i trzeba napisać jeszcze raz.
   - Gdy osoba ma już w grafiku zmianę w taki dzień, plan ją wymienia: grafik poprawia kierownik.
+
+## Urlopy
+
+Zlecenie z 31.12.2026: „gdy pracownik zaznaczy w „kiedy mogę” na czerwono coś w okresie, na który nie ma jeszcze prośby
+o dyspozycje, zapytaj go, czy to urlop, a gdy to potwierdzi, daj to u kierownika w zakładce urlopy do zaakceptowania”.
+
+- **Kiedy pytamy**: tylko przy „nie mogę” na dni, o które żaden lokal pracownika nie wysłał jeszcze „Poproś
+  o dyspozycje”. Okres, który kierownik tylko założył, nie jest jeszcze prośbą. Pytanie zbiera kolejno zaznaczane dni, także
+  z dwóch miesięcy, więc odpowiada się raz: „Tak, poproś o urlop” albo „Nie”.
+- **Dni od razu są „nie mogę”** i takie zostają, zanim kierownik zdecyduje. W kalendarzu mają napis „urlop”.
+- **Decyduje kierownik lokalu głównego** (albo właściciel) w zakładce „Urlopy”: „Zatwierdź urlop” albo „Odrzuć”. Dostaje
+  powiadomienie o prośbie, a pracownik o decyzji. Zgodę można cofnąć. Gdy osoba z czekającą prośbą zmienia lokal główny,
+  powiadomienie dostaje też kierownik nowego.
+- **Kierownik sam decyduje o swoim urlopie** (31.12.2026), właściciel też: urlop jest od razu zatwierdzony, nikt nie
+  dostaje prośby, a w „Urlopach” widać, że to własny urlop kierownika. Wycofać go może tylko on sam. Dotyczy to jego lokalu
+  głównego: kto prowadzi tylko inny lokal, prosi jak każdy. Kto został kierownikiem, gdy jego prośba już czekała,
+  zatwierdza ją sam w „Urlopach”.
+- **Decyzja nie zmienia grafiku ani kalendarza.** Po odmowie dni to nadal „nie mogę”: otwiera je sam pracownik albo
+  kierownik przez „Zmień” w „Dyspozycjach”.
+- **Dni z urlopem** pracownik zmienia dopiero po „Wycofaj urlop”, żeby przypadkowe stuknięcie nie skasowało zgody.
+  O wycofaniu zatwierdzonego urlopu kierownicy dostają powiadomienie. Dzień, który kierownik decydujący o urlopie
+  zmieni w „Dyspozycjach” na „mogę”, wypada z urlopu, a kierownik, który ten urlop zatwierdził, dostaje powiadomienie. Kto
+  nie decyduje o urlopie (kierownik tylko dodatkowego lokalu, albo gdy to własny urlop kierownika), tych dni nie zmieni,
+  także przez asystenta, i widzi dlaczego.
+- Urlop nie zmniejsza celu godzin z etatu. Asystent nie zna jeszcze urlopów, ale dni urlopu pomija, gdy
+  przygotowuje kalendarz: prośbę o urlop z rozmowy przekazuje
+  kierownikowi jak dotąd.
 
 ## Usuwanie
 
@@ -896,6 +925,7 @@ godziny i stanowiska są prawdopodobne, ludzie wymyśleni.
 
 - Nie sprawdza zgodności z Kodeksem pracy ani umów i nie prowadzi ewidencji czasu pracy.
 - Nie liczy podatków, składek ani dodatku za święto, a kosztu pracy nie bierze pod uwagę przy układaniu.
-- Nie ma wniosków urlopowych, zadań na zmianie ani płatności online.
+- Nie liczy wymiaru urlopu ani jego rodzajów: „Urlopy” to dni i zgoda kierownika. Nie ma zadań na zmianie ani płatności
+  online.
 - Nie proponuje kilku wariantów grafiku obok siebie. Zamiast tego jest „Ułóż inaczej” i lista wersji.
 - Nie układa grafiku sam z siebie.

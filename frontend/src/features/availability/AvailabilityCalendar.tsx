@@ -60,6 +60,7 @@ export function AvailabilityCalendar({
   marks,
   disabled,
   locked,
+  leave,
   onPaint,
   onStroke,
 }: {
@@ -71,6 +72,8 @@ export function AvailabilityCalendar({
   disabled: boolean
   /** Days that cannot be changed (past days, days with an arranged schedule): dimmed, nothing marks them. */
   locked?: Set<string>
+  /** Days of a waiting or approved leave: labelled, nothing marks them until it is withdrawn. */
+  leave?: Set<string>
   /** Called for each day as the finger passes, so it changes colour at once. */
   onPaint: (date: string) => void
   onStroke: () => void
@@ -82,9 +85,9 @@ export function AvailabilityCalendar({
 
   const paint = useCallback(
     (dates: string[]) => {
-      for (const date of dates) if (!locked?.has(date)) onPaint(date)
+      for (const date of dates) if (!locked?.has(date) && !leave?.has(date)) onPaint(date)
     },
-    [locked, onPaint],
+    [locked, leave, onPaint],
   )
 
   useEffect(() => {
@@ -169,15 +172,17 @@ export function AvailabilityCalendar({
         <div role="row" key={week.find(Boolean) ?? ''} className="contents">
           {week.map((date, i) => {
             const off = disabled || (locked?.has(date ?? '') ?? false)
+            const onLeave = leave?.has(date ?? '') ?? false
             return date ? (
               <DayCell
                 key={date}
                 date={date}
                 mark={markOf(marks, date)}
                 disabled={off}
+                onLeave={onLeave}
                 onClick={(event) => {
                   // A tap, the keyboard (no `detail`) or a screen reader: mark this one day.
-                  if (off || (painted.current && event.detail !== 0)) return
+                  if (off || onLeave || (painted.current && event.detail !== 0)) return
                   onPaint(date)
                   onStroke()
                 }}
@@ -196,11 +201,13 @@ function DayCell({
   date,
   mark,
   disabled,
+  onLeave,
   onClick,
 }: {
   date: string
   mark: Mark
   disabled: boolean
+  onLeave: boolean
   onClick: (event: React.MouseEvent) => void
 }) {
   const day = parseDate(date)
@@ -211,21 +218,23 @@ function DayCell({
         type="button"
         data-date={date}
         data-state={mark.state}
-        aria-label={`${dayTitle(day)}: ${describeMark(mark)}${disabled ? ', nie da się zmienić' : ''}`}
-        aria-disabled={disabled || undefined}
+        aria-label={`${dayTitle(day)}: ${describeMark(mark)}${onLeave ? ', urlop' : ''}${disabled ? ', nie da się zmienić' : ''}`}
+        aria-disabled={disabled || onLeave || undefined}
         className={cn(
           `avail-${mark.state}`,
           'grid h-full min-h-16 w-full min-w-0 cursor-pointer grid-rows-[auto_1fr_auto] justify-items-center rounded-sm border-2 px-0 py-1',
           'transition-colors duration-75',
-          disabled && 'cursor-default opacity-45',
+          (disabled || onLeave) && 'cursor-default',
+          disabled && 'opacity-45',
         )}
         onClick={onClick}
       >
         <span className="text-base leading-tight font-extrabold text-ink tabular-nums">{day.getDate()}</span>
         <span className="self-center">
-          <StateIcon state={mark.state} size={hours ? 16 : 20} />
+          <StateIcon state={mark.state} size={hours || onLeave ? 16 : 20} />
         </span>
-        {hours && <span className="text-center text-cell font-semibold tabular-nums">{hours}</span>}
+        {onLeave && <span className="text-cell font-semibold">urlop</span>}
+        {hours && !onLeave && <span className="text-center text-cell font-semibold tabular-nums">{hours}</span>}
       </button>
     </div>
   )

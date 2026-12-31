@@ -28,6 +28,7 @@ String websiteTitle(String path) {
     };
   }
   if (address.startsWith('/kierownik/pracownicy')) return 'Pracownicy';
+  if (address.startsWith('/kierownik/urlopy')) return 'Urlopy';
   if (address.startsWith('/kierownik/grupa/')) return 'Zasady grupy lokali';
   return 'Panel kierownika';
 }

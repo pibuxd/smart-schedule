@@ -33,6 +33,7 @@ FAR = "Kalendarz sięga rok naprzód, więc pomijam: {days}."
 LOCKED = (
     "Tych dni nie zmienisz, bo grafik na nie jest już ułożony: {days}. Gdy coś Ci wypadło, powiedz o tym kierownikowi."
 )
+ON_LEAVE = "Na te dni masz urlop: {days}. Żeby je zmienić, najpierw naciśnij „Wycofaj urlop” w „Kiedy mogę”."
 ALREADY = "Tak już jest w kalendarzu: {days}."
 TOO_MANY = f"Naraz zapiszesz najwyżej {MAX_DAYS} dni. O resztę poproś w następnej wiadomości."
 
@@ -51,6 +52,7 @@ def check(items: list[llm.CalendarMark], row: TextRequest, today: date) -> tuple
     left out."""
     from apps.assistant import calendars, services
     from apps.availability import api as availability
+    from apps.leave.services import leave_days
 
     ctx = services._SystemContext(row.company)
     notes: list[str] = []
@@ -84,7 +86,10 @@ def check(items: list[llm.CalendarMark], row: TextRequest, today: date) -> tuple
     now = availability.marked_days(ctx, row.employee, open_days) if open_days else {}
     wanted, _ = calendars.wanted_days(marks, open_days, now)
     changed = {day: value for day, value in wanted.items() if not _same(value, now.get(day))}
-    if same := {day: value for day, value in wanted.items() if day not in changed}:
+    if on_leave := leave_days(row.employee) & set(changed):  # one such day would refuse the whole save
+        notes.append(ON_LEAVE.format(days=calendars.days_words(sorted(on_leave))))
+        changed = {day: value for day, value in changed.items() if day not in on_leave}
+    if same := {day: value for day, value in wanted.items() if _same(value, now.get(day))}:
         notes.append(ALREADY.format(days="; ".join(_lines(same))))
     if len(changed) > MAX_DAYS:
         changed = dict(sorted(changed.items())[:MAX_DAYS])
@@ -125,6 +130,7 @@ def card_now(row: TextRequest) -> dict[str, Any] | None:
     """The days of this message as the calendar is now: `days` are those still to save, `status` None = they can be."""
     from apps.assistant import services
     from apps.availability import api as availability
+    from apps.leave.services import leave_days
 
     card = next((item for item in row.cards or [] if item.get("kind") == KIND), None)
     if card is None:
@@ -136,7 +142,7 @@ def card_now(row: TextRequest) -> dict[str, Any] | None:
         asked[day.date] = (day.state, availability.hours_in(day))
     now = availability.marked_days(ctx, row.employee, asked)
     left = {day: value for day, value in asked.items() if not _same(value, now.get(day))}
-    locked = availability._locked_days(ctx, row.employee, min(asked), max(asked))
+    locked = availability._locked_days(ctx, row.employee, min(asked), max(asked)) | leave_days(row.employee)
     can = {day: value for day, value in left.items() if day not in locked}
     if not left:
         status = "done"

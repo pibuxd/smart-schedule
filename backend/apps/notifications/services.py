@@ -47,6 +47,10 @@ LINKS = {
     "hours_set": "schedule",
     "hours_lost": "schedule",
     "bank_account_set": "none",
+    "leave_requested": "leaves",
+    "leave_cancelled": "leaves",
+    "leave_approved": "availability",
+    "leave_rejected": "availability",
 }
 
 
@@ -117,7 +121,7 @@ def push_path(kind: str, payload: dict) -> str:
         case "availability_requested":
             month = month_to_open(p.get("start"))
             return f"/kiedy-moge?miesiac={month}" if month else "/kiedy-moge"
-        case "availability_set":
+        case "availability_set" | "leave_approved" | "leave_rejected":
             month = month_to_open(first_day_set(p))
             return f"/kiedy-moge?miesiac={month}" if month else "/kiedy-moge"
         case "schedule_published":
@@ -131,6 +135,8 @@ def push_path(kind: str, payload: dict) -> str:
             return "/kiedy-moge"
         case "hours_reported":
             return "/kierownik/godziny"
+        case "leave_requested" | "leave_cancelled":
+            return "/kierownik/urlopy"
         case "request_for_manager":
             if p.get("location_id"):
                 return f"/kierownik/lokal/{q(p['location_id'])}/dyspozycje"
@@ -252,6 +258,25 @@ def _days_words(days: list[str]) -> str:
     if len(days) <= DAYS_NAMED + 1:
         return ", ".join(_day(day) for day in days)
     return f"{', '.join(_day(day) for day in days[:DAYS_NAMED])} i jeszcze {len(days) - DAYS_NAMED} dni"
+
+
+# Stretches of days named in one sentence; the days after them are counted.
+STRETCHES_NAMED = 3
+
+
+def _stretches_words(days: list[str]) -> str:
+    """Leave in words: 'pon. 01.02 – pt. 05.02', 'pon. 01.02, śr. 03.02 – pt. 05.02'."""
+    stretches: list[list[date]] = []
+    for day in map(date.fromisoformat, days):
+        if stretches and (day - stretches[-1][-1]).days == 1:
+            stretches[-1].append(day)
+        else:
+            stretches.append([day])
+    named, rest = stretches[:STRETCHES_NAMED], sum(len(s) for s in stretches[STRETCHES_NAMED:])
+    words = ", ".join(" – ".join(_day(d.isoformat()) for d in ([s[0], s[-1]] if len(s) > 1 else s)) for s in named)
+    if rest:
+        words += f" i jeszcze {rest} {'dzień' if rest == 1 else 'dni'}"
+    return words
 
 
 def _people_dative(count: int) -> str:
@@ -403,6 +428,29 @@ def notification_text(kind: str, payload: dict) -> str:
             return (
                 f"{p.get('employee_name') or 'Pracownik'} zgłasza inne godziny{where}: {hours_words(p)}.{reason} "
                 "Zatwierdź albo odrzuć w „Godziny”."
+            )
+        case "leave_requested":
+            return (
+                f"{p.get('employee_name') or 'Pracownik'} prosi o urlop: {_stretches_words(p.get('days') or [])}. "
+                "Zatwierdź albo odrzuć w „Urlopy”."
+            )
+        case "leave_cancelled":
+            if p.get("opened"):
+                return (
+                    f"{p.get('employee_name') or 'Pracownik'} nie ma już urlopu: "
+                    f"{_stretches_words(p.get('days') or [])}. Inny kierownik zmienił te dni w dyspozycjach."
+                )
+            return (
+                f"{p.get('employee_name') or 'Pracownik'} rezygnuje z zatwierdzonego urlopu: "
+                f"{_stretches_words(p.get('days') or [])}."
+            )
+        case "leave_approved":
+            return f"Kierownik zatwierdził Twój urlop: {_stretches_words(p.get('days') or [])}."
+        case "leave_rejected":
+            what = "cofnął zgodę na Twój urlop" if p.get("withdrawn") else "nie zatwierdził Twojego urlopu"
+            return (
+                f"Kierownik {what}: {_stretches_words(p.get('days') or [])}. W kalendarzu te dni to nadal „nie mogę”. "
+                "Jeśli możesz wtedy pracować, zmień je w „Kiedy mogę”."
             )
         case "hours_approved":
             return f"Kierownik zatwierdził Twoje godziny: {hours_words(p)}. Tak liczymy tę zmianę."

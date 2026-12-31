@@ -244,6 +244,12 @@ public address, never commit server addresses, passwords or keys.
   accepted plan saves it through the same `availability.api.change_person_days`, refusing days changed since the proposal
   (`seen`); an employee's assistant only prepares the days (`EmployeeReply.calendar_changes` → `assistant/marking.py`,
   docs/plan.md 80), "Zapisz w kalendarzu" under the answer saves them.
+- Leave ("Urlopy", docs/plan.md 86): `apps/leave`. "Nie mogę" on days no location of the person has asked about yet
+  (`leave_askable` in `GET /me/calendar`) brings "Czy to urlop?"; a "tak" waits in the manager's tab for the main location's
+  managers. Days of a waiting or approved leave are always "nie mogę" in the calendar, the only thing the generator
+  reads: whatever writes `AvailabilityDay` for a person goes through `leave.services.guard` or `release`. A manager's own
+  leave in their main location is approved at once (`needs_no_approval`). A decision never
+  changes the calendar or a schedule.
 - The manager's assistant also puts people on shifts, swaps them and takes them off (`CommandPlan.shift_changes` →
   `apps/assistant/shifts.py`, docs/plan.md 76 and 80) and reminds about availability (`remind_availability` → `assistant/reminders.py`, 77), always through the
   services the screens use (`scheduling.editing`, `manager_reassign` / `manager_swap`, `scheduling.asking.ask`). The plan is
