@@ -1,5 +1,5 @@
 """Managers of a location: promoting somebody who already works there, and taking the role away (docs/plan.md,
-section 81). Only the owner (or the Grafikomat team) does either, like inviting a manager.
+section 84). Only the owner (or the Grafikomat team) does either, like inviting a manager.
 
 The role is given per location (`Membership.locations`). An owner is not on any location's list, runs every location and
 cannot be changed here, so a location never ends up with nobody to run it.

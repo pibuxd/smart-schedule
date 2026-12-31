@@ -969,7 +969,7 @@ def remove_employee(request, employee_id: UUID, location_id: UUID | None = None)
     it is for good: past shifts and their hours stay, shifts ahead become empty places; a plain employee loses
     access to the company and can come back only through a new invitation. From one of several locations only that
     location goes; the person keeps working in the others (docs/plan.md, section 27). Managers and the owner are
-    removed only by the owner (section 81)."""
+    removed only by the owner (section 84)."""
     ctx, profile = context_for(request, EmployeeProfile, employee_id)
     location = ctx.get(Location, pk=location_id) if location_id else profile.home_location
     ctx.require_manager_of(location)

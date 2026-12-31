@@ -14,7 +14,7 @@ angielsku, teksty interfejsu po polsku.
 |---|---|
 | Logowanie, numery, sesja, konto | [9](#s9) logowanie · [43](#s43) numery z innych krajów · [57](#s57) sesja · [52](#s52) usuwanie konta · [53](#s53) i [56](#s56) bramka SMS, testerzy, konto recenzenta |
 | Firma, dostęp, zespół | [14](#s14) okres próbny · [58](#s58) konto zespołu · [62](#s62) panel zespołu · [71](#s71) środki na kontach usług · [66](#s66) umowa powierzenia |
-| Lokal i ludzie | [13](#s13) ekrany kierownika · [26](#s26) obsada dnia · [16](#s16) i [21](#s21) doświadczenie · [27](#s27) kilka lokali · [40](#s40) i [69](#s69) zaproszenia · [25](#s25) usuwanie · [81](#s81) awans, odebranie roli, zwalnianie zmian · [42](#s42) numer konta i stawki · [72](#s72) cel godzin z etatu |
+| Lokal i ludzie | [13](#s13) ekrany kierownika · [26](#s26) obsada dnia · [16](#s16) i [21](#s21) doświadczenie · [27](#s27) kilka lokali · [40](#s40) i [69](#s69) zaproszenia · [25](#s25) usuwanie · [84](#s84) awans, odebranie roli, zwalnianie zmian · [42](#s42) numer konta i stawki · [72](#s72) cel godzin z etatu |
 | Dyspozycje | [12](#s12), [15](#s15) i [15a](#s15a) „Kiedy mogę” · [44](#s44) i [45](#s45) „nie mogę” na cały dzień · [68](#s68) zmiany przez kierownika · [74](#s74) zmiany przez asystenta · [77](#s77) i [80](#s80) przypomnienie i prośba z rozmowy, zaznaczanie z rozmowy |
 | Silnik i układanie | [10](#s10) walidator i ocena · [11](#s11) generator · [17](#s17) zasady zamiast Kodeksu pracy · [73](#s73) jedna zmiana dziennie · [36](#s36) „Ułóż inaczej” · [39](#s39) bez limitu · [33](#s33) usuwanie szkicu i opublikowanego grafiku |
 | Grafik, oddawanie, godziny, pieniądze | [14](#s14) edycja i publikacja · [75](#s75) dowolne godziny · [18](#s18), [23](#s23) i [24](#s24) oddawanie i zamiany · [76](#s76), [78](#s78) i [80](#s80) to samo z rozmowy z asystentem · [31](#s31) nadgodziny · [35](#s35) wypłata |
@@ -364,7 +364,7 @@ Założenia:
 4. Podgląd skutku zasad nie układa grafiku od nowa (solver działa tylko w workerze): sprawdza walidatorem ostatni grafik lokalu (opublikowany, a bez niego najnowszy szkic) z obecnymi i z nowymi zasadami i mówi, ile razy każda zmieniona zasada byłaby złamana, oraz jak zmieni się ocena "zasady kierownika". Bez ułożonego grafiku podgląd mówi, że nie ma na czym sprawdzić. Pełne "co by było" (np. ile próśb przestałoby być spełnionych po ponownym ułożeniu) wymagałoby solvera, więc go nie ma.
 5. Formularz obsady i API przechowują liczbę osób, wymaganą liczbę doświadczonych i godziny zmiany z dowolnymi godzinami osobno dla każdego dnia tygodnia, stanowiska i typu zmiany. Przycisk „Cały tydzień jak pon.”, który je kopiował, usunięty (Piotr, 26.12.2026). Gdy dzień wymaga obsady, a godziny nie wynikają ani z komórki, ani z typu zmiany, formularz wskazuje brak. Godziny można uzupełnić przed układaniem grafiku. Usunięcie stanowiska użytego w ułożonym grafiku jest odrzucane (409), można zmienić nazwę; usunięcie zmiany zostawia ułożone grafiki (godziny są w nich skopiowane).
 6. Lokal archiwizuje tylko właściciel; archiwalny lokal znika z listy i z generowania (409), historia zostaje. Grupę lokali zakłada i zmienia tylko właściciel.
-7. Pracownika "wyłącza z grafiku" kierownik jego lokalu (`is_active = false`); jego dawne zmiany zostają. Kierownika i właściciela tylko właściciel ([81](#s81)).
+7. Pracownika "wyłącza z grafiku" kierownik jego lokalu (`is_active = false`); jego dawne zmiany zostają. Kierownika i właściciela tylko właściciel ([84](#s84)).
 
 <a id="s14"></a>
 
@@ -813,7 +813,7 @@ zapisane grafiki i godziny nie giną, więc tam, gdzie baza blokuje usunięcie (
   liście lokali, "Usuń lokal" w ustawieniach, "Usuń ten okres" w dyspozycjach, pytanie przed usunięciem stanowiska
   (`components/ui/confirm.tsx`).
 
-Założenia: przyszłe zmiany usuniętej osoby stają się wolne ([81](#s81)); przy wyłączeniu z grafiku zostają i kierownik
+Założenia: przyszłe zmiany usuniętej osoby stają się wolne ([84](#s84)); przy wyłączeniu z grafiku zostają i kierownik
 przenosi je ręcznie albo układa grafik od nowa. Zmiany, które ta osoba już przepracowała, są faktem
 (poprawka po przeglądzie z 24.12.2026): brak stanowiska, „nie mogę” albo zasada włączona później nie zatrzymują przez nie
 ani publikacji poprawki (`editing.to_fix`: zmiany, które już się zaczęły), ani układania reszty okresu
@@ -3311,9 +3311,9 @@ Limit 24 pól opcjonalnych w schemacie odpowiedzi jest zużyty w obu modelach: n
 Założenia: nowy okres dodany razem z prośbą nie był na liście, ale bez niego „poproś o dyspozycje na luty” zwykle nie
 miałoby czego zapisać. Publikacja, stawki oraz usuwanie ludzi i grafików zostają poza asystentem.
 
-<a id="s81"></a>
+<a id="s84"></a>
 
-## 81. Awans na kierownika i zmiany osoby, która odchodzi (31.12.2026)
+## 84. Awans na kierownika i zmiany osoby, która odchodzi (31.12.2026)
 
 Prośba: awans pracownika bez dodatkowego zaproszenia oraz usuwanie pracownika albo kierownika. Potwierdzone na karcie
 31.12.2026: decyduje tylko właściciel, a przyszłe zmiany usuniętej osoby stają się wolne. Spec: „Firma, lokale i ludzie”,

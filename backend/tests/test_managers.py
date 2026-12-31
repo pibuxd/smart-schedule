@@ -1,5 +1,5 @@
 """Promoting an employee to a manager, taking the role away, and what happens to the shifts of whoever leaves
-(docs/plan.md, section 81)."""
+(docs/plan.md, section 84)."""
 
 from datetime import timedelta
 

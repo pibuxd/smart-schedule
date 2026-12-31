@@ -7,7 +7,7 @@ set, switched off, without positions, offers or manager instructions. A plain em
 company.
 
 Either way their shifts that have not started yet become empty places (`apps/scheduling/freeing.py`, docs/plan.md,
-section 81); the ones that have started stay theirs.
+section 84); the ones that have started stay theirs.
 
 People who have not accepted their invitation yet work in the location like anyone else (docs/plan.md, section 69), so
 the same removal ends their invitation.
@@ -55,7 +55,7 @@ def lock_person(profile: EmployeeProfile) -> EmployeeProfile:
 
 def may_remove(by: Membership, person: Membership, location: Location, *, waiting: bool) -> bool:
     """Whether `by`, who runs the location, may take the person off its people list, or switch them off the schedule and
-    back on when it is their main one. Managers and the owner only by the owner (docs/plan.md, section 81); anybody may
+    back on when it is their main one. Managers and the owner only by the owner (docs/plan.md, section 84); anybody may
     take themselves off the shifts. `waiting`: the person has not answered the invitation to this location. Whoever
     invited a manager of another location may still think again."""
     if by.role == Role.OWNER or by.pk == person.pk or not person.is_manager:

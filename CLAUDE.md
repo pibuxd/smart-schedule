@@ -316,7 +316,7 @@ public address, never commit server addresses, passwords or keys.
   changes them too; no keyword lists, no competitors' names or slogans. Titles and descriptions for search engines are in
   the two HTML files (`src/index-html.test.ts`). The home page's pictures are real screens with `seed_demo` data. Both
   pages end with the same footer; its contact is `OPERATOR` in `features/legal/operator.ts`, copied by hand to the plain page.
-- Managers of a location (docs/plan.md 81): the role is given and taken only in `apps/tenancy/managers.py`, only by the
+- Managers of a location (docs/plan.md 84): the role is given and taken only in `apps/tenancy/managers.py`, only by the
   owner or the team (`_require_owner`), never by a manager or the assistant. Who may be taken off a location's list or
   switched off the schedule (`is_active`) is decided only by `removal.may_remove` (managers and the owner: only by the
   owner; `EmployeeOut.can_remove`). "Usuń z lokalu" also empties the person's shifts that have not started
