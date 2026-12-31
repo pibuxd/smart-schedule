@@ -37,6 +37,7 @@ import { useManager } from './ManagerContext'
 import { OwnRates } from './PayRates'
 import { hoursWords, numberOf, targetChange, targetOf } from './target-hours'
 import { TargetFields } from './TargetFields'
+import { deletionId, useUndo } from './undo'
 import { EXPERIENCE, shifts } from './words'
 
 export function EmployeesScreen({ locationId }: { locationId: string }) {
@@ -612,7 +613,11 @@ function PendingInvitation({
   const { readOnly, role, support } = useManager()
   // Whoever may send an invitation in this role may take it back: a manager's the owner, an owner's our team.
   const mayCancel = i.role === 'owner' ? support : i.role === 'employee' || role === 'owner'
-  const cancel = useCancelInvitation({ mutation: decision })
+  const undo = useUndo()
+  // A cancelled invitation of an employee takes the person off the list, so it waits in "Usunięte" like a removal.
+  const cancel = useCancelInvitation({
+    mutation: { ...decision, onSuccess: (response) => undo.offer(deletionId(response), 'Anulowano zaproszenie.') },
+  })
   const queryClient = useQueryClient()
   return (
     <li className="grid gap-2 rounded-md border border-dashed border-line bg-surface px-4 py-2">

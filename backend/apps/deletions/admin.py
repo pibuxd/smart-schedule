@@ -11,6 +11,14 @@ KIND_NAMES = {
     "position_rate": "stawka stanowiska",
     "personal_rate": "własna stawka osoby",
     "supplement": "dodatek do stawki",
+    "position": "stanowisko",
+    "shift_type": "rodzaj zmiany",
+    "closure": "dzień zamknięcia",
+    "shift_set": "zestaw zapasowy zmian",
+    "group": "grupa lokali",
+    "location": "lokal",
+    "person": "osoba usunięta z lokalu",
+    "manager": "rola kierownika",
 }
 
 

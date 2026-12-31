@@ -14,7 +14,7 @@ angielsku, teksty interfejsu po polsku.
 |---|---|
 | Logowanie, numery, sesja, konto | [9](#s9) logowanie · [43](#s43) numery z innych krajów · [57](#s57) sesja · [52](#s52) usuwanie konta · [53](#s53) i [56](#s56) bramka SMS, testerzy, konto recenzenta |
 | Firma, dostęp, zespół | [14](#s14) okres próbny · [58](#s58) konto zespołu · [62](#s62) panel zespołu · [85](#s85) panel admina · [71](#s71) środki na kontach usług · [66](#s66) umowa powierzenia |
-| Lokal i ludzie | [13](#s13) ekrany kierownika · [26](#s26) obsada dnia · [83](#s83) zestawy zmian · [16](#s16) i [21](#s21) doświadczenie · [27](#s27) kilka lokali · [40](#s40) i [69](#s69) zaproszenia · [87](#s87) cofanie usunięć · [25](#s25) usuwanie · [84](#s84) awans, odebranie roli, zwalnianie zmian · [42](#s42) numer konta i stawki · [72](#s72) cel godzin z etatu |
+| Lokal i ludzie | [13](#s13) ekrany kierownika · [26](#s26) obsada dnia · [83](#s83) zestawy zmian · [16](#s16) i [21](#s21) doświadczenie · [27](#s27) kilka lokali · [40](#s40) i [69](#s69) zaproszenia · [87](#s87) i [96](#s96) cofanie usunięć · [25](#s25) usuwanie · [84](#s84) awans, odebranie roli, zwalnianie zmian · [42](#s42) numer konta i stawki · [72](#s72) cel godzin z etatu |
 | Dyspozycje | [12](#s12), [15](#s15) i [15a](#s15a) „Kiedy mogę” · [44](#s44) i [45](#s45) „nie mogę” na cały dzień · [68](#s68) zmiany przez kierownika · [74](#s74) zmiany przez asystenta · [77](#s77) i [80](#s80) przypomnienie i prośba z rozmowy, zaznaczanie z rozmowy · [86](#s86) urlopy |
 | Silnik i układanie | [10](#s10) walidator i ocena · [11](#s11) generator · [17](#s17) zasady zamiast Kodeksu pracy · [73](#s73) jedna zmiana dziennie · [83](#s83) wybór zestawu zmian · [36](#s36) „Ułóż inaczej” · [39](#s39) bez limitu · [33](#s33) usuwanie szkicu i opublikowanego grafiku |
 | Grafik, oddawanie, godziny, pieniądze | [14](#s14) edycja i publikacja · [75](#s75) dowolne godziny · [18](#s18), [23](#s23) i [24](#s24) oddawanie i zamiany · [76](#s76), [78](#s78) i [80](#s80) to samo z rozmowy z asystentem · [31](#s31) nadgodziny · [35](#s35) wypłata · [82](#s82) suma godzin i niedobory |
@@ -3543,8 +3543,8 @@ ich treść się nie zmienia.
 
 ## 87. Cofanie usunięć przez 24 godziny (31.12.2026)
 
-Spec: „Cofanie usunięć”. Krok 1: mechanizm, lista „Usunięte”, grafiki, okresy, stawki i dodatki. Osoby, stanowiska,
-zmiany, grupy i lokale dojdą osobno, bo te same miejsca zmieniają otwarte gałęzie.
+Spec: „Cofanie usunięć”. Tu jest mechanizm, lista „Usunięte”, grafiki, okresy, stawki i dodatki. Osoby, kierowników,
+stanowiska, zmiany, dni zamknięcia, zestawy zapasowe, grupy i lokale opisuje [96](#s96).
 
 **Gdzie leżą usunięte dane.** W tej samej bazie, w jednej tabeli `deletions.Deletion` (aplikacja `apps/deletions`), bez
 nowego programu na serwerze. Usunięcie naprawdę usuwa wiersze, więc żaden ekran ani zapytanie nie musi wiedzieć
@@ -3626,3 +3626,96 @@ w menu panelu i w „Menu” na telefonie. Potwierdzenia usuwania mówią, że p
 Założenia: wpis bez danych zostaje rok, żeby dało się sprawdzić, kto co usunął (spec nie mówił, jak długo). Polityka
 prywatności dostała zdanie o 24 godzinach i nową datę. Umowa powierzenia się nie zmienia: nie ma nowego podmiotu ani
 nowego rodzaju danych, a termin usunięcia kopii (14 dni) zostaje. Testy: `tests/test_restoring.py`.
+
+<a id="s96"></a>
+
+## 96. Cofanie usunięć: osoby, ustawienia lokalu, grupy i lokale (1.01.2027)
+
+Spec: „Cofanie usunięć”. Mechanizm z [87](#s87) bez zmian w bazie: ta sama tabela, te same 24 godziny, to samo
+`services.restore`. Dochodzi osiem rodzajów wpisu i sposób kopiowania dla usunięć, które robią kilka rzeczy naraz.
+
+**`snapshot.Taking`.** Usunięcie osoby raz kasuje wiersze, raz je tylko ukrywa, a po drodze zwalnia zmiany i zamyka
+oddania. Zamiast przewidywać, którą drogą pójdzie, `Taking` kopiuje przed usunięciem wszystko, co może zniknąć (`take`),
+zapamiętuje wiersze, które mogą się zmienić (`changing`), i te, które usunięcie tworzy (`making`). Po usunięciu `payload()`
+zostawia w kopii tylko to, czego naprawdę już nie ma, powiązania, które baza wyzerowała, i zmienione pola. `unmake` kasuje
+przy powrocie wiersze utworzone przez usunięcie, o ile nikt ich od tamtej pory nie zmienił.
+
+**Jedna funkcja na każde usunięcie** (ekran i asystent, `via=`), każda zwraca wpis `Deletion`:
+
+| Co | Funkcja | `kind` |
+|---|---|---|
+| stanowisko | `staffing.deleting.delete_position(position, user, via=)` | `position` |
+| rodzaj zmiany z obsadą | `staffing.deleting.delete_shift_type(shift_type, user, via=)` | `shift_type` |
+| dzień zamknięcia | `staffing.deleting.delete_closure(closure, user, via=)` | `closure` |
+| zestaw zapasowy, który zniknął przy zapisie obsady | `staffing.deleting.SpareSets(location)` przed zapisem, `.removed(user, via=)` po nim | `shift_set` (jeden wpis na zestaw) |
+| grupa lokali | `tenancy.deleting.delete_group(ctx, group, via=)` | `group` |
+| lokal bez ludzi i okresów | `tenancy.deleting.delete_location(ctx, location, via=)` | `location` |
+| osoba („Usuń z lokalu”) | `staffing.removal.remove_from_location(profile, location, by, via=)` | `person` |
+| anulowane zaproszenie pracownika | `tenancy.invitations.cancel_invitation(invitation, by, via=)`, wpis w `invitation.deletion` | `person` |
+| rola kierownika, także z pracą w lokalu | `tenancy.managers.take_role(membership, location, by, leave=, via=)` | `manager` |
+
+Endpointy tych usunięć odpowiadają `DeletedOut {deletion_id}` (wcześniej 204), a `POST /invitations/{id}/cancel` ma
+`deletion_id` w `InvitationOut`. `deletions.effects` dostało `of_person` (ile zmian się zwolni, ile oddań się skończy,
+czy osoba odchodzi z firmy) i `of_position` (ile osób je ma, zdanie odmowy, gdy używa go włączona zasada).
+
+**Ustawienia lokalu** (`deletions/location_setup.py`). Usuwanie i przywracanie biorą blokadę wiersza lokalu.
+
+- Stanowisko: bez zapisanych grafików jest kasowane i wraca z obsadą, wyjątkami dni, doświadczeniem i osobami, które je
+  miały; z grafikami jest ukrywane (`removed_at`) i wraca przez zdjęcie ukrycia. Odmowa, gdy lokal ma już stanowisko o tej
+  nazwie. Wiersze o zmianach albo osobach, których w lokalu już nie ma, nie wracają, a aplikacja mówi o tym w uwadze.
+  Zasada lokalu, która była wyłączona i wskazywała stanowisko, dostaje je z powrotem, jeśli nikt jej nie zmienił.
+- Rodzaj zmiany: wraca z obsadą każdego dnia tygodnia, zestawów zapasowych i wyjątków. Odmowa przy tej samej nazwie.
+- Dzień zamknięcia: odmowa, gdy ten dzień znów jest na liście.
+- Zestaw zapasowy: `PUT /locations/{id}/staffing` zapisuje całą tabelę naraz, więc `SpareSets` porównuje numery zestawów
+  przed zapisem i po nim. Odmowa, gdy zestaw o tym numerze znów istnieje albo nie ma już żadnej z jego zmian.
+
+**Grupy i lokale** (`deletions/company.py`). Wpis nie ma lokalu, więc przywraca tylko właściciel.
+
+- Grupa: wraca z własnymi zasadami i wagami. Lokal wraca do grupy tylko wtedy, gdy od usunięcia nie dostał innej grupy
+  i nikt nie zmienił zasad, które przejął po grupie (`tenancy.deleting.leave_group` zwraca te wiersze, są w `made`); wtedy
+  przejęte zasady znikają i lokal znów idzie za grupą. Pozostałe lokale wymienia uwaga.
+- Lokal: usunąć da się tylko lokal bez pracowników i okresów, więc wraca z ustawieniami, zasadami, przypisanymi
+  kierownikami i ich czekającymi zaproszeniami. Odmowa przy tej samej nazwie. Inne wpisy „Usunięte” tego lokalu dostają
+  lokal z powrotem, więc jego kierownicy znów je widzą.
+
+**Osoby i kierownicy** (`deletions/people.py`). `Leaving(membership, location, by, via)` powstaje pod blokadami usunięcia
+(firma, grafiki), zanim cokolwiek się zmieni, a `done(kind)` zapisuje wpis po wszystkim. Kopiuje to, co osoba wpisała
+(profil ze stanowiskami i doświadczeniem, dyspozycje, prośby, urlopy, własne stawki, powiadomienia, przypisanie do lokali;
+przy numerze, który nie przyjął zaproszenia, także konto zastępcze z [69](#s69)), i obserwuje rolę, zaproszenie, profil,
+przyszłe zmiany, oddania, zgłoszenia chętnych, inne godziny i oceny grafików. `facts`: `left` (`role`, `location`,
+`company`), `shifts` (ile zmian się zwolniło) i `owner_only`. Imienia nie ma we wpisie: tytuł na liście czyta je na
+bieżąco, więc po 24 godzinach wpis o osobie, której nie ma już w firmie, mówi tylko „Osoba”.
+
+Przywrócenie bierze blokady firmy i grafików, potem:
+
+1. Odmawia, gdy lokalu nie ma albo jest w archiwum, gdy osoba usunęła konto, gdy jest już z powrotem inną drogą (nowe
+   zaproszenie, przyjęte zaproszenie, znów pracuje w lokalu) albo gdy od usunięcia zmieniła się jej rola lub lokale.
+2. Wstawia skopiowane wiersze i przywraca rolę, główny lokal, `is_active` i anulowane zaproszenie. Stanowiska ukryte
+   w międzyczasie i lokale przeniesione do archiwum nie wracają do osoby.
+3. `_shifts_back` oddaje zmiany, które usunięcie zwolniło, ale tylko tam, gdzie miejsce jest takie, jak zostawiło je
+   usunięcie, zmiana się nie zaczęła i osoba nie ma wtedy innej zmiany (w szkicach i w opublikowanym grafiku). Z takimi
+   zmianami wracają ich oddania ze zgłoszeniami i inne godziny, a wpis historii „od osoby do nikogo” znika. Reszta zostaje
+   wolna i jest policzona w uwadze. Oceny grafików wracają albo są liczone od nowa.
+4. Powiadomienia: osoba dostaje `back_in_location` (albo `made_manager`, gdy wróciła sama rola), a pozostali kierownicy
+   lokalu `person_back`, gdy wróciły zmiany.
+
+**Kto przywraca.** Jak w [87](#s87), z jednym zaostrzeniem: wpis z `facts.owner_only` (rola kierownika, usunięcie
+kierownika albo właściciela z listy pracowników) widzi i przywraca tylko właściciel, bo tylko on mógł to usunąć
+([84](#s84)). `services.visible` chowa te wpisy przed kierownikiem.
+
+**Usunięcie konta.** `Forgetting` czyści całą kopię wpisów `person` i `manager` o tej osobie (po koncie, profilu albo
+numerze telefonu), także w firmach, z których już ją usunięto. Przywrócenie takiego wpisu kończy się 409 z osobnym
+zdaniem. Wpisy o innych rzeczach tracą jej dane jak dotąd.
+
+**Czego to nie obejmuje.** Odrzucone zaproszenie (to decyzja osoby, nie kierownika) i anulowane zaproszenie kierownika
+albo właściciela (nie ma jeszcze profilu ani niczego do odtworzenia; wysyła się je od nowa). Urlop nie ma usuwania:
+wycofanie i odmowa to zmiany statusu. Miejsca i zmiany usuwane ze szkicu, wycofana prośba pracownika, zamknięte
+powiadomienie i cofnięte ustalenie z asystentem zostają bez „Cofnij”.
+
+**Ekrany.** Każde z tych usunięć pokazuje po sobie „Cofnij” (`useUndo().offer`) i mówi w pytaniu, że przez 24 godziny da
+się to przywrócić. Wyjątek: zestaw zapasowy znika przy „Zapisz obsadę”, więc jest tylko na liście „Usunięte”. Panel admina
+ma polskie nazwy nowych rodzajów (`deletions/admin.py`, test pilnuje kompletu).
+
+Założenia: przywrócony kierownik nie dostaje z powrotem roli po cichu, tylko z powiadomieniem jak nowy. Polityka
+prywatności mówi teraz wprost, że usunięta z lokalu osoba czeka 24 godziny razem z dyspozycjami i prośbami. Umowa
+powierzenia się nie zmienia. Testy: `tests/test_restoring_setup.py`, `tests/test_restoring_people.py`.

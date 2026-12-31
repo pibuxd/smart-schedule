@@ -8,6 +8,7 @@ import 'models/company_in.dart' as models show CompanyIn;
 import 'models/company_out.dart' as models show CompanyOut;
 import 'models/data_agreement_in.dart' as models show DataAgreementIn;
 import 'models/data_agreement_out.dart' as models show DataAgreementOut;
+import 'models/deleted_out.dart' as models show DeletedOut;
 import 'models/group_in.dart' as models show GroupIn;
 import 'models/group_out.dart' as models show GroupOut;
 import 'models/invitation_in.dart' as models show InvitationIn;
@@ -532,7 +533,7 @@ class TenancyClient {
   ///
   /// The person stops running the location (owner only); with `leave` they stop working shifts there too. Whoever
   /// has nothing left in the company loses access to it.
-  Future<void> removeManager({
+  Future<models.DeletedOut> removeManager({
     Map<String, Object?> extra = const {
       "openapi.security": [
         {"SessionAuth": []},
@@ -558,14 +559,15 @@ class TenancyClient {
       responseType: ResponseType.json,
       extra: {...?options?.extra, ...extra},
       headers: {...?options?.headers, 'Accept': "application/json"},
-      validateStatus: (status) => status != null && (status == 204),
+      validateStatus: (status) => status != null && (status == 200),
     );
-    await _transport.request<dynamic>(
+    final response = await _transport.request<dynamic>(
       "/api/locations/" + Uri.encodeComponent(locationId) + "/managers/" + Uri.encodeComponent(managerId),
       options: _options,
       queryParameters: <String, Object?>{if (leave != null) "leave": leave},
       cancelToken: cancelToken,
     );
+    return models.DeletedOut.fromJson(response.data as Map<String, Object?>);
   }
 
   /// Manager Overview
@@ -707,8 +709,9 @@ class TenancyClient {
   /// Delete Location
   ///
   /// Delete a location added by mistake (owner only): one without employees and without any schedule period.
-  /// A location that has worked is archived instead, so its schedules and hours stay.
-  Future<void> deleteLocation({
+  /// A location that has worked is archived instead, so its schedules and hours stay. For a day it can be restored
+  /// (docs/plan.md, section 96).
+  Future<models.DeletedOut> deleteLocation({
     Map<String, Object?> extra = const {
       "openapi.security": [
         {"SessionAuth": []},
@@ -729,13 +732,14 @@ class TenancyClient {
       responseType: ResponseType.json,
       extra: {...?options?.extra, ...extra},
       headers: {...?options?.headers, 'Accept': "application/json"},
-      validateStatus: (status) => status != null && (status == 204),
+      validateStatus: (status) => status != null && (status == 200),
     );
-    await _transport.request<dynamic>(
+    final response = await _transport.request<dynamic>(
       "/api/locations/" + Uri.encodeComponent(locationId),
       options: _options,
       cancelToken: cancelToken,
     );
+    return models.DeletedOut.fromJson(response.data as Map<String, Object?>);
   }
 
   /// Update Location
@@ -783,8 +787,9 @@ class TenancyClient {
   /// Delete Group
   ///
   /// Delete a location group (owner only). Its locations stay, without a group, and keep working as before:
-  /// each one gets the group's rules and weights it was using as its own.
-  Future<void> deleteGroup({
+  /// each one gets the group's rules and weights it was using as its own. For a day it can be restored
+  /// (docs/plan.md, section 96).
+  Future<models.DeletedOut> deleteGroup({
     Map<String, Object?> extra = const {
       "openapi.security": [
         {"SessionAuth": []},
@@ -805,12 +810,13 @@ class TenancyClient {
       responseType: ResponseType.json,
       extra: {...?options?.extra, ...extra},
       headers: {...?options?.headers, 'Accept': "application/json"},
-      validateStatus: (status) => status != null && (status == 204),
+      validateStatus: (status) => status != null && (status == 200),
     );
-    await _transport.request<dynamic>(
+    final response = await _transport.request<dynamic>(
       "/api/groups/" + Uri.encodeComponent(groupId),
       options: _options,
       cancelToken: cancelToken,
     );
+    return models.DeletedOut.fromJson(response.data as Map<String, Object?>);
   }
 }

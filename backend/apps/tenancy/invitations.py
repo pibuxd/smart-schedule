@@ -475,8 +475,8 @@ def _tell_managers_declined(invitation: Invitation) -> None:
     notify(invitation.company_id, location_manager_ids(location), "invitation_declined", payload)
 
 
-def _leave(invitation: Invitation, by=None) -> None:
-    """The invitation came to nothing, so the person does not work in the location after all."""
+def _leaving_with(invitation: Invitation) -> EmployeeProfile | None:
+    """The person who works in the location only because of this invitation: when it comes to nothing, they leave."""
     membership = member_with_number(invitation.company_id, invitation.phone_e164)
     profile = getattr(membership, "employee_profile", None)
     if (
@@ -485,7 +485,8 @@ def _leave(invitation: Invitation, by=None) -> None:
         and profile.removed_at is None
         and profile.works_in(invitation.location)
     ):
-        remove_from_location(profile, invitation.location, by, waiting=True)
+        return profile
+    return None
 
 
 @transaction.atomic
@@ -494,12 +495,27 @@ def decline_invitation(invitation_id, user) -> Invitation:
     invitation = _decide(invitation_id, InvitationStatus.DECLINED, phone_e164=user.phone_e164)
     if invitation.role == Role.EMPLOYEE:
         _tell_managers_declined(invitation)
-    _leave(invitation)
+    profile = _leaving_with(invitation)
+    if profile is not None:
+        remove_from_location(profile, invitation.location, waiting=True)
     return invitation
 
 
 @transaction.atomic
-def cancel_invitation(invitation: Invitation, by=None) -> Invitation:
+def cancel_invitation(invitation: Invitation, by=None, via: str = "screen") -> Invitation:
+    """An invited employee leaves the location's list with the invitation. A manager's cancelling can be restored for
+    a day (docs/plan.md, section 96): `invitation.deletion` is then the entry of the list "Usunięte"."""
+    from apps.deletions import people
+
+    lock_company(invitation.company_id)
+    profile = _leaving_with(invitation)
+    # Made while the invitation still waits, so restoring the person makes it wait for an answer again.
+    leaving = None
+    if profile is not None and by is not None:
+        leaving = people.Leaving(profile.membership, invitation.location, by, via)
     invitation = _decide(invitation.pk, InvitationStatus.CANCELLED)
-    _leave(invitation, by)
+    invitation.deletion = None
+    if profile is not None:
+        remove_from_location(profile, invitation.location, by, waiting=True, leaving=leaving)
+        invitation.deletion = leaving.done(people.PERSON) if leaving is not None else None
     return invitation

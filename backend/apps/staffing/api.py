@@ -17,12 +17,10 @@ from ninja.responses import Status
 
 from apps.accounts.models import bank_account_ending, normalize_bank_account
 from apps.core.names import by_surname
-from apps.core.schemas import ErrorOut
-from apps.deletions import services as deletions
+from apps.core.schemas import DeletedOut, ErrorOut
 from apps.notifications.services import notify
-from apps.rules.models import RuleSetting
-from apps.scheduling.models import Assignment, SchedulePeriod, ScheduleVersion, Shift
-from apps.staffing import day_staffing, removal
+from apps.scheduling.models import Assignment, SchedulePeriod, ScheduleVersion
+from apps.staffing import day_staffing, deleting, removal
 from apps.staffing.models import (
     MAIN_SET,
     MAX_SETS,
@@ -437,40 +435,16 @@ def update_position(request, position_id: UUID, payload: PositionIn):
     return _position_out(position, {})
 
 
-def _check_rule_references(ctx: TenantContext, obj: Position | ShiftType, param: str) -> None:
-    # Serialize against saving the location's rules, which store these references in JSON.
-    ctx.qs(Location).select_for_update().get(pk=obj.location_id)
-    references = ctx.qs(RuleSetting).filter(location_id=obj.location_id, **{f"params__{param}": str(obj.pk)})
-    if references.filter(enabled=True).exists():
-        what = "tego stanowiska" if param == "position" else "tej zmiany"
-        raise HttpError(409, f"Najpierw zmień lub wyłącz zasadę lokalu, która używa {what}.")
-    for rule in references:
-        del rule.params[param]
-        rule.save(update_fields=["params"])
-
-
 @router.delete(
-    "/positions/{position_id}", response={204: None, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut}
+    "/positions/{position_id}",
+    response={200: DeletedOut, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut},
 )
 def delete_position(request, position_id: UUID):
     """Also removes its staffing and takes it from people. A position that a saved schedule uses is kept hidden
-    (old schedules still show its name), so the manager can always get rid of it."""
+    (old schedules still show its name), so the manager can always get rid of it. For a day it can be restored
+    (docs/plan.md, section 96)."""
     ctx, position, _ = _change(request, Position, position_id)
-    with transaction.atomic():
-        _check_rule_references(ctx, position, "position")
-        # A deleted schedule that can still come back (docs/plan.md, section 87) uses it like a saved one.
-        in_schedules = ctx.qs(Shift).filter(position=position).exists() or deletions.holds(ctx.company.pk, position.pk)
-        if not in_schedules:
-            position.delete()
-        else:
-            ctx.qs(StaffingRule).filter(position=position).delete()
-            ctx.qs(SpareStaffingRule).filter(position=position).delete()
-            ctx.qs(StaffingException).filter(position=position).delete()
-            ctx.qs(PositionExperience).filter(position=position).delete()
-            position.employees.clear()
-            position.removed_at = timezone.now()
-            position.save(update_fields=["removed_at"])
-    return Status(204, None)
+    return DeletedOut(deletion_id=deleting.delete_position(position, ctx.user).pk)
 
 
 def _apply_shift_type(st: ShiftType, payload: ShiftTypeIn) -> None:
@@ -508,15 +482,14 @@ def update_shift_type(request, shift_type_id: UUID, payload: ShiftTypeIn):
 
 
 @router.delete(
-    "/shift-types/{shift_type_id}", response={204: None, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut}
+    "/shift-types/{shift_type_id}",
+    response={200: DeletedOut, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut},
 )
 def delete_shift_type(request, shift_type_id: UUID):
-    """Removes its staffing too. Saved schedules keep their shifts (with the hours copied)."""
+    """Removes its staffing too. Saved schedules keep their shifts (with the hours copied). For a day it can be
+    restored (docs/plan.md, section 96)."""
     ctx, st, _ = _change(request, ShiftType, shift_type_id)
-    with transaction.atomic():
-        _check_rule_references(ctx, st, "shift_type")
-        st.delete()
-    return Status(204, None)
+    return DeletedOut(deletion_id=deleting.delete_shift_type(st, ctx.user).pk)
 
 
 @router.put(
@@ -565,11 +538,16 @@ def save_staffing(request, location_id: UUID, payload: StaffingIn):
                 "Uzupełnij główny zestaw tego dnia albo wyłącz zapasowy.",
             )
     with transaction.atomic():
+        ctx.qs(Location).select_for_update().get(pk=location.pk)  # like deleting and restoring a set
+        spare = deleting.SpareSets(location) if payload.spare is not None else None
         ctx.qs(StaffingRule).filter(location=location).delete()
-        if payload.spare is not None:
+        if spare is not None:
             ctx.qs(SpareStaffingRule).filter(location=location).delete()
         for row in rows.values():
             row.save()
+        if spare is not None:
+            # A spare set that is no longer there can come back for a day (docs/plan.md, section 96).
+            spare.removed(ctx.user)
     return _setup_out(ctx, location)
 
 
@@ -638,11 +616,10 @@ def create_closure(request, location_id: UUID, payload: ClosureIn):
     return Status(201, _closures_out(ctx, location, [closure])[0])
 
 
-@router.delete("/closures/{closure_id}", response={204: None, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut})
+@router.delete("/closures/{closure_id}", response={200: DeletedOut, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut})
 def delete_closure(request, closure_id: UUID):
-    _, closure, _ = _change(request, LocationClosure, closure_id)
-    closure.delete()
-    return Status(204, None)
+    ctx, closure, _ = _change(request, LocationClosure, closure_id)
+    return DeletedOut(deletion_id=deleting.delete_closure(closure, ctx.user).pk)
 
 
 # --------------------------------------------------------------------------------------------- employees
@@ -1056,17 +1033,17 @@ def update_employee(request, employee_id: UUID, payload: EmployeeIn):
 
 
 @router.delete(
-    "/employees/{employee_id}", response={204: None, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut}
+    "/employees/{employee_id}",
+    response={200: DeletedOut, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut},
 )
 def remove_employee(request, employee_id: UUID, location_id: UUID | None = None):
     """Remove the person from a location (`location_id`, by default their main one). From their only location
     it is for good: past shifts and their hours stay, shifts ahead become empty places; a plain employee loses
     access to the company and can come back only through a new invitation. From one of several locations only that
     location goes; the person keeps working in the others (docs/plan.md, section 27). Managers and the owner are
-    removed only by the owner (section 84)."""
+    removed only by the owner (section 84). For a day the removal can be undone (section 96)."""
     ctx, profile = context_for(request, EmployeeProfile, employee_id)
     location = ctx.get(Location, pk=location_id) if location_id else profile.home_location
     ctx.require_manager_of(location)
     ctx.require_writable()
-    removal.remove_from_location(profile, location, ctx.user)
-    return Status(204, None)
+    return DeletedOut(deletion_id=removal.remove_from_location(profile, location, ctx.user).pk)

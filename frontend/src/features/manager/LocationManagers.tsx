@@ -12,6 +12,7 @@ import { InlineError, Loading } from '../../components/ui/status'
 import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
 import { prettyPhone } from '../auth/phone'
 import { useManager } from './ManagerContext'
+import { CAN_RESTORE, deletionId, useUndo } from './undo'
 import { shifts } from './words'
 
 const nameOf = (p: { first_name: string; last_name: string; phone: string }) =>
@@ -31,17 +32,27 @@ function afterwards(manager: ManagerOut, leave: boolean): string {
   if (manager.also_manages.length > 0) return `Dalej będzie kierownikiem w: ${manager.also_manages.join(', ')}.`
   if (here) return elsewhere ? `Zostanie pracownikiem tutaj i w: ${elsewhere}.` : 'Zostanie w nim pracownikiem.'
   if (elsewhere) return `Zostanie pracownikiem w: ${elsewhere}.`
-  return 'Straci dostęp do firmy w Grafikomacie. Wróci tylko przez nowe zaproszenie.'
+  return 'Straci dostęp do firmy w Grafikomacie.'
 }
 
 const FREED = 'Zmiany, które się jeszcze nie zaczęły, staną się wolne. Dawne zmiany i godziny zostają.'
+/** What "Cofnij" is offered for after "Usuń z lokalu". */
+const REMOVED = 'Usunięto osobę z lokalu.'
 
 /** Who runs the location besides the owner, also those who work no shifts and are on no other list. */
 export function ManagersSection({ locationId }: { locationId: string }) {
   const { role, readOnly } = useManager()
   const { query, managers } = useManagersOf(locationId)
   const queryClient = useQueryClient()
-  const remove = useRemoveManager({ mutation: { onSuccess: () => void queryClient.invalidateQueries() } })
+  const undo = useUndo()
+  const remove = useRemoveManager({
+    mutation: {
+      onSuccess: (response, sent) => {
+        undo.offer(deletionId(response), sent.params?.leave ? REMOVED : 'Odebrano rolę kierownika.')
+        void queryClient.invalidateQueries()
+      },
+    },
+  })
   const [asking, setAsking] = useState<{ manager: ManagerOut; leave: boolean } | null>(null)
   if (role !== 'owner') return null
 
@@ -118,7 +129,7 @@ export function ManagersSection({ locationId }: { locationId: string }) {
         {asking && (
           <p className="m-0">
             Przestanie zarządzać tym lokalem. {afterwards(asking.manager, asking.leave)}
-            {asking.leave && asking.manager.employee_id && ` ${FREED}`}
+            {asking.leave && asking.manager.employee_id && ` ${FREED}`} {CAN_RESTORE}
           </p>
         )}
       </ConfirmSheet>
@@ -172,7 +183,7 @@ export function PromoteEmployee({
   )
 }
 
-/** "Usuń z lokalu": for good, unlike switching off. Asks once more, because it cannot be undone from here.
+/** "Usuń z lokalu": unlike switching off, the person leaves; it can be undone for a day in "Usunięte" (docs/plan.md 96).
  * A person who also works in other locations leaves only this one. The owner removes a manager of this location
  * together with the role. */
 export function RemoveEmployee({
@@ -187,7 +198,13 @@ export function RemoveEmployee({
   const { role } = useManager()
   const { query, managers } = useManagersOf(locationId)
   const queryClient = useQueryClient()
-  const mutation = { onSuccess: () => void queryClient.invalidateQueries() }
+  const undo = useUndo()
+  const mutation = {
+    onSuccess: (response: { data: unknown }) => {
+      undo.offer(deletionId(response), employee.invited ? 'Anulowano zaproszenie.' : REMOVED)
+      void queryClient.invalidateQueries()
+    },
+  }
   const removeEmployee = useRemoveEmployee({ mutation })
   const removeManager = useRemoveManager({ mutation })
   const [asking, setAsking] = useState(false)
@@ -226,14 +243,14 @@ export function RemoveEmployee({
     if (invited) return 'Zniknie z listy razem z tym, co dla niej ustawiono. Możesz ją potem zaprosić od nowa.'
     if (employee.is_owner) return 'Zniknie z listy pracowników i nie dostanie nowych zmian. Dalej będzie właścicielem.'
     if (employee.is_manager) return 'Zniknie z listy pracowników i nie dostanie nowych zmian. Dalej będzie kierownikiem.'
-    return 'Zniknie z listy i straci dostęp do firmy w Grafikomacie. Wróci tylko przez nowe zaproszenie.'
+    return 'Zniknie z listy i straci dostęp do firmy w Grafikomacie.'
   }
   const published = employee.published_shifts ?? 0
   const onSuccess = onDone
   return (
     <div role="alert" className="grid gap-3 rounded-md border border-cannot bg-surface p-4">
       <p className="m-0">
-        <b>{question}</b> {`${what()} ${FREED}`}
+        <b>{question}</b> {`${what()} ${FREED} ${CAN_RESTORE}`}
       </p>
       {others.length === 0 && published > 0 && (
         <p className="m-0 rounded-sm bg-prefer-not-soft px-3 py-2 text-ink">

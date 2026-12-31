@@ -5,6 +5,10 @@ The role is given per location (`Membership.locations`). An owner is not on any 
 cannot be changed here, so a location never ends up with nobody to run it.
 """
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 from django.db import transaction
 from django.utils import timezone
 from ninja.errors import HttpError
@@ -15,6 +19,9 @@ from apps.staffing.models import EmployeeProfile
 from apps.staffing.removal import lock_company, remove_from_location
 from apps.tenancy.context import removed_from_company
 from apps.tenancy.models import Invitation, InvitationStatus, Location, Membership, Role
+
+if TYPE_CHECKING:
+    from apps.deletions.models import Deletion
 
 NOT_JOINED = "Ta osoba nie przyjęła jeszcze zaproszenia. Kierownikiem możesz ją zrobić, gdy to zrobi."
 IS_OWNER = "To właściciel firmy, więc i tak zarządza wszystkimi lokalami."
@@ -64,9 +71,12 @@ def promote(profile: EmployeeProfile, location: Location) -> Membership:
 
 
 @transaction.atomic
-def take_role(membership: Membership, location: Location, by, *, leave: bool = False) -> None:
+def take_role(membership: Membership, location: Location, by, *, leave: bool = False, via: str = "screen") -> Deletion:
     """The person no longer runs the location. `leave`: they stop working shifts there too ("Usuń z lokalu"). Whoever
-    then neither runs nor works in any location of the company loses access to it."""
+    then neither runs nor works in any location of the company loses access to it. For a day it can be restored
+    (docs/plan.md, section 96): the result is the entry of the list "Usunięte"."""
+    from apps.deletions import people
+
     company_id = location.company_id
     lock_company(company_id)
     membership = (
@@ -78,6 +88,7 @@ def take_role(membership: Membership, location: Location, by, *, leave: bool = F
         raise HttpError(409, "Właścicielowi nie można odebrać lokalu.")
     if membership.role != Role.MANAGER or not membership.locations.filter(pk=location.pk).exists():
         raise HttpError(404, "Ta osoba nie zarządza już tym lokalem.")
+    leaving = people.Leaving(membership, location, by, via)
     membership.locations.remove(location)
     _cancel_managers_invitation(membership, location)
     profile = EmployeeProfile.objects.for_company(company_id).filter(membership=membership).first()
@@ -85,15 +96,16 @@ def take_role(membership: Membership, location: Location, by, *, leave: bool = F
         if profile is None:
             Notification.objects.for_company(company_id).filter(user_id=membership.user_id).delete()
             membership.delete()
-            return
+            return leaving.done(people.MANAGER)
         # With a removed profile (only old shifts) this also ends the access: `removed_from_company`.
         membership.role = Role.EMPLOYEE
         membership.save(update_fields=["role"])
     if leave and profile is not None and profile.removed_at is None and profile.works_in(location):
-        remove_from_location(profile, location, by)
+        remove_from_location(profile, location, by, leaving=leaving)
         membership = Membership.objects.for_company(company_id).filter(pk=membership.pk).first()
     if membership is not None and not removed_from_company(membership):
         notify(company_id, [membership.user_id], "manager_role_taken", {"location_name": location.name})
+    return leaving.done(people.MANAGER)
 
 
 def _cancel_managers_invitation(membership: Membership, location: Location) -> None:

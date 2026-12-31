@@ -7,12 +7,16 @@ import { useDeleteGroup, useManagerOverview } from '../../api/generated/tenancy/
 import { Button } from '../../components/ui/button'
 import { ConfirmSheet } from '../../components/ui/confirm'
 import { useManager } from './ManagerContext'
+import { CAN_RESTORE, deletionId, useUndo } from './undo'
 
 /** "Usuń grupę" at the end of the group's own screen (owners only); its locations stay, each with its own rules. */
 export function DeleteGroup({ groupId, onDeleted }: { groupId: string; onDeleted: () => void }) {
   const { companyId, role, readOnly } = useManager()
   const overview = useManagerOverview({ company_id: companyId }).data?.data as ManagerOverviewOut | undefined
-  const remove = useDeleteGroup()
+  const undo = useUndo()
+  const remove = useDeleteGroup({
+    mutation: { onSuccess: (response) => undo.offer(deletionId(response), 'Usunięto grupę lokali.') },
+  })
   const queryClient = useQueryClient()
   const [asking, setAsking] = useState(false)
   const group = overview?.groups.find((g) => g.id === groupId)
@@ -47,7 +51,8 @@ export function DeleteGroup({ groupId, onDeleted }: { groupId: string; onDeleted
         <p className="m-0">
           {empty
             ? 'W tej grupie nie ma lokali. Zniknie razem ze swoimi zasadami.'
-            : 'Lokale zostają, już bez grupy. Każdy zachowa zasady, które miał z grupy, jako własne. Od teraz zasady zmieniasz w każdym lokalu osobno.'}
+            : 'Lokale zostają, już bez grupy. Każdy zachowa zasady, które miał z grupy, jako własne. Od teraz zasady zmieniasz w każdym lokalu osobno.'}{' '}
+          {CAN_RESTORE}
         </p>
       </ConfirmSheet>
     </div>

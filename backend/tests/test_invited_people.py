@@ -388,7 +388,7 @@ def test_someone_removed_earlier_gets_back_in_only_after_accepting(api, shop, dr
     user.bank_account = ACCOUNT
     user.save()
     api.login(shop["manager"])
-    assert remove(api, {"id": person.pk}, shop["location"]).status_code == 204
+    assert remove(api, {"id": person.pk}, shop["location"]).status_code == 200
 
     invited = invite(api, shop, user.phone_e164)
 
