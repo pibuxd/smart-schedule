@@ -1,0 +1,87 @@
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { mockApi, renderScreen } from '../../test/render'
+import { LeavesScreen } from './LeavesScreen'
+import { AsManager } from './test-utils'
+
+const leave = {
+  id: 'u1',
+  status: 'pending',
+  employee_id: 'e1',
+  employee_name: 'Ala Nowak',
+  location_name: 'Rynek',
+  days: ['2027-02-01', '2027-02-02', '2027-02-03', '2027-02-08'],
+  created_at: '2026-12-30T10:00:00+01:00',
+  decided_at: null,
+  decided_by_name: '',
+}
+const approved = { ...leave, id: 'u2', status: 'approved', employee_name: 'Jan Wrona', decided_by_name: 'Teresa Gawlik' }
+
+type Lists = { pending?: object[]; approved?: object[]; rejected?: object[] }
+
+function show({ pending = [], approved = [], rejected = [] }: Lists, readOnly = false, refuse = false) {
+  let waiting = pending
+  const calls = mockApi((method, path) => {
+    if (method === 'POST') {
+      waiting = []
+      return refuse ? [409, { detail: 'Ten urlop jest już rozpatrzony albo wycofany.' }] : [200, leave]
+    }
+    if (path === '/api/manager/leaves') return [200, { pending: waiting, approved, rejected, waiting: waiting.length }]
+    return [404, { detail: 'Nie ma' }]
+  })
+  renderScreen(
+    <AsManager readOnly={readOnly}>
+      <LeavesScreen />
+    </AsManager>,
+  )
+  return calls
+}
+
+describe('LeavesScreen', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('says what will appear here when nobody asks', async () => {
+    show({})
+    expect(await screen.findByRole('heading', { name: 'Nikt nie prosi teraz o urlop' })).toBeInTheDocument()
+  })
+
+  it('names the person and the days, and approves', async () => {
+    const calls = show({ pending: [leave] })
+    expect(await screen.findByText('Ala Nowak')).toBeInTheDocument()
+    expect(screen.getByText('1–3 lutego, 8 lutego (4 dni)')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Zatwierdź urlop' }))
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url === '/api/leaves/u1/approve')).toBe(true))
+    await waitFor(() => expect(screen.queryByText('Ala Nowak')).not.toBeInTheDocument())
+  })
+
+  it('refuses with one button', async () => {
+    const calls = show({ pending: [leave] })
+    fireEvent.click(await screen.findByRole('button', { name: 'Odrzuć' }))
+    await waitFor(() => expect(calls.some((c) => c.url === '/api/leaves/u1/reject')).toBe(true))
+  })
+
+  it('says why when the leave was withdrawn a moment ago', async () => {
+    show({ pending: [leave] }, false, true)
+    fireEvent.click(await screen.findByRole('button', { name: 'Zatwierdź urlop' }))
+    expect(await screen.findByText('Ten urlop jest już rozpatrzony albo wycofany.')).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByText('Ala Nowak')).not.toBeInTheDocument())
+  })
+
+  it('takes an approval back only after a question', async () => {
+    const calls = show({ approved: [approved] })
+    const group = within(await screen.findByRole('region', { name: 'Zatwierdzone' }))
+    expect(group.getByText(/decyzja: Teresa Gawlik/)).toBeInTheDocument()
+    fireEvent.click(group.getByRole('button', { name: 'Cofnij zgodę' }))
+    expect(calls.some((c) => c.method === 'POST')).toBe(false)
+    const sheet = within(await screen.findByRole('dialog', { name: 'Cofnąć zgodę na urlop?' }))
+    fireEvent.click(sheet.getByRole('button', { name: 'Cofnij zgodę' }))
+    await waitFor(() => expect(calls.some((c) => c.url === '/api/leaves/u2/reject')).toBe(true))
+  })
+
+  it('only shows the lists when the company is read-only', async () => {
+    show({ pending: [leave], approved: [approved] }, true)
+    expect(await screen.findByText('Ala Nowak')).toBeInTheDocument()
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  })
+})

@@ -37,7 +37,20 @@ MAX_RESULT_CHARS = 120_000
 # Never sent to the model: phone and bank account numbers (personal data) and fields that only drive the screens.
 # Pay, rates and supplements are sent since 23.11.2026 (Piotr: the assistant works out earnings; personal-data rules
 # come later, docs/plan.md section 35).
-DROPPED_KEYS = frozenset({"phone", "phone_e164", "bank_account", "revision", "headers", "link", "assignment_id"})
+DROPPED_KEYS = frozenset(
+    {
+        "phone",
+        "phone_e164",
+        "bank_account",
+        "revision",
+        "headers",
+        "link",
+        "assignment_id",
+        # The leave question in "Kiedy mogę": its guides do not know leave yet (docs/plan.md 86).
+        "leaves",
+        "leave_askable",
+    }
+)
 # `<x>_id` next to `<x>_name` is dropped (the model reads the name), except the ids it passes to other tools.
 KEPT_IDS = ("version_id", "period_id", "shift_id")
 # What `unstaffed_shifts` says about each hole of a schedule version (`id` goes to explain_shift).

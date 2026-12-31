@@ -13,5 +13,6 @@ export const NotificationOutLink = {
   availability: 'availability',
   offers: 'offers',
   hours: 'hours',
+  leaves: 'leaves',
   none: 'none',
 } as const;

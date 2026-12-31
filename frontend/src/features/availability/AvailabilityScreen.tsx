@@ -37,10 +37,14 @@ import {
   sameMark,
   toDayIn,
 } from './marks'
+import { isActiveLeave } from './leaves'
+import { LeaveQuestion, MyLeaves } from './MyLeaves'
 import { MonthPager } from './MonthPager'
 import { monthBounds, monthOf, MONTHS_AHEAD } from './months'
 import { type Brush, FIRST_BRUSH, useDayPainting } from './painting'
 import { RequestsSection } from './RequestsSection'
+
+const NO_DAYS: string[] = []
 
 type SaveStatus = 'saved' | 'saving' | 'failed'
 /** Marks the server does not have yet; `retry` sends the ones it did not take again. Null when everything is saved. */
@@ -52,6 +56,7 @@ const LINK_MONTHS_AHEAD = 12
 const SLOW_SAVE_MS = 2000
 /** Why marks on days closed meanwhile were let go. */
 const ARRANGED = 'Grafik na te dni jest już ułożony. Jeśli coś się zmieniło, powiedz kierownikowi.'
+const ON_LEAVE = 'Na te dni masz urlop. Żeby je zmienić, najpierw wycofaj urlop.'
 const OVER = 'Dni, które już minęły, nie da się zmienić.'
 
 /**
@@ -79,6 +84,13 @@ export function AvailabilityScreen({
   const [otherMonth, setOtherMonth] = useState<string | null>(null)
   // Kept here, so the hours chosen in one month also mark the next one.
   const [brush, setBrush] = useState(FIRST_BRUSH)
+  // Days just marked "nie mogę" that may be leave. Kept here, so a leave over two months is one question.
+  const [maybeLeave, setMaybeLeave] = useState<{ company: string; days: string[] }>({ company: companyId, days: [] })
+  const changeMaybeLeave = useCallback(
+    (change: (days: string[]) => string[]) =>
+      setMaybeLeave((now) => ({ company: companyId, days: change(now.company === companyId ? now.days : []) })),
+    [companyId],
+  )
   const leaving = useBlocker({
     // The login screen after a session that ended must still open.
     shouldBlockFn: ({ next }) => unsaved !== null && next.pathname !== '/logowanie',
@@ -145,6 +157,8 @@ export function AvailabilityScreen({
         onUnsaved={setUnsaved}
         brush={brush}
         onBrush={setBrush}
+        maybeLeave={maybeLeave.company === companyId ? maybeLeave.days : NO_DAYS}
+        onMaybeLeave={changeMaybeLeave}
       />
       <Sheet
         open={leaving.status === 'blocked' || otherMonth !== null}
@@ -248,6 +262,8 @@ function MonthEditor(props: {
   onUnsaved: (unsaved: Unsaved) => void
   brush: Brush
   onBrush: (brush: Brush) => void
+  maybeLeave: string[]
+  onMaybeLeave: (change: (days: string[]) => string[]) => void
 }) {
   const { start, end } = monthBounds(props.month)
   const calendar = useMyCalendar({ company_id: props.companyId, start, end }, { query: { gcTime: 0 } })
@@ -282,6 +298,8 @@ function AvailabilityEditor({
   onUnsaved,
   brush,
   onBrush,
+  maybeLeave,
+  onMaybeLeave,
   initial,
   readAt,
   today: now,
@@ -292,6 +310,9 @@ function AvailabilityEditor({
   onUnsaved: (unsaved: Unsaved) => void
   brush: Brush
   onBrush: (brush: Brush) => void
+  /** Days marked "nie mogę" and not answered about yet ("Czy to urlop?"), also of other months. */
+  maybeLeave: string[]
+  onMaybeLeave: (change: (days: string[]) => string[]) => void
   initial: MyCalendarOut
   /** When `initial` came from the server. */
   readAt: number
@@ -311,6 +332,11 @@ function AvailabilityEditor({
   const locked = useMemo(() => new Set(initial.locked), [initial.locked])
   // Days of a schedule the manager has arranged but not published yet: "Mój grafik" does not show them.
   const unpublished = useMemo(() => new Set(initial.unpublished ?? []), [initial.unpublished])
+  const leaveDays = useMemo(
+    () => new Set((initial.leaves ?? []).filter(isActiveLeave).flatMap((leave) => leave.days)),
+    [initial.leaves],
+  )
+  const fixed = useMemo(() => new Set([...locked, ...leaveDays]), [locked, leaveDays])
   const editable = !readOnly && locked.size < dates.length
   const onlyAnswer = !readOnly && nothingToMark(initial)
   const [marks, setMarks] = useState<Marks>(() => marksFromServer(initial.days))
@@ -374,12 +400,25 @@ function AvailabilityEditor({
     [companyId, save, queryClient, initial.start, initial.end],
   )
 
+  /** What the person has just marked: saved, and "nie mogę" on days nobody has asked about may be leave. */
+  const changed = useCallback(
+    (changes: Marks) => {
+      send(changes)
+      const askable = new Set(initial.leave_askable ?? [])
+      const cannot = Object.keys(changes).filter((date) => changes[date].state === 'cannot' && askable.has(date))
+      onMaybeLeave((days) => [...new Set([...days.filter((date) => !(date in changes)), ...cannot])].sort())
+    },
+    [send, onMaybeLeave, initial.leave_askable],
+  )
+
   // A fresh read brings what was saved outside the calendar ("Zaznacz „nie mogę”" in "Twoje prośby"). Days still being
   // painted, on their way or not saved keep what the person chose.
   useEffect(() => {
     const fresh = marksFromServer(initial.days)
     // Except the days closed meanwhile (the manager has arranged them): the server would refuse those every time.
-    const closed = initial.locked.filter((date) => date in failed.current)
+    // The same goes for days of a leave asked for or approved meanwhile (on another phone).
+    const taken = [...leaveDays].filter((date) => date in failed.current && failed.current[date].state !== 'cannot')
+    const closed = [...initial.locked.filter((date) => date in failed.current), ...taken]
     for (const date of closed) delete failed.current[date]
     for (const date of Object.keys({ ...sending.current, ...failed.current, ...stroke.current })) {
       fresh[date] = markOf(marksRef.current, date)
@@ -387,10 +426,10 @@ function AvailabilityEditor({
     marksRef.current = fresh
     setMarks(fresh)
     if (closed.length === 0) return
-    setDropped(closed.some((date) => date >= today) ? ARRANGED : OVER)
+    setDropped(taken.length > 0 ? ON_LEAVE : closed.some((date) => date >= today) ? ARRANGED : OVER)
     if (Object.keys(failed.current).length > 0) send({ ...failed.current })
     else if (pending.current === 0) setStatus('saved')
-  }, [initial.days, initial.locked, readAt, send, today])
+  }, [initial.days, initial.locked, leaveDays, readAt, send, today])
 
   useEffect(() => {
     if (status === 'failed') onUnsaved({ retry: () => send({ ...failed.current }) })
@@ -401,7 +440,7 @@ function AvailabilityEditor({
     }
   }, [status, onUnsaved, send])
 
-  const { paint, endStroke } = useDayPainting({ brush, locked, marksRef, stroke, apply, onChanged: send, onOpenDay: setOpenDay })
+  const { paint, endStroke } = useDayPainting({ brush, locked: fixed, marksRef, stroke, apply, onChanged: changed, onOpenDay: setOpenDay })
 
   const open = dates.filter((date) => !locked.has(date))
   const counts = countStates(marks, open)
@@ -473,6 +512,7 @@ function AvailabilityEditor({
         marks={marks}
         disabled={!editable}
         locked={locked}
+        leave={leaveDays}
         onPaint={paint}
         onStroke={endStroke}
       />
@@ -502,6 +542,14 @@ function AvailabilityEditor({
             '[@media(max-height:800px)]:pt-1.5 [@media(max-height:800px)]:pb-1.5 [@media(max-height:500px)]:static'
           }
         >
+          {maybeLeave.length > 0 && (
+            <LeaveQuestion
+              companyId={companyId}
+              days={maybeLeave}
+              ready={status === 'saved'}
+              onAnswered={() => onMaybeLeave(() => [])}
+            />
+          )}
           <BrushPicker brush={brush} onChange={onBrush} />
         </div>
       )}
@@ -545,6 +593,8 @@ function AvailabilityEditor({
           </div>
         ))}
 
+      <MyLeaves leaves={initial.leaves ?? []} readOnly={readOnly} />
+
       {period && period.start <= initial.end && period.end >= initial.start ? (
         <RequestsSection
           companyId={companyId}
@@ -572,7 +622,7 @@ function AvailabilityEditor({
             const before = markOf(marksRef.current, openDay)
             if (!sameMark(before, mark)) {
               apply({ [openDay]: mark })
-              send({ [openDay]: mark })
+              changed({ [openDay]: mark })
             }
             setOpenDay(null)
           }}

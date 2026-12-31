@@ -40,6 +40,7 @@ export function renderScreen(ui: ReactNode) {
     '/kierownik/lokal/$locationId/grafik',
     '/kierownik/godziny',
     '/kierownik/oddane-zmiany',
+    '/kierownik/urlopy',
     '/powiadomienia',
     '/kierownik/dostep',
     '/rejestracja',

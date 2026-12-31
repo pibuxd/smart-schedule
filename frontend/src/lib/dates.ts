@@ -121,6 +121,23 @@ export function periodWords(startIso: string, endIso: string): string {
   return `${dayAndMonth(start)} – ${dayAndMonth(end)}`
 }
 
+/** Days in words, neighbours together: "1–5 lutego, 10 lutego", "28 stycznia – 3 lutego". `days` in order. */
+export function dayRanges(days: string[]): string {
+  const ranges: { first: Date; last: Date }[] = []
+  for (const day of days.map(parseDate)) {
+    const open = ranges.at(-1)
+    if (open && toIsoDate(addDays(open.last, 1)) === toIsoDate(day)) open.last = day
+    else ranges.push({ first: day, last: day })
+  }
+  return ranges
+    .map(({ first, last }) => {
+      if (first === last) return dayAndMonth(first)
+      if (first.getMonth() === last.getMonth()) return `${first.getDate()}–${dayAndMonth(last)}`
+      return `${dayAndMonth(first)} – ${dayAndMonth(last)}`
+    })
+    .join(', ')
+}
+
 /** "od grudnia" for the first day of a month, else "od 15 grudnia": since when a request counts or stops. */
 export function sinceWords(iso: string): string {
   const day = parseDate(iso)

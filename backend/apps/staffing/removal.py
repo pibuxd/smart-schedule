@@ -63,6 +63,7 @@ def remove_from_location(profile: EmployeeProfile, location: Location) -> None:
 def remove_employee(profile: EmployeeProfile) -> bool:
     """True when the person is gone entirely, False when the profile stays hidden for the schedule history."""
     from apps.assistant.models import ManagerInstruction
+    from apps.leave.models import LeaveRequest
     from apps.marketplace.models import ShiftClaim, ShiftOffer
     from apps.marketplace.services import ACTIVE, cancel_offer, withdraw_claim
     from apps.notifications.models import Notification
@@ -84,6 +85,7 @@ def remove_employee(profile: EmployeeProfile) -> bool:
     for claim in ShiftClaim.objects.for_company(company_id).filter(employee=profile, status=ShiftClaim.Status.PENDING):
         withdraw_claim(claim, profile)
     ManagerInstruction.objects.for_company(company_id).filter(employee=profile).delete()
+    LeaveRequest.objects.for_company(company_id).filter(employee=profile).delete()
     PositionExperience.objects.for_company(company_id).filter(employee=profile).delete()
     profile.positions.clear()
     profile.extra_locations.clear()

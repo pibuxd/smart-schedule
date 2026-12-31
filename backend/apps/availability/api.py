@@ -31,6 +31,8 @@ from apps.availability.models import (
 )
 from apps.core.names import by_surname
 from apps.core.schemas import ErrorOut
+from apps.leave import services as leave
+from apps.leave.schemas import MyLeaveOut, my_leave_out
 from apps.notifications.services import notify, tell_managers_of_request
 from apps.scheduling.models import Assignment, SchedulePeriod, ScheduleVersion
 from apps.staffing.me import employee_context
@@ -109,6 +111,12 @@ class MyCalendarOut(Schema):
     submitted_by_manager: bool = False
     # My locations, the main one first: with more than one the screen says that availability is shared by all.
     location_names: list[str]
+    # Days of this range on which marking "nie mogę" brings the question "czy to urlop?" (nobody has asked me for
+    # availability for them yet).
+    leave_askable: list[date] = Field(default_factory=list)
+    # My leaves that are not over, also outside this range. Days of a waiting or approved one do not change until I
+    # withdraw it.
+    leaves: list[MyLeaveOut] = Field(default_factory=list)
 
 
 class CalendarIn(Schema):
@@ -429,6 +437,11 @@ def _save_days(
         ctx.qs(EmployeeProfile).select_for_update().get(pk=profile.pk)
         if _published_dates(ctx, profile, min(states), max(states)).intersection(states):
             raise HttpError(409, ARRANGED)
+        if source in (AvailabilityDay.Source.PATTERN, AvailabilityDay.Source.COPY):
+            # A whole month filled in at once goes around the leave.
+            states = {day: value for day, value in states.items() if day not in leave.leave_days(profile)}
+        else:
+            leave.guard(profile, (day for day, (state, _) in states.items() if state != AvailabilityState.CANNOT))
     _write_days(ctx, profile, states, source)
 
 
@@ -564,11 +577,12 @@ def my_calendar(request, company_id: UUID, start: date, end: date):
     )
     submission = ctx.qs(AvailabilitySubmission).filter(employee=profile, period=period).first() if period else None
     days = ctx.qs(AvailabilityDay).filter(employee=profile, date__gte=start, date__lte=end).order_by("date")
+    locked = _locked_days(ctx, profile, start, end)
     return MyCalendarOut(
         start=start,
         end=end,
         days=[_day_out(d) for d in days],
-        locked=sorted(_locked_days(ctx, profile, start, end)),
+        locked=sorted(locked),
         unpublished=sorted(_unpublished_days(ctx, profile, max(start, timezone.localdate()), end)),
         period=_period_out(period) if period else None,
         submitted_at=submission.submitted_at if submission else None,
@@ -577,6 +591,8 @@ def my_calendar(request, company_id: UUID, start: date, end: date):
             profile.home_location.name,
             *profile.extra_locations.order_by("name").values_list("name", flat=True),
         ],
+        leave_askable=leave.askable_days(profile, start, end, locked),
+        leaves=[my_leave_out(row) for row in leave.shown_to_employee(profile)],
     )
 
 
@@ -1536,6 +1552,7 @@ def change_person_days(
             if closed:
                 raise HttpError(409, PAST if min(closed) < today else ARRANGED_ELSEWHERE)
             _write_days(ctx, profile, changed, AvailabilityDay.Source.MANAGER)
+            leave.release(profile, {day for day, (state, _) in changed.items() if state != AvailabilityState.CANNOT})
         completed = period is not None and _set_complete(ctx, period, profile, complete)
         if (changed or completed) and profile.membership.user_id != ctx.user.pk:
             about = {"start": period.start.isoformat(), "end": period.end.isoformat()} if period is not None else {}

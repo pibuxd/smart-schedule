@@ -21,6 +21,7 @@ import 'availability_calendar.dart';
 import 'availability_data.dart';
 import 'brush.dart';
 import 'day_hours_sheet.dart';
+import 'leaves.dart';
 import 'marks.dart';
 import 'pending_days.dart';
 import 'state_look.dart';
@@ -36,6 +37,7 @@ const _linkMonthsAhead = 12;
 
 /// Why marks on days closed meanwhile were let go.
 const _arrangedMeanwhile = 'Grafik na te dni jest już ułożony. Jeśli coś się zmieniło, powiedz kierownikowi.';
+const _onLeave = 'Na te dni masz urlop. Żeby je zmienić, najpierw wycofaj urlop.';
 const _overMeanwhile = 'Dni, które już minęły, nie da się zmienić.';
 
 /// "Kiedy mogę", the website's `AvailabilityScreen`: always open, the employee marks days month by month, also before
@@ -57,6 +59,10 @@ class _AvailabilityTabState extends ConsumerState<AvailabilityTab> {
 
   /// What a finger marks. Kept here, so the hours chosen in one month also mark the next one.
   Brush _brush = const Brush();
+
+  /// Days just marked "nie mogę" that may be leave ("Czy to urlop?"), in this company. Kept here, so a leave over two
+  /// months is one question.
+  ({String company, List<String> days}) _maybeLeave = (company: '', days: const []);
 
   /// The month a notification opened.
   late String? _linked = widget.month;
@@ -157,6 +163,8 @@ class _AvailabilityTabState extends ConsumerState<AvailabilityTab> {
       onUsed: () => _chosen = (company: company.id, month: month),
       brush: _brush,
       onBrush: (brush) => setState(() => _brush = brush),
+      maybeLeave: _maybeLeave.company == company.id ? _maybeLeave.days : const [],
+      onMaybeLeave: (days) => setState(() => _maybeLeave = (company: company.id, days: days)),
       pager: ({required bool busy, Future<bool> Function()? leave}) => _MonthPager(
         month: month,
         onChange: (month) async {
@@ -222,6 +230,8 @@ class _MonthEditor extends ConsumerWidget {
     required this.onUsed,
     required this.brush,
     required this.onBrush,
+    required this.maybeLeave,
+    required this.onMaybeLeave,
     required this.pager,
   });
 
@@ -236,6 +246,8 @@ class _MonthEditor extends ConsumerWidget {
   final VoidCallback onUsed;
   final Brush brush;
   final ValueChanged<Brush> onBrush;
+  final List<String> maybeLeave;
+  final ValueChanged<List<String>> onMaybeLeave;
   final _PagerBuilder pager;
 
   @override
@@ -276,6 +288,8 @@ class _MonthEditor extends ConsumerWidget {
       onUsed: onUsed,
       brush: brush,
       onBrush: onBrush,
+      maybeLeave: maybeLeave,
+      onMaybeLeave: onMaybeLeave,
       pager: pager,
     );
   }
@@ -295,6 +309,8 @@ class _Editor extends ConsumerStatefulWidget {
     required this.onUsed,
     required this.brush,
     required this.onBrush,
+    required this.maybeLeave,
+    required this.onMaybeLeave,
     required this.pager,
   });
 
@@ -307,6 +323,8 @@ class _Editor extends ConsumerStatefulWidget {
   final VoidCallback onUsed;
   final Brush brush;
   final ValueChanged<Brush> onBrush;
+  final List<String> maybeLeave;
+  final ValueChanged<List<String>> onMaybeLeave;
   final PendingDays pendingDays;
   final _PagerBuilder pager;
 
@@ -318,6 +336,8 @@ class _EditorState extends ConsumerState<_Editor> {
   Marks _marks = {};
   DateTime? _submittedAt;
   Set<String> _locked = {};
+  // Days of my waiting or approved leaves: they change only after "Wycofaj urlop".
+  Set<String> _leave = {};
   // Days of a schedule the manager has arranged but not published yet: "Mój grafik" does not show them.
   Set<String> _unpublished = {};
   List<String> _dates = [];
@@ -377,6 +397,10 @@ class _EditorState extends ConsumerState<_Editor> {
   /// chose.
   void _load(MyCalendarOut initial) {
     _locked = initial.locked.toSet();
+    _leave = {
+      for (final leave in initial.leaves ?? const <MyLeaveOut>[])
+        if (isActiveLeave(leave)) ...leave.days,
+    };
     _letGoOfClosedDays();
     final kept = {
       for (final date in {..._failed.keys, ..._sending.keys, ..._stroke.keys}) date: markOf(_marks, date),
@@ -392,11 +416,11 @@ class _EditorState extends ConsumerState<_Editor> {
   }
 
   /// Days closed meanwhile (the manager has arranged them): the server would refuse their marks every time, so they go
-  /// back to what it has, and the rest is saved.
+  /// back to what it has, and the rest is saved. The same for days of a leave asked for meanwhile (on another phone).
   void _letGoOfClosedDays() {
     final closed = {
       for (final mark in _failed.entries)
-        if (_locked.contains(mark.key)) mark.key: mark.value,
+        if (_locked.contains(mark.key) || _opensLeave(mark.key, mark.value)) mark.key: mark.value,
     };
     if (closed.isEmpty) return;
     for (final date in closed.keys) {
@@ -405,7 +429,11 @@ class _EditorState extends ConsumerState<_Editor> {
     }
     widget.pendingDays.discard(closed).ignore();
     final today = toIsoDate(widget.today);
-    _letGo = closed.keys.any((date) => date.compareTo(today) >= 0) ? _arrangedMeanwhile : _overMeanwhile;
+    _letGo = closed.entries.any((mark) => _opensLeave(mark.key, mark.value))
+        ? _onLeave
+        : closed.keys.any((date) => date.compareTo(today) >= 0)
+        ? _arrangedMeanwhile
+        : _overMeanwhile;
     if (_pending > 0) return;
     if (_failed.isEmpty) {
       _status = _SaveStatus.saved;
@@ -413,6 +441,8 @@ class _EditorState extends ConsumerState<_Editor> {
       _resendAfterFrame();
     }
   }
+
+  bool _opensLeave(String date, Mark mark) => _leave.contains(date) && mark.state != AvailabilityState.cannot;
 
   _SaveStatus _status = _SaveStatus.saved;
   String? _saveError;
@@ -484,6 +514,18 @@ class _EditorState extends ConsumerState<_Editor> {
     }();
   }
 
+  /// What the person has just marked: saved, and "nie mogę" on days nobody has asked about may be leave.
+  void _changed(Marks changes) {
+    _send(changes);
+    final askable = (widget.initial.leaveAskable ?? const []).toSet();
+    final days = {
+      ...widget.maybeLeave.where((date) => !changes.containsKey(date)),
+      for (final MapEntry(key: date, value: mark) in changes.entries)
+        if (mark.state == AvailabilityState.cannot && askable.contains(date)) date,
+    }.toList()..sort();
+    if (days.isNotEmpty || widget.maybeLeave.isNotEmpty) widget.onMaybeLeave(days);
+  }
+
   /// Shows the mark at once; [_send] saves it.
   void _apply(String date, Mark mark) {
     widget.onUsed();
@@ -495,7 +537,7 @@ class _EditorState extends ConsumerState<_Editor> {
   }
 
   void _strokeDay(String date) {
-    if (!_editable || _locked.contains(date) || _stroke.containsKey(date)) return;
+    if (!_editable || _locked.contains(date) || _leave.contains(date) || _stroke.containsKey(date)) return;
     final before = markOf(_marks, date);
     _stroke[date] = before;
     if (!widget.brush.covers(before)) _apply(date, widget.brush.mark);
@@ -514,7 +556,7 @@ class _EditorState extends ConsumerState<_Editor> {
       _openDay(touched.keys.single);
       return;
     }
-    _send(changes);
+    _changed(changes);
   }
 
   void _tapDay(String date) {
@@ -527,7 +569,7 @@ class _EditorState extends ConsumerState<_Editor> {
     final mark = await showDayHoursSheet(context, date: date, mark: markOf(_marks, date));
     if (mark == null || !mounted || mark == markOf(_marks, date)) return;
     _apply(date, mark);
-    _send({date: mark});
+    _changed({date: mark});
   }
 
   Future<void> _chooseHours() async {
@@ -646,6 +688,14 @@ class _EditorState extends ConsumerState<_Editor> {
       mark: widget.brush.mark,
       onState: (state) => widget.onBrush(widget.brush.withState(state)),
       onHours: _chooseHours,
+      above: widget.maybeLeave.isEmpty
+          ? null
+          : LeaveQuestion(
+              companyId: widget.companyId,
+              days: widget.maybeLeave,
+              ready: _status == _SaveStatus.saved,
+              onAnswered: () => widget.onMaybeLeave(const []),
+            ),
     );
 
     return TabScreen(
@@ -711,6 +761,7 @@ class _EditorState extends ConsumerState<_Editor> {
           marks: _marks,
           disabled: !editable,
           locked: _locked,
+          leave: _leave,
           onTapDay: _tapDay,
           onStrokeDay: _strokeDay,
           onStrokeEnd: _endStroke,
@@ -767,6 +818,11 @@ class _EditorState extends ConsumerState<_Editor> {
             ],
           ],
         ],
+        MyLeaves(
+          leaves: initial.leaves ?? const [],
+          calendar: (companyId: widget.companyId, month: widget.month),
+          readOnly: widget.readOnly,
+        ),
         const SizedBox(height: 24),
         Listener(onPointerDown: (_) => widget.onUsed(), child: _requests(period, todayIso)),
       ],
@@ -956,6 +1012,7 @@ class StateBar extends StatelessWidget {
     required this.onState,
     required this.onHours,
     this.place = StateBarPlace.bottom,
+    this.above,
   });
 
   /// What the brush marks now.
@@ -963,6 +1020,9 @@ class StateBar extends StatelessWidget {
   final ValueChanged<AvailabilityState> onState;
   final VoidCallback onHours;
   final StateBarPlace place;
+
+  /// A question about what was just marked ("Czy to urlop?").
+  final Widget? above;
 
   @override
   Widget build(BuildContext context) {
@@ -987,6 +1047,7 @@ class StateBar extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (above case final question?) ...[question, const SizedBox(height: 10)],
           if (hours != null || !compact) ...[
             Text(
               hours == null

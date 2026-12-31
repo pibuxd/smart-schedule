@@ -50,6 +50,7 @@ INSTALLED_APPS = [
     "apps.notifications",
     "apps.assistant",
     "apps.worktime",
+    "apps.leave",
     "apps.pay",
     "apps.support",
 ]
