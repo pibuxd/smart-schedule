@@ -139,6 +139,26 @@ String periodWords(String startIso, String endIso) {
   return '${dayAndMonth(start)} – ${dayAndMonth(end)}';
 }
 
+/// Days in words, neighbours together: "1–5 lutego, 10 lutego", "28 stycznia – 3 lutego". [days] in order.
+String dayRanges(List<String> days) {
+  final ranges = <({DateTime first, DateTime last})>[];
+  for (final day in days.map(parseDate)) {
+    if (ranges.isNotEmpty && addDays(ranges.last.last, 1) == day) {
+      ranges.last = (first: ranges.last.first, last: day);
+    } else {
+      ranges.add((first: day, last: day));
+    }
+  }
+  return ranges
+      .map((range) {
+        final (:first, :last) = range;
+        if (first == last) return dayAndMonth(first);
+        if (first.month == last.month) return '${first.day}–${dayAndMonth(last)}';
+        return '${dayAndMonth(first)} – ${dayAndMonth(last)}';
+      })
+      .join(', ');
+}
+
 /// "14:00" -> "14", "14:30" -> "14:30" (for small labels inside calendar cells).
 String compactTime(String value) {
   final parts = value.split(':');

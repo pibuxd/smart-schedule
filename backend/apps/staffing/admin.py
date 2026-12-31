@@ -1,5 +1,6 @@
 from django.contrib import admin
 
+from apps.core.admin_base import column
 from apps.staffing.models import (
     DaySetChoice,
     EmployeeProfile,
@@ -31,7 +32,8 @@ class ShiftTypeAdmin(CompanyOwnedAdmin):
 class StaffingRuleAdmin(CompanyOwnedAdmin):
     list_display = ("location", "weekday", "shift_type", "position", "count")
     list_filter = ("company", "location", "weekday")
-    list_select_related = ("company", "location", "shift_type", "position")
+    list_select_related = ("location", "shift_type", "position__location")
+    raw_id_fields = ("shift_type", "position")
 
 
 @admin.register(DaySetChoice)
@@ -50,7 +52,8 @@ class SpareStaffingRuleAdmin(StaffingRuleAdmin):
 class StaffingExceptionAdmin(CompanyOwnedAdmin):
     list_display = ("location", "date", "shift_type", "position", "count", "note")
     list_filter = ("company", "location")
-    list_select_related = ("company", "location", "shift_type", "position")
+    list_select_related = ("location", "shift_type", "position__location")
+    raw_id_fields = ("shift_type", "position")
     date_hierarchy = "date"
 
 
@@ -64,7 +67,16 @@ class LocationClosureAdmin(CompanyOwnedAdmin):
 
 @admin.register(EmployeeProfile)
 class EmployeeProfileAdmin(CompanyOwnedAdmin):
-    list_display = ("__str__", "home_location", "max_hours_month", "target_hours_month", "target_fte", "is_active")
+    list_ordering = ("-membership__created_at",)
+    list_display = (
+        "__str__",
+        column("membership__created_at", "w firmie od"),
+        "home_location",
+        "max_hours_month",
+        "target_hours_month",
+        "target_fte",
+        "is_active",
+    )
     list_filter = ("company", "home_location", "is_active")
     list_select_related = ("company", "home_location", "membership__user")
     search_fields = (

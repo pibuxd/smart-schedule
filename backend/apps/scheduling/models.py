@@ -170,7 +170,8 @@ class Shift(CompanyOwnedModel):
         ]
 
     def __str__(self) -> str:
-        return f"{self.date} {self.start_at:%H:%M}–{self.end_at:%H:%M} {self.position.name}"
+        start, end = timezone.localtime(self.start_at), timezone.localtime(self.end_at)
+        return f"{self.date:%d.%m.%Y} {start:%H:%M}–{end:%H:%M} {self.position.name}"
 
 
 class Assignment(CompanyOwnedModel):

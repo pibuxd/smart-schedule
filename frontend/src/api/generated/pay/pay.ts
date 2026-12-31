@@ -24,6 +24,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  DeletedOut,
   EndSupplementParams,
   ErrorOut,
   PaySettingsOut,
@@ -322,7 +323,7 @@ export const useSetPositionRate = <TError = ErrorOut,
       return useMutation(getSetPositionRateMutationOptions(options), queryClient);
     }
     export type deletePositionRateResponse200 = {
-  data: PositionRatesOut
+  data: DeletedOut
   status: 200
 }
 
@@ -359,7 +360,8 @@ export const getDeletePositionRateUrl = (rateId: string,) => {
 }
 
 /**
- * Removes one step (e.g. a mistake): the step before it counts again until the next one.
+ * Removes one step (e.g. a mistake): the step before it counts again until the next one. For 24 hours it can be
+ * restored (`POST /deletions/{id}/restore`).
  * @summary Delete Position Rate
  */
 export const deletePositionRate = async (rateId: string, options?: Parameters<typeof apiFetch>[1]): Promise<deletePositionRateResponse> => {
@@ -412,7 +414,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type DeletePositionRateMutationVariables = {rateId: string}
 
     /**
- * Removes one step (e.g. a mistake): the step before it counts again until the next one.
+ * Removes one step (e.g. a mistake): the step before it counts again until the next one. For 24 hours it can be
+ * restored (`POST /deletions/{id}/restore`).
  * @summary Delete Position Rate
  */
 export const useDeletePositionRate = <TError = ErrorOut,
@@ -688,9 +691,9 @@ export const useSetPersonalRate = <TError = ErrorOut,
       > => {
       return useMutation(getSetPersonalRateMutationOptions(options), queryClient);
     }
-    export type deletePersonalRateResponse204 = {
-  data: void
-  status: 204
+    export type deletePersonalRateResponse200 = {
+  data: DeletedOut
+  status: 200
 }
 
 export type deletePersonalRateResponse402 = {
@@ -708,7 +711,7 @@ export type deletePersonalRateResponse404 = {
   status: 404
 }
 
-export type deletePersonalRateResponseSuccess = (deletePersonalRateResponse204) & {
+export type deletePersonalRateResponseSuccess = (deletePersonalRateResponse200) & {
   headers: Headers;
 };
 export type deletePersonalRateResponseError = (deletePersonalRateResponse402 | deletePersonalRateResponse403 | deletePersonalRateResponse404) & {
@@ -726,6 +729,7 @@ export const getDeletePersonalRateUrl = (rateId: string,) => {
 }
 
 /**
+ * Removes one step of a person's own rate. For 24 hours it can be restored.
  * @summary Delete Personal Rate
  */
 export const deletePersonalRate = async (rateId: string, options?: Parameters<typeof apiFetch>[1]): Promise<deletePersonalRateResponse> => {
@@ -777,7 +781,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type DeletePersonalRateMutationError = ErrorOut
     export type DeletePersonalRateMutationVariables = {rateId: string}
 
-    /** @summary Delete Personal Rate */
+    /**
+ * Removes one step of a person's own rate. For 24 hours it can be restored.
+ * @summary Delete Personal Rate
+ */
 export const useDeletePersonalRate = <TError = ErrorOut,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deletePersonalRate>>, TError,DeletePersonalRateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -1040,9 +1047,9 @@ export const useUpdateSupplement = <TError = ErrorOut,
       > => {
       return useMutation(getUpdateSupplementMutationOptions(options), queryClient);
     }
-    export type endSupplementResponse204 = {
-  data: void
-  status: 204
+    export type endSupplementResponse200 = {
+  data: DeletedOut
+  status: 200
 }
 
 export type endSupplementResponse402 = {
@@ -1060,7 +1067,7 @@ export type endSupplementResponse404 = {
   status: 404
 }
 
-export type endSupplementResponseSuccess = (endSupplementResponse204) & {
+export type endSupplementResponseSuccess = (endSupplementResponse200) & {
   headers: Headers;
 };
 export type endSupplementResponseError = (endSupplementResponse402 | endSupplementResponse403 | endSupplementResponse404) & {
@@ -1087,7 +1094,7 @@ export const getEndSupplementUrl = (supplementId: string,
 
 /**
  * No supplement from `end_from` on; shifts before keep it. Without a day, or when it would only start on that
- * day or later, the supplement is deleted.
+ * day or later, the supplement is deleted. For 24 hours either can be undone (`POST /deletions/{id}/restore`).
  * @summary End Supplement
  */
 export const endSupplement = async (supplementId: string,
@@ -1142,7 +1149,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     /**
  * No supplement from `end_from` on; shifts before keep it. Without a day, or when it would only start on that
- * day or later, the supplement is deleted.
+ * day or later, the supplement is deleted. For 24 hours either can be undone (`POST /deletions/{id}/restore`).
  * @summary End Supplement
  */
 export const useEndSupplement = <TError = ErrorOut,

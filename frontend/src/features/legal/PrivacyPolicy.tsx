@@ -156,6 +156,10 @@ export function PrivacyPolicy() {
             przy Twoich zmianach zostaje „Osoba usunięta”.
           </li>
           <li>Kody logowania: do doby. Kopie zapasowe bazy: najdłużej 14 dni.</li>
+          <li>
+            To, co kierownik usunie w panelu, na przykład grafik albo okres z prośbami, czeka jeszcze 24 godziny, żeby dało
+            się to przywrócić. Potem znika. Gdy usuniesz konto, Twoje prośby i dyspozycje znikają stamtąd od razu.
+          </li>
           <li>Akceptacja umowy powierzenia: dopóki mamy dane firmy, także po usunięciu Twojego konta.</li>
           <li>
             Dane firmy, której dostęp wygasł, zostają, żeby mogła wrócić do swoich grafików. Usuwamy je na prośbę

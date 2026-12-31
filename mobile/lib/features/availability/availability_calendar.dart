@@ -21,6 +21,7 @@ class AvailabilityCalendar extends StatefulWidget {
     required this.marks,
     required this.disabled,
     required this.locked,
+    this.leave = const {},
     required this.onTapDay,
     required this.onStrokeDay,
     required this.onStrokeEnd,
@@ -36,6 +37,9 @@ class AvailabilityCalendar extends StatefulWidget {
 
   /// Days that cannot be changed (past days, days with an arranged schedule): dimmed, nothing marks them.
   final Set<String> locked;
+
+  /// Days of a waiting or approved leave: labelled, nothing marks them until it is withdrawn.
+  final Set<String> leave;
   final ValueChanged<String> onTapDay;
 
   /// A day under the finger in a stroke, as it passes and maybe more than once; [onStrokeEnd] when the finger is up.
@@ -95,7 +99,7 @@ class _AvailabilityCalendarState extends State<AvailabilityCalendar> {
 
   @override
   Widget build(BuildContext context) {
-    final AvailabilityCalendar(:start, :end, :from, :marks, :disabled, :locked, :onTapDay) = widget;
+    final AvailabilityCalendar(:start, :end, :from, :marks, :disabled, :locked, :leave, :onTapDay) = widget;
     return Semantics(
       label: 'Kalendarz dni',
       container: true,
@@ -119,7 +123,7 @@ class _AvailabilityCalendarState extends State<AvailabilityCalendar> {
               context,
               [
                 for (final date in weeks.expand((week) => week).nonNulls)
-                  ...(cellHours(markOf(marks, date)) ?? '').split(RegExp('(?<=[–/])')),
+                  ...(leave.contains(date) ? 'urlop' : cellHours(markOf(marks, date)) ?? '').split(RegExp('(?<=[–/])')),
               ],
               _DayCell.hoursStyle,
               cell,
@@ -166,6 +170,7 @@ class _AvailabilityCalendarState extends State<AvailabilityCalendar> {
                                         date: date,
                                         mark: markOf(marks, date),
                                         disabled: disabled || locked.contains(date),
+                                        onLeave: leave.contains(date),
                                         numberScaler: numbers,
                                         hoursScaler: hours,
                                         onTap: () => onTapDay(date),
@@ -192,6 +197,7 @@ class _DayCell extends StatelessWidget {
     required this.date,
     required this.mark,
     required this.disabled,
+    required this.onLeave,
     required this.numberScaler,
     required this.hoursScaler,
     required this.onTap,
@@ -200,6 +206,7 @@ class _DayCell extends StatelessWidget {
   final String date;
   final Mark mark;
   final bool disabled;
+  final bool onLeave;
   final TextScaler numberScaler;
   final TextScaler hoursScaler;
   final VoidCallback onTap;
@@ -223,19 +230,21 @@ class _DayCell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final day = parseDate(date);
-    final hours = cellHours(mark);
-    final label = '${dayTitle(day)}: ${describeMark(mark)}${disabled ? ', nie da się zmienić' : ''}';
+    final hours = onLeave ? 'urlop' : cellHours(mark);
+    final fixed = disabled || onLeave;
+    final label =
+        '${dayTitle(day)}: ${describeMark(mark)}${onLeave ? ', urlop' : ''}${disabled ? ', nie da się zmienić' : ''}';
     return Semantics(
       button: true,
-      enabled: !disabled,
+      enabled: !fixed,
       label: label,
       excludeSemantics: true,
-      onTap: disabled ? null : onTap,
+      onTap: fixed ? null : onTap,
       child: Opacity(
         opacity: disabled ? 0.45 : 1,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: disabled ? null : onTap,
+          onTap: fixed ? null : onTap,
           child: StateBox(
             state: mark.state,
             radius: AppRadius.sm,

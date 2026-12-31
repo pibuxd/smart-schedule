@@ -10,6 +10,7 @@ from apps.accounts.models import User
 from apps.assistant import calendars, llm, services
 from apps.assistant.models import AssistantCommand, ManagerInstruction
 from apps.availability.models import AvailabilityDay, AvailabilitySubmission
+from apps.leave.models import LeaveRequest
 from apps.notifications.models import Notification
 from apps.notifications.services import notification_text
 from apps.scheduling.models import Assignment, SchedulePeriod, ScheduleVersion
@@ -525,3 +526,30 @@ def test_the_assistant_reads_one_person_in_any_month(cafe):
 )
 def test_months_are_told_from_names(text, months):
     assert calendars.months_named(text) == months
+
+
+@pytest.mark.parametrize("only_leave", [False, True])
+def test_days_of_a_leave_somebody_else_decides_about_are_left_out(api, cafe, with_key, monkeypatch, only_leave):
+    """Anna's main location is another one: its manager agreed to her leave."""
+    anna, period = cafe["employee"], cafe["period"]
+    home = Location.objects.create(company=cafe["company"], name="Rynek")
+    anna.extra_locations.add(anna.home_location)
+    anna.home_location = home
+    anna.save()
+    Membership.objects.filter(user=cafe["manager"]).update(role=Role.MANAGER)
+    Membership.objects.get(user=cafe["manager"]).locations.add(period.location)
+    first = period.start + timedelta(days=2)
+    AvailabilityDay.objects.create(employee=anna, date=first, state="cannot")
+    leave = LeaveRequest(company=cafe["company"], employee=anna, status="approved")
+    leave.set_dates([first])
+    leave.save()
+    days = [first] if only_leave else [first, first + timedelta(days=1)]
+    body = ask(api, cafe, monkeypatch, change(state="prefer", dates=days))
+    assert "urlopu, o którym nie decydujesz" in str(body)
+    if only_leave:
+        assert body["status"] != "proposed"
+        return
+    assert accept(api, body).status_code == 200
+    assert calendar(anna) == {first: "cannot", days[1]: "prefer"}
+    leave.refresh_from_db()
+    assert leave.status == "approved" and leave.dates == [first]

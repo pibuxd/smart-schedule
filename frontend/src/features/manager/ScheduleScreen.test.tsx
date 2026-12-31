@@ -6,6 +6,7 @@ import { chooseDate } from '../../test/date'
 import { chooseOption, findSelect, openSelect } from '../../test/select'
 import { ScheduleScreen } from './ScheduleScreen'
 import { AsManager } from './test-utils'
+import { UndoProvider } from './Undo'
 
 const period = {
   id: 'p1',
@@ -80,8 +81,8 @@ const version = {
     shift('s3', '2026-12-02', null),
   ],
   employees: [
-    { id: 'e1', name: 'Anna Wróbel', position_ids: ['pos1'], hours: 8, shifts: 1, target_hours: 100, max_hours: 120, active: true },
-    { id: 'e2', name: 'Marek Zając', position_ids: ['pos1'], hours: 8, shifts: 1, target_hours: null, max_hours: null, active: true },
+    { id: 'e1', name: 'Anna Wróbel', position_ids: ['pos1'], hours: 8, shifts: 1, hours_total: 8, hours_missing: 92, target_hours: 100, max_hours: 120, active: true },
+    { id: 'e2', name: 'Marek Zając', position_ids: ['pos1'], hours: 8, shifts: 1, hours_total: 8, hours_missing: 0, target_hours: null, max_hours: null, active: true },
   ],
   positions: [{ id: 'pos1', name: 'Sprzedawca' }],
   hard_problems: [],
@@ -228,6 +229,29 @@ describe('ScheduleScreen', () => {
     expect(screen.getByRole('button', { name: /^Bez obsady/ })).toBeInTheDocument()
     expect(screen.getByText('nic do oceny')).toBeInTheDocument()
     expect(screen.getByText('Nie chcę zamykać w piątki.')).toBeInTheDocument()
+  })
+
+  it('sums up the hours under the grid and marks who has too few', async () => {
+    const [anna, marek] = version.employees
+    const employees = [
+      { ...anna, hours: 100, hours_elsewhere: 40, hours_total: 140, job_fte: 100, job_hours: 152, hours_missing: 12, max_hours: null },
+      { ...marek, hours: 90.5, hours_total: 90.5, hours_missing: 9.5, target_hours: 100 },
+      { ...marek, id: 'e3', name: 'Ola Kos', hours: 130, hours_total: 130, hours_missing: 0, target_hours: 120, max_hours: 125 },
+    ]
+    api({ version: { ...version, employees } })
+    show()
+    const table = await screen.findByRole('table', { name: 'Godziny osób w tym grafiku' })
+
+    expect(within(table).getByRole('columnheader', { name: 'Suma' })).toBeInTheDocument()
+    const row = (name: string) => within(table).getByText(name).closest('tr')!
+    expect(row('Anna Wróbel')).toHaveTextContent('brakuje 12 godz. do pełnego etatu')
+    expect(row('Anna Wróbel')).toHaveTextContent('100+40 w innych lokalach140')
+    expect(row('Marek Zając')).toHaveTextContent('brakuje 9,5 godz. do celu')
+    expect(row('Ola Kos')).not.toHaveTextContent('brakuje')
+    expect(row('Ola Kos')).toHaveTextContent('130ponad maks.')
+    expect(row('Razem')).toHaveTextContent('Razem3320,5360,5')
+    // Only a job is counted above the table: a manager's own target is not the law.
+    expect(screen.getByText(/Mniej godzin, niż wynosi etat: 1 osoba/)).toBeInTheDocument()
   })
 
   it('folds the rules and the unmet requests, with what is inside said in the heading', async () => {
@@ -534,6 +558,31 @@ describe('ScheduleScreen', () => {
     await waitFor(() => expect(calls.some((c) => c.method === 'DELETE' && c.url === '/api/versions/v1')).toBe(true))
   })
 
+  it('offers "Cofnij" right after deleting, and it restores what the server wrote down', async () => {
+    const calls = mockApi((method, path) => {
+      if (method === 'GET' && path === '/api/locations/l1/periods') return [200, [period]]
+      if (method === 'GET' && path === '/api/versions/v1') return [200, version]
+      if (method === 'DELETE' && path === '/api/versions/v1') return [200, { deletion_id: 'd1' }]
+      if (method === 'POST' && path === '/api/deletions/d1/restore') return [200, { deletion: {}, notes: [] }]
+      return [404, { detail: 'Nie ma.' }]
+    })
+    renderScreen(
+      <AsManager>
+        <UndoProvider>
+          <ScheduleScreen locationId="l1" today={new Date(2026, 10, 26)} />
+        </UndoProvider>
+      </AsManager>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Usuń szkic' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Usunąć szkic grafiku?' })
+    expect(within(sheet).getByText('Przez 24 godziny możesz to przywrócić w „Usunięte”.')).toBeInTheDocument()
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Tak, usuń szkic' }))
+    expect(await screen.findByText('Usunięto szkic grafiku.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Cofnij' }))
+    expect(await screen.findByText('Przywrócono.')).toBeInTheDocument()
+    expect(calls.some((c) => c.method === 'POST' && c.url === '/api/deletions/d1/restore')).toBe(true)
+  })
+
   it('says the attempt before the draft comes back', async () => {
     const h = version.history[0]
     api({
@@ -570,7 +619,7 @@ describe('ScheduleScreen', () => {
     show()
     fireEvent.click(await screen.findByRole('button', { name: 'Usuń szkic' }))
     const sheet = await screen.findByRole('dialog')
-    expect(within(sheet).getByText(/Wersja 1 zniknie na dobre z historii\. Bieżący grafik zostaje bez zmian/)).toBeInTheDocument()
+    expect(within(sheet).getByText(/Wersja 1 zniknie z historii\. Bieżący grafik zostaje bez zmian/)).toBeInTheDocument()
     fireEvent.click(within(sheet).getByRole('button', { name: 'Tak, usuń szkic' }))
     await waitFor(() => expect(calls.some((c) => c.method === 'DELETE' && c.url === '/api/versions/v1')).toBe(true))
   })
@@ -686,7 +735,8 @@ describe('ScheduleScreen', () => {
       const calls = api({ version: published })
       show()
       const sheet = await ask()
-      expect(sheet.getByText('Grafik zniknie na dobre razem z poprawkami.')).toBeInTheDocument()
+      expect(sheet.getByText('Grafik zniknie razem z poprawkami.')).toBeInTheDocument()
+      expect(sheet.getByText('Przez 24 godziny możesz to przywrócić w „Usunięte”.')).toBeInTheDocument()
       expect(sheet.getByText(/Pracownicy nie zobaczą już usuniętych zmian .* i dostaną powiadomienie/)).toBeInTheDocument()
       expect(sheet.getByText(/Okres wróci do zbierania dyspozycji\. Potem możesz ułożyć nowy grafik/)).toBeInTheDocument()
       expect(calls.some((c) => c.method === 'DELETE')).toBe(false)

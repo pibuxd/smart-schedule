@@ -319,7 +319,7 @@ def save_rules(sc: _Scope, payload: RulesIn, *, changed_codes: set[str] | None =
     field = "location" if scope == "location" else "group"
     with transaction.atomic():
         # Two managers saving at the same moment go one after the other (a group's first list has no rows to lock).
-        sc.ctx.qs(type(sc.obj)).select_for_update().get(pk=sc.obj.pk)
+        sc.ctx.qs(type(sc.obj)).select_for_update(no_key=True).get(pk=sc.obj.pk)
         rows = _clean_items(sc, payload)
         existing = {row.rule_code: row for row in sc.own_rows().order_by("pk").select_for_update()}
         group_rows = {row.rule_code: row for row in sc.group_rows()}

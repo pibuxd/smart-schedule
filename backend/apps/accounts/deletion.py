@@ -102,11 +102,15 @@ def delete_account(user: User, new_owners: dict[str, str]) -> bool:
     Returns True when the account row is gone, False when it stays anonymous for the schedule history."""
     from apps.assistant.models import AssistantCommand, ManagerInstruction
     from apps.availability.models import AvailabilityDay, AvailabilityPattern, AvailabilitySubmission, TextRequest
+    from apps.deletions.services import Forgetting
     from apps.notifications.models import Notification, PushDevice
     from apps.notifications.services import notify
     from apps.staffing.models import EmployeeProfile
     from apps.staffing.removal import remove_employee
 
+    # What was deleted in the person's companies and can still be restored (docs/plan.md, section 87) loses their
+    # requests and messages too. First, because restoring takes that lock first as well.
+    forgetting = Forgetting(user)
     user = User.objects.select_for_update().filter(pk=user.pk, deleted_at__isnull=True).first()
     if user is None:
         return True  # the same person tapped it on another device a moment ago
@@ -168,10 +172,12 @@ def delete_account(user: User, new_owners: dict[str, str]) -> bool:
 
     if not Membership.objects.filter(user=user).exists():  # tenant-ok: nothing kept
         user.delete()
+        forgetting.finish()
         return True
     # Kept only so the shifts in saved schedules have someone; nobody can log in as it (the session hash includes
     # the phone, so every session ends) and the number can open a new account.
     _make_anonymous(user)
+    forgetting.finish()
     return False
 
 

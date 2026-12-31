@@ -9,6 +9,8 @@ import 'exports.dart'
         AuthClient,
         AvailabilityClient,
         BillingClient,
+        DeletionsClient,
+        LeaveClient,
         MarketplaceClient,
         NotificationsClient,
         PayClient,
@@ -40,6 +42,8 @@ final class GrafikomatApi {
   late final clients.AuthClient auth = clients.AuthClient(_client);
   late final clients.AvailabilityClient availability = clients.AvailabilityClient(_client);
   late final clients.BillingClient billing = clients.BillingClient(_client);
+  late final clients.DeletionsClient deletions = clients.DeletionsClient(_client);
+  late final clients.LeaveClient leave = clients.LeaveClient(_client);
   late final clients.MarketplaceClient marketplace = clients.MarketplaceClient(_client);
   late final clients.NotificationsClient notifications = clients.NotificationsClient(_client);
   late final clients.PayClient pay = clients.PayClient(_client);

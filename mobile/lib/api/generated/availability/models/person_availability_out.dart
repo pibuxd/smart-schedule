@@ -14,6 +14,7 @@ class PersonAvailabilityOut {
     required this.days,
     required this.lateDays,
     required this.locked,
+    this.leave,
     required this.arranged,
     this.additionalProperties = const {},
   });
@@ -31,6 +32,7 @@ class PersonAvailabilityOut {
       days: (json["days"] as List<Object?>).map((item) => GridDayOut.fromJson(item as Map<String, Object?>)).toList(),
       lateDays: json["late_days"] as int,
       locked: (json["locked"] as List<Object?>).map((item) => item as String).toList(),
+      leave: json.containsKey("leave") ? (json["leave"] as List<Object?>).map((item) => item as String).toList() : null,
       arranged: (json["arranged"] as List<Object?>).map((item) => item as String).toList(),
       additionalProperties: {
         for (final entry in json.entries)
@@ -55,6 +57,8 @@ class PersonAvailabilityOut {
 
   final List<String> locked;
 
+  final List<String>? leave;
+
   final List<String> arranged;
 
   static const _knownKeys = <String>{
@@ -66,6 +70,7 @@ class PersonAvailabilityOut {
     "days",
     "late_days",
     "locked",
+    "leave",
     "arranged",
   };
 
@@ -82,6 +87,7 @@ class PersonAvailabilityOut {
     "days": this.days.map((item) => item.toJson()).toList(),
     "late_days": this.lateDays,
     "locked": this.locked.map((item) => item).toList(),
+    if (this.leave != null) "leave": this.leave?.map((item) => item).toList(),
     "arranged": this.arranged.map((item) => item).toList(),
   };
 }

@@ -6,6 +6,7 @@
  */
 import type { AvailabilityDayOut } from './availabilityDayOut';
 import type { AvailabilityPeriodOut } from './availabilityPeriodOut';
+import type { MyLeaveOut } from './myLeaveOut';
 
 export interface MyCalendarOut {
   start: string;
@@ -17,4 +18,7 @@ export interface MyCalendarOut {
   submitted_at: string | null;
   submitted_by_manager?: boolean;
   location_names: string[];
+  leave_askable?: string[];
+  leaves?: MyLeaveOut[];
+  leave_needs_approval?: boolean;
 }

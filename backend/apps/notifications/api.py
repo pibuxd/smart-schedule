@@ -21,7 +21,7 @@ router = Router(tags=["notifications"])
 # The newest notifications shown on the screen.
 LIMIT = 50
 
-Link = Literal["schedule", "availability", "offers", "hours", "none"]
+Link = Literal["schedule", "availability", "offers", "hours", "leaves", "none"]
 
 
 class NotificationOut(Schema):
@@ -77,7 +77,7 @@ def my_notifications(request, company_id: UUID):
                 link = "schedule" if published else "none"
             else:
                 month = month_to_open(payload.get("start"))
-        elif n.kind == "availability_set":
+        elif n.kind in ("availability_set", "leave_approved", "leave_rejected"):
             month = month_to_open(first_day_set(payload))
         result.append(
             NotificationOut(

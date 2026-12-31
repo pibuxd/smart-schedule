@@ -11,6 +11,10 @@ class VersionEmployeeOut {
     required this.maxHours,
     required this.active,
     this.hoursElsewhere = 0,
+    this.hoursTotal = 0,
+    this.jobFte,
+    this.jobHours,
+    this.hoursMissing = 0,
     this.homeLocationName,
     this.additionalProperties = const {},
   });
@@ -32,6 +36,10 @@ class VersionEmployeeOut {
       maxHours: json["max_hours"] as num?,
       active: json["active"] as bool,
       hoursElsewhere: json.containsKey("hours_elsewhere") ? json["hours_elsewhere"] as num : 0,
+      hoursTotal: json.containsKey("hours_total") ? json["hours_total"] as num : 0,
+      jobFte: json.containsKey("job_fte") ? json["job_fte"] as int? : null,
+      jobHours: json.containsKey("job_hours") ? json["job_hours"] as num? : null,
+      hoursMissing: json.containsKey("hours_missing") ? json["hours_missing"] as num : 0,
       homeLocationName: json.containsKey("home_location_name") ? json["home_location_name"] as String? : null,
       additionalProperties: {
         for (final entry in json.entries)
@@ -58,6 +66,14 @@ class VersionEmployeeOut {
 
   final num hoursElsewhere;
 
+  final num hoursTotal;
+
+  final int? jobFte;
+
+  final num? jobHours;
+
+  final num hoursMissing;
+
   final String? homeLocationName;
 
   static const _knownKeys = <String>{
@@ -70,6 +86,10 @@ class VersionEmployeeOut {
     "max_hours",
     "active",
     "hours_elsewhere",
+    "hours_total",
+    "job_fte",
+    "job_hours",
+    "hours_missing",
     "home_location_name",
   };
 
@@ -87,6 +107,10 @@ class VersionEmployeeOut {
     "max_hours": this.maxHours,
     "active": this.active,
     "hours_elsewhere": this.hoursElsewhere,
+    "hours_total": this.hoursTotal,
+    if (this.jobFte != null) "job_fte": this.jobFte,
+    if (this.jobHours != null) "job_hours": this.jobHours,
+    "hours_missing": this.hoursMissing,
     if (this.homeLocationName != null) "home_location_name": this.homeLocationName,
   };
 }
