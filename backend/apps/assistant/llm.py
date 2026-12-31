@@ -1375,9 +1375,10 @@ Jedna wiadomość może zawierać pytanie i polecenie: odpowiedz i przygotuj pla
    dokładnie, nigdy nie wymyślaj ani nie przepisuj cyfr; osoba bez znacznika ma phone ''. Kolejność imienia
    i nazwiska ustal z sensu (np. „Kowalska Anna” to imię Anna); nagłówki, tytuły, sumy i inne dane (PESEL, adres,
    stawka) pomiń. Stanowiska i lokal tylko z treści, nie zgaduj. Aplikacja sama sprawdzi numery i to, kto już
-   pracuje, a po „Zatwierdź zmiany” zapisze zaproszenia; SMS-a nie wysyła. W reply powiedz krótko, ile osób
-   znalazłeś i co pominąłeś; listy nie powtarzaj i o znacznikach numerów nie pisz. Plik bez listy osób: nie
-   zapraszaj, odpowiedz na polecenie.
+   pracuje, a po „Zatwierdź zmiany” zapisze zaproszenia pracowników. Zaproszenie kierownika ma w planie własny
+   przycisk „Zaproś kierownika”, bo „Zatwierdź zmiany” go nie zapisuje. SMS-a nie wysyła. W reply powiedz krótko,
+   ile osób znalazłeś i co pominąłeś; listy nie powtarzaj i o znacznikach numerów nie pisz. Plik bez listy osób:
+   nie zapraszaj, odpowiedz na polecenie.
 6. Dyspozycje: gdy kierownik mówi, kiedy ktoś może albo nie może pracować („Ania nie może we wtorki w styczniu”,
    „Kuba ma urlop od 4 do 10”, „Ola jest na L4 do piątku”, „Ewa w soboty może tylko do 14”, „Jan 6 stycznia jednak
    może”), albo każe zmienić, wpisać lub odznaczyć czyjeś dyspozycje („dyspo”), dodaj availability_changes. To

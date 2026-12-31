@@ -25,6 +25,7 @@ Map<String, Object?> command([Map<String, Object?> over = const {}]) => {
   'effects': [],
   'notes': [],
   'can_apply': true,
+  'to_confirm': [],
   'informational': false,
   'created_at': at(const Duration(minutes: -5)),
   'expires_at': at(const Duration(days: 1)),
@@ -95,13 +96,33 @@ FakeServer chatApi({
         rows = [
           for (final old in rows)
             old['id'] == row['id']
-                ? {...old, 'status': decision == 'apply' ? 'applied' : 'dismissed', 'can_apply': false}
+                ? {
+                    ...old,
+                    'status': decision == 'apply' ? 'applied' : 'dismissed',
+                    'can_apply': false,
+                    if (decision == 'dismiss')
+                      'to_confirm': [
+                        for (final change in old['to_confirm']! as List) {...change as Map, 'state': 'closed'},
+                      ],
+                  }
                 : old,
         ];
         return Reply(200, rows.firstWhere((old) => old['id'] == row['id']));
       });
     }
   }
+  server.byDefault('POST /api/assistant-commands/cmd1/confirm/1', (_) {
+    rows = [
+      for (final old in rows)
+        {
+          ...old,
+          'to_confirm': [
+            for (final change in old['to_confirm']! as List) {...change as Map, 'state': 'done'},
+          ],
+        },
+    ];
+    return Reply(200, rows.first);
+  });
   return server;
 }
 
@@ -305,6 +326,78 @@ void main() {
         expect(find.textContaining('Zapisane w ustaleniach'), findsNothing);
       });
     }
+
+    group('a change with a button of its own', () {
+      const jan = {
+        'number': 1,
+        'line': 'Zaproszę jako kierownika lokalu Rynek: Jan Nowak, 600 100 200.',
+        'before': '',
+        'after': '',
+        'button': 'Zaproś kierownika',
+        'state': 'waiting',
+        'saved': 'Zaproszenie zapisane.',
+      };
+
+      testWidgets('waits for that button also after the plan was accepted', (tester) async {
+        final server = chatApi(
+          history: [
+            command({
+              'to_confirm': [jan],
+            }),
+          ],
+        );
+        await openChat(tester, server);
+        expect(find.text('Do osobnego potwierdzenia'), findsOneWidget);
+        await tapOn(tester, find.text('Zatwierdź zmiany'));
+        expect(find.text('Zatwierdzona'), findsOneWidget);
+
+        await tapOn(tester, find.text('Zaproś kierownika'));
+
+        expect(server.sent('POST /api/assistant-commands/cmd1/confirm/1'), hasLength(1));
+        expect(find.text('Zaproszenie zapisane.'), findsOneWidget);
+        expect(find.text('Zaproś kierownika'), findsNothing);
+      });
+
+      testWidgets('alone in a plan can be rejected and shows both values', (tester) async {
+        final server = chatApi(
+          history: [
+            command({
+              'lines': [],
+              'can_apply': false,
+              'to_confirm': [
+                {...jan, 'before': '31,00 zł', 'after': '34,00 zł'},
+              ],
+            }),
+          ],
+        );
+        await openChat(tester, server);
+        expect(find.text('Teraz: 31,00 zł. Po zmianie: 34,00 zł.'), findsOneWidget);
+        expect(find.text('Zatwierdź zmiany'), findsNothing);
+
+        await tapOn(tester, find.text('Odrzuć'));
+
+        expect(server.sent('POST /api/assistant-commands/cmd1/dismiss'), hasLength(1));
+        expect(find.text('Odrzucone.'), findsOneWidget);
+      });
+
+      testWidgets('has no button once the plan is too old', (tester) async {
+        await openChat(
+          tester,
+          chatApi(
+            history: [
+              command({
+                'lines': [],
+                'can_apply': false,
+                'expires_at': at(const Duration(minutes: -1)),
+                'to_confirm': [jan],
+              }),
+            ],
+          ),
+        );
+        expect(find.text('Zaproś kierownika'), findsNothing);
+        expect(find.textContaining('Nikt tego nie potwierdził na czas'), findsOneWidget);
+      });
+    });
 
     testWidgets('lets nothing be sent or approved once the period is closed', (tester) async {
       final server = chatApi(history: [command()], closed: true);

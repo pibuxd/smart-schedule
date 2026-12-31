@@ -20,6 +20,7 @@ const command: AssistantCommandOut = {
   effects: [],
   notes: [],
   can_apply: true,
+  to_confirm: [],
   informational: false,
   created_at: new Date().toISOString(),
   expires_at: new Date(Date.now() + 86_400_000).toISOString(),
@@ -533,6 +534,118 @@ it("follows the arranging an accepted plan started, with a link to the new draft
   expect(screen.queryByText(/Zapisane/)).not.toBeInTheDocument();
   expect(await screen.findByRole("link", { name: "Zobacz szkic" }, { timeout: 4000 })).toBeInTheDocument();
   expect(calls.some((c) => c.method === "POST" && c.url.endsWith("/cmd1/apply"))).toBe(true);
+});
+
+describe("a change with a button of its own", () => {
+  const jan = {
+    number: 1,
+    line: "Zaproszę jako kierownika lokalu Rynek: Jan Nowak, 600 100 200.",
+    before: "",
+    after: "",
+    button: "Zaproś kierownika",
+    state: "waiting" as const,
+    saved: "Zaproszenie zapisane.",
+  };
+
+  function chat(first: Partial<AssistantCommandOut>) {
+    const asked: string[] = [];
+    let row: AssistantCommandOut = { ...command, to_confirm: [jan], ...first };
+    mockApi((method, path) => {
+      if (path.endsWith("/instructions"))
+        return [200, { ...instructions }];
+      if (method === "GET" && path.endsWith("/assistant-commands"))
+        return [200, [row]];
+      if (method === "POST") {
+        asked.push(path.split("/cmd1/")[1] ?? path);
+        if (path.endsWith("/confirm/1"))
+          row = {
+            ...row,
+            status: row.can_apply ? row.status : "applied",
+            to_confirm: [{ ...jan, state: "done" }],
+          };
+        if (path.endsWith("/apply"))
+          row = { ...row, status: "applied", can_apply: false };
+        if (path.endsWith("/dismiss"))
+          row = {
+            ...row,
+            status: "dismissed",
+            can_apply: false,
+            to_confirm: row.to_confirm.map((change) =>
+              change.state === "waiting"
+                ? { ...change, state: "closed" as const }
+                : change,
+            ),
+          };
+        return [200, row];
+      }
+      return [404, { detail: "Nie znaleziono." }];
+    });
+    panel();
+    return asked;
+  }
+
+  const section = () =>
+    screen.findByRole("region", { name: "Do osobnego potwierdzenia" });
+
+  it("accepting the plan leaves it waiting for its own button", async () => {
+    const asked = chat({});
+    expect(await section()).toHaveTextContent("Jan Nowak, 600 100 200");
+
+    fireEvent.click(screen.getByRole("button", { name: "Zatwierdź zmiany" }));
+    expect(await screen.findByText("Zatwierdzona")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Zaproś kierownika" }));
+
+    expect(await screen.findByText("Zaproszenie zapisane.")).toBeInTheDocument();
+    expect(asked).toEqual(["apply", "confirm/1"]);
+    expect(
+      screen.queryByRole("button", { name: "Zaproś kierownika" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("alone in a plan it can be rejected, and shows the old and the new value", async () => {
+    const asked = chat({
+      lines: [],
+      can_apply: false,
+      to_confirm: [{ ...jan, before: "31,00 zł", after: "34,00 zł" }],
+    });
+    expect(await section()).toHaveTextContent(
+      "Teraz: 31,00 zł. Po zmianie: 34,00 zł.",
+    );
+    expect(
+      screen.queryByRole("button", { name: "Zatwierdź zmiany" }),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Odrzuć" }));
+
+    expect(await screen.findByText("Odrzucone.")).toBeInTheDocument();
+    expect(asked).toEqual(["dismiss"]);
+  });
+
+  it("what was confirmed stays when the rest is rejected", async () => {
+    chat({});
+    await section();
+    fireEvent.click(screen.getByRole("button", { name: "Zaproś kierownika" }));
+    await screen.findByText("Zaproszenie zapisane.");
+    fireEvent.click(screen.getByRole("button", { name: "Odrzuć" }));
+
+    expect(
+      await screen.findByText(
+        "Reszta propozycji odrzucona. To, co już potwierdzono, zostaje.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("after a day there is no button any more", async () => {
+    chat({
+      lines: [],
+      can_apply: false,
+      expires_at: new Date(Date.now() - 1000).toISOString(),
+    });
+    expect(await section()).toHaveTextContent("Nikt tego nie potwierdził na czas.");
+    expect(
+      screen.queryByRole("button", { name: "Zaproś kierownika" }),
+    ).not.toBeInTheDocument();
+  });
 });
 
 it("sends a file with a list of people and shows the invitations to accept", async () => {

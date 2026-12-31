@@ -6,6 +6,7 @@
  */
 import type { AssistantCommandOutShiftsIn } from './assistantCommandOutShiftsIn';
 import type { AssistantCommandOutStatus } from './assistantCommandOutStatus';
+import type { ToConfirmOut } from './toConfirmOut';
 
 export interface AssistantCommandOut {
   id: string;
@@ -18,6 +19,7 @@ export interface AssistantCommandOut {
   effects: string[];
   notes: string[];
   can_apply: boolean;
+  to_confirm: ToConfirmOut[];
   informational: boolean;
   created_at: string;
   expires_at: string;

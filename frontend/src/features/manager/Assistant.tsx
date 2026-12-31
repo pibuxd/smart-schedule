@@ -17,13 +17,17 @@ import {
   getAssistantHistoryQueryKey,
   useApplyAssistantCommand,
   useAssistantHistory,
+  useConfirmAssistantChange,
   useDismissAssistantCommand,
   useLocationInstructions,
   useSendAssistantCommand,
   useSendAssistantFile,
   type assistantHistoryResponse,
 } from "../../api/generated/assistant/assistant";
-import type { AssistantCommandOut } from "../../api/generated/model";
+import type {
+  AssistantCommandOut,
+  ToConfirmOut,
+} from "../../api/generated/model";
 import {
   ChatComposer,
   ChatMessage,
@@ -568,6 +572,7 @@ function CommandReply({
 }) {
   const apply = useApplyAssistantCommand();
   const dismiss = useDismissAssistantCommand();
+  const confirm = useConfirmAssistantChange();
   if (data.status === "queued")
     return late ? (
       <div className="grid gap-2">
@@ -611,7 +616,10 @@ function CommandReply({
     data.lines.length > 0 &&
     expired &&
     !closedProposal;
-  const busy = readOnly || apply.isPending || dismiss.isPending;
+  const busy =
+    readOnly || apply.isPending || dismiss.isPending || confirm.isPending;
+  const alone = data.to_confirm;
+  const waits = !expired && alone.some((change) => change.state === "waiting");
   const done = {
     onSuccess: async (response: { status: number; data: unknown }) => {
       if (response.status === 200)
@@ -704,6 +712,24 @@ function CommandReply({
             )}
         </div>
       )}
+      {alone.length > 0 && (
+        <ConfirmedAlone
+          changes={alone}
+          dismissed={dismissed}
+          expired={expired}
+          busy={busy}
+          saving={confirm.isPending ? confirm.variables.number : null}
+          onConfirm={(number) =>
+            confirm.mutate({ commandId: data.id, number }, done)
+          }
+          // With other lines above, "Odrzuć" is next to "Zatwierdź zmiany".
+          onDismiss={
+            waits && data.status === "ready" && !data.can_apply
+              ? () => dismiss.mutate({ commandId: data.id }, done)
+              : undefined
+          }
+        />
+      )}
       {applied && (data.changes_agreements || data.has_hours) && (
         <p role="status" className="m-0 text-sm text-prefer">
           {!data.changes_agreements
@@ -761,16 +787,18 @@ function CommandReply({
       )}
       {dismissed && (
         <p role="status" className="m-0 text-sm text-ink-muted">
-          {data.has_hours ||
-          data.has_availability ||
-          data.shifts_in ||
-          data.decides_claims ||
-          data.changes_company_rules ||
-          data.changes_days ||
-          data.has_reminder ||
-          data.asks_availability
-            ? "Propozycja odrzucona. Nic się nie zmieniło."
-            : "Propozycja odrzucona. Ustawienia pozostały bez zmian."}
+          {alone.some((change) => change.state === "done")
+            ? "Reszta propozycji odrzucona. To, co już potwierdzono, zostaje."
+            : data.has_hours ||
+                data.has_availability ||
+                data.shifts_in ||
+                data.decides_claims ||
+                data.changes_company_rules ||
+                data.changes_days ||
+                data.has_reminder ||
+                data.asks_availability
+              ? "Propozycja odrzucona. Nic się nie zmieniło."
+              : "Propozycja odrzucona. Ustawienia pozostały bez zmian."}
         </p>
       )}
       {data.notes.length > 0 && (
@@ -795,18 +823,102 @@ function CommandReply({
       {!data.reply &&
         !data.question &&
         !data.lines.length &&
+        !alone.length &&
         !applied &&
         !dismissed && (
           <p className="m-0 text-ink-muted">
             Nie mam jeszcze propozycji. Opisz dokładniej, co chcesz zmienić.
           </p>
         )}
-      {(apply.isError || dismiss.isError) && (
+      {(apply.isError || dismiss.isError || confirm.isError) && (
         <InlineError>
-          {errorMessage(apply.error ?? dismiss.error, NETWORK_PROBLEM)}
+          {errorMessage(
+            confirm.error ?? apply.error ?? dismiss.error,
+            NETWORK_PROBLEM,
+          )}
         </InlineError>
       )}
     </>
+  );
+}
+
+/** Changes "Zatwierdź zmiany" never saves (who manages a location…): each has a button that says what it does. */
+function ConfirmedAlone({
+  changes,
+  dismissed,
+  expired,
+  busy,
+  saving,
+  onConfirm,
+  onDismiss,
+}: {
+  changes: ToConfirmOut[];
+  dismissed: boolean;
+  expired: boolean;
+  busy: boolean;
+  saving: number | null;
+  onConfirm: (number: number) => void;
+  onDismiss?: () => void;
+}) {
+  return (
+    <section
+      aria-label="Do osobnego potwierdzenia"
+      className="overflow-hidden rounded-md border border-grid"
+    >
+      <p className="m-0 border-b border-grid bg-paper px-4 py-3 text-sm font-semibold">
+        Do osobnego potwierdzenia
+      </p>
+      <ul className="m-0 grid list-none divide-y divide-grid p-0">
+        {changes.map((change) => (
+          <li key={change.number} className="grid gap-2 p-4">
+            <span>{change.line}</span>
+            {(change.before || change.after) && (
+              <span className="text-sm">
+                Teraz: {change.before || "brak"}. Po zmianie:{" "}
+                <strong>{change.after || "brak"}</strong>.
+              </span>
+            )}
+            {change.state === "done" ? (
+              <span
+                role="status"
+                className="flex items-start gap-1 text-sm text-prefer"
+              >
+                <Check size={18} aria-hidden="true" className="shrink-0" />
+                {change.saved}
+              </span>
+            ) : change.state === "closed" || expired ? (
+              <span className="text-sm text-ink-muted">
+                {dismissed
+                  ? "Odrzucone."
+                  : "Nikt tego nie potwierdził na czas. Napisz polecenie jeszcze raz."}
+              </span>
+            ) : (
+              <div>
+                <Button
+                  size="normal"
+                  disabled={busy}
+                  onClick={() => onConfirm(change.number)}
+                >
+                  {saving === change.number ? "Zapisuję…" : change.button}
+                </Button>
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+      {onDismiss && (
+        <div className="border-t border-grid px-4 py-3">
+          <Button
+            variant="quiet"
+            size="normal"
+            disabled={busy}
+            onClick={onDismiss}
+          >
+            Odrzuć
+          </Button>
+        </div>
+      )}
+    </section>
   );
 }
 

@@ -12,6 +12,8 @@ export 'assistant/models/instruction_out.dart';
 export 'assistant/models/instructions_out.dart';
 export 'assistant/models/previous_agreements_out.dart';
 export 'assistant/models/send_assistant_file_request.dart';
+export 'assistant/models/to_confirm_out.dart';
+export 'assistant/models/to_confirm_out_state.dart';
 export 'auth/auth_client.dart';
 export 'auth/models/account_deletion_out.dart';
 export 'auth/models/account_handover_out.dart';

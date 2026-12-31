@@ -612,19 +612,23 @@ class CommandReply extends ConsumerStatefulWidget {
 class _CommandReplyState extends ConsumerState<CommandReply> {
   bool _busy = false;
   bool _applying = false;
+  int? _confirming; // the number of the change whose own button was pressed
   Object? _error;
 
-  Future<void> _decide({required bool apply}) async {
+  Future<void> _decide({bool apply = true, int? confirm}) async {
     final history = ref.read(assistantHistoryProvider(widget.locationId).notifier);
     final container = ProviderScope.containerOf(context, listen: false);
     final api = ref.read(apiProvider).assistant;
     setState(() {
       _busy = true;
       _applying = apply;
+      _confirming = confirm;
       _error = null;
     });
     try {
-      final row = apply
+      final row = confirm != null
+          ? await api.confirmAssistantChange(commandId: widget.row.id, number: confirm)
+          : apply
           ? await api.applyAssistantCommand(commandId: widget.row.id)
           : await api.dismissAssistantCommand(commandId: widget.row.id);
       history.remember(row);
@@ -679,6 +683,8 @@ class _CommandReplyState extends ConsumerState<CommandReply> {
     final closedProposal = ready && row.consumedAt != null && !row.outsideAgreements;
     final needsRefresh = ready && row.lines.isNotEmpty && widget.expired && !closedProposal;
     final disabled = widget.readOnly || _busy;
+    final alone = row.toConfirm;
+    final waits = !widget.expired && alone.any((change) => change.state == ToConfirmOutState.waiting);
     final children = <Widget>[
       if (row.reply != null && row.reply!.isNotEmpty) Text(row.reply!),
       if (row.question != null && row.question!.isNotEmpty)
@@ -722,12 +728,23 @@ class _CommandReplyState extends ConsumerState<CommandReply> {
                   FilledButton.icon(
                     onPressed: disabled ? null : () => _decide(apply: true),
                     icon: const Icon(Icons.check, size: 18),
-                    label: Text(_busy && _applying ? 'Zapisuję…' : 'Zatwierdź zmiany'),
+                    label: Text(_busy && _applying && _confirming == null ? 'Zapisuję…' : 'Zatwierdź zmiany'),
                   ),
                   TextButton(onPressed: disabled ? null : () => _decide(apply: false), child: const Text('Odrzuć')),
                 ],
               ),
           ],
+        ),
+      if (alone.isNotEmpty)
+        _ConfirmedAlone(
+          changes: alone,
+          dismissed: dismissed,
+          expired: widget.expired,
+          disabled: disabled,
+          saving: _busy ? _confirming : null,
+          onConfirm: (number) => _decide(confirm: number),
+          // With other lines above, "Odrzuć" is next to "Zatwierdź zmiany".
+          onDismiss: waits && ready && !row.canApply ? () => _decide(apply: false) : null,
         ),
       if (applied && (row.changesAgreements || row.hasHours))
         Text(
@@ -781,14 +798,16 @@ class _CommandReplyState extends ConsumerState<CommandReply> {
       if (applied && row.runId != null) RunProgress(runId: row.runId!, locationId: widget.locationId),
       if (dismissed)
         Text(
-          row.hasHours ||
-                  row.hasAvailability ||
-                  row.shiftsIn != null ||
-                  row.decidesClaims ||
-                  row.changesCompanyRules ||
-                  row.changesDays ||
-                  row.hasReminder ||
-                  row.asksAvailability
+          alone.any((change) => change.state == ToConfirmOutState.done)
+              ? 'Reszta propozycji odrzucona. To, co już potwierdzono, zostaje.'
+              : row.hasHours ||
+                    row.hasAvailability ||
+                    row.shiftsIn != null ||
+                    row.decidesClaims ||
+                    row.changesCompanyRules ||
+                    row.changesDays ||
+                    row.hasReminder ||
+                    row.asksAvailability
               ? 'Propozycja odrzucona. Nic się nie zmieniło.'
               : 'Propozycja odrzucona. Ustawienia pozostały bez zmian.',
           style: _muted,
@@ -813,7 +832,12 @@ class _CommandReplyState extends ConsumerState<CommandReply> {
             children: [for (final effect in row.effects) Text('• $effect', style: _muted)],
           ),
         ),
-      if ((row.reply ?? '').isEmpty && (row.question ?? '').isEmpty && row.lines.isEmpty && !applied && !dismissed)
+      if ((row.reply ?? '').isEmpty &&
+          (row.question ?? '').isEmpty &&
+          row.lines.isEmpty &&
+          alone.isEmpty &&
+          !applied &&
+          !dismissed)
         const Text('Nie mam jeszcze propozycji. Opisz dokładniej, co chcesz zmienić.', style: _muted),
       if (_error != null) InlineError(errorMessage(_error, networkProblem)),
     ];
@@ -934,6 +958,92 @@ class _Proposal extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Changes "Zatwierdź zmiany" never saves (who manages a location…): each has a button that says what it does.
+class _ConfirmedAlone extends StatelessWidget {
+  const _ConfirmedAlone({
+    required this.changes,
+    required this.dismissed,
+    required this.expired,
+    required this.disabled,
+    required this.saving,
+    required this.onConfirm,
+    required this.onDismiss,
+  });
+
+  final List<ToConfirmOut> changes;
+  final bool dismissed;
+  final bool expired;
+  final bool disabled;
+  final int? saving;
+  final ValueChanged<int> onConfirm;
+  final VoidCallback? onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    const line = Border(top: BorderSide(color: AppColors.grid));
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: AppColors.grid),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            color: AppColors.paper,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: const Text('Do osobnego potwierdzenia', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+          ),
+          for (final change in changes)
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: const BoxDecoration(border: line),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(change.line),
+                  if (change.before.isNotEmpty || change.after.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      'Teraz: ${_value(change.before)}. Po zmianie: ${_value(change.after)}.',
+                      style: const TextStyle(fontSize: 14),
+                    ),
+                  ],
+                  const SizedBox(height: 8),
+                  if (change.state == ToConfirmOutState.done)
+                    Semantics(
+                      liveRegion: true,
+                      child: Text(change.saved, style: const TextStyle(fontSize: 14, color: AppColors.prefer)),
+                    )
+                  else if (change.state != ToConfirmOutState.waiting || expired)
+                    Text(
+                      dismissed ? 'Odrzucone.' : 'Nikt tego nie potwierdził na czas. Napisz polecenie jeszcze raz.',
+                      style: _muted,
+                    )
+                  else
+                    FilledButton(
+                      onPressed: disabled ? null : () => onConfirm(change.number),
+                      child: Text(saving == change.number ? 'Zapisuję…' : change.button),
+                    ),
+                ],
+              ),
+            ),
+          if (onDismiss != null)
+            Container(
+              alignment: Alignment.centerLeft,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: const BoxDecoration(border: line),
+              child: TextButton(onPressed: disabled ? null : onDismiss, child: const Text('Odrzuć')),
+            ),
+        ],
+      ),
+    );
+  }
+
+  static String _value(String text) => text.isEmpty ? 'brak' : text;
 }
 
 /// How long a run usually takes; after this the chat says it takes longer.

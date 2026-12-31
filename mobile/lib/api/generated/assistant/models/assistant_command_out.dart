@@ -2,6 +2,7 @@
 
 import 'assistant_command_out_shifts_in.dart';
 import 'assistant_command_out_status.dart';
+import 'to_confirm_out.dart';
 
 class AssistantCommandOut {
   const AssistantCommandOut({
@@ -15,6 +16,7 @@ class AssistantCommandOut {
     required this.effects,
     required this.notes,
     required this.canApply,
+    required this.toConfirm,
     required this.informational,
     required this.createdAt,
     required this.expiresAt,
@@ -71,6 +73,9 @@ class AssistantCommandOut {
       effects: (json["effects"] as List<Object?>).map((item) => item as String).toList(),
       notes: (json["notes"] as List<Object?>).map((item) => item as String).toList(),
       canApply: json["can_apply"] as bool,
+      toConfirm: (json["to_confirm"] as List<Object?>)
+          .map((item) => ToConfirmOut.fromJson(item as Map<String, Object?>))
+          .toList(),
       informational: json["informational"] as bool,
       createdAt: DateTime.parse(json["created_at"] as String).toUtc(),
       expiresAt: DateTime.parse(json["expires_at"] as String).toUtc(),
@@ -117,6 +122,8 @@ class AssistantCommandOut {
   final List<String> notes;
 
   final bool canApply;
+
+  final List<ToConfirmOut> toConfirm;
 
   final bool informational;
 
@@ -169,6 +176,7 @@ class AssistantCommandOut {
     "effects",
     "notes",
     "can_apply",
+    "to_confirm",
     "informational",
     "created_at",
     "expires_at",
@@ -206,6 +214,7 @@ class AssistantCommandOut {
     "effects": this.effects.map((item) => item).toList(),
     "notes": this.notes.map((item) => item).toList(),
     "can_apply": this.canApply,
+    "to_confirm": this.toConfirm.map((item) => item.toJson()).toList(),
     "informational": this.informational,
     "created_at": this.createdAt.toUtc().toIso8601String(),
     "expires_at": this.expiresAt.toUtc().toIso8601String(),

@@ -126,6 +126,8 @@ def said_before(command: AssistantCommand) -> str:
 
 
 def command_history(command: AssistantCommand) -> str:
+    from apps.assistant.actions import to_confirm
+
     if command.created_by_id is None:
         return ""
     rows = _earlier_commands(command)
@@ -143,6 +145,17 @@ def command_history(command: AssistantCommand) -> str:
                 "reply": without_leave((row.plan or {}).get("reply")),
                 "question": (row.plan or {}).get("question"),
                 "lines": [without_numbers(line) for line in (row.plan or {}).get("lines", [])],
+                # Each has a button of its own, whatever the status of the plan says.
+                **(
+                    {
+                        "confirmed_one_by_one": [
+                            {"line": without_numbers(entry["line"]), "confirmed": bool(entry["confirmed_at"])}
+                            for entry in alone
+                        ]
+                    }
+                    if (alone := [entry for _, entry in to_confirm(row.plan)])
+                    else {}
+                ),
                 # Why a plan could not be saved: the next message often answers exactly that.
                 **(
                     {

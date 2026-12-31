@@ -268,7 +268,7 @@ działa bez zmian.
 - **Asystent nie widzi numerów telefonów**: aplikacja zastępuje je znacznikami i wstawia z powrotem do planu, więc
   asystent nie może żadnego wymyślić ani przekręcić. Z pliku zostaje tylko nazwa.
 - Kierownik zaprasza tylko do swoich lokali. Kierownika zaprasza tylko właściciel, a przez asystenta tylko wtedy, gdy
-  numer tej osoby jest w jego wiadomości, a nie w samym pliku.
+  numer tej osoby jest w jego wiadomości, a nie w samym pliku. W planie ma ono własny przycisk „Zaproś kierownika”.
 - Naraz najwyżej 300 osób z ekranu i 100 z asystenta.
 
 ## Zbieranie dyspozycji
@@ -590,7 +590,7 @@ Asystent zamienia zwykłe zdania na ustawienia i odpowiada na pytania. **Grafiku
 - **Kierownikowi** pomaga przeprowadzić cały miesiąc: prosi ludzi o dyspozycje i przypomina o nich, zleca ułożenie
   grafiku, wpisuje, zamienia i zdejmuje osoby ze zmian, zatwierdza oddane zmiany i godziny, zaprasza ludzi, zmienia
   dyspozycje, zasady i polecenia o osobach. Nic się nie zapisuje ani nie wysyła, dopóki kierownik nie naciśnie
-  „Zatwierdź zmiany”.
+  „Zatwierdź zmiany”, a przy ważnej zmianie jej własnego przycisku.
 - **Pracownikowi** zamienia prośby na życzenia dla generatora i przygotowuje to, co pracownik kończy sam, jednym
   przyciskiem: zgłoszenie godzin, „Oddaj zmianę”, „Weź zmianę” i „Zapisz w kalendarzu”.
 - **Obojgu** odpowiada na pytania o Grafikomat, lokal i pracę.
@@ -720,6 +720,10 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
   okresu i dyspozycji. Druga przygotowuje tylko ustawienia lokali i włącza się, gdy wiadomość o nie prosi. Część codzienna
   nie ma jak zmienić ustawień. Plan do zatwierdzenia jest zawsze jeden.
 - Gdy ktoś zmieni zasadę z planu po jego przygotowaniu, zatwierdzenie nie zapisuje nic i prosi o nowe polecenie.
+- **Ważne zmiany mają własne przyciski.** Zmiana, która daje komuś większe prawa, dotyczy pieniędzy, wysyła coś do całego
+  zespołu albo coś usuwa, stoi w planie osobno, w „Do osobnego potwierdzenia”, z obecną i nową wartością. „Zatwierdź zmiany”
+  jej nie zapisuje, a naraz może ich być najwyżej 10. Dziś to zaproszenie kierownika. Kolejne dojdą razem ze stawkami,
+  rolami, publikacją i usuwaniem.
 - **Cel:** asystent zrobi wszystko, co ta osoba może zrobić w aplikacji, zawsze po zatwierdzeniu planu (poza prośbami pracownika,
   które zapisują się od razu). Usuwać będzie tylko to, co przez 24 godziny da się przywrócić. Kolejność prac: `docs/plan.md` 88.
 - **Zawsze ręcznie**: numery kont bankowych, kody dostępu i akceptacja umowy powierzenia.

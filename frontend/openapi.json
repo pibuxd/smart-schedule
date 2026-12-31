@@ -9479,6 +9479,94 @@
         ]
       }
     },
+    "/api/assistant-commands/{command_id}/confirm/{number}": {
+      "post": {
+        "operationId": "confirm_assistant_change",
+        "summary": "Confirm Assistant Change",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "command_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Command Id",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "number",
+            "schema": {
+              "title": "Number",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantCommandOut"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Accept one sensitive change of the plan (`to_confirm`), with its own button. The rest of the plan waits.",
+        "tags": [
+          "assistant"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
     "/api/assistant-commands/{command_id}/dismiss": {
       "post": {
         "operationId": "dismiss_assistant_command",
@@ -20261,6 +20349,13 @@
             "title": "Can Apply",
             "type": "boolean"
           },
+          "to_confirm": {
+            "items": {
+              "$ref": "#/components/schemas/ToConfirmOut"
+            },
+            "title": "To Confirm",
+            "type": "array"
+          },
           "informational": {
             "title": "Informational",
             "type": "boolean"
@@ -20390,6 +20485,7 @@
           "effects",
           "notes",
           "can_apply",
+          "to_confirm",
           "informational",
           "created_at",
           "expires_at",
@@ -20412,6 +20508,55 @@
           "run_id"
         ],
         "title": "AssistantCommandOut",
+        "type": "object"
+      },
+      "ToConfirmOut": {
+        "description": "One sensitive change of a plan (who manages a location…): it has a button of its own.",
+        "properties": {
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "line": {
+            "title": "Line",
+            "type": "string"
+          },
+          "before": {
+            "title": "Before",
+            "type": "string"
+          },
+          "after": {
+            "title": "After",
+            "type": "string"
+          },
+          "button": {
+            "title": "Button",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "waiting",
+              "done",
+              "closed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "saved": {
+            "title": "Saved",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "line",
+          "before",
+          "after",
+          "button",
+          "state",
+          "saved"
+        ],
+        "title": "ToConfirmOut",
         "type": "object"
       },
       "CommandIn": {

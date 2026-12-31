@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import logging
 import re
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Any
@@ -48,6 +49,7 @@ from engine.rules_catalog import RULES_BY_CODE
 
 logger = logging.getLogger(__name__)
 
+NOT_ANY_MORE = "Tego planu nie można już zastosować. Napisz polecenie jeszcze raz."
 COMMAND_MAX_AGE = timedelta(hours=24)
 # A message still "being read" after this long lost its job (worker down, deploy): it is failed, never left waiting.
 STALE_AFTER = timedelta(minutes=15)
@@ -2025,7 +2027,8 @@ def run_command(command_id: str, today: date | None = None) -> str:
         expected = attachment.get("csv_people_count")
         asked_to_invite = answer.invitations or re.search(r"zapro|zapraszaj|dodaj", command.text, re.I)
         if expected and asked_to_invite and not (plan.get("blocked") or plan.get("question")):
-            included = people_list.count_planned_file_numbers(attachment["text"], plan.get("invites") or [])
+            invited = [*(plan.get("invites") or []), *(plan.get("manager_invites") or [])]
+            included = people_list.count_planned_file_numbers(attachment["text"], invited)
             if included < expected:
                 plan.setdefault("notes", []).append(
                     f"W planie uwzględniono {included} z {expected} pozycji rozpoznanych w CSV. "
@@ -2957,7 +2960,7 @@ def check_plan(
         part.rejected for part in (hours, marks, moves, handovers, reminder, first_ask, everywhere, dates)
     )
     # A list of people is not one instruction: whoever cannot be invited is left out with a note, the rest stays.
-    invites, invite_lines, invite_notes = _checked_invites(location, answer, inviter, phones)
+    invites, manager_invites, invite_lines, invite_notes = _checked_invites(location, answer, inviter, phones)
     lines += invite_lines
 
     arrange = None
@@ -2972,6 +2975,7 @@ def check_plan(
             "hours_decisions": hours_decisions,
             "arrange": arrange,
             "invites": invites,
+            "manager_invites": manager_invites,
             "availability": availability,
             "shifts": shift_changes,
             "claims": decided,
@@ -3029,7 +3033,7 @@ def check_plan(
         hours_changes, hours_decisions, availability, shift_changes = [], [], [], []
         arrange, arrange_note, remind, ask, decided = None, "", None, None, []
         company_rules, closed_days, staffing_days = [], [], []
-        invites, invite_notes = [], invite_notes if only_arrange else []
+        invites, manager_invites, invite_notes = [], [], invite_notes if only_arrange else []
     if asks:
         notes, already = [], []
     if company_rules:
@@ -3083,6 +3087,10 @@ def check_plan(
     notes += invite_notes
     if invites:
         notes.insert(0, INVITES_NOTE)
+    waiting = actions.to_confirm(actions.numbered(proposed_now()))
+    if waiting:
+        note = CONFIRM_NOTE.format(buttons=", ".join(sorted({f"„{a.button}”" for a, _ in waiting})))
+        notes.insert(0, f"{note} {NOT_WITH_THE_REST}" if actions.ordinary(proposed_now()) else note)
     if already and (only_arrange or not rejected):
         notes.insert(0, f"To już jest ustawione: {'; '.join(already)}.")
     if reminder.already and not rejected:
@@ -3211,6 +3219,8 @@ INVITES_NOTE = (
     "Zaproszenia zapiszę po zatwierdzeniu. SMS-a nie wysyłamy: powiedz tym osobom, żeby zalogowały się w Grafikomacie "
     "swoim numerem, a zobaczą zaproszenie."
 )
+CONFIRM_NOTE = "Ważne zmiany potwierdzasz osobno, ich własnym przyciskiem: {buttons}."
+NOT_WITH_THE_REST = "„Zatwierdź zmiany” ich nie zapisze."
 MAX_LISTED_SKIPS = 15
 # The assistant reads numbers without a country code as Polish. Excel drops a leading 0, so a Ukrainian 050… arrives
 # as a Polish-looking 50…: when a list also has numbers of another country, the manager is told (Prelint on #81).
@@ -3243,13 +3253,16 @@ def _checked_invites(
     answer: llm.CommandPlan,
     inviter: TenantContext | None,
     phones: people_list.PhoneMask | None,
-) -> tuple[list[dict[str, Any]], list[str], list[str]]:
-    """(invitations of the plan, their lines, notes about the people left out)."""
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[str], list[str]]:
+    """(invitations of employees and their lines; invitations of managers, each confirmed on its own; notes about the
+    people left out), as (employees, managers, lines, notes)."""
+    from apps.assistant.actions import MAX_SENSITIVE, sensitive_entry
+
     rows = answer.invitations
     if not rows:
-        return [], [], []
+        return [], [], [], []
     if inviter is None:
-        return [], [], ["Zapraszać ludzi może tylko kierownik lokalu."]
+        return [], [], [], ["Zapraszać ludzi może tylko kierownik lokalu."]
     managed = {loc.name: loc for loc in inviter.managed_locations().filter(archived_at__isnull=True)}
     people, unknown, as_employees = [], [], []
     for row in rows[:MAX_INVITES]:
@@ -3293,7 +3306,7 @@ def _checked_invites(
             as_employees.append(person)
     to_check = [person for person, _ in people if person.problem is None]
     invitations.check_people(inviter, location, to_check)
-    invites, lines, skipped = [], [], []
+    invites, managers, lines, skipped = [], [], [], []
     several = any(person.problem is None and person.location.pk != location.pk for person, _ in people)
     ready = [person for person, _ in people if person.problem is None]
     for person, missing in people:
@@ -3301,27 +3314,28 @@ def _checked_invites(
         if person.problem is not None:
             skipped.append(f"{name} ({invitations.short_problem(person.problem)})")
             continue
-        invites.append(
-            {
-                "location_id": str(person.location.pk),
-                "phone": person.phone_e164,
-                "first_name": person.first_name,
-                "last_name": person.last_name,
-                "position_ids": [str(pk) for pk in person.position_ids],
-                "role": person.role,
-            }
-        )
+        entry = {
+            "location_id": str(person.location.pk),
+            "phone": person.phone_e164,
+            "first_name": person.first_name,
+            "last_name": person.last_name,
+            "position_ids": [str(pk) for pk in person.position_ids],
+            "role": person.role,
+        }
         names = {pk: label for label, pk in _position_names(person.location).items()}
         parts = [name, pretty_phone(person.phone_e164)]
         chosen = [names[pk] for pk in person.position_ids if pk in names]
         if chosen:
             parts.append(", ".join(chosen))
         if person.role == Role.MANAGER:
-            parts.append("kierownik")
-        line = "Zaproszę: " + ", ".join(parts)
-        if several:
-            line += f" (lokal {person.location.name})"
-        lines.append(line + ".")
+            if len(managers) == MAX_SENSITIVE:
+                skipped.append(f"{name} (naraz zapraszam najwyżej {MAX_SENSITIVE} kierowników)")
+                continue
+            line = f"Zaproszę jako kierownika lokalu {person.location.name}: {', '.join(parts)}."
+            managers.append(sensitive_entry(line, **entry))
+        else:
+            invites.append(entry)
+            lines.append(f"Zaproszę: {', '.join(parts)}{f' (lokal {person.location.name})' if several else ''}.")
         if missing:
             unknown.append(f"{name}: {', '.join(missing)}")
     notes = []
@@ -3355,7 +3369,7 @@ def _checked_invites(
             f"Naraz zapraszam najwyżej {MAX_INVITES} osób. Resztę listy wyślij w kolejnej wiadomości albo zaproś "
             "w „Pracownicy” („Zaproś kilka osób”)."
         )
-    return invites, lines, notes
+    return invites, managers, lines, notes
 
 
 def _position_names(location: Location) -> dict[str, Any]:
@@ -3456,31 +3470,53 @@ def _changed_items(items: list, changes: list[dict[str, Any]]) -> list:
     return result
 
 
-def apply_command(ctx: TenantContext, command: AssistantCommand) -> None:
-    """The manager accepted the plan: change the rule list (the owner: also "Zasady" of other locations), the
-    instructions, the hours, people's shifts and their availability, send the reminder or the first request for
-    availability and queue the arranging the plan asks for, in one transaction (when arranging cannot start, nothing
-    is saved)."""
+@contextmanager
+def _saving(ctx: TenantContext, command: AssistantCommand, *statuses: str):
+    """One accepted plan while it is being saved: one transaction, the locks, and whether it may still be accepted."""
     from apps.assistant import actions
 
     with transaction.atomic():
         agreements.lock_location(command.location)
         locked = ctx.qs(AssistantCommand).select_for_update().get(pk=command.pk)
-        plan = locked.plan or {}
-        if locked.status != AssistantCommand.Status.READY or not actions.in_plan(plan):
-            raise HttpError(409, "Tego planu nie można już zastosować. Napisz polecenie jeszcze raz.")
+        if locked.status not in statuses:
+            raise HttpError(409, NOT_ANY_MORE)
         if timezone.now() >= locked.created_at + COMMAND_MAX_AGE:
             raise HttpError(409, "Propozycja wygasła po 24 godzinach. Wyślij polecenie ponownie, aby przygotować nową.")
         location = ctx.qs(Location).select_for_update().get(pk=command.location_id)
-        saving = actions.Saving(ctx, locked, location, plan)
-        actions.save(saving)
-        if saving.notes:
-            locked.plan = {**plan, "notes": [*(plan.get("notes") or []), *saving.notes]}
-        locked.status = AssistantCommand.Status.APPLIED
-        locked.decided_at = timezone.now()
+        yield actions.Saving(ctx, locked, location, locked.plan or {})
         locked.save(update_fields=["status", "decided_at", "generation_run", "plan"])
     command.status, command.decided_at = locked.status, locked.decided_at
     command.generation_run, command.plan = locked.generation_run, locked.plan
+
+
+def apply_command(ctx: TenantContext, command: AssistantCommand) -> None:
+    """The manager accepted the plan: change the rule list (the owner: also "Zasady" of other locations), the
+    instructions, the hours, people's shifts and their availability, send the reminder or the first request for
+    availability and queue the arranging the plan asks for, in one transaction (when arranging cannot start, nothing
+    is saved). Its sensitive entries stay as they are: each waits for `confirm_command`."""
+    from apps.assistant import actions
+
+    with _saving(ctx, command, AssistantCommand.Status.READY) as saving:
+        if not actions.ordinary(saving.plan):
+            raise HttpError(409, NOT_ANY_MORE)
+        actions.save(saving)
+        if saving.notes:
+            saving.command.plan = {**saving.plan, "notes": [*(saving.plan.get("notes") or []), *saving.notes]}
+        saving.command.status = AssistantCommand.Status.APPLIED
+        saving.command.decided_at = timezone.now()
+
+
+def confirm_command(ctx: TenantContext, command: AssistantCommand, number: int) -> None:
+    """The manager pressed the button of one sensitive entry of the plan. Also after the rest was accepted; the plan
+    counts as accepted once nothing in it waits any more."""
+    from apps.assistant import actions
+
+    with _saving(ctx, command, AssistantCommand.Status.READY, AssistantCommand.Status.APPLIED) as saving:
+        actions.confirm(saving, number)
+        waits = any(not entry["confirmed_at"] for _, entry in actions.to_confirm(saving.plan))
+        if saving.command.status == AssistantCommand.Status.READY and not waits and not actions.ordinary(saving.plan):
+            saving.command.status = AssistantCommand.Status.APPLIED
+            saving.command.decided_at = timezone.now()
 
 
 def drop_file_text(attachment: dict | None) -> dict | None:
@@ -3489,20 +3525,28 @@ def drop_file_text(attachment: dict | None) -> dict | None:
     return {"name": attachment.get("name", "")} if attachment else attachment
 
 
+def _person_to_invite(entry: dict[str, Any]) -> invitations.Person:
+    return invitations.Person(
+        phone=entry["phone"],
+        first_name=entry.get("first_name", ""),
+        last_name=entry.get("last_name", ""),
+        position_ids=entry.get("position_ids") or [],
+        location_id=entry.get("location_id"),
+        role=entry.get("role", Role.EMPLOYEE),
+    )
+
+
+def _apply_manager_invite(ctx: TenantContext, location: Location, entry: dict[str, Any]) -> None:
+    """Invite one manager (only the owner may, as on the screen), or say why not any more."""
+    _, skipped = invitations.invite_people(ctx, location, [_person_to_invite(entry)])
+    for person in skipped:
+        raise HttpError(409, f"Nie zaproszę tej osoby: {invitations.short_problem(person.problem or '')}.")
+
+
 def _apply_invites(ctx: TenantContext, location: Location, plan: dict[str, Any]) -> str:
     """Invite the plan's people (the manager's rights now). Who cannot be invited any more is left out, the rest is
     saved: the returned note names them ("" when everyone was invited)."""
-    people = [
-        invitations.Person(
-            phone=entry["phone"],
-            first_name=entry.get("first_name", ""),
-            last_name=entry.get("last_name", ""),
-            position_ids=entry.get("position_ids") or [],
-            location_id=entry.get("location_id"),
-            role=entry.get("role", Role.EMPLOYEE),
-        )
-        for entry in plan.get("invites") or []
-    ]
+    people = [_person_to_invite(entry) for entry in plan.get("invites") or []]
     _, skipped = invitations.invite_people(ctx, location, people)
     if not skipped:
         return ""

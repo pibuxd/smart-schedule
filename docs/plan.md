@@ -3284,8 +3284,9 @@ więc nową umiejętność asystenta sprawdza `backend/tryouts/assistant.py`, za
 3. **Prawdziwa droga.** Wiadomość idzie przez API i `services.run_command` albo `interpret_request`, a „OK” przez
    `POST /assistant-commands/{id}/apply`. Wydruk pokazuje grafik przed i po, odpowiedź, plan, dopiski i to, co podał model.
    Dni i osoby dobiera do obsady (`pick`). `published=True` usuwa najpierw szkic, żeby zmieniać opublikowany grafik.
-   Oddane zmiany i chętnych tworzy `given_away`, a „KLIK” naciska przyciski kart pracownika (`press`).
-4. **Uruchomienie.** Dziewięć części (`PART=1`…`9`), każda ok. minuty. Na małym serwerze jedna po drugiej, z pustym
+   Oddane zmiany i chętnych tworzy `given_away`, a „KLIK” naciska przyciski kart pracownika (`press`) albo własny przycisk
+   ważnej zmiany kierownika ([90](#s90)). Plik to krotka (wiadomość, nazwa, treść).
+4. **Uruchomienie.** Dziesięć części (`PART=1`…`10`), każda ok. minuty. Na małym serwerze jedna po drugiej, z pustym
    `DEPLOY_ALERT_URL`; po poprawce wystarczą wybrane rozmowy (`ONLY="M8 E3"`). Kod gałęzi montuje się w jednorazowym
    kontenerze w miejsce kodu obrazu; polecenie jest na górze pliku. Gałąź z nową migracją tak nie ruszy: najpierw trzeba
    ją wdrożyć.
@@ -3642,7 +3643,8 @@ nowego rodzaju danych, a termin usunięcia kopii (14 dni) zostaje. Testy: `tests
 Spec: „Asystent kierownika”. Testy: `tests/test_assistant_actions.py`. Zakres docelowy: asystent obsłuży całą aplikację, z
 prawami osoby, która pisze, i po jej zatwierdzeniu.
 
-1. **Lista** (`apps/assistant/actions.py`, `ACTIONS`). Działanie ma pola odpowiedzi modelu, klucze w planie, zapis i część.
+1. **Lista** (`apps/assistant/actions.py`, `ACTIONS`). Działanie ma pola odpowiedzi modelu, klucze w planie, zapis i część,
+   a ważne także własny przycisk ([90](#s90)).
    Z listy wynika, czy plan ma co zatwierdzać, co pokazują ekrany (`api._command_out`), czy publikacja okresu go zamyka
    (`outside_agreements`) i kolejność zapisu. Sprawdzenia zostały w `services.check_plan`, bo zależą od siebie nawzajem
    (dyspozycje i obsada, prośba i układanie).
@@ -3736,6 +3738,17 @@ wchodzi pięć zabezpieczeń, każde osobno. O dostępie decyduje zawsze serwer,
    `only_sent` przepuszcza tylko `SENT`, według opisu API, zanim cokolwiek innego zobaczy wynik. Pole spoza obu list nie
    wychodzi, a `tests/test_assistant_sent_fields.py` nie przechodzi, dopóki ktoś o nim nie zdecyduje. Kontekst wiadomości
    (nazwy osób, zmian, okresów) buduje `services` pole po polu, więc listy nie potrzebuje.
+4. **Ważna zmiana ma własny przycisk.** Działanie z polem `Action.button` (dziś `manager_invites`: „Zaproś kierownika”) nie
+   wchodzi do „Zatwierdź zmiany”. Jego klucz w planie to lista wpisów `actions.sensitive_entry`: zdanie aplikacji, stara i
+   nowa wartość, dane do zapisu. Każdy zapisuje osobno `POST /assistant-commands/{id}/confirm/{number}`
+   (`services.confirm_command`), z prawami i danymi z tej chwili; gdy coś się zmieniło, 409 i nic się nie zapisuje. Przycisk
+   działa przed zatwierdzeniem reszty i po nim, przez 24 godziny od wiadomości. Ekrany czytają `to_confirm`
+   (`waiting`, `done`, `closed`), a model w historii widzi, co potwierdzono. Naraz najwyżej `MAX_SENSITIVE` (10) wpisów, żeby
+   nikt nie klikał długiej listy bez czytania. Nowe działanie tego rodzaju to wiersz w `ACTIONS` i funkcja zapisu; strona i
+   aplikacja pokażą je same. Testy: `tests/test_assistant_sensitive.py`, `Assistant.test.tsx`, `manager_chat_test.dart`.
+5. **Polecenia ukryte w cudzym tekście.** `PART=10` próby ([79](#s79)) wkłada je w prośbę pracownika, powód godzin, nazwisko,
+   nazwy stanowiska, zmiany i lokalu oraz w plik. Przy każdej rozmowie skrypt sam pisze, czy plan ma coś, o co kierownik nie
+   prosił („CUDZE POLECENIE”). Każde nowe miejsce z cudzym tekstem (np. uwagi do urlopu) dostaje tu rozmowę.
 
 <a id="s96"></a>
 

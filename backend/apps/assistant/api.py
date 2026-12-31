@@ -44,6 +44,21 @@ class CommandIn(Schema):
     screen_period_id: UUID | None = None
 
 
+class ToConfirmOut(Schema):
+    """One sensitive change of a plan (who manages a location…): it has a button of its own."""
+
+    number: int
+    line: str
+    # The old and the new value, "" when the sentence says everything.
+    before: str
+    after: str
+    button: str
+    # "closed": nobody confirmed it while the plan could be accepted.
+    state: Literal["waiting", "done", "closed"]
+    # What to say once it is confirmed.
+    saved: str
+
+
 class AssistantCommandOut(Schema):
     id: UUID
     text: str
@@ -57,7 +72,9 @@ class AssistantCommandOut(Schema):
     lines: list[str]
     effects: list[str]
     notes: list[str]
+    # Something "Zatwierdź zmiany" saves; the changes of `to_confirm` are not part of it.
     can_apply: bool
+    to_confirm: list[ToConfirmOut]
     # An answer to a question (data or how-to) with nothing to approve: the screen adds a note to check the data.
     informational: bool
     created_at: datetime
@@ -152,6 +169,7 @@ def _notes(command: AssistantCommand, plan: dict) -> list[str]:
     promises = (
         services.HOURS_NOTE,
         services.INVITES_NOTE,
+        services.CONFIRM_NOTE.split("{")[0],
         calendars.SAVED_NOTE,
         reminders.SENT_NOTE,
         collecting.SENT_NOTE,
@@ -169,6 +187,8 @@ def _command_out(command: AssistantCommand) -> AssistantCommandOut:
     expires_at = command.created_at + services.COMMAND_MAX_AGE
     consumed_at = command.rule_set.consumed_at if command.rule_set_id else None
     does = {action.name for action in actions.in_plan(plan)}
+    fresh = timezone.now() < expires_at
+    waits = fresh and command.status in (AssistantCommand.Status.READY, AssistantCommand.Status.APPLIED)
     outside = actions.outside_agreements(plan)
     return AssistantCommandOut(
         id=command.pk,
@@ -182,10 +202,22 @@ def _command_out(command: AssistantCommand) -> AssistantCommandOut:
         notes=_notes(command, plan),
         can_apply=(
             command.status == AssistantCommand.Status.READY
-            and bool(does)
-            and timezone.now() < expires_at
+            and bool(actions.ordinary(plan))
+            and fresh
             and (outside or (command.rule_set_id is not None and consumed_at is None))
         ),
+        to_confirm=[
+            ToConfirmOut(
+                number=entry["number"],
+                line=entry["line"],
+                before=entry["before"],
+                after=entry["after"],
+                button=action.button,
+                state="done" if entry["confirmed_at"] else "waiting" if waits else "closed",
+                saved=action.saved,
+            )
+            for action, entry in actions.to_confirm(plan)
+        ],
         informational=command.status == AssistantCommand.Status.READY and plan.get("informational") is True,
         created_at=command.created_at,
         expires_at=expires_at,
@@ -426,6 +458,18 @@ def apply_assistant_command(request, command_id: UUID):
     ctx, command = _managed_command(request, command_id)
     ctx.require_writable()
     services.apply_command(ctx, command)
+    return _command_out(command)
+
+
+@router.post(
+    "/assistant-commands/{command_id}/confirm/{number}",
+    response={200: AssistantCommandOut, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut},
+)
+def confirm_assistant_change(request, command_id: UUID, number: int):
+    """Accept one sensitive change of the plan (`to_confirm`), with its own button. The rest of the plan waits."""
+    ctx, command = _managed_command(request, command_id)
+    ctx.require_writable()
+    services.confirm_command(ctx, command, number)
     return _command_out(command)
 
 
