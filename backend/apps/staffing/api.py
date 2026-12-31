@@ -30,6 +30,7 @@ from apps.staffing.models import (
     Position,
     PositionExperience,
     ShiftType,
+    SpareStaffingRule,
     StaffingException,
     StaffingRule,
     Weekday,
@@ -295,7 +296,7 @@ def _exception_out(exc: StaffingException) -> StaffingExceptionOut:
     )
 
 
-def _staffing_fields(rule: StaffingRule) -> dict:
+def _staffing_fields(rule: StaffingRule | SpareStaffingRule) -> dict:
     return {
         "weekday": rule.weekday,
         "shift_type_id": rule.shift_type_id,
@@ -315,15 +316,19 @@ def _setup_out(ctx: TenantContext, location: Location) -> LocationSetupOut:
     )
     for position_id in links.values_list("position_id", flat=True):
         counts[position_id] = counts.get(position_id, 0) + 1
-    rules = list(ctx.qs(StaffingRule).filter(location=location).order_by("weekday"))
     return LocationSetupOut(
         positions=[_position_out(p, counts) for p in positions],
         shift_types=[_shift_type_out(s) for s in ctx.qs(ShiftType).filter(location=location).order_by("start_time")],
-        staffing=[StaffingCellOut(**_staffing_fields(r)) for r in rules if r.staffing_set == MAIN_SET],
+        staffing=[
+            StaffingCellOut(**_staffing_fields(r))
+            for r in ctx.qs(StaffingRule).filter(location=location).order_by("weekday")
+        ],
         spare_staffing=[
             SpareStaffingCellOut(staffing_set=r.staffing_set, **_staffing_fields(r))
-            for r in rules
-            if r.staffing_set != MAIN_SET
+            # A version without spare sets hides a position and leaves its rows here (rollback, docs/plan.md 81).
+            for r in ctx.qs(SpareStaffingRule)
+            .filter(location=location, position__removed_at__isnull=True)
+            .order_by("weekday")
         ],
         exceptions=[
             _exception_out(e) for e in ctx.qs(StaffingException).filter(location=location).order_by("date", "pk")
@@ -427,6 +432,7 @@ def delete_position(request, position_id: UUID):
             position.delete()
         else:
             ctx.qs(StaffingRule).filter(position=position).delete()
+            ctx.qs(SpareStaffingRule).filter(position=position).delete()
             ctx.qs(StaffingException).filter(position=position).delete()
             ctx.qs(PositionExperience).filter(position=position).delete()
             position.employees.clear()
@@ -491,9 +497,11 @@ def save_staffing(request, location_id: UUID, payload: StaffingIn):
     ctx, location, _ = _change(request, Location, location_id)
     shift_types = {st.pk: st for st in ctx.qs(ShiftType).filter(location=location)}
     positions = {p.pk: p for p in _positions(ctx, location)}
-    rows: dict[tuple, StaffingRule] = {}
+    rows: dict[tuple, StaffingRule | SpareStaffingRule] = {}
     for cell in [*payload.cells, *(payload.spare or [])]:
-        number = cell.staffing_set if isinstance(cell, SpareStaffingCellIn) else MAIN_SET
+        number, model, which = MAIN_SET, StaffingRule, {}
+        if isinstance(cell, SpareStaffingCellIn):
+            number, model, which = cell.staffing_set, SpareStaffingRule, {"staffing_set": cell.staffing_set}
         st, position = shift_types.get(cell.shift_type_id), positions.get(cell.position_id)
         if st is None or position is None:
             raise HttpError(400, "Obsada może dotyczyć tylko zmian i stanowisk tego lokalu.")
@@ -504,10 +512,9 @@ def save_staffing(request, location_id: UUID, payload: StaffingIn):
         flexible = st.kind == ShiftType.Kind.FLEXIBLE
         start, end = (cell.start_time, cell.end_time) if flexible else (None, None)
         _check_hours(start, end, False, f"Zmiana „{st.name}”")
-        rows[(number, cell.weekday, st.pk, position.pk)] = StaffingRule(
+        rows[(number, cell.weekday, st.pk, position.pk)] = model(
             company=ctx.company,
             location=location,
-            staffing_set=number,
             weekday=cell.weekday,
             shift_type=st,
             position=position,
@@ -515,6 +522,7 @@ def save_staffing(request, location_id: UUID, payload: StaffingIn):
             experienced=cell.experienced,
             start_time=start,
             end_time=end,
+            **which,
         )
     main_days = {weekday for number, weekday, *_ in rows if number == MAIN_SET}
     for number, weekday, *_ in rows:
@@ -525,10 +533,9 @@ def save_staffing(request, location_id: UUID, payload: StaffingIn):
                 "Uzupełnij główny zestaw tego dnia albo wyłącz zapasowy.",
             )
     with transaction.atomic():
-        replaced = ctx.qs(StaffingRule).filter(location=location)
-        if payload.spare is None:
-            replaced = replaced.filter(staffing_set=MAIN_SET)
-        replaced.delete()
+        ctx.qs(StaffingRule).filter(location=location).delete()
+        if payload.spare is not None:
+            ctx.qs(SpareStaffingRule).filter(location=location).delete()
         for row in rows.values():
             row.save()
     return _setup_out(ctx, location)

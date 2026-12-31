@@ -35,6 +35,7 @@ from apps.staffing.models import (
     LocationClosure,
     Position,
     ShiftType,
+    SpareStaffingRule,
     StaffingException,
     StaffingRule,
     works_in_q,
@@ -1643,7 +1644,8 @@ def shift_notes(parts: list[dict[str, Any]], row: TextRequest) -> list[str]:
         return []
     staffed = {
         str(pk)
-        for pk in StaffingRule.objects.for_company(row.company_id)
+        for model in (StaffingRule, SpareStaffingRule)
+        for pk in model.objects.for_company(row.company_id)
         .filter(position__in=row.employee.positions.all(), count__gt=0)
         .values_list("shift_type_id", flat=True)
     }
@@ -3050,11 +3052,13 @@ def _never_staffed(location: Location, employee: str, data: dict[str, Any], peri
     fields = {"location": location, "position__in": list(mine)}
     if data.get("shift_type"):
         fields["shift_type_id"] = data["shift_type"]
-    weekdays = set(
-        StaffingRule.objects.for_company(location.company_id)
+    weekdays = {
+        weekday
+        for model in (StaffingRule, SpareStaffingRule)
+        for weekday in model.objects.for_company(location.company_id)
         .filter(count__gt=0, **fields)
         .values_list("weekday", flat=True)
-    )
+    }
     dated = StaffingException.objects.for_company(location.company_id).filter(count__gt=0, date__in=days, **fields)
     extra = set(dated.values_list("date", flat=True))
     closed = set(

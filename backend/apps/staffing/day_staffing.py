@@ -4,7 +4,7 @@ A `StaffingException` row is kept only while the date really differs (people, ex
 date back to the usual numbers removes the row. Both the calendar in the location's settings and adding or
 removing a place in the schedule editor write through here, so they always show the same thing.
 
-A weekday may have several sets of shifts (`StaffingRule.staffing_set`, docs/plan.md section 81). Exceptions are always
+A weekday may have several sets of shifts (`SpareStaffingRule`, docs/plan.md section 81). Exceptions are always
 differences from the main set, and a date that has any uses only that: the main set with its changes, no spare ones."""
 
 from collections import Counter, defaultdict
@@ -13,7 +13,7 @@ from datetime import date, time
 from typing import NamedTuple
 from uuid import UUID
 
-from apps.staffing.models import MAIN_SET, Position, ShiftType, StaffingException, StaffingRule
+from apps.staffing.models import MAIN_SET, Position, ShiftType, SpareStaffingRule, StaffingException, StaffingRule
 from apps.tenancy.models import Location
 
 
@@ -43,9 +43,16 @@ DaySet = dict[tuple[UUID, UUID], Need]
 def weekly_sets(company_id, location_id) -> dict[int, dict[int, DaySet]]:
     """Weekday -> number of the set -> its staffing. The main set is always there (empty when nobody works that day).
     A spare set is left out where it says nothing: the same as an earlier one, or on a day without the main set."""
-    rows = StaffingRule.objects.for_company(company_id).filter(location=location_id).select_related("shift_type")
     read: dict[int, dict[int, DaySet]] = defaultdict(dict)
-    for rule in rows.order_by("staffing_set", "pk"):
+    rows = [
+        (getattr(rule, "staffing_set", MAIN_SET), rule)
+        for model, order in ((StaffingRule, ["pk"]), (SpareStaffingRule, ["staffing_set", "pk"]))
+        for rule in model.objects.for_company(company_id)
+        .filter(location=location_id, position__removed_at__isnull=True)
+        .select_related("shift_type")
+        .order_by(*order)
+    ]
+    for number, rule in rows:
         own = rule.start_time is not None
         need = Need(
             rule.count,
@@ -53,7 +60,7 @@ def weekly_sets(company_id, location_id) -> dict[int, dict[int, DaySet]]:
             rule.start_time if own else rule.shift_type.start_time,
             rule.end_time if own else rule.shift_type.end_time,
         )
-        read[rule.weekday].setdefault(rule.staffing_set, {})[(rule.shift_type_id, rule.position_id)] = need
+        read[rule.weekday].setdefault(number, {})[(rule.shift_type_id, rule.position_id)] = need
     result: dict[int, dict[int, DaySet]] = {}
     for weekday in range(7):
         sets = {MAIN_SET: read[weekday].get(MAIN_SET, {})}
@@ -93,12 +100,11 @@ def closest_set(sets: dict[int, DaySet], places: Collection[Place], keep: Collec
 
 def _usual(
     location: Location, day: date, shift_type: ShiftType, position: Position, used: int = MAIN_SET
-) -> StaffingRule | None:
-    return (
-        StaffingRule.objects.for_company(location.company_id)
-        .filter(location=location, staffing_set=used, weekday=day.weekday(), shift_type=shift_type, position=position)
-        .first()
-    )
+) -> StaffingRule | SpareStaffingRule | None:
+    cell = {"location": location, "weekday": day.weekday(), "shift_type": shift_type, "position": position}
+    if used == MAIN_SET:
+        return StaffingRule.objects.for_company(location.company_id).filter(**cell).first()
+    return SpareStaffingRule.objects.for_company(location.company_id).filter(staffing_set=used, **cell).first()
 
 
 def has_exceptions(location: Location, day: date) -> bool:

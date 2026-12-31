@@ -125,7 +125,8 @@ Tabele firmowe mają `company`, pominięte niżej. `id` to UUID, czasy `timestam
 | **Lokal i ludzie** | | |
 | `Position` | location, name, removed_at | usunięte stanowisko zostaje w dawnych grafikach |
 | `ShiftType` | location, name, kind (fixed, flexible), start_time, end_time, is_closing | koniec przed początkiem = przez północ |
-| `StaffingRule` | location, staffing_set, weekday, shift_type, position, count, experienced, godziny | zwykła obsada tygodnia; `staffing_set` 1 = główny zestaw zmian, 2–5 = zapasowe ([81](#s81)) |
+| `StaffingRule` | location, weekday, shift_type, position, count, experienced, godziny | zwykła obsada tygodnia (główny zestaw zmian) |
+| `SpareStaffingRule` | jak wyżej i `staffing_set` 2–5 | zapasowe zestawy zmian ([81](#s81)) |
 | `StaffingException`, `LocationClosure` | location, date, … | wiersz istnieje tylko, gdy dzień różni się od swojego dnia tygodnia ([26](#s26)) |
 | `EmployeeProfile` | membership, home_location, extra_locations, positions, experience, max_hours_month, target_hours_month, target_fte, is_active, removed_at | cel to liczba albo procent etatu, nigdy oba ([72](#s72)) |
 | `PositionExperience` | employee, position, level | tylko stopień inny niż domyślny |
@@ -3318,8 +3319,8 @@ miałoby czego zapisać. Publikacja, stawki oraz usuwanie ludzi i grafików zost
 
 Spec: „Zestawy zmian”. Testy: `tests/engine/test_shift_sets.py`, `tests/test_shift_sets.py`, `SettingsScreen.test.tsx`.
 
-1. **Zapis.** `StaffingRule.staffing_set` (migracja `staffing.0011`, dotychczasowe wiersze to zestaw 1). `PUT …/staffing`
-   ma główny zestaw w `cells`, a zapasowe w `spare`; bez `spare` (karta otwarta przed zmianą) zapasowe zostają. Tak samo
+1. **Zapis.** Główny zestaw to `StaffingRule`, zapasowe (2–5) `SpareStaffingRule`, osobna tabela z migracji
+   `staffing.0011`. `PUT …/staffing` ma główny zestaw w `cells`, a zapasowe w `spare`; bez `spare` (karta otwarta przed zmianą) zapasowe zostają. Tak samo
    `staffing` i `spare_staffing` w `GET …/setup`. Zapasowy zestaw w dniu, w którym główny jest pusty, daje 400.
    `day_staffing.weekly_sets` czyta zestawy i pomija te, które nic nie wnoszą (kopia innego, dzień bez głównego).
 2. **Silnik.** `Slot.staffing_set` i `place_key`: miejsca wszystkich zestawów dnia są w jednym `Problem`, a `uses[lokal, dzień,
@@ -3334,6 +3335,11 @@ Spec: „Zestawy zmian”. Testy: `tests/engine/test_shift_sets.py`, `tests/test
 5. **Zmiana miejsc w szkicu.** Wyjątek daty to zawsze różnica względem głównego zestawu. Przed `add_seat` i `remove_seat`
    w dniu z zapasowym `day_staffing.fix_day_set` zapisuje więc cały ten zestaw jako obsadę daty.
 6. **Brak doświadczonych** (`shortage.py`) ostrzega tylko wtedy, gdy wymaga ich każdy zestaw dnia.
+7. **Powrót do wersji bez zestawów.** Wystarczy cofnąć sam kod (revert na `main`, potem zwykła aktualizacja), bazy się nie
+   rusza: starsza wersja nie widzi `SpareStaffingRule` i układa z głównych zestawów. Gdy usuwa zmianę, stanowisko, lokal
+   albo firmę, wiersze zapasowe kasuje sama baza (`ON DELETE CASCADE` z migracji, stąd `db_constraint=False` w modelu).
+   Po ponownym wdrożeniu zapisane zestawy zapasowe działają dalej. `migrate staffing 0010` też przechodzi, ale usuwa
+   tabelę razem z zestawami zapasowymi; główne i zapisane grafiki zostają.
 
 Założenia: „Jedna zmiana dziennie” liczy się przy wyborze, bo jedna osoba na dwóch zmianach pod rząd
 wyglądałaby na pełną obsadę głównego zestawu. Asystent widzi zapasowe zestawy w `location_setup`, ale jego instrukcje jeszcze o nich nie mówią: zmiana

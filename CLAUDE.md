@@ -363,8 +363,9 @@ public address, never commit server addresses, passwords or keys.
 - Staffing of one date (the calendar in location settings, and "Dodaj miejsce" / "Usuń miejsce" in the schedule editor)
   is written only through `apps/staffing/day_staffing.py`: a `StaffingException` row exists only while the date differs
   from its weekday. Seats of a draft change in `editing.add_seat` / `remove_seat` (place numbers stay 1…n).
-- A weekday may have several equivalent sets of shifts (docs/plan.md 81): `StaffingRule.staffing_set`, 1 = the main one,
-  2–5 = spare. Read them only through `day_staffing.weekly_sets`; a plain query of `StaffingRule` mixes the sets. The
+- A weekday may have several equivalent sets of shifts (docs/plan.md 81): the main one (number 1) in
+  `StaffingRule`, spare ones (2–5) in `SpareStaffingRule`, a table of its own so that an older version works on the same
+  database. Read them through `day_staffing.weekly_sets`; `StaffingRule` alone misses the spare sets. The
   engine gets the slots of all sets of a day (`Slot.staffing_set`) and picks one; everything after `solve` works on
   `Problem.with_sets(result.sets)`. New code in the solver counts slots with `_count` and asks `needed(slot)`. A date with
   a `StaffingException` uses the main set with its changes only. The set of a saved day is recognised, not stored

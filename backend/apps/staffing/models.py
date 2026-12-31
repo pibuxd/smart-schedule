@@ -87,14 +87,12 @@ class ShiftType(CompanyOwnedModel):
 class StaffingRule(CompanyOwnedModel):
     """How many people of a position a shift needs on a weekday. Hours only for flexible shift types.
 
-    A weekday may have several whole sets of shifts (`staffing_set`); the generator uses one of them on each date, the
-    main one unless another leaves fewer places empty."""
+    These are the main sets of shifts; a weekday's other sets are in `SpareStaffingRule`."""
 
     company_from = "location"
 
     location = models.ForeignKey(Location, on_delete=models.CASCADE, related_name="staffing_rules")
     weekday = models.PositiveSmallIntegerField("dzień tygodnia", choices=Weekday.choices)
-    staffing_set = models.PositiveSmallIntegerField("zestaw zmian (1 = główny)", default=MAIN_SET)
     shift_type = models.ForeignKey(ShiftType, on_delete=models.CASCADE, related_name="staffing_rules")
     position = models.ForeignKey(Position, on_delete=models.CASCADE, related_name="staffing_rules")
     count = models.PositiveSmallIntegerField("liczba osób")
@@ -106,14 +104,10 @@ class StaffingRule(CompanyOwnedModel):
     class Meta:
         verbose_name = "obsada"
         verbose_name_plural = "obsada"
-        ordering = ["location", "staffing_set", "weekday", "shift_type"]
+        ordering = ["location", "weekday", "shift_type"]
         constraints = [
             models.UniqueConstraint(
-                fields=["location", "staffing_set", "weekday", "shift_type", "position"],
-                name="staffing_rule_unique_slot",
-            ),
-            models.CheckConstraint(
-                condition=Q(staffing_set__gte=MAIN_SET, staffing_set__lte=MAX_SETS), name="staffing_rule_set_range"
+                fields=["location", "weekday", "shift_type", "position"], name="staffing_rule_unique_slot"
             ),
             models.CheckConstraint(condition=WEEKDAY_RANGE, name="staffing_rule_weekday_range"),
             models.CheckConstraint(
@@ -128,6 +122,64 @@ class StaffingRule(CompanyOwnedModel):
 
     def __str__(self) -> str:
         return f"{self.get_weekday_display()}: {self.shift_type.name} – {self.position.name} × {self.count}"
+
+
+class SpareStaffingRule(CompanyOwnedModel):
+    """A row of a spare set of shifts: a whole other staffing of the weekday, which the generator uses on dates when it
+    leaves fewer places empty than the main one.
+
+    A table of its own, so that a version of the app without spare sets works on the same database: it does not see
+    these rows, and the database itself removes them (`ON DELETE CASCADE`, migration 0011) when that version deletes
+    the company, location, shift or position. Hence `db_constraint=False`: the migration makes the foreign keys."""
+
+    company_from = "location"
+
+    company = models.ForeignKey(
+        "tenancy.Company",
+        on_delete=models.CASCADE,
+        related_name="+",
+        blank=True,
+        verbose_name="firma",
+        db_constraint=False,
+    )
+    location = models.ForeignKey(Location, on_delete=models.CASCADE, related_name="+", db_constraint=False)
+    weekday = models.PositiveSmallIntegerField("dzień tygodnia", choices=Weekday.choices)
+    staffing_set = models.PositiveSmallIntegerField("zestaw zmian (2 = pierwszy zapasowy)")
+    shift_type = models.ForeignKey(ShiftType, on_delete=models.CASCADE, related_name="+", db_constraint=False)
+    position = models.ForeignKey(Position, on_delete=models.CASCADE, related_name="+", db_constraint=False)
+    count = models.PositiveSmallIntegerField("liczba osób")
+    experienced = models.PositiveSmallIntegerField("w tym doświadczonych", default=0)
+    start_time = models.TimeField("początek (dowolne godziny)", null=True, blank=True)
+    end_time = models.TimeField("koniec (dowolne godziny)", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "obsada zapasowa"
+        verbose_name_plural = "obsada zapasowa"
+        ordering = ["location", "staffing_set", "weekday", "shift_type"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["location", "staffing_set", "weekday", "shift_type", "position"],
+                name="spare_staffing_unique_slot",
+            ),
+            models.CheckConstraint(
+                condition=Q(staffing_set__gt=MAIN_SET, staffing_set__lte=MAX_SETS), name="spare_staffing_set_range"
+            ),
+            models.CheckConstraint(condition=WEEKDAY_RANGE, name="spare_staffing_weekday_range"),
+            models.CheckConstraint(
+                condition=Q(experienced__lte=models.F("count")), name="spare_staffing_experienced_le_count"
+            ),
+            models.CheckConstraint(
+                condition=Q(start_time__isnull=True, end_time__isnull=True)
+                | Q(start_time__isnull=False, end_time__isnull=False),
+                name="spare_staffing_hours_both_or_none",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return (
+            f"{self.get_weekday_display()} ({self.staffing_set}): "
+            f"{self.shift_type.name} – {self.position.name} × {self.count}"
+        )
 
 
 class StaffingException(CompanyOwnedModel):

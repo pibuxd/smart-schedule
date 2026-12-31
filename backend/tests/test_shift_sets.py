@@ -5,13 +5,21 @@ publishing and changing places in the schedule do with them."""
 from datetime import time, timedelta
 
 import pytest
+from django.db import connection
 
 from apps.availability.models import AvailabilityDay
 from apps.scheduling import editing
 from apps.scheduling.generation import request_generation, run_generation
 from apps.scheduling.models import Assignment, SchedulePeriod, ScheduleVersion, Shift
 from apps.scheduling.problem_builder import build_problem
-from apps.staffing.models import PositionExperience, ShiftType, StaffingException, StaffingRule
+from apps.staffing.models import (
+    MAIN_SET,
+    PositionExperience,
+    ShiftType,
+    SpareStaffingRule,
+    StaffingException,
+    StaffingRule,
+)
 from apps.staffing.shortage import experienced_shortage
 from tests.test_generation import FAST, MON, TODAY, _ctx, shop  # noqa: F401  (fixture)
 
@@ -27,20 +35,27 @@ HOURS = {
 MAIN, SPARE = ("Rano", "Środek", "Popołudnie"), ("Długa", "Środek", "Wieczór")
 
 
+def save_sets(location, seller, kinds, main, spare):
+    StaffingRule.objects.all().delete()
+    SpareStaffingRule.objects.all().delete()
+    for number, names in ((MAIN_SET, main), (2, spare)):
+        for name in names:
+            cell = {"location": location, "weekday": 0, "shift_type": kinds[name], "position": seller, "count": 1}
+            if number == MAIN_SET:
+                StaffingRule.objects.create(**cell)
+            else:
+                SpareStaffingRule.objects.create(staffing_set=number, **cell)
+
+
 @pytest.fixture
 def sets(shop):
     """Mondays: 5:30-12:30 + 8-16 + 12:30-20, or 5:30-15 + 8-16 + 15-20 (one seller each). No other days."""
     location, seller = shop["location"], shop["position"]
-    StaffingRule.objects.all().delete()
     kinds = {
         name: ShiftType.objects.create(location=location, name=name, start_time=start, end_time=end)
         for name, (start, end) in HOURS.items()
     }
-    for number, names in ((1, MAIN), (2, SPARE)):
-        for name in names:
-            StaffingRule.objects.create(
-                location=location, staffing_set=number, weekday=0, shift_type=kinds[name], position=seller, count=1
-            )
+    save_sets(location, seller, kinds, MAIN, SPARE)
     return {**shop, "kinds": kinds}
 
 
@@ -109,8 +124,7 @@ def test_the_pin_finds_its_set_also_after_the_manager_swapped_them(sets):
     evening_only(sets)
     version = arrange(sets)
     Assignment.objects.filter(shift__version=version).update(pinned=True)
-    for old, new in ((1, 5), (2, 1), (5, 2)):
-        StaffingRule.objects.filter(staffing_set=old).update(staffing_set=new)
+    save_sets(sets["location"], sets["position"], sets["kinds"], SPARE, MAIN)
     assert shifts(arrange(sets)) == set(SPARE)
 
 
@@ -136,14 +150,10 @@ def test_a_date_with_its_own_staffing_uses_only_the_main_set(sets):
 
 
 def test_a_spare_set_that_says_nothing_is_no_choice(sets):
-    spare = StaffingRule.objects.filter(staffing_set=2)
-    spare.delete()
-    for rule in StaffingRule.objects.filter(staffing_set=1):  # the same as the main one
-        rule.pk, rule.staffing_set, rule._state.adding = None, 2, True
-        rule.save()
+    save_sets(sets["location"], sets["position"], sets["kinds"], MAIN, MAIN)
     assert not build_problem([sets["period"]], today=TODAY).problem.day_sets
 
-    StaffingRule.objects.filter(staffing_set=1).delete()  # closed that day: the spare one does not open it
+    StaffingRule.objects.all().delete()  # closed that day: the spare one does not open it
     assert build_problem([sets["period"]], today=TODAY).problem.slots == ()
 
 
@@ -151,9 +161,10 @@ def test_sets_of_one_shift_with_other_hours(sets):
     """The same place in both sets: one key, the hours of the set that is used."""
     flexible = ShiftType.objects.create(location=sets["location"], name="Dostawy", kind="flexible")
     StaffingRule.objects.all().delete()
+    SpareStaffingRule.objects.all().delete()
     base = {"location": sets["location"], "weekday": 0, "shift_type": flexible, "position": sets["position"]}
     StaffingRule.objects.create(**base, count=1, start_time=time(4), end_time=time(12))
-    StaffingRule.objects.create(**base, staffing_set=2, count=1, start_time=time(16), end_time=time(20))
+    SpareStaffingRule.objects.create(**base, staffing_set=2, count=1, start_time=time(16), end_time=time(20))
     for person in sets["people"]:
         AvailabilityDay.objects.create(employee=person, date=MON, state="neutral", from_time=time(15), to_time=time(21))
     shift = arrange(sets).shifts.get()
@@ -219,7 +230,7 @@ def test_a_spare_set_needs_the_main_one_that_day(api, sets):
     refused = put(api, url, {"cells": main, "spare": [cell(sets, "Długa", weekday=2, staffing_set=2)]})
     assert refused.status_code == 400
     assert refused.json()["detail"].startswith("Środa ma zestaw zapasowy 1, ale główny jest pusty.")
-    assert StaffingRule.objects.count() == 6  # nothing changed
+    assert (StaffingRule.objects.count(), SpareStaffingRule.objects.count()) == (3, 3)  # nothing changed
     for number in (1, 6):
         assert put(api, url, {"cells": main, "spare": [cell(sets, "Długa", staffing_set=number)]}).status_code == 422
 
@@ -241,9 +252,9 @@ def test_experienced_people_are_short_only_when_every_set_needs_them(sets):
         ]
 
     assert not PositionExperience.objects.exists()
-    StaffingRule.objects.filter(staffing_set=1, shift_type__name="Rano").update(experienced=1)
+    StaffingRule.objects.filter(shift_type__name="Rano").update(experienced=1)
     assert short() == []
-    StaffingRule.objects.filter(staffing_set=2, shift_type__name="Długa").update(experienced=1)
+    SpareStaffingRule.objects.filter(staffing_set=2, shift_type__name="Długa").update(experienced=1)
     assert short() == [(1, "Rano")]
 
 
@@ -256,3 +267,30 @@ def test_versions_of_one_period_can_use_different_sets(sets):
     assert ScheduleVersion.objects.count() == 2 and Shift.objects.count() == 6
     sets["period"].refresh_from_db()
     assert sets["period"].status == SchedulePeriod.Status.DRAFT
+
+
+# ------------------------------------------------------------------------------- going back to an older version
+
+
+def test_the_database_removes_spare_sets_for_a_version_that_does_not_know_them(sets):
+    """After the code alone is rolled back, deleting a shift, a position, a location or a company must not stop on
+    these rows: Django of that version does not know them, so every key has to cascade in the database."""
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT confrelid::regclass::text, confdeltype::text FROM pg_constraint "
+            "WHERE contype = 'f' AND conrelid = 'staffing_sparestaffingrule'::regclass"
+        )
+        keys = dict(cursor.fetchall())
+        assert keys == dict.fromkeys(
+            ["tenancy_company", "tenancy_location", "staffing_shifttype", "staffing_position"], "c"
+        )
+        cursor.execute("DELETE FROM staffing_shifttype WHERE id = %s", [sets["kinds"]["Długa"].pk])
+    assert SpareStaffingRule.objects.count() == 2
+
+
+def test_a_position_hidden_by_an_older_version_leaves_no_spare_sets(api, sets):
+    sets["position"].removed_at = f"{TODAY}T00:00Z"
+    sets["position"].save()
+    api.login(sets["manager"])
+    assert api.get(f"/api/locations/{sets['location'].pk}/setup").json()["spare_staffing"] == []
+    assert not build_problem([sets["period"]], today=TODAY).problem.day_sets
