@@ -7,6 +7,7 @@ import { chooseOption, findSelect } from '../../test/select'
 import { LocationSettingsScreen } from './SettingsScreen'
 import { StaffingCalendar } from './StaffingCalendar'
 import { AsManager } from './test-utils'
+import { UndoProvider } from './Undo'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -167,14 +168,14 @@ it('says that the staffing is saved, and keeps numbers typed but not saved when 
     if (method === 'PUT') setup = { ...setup, staffing: (body as { cells: typeof setup.staffing }).cells }
     if (method === 'DELETE') {
       setup = { ...setup, positions: [setup.positions[0]], staffing: setup.staffing.filter((c) => c.position_id !== 'q') }
-      return [204, null]
+      return [200, { deletion_id: 'd1' }]
     }
     if (path.endsWith('/setup') || path.endsWith('/staffing')) return [200, setup]
     if (path.endsWith('/overview')) return [200, { groups: [] }]
     if (path.endsWith('/pay-settings')) return [200, { positions: [], supplements: [] }]
     return [200, { id: 'l', name: 'Lokal', address: '', schedule_period: 'month', availability_deadline_days: 7 }]
   })
-  renderScreen(<AsManager><LocationSettingsScreen locationId="l" /></AsManager>)
+  renderScreen(<AsManager><UndoProvider><LocationSettingsScreen locationId="l" /></UndoProvider></AsManager>)
 
   const people = (day: string) => screen.getByRole('spinbutton', { name: `Ranna, Kasa, ${day}` })
   fireEvent.change(await screen.findByRole('spinbutton', { name: 'Ranna, Kasa, pon' }), { target: { value: '2' } })
@@ -187,10 +188,52 @@ it('says that the staffing is saved, and keeps numbers typed but not saved when 
   fireEvent.click(screen.getByRole('button', { name: 'Zmień stanowisko Piec' }))
   const sheet = await screen.findByRole('dialog', { name: 'Piec' })
   fireEvent.click(within(sheet).getByRole('button', { name: 'Usuń to stanowisko' }))
+  expect(within(sheet).getByRole('alert')).toHaveTextContent('Przez 24 godziny możesz to przywrócić w „Usunięte”.')
   fireEvent.click(within(sheet).getByRole('button', { name: 'Tak, usuń stanowisko' }))
   await waitFor(() => expect(screen.queryByRole('spinbutton', { name: 'Ranna, Piec, pon' })).not.toBeInTheDocument())
   expect(people('pon')).toHaveValue(2)
   expect(people('wt')).toHaveValue(4)
+  expect(screen.getByText('Usunięto stanowisko „Piec”.')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Cofnij' })).toBeInTheDocument()
+})
+
+it('offers "Cofnij" after deleting a kind of shift and a closed day', async () => {
+  let setup = {
+    positions: [{ id: 'p', name: 'Kasa', employees: 1 }],
+    shift_types: [{ id: 's', name: 'Ranna', kind: 'fixed', start_time: '06:00:00', end_time: '14:00:00' }],
+    staffing: [], exceptions: [], day_sets: [], arranged: [], spare_staffing: [],
+    closures: [{ id: 'c', date: '2027-01-01', note: 'Nowy Rok' }],
+  }
+  const calls = mockApi((method, path) => {
+    if (method === 'DELETE' && path === '/api/shift-types/s') {
+      setup = { ...setup, shift_types: [] }
+      return [200, { deletion_id: 'd-shift' }]
+    }
+    if (method === 'DELETE' && path === '/api/closures/c') {
+      setup = { ...setup, closures: [] }
+      return [200, { deletion_id: 'd-day' }]
+    }
+    if (method === 'POST' && path.endsWith('/restore')) return [200, { deletion: {}, notes: [] }]
+    if (path.endsWith('/setup') || path.endsWith('/staffing')) return [200, setup]
+    if (path.endsWith('/overview')) return [200, { groups: [] }]
+    if (path.endsWith('/pay-settings')) return [200, { positions: [], supplements: [] }]
+    return [200, { id: 'l', name: 'Lokal', address: '', schedule_period: 'month', availability_deadline_days: 7 }]
+  })
+  renderScreen(<AsManager><UndoProvider><LocationSettingsScreen locationId="l" /></UndoProvider></AsManager>)
+
+  const day = (await screen.findByText(/Nowy Rok/)).closest('li')!
+  fireEvent.click(within(day).getByRole('button', { name: 'Usuń' }))
+  expect(await screen.findByText('Usunięto dzień zamknięcia.')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Cofnij' }))
+  await waitFor(() => expect(calls.some((c) => c.url === '/api/deletions/d-day/restore')).toBe(true))
+
+  const shift = screen.getAllByText('Ranna').map((found) => found.closest('li')).find(Boolean)!
+  fireEvent.click(within(shift).getByRole('button', { name: 'Zmień' }))
+  const sheet = await screen.findByRole('dialog')
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Usuń tę zmianę' }))
+  expect(within(sheet).getByRole('alert')).toHaveTextContent('Przez 24 godziny możesz to przywrócić w „Usunięte”.')
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Tak, usuń zmianę' }))
+  expect(await screen.findByText('Usunięto zmianę „Ranna”.')).toBeInTheDocument()
 })
 
 it('keeps numbers typed but not saved when reading the settings again fails', async () => {

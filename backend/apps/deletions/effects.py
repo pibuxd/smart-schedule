@@ -18,8 +18,9 @@ from apps.scheduling.periods import ARRANGING, PERIOD_PUBLISHED, PERIOD_WORKED
 
 @dataclass(frozen=True)
 class Effects:
-    # "draft": the newest draft, "version": an older one, "published", "period", "rate", "supplement".
-    what: Literal["draft", "version", "published", "period", "rate", "supplement"]
+    # "draft": the newest draft, "version": an older one, "published", "period", "rate", "supplement", "person" (taken
+    # off a location), "position".
+    what: Literal["draft", "version", "published", "period", "rate", "supplement", "person", "position"]
     # Why it cannot be deleted now, as the sentence the deletion would refuse with. None: it can.
     refusal: str | None = None
     # Shifts that go, and how many of them somebody has.
@@ -31,6 +32,8 @@ class Effects:
     people_told: int = 0
     # Given-away shifts waiting for a volunteer or a decision that end with the schedule.
     open_offers: int = 0
+    # A position: the people who hold it. A person: 1 when they leave the company with it, 0 when only the location.
+    people: int = 0
     # A period: its schedule versions and the requests employees wrote for it.
     versions: int = 0
     requests: int = 0
@@ -113,3 +116,37 @@ def of_rate(step: PositionRate | PersonalRate) -> Effects:
 def of_supplement(supplement: PaySupplement) -> Effects:
     """ "Zakończ dodatek" (`pay.removal.end_supplement`)."""
     return Effects(what="supplement")
+
+
+def of_person(profile, location) -> Effects:
+    """ "Usuń z lokalu" (`staffing.removal.remove_from_location`): the shifts ahead that become empty places, in the
+    published schedules and in drafts, and the person's offers of them that end."""
+    from apps.deletions.people import _ahead
+    from apps.marketplace.models import ShiftOffer
+    from apps.marketplace.services import ACTIVE
+
+    stays = profile.extra_locations.exists()
+    ahead = _ahead(profile).filter(shift__location=location) if stays else _ahead(profile)
+    offers = ShiftOffer.objects.for_company(profile.company_id).filter(assignment__in=ahead, status__in=ACTIVE)
+    count = ahead.count()
+    return Effects(
+        what="person", shifts=count, shifts_with_people=count, open_offers=offers.count(), people=0 if stays else 1
+    )
+
+
+def of_position(position) -> Effects:
+    """ "Usuń stanowisko" (`staffing.deleting.delete_position`): who holds it, and the sentence of a rule that is on
+    and names it. `shifts`: saved shifts that keep showing its name (the position is then only hidden)."""
+    from apps.rules.models import RuleSetting
+
+    company = position.company_id
+    rules = RuleSetting.objects.for_company(company).filter(
+        location_id=position.location_id, enabled=True, params__position=str(position.pk)
+    )
+    refusal = "Najpierw zmień lub wyłącz zasadę lokalu, która używa tego stanowiska." if rules.exists() else None
+    return Effects(
+        what="position",
+        refusal=refusal,
+        people=position.employees.filter(removed_at__isnull=True).count(),
+        shifts=Shift.objects.for_company(company).filter(position=position).count(),
+    )

@@ -18,4 +18,5 @@ export interface InvitationOut {
   position_ids: string[];
   created_at: string;
   decided_at: string | null;
+  deletion_id?: string | null;
 }

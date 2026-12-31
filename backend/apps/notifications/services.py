@@ -50,6 +50,8 @@ LINKS = {
     "bank_account_set": "none",
     "shifts_taken_off": "schedule",
     "made_manager": "none",
+    "back_in_location": "schedule",
+    "person_back": "none",
     "manager_role_taken": "none",
     "leave_requested": "leaves",
     "leave_cancelled": "leaves",
@@ -135,6 +137,8 @@ def push_path(kind: str, payload: dict) -> str:
             return "/grafik"
         case "schedule_restored":
             return "/grafik"
+        case "back_in_location":
+            return "/grafik"
         case "shift_offered":
             return f"/grafik?oferta={q(p['offer_id'])}" if p.get("offer_id") else "/grafik"
         case "request_ended" | "request_to_assistant":
@@ -147,6 +151,8 @@ def push_path(kind: str, payload: dict) -> str:
             if p.get("location_id"):
                 return f"/kierownik/lokal/{q(p['location_id'])}/dyspozycje"
             return "/kierownik"
+        case "person_back":
+            return f"/kierownik/lokal/{q(p['location_id'])}/grafik" if p.get("location_id") else "/kierownik"
         case "shift_emptied" | "account_deleted" | "shifts_freed":
             if p.get("location_id") and p.get("period_id"):
                 return f"/kierownik/lokal/{q(p['location_id'])}/grafik?okres={q(p['period_id'])}"
@@ -529,6 +535,17 @@ def notification_text(kind: str, payload: dict) -> str:
             return (
                 f"Nie pracujesz już w lokalu {p.get('location_name', '')}, więc nie masz tam zmian. "
                 "Sprawdź „Mój grafik”."
+            )
+        case "back_in_location":
+            shifts = " Twoje zmiany, które były jeszcze wolne, wróciły do Ciebie." if p.get("shifts") else ""
+            return (
+                f"Znowu pracujesz w lokalu {p.get('location_name', '')}. Usunięcie zostało cofnięte.{shifts} "
+                "Sprawdź „Mój grafik”."
+            )
+        case "person_back":
+            return (
+                f"{p.get('name') or 'Ktoś'} znowu pracuje w lokalu {p.get('location_name', '')}: usunięcie zostało "
+                "cofnięte. Zmiany tej osoby, które były jeszcze wolne, wróciły do niej."
             )
         case "made_manager":
             return f"Jesteś teraz kierownikiem lokalu {p.get('location_name', '')}. Znajdziesz go w panelu kierownika."

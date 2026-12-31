@@ -139,7 +139,7 @@ class TestWho:
 class TestTakeRole:
     def test_somebody_who_works_shifts_becomes_an_employee(self, api, shop):  # noqa: F811
         manager = make(api, shop).json()["id"]
-        assert api.client.delete(url(shop, manager)).status_code == 204
+        assert api.client.delete(url(shop, manager)).status_code == 200
         assert api.get(url(shop)).json() == []
         assert len(api.get(f"/api/locations/{shop['location'].pk}/employees").json()) == 1
         assert Notification.objects.filter(user=shop["worker"], kind="manager_role_taken").exists()
@@ -150,7 +150,7 @@ class TestTakeRole:
     @pytest.mark.parametrize("leave", [False, True])
     def test_the_last_one_who_works_no_shifts_loses_access(self, api, shop, leave):  # noqa: F811
         boss = add_manager(shop)
-        assert api.login(shop["manager"]).client.delete(url(shop, boss.pk, leave)).status_code == 204
+        assert api.login(shop["manager"]).client.delete(url(shop, boss.pk, leave)).status_code == 200
         assert me_companies(api, boss.user) == []
         assert User.objects.filter(pk=boss.user_id, is_active=True).exists()
 
@@ -161,7 +161,7 @@ class TestTakeRole:
         EmployeeProfile.objects.filter(pk=shop["employee"].pk).update(removed_at=now, is_active=False)
         [row] = api.get(url(shop)).json()
         assert row["employee_id"] is None
-        assert api.client.delete(url(shop, manager)).status_code == 204
+        assert api.client.delete(url(shop, manager)).status_code == 200
         assert me_companies(api, shop["worker"]) == []
 
     def test_other_locations_stay(self, api, shop):  # noqa: F811
@@ -169,14 +169,14 @@ class TestTakeRole:
         boss = add_manager(shop, shop["location"], rynek)
         [row] = api.login(shop["manager"]).get(url(shop)).json()
         assert row["also_manages"] == ["Rynek"] and row["also_works_in"] == []
-        assert api.client.delete(url(shop, boss.pk, leave=True)).status_code == 204
+        assert api.client.delete(url(shop, boss.pk, leave=True)).status_code == 200
         assert api.login(boss.user).get(f"/api/locations/{rynek.pk}/employees").status_code == 200
         assert api.get(f"/api/locations/{shop['location'].pk}/employees").status_code == 403
 
     def test_leaving_takes_the_role_and_the_work(self, api, shop):  # noqa: F811
         assignment = schedule(shop, published=True)
         manager = make(api, shop).json()["id"]
-        assert api.client.delete(url(shop, manager, leave=True)).status_code == 204
+        assert api.client.delete(url(shop, manager, leave=True)).status_code == 200
         assert api.get(url(shop)).json() == []
         assert api.get(f"/api/locations/{shop['location'].pk}/employees").json() == []
         assert me_companies(api, shop["worker"]) == []
@@ -213,7 +213,7 @@ class TestShiftsOfWhoeverLeaves:
         offer, *_ = marketplace.offer_shift(ahead, shop["employee"])
         boss = add_manager(shop)
 
-        assert self.remove(api, shop).status_code == 204
+        assert self.remove(api, shop).status_code == 200
 
         ahead.refresh_from_db()
         worked.refresh_from_db()
@@ -245,7 +245,7 @@ class TestShiftsOfWhoeverLeaves:
         copy.save()
         newest = Assignment.objects.create(shift=copy, employee=shop["employee"], pinned=True)
 
-        assert self.remove(api, shop).status_code == 204
+        assert self.remove(api, shop).status_code == 200
 
         for row in (first, newest):  # the older one may still be brought back
             row.refresh_from_db()
@@ -269,7 +269,7 @@ class TestShiftsOfWhoeverLeaves:
         )
         there = Assignment.objects.create(shift=there, employee=shop["employee"])
 
-        assert self.remove(api, shop).status_code == 204
+        assert self.remove(api, shop).status_code == 200
 
         here.refresh_from_db()
         there.refresh_from_db()
@@ -284,7 +284,7 @@ class TestShiftsOfWhoeverLeaves:
         person = str(shop["employee"].pk)
         problem = Fake(slots=[slot], employee_by_id={person: Fake(works_in=lambda _: True)})
         assert not generation._somebody_left(Fake(problem=problem), {"x": person})
-        assert self.remove(api, shop).status_code == 204
+        assert self.remove(api, shop).status_code == 200
         assert generation._somebody_left(Fake(problem=problem), {"x": person})
         assert not generation._somebody_left(Fake(problem=problem), {"x": None})
 
@@ -297,7 +297,7 @@ def test_promoted_and_removed_at_once(shop):  # noqa: F811
     person = shop["employee"]
     results = at_once(
         lambda: managers.promote(person, shop["location"]) and "made",
-        lambda: removal.remove_from_location(person, shop["location"], shop["manager"]) or "removed",
+        lambda: removal.remove_from_location(person, shop["location"], shop["manager"]) and "removed",
     )
     assert "removed" in results and set(results) <= {"made", "removed", 404}
     # Promoted first: removing from the people list leaves the role; removed first: nobody to promote.
@@ -349,7 +349,7 @@ class TestWhoRemovesAManager:
         assert not Notification.objects.filter(kind="shifts_freed").exists()
         # The owner still can.
         assert self.shown(api, shop, shop["manager"]) == {person: True}
-        assert self.remove(api, shop, shop["manager"], shop["employee"]).status_code == 204
+        assert self.remove(api, shop, shop["manager"], shop["employee"]).status_code == 200
 
     def test_nobody_removes_the_owner_but_the_owner(self, api, shop):  # noqa: F811
         owner = works_here(shop, Membership.objects.get(user=shop["manager"]))
@@ -357,7 +357,7 @@ class TestWhoRemovesAManager:
         assert self.shown(api, shop, boss.user) == {str(shop["employee"].pk): True, str(owner.pk): False}
         assert self.remove(api, shop, boss.user, owner).status_code == 403
         assert self.shown(api, shop, shop["manager"])[str(owner.pk)]
-        assert self.remove(api, shop, shop["manager"], owner).status_code == 204
+        assert self.remove(api, shop, shop["manager"], owner).status_code == 200
         assert Membership.objects.get(user=shop["manager"]).role == Role.OWNER
 
     def test_a_manager_of_another_location_who_works_here(self, api, shop):  # noqa: F811
@@ -371,7 +371,7 @@ class TestWhoRemovesAManager:
         boss = add_manager(shop)
         own = works_here(shop, boss)
         assert self.shown(api, shop, boss.user)[str(own.pk)]
-        assert self.remove(api, shop, boss.user, own).status_code == 204
+        assert self.remove(api, shop, boss.user, own).status_code == 200
         assert Membership.objects.filter(pk=boss.pk, role=Role.MANAGER, locations=shop["location"]).exists()
 
     def test_an_invitation_is_no_way_round(self, api, shop):  # noqa: F811

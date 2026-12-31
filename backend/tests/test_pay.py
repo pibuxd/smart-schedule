@@ -428,7 +428,7 @@ def test_a_supplement_for_a_removed_position_can_still_be_changed(api, bakery):
     supplement = night(b, all_positions=False)
     supplement.positions.set([b["position"]])
     api.login(b["manager"])
-    assert api.client.delete(f"/api/positions/{b['position'].id}").status_code == 204
+    assert api.client.delete(f"/api/positions/{b['position'].id}").status_code == 200
     body = {"name": "Noc", "start_time": "22:00", "end_time": "06:00", "weekdays": list(range(7)), "value": 9}
     chosen = {"all_positions": False, "position_ids": [str(b["position"].id)]}
 

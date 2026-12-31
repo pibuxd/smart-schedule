@@ -235,7 +235,7 @@ def test_the_history_of_somebody_invited_back_stays_with_their_number(api, f):
     Assignment.objects.create(shift=shift, employee=profile)
     AvailabilityDay.objects.create(employee=profile, date=timezone.localdate() + timedelta(days=9), state="cannot")
     api.login(f["home_manager"])
-    assert api.client.delete(f"/api/employees/{profile.pk}").status_code == 204
+    assert api.client.delete(f"/api/employees/{profile.pk}").status_code == 200
     assert invite(api, f["extra_manager"], f["extra"], ela.phone_e164).status_code == 201
 
     profile = EmployeeProfile.objects.get(pk=profile.pk)

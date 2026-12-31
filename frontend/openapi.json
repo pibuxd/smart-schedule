@@ -1299,8 +1299,15 @@
           }
         ],
         "responses": {
-          "204": {
-            "description": "No Content"
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletedOut"
+                }
+              }
+            }
           },
           "402": {
             "description": "Payment Required",
@@ -1758,8 +1765,15 @@
           }
         ],
         "responses": {
-          "204": {
-            "description": "No Content"
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletedOut"
+                }
+              }
+            }
           },
           "402": {
             "description": "Payment Required",
@@ -1802,7 +1816,7 @@
             }
           }
         },
-        "description": "Delete a location added by mistake (owner only): one without employees and without any schedule period.\nA location that has worked is archived instead, so its schedules and hours stay.",
+        "description": "Delete a location added by mistake (owner only): one without employees and without any schedule period.\nA location that has worked is archived instead, so its schedules and hours stay. For a day it can be restored\n(docs/plan.md, section 96).",
         "tags": [
           "tenancy"
         ],
@@ -1830,8 +1844,15 @@
           }
         ],
         "responses": {
-          "204": {
-            "description": "No Content"
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletedOut"
+                }
+              }
+            }
           },
           "402": {
             "description": "Payment Required",
@@ -1864,7 +1885,7 @@
             }
           }
         },
-        "description": "Delete a location group (owner only). Its locations stay, without a group, and keep working as before:\neach one gets the group's rules and weights it was using as its own.",
+        "description": "Delete a location group (owner only). Its locations stay, without a group, and keep working as before:\neach one gets the group's rules and weights it was using as its own. For a day it can be restored\n(docs/plan.md, section 96).",
         "tags": [
           "tenancy"
         ],
@@ -6036,8 +6057,15 @@
           }
         ],
         "responses": {
-          "204": {
-            "description": "No Content"
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletedOut"
+                }
+              }
+            }
           },
           "402": {
             "description": "Payment Required",
@@ -6080,7 +6108,7 @@
             }
           }
         },
-        "description": "Also removes its staffing and takes it from people. A position that a saved schedule uses is kept hidden\n(old schedules still show its name), so the manager can always get rid of it.",
+        "description": "Also removes its staffing and takes it from people. A position that a saved schedule uses is kept hidden\n(old schedules still show its name), so the manager can always get rid of it. For a day it can be restored\n(docs/plan.md, section 96).",
         "tags": [
           "staffing"
         ],
@@ -6303,8 +6331,15 @@
           }
         ],
         "responses": {
-          "204": {
-            "description": "No Content"
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletedOut"
+                }
+              }
+            }
           },
           "402": {
             "description": "Payment Required",
@@ -6347,7 +6382,7 @@
             }
           }
         },
-        "description": "Removes its staffing too. Saved schedules keep their shifts (with the hours copied).",
+        "description": "Removes its staffing too. Saved schedules keep their shifts (with the hours copied). For a day it can be\nrestored (docs/plan.md, section 96).",
         "tags": [
           "staffing"
         ],
@@ -6662,8 +6697,15 @@
           }
         ],
         "responses": {
-          "204": {
-            "description": "No Content"
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletedOut"
+                }
+              }
+            }
           },
           "402": {
             "description": "Payment Required",
@@ -7011,8 +7053,15 @@
           }
         ],
         "responses": {
-          "204": {
-            "description": "No Content"
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletedOut"
+                }
+              }
+            }
           },
           "402": {
             "description": "Payment Required",
@@ -7055,7 +7104,7 @@
             }
           }
         },
-        "description": "Remove the person from a location (`location_id`, by default their main one). From their only location\nit is for good: past shifts and their hours stay, shifts ahead become empty places; a plain employee loses\naccess to the company and can come back only through a new invitation. From one of several locations only that\nlocation goes; the person keeps working in the others (docs/plan.md, section 27). Managers and the owner are\nremoved only by the owner (section 84).",
+        "description": "Remove the person from a location (`location_id`, by default their main one). From their only location\nit is for good: past shifts and their hours stay, shifts ahead become empty places; a plain employee loses\naccess to the company and can come back only through a new invitation. From one of several locations only that\nlocation goes; the person keeps working in the others (docs/plan.md, section 27). Managers and the owner are\nremoved only by the owner (section 84). For a day the removal can be undone (section 96).",
         "tags": [
           "staffing"
         ],
@@ -12470,6 +12519,18 @@
               }
             ],
             "title": "Decided At"
+          },
+          "deletion_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deletion Id"
           }
         },
         "required": [
@@ -12775,6 +12836,28 @@
           "employee_id"
         ],
         "title": "PromoteIn",
+        "type": "object"
+      },
+      "DeletedOut": {
+        "description": "What an endpoint that deletes something restorable answers: the entry of the list \"Usunięte\" (docs/plan.md,\nsection 87), so the screen can offer \"Cofnij\" at once. None when nothing was deleted or changed.",
+        "properties": {
+          "deletion_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deletion Id"
+          }
+        },
+        "required": [
+          "deletion_id"
+        ],
+        "title": "DeletedOut",
         "type": "object"
       },
       "ExperiencedShortOut": {
@@ -13649,28 +13732,6 @@
           "availability_deadline"
         ],
         "title": "PeriodUpdateIn",
-        "type": "object"
-      },
-      "DeletedOut": {
-        "description": "What an endpoint that deletes something restorable answers: the entry of the list \"Usunięte\" (docs/plan.md,\nsection 87), so the screen can offer \"Cofnij\" at once. None when nothing was deleted or changed.",
-        "properties": {
-          "deletion_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Deletion Id"
-          }
-        },
-        "required": [
-          "deletion_id"
-        ],
-        "title": "DeletedOut",
         "type": "object"
       },
       "AskAvailabilityOut": {
