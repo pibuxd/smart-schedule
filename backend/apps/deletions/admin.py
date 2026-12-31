@@ -14,6 +14,17 @@ KIND_NAMES = {
 }
 
 
+class KindFilter(admin.SimpleListFilter):
+    title = "co"
+    parameter_name = "kind"
+
+    def lookups(self, request, model_admin):
+        return KIND_NAMES.items()
+
+    def queryset(self, request, queryset):
+        return queryset.filter(kind=self.value()) if self.value() else queryset
+
+
 @admin.register(Deletion)
 class DeletionAdmin(CompanyOwnedAdmin):
     """Who deleted what and who restored it. The copy of the deleted rows is not shown: it holds people's data."""
@@ -28,7 +39,7 @@ class DeletionAdmin(CompanyOwnedAdmin):
         person("restored_by", "kto przywrócił"),
         "location",
     )
-    list_filter = ("kind", "via", "company")
+    list_filter = (KindFilter, "via", "company")
     list_select_related = ("location", "deleted_by", "restored_by")
     search_fields = (*person_search("deleted_by"), "location__name", "company__name")
     exclude = ("payload", "needs")

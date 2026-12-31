@@ -300,6 +300,12 @@ def test_a_long_message_is_cut_in_the_list_and_whole_on_its_page(client, busy):
     assert text.strip() in change.content.decode()
 
 
+def test_deletions_are_filtered_by_what_was_deleted_in_polish(client, busy):
+    page = client.get(list_url(Deletion), {"kind": "schedule"})
+    assert page.context["cl"].result_count == 3 and "stawka stanowiska" in page.content.decode()
+    assert client.get(list_url(Deletion), {"kind": "period"}).context["cl"].result_count == 0
+
+
 def test_hours_of_a_shift_are_shown_in_polish_time(client, boss, make_company):
     shop = make_company("Sklep")
     period = SchedulePeriod.objects.create(location=shop["location"], start=date(2027, 1, 1), end=date(2027, 1, 31))
