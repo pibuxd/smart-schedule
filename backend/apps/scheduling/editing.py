@@ -174,7 +174,7 @@ def save_scores(version: ScheduleVersion, scores: Scores) -> None:
 class CheckResult:
     ok: bool
     problems: list[str]  # new hard problems (Polish sentences); empty when ok
-    warnings: list[str]  # new broken soft rules, for information
+    warnings: list[str]  # new broken soft rules, for information (with clashes: once the person is off them)
     before: Scores
     after: Scores
     # Not ok, but the manager may save it anyway (`force`): every new problem is one the manager can overrule.
@@ -463,6 +463,9 @@ def _check(
         left = blocking([*added_violations(before, removed, gained), *new_waived_violations(before, removed, gained)])
         problems_if_removed = [v.message for v in left]
         can_force_if_removed = bool(force(freed, schedule=moved, new=left, location=loaded.location_id)[0])
+        # The change cannot be saved with both shifts, so what the manager reads counts only the one that stays.
+        kept_on = accepted(added_violations(before, removed, gained))
+        warnings = [v.message for v in kept_on] + new_soft_violations(before, removed)
     return CheckResult(
         ok=not new,
         problems=[v.message for v in new],

@@ -11,6 +11,7 @@ import 'models/employee_in.dart' as models show EmployeeIn;
 import 'models/employee_out.dart' as models show EmployeeOut;
 import 'models/job_hours_out.dart' as models show JobHoursOut;
 import 'models/location_setup_out.dart' as models show LocationSetupOut;
+import 'models/needed_hours_out.dart' as models show NeededHoursOut;
 import 'models/position_in.dart' as models show PositionIn;
 import 'models/position_out.dart' as models show PositionOut;
 import 'models/shift_type_in.dart' as models show ShiftTypeIn;
@@ -21,6 +22,43 @@ class StaffingClient {
   StaffingClient(this._transport);
 
   final Dio _transport;
+
+  /// Needed Hours
+  ///
+  /// Hours of work the location's staffing asks for on these days, also before there is a schedule.
+  Future<models.NeededHoursOut> neededHours({
+    Map<String, Object?> extra = const {
+      "openapi.security": [
+        {"SessionAuth": []},
+      ],
+      "openapi.securitySchemes": {
+        "SessionAuth": {"type": "apiKey", "name": "sessionid", "in": "cookie"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required String locationId,
+    required String dateFrom,
+    required String dateTo,
+  }) async {
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(locationId))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    final _options = (options ?? Options()).copyWith(
+      method: "GET",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/locations/" + Uri.encodeComponent(locationId) + "/needed-hours",
+      options: _options,
+      queryParameters: <String, Object?>{"date_from": dateFrom, "date_to": dateTo},
+      cancelToken: cancelToken,
+    );
+    return models.NeededHoursOut.fromJson(response.data as Map<String, Object?>);
+  }
 
   /// Location Setup
   ///

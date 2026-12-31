@@ -1,6 +1,7 @@
 # ruff: noqa: F811  (the `shop` fixture is imported from test_generation)
 """ "Pobierz do Excela": the schedule on the manager's screen as an .xlsx file, a draft too."""
 
+import csv
 import io
 import re
 import zipfile
@@ -232,3 +233,47 @@ def test_shifts_written_by_hand_stand_in_their_own_last_column(api, shop, draft)
     assert headings[-1] == "Inne godziny"
     row = row_of(cells, f"wt. {day.day}.")
     assert cells[column_of(cells, "Inne godziny") + row] == f"Bez obsady, 15:00–19:30, {shop['position'].name}"
+
+
+# ----------------------------------------------------------------------------------------------- the plain list
+
+
+def rows(response) -> list[list[str]]:
+    text = response.content.decode("utf-8-sig")
+    assert text.startswith("Data;Dzień;Od;Do;Godziny;Zmiana;Stanowisko;Osoba")
+    return list(csv.reader(io.StringIO(text), delimiter=";"))[1:]
+
+
+@pytest.mark.django_db
+def test_csv_has_one_shift_in_a_row_with_holes_and_hours_of_its_own(api, shop, draft):
+    first, second = Shift.objects.filter(version=draft, date=MON).order_by("slot_key")
+    Assignment.objects.filter(shift=first).update(employee=None)
+    api.login(shop["manager"])
+    body = {"date": str(MON), "start_time": "15:00", "end_time": "19:30", "position_id": str(shop["position"].id)}
+    assert api.post(f"/api/versions/{draft.pk}/shifts", {**body, "employee_id": None}).status_code == 201
+
+    response = api.get(f"/api/versions/{draft.pk}/schedule.csv")
+
+    assert response["Content-Type"].startswith("text/csv")
+    name = unquote(response["Content-Disposition"])
+    assert name.endswith(".csv") and "szkic" in name
+    listed = rows(response)
+    assert len(listed) == Shift.objects.filter(version=draft).count()
+    kind, position = shop["shift_type"].name, shop["position"].name
+    person = second.assignment.employee.membership.user.full_name
+    assert sorted(listed[:2], key=lambda row: row[-1] != "Bez obsady") == [
+        [str(MON), "pon.", "06:00", "14:00", "8,00", kind, position, "Bez obsady"],
+        [str(MON), "pon.", "06:00", "14:00", "8,00", kind, position, person],
+    ]
+    assert listed[2] == [str(MON), "pon.", "15:00", "19:30", "4,50", "Inne godziny", position, "Bez obsady"]
+    assert [row[0] for row in listed] == sorted(row[0] for row in listed)
+
+
+@pytest.mark.django_db
+def test_csv_is_for_managers_of_the_location(api, shop, draft, make_company):
+    address = f"/api/versions/{draft.pk}/schedule.csv"
+    assert api.get(address).status_code == 401
+    api.login(shop["worker"])
+    assert api.get(address).status_code == 403
+    api.login(make_company("Inna")["manager"])
+    assert api.get(address).status_code == 404

@@ -32,6 +32,8 @@ import type {
   ErrorOut,
   JobHoursOut,
   LocationSetupOut,
+  NeededHoursOut,
+  NeededHoursParams,
   PositionIn,
   PositionOut,
   RemoveEmployeeParams,
@@ -61,6 +63,163 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export type neededHoursResponse200 = {
+  data: NeededHoursOut
+  status: 200
+}
+
+export type neededHoursResponse400 = {
+  data: ErrorOut
+  status: 400
+}
+
+export type neededHoursResponse403 = {
+  data: ErrorOut
+  status: 403
+}
+
+export type neededHoursResponse404 = {
+  data: ErrorOut
+  status: 404
+}
+
+export type neededHoursResponseSuccess = (neededHoursResponse200) & {
+  headers: Headers;
+};
+export type neededHoursResponseError = (neededHoursResponse400 | neededHoursResponse403 | neededHoursResponse404) & {
+  headers: Headers;
+};
+
+export type neededHoursResponse = (neededHoursResponseSuccess | neededHoursResponseError)
+
+export const getNeededHoursUrl = (locationId: string,
+    params: NeededHoursParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/locations/${locationId}/needed-hours?${stringifiedParams}` : `/api/locations/${locationId}/needed-hours`
+}
+
+/**
+ * Hours of work the location's staffing asks for on these days, also before there is a schedule.
+ * @summary Needed Hours
+ */
+export const neededHours = async (locationId: string,
+    params: NeededHoursParams, options?: Parameters<typeof apiFetch>[1]): Promise<neededHoursResponse> => {
+
+  return apiFetch<neededHoursResponse>(getNeededHoursUrl(locationId,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getNeededHoursQueryKey = (locationId: string,
+    params?: NeededHoursParams,) => {
+    return [
+    `/api/locations/${locationId}/needed-hours`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getNeededHoursQueryOptions = <TData = Awaited<ReturnType<typeof neededHours>>, TError = ErrorOut>(locationId: string,
+    params: NeededHoursParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof neededHours>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getNeededHoursQueryKey(locationId,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof neededHours>>> = ({ signal }) => neededHours(locationId,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: locationId !== null && locationId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof neededHours>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type NeededHoursQueryResult = NonNullable<Awaited<ReturnType<typeof neededHours>>>
+export type NeededHoursQueryError = ErrorOut
+
+
+/**
+ * Hours of work the location's staffing asks for on these days, also before there is a schedule.
+ * @summary Needed Hours
+ */
+export function useNeededHours<TData = Awaited<ReturnType<typeof neededHours>>, TError = ErrorOut>(
+ locationId: string,
+    params: NeededHoursParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof neededHours>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof neededHours>>,
+          TError,
+          Awaited<ReturnType<typeof neededHours>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Hours of work the location's staffing asks for on these days, also before there is a schedule.
+ * @summary Needed Hours
+ */
+export function useNeededHours<TData = Awaited<ReturnType<typeof neededHours>>, TError = ErrorOut>(
+ locationId: string,
+    params: NeededHoursParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof neededHours>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof neededHours>>,
+          TError,
+          Awaited<ReturnType<typeof neededHours>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Hours of work the location's staffing asks for on these days, also before there is a schedule.
+ * @summary Needed Hours
+ */
+export function useNeededHours<TData = Awaited<ReturnType<typeof neededHours>>, TError = ErrorOut>(
+ locationId: string,
+    params: NeededHoursParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof neededHours>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Hours of work the location's staffing asks for on these days, also before there is a schedule.
+ * @summary Needed Hours
+ */
+export function useNeededHours<TData = Awaited<ReturnType<typeof neededHours>>, TError = ErrorOut>(
+ locationId: string,
+    params: NeededHoursParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof neededHours>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getNeededHoursQueryOptions(locationId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
 
 export type locationSetupResponse200 = {
   data: LocationSetupOut

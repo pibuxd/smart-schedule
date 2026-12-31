@@ -690,12 +690,13 @@ describe('ScheduleScreen', () => {
     expect(within(sheet).getByText(/Bez przyjętego zaproszenia: Ewa Lis, Jan Kot/)).toBeInTheDocument()
   })
 
-  it('gives the version on screen as an Excel file, a draft too', async () => {
+  it('gives the version on screen as an Excel or CSV file, a draft too', async () => {
     api()
     show()
     const link = await screen.findByRole('link', { name: 'Pobierz do Excela' })
     expect(link).toHaveAttribute('href', '/api/versions/v1/schedule.xlsx')
     expect(link).toHaveAttribute('download')
+    expect(screen.getByRole('link', { name: 'Pobierz CSV' })).toHaveAttribute('href', '/api/versions/v1/schedule.csv')
   })
 
   it('a published schedule can be looked at but corrected only through a new draft', async () => {

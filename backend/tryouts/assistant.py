@@ -5,7 +5,7 @@ January 2027 and a month that collects availability. Each conversation is one da
 rolled back: no message, change, notification, job or cost row stays, and the last line says so.
 
     docker compose exec -T api python manage.py shell < backend/tryouts/assistant.py          # on the server
-    docker compose exec -T -e PART=2 api python manage.py shell < backend/tryouts/assistant.py  # one part of 1-8
+    docker compose exec -T -e PART=2 api python manage.py shell < backend/tryouts/assistant.py  # one part of 1-9
 
 Before a merge: check the branch out in a directory of its own and mount its code over the image's.
 
@@ -887,6 +887,58 @@ if PART in ("", "8"):
         "OK",
         check=strict_everywhere,
     )
+
+if PART in ("", "9"):
+    # Ten messages a manager really wrote (31.12.2026, with other names), and what they need: the sum of needed hours,
+    # closed days, the staffing of a date, which shift the hours are about (docs/plan.md 89).
+    def owner_of_three():
+        for name in ("Bibice", "Zabierzów"):
+            place = Location.objects.create(company=company, name=name)
+            add_good_practice_rules(place)
+            Position.objects.create(location=place, name="Sprzedawca")
+            ShiftType.objects.create(location=place, name="Ranna", start_time=time_of(6), end_time=time_of(14))
+        Membership.objects.for_company(DEMO).filter(user=manager).update(role="owner")
+
+    def as_boss(title, *turns, days=()):
+        as_manager(title, list(days), *turns, setup=owner_of_three)
+
+    # The days of the messages, moved forward when January has already begun.
+    fifth = max(date(2027, 1, 5), TODAY + timedelta(days=2))
+    second = max(date(2027, 1, 2), TODAY + timedelta(days=1))
+    as_boss("X1 zasady jak w innym lokalu", "ustaw zakladke zasady dokladnie takie same jak są w bibicach", "OK")
+    as_manager("X2 potrzebne godziny", [], "ile w sumie godzin bedzie potrzebne pracy w lutym", "a na samych piekarzy?")
+    as_manager("X2b potrzebne godziny, miesiąc bez okresu", [], "Ile godzin pracy potrzeba w marcu i ile w kwietniu?")
+    as_boss("X3 usuwanie grafików", "usun wszystkie grafiki na styczeń")
+    as_manager(
+        "X4 dyspozycje jako wymóg",
+        [],
+        "ustaw dyspozycje Ani na kazdy dzien w styczniu dostepna w godzinach do 14, tak zeby to nie byla prosba "
+        "ale wymóg",
+        "OK",
+    )
+    as_manager("X5 plik CSV", [], "czy mogę wyeksportowac plik csv z grafikiem, a nie z wykazem wyplat")
+    as_manager(
+        "X6 więcej osób w wybrany dzień",
+        [fifth],
+        f"{fifth.day} stycznia 2027 chcę ustawić więcej osób na zmianie popoludniowej jak to zrobic",
+        "trzech sprzedawców",
+        "OK",
+    )
+    as_manager("X6b od razu z liczbą", [], "10 lutego o jednego sprzedawcę więcej na rano", "OK")
+    as_manager("X6c pytanie o stałą obsadę", [], "Od lutego w każdy piątek mają być 3 osoby na popołudniu")
+    as_manager("X7 zamknięte", [second], f"ustaw ze {second.day} stycznia mamy zamkniete", "OK")
+    as_manager("X7b kilka dni i powód", [], "Od 15 do 17 lutego remont, lokal zamknięty", "OK")
+    as_boss("X7c wszystkie lokale", "W Wielkanoc 28 marca wszystkie lokale są zamknięte", "OK")
+    monday = pick(lambda day: day.weekday() == 0 and off(day))
+    as_manager(
+        "X8 zmiana w poniedziałek",
+        [monday],
+        f"{off(monday)[0]} dopisz zmiane w pon {monday.day} stycznia 12-16",
+        "Sprzedawca",
+        "OK",
+    )
+    as_manager("X9 pół godziny bez dnia", [], "chce dopisac pol godziny pracy Marcie bo zostala dluzej")
+    as_manager("X9b pół godziny z dniem", [], "Marta wczoraj została pół godziny dłużej")
 
 after = fingerprint()
 print(

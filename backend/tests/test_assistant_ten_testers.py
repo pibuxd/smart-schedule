@@ -509,6 +509,7 @@ MANAGER_PLACES = (
     "Wersje",
     "Wróć do tej wersji",
     "Pobierz do Excela",
+    "Pobierz CSV",
     "Nowy okres grafiku",
     "Usuń szkic",
     "Usuń grafik",

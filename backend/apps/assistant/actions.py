@@ -6,8 +6,8 @@ anything to accept, what the screens say and the order of saving all come from `
 and a module with its `check` and `apply`.
 
 The two parts (`Part`): `everyday` answers questions and prepares changes of the schedule and of a period; `settings`
-prepares lasting settings of the company's locations. Each part's answer schema has only its own fields, so the
-everyday part cannot express a change of settings, whatever a message says.
+prepares settings of the company's locations (rules for good, closed days, the staffing of a date). Each part's answer
+schema has only its own fields, so the everyday part cannot express a change of settings, whatever a message says.
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any
 
-from apps.assistant import calendars, claims, collecting, companywide, reminders, services, shifts
+from apps.assistant import calendars, claims, collecting, companywide, location_days, reminders, services, shifts
 from apps.assistant.models import AssistantCommand
 from apps.tenancy.context import TenantContext
 from apps.tenancy.models import Location
@@ -87,6 +87,13 @@ ACTIONS = (
         ("company_rules",),
         ("company_rules",),
         lambda s: companywide.apply(s.ctx, s.plan),
+        part=Part.SETTINGS,
+    ),
+    Action(
+        "days",
+        ("closed_days", "day_staffing"),
+        ("closed_days", "day_staffing"),
+        lambda s: location_days.apply(s.ctx, s.plan),
         part=Part.SETTINGS,
     ),
     Action(

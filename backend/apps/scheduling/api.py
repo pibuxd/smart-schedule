@@ -1182,6 +1182,19 @@ def schedule_xlsx(request, version_id: UUID):
     return response
 
 
+@router.get("/versions/{version_id}/schedule.csv", response={200: str, 403: ErrorOut, 404: ErrorOut})
+def schedule_csv(request, version_id: UUID):
+    """The same version as a CSV file: one shift in a row, with its day, hours, position and person. Drafts too."""
+    from apps.scheduling import export
+    from apps.scheduling.editing import load_version
+
+    ctx, version = _version_context(request, version_id)
+    data = _version_out(ctx, load_version(version), timezone.localdate())
+    response = HttpResponse(export.schedule_csv(data), content_type="text/csv; charset=utf-8")
+    response["Content-Disposition"] = content_disposition_header(True, export.file_name(data, "csv"))
+    return response
+
+
 @router.get(
     "/versions/{version_id}/shifts/{shift_id}/explain",
     response={200: ShiftExplanationOut, 403: ErrorOut, 404: ErrorOut},

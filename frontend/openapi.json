@@ -2919,6 +2919,66 @@
         ]
       }
     },
+    "/api/versions/{version_id}/schedule.csv": {
+      "get": {
+        "operationId": "schedule_csv",
+        "summary": "Schedule Csv",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "version_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Version Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "The same version as a CSV file: one shift in a row, with its day, hours, position and person. Drafts too.",
+        "tags": [
+          "scheduling"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
     "/api/versions/{version_id}/shifts/{shift_id}/explain": {
       "get": {
         "operationId": "explain_shift",
@@ -5758,6 +5818,95 @@
         "description": "Hand a request to the assistant again: one that came while it was switched off, or when the call failed.",
         "tags": [
           "availability"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/locations/{location_id}/needed-hours": {
+      "get": {
+        "operationId": "needed_hours",
+        "summary": "Needed Hours",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "location_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Location Id",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "date_from",
+            "schema": {
+              "format": "date",
+              "title": "Date From",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "date_to",
+            "schema": {
+              "format": "date",
+              "title": "Date To",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NeededHoursOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Hours of work the location's staffing asks for on these days, also before there is a schedule.",
+        "tags": [
+          "staffing"
         ],
         "security": [
           {
@@ -17479,6 +17628,154 @@
         "title": "RequestDecisionIn",
         "type": "object"
       },
+      "NeededArrangedOut": {
+        "properties": {
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          },
+          "end": {
+            "format": "date",
+            "title": "End",
+            "type": "string"
+          },
+          "published": {
+            "title": "Published",
+            "type": "boolean"
+          },
+          "staffed_hours": {
+            "title": "Staffed Hours",
+            "type": "number"
+          },
+          "unstaffed_hours": {
+            "title": "Unstaffed Hours",
+            "type": "number"
+          },
+          "unstaffed_shifts": {
+            "title": "Unstaffed Shifts",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "published",
+          "staffed_hours",
+          "unstaffed_hours",
+          "unstaffed_shifts"
+        ],
+        "title": "NeededArrangedOut",
+        "type": "object"
+      },
+      "NeededHoursOut": {
+        "properties": {
+          "location_name": {
+            "title": "Location Name",
+            "type": "string"
+          },
+          "date_from": {
+            "format": "date",
+            "title": "Date From",
+            "type": "string"
+          },
+          "date_to": {
+            "format": "date",
+            "title": "Date To",
+            "type": "string"
+          },
+          "shifts": {
+            "title": "Shifts",
+            "type": "integer"
+          },
+          "hours": {
+            "title": "Hours",
+            "type": "number"
+          },
+          "by_position": {
+            "items": {
+              "$ref": "#/components/schemas/NeededSumOut"
+            },
+            "title": "By Position",
+            "type": "array"
+          },
+          "by_shift": {
+            "items": {
+              "$ref": "#/components/schemas/NeededSumOut"
+            },
+            "title": "By Shift",
+            "type": "array"
+          },
+          "closed_days": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Closed Days",
+            "type": "array"
+          },
+          "other_staffing_days": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Other Staffing Days",
+            "type": "array"
+          },
+          "shifts_without_hours": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Shifts Without Hours",
+            "type": "array"
+          },
+          "schedules": {
+            "items": {
+              "$ref": "#/components/schemas/NeededArrangedOut"
+            },
+            "title": "Schedules",
+            "type": "array"
+          }
+        },
+        "required": [
+          "location_name",
+          "date_from",
+          "date_to",
+          "shifts",
+          "hours",
+          "by_position",
+          "by_shift",
+          "closed_days",
+          "other_staffing_days",
+          "shifts_without_hours",
+          "schedules"
+        ],
+        "title": "NeededHoursOut",
+        "type": "object"
+      },
+      "NeededSumOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "shifts": {
+            "title": "Shifts",
+            "type": "integer"
+          },
+          "hours": {
+            "title": "Hours",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "shifts",
+          "hours"
+        ],
+        "title": "NeededSumOut",
+        "type": "object"
+      },
       "ArrangedOut": {
         "properties": {
           "start": {
@@ -19987,6 +20284,10 @@
             "title": "Changes Company Rules",
             "type": "boolean"
           },
+          "changes_days": {
+            "title": "Changes Days",
+            "type": "boolean"
+          },
           "outside_agreements": {
             "title": "Outside Agreements",
             "type": "boolean"
@@ -20038,6 +20339,7 @@
           "has_reminder",
           "asks_availability",
           "changes_company_rules",
+          "changes_days",
           "outside_agreements",
           "changes_agreements",
           "arranges",

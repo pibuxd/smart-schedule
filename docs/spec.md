@@ -492,6 +492,8 @@ zostają puste miejsca. Nie liczy się dzień, w którym ktoś sam prosi o dwie 
   28.12.2026). Arkusz „Grafik” ma dni i zmiany jak na ekranie, arkusz „Osoby” godziny każdej osoby dzień po dniu i ich
   sumę. Na górze stoi, czy to szkic i z kiedy. Są w nim godziny z grafiku, bez nadgodzin; te są w pliku z „Godzin”. Plik
   można pobrać także po wygaśnięciu dostępu. Zmian zrobionych w Excelu aplikacja nie wczytuje.
+- **Pobierz CSV** obok zapisuje ten sam grafik jako prostą listę: jedna zmiana w wierszu z dniem, godzinami, stanowiskiem
+  i osobą. Zmiany bez obsady też są na liście.
 
 ### Godziny osób pod grafikiem
 
@@ -695,8 +697,8 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
   wpisanie na zmianę, zamianę i zdjęcie osób, prośbę o dyspozycje, przypomnienie i ułożenie grafiku. Jedno polecenie to najwyżej 30 zmian
   jednego rodzaju, 10 zmian obsady, 50 decyzji o godzinach i 100 zaproszeń.
 - W środku asystent ma **dwie części w jednej rozmowie**. Codzienna odpowiada na pytania i przygotowuje zmiany grafiku,
-  okresu i dyspozycji. Druga przygotowuje tylko stałe ustawienia lokali i włącza się, gdy wiadomość o nie prosi, a osoba ma
-  do nich prawo. Część codzienna nie ma jak zmienić ustawień. Plan do zatwierdzenia jest zawsze jeden.
+  okresu i dyspozycji. Druga przygotowuje tylko ustawienia lokali i włącza się, gdy wiadomość o nie prosi. Część codzienna
+  nie ma jak zmienić ustawień. Plan do zatwierdzenia jest zawsze jeden.
 - Gdy ktoś zmieni zasadę z planu po jego przygotowaniu, zatwierdzenie nie zapisuje nic i prosi o nowe polecenie.
 - **Cel:** asystent zrobi wszystko, co ta osoba może zrobić w aplikacji, zawsze po zatwierdzeniu planu (poza prośbami pracownika,
   które zapisują się od razu). Usuwać będzie tylko to, co przez 24 godziny da się przywrócić. Kolejność prac: `docs/plan.md` 88.
@@ -730,6 +732,19 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
 - **Oddane zmiany** („zatwierdź Kubę za Olę w piątek”, „nie zgadzam się na Jana”): plan mówi, kto kogo zastąpi, i co stoi na
   przeszkodzie. Po zatwierdzeniu dzieje się to samo co w „Oddane zmiany”: zmiana przechodzi od razu, a osoby dostają
   powiadomienie. Dotyczy to lokalu z rozmowy. O kimś, kto się nie zgłosił, asystent to mówi i pyta, czy mimo to go wpisać.
+- **Dni zamknięcia i obsada wybranego dnia** („2 stycznia mamy zamknięte”, „5 stycznia o osobę więcej na popołudniu”):
+  - Zmienia to samo co „Dni zamknięcia” i „Obsada w wybrane dni” w „Ustawieniach lokalu”, w każdym lokalu, który ta osoba
+    prowadzi. Dni od dzisiaj do roku naprzód. Lokal można też otworzyć z powrotem, a dzień wrócić do zwykłej obsady.
+  - Gdy brakuje liczby osób, zmiany albo stanowiska, asystent pyta i podaje, ile osób jest teraz.
+  - Ułożony grafik sam się od tego nie zmienia. Plan to mówi, a przy zamknięciu wymienia osoby, które mają tego dnia zmianę.
+  - Stałą obsadę tygodnia zmienia się w „Ustawieniach lokalu”.
+  - [Zestawy zmian](#zestawy-zmian): dzień z wybranym zestawem zapasowym zostaje przy nim cały, więc asystent mówi, żeby
+    najpierw wybrać w nim zestaw główny. Gdy dzień tygodnia ma zestaw zapasowy, plan dopisuje, że z własną obsadą dnia
+    wchodzi tylko główny.
+- **Dopisane godziny bez dnia** („dopisz Ewie pół godziny, bo została dłużej”): asystent nie zgaduje dnia. Pokazuje zmiany tej
+  osoby z ostatnich 14 dni i pyta, której to dotyczy. Gdy jest tylko jedna i znane są godziny, bierze ją od razu.
+- **Usuwanie grafików**: na razie asystent wymienia grafiki, o które chodzi (lokal, okres, szkic czy opublikowany), i mówi,
+  gdzie je usunąć.
 - **Zasady wielu lokali** („ustaw we wszystkich lokalach takie zasady jak w Bibicach”, „w każdym lokalu najwyżej 5 dni
   z rzędu”): tylko właściciel firmy i zespół Grafikomatu, i tylko w lokalach tej firmy, z której jest rozmowa.
   - Zmienia **„Zasady” na stałe**, nie ustalenia okresu: włączenie, liczby, „bez wyjątków”, kolejność i „Przejęcie oddanej
@@ -762,10 +777,14 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
 - Odpowiada na pytania o grafik, godziny, dyspozycje, prośby, oddane zmiany, powody braków i o to, gdzie co jest w aplikacji.
   Zna też święta w Polsce i podstawy prawa pracy, ale nie ocenia, czy konkretny grafik jest zgodny z prawem.
 - **Czyta te same dane co ekrany, z prawami osoby, która pisze.** Pracownik dowie się tylko tego, co widzi u siebie, i dodatkowo
-  zna swoją stawkę i wypłatę za każdą zmianę. Kierownik pyta o swoje lokale, a ustawienia
+  zna swoją stawkę i wypłatę za każdą zmianę. Kierownik pyta o swoje lokale, a ustawienia, okresy i grafiki
   innego lokalu niż ten z rozmowy czyta tylko właściciel i zespół Grafikomatu. Numery telefonów i kont nie trafiają do modelu.
 - **Sumy liczy aplikacja, nie model**: godziny i wypłaty z dowolnego zakresu dni, według lokalu, stanowiska, dnia i osoby. Kwota
   albo suma, której nie ma w danych, zatrzymuje odpowiedź: model poprawia ją raz, a potem kierownik dostaje raport aplikacji.
+- **Ile godzin pracy potrzeba** w miesiącu albo w innych dniach, mówi także wtedy, gdy nie ma jeszcze grafiku. Aplikacja liczy
+  to z obsady, bez dni zamknięcia, razem i na stanowisko, tak samo jak przy układaniu grafiku. Gdy dzień tygodnia ma
+  zapasowy [zestaw zmian](#zestawy-zmian), liczy główny (albo ten wybrany dla daty) i mówi, że ułożony grafik może mieć
+  inne godziny.
 - **Długie listy** da się zawęzić datą, osobą, stanowiskiem i zmianą. Gdy lista i tak jest za długa, asystent wie, ile
   pozycji pominięto.
 - O funkcji, której nie zna, mówi, że jej nie zna. Na sprawy niezwiązane z pracą odpowiada krótką, stałą odmową.

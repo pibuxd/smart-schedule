@@ -67,7 +67,7 @@ DJANGO_DEBUG=1 uv run python manage.py runserver          # API on :8000
 DJANGO_DEBUG=1 uv run python manage.py procrastinate worker   # all queues (in Docker: `worker`, `assistant`, `solver`)
 uv run python manage.py assistant_misses --days 30 > misses.csv   # what the assistant could not turn into settings
 uv run python manage.py assistant_costs --month 2026-11 --by person > costs.csv   # what the assistant cost (also --by location|company)
-docker compose exec -T -e PART=1 api python manage.py shell < tryouts/assistant.py   # talk to the real model, saves nothing (parts 1-8, docs/plan.md 79)
+docker compose exec -T -e PART=1 api python manage.py shell < tryouts/assistant.py   # talk to the real model, saves nothing (parts 1-9, docs/plan.md 79)
 uv run python manage.py generate_schedule --company 6a1e0000-0000-4000-8000-000000000001  # try the generator now
 uv run python manage.py tester_location [--name "…"] [--days 90]   # the store testers' location: create it or see places
 uv run python manage.py review_account [--reset|--delete]  # the store reviewers' demo company (REVIEW_LOGIN_* set)
@@ -272,8 +272,10 @@ public address, never commit server addresses, passwords or keys.
 - Everything the manager's assistant can do is a row of `ACTIONS` in `apps/assistant/actions.py` (docs/plan.md 88): the
   answer's fields, the plan's keys, the function that saves it and its part. A new skill is a module with `check` and
   `apply` and a row there. The chat is one, the assistant has two parts: `everyday` (`llm.CommandPlan`) and `settings`
-  (`llm.SettingsPlan`, called only when the first one passes on `settings_request` and the person may change settings).
-  Lasting settings go only to `SettingsPlan`; `CommandPlan` must not be able to express them. A plan remembers what it was
+  (`llm.SettingsPlan`, called only when the first one passes on `settings_request`; the app then refuses what the person
+  may not change). Settings go only to `SettingsPlan`; `CommandPlan` must not be able to express them. Besides the
+  owner's rules they are closed days and the staffing of a date, for any manager of the location
+  (`assistant/location_days.py`, docs/plan.md 89). A plan remembers what it was
   compared with, and saving it over something changed meanwhile is a 409. The aim (Piotr,
   31.12.2026) is everything the person may do in the app, always through an accepted plan; removing only what can be
   restored for 24 hours. Manual stay bank accounts, access codes and accepting the agreement.
@@ -401,12 +403,14 @@ public address, never commit server addresses, passwords or keys.
   A person put on a shift while they have another one at the same time (here, or another location's draft or published
   schedule) is a clash: it cannot be forced, but `check` lists `clashes`, the screen asks, and `remove_clashes: true`
   takes them off the other one (with `force` too when `can_force_if_removed`). Shift explanations come from `engine/explain.py` (one validator run per candidate).
-- Files to download: a schedule version as .xlsx (`apps/scheduling/export.py`, built from the screen's `VersionOut`, drafts
+- Files to download: a schedule version as .xlsx or a plain .csv list (`apps/scheduling/export.py`, built from the screen's `VersionOut`, drafts
   too) through the writer `apps/core/xlsx.py` (standard library, no `openpyxl`); every CSV through `apps/core/csv_file.py`
   (what a Polish Excel opens, no formulas from people's text).
 - Staffing of one date (the calendar in location settings, and "Dodaj miejsce" / "Usuń miejsce" in the schedule editor)
-  is written only through `apps/staffing/day_staffing.py`: a `StaffingException` row exists only while the date differs
-  from its weekday. Seats of a draft change in `editing.add_seat` / `remove_seat` (place numbers stay 1…n).
+  is read (`Calendar`, which knows the set of shifts chosen for a date too) and written only through
+  `apps/staffing/day_staffing.py`: a `StaffingException` row exists only while the date differs from its weekday. The
+  hours a location needs on some days, also without a schedule, are `apps/staffing/needed.py` (`needed_hours`,
+  plan.md 89). Seats of a draft change in `editing.add_seat` / `remove_seat` (place numbers stay 1…n).
 - A weekday may have several equivalent sets of shifts (docs/plan.md 83): the main one (number 1) in
   `StaffingRule`, spare ones (2–5) in `SpareStaffingRule`, a table of its own so that an older version works on the same
   database. Read them through `day_staffing.weekly_sets`; `StaffingRule` alone misses the spare sets. The

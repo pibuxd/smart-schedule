@@ -1,6 +1,8 @@
-"""The schedule on the manager's screen as an Excel file ("Pobierz do Excela"): any version, a draft too.
+"""The schedule on the manager's screen as a file: any version, a draft too.
 
-Two sheets, made from the same `VersionOut` the screen shows, so the file never says anything else than the grid:
+"Pobierz CSV" (`schedule_csv`) is a plain list, one shift in a row, for another program or a table of one's own.
+"Pobierz do Excela" (`schedule_workbook`) has two sheets, made from the same `VersionOut` the screen shows, so the file
+never says anything else than the grid:
 - "Grafik": days in rows, shifts in columns, one person in a cell (the same columns as `schedule-grid.ts`),
 - "Osoby": people in rows, days in columns, the hours of their shifts, and how many shifts and hours they have.
 
@@ -11,8 +13,10 @@ from __future__ import annotations
 import re
 from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta
+from decimal import Decimal
 from typing import TYPE_CHECKING
 
+from apps.core.csv_file import csv_file
 from apps.core.names import polish_order
 from apps.core.xlsx import Cell, Sheet, Style, workbook
 
@@ -37,10 +41,10 @@ STATUS = {
 }
 
 
-def file_name(data: VersionOut) -> str:
+def file_name(data: VersionOut, extension: str = "xlsx") -> str:
     location = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', " ", data.location_name).strip()
     draft = {"draft": " szkic", "superseded": f" starsza wersja {data.number}"}.get(data.status, "")
-    return f"Grafik {location} {data.period.start} do {data.period.end}{draft}.xlsx"
+    return f"Grafik {location} {data.period.start} do {data.period.end}{draft}.{extension}"
 
 
 def schedule_workbook(data: VersionOut, now: datetime) -> bytes:
@@ -52,6 +56,35 @@ def schedule_workbook(data: VersionOut, now: datetime) -> bytes:
         [],
     ]
     return workbook([_days_sheet(data, days, top), _people_sheet(data, days, top)])
+
+
+CSV_HEADER = ("Data", "Dzień", "Od", "Do", "Godziny", "Zmiana", "Stanowisko", "Osoba")
+
+
+def schedule_csv(data: VersionOut) -> str:
+    """One shift in a row, by day and hour; a shift nobody has is in the list too."""
+    shifts = sorted(
+        data.shifts,
+        key=lambda s: (s.date, s.start_time, s.end_time, polish_order(s.position_name), polish_order(s.employee_name)),
+    )
+    return csv_file(
+        [
+            CSV_HEADER,
+            *(
+                [
+                    shift.date.isoformat(),
+                    WEEKDAYS[shift.date.weekday()],
+                    shift.start_time,
+                    shift.end_time,
+                    Decimal(f"{shift.hours:.2f}"),
+                    shift.shift_type_name or (OWN_HOURS[0] if shift.own_hours else ""),
+                    shift.position_name,
+                    shift.employee_name if shift.employee_id else NOBODY,
+                ]
+                for shift in shifts
+            ),
+        ]
+    )
 
 
 def _period(data: VersionOut) -> str:

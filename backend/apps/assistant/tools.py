@@ -315,6 +315,22 @@ MANAGER_TOOLS = (
         fixed={"location_id": "location_id"},
     ),
     ApiTool(
+        "needed_hours",
+        "/api/locations/{location_id}/needed-hours",
+        "Ile godzin pracy i zmian potrzeba w lokalu w podanych dniach, policzone przez aplikację z obsady: także "
+        "w miesiącu, na który nie ma jeszcze grafiku. Razem (hours, shifts), na stanowisko (by_position) i na zmianę "
+        "(by_shift), bez dni zamknięcia. schedules = grafiki, które już są na te dni: godziny obsadzone "
+        "(staffed_hours) i bez obsady (unstaffed_hours). shifts_without_hours = zmiany bez ustawionych godzin, "
+        "których suma nie liczy. days_with_spare_sets = w tylu dniach układanie może wziąć zapasowy zestaw zmian "
+        "zamiast głównego, który liczy suma: powiedz wtedy, że ułożony grafik może mieć inne godziny. "
+        "Cały miesiąc: od jego pierwszego do ostatniego dnia.",
+        params={
+            "date_from": {"type": "string", "description": "Pierwszy dzień, YYYY-MM-DD."},
+            "date_to": {"type": "string", "description": "Ostatni dzień, YYYY-MM-DD."},
+        },
+        fixed={"location_id": "location_id"},
+    ),
+    ApiTool(
         "location_rules",
         "/api/scopes/location/{location_id}/rules",
         "Zakładka „Zasady”: zasady lokalu z katalogu, ich kolejność, liczby i „bez wyjątków”.",
@@ -431,7 +447,9 @@ JSON_TYPES = {"string": str, "null": type(None)}
 
 
 LOCATION_SETTINGS = ("location_setup", "location_rules")
-# The owner's chat reads these settings of any location of the company (docs/plan.md 81).
+# The owner's chat reads these of any location of the company (docs/plan.md 81 and 89); a schedule of another location
+# by the id of its version from `location_periods`.
+OF_ANY_LOCATION = (*LOCATION_SETTINGS, "location_periods", "needed_hours")
 OWNER_TOOLS = tuple(
     replace(
         tool,
@@ -443,7 +461,7 @@ OWNER_TOOLS = tuple(
             },
         },
     )
-    if tool.name in LOCATION_SETTINGS
+    if tool.name in OF_ANY_LOCATION
     else tool
     for tool in MANAGER_TOOLS
 )
@@ -547,6 +565,8 @@ class Toolbox:
         cleaned = clean(body)
         scope = scope_words(arguments)
         read = report_evidence(body, scope) if name == "hours_report" else read_evidence(cleaned, scope)
+        if name == "needed_hours":
+            read.report = needed_summary(body)
         if name in self.evidence:
             self.evidence[name].add(read)  # two months or two people compared: both reads support the answer
         else:
@@ -713,6 +733,12 @@ HOUR_FIELDS = {
     "hours_total",
     "job_hours",
     "hours_missing",
+    "staffed_hours",
+    "unstaffed_hours",
+    # The hours of a job: full, 3/4 and 1/2 (`job_hours` is also a person's job in a schedule).
+    "full",
+    "three_quarters",
+    "half",
 }
 # Reads that can support an amount of money.
 PAY_TOOLS = ("my_schedule", "hours_report", "pay_settings", "personal_rates")
@@ -913,6 +939,22 @@ def payroll_summary(report: dict, scope: str) -> str:
                 where = ", ".join(filter(None, [place["location"], place.get("position")]))
                 lines.append(f"{where}: {amounts({**place, 'total': place['hours']})}.")
         lines.append(f"Liczba osób w raporcie: {len(rows)}. Podaj nazwisko, aby sprawdzić konkretną osobę.")
+    return "\n".join(lines)
+
+
+def needed_summary(needed: dict) -> str:
+    """The app's own words about `needed_hours`, for when the model's sum is not the one it read."""
+    days = scope_words(needed)
+    where = f"{needed.get('location_name')}, {days}"
+    lines = [f"Potrzebne godziny pracy ({where}): {_comma(needed['hours'])} godz., zmian: {needed['shifts']}."]
+    if len(needed.get("by_position") or []) > 1:
+        lines += [f"{row['name']}: {_comma(row['hours'])} godz." for row in needed["by_position"]]
+    if missing := needed.get("shifts_without_hours"):
+        lines.append(f"Bez zmian, które nie mają ustawionych godzin: {', '.join(missing)}.")
+    if needed.get("days_with_spare_sets"):
+        lines.append(
+            "Liczę główny zestaw zmian. Część dni ma też zestaw zapasowy, więc ułożony grafik może mieć inne godziny."
+        )
     return "\n".join(lines)
 
 
@@ -1127,6 +1169,8 @@ def check_answer(box: Toolbox, source: str, text: str, question: str, known: str
     report = box.evidence.get("hours_report")
     if report is not None and hours:
         return _against_report(text, report, said_hours | _other_hours(box)) or AnswerCheck(text)
+    if (asked := _needed_hours(box, text, question, hours, said_hours)) is not None:
+        return asked
     if read:
         times = set().union(*(e.times for e in box.evidence.values()))
         if missing := sorted(clocks - times):
@@ -1140,6 +1184,35 @@ def check_answer(box: Toolbox, source: str, text: str, question: str, known: str
     if figures and source not in ("", "guide"):
         return AnswerCheck(text, READ_FIRST, True)
     return AnswerCheck(text)
+
+
+NEEDED_QUESTION = re.compile(
+    r"\bgodzin\w*\b.*\b(?:potrzeb|trzeba|wymaga)|\b(?:potrzeb|trzeba|wymaga)\w*\b.*\bgodzin", re.I | re.S
+)
+NOT_NEEDED = (
+    "„{} godz.” nie zgadza się z needed_hours. Nie sumuj sam: podaj sumę z hours, by_position albo by_shift, a dla "
+    "innych dni wywołaj needed_hours z ich datami."
+)
+READ_NEEDED = "Potrzebnych godzin nie licz z obsady. Gotową sumę dla podanych dni daje needed_hours: wywołaj je."
+
+
+def _needed_hours(
+    box: Toolbox, text: str, question: str, hours: set[Decimal], said: set[Decimal]
+) -> AnswerCheck | None:
+    """The hours a location needs come from the app: the model added up 1408 instead of 1760 (31.12.2026)."""
+    long = {h for h in hours if h > LONGEST_SHIFT}  # "po 8 godzin" is the length of a shift
+    needed = box.evidence.get("needed_hours")
+    if not long or (needed is None and not NEEDED_QUESTION.search(question)):
+        return None
+    if needed is None:
+        return AnswerCheck(text, READ_NEEDED, True) if "location_setup" in box.evidence else None
+    known = _rounded(said.union(*(e.hours for e in box.evidence.values())))
+    wrong = sorted(h for h in long if not _supported([h], sorted(hours), known, needed.hours))
+    if not wrong:
+        return None
+    # One figure of the data is there, and the other one may be a comparison; without any, the app says its own sum.
+    shown = text if long & _rounded(needed.hours) else f"{UNSURE_FIGURES}\n{needed.report}"
+    return AnswerCheck(shown, NOT_NEEDED.format(_comma(float(wrong[0]))))
 
 
 def _known_figures(text: str, given: str) -> bool:
@@ -1318,7 +1391,7 @@ def manager_toolbox(user, company_id, location_id, locations: dict[str, str] | N
 
 def settings_toolbox(everyday: Toolbox) -> Toolbox:
     """The part that prepares settings reads only settings, as the same person and in the same company."""
-    tools = tuple(tool for tool in OWNER_TOOLS if tool.name in LOCATION_SETTINGS)
+    tools = tuple(tool for tool in everyday.tools if tool.name in LOCATION_SETTINGS)
     return Toolbox(
         user=everyday.user, tools=tools, ids=everyday.ids, calls=everyday.calls, locations=everyday.locations
     )

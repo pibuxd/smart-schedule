@@ -144,6 +144,23 @@ def test_moving_a_person_from_a_shift_at_the_same_time_asks_first(api, shop, dra
     assert a.employee_id == person and b.employee_id is None and b.manual
 
 
+def test_warnings_of_a_moved_person_count_only_the_shift_they_keep(api, shop, draft):
+    """31.12.2026: "Ewa ma 48 godz., a cel to 40" about a person the change takes off the other shift."""
+    api.login(shop["manager"])
+    a, b = Assignment.objects.filter(shift__version=draft, shift__date=MON).order_by("shift__slot_key")
+    person = b.employee_id
+    hours = 8 * Assignment.objects.filter(shift__version=draft, employee=person).count()
+    EmployeeProfile.objects.filter(pk=person).update(target_hours_month=round(hours * 28 / 7))
+    RuleSetting.objects.create(location=shop["location"], rule_code="target_hours", position=1, is_hard=False)
+    change = {"changes": [{"shift_id": str(a.shift_id), "employee_id": str(person)}]}
+
+    check = api.post(url(draft, "/check"), change).json()
+
+    assert check["clashes"]
+    who = b.employee.membership.user.first_name
+    assert not [text for text in check["warnings"] if "a cel to" in text and who in text]
+
+
 def test_cannot_day_blocks_a_manual_change(api, shop, draft):
     api.login(shop["manager"])
     taken = shift_of(draft, MON)

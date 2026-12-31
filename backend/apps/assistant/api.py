@@ -19,6 +19,7 @@ from apps.assistant import (
     collecting,
     companywide,
     llm,
+    location_days,
     reminders,
     services,
     shifts,
@@ -83,6 +84,8 @@ class AssistantCommandOut(Schema):
     asks_availability: bool
     # Accepting changes "Zasady" of locations of the company for good (only the owner's plans).
     changes_company_rules: bool
+    # Accepting closes a location on some days or changes the staffing of single dates ("Ustawienia lokalu").
+    changes_days: bool
     # Nothing about the period's agreements: a published period does not close the plan.
     outside_agreements: bool
     # The plan changes the period's agreements (rules, instructions about people).
@@ -154,6 +157,7 @@ def _notes(command: AssistantCommand, plan: dict) -> list[str]:
         collecting.SENT_NOTE,
         claims.SAVED_NOTE,
         companywide.SAVED_NOTE,
+        location_days.SAVED_NOTE,
         claims.OTHERS_NOTE.split("{")[0],
     )
     about_shifts = {entry["note"] for entry in plan.get("shifts") or []}
@@ -197,6 +201,7 @@ def _command_out(command: AssistantCommand) -> AssistantCommandOut:
         has_reminder="reminder" in does,
         asks_availability="ask" in does,
         changes_company_rules="company_rules" in does,
+        changes_days="days" in does,
         outside_agreements=outside,
         changes_agreements="agreements" in does,
         arranges="arrange" in does,

@@ -495,3 +495,79 @@ def test_the_answer_schemas_carry_hours_and_null_means_unchanged():
     )
     [item] = llm.parse_answer(raw, llm.EmployeeReply, employee).hours_changes
     assert (item.start_time, item.end_time, item.reason) == ("", "11:00", "")
+
+
+class TestWhichShift:
+    """ "Dopisz Ewie pół godziny, bo została dłużej": the app asks which shift, the model does not guess one."""
+
+    TEXT = "Chcę dopisać pół godziny pracy Ewie, bo została dłużej."
+
+    @pytest.fixture
+    def b(self, bakery, with_key, monkeypatch):
+        # Noon in Warsaw: the shift of today has started, whenever the tests run.
+        noon = at(bakery["today"], 12)
+        monkeypatch.setattr("apps.assistant.which_shift.timezone.now", lambda: noon)
+        return bakery
+
+    def unknown(self, person="Ewa", **times):
+        return llm.HoursSet(person=person, date="", **{"start_time": "", "end_time": "", "reason": "", **times})
+
+    def test_the_last_shifts_are_shown_and_the_answer_makes_the_plan(self, api, b, monkeypatch):
+        yesterday, before = (b["today"] - timedelta(days=n) for n in (1, 3))
+        b["shift"](b["ewa"], yesterday)
+        b["shift"](b["ewa"], before, (14, 0), (22, 0))
+        b["shift"](b["ewa"], b["today"] - timedelta(days=20))  # too long ago
+        b["shift"](b["ewa"], b["today"] + timedelta(days=1))  # not yet
+
+        body, _ = ask(api, b, monkeypatch, manager_plan(reply="Dopiszę to.", hours_changes=[self.unknown()]), self.TEXT)
+
+        assert body["question"] == (
+            "Której zmiany to dotyczy? Napisz dzień. Ostatnie zmiany: Ewa Nowak: "
+            f"{day_words(yesterday)}, 06:00–14:00; {day_words(before)}, 14:00–22:00."
+        )
+        assert not body["can_apply"] and body["lines"] == [] and body["notes"] == []
+
+        # "tej drugiej": no day in the words, but the app's own question named it.
+        done, _ = ask(
+            api,
+            b,
+            monkeypatch,
+            manager_plan(hours_changes=[set_hours("Ewa", before, end="22:30")]),
+            "tej drugiej",
+        )
+        assert done["can_apply"] and "14:00–22:30" in done["lines"][0]
+
+    def test_a_day_the_model_guessed_is_not_taken(self, api, b, monkeypatch):
+        for n in (0, 1):
+            b["shift"](b["ewa"], b["today"] - timedelta(days=n))
+
+        guess = manager_plan(hours_changes=[set_hours("Ewa", b["today"], end="14:30")])
+        body, _ = ask(api, b, monkeypatch, guess, self.TEXT)
+        assert body["question"].startswith("Której zmiany to dotyczy?") and not body["can_apply"]
+
+    @pytest.mark.parametrize("words", ["dziś", "we wtorek", "31 grudnia", "28.12", "na ostatniej zmianie"])
+    def test_a_day_in_the_message_needs_no_question(self, api, b, monkeypatch, words):
+        for n in (0, 1):
+            b["shift"](b["ewa"], b["today"] - timedelta(days=n))
+
+        given = manager_plan(hours_changes=[set_hours("Ewa", b["today"], end="14:30")])
+        body, _ = ask(api, b, monkeypatch, given, f"Dopisz Ewie pół godziny {words}.")
+        assert body["question"] is None and body["can_apply"]
+
+    def test_the_only_recent_shift_is_taken(self, api, b, monkeypatch):
+        b["shift"](b["ewa"], b["today"] - timedelta(days=2))
+
+        given = manager_plan(hours_changes=[self.unknown(end_time="14:30")])
+        body, _ = ask(api, b, monkeypatch, given, "Ewa została do 14:30.")
+        assert body["can_apply"] and day_words(b["today"] - timedelta(days=2)) in body["lines"][0]
+
+        without_hours, _ = ask(api, b, monkeypatch, manager_plan(hours_changes=[self.unknown()]), self.TEXT)
+        assert without_hours["question"] == (
+            f"Czy chodzi o tę zmianę: Ewa Nowak, {day_words(b['today'] - timedelta(days=2))}, 06:00–14:00?"
+        )
+
+    def test_nobody_worked_lately(self, api, b, monkeypatch):
+        body, _ = ask(api, b, monkeypatch, manager_plan(hours_changes=[self.unknown()]), self.TEXT)
+
+        assert body["question"] is None and not body["can_apply"]
+        assert "nie ma zmiany z ostatnich 14 dni" in body["notes"][0]

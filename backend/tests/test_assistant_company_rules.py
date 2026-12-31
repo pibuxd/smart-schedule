@@ -418,7 +418,30 @@ class TestGroups:
 
 def test_the_owners_tools_differ_only_by_the_location():
     changed = [t.name for t, was in zip(tools.OWNER_TOOLS, tools.MANAGER_TOOLS, strict=True) if t != was]
-    assert changed == ["location_setup", "location_rules"]
+    assert sorted(changed) == ["location_periods", "location_rules", "location_setup", "needed_hours"]
+
+
+def test_the_owner_reads_periods_and_schedules_of_every_location(shop, foreign):
+    """ "Usuń wszystkie grafiki na styczeń" about the whole company: the assistant can name each of them."""
+    from apps.scheduling.models import ScheduleVersion
+
+    start = timezone.localdate().replace(day=1)
+    periods = {
+        name: SchedulePeriod.objects.create(location=place, start=start, end=start + timedelta(days=6))
+        for name, place in (("centrum", shop["centrum"]), ("foreign", foreign["location"]))
+    }
+    version = ScheduleVersion.objects.create(period=periods["centrum"], number=1)
+    hidden = ScheduleVersion.objects.create(period=periods["foreign"], number=1)
+    box = tools.manager_toolbox(
+        shop["manager"], shop["company"].pk, shop["bibice"].pk, locations={"Centrum": str(shop["centrum"].pk)}
+    )
+
+    text, failed = box.run("location_periods", {"location": "Centrum"})
+
+    assert not failed and str(version.pk) in text
+    assert not box.run("schedule_version", {"version_id": str(version.pk)})[1]
+    assert box.run("schedule_version", {"version_id": str(hidden.pk)})[1]
+    assert box.run("location_periods", {"location": "Obca"})[1]
 
 
 @pytest.mark.django_db(transaction=True)

@@ -1594,6 +1594,143 @@ export function useScheduleXlsx<TData = Awaited<ReturnType<typeof scheduleXlsx>>
 
 
 
+export type scheduleCsvResponse200 = {
+  data: string
+  status: 200
+}
+
+export type scheduleCsvResponse403 = {
+  data: ErrorOut
+  status: 403
+}
+
+export type scheduleCsvResponse404 = {
+  data: ErrorOut
+  status: 404
+}
+
+export type scheduleCsvResponseSuccess = (scheduleCsvResponse200) & {
+  headers: Headers;
+};
+export type scheduleCsvResponseError = (scheduleCsvResponse403 | scheduleCsvResponse404) & {
+  headers: Headers;
+};
+
+export type scheduleCsvResponse = (scheduleCsvResponseSuccess | scheduleCsvResponseError)
+
+export const getScheduleCsvUrl = (versionId: string,) => {
+
+
+
+
+  return `/api/versions/${versionId}/schedule.csv`
+}
+
+/**
+ * The same version as a CSV file: one shift in a row, with its day, hours, position and person. Drafts too.
+ * @summary Schedule Csv
+ */
+export const scheduleCsv = async (versionId: string, options?: Parameters<typeof apiFetch>[1]): Promise<scheduleCsvResponse> => {
+
+  return apiFetch<scheduleCsvResponse>(getScheduleCsvUrl(versionId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getScheduleCsvQueryKey = (versionId: string,) => {
+    return [
+    `/api/versions/${versionId}/schedule.csv`
+    ] as const;
+    }
+
+
+export const getScheduleCsvQueryOptions = <TData = Awaited<ReturnType<typeof scheduleCsv>>, TError = ErrorOut>(versionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof scheduleCsv>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getScheduleCsvQueryKey(versionId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof scheduleCsv>>> = ({ signal }) => scheduleCsv(versionId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: versionId !== null && versionId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof scheduleCsv>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ScheduleCsvQueryResult = NonNullable<Awaited<ReturnType<typeof scheduleCsv>>>
+export type ScheduleCsvQueryError = ErrorOut
+
+
+/**
+ * The same version as a CSV file: one shift in a row, with its day, hours, position and person. Drafts too.
+ * @summary Schedule Csv
+ */
+export function useScheduleCsv<TData = Awaited<ReturnType<typeof scheduleCsv>>, TError = ErrorOut>(
+ versionId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof scheduleCsv>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof scheduleCsv>>,
+          TError,
+          Awaited<ReturnType<typeof scheduleCsv>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The same version as a CSV file: one shift in a row, with its day, hours, position and person. Drafts too.
+ * @summary Schedule Csv
+ */
+export function useScheduleCsv<TData = Awaited<ReturnType<typeof scheduleCsv>>, TError = ErrorOut>(
+ versionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof scheduleCsv>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof scheduleCsv>>,
+          TError,
+          Awaited<ReturnType<typeof scheduleCsv>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The same version as a CSV file: one shift in a row, with its day, hours, position and person. Drafts too.
+ * @summary Schedule Csv
+ */
+export function useScheduleCsv<TData = Awaited<ReturnType<typeof scheduleCsv>>, TError = ErrorOut>(
+ versionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof scheduleCsv>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The same version as a CSV file: one shift in a row, with its day, hours, position and person. Drafts too.
+ * @summary Schedule Csv
+ */
+export function useScheduleCsv<TData = Awaited<ReturnType<typeof scheduleCsv>>, TError = ErrorOut>(
+ versionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof scheduleCsv>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getScheduleCsvQueryOptions(versionId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 export type explainShiftResponse200 = {
   data: ShiftExplanationOut
   status: 200

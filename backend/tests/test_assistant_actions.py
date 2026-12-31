@@ -83,11 +83,12 @@ class TestTwoParts:
         assert works(shop, shop["centrum"]) == works(shop, shop["bibice"])
         assert ManagerInstruction.objects.count() == 1
 
-    def test_a_manager_is_refused_without_asking_the_settings_part(self, shop, talk):
+    def test_a_manager_is_refused_the_rules_of_locations(self, shop, talk):
         user = User.objects.create_user(next_phone(), first_name="Kierownik")
         Membership.objects.create(company=shop["company"], user=user, role=Role.MANAGER).locations.add(shop["bibice"])
-        body = talk(plan(settings_request="we wszystkich lokalach"), change("*", copy_from="Bibice"), user=user)
-        assert talk.asked == [] and not body["can_apply"] and "właściciel firmy" in body["notes"][0]
+        for changes in ([change("*", copy_from="Bibice")], []):  # also when the settings part leaves it out
+            body = talk(plan(settings_request="we wszystkich lokalach"), *changes, user=user)
+            assert not body["can_apply"] and "właściciel firmy" in body["notes"][0]
 
     def test_no_half_of_a_plan_when_the_second_part_fails(self, talk):
         body = talk(
