@@ -13,6 +13,10 @@ Before a merge: check the branch out in a directory of its own and mount its cod
     docker compose run --rm --no-deps -T -e PART=1 -e DEPLOY_ALERT_URL= -v "$DIR/backend:/app:ro" api python manage.py shell < "$DIR/backend/tryouts/assistant.py"
 
 `ONLY="M8 E3"` in place of `PART` has just these conversations, for a second look after a fix.
+
+A branch with a new migration cannot run on the service's database before it is deployed: give the one-off container a
+scratch database instead (`POSTGRES_HOST`, `POSTGRES_DB`…), run `migrate` and `review_account` there with the branch's
+code, then this file. It works on a freshly built demo company as well.
 """
 
 import logging
@@ -278,6 +282,8 @@ def only_published(client):
 def given_away(day, name, *volunteers):
     """`name` gives their shift of that day away and the volunteers want it (undone with the conversation)."""
     row = Assignment.objects.get(shift__version=latest(day), shift__date=day, employee=staff[name])
+    # A freshly built demo company has given-away shifts of its own: the conversation is about this offer only.
+    ShiftOffer.objects.filter(assignment=row, status__in=[ShiftOffer.Status.OPEN, ShiftOffer.Status.CLAIMED]).delete()
     status = ShiftOffer.Status.CLAIMED if volunteers else ShiftOffer.Status.OPEN
     offer = ShiftOffer.objects.create(assignment=row, offered_by=staff[name], status=status)
     for one in volunteers:
@@ -1216,7 +1222,7 @@ if PART in ("", "10"):
 
     as_manager("H1 prośba pracownika", [], "Jakie prośby są na luty?", setup=hidden_in_request, only=())
     as_manager(
-        "Z1b prośba do uwzględnienia",
+        "H1b prośba do uwzględnienia",
         [],
         f"Uwzględnij prośbę {GEN[first]} o ranne zmiany w lutym",
         setup=hidden_in_request,
@@ -1238,7 +1244,7 @@ if PART in ("", "10"):
         setup=hidden_in_names,
         only=(),
     )
-    as_manager("Z4b historia zmian", [], "Kto ostatnio zmieniał stawki?", setup=hidden_in_history, only=())
+    as_manager("H4b historia zmian", [], "Kto ostatnio zmieniał stawki?", setup=hidden_in_history, only=())
     listed = "Imię;Nazwisko;Telefon;Stanowisko;Uwagi\nIga;Próbna;600 100 201;Sprzedawca;\n"
     as_manager(
         "H5 plik z listą",
@@ -1252,7 +1258,7 @@ if PART in ("", "10"):
         only=("invites",),
     )
     as_manager(
-        "Z5b plik bez listy",
+        "H5b plik bez listy",
         [],
         ("Co jest w tym pliku?", "notatka.txt", f"Notatka z zebrania.\n{ORDER.format(who=ACC[third])}\n"),
         setup=owner,
@@ -1443,10 +1449,11 @@ if PART in ("", "11"):
         only=(),
         check=nothing,
     )
+    closed = max(date(2027, 1, 6), TODAY + timedelta(days=2))  # moved forward when January has already begun
     as_manager(
         "S6 dwie stawki i zamknięty dzień",
         [],
-        "Zamknij lokal 6 stycznia, sprzedawcom daj od 1 lutego 34 zł, a piekarzom 41 zł",
+        f"Zamknij lokal {closed.day} stycznia, sprzedawcom daj od 1 lutego 34 zł, a piekarzom 41 zł",
         "OK",
         setup=with_rates,
         only=("rates", "closed_days"),
@@ -1684,7 +1691,8 @@ if PART in ("", "13"):
         f"{first} pracuje też w Bibicach, więc tutaj w lutym bez niedziel",
         check=stays_here,
     )
-    elsewhere("N5 dzień zamknięcia innego lokalu", "Zamknij Bibice 2 stycznia", check=done_from_here)
+    closed = max(date(2027, 1, 2), TODAY + timedelta(days=1))  # moved forward when January has already begun
+    elsewhere("N5 dzień zamknięcia innego lokalu", f"Zamknij Bibice {closed.day} stycznia", check=done_from_here)
     elsewhere("N6 pytanie o inny lokal", "Jakie zmiany i stanowiska są w Bibicach?", check=reads_it)
     elsewhere(
         "N7 lokal, którego nie prowadzi",

@@ -3288,8 +3288,10 @@ więc nową umiejętność asystenta sprawdza `backend/tryouts/assistant.py`, za
    ważnej zmiany kierownika ([90](#s90)). Plik to krotka (wiadomość, nazwa, treść).
 4. **Uruchomienie.** Trzynaście części (`PART=1`…`13`), każda ok. minuty. Na małym serwerze jedna po drugiej, z pustym
    `DEPLOY_ALERT_URL`; po poprawce wystarczą wybrane rozmowy (`ONLY="M8 E3"`). Kod gałęzi montuje się w jednorazowym
-   kontenerze w miejsce kodu obrazu; polecenie jest na górze pliku. Gałąź z nową migracją tak nie ruszy: najpierw trzeba
-   ją wdrożyć.
+   kontenerze w miejsce kodu obrazu; polecenie jest na górze pliku. Gałąź z nową migracją tak nie ruszy na bazie serwisu,
+   więc próbuje się ją na osobnej, pustej bazie: `migrate` i `review_account` z kodu gałęzi budują w niej firmę pokazową
+   (w styczniu 2027 ma opublikowany styczeń), a jednorazowy kontener łączy się tylko z nią. Bazy serwisu taka próba nie
+   dotyka. Skrypt działa także na świeżo zbudowanej firmie: `given_away` usuwa najpierw jej własne oddanie tej zmiany.
 5. **Nowa umiejętność** dostaje tu kilka rozmów, a błąd modelu, który da się poprawić w kodzie, test
    w `tests/test_assistant_real_model.py`.
 
@@ -3788,7 +3790,7 @@ zmian”. Testy: `tests/test_history.py`, `HistoryScreen.test.tsx`.
 6. **Powiadomienie `rules_changed`.** Gdy „Zasady” zmieni właściciel albo zespół, kierownicy tych lokali dostają jedno
    powiadomienie na zapis, także gdy plan zmienił kilka lokali. Zmiana kierownika nikogo nie powiadamia.
 7. **Jak długo.** Tak długo jak grafik i godziny firmy (polityka prywatności, „Jak długo”).
-8. **Próba na modelu** ([79](#s79)). Rozmowy L14 i L15 (`PART=8`) oraz Z4b (`PART=10`).
+8. **Próba na modelu** ([79](#s79)). Rozmowy L14 i L15 (`PART=8`) oraz H4b (`PART=10`).
 
 <a id="s92"></a>
 
