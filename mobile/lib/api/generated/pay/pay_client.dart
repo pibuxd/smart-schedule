@@ -4,6 +4,7 @@ import 'dart:convert' as convert;
 
 import 'package:dio/dio.dart' show Dio, Options, ResponseType, CancelToken;
 
+import '../scheduling/models/deleted_out.dart' as models show DeletedOut;
 import 'models/pay_settings_out.dart' as models show PaySettingsOut;
 import 'models/personal_rate_in.dart' as models show PersonalRateIn;
 import 'models/personal_rate_out.dart' as models show PersonalRateOut;
@@ -96,8 +97,9 @@ class PayClient {
 
   /// Delete Position Rate
   ///
-  /// Removes one step (e.g. a mistake): the step before it counts again until the next one.
-  Future<models.PositionRatesOut> deletePositionRate({
+  /// Removes one step (e.g. a mistake): the step before it counts again until the next one. For 24 hours it can be
+  /// restored (`POST /deletions/{id}/restore`).
+  Future<models.DeletedOut> deletePositionRate({
     Map<String, Object?> extra = const {
       "openapi.security": [
         {"SessionAuth": []},
@@ -125,7 +127,7 @@ class PayClient {
       options: _options,
       cancelToken: cancelToken,
     );
-    return models.PositionRatesOut.fromJson(response.data as Map<String, Object?>);
+    return models.DeletedOut.fromJson(response.data as Map<String, Object?>);
   }
 
   /// Personal Rates
@@ -209,7 +211,9 @@ class PayClient {
   }
 
   /// Delete Personal Rate
-  Future<void> deletePersonalRate({
+  ///
+  /// Removes one step of a person's own rate. For 24 hours it can be restored.
+  Future<models.DeletedOut> deletePersonalRate({
     Map<String, Object?> extra = const {
       "openapi.security": [
         {"SessionAuth": []},
@@ -230,13 +234,14 @@ class PayClient {
       responseType: ResponseType.json,
       extra: {...?options?.extra, ...extra},
       headers: {...?options?.headers, 'Accept': "application/json"},
-      validateStatus: (status) => status != null && (status == 204),
+      validateStatus: (status) => status != null && (status == 200),
     );
-    await _transport.request<dynamic>(
+    final response = await _transport.request<dynamic>(
       "/api/personal-rates/" + Uri.encodeComponent(rateId),
       options: _options,
       cancelToken: cancelToken,
     );
+    return models.DeletedOut.fromJson(response.data as Map<String, Object?>);
   }
 
   /// Create Supplement
@@ -283,8 +288,8 @@ class PayClient {
   /// End Supplement
   ///
   /// No supplement from `end_from` on; shifts before keep it. Without a day, or when it would only start on that
-  /// day or later, the supplement is deleted.
-  Future<void> endSupplement({
+  /// day or later, the supplement is deleted. For 24 hours either can be undone (`POST /deletions/{id}/restore`).
+  Future<models.DeletedOut> endSupplement({
     Map<String, Object?> extra = const {
       "openapi.security": [
         {"SessionAuth": []},
@@ -306,14 +311,15 @@ class PayClient {
       responseType: ResponseType.json,
       extra: {...?options?.extra, ...extra},
       headers: {...?options?.headers, 'Accept': "application/json"},
-      validateStatus: (status) => status != null && (status == 204),
+      validateStatus: (status) => status != null && (status == 200),
     );
-    await _transport.request<dynamic>(
+    final response = await _transport.request<dynamic>(
       "/api/supplements/" + Uri.encodeComponent(supplementId),
       options: _options,
       queryParameters: <String, Object?>{if (endFrom != null) "end_from": endFrom},
       cancelToken: cancelToken,
     );
+    return models.DeletedOut.fromJson(response.data as Map<String, Object?>);
   }
 
   /// Update Supplement
