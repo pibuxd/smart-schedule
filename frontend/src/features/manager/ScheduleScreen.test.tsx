@@ -80,8 +80,8 @@ const version = {
     shift('s3', '2026-12-02', null),
   ],
   employees: [
-    { id: 'e1', name: 'Anna Wróbel', position_ids: ['pos1'], hours: 8, shifts: 1, target_hours: 100, max_hours: 120, active: true },
-    { id: 'e2', name: 'Marek Zając', position_ids: ['pos1'], hours: 8, shifts: 1, target_hours: null, max_hours: null, active: true },
+    { id: 'e1', name: 'Anna Wróbel', position_ids: ['pos1'], hours: 8, shifts: 1, hours_total: 8, hours_missing: 92, target_hours: 100, max_hours: 120, active: true },
+    { id: 'e2', name: 'Marek Zając', position_ids: ['pos1'], hours: 8, shifts: 1, hours_total: 8, hours_missing: 0, target_hours: null, max_hours: null, active: true },
   ],
   positions: [{ id: 'pos1', name: 'Sprzedawca' }],
   hard_problems: [],
@@ -228,6 +228,29 @@ describe('ScheduleScreen', () => {
     expect(screen.getByRole('button', { name: /^Bez obsady/ })).toBeInTheDocument()
     expect(screen.getByText('nic do oceny')).toBeInTheDocument()
     expect(screen.getByText('Nie chcę zamykać w piątki.')).toBeInTheDocument()
+  })
+
+  it('sums up the hours under the grid and marks who has too few', async () => {
+    const [anna, marek] = version.employees
+    const employees = [
+      { ...anna, hours: 100, hours_elsewhere: 40, hours_total: 140, job_fte: 100, job_hours: 152, hours_missing: 12, max_hours: null },
+      { ...marek, hours: 90.5, hours_total: 90.5, hours_missing: 9.5, target_hours: 100 },
+      { ...marek, id: 'e3', name: 'Ola Kos', hours: 130, hours_total: 130, hours_missing: 0, target_hours: 120, max_hours: 125 },
+    ]
+    api({ version: { ...version, employees } })
+    show()
+    const table = await screen.findByRole('table', { name: 'Godziny osób w tym grafiku' })
+
+    expect(within(table).getByRole('columnheader', { name: 'Suma' })).toBeInTheDocument()
+    const row = (name: string) => within(table).getByText(name).closest('tr')!
+    expect(row('Anna Wróbel')).toHaveTextContent('brakuje 12 godz. do pełnego etatu')
+    expect(row('Anna Wróbel')).toHaveTextContent('100+40 w innych lokalach140')
+    expect(row('Marek Zając')).toHaveTextContent('brakuje 9,5 godz. do celu')
+    expect(row('Ola Kos')).not.toHaveTextContent('brakuje')
+    expect(row('Ola Kos')).toHaveTextContent('130ponad maks.')
+    expect(row('Razem')).toHaveTextContent('Razem3320,5360,5')
+    // Only a job is counted above the table: a manager's own target is not the law.
+    expect(screen.getByText(/Mniej godzin, niż wynosi etat: 1 osoba/)).toBeInTheDocument()
   })
 
   it('folds the rules and the unmet requests, with what is inside said in the heading', async () => {

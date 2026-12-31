@@ -657,6 +657,9 @@ HOUR_FIELDS = {
     "unpriced_hours",
     "target_hours",
     "max_hours",
+    "hours_total",
+    "job_hours",
+    "hours_missing",
 }
 # Reads that can support an amount of money.
 PAY_TOOLS = ("my_schedule", "hours_report", "pay_settings", "personal_rates")

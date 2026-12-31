@@ -13658,6 +13658,38 @@
             "title": "Hours Elsewhere",
             "type": "number"
           },
+          "hours_total": {
+            "default": 0,
+            "title": "Hours Total",
+            "type": "number"
+          },
+          "job_fte": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Fte"
+          },
+          "job_hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Hours"
+          },
+          "hours_missing": {
+            "default": 0,
+            "title": "Hours Missing",
+            "type": "number"
+          },
           "home_location_name": {
             "anyOf": [
               {

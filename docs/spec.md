@@ -388,6 +388,17 @@ zostają puste miejsca. Nie liczy się dzień, w którym ktoś sam prosi o dwie 
   sumę. Na górze stoi, czy to szkic i z kiedy. Są w nim godziny z grafiku, bez nadgodzin; te są w pliku z „Godzin”. Plik
   można pobrać także po wygaśnięciu dostępu. Zmian zrobionych w Excelu aplikacja nie wczytuje.
 
+### Godziny osób pod grafikiem
+
+- Tabela pokazuje przy każdej osobie zmiany, godziny z tego grafiku i **sumę**: te godziny razem z opublikowanymi grafikami
+  innych lokali w tych samych dniach. Na dole jest suma wszystkich osób (31.12.2026).
+- **Za mało godzin** jest oznaczone przy osobie: „brakuje 12 godz. do pełnego etatu” (3/4, 1/2 etatu), a przy własnej liczbie
+  „do celu”. Nad tabelą jest liczba osób na etacie z niedoborem. To tylko ostrzeżenie: grafik można opublikować.
+- Etat liczy się z art. 130 Kodeksu pracy na dni grafiku i nie zmniejsza go maksimum osoby. Urlopów i zwolnień aplikacja nie
+  odejmuje, bo ich nie zna, a okresu rozliczeniowego firmy też nie zna: w grafiku na tydzień niedobór można wyrównać
+  później w tym okresie. Tabela mówi o tym wprost.
+- Osoba wyłączona z grafiku i usunięty grafik nie mają oznaczeń.
+
 ## Inny grafik na prośbę kierownika
 
 „Ułóż od nowa” przy tych samych ustawieniach daje prawie ten sam grafik, bo generator znów szuka najlepszego. Kiedy grafik

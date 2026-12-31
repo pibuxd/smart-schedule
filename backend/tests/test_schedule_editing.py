@@ -4,6 +4,7 @@ pins, publishing with history, and correcting a published schedule."""
 
 from calendar import monthrange
 from datetime import datetime, time, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 from django.db import models
@@ -24,9 +25,12 @@ from apps.staffing.models import (
     StaffingException,
     StaffingRule,
 )
+from apps.tenancy.models import Location
 from tests.test_generation import FAST, MON, _ctx, shop  # noqa: F401  (fixture)
 
 pytestmark = pytest.mark.django_db
+
+WARSAW = ZoneInfo("Europe/Warsaw")
 
 
 @pytest.fixture
@@ -755,6 +759,48 @@ def test_target_and_maximum_are_for_the_days_of_the_schedule(api, shop, draft):
     slot = shift_of(draft, MON)
     people = api.get(url(draft, f"/shifts/{slot.shift_id}/explain")).json()["candidates"]
     assert {p["employee_id"]: (p["target_hours"], p["max_hours"]) for p in people} == shown
+
+
+def test_the_sum_of_hours_and_what_is_missing_to_the_job_or_the_target(api, shop, draft):
+    first, second, third = shop["people"]
+    days = monthrange(MON.year, MON.month)[1]
+    # The maximum lowers the target that follows the job, never the hours the job itself has.
+    EmployeeProfile.objects.filter(pk=first.pk).update(target_fte=100, max_hours_month=days)
+    EmployeeProfile.objects.filter(pk=second.pk).update(target_hours_month=10 * days)
+    api.login(shop["manager"])
+
+    def people():
+        return {e["id"]: e for e in api.get(url(draft)).json()["employees"]}
+
+    before = people()
+    week = full_time_hours(MON, MON + timedelta(days=6))
+    full, own, none = (before[str(p.pk)] for p in (first, second, third))
+    assert (full["job_fte"], full["job_hours"], full["target_hours"]) == (100, week, 7)
+    assert full["hours_missing"] == max(0, week - full["hours"]) > 0
+    assert own["job_hours"] is None and own["hours_missing"] == max(0, 70 - own["hours"]) > 0
+    assert none["hours_missing"] == 0 and none["hours_total"] == none["hours"]
+
+    # A published shift in another location on these days counts, a draft there does not.
+    other = Location.objects.create(company=shop["company"], name="Drugi")
+    period = SchedulePeriod.objects.create(location=other, start=MON, end=MON + timedelta(days=6), status="published")
+    version = ScheduleVersion.objects.create(period=period, number=1, status="published")
+    start = datetime.combine(MON + timedelta(days=6), time(8), tzinfo=WARSAW)
+    away = Shift.objects.create(
+        version=version, location=other, position=Position.objects.create(location=other, name="Kasa"),
+        date=start.date(), start_at=start, end_at=start + timedelta(hours=6), slot_key="away",
+    )  # fmt: skip
+    Assignment.objects.create(shift=away, employee=first)
+    after = people()[str(first.pk)]
+    assert (after["hours"], after["hours_elsewhere"]) == (full["hours"], 6)
+    assert after["hours_total"] == full["hours"] + 6 and after["hours_missing"] == full["hours_missing"] - 6
+    ScheduleVersion.objects.filter(pk=version.pk).update(status="draft")
+    assert people()[str(first.pk)]["hours_total"] == full["hours"]
+
+    # Nothing is missing for a person switched off, nor in a deleted schedule (only its started shifts are left).
+    EmployeeProfile.objects.filter(pk=first.pk).update(is_active=False)
+    assert people()[str(first.pk)]["hours_missing"] == 0
+    ScheduleVersion.objects.filter(pk=draft.pk).update(status="published")
+    assert all(e["hours_missing"] == 0 for e in people().values())
 
 
 def test_the_target_of_hours_never_stops_the_manager(api, shop, draft):

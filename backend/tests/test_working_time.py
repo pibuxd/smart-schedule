@@ -6,7 +6,7 @@ import pytest
 from django.utils import timezone
 
 from apps.core.working_time import full_time_hours
-from apps.staffing.targets import job_hours, month_days
+from apps.staffing.targets import hours_missing, job_hours, month_days
 
 # Published tables for settlement periods of one month (kadry.infor.pl, checked on 28.12.2026).
 HOURS_2027 = [152, 160, 176, 176, 144, 176, 176, 176, 176, 168, 160, 168]
@@ -49,3 +49,11 @@ def test_the_form_reads_the_hours_of_a_year_ahead(api, make_company):
     for row in rows:
         full = full_time_hours(*month(row["year"], row["month"]))
         assert (row["full"], row["three_quarters"], row["half"]) == (full, full * 0.75, full / 2)
+
+
+def test_hours_missing_are_counted_to_the_job_and_only_then_to_the_target():
+    assert hours_missing(140, job=152, target=120) == 12  # the person's own maximum lowers the target, not the job
+    assert hours_missing(152, job=152, target=152) == 0
+    assert hours_missing(160, job=152, target=152) == 0
+    assert hours_missing(90.5, job=None, target=100) == 9.5
+    assert hours_missing(0, job=None, target=None) == 0
