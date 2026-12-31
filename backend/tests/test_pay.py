@@ -15,6 +15,7 @@ from django.test import Client
 from apps.pay.models import PaySupplement, PersonalRate, PositionRate
 from apps.staffing.models import Position
 from tests.test_generation import add_employee
+from tests.test_reports import csv_tables
 from tests.test_worktime import bakery, user_of  # noqa: F401  (fixture)
 
 pytestmark = pytest.mark.django_db
@@ -52,7 +53,7 @@ def night(b, value="6", **fields):
 
 def csv_lines(api, b, day):
     text = api.get(f"/api/reports/hours.csv?company_id={b['company'].id}&month={day:%Y-%m}").content
-    header, *lines = text.decode("utf-8-sig").strip().splitlines()
+    (header, *lines), _ = csv_tables(text.decode("utf-8-sig"))
     return header, {line.split(";")[0]: line.split(";") for line in lines}
 
 
