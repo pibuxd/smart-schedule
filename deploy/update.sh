@@ -55,8 +55,9 @@ docker compose up -d --remove-orphans
 sh deploy/check-health.sh
 
 docker image prune -f >/dev/null
-# Layers no build has used for a week: the cache grew to 8 GB on a 20 GB disk (24.12.2026).
-docker builder prune -f --filter until=168h >/dev/null || echo "The build cache could not be cleaned." >&2
+# At most 3 GB of build cache besides the layers of the current images; the longest unused go first. A limit by age
+# was not enough: with frequent deploys nothing got old and the cache took 8 GB of a 20 GB disk (31.12.2026).
+docker builder prune -f --max-used-space 3gb >/dev/null || echo "The build cache could not be cleaned." >&2
 # Remember what is running, for deploy/auto-update.sh.
 git rev-parse HEAD > .deployed-commit
 docker compose ps

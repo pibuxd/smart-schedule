@@ -436,9 +436,13 @@ def invite_many(request, location_id: UUID, payload: PeopleIn):
     response={200: InvitationOut, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut},
 )
 def cancel_invitation(request, invitation_id: UUID):
+    """Take back an unanswered invitation: an employee's any manager of the location, a manager's only the owner, an
+    owner's only the Grafikomat team, like sending them."""
     ctx, invitation = context_for(request, Invitation, invitation_id)
     ctx.require_manager_of(invitation.location)
     ctx.require_writable()
+    if not invitations.may_decide(ctx, invitation.role):
+        raise HttpError(403, invitations.CANCELLED_BY[invitation.role])
     return _invitation_out(invitations.cancel_invitation(invitation))
 
 
