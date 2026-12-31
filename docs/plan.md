@@ -3388,10 +3388,11 @@ okres też niczego nie zostawia.
 starszych niż 24 godziny i całe wpisy starsze niż rok (`KEEP_ENTRY`). Kopie bazy działają bez zmian (14 dni).
 
 **API i ekrany.** `GET /companies/{id}/deletions` (`waiting`: co da się przywrócić, `earlier`: 30 dni historii),
-`POST /deletions/{id}/restore` (wpis i `notes`). Na stronie: `features/manager/deleted/`: `UndoProvider` w układzie
-panelu pokazuje po usunięciu pasek „Usunięto … Cofnij” (`useUndo().offer(deletion_id)`), `DeletedScreen` to lista
-„Usunięte” pod `/kierownik/usuniete`, w menu panelu i w „Menu” na telefonie. Potwierdzenia usuwania mówią, że przez
-24 godziny da się to przywrócić. Aplikacja Flutter nie ma tych ekranów (grafik i stawki kierownika są „Na stronie”).
+`POST /deletions/{id}/restore` (wpis i `notes`). Na stronie, w `features/manager/`: `UndoProvider` (`Undo.tsx`) w układzie
+panelu pokazuje po usunięciu pasek „Usunięto … Cofnij” na 30 sekund (`useUndo().offer(deletionId(response), zdanie)`
+z `undo.ts`; odmowa i uwagi zostają do zamknięcia), a `DeletedScreen` to lista „Usunięte” pod `/kierownik/usuniete`,
+w menu panelu i w „Menu” na telefonie. Potwierdzenia usuwania mówią, że przez 24 godziny da się to przywrócić
+(`CAN_RESTORE`). Aplikacja Flutter nie ma tych ekranów (grafik i stawki kierownika są „Na stronie”).
 
 **Dla asystenta** (osobna gałąź): te same funkcje z `via="assistant"`, `effects` do pytania przed usunięciem,
 `services.visible(ctx)` jako lista do cofnięcia i `services.restore`. Asystent nie dostaje własnej drogi do bazy.

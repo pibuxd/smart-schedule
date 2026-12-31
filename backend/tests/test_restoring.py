@@ -87,7 +87,7 @@ def hour(day, hours):
 
 def period_days(period):
     start, end = period.start, period.end
-    return f"{start.day}.{start.month}.{start.year} – {end.day}.{end.month}.{end.year}"
+    return f"{start.day}.{start:%m.%Y} – {end.day}.{end:%m.%Y}"
 
 
 # ------------------------------------------------------------------------------------------------------- drafts
@@ -476,7 +476,7 @@ def test_a_deleted_rate_of_a_position_comes_back(api, bakery):
     assert deleted.status_code == 200 and PositionRate.objects.count() == 1
     day = b["today"]
     assert listed(api, b["company"])["waiting"][0]["title"] == (
-        f"Stawka stanowiska: Sprzedawca, 32,50 zł od {day.day}.{day.month}.{day.year}"
+        f"Stawka stanowiska: Sprzedawca, 32,50 zł od {day.day}.{day:%m.%Y}"
     )
     assert restore(api, deleted).status_code == 200 and changed(before) == {}
 

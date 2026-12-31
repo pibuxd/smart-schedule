@@ -43,8 +43,8 @@ What = Literal["draft", "version", "published"]
 
 PERIOD_GONE = "Okres tego grafiku został usunięty. Najpierw przywróć okres."
 CHANGED = (
-    "Od usunięcia grafik tego okresu się zmienił: ktoś ułożył go od nowa, opublikował albo usunął kolejną wersję. "
-    "Nowszy zostaje. Żeby wrócić do usuniętego, najpierw usuń albo przywróć to, co zmieniło się później."
+    "Grafik tego okresu zmienił się od usunięcia. Nowszy zostaje. "
+    "Żeby wrócić do usuniętego, najpierw usuń albo przywróć to, co zmieniło się później."
 )
 NUMBER_TAKEN = "W tym okresie jest już inna wersja grafiku z tym numerem, więc usunięta nie wróci do historii."
 NEWER_FIRST = "Ta wersja była starsza od usuniętego później szkicu. Najpierw przywróć tamten szkic."

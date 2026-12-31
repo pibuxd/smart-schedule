@@ -13,11 +13,11 @@ def plural(count: int, one: str, few: str, many: str) -> str:
 
 
 def day(value) -> str:
-    """ "1.12.2026" """
+    """ "1.02.2027", as in the notifications."""
     value = date.fromisoformat(value) if isinstance(value, str) else value
-    return f"{value.day}.{value.month}.{value.year}"
+    return f"{value.day}.{value:%m.%Y}"
 
 
 def span(start, end) -> str:
-    """ "1.12.2026 – 31.12.2026" """
+    """ "1.02.2027 – 28.02.2027" """
     return f"{day(start)} – {day(end)}"

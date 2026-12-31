@@ -6,7 +6,7 @@ Every deletion that can be undone is made by one function of the app it belongs 
 sentence when something newer is in the way: nothing ever comes back half.
 
 Locks: the `Deletion` row is taken before anything else (then company → period → …, docs/plan.md, section 61).
-Deleting an account does the same (`forget_person`), so the two wait for each other instead of deadlocking.
+Deleting an account does the same (`Forgetting`), so the two wait for each other instead of deadlocking.
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ def record(
     *, kind: str, company_id, location, user, via: str, facts: dict, payload: dict, needs=(), employee=None
 ) -> Deletion:
     """Write down a deletion made in the caller's transaction, after its rows are gone (what a person who is deleting
-    their account at the same moment wrote is then gone too, and `clean` leaves it out)."""
+    their account at the same moment wrote is then gone too, and `without_gone` leaves it out)."""
     rows, emptied = without_gone(without_deleted_accounts(payload.get("rows", [])))
     payload = {**payload, "rows": rows, "emptied": emptied}
     now = timezone.now()

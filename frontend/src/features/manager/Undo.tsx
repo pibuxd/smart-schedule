@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { Link } from '@tanstack/react-router'
+import { Link, useLocation } from '@tanstack/react-router'
 import { Undo2, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 
@@ -26,11 +26,17 @@ export function UndoProvider({ children }: { children: ReactNode }) {
   const offer = useCallback((deletionId: string | null | undefined, what: string) => {
     if (deletionId) setOffered({ id: deletionId, what })
   }, [])
+  const close = useCallback(() => setOffered(null), [])
   const value = useMemo(() => ({ offer }), [offer])
+  // The list "Usunięte" has the same thing with its own button.
+  const onList = useLocation({ select: (location) => location.pathname === '/kierownik/usuniete' })
+  useEffect(() => {
+    if (onList) close()
+  }, [onList, close])
   return (
     <UndoContext.Provider value={value}>
       {children}
-      {offered && <UndoStrip key={offered.id} offered={offered} onClose={() => setOffered(null)} />}
+      {offered && !onList && <UndoStrip key={offered.id} offered={offered} onClose={close} />}
     </UndoContext.Provider>
   )
 }
