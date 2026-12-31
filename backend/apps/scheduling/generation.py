@@ -28,6 +28,8 @@ from django.db.models import Max, Q
 from django.utils import timezone
 from ninja.errors import HttpError
 
+from apps.core import memory
+from apps.core.alerts import alert
 from apps.scheduling.models import Assignment, GenerationRun, SchedulePeriod, ScheduleVersion, Shift
 from apps.scheduling.problem_builder import BuildError, BuiltProblem, build_problem
 from apps.tenancy.context import TenantContext
@@ -48,6 +50,10 @@ INVALID_RESULT = (
     "To błąd programu, nie ustawień. Spróbuj ponownie."
 )
 NO_SLOTS = "W tym okresie nie ma żadnych zmian do obsadzenia. Ustaw obsadę w ustawieniach lokalu."
+TOO_BIG = (
+    "Na ułożenie tego grafiku zabrakło pamięci na serwerze, więc nic nie zapisaliśmy. Spróbuj ułożyć krótszy okres. "
+    "Jeśli to nie pomoże, napisz do nas."
+)
 STALE = "Układanie grafiku zostało przerwane. Spróbuj ponownie."
 CHANGED_MEANWHILE = (
     "W czasie układania ktoś zmienił ten grafik, np. przejął zmianę. Nowy szkic by tego nie uwzględnił, więc go nie "
@@ -127,6 +133,22 @@ def _stop_check(run_id):
     return should_stop
 
 
+class _MemoryLimit:
+    """Stops the search before the process outgrows `SOLVER_MEMORY_LIMIT_MB`: one schedule that is too big fails with a
+    clear message instead of taking the memory of the website and the database. Asked together with `_stop_check`."""
+
+    def __init__(self, should_stop) -> None:
+        self.should_stop = should_stop
+        self.exceeded_at: int | None = None
+
+    def __call__(self) -> bool:
+        limit, used = settings.SOLVER_MEMORY_LIMIT_MB, memory.used_mb()
+        if limit and used is not None and used > limit:
+            self.exceeded_at = used
+            return True
+        return self.should_stop()
+
+
 def _still_active(run: GenerationRun) -> bool:
     """Lock the run and say whether its outcome may still be written (False once it was cancelled or ended)."""
     status = GenerationRun.objects.select_for_update().filter(pk=run.pk).values_list("status", flat=True).first()
@@ -166,6 +188,7 @@ def run_generation(
     from engine.solver import SolveStatus, solve
 
     started = timezone.now()
+    stop = _MemoryLimit(should_stop or _stop_check(run.pk))
     try:
         periods = list(run.periods.select_related("location"))
         decided = _decided(periods)
@@ -177,11 +200,17 @@ def run_generation(
             built.problem,
             time_limit_s=time_limit_s or settings.SOLVER_TIME_LIMIT_S,
             workers=workers or settings.SOLVER_WORKERS,
-            should_stop=should_stop or _stop_check(run.pk),
+            should_stop=stop,
             diversity_from=[schedule for versions in earlier.values() for _, schedule in versions],
             min_difference=DIFFERENT_SHARE,
         )
         run.time_ms = result.time_ms
+        if result.status == SolveStatus.STOPPED and stop.exceeded_at is not None:
+            limit = settings.SOLVER_MEMORY_LIMIT_MB
+            logger.error("generation run %s stopped at %s MB (limit %s MB)", run.pk, stop.exceeded_at, limit)
+            run = _fail(run, TOO_BIG)
+            alert("solver-memory", f"Układanie grafiku przerwane: przekroczony limit pamięci {limit} MB.")
+            return run
         if result.status == SolveStatus.STOPPED:
             run.refresh_from_db()
             return run

@@ -514,7 +514,7 @@ Założenia:
 2. Produkcja wymaga bramki SMS (sekcja 53): bez `SZYBKISMS_TOKEN` skrypt pierwszego uruchomienia się zatrzymuje.
 3. Wdrożenie nowej wersji jest automatyczne (decyzja Piotra z 13.11.2026: „chcę, żeby wszystko szło samo”): serwer co 5 minut sprawdza gałąź `main` i sam uruchamia `deploy/update.sh` (`deploy/auto-update.sh` z crona). Serwer pobiera kod sam, więc w GitHubie nie ma klucza do serwera. Na naszym serwerze wdrożenie zaczyna się tylko między 3:00 a 4:00 (`DEPLOY_WINDOW=3-4`, Piotr, 26.12.2026), a od razu na życzenie przez `deploy/update.sh`. Wersja z niezielonymi testami nie wchodzi. Nieudane wdrożenie jest ponawiane raz; po drugiej porażce serwer może wysłać wiadomość na adres z `DEPLOY_ALERT_URL` (opcjonalne, np. ntfy).
 4. Kopie bazy leżą na tym samym serwerze, a od 25.12.2026 nocna kopia idzie też zaszyfrowana do Cloudflare R2 (sekcja 63a).
-5. `SOLVER_WORKERS=2` na serwerze (2 rdzenie), limit 30 s bez zmian.
+5. `SOLVER_WORKERS=2` na serwerze (2 rdzenie), limit 30 s bez zmian. Pamięć układania ma limit (`SOLVER_MEMORY_LIMIT_MB`, w Dockerze `SOLVER_CONTAINER_MEMORY`), a worker oddaje ją po każdym grafiku (`docs/deploy.md`, „Pamięć”).
 
 <a id="s20"></a>
 

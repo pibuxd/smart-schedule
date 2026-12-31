@@ -369,7 +369,8 @@ zostają puste miejsca. Nie liczy się dzień, w którym ktoś sam prosi o dwie 
 ## Generator
 
 - Grafik powstaje **wyłącznie na polecenie kierownika**, nigdy sam ani okresowo. Liczy go solver OR-Tools CP-SAT na
-  naszym serwerze, do 30 sekund na lokal. Układanie w trakcie można anulować.
+  naszym serwerze, do 30 sekund na lokal. Układanie w trakcie można anulować. Grafik, na który zabrakłoby pamięci
+  serwera, jest przerywany z komunikatem, zanim ucierpi reszta aplikacji.
 - **Kolejność ważności**: najpierw jak najmniej zmian bez obsady, potem zasady kierownika i prośby pracowników
   w proporcji 80 do 20. Gdy ludzi brakuje, grafik i tak powstaje, z wyraźnie zaznaczonymi lukami.
 - **Każdy lokal osobno**, z własnymi zasadami. „Ułóż dla wszystkich” uruchamia osobne układanie dla każdego. Zmiany, które

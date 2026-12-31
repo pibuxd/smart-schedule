@@ -286,7 +286,9 @@ public address, never commit server addresses, passwords or keys.
   meanwhile (`_decided`).
   Violation messages are Polish sentences for the manager.
 - Background tasks live in `apps/<app>/tasks.py` (auto-discovered). Arranging schedules goes to queue `solver`,
-  calls to the model to `assistant`, the rest to `default`; `manage.py check_queues` tries each one.
+  calls to the model to `assistant`, the rest to `default`; `manage.py check_queues` tries each one. The solver's worker
+  gives its memory back after every schedule (`apps/core/memory.py`) and stops one that needs more than
+  `SOLVER_MEMORY_LIMIT_MB` (docs/deploy.md "Pamięć").
 - Do not edit generated files: `frontend/src/api/generated/**`, `frontend/src/routeTree.gen.ts`, `mobile/lib/api/generated/**`.
 - Frontend calls the API only through the generated hooks; `src/api/http.ts` adds the session cookie and CSRF token.
 - Every screen has an empty, loading and error state with plain-language Polish text. A failed re-read keeps what is on
