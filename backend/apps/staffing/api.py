@@ -20,7 +20,7 @@ from apps.core.names import by_surname, polish_order
 from apps.core.schemas import DeletedOut, ErrorOut
 from apps.notifications.services import notify
 from apps.scheduling.models import Assignment, SchedulePeriod, ScheduleVersion
-from apps.staffing import day_staffing, deleting, needed, removal
+from apps.staffing import day_staffing, deleting, needed, position_names, removal
 from apps.staffing.models import (
     MAIN_SET,
     MAX_SETS,
@@ -489,14 +489,7 @@ def location_setup(request, location_id: UUID):
 )
 def create_position(request, location_id: UUID, payload: PositionIn):
     ctx, location, _ = _change(request, Location, location_id)
-    name = payload.name.strip()
-    if not name:
-        raise HttpError(400, "Podaj nazwę stanowiska.")
-    position = _unique(
-        lambda: Position.objects.for_company(ctx.company).create(company=ctx.company, location=location, name=name),
-        "Takie stanowisko już jest w tym lokalu.",
-    )
-    return Status(201, _position_out(position, {}))
+    return Status(201, _position_out(position_names.add(ctx, location, payload.name), {}))
 
 
 @router.patch(
@@ -505,12 +498,7 @@ def create_position(request, location_id: UUID, payload: PositionIn):
 )
 def update_position(request, position_id: UUID, payload: PositionIn):
     _, position, _ = _change(request, Position, position_id)
-    name = payload.name.strip()
-    if not name:
-        raise HttpError(400, "Podaj nazwę stanowiska.")
-    position.name = name
-    _unique(lambda: position.save(update_fields=["name"]), "Takie stanowisko już jest w tym lokalu.")
-    return _position_out(position, {})
+    return _position_out(position_names.rename(position, payload.name), {})
 
 
 @router.delete(

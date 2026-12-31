@@ -275,19 +275,19 @@ public address, never commit server addresses, passwords or keys.
 - Everything the manager's assistant can do is a row of `ACTIONS` in `apps/assistant/actions.py` (docs/plan.md 88): the
   answer's fields, the plan's keys, the function that saves it and its part. A new skill is a module with `check` and
   `apply` and a row there. The chat is one, the assistant has three parts: `everyday` (`llm.CommandPlan`), `settings`
-  (`llm.SettingsPlan`, called only when the first one passes on `settings_request`; the app then refuses what the person
-  may not change: the part says that a message is about "Zasady", `about_rules`, and never who may) and `people`
-  (`llm.PeoplePlan`, on `people_request`: hourly rates and supplements to them,
-  `assistant/rates.py` and `supplements.py`, docs/plan.md 93). Settings go only to `SettingsPlan`, rates and
-  supplements only to `PeoplePlan`; `CommandPlan` must not be able to express them.
-  The part for rates gets the manager's own messages and names only, no tools and nothing the everyday part read or
-  wrote; an amount, a person and a position of a rate must stand in the manager's words (`assistant/written.py`), else
-  the app asks. They are saved by `pay/rates.py` and `pay/supplements.py`, the screens' own functions. Besides the
-  owner's rules the settings are closed days and the staffing of a date, for any manager of the location
-  (`assistant/location_days.py`, docs/plan.md 89). A plan remembers what it was
-  compared with, and saving it over something changed meanwhile is a 409. The aim (Piotr,
-  31.12.2026) is everything the person may do in the app, always through an accepted plan; removing only what can be
-  restored for 24 hours. Manual stay bank accounts, access codes and accepting the agreement.
+  (`llm.SettingsPlan`, called only when the first one passes on `settings_request`; the app then refuses what the
+  person may not change: the part says that a message is about "Zasady", `about_rules`, and never who may) and `people`
+  (`llm.PeoplePlan`, on `people_request`: hourly rates, supplements to them and
+  positions, `assistant/rates.py`, `supplements.py` and `positions.py`, docs/plan.md 93). Settings go only to
+  `SettingsPlan`, rates and supplements only to `PeoplePlan`; `CommandPlan` must not be able to express them. The part
+  for rates gets the manager's own messages and names only, no tools and nothing the everyday part read or wrote; an
+  amount, a person and a position of a rate must stand in the manager's words (`assistant/written.py`), else the app
+  asks. They are saved by `pay/rates.py`, `pay/supplements.py` and `staffing/position_names.py`, the screens' own
+  functions. Besides the owner's rules the settings are closed days and the staffing of a date, for any manager of the
+  location (`assistant/location_days.py`, docs/plan.md 89). A plan remembers what it was compared with, and saving it
+  over something changed meanwhile is a 409. The aim (Piotr, 31.12.2026) is everything the person may do in the app,
+  always through an accepted plan; removing only what can be restored for 24 hours. Manual stay bank accounts, access
+  codes and accepting the agreement.
   A change of somebody's rights, of money, a publication or a deletion is a row with `Action.button`: "Zatwierdź zmiany"
   leaves it alone and each entry has its own button (`actions.sensitive_entry`, `services.confirm_command`, docs/plan.md
   90); the web and the app show such entries by themselves. A new place where the model reads what other people wrote gets

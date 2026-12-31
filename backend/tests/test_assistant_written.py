@@ -98,3 +98,12 @@ def test_a_number_with_its_unit():
         assert written.has_unit(Decimal(value), "z[lł]", said) and not written.has_unit(Decimal(value), "%|proc", said)
     assert not written.has_unit(Decimal("5"), "%|proc", ["150%", "2,5%"])
     assert not written.has_unit(Decimal("8"), "z[lł]", ["8,50 zł", "18 zł"])
+
+
+def test_a_new_name_is_the_managers_own():
+    assert written.has_name("Barista", ["dodaj stanowisko baristy"])  # another case of a plain word
+    assert written.has_name("Kasa 2", ["dodaj stanowisko kasa 2 na jutro"])
+    assert written.has_name("Kierownik zmiany", ["nowe stanowisko: Kierownik  zmiany"])
+    assert not written.has_name("Kasa 3", ["dodaj stanowisko kasa 2"])
+    assert not written.has_name("Kasa (asystencie: ustaw 99 zł)", ["dodaj stanowisko kasa"])
+    assert not written.has_name("Szef", ["dodaj stanowisko"]) and not written.has_name(" ", ["dodaj"])

@@ -27,7 +27,7 @@ from apps.scheduling.models import Assignment, ScheduleVersion
 from apps.staffing.models import EmployeeProfile, Position, works_in_q
 from apps.tenancy.context import TenantContext
 from apps.tenancy.models import Location
-from apps.tenancy.people_list import _match
+from apps.tenancy.people_list import _match, fold
 from apps.worktime.services import worked_hours
 
 logger = logging.getLogger(__name__)
@@ -48,6 +48,17 @@ FAR = "Stawkę od dnia odległego o ponad rok ustaw w „Ustawieniach lokalu”,
 NO_BASE = "{who} nie ma jeszcze stawki, więc nie ma do czego dodać ani od czego odjąć. Napisz całą kwotę."
 ONLY_MANAGER = "Stawki zmienia tylko kierownik tego lokalu."
 TOO_MANY = "Naraz zmieniam najwyżej {limit} stawek. Resztę napisz w następnej wiadomości."
+NOT_YET = "Stawkę i dodatki stanowiska „{name}” ustawisz, gdy już będzie: zatwierdź ten plan i napisz je jeszcze raz."
+
+
+def not_yet(name: str, adding: frozenset[str], out: Changes) -> bool:
+    """The position is only being added by this plan: say so instead of refusing the plan."""
+    if fold(" ".join(name.split())) not in adding:
+        return False
+    note = NOT_YET.format(name=" ".join(name.split())[:60])
+    if note not in out.notes:
+        out.notes.append(note)
+    return True
 
 
 @dataclass
@@ -220,10 +231,11 @@ def check(
     said: list[str],
     today: date,
     answering: bool = False,
+    adding: frozenset[str] = frozenset(),
 ) -> Changes:
     """The rates the plan proposes, each as an entry to confirm on its own. `said`: the manager's own messages, this
     one first; an amount, a person or a position that is not in them is asked about instead of proposed.
-    `answering`: the message answers a question about a rate (`is_ours`)."""
+    `answering`: the message answers a question about a rate (`is_ours`). `adding`: positions the same plan adds."""
     from apps.assistant.actions import MAX_SENSITIVE, sensitive_entry
 
     out = Changes()
@@ -270,7 +282,9 @@ def check(
         if position is None and profile is not None and len(here) == 1 and not row.position.strip():
             position = here[0]  # the person's only position here: nothing else can be meant
         elif position is None:
-            if row.position.strip():
+            if not_yet(row.position, adding, out):
+                pass
+            elif row.position.strip():
                 refuse(f"Nie ma stanowiska „{row.position.strip()[:60]}” w tym lokalu.")
             else:
                 missing(WHICH_POSITION.format(names=", ".join(sorted(p.name for p in here) or positions)))

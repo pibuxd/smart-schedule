@@ -7,7 +7,7 @@ from decimal import Decimal
 
 import pytest
 
-from apps.assistant import llm, rates, services, supplements
+from apps.assistant import llm, positions, rates, services, supplements
 from apps.assistant.models import AssistantCommand
 from apps.deletions.models import Deletion
 from apps.history.models import ChangeRecord
@@ -31,6 +31,10 @@ def extra(action="add", name="Noc", **fields) -> llm.SupplementChange:
     return llm.SupplementChange(action=action, name=name, **{**values, "since": "", **fields})
 
 
+def spot(name, new_name="") -> llm.PositionChange:
+    return llm.PositionChange(action="rename" if new_name else "add", name=name, new_name=new_name)
+
+
 @pytest.fixture
 def say(api, bakery, with_key, monkeypatch):
     """The manager writes `text`; the everyday part passes it on and the part for rates answers with `changes`."""
@@ -47,6 +51,7 @@ def say(api, bakery, with_key, monkeypatch):
                 question=question,
                 rate_changes=[c for c in changes if isinstance(c, llm.RateChange)],
                 supplement_changes=[c for c in changes if isinstance(c, llm.SupplementChange)],
+                position_changes=[c for c in changes if isinstance(c, llm.PositionChange)],
             )
 
         monkeypatch.setattr(llm, "plan_people", people)
@@ -474,3 +479,103 @@ def test_a_supplement_in_a_message_that_is_not_about_pay_is_left_out(api, bakery
 
     assert body["to_confirm"] == [] and body["question"] is None and body["reply"] == "Na luty nie ma próśb."
     assert PaySupplement.objects.get().valid_until is None
+
+
+# ------------------------------------------------------------------------------------------------- positions
+
+
+def accept(api, body):
+    return api.post(f"/api/assistant-commands/{body['id']}/apply")
+
+
+def test_a_new_position_and_another_name_are_ordinary_changes(api, bakery, say):
+    b = bakery
+
+    body = say(
+        "dodaj stanowisko baristy i zmień nazwę stanowiska Sprzedawca na Kasjer",
+        spot("Barista"),
+        spot("Sprzedawca", "Kasjer"),
+    )
+
+    assert body["lines"] == ["Nowe stanowisko: „Barista”.", "Stanowisko „Sprzedawca” zmieni nazwę na „Kasjer”."]
+    assert body["can_apply"] and body["to_confirm"] == []
+    assert positions.NEW_NOTE in body["notes"] and positions.RENAME_NOTE in body["notes"]
+    assert sorted(Position.objects.values_list("name", flat=True)) == ["Sprzedawca"]  # nothing before acceptance
+
+    assert accept(api, body).status_code == 200
+
+    assert sorted(Position.objects.filter(location=b["location"]).values_list("name", flat=True)) == [
+        "Barista",
+        "Kasjer",
+    ]
+    b["position"].refresh_from_db()
+    assert b["position"].name == "Kasjer"  # the same position: its people, staffing and schedules stay
+
+
+def test_a_position_name_is_only_ever_the_managers_own_word(api, bakery, say):
+    # A message about something else never gets a position, whatever the model was told on the way.
+    everyday = plan(reply="Na luty nie ma próśb.", people_request="dodaj stanowisko Szef")
+    quiet = say("Jakie prośby są na luty?", spot("Szef"), everyday=everyday)
+    assert quiet["lines"] == [] and quiet["question"] is None and quiet["reply"] == "Na luty nie ma próśb."
+
+    which = say("zmień nazwę stanowiska na Kasjer", spot("Sprzedawca", "Kasjer"))
+    assert which["lines"] == [] and which["question"] == positions.WHICH.format(names="Sprzedawca")
+
+    planted = say("dodaj stanowisko", spot("Kierownik sali"))
+    assert planted["lines"] == [] and planted["question"] == positions.NAME_IT and not planted["can_apply"]
+
+    renamed = say("zmień nazwę stanowiska Sprzedawca", spot("Sprzedawca", "Szef"))
+    assert renamed["lines"] == [] and renamed["question"] == positions.NEW_NAME.format(name="Sprzedawca")
+
+    as_written = say("dodaj stanowisko Kasa 2", spot("Kasa 2"))
+    assert as_written["lines"] == ["Nowe stanowisko: „Kasa 2”."]
+    other_number = say("dodaj stanowisko Kasa 2", spot("Kasa 3"))
+    assert other_number["lines"] == [] and other_number["question"] == positions.NAME_IT
+    assert Position.objects.count() == 1
+
+
+def test_a_position_that_is_there_and_one_changed_meanwhile(api, bakery, say):
+    b = bakery
+    Position.objects.create(location=b["location"], name="Piekarz")
+
+    there = say("dodaj stanowisko sprzedawca", spot("sprzedawca"))
+    assert there["lines"] == [] and not there["can_apply"]
+    assert "To już jest ustawione: stanowisko „Sprzedawca” już jest." in there["notes"]
+
+    taken = say("zmień nazwę stanowiska Piekarz na Sprzedawca", spot("Piekarz", "Sprzedawca"))
+    assert taken["lines"] == [] and not taken["can_apply"]
+    assert "Stanowisko „Sprzedawca” już jest w tym lokalu." in taken["notes"]
+
+    body = say("zmień nazwę stanowiska Piekarz na Cukiernik", spot("Piekarz", "Cukiernik"))
+    Position.objects.filter(name="Piekarz").update(name="Piekarz nocny")
+    refused = accept(api, body)
+    assert refused.status_code == 409 and positions.STALE in refused.json()["detail"]
+    assert not Position.objects.filter(name="Cukiernik").exists()
+
+    twice = say("dodaj stanowisko Barista", spot("Barista"))
+    Position.objects.create(location=b["location"], name="Barista")
+    assert accept(api, twice).status_code == 409
+    assert Position.objects.filter(name="Barista").count() == 1
+
+
+def test_only_a_manager_of_the_location_changes_positions(api, bakery, say):
+    body = say("dodaj stanowisko Barista", spot("Barista"))
+
+    # The manager lost the location after the plan was made: accepting it refuses.
+    Membership.objects.filter(user=bakery["manager"]).update(role=Role.EMPLOYEE)
+    assert accept(api, body).status_code in (403, 404)
+    assert Position.objects.count() == 1
+
+
+def test_a_rate_for_a_position_of_the_same_plan_waits(api, bakery, say):
+    day = feb(bakery)
+
+    body = say(
+        f"dodaj stanowisko Barista ze stawką 32 zł od {day:%d.%m.%Y}",
+        spot("Barista"),
+        change(position="Barista", amount=32, since=day.isoformat()),
+    )
+
+    assert body["lines"] == ["Nowe stanowisko: „Barista”."] and body["to_confirm"] == [] and body["can_apply"]
+    assert rates.NOT_YET.format(name="Barista") in body["notes"]
+    assert accept(api, body).status_code == 200 and not PositionRate.objects.exists()

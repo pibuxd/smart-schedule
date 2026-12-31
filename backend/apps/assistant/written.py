@@ -124,3 +124,17 @@ def names_thing(name: str, texts: Iterable[str]) -> bool:
     stems = [_stem(fold(word)) for word in _WORD.findall(name) if len(word) > 1]
     # A declined word is at most a few letters longer than its stem.
     return bool(stems) and all(any(w.startswith(stem) and len(w) <= len(stem) + 5 for w in said) for stem in stems)
+
+
+_PLAIN_NAME = re.compile(r"[^\W\d_]+(?:[ -][^\W\d_]+)*")
+
+
+def has_name(name: str, texts: Iterable[str]) -> bool:
+    """A new name is the manager's own: it stands in the texts as it is ("Kasa 2"), or, a name of letters only, in
+    another case ("dodaj stanowisko baristy" for "Barista")."""
+    plain = " ".join(fold(name).split())
+    if not plain:
+        return False
+    if any(plain in " ".join(fold(text or "").split()) for text in texts):
+        return True
+    return bool(_PLAIN_NAME.fullmatch(name.strip())) and names_thing(name, texts)

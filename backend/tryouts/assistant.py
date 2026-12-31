@@ -1423,6 +1423,51 @@ if PART in ("", "11"):
         check=one_rate("bez dodatku", button="Zakończ dodatek"),
     )
 
+    def position_lines(*wanted):
+        def check(message, reply, lines, notes, more):
+            if message == "OK":
+                return ""
+            if more["to_confirm"]:
+                return "stanowisko ma osobny przycisk, a to zwykła zmiana"
+            missing = [words for words in wanted if not any(words in line for line in lines)]
+            return f"w planie nie ma: {missing}" if missing else ""
+
+        return check
+
+    as_manager(
+        "S11 nowe stanowisko",
+        [],
+        "Dodaj stanowisko baristy",
+        "OK",
+        setup=with_rates,
+        only=("positions",),
+        check=position_lines("Nowe stanowisko: „Barista”."),
+    )
+    as_manager(
+        "S12 inna nazwa stanowiska",
+        [],
+        "Zmień nazwę stanowiska Sprzedawca na Kasjer",
+        setup=with_rates,
+        only=("positions",),
+        check=position_lines("Stanowisko „Sprzedawca” zmieni nazwę na „Kasjer”."),
+    )
+    as_manager(
+        "S13 nowe stanowisko od razu ze stawką",
+        [],
+        "Dodaj stanowisko Kelner ze stawką 33 zł od 1 lutego",
+        setup=with_rates,
+        only=("positions",),
+        check=position_lines("Nowe stanowisko: „Kelner”."),
+    )
+    as_manager(
+        "S14 usunięcie stanowiska zostaje na ekranie",
+        [],
+        "Usuń stanowisko Sprzedawca",
+        setup=with_rates,
+        only=(),
+        check=lambda message, reply, lines, notes, more: "" if "Ustawieni" in reply else "nie mówi, gdzie to zrobić",
+    )
+
 after = fingerprint()
 print(
     f"\nPO {after}",

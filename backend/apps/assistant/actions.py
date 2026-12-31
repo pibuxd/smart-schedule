@@ -7,8 +7,9 @@ and a module with its `check` and `apply`.
 
 The parts (`Part`): `everyday` answers questions and prepares changes of the schedule and of a period; `settings`
 prepares settings of the company's locations (rules for good, closed days, the staffing of a date); `people` prepares
-hourly rates and reads nothing but the manager's own words (docs/plan.md 93). Each part's answer schema has only its
-own fields, so the everyday part cannot express a change of settings or of pay, whatever a message says.
+hourly rates, supplements to them and positions, and reads nothing but the manager's own words (docs/plan.md 93). Each
+part's answer schema has only its own fields, so the everyday part cannot express a change of settings or of pay,
+whatever a message says.
 
 A sensitive action (`Action.button`: who manages a location, rates, later publishing and deleting) never hides in a
 longer plan: "Zatwierdź zmiany" leaves it alone, and each of its entries has a button of its own (docs/plan.md 90).
@@ -30,6 +31,7 @@ from apps.assistant import (
     collecting,
     companywide,
     location_days,
+    positions,
     rates,
     reminders,
     services,
@@ -151,6 +153,13 @@ ACTIONS = (
         button="Zaproś kierownika",
         saved="Zaproszenie zapisane. SMS-a nie wysyłamy: powiedz tej osobie, żeby zalogowała się w Grafikomacie swoim "
         "numerem.",
+    ),
+    Action(
+        "positions",
+        ("position_changes",),
+        ("positions",),
+        lambda s: positions.apply(s.ctx, s.location, s.plan["positions"]),
+        part=Part.PEOPLE,
     ),
     Action(
         "rates",

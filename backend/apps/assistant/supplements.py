@@ -166,9 +166,11 @@ def check(
     said: list[str],
     today: date,
     answering: bool = False,
+    adding: frozenset[str] = frozenset(),
 ) -> Changes:
     """The supplements the plan proposes, each as an entry to confirm on its own. `said`: the manager's own
-    messages, this one first. `answering`: the message answers a question about pay."""
+    messages, this one first. `answering`: the message answers a question about pay. `adding`: positions the same
+    plan adds."""
     from apps.assistant.actions import MAX_SENSITIVE, sensitive_entry
 
     out = Changes()
@@ -275,7 +277,8 @@ def check(
             for name in row.positions:
                 position = _match(name, positions)
                 if position is None:
-                    refuse(f"Nie ma stanowiska „{name.strip()[:60]}” w tym lokalu.")
+                    if not rates.not_yet(name, adding, out):
+                        refuse(f"Nie ma stanowiska „{name.strip()[:60]}” w tym lokalu.")
                     break
                 if not written.names_thing(position.name, said):
                     missing(rates.NAME_THE_POSITION)

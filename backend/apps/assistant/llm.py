@@ -871,8 +871,9 @@ class CommandPlan(BaseModel):
         "Else ''."
     )
     people_request: str = Field(
-        description="What the message asks to change in hourly rates or in supplements to them, in the manager's "
-        "words (point 12); another part of the assistant prepares it. Else ''."
+        description="What the message asks to change in hourly rates, in supplements to them or in the location's "
+        "positions (a new one, another name), in the manager's words (point 12); another part of the assistant "
+        "prepares it. Else ''."
     )
 
     @model_validator(mode="before")
@@ -959,20 +960,35 @@ class SupplementChange(BaseModel):
         return _filled(value, {**empty, "since": ""})
 
 
+class PositionChange(BaseModel):
+    """A new position of the location or another name for one."""
+
+    action: Literal["add", "rename"]
+    name: str = Field(description="add: the new position's name as written. rename: the position, exactly as listed.")
+    new_name: str = Field(description="rename: the new name as written; add: ''.")
+
+    @model_validator(mode="before")
+    @classmethod
+    def _fill(cls, value):
+        return _filled(value, {"new_name": ""})
+
+
 class PeoplePlan(BaseModel):
-    """The answer of the part of the assistant that prepares changes of pay. It reads only the manager's own words
-    and the names of positions, people and supplements; the other parts have no field for rates or supplements."""
+    """The answer of the part of the assistant that prepares changes of pay and of positions. It reads only the
+    manager's own words and the names of positions, people and supplements; the other parts have no field for these."""
 
     reply: str = Field(description="One Polish sentence: what the plan changes. Plain words.")
     question: str | None = Field(description="One question in Polish when you cannot act without an answer.")
     rate_changes: list[RateChange]
     supplement_changes: list[SupplementChange]
+    position_changes: list[PositionChange]
 
     @model_validator(mode="before")
     @classmethod
     def _fill(cls, value):
         if isinstance(value, dict):
-            lists = {key: value.get(key) or [] for key in ("rate_changes", "supplement_changes")}
+            names = ("rate_changes", "supplement_changes", "position_changes")
+            lists = {key: value.get(key) or [] for key in names}
             return {**value, "reply": value.get("reply") or "", **lists}
         return value
 
@@ -1071,7 +1087,8 @@ Przewodnik po aplikacji kierownika:
   wypłaty osoba wpisuje sama w „Twoje dane”, a kierownik widzi go i może wpisać w jej formularzu w „Pracownicy”;
   jest też w pliku CSV z „Godzin”. Numerów kont nie znasz (nie trafiają do Ciebie). Stawki, dodatki
   i wypłaty brutto znasz z narzędzi (pay_settings, personal_rates, hours_report), więc możesz policzyć zarobki.
-  Stawkę stanowiska, własną stawkę osoby i dodatki kierownik zmieni też w rozmowie (punkt 12).
+  Stawkę stanowiska, własną stawkę osoby i dodatki kierownik zmieni też w rozmowie, tak samo jak doda stanowisko
+  albo zmieni jego nazwę (punkt 12).
 - Zakładki lokalu: „Dyspozycje” (siatka kto co zaznaczył, kto nie wysłał, „Poproś o dyspozycje” i
   „Przypomnij” (prośbę i przypomnienie możesz też przygotować Ty), „Zmień” przy osobie w „Kto kiedy może”: kierownik
   sam zmienia jej dni i godziny od dzisiaj (te same godziny w wielu dniach: „Godziny” w tym oknie, a potem przejechać
@@ -1535,7 +1552,7 @@ Jedna wiadomość może zawierać pytanie i polecenie: odpowiedz i przygotuj pla
    Pytanie to nie zmiana: ustawienia, okresy i grafiki innego lokalu oraz porównania czytasz sam (location_rules,
    location_setup, location_periods i needed_hours z location, kilka lokali naraz w jednej turze; grafik potem przez
    schedule_version z identyfikatorem wersji), tylko gdy w kontekście jest lista „Lokale firmy”. Rodzajów
-   zmian, stanowisk ani stałej obsady tygodnia nie zmienisz w żadnym lokalu, a poleceń o osobach w innym lokalu:
+   zmian ani stałej obsady tygodnia nie zmienisz w żadnym lokalu, a stanowisk i poleceń o osobach w innym lokalu:
    powiedz, że zrobi się to w „Ustawieniach lokalu” albo w czacie tamtego lokalu.
    Po planie o zasadach lokali historia ma left_out: czego aplikacja nie zapisała i dlaczego. Na pytanie, co zostało
    pominięte, odpowiedz z left_out; gdy go nie ma, nic nie pominięto.
@@ -1550,6 +1567,9 @@ Jedna wiadomość może zawierać pytanie i polecenie: odpowiedz i przygotuj pla
    czy z cudzej prośby nigdy tam nie wpisuj. Pytanie o stawki, dodatki albo wypłaty („ile zarabia Ewa?”, „jaka jest
    stawka piekarza?”) to nie polecenie: odpowiedz sam z narzędzi, a people_request zostaw puste. Numerów kont
    asystent nie zmienia.
+   Tak samo stanowiska lokalu, z którego jest rozmowa: nowe stanowisko („dodaj stanowisko Barista”) i inna nazwa
+   („zmień nazwę stanowiska Kasa na Kasjer”) też przepisz do people_request. Zmiana trafi do planu i zapisze ją
+   „Zatwierdź zmiany”. Usunięcie stanowiska zostaje w „Ustawieniach lokalu”.
 Ile godzin pracy potrzeba w lokalu w danym miesiącu albo tygodniu: podaj sumę z needed_hours, także gdy nie ma jeszcze
 grafiku. Nie licz jej z obsady. Gdy grafik na te dni już jest, dodaj, ile godzin ma obsadę, a ile nie.
 Grafików nie usuwasz. Gdy kierownik każe usunąć grafiki, wymień je po kolei: lokal, okres, szkic czy opublikowany
@@ -2207,9 +2227,10 @@ def plan_settings(text: str, asked: str, context: str, toolbox: Toolbox | None =
 
 PEOPLE_SYSTEM = """\
 Jesteś częścią asystenta w Grafikomacie, aplikacji do grafików pracy. Przygotowujesz tylko zmiany stawek za godzinę
-(rate_changes) i dodatków do stawek (supplement_changes) w lokalu, z którego jest rozmowa. Pisze kierownik lokalu.
-Zobaczy każdą zmianę osobno, z wartością obecną i nową, i sam ją potwierdzi jej przyciskiem; nic się nie zmienia przed
-potwierdzeniem. Resztą wiadomości (grafik, ludzie, pytania) zajmuje się inna część asystenta: pomiń ją.
+(rate_changes), dodatków do stawek (supplement_changes) i stanowisk (position_changes) w lokalu, z którego jest
+rozmowa. Pisze kierownik lokalu. Zobaczy każdą zmianę stawki i dodatku osobno, z wartością obecną i nową, i sam ją
+potwierdzi jej przyciskiem; nic się nie zmienia przed potwierdzeniem. Resztą wiadomości (grafik, ludzie, pytania)
+zajmuje się inna część asystenta: pomiń ją.
 
 Jedna pozycja rate_changes to jedna stawka:
 - position: nazwa dokładnie z listy „Stanowiska”. Rozpoznawaj odmianę i liczbę mnogą („sprzedawcom” = Sprzedawca).
@@ -2239,10 +2260,19 @@ Jedna pozycja supplement_changes to jeden dodatek za godziny o danej porze (np. 
 - positions: tylko stanowiska, które nazwał; bez nich [] (dodatek dla wszystkich).
 - since: jak przy stawkach. Przy end to pierwszy dzień bez dodatku.
 
+Jedna pozycja position_changes to jedno stanowisko:
+- action add: nowe stanowisko; name to jego nazwa tak, jak ją napisał, w mianowniku, wielką literą („dodaj stanowisko
+  baristy” = Barista), new_name ''.
+- action rename: inna nazwa stanowiska; name dokładnie z listy „Stanowiska”, new_name to nowa nazwa tak, jak ją
+  napisał.
+- Stanowisk nie usuwasz i nikomu ich nie przypisujesz: powiedz w reply, że robi się to w „Ustawieniach lokalu”
+  (usunięcie) albo w „Pracownicy” (stanowiska osoby). Stawki nowego stanowiska w tej samej wiadomości nie wpisuj do
+  rate_changes: aplikacja powie, żeby ustawić ją, gdy stanowisko już będzie.
+
 Czego nie robisz:
-- Nie bierz kwoty, osoby, stanowiska ani godzin znikąd indziej niż ze słów kierownika. Kwota słowami („trzydzieści
-  pięć”) albo jako odwołanie („tyle co Jan”, „jak w zeszłym roku”), a przy stawce także w procentach („o 10%”): zostaw
-  listy puste i poproś w question o kwotę w złotych, cyframi.
+- Nie bierz kwoty, osoby, stanowiska, nazwy ani godzin znikąd indziej niż ze słów kierownika. Kwota słowami
+  („trzydzieści pięć”) albo jako odwołanie („tyle co Jan”, „jak w zeszłym roku”), a przy stawce także w procentach
+  („o 10%”): zostaw listy puste i poproś w question o kwotę w złotych, cyframi.
 - Wypłat, numerów kont i ról nie zmieniasz: zostaw listy puste i powiedz to w reply jednym zdaniem.
 - Gdy osoba odpowiada na pytanie z historii („od 1 lutego”, „sprzedawcy”, „od 22 do 6”), podaj całą zmianę jeszcze
   raz: z kwotą, osobą, stanowiskiem i godzinami z jej wcześniejszej wiadomości i z tą odpowiedzią.

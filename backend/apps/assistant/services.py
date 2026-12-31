@@ -2702,6 +2702,7 @@ def check_plan(
         shifts,
         supplements,
     )
+    from apps.assistant import positions as positions_part
     from apps.rules.api import RulesIn, _clean_items, _location_preview
 
     if answer.topic == "unrelated":
@@ -2982,16 +2983,18 @@ def check_plan(
     if no_right and not everywhere.rejected:
         everywhere.refuse(companywide.OWNER_ONLY)
     answering = rates.is_ours(asked_before) or supplements.is_ours(asked_before)
-    own_words = written or [text]
-    pay = rates.check(inviter, location, rate_answer, own_words, today or timezone.localdate(), answering)
-    extra = supplements.check(inviter, location, rate_answer, own_words, today or timezone.localdate(), answering)
-    lines += everywhere.lines + dates.lines
-    already += everywhere.already + dates.already + pay.already + extra.already
+    own_words, day = written or [text], today or timezone.localdate()
+    spots = positions_part.check(inviter, location, rate_answer, own_words, positions_part.is_ours(asked_before))
+    pay = rates.check(inviter, location, rate_answer, own_words, day, answering, spots.adding())
+    extra = supplements.check(inviter, location, rate_answer, own_words, day, answering, spots.adding())
+    lines += everywhere.lines + dates.lines + spots.lines
+    already += everywhere.already + dates.already + spots.already + pay.already + extra.already
     company_rules = everywhere.entries
     closed_days, staffing_days = dates.closed, dates.staffing
-    rate_entries, supplement_entries = pay.entries, extra.entries
+    position_entries, rate_entries, supplement_entries = spots.entries, pay.entries, extra.entries
     rejected = rejected or any(
-        part.rejected for part in (hours, marks, moves, handovers, reminder, first_ask, everywhere, dates, pay, extra)
+        part.rejected
+        for part in (hours, marks, moves, handovers, reminder, first_ask, everywhere, dates, spots, pay, extra)
     )
     # A list of people is not one instruction: whoever cannot be invited is left out with a note, the rest stays.
     invites, manager_invites, invite_lines, invite_notes = _checked_invites(location, answer, inviter, phones)
@@ -3018,6 +3021,7 @@ def check_plan(
             "company_rules": company_rules,
             "closed_days": closed_days,
             "day_staffing": staffing_days,
+            "positions": position_entries,
             "rates": rate_entries,
             "supplements": supplement_entries,
         }
@@ -3063,7 +3067,13 @@ def check_plan(
     asks = (
         ""
         if rejected
-        else moves.question or first_ask.question or hours.question or dates.question or pay.question or extra.question
+        else moves.question
+        or first_ask.question
+        or hours.question
+        or dates.question
+        or spots.question
+        or pay.question
+        or extra.question
     )
     if asks:
         question = asks
@@ -3075,6 +3085,7 @@ def check_plan(
         hours_changes, hours_decisions, availability, shift_changes = [], [], [], []
         arrange, arrange_note, remind, ask, decided = None, "", None, None, []
         company_rules, closed_days, staffing_days, rate_entries, supplement_entries = [], [], [], [], []
+        position_entries = []
         invites, manager_invites, invite_notes = [], [], invite_notes if only_arrange else []
     if asks:
         notes, already = [], []
@@ -3124,7 +3135,7 @@ def check_plan(
     if hours_changes or hours_decisions:
         notes.insert(0, HOURS_NOTE)
     if not asks:
-        for part in (marks, reminder, first_ask, handovers, moves, everywhere, dates, pay, extra):
+        for part in (marks, reminder, first_ask, handovers, moves, everywhere, dates, spots, pay, extra):
             notes[:0] = part.reasons if rejected else part.notes
     notes += invite_notes
     if invites:
@@ -3140,7 +3151,7 @@ def check_plan(
         notes.insert(0, f"Bez przypomnienia: {'; '.join(reminder.already)}.")
     changes = bool(actions.in_plan(proposed_now()))
     # The app writes every sentence about a rate; the words of that part stay only when it proposed nothing.
-    proposed = rate_answer is not None and (rate_answer.rate_changes or rate_answer.supplement_changes)
+    proposed = rate_answer is not None and actions.asked_for(rate_answer)
     about_pay = rate_answer.reply.strip() if rate_answer is not None and not proposed else ""
     said = [answer.reply.strip(), settings.reply.strip() if settings else "", about_pay]
     reply = without_phone_marks(" ".join(filter(None, said)))[:1500]

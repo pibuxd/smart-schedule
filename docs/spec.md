@@ -732,8 +732,9 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
   wpisanie na zmianę, zamianę i zdjęcie osób, prośbę o dyspozycje, przypomnienie i ułożenie grafiku. Jedno polecenie to najwyżej 30 zmian
   jednego rodzaju, 10 zmian obsady, 50 decyzji o godzinach i 100 zaproszeń.
 - W środku asystent ma **trzy części w jednej rozmowie**. Codzienna odpowiada na pytania i przygotowuje zmiany grafiku,
-  okresu i dyspozycji. Druga przygotowuje tylko ustawienia lokali, a trzecia tylko stawki i dodatki. Każda włącza się, gdy
-  wiadomość o to prosi. Część codzienna nie ma jak zmienić ustawień ani stawek. Plan do zatwierdzenia jest zawsze jeden.
+  okresu i dyspozycji. Druga przygotowuje tylko ustawienia lokali, a trzecia tylko stawki, dodatki i stanowiska. Każda
+  włącza się, gdy wiadomość o to prosi. Część codzienna nie ma jak zmienić ustawień ani stawek. Plan do zatwierdzenia
+  jest zawsze jeden.
 - **Stawki z rozmowy.** „Sprzedawcy od 1 lutego 34 zł”, „podnieś Ewie Nowak o 2 zł od marca”: kierownik lokalu zmienia tak
   stawkę stanowiska i własną stawkę osoby. Część od stawek nie czyta niczego, co napisali pracownicy. Kwota, osoba
   i stanowisko muszą być w wiadomości kierownika, a kwota cyframi: gdy czegoś brakuje albo nie ma dnia, aplikacja pyta. Każda
@@ -743,6 +744,8 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
   Noc od kwietnia”. Zasady są te same co przy stawkach: liczba, godziny, dni i stanowiska muszą być w wiadomości kierownika,
   a każda zmiana ma własny przycisk („Dodaj dodatek”, „Zmień dodatek”, „Zakończ dodatek”) i pokazuje warunki obecne i nowe.
   Usunięcie dodatku całkiem, także za zmiany, które już były, zostaje na ekranie.
+- **Stanowiska z rozmowy.** „Dodaj stanowisko Barista”, „zmień nazwę stanowiska Kasa na Kasjer”. To zwykłe zmiany
+  w planie, zapisuje je „Zatwierdź zmiany”. Nazwa musi być w wiadomości kierownika. Stanowisko usuwa się na ekranie.
 - Gdy ktoś zmieni zasadę z planu po jego przygotowaniu, zatwierdzenie nie zapisuje nic i prosi o nowe polecenie.
 - **Ważne zmiany mają własne przyciski.** Zmiana, która daje komuś większe prawa, dotyczy pieniędzy, wysyła coś do całego
   zespołu albo coś usuwa, stoi w planie osobno, w „Do osobnego potwierdzenia”, z obecną i nową wartością. „Zatwierdź zmiany”
