@@ -159,6 +159,10 @@ export function PrivacyPolicy() {
             Historia zmian w firmie (kto i kiedy zmienił zasady, stawki i grafik): tak długo jak grafik i godziny. Gdy
             usuniesz konto, Twoje imię i nazwisko znikają też stąd.
           </li>
+          <li>
+            Rozmowa z asystentem: 180 dni. Prośby i ustalenia, które z niej powstały, zostają tak długo jak grafik, a przy
+            prośbie także pytania asystenta o nią. Gdy usuniesz konto, rozmowa znika od razu.
+          </li>
           <li>Kody logowania: do doby. Kopie zapasowe bazy: najdłużej 14 dni.</li>
           <li>
             To, co kierownik usunie w panelu, na przykład grafik, okres z prośbami albo osobę z listy lokalu razem z jej

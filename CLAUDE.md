@@ -539,6 +539,8 @@ public address, never commit server addresses, passwords or keys.
   manager copies chosen ones from the previous period (`copy_from_previous`); nothing carries over by itself. Before publication a set holds only the rules changed in the chat, the rest are the
   location's current ones (`rule_items`); publishing stores the whole list. An
   employee may forward a rejected message to the manager (`unread_reason="rejected"`); it is never scored.
+  Chats are kept for 180 days, the model's own answers for 30 (`assistant/retention.py`, every night, docs/plan.md 92):
+  nothing that counts may live only in a message, so save it as a row of its own.
   Costs (Piotr 22.11.2026): every model call in `services` runs inside `with llm.tracking(usage)` and is saved by
   `costs.record` as one `AssistantUsage` row (company, location, person, kind, tokens, dollars from OpenRouter's
   `usage.cost`; Claude gives no price), also when the answer failed. Only the superadmin sees them (admin

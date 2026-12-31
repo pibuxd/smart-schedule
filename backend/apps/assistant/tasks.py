@@ -4,7 +4,7 @@ import logging
 
 from procrastinate.contrib.django import app
 
-from apps.assistant import services
+from apps.assistant import retention, services
 
 logger = logging.getLogger(__name__)
 
@@ -31,3 +31,13 @@ def fail_stale_messages(timestamp: int) -> int:
     if count:
         logger.warning("assistant: %s stale messages failed", count)
     return count
+
+
+@app.periodic(cron="47 3 * * *")
+@app.task(queue="default", name="assistant.delete_old_messages")
+def delete_old_messages(timestamp: int) -> int:
+    """Chats are kept for 180 days, the model's own answers for 30: see `retention`."""
+    managers, employees = retention.delete_old_messages()
+    answers = retention.forget_model_answers()
+    logger.info("assistant: deleted %s + %s old messages, forgot %s answers", managers, employees, answers)
+    return managers + employees

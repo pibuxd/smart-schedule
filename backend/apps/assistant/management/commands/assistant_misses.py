@@ -29,7 +29,9 @@ class Command(BaseCommand):
     help = "CSV of employee requests and manager commands the assistant could not turn into settings."
 
     def add_arguments(self, parser):
-        parser.add_argument("--days", type=int, default=30, help="How many days back (default 30).")
+        parser.add_argument(
+            "--days", type=int, default=30, help="How many days back (default 30; answers are kept for 30)."
+        )
 
     def handle(self, *args, days: int, **options):
         since = timezone.now() - timedelta(days=days)
