@@ -69,11 +69,23 @@ def change(*locations, copy_from="", rules=(), handover="no_change") -> llm.Comp
     return llm.CompanyRules(locations=list(locations), copy_from=copy_from, rule_changes=list(rules), handover=handover)
 
 
-def ask(api, shop, monkeypatch, *changes, user=None, text="Ustaw zasady.", **more):
+def ask(
+    api,
+    shop,
+    monkeypatch,
+    *changes,
+    user=None,
+    text="Ustaw zasady.",
+    question=None,
+    reply="Proponuję zmianę zasad.",
+    **more,
+):
     api.login(user or shop["manager"])
     monkeypatch.setattr(
-        llm, "plan_command", lambda text, context, toolbox=None: plan(company_rules=list(changes), **more)
+        llm, "plan_command", lambda text, context, toolbox=None: plan(reply="", settings_request=text, **more)
     )
+    settings = llm.SettingsPlan(reply=reply, question=question, company_rules=list(changes))
+    monkeypatch.setattr(llm, "plan_settings", lambda text, asked, context, toolbox: settings)
     made = api.post(f"/api/locations/{shop['location'].pk}/assistant-commands", {"text": text})
     assert made.status_code == 201, made.json()
     services.run_command(made.json()["id"])

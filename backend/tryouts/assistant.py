@@ -315,6 +315,8 @@ def as_manager(title, days, *turns, screen=None, published=False, setup=None, ch
                 "| blocked:",
                 plan.get("blocked"),
             )
+            if raw.get("settings"):
+                print("  model (ustawienia):", raw["settings"])
             for key in (
                 "arrange",
                 "shift_changes",
@@ -324,11 +326,11 @@ def as_manager(title, days, *turns, screen=None, published=False, setup=None, ch
                 "availability_changes",
                 "new_instructions",
                 "rule_changes",
-                "company_rules",
+                "settings_request",
                 "hours_changes",
             ):
                 if isinstance(raw.get(key), str):
-                    if raw[key] != "no":
+                    if raw[key] not in ("no", ""):
                         print(f"  model.{key}:", raw[key])
                 elif raw.get(key):
                     print(
@@ -869,6 +871,7 @@ if PART in ("", "8"):
     as_owner("L7 nieznany lokal", "Ustaw w Krakowie takie zasady jak w Bibicach")
     as_owner("L8 kopia z wyjątkiem", "Wszędzie zasady jak w Bibicach, ale w Zabierzowie 6 dni z rzędu", "OK")
     as_owner("L9 obsada innego lokalu", "Dodaj w Bibicach zmianę od 10 do 18")
+    as_owner("L13 mieszana", "Zasady wszędzie jak w Bibicach, a Anna w lutym bez niedziel. Ile osób tu pracuje?", "OK")
     as_owner("L10 kierownik", "ustaw we wszystkich lokalach takie zasady jak w bibicach", role="manager")
     as_owner(
         "L11 pominięta zasada",

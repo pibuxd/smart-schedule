@@ -29,7 +29,7 @@ from apps.scheduling.models import SchedulePeriod
 from apps.staffing.models import Position, ShiftType
 from apps.tenancy.context import TenantContext, has_access
 from apps.tenancy.models import Location, LocationGroup, Role
-from engine.rules_catalog import RULES_BY_CODE
+from engine.rules_catalog import RULES, RULES_BY_CODE
 
 EVERYWHERE = "*"
 MAX_ENTRIES = 20
@@ -66,7 +66,8 @@ class Changes:
     rejected: bool = False
 
     def refuse(self, text: str) -> None:
-        self.reasons.append(text)
+        if text not in self.reasons:
+            self.reasons.append(text)
         self.rejected = True
 
 
@@ -83,15 +84,25 @@ def locations_of(ctx: TenantContext) -> list[Location]:
 
 
 def context_lines(ctx: TenantContext | None) -> list[str]:
-    """What the assistant has to know to use `company_rules`; nothing for a manager who is not the owner."""
+    """The company's locations; nothing for a manager who is not the owner."""
     locations = locations_of(ctx) if ctx is not None else []
     if not locations:
         return []
-    lines = ["Lokale firmy (pisze właściciel, więc możesz użyć company_rules, punkt 11):"]
+    lines = ["Lokale firmy (pisze jej właściciel, punkt 11):"]
     for location in locations:
         group = f"grupa {location.group.name}" if location.group_id else "bez grupy"
         state = "włączone" if location.handover_without_approval else "wyłączone"
         lines.append(f"- {location.name} ({group}; {HANDOVER}: {state})")
+    return lines
+
+
+def catalog_lines() -> list[str]:
+    """Every rule a location can use, for the part of the assistant that prepares `company_rules`."""
+    lines = ["Katalog zasad (kod, nazwa, co można w niej ustawić):"]
+    for rule in RULES:
+        takes = [NUMBER_PARAMS[name][2] for name in rule.params if name in NUMBER_PARAMS]
+        takes += [word for name, word in (("position", "stanowisko"), ("shift_type", "zmiana")) if name in rule.params]
+        lines.append(f"- [{rule.code}] {rule.label}{f' ({", ".join(takes)})' if takes else ''}. {rule.description}")
     return lines
 
 

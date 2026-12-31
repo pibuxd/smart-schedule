@@ -112,7 +112,13 @@ class TestTools:
             assert not set(schema["properties"]) & {"company_id", "location_id"}  # filled by the server only
 
     @pytest.mark.parametrize(
-        "toolset, output", [(tools.MANAGER_TOOLS, llm.CommandPlan), (tools.EMPLOYEE_TOOLS, llm.EmployeeReply)]
+        "toolset, output",
+        [
+            (tools.MANAGER_TOOLS, llm.CommandPlan),
+            (tools.OWNER_TOOLS, llm.CommandPlan),
+            (tools.OWNER_TOOLS, llm.SettingsPlan),
+            (tools.EMPLOYEE_TOOLS, llm.EmployeeReply),
+        ],
     )
     def test_each_request_stays_within_the_structured_output_limits(self, toolset, output):
         """The API refuses a request whose strict schemas together have more than 16 union-typed parameters,

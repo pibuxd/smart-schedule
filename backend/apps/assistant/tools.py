@@ -430,6 +430,7 @@ MANAGER_TOOLS = (
 JSON_TYPES = {"string": str, "null": type(None)}
 
 
+LOCATION_SETTINGS = ("location_setup", "location_rules")
 # The owner's chat reads these settings of any location of the company (docs/plan.md 81).
 OWNER_TOOLS = tuple(
     replace(
@@ -442,7 +443,7 @@ OWNER_TOOLS = tuple(
             },
         },
     )
-    if tool.name in ("location_setup", "location_rules")
+    if tool.name in LOCATION_SETTINGS
     else tool
     for tool in MANAGER_TOOLS
 )
@@ -1312,6 +1313,14 @@ def manager_toolbox(user, company_id, location_id, locations: dict[str, str] | N
         tools=OWNER_TOOLS if locations else MANAGER_TOOLS,
         ids={"company_id": str(company_id), "location_id": str(location_id)},
         locations=locations or {},
+    )
+
+
+def settings_toolbox(everyday: Toolbox) -> Toolbox:
+    """The part that prepares settings reads only settings, as the same person and in the same company."""
+    tools = tuple(tool for tool in OWNER_TOOLS if tool.name in LOCATION_SETTINGS)
+    return Toolbox(
+        user=everyday.user, tools=tools, ids=everyday.ids, calls=everyday.calls, locations=everyday.locations
     )
 
 

@@ -11,7 +11,18 @@ from ninja import Field, File, Form, Router, Schema, UploadedFile
 from ninja.errors import HttpError
 from ninja.responses import Status
 
-from apps.assistant import agreements, calendars, claims, collecting, companywide, llm, reminders, services, shifts
+from apps.assistant import (
+    actions,
+    agreements,
+    calendars,
+    claims,
+    collecting,
+    companywide,
+    llm,
+    reminders,
+    services,
+    shifts,
+)
 from apps.assistant.models import AssistantCommand, ManagerInstruction
 from apps.core.schemas import ErrorOut
 from apps.staffing.models import EmployeeProfile, ShiftType, works_in_q
@@ -153,8 +164,8 @@ def _command_out(command: AssistantCommand) -> AssistantCommandOut:
     plan = command.plan or {}
     expires_at = command.created_at + services.COMMAND_MAX_AGE
     consumed_at = command.rule_set.consumed_at if command.rule_set_id else None
-    hours_only = services.has_hours(plan) and not services.needs_rule_set(plan) and not services.arranges(plan)
-    outside = services.outside_agreements(plan)
+    does = {action.name for action in actions.in_plan(plan)}
+    outside = actions.outside_agreements(plan)
     return AssistantCommandOut(
         id=command.pk,
         text=command.text,
@@ -167,7 +178,7 @@ def _command_out(command: AssistantCommand) -> AssistantCommandOut:
         notes=_notes(command, plan),
         can_apply=(
             command.status == AssistantCommand.Status.READY
-            and services.has_changes(plan)
+            and bool(does)
             and timezone.now() < expires_at
             and (outside or (command.rule_set_id is not None and consumed_at is None))
         ),
@@ -177,18 +188,18 @@ def _command_out(command: AssistantCommand) -> AssistantCommandOut:
         rule_set_id=command.rule_set_id,
         period_label=agreements.label(command.rule_set),
         consumed_at=consumed_at,
-        has_hours=services.has_hours(plan),
-        hours_only=hours_only,
-        has_invites=services.has_invites(plan),
-        has_availability=services.has_availability(plan),
+        has_hours="hours" in does,
+        hours_only="hours" in does and not does & {"agreements", "arrange"},
+        has_invites="invites" in does,
+        has_availability="availability" in does,
         shifts_in=shifts.where_saved(plan),
-        decides_claims=services.decides_claims(plan),
-        has_reminder=services.has_reminder(plan),
-        asks_availability=services.asks_availability(plan),
-        changes_company_rules=services.changes_company_rules(plan),
+        decides_claims="claims" in does,
+        has_reminder="reminder" in does,
+        asks_availability="ask" in does,
+        changes_company_rules="company_rules" in does,
         outside_agreements=outside,
-        changes_agreements=services.needs_rule_set(plan),
-        arranges=services.arranges(plan),
+        changes_agreements="agreements" in does,
+        arranges="arrange" in does,
         run_id=command.generation_run_id,
     )
 

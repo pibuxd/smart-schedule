@@ -694,6 +694,12 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
 - Plan może zawierać zasady, polecenia o osobach, zmiany dyspozycji, decyzje o godzinach i oddanych zmianach, zaproszenia,
   wpisanie na zmianę, zamianę i zdjęcie osób, prośbę o dyspozycje, przypomnienie i ułożenie grafiku. Jedno polecenie to najwyżej 30 zmian
   jednego rodzaju, 10 zmian obsady, 50 decyzji o godzinach i 100 zaproszeń.
+- W środku asystent ma **dwie części w jednej rozmowie**. Codzienna odpowiada na pytania i przygotowuje zmiany grafiku,
+  okresu i dyspozycji. Druga przygotowuje tylko stałe ustawienia lokali i włącza się, gdy wiadomość o nie prosi, a osoba ma
+  do nich prawo. Część codzienna nie ma jak zmienić ustawień. Plan do zatwierdzenia jest zawsze jeden.
+- Gdy ktoś zmieni zasadę z planu po jego przygotowaniu, zatwierdzenie nie zapisuje nic i prosi o nowe polecenie.
+- **Zawsze ręcznie**: usuwanie ludzi, konta, lokali, grup, stanowisk, rodzajów zmian, okresów i grafików, role kierowników,
+  stawki za minione dni i usuwanie stawek, numery kont bankowych, umowa powierzenia i kody dostępu.
 - Zmiana, której nie da się zapisać, blokuje cały plan, a asystent mówi dlaczego. Wyjątki pomija i nazywa: osobę wyłączoną
   z grafiku i osobę, której nie można zaprosić.
 - **Polecenie o osobie** („Ania nie zamyka w piątki”) jest ważniejsze niż prośby pracowników. To dalej życzenie: plan nie obiecuje,

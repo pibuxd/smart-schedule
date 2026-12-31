@@ -258,7 +258,7 @@ public address, never commit server addresses, passwords or keys.
   `first_schedule.py`), asks for availability the first time, adding the period (`ask_availability` → `collecting.py`,
   dates and deadline checked by `scheduling/periods.py`, shared with the API), and decides about volunteers
   (`claim_decisions` → `claims.py`). The owner and the Grafikomat team (never a manager) also change "Zasady" of any
-  locations of the company for good and read their settings (`company_rules` → `companywide.py`, docs/plan.md 81): who may
+  locations of the company for good and read their settings (`SettingsPlan.company_rules` → `companywide.py`, docs/plan.md 81): who may
   is `companywide.may_use`, and a location is only ever looked up by name in `companywide.locations_of`, never by an id
   from the model. An employee's "oddaj moją zmianę" (`EmployeeReply.give_away` → `assistant/giveaway.py`,
   78), "wezmę zmianę Ewy" (`take_shift` → `takeover.py`, 80) and marked days are cards in `TextRequest.cards` (column
@@ -269,6 +269,13 @@ public address, never commit server addresses, passwords or keys.
   inside published periods (`MyScheduleOut.published`); other days read "grafiku jeszcze nie ma".
 - A limit or target for fewer days takes the general one's place there (`engine.problem.with_exceptions`, filled in by
   `problem_builder.requests`).
+- Everything the manager's assistant can do is a row of `ACTIONS` in `apps/assistant/actions.py` (docs/plan.md 88): the
+  answer's fields, the plan's keys, the function that saves it and its part. A new skill is a module with `check` and
+  `apply` and a row there. The chat is one, the assistant has two parts: `everyday` (`llm.CommandPlan`) and `settings`
+  (`llm.SettingsPlan`, called only when the first one passes on `settings_request` and the person may change settings).
+  Lasting settings go only to `SettingsPlan`; `CommandPlan` must not be able to express them. A plan remembers what it was
+  compared with, and saving it over something changed meanwhile is a 409. What stays manual (Piotr's list,
+  31.12.2026): removing anything, roles, rates for past days, bank accounts, the agreement and access codes.
 - What only the operator can fix (the model's service refuses: no credit, a bad key) goes through `apps/core/alerts.py`
   to `DEPLOY_ALERT_URL`, without personal data; tests read it from the `alerts` fixture.
 - Rules a location can use come only from `engine/rules_catalog.py`; `RuleSetting.rule_code` must be in it.
