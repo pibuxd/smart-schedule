@@ -3724,6 +3724,12 @@ wchodzi pięć zabezpieczeń, każde osobno. O dostępie decyduje zawsze serwer,
    `tools.Toolbox._request`, które przypina go do firmy z rozmowy, także odczyt po identyfikatorze (grafik, okres, zmiana).
    Osoba z dwóch firm ma więc dwie rozmowy, które o sobie nie wiedzą. Ekrany działają bez zmian. Nowe narzędzie musi
    przejść `tests/test_assistant_access.py`, który wywołuje każde z listy w swojej i w cudzej firmie.
+2. **Dostęp sprawdzony jeszcze raz przed modelem.** Wiadomość czeka w kolejce, a osoba może w tym czasie stracić dostęp.
+   Zadanie w tle pyta więc od nowa, tuż przed modelem: u kierownika, czy dalej kieruje tym lokalem (`run_command`),
+   u pracownika, czy dalej może tu pisać (`services.may_be_read`: działa konto, profil nie jest wyłączony ani usunięty,
+   osoba pracuje w lokalu okresu). Gdy nie, do modelu nie idzie nic. Wiadomość pracownika zostaje u kierownika bez odczytu
+   (`unread_reason="failed"`, bez powiadomienia i bez kosztu), a „daj asystentowi” (`reread_request`) odmawia
+   i mówi dlaczego.
 
 <a id="s96"></a>
 

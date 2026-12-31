@@ -21,7 +21,7 @@ from ninja.responses import Status
 
 from apps.assistant import giveaway, llm, marking, takeover
 from apps.assistant.context import MAX_CONVERSATION
-from apps.assistant.services import queue_request
+from apps.assistant.services import may_be_read, queue_request
 from apps.availability.models import (
     AvailabilityDay,
     AvailabilityPattern,
@@ -1649,6 +1649,12 @@ def _manager_request_out(row: TextRequest, period: SchedulePeriod | None = None)
     )
 
 
+NOT_READ_ANY_MORE = (
+    "Ta osoba jest wyłączona z grafiku albo nie pracuje już w tym lokalu, więc asystent nie czyta jej wiadomości. "
+    "Przeczytaj tę prośbę samodzielnie."
+)
+
+
 def _can_reread(row: TextRequest) -> bool:
     return (
         llm.is_enabled()
@@ -1752,6 +1758,8 @@ def reread_request(request, request_id: UUID):
         row = ctx.qs(TextRequest).select_for_update().get(pk=row.pk)
         if not _can_reread(row):
             raise HttpError(409, "Tej prośby nie da się teraz dać asystentowi. Odśwież stronę.")
+        if not may_be_read(row):
+            raise HttpError(409, NOT_READ_ANY_MORE)
         was_off = row.unread_reason == TextRequest.UnreadReason.OFF
         row.status = TextRequest.Status.NEW
         row.interpretation = None

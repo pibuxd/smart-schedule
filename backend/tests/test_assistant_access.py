@@ -3,14 +3,20 @@
 (docs/plan.md 90)."""
 
 import pytest
+from django.utils import timezone
 
 from apps.accounts.models import User
-from apps.assistant import tools
+from apps.assistant import llm, services, tools
+from apps.assistant.models import AssistantUsage
+from apps.availability.api import NOT_READ_ANY_MORE
+from apps.availability.models import TextRequest
+from apps.notifications.models import Notification
 from apps.scheduling.editing import publish
 from apps.scheduling.generation import request_generation, run_generation
 from apps.staffing.models import EmployeeProfile
-from apps.tenancy.models import Membership, Role
+from apps.tenancy.models import Location, Membership, Role
 from tests.conftest import next_phone
+from tests.test_assistant import reading, send_request
 from tests.test_generation import FAST, MON, _ctx, shop  # noqa: F401  (fixture)
 
 pytestmark = pytest.mark.django_db
@@ -101,3 +107,77 @@ def test_the_screens_of_both_companies_stay_open(api, both, shop, other):
     for data in (shop, other):
         assert api.get(f"/api/manager/overview?company_id={data['company'].pk}").status_code == 200
         assert api.get(f"/api/locations/{data['location'].pk}/setup").status_code == 200
+
+
+# ----------------------------------------------------------------- a message that waited in the queue
+
+
+def switched_off(shop, profile):
+    profile.is_active = False
+    profile.save(update_fields=["is_active"])
+
+
+def removed_for_good(shop, profile):
+    switched_off(shop, profile)
+    EmployeeProfile.objects.filter(pk=profile.pk).update(removed_at=timezone.now())
+
+
+def blocked_account(shop, profile):
+    User.objects.filter(pk=profile.membership.user_id).update(is_active=False)
+
+
+def moved_to_another_location(shop, profile):
+    profile.home_location = Location.objects.create(company=shop["company"], name="Wieliczka")
+    profile.save(update_fields=["home_location"])
+
+
+@pytest.fixture
+def model(settings, monkeypatch):
+    """The messages the model got; it answers each one."""
+    settings.OPENROUTER_API_KEY = "test-key"
+    seen = []
+
+    def read_request(text, context, toolbox=None):
+        seen.append(text)
+        return reading(answer="Masz wtedy wolne.", type=None)
+
+    monkeypatch.setattr(llm, "read_request", read_request)
+    return seen
+
+
+@pytest.mark.parametrize("change", [switched_off, removed_for_good, blocked_account, moved_to_another_location])
+def test_a_waiting_message_of_someone_without_access_never_reaches_the_model(api, shop, model, change):
+    api.login(shop["worker"])
+    request_id = send_request(api, shop).json()["id"]
+    change(shop, shop["employee"])
+
+    assert services.interpret_request(request_id) == "needs_manager"
+
+    row = TextRequest.objects.get(pk=request_id)
+    assert model == [] and row.reply == ""
+    assert (row.unread_reason, row.interpretation, row.assistant_answer) == ("failed", None, {"error": "no access"})
+    assert not AssistantUsage.objects.exists() and not Notification.objects.filter(user=shop["manager"]).exists()
+
+
+def test_a_person_of_two_locations_is_read_in_both(api, shop, model):
+    moved_to_another_location(shop, shop["employee"])
+    shop["employee"].extra_locations.set([shop["location"]])
+    api.login(shop["worker"])
+    request_id = send_request(api, shop).json()["id"]
+
+    services.interpret_request(request_id)
+
+    assert len(model) == 1
+
+
+def test_a_manager_cannot_hand_such_a_message_to_the_assistant(api, shop, model):
+    api.login(shop["worker"])
+    request_id = send_request(api, shop).json()["id"]
+    TextRequest.objects.filter(pk=request_id).update(status="needs_manager", unread_reason="failed")
+    switched_off(shop, shop["employee"])
+    api.login(shop["manager"])
+
+    refused = api.post(f"/api/requests/{request_id}/reread")
+
+    assert refused.status_code == 409 and refused.json()["detail"] == NOT_READ_ANY_MORE
+    assert TextRequest.objects.get(pk=request_id).status == "needs_manager"

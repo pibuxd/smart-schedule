@@ -375,6 +375,15 @@ def saved_requests(row: TextRequest):
     )
 
 
+def may_be_read(row: TextRequest) -> bool:
+    """The person who wrote could still send this message: they work here (in the period's location too), are not
+    switched off and can log in. The rule of `POST /me/requests`, asked again because a message waits in a queue."""
+    person = row.employee
+    if not (person.is_active and person.membership.user.is_active and has_access(person.membership)):
+        return False
+    return row.period_id is None or person.works_in(row.period.location_id)
+
+
 def interpret_request(
     request_id: str, text: str | None = None, today: date | None = None, *, written_at: str | None = None
 ) -> str:
@@ -405,7 +414,12 @@ def interpret_request(
         return "skipped"
     today = today or row.written_at.astimezone(ZoneInfo(row.location.timezone)).date()
     outcome = _Outcome(TextRequest.Status.NEEDS_MANAGER, reason=TextRequest.UnreadReason.OFF)
-    if llm.is_enabled():
+    if llm.is_enabled() and not may_be_read(row):
+        # Nothing of it goes to the model. The managers keep the words, as with any message the assistant did not read.
+        logger.info("request %s not read: the person no longer has access", row.pk)
+        outcome.reason = TextRequest.UnreadReason.FAILED
+        outcome.answer = {"error": "no access"}
+    elif llm.is_enabled():
         outcome.reason = TextRequest.UnreadReason.FAILED
         toolbox = tools.employee_toolbox(row.employee.membership.user, row.company_id)
         usage = llm.Usage()
