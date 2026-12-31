@@ -11,7 +11,7 @@ from django.contrib.auth.models import Group, Permission
 from django.db import connection
 from django.db.models import DateField, F
 from django.test.utils import CaptureQueriesContext
-from django.urls import reverse
+from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 from procrastinate.contrib.django.models import ProcrastinateJob
 
@@ -49,7 +49,7 @@ from tests.conftest import next_phone
 
 pytestmark = pytest.mark.django_db
 
-START = reverse("admin:index")
+START = reverse_lazy("admin:index")  # lazy: reading the urls while tests are collected builds the API with DEBUG on
 MESSAGE = "Ania nie może z Kasią, telefon 601 999 888"
 
 
