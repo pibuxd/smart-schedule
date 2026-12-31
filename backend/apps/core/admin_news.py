@@ -152,6 +152,16 @@ KINDS = (
         location=attrgetter("location"),
         state=status,
     ),
+    # A leave belongs to the person; the manager of their main location decides about it.
+    Kind(
+        "leave.LeaveRequest",
+        "created_at",
+        "Urlop",
+        related=("employee__membership__user", "employee__home_location"),
+        who=_employee,
+        location=attrgetter("employee.home_location"),
+        state=status,
+    ),
     Kind(
         "marketplace.ShiftOffer",
         "created_at",

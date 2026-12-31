@@ -15,6 +15,7 @@ GROUPS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
             "marketplace.ShiftOffer",
             "marketplace.ShiftClaim",
             "worktime.HoursChange",
+            "leave.LeaveRequest",
             "availability.AvailabilitySubmission",
             "notifications.Notification",
             "assistant.AssistantUsage",

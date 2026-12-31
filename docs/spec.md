@@ -806,8 +806,8 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
   której lista jest ułożona, stoi w pierwszej kolumnie, a w ustawieniach pierwsza jest nazwa. Ustawienia bez daty zaczynają się
   od firm założonych ostatnio.
 - **„Co nowego”** na stronie startowej to jedna lista ostatnich zdarzeń ze wszystkich firm: nowe firmy i konta, zaproszenia,
-  umowy, dostęp, grafiki, dyspozycje, wiadomości do asystenta, inne godziny i oddane zmiany. Mówi, co się stało, gdzie i kiedy,
-  i prowadzi do szczegółów. Kilka takich samych zdarzeń z rzędu to jeden wiersz z liczbą.
+  umowy, dostęp, grafiki, dyspozycje, wiadomości do asystenta, urlopy, inne godziny i oddane zmiany. Mówi, co się stało,
+  gdzie i kiedy, i prowadzi do szczegółów. Kilka takich samych zdarzeń z rzędu to jeden wiersz z liczbą.
 - „Co nowego” nie pokazuje treści wiadomości, numerów telefonu ani kodów. Konto z ograniczonymi prawami widzi tylko zdarzenia
   z list, które może otworzyć.
 - Menu jest ułożone według tego, do czego lista służy: Na bieżąco, Firmy i ludzie, Grafiki i dyspozycje, Dostęp i kody,

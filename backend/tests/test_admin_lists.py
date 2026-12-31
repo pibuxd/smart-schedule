@@ -22,6 +22,7 @@ from apps.billing.models import AccessCode, AccessGrant, CodeAttempt, CodeRedemp
 from apps.core import admin_news, admin_site
 from apps.core.admin_base import NewestFirstAdmin
 from apps.core.demo_data import BAKERY_COMPANY_ID, create_demo_data
+from apps.leave.models import LeaveRequest
 from apps.marketplace.models import ShiftClaim, ShiftOffer
 from apps.notifications.models import Notification, PushDevice
 from apps.pay.models import PersonalRate, PositionRate
@@ -125,6 +126,9 @@ def one_of_each(n: int, at: datetime) -> dict:
         location=location, text=MESSAGE, plan={"reply": MESSAGE}, created_by=user, created_at=at
     )
     TextRequest.objects.create(employee=worker, month=day.replace(day=1), text=MESSAGE, reply=MESSAGE, created_at=at)
+    leave = LeaveRequest(employee=worker, created_at=at)
+    leave.set_dates([day])
+    leave.save()
     AssistantUsage.objects.create(
         kind="employee",
         location=location,
