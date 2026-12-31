@@ -5,6 +5,7 @@ enum NotificationOutLinkValue {
   availability("availability"),
   offers("offers"),
   hours("hours"),
+  leaves("leaves"),
   none("none");
 
   const NotificationOutLinkValue(this.value);
@@ -17,6 +18,7 @@ sealed class NotificationOutLink {
   static const availability = NotificationOutLinkKnown(NotificationOutLinkValue.availability);
   static const offers = NotificationOutLinkKnown(NotificationOutLinkValue.offers);
   static const hours = NotificationOutLinkKnown(NotificationOutLinkValue.hours);
+  static const leaves = NotificationOutLinkKnown(NotificationOutLinkValue.leaves);
   static const none = NotificationOutLinkKnown(NotificationOutLinkValue.none);
   factory NotificationOutLink.fromJson(Object? json) {
     if (!(json is String)) {

@@ -2,6 +2,7 @@
 
 import 'availability_day_out.dart';
 import 'availability_period_out.dart';
+import 'my_leave_out.dart';
 
 class MyCalendarOut {
   const MyCalendarOut({
@@ -14,6 +15,9 @@ class MyCalendarOut {
     required this.submittedAt,
     this.submittedByManager = false,
     required this.locationNames,
+    this.leaveAskable,
+    this.leaves,
+    this.leaveNeedsApproval = true,
     this.additionalProperties = const {},
   });
 
@@ -38,6 +42,13 @@ class MyCalendarOut {
       submittedAt: json["submitted_at"] == null ? null : DateTime.parse(json["submitted_at"] as String).toUtc(),
       submittedByManager: json.containsKey("submitted_by_manager") ? json["submitted_by_manager"] as bool : false,
       locationNames: (json["location_names"] as List<Object?>).map((item) => item as String).toList(),
+      leaveAskable: json.containsKey("leave_askable")
+          ? (json["leave_askable"] as List<Object?>).map((item) => item as String).toList()
+          : null,
+      leaves: json.containsKey("leaves")
+          ? (json["leaves"] as List<Object?>).map((item) => MyLeaveOut.fromJson(item as Map<String, Object?>)).toList()
+          : null,
+      leaveNeedsApproval: json.containsKey("leave_needs_approval") ? json["leave_needs_approval"] as bool : true,
       additionalProperties: {
         for (final entry in json.entries)
           if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
@@ -63,6 +74,12 @@ class MyCalendarOut {
 
   final List<String> locationNames;
 
+  final List<String>? leaveAskable;
+
+  final List<MyLeaveOut>? leaves;
+
+  final bool leaveNeedsApproval;
+
   static const _knownKeys = <String>{
     "start",
     "end",
@@ -73,6 +90,9 @@ class MyCalendarOut {
     "submitted_at",
     "submitted_by_manager",
     "location_names",
+    "leave_askable",
+    "leaves",
+    "leave_needs_approval",
   };
 
   final Map<String, Object?> additionalProperties;
@@ -89,5 +109,8 @@ class MyCalendarOut {
     "submitted_at": this.submittedAt?.toUtc().toIso8601String(),
     "submitted_by_manager": this.submittedByManager,
     "location_names": this.locationNames.map((item) => item).toList(),
+    if (this.leaveAskable != null) "leave_askable": this.leaveAskable?.map((item) => item).toList(),
+    if (this.leaves != null) "leaves": this.leaves?.map((item) => item.toJson()).toList(),
+    "leave_needs_approval": this.leaveNeedsApproval,
   };
 }

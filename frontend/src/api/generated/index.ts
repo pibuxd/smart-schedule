@@ -3,6 +3,7 @@ export * from './auth/auth';
 export * from './availability/availability';
 export * from './billing/billing';
 export * from './deletions/deletions';
+export * from './leave/leave';
 export * from './marketplace/marketplace';
 export * from './notifications/notifications';
 export * from './pay/pay';

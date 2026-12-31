@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from apps.assistant import calendars, llm, marking, readings
 from apps.availability.models import AvailabilityDay
+from apps.leave.models import LeaveRequest
 from apps.scheduling.models import SchedulePeriod
 from tests.test_assistant import reading, shop  # noqa: F401  (fixture)
 from tests.test_assistant import with_key as with_key
@@ -161,3 +162,34 @@ def test_more_days_than_one_save_takes(api, b, with_key, monkeypatch):
     row = send(api, b, monkeypatch, reply(mark(f"{first}..{last}", state="cannot")))
     assert len(row["calendar_marks"]["days"]) == marking.MAX_DAYS and marking.TOO_MANY in row["reply"]
     assert save(api, b, row["calendar_marks"]).status_code == 204
+
+
+def leave_on(b, day) -> LeaveRequest:
+    AvailabilityDay.objects.create(employee=b["ola"], date=day, state="cannot")
+    leave = LeaveRequest(company=b["company"], employee=b["ola"])
+    leave.set_dates([day])
+    leave.save()
+    return leave
+
+
+def test_days_of_a_leave_are_left_out_so_the_others_can_be_saved(api, b, with_key, monkeypatch):
+    first = b["start"] + timedelta(days=3)
+    leave = leave_on(b, first)
+    row = send(api, b, monkeypatch, reply(mark(f"{first}..{first + timedelta(days=2)}", state="prefer")))
+    card = row["calendar_marks"]
+    assert [day["date"] for day in card["days"]] == [str(first + timedelta(days=n)) for n in (1, 2)]
+    assert "masz urlop" in row["reply"] and "Wycofaj urlop" in row["reply"]
+    # Asked for after the card was made.
+    leave.set_dates([first, first + timedelta(days=1)])
+    leave.save()
+    AvailabilityDay.objects.create(employee=b["ola"], date=first + timedelta(days=1), state="cannot")
+    card = read_again(api, b, row)["calendar_marks"]
+    assert [day["date"] for day in card["days"]] == [str(first + timedelta(days=2))]
+    assert save(api, b, card).status_code == 204
+
+
+def test_only_days_of_a_leave_bring_no_card(api, b, with_key, monkeypatch):
+    first = b["start"] + timedelta(days=3)
+    leave_on(b, first)
+    row = send(api, b, monkeypatch, reply(mark(first, state="prefer")))
+    assert row["calendar_marks"] is None and "masz urlop" in row["reply"]

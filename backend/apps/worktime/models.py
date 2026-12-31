@@ -85,7 +85,8 @@ class HoursChange(CompanyOwnedModel):
         ]
 
     def __str__(self) -> str:
-        return f"{self.employee} {self.date}: {self.start_at:%H:%M}–{self.end_at:%H:%M} ({self.get_status_display()})"
+        start, end = timezone.localtime(self.start_at), timezone.localtime(self.end_at)
+        return f"{self.employee} {self.date:%d.%m.%Y}: {start:%H:%M}–{end:%H:%M} ({self.get_status_display()})"
 
     @property
     def key(self) -> tuple[str, str, str]:

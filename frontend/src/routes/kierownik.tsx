@@ -107,6 +107,7 @@ function ManagerLayout() {
               <ManagerAccount me={me} onSignOut={signOut.run} />
               <ManagerMenuButton
                 me={me}
+                companyId={company.id}
                 companyName={company.name}
                 worksShifts={company.works_shifts ?? false}
                 onSignOut={signOut.run}

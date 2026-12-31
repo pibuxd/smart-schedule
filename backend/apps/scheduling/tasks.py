@@ -4,6 +4,7 @@ import logging
 
 from procrastinate.contrib.django import app
 
+from apps.core import memory
 from apps.scheduling import generation
 
 logger = logging.getLogger(__name__)
@@ -11,7 +12,10 @@ logger = logging.getLogger(__name__)
 
 @app.task(queue="solver", name="scheduling.solve_schedule")
 def solve_schedule(run_id: str) -> str:
-    run = generation.run_generation(run_id)
+    try:
+        run = generation.run_generation(run_id)
+    finally:
+        memory.give_back()  # the worker lives for weeks; the next schedule may be a small one
     if run is None:
         logger.warning("generation run %s does not exist", run_id)
         return "missing"

@@ -73,6 +73,12 @@ def alerts(settings, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def no_solver_memory_limit(settings):
+    """All tests share one process, so its size says nothing about a single schedule."""
+    settings.SOLVER_MEMORY_LIMIT_MB = 0
+
+
+@pytest.fixture(autouse=True)
 def no_waiting_between_tries(monkeypatch):
     """A failed model call is sent again at once in tests."""
     from apps.assistant import llm

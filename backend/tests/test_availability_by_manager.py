@@ -75,10 +75,10 @@ def test_the_manager_marks_days_with_and_without_hours(api, bakery):
         ("cannot", None, True, False),
         ("prefer", "06:00:00", True, False),
     ]
-    assert body["submitted_at"] is None and body["locked"] == body["arranged"] == []
+    assert body["submitted_at"] is None and body["locked"] == body["leave"] == body["arranged"] == []
     assert api.get(url(bakery)).json() == body
     [row] = api.get(f"/api/periods/{bakery['period'].pk}/availability").json()["employees"]
-    assert row == {k: v for k, v in body.items() if k not in ("locked", "arranged")}
+    assert row == {k: v for k, v in body.items() if k not in ("locked", "leave", "arranged")}
     # The person sees the same calendar and may still correct it.
     api.login(bakery["worker"])
     calendar = f"/api/me/calendar?company_id={bakery['company'].pk}&start={start}&end={bakery['end']}"

@@ -20,6 +20,7 @@ from apps.assistant import llm, readings, services, tools
 from apps.availability import api as availability
 from apps.availability.api import MAX_AHEAD_DAYS, NO_HOURS, UNMARKED, DayIn, DayValue
 from apps.availability.models import AvailabilityState, AvailabilitySubmission
+from apps.leave import services as leave
 from apps.scheduling.models import Assignment, SchedulePeriod
 from apps.scheduling.periods import month_end
 from apps.staffing.models import EmployeeProfile
@@ -28,6 +29,10 @@ from apps.tenancy.models import Location
 
 SAVED_NOTE = "Dyspozycje zapiszę w kalendarzu od razu po zatwierdzeniu."
 TOLD_NOTE = " Pracownik dostanie powiadomienie."
+ON_LEAVE = (
+    "Pomijam dni urlopu, o którym nie decydujesz ({name}: {days}). Zmieni je ta osoba, gdy wycofa urlop, albo "
+    "kierownik, który o nim decyduje."
+)
 NO_DAYS = "Dyspozycje osoby {name}: napisz, o które dni albo o który miesiąc chodzi."
 BAD_DAYS = "Dyspozycje osoby {name}: nie rozumiem dni. Podaj daty, dni tygodnia albo miesiąc."
 UNTIL = "Zmienię dni tylko do {last:%d.%m.%Y}. Jeśli ma tak zostać dłużej, napisz, do kiedy."
@@ -298,6 +303,14 @@ def _checked_days(
         return entry
     now = availability.marked_days(ctx, profile, open_days)
     wanted, given_up = wanted_days(marks, open_days, now)
+    on_leave = {
+        d for d in leave.days_not_mine(ctx, profile) & open_days if _said(wanted[d]) != _said(now.get(d, UNMARKED))
+    }
+    if on_leave:
+        open_days -= on_leave
+        say = result.note if open_days else result.refuse
+        say(ON_LEAVE.format(name=name, days=readings._date_words(sorted(on_leave))))
+        wanted, given_up = wanted_days(marks, open_days, now)
     if given_up:
         hours = " i ".join(readings.hours_words({"from_time": a, "to_time": b}) for a, b in sorted(given_up))
         result.note(

@@ -33,6 +33,7 @@ from apps.staffing.models import (
     StaffingRule,
     works_in_q,
 )
+from apps.staffing.personal_data import PersonalData
 from apps.staffing.targets import job_hours, month_days
 from apps.tenancy import invitations
 from apps.tenancy.context import TenantContext, context_for
@@ -178,6 +179,11 @@ class EmployeeOut(Schema):
     bank_account: str = ""
     # The person also has an account in another company, so only they change their name and bank account number.
     other_company: bool = False
+    # Whether this manager may change the name and the bank account number: the person themselves, whoever runs their
+    # main location, and only the owner for a manager or an owner. (`other_company` stops everybody.)
+    can_change_account: bool = True
+    # The number may still be corrected: the person has not accepted any invitation and never worked here before.
+    can_change_phone: bool = False
     position_ids: list[UUID]
     experience: ExperienceLevel
     # The level on each of the person's positions (the default `experience` unless set otherwise).
@@ -213,7 +219,8 @@ class EmployeeIn(Schema):
     # The name belongs to the person's account: changed only when the account is in this company alone.
     first_name: str | None = Field(None, max_length=80)
     last_name: str | None = Field(None, max_length=80)
-    # Also on the account, with the same rule as the name; "" removes it. The person gets a notification.
+    # Also on the account, with the same rules as the name (`EmployeeOut.can_change_account`); "" removes it. The person
+    # gets a notification.
     bank_account: str | None = Field(None, max_length=200)
     # Only until the person accepts the invitation (to correct a typo). Then the number is their login, so only the
     # superadmin changes it (docs/spec.md, "Zmiana numeru telefonu").
@@ -578,9 +585,12 @@ def _employee_out(
     here: set | None = None,
     other_company: bool | None = None,
     waiting: dict[str, UUID] | None = None,
+    *,
+    personal: PersonalData,
 ) -> EmployeeOut:
     """`position_ids`: all of the person's positions (the revision covers them all). With `location`, only that
-    location's positions are shown. `waiting`: `_waiting_invitations` of the listed location."""
+    location's positions are shown. `waiting`: `_waiting_invitations` of the listed location. `personal`: whose name and
+    bank account number the manager who asks may change."""
     levels = levels or {}
     user = profile.membership.user
     if other_company is None:
@@ -624,6 +634,8 @@ def _employee_out(
         invitation_id=waiting.get(user.shown_phone),
         bank_account=user.bank_account,
         other_company=other_company,
+        can_change_account=personal.why_not_change(profile) is None,
+        can_change_phone=personal.manages_main_location(profile) and invitations.number_can_change(profile),
         position_ids=position_ids,
         experience=profile.experience,
         position_experience=[
@@ -718,9 +730,17 @@ def location_employees(request, location_id: UUID):
         .values_list("user_id", flat=True)
     )
     waiting = _waiting_invitations(location)
+    personal = PersonalData(ctx, profiles)
     return [
         _employee_out(
-            p, positions[p.pk], levels[p.pk], location, here, p.membership.user_id in elsewhere, waiting
+            p,
+            positions[p.pk],
+            levels[p.pk],
+            location,
+            here,
+            p.membership.user_id in elsewhere,
+            waiting,
+            personal=personal,
         ).model_copy(update={"draft_shifts": drafts.get(p.pk, 0), "published_shifts": published.get(p.pk, 0)})
         for p in profiles
     ]
@@ -771,6 +791,18 @@ def _upcoming_shifts(ctx: TenantContext, profiles, status: str) -> dict:
     return {row["employee"]: row["n"] for row in rows}
 
 
+def _person_in_list(ctx: TenantContext, profile_id: UUID, location: Location | None = None) -> EmployeeOut:
+    """One person as they are now, for the manager who asks."""
+    profile = ctx.qs(EmployeeProfile).select_related("membership__user", "home_location").get(pk=profile_id)
+    return _employee_out(
+        profile,
+        _position_ids([profile])[profile.pk],
+        _position_levels([profile])[profile.pk],
+        location,
+        personal=PersonalData(ctx, [profile]),
+    )
+
+
 @router.post(
     "/locations/{location_id}/employees/me",
     response={200: EmployeeOut, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut},
@@ -805,18 +837,15 @@ def add_myself_as_employee(request, location_id: UUID):
         ctx.qs(Invitation).filter(
             location=location, phone_e164=ctx.user.phone_e164, role=Role.EMPLOYEE, status=InvitationStatus.PENDING
         ).update(status=InvitationStatus.ACCEPTED, decided_at=timezone.now())
-    profile = ctx.qs(EmployeeProfile).select_related("membership__user", "home_location").get(pk=profile.pk)
-    return _employee_out(
-        profile, _position_ids([profile])[profile.pk], _position_levels([profile])[profile.pk], location
-    )
+    return _person_in_list(ctx, profile.pk, location)
 
 
 def _changed_account(ctx: TenantContext, profile: EmployeeProfile, payload: EmployeeIn):
     """The person's account with the new name and bank account number applied (not saved) and the names of the
     changed fields, or None when nothing changes.
 
-    The account is shared by every company the person works for, so nothing changes when the person also has
-    another company."""
+    Not every manager of the person may do it (`PersonalData.why_not_change`). The account is shared by every company
+    the person works for, so nothing changes when the person also has another company."""
     user = profile.membership.user
     first = payload.first_name.strip() if payload.first_name is not None else user.first_name
     last = payload.last_name.strip() if payload.last_name is not None else user.last_name
@@ -830,6 +859,7 @@ def _changed_account(ctx: TenantContext, profile: EmployeeProfile, payload: Empl
     changed = [name for name, value in new.items() if value != getattr(user, name)]
     if not changed:
         return None
+    PersonalData(ctx, [profile]).require_change(profile)
     if not first and {"first_name", "last_name"} & set(changed):
         raise HttpError(400, "Wpisz imię.")
     if user.memberships.exclude(company=ctx.company).exists():  # tenant-ok: only checks other companies exist
@@ -863,10 +893,8 @@ def update_employee(request, employee_id: UUID, payload: EmployeeIn):
     ctx.require_writable()
     if profile.removed_at is not None:
         raise HttpError(404, "Nie znaleziono.")
-    if payload.revision is not None:
-        current = _employee_out(profile, _position_ids([profile])[profile.pk], _position_levels([profile])[profile.pk])
-        if current.revision != payload.revision:
-            raise HttpError(409, "Ktoś zmienił dane tej osoby. Zamknij formularz i otwórz go ponownie.")
+    if payload.revision is not None and _person_in_list(ctx, profile.pk).revision != payload.revision:
+        raise HttpError(409, "Ktoś zmienił dane tej osoby. Zamknij formularz i otwórz go ponownie.")
     sent = set(payload.model_fields_set)
     if payload.target_fte is not None and payload.target_hours_month is not None:
         raise HttpError(400, "Wybierz etat albo wpisz własny cel godzin, nie oba naraz.")
@@ -893,7 +921,7 @@ def update_employee(request, employee_id: UUID, payload: EmployeeIn):
     if payload.phone is not None:
         if location.pk != profile.home_location_id:
             raise HttpError(409, f"Numer poprawia kierownik lokalu głównego tej osoby ({profile.home_location.name}).")
-        invitations.change_invited_phone(profile, payload.phone)
+        invitations.change_invited_phone(ctx, profile, payload.phone)
     for field_name in changed:
         setattr(profile, field_name, shared[field_name])
     if (
@@ -939,10 +967,7 @@ def update_employee(request, employee_id: UUID, payload: EmployeeIn):
         stale = ctx.qs(PositionExperience).filter(employee=profile)
         stale.exclude(position_id__in=own).delete()
         stale.filter(level=profile.experience).delete()
-    profile = ctx.qs(EmployeeProfile).select_related("membership__user", "home_location").get(pk=profile.pk)
-    return _employee_out(
-        profile, _position_ids([profile])[profile.pk], _position_levels([profile])[profile.pk], location
-    )
+    return _person_in_list(ctx, profile.pk, location)
 
 
 @router.delete(

@@ -67,7 +67,7 @@ DJANGO_DEBUG=1 uv run python manage.py runserver          # API on :8000
 DJANGO_DEBUG=1 uv run python manage.py procrastinate worker   # all queues (in Docker: `worker`, `assistant`, `solver`)
 uv run python manage.py assistant_misses --days 30 > misses.csv   # what the assistant could not turn into settings
 uv run python manage.py assistant_costs --month 2026-11 --by person > costs.csv   # what the assistant cost (also --by location|company)
-docker compose exec -T -e PART=1 api python manage.py shell < tryouts/assistant.py   # talk to the real model, saves nothing (parts 1-7, docs/plan.md 79)
+docker compose exec -T -e PART=1 api python manage.py shell < tryouts/assistant.py   # talk to the real model, saves nothing (parts 1-8, docs/plan.md 79)
 uv run python manage.py generate_schedule --company 6a1e0000-0000-4000-8000-000000000001  # try the generator now
 uv run python manage.py tester_location [--name "…"] [--days 90]   # the store testers' location: create it or see places
 uv run python manage.py review_account [--reset|--delete]  # the store reviewers' demo company (REVIEW_LOGIN_* set)
@@ -139,6 +139,11 @@ public address, never commit server addresses, passwords or keys.
   (`billing.services.set_access`, history in `AccessGrant`). What is left on the szybkisms.pl and OpenRouter accounts
   (`support/balances.py`, docs/plan.md 71) is read live and shown only there, as two small amounts in the header;
   OpenRouter's needs `OPENROUTER_BALANCE_KEY`, a management key that only reads billing.
+- Django admin (docs/plan.md 85): an admin class inherits `NewestFirstAdmin` (`apps/core/admin_base.py`), for a
+  company's rows `CompanyOwnedAdmin`: newest first, with the date as the first column and filter. Another order goes in
+  `list_ordering`, never `ordering` (it would also sort filters and form choices). Add the model to a group in
+  `GROUPS` (`apps/core/admin_site.py`) and `list_select_related` for what the columns read; an event worth
+  watching also to `KINDS` (`admin_news.py`), without message texts, phone numbers or codes.
 - Auth: every endpoint needs a session (`auth=django_auth` is the API default, CSRF included); only `health`,
   `auth/*` and `GET /me` use `auth=None`. Endpoints addressed by an object id start with
   `ctx, obj = context_for(request, Model, id)`. Every endpoint that changes company data calls
@@ -182,8 +187,9 @@ public address, never commit server addresses, passwords or keys.
   `~…`, never active; `create_invited`). Accepting moves the same profile to the real account (`invitations._join`);
   declining, cancelling and "Usuń z lokalu" all end in `removal.remove_from_location`. So: show a person's number with
   `User.shown_phone`, never `phone_e164`; never show the company anything from the account behind an invited number;
-  `notify` skips stand-ins; "who can log in" is `user__invited_phone=""`. Whatever changes who works in a company takes
-  `removal.lock_company` first, then the person.
+  `notify` skips stand-ins; "who can log in" is `user__invited_phone=""`. Who sends, cancels and readdresses an
+  invitation in a role is `invitations.may_decide`; somebody invited back keeps their number (`number_can_change`).
+  Whatever changes who works in a company takes `removal.lock_company` first, then the person.
 - Users: `apps.accounts.User`, login field `phone_e164` (E.164, normalized with `normalize_phone`: no
   code = Polish; another country needs its code, and invitations also a mobile number, `mobile=False` for the
   account, admin and login; `invitations.invitable_phone` lets in a number with an account; a list may say its
@@ -192,8 +198,9 @@ public address, never commit server addresses, passwords or keys.
   have no password; only the Django admin superuser has one.
   `User.bank_account` (optional plain text as written, any bank; `normalize_bank_account` only tidies spaces) belongs
   to the person like the name: set in "Twoje dane" (`PATCH /me`) or by a manager with the name's rule
-  (`staffing.api._changed_account`, `EmployeeOut.other_company`; the person gets `bank_account_set`). Only the person
-  and the managers of their locations see it; never put it in the assistant's tool results (`tools.DROPPED_KEYS`).
+  (`staffing.api._changed_account`, `EmployeeOut.other_company`; the person gets `bank_account_set`). Which manager
+  changes the name and the number is decided only by `staffing/personal_data.py` (`PersonalData`). Only the person and
+  the managers of their locations see it; never put it in the assistant's tool results (`tools.DROPPED_KEYS`).
 - Lists of people the API sends are in the Polish alphabet: sort with `apps/core/names.py` (`by_surname`,
   `polish_order`), never with the database's or Python's order of characters.
 - A person can work in several locations of a company: `EmployeeProfile.home_location` (main) plus
@@ -237,6 +244,12 @@ public address, never commit server addresses, passwords or keys.
   accepted plan saves it through the same `availability.api.change_person_days`, refusing days changed since the proposal
   (`seen`); an employee's assistant only prepares the days (`EmployeeReply.calendar_changes` → `assistant/marking.py`,
   docs/plan.md 80), "Zapisz w kalendarzu" under the answer saves them.
+- Leave ("Urlopy", docs/plan.md 86): `apps/leave`. "Nie mogę" on days no location of the person has asked about yet
+  (`leave_askable` in `GET /me/calendar`) brings "Czy to urlop?"; a "tak" waits in the manager's tab for the main location's
+  managers. Days of a waiting or approved leave are always "nie mogę" in the calendar, the only thing the generator
+  reads: whatever writes `AvailabilityDay` for a person goes through `leave.services.guard` or `release`. A manager's own
+  leave in their main location is approved at once (`needs_no_approval`). A decision never
+  changes the calendar or a schedule.
 - The manager's assistant also puts people on shifts, swaps them and takes them off (`CommandPlan.shift_changes` →
   `apps/assistant/shifts.py`, docs/plan.md 76 and 80) and reminds about availability (`remind_availability` → `assistant/reminders.py`, 77), always through the
   services the screens use (`scheduling.editing`, `manager_reassign` / `manager_swap`, `scheduling.asking.ask`). The plan is
@@ -244,7 +257,10 @@ public address, never commit server addresses, passwords or keys.
   app, not the model, asks which place is meant. It also (80) arranges a period's first schedule (`arrange` →
   `first_schedule.py`), asks for availability the first time, adding the period (`ask_availability` → `collecting.py`,
   dates and deadline checked by `scheduling/periods.py`, shared with the API), and decides about volunteers
-  (`claim_decisions` → `claims.py`). An employee's "oddaj moją zmianę" (`EmployeeReply.give_away` → `assistant/giveaway.py`,
+  (`claim_decisions` → `claims.py`). The owner and the Grafikomat team (never a manager) also change "Zasady" of any
+  locations of the company for good and read their settings (`company_rules` → `companywide.py`, docs/plan.md 81): who may
+  is `companywide.may_use`, and a location is only ever looked up by name in `companywide.locations_of`, never by an id
+  from the model. An employee's "oddaj moją zmianę" (`EmployeeReply.give_away` → `assistant/giveaway.py`,
   78), "wezmę zmianę Ewy" (`take_shift` → `takeover.py`, 80) and marked days are cards in `TextRequest.cards` (column
   `give_away`, `kind` = `give|take|calendar`) with a button; the assistant itself gives, takes and saves nothing.
 - Schedules arranged but not published (period status `draft`) lock their days in "Kiedy mogę" (`unpublished`) and
@@ -270,7 +286,9 @@ public address, never commit server addresses, passwords or keys.
   meanwhile (`_decided`).
   Violation messages are Polish sentences for the manager.
 - Background tasks live in `apps/<app>/tasks.py` (auto-discovered). Arranging schedules goes to queue `solver`,
-  calls to the model to `assistant`, the rest to `default`; `manage.py check_queues` tries each one.
+  calls to the model to `assistant`, the rest to `default`; `manage.py check_queues` tries each one. The solver's worker
+  gives its memory back after every schedule (`apps/core/memory.py`) and stops one that needs more than
+  `SOLVER_MEMORY_LIMIT_MB` (docs/deploy.md "Pamięć").
 - Do not edit generated files: `frontend/src/api/generated/**`, `frontend/src/routeTree.gen.ts`, `mobile/lib/api/generated/**`.
 - Frontend calls the API only through the generated hooks; `src/api/http.ts` adds the session cookie and CSRF token.
 - Every screen has an empty, loading and error state with plain-language Polish text. A failed re-read keeps what is on
