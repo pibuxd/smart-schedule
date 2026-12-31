@@ -21,6 +21,7 @@ from apps.tenancy.models import Location, Membership, Role
 from apps.worktime.models import HoursChange
 from tests.conftest import next_phone
 from tests.test_generation import add_employee
+from tests.test_reports import csv_tables
 
 pytestmark = pytest.mark.django_db
 
@@ -602,12 +603,14 @@ def test_csv_has_overtime_and_shorter_columns(api, bakery):
 
     text = api.get(f"/api/reports/hours.csv?company_id={b['company'].id}&month={day:%Y-%m}").content.decode("utf-8-sig")
 
-    header, line = text.strip().splitlines()
+    (header, line), (_, days, person, _) = csv_tables(text)
     assert header.endswith(
         ";Razem;Nadgodziny (ponad grafik);Krótsze zmiany;Wypłata brutto, zł;W tym dodatki, zł;Godziny bez stawki;"
         "Numer konta;Uwagi"
     )
     assert line.split(";")[-8:] == ["9,25", "1,25", "0,00", "", "", "9,25", "", ""]  # no rates: no pay
+    worked = dict(zip(days.split(";")[2:-2], person.split(";")[2:-2], strict=True))
+    assert [(name.split()[1], value) for name, value in worked.items() if value] == [(f"{day.day}.{day:%m}", "9,25")]
 
 
 # ----------------------------------------------------------------------------------------------- who may do what

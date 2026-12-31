@@ -15,5 +15,9 @@ export interface VersionEmployeeOut {
   max_hours: number | null;
   active: boolean;
   hours_elsewhere?: number;
+  hours_total?: number;
+  job_fte?: number | null;
+  job_hours?: number | null;
+  hours_missing?: number;
   home_location_name?: string | null;
 }

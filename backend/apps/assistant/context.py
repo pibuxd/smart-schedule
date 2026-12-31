@@ -139,6 +139,8 @@ def command_history(command: AssistantCommand) -> str:
                     if (row.plan or {}).get("blocked")
                     else {}
                 ),
+                # What a plan about several locations did not do, and why ("co pominąłeś?").
+                **({"left_out": (row.plan or {})["left_out"]} if (row.plan or {}).get("left_out") else {}),
                 **({"file": row.attachment["name"]} if row.attachment else {}),
             }
             for row in reversed(rows)

@@ -1,9 +1,11 @@
-"""deploy/update.sh and deploy/ci-ready.py say why a version is not deployed instead of ending without a word."""
+"""deploy/update.sh and deploy/ci-ready.py say why a version is not deployed instead of ending without a word, and
+the build cache is cleaned however a deploy ends."""
 
 import importlib.util
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -15,6 +17,8 @@ DEPLOY = Path(__file__).resolve().parents[2] / "deploy"
 REMOTE = "https://github.com/pibuxd/smart-schedule.git"
 COMMIT = "3ec6789" + "0" * 33
 RUN_URL = "https://github.com/pibuxd/smart-schedule/actions/runs/1"
+# What cleans the build cache, as docker is called by update.sh and by cron.
+CLEANING = "builder prune -f --max-used-space 3gb"
 
 
 @pytest.fixture
@@ -85,6 +89,7 @@ class Vps:
     def __init__(self, folder):
         self.github, self.app, self.bin = folder / "github", folder / "app", folder / "bin"
         self.docker_calls = folder / "docker-calls"
+        self.docker_failures = folder / "docker-failures"
         self.env = {
             **os.environ,
             "PATH": f"{self.bin}:{os.environ['PATH']}",
@@ -94,7 +99,14 @@ class Vps:
             **{f"GIT_{field}": "test@example.com" for field in ("COMMITTER_NAME", "COMMITTER_EMAIL")},
         }
         self.bin.mkdir()
-        self.script(self.bin / "docker", f'echo "$@" >> {self.docker_calls}')
+        # Every call is written down. A call that starts with the words of a line of `docker_failures` ends with
+        # that line's code.
+        self.script(
+            self.bin / "docker",
+            f'echo "$@" >> {self.docker_calls}\n'
+            f"[ -f {self.docker_failures} ] || exit 0\n"
+            f'while read -r code start; do case "$*" in "$start"*) exit "$code" ;; esac; done < {self.docker_failures}',
+        )
         (self.github / "deploy").mkdir(parents=True)
         shutil.copy(DEPLOY / "update.sh", self.github / "deploy")
         self.script(self.github / "deploy" / "backup.sh", "exit 0")
@@ -129,6 +141,13 @@ class Vps:
         for folder in (self.github, self.app):
             if folder.exists():
                 (folder / "deploy" / "ci-ready.py").write_text(f"import sys\nsys.exit({reason!r} or 0)\n")
+
+    def docker_fails(self, **codes):
+        """`docker_fails(**{"compose build api": 7})`: such calls of docker end with that code."""
+        self.docker_failures.write_text("".join(f"{code} {start}\n" for start, code in codes.items()))
+
+    def docker_called(self):
+        return self.docker_calls.read_text().splitlines()
 
     def update(self, *args):
         return subprocess.run(  # noqa: S603
@@ -175,3 +194,58 @@ def test_a_version_from_outside_the_branch_is_named(vps):
     other = vps.commit(vps.github)
     vps.git(vps.app, "fetch", "--quiet", "origin", "other")
     vps.assert_refused(vps.update(other), "nie ma na gałęzi main")
+
+
+def test_the_build_cache_is_cleaned_once_when_the_deploy_ends(vps):
+    vps.commit(vps.github)
+    result = vps.update()
+    assert result.returncode == 0, result.stderr
+    assert vps.docker_called().count(CLEANING) == 1
+    assert vps.docker_called()[-2:] == ["compose ps", CLEANING]
+
+
+@pytest.mark.parametrize("step", ["compose build api", "compose run --rm --no-deps -T api python manage.py check"])
+def test_a_deploy_that_fails_after_it_began_to_build_still_cleans_the_cache(vps, step):
+    vps.commit(vps.github)
+    vps.docker_fails(**{step: 7})
+    result = vps.update()
+    assert result.returncode == 7
+    assert vps.docker_called()[-2:] == [step, CLEANING]
+    # Nothing else is cleaned: the images of the version that still runs stay.
+    assert "image prune -f" not in vps.docker_called()
+    assert not (vps.app / ".deployed-commit").exists()
+
+
+def test_a_failed_health_check_still_cleans_the_cache(vps):
+    vps.script(vps.github / "deploy" / "check-health.sh", "exit 3")
+    vps.commit(vps.github)
+    result = vps.update()
+    assert result.returncode == 3
+    assert vps.docker_called()[-1] == CLEANING
+    assert "image prune -f" not in vps.docker_called()
+
+
+def test_cleaning_that_fails_does_not_change_how_the_deploy_ended(vps):
+    newest = vps.commit(vps.github)
+    vps.docker_fails(**{"builder prune": 9})
+    result = vps.update()
+    assert result.returncode == 0, result.stderr
+    assert "The build cache could not be cleaned." in result.stderr
+    assert (vps.app / ".deployed-commit").read_text().strip() == newest
+
+    vps.commit(vps.github)
+    vps.docker_fails(**{"compose build api": 7, "builder prune": 9})
+    result = vps.update()
+    assert result.returncode == 7
+    assert "The build cache could not be cleaned." in result.stderr
+
+
+def test_cron_cleans_the_cache_like_a_deploy_and_never_at_the_minute_of_the_automatic_update():
+    setup = (DEPLOY / "setup-server.sh").read_text()
+    [line] = [line for line in setup.splitlines() if "builder prune" in line]
+    lock = re.search(r"\S+\.lock", (DEPLOY / "auto-update.sh").read_text()).group()
+    assert f"root flock -n {lock} docker {CLEANING} " in line
+    assert f"docker {CLEANING} " in (DEPLOY / "update.sh").read_text()
+    # auto-update.sh holds that lock for a moment every fifth minute, and `flock -n` does not wait.
+    assert "*/5 * * * * root $APP_DIR/deploy/auto-update.sh" in setup
+    assert int(line.split()[0]) % 5
