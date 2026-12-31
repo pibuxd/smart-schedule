@@ -2,30 +2,25 @@
 position, each from a day on, and supplements for hours at a time of day. Only the location's managers read or
 change them; the pay itself is in "Mój grafik" and "Godziny" (`apps.pay.services`)."""
 
-from datetime import date, time, timedelta
+from datetime import date, time
 from decimal import Decimal
-from typing import Literal
 from uuid import UUID
 
 from django.db import transaction
-from django.db.models import Q
-from ninja import Field, Router, Schema
+from ninja import Router, Schema
 from ninja.errors import HttpError
 from ninja.responses import Status
 
 from apps.core.schemas import DeletedOut, ErrorOut
 from apps.history import pay as history
-from apps.pay import rates, removal
+from apps.pay import rates, removal, supplements
 from apps.pay.models import PaySupplement, PersonalRate, PositionRate
-from apps.pay.rates import FIRST, GROSZ, MAX_AMOUNT, NOT_THEIR_POSITION
+from apps.pay.rates import FIRST, NOT_THEIR_POSITION
 from apps.staffing.models import EmployeeProfile, Position
 from apps.tenancy.context import TenantContext, context_for
 from apps.tenancy.models import Location
 
 router = Router(tags=["pay"])
-
-BAD_AMOUNT = "Dodatek to kwota w złotych większa od zera, np. 6,00."
-BAD_PERCENT = "Dodatek w procentach to liczba od 1 do 1000, np. 20."
 
 
 class RateIn(Schema):
@@ -56,27 +51,9 @@ class PersonalRateOut(RateStepOut):
     position_id: UUID
 
 
-SupplementKind = Literal["amount", "percent"]
-
-
-class SupplementIn(Schema):
-    name: str = Field(min_length=1, max_length=60)
-    start_time: time
-    # At or before `start_time` = past midnight; the same time = the whole day.
-    end_time: time
-    weekdays: list[int]  # 0 = Monday … 6 = Sunday
-    kind: SupplementKind = "amount"
-    # Złoty an hour (`amount`) or percent of the shift's rate (`percent`).
-    value: float
-    all_positions: bool = True
-    position_ids: list[UUID] = Field(default_factory=list)
-    # Only when adding: the first day it counts; null = for every shift.
-    valid_from: date | None = None
-
-
-class SupplementChangeIn(SupplementIn):
-    # A new amount, hours, days or positions count from this day; the supplement keeps the old ones before it.
-    change_from: date | None = None
+SupplementKind = supplements.SupplementKind
+SupplementIn = supplements.SupplementIn
+SupplementChangeIn = supplements.SupplementChangeIn
 
 
 class SupplementOut(Schema):
@@ -112,7 +89,6 @@ def _money(value: Decimal | None) -> float | None:
     return float(value) if value is not None else None
 
 
-_amount = rates.amount
 _rate = rates.rate
 
 
@@ -250,68 +226,6 @@ def delete_personal_rate(request, rate_id: UUID):
 # ------------------------------------------------------------------------------------------------ supplements
 
 
-def _supplement_values(
-    ctx: TenantContext, location: Location, payload: SupplementIn, now: PaySupplement | None = None
-) -> dict:
-    """Checked values of a supplement; `now`: the one being changed."""
-    name = payload.name.strip()
-    if not name:
-        raise HttpError(400, "Podaj nazwę dodatku.")
-    days = set(payload.weekdays)
-    if not days or not days <= set(range(7)):
-        raise HttpError(400, "Wybierz co najmniej jeden dzień tygodnia.")
-    if payload.kind == PaySupplement.Kind.PERCENT:
-        value = _amount(payload.value, Decimal(1), Decimal(1000), BAD_PERCENT)
-    else:
-        value = _amount(payload.value, GROSZ, MAX_AMOUNT, BAD_AMOUNT)
-    positions: list = []
-    if not payload.all_positions:
-        wanted = set(payload.position_ids)
-        allowed = Q(removed_at__isnull=True)
-        if now is not None:  # a position removed since then: shifts arranged earlier keep it, so its supplement too
-            allowed |= Q(pk__in=now.positions.values("pk"))
-        positions = list(ctx.qs(Position).filter(allowed, location=location, pk__in=wanted))
-        if not wanted:
-            raise HttpError(400, "Wybierz stanowiska, których dotyczy dodatek.")
-        if len(positions) != len(wanted):
-            raise HttpError(400, "Dodatek może dotyczyć tylko stanowisk tego lokalu.")
-    return {
-        "name": name,
-        "start_time": payload.start_time.replace(second=0, microsecond=0),
-        "end_time": payload.end_time.replace(second=0, microsecond=0),
-        "weekdays": sum(1 << day for day in days),
-        "kind": payload.kind,
-        "value": value,
-        "all_positions": payload.all_positions,
-        "positions": positions,
-    }
-
-
-def _pay_terms(values: dict) -> tuple:
-    """What changes the pay (everything but the name)."""
-    positions = frozenset(p.pk for p in values["positions"])
-    return (values["start_time"], values["end_time"], values["weekdays"], values["kind"], values["value"],
-            values["all_positions"], positions)  # fmt: skip
-
-
-def _locked_supplement(ctx: TenantContext, supplement: PaySupplement) -> PaySupplement:
-    """The supplement as it is now, locked: two changes at the same moment wait for each other, so the second one
-    sees the end the first one set instead of starting a second supplement for the same days (paid twice)."""
-    locked = ctx.qs(PaySupplement).select_for_update().filter(pk=supplement.pk).first()
-    if locked is None:
-        raise HttpError(404, "Nie znaleziono.")
-    return locked
-
-
-def _save_supplement(supplement: PaySupplement, values: dict) -> PaySupplement:
-    for field, value in values.items():
-        if field != "positions":
-            setattr(supplement, field, value)
-    supplement.save()
-    supplement.positions.set(values["positions"])
-    return supplement
-
-
 @router.post(
     "/locations/{location_id}/supplements",
     response={201: SupplementOut, 400: ErrorOut, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut},
@@ -320,13 +234,7 @@ def create_supplement(request, location_id: UUID, payload: SupplementIn):
     """A new supplement, e.g. nights 22:00–06:00 +6 zł an hour, from `valid_from` (null = for every shift)."""
     ctx, location, _ = _manage(request, Location, location_id)
     ctx.require_writable()
-    values = _supplement_values(ctx, location, payload)
-    with transaction.atomic():
-        supplement = PaySupplement(company=ctx.company, location=location, valid_from=payload.valid_from)
-        _save_supplement(supplement, values)
-        terms = history.terms(supplement)
-        history.supplement(ctx, location, supplement.name, supplement.valid_from, ("Dodatek", "", terms))
-    return Status(201, _supplement_out(supplement))
+    return Status(201, _supplement_out(supplements.create(ctx, location, payload)))
 
 
 @router.patch(
@@ -339,40 +247,7 @@ def update_supplement(request, supplement_id: UUID, payload: SupplementChangeIn)
     then it changes in place). Returns the supplement that counts from `change_from`."""
     ctx, supplement, location = _manage(request, PaySupplement, supplement_id)
     ctx.require_writable()
-    values = _supplement_values(ctx, location, payload, supplement)
-    day = payload.change_from
-    with transaction.atomic():
-        supplement = _locked_supplement(ctx, supplement)
-        now = {
-            "start_time": supplement.start_time,
-            "end_time": supplement.end_time,
-            "weekdays": supplement.weekdays,
-            "kind": supplement.kind,
-            "value": supplement.value,
-            "all_positions": supplement.all_positions,
-            "positions": [] if supplement.all_positions else list(supplement.positions.all()),
-        }
-        name, terms = supplement.name, history.terms(supplement)
-        if _pay_terms(values) == _pay_terms(now):
-            supplement.name = values["name"]
-            supplement.save(update_fields=["name"])
-            history.supplement(ctx, location, supplement.name, None, ("Nazwa", name, supplement.name))
-            return _supplement_out(supplement)
-        if day is None:
-            raise HttpError(400, "Podaj, od którego dnia liczy się zmiana dodatku.")
-        if supplement.valid_until is not None and day > supplement.valid_until:
-            raise HttpError(400, "Ten dodatek kończy się przed tym dniem.")
-        if supplement.valid_from is not None and day <= supplement.valid_from:
-            changed = supplement
-        else:
-            until = supplement.valid_until
-            supplement.valid_until = day - timedelta(days=1)
-            supplement.save(update_fields=["valid_until"])
-            changed = PaySupplement(company=ctx.company, location=location, valid_from=day, valid_until=until)
-        _save_supplement(changed, values)
-        lines = ("Nazwa", name, changed.name), ("Dodatek", terms, history.terms(changed))
-        history.supplement(ctx, location, changed.name, changed.valid_from, *lines)
-        return _supplement_out(changed)
+    return _supplement_out(supplements.update(ctx, supplement, location, payload))
 
 
 @router.delete("/supplements/{supplement_id}", response={200: DeletedOut, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut})
@@ -381,13 +256,5 @@ def end_supplement(request, supplement_id: UUID, end_from: date | None = None):
     day or later, the supplement is deleted. For 24 hours either can be undone (`POST /deletions/{id}/restore`)."""
     ctx, supplement, location = _manage(request, PaySupplement, supplement_id)
     ctx.require_writable()
-    with transaction.atomic():
-        supplement = _locked_supplement(ctx, supplement)
-        name, terms, since = supplement.name, history.terms(supplement), supplement.valid_from
-        deletion = removal.end_supplement(supplement, ctx.user, end_from)
-        if deletion is not None:
-            # `ended_from` is the last day it now counts; without it the whole supplement is gone.
-            ended = deletion.facts.get("ended_from") is not None
-            words = ("Dodatek", terms, "zakończony" if ended else "usunięty")
-            history.supplement(ctx, location, name, end_from if ended else since, words)
+    deletion = supplements.end(ctx, supplement, location, end_from)
     return DeletedOut(deletion_id=deletion.pk if deletion else None)

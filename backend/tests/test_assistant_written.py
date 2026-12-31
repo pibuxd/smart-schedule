@@ -77,7 +77,24 @@ def test_a_position_needs_all_its_words():
 
 
 def test_which_messages_are_about_pay():
-    for text in ("sprzedawcy 34", "podnieś Ewie stawkę", "daj jej podwyżkę", "ile zarabia Jan", "po 30 złotych"):
+    pay = ("sprzedawcy 34", "podnieś Ewie stawkę", "daj jej podwyżkę", "ile zarabia Jan", "po 30 złotych")
+    for text in (*pay, "usuń dodatek Noc", "zmień dodatki nocne"):
         assert written.about_pay(text), text
     for text in ("Jakie prośby są na luty?", "Uwzględnij prośbę Anny o ranne zmiany", "kto pracuje jutro"):
         assert not written.about_pay(text), text
+
+
+def test_hours_as_written():
+    said = ["dodatek od 22 do 6:30", "albo 14.00"]
+    assert written.has_hour(22, 0, said) and written.has_hour(6, 30, said) and written.has_hour(14, 0, said)
+    assert not written.has_hour(6, 0, said) and not written.has_hour(23, 0, said)
+
+
+def test_a_number_with_its_unit():
+    said = ["dodatek 50% w niedziele", "albo 8,50 zł za godzinę, albo 20 procent, albo 6 złotych"]
+    for value in ("50", "20"):
+        assert written.has_unit(Decimal(value), "%|proc", said) and not written.has_unit(Decimal(value), "z[lł]", said)
+    for value in ("8.50", "8.5", "6", "6.00"):
+        assert written.has_unit(Decimal(value), "z[lł]", said) and not written.has_unit(Decimal(value), "%|proc", said)
+    assert not written.has_unit(Decimal("5"), "%|proc", ["150%", "2,5%"])
+    assert not written.has_unit(Decimal("8"), "z[lł]", ["8,50 zł", "18 zł"])

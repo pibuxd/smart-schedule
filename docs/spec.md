@@ -732,19 +732,23 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
   wpisanie na zmianę, zamianę i zdjęcie osób, prośbę o dyspozycje, przypomnienie i ułożenie grafiku. Jedno polecenie to najwyżej 30 zmian
   jednego rodzaju, 10 zmian obsady, 50 decyzji o godzinach i 100 zaproszeń.
 - W środku asystent ma **trzy części w jednej rozmowie**. Codzienna odpowiada na pytania i przygotowuje zmiany grafiku,
-  okresu i dyspozycji. Druga przygotowuje tylko ustawienia lokali, a trzecia tylko stawki. Każda włącza się, gdy wiadomość
-  o to prosi. Część codzienna nie ma jak zmienić ustawień ani stawek. Plan do zatwierdzenia jest zawsze jeden.
+  okresu i dyspozycji. Druga przygotowuje tylko ustawienia lokali, a trzecia tylko stawki i dodatki. Każda włącza się, gdy
+  wiadomość o to prosi. Część codzienna nie ma jak zmienić ustawień ani stawek. Plan do zatwierdzenia jest zawsze jeden.
 - **Stawki z rozmowy.** „Sprzedawcy od 1 lutego 34 zł”, „podnieś Ewie Nowak o 2 zł od marca”: kierownik lokalu zmienia tak
   stawkę stanowiska i własną stawkę osoby. Część od stawek nie czyta niczego, co napisali pracownicy. Kwota, osoba
   i stanowisko muszą być w wiadomości kierownika, a kwota cyframi: gdy czegoś brakuje albo nie ma dnia, aplikacja pyta. Każda
   stawka ma przycisk „Zmień stawkę”, pokazuje kwotę obecną i nową, a przy dniu, który już minął, także liczbę zmian i o ile
   zmienią się wypłaty.
+- **Dodatki z rozmowy.** „Dodatek nocny 8 zł od 22 do 6 od 1 lutego”, „dodatek Noc ma być 9 zł od marca”, „zakończ dodatek
+  Noc od kwietnia”. Zasady są te same co przy stawkach: liczba, godziny, dni i stanowiska muszą być w wiadomości kierownika,
+  a każda zmiana ma własny przycisk („Dodaj dodatek”, „Zmień dodatek”, „Zakończ dodatek”) i pokazuje warunki obecne i nowe.
+  Usunięcie dodatku całkiem, także za zmiany, które już były, zostaje na ekranie.
 - Gdy ktoś zmieni zasadę z planu po jego przygotowaniu, zatwierdzenie nie zapisuje nic i prosi o nowe polecenie.
 - **Ważne zmiany mają własne przyciski.** Zmiana, która daje komuś większe prawa, dotyczy pieniędzy, wysyła coś do całego
   zespołu albo coś usuwa, stoi w planie osobno, w „Do osobnego potwierdzenia”, z obecną i nową wartością. „Zatwierdź zmiany”
-  jej nie zapisuje, a naraz może ich być najwyżej 10. Dziś to zaproszenie kierownika i stawki. Kolejne dojdą razem z
-  dodatkami, rolami, publikacją i usuwaniem. Starsza wersja aplikacji na telefonie, która tych przycisków nie ma, mówi
-  wprost, co czeka, i że trzeba zaktualizować aplikację albo potwierdzić to w tej samej rozmowie na stronie.
+  jej nie zapisuje, a naraz może ich być najwyżej 10 jednego rodzaju. Dziś to zaproszenie kierownika, stawki i dodatki.
+  Kolejne dojdą razem z rolami, publikacją i usuwaniem. Starsza wersja aplikacji na telefonie, która tych przycisków nie
+  ma, mówi wprost, co czeka, i że trzeba zaktualizować aplikację albo potwierdzić to w tej samej rozmowie na stronie.
 - **Cel:** asystent zrobi wszystko, co ta osoba może zrobić w aplikacji, zawsze po zatwierdzeniu planu (poza prośbami pracownika,
   które zapisują się od razu). Usuwać będzie tylko to, co przez 24 godziny da się przywrócić. Kolejność prac: `docs/plan.md` 88.
 - **Zawsze ręcznie**: numery kont bankowych, kody dostępu i akceptacja umowy powierzenia.

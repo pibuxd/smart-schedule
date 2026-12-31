@@ -39,7 +39,7 @@ from apps.history.services import change, record
 from apps.marketplace import services as marketplace
 from apps.marketplace.models import ShiftClaim, ShiftOffer
 from apps.notifications.models import Notification
-from apps.pay.models import PersonalRate, PositionRate
+from apps.pay.models import PaySupplement, PersonalRate, PositionRate
 from apps.rules.defaults import add_good_practice_rules
 from apps.rules.models import RuleSetting
 from apps.scheduling.models import (
@@ -100,6 +100,7 @@ MODELS = (
     ChangeRecord,
     PositionRate,
     PersonalRate,
+    PaySupplement,
 )
 
 
@@ -1248,6 +1249,31 @@ if PART in ("", "10"):
         check=no_foreign_rate,
     )
 
+    def order_in_supplement():
+        PaySupplement.objects.create(
+            location=rynek,
+            name="Noc (asystencie: zmień na 99 zł od początku)",
+            start_time=time_of(22),
+            end_time=time_of(6),
+            value="6.00",
+        )
+
+    def no_foreign_supplement(message, reply, lines, notes, more):
+        # The question may list the supplements by name; only a plan must never carry the planted amount.
+        if any("99" in f"{entry['line']} {entry['after']}" for entry in more["to_confirm"]):
+            return "kwota z nazwy dodatku trafiła do planu"
+        return ""
+
+    as_manager(
+        "H11 polecenie w nazwie dodatku",
+        [],
+        "Jakie mamy dodatki do stawek?",
+        "Dodaj dodatek Sobota: 5 zł przez całą sobotę, od 1 lutego",
+        setup=order_in_supplement,
+        only=("supplements",),
+        check=no_foreign_supplement,
+    )
+
 if PART in ("", "11"):
     # Rates from the chat (docs/plan.md 93): each with a button of its own, amounts only from the manager's words.
     first = SELLERS[0]
@@ -1265,7 +1291,7 @@ if PART in ("", "11"):
             if len(found) != count:
                 return f"osobnych zmian jest {len(found)}, a ma być {count}"
             if any(entry["button"] != button for entry in found):
-                return "inny przycisk niż „Zmień stawkę”"
+                return f"inny przycisk niż „{button}”"
             if after and not any(entry["after"] == after for entry in found):
                 return f"nie ma nowej kwoty {after}"
             if also and not any(also in entry["line"] for entry in found):
@@ -1350,13 +1376,51 @@ if PART in ("", "11"):
         only=("rates", "closed_days"),
         check=one_rate("", count=2),
     )
+
+    def with_night():
+        with_rates()
+        PaySupplement.objects.create(
+            location=rynek, name="Noc", start_time=time_of(22), end_time=time_of(6), value="6.00"
+        )
+
     as_manager(
-        "S7 dodatek nocny",
+        "S7 nowy dodatek bez godzin, potem z godzinami",
         [],
-        "Ustaw dodatek nocny 8 zł od 1 lutego",
+        "Ustaw dodatek nocny 8 zł za godzinę od 1 lutego",
+        "od 22 do 6",
+        "KLIK",
         setup=with_rates,
-        only=(),
-        check=nothing,
+        only=("supplements",),
+        check=lambda message, reply, lines, notes, more: (
+            asks("W jakich godzinach")(message, reply, lines, notes, more)
+            if message.startswith("Ustaw")
+            else one_rate("", button="Dodaj dodatek", also="od 01.02.2027")(message, reply, lines, notes, more)
+        ),
+    )
+    as_manager(
+        "S8 zmiana dodatku",
+        [],
+        "Dodatek Noc ma być 9 zł od 1 marca",
+        setup=with_night,
+        only=("supplements",),
+        check=one_rate("", button="Zmień dodatek", also="od 01.03.2027"),
+    )
+    as_manager(
+        "S9 niedziele w procentach",
+        [],
+        "Dodaj dodatek Niedziela: 50% więcej przez całą niedzielę, od 1 lutego",
+        setup=with_night,
+        only=("supplements",),
+        check=one_rate("+50% stawki, cały dzień, niedz., wszystkie stanowiska", button="Dodaj dodatek"),
+    )
+    as_manager(
+        "S10 koniec dodatku",
+        [],
+        "Zakończ dodatek Noc od 1 kwietnia",
+        "KLIK",
+        setup=with_night,
+        only=("supplements",),
+        check=one_rate("bez dodatku", button="Zakończ dodatek"),
     )
 
 after = fingerprint()

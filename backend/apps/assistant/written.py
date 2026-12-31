@@ -46,7 +46,31 @@ def has_amount(value: Decimal, texts: Iterable[str]) -> bool:
     return any(value == written for written in amounts(texts))
 
 
-_PAY = re.compile(r"\bstawk|\bpodwy[zż]|\bobni[zż]|\bzarabia|\bp[lł]ac|\bwynagrodz|\bz[lł]\b|\bz[lł]ot", re.I)
+_UNIT = r"(?<![\w.,:/-]){value}\s*(?:{unit})"
+
+
+def has_unit(value: Decimal, unit: str, texts: Iterable[str]) -> bool:
+    """The number stands right before its unit: `has_unit(50, "%|proc", …)` for "50%" and "50 procent",
+    `has_unit(8, "z[lł]", …)` for "8 zł" and "8,00 złotych"."""
+    whole, _, part = f"{value.normalize():f}".partition(".")
+    number = re.escape(whole) + (rf"[.,]{re.escape(part)}0?" if part else r"(?:[.,]0{1,2})?")
+    pattern = re.compile(_UNIT.format(value=number, unit=unit), re.I)
+    return any(pattern.search(text or "") for text in texts)
+
+
+_HOUR = re.compile(r"(?<![\d.,])(\d{1,2})(?:[:.](\d{2}))?(?![\d,])")
+
+
+def has_hour(hour: int, minute: int, texts: Iterable[str]) -> bool:
+    """The hour is written: "22", "22:00", "22.00", "6:30"."""
+    return any(
+        (int(h), int(m or 0)) == (hour, minute) for text in texts for h, m in _HOUR.findall(text or "") if int(h) < 24
+    )
+
+
+_PAY = re.compile(
+    r"\bstawk|\bdodat(?:ek|k)|\bpodwy[zż]|\bobni[zż]|\bzarabia|\bp[lł]ac|\bwynagrodz|\bz[lł]\b|\bz[lł]ot", re.I
+)
 
 
 def about_pay(text: str) -> bool:

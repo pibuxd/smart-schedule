@@ -224,7 +224,7 @@ def _command_out(command: AssistantCommand, request) -> AssistantCommandOut:
             line=entry["line"],
             before=entry["before"],
             after=entry["after"],
-            button=action.button,
+            button=actions.button_of(action, entry),
             state="done" if entry["confirmed_at"] else "waiting" if waits else "closed",
             saved=action.saved,
         )

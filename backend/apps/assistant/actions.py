@@ -34,6 +34,7 @@ from apps.assistant import (
     reminders,
     services,
     shifts,
+    supplements,
 )
 from apps.assistant.models import AssistantCommand
 from apps.tenancy.context import TenantContext
@@ -101,8 +102,13 @@ MAX_SENSITIVE = 10
 
 def sensitive_entry(line: str, before: str = "", after: str = "", **data) -> dict[str, Any]:
     """One entry of a sensitive action: what happens in a sentence of the app, the old and the new value when there
-    are such, and the data `save` needs. `number` names it in its plan (`numbered`)."""
+    are such, and the data `save` needs. `number` names it in its plan (`numbered`); `button` in the data replaces
+    the action's words on its button."""
     return {"number": 0, "line": line, "before": before, "after": after, "confirmed_at": None, **data}
+
+
+def button_of(action: Action, entry: dict[str, Any]) -> str:
+    return entry.get("button") or action.button
 
 
 # In the order they are saved. Arranging only queues a job, which starts after everything is saved.
@@ -154,6 +160,15 @@ ACTIONS = (
         part=Part.PEOPLE,
         button="Zmień stawkę",
         saved="Stawka zapisana.",
+    ),
+    Action(
+        "supplements",
+        ("supplement_changes",),
+        ("supplements",),
+        lambda s: supplements.apply(s.ctx, s.location, s.entry),
+        part=Part.PEOPLE,
+        button="Zmień dodatek",  # each entry names its own: "Dodaj dodatek", "Zakończ dodatek"
+        saved="Dodatek zapisany.",
     ),
     Action("reminder", ("remind_availability",), ("reminder",), lambda s: reminders.apply(s.ctx, s.location, s.plan)),
     Action("ask", ("ask_availability",), ("ask",), lambda s: collecting.apply(s.ctx, s.location, s.plan)),

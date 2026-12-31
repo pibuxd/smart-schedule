@@ -277,11 +277,12 @@ public address, never commit server addresses, passwords or keys.
   `apply` and a row there. The chat is one, the assistant has three parts: `everyday` (`llm.CommandPlan`), `settings`
   (`llm.SettingsPlan`, called only when the first one passes on `settings_request`; the app then refuses what the person
   may not change: the part says that a message is about "Zasady", `about_rules`, and never who may) and `people`
-  (`llm.PeoplePlan`, on `people_request`: hourly rates, `assistant/rates.py`, docs/plan.md
-  91). Settings go only to `SettingsPlan` and rates only to `PeoplePlan`; `CommandPlan` must not be able to express them.
+  (`llm.PeoplePlan`, on `people_request`: hourly rates and supplements to them,
+  `assistant/rates.py` and `supplements.py`, docs/plan.md 93). Settings go only to `SettingsPlan`, rates and
+  supplements only to `PeoplePlan`; `CommandPlan` must not be able to express them.
   The part for rates gets the manager's own messages and names only, no tools and nothing the everyday part read or
   wrote; an amount, a person and a position of a rate must stand in the manager's words (`assistant/written.py`), else
-  the app asks. Rates are saved by `pay/rates.py`, the screens' own functions. Besides the
+  the app asks. They are saved by `pay/rates.py` and `pay/supplements.py`, the screens' own functions. Besides the
   owner's rules the settings are closed days and the staffing of a date, for any manager of the location
   (`assistant/location_days.py`, docs/plan.md 89). A plan remembers what it was
   compared with, and saving it over something changed meanwhile is a 409. The aim (Piotr,

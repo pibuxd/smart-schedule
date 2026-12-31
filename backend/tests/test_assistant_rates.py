@@ -7,10 +7,11 @@ from decimal import Decimal
 
 import pytest
 
-from apps.assistant import llm, rates, services
+from apps.assistant import llm, rates, services, supplements
 from apps.assistant.models import AssistantCommand
+from apps.deletions.models import Deletion
 from apps.history.models import ChangeRecord
-from apps.pay.models import PersonalRate, PositionRate
+from apps.pay.models import PaySupplement, PersonalRate, PositionRate
 from apps.staffing.models import Position
 from apps.tenancy.models import Invitation, Membership, Role
 from tests.test_assistant import plan
@@ -25,6 +26,11 @@ def change(position="Sprzedawca", person="", how="set", amount=34, since="") -> 
     return llm.RateChange(position=position, person=person, how=how, amount=amount, since=since)
 
 
+def extra(action="add", name="Noc", **fields) -> llm.SupplementChange:
+    values = {"kind": "same", "value": None, "start_time": "", "end_time": "", "weekdays": [], "positions": []}
+    return llm.SupplementChange(action=action, name=name, **{**values, "since": "", **fields})
+
+
 @pytest.fixture
 def say(api, bakery, with_key, monkeypatch):
     """The manager writes `text`; the everyday part passes it on and the part for rates answers with `changes`."""
@@ -36,7 +42,12 @@ def say(api, bakery, with_key, monkeypatch):
 
         def people(message, context):
             seen.update(message=message, context=context)
-            return llm.PeoplePlan(reply=reply, question=question, rate_changes=list(changes))
+            return llm.PeoplePlan(
+                reply=reply,
+                question=question,
+                rate_changes=[c for c in changes if isinstance(c, llm.RateChange)],
+                supplement_changes=[c for c in changes if isinstance(c, llm.SupplementChange)],
+            )
 
         monkeypatch.setattr(llm, "plan_people", people)
         api.login(user or bakery["manager"])
@@ -284,3 +295,182 @@ def test_a_switched_off_person_and_a_second_position(api, bakery, say):
     )
     assert confirm(api, body).status_code == 200
     assert PersonalRate.objects.get(employee=jan, position=baker).hourly_rate == Decimal("40.00")
+
+
+# ----------------------------------------------------------------------------------------------- supplements
+
+
+def night(b, value="6", **fields):
+    return PaySupplement.objects.create(
+        location=b["location"], name="Noc", start_time="22:00", end_time="06:00", value=Decimal(value), **fields
+    )
+
+
+def test_a_new_supplement_has_its_own_button(api, bakery, say):
+    b, day = bakery, feb(bakery)
+
+    body = say(
+        f"dodatek nocny 8 zł od 22 do 6 od {day:%d.%m.%Y}",
+        extra(kind="amount", value=8, start_time="22:00", end_time="06:00", since=day.isoformat()),
+    )
+
+    [entry] = body["to_confirm"]
+    assert entry["line"] == f"Nowy dodatek „Noc”, od {day:%d.%m.%Y}." and entry["button"] == "Dodaj dodatek"
+    assert (entry["before"], entry["after"]) == (
+        "",
+        "+8,00 zł za godzinę, 22:00–06:00, codziennie, wszystkie stanowiska",
+    )
+    assert any("„Dodaj dodatek”" in note for note in body["notes"]) and not PaySupplement.objects.exists()
+
+    assert confirm(api, body).status_code == 200
+
+    saved = PaySupplement.objects.get()
+    assert (saved.value, saved.valid_from, saved.location) == (Decimal("8.00"), day, b["location"])
+    record = ChangeRecord.objects.get(kind="supplement")
+    assert record.via == "assistant"
+
+    # A name that is not in the manager's words is not theirs: the app gives its own, and the screen can rename it.
+    other = say(
+        f"dodatek 5 zł od 14 do 18 od {day:%d.%m.%Y}",
+        extra(
+            name="Premia specjalna", kind="amount", value=5, start_time="14:00", end_time="18:00", since=day.isoformat()
+        ),
+    )
+    assert other["to_confirm"][0]["line"] == f"Nowy dodatek „Dodatek”, od {day:%d.%m.%Y}."
+
+
+def test_a_supplement_needs_its_number_hours_and_days_in_the_managers_words(api, bakery, say):
+    day = feb(bakery).isoformat()
+    full = {"kind": "amount", "value": 8, "start_time": "22:00", "end_time": "06:00", "since": day}
+
+    no_hours = say("dodatek nocny 8 zł od 1 lutego", extra(**full))  # the model knows when the night is
+    assert no_hours["to_confirm"] == [] and no_hours["question"] == supplements.HOURS
+
+    no_value = say("dodatek nocny od 22 do 6 od 1 lutego", extra(**{**full, "value": 12}))
+    assert no_value["to_confirm"] == [] and no_value["question"] == supplements.VALUE_IN_DIGITS
+
+    no_days = say("dodatek 8 zł od 22 do 6 od 1 lutego", extra(**full, weekdays=[7]))
+    assert no_days["to_confirm"] == [] and no_days["question"] == supplements.WHICH_DAYS
+
+    no_day = say("dodatek 8 zł od 22 do 6", extra(**{**full, "since": ""}))
+    assert no_day["question"] == supplements.WHEN["add"]
+    assert not PaySupplement.objects.exists()
+
+
+def test_sundays_all_day_in_percent_for_one_position(api, bakery, say):
+    b, day = bakery, feb(bakery)
+
+    body = say(
+        f"Niedziela: 50% więcej przez cały dzień dla sprzedawców, w niedziele, od {day:%d.%m.%Y}",
+        extra(
+            name="Niedziela",
+            kind="percent",
+            value=50,
+            start_time="00:00",
+            end_time="00:00",
+            weekdays=[7],
+            positions=["Sprzedawca"],
+            since=day.isoformat(),
+        ),
+    )
+
+    [entry] = body["to_confirm"]
+    assert entry["line"].startswith("Nowy dodatek „Niedziela”")
+    assert entry["after"] == "+50% stawki, cały dzień, niedz., Sprzedawca"
+    assert confirm(api, body).status_code == 200
+    saved = PaySupplement.objects.get()
+    assert saved.kind == "percent" and saved.weekday_list() == [6] and not saved.all_positions
+    assert list(saved.positions.all()) == [b["position"]]
+
+
+def test_zloty_are_never_percent(api, bakery, say):
+    day = feb(bakery)
+    hours = {"start_time": "22:00", "end_time": "06:00", "since": day.isoformat()}
+
+    as_zloty = say(f"dodatek 50% od 22 do 6 od {day:%d.%m.%Y}", extra(kind="amount", value=50, **hours))
+    assert as_zloty["to_confirm"] == [] and as_zloty["question"] == supplements.ZLOTY_OR_PERCENT
+    as_percent = say(f"dodatek 8 zł od 22 do 6 od {day:%d.%m.%Y}", extra(kind="percent", value=8, **hours))
+    assert as_percent["to_confirm"] == [] and as_percent["question"] == supplements.ZLOTY_OR_PERCENT
+    bare = say(f"dodatek 20 od 22 do 6 od {day:%d.%m.%Y}", extra(kind="percent", value=20, **hours))
+    assert bare["to_confirm"] == [] and bare["question"] == supplements.ZLOTY_OR_PERCENT
+
+    night(bakery, value="20", kind="percent")
+    kept = say(f"dodatek Noc ma być 25 od {day:%d.%m.%Y}", extra("change", value=25, since=day.isoformat()))
+    assert kept["to_confirm"][0]["after"].startswith("+25% stawki")  # the supplement's own unit stays
+    turned = say(f"dodatek Noc ma być 9 zł od {day:%d.%m.%Y}", extra("change", value=9, since=day.isoformat()))
+    assert turned["to_confirm"] == [] and turned["question"] == supplements.ZLOTY_OR_PERCENT
+    meant = say(
+        f"dodatek Noc ma być 9 zł od {day:%d.%m.%Y}", extra("change", kind="amount", value=9, since=day.isoformat())
+    )
+    assert meant["to_confirm"][0]["after"].startswith("+9,00 zł za godzinę")
+
+
+def test_changing_and_ending_a_supplement_from_a_day(api, bakery, say):
+    b = bakery
+    PositionRate.objects.create(position=b["position"], hourly_rate=Decimal("30"))
+    old = night(b)
+    week_ago = b["today"] - timedelta(days=7)
+    b["shift"](b["ola"], week_ago, start=(22, 0), end=(6, 0))  # 8 night hours
+    b["shift"](b["ewa"], week_ago - timedelta(days=2), start=(22, 0), end=(6, 0))  # before the day
+
+    body = say(f"dodatek Noc ma być 8 zł od {week_ago:%d.%m.%Y}", extra("change", value=8, since=week_ago.isoformat()))
+
+    [entry] = body["to_confirm"]
+    assert entry["button"] == "Zmień dodatek" and entry["line"].startswith(
+        f"Dodatek „Noc”, zmiana od {week_ago:%d.%m.%Y}."
+    )
+    assert entry["before"].startswith("+6,00 zł za godzinę") and entry["after"].startswith("+8,00 zł za godzinę")
+    assert "Obejmie też 1 zmianę, która już była: wypłaty za nie zmienią się razem o +16,00 zł." in entry["line"]
+    assert PaySupplement.objects.count() == 1  # trying it out saved nothing
+    assert confirm(api, body).status_code == 200
+    old.refresh_from_db()
+    assert old.valid_until == week_ago - timedelta(days=1)
+    new = PaySupplement.objects.get(valid_from=week_ago)
+    assert new.value == Decimal("8.00")
+
+    day = feb(b)
+    ended = say(f"zakończ dodatek Noc od {day:%d.%m.%Y}", extra("end", since=day.isoformat()))
+    [entry] = ended["to_confirm"]
+    assert entry["button"] == "Zakończ dodatek" and entry["after"] == "bez dodatku"
+    assert entry["line"] == f"Dodatek „Noc” przestanie się liczyć od {day:%d.%m.%Y}. {supplements.CAN_UNDO}"
+    assert confirm(api, ended).status_code == 200
+    new.refresh_from_db()
+    assert new.valid_until == day - timedelta(days=1)
+
+    # As after "Zakończ dodatek" on the screen: for a day it waits in "Usunięte", marked as the assistant's.
+    waiting = Deletion.objects.get(kind="supplement")
+    assert waiting.via == "assistant" and waiting.restorable()
+    assert api.post(f"/api/deletions/{waiting.pk}/restore").status_code == 200
+    new.refresh_from_db()
+    assert new.valid_until is None
+    said = [row.changes[0] for row in ChangeRecord.objects.filter(kind="supplement").order_by("-at")[:2]]
+    assert [(change["before"], change["after"]) for change in said][1][1] == "zakończony"
+    assert said[0]["before"] == "zakończony" and said[0]["after"].startswith("+8,00 zł za godzinę")
+
+
+def test_a_supplement_changed_meanwhile_and_a_whole_deletion(api, bakery, say):
+    b, day = bakery, feb(bakery)
+    old = night(b)
+    body = say(f"dodatek Noc 9 zł od {day:%d.%m.%Y}", extra("change", value=9, since=day.isoformat()))
+    PaySupplement.objects.filter(pk=old.pk).update(value=Decimal("7"))
+
+    refused = confirm(api, body)
+
+    assert refused.status_code == 409 and supplements.STALE in refused.json()["detail"]
+    assert PaySupplement.objects.get().value == Decimal("7.00")
+
+    whole = say("usuń dodatek Noc całkiem, od początku", extra("end", since="start"))
+    assert whole["to_confirm"] == [] and supplements.ON_SCREEN in whole["notes"]
+    unknown = say(f"zakończ dodatek Święta od {day:%d.%m.%Y}", extra("end", name="Święta", since=day.isoformat()))
+    assert unknown["to_confirm"] == [] and unknown["question"] == supplements.WHICH.format(names="Noc")
+
+
+def test_a_supplement_in_a_message_that_is_not_about_pay_is_left_out(api, bakery, say):
+    night(bakery)
+    day = feb(bakery).isoformat()
+    everyday = plan(reply="Na luty nie ma próśb.", people_request="zakończ dodatek Noc")
+
+    body = say("Jakie prośby są na luty?", extra("end", since=day), everyday=everyday)
+
+    assert body["to_confirm"] == [] and body["question"] is None and body["reply"] == "Na luty nie ma próśb."
+    assert PaySupplement.objects.get().valid_until is None
