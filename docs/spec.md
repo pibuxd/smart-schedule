@@ -557,6 +557,9 @@ wyliczenie z grafiku i stawek, więc ekrany nie nazywają go szacunkiem.
   bez stawki i numer konta. Przy osobie z lokalu innego kierownika uwaga mówi, że kwota nie jest pełna.
   Pod podsumowaniem miesiąca plik ma drugą tabelę: ile godzin każda osoba pracowała każdego dnia, z sumami osób i dni.
   Liczą się te same godziny co wyżej, a zmiana przez północ należy do dnia, w którym się zaczyna.
+- **Dwa widoki godzin** na ekranie „Godziny”, na stronie i w aplikacji: „Cały miesiąc” (podział na lokale, nadgodziny,
+  wypłata) i „Tygodnie” (godziny każdej osoby w każdym tygodniu od poniedziałku do niedzieli i suma). Tydzień na przełomie
+  miesięcy ma tylko dni z tego miesiąca, więc tygodnie sumują się do miesiąca. Ekran o tym mówi.
 - Ustawienia stawek widzi tylko kierownik. Pracownik widzi swoje kwoty, a o swoją stawkę może zapytać asystenta.
 
 # Asystent

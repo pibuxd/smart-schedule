@@ -19035,6 +19035,13 @@
             "title": "By Location",
             "type": "array"
           },
+          "by_week": {
+            "items": {
+              "type": "number"
+            },
+            "title": "By Week",
+            "type": "array"
+          },
           "elsewhere": {
             "title": "Elsewhere",
             "type": "boolean"
@@ -19102,6 +19109,13 @@
               "$ref": "#/components/schemas/EmployeeHoursOut"
             },
             "title": "Rows",
+            "type": "array"
+          },
+          "weeks": {
+            "items": {
+              "$ref": "#/components/schemas/WeekHoursOut"
+            },
+            "title": "Weeks",
             "type": "array"
           },
           "total": {
@@ -19193,6 +19207,32 @@
           "hours"
         ],
         "title": "LocationHoursOut",
+        "type": "object"
+      },
+      "WeekHoursOut": {
+        "description": "A week from Monday to Sunday, or the part of it inside the days of the report.",
+        "properties": {
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          },
+          "end": {
+            "format": "date",
+            "title": "End",
+            "type": "string"
+          },
+          "hours": {
+            "title": "Hours",
+            "type": "number"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "hours"
+        ],
+        "title": "WeekHoursOut",
         "type": "object"
       },
       "OfferMadeOut": {
