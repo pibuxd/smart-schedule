@@ -5,40 +5,54 @@ from django.shortcuts import render
 from django.urls import path
 from django.utils import timezone
 from django.utils.formats import date_format
+from django.utils.text import Truncator
 
 from apps.assistant import costs
 from apps.assistant.models import AssistantCommand, AssistantUsage, ManagerInstruction
+from apps.core.admin_base import NO_VALUE, column, person, person_search
 from apps.core.csv_file import csv_file
 from apps.tenancy.admin_base import CompanyOwnedAdmin
 
 
 @admin.register(ManagerInstruction)
-class ManagerInstructionAdmin(admin.ModelAdmin):
-    list_display = ("location", "position", "employee", "created_at")
-    list_filter = ("company",)
-    raw_id_fields = ("location", "employee", "created_by")
+class ManagerInstructionAdmin(CompanyOwnedAdmin):
+    list_display = ("created_at", person("employee__membership__user", "kogo dotyczy"), "position", "location")
+    list_select_related = ("location", "employee__membership__user")
+    search_fields = (*person_search("employee__membership__user"), "location__name", "company__name")
+    raw_id_fields = ("location", "rule_set", "employee", "created_by")
 
 
 @admin.register(AssistantCommand)
-class AssistantCommandAdmin(admin.ModelAdmin):
-    list_display = ("location", "status", "text", "reply", "created_at")
+class AssistantCommandAdmin(CompanyOwnedAdmin):
+    list_display = ("created_at", column("text", "polecenie", chars=100), "reply", "status", "location")
     list_filter = ("status", "company")
-    raw_id_fields = ("location", "created_by")
+    list_select_related = ("location",)
+    search_fields = ("text", "location__name", "company__name")
+    raw_id_fields = ("location", "rule_set", "screen_period", "generation_run", "created_by")
     readonly_fields = ("assistant_answer",)
 
     @admin.display(description="odpowiedź asystenta")
     def reply(self, command: AssistantCommand) -> str:
         """The assistant's own words to the manager, to sample real answers (wrong data, promised shifts)."""
-        return (command.plan or {}).get("reply") or ""
+        return Truncator((command.plan or {}).get("reply") or NO_VALUE).chars(140)
 
 
 @admin.register(AssistantUsage)
 class AssistantUsageAdmin(CompanyOwnedAdmin):
     """What each message cost (read only), and the month's summary per company, location and person."""
 
-    list_display = ("created_at", "company", "location", "user", "kind", "cost", "calls", "output_tokens", "failed")
+    list_display = (
+        "created_at",
+        "kind",
+        person("user", "kto"),
+        "location",
+        "company",
+        "cost",
+        "outcome",
+    )
     list_filter = ("kind", "failed", "backend", "company")
-    list_select_related = ("company", "location", "user")
+    list_select_related = ("location", "user")
+    search_fields = (*person_search("user"), "location__name", "company__name")
     date_hierarchy = "created_at"
 
     def has_add_permission(self, request) -> bool:
@@ -50,6 +64,10 @@ class AssistantUsageAdmin(CompanyOwnedAdmin):
     @admin.display(description="koszt (USD)", ordering="cost_usd")
     def cost(self, usage: AssistantUsage) -> str:
         return "bez ceny" if usage.cost_usd is None else f"{usage.cost_usd:.5f}"
+
+    @admin.display(description="wynik", ordering="failed")
+    def outcome(self, usage: AssistantUsage) -> str:
+        return "nieudana" if usage.failed else "udana"
 
     def get_urls(self):
         summary = path(

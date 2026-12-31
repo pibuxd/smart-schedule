@@ -220,6 +220,17 @@ describe('PersonAvailabilitySheet', () => {
     expect(sent()).toHaveLength(0)
   })
 
+  it('leaves alone the days of a leave somebody else decides about, and says why', async () => {
+    const days = [{ date: '2027-01-06', state: 'cannot' as const, late: false }]
+    const { sent } = show({ person: { ...anna, days, locked: ['2027-01-06'], leave: ['2027-01-06'] } })
+    expect(await screen.findByText(/Szare dni to urlop, o którym nie decydujesz/)).toBeInTheDocument()
+    expect(screen.queryByText(/ułożył kierownik innego lokalu/)).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Mogę' }))
+    await tap(/^środa 6 stycznia: nie mogę, nie da się zmienić/)
+    expect(save()).toBeDisabled()
+    expect(sent()).toHaveLength(0)
+  })
+
   it('keeps the changes and says why the server refused them', async () => {
     const { onClose, onSaved } = show({ saved: [409, { detail: 'Dni, które już minęły, nie da się zmienić.' }] })
     await tap(/^środa 6 stycznia/)

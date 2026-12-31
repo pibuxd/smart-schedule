@@ -36,7 +36,8 @@ Skrypt `deploy/setup-server.sh`:
 4. sprawdza, czy ta wersja ma na GitHubie zielone testy,
 5. buduje i uruchamia kontenery (`docker-compose.yml` + `docker-compose.prod.yml`: porty 80 i 443, baza niewidoczna
    z zewnątrz), a potem sprawdza publiczny adres i każdą kolejkę zadań,
-6. ustawia codzienną kopię bazy o 03:15 i automatyczne wdrażanie nowych wersji (sekcja 3).
+6. ustawia codzienną kopię bazy o 03:15, codzienne przycinanie cache budowania o 04:43 i automatyczne wdrażanie nowych
+   wersji (sekcja 3).
 
 Pierwsze budowanie trwa kilka minut. Skrypt można uruchomić ponownie: istniejącego `.env` i bazy nie rusza.
 
@@ -148,6 +149,13 @@ czas, a zapytania do API czekają na start nowej wersji (kilkanaście sekund, na
   budowania i ponad 2 minuty startu). Gdy trwa to ponad minutę, strona i aplikacje dostają błąd 502 i piszą
   „To błąd po naszej stronie”. `update.sh` uruchamia najpierw samo API, a worker, asystenta, solver i Caddy dopiero,
   gdy ono odpowiada, żeby nie zostały wyłączone.
+- Po udanym wdrożeniu `update.sh` usuwa stare obrazy. Cache budowania przycina do 3 GB (warstwy obecnych obrazów się w
+  to nie wliczają) na końcu każdego wdrożenia, które zaczęło budować, także nieudanego; kod wyjścia skryptu zostaje
+  ten sam. Poza wdrożeniami robi to cron codziennie o 04:43 (`/etc/cron.d/grafikomat-build-cache`), pod tą samą blokadą
+  co wdrożenie, więc nigdy w trakcie budowania. Minuta nie dzieli się przez 5, bo wtedy blokadę bierze na chwilę
+  `auto-update.sh`. Jedno i drugie usuwa tylko cache: obrazy, kontenery i wolumeny zostają. Ile zajmuje:
+  `docker system df`. Na serwerze postawionym wcześniej plik crona trzeba utworzyć raz ręcznie (wiersz jest w
+  `deploy/setup-server.sh`); wyłączenie: `rm /etc/cron.d/grafikomat-build-cache`.
 - Co się działo, także dlaczego coś nie weszło: `tail -n 50 /var/log/grafikomat-update.log`.
 - Jeśli wdrożenie się nie uda (także wtedy, gdy API nie wstanie po aktualizacji), automat próbuje jeszcze raz
   po 5 minutach. Po drugiej porażce zostawia tę wersję i czeka na następny commit (poprawkę). W logu jest wtedy
@@ -189,6 +197,33 @@ Run workflow).
 Liczbę procesów HTTP ustawia `WEB_CONCURRENCY`. Na małej maszynie zacznij od jednego i zmierz pamięć oraz opóźnienia
 w czasie układania grafiku. Każdy proces obsługuje naraz `WEB_THREADS` żądań (domyślnie 4), żeby jedno czekające, na
 przykład na bramkę SMS, nie zatrzymało strony dla innych; każdy wątek ma swoje połączenie z bazą.
+
+### Pamięć
+
+Najwięcej pamięci bierze układanie grafiku. Po każdym układaniu worker `solver` oddaje ją systemowi
+(`apps/core/memory.py`). Pomiar z 31.12.2026 na zmyślonych danych (jeden rdzeń, `SOLVER_WORKERS=2`, okres 28 dni):
+
+| Lokal | Najwięcej w trakcie | Po układaniu | Przed tą zmianą po układaniu |
+|---|---|---|---|
+| 16 osób | 283–310 MB | 223–237 MB | 286–327 MB |
+| 20 osób | 318 MB | 236 MB | 324–325 MB |
+| 60 osób | 548–579 MB (wcześniej 602–640 MB) | 240–245 MB | 458–531 MB |
+
+Zaraz po starcie proces ma ok. 140 MB. Każdy z pozostałych procesów Pythona (HTTP, `worker`, `assistant`) zajmuje
+ok. 170–190 MB i nie rośnie z liczbą zapytań.
+
+Są dwa limity, oba w `.env`:
+
+- `SOLVER_MEMORY_LIMIT_MB` (domyślnie 900, 0 wyłącza): program sprawdza pamięć co sekundę i powyżej limitu przerywa
+  układanie. Kierownik widzi, że zabrakło pamięci, a wiadomość idzie też na `DEPLOY_ALERT_URL`. Limit dotyczy całego
+  procesu, więc przy `SOLVER_CONCURRENCY=2` dzielą go dwa grafiki. Więcej wątków to więcej pamięci: przy `SOLVER_WORKERS=8`
+  na czterech rdzeniach lokal z 60 osobami potrzebował 1226 MB, więc limit 900 pasuje do `SOLVER_WORKERS=2`.
+- `SOLVER_CONTAINER_MEMORY` (domyślnie `1300m`): limit Dockera na wypadek, gdyby pamięć urosła szybciej. Docker zatrzymuje
+  wtedy tylko kontener `solver` i uruchamia go od nowa, a grafik po 10–20 minutach dostaje „Układanie grafiku zostało
+  przerwane”. Ma być wyraźnie większy od pierwszego limitu.
+
+Gdy pamięci ubywa, sprawdź najpierw, kto ją bierze: `docker stats --no-stream`, `free -m`, a po nagłym restarcie
+kontenera `dmesg -T | grep -i oom`. Wdrożenie buduje obrazy na tym samym serwerze, więc wtedy pamięci też brakuje najłatwiej.
 
 ## 4. Kopie zapasowe
 

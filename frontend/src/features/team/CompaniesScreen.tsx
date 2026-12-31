@@ -9,6 +9,7 @@ import { Tag, TextField } from '../../components/ui/field'
 import { SelectField } from '../../components/ui/select'
 import { EmptyState, ErrorState, Loading } from '../../components/ui/status'
 import { errorMessage, failedToRead } from '../../lib/api-error'
+import { fullDate } from '../../lib/dates'
 import { people } from '../manager/words'
 import { useTeam } from './TeamContext'
 import { accessWords, type CompanyFilter, dayWords, FILTERS, inFilter, matches, nextStepWords } from './words'
@@ -18,7 +19,7 @@ export const PRIMARY_LINK =
   'font-semibold text-accent-ink no-underline shadow-edge-main hover:border-accent-strong hover:bg-accent-strong ' +
   'active:translate-y-[3px] active:shadow-none'
 
-/** The team's start screen: every company, what its setup still lacks and its access. */
+/** The team's start screen: every company, the newest first, what its setup still lacks and its access. */
 export function CompaniesScreen({ today = new Date() }: { today?: Date }) {
   const companies = useSupportCompanies()
   const [query, setQuery] = useState('')
@@ -100,6 +101,7 @@ function CompanyRow({ company, today }: { company: SupportCompanyOut; today: Dat
           <Tag tone={company.next_step ? 'warn' : 'accent'}>{nextStepWords(company.next_step)}</Tag>
           {company.access.read_only && <Tag tone="bad">Bez dostępu</Tag>}
         </span>
+        <span className="text-ink-muted">{`Założona ${fullDate(new Date(company.created_at))}`}</span>
       </div>
       <div className="grid content-start gap-0.5">
         <span>{locations === 0 ? 'Bez lokali' : `Gotowe lokale: ${company.ready_locations} z ${locations}`}</span>

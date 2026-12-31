@@ -417,6 +417,9 @@ class TenancyClient {
   }
 
   /// Cancel Invitation
+  ///
+  /// Take back an unanswered invitation: an employee's any manager of the location, a manager's only the owner, an
+  /// owner's only the Grafikomat team, like sending them.
   Future<models.InvitationOut> cancelInvitation({
     Map<String, Object?> extra = const {
       "openapi.security": [

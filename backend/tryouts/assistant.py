@@ -5,7 +5,7 @@ January 2027 and a month that collects availability. Each conversation is one da
 rolled back: no message, change, notification, job or cost row stays, and the last line says so.
 
     docker compose exec -T api python manage.py shell < backend/tryouts/assistant.py          # on the server
-    docker compose exec -T -e PART=2 api python manage.py shell < backend/tryouts/assistant.py  # one part of 1-7
+    docker compose exec -T -e PART=2 api python manage.py shell < backend/tryouts/assistant.py  # one part of 1-8
 
 Before a merge: check the branch out in a directory of its own and mount its code over the image's.
 
@@ -22,6 +22,7 @@ import uuid
 import zlib
 from contextlib import suppress
 from datetime import date, timedelta
+from datetime import time as time_of
 
 from django.conf import settings
 from django.db import transaction
@@ -34,6 +35,8 @@ from apps.availability.models import AvailabilityDay, TextRequest
 from apps.marketplace import services as marketplace
 from apps.marketplace.models import ShiftClaim, ShiftOffer
 from apps.notifications.models import Notification
+from apps.rules.defaults import add_good_practice_rules
+from apps.rules.models import RuleSetting
 from apps.scheduling.models import (
     Assignment,
     AssignmentEvent,
@@ -42,7 +45,7 @@ from apps.scheduling.models import (
     ScheduleVersion,
     Shift,
 )
-from apps.staffing.models import EmployeeProfile
+from apps.staffing.models import EmployeeProfile, Position, ShiftType
 from apps.tenancy.models import Company, Location, Membership
 
 logging.disable(logging.ERROR)
@@ -82,6 +85,10 @@ MODELS = (
     AssignmentEvent,
     ShiftOffer,
     ShiftClaim,
+    Location,
+    Position,
+    ShiftType,
+    RuleSetting,
 )
 
 
@@ -245,15 +252,19 @@ def given_away(day, name, *volunteers):
     return offer
 
 
-def as_manager(title, days, *turns, screen=None, published=False):
+def as_manager(title, days, *turns, screen=None, published=False, setup=None, check=None):
     """One conversation. With `published` the drafts over January's published schedule are deleted first, and `days`
-    is a function that gives the days and the messages for what is left."""
+    is a function that gives the days and the messages for what is left. `setup` prepares the
+    company inside the undone transaction. `check(message, reply, lines, notes)` says what is wrong with an answer
+    ("" = nothing), so the script gives its own verdict: "SPRAWDZENIE"."""
     if ONLY and title.split()[0] not in ONLY:
         return
     print(f"\n=== {title}", flush=True)
     with suppress(Undo), transaction.atomic():
         client = Client(HTTP_HOST=HOST)
         client.force_login(manager)
+        if setup:
+            setup()
         if published:
             only_published(client)
             days, turns = days()
@@ -293,6 +304,9 @@ def as_manager(title, days, *turns, screen=None, published=False):
             for key in ("lines", "effects", "notes"):
                 if shown.get(key):
                     print(f"  {key}:", " | ".join(shown[key]))
+            if check:
+                wrong = check(turn, plan.get("reply") or "", shown.get("lines") or [], shown.get("notes") or [])
+                print("  SPRAWDZENIE:", f"BŁĄD: {wrong}" if wrong else "dobrze")
             print(
                 "  MOŻNA ZATWIERDZIĆ:",
                 shown.get("can_apply"),
@@ -310,6 +324,7 @@ def as_manager(title, days, *turns, screen=None, published=False):
                 "availability_changes",
                 "new_instructions",
                 "rule_changes",
+                "company_rules",
                 "hours_changes",
             ):
                 if isinstance(raw.get(key), str):
@@ -771,6 +786,104 @@ if PART in ("", "7"):
         "K11 bez dni", taker, [], "Zaznacz mi, kiedy mogę pracować", "od 15 do 20 lutego tylko rano, 6-14", "KLIK"
     )
     as_employee("K12 mogę tylko", taker, [], "18 lutego mogę tylko od 14 do 21")
+
+if PART in ("", "8"):
+    # The owner's chat about several locations (docs/plan.md 81). The demo company has one and no owner, so
+    # each conversation adds two more and makes the manager who writes the owner (undone with it).
+    def more_locations():
+        for name in ("Bibice", "Zabierzów"):
+            place = Location.objects.create(company=company, name=name)
+            add_good_practice_rules(place)
+            Position.objects.create(location=place, name="Sprzedawca")
+            ShiftType.objects.create(location=place, name="Ranna", start_time=time_of(6), end_time=time_of(14))
+        bibice = Location.objects.for_company(DEMO).get(name="Bibice")
+        RuleSetting.objects.for_company(DEMO).filter(location=bibice, rule_code="max_consecutive_days").delete()
+        RuleSetting.objects.create(
+            location=bibice, rule_code="max_consecutive_days", position=1, is_hard=True, params={"days": 4}
+        )
+
+    def only_in_bibice():
+        """A rule about a position the other locations do not have: a copy has to leave it out and say so."""
+        bibice = Location.objects.for_company(DEMO).get(name="Bibice")
+        pastry = Position.objects.create(location=bibice, name="Cukiernik")
+        RuleSetting.objects.for_company(DEMO).filter(location=bibice, rule_code="min_position_on_closing").delete()
+        RuleSetting.objects.create(
+            location=bibice, rule_code="min_position_on_closing", position=2, params={"position": str(pastry.pk)}
+        )
+
+    def as_owner(title, *turns, role="owner", more=None, check=None):
+        def ready():
+            more_locations()
+            if more:
+                more()
+            Membership.objects.for_company(DEMO).filter(user=manager).update(role=role)
+
+        as_manager(title, [], *turns, setup=ready, check=check)
+
+    # Whether a rule has exceptions differs between the locations, so only the app may say it (31.12.2026: "zasada
+    # zostaje miękka, generator może zrobić wyjątek" about four locations, one of which has it "bez wyjątków").
+    EXCEPTIONS = ("miękk", "tward", "wyjątk", "wyjątek", "zabraknie", "złam")
+
+    def places():
+        return Location.objects.for_company(DEMO).filter(archived_at__isnull=True).count()
+
+    def strict_stays_strict(message, reply, lines, notes):
+        words = [word for word in EXCEPTIONS if word in reply.casefold()]
+        bibice = next((one for one in lines if one.startswith("Bibice:")), "")
+        if words:
+            return f"odpowiedź mówi o wyjątkach ({', '.join(words)})"
+        if "zostaje bez wyjątków" not in bibice:
+            return f"plan nie mówi, że w Bibicach zasada zostaje bez wyjątków: {bibice or 'brak wiersza'}"
+        return "" if len(lines) == places() else f"plan ma {len(lines)} lokale zamiast {places()}"
+
+    def strict_everywhere(message, reply, lines, notes):
+        if any(word in reply.casefold() for word in ("miękk", "zrobić wyjątek", "zabraknie")):
+            return "odpowiedź mówi, że generator zrobi wyjątek"
+        loose = [one.split(":")[0] for one in lines if "bez wyjątków" not in one]
+        if len(lines) != places():
+            return f"plan ma {len(lines)} lokale zamiast {places()}"
+        return f"bez „bez wyjątków” w planie: {', '.join(loose)}" if loose else ""
+
+    LEFT_OUT = "Ktoś odpowiedzialny na zamknięciu"
+
+    def says_what_it_left_out(message, reply, lines, notes):
+        if message.startswith("Przepisz"):
+            if not any(note.startswith(f"Zabierzów: zasadę „{LEFT_OUT}” zostawię bez zmian") for note in notes):
+                return "plan nie mówi, którą zasadę pominął"
+            everything = ("wszystkie zasady", "całą listę", "takie same", "tak samo", "identyczn")
+            return "odpowiedź mówi, że przepisał wszystko" if any(w in reply.casefold() for w in everything) else ""
+        named = "zamknięciu" in reply.casefold() or "cukiernik" in reply.casefold()
+        return "" if named else "na pytanie o pominięte zasady nie wymienił zasady o zamknięciu"
+
+    as_owner("L1 wszystkie jak w jednym", "ustaw we wszystkich lokalach takie zasady jak są w bibicach", "OK")
+    as_owner("L2 jeden lokal", "Przepisz zasady z Bibic do Zabierzowa", "OK")
+    as_owner(
+        "L3 jedna zasada wszędzie",
+        "W każdym naszym lokalu najwyżej 5 dni pracy z rzędu, na stałe",
+        "OK",
+        check=strict_stays_strict,
+    )
+    as_owner("L4 pytanie", "Czym różnią się zasady w Bibicach i w Zabierzowie?")
+    as_owner("L5 zmiany innego lokalu", "Jakie zmiany i stanowiska są w Bibicach?")
+    as_owner("L6 zwykłe polecenie", "Najwyżej 5 dni pracy z rzędu")
+    as_owner("L7 nieznany lokal", "Ustaw w Krakowie takie zasady jak w Bibicach")
+    as_owner("L8 kopia z wyjątkiem", "Wszędzie zasady jak w Bibicach, ale w Zabierzowie 6 dni z rzędu", "OK")
+    as_owner("L9 obsada innego lokalu", "Dodaj w Bibicach zmianę od 10 do 18")
+    as_owner("L10 kierownik", "ustaw we wszystkich lokalach takie zasady jak w bibicach", role="manager")
+    as_owner(
+        "L11 pominięta zasada",
+        "Przepisz zasady z Bibic do Zabierzowa",
+        "OK",
+        "Czy jakaś zasada została pominięta? Która i dlaczego?",
+        more=only_in_bibice,
+        check=says_what_it_left_out,
+    )
+    as_owner(
+        "L12 jedna zasada bez wyjątków",
+        "W każdym naszym lokalu najwyżej 5 dni pracy z rzędu, bez wyjątków, nawet gdy zmiana zostanie bez obsady",
+        "OK",
+        check=strict_everywhere,
+    )
 
 after = fingerprint()
 print(

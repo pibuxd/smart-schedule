@@ -17,7 +17,7 @@ import logging
 import re
 from collections import Counter
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from itertools import combinations
@@ -37,7 +37,25 @@ MAX_RESULT_CHARS = 120_000
 # Never sent to the model: phone and bank account numbers (personal data) and fields that only drive the screens.
 # Pay, rates and supplements are sent since 23.11.2026 (Piotr: the assistant works out earnings; personal-data rules
 # come later, docs/plan.md section 35).
-DROPPED_KEYS = frozenset({"phone", "phone_e164", "bank_account", "revision", "headers", "link", "assignment_id"})
+DROPPED_KEYS = frozenset(
+    {
+        "phone",
+        "phone_e164",
+        "bank_account",
+        "revision",
+        "headers",
+        "link",
+        "assignment_id",
+        # What the "Pracownicy" form may change: only the screen needs it.
+        "can_change_account",
+        "can_change_phone",
+        # Leave stays out of the model until its guides know it (docs/plan.md 86; notifications: `_without_leave`).
+        "leaves",
+        "leave_askable",
+        "leave_needs_approval",
+        "leave",
+    }
+)
 # `<x>_id` next to `<x>_name` is dropped (the model reads the name), except the ids it passes to other tools.
 KEPT_IDS = ("version_id", "period_id", "shift_id")
 # What `unstaffed_shifts` says about each hole of a schedule version (`id` goes to explain_shift).
@@ -412,6 +430,24 @@ MANAGER_TOOLS = (
 JSON_TYPES = {"string": str, "null": type(None)}
 
 
+# The owner's chat reads these settings of any location of the company (docs/plan.md 81).
+OWNER_TOOLS = tuple(
+    replace(
+        tool,
+        params={
+            **tool.params,
+            "location": {
+                "anyOf": [{"type": "string"}, {"type": "null"}],
+                "description": "Nazwa innego lokalu z listy „Lokale firmy”; null = bieżący lokal.",
+            },
+        },
+    )
+    if tool.name in ("location_setup", "location_rules")
+    else tool
+    for tool in MANAGER_TOOLS
+)
+
+
 def argument_error(tool: ApiTool, arguments: Any) -> str | None:
     """Why these arguments do not fit the tool's schema, or None. Tools are not `strict`, so the model may send a key
     the tool does not have (`employee_name` instead of `person`): the endpoint would ignore it and answer about
@@ -450,6 +486,9 @@ class Toolbox:
     tools: tuple[ApiTool, ...]
     ids: dict[str, str]
     calls: list[dict] = field(default_factory=list)
+    # Name -> id of the locations a `location` argument may name. Only these: the Grafikomat team's account opens
+    # every company, so the endpoint alone would not keep the chat inside this one.
+    locations: dict[str, str] = field(default_factory=dict)
     # What the authorized reads of this turn had: only it can support statements about live data.
     evidence: dict[str, ReadEvidence] = field(default_factory=dict)
     # Looks at the model's final answer and says (in Polish) why it should read the data again, or "". Asked once.
@@ -477,6 +516,12 @@ class Toolbox:
             self.calls.append({"tool": name, "status": 400})
             return problem, True
         arguments = dict(arguments or {})
+        if self.locations and (wanted := arguments.get("location")):
+            found = next((pk for n, pk in self.locations.items() if n.casefold() == wanted.strip().casefold()), None)
+            if found is None:
+                self.calls.append({"tool": name, "status": 404})
+                return f"Błąd: w tej firmie nie ma takiego lokalu. Lokale: {', '.join(self.locations)}.", True
+            arguments["location"] = found
         status, body = self._get(tool, arguments)
         self.calls.append({"tool": name, "status": status})
         if status != 200:
@@ -534,6 +579,8 @@ class Toolbox:
             for row in body:
                 if isinstance(row, dict) and "id" in row:
                     row["period_id"] = row.pop("id")  # as the tools call it: the model passed it as version_id
+        elif tool.name == "my_notifications" and isinstance(body, dict):
+            _without_leave(body)
         elif tool.name == "handover_shifts" and isinstance(body, list):
             for row in body:
                 if isinstance(row, dict):
@@ -616,8 +663,13 @@ class Toolbox:
         return held
 
     def _get(self, tool: ApiTool, arguments: dict) -> tuple[int, Any]:
-        values = {name: self.ids[key] for name, key in tool.fixed.items()}
+        ids = self.ids
+        if self.locations and arguments.get("location"):  # an id from `locations`, put there by `run`
+            ids = {**ids, "location_id": arguments["location"]}
+        values = {name: ids[key] for name, key in tool.fixed.items()}
         for name in tool.params:
+            if self.locations and name == "location":
+                continue
             value = arguments.get(name)
             if value not in (None, ""):
                 values[name] = str(value)
@@ -657,6 +709,9 @@ HOUR_FIELDS = {
     "unpriced_hours",
     "target_hours",
     "max_hours",
+    "hours_total",
+    "job_hours",
+    "hours_missing",
 }
 # Reads that can support an amount of money.
 PAY_TOOLS = ("my_schedule", "hours_report", "pay_settings", "personal_rates")
@@ -1249,8 +1304,15 @@ def employee_toolbox(user, company_id) -> Toolbox:
     return Toolbox(user=user, tools=EMPLOYEE_TOOLS, ids={"company_id": str(company_id)})
 
 
-def manager_toolbox(user, company_id, location_id) -> Toolbox:
-    return Toolbox(user=user, tools=MANAGER_TOOLS, ids={"company_id": str(company_id), "location_id": str(location_id)})
+def manager_toolbox(user, company_id, location_id, locations: dict[str, str] | None = None) -> Toolbox:
+    """`locations`: name -> id of the company's locations whose settings the owner may read from this chat
+    (`companywide.locations_of`); empty for a manager, whose chat is about one location."""
+    return Toolbox(
+        user=user,
+        tools=OWNER_TOOLS if locations else MANAGER_TOOLS,
+        ids={"company_id": str(company_id), "location_id": str(location_id)},
+        locations=locations or {},
+    )
 
 
 # --------------------------------------------------------------------------------------------- shaping results
@@ -1583,6 +1645,14 @@ def _around(shift: dict) -> tuple[list[str], list[str]]:
 
 
 DAY_MINUTES = 24 * 60
+
+
+def _without_leave(body: dict) -> None:
+    """Notifications about leave name people and days (docs/plan.md 86), so the model gets neither them nor their
+    count."""
+    rows = [row for row in body.get("notifications") or [] if not str(row.get("kind")).startswith("leave_")]
+    body["notifications"] = rows
+    body["unread"] = sum(not row.get("read") for row in rows)
 
 
 def _add_sums(body: Any, arguments: dict) -> None:

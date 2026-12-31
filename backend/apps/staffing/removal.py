@@ -118,6 +118,7 @@ def remove_employee(profile: EmployeeProfile, *, keep: bool = False) -> bool:
     """True when the person is gone entirely, False when the profile stays hidden for the schedule history. `keep`: they
     had shifts until a moment ago, so the history of those names them."""
     from apps.assistant.models import ManagerInstruction
+    from apps.leave.models import LeaveRequest
     from apps.marketplace.models import ShiftClaim, ShiftOffer
     from apps.marketplace.services import ACTIVE, cancel_offer, withdraw_claim
     from apps.notifications.models import Notification
@@ -141,6 +142,7 @@ def remove_employee(profile: EmployeeProfile, *, keep: bool = False) -> bool:
     for claim in ShiftClaim.objects.for_company(company_id).filter(employee=profile, status=ShiftClaim.Status.PENDING):
         withdraw_claim(claim, profile)
     ManagerInstruction.objects.for_company(company_id).filter(employee=profile).delete()
+    LeaveRequest.objects.for_company(company_id).filter(employee=profile).delete()
     PositionExperience.objects.for_company(company_id).filter(employee=profile).delete()
     profile.positions.clear()
     profile.extra_locations.clear()
@@ -156,6 +158,7 @@ def leave_location(profile: EmployeeProfile, location: Location) -> None:
     extra location only that location goes; from the main one, an extra location becomes the main one. Their
     positions there and the manager's instructions about them there go too. Shifts that have started stay."""
     from apps.assistant.models import ManagerInstruction
+    from apps.leave.services import tell_new_managers
 
     company_id = profile.company_id
     profile = lock_person(profile)
@@ -168,6 +171,7 @@ def leave_location(profile: EmployeeProfile, location: Location) -> None:
         profile.extra_locations.remove(new_home)
         profile.home_location = new_home
         profile.save(update_fields=["home_location"])
+        tell_new_managers(profile, before=location)
     else:
         profile.extra_locations.remove(location)
 

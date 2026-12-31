@@ -3,6 +3,7 @@ from django.contrib import admin
 from django.contrib.auth import get_permission_codename
 
 from apps.accounts.admin import PhoneCleanMixin
+from apps.core.admin_base import NewestFirstAdmin, person, person_search
 from apps.tenancy.admin_base import CompanyOwnedAdmin, CompanyOwnedForm
 from apps.tenancy.base import is_company_owned
 from apps.tenancy.models import (
@@ -16,9 +17,10 @@ from apps.tenancy.models import (
 
 
 @admin.register(Company)
-class CompanyAdmin(admin.ModelAdmin):
-    list_display = ("name", "created_by", "created_at")
-    search_fields = ("name",)
+class CompanyAdmin(NewestFirstAdmin):
+    list_display = ("name", "created_at", person("created_by", "kto założył"))
+    list_select_related = ("created_by",)
+    search_fields = ("name", *person_search("created_by"))
     raw_id_fields = ("created_by",)
 
     def get_deleted_objects(self, objs, request):
@@ -38,22 +40,22 @@ class CompanyAdmin(admin.ModelAdmin):
 @admin.register(LocationGroup)
 class LocationGroupAdmin(CompanyOwnedAdmin):
     list_display = ("name", "company")
-    search_fields = ("name",)
+    search_fields = ("name", "company__name")
 
 
 @admin.register(Location)
 class LocationAdmin(CompanyOwnedAdmin):
     list_display = ("name", "company", "group", "schedule_period", "availability_deadline_days")
-    list_select_related = ("company", "group")
-    search_fields = ("name", "address")
+    list_select_related = ("group",)
+    search_fields = ("name", "address", "company__name")
 
 
 @admin.register(Membership)
 class MembershipAdmin(CompanyOwnedAdmin):
-    list_display = ("user", "company", "role", "hidden", "created_at")
-    list_filter = ("company", "role", "hidden")
-    list_select_related = ("company", "user")
-    search_fields = ("user__phone_e164", "user__invited_phone", "user__first_name", "user__last_name")
+    list_display = ("created_at", person("user", "osoba"), "role", "company", "hidden")
+    list_filter = ("role", "hidden", "company")
+    list_select_related = ("user",)
+    search_fields = (*person_search("user"), "company__name")
     raw_id_fields = ("user",)
     filter_horizontal = ("locations",)
 
@@ -65,10 +67,10 @@ class InvitationForm(PhoneCleanMixin, CompanyOwnedForm):
 @admin.register(Invitation)
 class InvitationAdmin(CompanyOwnedAdmin):
     form = InvitationForm
-    list_display = ("phone_e164", "location", "role", "status", "created_at", "decided_at")
-    list_filter = ("company", "status", "role")
-    list_select_related = ("company", "location")
-    search_fields = ("phone_e164",)
+    list_display = ("created_at", "phone_e164", "role", "status", "decided_at", "location")
+    list_filter = ("status", "role", "company")
+    list_select_related = ("location",)
+    search_fields = ("phone_e164", "location__name", "company__name")
     raw_id_fields = ("invited_by",)
 
 
@@ -77,7 +79,7 @@ class DataAgreementAcceptanceAdmin(CompanyOwnedAdmin):
     """The proof that a company accepted the data processing agreement, so not edited. Deleting one makes
     the owner accept again."""
 
-    list_display = ("company_name", "version", "accepted_by_name", "accepted_at")
+    list_display = ("accepted_at", "company", "version", "accepted_by_name")
     list_filter = ("version",)
     search_fields = ("company_name", "accepted_by_name")
 

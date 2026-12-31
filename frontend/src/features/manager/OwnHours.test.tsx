@@ -51,7 +51,7 @@ const version = {
 // "Piekarz" is on no shift of this schedule, only in the location's settings.
 const setup = {
   positions: [{ id: 'pos1', name: 'Sprzedawca', employees: 2 }, { id: 'pos2', name: 'Piekarz', employees: 1 }],
-  shift_types: [], staffing: [], exceptions: [], closures: [], arranged: [],
+  shift_types: [], staffing: [], exceptions: [], day_sets: [], closures: [], arranged: [], spare_staffing: [],
 }
 
 const fine = {

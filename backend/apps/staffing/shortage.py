@@ -12,6 +12,7 @@ from uuid import UUID
 
 from ninja import Schema
 
+from apps.staffing.day_staffing import weekly_sets
 from apps.staffing.models import (
     EmployeeProfile,
     Experience,
@@ -19,7 +20,6 @@ from apps.staffing.models import (
     PositionExperience,
     ShiftType,
     StaffingException,
-    StaffingRule,
     works_in_q,
 )
 
@@ -38,14 +38,12 @@ class ExperiencedShortOut(Schema):
 
 
 def _needed(company_id, location_id, spans: Sequence[Span]) -> list[dict[UUID, tuple[int, date, UUID]]]:
-    """For each period: position -> the largest experienced requirement on one shift, with its first day and shift."""
-    weekly: dict[int, dict[tuple, int]] = defaultdict(dict)
-    for weekday, shift_type, position, count, experienced in (
-        StaffingRule.objects.for_company(company_id)
-        .filter(location=location_id)
-        .values_list("weekday", "shift_type_id", "position_id", "count", "experienced")
-    ):
-        weekly[weekday][(shift_type, position)] = min(count, experienced)
+    """For each period: position -> the largest experienced requirement on one shift, with its first day and shift.
+    A day with several sets of shifts needs only as many as the least demanding of them."""
+    weekly: dict[int, list[dict[tuple, int]]] = {
+        weekday: [{key: min(need.count, need.experienced) for key, need in cells.items()} for cells in sets.values()]
+        for weekday, sets in weekly_sets(company_id, location_id).items()
+    }
     exceptions: dict[date, dict[tuple, int]] = defaultdict(dict)
     for day, shift_type, position, count, experienced in (
         StaffingException.objects.for_company(company_id)
@@ -59,13 +57,34 @@ def _needed(company_id, location_id, spans: Sequence[Span]) -> list[dict[UUID, t
         needed: dict[UUID, tuple[int, date, UUID]] = {}
         for i in range((end - start).days + 1):
             day = start + timedelta(days=i)
-            # A date exception replaces the weekday's staffing of that shift and position, as in the generator.
-            demand = {**weekly.get(day.weekday(), {}), **exceptions.get(day, {})}
-            for (shift_type, position), experienced in sorted(demand.items(), key=str):
+            sets = weekly[day.weekday()]
+            if day in exceptions:
+                # A date exception replaces the weekday's staffing of that shift and position, as in the generator,
+                # and such a date uses the main set of shifts only.
+                sets = [{**sets[0], **exceptions[day]}]
+            for position, (experienced, shift_type) in _least([_most(demand) for demand in sets]).items():
                 if experienced > needed.get(position, (0,))[0]:
                     needed[position] = (experienced, day, shift_type)
         result.append(needed)
     return result
+
+
+def _most(demand: dict[tuple, int]) -> dict[UUID, tuple[int, UUID]]:
+    """Position -> the largest requirement on one shift of these, and that shift."""
+    most: dict[UUID, tuple[int, UUID]] = {}
+    for (shift_type, position), experienced in sorted(demand.items(), key=str):
+        if experienced > most.get(position, (0,))[0]:
+            most[position] = (experienced, shift_type)
+    return most
+
+
+def _least(sets: list[dict[UUID, tuple[int, UUID]]]) -> dict[UUID, tuple[int, UUID]]:
+    """Of several sets of shifts, the smallest requirement for each position (none when one set asks for nobody)."""
+    return {
+        position: min((most[position] for most in sets), key=lambda item: item[0])
+        for position in sets[0]
+        if all(position in most for most in sets)
+    }
 
 
 def experienced_shortage(company_id, location_id, start: date, end: date) -> list[ExperiencedShortOut]:

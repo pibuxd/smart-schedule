@@ -4,11 +4,12 @@ import 'day_cell_in.dart';
 
 /// What one date needs. A shift and position left out goes back to the weekday's usual staffing.
 class DayStaffingIn {
-  const DayStaffingIn({required this.cells, this.note = "", this.additionalProperties = const {}});
+  const DayStaffingIn({required this.cells, this.note = "", this.daySet, this.additionalProperties = const {}});
 
   factory DayStaffingIn.fromJson(Map<String, Object?> json) => DayStaffingIn(
     cells: (json["cells"] as List<Object?>).map((item) => DayCellIn.fromJson(item as Map<String, Object?>)).toList(),
     note: json.containsKey("note") ? json["note"] as String : "",
+    daySet: json.containsKey("day_set") ? json["day_set"] as int? : null,
     additionalProperties: {
       for (final entry in json.entries)
         if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
@@ -19,7 +20,9 @@ class DayStaffingIn {
 
   final String note;
 
-  static const _knownKeys = <String>{"cells", "note"};
+  final int? daySet;
+
+  static const _knownKeys = <String>{"cells", "note", "day_set"};
 
   final Map<String, Object?> additionalProperties;
 
@@ -28,5 +31,6 @@ class DayStaffingIn {
       if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
     "cells": this.cells.map((item) => item.toJson()).toList(),
     "note": this.note,
+    if (this.daySet != null) "day_set": this.daySet,
   };
 }

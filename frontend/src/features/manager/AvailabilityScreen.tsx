@@ -41,6 +41,7 @@ import { AvailabilityGrid, GridLegend } from './AvailabilityGrid'
 import { useManager } from './ManagerContext'
 import { PersonAvailabilitySheet } from './PersonAvailabilitySheet'
 import { nextPeriodDates, pickPeriod, useChosenPeriod } from './periods'
+import { CAN_RESTORE, deletionId, useUndo } from './undo'
 import { Progress } from './OverviewScreen'
 import { countWords, daysUntil, deadlineWords, namesList, PERIOD_STATUS, periodTitle, shortDay } from './words'
 
@@ -237,7 +238,13 @@ function PeriodView({ period, today }: { period: PeriodOut; today: Date }) {
 /** For a period added by mistake (e.g. wrong dates). A period with a published schedule stays, also when "Usuń grafik"
  * left only its started shifts. */
 function DeletePeriod({ period, disabled }: { period: PeriodOut; disabled: boolean }) {
-  const remove = useDeletePeriod()
+  const undo = useUndo()
+  const remove = useDeletePeriod({
+    // "Cofnij" also when this period's screen is gone by then.
+    mutation: {
+      onSuccess: (response) => undo.offer(deletionId(response), 'Usunięto okres grafiku.'),
+    },
+  })
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
   return (
@@ -270,6 +277,7 @@ function DeletePeriod({ period, disabled }: { period: PeriodOut; disabled: boole
           {`Okres ${periodTitle(period.start, period.end)} zniknie razem ze szkicem grafiku, Twoimi ręcznymi poprawkami i prośbami pracowników na ten okres. `}
           Zaznaczone w kalendarzu dyspozycje zostają.
         </p>
+        <p className="m-0">{CAN_RESTORE}</p>
       </ConfirmSheet>
     </div>
   )

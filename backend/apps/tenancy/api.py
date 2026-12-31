@@ -24,6 +24,7 @@ from apps.core.http import client_ip
 from apps.core.names import by_surname, polish_order
 from apps.core.schemas import ErrorOut
 from apps.staffing.models import EmployeeProfile, Position
+from apps.staffing.removal import lock_company
 from apps.staffing.setup import SetupStep, missing_steps
 from apps.staffing.shortage import ExperiencedShortOut, experienced_shortage
 from apps.tenancy import data_agreement, invitations, managers, people_list
@@ -435,9 +436,13 @@ def invite_many(request, location_id: UUID, payload: PeopleIn):
     response={200: InvitationOut, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut},
 )
 def cancel_invitation(request, invitation_id: UUID):
+    """Take back an unanswered invitation: an employee's any manager of the location, a manager's only the owner, an
+    owner's only the Grafikomat team, like sending them."""
     ctx, invitation = context_for(request, Invitation, invitation_id)
     ctx.require_manager_of(invitation.location)
     ctx.require_writable()
+    if not invitations.may_decide(ctx, invitation.role):
+        raise HttpError(403, invitations.CANCELLED_BY[invitation.role])
     return _invitation_out(invitations.cancel_invitation(invitation, ctx.user))
 
 
@@ -918,7 +923,9 @@ def delete_group(request, group_id: UUID):
     _require_owner(ctx)
     ctx.require_writable()
     with transaction.atomic():
-        for location in ctx.qs(Location).select_for_update().filter(group=group):
+        # The company first, like everything that holds several locations at once (the assistant's plan for them).
+        lock_company(ctx.company.pk)
+        for location in ctx.qs(Location).select_for_update(no_key=True).filter(group=group).order_by("pk"):
             _leave_group(ctx, location, group)
         group.delete()  # locations: group -> NULL; the group's own rules and weights go with it
     return Status(204, None)

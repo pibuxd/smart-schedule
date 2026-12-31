@@ -293,7 +293,7 @@ class TestDeletePeriod:
     def test_period_with_only_drafts_is_deleted(self, api, shop):
         schedule(shop, published=False)
         api.login(shop["manager"])
-        assert api.client.delete(f"/api/periods/{shop['period'].pk}").status_code == 204
+        assert api.client.delete(f"/api/periods/{shop['period'].pk}").status_code == 200
         assert not SchedulePeriod.objects.filter(pk=shop["period"].pk).exists()
         assert not Shift.objects.exists()
         assert api.get(f"/api/locations/{shop['location'].pk}/periods").json() == []

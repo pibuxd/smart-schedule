@@ -4,6 +4,7 @@ pins, publishing with history, and correcting a published schedule."""
 
 from calendar import monthrange
 from datetime import datetime, time, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 from django.db import models
@@ -25,9 +26,12 @@ from apps.staffing.models import (
     StaffingException,
     StaffingRule,
 )
+from apps.tenancy.models import Location
 from tests.test_generation import FAST, MON, _ctx, shop  # noqa: F401  (fixture)
 
 pytestmark = pytest.mark.django_db
+
+WARSAW = ZoneInfo("Europe/Warsaw")
 
 
 @pytest.fixture
@@ -359,7 +363,7 @@ def test_deleting_a_draft_brings_back_the_attempt_before_it(api, shop, draft):
     draft.refresh_from_db()
     assert draft.status == "superseded"
 
-    assert api.client.delete(url(newer)).status_code == 204
+    assert api.client.delete(url(newer)).status_code == 200
 
     # Only the newest draft goes: the attempt before it is the editable draft again.
     left = dict(ScheduleVersion.objects.filter(period=shop["period"]).values_list("number", "status"))
@@ -382,7 +386,7 @@ def test_deleting_a_new_draft_brings_back_the_manual_changes_of_the_one_before(a
     run = request_generation(_ctx(shop), [shop["period"]], different=True)[0]
     newer = run_generation(run.pk, **FAST).versions.get()
 
-    assert api.client.delete(url(newer)).status_code == 204
+    assert api.client.delete(url(newer)).status_code == 200
 
     taken.refresh_from_db()
     assert taken.employee_id == free.pk and taken.manual is True
@@ -446,7 +450,7 @@ def test_deleting_an_older_attempt_leaves_the_current_draft(api, shop, draft):
     api.login(shop["manager"])
     newer = run_generation(request_generation(_ctx(shop), [shop["period"]])[0].pk, **FAST).versions.get()
 
-    assert api.client.delete(url(draft)).status_code == 204  # the version on screen, not the newest
+    assert api.client.delete(url(draft)).status_code == 200  # the version on screen, not the newest
 
     left = dict(ScheduleVersion.objects.filter(period=shop["period"]).values_list("number", "status"))
     assert left == {newer.number: "draft"}
@@ -458,7 +462,7 @@ def test_deleting_an_older_attempt_leaves_the_current_draft(api, shop, draft):
 def test_deleting_the_only_draft_reopens_availability(api, shop, draft):
     api.login(shop["manager"])
 
-    assert api.client.delete(url(draft)).status_code == 204
+    assert api.client.delete(url(draft)).status_code == 200
 
     assert not ScheduleVersion.objects.filter(period=shop["period"]).exists()
     assert not Shift.objects.exists()
@@ -481,12 +485,12 @@ def test_deleting_corrections_brings_back_the_published_schedule(api, shop, draf
 
     # Without saying that it is the published one (a screen from before the publication) nothing goes.
     assert api.client.delete(url(published)).status_code == 409
-    assert api.client.delete(url(again)).status_code == 204
+    assert api.client.delete(url(again)).status_code == 200
 
     # Only the newest draft goes: the correction before it is the draft again.
     left = dict(ScheduleVersion.objects.filter(period=shop["period"]).values_list("number", "status"))
     assert left == {1: "superseded", 2: "published", 3: "draft"}
-    assert api.client.delete(url(corrected)).status_code == 204
+    assert api.client.delete(url(corrected)).status_code == 200
     left = dict(ScheduleVersion.objects.filter(period=shop["period"]).values_list("number", "status"))
     assert left == {1: "superseded", 2: "published"}  # never revives a version from before the publication
     assert Shift.objects.filter(version=published).count() == 12
@@ -756,6 +760,66 @@ def test_target_and_maximum_are_for_the_days_of_the_schedule(api, shop, draft):
     slot = shift_of(draft, MON)
     people = api.get(url(draft, f"/shifts/{slot.shift_id}/explain")).json()["candidates"]
     assert {p["employee_id"]: (p["target_hours"], p["max_hours"]) for p in people} == shown
+
+
+def test_the_sum_of_hours_and_what_is_missing_to_the_job_or_the_target(api, shop, draft):
+    first, second, third = shop["people"]
+    days = monthrange(MON.year, MON.month)[1]
+    # Who works what is fixed here, never left to the generator: two shifts of 8 hours, three, and none.
+    shifts = list(Assignment.objects.filter(shift__version=draft).order_by("shift__start_at", "pk"))
+    Assignment.objects.filter(shift__version=draft).update(employee=None)
+    Assignment.objects.filter(pk__in=[a.pk for a in shifts[:2]]).update(employee=first)
+    Assignment.objects.filter(pk__in=[a.pk for a in shifts[2:5]]).update(employee=second)
+    # The maximum lowers the target that follows the job, never the hours the job itself has.
+    EmployeeProfile.objects.filter(pk=first.pk).update(target_fte=100, max_hours_month=days)
+    EmployeeProfile.objects.filter(pk=second.pk).update(target_hours_month=10 * days)
+    api.login(shop["manager"])
+
+    def people():
+        return {e["id"]: e for e in api.get(url(draft)).json()["employees"]}
+
+    before = people()
+    week = full_time_hours(MON, MON + timedelta(days=6))
+    full, own, none = (before[str(p.pk)] for p in (first, second, third))
+    assert (full["job_fte"], full["job_hours"], full["target_hours"]) == (100, week, 7)
+    assert (full["hours"], full["hours_total"], full["hours_missing"]) == (16, 16, week - 16)
+    assert (own["job_hours"], own["hours"], own["hours_missing"]) == (None, 24, 70 - 24)
+    assert (none["hours_total"], none["hours_missing"]) == (0, 0)
+
+    # A published shift in another location on these days counts, a draft there does not.
+    other = Location.objects.create(company=shop["company"], name="Drugi")
+    period = SchedulePeriod.objects.create(location=other, start=MON, end=MON + timedelta(days=6), status="published")
+    version = ScheduleVersion.objects.create(period=period, number=1, status="published")
+    start = datetime.combine(MON + timedelta(days=6), time(8), tzinfo=WARSAW)
+    away = Shift.objects.create(
+        version=version, location=other, position=Position.objects.create(location=other, name="Kasa"),
+        date=start.date(), start_at=start, end_at=start + timedelta(hours=6), slot_key="away",
+    )  # fmt: skip
+    Assignment.objects.create(shift=away, employee=first)
+    after = people()[str(first.pk)]
+    assert (after["hours"], after["hours_elsewhere"]) == (16, 6)
+    assert (after["hours_total"], after["hours_missing"]) == (22, week - 22)
+    ScheduleVersion.objects.filter(pk=version.pk).update(status="draft")
+    assert people()[str(first.pk)]["hours_total"] == 16
+
+    # Nothing is missing for a person switched off, nor in a deleted schedule (only its started shifts are left).
+    EmployeeProfile.objects.filter(pk=first.pk).update(is_active=False)
+    assert people()[str(first.pk)]["hours_missing"] == 0
+    ScheduleVersion.objects.filter(pk=draft.pk).update(status="published")
+    assert all(e["hours_missing"] == 0 for e in people().values())
+
+
+def test_the_target_and_what_is_missing_agree_in_a_week_whose_new_month_starts_with_a_holiday(api, shop):
+    """Saturday, 1 May 2027: the target said 40 hours beside a shortage counted from 32."""
+    person = shop["people"][0]
+    EmployeeProfile.objects.filter(pk=person.pk).update(target_fte=100)
+    start = datetime(2027, 4, 26).date()
+    period = SchedulePeriod.objects.create(location=shop["location"], start=start, end=start + timedelta(days=6))
+    empty = ScheduleVersion.objects.create(period=period, number=1)
+    api.login(shop["manager"])
+
+    row = next(e for e in api.get(url(empty)).json()["employees"] if e["id"] == str(person.pk))
+    assert (row["target_hours"], row["job_hours"], row["hours_missing"]) == (32, 32, 32)
 
 
 def test_the_target_of_hours_never_stops_the_manager(api, shop, draft):

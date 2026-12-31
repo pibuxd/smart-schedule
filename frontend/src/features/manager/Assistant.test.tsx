@@ -34,6 +34,7 @@ const command: AssistantCommandOut = {
   has_reminder: false,
   asks_availability: false,
   decides_claims: false,
+  changes_company_rules: false,
   outside_agreements: false,
   file_name: null,
   changes_agreements: true,
@@ -460,6 +461,7 @@ it("says that the reminder went out, and that a rejected one did not", async () 
 
 it.each([
   [{ asks_availability: true }, "Prośba o dyspozycje wysłana. Odpowiedzi zobaczysz w „Dyspozycjach”."],
+  [{ changes_company_rules: true }, "Zapisane w „Zasadach” tych lokali. Tam możesz je zmienić."],
   [{ decides_claims: true }, "Decyzja zapisana. Osoby z tej zmiany dostały powiadomienie."],
 ])("says what an accepted plan did, and that a rejected one did nothing: %o", async (fields, words) => {
   const plan = { ...command, ...fields, outside_agreements: true, changes_agreements: false };

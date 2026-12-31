@@ -13,7 +13,8 @@ from ninja import Field, Router, Schema
 from ninja.errors import HttpError
 from ninja.responses import Status
 
-from apps.core.schemas import ErrorOut
+from apps.core.schemas import DeletedOut, ErrorOut
+from apps.pay import removal
 from apps.pay.models import PaySupplement, PersonalRate, PositionRate
 from apps.staffing.models import EmployeeProfile, Position
 from apps.tenancy.context import TenantContext, context_for
@@ -211,16 +212,14 @@ def set_position_rate(request, position_id: UUID, payload: RateIn):
     return _position_rates_out(ctx, position)
 
 
-@router.delete(
-    "/position-rates/{rate_id}", response={200: PositionRatesOut, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut}
-)
+@router.delete("/position-rates/{rate_id}", response={200: DeletedOut, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut})
 def delete_position_rate(request, rate_id: UUID):
-    """Removes one step (e.g. a mistake): the step before it counts again until the next one."""
+    """Removes one step (e.g. a mistake): the step before it counts again until the next one. For 24 hours it can be
+    restored (`POST /deletions/{id}/restore`)."""
     ctx, step = context_for(request, PositionRate, rate_id)
     ctx.require_manager_of(step.position.location)
     ctx.require_writable()
-    step.delete()
-    return _position_rates_out(ctx, step.position)
+    return DeletedOut(deletion_id=removal.delete_rate(step, ctx.user).pk)
 
 
 # ------------------------------------------------------------------------------------------------ own rates
@@ -263,13 +262,13 @@ def set_personal_rate(request, employee_id: UUID, payload: PersonalRateIn):
     return [_personal_out(s) for s in steps]
 
 
-@router.delete("/personal-rates/{rate_id}", response={204: None, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut})
+@router.delete("/personal-rates/{rate_id}", response={200: DeletedOut, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut})
 def delete_personal_rate(request, rate_id: UUID):
+    """Removes one step of a person's own rate. For 24 hours it can be restored."""
     ctx, step = context_for(request, PersonalRate, rate_id)
     ctx.require_manager_of(step.position.location)
     ctx.require_writable()
-    step.delete()
-    return Status(204, None)
+    return DeletedOut(deletion_id=removal.delete_rate(step, ctx.user).pk)
 
 
 # ------------------------------------------------------------------------------------------------ supplements
@@ -392,17 +391,11 @@ def update_supplement(request, supplement_id: UUID, payload: SupplementChangeIn)
         return _supplement_out(_save_supplement(changed, values))
 
 
-@router.delete("/supplements/{supplement_id}", response={204: None, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut})
+@router.delete("/supplements/{supplement_id}", response={200: DeletedOut, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut})
 def end_supplement(request, supplement_id: UUID, end_from: date | None = None):
     """No supplement from `end_from` on; shifts before keep it. Without a day, or when it would only start on that
-    day or later, the supplement is deleted."""
+    day or later, the supplement is deleted. For 24 hours either can be undone (`POST /deletions/{id}/restore`)."""
     ctx, supplement, _ = _manage(request, PaySupplement, supplement_id)
     ctx.require_writable()
-    with transaction.atomic():
-        supplement = _locked_supplement(ctx, supplement)
-        if end_from is None or (supplement.valid_from is not None and end_from <= supplement.valid_from):
-            supplement.delete()
-        elif supplement.valid_until is None or end_from <= supplement.valid_until:
-            supplement.valid_until = end_from - timedelta(days=1)
-            supplement.save(update_fields=["valid_until"])
-    return Status(204, None)
+    deletion = removal.end_supplement(supplement, ctx.user, end_from)
+    return DeletedOut(deletion_id=deletion.pk if deletion else None)
