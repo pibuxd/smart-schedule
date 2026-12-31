@@ -6,7 +6,6 @@ from uuid import UUID
 
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
-from django.db.models import RestrictedError
 from ninja import Field, File, Form, Router, Schema, UploadedFile
 from ninja.errors import HttpError
 from ninja.responses import Status
@@ -22,12 +21,11 @@ from apps.billing.services import (
 )
 from apps.core.http import client_ip
 from apps.core.names import by_surname, polish_order
-from apps.core.schemas import ErrorOut
+from apps.core.schemas import DeletedOut, ErrorOut
 from apps.staffing.models import EmployeeProfile, Position
-from apps.staffing.removal import lock_company
 from apps.staffing.setup import SetupStep, missing_steps
 from apps.staffing.shortage import ExperiencedShortOut, experienced_shortage
-from apps.tenancy import data_agreement, invitations, managers, people_list
+from apps.tenancy import data_agreement, deleting, invitations, managers, people_list
 from apps.tenancy.context import context_for, tenant_context
 from apps.tenancy.models import (
     Company,
@@ -119,6 +117,9 @@ class InvitationOut(Schema):
     position_ids: list[UUID]
     created_at: datetime
     decided_at: datetime | None
+    # Only in the answer to cancelling: the invited employee left the location's list with the invitation, and for a
+    # day "Cofnij" brings them back (`POST /deletions/{id}/restore`).
+    deletion_id: UUID | None = None
 
 
 class ListedPersonIn(Schema):
@@ -443,7 +444,11 @@ def cancel_invitation(request, invitation_id: UUID):
     ctx.require_writable()
     if not invitations.may_decide(ctx, invitation.role):
         raise HttpError(403, invitations.CANCELLED_BY[invitation.role])
-    return _invitation_out(invitations.cancel_invitation(invitation, ctx.user))
+    cancelled = invitations.cancel_invitation(invitation, ctx.user)
+    out = _invitation_out(cancelled)
+    # The invited employee left the location's list: for a day they can come back (docs/plan.md, section 96).
+    out.deletion_id = cancelled.deletion.pk if cancelled.deletion is not None else None
+    return out
 
 
 # --- Managers of a location: only the owner sees the list and changes it --------------------------------------
@@ -507,7 +512,7 @@ def make_manager(request, location_id: UUID, payload: PromoteIn):
 
 @router.delete(
     "/locations/{location_id}/managers/{manager_id}",
-    response={204: None, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut},
+    response={200: DeletedOut, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut},
 )
 def remove_manager(request, location_id: UUID, manager_id: UUID, leave: bool = False):
     """The person stops running the location (owner only); with `leave` they stop working shifts there too. Whoever
@@ -515,8 +520,8 @@ def remove_manager(request, location_id: UUID, manager_id: UUID, leave: bool = F
     ctx, location = context_for(request, Location, location_id)
     _require_owner(ctx)
     ctx.require_writable()
-    managers.take_role(ctx.get(Membership, pk=manager_id), location, ctx.user, leave=leave)
-    return Status(204, None)
+    taken = managers.take_role(ctx.get(Membership, pk=manager_id), location, ctx.user, leave=leave)
+    return DeletedOut(deletion_id=taken.pk)
 
 
 # --- The manager's panel: locations at a glance, adding and changing locations and groups ---------------------
@@ -846,43 +851,13 @@ def update_location(request, location_id: UUID, payload: LocationUpdateIn):
             # Locked, so two saves at once do not both copy the rules.
             before = ctx.qs(Location).select_for_update(no_key=True).get(pk=location.pk).group
             if before is not None and location.group is None:
-                _leave_group(ctx, location, before)
+                deleting.leave_group(ctx, location, before)
             elif location.group is not None and location.group != before:
                 if before is None:
                     _keep_switched_off(ctx, location)
                 _join_group(ctx, location)
         _save_unique(location, "Lokal o tej nazwie już jest w firmie.")
     return _location_out(location)
-
-
-def _leave_group(ctx, location: Location, group: LocationGroup) -> None:
-    """Without the group the location keeps working as before: the group's rules and weights it was using become its
-    own."""
-    from apps.rules.models import RuleSetting, WeightProfile
-
-    own = ctx.qs(RuleSetting).filter(location=location).values("rule_code")
-    for rule in ctx.qs(RuleSetting).filter(group=group).exclude(rule_code__in=own):
-        RuleSetting(
-            company=ctx.company,
-            location=location,
-            rule_code=rule.rule_code,
-            enabled=rule.enabled,
-            is_hard=rule.is_hard,
-            position=rule.position,
-            # An inherited rule came after the location's own rules on the same place; keep that order.
-            position_tiebreak=1000,
-            params=rule.params,
-        ).save()
-    weights = ctx.qs(WeightProfile).filter(group=group).first()
-    if weights is not None and not ctx.qs(WeightProfile).filter(location=location).exists():
-        WeightProfile(
-            company=ctx.company,
-            location=location,
-            manager_share=weights.manager_share,
-            level_weights=weights.level_weights,
-            rank_decay=weights.rank_decay,
-            stability_penalty=weights.stability_penalty,
-        ).save()
 
 
 def _keep_switched_off(ctx, location: Location) -> None:
@@ -915,43 +890,26 @@ def _join_group(ctx, location: Location) -> None:
         ctx.qs(WeightProfile).filter(location=location, **group_weights).delete()
 
 
-@router.delete("/groups/{group_id}", response={204: None, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut})
+@router.delete("/groups/{group_id}", response={200: DeletedOut, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut})
 def delete_group(request, group_id: UUID):
     """Delete a location group (owner only). Its locations stay, without a group, and keep working as before:
-    each one gets the group's rules and weights it was using as its own."""
+    each one gets the group's rules and weights it was using as its own. For a day it can be restored
+    (docs/plan.md, section 96)."""
     ctx, group = context_for(request, LocationGroup, group_id)
     _require_owner(ctx)
     ctx.require_writable()
-    with transaction.atomic():
-        # The company first, like everything that holds several locations at once (the assistant's plan for them).
-        lock_company(ctx.company.pk)
-        for location in ctx.qs(Location).select_for_update(no_key=True).filter(group=group).order_by("pk"):
-            _leave_group(ctx, location, group)
-        group.delete()  # locations: group -> NULL; the group's own rules and weights go with it
-    return Status(204, None)
+    return DeletedOut(deletion_id=deleting.delete_group(ctx, group).pk)
 
 
 @router.delete(
-    "/locations/{location_id}", response={204: None, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut}
+    "/locations/{location_id}",
+    response={200: DeletedOut, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut},
 )
 def delete_location(request, location_id: UUID):
     """Delete a location added by mistake (owner only): one without employees and without any schedule period.
-    A location that has worked is archived instead, so its schedules and hours stay."""
-    from apps.scheduling.models import SchedulePeriod
-    from apps.staffing.models import EmployeeProfile, works_in_q
-
+    A location that has worked is archived instead, so its schedules and hours stay. For a day it can be restored
+    (docs/plan.md, section 96)."""
     ctx, location = context_for(request, Location, location_id)
     _require_owner(ctx)
     ctx.require_writable()
-    if ctx.qs(SchedulePeriod).filter(location=location).exists():
-        raise HttpError(409, "Ten lokal ma już grafiki, więc nie można go usunąć. Przenieś go do archiwum.")
-    if ctx.qs(EmployeeProfile).filter(works_in_q(location), removed_at__isnull=True).exists():
-        raise HttpError(409, "Najpierw usuń pracowników tego lokalu (zakładka „Pracownicy”).")
-    try:
-        with transaction.atomic():
-            location.delete()
-    except RestrictedError as exc:
-        raise HttpError(
-            409, "Ludzie z tego lokalu mają zmiany w dawnych grafikach. Przenieś lokal do archiwum."
-        ) from exc
-    return Status(204, None)
+    return DeletedOut(deletion_id=deleting.delete_location(ctx, location).pk)

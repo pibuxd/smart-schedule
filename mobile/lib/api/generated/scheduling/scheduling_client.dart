@@ -4,11 +4,11 @@ import 'dart:convert' as convert;
 
 import 'package:dio/dio.dart' show Dio, Options, ResponseType, CancelToken;
 
+import '../tenancy/models/deleted_out.dart' as models show DeletedOut;
 import 'models/ask_availability_in.dart' as models show AskAvailabilityIn;
 import 'models/ask_availability_out.dart' as models show AskAvailabilityOut;
 import 'models/changes_in.dart' as models show ChangesIn;
 import 'models/check_out.dart' as models show CheckOut;
-import 'models/deleted_out.dart' as models show DeletedOut;
 import 'models/drop_check_out.dart' as models show DropCheckOut;
 import 'models/generate_in.dart' as models show GenerateIn;
 import 'models/generation_run_out.dart' as models show GenerationRunOut;

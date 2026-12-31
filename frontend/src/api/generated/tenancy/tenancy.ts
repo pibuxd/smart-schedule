@@ -28,6 +28,7 @@ import type {
   CompanyOut,
   DataAgreementIn,
   DataAgreementOut,
+  DeletedOut,
   ErrorOut,
   GroupIn,
   GroupOut,
@@ -1654,9 +1655,9 @@ export const useMakeManager = <TError = ErrorOut,
       > => {
       return useMutation(getMakeManagerMutationOptions(options), queryClient);
     }
-    export type removeManagerResponse204 = {
-  data: void
-  status: 204
+    export type removeManagerResponse200 = {
+  data: DeletedOut
+  status: 200
 }
 
 export type removeManagerResponse402 = {
@@ -1679,7 +1680,7 @@ export type removeManagerResponse409 = {
   status: 409
 }
 
-export type removeManagerResponseSuccess = (removeManagerResponse204) & {
+export type removeManagerResponseSuccess = (removeManagerResponse200) & {
   headers: Headers;
 };
 export type removeManagerResponseError = (removeManagerResponse402 | removeManagerResponse403 | removeManagerResponse404 | removeManagerResponse409) & {
@@ -2427,9 +2428,9 @@ export const useUpdateLocation = <TError = ErrorOut,
       > => {
       return useMutation(getUpdateLocationMutationOptions(options), queryClient);
     }
-    export type deleteLocationResponse204 = {
-  data: void
-  status: 204
+    export type deleteLocationResponse200 = {
+  data: DeletedOut
+  status: 200
 }
 
 export type deleteLocationResponse402 = {
@@ -2452,7 +2453,7 @@ export type deleteLocationResponse409 = {
   status: 409
 }
 
-export type deleteLocationResponseSuccess = (deleteLocationResponse204) & {
+export type deleteLocationResponseSuccess = (deleteLocationResponse200) & {
   headers: Headers;
 };
 export type deleteLocationResponseError = (deleteLocationResponse402 | deleteLocationResponse403 | deleteLocationResponse404 | deleteLocationResponse409) & {
@@ -2471,7 +2472,8 @@ export const getDeleteLocationUrl = (locationId: string,) => {
 
 /**
  * Delete a location added by mistake (owner only): one without employees and without any schedule period.
- * A location that has worked is archived instead, so its schedules and hours stay.
+ * A location that has worked is archived instead, so its schedules and hours stay. For a day it can be restored
+ * (docs/plan.md, section 96).
  * @summary Delete Location
  */
 export const deleteLocation = async (locationId: string, options?: Parameters<typeof apiFetch>[1]): Promise<deleteLocationResponse> => {
@@ -2525,7 +2527,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     /**
  * Delete a location added by mistake (owner only): one without employees and without any schedule period.
- * A location that has worked is archived instead, so its schedules and hours stay.
+ * A location that has worked is archived instead, so its schedules and hours stay. For a day it can be restored
+ * (docs/plan.md, section 96).
  * @summary Delete Location
  */
 export const useDeleteLocation = <TError = ErrorOut,
@@ -2538,9 +2541,9 @@ export const useDeleteLocation = <TError = ErrorOut,
       > => {
       return useMutation(getDeleteLocationMutationOptions(options), queryClient);
     }
-    export type deleteGroupResponse204 = {
-  data: void
-  status: 204
+    export type deleteGroupResponse200 = {
+  data: DeletedOut
+  status: 200
 }
 
 export type deleteGroupResponse402 = {
@@ -2558,7 +2561,7 @@ export type deleteGroupResponse404 = {
   status: 404
 }
 
-export type deleteGroupResponseSuccess = (deleteGroupResponse204) & {
+export type deleteGroupResponseSuccess = (deleteGroupResponse200) & {
   headers: Headers;
 };
 export type deleteGroupResponseError = (deleteGroupResponse402 | deleteGroupResponse403 | deleteGroupResponse404) & {
@@ -2577,7 +2580,8 @@ export const getDeleteGroupUrl = (groupId: string,) => {
 
 /**
  * Delete a location group (owner only). Its locations stay, without a group, and keep working as before:
- * each one gets the group's rules and weights it was using as its own.
+ * each one gets the group's rules and weights it was using as its own. For a day it can be restored
+ * (docs/plan.md, section 96).
  * @summary Delete Group
  */
 export const deleteGroup = async (groupId: string, options?: Parameters<typeof apiFetch>[1]): Promise<deleteGroupResponse> => {
@@ -2631,7 +2635,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     /**
  * Delete a location group (owner only). Its locations stay, without a group, and keep working as before:
- * each one gets the group's rules and weights it was using as its own.
+ * each one gets the group's rules and weights it was using as its own. For a day it can be restored
+ * (docs/plan.md, section 96).
  * @summary Delete Group
  */
 export const useDeleteGroup = <TError = ErrorOut,

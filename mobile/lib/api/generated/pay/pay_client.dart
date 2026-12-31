@@ -4,7 +4,7 @@ import 'dart:convert' as convert;
 
 import 'package:dio/dio.dart' show Dio, Options, ResponseType, CancelToken;
 
-import '../scheduling/models/deleted_out.dart' as models show DeletedOut;
+import '../tenancy/models/deleted_out.dart' as models show DeletedOut;
 import 'models/pay_settings_out.dart' as models show PaySettingsOut;
 import 'models/personal_rate_in.dart' as models show PersonalRateIn;
 import 'models/personal_rate_out.dart' as models show PersonalRateOut;

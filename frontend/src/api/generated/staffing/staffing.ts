@@ -27,6 +27,7 @@ import type {
   ClosureIn,
   ClosureOut,
   DayStaffingIn,
+  DeletedOut,
   EmployeeIn,
   EmployeeOut,
   ErrorOut,
@@ -608,9 +609,9 @@ export const useUpdatePosition = <TError = ErrorOut,
       > => {
       return useMutation(getUpdatePositionMutationOptions(options), queryClient);
     }
-    export type deletePositionResponse204 = {
-  data: void
-  status: 204
+    export type deletePositionResponse200 = {
+  data: DeletedOut
+  status: 200
 }
 
 export type deletePositionResponse402 = {
@@ -633,7 +634,7 @@ export type deletePositionResponse409 = {
   status: 409
 }
 
-export type deletePositionResponseSuccess = (deletePositionResponse204) & {
+export type deletePositionResponseSuccess = (deletePositionResponse200) & {
   headers: Headers;
 };
 export type deletePositionResponseError = (deletePositionResponse402 | deletePositionResponse403 | deletePositionResponse404 | deletePositionResponse409) & {
@@ -652,7 +653,8 @@ export const getDeletePositionUrl = (positionId: string,) => {
 
 /**
  * Also removes its staffing and takes it from people. A position that a saved schedule uses is kept hidden
- * (old schedules still show its name), so the manager can always get rid of it.
+ * (old schedules still show its name), so the manager can always get rid of it. For a day it can be restored
+ * (docs/plan.md, section 96).
  * @summary Delete Position
  */
 export const deletePosition = async (positionId: string, options?: Parameters<typeof apiFetch>[1]): Promise<deletePositionResponse> => {
@@ -706,7 +708,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     /**
  * Also removes its staffing and takes it from people. A position that a saved schedule uses is kept hidden
- * (old schedules still show its name), so the manager can always get rid of it.
+ * (old schedules still show its name), so the manager can always get rid of it. For a day it can be restored
+ * (docs/plan.md, section 96).
  * @summary Delete Position
  */
 export const useDeletePosition = <TError = ErrorOut,
@@ -973,9 +976,9 @@ export const useUpdateShiftType = <TError = ErrorOut,
       > => {
       return useMutation(getUpdateShiftTypeMutationOptions(options), queryClient);
     }
-    export type deleteShiftTypeResponse204 = {
-  data: void
-  status: 204
+    export type deleteShiftTypeResponse200 = {
+  data: DeletedOut
+  status: 200
 }
 
 export type deleteShiftTypeResponse402 = {
@@ -998,7 +1001,7 @@ export type deleteShiftTypeResponse409 = {
   status: 409
 }
 
-export type deleteShiftTypeResponseSuccess = (deleteShiftTypeResponse204) & {
+export type deleteShiftTypeResponseSuccess = (deleteShiftTypeResponse200) & {
   headers: Headers;
 };
 export type deleteShiftTypeResponseError = (deleteShiftTypeResponse402 | deleteShiftTypeResponse403 | deleteShiftTypeResponse404 | deleteShiftTypeResponse409) & {
@@ -1016,7 +1019,8 @@ export const getDeleteShiftTypeUrl = (shiftTypeId: string,) => {
 }
 
 /**
- * Removes its staffing too. Saved schedules keep their shifts (with the hours copied).
+ * Removes its staffing too. Saved schedules keep their shifts (with the hours copied). For a day it can be
+ * restored (docs/plan.md, section 96).
  * @summary Delete Shift Type
  */
 export const deleteShiftType = async (shiftTypeId: string, options?: Parameters<typeof apiFetch>[1]): Promise<deleteShiftTypeResponse> => {
@@ -1069,7 +1073,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type DeleteShiftTypeMutationVariables = {shiftTypeId: string}
 
     /**
- * Removes its staffing too. Saved schedules keep their shifts (with the hours copied).
+ * Removes its staffing too. Saved schedules keep their shifts (with the hours copied). For a day it can be
+ * restored (docs/plan.md, section 96).
  * @summary Delete Shift Type
  */
 export const useDeleteShiftType = <TError = ErrorOut,
@@ -1465,9 +1470,9 @@ export const useCreateClosure = <TError = ErrorOut,
       > => {
       return useMutation(getCreateClosureMutationOptions(options), queryClient);
     }
-    export type deleteClosureResponse204 = {
-  data: void
-  status: 204
+    export type deleteClosureResponse200 = {
+  data: DeletedOut
+  status: 200
 }
 
 export type deleteClosureResponse402 = {
@@ -1485,7 +1490,7 @@ export type deleteClosureResponse404 = {
   status: 404
 }
 
-export type deleteClosureResponseSuccess = (deleteClosureResponse204) & {
+export type deleteClosureResponseSuccess = (deleteClosureResponse200) & {
   headers: Headers;
 };
 export type deleteClosureResponseError = (deleteClosureResponse402 | deleteClosureResponse403 | deleteClosureResponse404) & {
@@ -2079,9 +2084,9 @@ export const useUpdateEmployee = <TError = ErrorOut,
       > => {
       return useMutation(getUpdateEmployeeMutationOptions(options), queryClient);
     }
-    export type removeEmployeeResponse204 = {
-  data: void
-  status: 204
+    export type removeEmployeeResponse200 = {
+  data: DeletedOut
+  status: 200
 }
 
 export type removeEmployeeResponse402 = {
@@ -2104,7 +2109,7 @@ export type removeEmployeeResponse409 = {
   status: 409
 }
 
-export type removeEmployeeResponseSuccess = (removeEmployeeResponse204) & {
+export type removeEmployeeResponseSuccess = (removeEmployeeResponse200) & {
   headers: Headers;
 };
 export type removeEmployeeResponseError = (removeEmployeeResponse402 | removeEmployeeResponse403 | removeEmployeeResponse404 | removeEmployeeResponse409) & {
@@ -2134,7 +2139,7 @@ export const getRemoveEmployeeUrl = (employeeId: string,
  * it is for good: past shifts and their hours stay, shifts ahead become empty places; a plain employee loses
  * access to the company and can come back only through a new invitation. From one of several locations only that
  * location goes; the person keeps working in the others (docs/plan.md, section 27). Managers and the owner are
- * removed only by the owner (section 84).
+ * removed only by the owner (section 84). For a day the removal can be undone (section 96).
  * @summary Remove Employee
  */
 export const removeEmployee = async (employeeId: string,
@@ -2192,7 +2197,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * it is for good: past shifts and their hours stay, shifts ahead become empty places; a plain employee loses
  * access to the company and can come back only through a new invitation. From one of several locations only that
  * location goes; the person keeps working in the others (docs/plan.md, section 27). Managers and the owner are
- * removed only by the owner (section 84).
+ * removed only by the owner (section 84). For a day the removal can be undone (section 96).
  * @summary Remove Employee
  */
 export const useRemoveEmployee = <TError = ErrorOut,

@@ -337,11 +337,11 @@ o dyspozycje, zapytaj go, czy to urlop, a gdy to potwierdzi, daj to u kierownika
 
 ## Usuwanie
 
-Kierownik może usunąć wszystko, co dodał, a historia grafików i godzin zostaje. Usunięcie grafiku, okresu, stawki
-i dodatku da się przez 24 godziny cofnąć („Cofanie usunięć”).
+Kierownik może usunąć wszystko, co dodał, a historia grafików i godzin zostaje. Każde z tych usunięć da się przez
+24 godziny cofnąć („Cofanie usunięć”).
 
 - **Osoba** („Usuń z lokalu”): bez żadnej zmiany w zapisanych grafikach znika całkiem. Ze zmianami znika z list i traci
-  dostęp, ale jej dawne zmiany i godziny zostają; wraca tylko przez nowe zaproszenie. Kto pracuje w kilku lokalach,
+  dostęp, ale jej dawne zmiany i godziny zostają; po 24 godzinach wraca tylko przez nowe zaproszenie. Kto pracuje w kilku lokalach,
   odchodzi tylko z tego jednego. **Zmiany, które się jeszcze nie zaczęły, stają się wolne**, w szkicach i w opublikowanym
   grafiku, a pozostali kierownicy dostają o tym powiadomienie. Tak samo przy anulowanym i odrzuconym zaproszeniu,
   także w innym lokalu, który tę osobę pożyczył.
@@ -367,7 +367,8 @@ i dodatku da się przez 24 godziny cofnąć („Cofanie usunięć”).
 Usuniętą rzecz da się przywrócić przez 24 godziny. Potem jej dane znikają na dobre.
 
 - **Co da się przywrócić**: grafik (szkic, starszą wersję, opublikowany), okres grafiku, stawkę stanowiska, własną stawkę
-  osoby, dodatek do stawek i jego zakończenie. Usunięcie osoby, stanowiska, zmiany, grupy i lokalu jest na stałe.
+  osoby, dodatek do stawek i jego zakończenie, osobę usuniętą z lokalu, anulowane zaproszenie pracownika, rolę kierownika,
+  stanowisko, rodzaj zmiany, dzień zamknięcia, zestaw zapasowy zmian, grupę lokali i lokal.
 - **„Cofnij”** pojawia się od razu po usunięciu. Lista **„Usunięte”** w panelu kierownika pokazuje, co usunięto, kto, kiedy
   i ile czasu zostało, z przyciskiem „Przywróć”. Pod spodem jest historia z 30 dni: co wróciło, a czego już się nie da
   przywrócić.
@@ -375,21 +376,40 @@ Usuniętą rzecz da się przywrócić przez 24 godziny. Potem jej dane znikają 
   - grafik: zmiany, ludzie, przypięcia, oddania i zgłoszenia chętnych, inne godziny. Opublikowany wraca jako opublikowany,
     a każdy, kto dostał powiadomienie o usunięciu, dostaje nowe, że grafik wrócił;
   - okres: szkice, prośby pracowników na ten okres, zgłoszony „komplet” dyspozycji i ustalenia z asystentem;
-  - stawka i dodatek: od tych samych dni, więc wypłaty liczą się jak przed usunięciem.
+  - stawka i dodatek: od tych samych dni, więc wypłaty liczą się jak przed usunięciem;
+  - osoba: stanowiska, doświadczenie, dyspozycje, prośby, urlopy, własne stawki i dostęp do firmy. Dostaje z powrotem
+    zmiany, które po niej zostały wolne i jeszcze się nie zaczęły, razem z ich oddaniami i innymi godzinami. Dostaje też
+    powiadomienie, że znów pracuje w lokalu. Anulowane zaproszenie znów czeka na przyjęcie;
+  - rola kierownika: osoba znów zarządza lokalem i dostaje o tym powiadomienie;
+  - stanowisko i rodzaj zmiany: obsada, wyjątki dni i osoby, które miały to stanowisko;
+  - grupa lokali: jej zasady, a lokale znów idą za grupą;
+  - lokal: ustawienia, zasady i kierownicy.
 - **Kto może przywrócić**: ten, kto mógłby to dziś usunąć, czyli kierownik w swoim lokalu i właściciel w całej firmie.
+  Kierownika, właściciela usuniętego z listy pracowników, rolę kierownika, grupę i lokal przywraca tylko właściciel,
+  a zwykły kierownik nie widzi ich na liście.
 - **Gdy coś się w tym czasie zmieniło, nowsze zostaje**:
   - nowy grafik ułożony albo opublikowany na ten okres, inny okres na te same dni, inna stawka od tego samego dnia:
     aplikacja odmawia i mówi, co stoi na przeszkodzie. Po usunięciu nowszej rzeczy stara znów może wrócić;
   - osoba, której nie ma już w firmie albo która ma w tym czasie inną zmianę, nie dostaje zmian z powrotem. Miejsce wraca
     puste, a aplikacja mówi, ile jest takich miejsc;
   - zmiany, które zaczęły się, kiedy grafiku nie było, wracają z uwagą, żeby sprawdzić, kto wtedy pracował;
+  - przywrócona osoba nie dostaje zmiany, którą ma już ktoś inny, która się zaczęła albo która koliduje z jej inną
+    zmianą. Aplikacja mówi, ile zmian nie wróciło;
+  - osoba, która jest już z powrotem inną drogą (nowe zaproszenie albo znów pracuje w lokalu), nie wraca drugi raz;
+  - stanowisko, zmiana, grupa albo lokal nie wracają obok czegoś o tej samej nazwie, a dzień zamknięcia i zestaw
+    zapasowy obok takiego samego, dodanego od nowa;
+  - lokal, który po usunięciu grupy dostał inną grupę albo zmienione zasady, zostaje poza przywróconą grupą;
+  - stanowiska ukryte w międzyczasie i osoby, które odeszły, nie wracają do przywróconej obsady;
   - nic nie wraca w połowie.
 - **Czego nie da się cofnąć**: wysłanych powiadomień (ludzie dostają nowe), pobranych plików i tego, co inni zrobili
-  w międzyczasie.
+  w międzyczasie. Bez „Cofnij” zostają też: zaproszenie odrzucone przez osobę, anulowane zaproszenie kierownika (wysyła
+  się je od nowa), miejsce albo zmiana usunięte ze szkicu, prośba wycofana przez pracownika i ustalenie cofnięte
+  w rozmowie z asystentem.
 - **Po 24 godzinach** dane usuniętej rzeczy są kasowane. W kopii bazy zostają najdłużej 14 dni, jak wszystko. Przez rok
   zostaje sam wpis: co usunięto, w którym lokalu, kto usunął i kto przywrócił.
 - **Usunięcie konta** działa od razu i nie da się go cofnąć. Prośby, dyspozycje i wiadomości tej osoby znikają też
-  z usuniętych rzeczy, które jeszcze czekają, więc nie wrócą razem z przywróconym okresem.
+  z usuniętych rzeczy, które jeszcze czekają, więc nie wrócą razem z przywróconym okresem. Osoby, która po usunięciu
+  z lokalu skasowała konto, nie da się już przywrócić.
 
 # Grafik
 
@@ -905,8 +925,8 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
   której lista jest ułożona, stoi w pierwszej kolumnie, a w ustawieniach pierwsza jest nazwa. Ustawienia bez daty zaczynają się
   od firm założonych ostatnio.
 - **„Co nowego”** na stronie startowej to jedna lista ostatnich zdarzeń ze wszystkich firm: nowe firmy i konta, zaproszenia,
-  umowy, dostęp, grafiki, dyspozycje, wiadomości do asystenta, inne godziny i oddane zmiany. Mówi, co się stało, gdzie i kiedy,
-  i prowadzi do szczegółów. Kilka takich samych zdarzeń z rzędu to jeden wiersz z liczbą.
+  umowy, dostęp, grafiki, dyspozycje, wiadomości do asystenta, urlopy, usunięte rzeczy, inne godziny i oddane zmiany. Mówi,
+  co się stało, gdzie i kiedy, i prowadzi do szczegółów. Kilka takich samych zdarzeń z rzędu to jeden wiersz z liczbą.
 - „Co nowego” nie pokazuje treści wiadomości, numerów telefonu ani kodów. Konto z ograniczonymi prawami widzi tylko zdarzenia
   z list, które może otworzyć.
 - Menu jest ułożone według tego, do czego lista służy: Na bieżąco, Firmy i ludzie, Grafiki i dyspozycje, Dostęp i kody,

@@ -15,7 +15,7 @@ from apps.rules.api import RuleItemIn, RulesIn
 from apps.rules.models import RuleSetting
 from apps.scheduling.models import SchedulePeriod
 from apps.staffing.models import Position, ShiftType
-from apps.tenancy import api as tenancy_api
+from apps.tenancy import deleting as group_deleting
 from apps.tenancy.context import TenantContext
 from apps.tenancy.models import Location, LocationGroup, Membership, Role
 from engine.rules_catalog import RULES
@@ -509,7 +509,7 @@ class TestTwoSavesAtOnce:
         assert saved.count() == (3 if name == "group" else 2)
 
     def test_the_group_is_deleted_first(self, api, shop, body, monkeypatch):
-        deleting = hold(monkeypatch, tenancy_api, "_leave_group", before=True)
+        deleting = hold(monkeypatch, group_deleting, "leave_group", before=True)
 
         def accept_meanwhile():
             assert deleting.wait(20)
@@ -517,7 +517,7 @@ class TestTwoSavesAtOnce:
 
         delete = lambda: api.client.delete(f"/api/groups/{shop['group'].pk}").status_code  # noqa: E731
         # Each location keeps the rules the group gave it, so the plan still says the truth.
-        assert at_once(delete, accept_meanwhile) == (204, 200)
+        assert at_once(delete, accept_meanwhile) == (200, 200)
 
     def test_the_group_is_deleted_second(self, api, shop, body, monkeypatch):
         saving = hold(monkeypatch, agreements, "lock_location")
@@ -526,4 +526,4 @@ class TestTwoSavesAtOnce:
             assert saving.wait(20)
             return api.client.delete(f"/api/groups/{shop['group'].pk}").status_code
 
-        assert at_once(lambda: self.accepted(shop, body), delete_meanwhile) == (200, 204)
+        assert at_once(lambda: self.accepted(shop, body), delete_meanwhile) == (200, 200)

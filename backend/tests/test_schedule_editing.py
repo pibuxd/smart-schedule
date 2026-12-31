@@ -347,7 +347,7 @@ def test_a_published_schedule_can_be_corrected_after_its_position_is_removed(api
     """Removing a position keeps it in the schedules arranged earlier, so the people there still work on it."""
     api.login(shop["manager"])
     assert api.post(url(draft, "/publish")).status_code == 200
-    assert api.client.delete(f"/api/positions/{shop['position'].id}").status_code == 204
+    assert api.client.delete(f"/api/positions/{shop['position'].id}").status_code == 200
 
     assert api.get(url(draft)).json()["hard_problems"] == []
     corrected = ScheduleVersion.objects.get(pk=api.post(url(draft, "/draft")).json()["id"])
@@ -1257,7 +1257,7 @@ def test_the_month_goes_on_after_someone_leaves(api, shop, running, change):
     worked = shift_of(running, today - timedelta(days=2))
     person = worked.employee
     if change == "left":
-        assert api.client.delete(f"/api/employees/{person.pk}").status_code == 204
+        assert api.client.delete(f"/api/employees/{person.pk}").status_code == 200
     else:
         cashier = Position.objects.create(location=shop["location"], name="Kasjer")
         moved = api.patch(f"/api/employees/{person.pk}", {"position_ids": [str(cashier.pk)]})
@@ -1297,7 +1297,7 @@ def test_a_pin_of_someone_who_left_does_not_stop_arranging(api, shop, running, c
     assert api.post(url(draft, f"/shifts/{ahead.shift_id}/pin"), {"pinned": True}).status_code == 200
     person = ahead.employee
     if change == "left":
-        assert api.client.delete(f"/api/employees/{person.pk}").status_code == 204
+        assert api.client.delete(f"/api/employees/{person.pk}").status_code == 200
         ahead.refresh_from_db()
         assert ahead.employee is None and not ahead.pinned  # "Usuń z lokalu" has emptied the place already
     elif change == "deleted the account":
