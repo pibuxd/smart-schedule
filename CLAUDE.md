@@ -67,7 +67,7 @@ DJANGO_DEBUG=1 uv run python manage.py runserver          # API on :8000
 DJANGO_DEBUG=1 uv run python manage.py procrastinate worker   # all queues (in Docker: `worker`, `assistant`, `solver`)
 uv run python manage.py assistant_misses --days 30 > misses.csv   # what the assistant could not turn into settings
 uv run python manage.py assistant_costs --month 2026-11 --by person > costs.csv   # what the assistant cost (also --by location|company)
-docker compose exec -T -e PART=1 api python manage.py shell < tryouts/assistant.py   # talk to the real model, saves nothing (parts 1-10, docs/plan.md 79)
+docker compose exec -T -e PART=1 api python manage.py shell < tryouts/assistant.py   # talk to the real model, saves nothing (parts 1-11, docs/plan.md 79)
 uv run python manage.py generate_schedule --company 6a1e0000-0000-4000-8000-000000000001  # try the generator now
 uv run python manage.py tester_location [--name "…"] [--days 90]   # the store testers' location: create it or see places
 uv run python manage.py review_account [--reset|--delete]  # the store reviewers' demo company (REVIEW_LOGIN_* set)
@@ -274,10 +274,15 @@ public address, never commit server addresses, passwords or keys.
   `problem_builder.requests`).
 - Everything the manager's assistant can do is a row of `ACTIONS` in `apps/assistant/actions.py` (docs/plan.md 88): the
   answer's fields, the plan's keys, the function that saves it and its part. A new skill is a module with `check` and
-  `apply` and a row there. The chat is one, the assistant has two parts: `everyday` (`llm.CommandPlan`) and `settings`
+  `apply` and a row there. The chat is one, the assistant has three parts: `everyday` (`llm.CommandPlan`), `settings`
   (`llm.SettingsPlan`, called only when the first one passes on `settings_request`; the app then refuses what the person
-  may not change: the part says that a message is about "Zasady", `about_rules`, and never who may). Settings go only to `SettingsPlan`; `CommandPlan` must not be able to express them. Besides the
-  owner's rules they are closed days and the staffing of a date, for any manager of the location
+  may not change: the part says that a message is about "Zasady", `about_rules`, and never who may) and `people`
+  (`llm.PeoplePlan`, on `people_request`: hourly rates, `assistant/rates.py`, docs/plan.md
+  91). Settings go only to `SettingsPlan` and rates only to `PeoplePlan`; `CommandPlan` must not be able to express them.
+  The part for rates gets the manager's own messages and names only, no tools and nothing the everyday part read or
+  wrote; an amount, a person and a position of a rate must stand in the manager's words (`assistant/written.py`), else
+  the app asks. Rates are saved by `pay/rates.py`, the screens' own functions. Besides the
+  owner's rules the settings are closed days and the staffing of a date, for any manager of the location
   (`assistant/location_days.py`, docs/plan.md 89). A plan remembers what it was
   compared with, and saving it over something changed meanwhile is a 409. The aim (Piotr,
   31.12.2026) is everything the person may do in the app, always through an accepted plan; removing only what can be

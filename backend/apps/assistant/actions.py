@@ -5,12 +5,13 @@ keys of the checked plan (`AssistantCommand.plan`) that hold it, and the functio
 anything to accept, what the screens say and the order of saving all come from `ACTIONS`, so a new action is a row here
 and a module with its `check` and `apply`.
 
-The two parts (`Part`): `everyday` answers questions and prepares changes of the schedule and of a period; `settings`
-prepares settings of the company's locations (rules for good, closed days, the staffing of a date). Each part's answer
-schema has only its own fields, so the everyday part cannot express a change of settings, whatever a message says.
+The parts (`Part`): `everyday` answers questions and prepares changes of the schedule and of a period; `settings`
+prepares settings of the company's locations (rules for good, closed days, the staffing of a date); `people` prepares
+hourly rates and reads nothing but the manager's own words (docs/plan.md 93). Each part's answer schema has only its
+own fields, so the everyday part cannot express a change of settings or of pay, whatever a message says.
 
-A sensitive action (`Action.button`: who manages a location, later rates, publishing, deleting) never hides in a longer
-plan: "Zatwierdź zmiany" leaves it alone, and each of its entries has a button of its own (docs/plan.md 90).
+A sensitive action (`Action.button`: who manages a location, rates, later publishing and deleting) never hides in a
+longer plan: "Zatwierdź zmiany" leaves it alone, and each of its entries has a button of its own (docs/plan.md 90).
 """
 
 from __future__ import annotations
@@ -23,7 +24,17 @@ from typing import Any
 from django.utils import timezone
 from ninja.errors import HttpError
 
-from apps.assistant import calendars, claims, collecting, companywide, location_days, reminders, services, shifts
+from apps.assistant import (
+    calendars,
+    claims,
+    collecting,
+    companywide,
+    location_days,
+    rates,
+    reminders,
+    services,
+    shifts,
+)
 from apps.assistant.models import AssistantCommand
 from apps.tenancy.context import TenantContext
 from apps.tenancy.models import Location
@@ -32,6 +43,7 @@ from apps.tenancy.models import Location
 class Part(StrEnum):
     EVERYDAY = "everyday"
     SETTINGS = "settings"
+    PEOPLE = "people"
 
 
 @dataclass
@@ -133,6 +145,15 @@ ACTIONS = (
         button="Zaproś kierownika",
         saved="Zaproszenie zapisane. SMS-a nie wysyłamy: powiedz tej osobie, żeby zalogowała się w Grafikomacie swoim "
         "numerem.",
+    ),
+    Action(
+        "rates",
+        ("rate_changes",),
+        ("rates",),
+        lambda s: rates.apply(s.ctx, s.location, s.entry),
+        part=Part.PEOPLE,
+        button="Zmień stawkę",
+        saved="Stawka zapisana.",
     ),
     Action("reminder", ("remind_availability",), ("reminder",), lambda s: reminders.apply(s.ctx, s.location, s.plan)),
     Action("ask", ("ask_availability",), ("ask",), lambda s: collecting.apply(s.ctx, s.location, s.plan)),

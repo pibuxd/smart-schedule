@@ -3,33 +3,29 @@ position, each from a day on, and supplements for hours at a time of day. Only t
 change them; the pay itself is in "Mój grafik" and "Godziny" (`apps.pay.services`)."""
 
 from datetime import date, time, timedelta
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
 from django.db import transaction
-from django.db.models import F, Q
+from django.db.models import Q
 from ninja import Field, Router, Schema
 from ninja.errors import HttpError
 from ninja.responses import Status
 
 from apps.core.schemas import DeletedOut, ErrorOut
 from apps.history import pay as history
-from apps.pay import removal
+from apps.pay import rates, removal
 from apps.pay.models import PaySupplement, PersonalRate, PositionRate
+from apps.pay.rates import FIRST, GROSZ, MAX_AMOUNT, NOT_THEIR_POSITION
 from apps.staffing.models import EmployeeProfile, Position
 from apps.tenancy.context import TenantContext, context_for
 from apps.tenancy.models import Location
 
 router = Router(tags=["pay"])
 
-GROSZ = Decimal("0.01")
-MAX_AMOUNT = Decimal(10_000)
-BAD_RATE = "Stawka za godzinę to kwota w złotych większa od zera, np. 31,40."
 BAD_AMOUNT = "Dodatek to kwota w złotych większa od zera, np. 6,00."
 BAD_PERCENT = "Dodatek w procentach to liczba od 1 do 1000, np. 20."
-NOT_THEIR_POSITION = "Własną stawkę można ustawić tylko na stanowisku, na którym ta osoba pracuje."
-FIRST = F("valid_from").asc(nulls_first=True)
 
 
 class RateIn(Schema):
@@ -116,20 +112,8 @@ def _money(value: Decimal | None) -> float | None:
     return float(value) if value is not None else None
 
 
-def _amount(value: float | None, low: Decimal, high: Decimal, message: str) -> Decimal | None:
-    if value is None:
-        return None
-    exact = Decimal(str(value))
-    if not exact.is_finite() or exact > high:
-        raise HttpError(400, message)
-    exact = exact.quantize(GROSZ, rounding=ROUND_HALF_UP)
-    if exact < low:
-        raise HttpError(400, message)
-    return exact
-
-
-def _rate(value: float | None) -> Decimal | None:
-    return _amount(value, GROSZ, MAX_AMOUNT, BAD_RATE)
+_amount = rates.amount
+_rate = rates.rate
 
 
 def _step_out(step) -> RateStepOut:
@@ -203,13 +187,7 @@ def set_position_rate(request, position_id: UUID, payload: RateIn):
     ctx.require_writable()
     if position.removed_at is not None:
         raise HttpError(404, "Nie znaleziono.")
-    rate = _rate(payload.hourly_rate)
-    with transaction.atomic(), history.tracked_rate(ctx, position, payload.valid_from):
-        ctx.qs(PositionRate).update_or_create(
-            position=position,
-            valid_from=payload.valid_from,
-            defaults={"hourly_rate": rate},
-        )
+    rates.set_position_rate(ctx, position, _rate(payload.hourly_rate), payload.valid_from)
     return _position_rates_out(ctx, position)
 
 
@@ -253,14 +231,7 @@ def set_personal_rate(request, employee_id: UUID, payload: PersonalRateIn):
     ctx.require_writable()
     if not profile.positions.filter(pk=position.pk).exists():
         raise HttpError(400, NOT_THEIR_POSITION)
-    rate = _rate(payload.hourly_rate)
-    with transaction.atomic(), history.tracked_rate(ctx, position, payload.valid_from, profile):
-        ctx.qs(PersonalRate).update_or_create(
-            employee=profile,
-            position=position,
-            valid_from=payload.valid_from,
-            defaults={"hourly_rate": rate},
-        )
+    rates.set_personal_rate(ctx, profile, position, _rate(payload.hourly_rate), payload.valid_from)
     steps = ctx.qs(PersonalRate).filter(employee=profile, position=position).order_by(FIRST)
     return [_personal_out(s) for s in steps]
 

@@ -125,6 +125,37 @@ def said_before(command: AssistantCommand) -> str:
     return "\n".join(filter(None, words))
 
 
+def written_before(command: AssistantCommand) -> list[str]:
+    """What this manager wrote in this chat before the message, the latest first: their own words only."""
+    return [row.text for row in _earlier_commands(command)] if command.created_by_id else []
+
+
+def last_question(command: AssistantCommand) -> str:
+    """What this manager was asked right before the message, "" when the last answer was no question."""
+    rows = _earlier_commands(command) if command.created_by_id else []
+    return ((rows[0].plan or {}).get("question") or "") if rows else ""
+
+
+def people_history(command: AssistantCommand) -> str:
+    """For the part that prepares rates: the manager's earlier messages, and the question asked when that part took
+    part. Never what the everyday part answered, because it reads what other people wrote (docs/plan.md 93)."""
+    if command.created_by_id is None:
+        return ""
+    rows = [
+        {
+            "sent_at": sent_at(row),
+            "text": without_numbers(row.text),
+            **(
+                {"question": row.plan["question"]}
+                if (row.plan or {}).get("question") and (row.assistant_answer or {}).get("people")
+                else {}
+            ),
+        }
+        for row in reversed(_earlier_commands(command))
+    ]
+    return f"Wcześniejsze wiadomości tego kierownika (maks. {MAX_CONVERSATION}):\n" + as_json(rows)
+
+
 def command_history(command: AssistantCommand) -> str:
     from apps.assistant.actions import to_confirm
 

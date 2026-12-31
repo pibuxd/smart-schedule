@@ -117,6 +117,7 @@ class TestTools:
             (tools.MANAGER_TOOLS, llm.CommandPlan),
             (tools.OWNER_TOOLS, llm.CommandPlan),
             (tools.OWNER_TOOLS, llm.SettingsPlan),
+            ((), llm.PeoplePlan),
             (tools.EMPLOYEE_TOOLS, llm.EmployeeReply),
         ],
     )

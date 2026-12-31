@@ -15,7 +15,11 @@ from tests.test_assistant_company_rules import accept, change, rule, works
 from tests.test_assistant_company_rules import shop as shop
 
 pytestmark = pytest.mark.django_db
-ANSWERS = {actions.Part.EVERYDAY: llm.CommandPlan, actions.Part.SETTINGS: llm.SettingsPlan}
+ANSWERS = {
+    actions.Part.EVERYDAY: llm.CommandPlan,
+    actions.Part.SETTINGS: llm.SettingsPlan,
+    actions.Part.PEOPLE: llm.PeoplePlan,
+}
 
 
 @pytest.mark.parametrize("action", actions.ACTIONS, ids=lambda action: action.name)
@@ -26,7 +30,7 @@ def test_only_its_own_part_can_express_an_action(action):
 
 
 def test_every_field_that_changes_something_is_on_the_list():
-    words = {"answer_source", "topic", "reply", "question", "settings_request", "about_rules"}
+    words = {"answer_source", "topic", "reply", "question", "settings_request", "about_rules", "people_request"}
     listed = {name for action in actions.ACTIONS for name in action.answers}
     assert {name for answer in ANSWERS.values() for name in answer.model_fields} - words == listed
 
