@@ -18,7 +18,7 @@ angielsku, teksty interfejsu po polsku.
 | Dyspozycje | [12](#s12), [15](#s15) i [15a](#s15a) „Kiedy mogę” · [44](#s44) i [45](#s45) „nie mogę” na cały dzień · [68](#s68) zmiany przez kierownika · [74](#s74) zmiany przez asystenta · [77](#s77) i [80](#s80) przypomnienie i prośba z rozmowy, zaznaczanie z rozmowy · [86](#s86) urlopy |
 | Silnik i układanie | [10](#s10) walidator i ocena · [11](#s11) generator · [17](#s17) zasady zamiast Kodeksu pracy · [73](#s73) jedna zmiana dziennie · [83](#s83) wybór zestawu zmian · [36](#s36) „Ułóż inaczej” · [39](#s39) bez limitu · [33](#s33) usuwanie szkicu i opublikowanego grafiku |
 | Grafik, oddawanie, godziny, pieniądze | [14](#s14) edycja i publikacja · [75](#s75) dowolne godziny · [18](#s18), [23](#s23) i [24](#s24) oddawanie i zamiany · [76](#s76), [78](#s78) i [80](#s80) to samo z rozmowy z asystentem · [31](#s31) nadgodziny · [35](#s35) wypłata · [82](#s82) suma godzin i niedobory |
-| Asystent | [20](#s20) podstawy · [20a](#s20a) rozmowa, ustalenia, odczyt danych · [30](#s30) OpenRouter · [29](#s29), [47](#s47) i [50](#s50) rodzaje próśb · [34](#s34) dopytywanie · [37](#s37) prośby na stałe · [38](#s38) koszty · [51](#s51) duże lokale · [74](#s74) zmiana dyspozycji za kierownika · [76](#s76) obsada zmian · [81](#s81) zasady wielu lokali · [77](#s77) przypomnienie o dyspozycjach · [78](#s78) oddanie zmiany · [80](#s80) cały miesiąc w rozmowie · [79](#s79) próba na prawdziwym modelu · [59](#s59), [63](#s63) i [70](#s70) przeglądy · [88](#s88) lista działań i dwie części · [89](#s89) potrzebne godziny, dni zamknięcia i obsada dnia |
+| Asystent | [20](#s20) podstawy · [20a](#s20a) rozmowa, ustalenia, odczyt danych · [30](#s30) OpenRouter · [29](#s29), [47](#s47) i [50](#s50) rodzaje próśb · [34](#s34) dopytywanie · [37](#s37) prośby na stałe · [38](#s38) koszty · [51](#s51) duże lokale · [74](#s74) zmiana dyspozycji za kierownika · [76](#s76) obsada zmian · [81](#s81) zasady wielu lokali · [77](#s77) przypomnienie o dyspozycjach · [78](#s78) oddanie zmiany · [80](#s80) cały miesiąc w rozmowie · [79](#s79) próba na prawdziwym modelu · [59](#s59), [63](#s63) i [70](#s70) przeglądy · [88](#s88) lista działań i dwie części · [89](#s89) potrzebne godziny, dni zamknięcia i obsada dnia · [90](#s90) zabezpieczenia |
 | Aplikacje i sklepy | [46](#s46) sesja aplikacji i push po stronie serwera · [48](#s48) przełącznik push · [49](#s49) Flutter · [54](#s54) sklepy |
 | Strona i wygląd | [12](#s12) tokeny · [28](#s28) i [32](#s32) zwijane sekcje, mniej napisów · [64](#s64) przyciski · [65](#s65) wygląd · [55](#s55) ikony · [67](#s67) strona główna |
 | Serwer i niezawodność | [19](#s19) wdrożenie · [63a](#s63a) kopia bazy · [60](#s60) i [61](#s61) przeglądy, blokady i wyścigi |
@@ -3711,6 +3711,19 @@ Dziesięć prawdziwych poleceń kierownika sprawdzono na asystencie; tu jest to,
 
 Założenia: „zamknięte” to dzień zamknięcia, nie obsada 0. Kierownik kilku lokali zmienia ich dni z jednej rozmowy, bo ma
 do nich prawo na ekranie; kopiowanie zasad zostaje przy właścicielu.
+
+<a id="s90"></a>
+
+## 90. Zabezpieczenia asystenta (31.12.2026)
+
+Piotr zgodził się na plan kontekstu i dostępów asystenta. Zanim asystent dostanie stawki, role, publikację i usuwanie,
+wchodzi pięć zabezpieczeń, każde osobno. O dostępie decyduje zawsze serwer, nigdy model ani jego instrukcja.
+
+1. **Odczyt tylko z firmy rozmowy.** `tenancy.context.pin_to_company` przypina zapytanie do jednej firmy: `tenant_context`
+   odpowiada wtedy 404 na każdą inną i nie zakłada nikomu dostępu po drodze. Każdy odczyt asystenta powstaje w
+   `tools.Toolbox._request`, które przypina go do firmy z rozmowy, także odczyt po identyfikatorze (grafik, okres, zmiana).
+   Osoba z dwóch firm ma więc dwie rozmowy, które o sobie nie wiedzą. Ekrany działają bez zmian. Nowe narzędzie musi
+   przejść `tests/test_assistant_access.py`, który wywołuje każde z listy w swojej i w cudzej firmie.
 
 <a id="s96"></a>
 

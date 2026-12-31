@@ -818,7 +818,11 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
 - Rozmowa kierownika dotyczy jednego lokalu: tego na ekranie, a poza lokalem ostatnio używanego. Przy kilku lokalach nad
   rozmową jest jego nazwa. „Ten grafik” to okres z ekranu „Grafik” albo „Dyspozycje”.
 - Rozmowa pracownika ma pod tytułem miesiąc albo okres, którego dotyczy.
-- Asystent pamięta 10 ostatnich wiadomości z tej rozmowy. Starsze zostają do przeczytania.
+- Rozmowa należy do **jednej osoby w jednej firmie**. Nikt inny w firmie jej nie czyta, także właściciel ani drugi kierownik
+  tego lokalu; z rozmowy pracownika kierownik widzi tylko zapisane prośby („Kto co czyta” w [Prośbach pracownika](#prośby-pracownika)).
+  Kto pracuje w dwóch firmach, ma dwie rozmowy, a asystent jednej nie sięgnie do danych drugiej.
+- Asystent pamięta 10 ostatnich wiadomości z tej rozmowy, a między rozmowami nic: na stałe jest tylko to, co zapisane i widoczne
+  na ekranie. Starsze wiadomości zostają do przeczytania.
 - Gdy pracuje, widać „Myślę…”. Gdy trwa to długo, rozmowa daje „Sprawdź odpowiedź”.
 - U kierownika Enter wysyła, a Shift+Enter dodaje wiersz. U pracownika wysyła tylko przycisk. Zamknięcie rozmowy nie kasuje
   niewysłanej wiadomości.

@@ -5,6 +5,7 @@ Each tool is one existing endpoint (the tool name is its operation id). The work
 so the endpoint checks permissions exactly as for the app: an employee sees what the employee's screens show, a
 manager what the manager's screens show, and a 403/404 goes back to the model as a tool error. The server fills in
 the company and the location; the model picks only periods, versions, shifts, months and how to narrow long lists.
+Every read is pinned to the company of the conversation (`Toolbox._request`), also one addressed by an object's id.
 
 There are no write tools on purpose: changes go through the manager's proposals (`services.check_plan`) or the
 employee's preferences, and everything else the assistant only explains (where in the app to do it).
@@ -641,9 +642,7 @@ class Toolbox:
         from apps.reports.api import parts_between, report_between
         from apps.tenancy.context import tenant_context
 
-        request = RequestFactory().get("/")
-        request.user = self.user
-        ctx = tenant_context(request, self.ids["company_id"])
+        ctx = tenant_context(self._request("/"), self.ids["company_id"])
         first, nxt = month_range(str(body.get("month") or ""))
         start, end = _parse_day(arguments.get("date_from")), _parse_day(arguments.get("date_to"))
         if start or end:
@@ -665,13 +664,10 @@ class Toolbox:
     def _positions_of(self, profile_ids: list[Any]) -> dict[str, list[str]]:
         """Profile id -> names of the person's live positions (in all locations of the company)."""
         from apps.staffing.models import EmployeeProfile
-
-        ids = [str(pid) for pid in profile_ids if pid]
         from apps.tenancy.context import tenant_context
 
-        request = RequestFactory().get("/")
-        request.user = self.user
-        visible = tenant_context(request, self.ids["company_id"]).managed_locations()
+        ids = [str(pid) for pid in profile_ids if pid]
+        visible = tenant_context(self._request("/"), self.ids["company_id"]).managed_locations()
         rows = (
             EmployeeProfile.objects.for_company(self.ids["company_id"])
             .filter(pk__in=ids, positions__location__in=visible, positions__removed_at__isnull=True)
@@ -682,6 +678,15 @@ class Toolbox:
         for pk, name in rows.order_by("positions__name"):
             held.setdefault(str(pk), []).append(name)
         return held
+
+    def _request(self, path: str, values: dict | None = None):
+        """A read as the person who wrote, in the company of the conversation and in no other."""
+        from apps.tenancy.context import pin_to_company
+
+        request = RequestFactory().get(path, values)
+        request.user = self.user
+        pin_to_company(request, self.ids["company_id"])
+        return request
 
     def _get(self, tool: ApiTool, arguments: dict) -> tuple[int, Any]:
         ids = self.ids
@@ -701,8 +706,7 @@ class Toolbox:
                 path = path.replace(placeholder, quote(values.pop(name), safe=""))
         if "{" in path:
             return 400, {"detail": "Brakuje identyfikatora w zapytaniu."}
-        request = RequestFactory().get(path, values)
-        request.user = self.user
+        request = self._request(path, values)
         try:
             match = resolve(path)
         except Resolver404:

@@ -470,7 +470,8 @@ public address, never commit server addresses, passwords or keys.
   Its main power is unchanged: a manager's command becomes a proposal (`apps/assistant/services.py` checks names
   against the location's data and builds action descriptions itself), an employee's message becomes preferences. Beyond
   that it answers anything about Grafikomat and the location, reading data only through `apps/assistant/tools.py`:
-  existing `GET /api/...` endpoints run as the person who wrote (same permissions as the app, phones stripped). Never
+  existing `GET /api/...` endpoints run as the person who wrote (same permissions as the app, phones stripped), each
+  pinned to the company of the conversation (`Toolbox._request` → `pin_to_company`, docs/plan.md 90). Never
   give it write tools; it says where in the app to do things. Results are compact (`tools.clean` drops `false` fields
   and `<x>_id` next to `<x>_name`), narrow by date, person, position and shift (`Narrow`; side lists `Follow` the
   shifts; holes are `unstaffed` and listed whole in `unstaffed_shifts`) and are cut only past `MAX_RESULT_CHARS` with a
