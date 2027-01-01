@@ -10,6 +10,8 @@ export const PERIOD_STATUS: Record<string, string> = {
 
 /** The one tag of a published schedule with a newer draft, which alone would read "opublikowany" and "szkic" at once. */
 export const CORRECTION_WAITS = 'Poprawki czekają na publikację'
+/** What the crew sees meanwhile, on "Lokale" and on "Grafik". */
+export const SEEN_MEANWHILE = 'Pracownicy widzą na razie wersję bez poprawek.'
 
 export const correctionWaits = (period: Pick<PeriodOut, 'status' | 'latest_version_status'>) =>
   period.status === 'published' && period.latest_version_status === 'draft'

@@ -1,7 +1,7 @@
 import type { RuleResultOut, VersionOut } from '../../api/generated/model'
 import { dayAndMonth } from '../../lib/dates'
 import { percent } from './schedule-grid'
-import { correctionWaits, countWords } from './words'
+import { correctionWaits, countWords, SEEN_MEANWHILE } from './words'
 
 const ordersOf = (data: VersionOut) => data.unmet_requests.filter((r) => r.kind === 'instruction').length
 
@@ -84,7 +84,7 @@ export const isOver = (data: VersionOut) => data.period.end < data.today
 /** Beside the tag: who sees this version and since when. */
 export function standing(data: VersionOut): string {
   if (data.status === 'draft') {
-    return correctionWaits(data.period) ? 'Pracownicy widzą na razie poprzedni grafik.' : 'Pracownicy jeszcze tego nie widzą.'
+    return correctionWaits(data.period) ? SEEN_MEANWHILE : 'Pracownicy jeszcze tego nie widzą.'
   }
   if (data.status === 'superseded') return data.restorable ? 'Możesz do niej wrócić.' : 'Tylko do podglądu.'
   if (data.history[0]?.id !== data.id) return 'Ten grafik widzą pracownicy. Poprawki są w nowszej wersji.'

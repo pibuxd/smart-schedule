@@ -29,7 +29,7 @@ import { FirstStepsCard } from './FirstSteps'
 import { useManager } from './ManagerContext'
 import { inOrder, MANAGER_EDGE, overviewSentence, standingOf, waitsForManager, type Stage, type Standing } from './overview-stage'
 import { arrangeTarget, choosePeriod, noteRuns, useEndedRun } from './periods'
-import { correctionWaits, countWords, daysUntil, deadlineWords, namesList, people, periodTag, periodTitle, shortDay } from './words'
+import { correctionWaits, countWords, daysUntil, deadlineWords, namesList, people, periodTag, periodTitle, SEEN_MEANWHILE, shortDay } from './words'
 
 type Row = Standing & { location: LocationSummaryOut }
 
@@ -283,9 +283,7 @@ function LocationRow({
         {endedRun && <RunFailure runId={endedRun} />}
         {stage === 'publish' && (
           <span className="text-sm">
-            {period.status === 'published'
-              ? 'Pracownicy widzą na razie wersję bez poprawek.'
-              : 'Pracownicy jeszcze nie widzą grafiku.'}
+            {period.status === 'published' ? SEEN_MEANWHILE : 'Pracownicy jeszcze nie widzą grafiku.'}
           </span>
         )}
       </div>

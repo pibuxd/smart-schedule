@@ -349,7 +349,7 @@ describe('publishing', () => {
     })
     show()
     expect(await screen.findByText('Poprawki czekają na publikację')).toBeInTheDocument()
-    expect(screen.getByText('Pracownicy widzą na razie poprzedni grafik.')).toBeInTheDocument()
+    expect(screen.getByText('Pracownicy widzą na razie wersję bez poprawek.')).toBeInTheDocument()
     expect(screen.queryByText('Opublikowany')).not.toBeInTheDocument()
     expect(screen.queryByText('Szkic')).not.toBeInTheDocument()
     expect(await findSelect('Okres grafiku')).toHaveTextContent('(poprawki czekają na publikację)')

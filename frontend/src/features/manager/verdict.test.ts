@@ -120,7 +120,7 @@ describe('standing', () => {
   it('says who sees the version on screen', () => {
     expect(standing(base)).toBe('Pracownicy jeszcze tego nie widzą.')
     const waiting = { ...period, status: 'published', published_version_id: 'v0', latest_version_status: 'draft' }
-    expect(standing(make({ period: waiting }))).toBe('Pracownicy widzą na razie poprzedni grafik.')
+    expect(standing(make({ period: waiting }))).toBe('Pracownicy widzą na razie wersję bez poprawek.')
     const published = { status: 'published', editable: false, published_at: '2026-11-30T10:00:00+01:00' }
     expect(standing(make(published))).toBe('Pracownicy widzą go od 30 listopada.')
     expect(standing(make({ ...published, history: [{ id: 'v2' }, { id: 'v1' }] }))).toBe(
