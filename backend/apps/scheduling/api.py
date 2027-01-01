@@ -16,6 +16,7 @@ from ninja.errors import HttpError
 from ninja.responses import Status
 
 from apps.core import xlsx
+from apps.core.http import public_address
 from apps.core.names import by_surname, polish_order
 from apps.core.schemas import DeletedOut, ErrorOut
 from apps.scheduling import asking, periods
@@ -1297,7 +1298,8 @@ def schedule_xlsx(request, version_id: UUID):
     ctx, version = _version_context(request, version_id)
     now = timezone.localtime()
     data = _version_out(ctx, load_version(version), now.date())
-    response = HttpResponse(schedule_workbook(data, now), content_type=xlsx.CONTENT_TYPE)
+    content = schedule_workbook(data, now, company=ctx.company.name, address=public_address())
+    response = HttpResponse(content, content_type=xlsx.CONTENT_TYPE)
     response["Content-Disposition"] = content_disposition_header(True, file_name(data))
     return response
 

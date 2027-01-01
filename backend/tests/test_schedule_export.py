@@ -102,6 +102,37 @@ def test_a_draft_can_be_downloaded_and_says_it_is_one(api, shop, draft):
         assert cells["A2"].startswith("Szkic, wersja 1. Pracownicy jeszcze go nie widzą. Zmiany bez obsady: 0 z 12.")
 
 
+def footers(content: bytes) -> list[str]:
+    """What Excel prints at the foot of every page of each sheet; it must stand right after the page's settings."""
+    found = []
+    with zipfile.ZipFile(io.BytesIO(content)) as book:
+        for name in sorted(n for n in book.namelist() if n.startswith("xl/worksheets/sheet")):
+            sheet = ElementTree.fromstring(book.read(name))  # noqa: S314 (our own file)
+            tags = [child.tag.rsplit("}", 1)[1] for child in sheet]
+            assert tags[tags.index("pageSetup") :] in (["pageSetup"], ["pageSetup", "headerFooter"])
+            found.append(sheet.findtext("m:headerFooter/m:oddFooter", default="", namespaces=NS))
+    return found
+
+
+@pytest.mark.django_db
+def test_a_printed_page_says_whose_schedule_it_is_and_where_the_current_one_is(api, shop, draft, settings):
+    settings.CSRF_TRUSTED_ORIGINS = ["https://grafik.example", "https://www.grafik.example"]
+    shop["company"].name = "Jan & Syn 24h"
+    shop["company"].save()
+    api.login(shop["manager"])
+
+    left = f"&LJan && Syn 24h, {shop['location'].name}"
+    where = "&CGrafikomat: aktualny grafik i Twoje zmiany na grafik.example"
+    assert footers(api.get(url(draft)).content) == [f"{left}{where}&Rstrona &P z &N"] * 2
+
+
+def test_a_footer_fits_in_what_excel_takes():
+    [cut, none] = footers(workbook([Sheet(name="A", footer=("&" * 200, "ł" * 200)), Sheet(name="B")]))
+    assert len(cut) <= 255 and cut.endswith("&Rstrona &P z &N") and none == ""
+    left = cut.removeprefix("&L").split("&C")[0]
+    assert set(left) == {"&"} and len(left) % 2 == 0  # never half of "&&", which would be a code
+
+
 @pytest.mark.django_db
 def test_the_file_has_the_same_people_shifts_and_hours_as_the_screen(api, shop, draft):
     api.login(shop["manager"])

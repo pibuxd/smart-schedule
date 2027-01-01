@@ -1,5 +1,7 @@
 """Small request helpers shared by API modules."""
 
+from urllib.parse import urlsplit
+
 from django.conf import settings
 from django.http import HttpRequest
 from ninja.errors import HttpError
@@ -19,3 +21,8 @@ def require_csrf(request: HttpRequest) -> None:
     """CSRF check for endpoints without session auth (login). Session-authenticated endpoints get it from Ninja."""
     if check_csrf(request) is not None:
         raise HttpError(403, "Odśwież stronę i spróbuj ponownie.")
+
+
+def public_address() -> str:
+    """The address people type to open the site, without "https://": the first one this server trusts."""
+    return urlsplit(next(iter(settings.CSRF_TRUSTED_ORIGINS), "")).netloc
