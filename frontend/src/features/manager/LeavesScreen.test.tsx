@@ -101,12 +101,11 @@ describe('LeavesScreen', () => {
     expect(await screen.findByText('wyłączone')).toBeInTheDocument()
     expect(screen.getByText('Gdy pracownik poprosi o urlop, decydujesz tutaj.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('heading', { name: 'Automatyczne zatwierdzanie' }))
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Zatwierdzaj urlopy automatycznie' }))
-    expect(await screen.findByText('Zapisane.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('switch', { name: 'Zatwierdzaj urlopy automatycznie' }))
+    expect(await screen.findByText('włączone')).toBeInTheDocument()
     const patch = calls.find((c) => c.method === 'PATCH')!
     expect([patch.url, patch.body]).toEqual(['/api/locations/l1', { leave_without_approval: true }])
-    expect(screen.getByRole('checkbox', { name: 'Zatwierdzaj urlopy automatycznie' })).toBeChecked()
-    expect(screen.getByText('włączone')).toBeInTheDocument()
+    expect(screen.getByRole('switch', { name: 'Zatwierdzaj urlopy automatycznie' })).toBeChecked()
     expect(screen.getByText(/^Urlopy zatwierdzają się automatycznie/)).toBeInTheDocument()
   })
 
@@ -115,8 +114,8 @@ describe('LeavesScreen', () => {
     const calls = show({ locations: [centrum, rynek] })
     expect(await screen.findByText('włączone w 1 z 2 lokali')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('heading', { name: 'Automatyczne zatwierdzanie' }))
-    expect(screen.getByRole('checkbox', { name: 'Rynek' })).not.toBeChecked()
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Centrum' }))
+    expect(screen.getByRole('switch', { name: 'Rynek' })).not.toBeChecked()
+    fireEvent.click(screen.getByRole('switch', { name: 'Centrum' }))
     await waitFor(() => expect(screen.getByText('wyłączone')).toBeInTheDocument())
     expect(calls.find((c) => c.method === 'PATCH')).toMatchObject({
       url: '/api/locations/l2',
@@ -124,10 +123,26 @@ describe('LeavesScreen', () => {
     })
   })
 
+  it('leaves nothing behind after switching a location on and off again quickly', async () => {
+    const calls = show({ locations: [rynek, { id: 'l2', name: 'Centrum', leave_without_approval: false }] })
+    fireEvent.click(await screen.findByRole('heading', { name: 'Automatyczne zatwierdzanie' }))
+    const list = screen.getByRole('switch', { name: 'Centrum' }).closest('ul')!
+    fireEvent.click(screen.getByRole('switch', { name: 'Centrum' }))
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Centrum' })).toBeChecked())
+    fireEvent.click(screen.getByRole('switch', { name: 'Centrum' }))
+    await waitFor(() => expect(calls.filter((c) => c.method === 'PATCH')).toHaveLength(2))
+    expect(calls.filter((c) => c.method === 'PATCH').map((c) => c.body)).toEqual([
+      { leave_without_approval: true },
+      { leave_without_approval: false },
+    ])
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Centrum' })).not.toBeChecked())
+    expect(list).toHaveTextContent(/^RynekCentrum$/)
+  })
+
   it('says why a location could not be switched and keeps it as it was', async () => {
     show({}, false, true)
     fireEvent.click(await screen.findByRole('heading', { name: 'Automatyczne zatwierdzanie' }))
-    const box = screen.getByRole('checkbox', { name: 'Zatwierdzaj urlopy automatycznie' })
+    const box = screen.getByRole('switch', { name: 'Zatwierdzaj urlopy automatycznie' })
     fireEvent.click(box)
     expect(await screen.findByText('Nie kierujesz tym lokalem.')).toBeInTheDocument()
     expect(box).not.toBeChecked()
@@ -143,6 +158,6 @@ describe('LeavesScreen', () => {
     show({ pending: [leave], approved: [approved] }, true)
     expect(await screen.findByText('Ala Nowak')).toBeInTheDocument()
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
-    expect(screen.getByRole('checkbox', { hidden: true })).toBeDisabled()
+    expect(screen.getByRole('switch', { hidden: true })).toBeDisabled()
   })
 })
