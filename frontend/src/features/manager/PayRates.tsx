@@ -108,7 +108,7 @@ function RateHistory({
   if (steps.length === 0) return null
   return (
     <>
-      <Disclosure summary={<span className="text-sm">{`Zmiany stawki (${steps.length})`}</span>}>
+      <Disclosure helper summary={`Zmiany stawki (${steps.length})`}>
         <ul className="m-0 grid list-none gap-1 p-0 pb-2">
           {[...steps].sort(byDay).map((s) => (
             <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
@@ -615,7 +615,7 @@ function Supplements({ locationId, data, today }: { locationId: string; data: Pa
         <p className="m-0 text-ink-muted">Lokal nie ma dodatków.</p>
       )}
       {ended.length > 0 && (
-        <Disclosure summary={<span className="text-sm">{`Zakończone dodatki (${ended.length})`}</span>}>
+        <Disclosure helper summary={`Zakończone dodatki (${ended.length})`}>
           <ul className="m-0 grid list-none overflow-hidden rounded-md border border-line bg-surface p-0">
             {ended.map((s) => item(s, false))}
           </ul>

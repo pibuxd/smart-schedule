@@ -30,7 +30,7 @@ import {
   ChatTyping,
 } from "../../components/assistant/Chat";
 import { Button } from "../../components/ui/button";
-import { SMALL_BUTTON } from "../../components/ui/button-look";
+import { HELPER_BUTTON, SMALL_BUTTON } from "../../components/ui/button-look";
 import { Disclosure } from "../../components/ui/disclosure";
 import { InlineError, Loading } from "../../components/ui/status";
 import { errorMessage, failedToRead, NETWORK_PROBLEM } from "../../lib/api-error";
@@ -316,7 +316,7 @@ export function AssistantPanel({
                   układania grafiku.
                 </p>
               </div>
-              <div className="grid gap-2">
+              <div className="flex flex-wrap gap-x-2 gap-y-2.5">
                 {STARTERS.map(({ icon: Icon, title, text }) => (
                   <button
                     key={title}
@@ -325,15 +325,14 @@ export function AssistantPanel({
                     onClick={() =>
                       text ? draft(text) : fileRef.current?.click()
                     }
-                    className="group choice flex min-h-(--touch-main) cursor-pointer items-center gap-3 rounded-md border-2 border-control bg-surface p-3 text-left transition-colors hover:border-accent hover:bg-accent-soft disabled:cursor-not-allowed disabled:opacity-60"
+                    className={HELPER_BUTTON}
                   >
                     <Icon
-                      size={22}
-                      strokeWidth={1.6}
+                      size={16}
                       className="shrink-0 text-accent"
                       aria-hidden="true"
                     />
-                    <span className="text-sm font-medium">{title}</span>
+                    {title}
                   </button>
                 ))}
               </div>
@@ -521,7 +520,8 @@ export function AssistantPanel({
           }
         />
         <Disclosure
-          className="mt-2 text-xs text-ink-muted"
+          helper
+          className="mt-2.5 text-xs text-ink-muted"
           summary="Jak działa asystent"
         >
           <p className="mt-0 mb-2">
@@ -782,6 +782,7 @@ function CommandReply({
       )}
       {data.effects.length > 0 && (
         <Disclosure
+          helper
           className="text-sm text-ink-muted"
           summary="Porównanie z chwili przygotowania propozycji"
         >

@@ -316,7 +316,7 @@ function AccessSection({
           {saved ? `Zapisane. Dostęp do ${dayWords(until, today)}.` : ''}
         </p>
         {history.length > 0 && (
-          <Disclosure summary={<span className="font-semibold">Historia dostępu</span>}>
+          <Disclosure helper summary="Historia dostępu">
             <ul className="m-0 grid list-none gap-1 p-0 pt-1 text-sm">
               {history.map((grant, index) => (
                 <li key={`${grant.created_at}-${index}`}>
