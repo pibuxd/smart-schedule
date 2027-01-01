@@ -16,7 +16,7 @@ from ninja.errors import HttpError
 from ninja.responses import Status
 
 from apps.core import xlsx
-from apps.core.names import polish_order
+from apps.core.names import by_surname, polish_order
 from apps.core.schemas import DeletedOut, ErrorOut
 from apps.scheduling import asking, periods
 from apps.scheduling.editing import manual_changes_in
@@ -134,6 +134,15 @@ class GeneratedVersionOut(Schema):
     scores: ScoresOut
 
 
+class RunFactsOut(Schema):
+    """What is being arranged, for the screen that waits. Counted once, when the work started; not progress."""
+
+    shifts: int  # to fill: ahead, without the pinned ones
+    people: int  # who work in the location and are not switched off
+    answered: int  # of them: sent their availability for this period
+    rules: int  # the location's rules that count in this period
+
+
 class GenerationRunOut(Schema):
     id: UUID
     status: RunStatus
@@ -150,6 +159,8 @@ class GenerationRunOut(Schema):
     # Polish text for the manager when the run failed (may have several lines).
     error: str
     versions: list[GeneratedVersionOut]
+    # None while it waits in the queue (another schedule is being arranged first).
+    facts: RunFactsOut | None = None
 
 
 def _period_out(period: SchedulePeriod) -> PeriodOut:
@@ -247,6 +258,7 @@ def _run_out(run: GenerationRun) -> GenerationRunOut:
         time_ms=run.time_ms,
         error=run.error,
         versions=versions,
+        facts=RunFactsOut(**run.facts) if run.facts else None,
     )
 
 
@@ -397,7 +409,7 @@ class MyShiftOut(Schema):
     shift_type_name: str
     # True when the shift is in another location than my home one.
     away: bool
-    # "Z Tobą": the names, sorted and each once.
+    # "Z Tobą": the names by surname, each once.
     coworkers: list[str]
     # The same people with their position and hours, earliest start first (one entry per shift).
     coworker_shifts: list[CoworkerOut] = Field(default_factory=list)
@@ -503,7 +515,7 @@ def my_schedule(request, company_id: UUID):
             .exclude(employee=profile)
             .select_related("shift__position", "employee__membership__user")
         )
-        for other in same_days:
+        for other in sorted(same_days, key=lambda o: by_surname(o.employee.membership.user)):
             others[(other.shift.location_id, other.shift.date)].append(other)
 
     from apps.marketplace.models import ShiftOffer
@@ -528,8 +540,8 @@ def my_schedule(request, company_id: UUID):
             for o in others[(shift.location_id, shift.date)]
             if o.shift.start_at < shift.end_at and o.shift.end_at > shift.start_at
         ]
-        names = sorted({o.employee.membership.user.full_name for o in overlapping})
-        overlapping.sort(key=lambda o: (o.shift.start_at, o.employee.membership.user.full_name))
+        names = list(dict.fromkeys(o.employee.membership.user.full_name for o in overlapping))
+        overlapping.sort(key=lambda o: o.shift.start_at)  # people with the same start stay in the order of surnames
         return MyShiftOut(
             id=assignment.id,
             date=shift.date,
@@ -732,6 +744,22 @@ class VersionSummaryOut(Schema):
     created_by_name: str
     # "Wróć do tej wersji": the number of the older draft this version is a copy of.
     restored_from: int | None
+
+
+class PublishedOut(VersionSummaryOut):
+    """The version just published and what it did, for the sentence right after: "Opublikowane. 23 osoby widzą już
+    swoje zmiany.", "Poprawione. 4 osoby mają inne zmiany."."""
+
+    # It replaced a schedule people already had: they got "Grafik poprawiony", not "Nowy grafik".
+    correction: bool = False
+    # In a correction: names of the people whose shifts are different now, by surname.
+    changed_people: list[str] = Field(default_factory=list)
+    # People with a shift in it who can open it in "Mój grafik" now.
+    seen_by: int = 0
+    # People who got the notification (the location's people without a shift too).
+    notified: int = 0
+    # Names of the people with a shift who have not accepted the invitation: they see nothing and were not told.
+    not_joined: list[str] = Field(default_factory=list)
 
 
 class PositionNameOut(Schema):
@@ -1098,6 +1126,7 @@ def _version_out(ctx, loaded, today: date) -> VersionOut:
     from apps.scheduling.editing import (
         changed_people,
         is_editable,
+        not_joined,
         restore_refusal,
         stops_publishing,
         to_fix,
@@ -1162,13 +1191,6 @@ def _version_out(ctx, loaded, today: date) -> VersionOut:
     position_ids = {str(s.position) for s in problem.slots}
     unmet, unmet_count = _unmet_requests(loaded)
     stopping = stops_publishing(loaded)
-    invited = {
-        str(pk)
-        for pk in ctx.qs(EmployeeProfile)
-        .filter(pk__in=[pk for pk, count in shift_count.items() if count])
-        .exclude(membership__user__invited_phone="")
-        .values_list("pk", flat=True)
-    }
     return VersionOut(
         id=version.id,
         number=version.number,
@@ -1200,7 +1222,7 @@ def _version_out(ctx, loaded, today: date) -> VersionOut:
         deletes=what_goes(version),
         today=today,
         changed_people=changed_people(loaded),
-        not_joined=[e.name for e in employees if str(e.id) in invited],
+        not_joined=not_joined(version),
     )
 
 
@@ -1597,13 +1619,22 @@ def delete_schedule_version(request, version_id: UUID, published: bool = False):
 
 @router.post(
     "/versions/{version_id}/publish",
-    response={200: VersionSummaryOut, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut},
+    response={200: PublishedOut, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut},
 )
 def publish_schedule(request, version_id: UUID):
-    """Publish the newest draft: employees see it in "Mój grafik"; the previous version stays as history."""
-    from apps.scheduling.editing import publish
+    """Publish the newest draft: employees see it in "Mój grafik"; the previous version stays as history. The answer
+    says how many people see it now and who does not."""
+    from apps.scheduling.editing import publish_version
 
     ctx, version = _version_context(request, version_id)
     ctx.require_writable()
-    published = publish(version, ctx.user)
-    return next(v for v in _history(published) if v.id == published.id)
+    done = publish_version(version, ctx.user)
+    summary = next(v for v in _history(done.version) if v.id == done.version.id)
+    return PublishedOut(
+        **summary.dict(),
+        correction=done.correction,
+        changed_people=done.changed_people,
+        seen_by=done.seen_by,
+        notified=done.notified,
+        not_joined=done.not_joined,
+    )

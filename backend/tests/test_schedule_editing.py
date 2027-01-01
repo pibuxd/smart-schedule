@@ -298,6 +298,15 @@ def test_publishing_records_history_and_notifies_employees(api, shop, draft):
     response = api.post(url(draft, "/publish"))
 
     assert response.status_code == 200 and response.json()["status"] == "published"
+    working = set(Assignment.objects.filter(shift__version=draft).values_list("employee", flat=True)) - {None}
+    said = {key: response.json()[key] for key in ("correction", "changed_people", "seen_by", "notified", "not_joined")}
+    assert said == {
+        "correction": False,
+        "changed_people": [],
+        "seen_by": len(working),
+        "notified": len(shop["people"]),
+        "not_joined": [],
+    }
     draft.refresh_from_db()
     shop["period"].refresh_from_db()
     assert draft.status == "published" and draft.published_at is not None
@@ -313,6 +322,18 @@ def test_publishing_records_history_and_notifies_employees(api, shop, draft):
         ).status_code
         == 409
     )
+
+
+def test_only_people_who_can_open_the_schedule_count_as_seeing_it(api, shop, draft):
+    """Somebody taken off the company keeps their past shifts in the schedule, but no longer opens the app."""
+    gone = shift_of(draft, MON).employee
+    gone.is_active, gone.removed_at = False, timezone.now()
+    gone.save()
+    working = set(Assignment.objects.filter(shift__version=draft).values_list("employee", flat=True)) - {None}
+
+    done = editing.publish_version(draft, shop["manager"], notify=False)
+
+    assert done.seen_by == len(working) - 1 and done.notified == 0 and done.not_joined == []
 
 
 def test_correcting_a_published_schedule_starts_a_draft_copy(api, shop, draft):
@@ -333,7 +354,9 @@ def test_correcting_a_published_schedule_starts_a_draft_copy(api, shop, draft):
     )
     changed = api.get(url(corrected)).json()["changed_people"]
     assert len(changed) == 2 and api.get(url(draft)).json()["changed_people"] == []
-    assert api.post(url(corrected, "/publish")).status_code == 200
+    corrected_now = api.post(url(corrected, "/publish"))
+    assert corrected_now.status_code == 200
+    assert corrected_now.json()["correction"] is True and corrected_now.json()["changed_people"] == changed
 
     draft.refresh_from_db()
     assert draft.status == "superseded"

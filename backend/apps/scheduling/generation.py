@@ -203,6 +203,8 @@ def run_generation(
         built = build_problem(periods, today=today)
         if not built.problem.slots:
             return _fail(run, NO_SLOTS)
+        run.facts = _facts(periods, built)
+        run.save(update_fields=["facts"])
         earlier = _earlier_versions(periods) if run.different else {}
         result = solve(
             built.problem,
@@ -277,6 +279,25 @@ def run_generation(
         logger.exception("generation run %s failed", run.pk)
         run.time_ms = round((timezone.now() - started).total_seconds() * 1000)
         return _fail(run, INTERNAL_ERROR)
+
+
+def _facts(periods: Sequence[SchedulePeriod], built: BuiltProblem) -> dict[str, int]:
+    """What the manager may know while the schedule is being arranged (docs/plan.md section 106): numbers of the very
+    problem the solver gets, never progress, which the solver cannot tell."""
+    from apps.availability.models import AvailabilitySubmission
+
+    problem = built.with_sets({}).problem  # the main sets: which spare one will be used is not known yet
+    locations = {str(period.location_id) for period in periods}
+    people = [e.id for e in problem.employees if e.available and any(e.works_in(place) for place in locations)]
+    answered = AvailabilitySubmission.objects.for_company(periods[0].company_id).filter(
+        period__in=periods, employee__in=people
+    )
+    return {
+        "shifts": sum(not problem.has_passed(slot) and slot.id not in problem.pinned for slot in problem.slots),
+        "people": len(people),
+        "answered": answered.values("employee").distinct().count(),
+        "rules": len(problem.rules),
+    }
 
 
 def _decided(periods: Sequence[SchedulePeriod]) -> list[tuple]:
