@@ -6,9 +6,11 @@ import type { EmployeeOut, ManagerOut } from '../../api/generated/model'
 import { useRemoveEmployee } from '../../api/generated/staffing/staffing'
 import { useLocationManagers, useMakeManager, useRemoveManager } from '../../api/generated/tenancy/tenancy'
 import { Button } from '../../components/ui/button'
+import { Card } from '../../components/ui/card'
 import { ConfirmSheet } from '../../components/ui/confirm'
-import { Section, Tag } from '../../components/ui/field'
-import { InlineError, Loading } from '../../components/ui/status'
+import { Section } from '../../components/ui/field'
+import { InlineError, Loading, Note } from '../../components/ui/status'
+import { Tag } from '../../components/ui/tag'
 import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
 import { prettyPhone } from '../auth/phone'
 import { useManager } from './ManagerContext'
@@ -48,14 +50,14 @@ function ShiftsLeft({ employee }: { employee: EmployeeOut }) {
   return (
     <>
       {published > 0 && (
-        <p className="m-0 rounded-sm bg-prefer-not-soft px-3 py-2 text-ink">
+        <Note tone="warn">
           {`Ta osoba ma jeszcze ${shifts(published)} w opublikowanym grafiku. Po usunięciu wpisz na nie kogoś innego.`}
-        </p>
+        </Note>
       )}
       {drafted > 0 && (
-        <p className="m-0 rounded-sm bg-prefer-not-soft px-3 py-2 text-ink">
+        <Note tone="warn">
           {`Ta osoba ma ${shifts(drafted)} w szkicu grafiku. Po usunięciu ułóż grafik od nowa albo wpisz kogoś ręcznie.`}
-        </p>
+        </Note>
       )}
     </>
   )
@@ -96,7 +98,7 @@ export function ManagersSection({ locationId, employees }: { locationId: string;
       )}
       {managers?.length === 0 && <p className="m-0 text-ink-muted">Tym lokalem zarządza tylko właściciel.</p>}
       {managers && managers.length > 0 && (
-        <ul className="m-0 grid list-none overflow-hidden rounded-md border border-line bg-surface p-0">
+        <Card as="ul" kind="list" className="grid">
           {managers.map((manager) => (
             <li
               key={manager.id}
@@ -104,7 +106,7 @@ export function ManagersSection({ locationId, employees }: { locationId: string;
             >
               <span className="grid">
                 <b>{nameOf(manager)}</b>
-                <span className="text-sm text-ink-muted tabular-nums">{prettyPhone(manager.phone)}</span>
+                <span className="text-sm text-ink-muted">{prettyPhone(manager.phone)}</span>
               </span>
               <span className="flex flex-wrap items-center gap-2">
                 {manager.employee_id && <Tag>Pracuje na zmianach</Tag>}
@@ -116,7 +118,7 @@ export function ManagersSection({ locationId, employees }: { locationId: string;
                     onClick={() => ask(manager, false)}
                     aria-label={`Odbierz rolę kierownika: ${nameOf(manager)}`}
                   >
-                    <UserMinus aria-hidden="true" size={18} />
+                    <UserMinus aria-hidden="true" size={20} />
                     Odbierz rolę kierownika
                   </Button>
                 )}
@@ -127,13 +129,13 @@ export function ManagersSection({ locationId, employees }: { locationId: string;
                   onClick={() => ask(manager, true)}
                   aria-label={`Usuń z lokalu: ${nameOf(manager)}`}
                 >
-                  <Trash2 aria-hidden="true" size={18} />
+                  <Trash2 aria-hidden="true" size={20} />
                   Usuń z lokalu
                 </Button>
               </span>
             </li>
           ))}
-        </ul>
+        </Card>
       )}
       <ConfirmSheet
         open={asking !== null}
@@ -182,13 +184,13 @@ export function PromoteEmployee({
   if (!asking) {
     return (
       <Button variant="secondary" size="normal" wide onClick={() => setAsking(true)}>
-        <UserRoundCheck aria-hidden="true" size={18} />
+        <UserRoundCheck aria-hidden="true" size={20} />
         Zrób kierownikiem tego lokalu
       </Button>
     )
   }
   return (
-    <div role="alert" className="grid gap-3 rounded-md border border-control bg-surface p-4">
+    <Card role="alert" className="grid gap-3 border-control">
       <p className="m-0">
         <b>{`Zrobić kierownikiem: ${nameOf(employee)}?`}</b> Od razu będzie układać grafik tego lokalu i zobaczy dane jego
         pracowników, także stawki i numery kont. Dalej może pracować na zmianach.
@@ -204,7 +206,7 @@ export function PromoteEmployee({
       <Button variant="secondary" wide onClick={() => setAsking(false)}>
         Zostaw
       </Button>
-    </div>
+    </Card>
   )
 }
 
@@ -254,7 +256,7 @@ export function RemoveEmployee({
     return (
       <div className="grid gap-2">
         <Button variant="danger" size="normal" wide disabled={unknown} onClick={() => setAsking(true)}>
-          <Trash2 aria-hidden="true" size={18} />
+          <Trash2 aria-hidden="true" size={20} />
           {invited ? 'Anuluj zaproszenie' : 'Usuń z lokalu'}
         </Button>
         {unknown && failedToRead(query) && <InlineError>{errorMessage(query.error, NETWORK_PROBLEM)}</InlineError>}
@@ -272,7 +274,7 @@ export function RemoveEmployee({
   }
   const onSuccess = onDone
   return (
-    <div role="alert" className="grid gap-3 rounded-md border border-cannot bg-surface p-4">
+    <Card kind="ask" role="alert" className="grid gap-3 border-cannot">
       <p className="m-0">
         <b>{question}</b> {`${what()} ${FREED} ${CAN_RESTORE}`}
       </p>
@@ -293,6 +295,6 @@ export function RemoveEmployee({
       <Button variant="secondary" wide onClick={() => setAsking(false)}>
         Zostaw
       </Button>
-    </div>
+    </Card>
   )
 }

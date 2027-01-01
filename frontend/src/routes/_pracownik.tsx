@@ -4,6 +4,8 @@ import { Bell, CalendarCheck, CalendarDays } from 'lucide-react'
 import { buttonLook, SMALL_BUTTON } from '../components/ui/button-look'
 import { Select } from '../components/ui/select'
 import { ErrorState, Loading } from '../components/ui/status'
+import { TabBar, TabWords } from '../components/ui/tab-bar'
+import { OPEN_TAB, TAB } from '../components/ui/tab-look'
 import { EmployeeContext } from '../features/auth/EmployeeContext'
 import { LoginRedirect } from '../features/auth/LoginRedirect'
 import { EmployeeChatProvider, EmployeeChatTab } from '../features/availability/EmployeeChat'
@@ -50,7 +52,7 @@ function EmployeeLayout() {
   return (
     <EmployeeContext.Provider value={{ companyId: company.id, readOnly: company.read_only }}>
       <EmployeeChatProvider key={company.id} companyId={company.id} readOnly={company.read_only}>
-        <div className="pb-[calc(76px+env(safe-area-inset-bottom))] md:pb-0 [@media(max-height:500px)]:pb-0">
+        <div className="pb-(--bottom-bar)">
           <header className="mx-auto grid max-w-(--column) gap-3 px-4 pt-4">
             <div className="flex min-w-0 items-center justify-between gap-3 text-base text-ink-muted">
               <span className="min-w-0 truncate">
@@ -91,40 +93,28 @@ function EmployeeLayout() {
             )}
             <NewInvitations me={me} />
           </header>
-          <nav
-            aria-label="Ekrany"
-            className={
-              'fixed inset-x-0 bottom-0 z-30 grid border-t border-line bg-surface md:grid-cols-[repeat(3,minmax(max-content,1fr))] ' +
-              (company.read_only
-                ? 'grid-cols-[repeat(3,minmax(max-content,1fr))] '
-                : 'grid-cols-[repeat(4,minmax(max-content,1fr))] ') +
-              'pb-[env(safe-area-inset-bottom)] md:static md:mx-auto md:mt-4 md:max-w-(--column) md:rounded-md md:border ' +
-              // A phone lying on its side has no room for a fixed bar: the tabs stay at the top of the page.
-              '[@media(max-height:500px)]:static'
-            }
+          <TabBar
+            label="Ekrany"
+            className="md:mx-auto md:mt-4 md:max-w-[calc(var(--column)-2rem)] md:grid-cols-3 md:rounded-lg md:border md:shadow-card"
           >
             {TABS.map(({ to, label, Icon }) => (
               <Link
                 key={to}
                 to={to}
                 preload="render" // the other tabs' files are here before the internet is gone
-                className="relative grid min-h-16 min-w-0 place-items-center gap-0.5 px-0.5 py-2 text-sm font-semibold whitespace-nowrap"
+                className={TAB}
                 inactiveProps={{ className: 'text-ink-muted' }}
-                activeProps={{
-                  className:
-                    'text-accent before:absolute before:inset-x-[24%] before:top-0 before:h-1 before:rounded-b-sm before:bg-accent',
-                  'aria-current': 'page',
-                }}
+                activeProps={{ className: OPEN_TAB, 'aria-current': 'page' }}
               >
                 <span className="relative">
-                  <Icon aria-hidden="true" size={26} />
+                  <Icon aria-hidden="true" size={24} />
                   {to === '/powiadomienia' && <UnreadBadge companyId={company.id} />}
                 </span>
-                {label}
+                <TabWords>{label}</TabWords>
               </Link>
             ))}
             <EmployeeChatTab className="md:hidden" />
-          </nav>
+          </TabBar>
           <main key={company.id} className="mx-auto max-w-(--column) px-4 pt-4 pb-10">
             {!me.first_name && <ProfileNameForm me={me} />}
             <Outlet />

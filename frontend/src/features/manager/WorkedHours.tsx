@@ -21,8 +21,10 @@ import {
   useSetShiftHours,
 } from '../../api/generated/worktime/worktime'
 import { Button } from '../../components/ui/button'
+import { Card } from '../../components/ui/card'
 import { DateField } from '../../components/ui/date-picker'
 import { Section, TextField } from '../../components/ui/field'
+import { SectionTitle } from '../../components/ui/heading'
 import { SelectField } from '../../components/ui/select'
 import { Sheet } from '../../components/ui/sheet'
 import { ErrorState, GoneRefusal, InlineError, Loading } from '../../components/ui/status'
@@ -61,9 +63,9 @@ export function HoursReports() {
   const many = new Set([...data.pending, ...data.recent].map((c) => c.location_id)).size > 1
   return (
     <section aria-labelledby="hours-reports" className="grid gap-3">
-      <h2 id="hours-reports" className="m-0 text-lg font-extrabold">
+      <SectionTitle id="hours-reports">
         Zgłoszone godziny
-      </h2>
+      </SectionTitle>
       {refusal && <GoneRefusal>{refusal}</GoneRefusal>}
       {data.pending.length === 0 ? (
         <p className="m-0 text-ink-muted">Nikt nie czeka na decyzję o godzinach.</p>
@@ -84,7 +86,7 @@ export function HoursReports() {
         <Section collapsible title="Ostatnie decyzje" status={`${data.recent.length}`}>
           <ul className="m-0 grid list-none gap-2 p-0">
             {data.recent.map((change) => (
-              <li key={change.id} className="grid gap-0.5 rounded-md border border-line bg-surface p-3 text-sm">
+              <Card as="li" key={change.id} className="grid gap-0.5 text-sm">
                 <span>
                   <b>{change.employee_name}</b>, {shortDay(change.date)}: {range(change.start_time, change.end_time)}{' '}
                   zamiast {range(change.planned_start_time, change.planned_end_time)}
@@ -94,7 +96,7 @@ export function HoursReports() {
                   {decisionWords(change)}
                   {many && ` · ${change.location_name}`}
                 </span>
-              </li>
+              </Card>
             ))}
           </ul>
         </Section>
@@ -140,7 +142,7 @@ function PendingReport({
         })
       : save(false)
   return (
-    <li className="grid gap-2 rounded-md border-2 border-ink bg-surface p-3">
+    <Card as="li" kind="ask" className="grid gap-2">
       <div className="grid gap-0.5">
         <b>{change.employee_name}</b>
         <span className="text-sm text-ink-muted">
@@ -149,7 +151,7 @@ function PendingReport({
         </span>
       </div>
       <p className="m-0">
-        <span className="font-extrabold tabular-nums">{range(change.start_time, change.end_time)}</span> zamiast{' '}
+        <span className="font-semibold">{range(change.start_time, change.end_time)}</span> zamiast{' '}
         {range(change.planned_start_time, change.planned_end_time)}:{' '}
         <b>{differenceText(change.difference_minutes)}</b>
       </p>
@@ -168,19 +170,19 @@ function PendingReport({
       <div className="flex flex-wrap gap-2">
         {problems.length === 0 && (
           <Button size="normal" disabled={busy} onClick={ask}>
-            <Check aria-hidden="true" size={18} />
+            <Check aria-hidden="true" size={20} />
             Zatwierdź<span className="sr-only">: {change.employee_name}</span>
           </Button>
         )}
         <Button variant="secondary" size="normal" disabled={busy} onClick={() => reject.mutate({ changeId: change.id }, done)}>
-          <X aria-hidden="true" size={18} />
+          <X aria-hidden="true" size={20} />
           Odrzuć<span className="sr-only">: {change.employee_name}</span>
         </Button>
       </div>
       {(check.isError || approve.isError || reject.isError) && (
         <InlineError>{errorMessage(check.error ?? approve.error ?? reject.error, NETWORK_PROBLEM)}</InlineError>
       )}
-    </li>
+    </Card>
   )
 }
 
@@ -188,7 +190,7 @@ function PendingReport({
 function BrokenRules({ title, problems, children }: { title: string; problems: string[]; children: ReactNode }) {
   const titleId = useId()
   return (
-    <div role="alertdialog" aria-labelledby={titleId} className="grid gap-2 rounded-md border-2 border-ink bg-surface p-3">
+    <Card kind="ask" role="alertdialog" aria-labelledby={titleId} className="grid gap-2">
       <span id={titleId} className="font-semibold">
         {title}
       </span>
@@ -196,7 +198,7 @@ function BrokenRules({ title, problems, children }: { title: string; problems: s
         <InlineError key={problem}>{problem}</InlineError>
       ))}
       <div className="flex flex-wrap gap-2">{children}</div>
-    </div>
+    </Card>
   )
 }
 
@@ -278,7 +280,7 @@ export function WorkedHoursForm({ target, onDone }: { target: HoursTarget; onDon
         {before && ` Wcześniej było ${range(before.start_time, before.end_time)}.`}
       </p>
       {target.report && (
-        <p className="m-0 rounded-md bg-paper p-3">
+        <p className="m-0 rounded-sm bg-paper-deep p-3">
           {target.name} zgłasza {range(target.report.start_time, target.report.end_time)} (
           {differenceText(target.report.difference_minutes)})
           {target.report.reason ? `. Powód: ${withStop(target.report.reason)}` : '.'} Twoje godziny zastąpią to zgłoszenie, a te same godziny je zatwierdzą.
@@ -411,11 +413,11 @@ function LocationShifts({ locationId }: { locationId: string }) {
     <>
       <div className="flex items-center gap-2">
         <Button variant="quiet" size="normal" onClick={() => move(-1)} aria-label="Zmiany z poprzedniego miesiąca">
-          <ChevronLeft aria-hidden="true" size={22} />
+          <ChevronLeft aria-hidden="true" size={24} />
         </Button>
-        <span className="min-w-40 text-center font-semibold">{monthName(month)}</span>
+        <span className="min-w-0 flex-1 text-center font-semibold sm:min-w-40 sm:flex-none">{monthName(month)}</span>
         <Button variant="quiet" size="normal" onClick={() => move(1)} aria-label="Zmiany z następnego miesiąca">
-          <ChevronRight aria-hidden="true" size={22} />
+          <ChevronRight aria-hidden="true" size={24} />
         </Button>
       </div>
       <MonthShifts key={month} locationId={locationId} month={month} today={today} />
@@ -450,7 +452,7 @@ function MonthShifts({ locationId, month, today }: { locationId: string; month: 
         {rows
           .filter((s) => s.shift.date === shown)
           .map((s) => (
-            <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line bg-surface p-3">
+            <Card as="li" key={s.id} className="flex flex-wrap items-center justify-between gap-2">
               <div className="grid gap-0.5">
                 <b>{s.employee_name}</b>
                 <span className="text-sm text-ink-muted">
@@ -467,7 +469,7 @@ function MonthShifts({ locationId, month, today }: { locationId: string; month: 
               <Button variant="secondary" size="normal" disabled={readOnly} onClick={() => setTarget(managerShiftTarget(s))}>
                 Zmień godziny<span className="sr-only">: {s.employee_name}</span>
               </Button>
-            </li>
+            </Card>
           ))}
       </ul>
       <WorkedHoursSheet target={target} onClose={() => setTarget(null)} />

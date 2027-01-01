@@ -4,6 +4,8 @@ import { useState } from 'react'
 import type { MyLeaveOut } from '../../api/generated/model'
 import { useCancelMyLeave, useRequestMyLeave } from '../../api/generated/leave/leave'
 import { Button } from '../../components/ui/button'
+import { Card } from '../../components/ui/card'
+import { SectionTitle } from '../../components/ui/heading'
 import { Sheet } from '../../components/ui/sheet'
 import { GoneRefusal, InlineError } from '../../components/ui/status'
 import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
@@ -33,7 +35,7 @@ export function LeaveQuestion({
   const queryClient = useQueryClient()
   const ask = useRequestMyLeave({ mutation: { onSuccess: () => queryClient.invalidateQueries() } })
   return (
-    <section aria-label="Pytanie o urlop" className="mb-2.5 grid gap-2 rounded-md border border-line bg-surface p-3">
+    <Card as="section" aria-label="Pytanie o urlop" className="mb-2.5 grid gap-2">
       <p role="status" className="m-0">
         <b>Czy to urlop?</b> Zaznaczasz „nie mogę”: {dayRanges(days)}.
       </p>
@@ -50,7 +52,7 @@ export function LeaveQuestion({
         </Button>
       </div>
       {ask.isError && <InlineError>{errorMessage(ask.error, NETWORK_PROBLEM)}</InlineError>}
-    </section>
+    </Card>
   )
 }
 
@@ -60,9 +62,9 @@ export function MyLeaves({ leaves, readOnly }: { leaves: MyLeaveOut[]; readOnly:
   if (leaves.length === 0 && !refusal) return null
   return (
     <section aria-labelledby="my-leaves" className="grid gap-2">
-      <h2 id="my-leaves" className="m-0 text-lg font-extrabold">
+      <SectionTitle id="my-leaves">
         Twoje urlopy
-      </h2>
+      </SectionTitle>
       {refusal && <GoneRefusal>{refusal}</GoneRefusal>}
       <ul className="m-0 grid list-none gap-2 p-0">
         {leaves.map((leave) => (
@@ -81,7 +83,7 @@ function LeaveRow({ leave, readOnly, options }: { leave: MyLeaveOut; readOnly: b
   const [asking, setAsking] = useState(false)
   const withdraw = () => cancel.mutate({ leaveId: leave.id }, { onSettled: () => setAsking(false) })
   return (
-    <li className="grid gap-2 rounded-md border border-line bg-surface p-3">
+    <Card as="li" className="grid gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="grid gap-0.5">
           <b>{dayRanges(leave.days)}</b>
@@ -117,6 +119,6 @@ function LeaveRow({ leave, readOnly, options }: { leave: MyLeaveOut; readOnly: b
           </Button>
         </div>
       </Sheet>
-    </li>
+    </Card>
   )
 }

@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 
+import { PageTitle } from '../../components/ui/heading'
 import { useManager } from '../../features/manager/ManagerContext'
 import { NotificationsScreen } from '../../features/notifications/NotificationsScreen'
 
@@ -11,8 +12,8 @@ export const Route = createFileRoute('/kierownik/powiadomienia')({
 function ManagerNotificationsPage() {
   const { companyId } = useManager()
   return (
-    <div className="mx-auto grid w-full max-w-(--column) gap-4">
-      <h1 className="m-0 text-xl font-extrabold">Powiadomienia</h1>
+    <div className="grid max-w-(--column) gap-4">
+      <PageTitle>Powiadomienia</PageTitle>
       <NotificationsScreen companyId={companyId} forManager />
     </div>
   )

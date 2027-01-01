@@ -190,8 +190,8 @@ describe('dragging people on the schedule', () => {
     server([], { ...fine, ok: false, problems: [problem] })
     await open()
     await drag('Anna Wróbel', 'Marek Zając')
-    const message = await screen.findByText(problem)
-    expect(message).toHaveClass('sticky')
+    const message = (await screen.findByText(problem)).closest('.sticky')!
+    expect(message).toHaveRole('status')
     expect(chip('Julia Lis').compareDocumentPosition(message)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
 
     // The next thing the manager does is about something else, so the old answer goes.
@@ -221,7 +221,7 @@ describe('dragging people on the schedule', () => {
       return answered(url, init)
     }))
     await drag('Anna Wróbel', 'Marek Zając')
-    expect(await screen.findByText(/^Twoja ostatnia zmiana się nie zapisała/)).toHaveRole('alert')
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^Twoja ostatnia zmiana się nie zapisała/)
     expect(screen.getByText('Opublikowany')).toBeInTheDocument()
     expect(held).toEqual({ s1: 'e1', s2: 'e2', s3: 'e3' })
   })

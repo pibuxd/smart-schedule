@@ -28,6 +28,7 @@ import {
 } from '../../api/generated/pay/pay'
 import { useDeletePosition, useUpdatePosition } from '../../api/generated/staffing/staffing'
 import { Button } from '../../components/ui/button'
+import { Card } from '../../components/ui/card'
 import { ConfirmSheet } from '../../components/ui/confirm'
 import { Disclosure } from '../../components/ui/disclosure'
 import { DateField } from '../../components/ui/date-picker'
@@ -80,9 +81,9 @@ const fromWords = (step: RateStep) => (step.valid_from ? `od ${fullDay(step.vali
 export function RateNow({ steps, today, fallback }: { steps: RateStep[]; today: string; fallback: string }) {
   return (
     <span className="grid min-h-(--touch) content-center">
-      <span className="tabular-nums">{stepAmount(stepOn(steps, today), fallback)}</span>
+      <span>{stepAmount(stepOn(steps, today), fallback)}</span>
       {stepsAfter(steps, today).map((s) => (
-        <span key={s.id} className="text-sm tabular-nums">{`Od ${fullDay(s.valid_from ?? today)}: ${stepAmount(s, fallback)}`}</span>
+        <span key={s.id} className="text-sm">{`Od ${fullDay(s.valid_from ?? today)}: ${stepAmount(s, fallback)}`}</span>
       ))}
     </span>
   )
@@ -112,7 +113,7 @@ function RateHistory({
         <ul className="m-0 grid list-none gap-1 p-0 pb-2">
           {[...steps].sort(byDay).map((s) => (
             <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
-              <span className="tabular-nums">{`${fromWords(s)}: ${stepAmount(s, fallback)}`}</span>
+              <span>{`${fromWords(s)}: ${stepAmount(s, fallback)}`}</span>
               <Button
                 variant="quiet"
                 size="normal"
@@ -337,11 +338,11 @@ export function PositionForm({
       />
       {!removing ? (
         <Button variant="danger" wide onClick={() => setRemoving(true)}>
-          <Trash2 aria-hidden="true" size={18} />
+          <Trash2 aria-hidden="true" size={20} />
           Usuń to stanowisko
         </Button>
       ) : (
-        <div role="alert" className="grid gap-3 rounded-md border border-cannot bg-surface p-4">
+        <Card kind="ask" role="alert" className="grid gap-3 border-cannot">
           <p className="m-0">
             <b>{`Usunąć stanowisko „${position.name}”?`}</b> Zniknie z obsady i z wyjątków.
             {position.employees > 0 ? ` Stracą je też osoby, które je mają (${position.employees}).` : ''} W ułożonych
@@ -358,7 +359,7 @@ export function PositionForm({
           <Button variant="secondary" wide onClick={() => setRemoving(false)}>
             Zostaw
           </Button>
-        </div>
+        </Card>
       )}
     </div>
   )
@@ -608,21 +609,21 @@ function Supplements({ locationId, data, today }: { locationId: string; data: Pa
   return (
     <div className="grid gap-2">
       {live.length > 0 ? (
-        <ul className="m-0 grid list-none overflow-hidden rounded-md border border-line bg-surface p-0">
+        <Card as="ul" kind="list" className="grid">
           {live.map((s) => item(s, true))}
-        </ul>
+        </Card>
       ) : (
         <p className="m-0 text-ink-muted">Lokal nie ma dodatków.</p>
       )}
       {ended.length > 0 && (
         <Disclosure helper summary={`Zakończone dodatki (${ended.length})`}>
-          <ul className="m-0 grid list-none overflow-hidden rounded-md border border-line bg-surface p-0">
+          <Card as="ul" kind="list" className="grid">
             {ended.map((s) => item(s, false))}
-          </ul>
+          </Card>
         </Disclosure>
       )}
       {adding ? (
-        <div className="rounded-md border border-line bg-surface p-4">
+        <Card>
           <SupplementForm
             positions={positions}
             today={today}
@@ -636,7 +637,7 @@ function Supplements({ locationId, data, today }: { locationId: string; data: Pa
               )
             }
           />
-        </div>
+        </Card>
       ) : (
         <div>
           <Button

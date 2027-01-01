@@ -12,16 +12,20 @@ import {
 } from '../../api/generated/tenancy/tenancy'
 import { Button } from '../../components/ui/button'
 import { buttonLook } from '../../components/ui/button-look'
-import { Tag, TextField } from '../../components/ui/field'
+import { Card } from '../../components/ui/card'
+import { TextField } from '../../components/ui/field'
+import { PageTitle, SectionTitle } from '../../components/ui/heading'
 import { SelectField } from '../../components/ui/select'
 import { Sheet } from '../../components/ui/sheet'
+import { PeopleSquares } from '../../components/ui/squares'
 import { EmptyState, ErrorState, InlineError, Loading } from '../../components/ui/status'
+import { Tag } from '../../components/ui/tag'
 import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
 import { ArrangeButton, RunFailure, RunProgress } from './ArrangeSchedule'
 import { AskAvailabilityButton } from './AskAvailabilityButton'
 import { useManager } from './ManagerContext'
 import { arrangeTarget, noteRuns, useEndedRun } from './periods'
-import { countWords, daysUntil, deadlineWords, namesList, PERIOD_STATUS, people, periodTitle, shortDay } from './words'
+import { countWords, daysUntil, deadlineWords, namesList, PERIOD_STATUS, people, periodTitle, shortDay, STATUS_TONE } from './words'
 
 /** The manager's start screen: every location in one list, where its availability collection stands. */
 export function OverviewScreen({ today = new Date() }: { today?: Date }) {
@@ -63,7 +67,7 @@ export function OverviewScreen({ today = new Date() }: { today?: Date }) {
     <div className="grid gap-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="grid gap-1">
-          <h1 className="m-0 text-2xl font-extrabold">Lokale</h1>
+          <PageTitle>Lokale</PageTitle>
           <p className="m-0 max-w-[62ch] text-ink-muted">
             Grafik układasz, gdy minie termin albo wszyscy wyślą dyspozycje.
           </p>
@@ -92,7 +96,7 @@ export function OverviewScreen({ today = new Date() }: { today?: Date }) {
       {[...byGroup.values()].map((group) => (
         <section key={group.id ?? 'none'} className="grid gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-ink pb-1.5">
-            <h2 className="m-0 text-lg font-extrabold">{group.name}</h2>
+            <SectionTitle>{group.name}</SectionTitle>
             {group.id && (
               // "Usuń grupę" is on that screen too: rare, so not at the top of the list.
               <Link
@@ -143,17 +147,15 @@ export function OverviewScreen({ today = new Date() }: { today?: Date }) {
   )
 }
 
-function readiness(location: LocationSummaryOut, today: Date): { text: string; tone: 'accent' | 'muted' } | null {
+/** Why the schedule can already be arranged; null before that. */
+function readiness(location: LocationSummaryOut, today: Date): string | null {
   const period = location.period
   if (!period || period.status !== 'collecting') return null
   if (location.employees > 0 && period.missing.length === 0) {
-    return { text: 'Wszyscy wysłali dyspozycje. Możesz układać grafik.', tone: 'accent' }
+    return 'Wszyscy wysłali dyspozycje. Możesz układać grafik.'
   }
   if (daysUntil(period.deadline, today) < 0) {
-    return {
-      text: `Termin minął. Możesz układać grafik. Dyspozycji nie wysłali: ${people(period.missing.length)}.`,
-      tone: 'accent',
-    }
+    return `Termin minął. Możesz układać grafik. Dyspozycji nie wysłali: ${people(period.missing.length)}.`
   }
   return null
 }
@@ -173,7 +175,7 @@ function LocationRow({
   const endedRun = useEndedRun(period)
   const ready = readiness(location, today)
   return (
-    <li className="grid gap-4 rounded-md border border-line bg-surface p-4 lg:grid-cols-[minmax(240px,1.3fr)_minmax(200px,1fr)_minmax(240px,1.4fr)_215px]">
+    <Card as="li" className="grid gap-4 lg:grid-cols-[minmax(200px,1.3fr)_minmax(180px,1fr)_minmax(200px,1.4fr)_minmax(0,215px)]">
       <div className="grid content-start gap-1">
         <Link
           to="/kierownik/lokal/$locationId/dyspozycje"
@@ -196,7 +198,7 @@ function LocationRow({
           <>
             <span className="font-semibold">Grafik {periodTitle(period.start, period.end)}</span>
             <span>
-              <Tag tone={period.status === 'collecting' ? 'accent' : 'muted'}>{PERIOD_STATUS[period.status]}</Tag>
+              <Tag tone={STATUS_TONE[period.status]}>{PERIOD_STATUS[period.status]}</Tag>
             </span>
             {period.status === 'collecting' && (
               <span className="text-sm text-ink-muted">
@@ -223,17 +225,17 @@ function LocationRow({
             )}
             {period.late_days > 0 && (
               <span>
-                <Tag tone="warn">Zmiany po terminie: {countWords(period.late_days, ['dzień', 'dni', 'dni'])}</Tag>
+                <Tag tone="wait">Zmiany po terminie: {countWords(period.late_days, ['dzień', 'dni', 'dni'])}</Tag>
               </span>
             )}
-            {ready && <span className="font-semibold">{ready.text}</span>}
+            {ready && <span className="font-semibold">{ready}</span>}
           </>
         )}
         {period?.active_run_id && <RunProgress runId={period.active_run_id} locationId={location.id} compact />}
         {endedRun && <RunFailure runId={endedRun} />}
         {period && !period.active_run_id && period.latest_version_status === 'draft' && (
           <span className="text-sm">
-            <Tag tone="warn">Pracownicy jeszcze nie widzą grafiku</Tag>
+            <Tag tone="wait">Pracownicy jeszcze nie widzą grafiku</Tag>
           </span>
         )}
       </div>
@@ -241,7 +243,7 @@ function LocationRow({
       <div className="flex flex-wrap content-start items-start gap-2 empty:hidden lg:grid lg:justify-items-end">
         <NextStep location={location} today={today} ready={ready !== null} readOnly={readOnly} onStarted={onStarted} />
       </div>
-    </li>
+    </Card>
   )
 }
 
@@ -361,24 +363,14 @@ function SetupSteps({ location }: { location: LocationSummaryOut }) {
   )
 }
 
-/** "12 z 18 wpisało" with a bar made of squares, like boxes ticked on paper. */
+/** "12 z 18 wpisało" with a square for each person, like boxes ticked on paper. */
 export function Progress({ done, total }: { done: number; total: number }) {
-  const share = total ? Math.round((done / total) * 100) : 0
   return (
-    <div className="grid gap-1">
+    <div className="grid gap-1.5">
       <span className="font-semibold">
         Dyspozycje wysłało: {done} z {total}
       </span>
-      <div
-        role="progressbar"
-        aria-label="Ile osób wysłało dyspozycje"
-        aria-valuemin={0}
-        aria-valuemax={total}
-        aria-valuenow={done}
-        className="h-3 overflow-hidden rounded-sm border border-ink bg-surface"
-      >
-        <div className="h-full bg-accent" style={{ width: `${share}%` }} />
-      </div>
+      <PeopleSquares done={done} total={total} label="Ile osób wysłało dyspozycje" />
     </div>
   )
 }
@@ -389,13 +381,13 @@ function ArchivedList({ data }: { data: ManagerOverviewOut }) {
   const queryClient = useQueryClient()
   return (
     <section className="grid gap-2">
-      <h2 className="m-0 text-lg font-extrabold">Archiwum</h2>
+      <SectionTitle>Archiwum</SectionTitle>
       <p className="m-0 text-sm text-ink-muted">
         Dawne grafiki zostają. Nowego grafiku tu nie ułożysz.
       </p>
       <ul className="m-0 grid list-none gap-2 p-0">
         {data.archived.map((location) => (
-          <li key={location.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-dashed border-line bg-surface px-4 py-2">
+          <Card as="li" kind="aside" key={location.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-2">
             <span>{location.name}</span>
             {role === 'owner' && (
               <Button
@@ -412,7 +404,7 @@ function ArchivedList({ data }: { data: ManagerOverviewOut }) {
                 Przywróć
               </Button>
             )}
-          </li>
+          </Card>
         ))}
       </ul>
       {update.isError && <InlineError>{errorMessage(update.error, NETWORK_PROBLEM)}</InlineError>}

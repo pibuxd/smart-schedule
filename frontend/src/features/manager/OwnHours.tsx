@@ -11,8 +11,10 @@ import {
 } from '../../api/generated/scheduling/scheduling'
 import { useLocationSetup } from '../../api/generated/staffing/staffing'
 import { Button } from '../../components/ui/button'
+import { Card } from '../../components/ui/card'
 import { DateField } from '../../components/ui/date-picker'
 import { TextField } from '../../components/ui/field'
+import { CardTitle } from '../../components/ui/heading'
 import { SelectField } from '../../components/ui/select'
 import { Sheet } from '../../components/ui/sheet'
 import { InlineError } from '../../components/ui/status'
@@ -44,7 +46,7 @@ function Obstacles({
   const problems = check.problems.map((problem) => <InlineError key={problem}>{problem}</InlineError>)
   if (!check.can_force) return <div className="grid gap-2">{problems}</div>
   return (
-    <div role="alertdialog" aria-labelledby={titleId} className="grid gap-2 rounded-md border-2 border-ink bg-surface p-3">
+    <Card kind="ask" role="alertdialog" aria-labelledby={titleId} className="grid gap-2">
       <span id={titleId} className="font-semibold">
         Zapisać mimo to?
       </span>
@@ -58,7 +60,7 @@ function Obstacles({
           Anuluj
         </Button>
       </div>
-    </div>
+    </Card>
   )
 }
 
@@ -244,10 +246,10 @@ function AddShiftForm({
 export function PlannedHours({ versionId, shift, onDone }: { versionId: string; shift: VersionShiftOut; onDone: () => void }) {
   const [open, setOpen] = useState(false)
   return (
-    <section className="grid gap-2 rounded-md border border-line bg-surface p-3" aria-label="Godziny zmiany">
-      <h3 className="m-0 flex items-center gap-1.5 text-base font-extrabold">
-        <Clock aria-hidden="true" size={18} /> Godziny zmiany
-      </h3>
+    <Card as="section" className="grid gap-2" aria-label="Godziny zmiany">
+      <CardTitle as="h3" className="flex items-center gap-1.5">
+        <Clock aria-hidden="true" size={20} /> Godziny zmiany
+      </CardTitle>
       <p className="m-0">
         {shift.start_time}–{shift.end_time}
         {shift.moved_hours ? ', przesunięte widełkami' : shift.own_hours && ', wpisane ręcznie'}
@@ -259,7 +261,7 @@ export function PlannedHours({ versionId, shift, onDone }: { versionId: string; 
           Zmień godziny
         </Button>
       )}
-    </section>
+    </Card>
   )
 }
 

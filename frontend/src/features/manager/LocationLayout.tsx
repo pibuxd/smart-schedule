@@ -3,6 +3,7 @@ import { ArrowLeft } from 'lucide-react'
 
 import type { LocationOut } from '../../api/generated/model'
 import { useLocationDetail } from '../../api/generated/tenancy/tenancy'
+import { PageTitle } from '../../components/ui/heading'
 import { ErrorState, Loading } from '../../components/ui/status'
 import { errorMessage, failedToRead } from '../../lib/api-error'
 import { useChatLocation } from './assistant-drawer'
@@ -49,7 +50,7 @@ export function LocationLayout({ locationId }: { locationId: string }) {
         </Link>
         <div className="flex flex-1 flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <div className="flex flex-wrap items-baseline gap-x-3">
-            <h1 className="m-0 text-2xl font-extrabold">{data.name}</h1>
+            <PageTitle>{data.name}</PageTitle>
             {data.group_name && <span className="text-ink-muted">{data.group_name}</span>}
             {data.archived && <span className="font-semibold text-cannot">W archiwum</span>}
           </div>
@@ -62,21 +63,17 @@ export function LocationLayout({ locationId }: { locationId: string }) {
         </div>
       </div>
       {/* Tabs drawn as buttons: grey words with a line under one of them read as a line of text on a phone, where
-          they break into rows and nothing tints under a finger. The open one is filled. */}
-      <nav aria-label="Ekrany lokalu" className="grid min-w-0 grid-cols-3 gap-x-2 gap-y-2.5 pb-1 sm:flex sm:flex-wrap">
+          they break into rows and nothing tints under a finger. The open one stays pressed in, as every chosen tile; a
+          blue filling would say "the main button of this screen". */}
+      <nav aria-label="Ekrany lokalu" className="flex min-w-0 flex-wrap gap-x-2 gap-y-2.5 pb-1">
         {TABS.map((tab) => (
           <Link
             key={tab.to}
             to={tab.to}
             params={{ locationId }}
-            className="inline-flex min-h-(--touch) shrink-0 items-center justify-center rounded-md border-2 px-1 text-sm sm:px-3 font-semibold no-underline transition-colors"
-            inactiveProps={{
-              className: 'border-control bg-surface text-accent shadow-edge hover:bg-accent-soft active:translate-y-[3px] active:shadow-none',
-            }}
-            activeProps={{
-              className: 'border-accent bg-accent text-accent-ink',
-              'aria-current': 'page',
-            }}
+            // Three in a row on a phone; with large text as many as fit, none narrower than its word.
+            className="choice inline-flex min-w-fit flex-[1_0_30%] items-center justify-center px-1 text-sm sm:flex-none sm:px-3"
+            activeProps={{ 'aria-current': 'page' }}
           >
             {tab.label}
             {/* On a phone the tabs are three in a row, with room for one word. */}

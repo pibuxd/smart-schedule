@@ -745,7 +745,7 @@ it("refuses a file over 2 MB before sending", async () => {
   expect(calls.some((c) => c.url.endsWith("/file"))).toBe(false);
 });
 
-it("lists the changes by who they are about and keeps yellow for warnings", async () => {
+it("lists the changes by who they are about and keeps the warnings in one note", async () => {
   chatApi([
     {
       ...command,
@@ -768,9 +768,10 @@ it("lists the changes by who they are about and keeps yellow for warnings", asyn
   expect(screen.getByText("Po zatwierdzeniu ułożę grafik od nowa.")).toBeInTheDocument();
   expect(screen.getByText(/^To już jest ustawione: dyspozycje/)).toBeInTheDocument();
   const warning = screen.getByText("Nie znalazłem osoby „Olek”.");
-  expect(warning.closest(".bg-prefer-not-soft")).toContainElement(screen.getByLabelText("Uwaga"));
+  const warnings = screen.getByRole("list", { name: "Uwaga" });
+  expect(warnings).toContainElement(warning);
   const info = screen.getByText("Dyspozycje zapiszę w kalendarzu od razu po zatwierdzeniu.");
-  expect(info.closest(".bg-prefer-not-soft")).toBeNull();
+  expect(warnings).not.toContainElement(info);
   expect(screen.getByRole("heading", { name: "Po zatwierdzeniu" }).parentElement).toContainElement(info);
   // The warning is read before the button.
   const accept = screen.getByRole("button", { name: "Zatwierdź zmiany" });

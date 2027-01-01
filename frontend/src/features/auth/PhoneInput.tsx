@@ -26,7 +26,7 @@ export function PhoneInput({
       className={cn(
         'flex overflow-hidden border-2 bg-surface focus-within:border-accent',
         variant === 'main'
-          ? 'min-h-(--touch-main) rounded-md border-control focus-within:ring-3 focus-within:ring-accent-soft'
+          ? 'min-h-(--touch-main) rounded-sm border-control focus-within:ring-3 focus-within:ring-accent-soft'
           : 'min-h-(--touch) rounded-sm border-control',
         className,
       )}

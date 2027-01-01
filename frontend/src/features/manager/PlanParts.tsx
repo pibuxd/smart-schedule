@@ -1,6 +1,6 @@
-import { AlertTriangle } from 'lucide-react'
 
 import type { PlanChangeOut } from '../../api/generated/model'
+import { Note } from '../../components/ui/status'
 
 /** The changes of a proposal: the person or the thing first, in bold, and under it what there is now (docs/plan.md 105). */
 export function PlanChanges({ changes }: { changes: PlanChangeOut[] }) {
@@ -10,7 +10,7 @@ export function PlanChanges({ changes }: { changes: PlanChangeOut[] }) {
         <li key={i} className="flex gap-3">
           <span
             aria-hidden="true"
-            className="mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent-soft text-xs font-semibold text-accent"
+            className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-sm bg-mark-fact text-xs font-semibold"
           >
             {i + 1}
           </span>
@@ -24,17 +24,16 @@ export function PlanChanges({ changes }: { changes: PlanChangeOut[] }) {
   )
 }
 
-/** What was left out, will not work or has a cost: the only thing in the chat on yellow. */
+/** What was left out, will not work or has a cost. */
 export function PlanWarnings({ warnings }: { warnings: string[] }) {
   return (
-    <div className="flex gap-2 rounded-md bg-prefer-not-soft p-3 text-sm text-prefer-not">
-      <AlertTriangle size={18} aria-label="Uwaga" className="mt-0.5 shrink-0" />
-      <ul className="m-0 grid list-none gap-2 p-0">
+    <Note tone="warn" className="text-sm">
+      <ul aria-label="Uwaga" className="m-0 grid list-none gap-2 p-0">
         {warnings.map((warning, i) => (
           <li key={i}>{warning}</li>
         ))}
       </ul>
-    </div>
+    </Note>
   )
 }
 

@@ -13,6 +13,7 @@ import {
 } from '../../api/generated/notifications/notifications'
 import { Button } from '../../components/ui/button'
 import { buttonLook } from '../../components/ui/button-look'
+import { Card } from '../../components/ui/card'
 import { EmptyState, ErrorState, InlineError, Loading } from '../../components/ui/status'
 import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
 import { cn } from '../../lib/cn'
@@ -149,12 +150,13 @@ function NotificationItem({
   const label = SEE_AVAILABILITY.has(notification.kind) ? 'Zobacz „Kiedy mogę”' : link?.label
   return (
     // A card with a link opens with a tap anywhere on it (the link's area covers the card): people tap the message.
-    <li
-      className={
-        'relative grid gap-2 rounded-lg border bg-surface p-4 ' +
-        (link ? 'hover:bg-accent-soft/40 ' : '') +
-        (notification.read ? 'border-line' : 'border-line border-l-8 border-l-accent')
-      }
+    <Card
+      as="li"
+      className={cn(
+        'relative grid gap-2',
+        link && 'hover:bg-accent-wash',
+        !notification.read && 'border-l-8 border-l-accent',
+      )}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="grid gap-2">
@@ -170,9 +172,9 @@ function NotificationItem({
           onClick={onDismiss}
           aria-label="Usuń powiadomienie"
           title="Usuń powiadomienie"
-          className="relative z-10 -mt-2 -mr-2 inline-flex min-h-(--touch) min-w-(--touch) shrink-0 cursor-pointer items-center justify-center rounded-md text-ink-muted hover:bg-accent-soft hover:text-ink"
+          className="relative z-10 -mt-2 -mr-2 inline-flex min-h-(--touch) min-w-(--touch) shrink-0 cursor-pointer items-center justify-center rounded-md text-ink-muted hover:bg-accent-wash hover:text-ink"
         >
-          <X aria-hidden="true" size={22} />
+          <X aria-hidden="true" size={20} />
         </button>
       </div>
       {link && (
@@ -190,6 +192,6 @@ function NotificationItem({
           <ChevronRight aria-hidden="true" size={20} />
         </Link>
       )}
-    </li>
+    </Card>
   )
 }

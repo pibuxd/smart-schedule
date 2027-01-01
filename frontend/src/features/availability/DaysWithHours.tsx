@@ -1,5 +1,7 @@
 import { Button } from '../../components/ui/button'
+import { Card } from '../../components/ui/card'
 import { Disclosure } from '../../components/ui/disclosure'
+import { CardTitle } from '../../components/ui/heading'
 import { dayTitle, parseDate } from '../../lib/dates'
 import { describeMark, hasHours, markOf, type Marks } from './marks'
 
@@ -23,7 +25,7 @@ export function DaysWithHours({
   const withHours = dates.filter((date) => hasHours(markOf(marks, date)))
   if (withHours.length === 0) return null
   const list = (
-    <ul className="m-0 grid list-none overflow-hidden rounded-md border border-line bg-surface p-0">
+    <Card as="ul" kind="list" className="grid">
       {withHours.map((date) => (
         <li key={date} className="flex items-center justify-between gap-3 border-t border-grid px-3.5 py-1.5 first:border-t-0">
           <span className="min-w-0">
@@ -37,16 +39,16 @@ export function DaysWithHours({
           )}
         </li>
       ))}
-    </ul>
+    </Card>
   )
   if (withHours.length > SHOWN_AT_ONCE) {
     return <Disclosure summary={`Dni z godzinami (${withHours.length})`}>{list}</Disclosure>
   }
   return (
     <section aria-labelledby="hours-days" className="grid gap-2">
-      <h2 id="hours-days" className="m-0 text-base font-extrabold">
+      <CardTitle id="hours-days">
         Dni z godzinami
-      </h2>
+      </CardTitle>
       {list}
     </section>
   )

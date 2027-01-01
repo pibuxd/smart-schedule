@@ -25,7 +25,7 @@ export function DeleteGroup({ groupId, onDeleted }: { groupId: string; onDeleted
   return (
     <div>
       <Button variant="quiet" size="normal" disabled={readOnly} onClick={() => setAsking(true)}>
-        <Trash2 aria-hidden="true" size={18} />
+        <Trash2 aria-hidden="true" size={20} />
         Usuń grupę
       </Button>
       <ConfirmSheet

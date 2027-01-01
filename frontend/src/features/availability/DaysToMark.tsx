@@ -4,6 +4,7 @@ import { CalendarCheck } from 'lucide-react'
 import { useSaveMyCalendar } from '../../api/generated/availability/availability'
 import type { CalendarMarksOut } from '../../api/generated/model'
 import { Button } from '../../components/ui/button'
+import { Card } from '../../components/ui/card'
 import { InlineError } from '../../components/ui/status'
 import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
 
@@ -20,7 +21,7 @@ export function DaysToMark({ companyId, marks }: { companyId: string; marks: Cal
   const save = useSaveMyCalendar({ mutation: { onSuccess: () => queryClient.invalidateQueries() } })
   if (!marks) return null
   return (
-    <div role="group" aria-label="Dni do zaznaczenia" className="grid gap-2 rounded-md border border-line bg-surface p-3">
+    <Card role="group" aria-label="Dni do zaznaczenia" className="grid gap-2">
       <span className="flex items-center gap-1.5 text-sm font-semibold text-ink-muted">
         <CalendarCheck size={16} aria-hidden="true" /> Dni do zaznaczenia
       </span>
@@ -45,6 +46,6 @@ export function DaysToMark({ companyId, marks }: { companyId: string; marks: Cal
         </div>
       )}
       {save.isError && <InlineError>{errorMessage(save.error, NETWORK_PROBLEM)}</InlineError>}
-    </div>
+    </Card>
   )
 }

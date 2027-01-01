@@ -5,8 +5,11 @@ import { useState } from 'react'
 import { useRedeemSubscriptionCode, useSubscription } from '../../api/generated/billing/billing'
 import type { SubscriptionOut } from '../../api/generated/model'
 import { Button } from '../../components/ui/button'
-import { Tag, TextField } from '../../components/ui/field'
+import { Card } from '../../components/ui/card'
+import { TextField } from '../../components/ui/field'
+import { CardTitle, PageTitle } from '../../components/ui/heading'
 import { ErrorState, InlineError, Loading } from '../../components/ui/status'
+import { Tag } from '../../components/ui/tag'
 import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
 import { dayAndMonth } from '../../lib/dates'
 import { AgreementSection } from './CompanyAgreement'
@@ -28,13 +31,13 @@ export function AccessScreen() {
   const data = subscription.data.data as SubscriptionOut
   return (
     <div className="grid max-w-[720px] gap-6">
-      <h1 className="m-0 text-2xl font-extrabold">Dostęp do Grafikomatu</h1>
-      <section className="grid gap-2 rounded-md border border-line bg-surface p-4">
+      <PageTitle>Dostęp do Grafikomatu</PageTitle>
+      <Card as="section" className="grid gap-2">
         <span>
-          <Tag tone={data.read_only ? 'bad' : data.expiring_soon ? 'warn' : 'accent'}>{statusWords(data)}</Tag>
+          <Tag tone={data.read_only ? 'problem' : data.expiring_soon ? 'wait' : 'done'}>{statusWords(data)}</Tag>
         </span>
         <p className="m-0">{explanation(data)}</p>
-      </section>
+      </Card>
       <RedeemForm companyId={companyId} />
       {role === 'owner' && <AgreementSection />}
     </div>
@@ -84,8 +87,8 @@ function RedeemForm({ companyId }: { companyId: string }) {
   }
 
   return (
-    <form onSubmit={submit} className="grid gap-3 rounded-md border border-line bg-surface p-4">
-      <h2 className="m-0 text-lg font-extrabold">Wpisz kod dostępu</h2>
+    <Card as="form" onSubmit={submit} className="grid gap-3">
+      <CardTitle>Wpisz kod dostępu</CardTitle>
       <TextField
         label="Kod (12 znaków)"
         value={code}
@@ -106,6 +109,6 @@ function RedeemForm({ companyId }: { companyId: string }) {
         <KeyRound aria-hidden="true" size={20} />
         {redeem.isPending ? 'Sprawdzam kod…' : 'Użyj kodu'}
       </Button>
-    </form>
+    </Card>
   )
 }

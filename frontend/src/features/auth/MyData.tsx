@@ -23,7 +23,7 @@ export function MyDataButton({ me, className }: { me: MeOut; className?: string 
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} className={className}>
-        <UserRound aria-hidden="true" size={18} />
+        <UserRound aria-hidden="true" size={20} />
         Twoje dane
       </button>
       <MyDataSheet me={me} open={open} onOpenChange={setOpen} />

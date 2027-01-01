@@ -5,6 +5,8 @@ import type { EmployeeHoursOut, HoursReportOut, WeekHoursOut } from '../../api/g
 import { getHoursReportCsvUrl, useHoursReport } from '../../api/generated/reports/reports'
 import { Button } from '../../components/ui/button'
 import { buttonLook } from '../../components/ui/button-look'
+import { Card } from '../../components/ui/card'
+import { PageTitle, SectionTitle } from '../../components/ui/heading'
 import { EmptyState, ErrorState, Loading } from '../../components/ui/status'
 import { errorMessage, failedToRead } from '../../lib/api-error'
 import { monthInText, monthName, parseDate, shiftMonth, weekdayIndex } from '../../lib/dates'
@@ -47,7 +49,7 @@ export function HoursScreen({ today = new Date(), linkedMonth, onMonthChange }: 
       <ChangeHours />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="grid gap-1">
-          <h1 className="m-0 text-2xl font-extrabold">Godziny w miesiącu</h1>
+          <PageTitle>Godziny w miesiącu</PageTitle>
           <p className="m-0 max-w-[62ch] text-ink-muted">
             Zmiany z opublikowanych grafików, z zatwierdzonymi nadgodzinami i krótszymi zmianami.
           </p>
@@ -59,11 +61,11 @@ export function HoursScreen({ today = new Date(), linkedMonth, onMonthChange }: 
       </div>
       <div className="flex items-center gap-2">
         <Button variant="quiet" size="normal" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Poprzedni miesiąc">
-          <ChevronLeft aria-hidden="true" size={22} />
+          <ChevronLeft aria-hidden="true" size={24} />
         </Button>
-        <h2 className="m-0 min-w-48 text-center text-xl font-extrabold">{monthName(month)}</h2>
+        <SectionTitle className="min-w-0 flex-1 text-center sm:min-w-48 sm:flex-none">{monthName(month)}</SectionTitle>
         <Button variant="quiet" size="normal" onClick={() => setMonth(shiftMonth(month, 1))} aria-label="Następny miesiąc">
-          <ChevronRight aria-hidden="true" size={22} />
+          <ChevronRight aria-hidden="true" size={24} />
         </Button>
       </div>
       {report.isPending ? (
@@ -105,10 +107,7 @@ function ViewSwitch({ view, onView }: { view: View; onView: (view: View) => void
           type="button"
           aria-pressed={view === value}
           onClick={() => onView(value)}
-          className={cn(
-            'choice relative min-h-(--touch) cursor-pointer rounded-md border-2 px-3 font-semibold',
-            view === value ? 'border-accent bg-accent-soft text-accent' : 'border-control bg-surface hover:bg-accent-soft',
-          )}
+          className="choice px-3"
         >
           {label}
         </button>
@@ -177,7 +176,7 @@ function WeeksTable({ data }: { data: HoursReportOut }) {
   const cut = first && last && (weekdayIndex(parseDate(first.start)) > 0 || weekdayIndex(parseDate(last.end)) < 6)
   return (
     <div className="grid gap-2">
-      <div className="overflow-x-auto rounded-md border border-line bg-surface">
+      <Card kind="list" className="overflow-x-auto">
         <table
           aria-label="Godziny w tygodniach"
           // On a phone the weeks scroll sideways under the names, which stay in view.
@@ -199,27 +198,27 @@ function WeeksTable({ data }: { data: HoursReportOut }) {
               <tr key={row.employee_id} className="border-b border-grid">
                 <PersonCell row={row} />
                 {weeks.map((week, n) => (
-                  <td key={week.start} className="px-3 py-2 text-right tabular-nums">
+                  <td key={week.start} className="px-3 py-2 text-right">
                     {row.by_week?.[n] ? hours(row.by_week[n]) : '–'}
                   </td>
                 ))}
-                <td className="px-3 py-2 text-right font-semibold tabular-nums">{hours(row.total)}</td>
+                <td className="px-3 py-2 text-right font-semibold">{hours(row.total)}</td>
               </tr>
             ))}
           </tbody>
           <tfoot>
-            <tr className="border-t-2 border-ink font-extrabold">
+            <tr className="border-t-2 border-ink font-semibold">
               <td className="px-3 py-2">Razem</td>
               {weeks.map((week) => (
-                <td key={week.start} className="px-3 py-2 text-right tabular-nums">
+                <td key={week.start} className="px-3 py-2 text-right">
                   {week.hours ? hours(week.hours) : '–'}
                 </td>
               ))}
-              <td className="px-3 py-2 text-right tabular-nums">{hours(data.total)}</td>
+              <td className="px-3 py-2 text-right">{hours(data.total)}</td>
             </tr>
           </tfoot>
         </table>
-      </div>
+      </Card>
       {cut && <p className="m-0 text-sm text-ink-muted">Tydzień na przełomie miesięcy ma tu tylko dni z tego miesiąca.</p>}
     </div>
   )
@@ -236,7 +235,7 @@ function MonthTable({ data, today }: { data: HoursReportOut; today: Date }) {
   const open = pay && data.month >= thisMonth
   return (
     <div className="grid gap-2">
-      <div className="overflow-x-auto rounded-md border border-line bg-surface">
+      <Card kind="list" className="overflow-x-auto">
         <table className="w-full border-collapse text-left">
           {(other || open) && (
             <caption className="caption-bottom px-3 py-2 text-left text-sm text-ink-muted">
@@ -269,22 +268,22 @@ function MonthTable({ data, today }: { data: HoursReportOut; today: Date }) {
               return (
                 <tr key={row.employee_id} className="border-b border-grid">
                   <PersonCell row={row} />
-                  <td className="px-3 py-2 text-right tabular-nums">{row.shifts}</td>
+                  <td className="px-3 py-2 text-right">{row.shifts}</td>
                   {many &&
                     data.locations.map((l) => (
-                      <td key={l.id} className="px-3 py-2 text-right tabular-nums">
+                      <td key={l.id} className="px-3 py-2 text-right">
                         {by.has(l.id) ? hours(by.get(l.id)!) : '–'}
                       </td>
                     ))}
                   {other && (
                     <>
-                      <td className="px-3 py-2 text-right tabular-nums">{row.longer ? `+${hours(row.longer)}` : '–'}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">{row.shorter ? `−${hours(row.shorter)}` : '–'}</td>
+                      <td className="px-3 py-2 text-right">{row.longer ? `+${hours(row.longer)}` : '–'}</td>
+                      <td className="px-3 py-2 text-right">{row.shorter ? `−${hours(row.shorter)}` : '–'}</td>
                     </>
                   )}
-                  <td className="px-3 py-2 text-right font-semibold tabular-nums">{hours(row.total)}</td>
+                  <td className="px-3 py-2 text-right font-semibold">{hours(row.total)}</td>
                   {pay && (
-                    <td className="px-3 py-2 text-right tabular-nums">
+                    <td className="px-3 py-2 text-right">
                       <span className="whitespace-nowrap font-semibold">{row.pay != null ? moneyText(row.pay) : '–'}</span>
                       {(row.unpriced_hours ?? 0) > 0 && (
                         <span className="block text-sm whitespace-nowrap text-prefer-not">{`${hours(row.unpriced_hours ?? 0)} h bez stawki`}</span>
@@ -301,15 +300,15 @@ function MonthTable({ data, today }: { data: HoursReportOut; today: Date }) {
           <tfoot>
             <tr className="border-t-2 border-ink">
               <td
-                className="px-3 py-2 font-extrabold"
+                className="px-3 py-2 font-semibold"
                 colSpan={2 + (many ? data.locations.length : 0) + (other ? 2 : 0)}
               >
                 Razem
               </td>
-              <td className="px-3 py-2 text-right font-extrabold tabular-nums">{hours(data.total)}</td>
+              <td className="px-3 py-2 text-right font-semibold">{hours(data.total)}</td>
               {pay && (
-                <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">
-                  <span className="font-extrabold">{moneyText(data.pay ?? 0)}</span>
+                <td className="px-3 py-2 text-right whitespace-nowrap">
+                  <span className="font-semibold">{moneyText(data.pay ?? 0)}</span>
                   {(data.supplements_pay ?? 0) > 0 && (
                     <span className="block text-sm">{`w tym dodatki ${moneyText(data.supplements_pay ?? 0)}`}</span>
                   )}
@@ -318,7 +317,7 @@ function MonthTable({ data, today }: { data: HoursReportOut; today: Date }) {
             </tr>
           </tfoot>
         </table>
-      </div>
+      </Card>
       {!pay && (
         <p className="m-0 text-sm text-ink-muted">
           Wpisz stawki w ustawieniach lokalu, przy stanowiskach, a zobaczysz tu wypłaty.

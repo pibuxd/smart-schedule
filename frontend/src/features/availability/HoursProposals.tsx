@@ -4,6 +4,7 @@ import { Clock } from "lucide-react";
 import type { HoursProposalOut, MyRequestOut } from "../../api/generated/model";
 import { useReportMyHours } from "../../api/generated/worktime/worktime";
 import { Button } from "../../components/ui/button";
+import { Card } from "../../components/ui/card";
 import { InlineError } from "../../components/ui/status";
 import { errorMessage, NETWORK_PROBLEM } from "../../lib/api-error";
 import { dayTitle, parseDate, shortTime } from "../../lib/dates";
@@ -49,7 +50,7 @@ function Proposal({
   const queryClient = useQueryClient();
   const status = proposal.sent_status;
   return (
-    <li className="grid gap-2 rounded-md border border-line bg-surface p-3">
+    <Card as="li" className="grid gap-2">
       <span className="flex items-center gap-1.5 text-sm font-semibold text-ink-muted">
         <Clock size={16} aria-hidden="true" /> Inne godziny zmiany
       </span>
@@ -108,6 +109,6 @@ function Proposal({
       {send.isError && (
         <InlineError>{errorMessage(send.error, NETWORK_PROBLEM)}</InlineError>
       )}
-    </li>
+    </Card>
   );
 }

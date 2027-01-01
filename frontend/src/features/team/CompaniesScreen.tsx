@@ -5,19 +5,18 @@ import { useState } from 'react'
 import type { SupportCompanyOut } from '../../api/generated/model'
 import { useSupportCompanies } from '../../api/generated/support/support'
 import { Button } from '../../components/ui/button'
-import { Tag, TextField } from '../../components/ui/field'
+import { buttonLook } from '../../components/ui/button-look'
+import { Card } from '../../components/ui/card'
+import { TextField } from '../../components/ui/field'
+import { PageTitle } from '../../components/ui/heading'
 import { SelectField } from '../../components/ui/select'
 import { EmptyState, ErrorState, Loading } from '../../components/ui/status'
+import { Tag } from '../../components/ui/tag'
 import { errorMessage, failedToRead } from '../../lib/api-error'
 import { fullDate } from '../../lib/dates'
 import { people } from '../manager/words'
 import { useTeam } from './TeamContext'
 import { accessWords, type CompanyFilter, dayWords, FILTERS, inFilter, matches, nextStepWords } from './words'
-
-export const PRIMARY_LINK =
-  'inline-flex min-h-(--touch-main) items-center justify-center gap-2 rounded-md border-2 border-accent bg-accent px-4 ' +
-  'font-semibold text-accent-ink no-underline shadow-edge-main hover:border-accent-strong hover:bg-accent-strong ' +
-  'active:translate-y-[3px] active:shadow-none'
 
 /** The team's start screen: every company, the newest first, what its setup still lacks and its access. */
 export function CompaniesScreen({ today = new Date() }: { today?: Date }) {
@@ -39,8 +38,8 @@ export function CompaniesScreen({ today = new Date() }: { today?: Date }) {
   return (
     <div className="grid gap-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="m-0 text-2xl font-extrabold">Firmy</h1>
-        <Link to="/rejestracja" className={PRIMARY_LINK}>
+        <PageTitle>Firmy</PageTitle>
+        <Link to="/rejestracja" className={buttonLook()}>
           <Plus aria-hidden="true" size={20} />
           Załóż firmę
         </Link>
@@ -88,7 +87,7 @@ function CompanyRow({ company, today }: { company: SupportCompanyOut; today: Dat
   const [owner] = company.owners
   const [invited] = company.owner_invitations
   return (
-    <li className="grid gap-3 rounded-md border border-line bg-surface p-4 lg:grid-cols-[minmax(14rem,1.2fr)_1fr_1fr_auto] lg:items-start">
+    <Card as="li" className="grid gap-3 lg:grid-cols-[minmax(14rem,1.2fr)_1fr_1fr_auto] lg:items-start">
       <div className="grid content-start gap-1">
         <Link
           to="/zespol/firma/$companyId"
@@ -98,8 +97,8 @@ function CompanyRow({ company, today }: { company: SupportCompanyOut; today: Dat
           {company.name}
         </Link>
         <span className="flex flex-wrap gap-1.5">
-          <Tag tone={company.next_step ? 'warn' : 'accent'}>{nextStepWords(company.next_step)}</Tag>
-          {company.access.read_only && <Tag tone="bad">Bez dostępu</Tag>}
+          <Tag tone={company.next_step ? 'wait' : 'done'}>{nextStepWords(company.next_step)}</Tag>
+          {company.access.read_only && <Tag tone="problem">Bez dostępu</Tag>}
         </span>
         <span className="text-ink-muted">{`Założona ${fullDate(new Date(company.created_at))}`}</span>
       </div>
@@ -127,7 +126,7 @@ function CompanyRow({ company, today }: { company: SupportCompanyOut; today: Dat
         <Link
           to="/zespol/firma/$companyId"
           params={{ companyId: company.id }}
-          className="inline-flex min-h-(--touch) items-center rounded-sm px-2 font-semibold text-accent underline underline-offset-4 hover:bg-accent-soft"
+          className="inline-flex min-h-(--touch) items-center rounded-sm px-2 font-semibold text-accent underline underline-offset-4 hover:bg-accent-wash"
         >
           Wdrożenie
         </Link>
@@ -135,6 +134,6 @@ function CompanyRow({ company, today }: { company: SupportCompanyOut; today: Dat
           Otwórz firmę
         </Button>
       </div>
-    </li>
+    </Card>
   )
 }

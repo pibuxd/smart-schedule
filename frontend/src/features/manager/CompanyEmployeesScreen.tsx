@@ -4,8 +4,11 @@ import { useState } from 'react'
 import type { EmployeeOut, LocationSummaryOut, ManagerOverviewOut } from '../../api/generated/model'
 import { useLocationEmployees } from '../../api/generated/staffing/staffing'
 import { useManagerOverview } from '../../api/generated/tenancy/tenancy'
-import { Tag, TextField } from '../../components/ui/field'
+import { Card } from '../../components/ui/card'
+import { TextField } from '../../components/ui/field'
+import { PageTitle, SectionTitle } from '../../components/ui/heading'
 import { EmptyState, ErrorState, InlineError, Loading } from '../../components/ui/status'
+import { Tag } from '../../components/ui/tag'
 import { errorMessage, failedToRead } from '../../lib/api-error'
 import { searchable } from '../../lib/search'
 import { prettyPhone } from '../auth/phone'
@@ -31,7 +34,7 @@ export function CompanyEmployeesScreen() {
   return (
     <div className="grid gap-6">
       <div className="grid gap-1">
-        <h1 className="m-0 text-2xl font-extrabold">Pracownicy</h1>
+        <PageTitle>Pracownicy</PageTitle>
         <p className="m-0 max-w-[62ch] text-ink-muted">
           Wszyscy z Twoich lokali. Żeby coś zmienić u osoby, otwórz jej lokal.
         </p>
@@ -71,7 +74,7 @@ function LocationPeople({ location, query }: { location: LocationSummaryOut; que
   return (
     <section className="grid gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-ink pb-1.5">
-        <h2 className="m-0 text-lg font-extrabold">{location.name}</h2>
+        <SectionTitle>{location.name}</SectionTitle>
         <Link
           to="/kierownik/lokal/$locationId/pracownicy"
           params={{ locationId: location.id }}
@@ -86,17 +89,17 @@ function LocationPeople({ location, query }: { location: LocationSummaryOut; que
         (list.length === 0 ? (
           <p className="m-0 text-ink-muted">{query ? 'Nikt tu nie pasuje do wyszukiwania.' : 'Nikogo jeszcze nie ma w grafiku.'}</p>
         ) : (
-          <ul className="m-0 grid list-none overflow-hidden rounded-md border border-line bg-surface p-0">
+          <Card as="ul" kind="list" className="grid">
             {list.map((e) => (
               <li key={e.id} className="flex flex-wrap justify-between gap-x-4 border-b border-line px-4 py-2 last:border-b-0">
                 <span className="flex flex-wrap items-center gap-x-2">
                   <b>{fullName(e)}</b>
-                  {e.invitation_id && <Tag tone="warn">Zaproszenie czeka</Tag>}
+                  {e.invitation_id && <Tag tone="wait">Zaproszenie czeka</Tag>}
                 </span>
-                <span className="text-ink-muted tabular-nums">{prettyPhone(e.phone)}</span>
+                <span className="text-ink-muted">{prettyPhone(e.phone)}</span>
               </li>
             ))}
-          </ul>
+          </Card>
         ))}
     </section>
   )

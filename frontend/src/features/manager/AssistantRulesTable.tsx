@@ -11,9 +11,11 @@ import {
 import type { AgreedRuleOut } from '../../api/generated/model'
 import { Button } from '../../components/ui/button'
 import { SMALL_BUTTON } from '../../components/ui/button-look'
+import { Card } from '../../components/ui/card'
 import { Disclosure } from '../../components/ui/disclosure'
-import { Tag } from '../../components/ui/field'
+import { CardTitle } from '../../components/ui/heading'
 import { InlineError, Loading } from '../../components/ui/status'
+import { Tag } from '../../components/ui/tag'
 import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
 import { useAssistantDrawer } from './assistant-drawer'
 import { OpenAssistantButton } from './AssistantDrawer'
@@ -38,7 +40,7 @@ function RowButton({
       title={label}
       disabled={disabled}
       onClick={onClick}
-      className="inline-flex min-h-(--touch) min-w-(--touch) cursor-pointer items-center justify-center rounded-md text-accent hover:bg-accent-soft disabled:cursor-not-allowed disabled:opacity-40"
+      className="inline-flex min-h-(--touch) min-w-(--touch) cursor-pointer items-center justify-center rounded-md text-accent hover:bg-accent-wash disabled:cursor-not-allowed disabled:opacity-40"
     >
       {children}
     </button>
@@ -120,10 +122,10 @@ export function AssistantRulesTable({
   )
 
   return (
-    <section className="grid gap-3 rounded-lg border border-line bg-surface p-4" aria-label="Ustalenia z asystentem">
+    <Card as="section" className="grid gap-3" aria-label="Ustalenia z asystentem">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="m-0 text-lg font-semibold">Ustalenia z asystentem</h2>
+          <CardTitle>Ustalenia z asystentem</CardTitle>
           <p className="m-0 text-sm text-ink-muted">
             {data.closed
               ? `${data.period_label} · wykorzystane w opublikowanym grafiku`
@@ -162,11 +164,11 @@ export function AssistantRulesTable({
       {agreed.length > 0 && (
         <div className="grid gap-1">
           <h3 className="m-0 text-sm font-semibold text-ink-muted">Zasady</h3>
-          <ul className="m-0 grid list-none gap-2 p-0">
+          <ul className="m-0 grid list-none p-0">
             {agreed.map((rule) => (
               <li
                 key={rule.code}
-                className="flex flex-wrap items-center gap-x-2 rounded-md border border-grid py-1 pr-1 pl-3"
+                className="flex flex-wrap items-center gap-x-2 border-t border-grid py-1"
               >
                 <span className="min-w-0 flex-1 basis-40 py-2">
                   <span className="font-semibold">{rule.label}</span>
@@ -185,7 +187,7 @@ export function AssistantRulesTable({
                           disabled={busy}
                           onClick={() => reword(`Zmień zasadę „${rule.label}”: `)}
                         >
-                          <Pencil aria-hidden="true" size={18} />
+                          <Pencil aria-hidden="true" size={20} />
                         </RowButton>
                       )}
                       <RowButton
@@ -193,7 +195,7 @@ export function AssistantRulesTable({
                         disabled={busy}
                         onClick={() => setConfirming(`rule:${rule.code}`)}
                       >
-                        <Undo2 aria-hidden="true" size={18} />
+                        <Undo2 aria-hidden="true" size={20} />
                       </RowButton>
                     </span>
                   ))}
@@ -208,13 +210,13 @@ export function AssistantRulesTable({
           <h3 className="m-0 text-sm font-semibold text-ink-muted">
             Polecenia o osobach{items.length > 1 && ' · wyżej = ważniejsze'}
           </h3>
-          <ol className="m-0 grid list-none gap-2 p-0">
+          <ol className="m-0 grid list-none p-0">
             {items.map((item, index) => (
               <li
                 key={item.id}
-                className="flex flex-wrap items-center gap-x-2 rounded-md border border-grid py-1 pr-1 pl-3"
+                className="flex flex-wrap items-center gap-x-2 border-t border-grid py-1"
               >
-                <span className="font-extrabold tabular-nums">{index + 1}.</span>
+                <span className="font-extrabold">{index + 1}.</span>
                 <span className="min-w-0 flex-1 basis-40 py-2">{item.text}</span>
                 {!item.active && <Tag>minęło</Tag>}
                 {!data.closed &&
@@ -229,14 +231,14 @@ export function AssistantRulesTable({
                             disabled={busy || index === 0}
                             onClick={() => move(index, index - 1)}
                           >
-                            <ArrowUp aria-hidden="true" size={18} />
+                            <ArrowUp aria-hidden="true" size={20} />
                           </RowButton>
                           <RowButton
                             label={`Niżej: ${item.text}`}
                             disabled={busy || index === items.length - 1}
                             onClick={() => move(index, index + 1)}
                           >
-                            <ArrowDown aria-hidden="true" size={18} />
+                            <ArrowDown aria-hidden="true" size={20} />
                           </RowButton>
                         </>
                       )}
@@ -246,7 +248,7 @@ export function AssistantRulesTable({
                           disabled={busy}
                           onClick={() => reword(`Zmień polecenie „${item.text}”: `)}
                         >
-                          <Pencil aria-hidden="true" size={18} />
+                          <Pencil aria-hidden="true" size={20} />
                         </RowButton>
                       )}
                       <RowButton
@@ -254,7 +256,7 @@ export function AssistantRulesTable({
                         disabled={busy}
                         onClick={() => setConfirming(`item:${item.id}`)}
                       >
-                        <Trash2 aria-hidden="true" size={18} />
+                        <Trash2 aria-hidden="true" size={20} />
                       </RowButton>
                     </span>
                   ))}
@@ -282,6 +284,6 @@ export function AssistantRulesTable({
           </ul>
         </Disclosure>
       )}
-    </section>
+    </Card>
   )
 }

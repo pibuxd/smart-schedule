@@ -8,6 +8,7 @@ import { useCreateCompany } from '../../api/generated/tenancy/tenancy'
 import { Button } from '../../components/ui/button'
 import { buttonLook } from '../../components/ui/button-look'
 import { CheckField, TextField } from '../../components/ui/field'
+import { PageTitle } from '../../components/ui/heading'
 import { InlineError } from '../../components/ui/status'
 import { Wordmark } from '../../components/Wordmark'
 import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
@@ -59,7 +60,7 @@ export function RegisterCompanyScreen({ me, onCreated }: { me: MeOut; onCreated:
       </div>
       <form className="mt-6 flex flex-1 flex-col gap-5" onSubmit={submit}>
         <div className="grid gap-2">
-          <h1 className="m-0 text-2xl font-extrabold">Załóż firmę</h1>
+          <PageTitle>Załóż firmę</PageTitle>
           <p className="m-0 text-ink-muted">
             Firma to wszystkie Twoje lokale razem. Lokale i pracowników dodasz w następnym kroku.
           </p>

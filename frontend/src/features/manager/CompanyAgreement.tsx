@@ -11,6 +11,8 @@ import {
 } from '../../api/generated/tenancy/tenancy'
 import { Button } from '../../components/ui/button'
 import { buttonLook } from '../../components/ui/button-look'
+import { Card } from '../../components/ui/card'
+import { CardTitle } from '../../components/ui/heading'
 import { ErrorState, InlineError, Loading, Note } from '../../components/ui/status'
 import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
 import { cn } from '../../lib/cn'
@@ -21,7 +23,6 @@ import { useManager } from './ManagerContext'
 // The data processing agreement (GDPR art. 28) of a company that already has an account (docs/plan.md, section 66):
 // only its owner sees it and accepts it, here or on "Załóż firmę".
 
-const BOX = 'grid gap-3 rounded-md border border-line bg-surface p-4'
 
 /** At the top of the manager's panel while the owner still has to accept the current version. "Później" hides it until
  * the panel is opened again; nothing is blocked. */
@@ -43,14 +44,14 @@ export function AgreementPrompt({ needed }: { needed: boolean }) {
   if (!needed || later || state.isPending) return null
   const known = state.data?.data as DataAgreementOut | undefined
   return (
-    <section className={`${BOX} max-w-[720px]`}>
-      <h2 className="m-0 text-lg font-extrabold">Umowa powierzenia danych</h2>
+    <Card as="section" className="grid max-w-[720px] gap-3">
+      <CardTitle>Umowa powierzenia danych</CardTitle>
       <AgreementForm
         previous={known?.acceptance ?? null}
         onAccepted={() => setAcceptedAt(pathname)}
         onLater={() => setLater(true)}
       />
-    </section>
+    </Card>
   )
 }
 
@@ -59,8 +60,8 @@ export function AgreementSection() {
   const { companyId, support } = useManager()
   const state = useCompanyDataAgreement(companyId)
   return (
-    <section className={BOX}>
-      <h2 className="m-0 text-lg font-extrabold">Umowa powierzenia danych</h2>
+    <Card as="section" className="grid gap-3">
+      <CardTitle>Umowa powierzenia danych</CardTitle>
       {state.isPending ? (
         <Loading>Sprawdzam umowę…</Loading>
       ) : failedToRead(state) ? (
@@ -70,7 +71,7 @@ export function AgreementSection() {
       ) : (
         <AgreementState agreement={state.data.data as DataAgreementOut} support={support ?? false} />
       )}
-    </section>
+    </Card>
   )
 }
 

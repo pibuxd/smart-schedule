@@ -7,7 +7,8 @@ import type { ExperiencedShortOut, GenerationRunOut } from '../../api/generated/
 import { useCancelGenerationRun, useGenerateSchedule, useGenerationRun } from '../../api/generated/scheduling/scheduling'
 import { Button } from '../../components/ui/button'
 import { Sheet } from '../../components/ui/sheet'
-import { InlineError } from '../../components/ui/status'
+import { MarkSquares } from '../../components/ui/squares'
+import { InlineError, Note } from '../../components/ui/status'
 import { errorMessage, errorStatus, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
 import { useAssistantDrawer } from './assistant-drawer'
 import { useManager } from './ManagerContext'
@@ -130,12 +131,12 @@ function ArrangeSheet({
           </p>
         )}
         {early.length > 0 && (
-          <p className="m-0 rounded-sm border-l-4 border-prefer-not bg-prefer-not-soft px-3 py-2">
+          <Note tone="warn">
             {one
               ? `Termin dyspozycji jeszcze nie minął. Czekasz jeszcze na: ${people(early[0].missing)}.`
               : `W ${early.length} lokalach termin jeszcze nie minął, a nie wszyscy wpisali dyspozycje.`}{' '}
             Możesz ułożyć grafik już teraz, a potem jeszcze raz.
-          </p>
+          </Note>
         )}
         {missing.length > 0 && early.length === 0 && (
           <p className="m-0">
@@ -145,13 +146,13 @@ function ArrangeSheet({
           </p>
         )}
         {manual.length > 0 && (
-          <p className="m-0 rounded-sm border-l-4 border-cannot bg-cannot-soft px-3 py-2 text-ink">
+          <Note tone="error">
             Stracisz ręczne poprawki bez przypięcia:{' '}
             {manual.map((t) => (one ? t.manualChanges : `${t.locationName}: ${t.manualChanges}`)).join(', ')}.
-          </p>
+          </Note>
         )}
         {short.length > 0 && (
-          <div className="grid gap-1 rounded-sm border-l-4 border-prefer-not bg-prefer-not-soft px-3 py-2">
+          <Note tone="warn">
             <p className="m-0 font-semibold">Masz za mało doświadczonych osób.</p>
             <ul className="m-0 grid gap-1 pl-5">
               {short.flatMap((t) =>
@@ -167,7 +168,7 @@ function ArrangeSheet({
               Te miejsca w grafiku zostaną wolne. Możesz najpierw zmienić stopień w „Pracownicy” albo obsadę w
               „Ustawienia lokalu”.
             </p>
-          </div>
+          </Note>
         )}
         {targets.some((t) => t.hasVersion) && (
           <p className="m-0">Przypięte zmiany, osoby wpisane mimo przeszkód i minione dni zostaną bez zmian.</p>
@@ -200,7 +201,7 @@ function ArrangeSheet({
               })
             }}
           >
-            <MessageCircle aria-hidden="true" size={18} />
+            <MessageCircle aria-hidden="true" size={20} />
             Napisz asystentowi, co ma być inaczej
           </Button>
         )}
@@ -226,12 +227,12 @@ const useRunUntilEnd = (runId: string) =>
 
 function Failure({ error }: { error: string }) {
   return (
-    <div role="alert" className="grid gap-1 rounded-sm bg-cannot-soft px-3 py-2 text-cannot">
-      <span className="font-semibold">Nie udało się ułożyć grafiku.</span>
+    <Note tone="error" role="alert">
+      <p className="m-0 font-semibold">Nie udało się ułożyć grafiku.</p>
       {error.split('\n').map((line) => (
-        <span key={line}>{line}</span>
+        <p key={line} className="m-0">{line}</p>
       ))}
-    </div>
+    </Note>
   )
 }
 
@@ -277,7 +278,7 @@ export function RunProgress({ runId, locationId, compact }: { runId: string; loc
       <div className="grid justify-items-start gap-1">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <p role="status" className="m-0 flex items-center gap-2 font-semibold text-ink">
-            <span className="inline-block size-3 animate-pulse rounded-full bg-accent" aria-hidden="true" />
+            <MarkSquares working />
             {cancel.isPending
               ? 'Anuluję…'
               : data?.status === 'running'

@@ -39,7 +39,9 @@ import {
 } from "../../components/assistant/Chat";
 import { Button } from "../../components/ui/button";
 import { HELPER_BUTTON, SMALL_BUTTON } from "../../components/ui/button-look";
+import { Card } from "../../components/ui/card";
 import { Disclosure } from "../../components/ui/disclosure";
+import { SectionTitle } from "../../components/ui/heading";
 import { InlineError, Loading } from "../../components/ui/status";
 import { errorMessage, failedToRead, NETWORK_PROBLEM } from "../../lib/api-error";
 import { RunProgress } from "./ArrangeSchedule";
@@ -318,9 +320,9 @@ export function AssistantPanel({
           !sending && (
             <div className="flex min-h-full flex-col justify-center gap-4">
               <div>
-                <h3 className="m-0 text-xl font-semibold tracking-tight">
+                <SectionTitle as="h3">
                   W czym mogę pomóc?
-                </h3>
+                </SectionTitle>
                 <p className="mt-2 mb-0 text-sm leading-relaxed text-ink-muted">
                   Zapytaj o grafik, dyspozycje i godziny albo opisz zasadę
                   układania grafiku.
@@ -501,7 +503,7 @@ export function AssistantPanel({
             file && (
               <div className="flex items-center justify-between gap-2 rounded-md border border-grid bg-paper py-1 pr-1 pl-3 text-sm">
                 <span className="flex min-w-0 items-center gap-2">
-                  <FileText size={18} aria-hidden="true" className="shrink-0 text-accent" />
+                  <FileText size={20} aria-hidden="true" className="shrink-0 text-accent" />
                   <span className="truncate">{file.name}</span>
                 </span>
                 <Button
@@ -511,7 +513,7 @@ export function AssistantPanel({
                   disabled={sending}
                   onClick={() => setFile(null)}
                 >
-                  <X size={18} aria-hidden="true" />
+                  <X size={20} aria-hidden="true" />
                 </Button>
               </div>
             )
@@ -523,9 +525,9 @@ export function AssistantPanel({
               title="Dołącz plik z listą osób (CSV, Excel, PDF)"
               disabled={readOnly || !enabled || sending}
               onClick={() => fileRef.current?.click()}
-              className="flex h-(--touch) w-(--touch) shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-accent-soft hover:text-accent disabled:cursor-not-allowed disabled:opacity-60"
+              className="flex h-(--touch) w-(--touch) shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-accent-wash hover:text-accent disabled:cursor-not-allowed disabled:opacity-60"
             >
-              <Paperclip size={22} aria-hidden="true" />
+              <Paperclip size={20} aria-hidden="true" />
             </button>
           }
         />
@@ -648,7 +650,7 @@ function CommandReply({
         <PlanWarnings warnings={data.warnings} />
       )}
       {data.changes.length > 0 && (
-        <div className="overflow-hidden rounded-md border border-grid">
+        <Card kind="list">
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-grid bg-paper px-4 py-3">
             <span className="text-sm font-semibold">Propozycja zmian</span>
             {applied ? (
@@ -707,7 +709,7 @@ function CommandReply({
                   disabled={busy}
                   onClick={() => apply.mutate({ commandId: data.id }, done)}
                 >
-                  <Check size={18} aria-hidden="true" />
+                  <Check size={20} aria-hidden="true" />
                   {apply.isPending ? "Zapisuję…" : "Zatwierdź zmiany"}
                 </Button>
                 <Button
@@ -720,7 +722,7 @@ function CommandReply({
                 </Button>
               </div>
             )}
-        </div>
+        </Card>
       )}
       {alone.length > 0 && (
         <ConfirmedAlone
@@ -813,10 +815,7 @@ function ConfirmedAlone({
   onDismiss?: () => void;
 }) {
   return (
-    <section
-      aria-label="Do osobnego potwierdzenia"
-      className="overflow-hidden rounded-md border border-grid"
-    >
+    <Card as="section" kind="list" aria-label="Do osobnego potwierdzenia">
       <p className="m-0 border-b border-grid bg-paper px-4 py-3 text-sm font-semibold">
         Do osobnego potwierdzenia
       </p>
@@ -835,7 +834,7 @@ function ConfirmedAlone({
                 role="status"
                 className="flex items-start gap-1 text-sm text-prefer"
               >
-                <Check size={18} aria-hidden="true" className="shrink-0" />
+                <Check size={20} aria-hidden="true" className="shrink-0" />
                 {change.saved}
               </span>
             ) : change.state === "closed" || expired ? (
@@ -870,7 +869,7 @@ function ConfirmedAlone({
           </Button>
         </div>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -902,7 +901,7 @@ function OtherChat({ place, text }: { place: OtherLocationOut; text: string }) {
 function FileChip({ name }: { name: string }) {
   return (
     <span className="mb-1 flex items-center gap-2 text-sm font-semibold">
-      <FileText size={18} aria-hidden="true" className="shrink-0 text-accent" />
+      <FileText size={20} aria-hidden="true" className="shrink-0 text-accent" />
       <span className="truncate">{name}</span>
     </span>
   );

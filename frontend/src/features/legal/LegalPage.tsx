@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router'
 import { useEffect, type ReactNode } from 'react'
 
 import { Wordmark } from '../../components/Wordmark'
+import { PageTitle, SectionTitle } from '../../components/ui/heading'
 
 /**
  * A public page for anyone, logged in or not (the stores link to it): the privacy policy, how to delete an account and
@@ -35,7 +36,7 @@ export function LegalPage({
       </Link>
       <article className="grid gap-4">
         <header className="grid gap-1">
-          <h1 className="m-0 text-2xl font-extrabold">{title}</h1>
+          <PageTitle>{title}</PageTitle>
           <p className="m-0 text-sm text-ink-muted">
             {dateLabel} {date}.
           </p>
@@ -50,7 +51,7 @@ export function LegalPage({
 export function LegalSection({ id, title, children }: { id?: string; title: string; children: ReactNode }) {
   return (
     <section id={id} className="grid gap-3">
-      <h2 className="m-0 mt-2 break-after-avoid text-lg font-extrabold">{title}</h2>
+      <SectionTitle className="mt-2 break-after-avoid">{title}</SectionTitle>
       {children}
     </section>
   )

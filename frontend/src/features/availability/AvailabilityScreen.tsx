@@ -11,7 +11,9 @@ import {
   useSubmitMyAvailability,
 } from '../../api/generated/availability/availability'
 import type { AvailabilityPeriodOut, MyAvailabilityOut, MyCalendarOut } from '../../api/generated/model'
+import { ABOVE_BOTTOM_BAR } from '../../components/ui/bottom-bar'
 import { Button } from '../../components/ui/button'
+import { PageTitle } from '../../components/ui/heading'
 import { Sheet } from '../../components/ui/sheet'
 import { ErrorState, InlineError, Loading, Note } from '../../components/ui/status'
 import { errorMessage, failedToRead, NETWORK_PROBLEM, shouldRetry } from '../../lib/api-error'
@@ -27,6 +29,7 @@ import {
 import { AvailabilityCalendar } from './AvailabilityCalendar'
 import { BrushPicker } from './BrushPicker'
 import { firstGridDay, firstShownDay } from '../../lib/calendar-weeks'
+import { cn } from '../../lib/cn'
 import { DayHoursSheet } from './DayHoursSheet'
 import { DaysWithHours } from './DaysWithHours'
 import {
@@ -140,7 +143,7 @@ export function AvailabilityScreen({
 
   return (
     <div className="grid gap-4">
-      <h1 className="m-0 text-xl font-extrabold">Kiedy mogę pracować</h1>
+      <PageTitle>Kiedy mogę pracować</PageTitle>
       <MonthPager
         month={month}
         onChange={unsaved ? setOtherMonth : setChosen}
@@ -522,13 +525,13 @@ function AvailabilityEditor({
       {open.length > 0 && (
         <p className="m-0 flex flex-wrap gap-x-3.5 gap-y-1 text-sm text-ink-muted" aria-live="polite">
           <span>
-            Chętnie: <b className="text-ink tabular-nums">{counts.prefer}</b>
+            Chętnie: <b className="text-ink">{counts.prefer}</b>
           </span>
           <span>
-            Mogę: <b className="text-ink tabular-nums">{counts.neutral}</b>
+            Mogę: <b className="text-ink">{counts.neutral}</b>
           </span>
           <span>
-            Nie mogę: <b className="text-ink tabular-nums">{counts.cannot}</b>
+            Nie mogę: <b className="text-ink">{counts.cannot}</b>
           </span>
         </p>
       )}
@@ -536,11 +539,12 @@ function AvailabilityEditor({
       {editable && (
         // Stays at the bottom of the screen while scrolling, so what a finger marks is always in sight.
         <div
-          className={
-            'sticky bottom-[calc(65px+env(safe-area-inset-bottom))] z-20 -mx-4 border-t border-line bg-paper px-4 pt-2 pb-2.5 md:bottom-0 ' +
+          className={cn(
+            'sticky z-20 -mx-4 border-t border-line bg-paper px-4 pt-2 pb-2.5',
+            ABOVE_BOTTOM_BAR,
             // A short phone screen keeps more of the calendar in sight; lying on its side, the bar scrolls with the page.
-            '[@media(max-height:800px)]:pt-1.5 [@media(max-height:800px)]:pb-1.5 [@media(max-height:500px)]:static'
-          }
+            '[@media(max-height:800px)]:pt-1.5 [@media(max-height:800px)]:pb-1.5 [@media(max-height:500px)]:static',
+          )}
         >
           {maybeLeave.length > 0 && (
             <LeaveQuestion
@@ -561,16 +565,13 @@ function AvailabilityEditor({
             Wszystko zapisuje się samo. Dni, których nie ruszysz, zostają jako „Mogę”.
           </p>
         ) : submittedAt ? (
-          <p className="m-0 flex items-start gap-2 rounded-md border-2 border-prefer bg-prefer-soft px-3.5 py-3 text-prefer">
-            <Check aria-hidden="true" size={22} className="mt-0.5 flex-none" />
-            <span>
-              {byManager
-                ? `Kierownik wpisał Twoje dyspozycje ${dayAndMonth(new Date(submittedAt))}. Nie musisz ich wysyłać.`
-                : `Wysłane do kierownika ${dayAndMonth(new Date(submittedAt))}.`}
-              {!onlyAnswer &&
-                ' Dopóki kierownik nie ułoży grafiku, możesz jeszcze coś zmienić. Zapisuje się samo.'}
-            </span>
-          </p>
+          <Note tone="done">
+            {byManager
+              ? `Kierownik wpisał Twoje dyspozycje ${dayAndMonth(new Date(submittedAt))}. Nie musisz ich wysyłać.`
+              : `Wysłane do kierownika ${dayAndMonth(new Date(submittedAt))}.`}
+            {!onlyAnswer &&
+              ' Dopóki kierownik nie ułoży grafiku, możesz jeszcze coś zmienić. Zapisuje się samo.'}
+          </Note>
         ) : (
           <div className="grid gap-2">
             <Button

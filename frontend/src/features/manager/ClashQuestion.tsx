@@ -2,6 +2,7 @@ import { useId } from 'react'
 
 import type { CheckOut } from '../../api/generated/model'
 import { Button } from '../../components/ui/button'
+import { Card } from '../../components/ui/card'
 import { InlineError } from '../../components/ui/status'
 
 /**
@@ -27,7 +28,7 @@ export function ClashQuestion({
   const published = check.clashes.some((c) => c.kind === 'published')
   const forcing = !check.ok_if_removed && !blocked && check.can_force_if_removed
   return (
-    <div role="alertdialog" aria-labelledby={titleId} className="grid gap-2 rounded-md border-2 border-ink bg-surface p-3">
+    <Card kind="ask" role="alertdialog" aria-labelledby={titleId} className="grid gap-2">
       <span id={titleId} className="font-semibold">
         {several ? 'Ta osoba ma w tym czasie inne zmiany' : 'Ta osoba ma w tym czasie inną zmianę'}
       </span>
@@ -80,6 +81,6 @@ export function ClashQuestion({
           </Button>
         </>
       )}
-    </div>
+    </Card>
   )
 }

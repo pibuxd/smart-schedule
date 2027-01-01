@@ -1,8 +1,10 @@
 import { useState } from 'react'
 
 import { Button } from '../../components/ui/button'
+import { Card } from '../../components/ui/card'
 import { Select } from '../../components/ui/select'
 import { Sheet } from '../../components/ui/sheet'
+import { Note } from "../../components/ui/status"
 import { cn } from '../../lib/cn'
 import { dayTitle, hoursText, parseDate, shortTime, spanHours } from '../../lib/dates'
 import { type AvailabilityState, hasHours, type Mark, overnight } from './marks'
@@ -109,10 +111,7 @@ export function DayHoursSheet({
             {[false, true].map((option) => (
               <label
                 key={String(option)}
-                className={cn(
-                  'choice flex min-h-(--touch) cursor-pointer items-center gap-3 rounded-md border-2 border-control bg-surface px-3 py-2',
-                  limited === option && 'border-accent bg-accent-soft',
-                )}
+                className="choice flex items-center gap-3 px-3 py-2"
               >
                 <input
                   type="radio"
@@ -138,8 +137,8 @@ export function DayHoursSheet({
               <TimeSelect id="hours-to" label="Do" value={to} onChange={setTo} asEnd />
             </div>
             {longNight ? (
-              <div role="alert" className="grid gap-2 rounded-md border-2 border-cannot bg-cannot-soft px-3 py-2">
-                <p className="m-0 font-semibold text-cannot">
+              <Note tone="error" role="alert">
+                <p className="m-0 font-semibold">
                   To {hoursText(spanHours(from, to))}: od {shortTime(from)} do {shortTime(to)} następnego dnia. Może godziny
                   są zamienione?
                 </p>
@@ -153,7 +152,7 @@ export function DayHoursSheet({
                 >
                   Zamień: od {shortTime(to)} do {shortTime(from)}
                 </Button>
-              </div>
+              </Note>
             ) : (
               (empty || overnight(draft)) && (
                 <p className={cn('m-0 text-sm', empty ? 'text-cannot' : 'text-ink-muted')}>
@@ -164,7 +163,7 @@ export function DayHoursSheet({
               )
             )}
             {two ? (
-              <div className="grid gap-3 rounded-md border border-line bg-surface p-3">
+              <Card className="grid gap-3">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-semibold">Drugi przedział</span>
                   <Button variant="quiet" size="normal" onClick={() => setSecond(false)}>
@@ -180,10 +179,7 @@ export function DayHoursSheet({
                   {[false, true].map((option) => (
                     <label
                       key={String(option)}
-                      className={cn(
-                        'choice flex min-h-(--touch) cursor-pointer items-center gap-3 rounded-md border-2 border-control bg-surface px-3 py-2',
-                        oneShift === option && 'border-accent bg-accent-soft',
-                      )}
+                      className="choice flex items-center gap-3 px-3 py-2"
                     >
                       <input
                         type="radio"
@@ -201,17 +197,17 @@ export function DayHoursSheet({
                     </label>
                   ))}
                 </fieldset>
-              </div>
+              </Card>
             ) : (
               <Button variant="secondary" size="normal" className="w-fit" onClick={() => setSecond(true)}>
                 Dodaj drugi przedział
               </Button>
             )}
             {!empty && (
-              <p className="m-0 rounded-md border border-line bg-paper px-3 py-2">
+              <Note>
                 Zmiany spoza godzin {shortTime(from)}–{to === '00:00' ? '24:00' : shortTime(to)}
                 {two && ` i ${shortTime(from2)}–${to2 === '00:00' ? '24:00' : shortTime(to2)}`} {many ? 'w te dni' : 'tego dnia'} {copy.outside}.
-              </p>
+              </Note>
             )}
           </div>
         )}
@@ -247,7 +243,7 @@ function TimeSelect({
         id={id}
         value={value}
         onChange={onChange}
-        className="min-h-(--touch-main) rounded-md text-lg tabular-nums"
+        className="min-h-(--touch-main) rounded-md text-lg"
         options={timesWith(value).map((time) => ({ value: time, label: timeLabel(time, asEnd) }))}
       />
     </div>

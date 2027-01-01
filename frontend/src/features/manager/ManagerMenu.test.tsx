@@ -22,6 +22,7 @@ function openPanel(path: string, company: object = {}) {
         },
       ]
     }
+    if (url === '/api/locations/l1') return [200, { id: 'l1', name: 'Rynek', group_name: null, archived: false }]
     return [404, { detail: 'Nie ma' }]
   })
   const router = createRouter({
@@ -60,6 +61,18 @@ describe('manager menu', () => {
     expect(menu.getByRole('link', { name: 'Lokale' })).toHaveAttribute('aria-current', 'true')
     expect(menu.getByRole('link', { name: 'Lokale' })).toHaveClass('text-accent')
     expect(menu.getByRole('link', { name: 'Pracownicy' })).not.toHaveClass('text-accent')
+  })
+
+  it('keeps the open tab of a location pressed in, without the filling of a main button', async () => {
+    openPanel('/kierownik/lokal/l1/zasady')
+    const location = within(await screen.findByRole('navigation', { name: 'Ekrany lokalu' }))
+    for (const tab of location.getAllByRole('link')) {
+      expect(tab).toHaveClass('choice')
+      expect(tab.className).not.toMatch(/bg-accent|text-accent-ink/)
+    }
+    // `.choice[aria-current='page']` (tokens.css) is what draws it pressed.
+    expect(location.getByRole('link', { name: 'Zasady' })).toHaveAttribute('aria-current', 'page')
+    expect(location.getByRole('link', { name: 'Grafik' })).not.toHaveAttribute('aria-current')
   })
 
   it('has the rest under "Menu" on a phone, which closes once a place is chosen', async () => {

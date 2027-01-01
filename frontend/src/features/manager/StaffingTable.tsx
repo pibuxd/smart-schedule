@@ -6,7 +6,9 @@ import type {
 } from '../../api/generated/model'
 import { useSaveStaffing } from '../../api/generated/staffing/staffing'
 import { Button } from '../../components/ui/button'
+import { Card } from '../../components/ui/card'
 import { inputClass, Section } from '../../components/ui/field'
+import { CardTitle } from '../../components/ui/heading'
 import { EmptyState, InlineError, Note } from '../../components/ui/status'
 import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
 import { cn } from '../../lib/cn'
@@ -43,7 +45,7 @@ const ROW =
   'lg:grid-cols-[200px_repeat(7,minmax(56px,1fr))] lg:gap-x-3 lg:px-4'
 const NAME = 'col-span-full min-w-0 lg:col-span-1'
 const NUMBER =
-  'px-0 text-center tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none'
+  'px-0 text-center [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none'
 
 /**
  * "Obsada": how many people each shift needs, as one table with the days in columns. The rarer things come only where
@@ -212,7 +214,7 @@ export function StaffingTable({ locationId, setup }: { locationId: string; setup
             </p>
           )}
           {smaller.map(({ number, names }) => (
-            <Note key={number} tone="wait" role="status">
+            <Note key={number} tone="warn" role="status">
               {setName(number)} ma mniej miejsc niż główny: {names.join(', ')}. Gdy wejdzie, część osób może nie dostać
               zmiany, a grafik nie pokaże braków.
             </Note>
@@ -254,7 +256,7 @@ export function StaffingTable({ locationId, setup }: { locationId: string; setup
             </div>
           )}
         </div>
-        <fieldset disabled={disabled} className="m-0 min-w-0 rounded-md border border-line bg-surface p-0">
+        <Card as="fieldset" kind="list" disabled={disabled}>
           <DayNames className="sticky top-0 z-10 hidden rounded-t-md border-b-2 border-ink bg-surface py-2 lg:grid" />
           {setup.shift_types.map((st) => (
             <section
@@ -262,9 +264,9 @@ export function StaffingTable({ locationId, setup }: { locationId: string; setup
               aria-label={`Obsada: ${st.name}`}
               className="grid grid-cols-1 gap-3 border-b border-line py-3 last:border-b-0"
             >
-              <h3 className="m-0 px-3 text-base font-extrabold lg:px-4">
+              <CardTitle as="h3" className="px-3 lg:px-4">
                 {st.name} <span className="font-normal text-ink-muted">{shiftHours(st)}</span>
-              </h3>
+              </CardTitle>
               <DayNames className="lg:hidden" />
               {setup.positions.map((pos) => (
                 <PositionRows
@@ -280,7 +282,7 @@ export function StaffingTable({ locationId, setup }: { locationId: string; setup
               ))}
             </section>
           ))}
-        </fieldset>
+        </Card>
         <div className="flex flex-wrap items-center gap-3">
           <Button type="submit" disabled={disabled}>
             Zapisz obsadę
@@ -316,17 +318,7 @@ function Tile({ pressed, disabled, onClick, children }: {
   children: React.ReactNode
 }) {
   return (
-    <button
-      type="button"
-      aria-pressed={pressed}
-      disabled={disabled}
-      onClick={onClick}
-      className={cn(
-        'choice relative min-h-(--touch) cursor-pointer rounded-md border-2 px-3 font-semibold',
-        'disabled:cursor-not-allowed disabled:opacity-60',
-        pressed ? 'border-accent bg-accent-soft text-accent' : 'border-control bg-surface hover:bg-accent-soft',
-      )}
-    >
+    <button type="button" aria-pressed={pressed} disabled={disabled} onClick={onClick} className="choice px-3">
       {children}
     </button>
   )

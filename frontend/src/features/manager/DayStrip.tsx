@@ -37,7 +37,7 @@ export function DayStrip({
           onClick={() => onSelect(days[at - 1].date)}
           className={arrow}
         >
-          <ChevronLeft aria-hidden="true" size={22} />
+          <ChevronLeft aria-hidden="true" size={24} />
         </button>
         <DatePicker
           label="Dzień"
@@ -60,7 +60,7 @@ export function DayStrip({
           onClick={() => onSelect(days[at + 1].date)}
           className={arrow}
         >
-          <ChevronRight aria-hidden="true" size={22} />
+          <ChevronRight aria-hidden="true" size={24} />
         </button>
       </div>
       <div role="group" aria-label="Dni tygodnia" className="grid grid-cols-7 gap-1 pb-[3px]">
@@ -76,12 +76,7 @@ export function DayStrip({
               aria-pressed={iso === selected}
               aria-label={`${weekdayShort(date)} ${dayAndMonth(date)}${info.holes > 0 ? `, bez obsady: ${info.holes}` : ''}`}
               onClick={() => onSelect(iso)}
-              className={cn(
-                'relative grid min-h-(--touch-main) cursor-pointer content-center justify-items-center rounded-sm border-2 leading-tight',
-                iso === selected
-                  ? 'border-accent bg-accent text-accent-ink'
-                  : 'border-control bg-surface text-accent shadow-edge active:translate-y-[3px] active:shadow-none',
-              )}
+              className="choice grid min-h-(--touch-main) content-center justify-items-center leading-tight"
             >
               <span className="text-xs font-semibold">{weekdayShort(date)}</span>
               <span className="font-extrabold">{date.getDate()}</span>

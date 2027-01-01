@@ -5,7 +5,9 @@ import { useState } from 'react'
 import { useDeletions, useRestoreDeletion } from '../../api/generated/deletions/deletions'
 import type { DeletionOut, DeletionsOut, RestoredOut } from '../../api/generated/model'
 import { Button } from '../../components/ui/button'
+import { Card } from '../../components/ui/card'
 import { Section } from '../../components/ui/field'
+import { PageTitle } from '../../components/ui/heading'
 import { EmptyState, ErrorState, GoneRefusal, InlineError, Loading, Note } from '../../components/ui/status'
 import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
 import { dayAndMonth, toIsoDate } from '../../lib/dates'
@@ -30,9 +32,9 @@ export function DeletedScreen({ now = new Date() }: { now?: Date }) {
   const [restored, setRestored] = useState<Restored | null>(null)
 
   return (
-    <div className="mx-auto grid w-full max-w-(--column) gap-4">
+    <div className="grid max-w-(--column) gap-4">
       <div className="grid gap-1">
-        <h1 className="m-0 text-xl font-extrabold">Usunięte</h1>
+        <PageTitle>Usunięte</PageTitle>
         <p className="m-0 text-ink-muted">Co usuniesz, przez 24 godziny możesz przywrócić.</p>
       </div>
       {deletions.isPending ? (
@@ -112,7 +114,7 @@ function Lists({
         <Section collapsible title="Wcześniej" status={`${data.earlier.length}`}>
           <ul className="m-0 grid list-none gap-2 p-0">
             {data.earlier.map((row) => (
-              <li key={row.id} className="grid gap-0.5 rounded-md border border-line bg-surface p-3 text-sm">
+              <Card as="li" key={row.id} className="grid gap-0.5 text-sm">
                 <span>{row.title}</span>
                 <span className="text-ink-muted">{deletedWords(row, now, many)}</span>
                 <span className={row.restored_at ? 'text-prefer' : 'text-ink-muted'}>
@@ -120,7 +122,7 @@ function Lists({
                     ? `Przywrócone ${whenWords(row.restored_at, now)}${by(row.restored_by_name)}`
                     : 'Minęły 24 godziny, więc nie da się już tego przywrócić'}
                 </span>
-              </li>
+              </Card>
             ))}
           </ul>
         </Section>
@@ -160,7 +162,7 @@ function Waiting({
     },
   })
   return (
-    <li className="grid gap-2 rounded-md border-2 border-ink bg-surface p-3">
+    <Card as="li" className="grid gap-2">
       <div className="grid gap-0.5">
         <b>{row.title}</b>
         <span className="text-sm text-ink-muted">{deletedWords(row, now, showLocation)}</span>
@@ -172,13 +174,13 @@ function Waiting({
           disabled={readOnly || restore.isPending}
           onClick={() => restore.mutate({ deletionId: row.id })}
         >
-          <Undo2 aria-hidden="true" size={18} />
+          <Undo2 aria-hidden="true" size={20} />
           {restore.isPending ? 'Przywracam…' : 'Przywróć'}
           <span className="sr-only">: {row.title}</span>
         </Button>
       </div>
       {restore.isError && <InlineError>{errorMessage(restore.error, NETWORK_PROBLEM)}</InlineError>}
-    </li>
+    </Card>
   )
 }
 
