@@ -89,7 +89,7 @@ Pracownik używa Grafikomatu głównie na telefonie: w aplikacji albo na stronie
 
 Zakładka i jej ekran mają tę samą nazwę. Na stronie obok tytułu jest tylko „Twoje dane”, a pod nim to, co ma niewiele
 osób: wybór firmy, „Przejdź do panelu kierownika” i przycisk nowego zaproszenia. Karta przeglądarki nazywa się jak
-ekran, z liczbą nowych powiadomień na początku: „(2) Mój grafik · Grafikomat”.
+ekran, z liczbą nowych powiadomień na początku: „(2) Mój grafik | Grafikomat”.
 
 ## Mój grafik
 
@@ -1279,6 +1279,9 @@ serwerze ani u Cloudflare. Kopie znikają najpóźniej po 14 dniach. Gdy kopia n
   miesiąc zamieniał się w ciężką kratę, a stan dnia widać po kolorze, ikonie i wzorze.
 - Stan zawsze pokazuje kolor razem z ikoną albo wzorem i podpisem.
 - Każdy ekran ma stan pusty, ładowania i błędu w ludzkim języku.
+- **Karta przeglądarki** ma znak i samo „Grafikomat”. Na ekranach pracownika zaczyna się od nazwy ekranu („Mój grafik |
+  Grafikomat”), a na ekranach lokalu w panelu kierownika od nazwy lokalu („Bibice | Grafikomat”), żeby dało się
+  rozróżnić kilka otwartych lokali. Publiczne strony mają własne tytuły.
 - Listy wyboru i kalendarze na stronie są nasze, nie systemowe. Listy osób są w polskiej kolejności alfabetycznej.
 
 ## Przyciski odróżnione od tekstu

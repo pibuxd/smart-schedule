@@ -44,12 +44,12 @@ it('names the screen in the header and in the browser tab, with the number of ne
   open('/grafik', { '/api/me/notifications': { unread: 2, notifications: [] } })
   const title = await screen.findByRole('heading', { level: 1 })
   expect(title).toHaveTextContent('Mój grafik')
-  await waitFor(() => expect(document.title).toBe('(2) Mój grafik · Grafikomat'))
+  await waitFor(() => expect(document.title).toBe('(2) Mój grafik | Grafikomat'))
 
   fireEvent.click(screen.getByRole('link', { name: 'Kiedy mogę' }))
   await waitFor(() => expect(title).toHaveTextContent('Kiedy mogę'))
   expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
-  expect(document.title).toBe('(2) Kiedy mogę · Grafikomat')
+  expect(document.title).toBe('(2) Kiedy mogę | Grafikomat')
 })
 
 it('keeps "Wyloguj" out of the header, in "Twoje dane" with the name and the company', async () => {

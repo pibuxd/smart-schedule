@@ -20,7 +20,7 @@ angielsku, teksty interfejsu po polsku.
 | Grafik, oddawanie, godziny, pieniądze | [14](#s14) edycja i publikacja · [75](#s75) dowolne godziny · [18](#s18), [23](#s23) i [24](#s24) oddawanie i zamiany · [76](#s76), [78](#s78) i [80](#s80) to samo z rozmowy z asystentem · [31](#s31) i [98](#s98) nadgodziny i zmiana godzin · [35](#s35) wypłata · [82](#s82) suma godzin i niedobory · [108](#s108) „Mój grafik”: wiersze, kreska doby, „Z Tobą” · [106](#s106) kogo objęła publikacja, których zmian dotyczy złamana zasada |
 | Asystent | [20](#s20) podstawy · [20a](#s20a) rozmowa, ustalenia, odczyt danych · [30](#s30) OpenRouter · [29](#s29), [47](#s47) i [50](#s50) rodzaje próśb · [34](#s34) dopytywanie · [37](#s37) prośby na stałe · [38](#s38) koszty · [51](#s51) duże lokale · [74](#s74) zmiana dyspozycji za kierownika · [76](#s76) obsada zmian · [81](#s81) zasady wielu lokali · [77](#s77) przypomnienie o dyspozycjach · [78](#s78) oddanie zmiany · [80](#s80) cały miesiąc w rozmowie · [79](#s79) próba na prawdziwym modelu · [59](#s59), [63](#s63) i [70](#s70) przeglądy · [88](#s88) lista działań i dwie części · [89](#s89) potrzebne godziny, dni zamknięcia i obsada dnia · [90](#s90) zabezpieczenia · [92](#s92) jak długo trzymamy rozmowy · [93](#s93) stawki, dodatki i stanowiska z rozmowy · [94](#s94) mniej danych dla modelu · [95](#s95) kierownik kilku lokali · [99](#s99) zdania po zatwierdzeniu z serwera · [100](#s100) własne sprawy kierownika na zmianach · [101](#s101) urlopy bez danych w modelu · [103](#s103) urlop z rozmowy pracownika · [102](#s102) usuwanie i przywracanie z rozmowy · [104](#s104) listy w odpowiedziach · [105](#s105) wygląd propozycji zmian |
 | Aplikacje i sklepy | [46](#s46) sesja aplikacji i push po stronie serwera · [48](#s48) przełącznik push · [49](#s49) Flutter · [54](#s54) sklepy |
-| Strona i wygląd | [107](#s107) wygląd strony: tokeny, części i kiedy której użyć · [108](#s108) ekrany pracownika na stronie · [12](#s12) początki · [28](#s28) i [32](#s32) zwijane sekcje, mniej napisów · [64](#s64) przyciski · [65](#s65) układ ekranów · [55](#s55) ikony · [67](#s67) strona główna · [106](#s106) dane dla ekranów, tytuły powiadomień, głos |
+| Strona i wygląd | [107](#s107) wygląd strony: tokeny, części i kiedy której użyć · [108](#s108) ekrany pracownika na stronie · [12](#s12) początki · [28](#s28) i [32](#s32) zwijane sekcje, mniej napisów · [64](#s64) przyciski · [65](#s65) układ ekranów · [55](#s55) ikony i tytuł karty przeglądarki · [67](#s67) strona główna · [106](#s106) dane dla ekranów, tytuły powiadomień, głos |
 | Serwer i niezawodność | [19](#s19) wdrożenie · [63a](#s63a) kopia bazy · [60](#s60) i [61](#s61) przeglądy, blokady i wyścigi |
 | Przeglądy zbiorcze | [22](#s22) audyt · [41](#s41) test na telefonie · [44](#s44) i [45](#s45) raporty z testów |
 
@@ -2330,7 +2330,7 @@ Zakres: spec.md, „Wydanie w sklepach”. Instrukcja dla Piotra: docs/mobile.md
 
 <a id="s55"></a>
 
-## 55. Znak w karcie przeglądarki (1.12.2026)
+## 55. Znak i tytuł w karcie przeglądarki (1.12.2026)
 
 Zakres: spec.md, „UX i wygląd” (Piotr: karta przeglądarki pokazywała globus zamiast znaku).
 
@@ -2346,6 +2346,11 @@ Zakres: spec.md, „UX i wygląd” (Piotr: karta przeglądarki pokazywała glob
 3. **Założenia.** Manifest ma `"display": "browser"`: skrót z ekranu telefonu otwiera stronę w przeglądarce jak
    dotąd, bez trybu osobnej aplikacji (od tego są aplikacje ze sklepów). Folder `mobile/web/` (szablon Fluttera na
    stronę) zostaje bez zmian, bo aplikacji Fluttera nie budujemy na stronę.
+4. **Tytuł.** `<title>` w `index.html` to samo „Grafikomat”. Ekran z własną nazwą dopisuje ją na początku przez
+   `usePageTitle(nazwa, ile nowych)` (`src/lib/page-title.ts`), bo wąska karta ucina koniec: „(2) Mój grafik | Grafikomat”.
+   Woła się go raz na ekran, w układzie albo w samym ekranie: ekrany pracownika w układzie `_pracownik` ([108](#s108)),
+   lokal w `LocationLayout`, strony prawne w `LegalPage`. Bez nazwy nic nie robi, a po wyjściu z ekranu wraca samo
+   „Grafikomat”.
 
 <a id="s56"></a>
 
@@ -2942,7 +2947,8 @@ Zakres: spec.md, „Strona główna z logowaniem”.
 3. **`/grafik-pracy`**: `frontend/grafik-pracy.html`, drugie wejście Vite (`build.rollupOptions.input`), sam HTML z klasami
    Tailwinda i `src/public-page.css`. Caddy szuka `{path}.html`, zanim odda aplikację. Wybrane zamiast renderowania
    aplikacji na serwerze: nic nowego w stosie, a treść jest w źródle strony.
-4. **Dla wyszukiwarek**: `<title>`, opis, `og:*` i dane `WebSite` w `index.html`, `SoftwareApplication` w `grafik-pracy.html`,
+4. **Dla wyszukiwarek**: opis, `og:*` i dane `WebSite` w `index.html`, `<title>`, opis, `og:*` i `SoftwareApplication`
+   w `grafik-pracy.html`. Dłuższy tytuł strony głównej jest tylko w `og:title`, bo `<title>` widać w karcie (sekcja 55).
    `public/robots.txt`, `public/sitemap.xml`, `data-nosnippet` na formularzu. `robots.txt` nie blokuje `/api`, bo bez
    odpowiedzi `GET /me` strona główna się nie pokaże. Długości i zgodność tekstów sprawdza `src/index-html.test.ts`.
 
@@ -3588,8 +3594,9 @@ Zakres: spec.md, „Urlopy”.
    Starszy kod nie pilnuje dni urlopu, więc po ponownym wdrożeniu trzeba sprawdzić urlopy, których dni ktoś wtedy otworzył.
 9. **Automatyczne zatwierdzanie** (1.01.2027): `Location.leave_without_approval` (domyślnie wyłączone; tak jak
    `handover_without_approval` nie jest zasadą z katalogu, więc nie ma go w grupie lokali), zapis przez
-   `PATCH /locations/{id}`, przełączniki w „Urlopach” (`features/manager/AutomaticLeaves.tsx`), stan lokali
-   w `GET /manager/leaves` (`locations`), historia i powiadomienie przez `history.rules.tracked`. Liczy się lokal główny
+   `PATCH /locations/{id}`, przełączniki w „Urlopach” (`features/manager/AutomaticLeaves.tsx` z `components/ui/switch.tsx`;
+   zapis od razu i bez „Zapisane.”: przełącznik zostaje tam, gdzie go ustawiono, albo wraca z powodem pod spodem), stan
+   lokali w `GET /manager/leaves` (`locations`), historia i powiadomienie przez `history.rules.tracked`. Liczy się lokal główny
    osoby. `request_leave` zapisuje wtedy urlop jako zatwierdzony z `LeaveRequest.auto_approved` i pustym `decided_by`
    (decyzja kierownika zeruje ten znacznik), chyba że `services.why_it_waits` znajdzie powód, by zdecydował człowiek:
    zmianę tej osoby w te dni (wersja opublikowana albo szkic, każdy lokal firmy) albo odrzucony wcześniej urlop na
@@ -4597,10 +4604,8 @@ tytułu jest `MyAccountButton` (`features/auth/MyData.tsx`): arkusz „Twoje dan
 a gdy najdłuższe słowo tytułu się obok niego nie mieści, schodzi pod tytuł. Ten sam przycisk ma ekran zaproszeń osoby,
 która nigdzie jeszcze nie pracuje.
 
-**2. Nazwa karty przeglądarki** (`lib/page-title.ts`): `usePageTitle(tytuł, ile nowych)` daje „(2) Mój grafik ·
-Grafikomat”, a po wyjściu z ekranu wraca poprzednia nazwa. Woła się go raz na ekran: w układzie albo w samym ekranie.
-Bez tytułu nic nie robi. Pracownik: układ `_pracownik` (liczba z `useUnreadNotifications`) i „Zaproszenia do pracy”.
-Strony publiczne mają swoje nazwy dla wyszukiwarek.
+**2. Nazwa karty przeglądarki** ([55](#s55), punkt 4): „(2) Mój grafik | Grafikomat” z układu `_pracownik` (liczba z
+`useUnreadNotifications`), a ekran zaproszeń nazywa się sam: „Zaproszenia do pracy”.
 
 **3. „Mój grafik”** (`features/schedule/`)
 

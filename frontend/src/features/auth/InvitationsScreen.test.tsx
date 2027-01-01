@@ -26,7 +26,7 @@ describe('InvitationsScreen', () => {
     const first = renderScreen(<InvitationsScreen me={me} />)
     expect(await screen.findByRole('heading', { name: 'Piekarnia Złoty Kłos zaprasza Cię do pracy' })).toBeInTheDocument()
     expect(screen.getByText('Dla').nextElementSibling).toHaveTextContent('Igor')
-    expect(document.title).toBe('Zaproszenia do pracy · Grafikomat')
+    expect(document.title).toBe('Zaproszenia do pracy | Grafikomat')
     // The number that got in is at the end, beside the way out.
     expect(screen.getByText('+48 510 000 001')).toBeInTheDocument()
     first.unmount()
