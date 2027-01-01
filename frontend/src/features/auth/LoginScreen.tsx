@@ -115,7 +115,7 @@ function PhoneStep({ purpose, onSent }: { purpose: Purpose; onSent: (sent: Reque
         )}
         <p className="m-0 text-ink-muted">
           {purpose === 'register'
-            ? 'Wpisz swój numer telefonu. Wyślemy Ci SMS z kodem. Potem podasz nazwę firmy, a pracowników zaprosisz później.'
+            ? 'Wpisz swój numer telefonu. Dostaniesz SMS z kodem.'
             : 'Wyślemy Ci SMS z\u00a0kodem.'}
         </p>
         {sessionEnded && (
@@ -143,7 +143,7 @@ function PhoneStep({ purpose, onSent }: { purpose: Purpose; onSent: (sent: Reque
         )}
       </div>
       {requestCode.isError && <InlineError>{errorMessage(requestCode.error, NETWORK_PROBLEM)}</InlineError>}
-      <div className="mt-auto grid gap-2">
+      <div className={cn('mt-auto grid gap-2', purpose === 'register' && 'md:mt-3')}>
         <Button type="submit" wide disabled={requestCode.isPending}>
           {requestCode.isPending ? 'Wysyłam kod…' : 'Wyślij kod SMS'}
         </Button>

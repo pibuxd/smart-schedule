@@ -22,7 +22,7 @@ describe('RegisterCompanyScreen', () => {
     const calls = mockApi(() => [201, { id: 'c9', name: 'Pod Lipą', role: 'owner', read_only: false, trial: true }])
     const onCreated = vi.fn()
     renderScreen(<RegisterCompanyScreen me={me} onCreated={onCreated} />)
-    expect(await screen.findByText(/Bez kodu masz 30 dni na wypróbowanie wszystkiego/)).toBeInTheDocument()
+    expect(await screen.findByText(/Masz 30 dni na wypróbowanie wszystkiego/)).toBeInTheDocument()
     const submit = screen.getByRole('button', { name: 'Załóż firmę' })
     expect(submit).toBeDisabled()
     await fill()
