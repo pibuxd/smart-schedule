@@ -36,10 +36,10 @@ import { Sheet } from '../../components/ui/sheet'
 import { EmptyState, ErrorState, InlineError, Loading } from '../../components/ui/status'
 import { Tag } from '../../components/ui/tag'
 import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
-import { sinceWords, toIsoDate } from '../../lib/dates'
+import { sinceWords } from '../../lib/dates'
 import { useChatPeriod } from './assistant-drawer'
 import { AssistantRulesTable } from './AssistantRulesTable'
-import { AskAvailabilityButton } from './AskAvailabilityButton'
+import { AskAvailabilityButton, AskedForAvailability } from './AskAvailabilityButton'
 import { AvailabilityGrid, GridLegend } from './AvailabilityGrid'
 import { useManager } from './ManagerContext'
 import { PersonAvailabilitySheet } from './PersonAvailabilitySheet'
@@ -67,7 +67,7 @@ export function AvailabilityOverviewScreen({ locationId, today = new Date() }: {
 
   return (
     <div className="grid gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-3 empty:hidden">
         {list.length > 1 && period ? (
           <SelectField
             label="Okres grafiku"
@@ -82,22 +82,27 @@ export function AvailabilityOverviewScreen({ locationId, today = new Date() }: {
               }))}
           />
         ) : (
-          <span />
+          period && <span />
         )}
-        <Button variant="secondary" size="normal" disabled={readOnly} onClick={() => setAdding(true)}>
-          <CalendarPlus aria-hidden="true" size={20} />
-          Nowy okres grafiku
-        </Button>
+        {period && (
+          <Button variant="secondary" size="normal" disabled={readOnly} onClick={() => setAdding(true)}>
+            <CalendarPlus aria-hidden="true" size={20} />
+            Nowy okres grafiku
+          </Button>
+        )}
       </div>
 
       {period ? (
         <PeriodView key={period.id} period={period} today={today} />
       ) : (
         <EmptyState title="Nie ma jeszcze okresu grafiku">
-          <p className="m-0">
-            Ustal daty grafiku i termin dyspozycji.
-          </p>
-          <Button disabled={readOnly} onClick={() => setAdding(true)}>Ustal daty grafiku</Button>
+          <p className="m-0">Wybierz dni, na które układasz grafik, i termin dyspozycji.</p>
+          <div>
+            <Button disabled={readOnly} onClick={() => setAdding(true)}>
+              <CalendarPlus aria-hidden="true" size={20} />
+              Wybierz okres grafiku
+            </Button>
+          </div>
         </EmptyState>
       )}
       <NewPeriodSheet open={adding} onOpenChange={setAdding} locationId={locationId} periods={list} onCreated={setChosen} />
@@ -148,17 +153,13 @@ function PeriodView({ period, today }: { period: PeriodOut; today: Date }) {
               Termin minął. Możesz układać grafik. Kto nie wysłał, może dostać zmianę w każdy dzień.
             </p>
           )}
-          {period.availability_requested_at && (
-            <p className="m-0 text-sm text-ink-muted">
-              Prośba wysłana {shortDay(toIsoDate(new Date(period.availability_requested_at)))}.
-            </p>
-          )}
+          <AskedForAvailability period={period} employees={data.employees} />
         </div>
         {collecting && (
           <AskAvailabilityButton
-            periodId={period.id}
+            period={period}
             missing={missing.length}
-            asked={period.availability_requested_at !== null}
+            nobodyJoined={data.employees.every((e) => e.invited)}
             disabled={readOnly}
           />
         )}
@@ -429,7 +430,7 @@ function NewPeriodForm({
       />
       {create.isError && <InlineError>{errorMessage(create.error, NETWORK_PROBLEM)}</InlineError>}
       <Button type="submit" wide disabled={create.isPending}>
-        Zapisz
+        Zapisz okres grafiku
       </Button>
     </form>
   )

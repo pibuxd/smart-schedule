@@ -142,7 +142,7 @@ export function ScheduleScreen({
   if (!period) {
     return (
       <EmptyState title="Nie ma jeszcze okresu grafiku">
-        <p className="m-0">Najpierw ustal daty grafiku i termin dyspozycji w zakładce „Dyspozycje”.</p>
+        <p className="m-0">Najpierw wybierz okres grafiku w zakładce „Dyspozycje”.</p>
         <Link
           to="/kierownik/lokal/$locationId/dyspozycje"
           params={{ locationId }}

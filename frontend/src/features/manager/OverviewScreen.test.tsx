@@ -179,7 +179,7 @@ describe('OverviewScreen', () => {
 
     it('leads to the dates when there are none yet', async () => {
       const { card } = await show({}, null)
-      expect(within(card).getByRole('link', { name: 'Wybierz dni grafiku' })).toHaveAttribute('href', '/kierownik/lokal/l1/dyspozycje')
+      expect(within(card).getByRole('link', { name: 'Wybierz okres grafiku' })).toHaveAttribute('href', '/kierownik/lokal/l1/dyspozycje')
     })
 
     it('leads to invitations when nobody works there', async () => {
@@ -188,22 +188,80 @@ describe('OverviewScreen', () => {
     })
   })
 
-  it('leads a new location step by step to its first schedule', async () => {
-    const fresh = { ...location, id: 'l2', name: 'Nowy lokal', period: null, setup_missing: ['staffing', 'employees'] }
-    mockApi(() => [200, { ...overview, locations: [fresh] }])
-    renderScreen(
-      <AsManager>
-        <OverviewScreen today={new Date(2026, 10, 12)} />
-      </AsManager>,
-    )
-    expect(await screen.findByText('Zanim ułożysz pierwszy grafik')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Ustaw, ile osób potrzeba w każdy dzień' })).toHaveAttribute(
-      'href',
-      '/kierownik/lokal/l2/ustawienia',
-    )
-    expect(screen.getByRole('link', { name: 'Zaproś pracowników' })).toHaveAttribute('href', '/kierownik/lokal/l2/pracownicy')
-    expect(screen.queryByRole('link', { name: 'Dodaj stanowiska' })).not.toBeInTheDocument() // already done
-    expect(screen.getByRole('link', { name: 'Ustal, na jakie dni układasz grafik' })).toBeInTheDocument()
+  describe('a location before its first schedule', () => {
+    const fresh = { ...location, id: 'l2', name: 'Skawina', employees: 0, period: null, setup_missing: ['staffing', 'employees'] }
+    const setup = {
+      positions: [{ id: 'p1', name: 'Kelner' }, { id: 'p2', name: 'Kucharz' }],
+      shift_types: [{ id: 's1', name: 'Ranna' }],
+      staffing: [],
+    }
+    const show = (locations: object[], periods: object[] = [], readOnly = false) => {
+      mockApi((_method, path) => {
+        if (path.endsWith('/setup')) return [200, setup]
+        if (path.endsWith('/periods')) return [200, periods]
+        return [200, { ...overview, subscription: { ...overview.subscription, read_only: readOnly }, locations }]
+      })
+      renderScreen(<AsManager><OverviewScreen today={new Date(2026, 10, 12)} /></AsManager>)
+    }
+
+    it('has five numbered steps with one button, for the step to do now', async () => {
+      show([fresh])
+      const steps = await screen.findByRole('list', { name: 'Kroki do pierwszego grafiku' })
+      expect(screen.getByText('Krok 3 z 5')).toBeInTheDocument()
+      await within(steps).findByText('Kelner, Kucharz')
+      expect(within(steps).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+        'Zrobione:StanowiskaKelner, Kucharz',
+        'Zrobione:Zmiany i godzinyRanna',
+        '3Teraz:ObsadaIle osób potrzeba na każdej zmianie.Ustaw obsadę',
+        '4Potem:PracownicyWystarczą numery telefonów.',
+        '5Potem:Okres grafikuDni, na które układasz grafik, i termin dyspozycji.',
+      ])
+      const [button, ...others] = within(steps).getAllByRole('link')
+      expect(button).toHaveAttribute('href', '/kierownik/lokal/l2/ustawienia#obsada')
+      expect(others).toEqual([])
+    })
+
+    it('draws only the first of several whole, so the screen has one main button', async () => {
+      show([fresh, { ...fresh, id: 'l3', name: 'Niepołomice', setup_missing: [] }])
+      expect(await screen.findAllByRole('list', { name: 'Kroki do pierwszego grafiku' })).toHaveLength(1)
+      const second = screen.getByRole('link', { name: 'Niepołomice' }).closest('li')!
+      expect(second).toHaveTextContent('Krok 5 z 5: Okres grafiku')
+      expect(within(second).getByRole('link', { name: 'Wybierz okres grafiku' })).toHaveClass('bg-surface')
+      expect(screen.getByRole('link', { name: 'Ustaw obsadę' })).toHaveClass('bg-accent')
+    })
+
+    it('goes on with the steps when the period was chosen before the rest', async () => {
+      show([{ ...fresh, period: location.period }], [{ id: 'p1', status: 'collecting', published_version_id: null }])
+      expect(await screen.findByRole('link', { name: 'Ustaw obsadę' })).toBeInTheDocument()
+    })
+
+    it('does not go back to them once a schedule was published', async () => {
+      show([{ ...fresh, employees: 3, period: location.period }], [{ id: 'p0', status: 'published', published_version_id: 'v1' }])
+      expect(await screen.findByText('Dyspozycje wysłało: 1 z 3')).toBeInTheDocument()
+      expect(screen.queryByText('Krok 3 z 5')).not.toBeInTheDocument()
+    })
+
+    it('has no button when the company can only look', async () => {
+      show([fresh], [], true)
+      expect(await screen.findByText('Krok 3 z 5')).toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: 'Ustaw obsadę' })).not.toBeInTheDocument()
+    })
+  })
+
+  it('offers to copy a message instead of a reminder while nobody has accepted the invitation', async () => {
+    mockApi(() => [200, { ...overview, locations: [{ ...location, not_joined: 3, period: { ...location.period, deadline: '2026-11-20' } }] }])
+    renderScreen(<AsManager><OverviewScreen today={new Date(2026, 10, 12)} /></AsManager>)
+    expect(await screen.findByRole('button', { name: 'Skopiuj wiadomość dla pracowników' })).toBeInTheDocument()
+    expect(screen.getByText(/Prośby nikt jeszcze nie widzi/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Przypomnij/ })).not.toBeInTheDocument()
+  })
+
+  it('offers a group only when there are two locations to put in it', async () => {
+    mockApi(() => [200, { ...overview, groups: [], locations: [{ ...location, group_id: null, group_name: null }] }])
+    renderScreen(<AsManager><OverviewScreen today={new Date(2026, 10, 12)} /></AsManager>)
+    expect(await screen.findByRole('button', { name: 'Nowy lokal' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Nowa grupa' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Bez grupy' })).not.toBeInTheDocument()
   })
 
   it('says why an archived location was not brought back', async () => {
@@ -224,7 +282,9 @@ describe('OverviewScreen', () => {
         <OverviewScreen />
       </AsManager>,
     )
-    expect(await screen.findByText('Nie masz jeszcze żadnego lokalu')).toBeInTheDocument()
+    expect(await screen.findByText('Zacznij od lokalu')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Nowy lokal' }))
+    expect(await screen.findByRole('dialog', { name: 'Nowy lokal' })).toBeInTheDocument()
     unmount()
     mockApi(() => [500, {}])
     renderScreen(

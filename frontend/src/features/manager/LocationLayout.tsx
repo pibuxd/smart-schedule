@@ -8,6 +8,7 @@ import { ErrorState, Loading } from '../../components/ui/status'
 import { errorMessage, failedToRead } from '../../lib/api-error'
 import { useChatLocation } from './assistant-drawer'
 import { OpenAssistantButton } from './AssistantDrawer'
+import { FirstStepsStrip } from './FirstSteps'
 import { useManager } from './ManagerContext'
 
 const TABS = [
@@ -81,6 +82,7 @@ export function LocationLayout({ locationId }: { locationId: string }) {
           </Link>
         ))}
       </nav>
+      {live && <FirstStepsStrip locationId={locationId} />}
       <Outlet />
     </div>
   )

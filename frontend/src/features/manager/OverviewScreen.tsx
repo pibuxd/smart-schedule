@@ -23,6 +23,8 @@ import { Tag } from '../../components/ui/tag'
 import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
 import { ArrangeButton, RunFailure, RunProgress } from './ArrangeSchedule'
 import { AskAvailabilityButton } from './AskAvailabilityButton'
+import { maySetUp, useSettingUp } from './first-steps'
+import { FirstStepsCard } from './FirstSteps'
 import { useManager } from './ManagerContext'
 import { arrangeTarget, noteRuns, useEndedRun } from './periods'
 import { countWords, daysUntil, deadlineWords, namesList, PERIOD_STATUS, people, periodTitle, shortDay, STATUS_TONE } from './words'
@@ -62,15 +64,18 @@ export function OverviewScreen({ today = new Date() }: { today?: Date }) {
     if (!byGroup.has(key)) byGroup.set(key, { id: location.group_id, name: location.group_name ?? 'Bez grupy', locations: [] })
     byGroup.get(key)!.locations.push(location)
   }
+  const firstNew = [...byGroup.values()].flatMap((group) => group.locations).find(maySetUp)?.id
 
   return (
     <div className="grid gap-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="grid gap-1">
           <PageTitle>Lokale</PageTitle>
-          <p className="m-0 max-w-[62ch] text-ink-muted">
-            Grafik układasz, gdy minie termin albo wszyscy wyślą dyspozycje.
-          </p>
+          {data.locations.some((l) => l.period) && (
+            <p className="m-0 max-w-[62ch] text-ink-muted">
+              Grafik układasz, gdy minie termin albo wszyscy wyślą dyspozycje.
+            </p>
+          )}
         </div>
         {arrangeAll.length > 1 && (
           <ArrangeButton
@@ -84,30 +89,41 @@ export function OverviewScreen({ today = new Date() }: { today?: Date }) {
       </div>
 
       {data.locations.length === 0 && (
-        <EmptyState title="Nie masz jeszcze żadnego lokalu">
+        <EmptyState title={role === 'owner' ? 'Zacznij od lokalu' : 'Nie masz jeszcze żadnego lokalu'}>
           <p className="m-0">
             {role === 'owner'
-              ? 'Dodaj pierwszy lokal przyciskiem „Nowy lokal”. Potem ustawisz w nim stanowiska, zmiany i to, ile osób potrzeba.'
+              ? 'Potem zostanie pięć kroków do pierwszego grafiku.'
               : 'Właściciel firmy nie przypisał Ci jeszcze lokalu. Poproś go o to.'}
           </p>
+          {role === 'owner' && (
+            <div>
+              <Button onClick={() => setAdding(true)} disabled={data.subscription.read_only}>
+                <Plus aria-hidden="true" size={20} />
+                Nowy lokal
+              </Button>
+            </div>
+          )}
         </EmptyState>
       )}
 
       {[...byGroup.values()].map((group) => (
         <section key={group.id ?? 'none'} className="grid gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-ink pb-1.5">
-            <SectionTitle>{group.name}</SectionTitle>
-            {group.id && (
-              // "Usuń grupę" is on that screen too: rare, so not at the top of the list.
-              <Link
-                to="/kierownik/grupa/$groupId/zasady"
-                params={{ groupId: group.id }}
-                className="inline-flex min-h-(--touch) items-center font-semibold text-accent underline underline-offset-4"
-              >
-                Zasady wspólne dla grupy
-              </Link>
-            )}
-          </div>
+          {/* Without groups there is nothing to tell apart. */}
+          {(byGroup.size > 1 || group.id) && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-ink pb-1.5">
+              <SectionTitle>{group.name}</SectionTitle>
+              {group.id && (
+                // "Usuń grupę" is on that screen too: rare, so not at the top of the list.
+                <Link
+                  to="/kierownik/grupa/$groupId/zasady"
+                  params={{ groupId: group.id }}
+                  className="inline-flex min-h-(--touch) items-center font-semibold text-accent underline underline-offset-4"
+                >
+                  Zasady wspólne dla grupy
+                </Link>
+              )}
+            </div>
+          )}
           <ul className="m-0 grid list-none gap-3 p-0">
             {group.locations.map((location) => (
               <LocationRow
@@ -115,6 +131,7 @@ export function OverviewScreen({ today = new Date() }: { today?: Date }) {
                 location={location}
                 today={today}
                 readOnly={data.subscription.read_only}
+                mainSteps={location.id === firstNew}
                 onStarted={onStarted}
               />
             ))}
@@ -122,21 +139,19 @@ export function OverviewScreen({ today = new Date() }: { today?: Date }) {
         </section>
       ))}
 
-      {role === 'owner' && (
+      {role === 'owner' && data.locations.length > 0 && (
         <div className="flex flex-wrap gap-2">
-          <Button
-            variant={data.locations.length === 0 ? 'primary' : 'quiet'}
-            size="normal"
-            onClick={() => setAdding(true)}
-            disabled={data.subscription.read_only}
-          >
+          <Button variant="quiet" size="normal" onClick={() => setAdding(true)} disabled={data.subscription.read_only}>
             <Plus aria-hidden="true" size={20} />
             Nowy lokal
           </Button>
-          <Button variant="quiet" size="normal" onClick={() => setAddingGroup(true)} disabled={data.subscription.read_only}>
-            <Plus aria-hidden="true" size={20} />
-            Nowa grupa
-          </Button>
+          {/* A group is for locations with the same rules, so it takes two. */}
+          {(data.locations.length > 1 || data.groups.length > 0) && (
+            <Button variant="quiet" size="normal" onClick={() => setAddingGroup(true)} disabled={data.subscription.read_only}>
+              <Plus aria-hidden="true" size={20} />
+              Nowa grupa
+            </Button>
+          )}
         </div>
       )}
 
@@ -164,16 +179,20 @@ function LocationRow({
   location,
   today,
   readOnly,
+  mainSteps,
   onStarted,
 }: {
   location: LocationSummaryOut
   today: Date
   readOnly: boolean
+  /** The first location without a schedule: its steps are drawn whole (`FirstStepsCard`). */
+  mainSteps: boolean
   onStarted: (runs: GenerationRunOut[]) => void
 }) {
   const period = location.period
   const endedRun = useEndedRun(period)
   const ready = readiness(location, today)
+  if (useSettingUp(location)) return <FirstStepsCard location={location} main={mainSteps} readOnly={readOnly} />
   return (
     <Card as="li" className="grid gap-4 lg:grid-cols-[minmax(200px,1.3fr)_minmax(180px,1fr)_minmax(200px,1.4fr)_minmax(0,215px)]">
       <div className="grid content-start gap-1">
@@ -194,7 +213,7 @@ function LocationRow({
       </div>
 
       <div className="grid content-start gap-1">
-        {period ? (
+        {period && (
           <>
             <span className="font-semibold">Grafik {periodTitle(period.start, period.end)}</span>
             <span>
@@ -206,10 +225,6 @@ function LocationRow({
               </span>
             )}
           </>
-        ) : location.setup_missing.length > 0 ? (
-          <SetupSteps location={location} />
-        ) : (
-          <span className="font-semibold">Nie ma jeszcze dat grafiku</span>
         )}
       </div>
 
@@ -266,16 +281,7 @@ function NextStep({
 }) {
   const period = location.period
   const params = { locationId: location.id }
-  if (!period) {
-    // A location being set up has its steps listed instead.
-    if (location.setup_missing.length > 0) return null
-    return (
-      <Link to="/kierownik/lokal/$locationId/dyspozycje" params={params} className={buttonLook({ size: 'normal' })}>
-        Wybierz dni grafiku
-      </Link>
-    )
-  }
-  if (period.active_run_id) return null
+  if (!period || period.active_run_id) return null
   // Also a corrected copy of a published schedule.
   if (period.latest_version_status === 'draft') {
     return (
@@ -307,59 +313,14 @@ function NextStep({
       {ready && <ArrangeButton targets={[arrangeTarget(location, today)]} disabled={readOnly} onStarted={onStarted} />}
       {period.missing.length > 0 && (
         <AskAvailabilityButton
-          periodId={period.id}
+          period={period}
           missing={period.missing.length}
-          asked={period.availability_requested_at !== null}
+          nobodyJoined={location.not_joined === location.employees}
           secondary={ready}
           disabled={readOnly}
         />
       )}
     </>
-  )
-}
-
-const SETUP_STEPS: { step: LocationSummaryOut['setup_missing'][number]; text: string; to: 'ustawienia' | 'pracownicy' }[] = [
-  { step: 'positions', text: 'Dodaj stanowiska', to: 'ustawienia' },
-  { step: 'shift_types', text: 'Dodaj zmiany i ich godziny', to: 'ustawienia' },
-  { step: 'staffing', text: 'Ustaw, ile osób potrzeba w każdy dzień', to: 'ustawienia' },
-  { step: 'employees', text: 'Zaproś pracowników', to: 'pracownicy' },
-]
-
-/** A new location: the steps before its first schedule, each with a link to the screen where it is done. */
-function SetupSteps({ location }: { location: LocationSummaryOut }) {
-  const missing = new Set(location.setup_missing)
-  return (
-    <div className="grid gap-1">
-      <span className="font-semibold">Zanim ułożysz pierwszy grafik</span>
-      <ol className="m-0 grid gap-0.5 pl-5">
-        {SETUP_STEPS.map(({ step, text, to }) => (
-          <li key={step} className={missing.has(step) ? '' : 'text-ink-muted line-through'}>
-            {missing.has(step) ? (
-              <Link
-                to={to === 'ustawienia' ? '/kierownik/lokal/$locationId/ustawienia' : '/kierownik/lokal/$locationId/pracownicy'}
-                params={{ locationId: location.id }}
-                className="font-semibold text-accent underline underline-offset-4"
-              >
-                {text}
-              </Link>
-            ) : (
-              <>
-                {text} <span className="sr-only">(zrobione)</span>
-              </>
-            )}
-          </li>
-        ))}
-        <li>
-          <Link
-            to="/kierownik/lokal/$locationId/dyspozycje"
-            params={{ locationId: location.id }}
-            className="font-semibold text-accent underline underline-offset-4"
-          >
-            Ustal, na jakie dni układasz grafik
-          </Link>
-        </li>
-      </ol>
-    </div>
   )
 }
 
