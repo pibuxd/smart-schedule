@@ -44,6 +44,7 @@ from enum import StrEnum
 
 from ortools.sat.python import cp_model
 
+from engine.flex import Flex, expand, moved_hours
 from engine.problem import (
     BEGINNER,
     EXPERIENCED,
@@ -81,6 +82,12 @@ DIFFERENCE_SHARE = 0.2
 # Rules that are a reason to use another set of shifts also when they are not "no exceptions": nobody should work twice
 # a day or rest too short when another set of the day avoids it.
 DECIDE_SETS = frozenset({"one_shift_a_day", "min_rest_between_shifts", "min_weekly_rest"})
+# "Ułóż z widełkami": ordinary rules about people's time that a schedule with moved hours may not break more than one
+# with the usual hours does ("no exceptions" rules hold anyway). The other ordinary rules and the requests are scored
+# as always.
+FLEX_KEEP = DECIDE_SETS | {"max_consecutive_days", "max_hours_per_day", "max_shifts_per_week", "personal_max_hours"}
+# Of the extra time for moved hours: for counting what the usual hours break of `FLEX_KEEP`; the rest is for the search.
+FLEX_COUNT_SHARE = 0.15
 # With a choice of sets of shifts, on top of the time limit, so that the preferred sets keep all of theirs: at most
 # these shares for finding the fewest breaches of `DECIDE_SETS` with them, for finding the fewest holes with all the
 # sets, and then for the fewest such breaches and days with another set.
@@ -139,6 +146,11 @@ class SolveResult:
     # (location, day) -> the set of shifts chosen, for days with several. `schedule` is about the slots of
     # `problem.with_sets(sets)`.
     sets: Mapping[tuple[str, date], int] = field(default_factory=dict)
+    # "Ułóż z widełkami": slot id -> the hours of the places that got other hours than usual, and how many places the
+    # usual hours left empty (None when other hours were not tried). `schedule` is then about
+    # `problem.with_sets(sets).with_hours(moved)`.
+    moved: Mapping[str, tuple[datetime, datetime]] = field(default_factory=dict)
+    usual_holes: int | None = None
 
     @property
     def has_schedule(self) -> bool:
@@ -178,11 +190,17 @@ class _Builder:
         whole: Problem | None = None,
         choosing: bool = False,
         usual_sets: Mapping[tuple[str, date], int] | None = None,
+        keeping: bool = False,
     ) -> None:
         """`whole`: the problem with all the sets of shifts, when `problem` has only some of them (`_only`).
         `choosing`: only what decides about the sets is needed, so no requests and ordinary rules (`_choose_sets`).
-        `usual_sets`: the sets to estimate counts and shares on, instead of the preferred ones."""
+        `usual_sets`: the sets to estimate counts and shares on, instead of the preferred ones.
+        `keeping`: with `choosing`, also the ordinary rules of `FLEX_KEEP` are built, to count their breaches."""
         self.p = problem
+        self.keeping = keeping
+        # (location, rule code) -> what is broken of an ordinary rule in `FLEX_KEEP`, as its penalty counts it.
+        self.kept: dict[tuple[str, str], list[cp_model.LinearExprT]] = defaultdict(list)
+        self._counting: tuple[str, str] | None = None
         self.whole = whole or problem
         self.choosing = choosing
         self.m = cp_model.CpModel()
@@ -265,7 +283,7 @@ class _Builder:
 
     def needed(self, slot: Slot) -> cp_model.IntVar | int:
         """1 when the day uses this slot: always, unless it belongs to one of several sets of shifts."""
-        return self.uses[(slot.location, slot.date, slot.staffing_set)] if slot.staffing_set else 1
+        return self.uses[(*slot.set_key, slot.staffing_set)] if slot.staffing_set else 1
 
     def _add_x(self, employee_id: str, slot: Slot, fixed: bool = False) -> None:
         var = self.m.new_bool_var(f"x[{employee_id},{slot.id}]")
@@ -320,6 +338,8 @@ class _Builder:
 
     def add_penalty(self, points: float, expr: cp_model.LinearExprT) -> None:
         """`points` (on the 0–100 scale) for every unit of `expr`; negative points reward it."""
+        if self._counting is not None:
+            self.kept[self._counting].append(expr)
         if points == 0:
             return
         coef = round(points * SCALE)
@@ -451,10 +471,12 @@ class _Builder:
                 hard = rule.hard and (location, rule.code) not in self.relaxed
                 if rule.hard and not hard:
                     continue  # relaxed for diagnosis: switched off
-                if self.choosing and not hard and rule.code not in DECIDE_SETS:
+                if self.choosing and not hard and rule.code not in (FLEX_KEEP if self.keeping else DECIDE_SETS):
                     continue
                 points = 0.0 if hard else self.rule_points.get((location, rule.code), 0.0)
+                self._counting = (location, rule.code) if not hard and rule.code in FLEX_KEEP else None
                 getattr(self, f"_rule_{rule.code}")(rule, hard, points)
+                self._counting = None
 
     def _rule_one_shift_a_day(self, rule: RuleConfig, hard: bool, points: float) -> None:
         """Strong on purpose (Piotr, 28.12.2026): besides the share, `points_each` for every breach, so that only a
@@ -675,10 +697,10 @@ class _Builder:
         if not position:
             return
         need = int(rule.params.get("count") or 1)
-        closings: dict[tuple[date, str, int], list[Slot]] = defaultdict(list)
+        closings: dict[tuple[date, str, int, str], list[Slot]] = defaultdict(list)
         for slot in self.slots_of(rule.location):
             if slot.is_closing:
-                closings[(slot.date, slot.shift_type, slot.staffing_set)].append(slot)
+                closings[(slot.date, slot.shift_type, slot.staffing_set, slot.choice)].append(slot)
         shifts = {(s.date, s.shift_type) for s in self.usual.slots if s.location == rule.location and s.is_closing}
         for key, slots in closings.items():
             by_person: dict[str, list[cp_model.IntVar]] = defaultdict(list)
@@ -1234,7 +1256,7 @@ class _Builder:
 
     def sets_in(self, schedule: Mapping[str, str | None]) -> dict[tuple[str, date], int]:
         """The set of shifts each day with a choice uses in `schedule` (as `read` gives it)."""
-        return {(s.location, s.date): s.staffing_set for s in self.p.slots if s.staffing_set and s.id in schedule}
+        return {s.set_key: s.staffing_set for s in self.p.slots if s.staffing_set and s.id in schedule}
 
     def hint(self, schedule: Mapping[str, str | None]) -> None:
         self.m.clear_hints()
@@ -1249,7 +1271,7 @@ class _Builder:
 
 def _only(problem: Problem, sets: Mapping[tuple[str, date], Collection[int]], preferred: Mapping) -> Problem:
     """The problem with only these sets of shifts on the days that have a choice; the slots keep their ids."""
-    slots = tuple(s for s in problem.slots if not s.staffing_set or s.staffing_set in sets[(s.location, s.date)])
+    slots = tuple(s for s in problem.slots if not s.staffing_set or s.staffing_set in sets[s.set_key])
     keys = {s.key for s in slots}
     published = {key: employee for key, employee in problem.published.items() if key in keys}
     return replace(problem, slots=slots, published=published, preferred_sets=preferred)
@@ -1350,7 +1372,7 @@ def changed_shifts(
     sets = sets or {}
 
     def works(employee_id: str, slot: Slot) -> bool:
-        used = not slot.staffing_set or sets.get((slot.location, slot.date)) == slot.staffing_set
+        used = not slot.staffing_set or sets.get(slot.set_key) == slot.staffing_set
         return used and schedule.get(slot.key) == employee_id
 
     compared = _compared(problem, previous, _fixed(problem))
@@ -1476,6 +1498,63 @@ def _choose_sets(
     return found, certain
 
 
+@dataclass(frozen=True)
+class _Moved:
+    problem: Problem  # with the chosen hours only
+    whole: Problem  # with every variant
+    schedule: dict[str, str | None]
+    limits: dict[tuple[str, str], int]  # (location, rule code) -> the most breaches of `FLEX_KEEP` allowed
+    proven: bool
+
+
+def _limit_kept(builder: _Builder, limits: Mapping[tuple[str, str], int]) -> None:
+    for key, terms in builder.kept.items():
+        builder.m.add(sum(terms) <= limits.get(key, 0))
+
+
+def _move_hours(
+    usual: Problem,
+    schedule: Mapping[str, str | None],
+    holes: int,
+    flex: Flex,
+    run: Callable[..., tuple[int, cp_model.CpSolver]],
+    budget_s: float,
+) -> _Moved | None:
+    """Look for a schedule with fewer holes than `schedule` (made of the usual hours of `usual`) by moving hours on
+    the days with holes, as few groups of shifts as possible, without breaking any rule of `FLEX_KEEP` more than the
+    usual hours have to. None when there is none or none was found in time."""
+    deadline = clock.monotonic() + budget_s
+    whole = expand(usual, schedule, flex, _fixed(usual))
+    if len(whole.slots) == len(usual.slots):
+        return None  # nothing may move on those days
+    # What the usual hours break, at best, with no more holes.
+    counting = _Builder(usual, choosing=True, keeping=True)
+    counting.m.add(counting.holes() <= holes)
+    counting.hint(schedule)
+    broken = sum(term for terms in counting.kept.values() for term in terms)
+    if counting.kept:
+        counting.m.minimize(broken)
+    status, solver = run(counting.m, budget_s * FLEX_COUNT_SHARE)
+    if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+        return None
+    limits = {key: round(solver.value(sum(terms))) for key, terms in counting.kept.items()}
+    start = counting.read(solver)
+
+    builder = _Builder(whole, choosing=True, keeping=True)
+    _limit_kept(builder, limits)
+    builder.hint(start)
+    builder.m.minimize((len(whole.day_sets) + 1) * builder.holes() + builder.other_sets())
+    status, solver = run(builder.m, deadline - clock.monotonic())
+    if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+        return None
+    found = builder.read(solver)
+    if _holes(found) >= holes:
+        return None
+    chosen = builder.sets_in(found)
+    only = _only(whole, {key: {number} for key, number in chosen.items()}, chosen)
+    return _Moved(only, whole, found, limits, status == cp_model.OPTIMAL)
+
+
 def _holes(schedule: Mapping[str, str | None]) -> int:
     return sum(1 for employee in schedule.values() if employee is None)
 
@@ -1490,6 +1569,7 @@ def solve(
     diversity_from: Iterable[Schedule] = (),
     min_difference: float = 0.15,
     should_stop: Callable[[], bool] | None = None,
+    flex: Flex | None = None,
 ) -> SolveResult:
     """Build the best schedule found within `time_limit_s` (fewest holes first, then the lowest penalty). A problem with
     several sets of shifts may take up to 80 % longer, when the preferred ones are not enough (`_choose_sets`).
@@ -1499,6 +1579,8 @@ def solve(
     fixed (`changed_shifts`): as close to that as possible without more holes, before the penalty counts.
     `should_stop` is asked about once a second while searching; when it says yes the search ends at once and
     the result is `STOPPED` without a schedule (the manager cancelled the generation).
+    `flex` ("Ułóż z widełkami"): when the usual hours leave places empty, hours of those days may move within these
+    limits (`engine.flex`), in extra time of up to `time_limit_s`.
     """
     started = clock.monotonic()
     if weights is not None:
@@ -1582,6 +1664,26 @@ def solve(
             builder.m.add(builder.holes() <= best_holes)
         choosing_s = clock.monotonic() - choosing
 
+    usual: Problem | None = None
+    usual_holes: int | None = None
+    if flex is not None and schedule is not None:
+        usual_holes = best_holes
+    if flex is not None and schedule is not None and best_holes:
+        # Between the phases: would other hours fill the places that the usual ones leave empty?
+        moving = clock.monotonic()
+        sets_now = builder.sets_in(schedule)
+        usual = _only(problem, {key: {number} for key, number in sets_now.items()}, sets_now) if sets_now else problem
+        moved = _move_hours(usual, schedule, best_holes, flex, run, max(1.0, time_limit_s - choosing_s))
+        if search.stopped:
+            return stopped()
+        if moved is not None:
+            schedule, best_holes, holes_proven = moved.schedule, _holes(moved.schedule), moved.proven
+            builder = _Builder(moved.problem, **{**difference, "whole": moved.whole})
+            _limit_kept(builder, moved.limits)
+            builder.m.add(builder.holes() <= best_holes)
+            optimal = optimal and moved.proven
+        choosing_s += clock.monotonic() - moving
+
     if schedule is None:
         if first_status == cp_model.INFEASIBLE:
             messages = tuple(_diagnose(main, workers, seed, budget_s=time_limit_s))
@@ -1617,13 +1719,16 @@ def solve(
         schedule = builder.read(second)
         objective = second.objective_value / SCALE - per_hole * _holes(schedule)
     optimal = optimal and status == cp_model.OPTIMAL
+    sets = {key: number for key, number in builder.sets_in(schedule).items() if isinstance(key[1], date)}
     return SolveResult(
         SolveStatus.OPTIMAL if optimal else SolveStatus.FEASIBLE,
-        {problem.slot_by_id[slot_id].key: employee for slot_id, employee in schedule.items()},
+        {builder.p.slot_by_id[slot_id].key: employee for slot_id, employee in schedule.items()},
         holes=_holes(schedule),
         objective=objective,
         time_ms=elapsed_ms(),
-        sets=builder.sets_in(schedule),
+        sets=sets,
+        moved=moved_hours(builder.p, usual, schedule) if usual is not None else {},
+        usual_holes=usual_holes,
     )
 
 
