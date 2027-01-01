@@ -155,7 +155,8 @@ describe('AvailabilityScreen', () => {
     const { unmount } = open('2027-03')
     expect(await screen.findByRole('heading', { name: 'Marzec 2027' })).toBeInTheDocument()
     expect(await screen.findByText(/Zaznacz, kiedy możesz pracować w marcu/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Następny miesiąc' })).toBeDisabled()
+    // The last month that can be opened has no arrow to a further one.
+    expect(screen.getByLabelText('Następny miesiąc')).toHaveClass('invisible')
     expect(calls.some((c) => c.url.includes('start=2027-03-01&end=2027-03-31'))).toBe(true)
     unmount()
     // April has no open period, so its link falls back to the period the manager asked about.
@@ -178,7 +179,34 @@ describe('AvailabilityScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'wtorek 1 grudnia: mogę, nie da się zmienić' }), { detail: 0 })
     expect(screen.getByRole('button', { name: 'wtorek 1 grudnia: mogę, nie da się zmienić' })).toBeInTheDocument()
     expect(calls.filter((c) => c.method === 'PUT')).toHaveLength(0)
-    expect(screen.getByText(/Na szare dni grafik jest już opublikowany/)).toBeInTheDocument()
+    expect(screen.getByText(/Dni z cienką ramką są zamknięte: grafik na nie jest opublikowany\./)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Moim grafiku' })).toHaveAttribute('href', '/grafik')
+  })
+
+  it('answers a tap on a closed day: why it is closed and what to do', async () => {
+    const calls = api({
+      locked: ['2026-12-01', '2026-12-02', '2026-12-03'],
+      unpublished: ['2026-12-02'],
+      days: [],
+    })
+    renderScreen(
+      <EmployeeChatProvider companyId="c1" readOnly={false}>
+        <AvailabilityScreen companyId="c1" readOnly={false} today={new Date(2026, 11, 2)} />
+      </EmployeeChatProvider>,
+    )
+    expect(await screen.findByText(/grafik na nie jest opublikowany albo w przygotowaniu\./)).toBeInTheDocument()
+    const closed = (day: string) => screen.getByRole('button', { name: `${day} grudnia: mogę, nie da się zmienić` })
+    fireEvent.click(closed('wtorek 1'))
+    expect(screen.getByText('Ten dzień już minął, więc go nie zmienisz.')).toBeInTheDocument()
+    fireEvent.click(closed('środa 2'))
+    expect(screen.getByText(/Kierownik układa już grafik na ten dzień\./)).toBeInTheDocument()
+    fireEvent.click(closed('czwartek 3'))
+    expect(screen.getByText(/Grafik na ten dzień jest opublikowany\./).closest('[role=status]')).not.toBeNull()
+    expect(screen.getByRole('link', { name: 'Zobacz „Mój grafik”' })).toHaveAttribute('href', '/grafik?dzien=2026-12-03')
+    // The next marked day takes the answer away.
+    fireEvent.click(screen.getByRole('button', { name: 'piątek 4 grudnia: mogę' }), { detail: 0 })
+    expect(screen.queryByText(/Grafik na ten dzień jest opublikowany\./)).not.toBeInTheDocument()
+    await waitFor(() => expect(calls.filter((c) => c.method === 'PUT')).toHaveLength(1))
   })
 
   it('lets a person answer when another location has already arranged every asked day', async () => {
@@ -187,7 +215,7 @@ describe('AvailabilityScreen', () => {
     const week = { ...period, start: '2026-12-28', end: '2027-01-03' }
     const calls = api({ period: week, locked: december, location_names: ['Rynek', 'Dworcowa'] })
     show()
-    expect(await screen.findByText(/na szare dni grafik jest już ułożony\. Wyślij mu odpowiedź bez zaznaczania/)).toBeInTheDocument()
+    expect(await screen.findByText(/grafik na dni z tego ekranu jest już ułożony\. Wyślij odpowiedź bez zaznaczania/)).toBeInTheDocument()
     expect(screen.queryByText(/Zaznacz, kiedy możesz pracować/)).not.toBeInTheDocument()
     expect(screen.queryByText(HINT)).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Wyślij kierownikowi' }))
@@ -200,7 +228,8 @@ describe('AvailabilityScreen', () => {
     expect(
       await screen.findByText(/Kierownik wpisał Twoje dyspozycje 13 listopada\. Nie musisz ich wysyłać\. Dopóki/),
     ).toBeInTheDocument()
-    expect(screen.queryByText(/Wysłane do kierownika/)).not.toBeInTheDocument()
+    expect(screen.getByText(/Kierownik ma już Twoje dyspozycje na/)).toHaveTextContent('na grudzień.')
+    expect(screen.queryByText(/Wysłane/)).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Wyślij kierownikowi' })).not.toBeInTheDocument()
   })
 
@@ -208,7 +237,7 @@ describe('AvailabilityScreen', () => {
     const december = Array.from({ length: 31 }, (_, i) => `2026-12-${String(i + 1).padStart(2, '0')}`)
     api({ locked: december, submitted_at: '2026-11-13T10:00:00Z' })
     show()
-    expect(await screen.findByText('Wysłane do kierownika 13 listopada.')).toBeInTheDocument()
+    expect(await screen.findByText('Wysłane 13 listopada. Grafik na dni z tego ekranu jest już ułożony.')).toBeInTheDocument()
     expect(screen.queryByText(/możesz jeszcze coś zmienić/)).not.toBeInTheDocument()
     expect(screen.queryByText(/bez zaznaczania/)).not.toBeInTheDocument()
   })
@@ -246,9 +275,45 @@ describe('AvailabilityScreen', () => {
     // Piotr, 23.11.2026: "Kiedy mogę" said December was arranged while "Mój grafik" showed nothing of it.
     api({ locked: ['2026-12-01', '2026-12-02'], unpublished: ['2026-12-01', '2026-12-02'] })
     show()
-    expect(await screen.findByText(/Grafik na szare dni jest w przygotowaniu/)).toBeInTheDocument()
+    expect(await screen.findByText(/są zamknięte: grafik na nie jest w przygotowaniu\./)).toBeInTheDocument()
     expect(screen.getByText(/gdy kierownik go opublikuje/)).toBeInTheDocument()
-    expect(screen.queryByText(/grafik jest już opublikowany/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/opublikowany/)).not.toBeInTheDocument()
+  })
+
+  it('says in one sentence when the whole month is closed', async () => {
+    const december = Array.from({ length: 31 }, (_, i) => `2026-12-${String(i + 1).padStart(2, '0')}`)
+    api({ period: null, locked: december })
+    renderScreen(<AvailabilityScreen companyId="c1" readOnly={false} month="2026-12" today={TODAY} />)
+    expect(
+      await screen.findByText(/Grafik na grudzień jest opublikowany, więc tych dni już nie zmienisz\. Zmianę oddasz w/),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(HINT)).not.toBeInTheDocument()
+  })
+
+  it('sends with one tap also while the last day is being saved, and says what the manager has now', async () => {
+    const order: string[] = []
+    mockApi((method, path) => {
+      if (path === '/api/me/requests') return [200, []]
+      if (method !== 'GET') order.push(path)
+      if (path === '/api/me/calendar' && method === 'PUT') return [204, null]
+      if (path === '/api/me/availability/submit') return [200, { period, days: [], submitted_at: '2026-11-13T10:00:00Z' }]
+      if (path === '/api/me/calendar') {
+        return [200, { start: '2026-12-01', end: '2026-12-31', days: [], locked: [], period, submitted_at: null, location_names: ['Rynek'] }]
+      }
+      return [200, { period, days: [], submitted_at: null }]
+    })
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: 'czwartek 10 grudnia: mogę' }), { detail: 0 })
+    const send = screen.getByRole('button', { name: 'Wyślij kierownikowi' })
+    expect(send).toBeEnabled() // it does not blink while the day is being saved
+    fireEvent.click(send)
+    const strip = (await screen.findByText(/^Wysłane\. Kierownik ma Twoje dyspozycje na/)).closest('[role=status]')!
+    expect(strip).toHaveTextContent('Wysłane. Kierownik ma Twoje dyspozycje na grudzień.')
+    expect(strip.closest('.sticky')).toContainElement(screen.getByRole('button', { name: 'Chętnie' }))
+    expect(order).toEqual(['/api/me/calendar', '/api/me/availability/submit'])
+    expect(screen.queryByRole('button', { name: 'Wyślij kierownikowi' })).not.toBeInTheDocument()
+    // The note above the calendar says until when days can still change.
+    expect(screen.getByText(/^Wysłane 13 listopada\. Do/)).toHaveTextContent('Do wtorku 24 listopada możesz jeszcze coś zmienić.')
   })
 
   it('says that availability is shared when the person works in several locations', async () => {
@@ -369,10 +434,12 @@ describe('AvailabilityScreen', () => {
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(screen.getByRole('button', { name: 'czwartek 10 grudnia: nie mogę' })).toBeInTheDocument()
 
-    // The manager asked for December meanwhile.
+    // The manager asked for December meanwhile. The unsaved day goes first, so there is nothing to send yet.
     server = 'period'
     fireEvent.click(screen.getByRole('button', { name: 'czytaj' }))
-    expect(await screen.findByRole('button', { name: 'Wyślij kierownikowi' })).toBeInTheDocument()
+    expect(await screen.findByText(/Zaznacz, kiedy możesz pracować w grudniu/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Zapisz jeszcze raz' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Wyślij kierownikowi' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'czwartek 10 grudnia: nie mogę' })).toBeInTheDocument()
     expect(screen.getByText('Nie zapisano')).toBeInTheDocument()
   })
@@ -452,7 +519,8 @@ describe('AvailabilityScreen', () => {
     onlineManager.setOnline(false)
     try {
       fireEvent.click(screen.getByRole('button', { name: 'wtorek 1 grudnia: mogę' }), { detail: 0 })
-      expect(await screen.findByText(/Brak internetu. Zapiszę zmiany po połączeniu/)).toBeInTheDocument()
+      const waiting = await screen.findByText(/Brak internetu. Zapiszę zmiany po połączeniu/)
+      expect(waiting.closest('.sticky')).not.toBeNull() // in the strip, so it is always in sight
       expect(calls.filter((c) => c.method === 'PUT')).toHaveLength(0)
     } finally {
       onlineManager.setOnline(true)
@@ -595,6 +663,8 @@ describe('AvailabilityScreen', () => {
     expect(await screen.findByText(/wstrzymany dostęp/)).toBeInTheDocument()
     expect(await screen.findByRole('grid')).toBeInTheDocument()
     expect(screen.queryByText(HINT)).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'wtorek 1 grudnia: mogę, nie da się zmienić' }))
+    expect(screen.getAllByText(/wstrzymany dostęp do aplikacji, więc nic nie zaznaczysz/)).toHaveLength(2)
   })
 
   it('asks before leaving when the last marks were not saved', async () => {
@@ -639,7 +709,7 @@ describe('AvailabilityScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Następny miesiąc' }))
     expect(await screen.findByText(/^styczeń 2027$/i)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('link', { name: 'Mój grafik' }))
-    await waitFor(() => expect(screen.queryByText('Kiedy mogę pracować')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByRole('grid')).not.toBeInTheDocument())
   })
 
   it('asks before leaving while a slow save is still on its way, and leaves once it is through', async () => {
@@ -671,7 +741,7 @@ describe('AvailabilityScreen', () => {
       fireEvent.click(screen.getByRole('link', { name: 'Mój grafik' }))
       expect(await screen.findByRole('dialog', { name: 'Zmiany jeszcze się nie zapisały' })).toBeInTheDocument()
       finish()
-      await waitFor(() => expect(screen.queryByText('Kiedy mogę pracować')).not.toBeInTheDocument())
+      await waitFor(() => expect(screen.queryByRole('grid')).not.toBeInTheDocument())
     } finally {
       vi.useRealTimers()
     }

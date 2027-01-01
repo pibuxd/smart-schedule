@@ -1,5 +1,5 @@
-import { Link, useBlocker } from '@tanstack/react-router'
-import { CalendarDays, Check } from 'lucide-react'
+import { useBlocker } from '@tanstack/react-router'
+import { Check } from 'lucide-react'
 import { onlineManager, useIsMutating, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 
@@ -10,26 +10,17 @@ import {
   useSaveMyCalendar,
   useSubmitMyAvailability,
 } from '../../api/generated/availability/availability'
-import type { AvailabilityPeriodOut, MyAvailabilityOut, MyCalendarOut } from '../../api/generated/model'
-import { ABOVE_BOTTOM_BAR } from '../../components/ui/bottom-bar'
+import type { MyAvailabilityOut, MyCalendarOut, MyLeaveOut } from '../../api/generated/model'
 import { Button } from '../../components/ui/button'
-import { PageTitle } from '../../components/ui/heading'
 import { Sheet } from '../../components/ui/sheet'
-import { ErrorState, InlineError, Loading, Note } from '../../components/ui/status'
+import { ErrorState, InlineError, Loading } from '../../components/ui/status'
 import { errorMessage, failedToRead, NETWORK_PROBLEM, shouldRetry } from '../../lib/api-error'
-import {
-  addDays,
-  dayAndMonth,
-  parseDate,
-  periodWords,
-  shiftMonth,
-  toIsoDate,
-  weekdayGenitive,
-} from '../../lib/dates'
+import { addDays, parseDate, shiftMonth, toIsoDate } from '../../lib/dates'
+import { AvailabilityBar, SendToManager, WaitingForInternet } from './AvailabilityBar'
 import { AvailabilityCalendar } from './AvailabilityCalendar'
 import { BrushPicker } from './BrushPicker'
 import { firstGridDay, firstShownDay } from '../../lib/calendar-weeks'
-import { cn } from '../../lib/cn'
+import { ClosedAnswer, ClosedNote, type WhyClosed } from './ClosedDays'
 import { DayHoursSheet } from './DayHoursSheet'
 import { DaysWithHours } from './DaysWithHours'
 import {
@@ -41,15 +32,18 @@ import {
   toDayIn,
 } from './marks'
 import { isActiveLeave } from './leaves'
-import { LeaveQuestion, MyLeaves } from './MyLeaves'
+import { LeaveAnswer, LeaveQuestion, MyLeaves } from './MyLeaves'
 import { MonthPager } from './MonthPager'
 import { monthBounds, monthOf, MONTHS_AHEAD } from './months'
+import type { SaveStatus } from './once-saved'
 import { type Brush, FIRST_BRUSH, useDayPainting } from './painting'
+import { PeriodNote } from './PeriodNote'
 import { RequestsSection } from './RequestsSection'
 
 const NO_DAYS: string[] = []
 
-type SaveStatus = 'saved' | 'saving' | 'failed'
+/** What stays in the strip after a tap, until the next one. */
+type Answer = { leave: MyLeaveOut; expectedAtOnce: boolean } | { closed: string } | null
 /** Marks the server does not have yet; `retry` sends the ones it did not take again. Null when everything is saved. */
 type Unsaved = { retry?: () => void } | null
 
@@ -143,12 +137,13 @@ export function AvailabilityScreen({
 
   return (
     <div className="grid gap-4">
-      <PageTitle>Kiedy mogę pracować</PageTitle>
       <MonthPager
         month={month}
         onChange={unsaved ? setOtherMonth : setChosen}
-        canGoBack={!saving && month > thisMonth}
-        canGoForward={!saving && month < lastMonth}
+        canGoBack={month > thisMonth}
+        canGoForward={month < lastMonth}
+        // A slow save (`unsaved`) is asked about instead.
+        busy={saving && unsaved === null}
       />
       <MonthEditor
         key={`${companyId}:${month}`}
@@ -199,60 +194,6 @@ export function AvailabilityScreen({
         </div>
       </Sheet>
     </div>
-  )
-}
-
-/** What the manager is waiting for, if anything. */
-function PeriodNote({
-  period,
-  readOnly,
-  today,
-  onlyAnswer,
-  sent,
-}: {
-  period: AvailabilityPeriodOut | null
-  readOnly: boolean
-  today: Date
-  onlyAnswer: boolean
-  sent: boolean
-}) {
-  let text: React.ReactNode
-  if (readOnly) {
-    text = 'Firma ma teraz wstrzymany dostęp do aplikacji, więc nic nie zaznaczysz. Grafik nadal widać.'
-  } else if (!period) {
-    // Nothing to say before the manager asks: marking days needs no explanation (Piotr, 30.11.2026).
-    return null
-  } else if (onlyAnswer) {
-    text = (
-      <>
-        Kierownik pyta, kiedy możesz pracować {periodWords(period.start, period.end)}, ale na szare dni grafik jest już
-        ułożony.{!sent && ' Wyślij mu odpowiedź bez zaznaczania.'}
-      </>
-    )
-  } else {
-    // One sentence: the deadline is what the person needs.
-    const deadline = parseDate(period.deadline)
-    const when = periodWords(period.start, period.end)
-    text =
-      toIsoDate(today) > period.deadline ? (
-        <>
-          Termin minął {dayAndMonth(deadline)}, ale do ułożenia grafiku możesz jeszcze zmieniać dni {when}.
-        </>
-      ) : (
-        <>
-          Zaznacz, kiedy możesz pracować {when}, do{' '}
-          <b className="text-base">
-            {weekdayGenitive(deadline)} {dayAndMonth(deadline)}
-          </b>
-          .
-        </>
-      )
-  }
-  // A note with a stripe: a pale blue box looked like a button that says "Zaznacz…".
-  return (
-    <Note icon={CalendarDays} className="text-sm">
-      {text}
-    </Note>
   )
 }
 
@@ -354,6 +295,7 @@ function AvailabilityEditor({
   const sending = useRef<Record<string, number>>({})
   const failed = useRef<Marks>({})
   const stroke = useRef<Marks | null>(null)
+  const [answer, setAnswer] = useState<Answer>(null)
   const queryClient = useQueryClient()
 
   useEffect(() => {
@@ -374,6 +316,7 @@ function AvailabilityEditor({
     marksRef.current = { ...marksRef.current, ...changes }
     setMarks(marksRef.current)
     setDropped(null)
+    setAnswer(null)
   }, [])
 
   const send = useCallback(
@@ -444,6 +387,12 @@ function AvailabilityEditor({
   }, [status, onUnsaved, send])
 
   const { paint, endStroke } = useDayPainting({ brush, locked: fixed, marksRef, stroke, apply, onChanged: changed, onOpenDay: setOpenDay })
+  const whyClosed = (date: string): WhyClosed => {
+    if (readOnly) return 'access'
+    if (date < today) return 'past'
+    if (unpublished.has(date)) return 'preparing'
+    return locked.has(date) ? 'published' : 'leave'
+  }
 
   const open = dates.filter((date) => !locked.has(date))
   const counts = countStates(marks, open)
@@ -460,16 +409,9 @@ function AvailabilityEditor({
         readOnly={readOnly}
         today={now}
         onlyAnswer={onlyAnswer}
-        sent={Boolean(submittedAt)}
+        sentAt={submittedAt}
+        byManager={byManager}
       />
-
-      {editable && (
-        <div className="flex justify-end">
-          {!online && status === 'saving'
-            ? <span role="status">Brak internetu. Zapiszę zmiany po połączeniu. Zostaw tę stronę otwartą.</span>
-            : <SaveIndicator status={dropped && status === 'saved' ? 'failed' : status} />}
-        </div>
-      )}
 
       {initial.location_names.length > 1 && (
         <p className="m-0 text-sm text-ink-muted">
@@ -478,35 +420,14 @@ function AvailabilityEditor({
         </p>
       )}
 
-      {preparing && (
-        <p className="m-0 text-sm text-ink-muted">
-          Grafik na {arranged ? 'część szarych dni' : 'szare dni'} jest w przygotowaniu. Zobaczysz go w{' '}
-          <Link to="/grafik" className="font-semibold text-accent underline">Moim grafiku</Link>, gdy kierownik go
-          opublikuje.
-          {!arranged && ' Jeśli coś Ci wypadło, skontaktuj się z kierownikiem.'}
-        </p>
-      )}
-
-      {arranged && (
-        <p className="m-0 text-sm text-ink-muted">
-          {preparing ? 'Na pozostałe szare dni grafik jest już opublikowany.' : 'Na szare dni grafik jest już opublikowany.'}{' '}
-          {readOnly ? 'Jeśli coś Ci wypadło, skontaktuj się z kierownikiem.' : <>
-            Jeśli masz opublikowaną zmianę, która jeszcze się nie zaczęła, możesz ją oddać w{' '}
-            <Link to="/grafik" className="font-semibold text-accent underline">Moim grafiku</Link>.
-            W pozostałych przypadkach skontaktuj się z kierownikiem.
-          </>}
-        </p>
-      )}
-
-      {dropped && <InlineError>{dropped}</InlineError>}
-      {status === 'failed' && (
-        <div className="grid gap-2">
-          <InlineError>{saveError ?? NETWORK_PROBLEM}</InlineError>
-          <Button variant="secondary" size="normal" onClick={() => send({ ...failed.current })}>
-            Zapisz jeszcze raz
-          </Button>
-        </div>
-      )}
+      <ClosedNote
+        start={initial.start}
+        end={initial.end}
+        all={open.length === 0}
+        published={arranged}
+        preparing={preparing}
+        readOnly={readOnly}
+      />
 
       <AvailabilityCalendar
         start={initial.start}
@@ -518,82 +439,93 @@ function AvailabilityEditor({
         leave={leaveDays}
         onPaint={paint}
         onStroke={endStroke}
+        onClosed={(date) => setAnswer({ closed: date })}
       />
 
       <DaysWithHours marks={marks} dates={shown} locked={locked} editable={editable} onOpen={setOpenDay} />
 
       {open.length > 0 && (
-        <p className="m-0 flex flex-wrap gap-x-3.5 gap-y-1 text-sm text-ink-muted" aria-live="polite">
-          <span>
-            Chętnie: <b className="text-ink">{counts.prefer}</b>
-          </span>
-          <span>
-            Mogę: <b className="text-ink">{counts.neutral}</b>
-          </span>
-          <span>
-            Nie mogę: <b className="text-ink">{counts.cannot}</b>
-          </span>
-        </p>
+        <div className="flex flex-wrap items-baseline gap-x-3.5 gap-y-1 text-sm text-ink-muted">
+          <p className="m-0 flex flex-wrap gap-x-3.5 gap-y-1" aria-live="polite">
+            <span>
+              Chętnie: <b className="text-ink">{counts.prefer}</b>
+            </span>
+            <span>
+              Mogę: <b className="text-ink">{counts.neutral}</b>
+            </span>
+            <span>
+              Nie mogę: <b className="text-ink">{counts.cannot}</b>
+            </span>
+          </p>
+          {editable && <SaveIndicator status={dropped && status === 'saved' ? 'failed' : status} />}
+        </div>
       )}
 
-      {editable && (
-        // Stays at the bottom of the screen while scrolling, so what a finger marks is always in sight.
-        <div
-          className={cn(
-            'sticky z-20 -mx-4 border-t border-line bg-paper px-4 pt-2 pb-2.5',
-            ABOVE_BOTTOM_BAR,
-            // A short phone screen keeps more of the calendar in sight; lying on its side, the bar scrolls with the page.
-            '[@media(max-height:800px)]:pt-1.5 [@media(max-height:800px)]:pb-1.5 [@media(max-height:500px)]:static',
-          )}
-        >
-          {maybeLeave.length > 0 && (
+      {(editable || onlyAnswer || answer) && (
+        <AvailabilityBar>
+          {!online && status === 'saving' && <WaitingForInternet />}
+          {dropped && <InlineError>{dropped}</InlineError>}
+          {status === 'failed' && <InlineError>{saveError ?? NETWORK_PROBLEM}</InlineError>}
+          {answer && 'closed' in answer && <ClosedAnswer date={answer.closed} why={whyClosed(answer.closed)} />}
+          {maybeLeave.length > 0 ? (
             <LeaveQuestion
               companyId={companyId}
               days={maybeLeave}
               needsApproval={initial.leave_needs_approval ?? true}
-              ready={status === 'saved'}
-              onAnswered={() => onMaybeLeave(() => [])}
+              status={status}
+              onAnswered={(leave) => {
+                onMaybeLeave(() => [])
+                setAnswer(leave ? { leave, expectedAtOnce: initial.leave_needs_approval === false } : null)
+              }}
+            />
+          ) : (
+            answer && 'leave' in answer && <LeaveAnswer {...answer} />
+          )}
+          {editable && (
+            <BrushPicker
+              brush={brush}
+              onChange={(next) => {
+                setAnswer(null)
+                onBrush(next)
+              }}
             />
           )}
-          <BrushPicker brush={brush} onChange={onBrush} />
-        </div>
+          {status === 'failed' ? (
+            <Button variant="secondary" wide onClick={() => send({ ...failed.current })}>
+              Zapisz jeszcze raz
+            </Button>
+          ) : (
+            // One filled button at a time: first the question about leave.
+            period &&
+            (editable || onlyAnswer) &&
+            maybeLeave.length === 0 && (
+              <SendToManager
+                period={period}
+                sent={Boolean(submittedAt)}
+                byManager={byManager}
+                status={status}
+                pending={submit.isPending}
+                error={submit.isError ? errorMessage(submit.error, NETWORK_PROBLEM) : null}
+                onSend={() =>
+                  submit.mutate(
+                    { data: { company_id: companyId, period_id: period.id } },
+                    {
+                      onSuccess: (r) =>
+                        setSubmitted({ period: period.id, at: (r.data as MyAvailabilityOut).submitted_at ?? null }),
+                    },
+                  )
+                }
+              />
+            )
+          )}
+        </AvailabilityBar>
       )}
 
-      {(editable || onlyAnswer) &&
-        (!period ? (
-          <p className="m-0 text-sm text-ink-muted">
-            Wszystko zapisuje się samo. Dni, których nie ruszysz, zostają jako „Mogę”.
-          </p>
-        ) : submittedAt ? (
-          <Note tone="done">
-            {byManager
-              ? `Kierownik wpisał Twoje dyspozycje ${dayAndMonth(new Date(submittedAt))}. Nie musisz ich wysyłać.`
-              : `Wysłane do kierownika ${dayAndMonth(new Date(submittedAt))}.`}
-            {!onlyAnswer &&
-              ' Dopóki kierownik nie ułoży grafiku, możesz jeszcze coś zmienić. Zapisuje się samo.'}
-          </Note>
-        ) : (
-          <div className="grid gap-2">
-            <Button
-              wide
-              disabled={submit.isPending || status !== 'saved'}
-              onClick={() =>
-                submit.mutate(
-                  { data: { company_id: companyId, period_id: period.id } },
-                  { onSuccess: (r) => setSubmitted({ period: period.id, at: (r.data as MyAvailabilityOut).submitted_at ?? null }) },
-                )
-              }
-            >
-              Wyślij kierownikowi
-            </Button>
-            {editable && (
-              <p className="m-0 text-sm text-ink-muted">
-                Wszystko zapisuje się samo. Dni, których nie ruszysz, zostają jako „Mogę”.
-              </p>
-            )}
-            {submit.isError && <InlineError>{errorMessage(submit.error, NETWORK_PROBLEM)}</InlineError>}
-          </div>
-        ))}
+      {editable && (
+        <p className="m-0 text-sm text-ink-muted">
+          Wszystko zapisuje się samo. Dni, których nie ruszysz, zostają jako „Mogę”.
+        </p>
+      )}
 
       <MyLeaves leaves={initial.leaves ?? []} readOnly={readOnly} />
 
@@ -634,21 +566,19 @@ function AvailabilityEditor({
   )
 }
 
+/** Beside the counts, right above the strip: whether the server already has them. */
 function SaveIndicator({ status }: { status: SaveStatus }) {
-  if (status === 'saving') {
-    return (
-      <span role="status" className="pt-1 text-sm whitespace-nowrap text-ink-muted">
-        Zapisuję…
-      </span>
-    )
-  }
-  if (status === 'failed') {
-    return <span className="pt-1 text-sm font-semibold whitespace-nowrap text-cannot">Nie zapisano</span>
-  }
+  if (status === 'failed') return <span className="ml-auto font-semibold text-cannot">Nie zapisano</span>
   return (
-    <span role="status" className="flex items-center gap-1 pt-1 text-sm font-semibold whitespace-nowrap text-prefer">
-      <Check aria-hidden="true" size={16} />
-      Zapisane
+    <span role="status" className="ml-auto flex items-center gap-1 whitespace-nowrap">
+      {status === 'saving' ? (
+        'Zapisuję…'
+      ) : (
+        <b className="flex items-center gap-1 font-semibold text-prefer">
+          <Check aria-hidden="true" size={16} />
+          Zapisane
+        </b>
+      )}
     </span>
   )
 }

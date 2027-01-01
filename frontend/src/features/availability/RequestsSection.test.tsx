@@ -935,7 +935,7 @@ describe("reports of other hours in the chat", () => {
 
     fireEvent.click(within(card).getByRole("button", { name: "Oddaj zmianę" }));
 
-    expect(await within(card).findByText(/Daliśmy znać 2 osobom z Twojego lokalu/)).toBeInTheDocument();
+    expect(await within(card).findByText(/Powiadomienie poszło do 2 osób z Twojego lokalu/)).toBeInTheDocument();
     expect(within(card).queryByRole("button")).not.toBeInTheDocument();
     expect(calls.filter((c) => c.method === "POST")).toHaveLength(1);
   });
