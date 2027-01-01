@@ -26,7 +26,7 @@ describe('dropWords', () => {
   })
 
   it('shows the scores after a swap that is allowed', () => {
-    expect(dropWords(anna, marek, check({}))).toMatchObject({ verdict: 'Można. Zasady 91,3 %, prośby 88 %.', bad: false })
+    expect(dropWords(anna, marek, check({}))).toMatchObject({ verdict: 'Można. Zasady 91,3\u00a0%, prośby 88\u00a0%.', bad: false })
   })
 
   it('shows the first problem of a swap that breaks a rule, and a failed check', () => {

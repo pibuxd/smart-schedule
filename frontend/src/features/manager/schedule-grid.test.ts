@@ -63,9 +63,8 @@ describe('buildGrid', () => {
     const { columns, rows } = buildGrid(shifts, '2026-12-01', '2026-12-01')
     expect(columns.map((c) => c.key)).toEqual(['|p1', 'Ranna|p1', OWN_HOURS_COLUMN])
     expect(rows[0].cells[OWN_HOURS_COLUMN].map((s) => s.id)).toEqual(['a', 'b'])
-    // An empty one only where a shift can be added.
+    // No column without such a shift.
     expect(buildGrid(shifts.slice(3), '2026-12-01', '2026-12-01').columns).toHaveLength(1)
-    expect(buildGrid([], '2026-12-01', '2026-12-01', { ownHours: true }).columns.map((c) => c.key)).toEqual([OWN_HOURS_COLUMN])
   })
 })
 
@@ -81,6 +80,6 @@ describe('swapChanges', () => {
 })
 
 it('writes percentages the Polish way', () => {
-  expect(percent(91.256)).toBe('91,3 %')
-  expect(percent(100)).toBe('100 %')
+  expect(percent(91.256)).toBe('91,3\u00a0%') // never broken before the sign
+  expect(percent(100)).toBe('100\u00a0%')
 })

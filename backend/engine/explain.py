@@ -252,8 +252,8 @@ def _summary(problem: Problem, slot_id: str, current: str | None, candidates: li
             parts = [f"{words} ({_people(n)})" for words, n in reasons.most_common()]
             return "Nikt nie mógł wziąć tej zmiany. Powody: " + ", ".join(parts) + "."
         return (
-            f"Tę zmianę {_can(len(able))} wziąć {_people(len(able))} z listy niżej, ale każda z nich jest potrzebna "
-            "gdzie indziej albo złamałaby ważniejsze zasady. Możesz wpisać kogoś ręcznie."
+            f"Tę zmianę {_can(len(able))} wziąć {_people(len(able))}, ale każda z nich jest potrzebna gdzie indziej "
+            "albo złamałaby ważniejsze zasady. Możesz wpisać kogoś ręcznie."
         )
     person = next((c for c in candidates if c.current), None)
     if person is None:  # the person lost the position since; the validator reports it

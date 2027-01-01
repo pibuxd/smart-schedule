@@ -634,8 +634,8 @@ Zwykłe układanie nigdy nie zmienia godzin zmian. Bywa, że zmiana zostaje bez 
 
 - Przycisk jest w „Grafiku” w „Ułóż ponownie”, obok „Ułóż od nowa” i „Ułóż inaczej”. Nad szkicem, w którym są zmiany bez
   obsady, jest też uwaga z tym samym przyciskiem: „Bez obsady: 2 zmiany. Możesz spróbować ułożyć grafik z widełkami,
-  czyli z przesuniętymi godzinami zmian. To może potrwać do minuty.” Pod grafikiem ułożonym już z widełkami tej uwagi
-  nie ma. Samo z siebie nic się nie układa.
+  czyli z przesuniętymi godzinami zmian.” Pod grafikiem ułożonym już z widełkami tej uwagi nie ma. Samo z siebie nic się
+  nie układa.
 - Kierownik podaje widełki: o ile najwyżej mogą się przesunąć godziny (od 30 minut do 4 godzin), najkrótszą i najdłuższą
   zmianę oraz czy każde stanowisko przesuwa się osobno, czy wszystkie razem. Przeglądarka pamięta ostatni wybór dla lokalu.
 - Godziny zmieniają się tylko w dniach, w których przy zwykłych godzinach zostaje zmiana bez obsady. Przesuwa się styk

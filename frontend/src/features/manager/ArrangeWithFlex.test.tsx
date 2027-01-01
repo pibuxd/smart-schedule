@@ -115,7 +115,7 @@ describe('FlexButton', () => {
 })
 
 describe('FlexNotice', () => {
-  it('says how many shifts have nobody and how long trying takes', async () => {
+  it('says how many shifts have nobody and what can be tried', async () => {
     renderScreen(
       <FlexNotice holes={3}>
         <button type="button">Ułóż z widełkami</button>
@@ -123,7 +123,7 @@ describe('FlexNotice', () => {
     )
     const notice = await screen.findByRole('region', { name: 'Widełki godzin' })
     expect(notice).toHaveTextContent(
-      'Bez obsady: 3 zmiany. Możesz spróbować ułożyć grafik z widełkami, czyli z przesuniętymi godzinami zmian. To może potrwać do minuty.',
+      'Bez obsady: 3 zmiany. Możesz spróbować ułożyć grafik z widełkami, czyli z przesuniętymi godzinami zmian.',
     )
     expect(within(notice).getByRole('button', { name: 'Ułóż z widełkami' })).toBeInTheDocument()
   })
@@ -186,6 +186,6 @@ describe('RunProgress of arranging with moved hours', () => {
         <RunProgress runId="r1" />
       </AsManager>,
     )
-    expect(await screen.findByText('To trwa do minuty.')).toBeInTheDocument()
+    expect(await screen.findByText('Zwykle trwa to do minuty.')).toBeInTheDocument()
   })
 })

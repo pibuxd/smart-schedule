@@ -99,7 +99,7 @@ const type = (field: HTMLElement, value: string) => fireEvent.change(field, { ta
 
 /** "Dodaj zmianę" for Wednesday, filled in for a person. */
 async function addShift(name: string, start = '15:00', end = '19:30') {
-  fireEvent.click(await screen.findByRole('button', { name: 'Dodaj zmianę w innych godzinach, śr 2 grudnia' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Dodaj zmianę, śr 2 grudnia' }))
   const sheet = await inside()
   await chooseOption('Osoba', name)
   type(sheet.getByLabelText('Od'), start)
@@ -219,7 +219,7 @@ describe('Shifts in any hours', () => {
     api({ data: { ...version, shifts: [] } })
     show()
     expect(await screen.findByText('W tym grafiku nie ma zmian')).toBeInTheDocument()
-    expect(screen.getAllByRole('button', { name: /^Dodaj zmianę w innych godzinach/ })).toHaveLength(2)
+    expect(screen.getAllByRole('button', { name: /^Dodaj zmianę, / })).toHaveLength(2)
   })
 })
 

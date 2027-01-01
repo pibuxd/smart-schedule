@@ -1,4 +1,4 @@
-import type { SubscriptionOut, VersionShiftOut } from '../../api/generated/model'
+import type { PeriodOut, SubscriptionOut, VersionShiftOut } from '../../api/generated/model'
 import type { TagTone } from '../../components/ui/tag'
 import { dayAndMonth, parseDate, periodWords, toIsoDate, weekdayShort } from '../../lib/dates'
 
@@ -7,6 +7,12 @@ export const PERIOD_STATUS: Record<string, string> = {
   draft: 'Szkic grafiku',
   published: 'Grafik opublikowany',
 }
+
+/** The one tag of a published schedule with a newer draft, which alone would read "opublikowany" and "szkic" at once. */
+export const CORRECTION_WAITS = 'Poprawki czekają na publikację'
+
+export const correctionWaits = (period: Pick<PeriodOut, 'status' | 'latest_version_status'>) =>
+  period.status === 'published' && period.latest_version_status === 'draft'
 
 /** The tone of a schedule's tag, the same on every screen: until it is out it waits for somebody. */
 export const STATUS_TONE: Record<string, TagTone> = { collecting: 'wait', draft: 'wait', published: 'done' }
@@ -21,6 +27,10 @@ export function shortDay(iso: string): string {
   const day = parseDate(iso)
   return `${weekdayShort(day)} ${dayAndMonth(day)}`
 }
+
+/** "1.12, 14:05": when a version was made or a shift changed hands. */
+export const dateTimeText = (iso: string) =>
+  new Date(iso).toLocaleString('pl-PL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })
 
 /** Days from today to the deadline: negative when it has passed. */
 export function daysUntil(iso: string, today: Date = new Date()): number {
@@ -44,12 +54,17 @@ export function namesList(names: string[], shown = 3): string {
   return `${names.slice(0, shown).join(', ')} i ${rest} ${rest === 1 ? 'inna osoba' : rest < 5 ? 'inne osoby' : 'innych osób'}`
 }
 
-/** Polish count: `countWords(3, ['prośba', 'prośby', 'próśb'])` is "3 prośby" (1, 2–4 except 12–14, the rest). */
-export function countWords(n: number, [one, few, many]: [string, string, string]): string {
-  if (n === 1) return `1 ${one}`
+/** The form that goes with a number (1, 2–4 except 12–14, the rest): `formFor(3, ['widzi', 'widzą', 'widzi'])` is "widzą". */
+export function formFor(n: number, [one, few, many]: [string, string, string]): string {
+  if (n === 1) return one
   const last = n % 10
   const teen = n % 100 >= 12 && n % 100 <= 14
-  return `${n} ${last >= 2 && last <= 4 && !teen ? few : many}`
+  return last >= 2 && last <= 4 && !teen ? few : many
+}
+
+/** Polish count: `countWords(3, ['prośba', 'prośby', 'próśb'])` is "3 prośby". */
+export function countWords(n: number, forms: [string, string, string]): string {
+  return `${n} ${formFor(n, forms)}`
 }
 
 /** 1 osoba, 2 osoby, 5 osób */

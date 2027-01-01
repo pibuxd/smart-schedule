@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { ExperiencedShortOut } from '../../api/generated/model'
 import { mockApi, renderScreen } from '../../test/render'
-import { ArrangeButton, RunProgress } from './ArrangeSchedule'
+import { ArrangeButton, ArrangeSheet, RunProgress } from './ArrangeSchedule'
 import { AssistantDrawerContext } from './assistant-drawer'
 import { AsManager } from './test-utils'
 
@@ -41,6 +41,52 @@ describe('RunProgress', () => {
       expect(calls.some((c) => c.method === 'POST' && c.url.endsWith('/api/generation-runs/r1/cancel'))).toBe(true),
     )
     expect(await screen.findByText('Anulowane. Nic się nie zmieniło.')).toBeInTheDocument()
+  })
+
+  it('counts the time since it started and says what it works with, without guessing how much is done', async () => {
+    const now = Date.now()
+    const started = new Date(now - 65_000).toISOString()
+    mockApi(() => [200, { ...run, created_at: started, started_at: started, facts: { shifts: 296, people: 23, answered: 20, rules: 12 } }])
+    renderScreen(
+      <AsManager>
+        <RunProgress runId="r1" />
+      </AsManager>,
+    )
+    expect(await screen.findByText('Układam grafik…')).toHaveAttribute('role', 'status')
+    const clock = screen.getByRole('timer')
+    const before = clock.textContent
+    expect(before).toMatch(/^1:\d\d$/)
+    await waitFor(() => expect(clock.textContent).not.toBe(before), { timeout: 3000 })
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      '296 zmian do obsadzenia',
+      '23 osoby, z dyspozycjami: 20',
+      '12 zasad lokalu',
+    ])
+    expect(screen.getByText(/^Możesz przejść na inny ekran\./)).toBeInTheDocument()
+    expect(screen.queryByText(/%/)).not.toBeInTheDocument()
+  })
+
+  it('has neither a clock nor numbers while it waits in the queue, and is one line on the list of locations', async () => {
+    mockApi(() => [200, { ...run, status: 'queued', started_at: null, created_at: new Date().toISOString() }])
+    const { unmount } = renderScreen(
+      <AsManager>
+        <RunProgress runId="r1" />
+      </AsManager>,
+    )
+    expect(await screen.findByText('Grafik czeka w kolejce…')).toBeInTheDocument()
+    expect(screen.queryByRole('timer')).not.toBeInTheDocument()
+    expect(screen.queryByRole('listitem')).not.toBeInTheDocument()
+    unmount()
+
+    const facts = { shifts: 296, people: 23, answered: 20, rules: 12 }
+    mockApi(() => [200, { ...run, facts }])
+    renderScreen(
+      <AsManager>
+        <RunProgress runId="r1" compact />
+      </AsManager>,
+    )
+    expect(await screen.findByText('Układam grafik…')).toBeInTheDocument()
+    expect(screen.queryByText(/do obsadzenia/)).not.toBeInTheDocument()
   })
 
   it('has no cancel button when the company is read-only', async () => {
@@ -123,15 +169,14 @@ describe('ArrangeButton', () => {
     const calls = mockApi(() => [200, [run]])
     renderScreen(
       <AsManager>
-        <ArrangeButton targets={[{ ...target, hasVersion: true, manualChanges: 2 }]} different />
+        <ArrangeSheet open onOpenChange={() => {}} targets={[{ ...target, hasVersion: true, manualChanges: 2 }]} different />
       </AsManager>,
     )
-    fireEvent.click(await screen.findByRole('button', { name: 'Ułóż inaczej' }))
     const sheet = await screen.findByRole('dialog')
     expect(sheet).toHaveTextContent('Ułożyć inny grafik?')
     expect(sheet).toHaveTextContent('Co trzecia zmiana dostanie inną osobę niż we wcześniejszych wersjach')
     expect(sheet).toHaveTextContent('Stracisz ręczne poprawki bez przypięcia: 2.')
-    expect(sheet).toHaveTextContent('Gdy nowy będzie gorszy, usuń go koszem, a wróci obecny razem z poprawkami.')
+    expect(sheet).toHaveTextContent('Gdy nowy będzie gorszy, usuń go („Więcej”, „Usuń szkic”), a wróci obecny razem z poprawkami.')
 
     fireEvent.click(within(sheet).getByRole('button', { name: 'Ułóż inny grafik' }))
     await waitFor(() => {
@@ -147,13 +192,12 @@ describe('ArrangeButton', () => {
     const { unmount } = renderScreen(
       <AsManager>
         <AssistantDrawerContext.Provider value={drawer}>
-          <ArrangeButton targets={[{ ...target, hasVersion: true }]} different />
+          <ArrangeSheet open onOpenChange={() => {}} targets={[{ ...target, hasVersion: true }]} different />
         </AssistantDrawerContext.Provider>
       </AsManager>,
     )
-    fireEvent.click(await screen.findByRole('button', { name: 'Ułóż inaczej' }))
     const sheet = await screen.findByRole('dialog')
-    expect(sheet).toHaveTextContent('Gdy nowy będzie gorszy, usuń go koszem, a wróci obecny.')
+    expect(sheet).toHaveTextContent('Gdy nowy będzie gorszy, usuń go („Więcej”, „Usuń szkic”), a wróci obecny.')
     fireEvent.click(within(sheet).getByRole('button', { name: 'Napisz asystentowi, co ma być inaczej' }))
     expect(openChat).toHaveBeenCalledWith({ locationId: 'l1', periodId: 'p1', text: 'Ułóż inny grafik, żeby ' })
     unmount()
@@ -161,11 +205,10 @@ describe('ArrangeButton', () => {
     renderScreen(
       <AsManager>
         <AssistantDrawerContext.Provider value={drawer}>
-          <ArrangeButton targets={[{ ...target, hasVersion: true, published: true }]} different />
+          <ArrangeSheet open onOpenChange={() => {}} targets={[{ ...target, hasVersion: true, published: true }]} different />
         </AssistantDrawerContext.Provider>
       </AsManager>,
     )
-    fireEvent.click(await screen.findByRole('button', { name: 'Ułóż inaczej' }))
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Napisz asystentowi, co ma być inaczej' })).not.toBeInTheDocument()
   })

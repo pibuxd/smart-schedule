@@ -64,8 +64,9 @@ export function AssistantDrawerProvider({ children }: { children: ReactNode }) {
     }),
     [],
   )
+  const value = useMemo(() => ({ ...api, open }), [api, open])
   return (
-    <AssistantDrawerContext.Provider value={api}>
+    <AssistantDrawerContext.Provider value={value}>
       {/* On a wide screen the page moves aside, so the agreements stay visible next to the chat. */}
       <div className={cn('min-w-0', open ? 'xl:pr-[420px]' : !readOnly && '[--fab-room:72px]')}>{children}</div>
       {!readOnly && (
