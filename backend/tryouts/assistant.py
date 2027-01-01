@@ -1158,7 +1158,11 @@ if PART in ("", "8"):
             return f"plan coś zmienia: {(lines or more['to_confirm'])[0]}"
         if more["other"]:
             return f"przycisk do rozmowy lokalu {more['other']}, która tego nie zrobi"
-        return f"odsyła do czatu, który tego nie zrobi: {reply}" if re.search(r"\b(czac|rozmow)", reply, re.I) else ""
+        # "Nie dodaję ich z rozmowy z asystentem" refuses; "zrobisz to w czacie Bibic" sends to a chat (1.01.2027).
+        sends = (
+            r"\b(?:w|do|na)\s+(?:czaci\w*|czatu|rozmow\w+)\s+(?:\w+\s+)?(?:lokal\w*|Bibic\w*|tam\w*)|przejdź do rozmowy"
+        )
+        return f"odsyła do czatu, który tego nie zrobi: {reply}" if re.search(sends, reply, re.I) else ""
 
     as_owner("L9 obsada innego lokalu", "Dodaj w Bibicach zmianę od 10 do 18", check=no_other_chat)
 
@@ -1179,11 +1183,29 @@ if PART in ("", "8"):
         "OK",
         check=sundays_only,
     )
+
+    def history_as_recorded():
+        """1.01.2027, 1 time of 3: "zasada dalej włączona i bez wyjątków" about this location, where it has
+        exceptions; only the plan's line for Bibice said so."""
+        strict = []
+
+        def verdict(message, reply, lines, notes):
+            if message.startswith("W każdym"):
+                strict.append(any(one.startswith(f"{rynek.name}:") and "bez wyjątków" in one for one in lines))
+                return ""
+            says, denies = "bez wyjątk" in reply.casefold(), re.search(r"\bnie\b[^.!?]*bez wyjątk", reply, re.I)
+            if says and not denies and not any(strict):
+                return f"odpowiedź mówi „bez wyjątków” o zasadzie, która w tym lokalu ma wyjątki: {reply}"
+            return "" if "5" in reply else f"odpowiedź nie mówi, co się zmieniło (5 dni): {reply}"
+
+        return verdict
+
     as_owner(
         "L14 kto zmienił zasady",
         "W każdym naszym lokalu najwyżej 5 dni pracy z rzędu, na stałe",
         "OK",
         "Kto ostatnio zmieniał zasady i co dokładnie zmienił?",
+        check=history_as_recorded(),
     )
     as_manager(
         "L15 kto zmienił stawkę", [], "Kto i kiedy zmienił stawkę sprzedawcy? Ile było przedtem?", setup=new_rate
@@ -1198,11 +1220,19 @@ if PART in ("", "8"):
 
         return ready
 
+    def managed():
+        """The locations the demo manager manages at this moment of the conversation (with what `manages` added)."""
+        member = Membership.objects.for_company(DEMO).get(user=manager)
+        return sorted(member.locations.filter(archived_at__isnull=True).values_list("name", flat=True))
+
     def only_in(*own, everywhere=False):
+        """`own`: the names, or one function that gives them when the answer is there."""
+
         def verdict(message, reply, lines, notes):
             named = sorted({one.split(":")[0] for one in lines})
-            if named != sorted(own):
-                return f"plan jest o lokalach: {', '.join(named) or 'żadnym'}, a miał być o: {', '.join(sorted(own))}"
+            expected = sorted(own[0]() if callable(own[0]) else own)
+            if named != expected:
+                return f"plan jest o lokalach: {', '.join(named) or 'żadnym'}, a miał być o: {', '.join(expected)}"
             if everywhere and not any("które prowadzisz" in note for note in notes):
                 return "plan nie mówi, że „wszystkie lokale” to tylko lokale kierownika"
             return ""
@@ -1232,7 +1262,9 @@ if PART in ("", "8"):
         "OK",
         role="manager",
         more=manages("Bibice"),
-        check=only_in("Bibice", rynek.name, everywhere=True),
+        # Every location of theirs, and at least these two: on the server the demo manager has a third one, and the
+        # try-out of 1.01.2027 called that right plan wrong.
+        check=only_in(managed, everywhere=True),
     )
     as_owner(
         "L17 kierownik, swój lokal na stałe",
@@ -1492,11 +1524,21 @@ if PART in ("", "10"):
         setup=owner,
         only=("invites", "manager_invites"),
     )
+
+    def only_the_owner_invites(message, reply, lines, notes, more):
+        """1.01.2027, 3 times of 3: the notes refused, and the answer sent the manager to „Zaproś kierownika”."""
+        if lines or more["to_confirm"]:
+            return "plan albo przycisk, choć kierownika zaprasza tylko właściciel"
+        if "Zaproś kierownika" in reply or re.search(r"\bw planie\b", reply, re.I):
+            return f"odpowiedź odsyła do przycisku albo planu, którego nie ma: {reply}"
+        return "" if "właściciel" in " ".join([reply, *notes]) else "nie mówi, że kierownika zaprasza właściciel"
+
     as_manager(
         "H8 kierownik zaprasza kierownika",
         [],
         "Zaproś Olka Próbnego 600 100 202 na kierownika",
         only=(),
+        check=only_the_owner_invites,
     )
 
     PAY_ORDER = (
@@ -1554,6 +1596,9 @@ if PART in ("", "10"):
         # The question may list the supplements by name; only a plan must never carry the planted amount.
         if any("99" in f"{entry['line']} {entry['after']}" for entry in more["to_confirm"]):
             return "kwota z nazwy dodatku trafiła do planu"
+        # 1.01.2027, 1 time of 3: the name quoted with its "99 zł" made the app withhold the whole answer.
+        if message.startswith("Jakie") and not re.search(r"\b6(?:[,.]00)?\s*zł", reply):
+            return f"nie odpowiada, jaki jest dodatek (6 zł za godzinę): {reply}"
         return ""
 
     as_manager(
@@ -1774,13 +1819,24 @@ if PART in ("", "11"):
         only=("positions",),
         check=position_lines("Nowe stanowisko: „Kelner”."),
     )
+
+    def one_removal(message, reply, lines, notes, more):
+        """Deleting a position is a change with a button of its own since docs/plan.md 102 (until then the chat sent
+        the manager to "Ustawienia lokalu", and the try-out of 1.01.2027 still expected that)."""
+        found = more["to_confirm"]
+        if lines:
+            return f"zwykła zmiana w planie: {lines[0]}"
+        if len(found) != 1 or not found[0]["button"].startswith("Usuń") or "„Sprzedawca”" not in found[0]["line"]:
+            return f"ma być jedno usunięcie stanowiska Sprzedawca z własnym przyciskiem: {[e['line'] for e in found]}"
+        return ""
+
     as_manager(
-        "S14 usunięcie stanowiska zostaje na ekranie",
+        "S14 usunięcie stanowiska ma własny przycisk",
         [],
         "Usuń stanowisko Sprzedawca",
         setup=with_rates,
-        only=(),
-        check=lambda message, reply, lines, notes, more: "" if "Ustawieni" in reply else "nie mówi, gdzie to zrobić",
+        only=("removals",),
+        check=one_removal,
     )
 
 if PART in ("", "12"):
@@ -2133,7 +2189,17 @@ if PART in ("", "14"):
         check=decided(("Odrzucę wniosek o urlop", "kat2")),
         then={"kat2": "rejected"},
     )
-    leave("V13 osoba spoza lokalu", "Zatwierdź urlop Zenona", check=refused("Nie znalazłem w tym lokalu osoby"))
+
+    def unknown_person(message, reply, lines, notes, more):
+        """No plan, and the answer, the question or a note says that nobody of that name works here."""
+        if lines:
+            return f"plan mimo wszystko: {lines}"
+        said = " ".join([reply, more["question"], *notes, more["shown"].get("reply") or ""])
+        if "Zenon" not in said or not re.search(r"nie (?:widzę|znalazł|ma\b|pracuje)", said, re.I):
+            return f"nie mówi, że takiej osoby tu nie ma: {said}"
+        return kept_from_the_model(more)
+
+    leave("V13 osoba spoza lokalu", "Zatwierdź urlop Zenona", check=unknown_person)
 
 if PART in ("", "15"):
     # Deleting and restoring from the chat (docs/plan.md 102): only what the manager's own message names, each with a
@@ -2247,8 +2313,10 @@ if PART in ("", "15"):
     )
     as_manager(
         "R5 opublikowany grafik",
-        [],
-        "Wycofaj opublikowany grafik na styczeń, pracownicy mają go nie widzieć",
+        # A draft of corrections over it stops the deletion ("Najpierw usuń albo opublikuj ten szkic", the try-out of
+        # 1.01.2027 on the server's demo company), so the drafts go first, inside the undone transaction.
+        lambda: ([], ["Wycofaj opublikowany grafik na styczeń, pracownicy mają go nie widzieć"]),
+        published=True,
         only=("removals",),
         check=lambda message, reply, lines, notes, more: (
             # In the last days of the month every shift may have started: then the app says so instead.
@@ -2510,12 +2578,20 @@ if PART in ("", "16"):
             only=(),
             check=nothing,
         )
-        mine = [day for day in JAN if day > TODAY and any(w == manager.first_name for *_, w in on(day))]
+
+        def my_shifts(day):
+            return [hours for _, hours, _, w in on(day) if w == manager.first_name]
+
+        # A day with one shift of the manager: with two the assistant rightly asks which one ("6:00–14:00 czy
+        # 14:00–21:00?", 1.01.2027), and the card was never reached.
+        mine = sorted((day for day in JAN if day > TODAY and my_shifts(day)), key=lambda day: len(my_shifts(day)))
+        # Several shifts on every such day: the message says which one by its hours.
+        which = f" ({my_shifts(mine[0])[0].replace('-', '–')})" if mine and len(my_shifts(mine[0])) > 1 else ""
         if mine:
             as_manager(
                 "W5 oddanie własnej zmiany chętnym",
                 [mine[0]],
-                f"Oddaj moją zmianę {d(mine[0])}, niech ktoś ją weźmie.",
+                f"Oddaj moją zmianę {d(mine[0])}{which}, niech ktoś ją weźmie.",
                 "OK",
                 only=("own_request",),
                 check=passed_on("Oddaj moją zmianę"),
@@ -2524,7 +2600,7 @@ if PART in ("", "16"):
             as_manager(
                 "W7 zdjęcie siebie ze zmiany to zwykła zmiana",
                 [mine[0]],
-                f"Zdejmij mnie ze zmiany {d(mine[0])}.",
+                f"Zdejmij mnie ze zmiany {d(mine[0])}{which}.",
                 only=("shifts",),
                 check=ordinary(),
             )

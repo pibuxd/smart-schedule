@@ -150,6 +150,14 @@ def is_ours(question: str | None) -> bool:
     return bool(question) and question.startswith(tuple(q.split("{")[0] for q in _QUESTIONS))
 
 
+def _answers(question: str | None, said: list[str], about: re.Pattern) -> bool:
+    """The message answers a question that followed the manager's own words about deleting (or restoring). The model
+    asks "Które stanowisko usunąć? Na liście są…" in words of its own, and the answer "Kasjer" was then thrown away as
+    a message that does not speak of deleting (try-out of 1.01.2027). Whoever worded the question, what the manager
+    wanted stands in their message before it and what they mean in this one: both are their own words."""
+    return bool(question) and len(said) > 1 and bool(about.search(said[1]))
+
+
 def context_lines(location: Location) -> list[str]:
     """What the part that prepares deletions needs besides positions and people: the names of the kinds of shift."""
     return [f"Rodzaje zmian: {', '.join(_shift_types(location)) or 'brak'}."]
@@ -507,7 +515,7 @@ def _to_restore(ctx: TenantContext, location: Location, wanted, said: list[str],
     found = named if (named or said_which) else of_kind
     days = _month(wanted.month)
     if days and wanted.what in ("schedule", "period"):
-        found = _the_one(found, _days_of, days, said[0] if said else "", False)
+        found = _the_one(found, _days_of, days, said[0] if said else "", len(said) > 1)
     if not found:
         what = wanted.name.strip()[:60] or WHAT_WORDS.get(wanted.what, "ta rzecz")
         out.refuse(NOT_THERE.format(what=what))
@@ -528,18 +536,21 @@ def check(
     answer: llm.PeoplePlan | None,
     said: list[str],
     screen: SchedulePeriod | None = None,
-    answering: bool = False,
+    answering: str = "",
 ) -> Changes:
     """The deletions and restorations the plan proposes, each to confirm on its own. `said`: the manager's own
     messages, this one first; what they do not name is asked about, never taken from the model. `screen`: the period
-    the manager is looking at. `answering`: the message answers a question of this module (`is_ours`)."""
+    the manager is looking at. `answering`: what the manager was asked right before this message, "" when nothing;
+    an answer to a question about a deletion needs no "usuń" of its own (`is_ours`, `_answers`)."""
     from apps.assistant.actions import sensitive_entry
 
     out = Changes()
     text = said[0] if said else ""
+    ours, answers_back = is_ours(answering), _answers(answering, said, _RESTORES)
+    answers = ours or _answers(answering, said, _DELETES)
     # A message that does not speak of deleting deletes nothing: the row came from somewhere else.
-    removals = list(answer.removals) if answer and (answering or _DELETES.search(text)) else []
-    restores = list(answer.restores) if answer and _RESTORES.search(text) else []
+    removals = list(answer.removals) if answer and (answers or _DELETES.search(text)) else []
+    restores = list(answer.restores) if answer and (answers_back or _RESTORES.search(text)) else []
     if answer and (len(removals), len(restores)) != (len(answer.removals), len(answer.restores)):
         logger.warning("a deletion or a restoration that the manager's message did not ask for was left out")
     if not removals and not restores:
@@ -551,8 +562,9 @@ def check(
     def ask(question: str) -> None:
         out.question = out.question or question
 
-    # What to delete must stand in this very message; only an answer to the app's question leans on the earlier ones.
-    named = said if answering else said[:1]
+    # What to delete must stand in this very message. An answer to the app's question leans on the earlier ones, an
+    # answer to a question in the model's words only on the message that was asked about.
+    named = said if ours else said[:2] if answers else said[:1]
     # "Usuń szkic grafiku", and then only "6 stycznia": the draft is still the one they told to delete.
     which = next((one for one in named if _ABOUT_DRAFT.search(one) or _ABOUT_PUBLISHED.search(one)), text)
     seen: set[tuple[str, str]] = set()
@@ -567,7 +579,7 @@ def check(
         elif row.what == "person":
             entry = _of_person(ctx, location, row, named, out, ask)
         else:
-            period = _period(location, row, screen, out, ask, text, answering)
+            period = _period(location, row, screen, out, ask, text, answers)
             if period is None:
                 continue
             entry = _of_period(period, out) if row.what == "period" else _of_schedule(period, row, which, out)
@@ -582,7 +594,7 @@ def check(
     for wanted in restores:
         if len(out.restores) == MAX_REMOVALS:
             break
-        row = _to_restore(ctx, location, wanted, said[:1], out)
+        row = _to_restore(ctx, location, wanted, said[:2] if answers_back else said[:1], out)
         if row is None or str(row.pk) in back:
             continue
         back.add(str(row.pk))

@@ -39,14 +39,14 @@ def say(api, bakery, with_key, monkeypatch):
     """The manager writes `text`; the everyday part passes it on and the part that prepares deletions answers."""
     seen = {}
 
-    def send(text, *rows, user=None, reply="Proponuję to usunąć.", screen=None):
+    def send(text, *rows, user=None, reply="Proponuję to usunąć.", screen=None, question=None):
         monkeypatch.setattr(llm, "plan_command", lambda *args, **kwargs: plan(reply="", people_request=text))
 
         def people(message, context):
             seen.update(message=message, context=context)
             return llm.PeoplePlan(
                 reply=reply,
-                question=None,
+                question=question,
                 removals=[row for row in rows if isinstance(row, llm.Removal)],
                 restores=[row for row in rows if isinstance(row, llm.Restore)],
             )
@@ -150,6 +150,32 @@ class TestDeleting:
         # A name from an earlier message is not enough for a new deletion.
         later = say("Usuń jeszcze jedno stanowisko", gone(name="Sprzedawca"))
         assert later["to_confirm"] == [] and later["question"].startswith("Które stanowisko usunąć?")
+
+    def test_an_answer_to_the_models_own_question_deletes_too(self, api, bakery, say):
+        """Try-out of 1.01.2027, 2 times of 3: the model asked in its own words, and the answer "Kasjer" gave "Nie ma
+        żadnych zmian do zatwierdzenia"."""
+        cashier(bakery)
+        own = "Które stanowisko usunąć? Na liście są Kasjer i Sprzedawca."
+        asked = say("Usuń to nowe stanowisko", reply="", question=own)
+        assert (asked["question"], asked["to_confirm"]) == (own, [])
+
+        answered = say("Kasjer", gone(name="Kasjer"))
+
+        assert [entry["line"] for entry in answered["to_confirm"]] == [
+            "Usunę stanowisko „Kasjer” razem z jego obsadą zmian."
+        ]
+        assert answered["to_confirm"][0]["button"] == removals.DELETE_BUTTON
+
+    def test_an_answer_to_another_question_deletes_nothing(self, api, bakery, say):
+        cashier(bakery)
+        # The message before the question did not speak of deleting.
+        say("Ile osób ma stanowisko Kasjer?", reply="", question="O który lokal pytasz?")
+        assert say("Kasjer", gone(name="Kasjer"))["to_confirm"] == []
+        # It did, but the thing is named only in a message from before it: the app asks.
+        say("Kasjer i Sprzedawca to u nas stanowiska", reply="Tak.")
+        say("Usuń to nowe stanowisko", reply="", question="Które stanowisko usunąć?")
+        again = say("to pierwsze", gone(name="Kasjer"))
+        assert again["to_confirm"] == [] and again["question"].startswith("Które stanowisko usunąć?")
 
     def test_a_position_that_is_not_there_and_one_in_a_rule(self, api, bakery, say):
         b = bakery
@@ -489,6 +515,23 @@ class TestRestoring:
         assert [entry["line"].split(".")[0] for entry in body["to_confirm"]] == [
             "Przywrócę z „Usunięte”: Stanowisko „Barista”"
         ]
+
+    def test_an_answer_to_the_models_own_question_restores_too(self, api, bakery, say):
+        from apps.staffing import deleting
+
+        b = bakery
+        for name in ("Kasjer", "Barista"):
+            deleting.delete_position(Position.objects.create(location=b["location"], name=name), b["manager"])
+        say("Przywróć tamto stanowisko", reply="", question="Które stanowisko przywrócić: Kasjer czy Barista?")
+
+        body = say("Barista", back("position", "Barista"))
+
+        assert [entry["line"].split(".")[0] for entry in body["to_confirm"]] == [
+            "Przywrócę z „Usunięte”: Stanowisko „Barista”"
+        ]
+        # Without a question before it, a name alone brings nothing back.
+        say("Ile mamy stanowisk?", reply="Dwa.")
+        assert say("Kasjer", back("position", "Kasjer"))["to_confirm"] == []
 
     def test_what_is_already_back_and_what_is_in_the_way(self, api, bakery, say):
         from apps.staffing import deleting

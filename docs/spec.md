@@ -829,7 +829,8 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
   - Usuwa ta sama funkcja co przycisk na ekranie, z tymi samymi prawami: kierownika i właściciela zdejmuje z lokalu tylko
     właściciel, a stanowiska i zmiany, której używa włączona zasada, nie da się usunąć.
   - To, co usunąć, musi stać w wiadomości kierownika. Wiadomość, w której nie ma słowa o usuwaniu, niczego nie usuwa,
-    cokolwiek odpowie model. „Usuń szkic” nigdy nie usuwa opublikowanego grafiku. Jedna wiadomość usuwa najwyżej 5 rzeczy.
+    cokolwiek odpowie model. Wyjątkiem jest odpowiedź na pytanie: po „Usuń to nowe stanowisko” i pytaniu, które,
+    wystarczy „Kasjer”. „Usuń szkic” nigdy nie usuwa opublikowanego grafiku. Jedna wiadomość usuwa najwyżej 5 rzeczy.
   - Bez miesiąca chodzi o okres, który kierownik ma na ekranie. Bez nazwy asystent pyta, o co chodzi. Lokal, który układa
     grafik co tydzień, podaje dni („usuń szkic na 4–10 stycznia”), a przy samym miesiącu asystent wymienia okresy i pyta
     o dzień.
