@@ -262,9 +262,11 @@ def test_the_notification_names_stretches_of_days():
         "leave_requested",
         {"employee_name": "Ola Nowak", "days": ["2027-02-01", "2027-02-02", "2027-02-03", "2027-02-10"]},
     )
-    assert text == ("Ola Nowak prosi o urlop: pon. 01.02 – śr. 03.02, śr. 10.02. Zatwierdź albo odrzuć w „Urlopy”.")
+    assert text == "Ola Nowak prosi o urlop: 1–3 lutego, 10 lutego. Zatwierdź albo odrzuć w „Urlopy”."
+    over_the_month = {"days": ["2027-01-31", "2027-02-01"]}
+    assert "urlop: 31 stycznia – 1 lutego." in notification_text("leave_approved", over_the_month)
     scattered = {"days": [f"2027-02-{day:02d}" for day in (1, 3, 5, 7, 9)]}
-    assert "pt. 05.02 i jeszcze 2 dni." in notification_text("leave_approved", scattered)
+    assert "3 lutego, 5 lutego i jeszcze 2 dni." in notification_text("leave_approved", scattered)
 
 
 @pytest.mark.django_db(transaction=True)

@@ -12,7 +12,13 @@ from ninja.responses import Status
 from apps.core.schemas import ErrorOut
 from apps.notifications import push
 from apps.notifications.models import Notification
-from apps.notifications.services import LINKS, first_day_set, month_to_open, notification_text
+from apps.notifications.services import (
+    LINKS,
+    first_day_set,
+    month_to_open,
+    notification_path,
+    notification_text,
+)
 from apps.scheduling.models import SchedulePeriod
 from apps.tenancy.context import context_for, tenant_context
 
@@ -33,6 +39,9 @@ class NotificationOut(Schema):
     # The month the screen should open on ("2026-12"), for a request for availability or a manager's change of it:
     # "Kiedy mogę" shows one month, and it may be about a later one than today's.
     month: str | None = None
+    # What a tap opens, as from the push: "/grafik?oferta=…", "/kierownik/lokal/…/grafik?okres=…". More exact than
+    # `link` and `month`; None when there is nothing to open.
+    path: str | None = None
     created_at: datetime
     read: bool
 
@@ -86,6 +95,7 @@ def my_notifications(request, company_id: UUID):
                 text=notification_text(n.kind, payload),
                 link=link,
                 month=month,
+                path=notification_path(n.kind, payload),
                 created_at=n.created_at,
                 read=n.read_at is not None,
             )

@@ -23,7 +23,7 @@ from ninja.errors import HttpError
 from apps.assistant import llm, readings, services
 from apps.leave import services as leave_services
 from apps.leave.models import LeaveRequest
-from apps.notifications.services import _stretches_words
+from apps.notifications.services import stretches_words
 from apps.staffing.models import EmployeeProfile, works_in_q
 from apps.staffing.removal import lock_company
 from apps.tenancy.context import TenantContext
@@ -178,7 +178,11 @@ def _day(value: str) -> date | None:
 
 
 def _days(leave: LeaveRequest) -> str:
-    return _stretches_words(leave.days)
+    """ "pon. 01.02 – pt. 05.02", with the days as everywhere in a plan."""
+    short = services._short_day
+    return stretches_words(
+        leave.days, lambda first, last: short(first) if first == last else f"{short(first)} – {short(last)}"
+    )
 
 
 def _rows(ctx: TenantContext, profiles, statuses, today: date) -> list[LeaveRequest]:

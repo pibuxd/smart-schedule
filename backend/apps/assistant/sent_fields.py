@@ -204,7 +204,7 @@ _KEPT_BACK = {
     "MyCalendarOut": "leaves leave_askable leave_needs_approval",
     "MyLeaveOut": "id days status own_decision",
     "MyRequestOut": "leave_ask",
-    "NotificationOut": "link",
+    "NotificationOut": "link path",
     "PersonAvailabilityOut": "leave",
     "ShiftToGiveOut": "assignment_id",
     "VersionShiftOut": "assignment_id",
