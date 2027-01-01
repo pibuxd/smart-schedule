@@ -75,7 +75,7 @@ describe('Assistant button on every employee screen', () => {
     expect(await screen.findByText('Twoje prośby')).toBeInTheDocument()
     fireEvent.click(screen.getAllByRole('button', { name: 'Asystent' }).at(-1)!)
     expect(await screen.findByRole('dialog', { name: 'Asystent' })).toBeInTheDocument()
-    await waitFor(() => expect(screen.getByText(/W czym pomóc/)).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('W czym mogę pomóc?')).toBeInTheDocument())
     expect(asked(calls).every((url) => url.endsWith('month=2027-01-01'))).toBe(true)
     expect(screen.getByText('Prośby na styczeń 2027.')).toBeInTheDocument()
   })

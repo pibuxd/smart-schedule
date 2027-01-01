@@ -357,7 +357,7 @@ function AvailabilityEditor({
     [send, onMaybeLeave, initial.leave_askable],
   )
 
-  // A fresh read brings what was saved outside the calendar ("Zaznacz „nie mogę”" in "Twoje prośby"). Days still being
+  // A fresh read brings what was saved outside the calendar ("Zapisz w kalendarzu" in the chat). Days still being
   // painted, on their way or not saved keep what the person chose.
   useEffect(() => {
     const fresh = marksFromServer(initial.days)

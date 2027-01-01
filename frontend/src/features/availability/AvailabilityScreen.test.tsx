@@ -397,7 +397,7 @@ describe('AvailabilityScreen', () => {
     })
     show()
     fireEvent.click(await screen.findByRole('button', { name: 'czwartek 10 grudnia: mogę' }), { detail: 0 })
-    fireEvent.click(await screen.findByRole('button', { name: 'Zaznacz „Mogę” do 9:00 i od 11:00' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Zapisz w kalendarzu' }))
 
     expect(await screen.findByRole('button', { name: 'wtorek 1 grudnia: mogę, tylko do 09:00 lub od 11:00' })).toBeInTheDocument()
     // The answer does not know this day yet: its own save is on its way.

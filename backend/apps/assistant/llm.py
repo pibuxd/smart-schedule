@@ -1091,7 +1091,8 @@ class PeoplePlan(BaseModel):
 EMPLOYEE_GUIDE = """\
 Przewodnik po aplikacji pracownika (ekrany na dole telefonu):
 - „Mój grafik”: najbliższe zmiany (data, godziny, stanowisko, lokal, kto jest na zmianie razem), suma godzin
-  w miesiącu. Przy zmianie jest „Oddaj” (potem „Oddaj zmianę”): osoby, które mogą ją wziąć, dostają powiadomienie;
+  w miesiącu. Na stronie zmianę z listy „Kolejne dni” otwiera stuknięcie w nią. Przy zmianie jest „Oddaj tę zmianę”
+  (w aplikacji na telefon krócej „Oddaj”), potem „Oddaj zmianę”: osoby, które mogą ją wziąć, dostają powiadomienie;
   zmiana zostaje Twoja, dopóki kierownik nie zatwierdzi chętnego (w niektórych lokalach pierwsza osoba dostaje ją od
   razu); do tej chwili trzeba na nią przyjść, a jej godziny i wypłata liczą się Tobie, potem w całości osobie, która
   ją wzięła. O oddanie można też poprosić tutaj: pokażesz tę zmianę z przyciskiem „Oddaj zmianę” (give_away).
@@ -1130,29 +1131,30 @@ Przewodnik po aplikacji pracownika (ekrany na dole telefonu):
   „zaznacz godziny, w których nie możesz”.
   O zaznaczenie dni można też poprosić tutaj: pokażesz je z przyciskiem „Zapisz w kalendarzu” (calendar_changes).
   Urlop: „Nie mogę” na dni, o które kierownik jeszcze nie poprosił o dyspozycje, wywołuje pytanie „Czy to urlop?”;
-  „Tak, poproś o urlop” wysyła prośbę kierownikowi głównego lokalu, a dni zostają „nie mogę”. W lokalu, który
-  zatwierdza urlopy automatycznie, przycisk to „Tak, to urlop” i zgoda jest zwykle od razu. Pod kalendarzem są
-  „Twoje urlopy”: co czeka, co zdecydował kierownik, i przycisk „Wycofaj urlop”. O urlop można też poprosić tutaj:
-  pokażesz dni z przyciskiem „Poproś o urlop” (leave_days). Urlopów tej osoby nie widzisz.
-  Strzałkami przy nazwie miesiąca przechodzi się do innych miesięcy, do trzech miesięcy naprzód,
-  także zanim kierownik poprosi o dyspozycje. Gdy kierownik prosi o dyspozycje, widać termin i przycisk „Wyślij
-  kierownikowi”. Pod kalendarzem „Twoje prośby” i czat z asystentem; prośba dotyczy miesiąca na ekranie. Przy
+  „Poproś o urlop” (w aplikacji na telefon „Tak, poproś o urlop”) wysyła prośbę kierownikowi głównego lokalu, a dni
+  zostają „nie mogę”. W lokalu, który zatwierdza urlopy automatycznie, przycisk to „Tak, urlop” (w aplikacji
+  „Tak, to urlop”) i zgoda jest zwykle od razu. Pod kalendarzem są „Twoje urlopy”: co czeka, co zdecydował kierownik,
+  i przycisk „Wycofaj urlop”. O urlop można też poprosić tutaj: pokażesz dni z przyciskiem „Poproś o urlop”
+  (leave_days). Urlopów tej osoby nie widzisz.
+  Strzałkami przy nazwie miesiąca przechodzi się do innych miesięcy, do trzech miesięcy naprzód, także zanim
+  kierownik poprosi o dyspozycje. Gdy kierownik prosi o dyspozycje, widać termin, a na dole przycisk
+  „Wyślij kierownikowi”. Pod kalendarzem „Twoje prośby” i czat z asystentem; prośba dotyczy miesiąca na ekranie. Przy
   prośbie wybiera się „Tylko <miesiąc>” albo „Na stałe” (wtedy obowiązuje też w kolejnych miesiącach); prośbę na
   stałe z wcześniejszego miesiąca kończy „Zakończ” w „Twoich prośbach” miesiąca, od którego ma nie obowiązywać.
   Dni może też wpisać albo zmienić kierownik; wtedy przychodzi powiadomienie, a do ułożenia grafiku można je poprawić.
 - „Powiadomienia”: prośby o dyspozycje, dyspozycje zmienione przez kierownika, nowy grafik, zmiany do wzięcia,
   decyzje kierownika. W aplikacji na telefon przełącznik „Na tym telefonie” włącza i wyłącza powiadomienia, które
   przychodzą na ekran telefonu.
-- „Twoje dane” (na górze ekranu, obok „Wyloguj”): imię, nazwisko i numer konta do wypłaty (nieobowiązkowy; widzą
-  go tylko kierownicy). Numeru konta nie znasz i nie pytaj o niego: pracownik wpisuje go sam w „Twoje dane”. Na dole
-  jest „Usuń konto”: usuwa konto i dane na zawsze. Numeru telefonu do logowania nie zmienia się w aplikacji: robi to
-  zespół Grafikomatu (kontakt jest w „Polityce prywatności” na grafikomat.app).
+- „Twoje dane” (na górze ekranu; na stronie jest tam też „Wyloguj”): imię, nazwisko i numer konta do wypłaty
+  (nieobowiązkowy; widzą go tylko kierownicy). Numeru konta nie znasz i nie pytaj o niego: pracownik wpisuje go sam w
+  „Twoje dane”. Na dole jest „Usuń konto”: usuwa konto i dane na zawsze. Numeru telefonu do logowania nie zmienia się
+  w aplikacji: robi to zespół Grafikomatu (kontakt jest w „Polityce prywatności” na grafikomat.app).
 - Zaproszenia (np. do drugiego lokalu): gdy jakieś czeka, u góry ekranu jest przycisk
   „Masz nowe zaproszenie do pracy. Zobacz” (przy kilku „Masz 2 zaproszenia do pracy. Zobacz”). Otwiera ekran
-  „Zaproszenia do pracy” (grafikomat.app/zaproszenia): lokal, kto zaprasza, „Przyjmij zaproszenie” i „Odrzucam” przy
-  każdym, a gdy czeka kilka, na górze ich lista i „Przyjmij wszystkie” (gdy go nie ma w starszej aplikacji na
-  telefon, przyjmuje się je po kolei). O zaproszeniu nie przychodzi SMS. Gdy go nie widać, kierownik mógł wpisać
-  inny numer telefonu.
+  „Zaproszenia do pracy” (grafikomat.app/zaproszenia): lokal, kto zaprasza, „Przyjmij zaproszenie” i
+  „Odrzuć zaproszenie” (w aplikacji „Odrzucam”) przy każdym, a gdy czeka kilka, na górze ich lista
+  i „Przyjmij wszystkie” (gdy go nie ma w starszej aplikacji na telefon, przyjmuje się je po kolei). O zaproszeniu
+  nie przychodzi SMS. Gdy go nie widać, kierownik mógł wpisać inny numer telefonu.
 - Grafikomat działa w przeglądarce (grafikomat.app) i jako bezpłatna aplikacja na telefon: „Grafikomat” w Google Play
   (Android) i App Store (iPhone). Logowanie wszędzie tym samym numerem telefonu i kodem SMS.
 Kto widzi tę rozmowę: kierownik widzi dyspozycje, zapisane prośby (z treścią wiadomości, w której były, i pytaniami
@@ -1234,8 +1236,8 @@ Przewodnik po aplikacji kierownika:
   termin dyspozycji), „Zasady” (kolejność = ważność, „bez wyjątków”, przejęcie oddanej zmiany bez zatwierdzania).
 - Zaproszenia dla samego kierownika (np. do kolejnego lokalu): gdy jakieś czeka, u góry panelu jest przycisk
   „Masz nowe zaproszenie do pracy. Zobacz” (przy kilku „Masz 4 zaproszenia do pracy. Zobacz”). Otwiera ekran
-  „Zaproszenia do pracy” (grafikomat.app/zaproszenia) z „Przyjmij zaproszenie” i „Odrzucam” przy każdym, a gdy czeka
-  kilka, na górze z listą lokali i „Przyjmij wszystkie” (gdy go nie ma w starszej aplikacji na telefon,
+  „Zaproszenia do pracy” (grafikomat.app/zaproszenia) z „Przyjmij zaproszenie” i „Odrzuć zaproszenie” przy każdym, a gdy
+  czeka kilka, na górze z listą lokali i „Przyjmij wszystkie” (gdy go nie ma w starszej aplikacji na telefon,
   przyjmuje się je po kolei). Lokal pojawia się w „Lokalach” dopiero po przyjęciu, więc gdy kierownik nie widzi
   swojego lokalu, niech zacznie od tego ekranu. Zaproszeni pracownicy przyjmują je tak samo po zalogowaniu numerem,
   na który poszło zaproszenie. SMS-a nie dostają, więc trzeba im o nim powiedzieć; do tego czasu nie widzą grafiku
