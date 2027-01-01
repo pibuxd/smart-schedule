@@ -110,6 +110,18 @@ describe("RequestsSection", () => {
     expect(within(chat).getAllByRole("button", { name: "Nie o to mi chodziło" })).toHaveLength(1);
   });
 
+  it("leaves the word to the card once the leave is asked for", async () => {
+    const leave = { days: ["2027-03-08"], mark: [], needs_approval: true, status: "done" };
+    mockApi(() => [200, [request({ status: "answered", summary: null, leave_ask: leave })]]);
+    renderSection(
+      <RequestsSection companyId="c1" month="2027-01-01" editable assistantReads />,
+    );
+    await openChat();
+    expect(await screen.findByText(/Ten urlop znajdziesz w „Kiedy mogę”/)).toBeInTheDocument();
+    // Its days are "nie mogę" already, so the schedule counts them.
+    expect(screen.queryByText(/Generator nie użyje/)).not.toBeInTheDocument();
+  });
+
   it("lets the person write a misunderstood request again", async () => {
     const calls = mockApi((method) =>
       method === "PATCH"

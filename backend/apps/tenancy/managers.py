@@ -39,9 +39,11 @@ def managers_of(location: Location) -> list[Membership]:
 
 
 @transaction.atomic
-def promote(profile: EmployeeProfile, location: Location) -> Membership:
+def promote(profile: EmployeeProfile, location: Location, by=None) -> Membership:
     """Somebody who works in the location also runs it from now on, without another invitation. Their shifts,
-    positions and hours stay as they are."""
+    positions and hours stay as they are. `by`: who made them one, for "Historia zmian"."""
+    from apps.history import deleted as history
+
     lock_company(location.company_id)
     # Read after the lock: they may have been removed, or have accepted a manager's invitation, a moment ago.
     profile = (
@@ -66,6 +68,7 @@ def promote(profile: EmployeeProfile, location: Location) -> Membership:
         membership.locations.clear()
     membership.locations.add(location)
     _cancel_managers_invitation(membership, location)  # nothing left to answer
+    history.promoted(profile, location, by)
     notify(location.company_id, [membership.user_id], "made_manager", {"location_name": location.name})
     return membership
 

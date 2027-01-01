@@ -377,8 +377,33 @@ def test_an_employee_without_sundays_in_the_month_asks_for_no_month_off():
         ("Proponuję dopisać Annie Wiśniewskiej zmianę w poniedziałek.", None),
         ("Proponuję dopisać Annie zmianę. Jan Kowalski też ma wtedy wolne.", None),
         ("Jan Kowalski ma wtedy wolne. Proponuję wpisać Jana Kowalskiego.", "Jan Kowalski ma wtedy wolne."),
+        # "Kto może ją zastąpić?": the only person who could take the shift at once was left out (1.01.2027).
+        ("Od razu mogę wpisać na tę zmianę tylko Jana Kowalskiego, choć pogorszy to podział weekendów.", None),
+        ("Jan Kowalski może ją zastąpić. Wpisać można też Jana Kowalskiego na rano.", None),
+        ("Zastąpić ją na zmianie 13:00–21:00 (Sprzedawca) może Jan Kowalski — bez przeszkód.", None),
+        # M6 of the try-outs: only those who could come "mimo przeszkód" were left, without those who just could.
+        ("Bez przeszkód wpiszesz Jana Kowalskiego. Tylko mimo przeszkód: Ola. Kogo wpisać za Annę?", None),
+        ("Do wpisania bez przeszkód: Jan Kowalski. Tylko mimo przeszkód: Ola. Kogo wpisać za Annę?", None),
+        ("- Jan Kowalski: można wpisać od razu", None),
+        ("Jan Kowalski jest już wpisany na tę zmianę.", None),
+        ("Wpisuję Jana Kowalskiego, bo może zastąpić Annę.", ""),
+        ("Proponuję wpisać Jana Kowalskiego, bo może wtedy przyjść.", ""),
     ],
-    ids=["another surname", "the planned person", "an answer about somebody else", "a proposal about somebody else"],
+    ids=[
+        "another surname",
+        "the planned person",
+        "an answer about somebody else",
+        "a proposal about somebody else",
+        "who could come",
+        "who could come, in other words",
+        "who could come, with the shift",
+        "who the manager could put in",
+        "who is there to put in",
+        "who could come, on a list",
+        "who is there already",
+        "a change that is not in the plan",
+        "a proposal with a reason",
+    ],
 )
 def test_a_proposal_names_nobody_the_plan_is_not_about(said, kept):
     people = {"Anna Wiśniewska": "1", "Jan Kowalski": "2", "Ola": "3"}

@@ -6,6 +6,7 @@ import pytest
 from django.utils import timezone
 
 from apps.accounts.deletion import delete_account
+from apps.accounts.models import User
 from apps.assistant import tools
 from apps.assistant.models import AssistantCommand
 from apps.history import services as history
@@ -19,6 +20,7 @@ from apps.scheduling.models import SchedulePeriod, ScheduleVersion
 from apps.staffing.models import EmployeeProfile, Position
 from apps.tenancy.invitations import create_invitation
 from apps.tenancy.models import LocationGroup, Membership, Role
+from tests.conftest import next_phone
 from tests.test_assistant import with_key as with_key
 from tests.test_assistant_company_rules import accept, ask, manager_of, owner_of, rule
 from tests.test_assistant_company_rules import change as company_change
@@ -48,6 +50,12 @@ def save_days(api, scope, obj, days, user, **more):
             item.update(enabled=days is not None, params={"days": days or 6}, **more)
     answer = api.client.put(url, {"items": items}, content_type="application/json")
     assert answer.status_code == 200, answer.json()
+
+
+def worker(shop, first, last) -> EmployeeProfile:
+    user = User.objects.create_user(next_phone(), first_name=first, last_name=last)
+    membership = Membership.objects.create(company=shop["company"], user=user, role=Role.EMPLOYEE)
+    return EmployeeProfile.objects.create(membership=membership, home_location=shop["bibice"])
 
 
 def told(user) -> list[str]:
@@ -310,8 +318,69 @@ def test_publishing_and_inviting_a_manager(api, shop):
     assert "Olek" not in f"{kept.facts} {kept.changes}" and "600" not in f"{kept.facts} {kept.changes}"
 
 
+class TestRolesAndDeletions:
+    """A role given or taken, and everything "Usunięte" knows, written by `history/deleted.py`."""
+
+    def test_a_role_given_taken_and_given_back(self, api, shop):
+        ola = worker(shop, "Ola", "Nowak")
+        url = f"/api/locations/{shop['bibice'].pk}/managers"
+        api.login(shop["manager"])
+        made = api.post(url, {"employee_id": str(ola.pk)}).json()
+        taken = api.client.delete(f"{url}/{made['id']}").json()
+        assert api.post(f"/api/deletions/{taken['deletion_id']}/restore").status_code == 200
+        assert {row["title"] for row in read(api, shop)} == {"Rola kierownika: Ola Nowak"}
+        api.client.delete(f"{url}/{made['id']}?leave=true")
+
+        rows = read(api, shop)
+
+        role = "Rola w lokalu"
+        assert [(row["title"], row["changes"]) for row in rows] == [
+            # Nobody with no shifts behind them stays in the company, so there is nobody left to name.
+            (f"Usunięcie z lokalu: {words.GONE}", [{"what": role, "before": "kierownik", "after": ""}]),
+            (f"Rola kierownika: {words.GONE}", [{"what": role, "before": "pracownik", "after": "kierownik"}]),
+            (f"Rola kierownika: {words.GONE}", [{"what": role, "before": "kierownik", "after": "pracownik"}]),
+            (f"Rola kierownika: {words.GONE}", [{"what": role, "before": "pracownik", "after": "kierownik"}]),
+        ]
+        assert {(row["by_name"], row["by_role"], row["location_name"]) for row in rows} == {
+            ("Menedżer", "owner", "Bibice")
+        }
+        assert "Ola" not in str(list(ChangeRecord.objects.values_list("facts", "changes")))
+
+    def test_a_person_and_a_draft_deleted_and_restored(self, api, shop):
+        ola = worker(shop, "Ola", "Nowak")
+        start = date(2027, 3, 1)
+        period = SchedulePeriod.objects.create(location=shop["bibice"], start=start, end=date(2027, 3, 31))
+        version = ScheduleVersion.objects.create(period=period, number=1, status="draft")
+        manager = manager_of(shop, shop["bibice"])
+        api.login(manager)
+        gone = api.client.delete(f"/api/employees/{ola.pk}?location_id={shop['bibice'].pk}").json()
+        draft = api.client.delete(f"/api/versions/{version.pk}").json()
+        for answer in (gone, draft):
+            assert api.post(f"/api/deletions/{answer['deletion_id']}/restore").status_code == 200
+
+        assert [row["title"] for row in read(api, shop, manager)] == [
+            "Przywrócono: Szkic grafiku na 1.03.2027 – 31.03.2027 (wersja 1)",
+            "Powrót do lokalu: Ola Nowak",
+            "Usunięto: Szkic grafiku na 1.03.2027 – 31.03.2027 (wersja 1)",
+            f"Usunięcie z lokalu: {words.GONE}",
+        ]
+        assert read(api, shop, manager_of(shop, shop["centrum"])) == []
+
+        delete_account(ola.membership.user, {})
+        titles = [row["title"] for row in read(api, shop, manager)]
+        assert "Ola" not in str(titles) and f"Powrót do lokalu: {words.GONE}" in titles
+
+    def test_what_did_not_happen_is_not_written(self, api, shop):
+        position = Position.objects.create(location=shop["bibice"], name="Kasa")
+        api.login(shop["manager"])
+        gone = api.client.delete(f"/api/positions/{position.pk}").json()
+        Position.objects.create(location=shop["bibice"], name="Kasa")  # in the way
+        assert api.post(f"/api/deletions/{gone['deletion_id']}/restore").status_code == 409
+        assert [row["title"] for row in read(api, shop)] == ["Usunięto: Stanowisko „Kasa”"]
+
+
 def test_every_kind_has_words(shop):
-    facts = {"start": "2027-01-01", "end": "2027-01-31", "position": "Kasa", "name": "Noc"}
+    facts = {"start": "2027-01-01", "end": "2027-01-31", "position": "Kasa", "name": "Noc", "deleted": "position"}
     titles = [words.title(ChangeRecord(kind=kind, facts=facts)) for kind in words.KINDS]
     assert "Zmiana" not in titles and len(set(titles)) == len(titles)
 

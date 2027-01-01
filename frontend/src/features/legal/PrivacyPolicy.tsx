@@ -156,8 +156,8 @@ export function PrivacyPolicy() {
             przy Twoich zmianach zostaje „Osoba usunięta”.
           </li>
           <li>
-            Historia zmian w firmie (kto i kiedy zmienił zasady, stawki i grafik): tak długo jak grafik i godziny. Gdy
-            usuniesz konto, Twoje imię i nazwisko znikają też stąd.
+            Historia zmian w firmie (kto i kiedy zmienił zasady, stawki, grafik i role, a także co i kogo usunął): tak
+            długo jak grafik i godziny. Gdy usuniesz konto, Twoje imię i nazwisko znikają też stąd.
           </li>
           <li>
             Rozmowa z asystentem: 180 dni. Prośby i ustalenia, które z niej powstały, zostają tak długo jak grafik, a przy

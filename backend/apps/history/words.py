@@ -29,6 +29,25 @@ def _invited(row: ChangeRecord) -> str:
     return (f"{invitation.first_name} {invitation.last_name}".strip() if invitation else "") or GONE
 
 
+def _deleted(row: ChangeRecord, back: bool) -> str:
+    """A deletion or a restoration (`history/deleted.py`): the facts are those of the entry in "Usunięte"."""
+    from apps.deletions import people
+    from apps.deletions.kinds import KINDS as DELETED
+    from apps.deletions.words import plural
+
+    facts = row.facts
+    if facts["deleted"] not in (people.PERSON, people.MANAGER):
+        # These titles read nothing but the facts.
+        return f"{'Przywrócono' if back else 'Usunięto'}: {DELETED[facts['deleted']].title(row)}"
+    if facts["left"] == "role":
+        return f"Rola kierownika: {_person(row)}"
+    if back:
+        return f"Powrót do lokalu: {_person(row)}"
+    count = facts.get("shifts", 0)
+    shifts = f" ({count} {plural(count, 'zmiana', 'zmiany', 'zmian')} w grafiku)" if count else ""
+    return f"Usunięcie z lokalu: {_person(row)}{shifts}"
+
+
 def title(row: ChangeRecord) -> str:
     facts = row.facts or {}
     match row.kind:
@@ -47,6 +66,10 @@ def title(row: ChangeRecord) -> str:
             return f"Zaproszenie kierownika: {_invited(row)}"
         case "owner_invited":
             return f"Zaproszenie właściciela: {_invited(row)}"
+        case "manager_role":
+            return f"Rola kierownika: {_person(row)}"
+        case "deleted" | "restored":
+            return _deleted(row, back=row.kind == "restored")
     return "Zmiana"
 
 
@@ -59,4 +82,7 @@ KINDS = (
     "schedule_published",
     "manager_invited",
     "owner_invited",
+    "manager_role",
+    "deleted",
+    "restored",
 )

@@ -398,6 +398,19 @@ class TestWords:
         text = "Generator spróbuje dać Ci wolne. Grafik układa generator, gdy kierownik o to poprosi."
         assert services.without_promises(text) == "Grafik układa generator, gdy kierownik o to poprosi."
 
+    def test_a_wish_for_another_month_is_not_said_to_count(self, api, ola, monkeypatch):
+        """1.01.2027: "kierownik weźmie ją pod uwagę" stood next to "Dni … nie zapisuję tutaj"."""
+        out = published_month(ola)
+        later = out + timedelta(days=45)
+        said = (
+            "Luty jest już ułożony, więc kierownik weźmie ją pod uwagę, gdy ułoży go od nowa. "
+            "Sprawdzisz to w „Mój grafik”."
+        )
+        Model(monkeypatch, reading(weekdays=[], dates=[str(later)], answer=said))
+        row = write(api, ola, "Wolę wtedy rano.")
+        assert row.status == "answered" and row.interpretation is None
+        assert row.reply == services.OTHER_MONTH_NOTE.format(days=readings._date_words([later]))
+
     def test_a_shift_the_person_always_has_is_no_wish(self, api, ola, monkeypatch):
         shift, name = ShiftType.objects.get(location=ola["location"]), "Ranna"
         StaffingRule.objects.create(

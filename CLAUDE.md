@@ -314,7 +314,8 @@ public address, never commit server addresses, passwords or keys.
   button "Usuń (cofniesz przez 24 godziny)", through the screens' own delete functions with `via="assistant"`, and only
   when the manager's own message speaks of deleting and names the thing, or names it in answer to a question that
   followed such a message (`removals._answers`; `MAX_REMOVALS` a message). What goes with it
-  is worded by the app from `deletions.effects`. "Cofnij to" and "przywróć …" become a "Przywróć" button that calls
+  is worded by the app from `deletions.effects`. A month with several periods is settled by the days the manager wrote
+  (`removals._the_one`), else the app asks for one. "Cofnij to" and "przywróć …" become a "Przywróć" button that calls
   `deletions.services.restore`; `confirm_command` takes the `Deletion` row before the plan's own locks
   (`removals.lock_first`). The model reads "Usunięte" only through the tool `deleted` (titles without amounts). A new
   kind the assistant may delete is a branch of `removals.check` and `_carry_out`, never a delete of its own.
@@ -327,7 +328,8 @@ public address, never commit server addresses, passwords or keys.
 - "Historia zmian" (`apps/history`, docs/plan.md 91): a change of rules, pay, rights, a publication or a deletion is
   written with `history.services.record` in the same transaction, with the old and the new value; `ChangeRecord` rows are
   only ever added. Rules go through `history.rules.tracked` (it also notifies the location's managers when the owner or
-  the team changed them), rates and supplements through `history.pay`. Never put a person's name or number in a record:
+  the team changed them), rates and supplements through `history.pay`, every deletion and restoring by itself through
+  `deletions.services` (`history/deleted.py`), a given manager's role through `managers.promote`. Never put a person's name or number in a record:
   link the person. That a change came from the assistant is known by itself (`through_assistant` around an accepted plan).
 - What only the operator can fix (the model's service refuses: no credit, a bad key) goes through `apps/core/alerts.py`
   to `DEPLOY_ALERT_URL`, without personal data; tests read it from the `alerts` fixture.

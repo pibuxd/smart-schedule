@@ -235,6 +235,21 @@ def test_an_app_without_the_card_is_told_where_to_ask(api, b, with_key, monkeypa
     assert read_again(api, b, row, older)["reply"] == leave_asking.NO_CARD
     assert read_again(api, b, row, newer)["reply"] == leave_asking.READY
 
+    # Asked for on the website meanwhile: the older app has no card to say so, the newer one has.
+    assert press(api, b, row["leave_ask"]).status_code == 201
+    assert read_again(api, b, row, older)["reply"] == leave_asking.NO_CARD_DONE
+    assert read_again(api, b, row, newer)["reply"] is None
+    assert without_leave(f"Dobrze. {leave_asking.NO_CARD_DONE}") == "Dobrze."
+
+
+def test_an_app_without_the_card_is_told_when_it_is_too_late(api, b, with_key, monkeypatch):
+    row = send(api, b, monkeypatch, reply(b["free"]))
+    TextRequest.objects.filter(pk=row["id"]).update(created_at=timezone.now() - leave_asking.MAX_AGE)
+    session = Client()
+    session.force_login(b["worker"])
+    headers = {"X-Grafikomat-Client": "android", "X-Grafikomat-Session": session.session.session_key}
+    assert read_again(api, b, row, Client(headers=headers))["reply"] == leave_asking.NO_CARD_OVER
+
 
 def test_a_message_without_a_leave_is_read_as_before(api, b, with_key, monkeypatch):
     row = send(api, b, monkeypatch, reading(type="wolne_dni", weekdays=[5]), text="W piątki wolę wolne.")

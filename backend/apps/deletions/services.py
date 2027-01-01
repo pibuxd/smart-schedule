@@ -39,10 +39,12 @@ def record(
 ) -> Deletion:
     """Write down a deletion made in the caller's transaction, after its rows are gone (what a person who is deleting
     their account at the same moment wrote is then gone too, and `without_gone` leaves it out)."""
+    from apps.history import deleted as history
+
     rows, emptied = without_gone(without_deleted_accounts(payload.get("rows", [])))
     payload = {**payload, "rows": rows, "emptied": emptied}
     now = timezone.now()
-    return Deletion.objects.create(
+    row = Deletion.objects.create(
         deleted_at=now,
         expires_at=now + KEEP,
         company_id=company_id,
@@ -55,6 +57,8 @@ def record(
         via=via,
         deleted_by=user,
     )
+    history.deleted(row)
+    return row
 
 
 def may_restore(ctx: TenantContext, deletion: Deletion) -> bool:
@@ -92,6 +96,7 @@ def restore(ctx: TenantContext, deletion_id) -> tuple[Deletion, list[str]]:
     """Put a deleted thing back. Returns it with what did not come back, in sentences for the person (a place that
     somebody else has taken since). 409 when it cannot come back at all."""
     from apps.deletions.kinds import KINDS
+    from apps.history import deleted as history
 
     with transaction.atomic():
         row = Deletion.objects.for_company(ctx.company).select_for_update().filter(pk=deletion_id).first()
@@ -109,6 +114,7 @@ def restore(ctx: TenantContext, deletion_id) -> tuple[Deletion, list[str]]:
                 notes = KINDS[row.kind].restore(row, ctx.user)
         except IntegrityError as error:
             raise HttpError(409, IN_THE_WAY) from error
+        history.restored(row, ctx.user, (row.payload.get("state") or {}).get("profile"))
         row.restored_at, row.restored_by = timezone.now(), ctx.user
         row.payload, row.needs = None, []
         row.save(update_fields=["restored_at", "restored_by", "payload", "needs"])

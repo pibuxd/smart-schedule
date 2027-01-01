@@ -80,7 +80,7 @@ export function EmployeesScreen({ locationId }: { locationId: string }) {
         <AddMyself locationId={locationId} employees={list} />
       </Section>
 
-      <ManagersSection locationId={locationId} />
+      <ManagersSection locationId={locationId} employees={list} />
 
       <InvitationsSection locationId={locationId} positions={positions} employees={list} onEdit={setEditing} />
 

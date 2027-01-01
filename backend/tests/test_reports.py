@@ -158,6 +158,21 @@ def test_bad_month_and_other_companies(api, shop, published, make_company):
     assert api.get(f"/api/reports/hours.csv?company_id={shop['company'].id}&month={MON:%Y-%m}").status_code == 403
 
 
+def test_people_are_listed_by_surname(api, shop, published):
+    from apps.accounts.models import User
+
+    people = User.objects.filter(memberships__employee_profile__assignments__shift__version=published).distinct()
+    named = dict(zip(people.order_by("pk"), [("Adam", "Żak"), ("Zofia", "Ćwik"), ("Iga", "Dąb")], strict=False))
+    for user, (first, last) in named.items():
+        User.objects.filter(pk=user.pk).update(first_name=first, last_name=last)
+    assert len(named) > 1
+    api.login(shop["manager"])
+    body = api.get(f"/api/reports/hours?company_id={shop['company'].id}&month={MON:%Y-%m}").json()
+    listed = [row["name"] for row in body["rows"] if row["name"] in ("Adam Żak", "Zofia Ćwik", "Iga Dąb")]
+    assert listed == [name for name in ("Zofia Ćwik", "Iga Dąb", "Adam Żak") if name in listed]
+    assert len(listed) == len(named)
+
+
 def test_a_total_is_marked_when_the_person_also_works_elsewhere(api, shop, published):
     from apps.accounts.models import User
     from apps.scheduling.models import Assignment, Shift

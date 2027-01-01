@@ -349,7 +349,13 @@ function ShiftTypesSection({ locationId, setup }: { locationId: string; setup: L
               )}
               {st.is_closing && <Tag>zamykająca</Tag>}
             </span>
-            <Button variant="quiet" size="normal" onClick={() => setEditing(st)} disabled={readOnly}>
+            <Button
+              variant="quiet"
+              size="normal"
+              onClick={() => setEditing(st)}
+              disabled={readOnly}
+              aria-label={`Zmień zmianę ${st.name}`}
+            >
               Zmień
             </Button>
           </li>
@@ -538,7 +544,13 @@ function ClosuresSection({ locationId, setup }: { locationId: string; setup: Loc
                   </span>
                 )}
               </span>
-              <Button variant="quiet" size="normal" disabled={readOnly || remove.isPending} onClick={() => remove.mutate({ closureId: c.id }, { onSuccess: refresh })}>
+              <Button
+                variant="quiet"
+                size="normal"
+                disabled={readOnly || remove.isPending}
+                onClick={() => remove.mutate({ closureId: c.id }, { onSuccess: refresh })}
+                aria-label={`Usuń dzień zamknięcia: ${dayTitle(parseDate(c.date))}`}
+              >
                 Usuń
               </Button>
             </li>

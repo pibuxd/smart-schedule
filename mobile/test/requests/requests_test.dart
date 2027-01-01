@@ -1571,7 +1571,8 @@ void main() {
       'text': 'Chcę urlop 10 i 11 grudnia.',
       'status': 'answered',
       'summary': null,
-      'reply': 'Sprawdź dni niżej i naciśnij „Poproś o urlop”.',
+      // Nothing to press any more, nothing to say: the card says it (`leave_asking.ready_now`).
+      'reply': status == null ? 'Sprawdź dni niżej i naciśnij „Poproś o urlop”.' : null,
       'leave_ask': {
         'days': days,
         'mark': marked
@@ -1612,6 +1613,8 @@ void main() {
         findsOneWidget,
       );
       expect(within(card, find.text('Poproś o urlop')), findsNothing);
+      // The days are "nie mogę" already, so the schedule counts them.
+      expect(find.textContaining('Kierownik przeczyta tę prośbę sam'), findsNothing);
     });
 
     testWidgets('only asks when the days are "nie mogę" already', (tester) async {

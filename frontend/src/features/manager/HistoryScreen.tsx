@@ -36,7 +36,7 @@ export function HistoryScreen({
     <div className="mx-auto grid w-full max-w-(--column) gap-4">
       <div className="grid gap-1">
         <h1 className="m-0 text-xl font-extrabold">Historia zmian</h1>
-        <p className="m-0 text-ink-muted">Kto i kiedy zmienił zasady, stawki i grafik.</p>
+        <p className="m-0 text-ink-muted">Kto i kiedy zmienił zasady, stawki, role i grafik albo coś usunął.</p>
       </div>
       {locations.length > 1 && (
         <SelectField
@@ -103,7 +103,7 @@ function Page({
     return (
       <EmptyState title="Nie ma jeszcze żadnych zmian">
         <p className="m-0">
-          Pojawi się tu każda zmiana zasad i stawek, publikacja grafiku i zaproszenie kierownika.
+          Pojawi się tu każda zmiana zasad, stawek i ról, publikacja grafiku i to, co ktoś usunął albo przywrócił.
         </p>
       </EmptyState>
     )

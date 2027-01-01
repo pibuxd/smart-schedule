@@ -232,13 +232,13 @@ it('offers "Cofnij" after deleting a kind of shift and a closed day', async () =
   renderScreen(<AsManager><UndoProvider><LocationSettingsScreen locationId="l" /></UndoProvider></AsManager>)
 
   const day = (await screen.findByText(/Nowy Rok/)).closest('li')!
-  fireEvent.click(within(day).getByRole('button', { name: 'Usuń' }))
+  fireEvent.click(within(day).getByRole('button', { name: /^Usuń dzień zamknięcia: / }))
   expect(await screen.findByText('Usunięto dzień zamknięcia.')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Cofnij' }))
   await waitFor(() => expect(calls.some((c) => c.url === '/api/deletions/d-day/restore')).toBe(true))
 
   const shift = screen.getAllByText('Ranna').map((found) => found.closest('li')).find(Boolean)!
-  fireEvent.click(within(shift).getByRole('button', { name: 'Zmień' }))
+  fireEvent.click(within(shift).getByRole('button', { name: /^Zmień zmianę / }))
   const sheet = await screen.findByRole('dialog')
   fireEvent.click(within(sheet).getByRole('button', { name: 'Usuń tę zmianę' }))
   expect(within(sheet).getByRole('alert')).toHaveTextContent('Przez 24 godziny możesz to przywrócić w „Usunięte”.')
@@ -310,7 +310,7 @@ it('does not say that a shift until midnight lasts till the morning', async () =
   const evening = (await screen.findByText('Wieczorna')).closest('li')!
   expect(evening).not.toHaveTextContent('do rana')
   expect(screen.getByText('Nocna').closest('li')).toHaveTextContent('do rana')
-  fireEvent.click(within(evening).getByRole('button', { name: 'Zmień' }))
+  fireEvent.click(within(evening).getByRole('button', { name: /^Zmień zmianę / }))
   const sheet = await screen.findByRole('dialog', { name: 'Wieczorna' })
   expect(within(sheet).queryByText(/następnego dnia/)).not.toBeInTheDocument()
   fireEvent.change(within(sheet).getByLabelText('Do'), { target: { value: '02:00' } })

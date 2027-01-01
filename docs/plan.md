@@ -2459,7 +2459,9 @@ Zakres: spec.md, „Asystent”. Tylko backend, bez zmian w API i bez migracji.
    - Czat okresu obejmuje wiadomości z jego miesięcy sprzed prośby o dyspozycje (`context.chat_q`, `same_chat`):
      historia, pytania czekające i korekty.
    - `_confirmed_reading`: samo „tak” zapisuje odczyt trzymany w `assistant_answer` pytania.
-   - `without_promises`: gdy nic się nie zapisało, z odpowiedzi modelu znikają zdania „Zapisałem…”, „Przekażę…”.
+   - `without_promises`: gdy nic się nie zapisało, z odpowiedzi modelu znikają zdania „Zapisałem…”, „Przekażę…”
+     i „Kierownik weźmie to pod uwagę”, razem ze zdaniem, które bez nich wisi w powietrzu. Gdy nic nie zostaje i nie ma
+     notatki, stoi `NOT_UNDERSTOOD_REPLY`.
    - Prośba o zmianę napisana w lokalu głównym liczy się w drugim lokalu przez zmianę o tej samej nazwie, a gdy jej
      tam nie ma, nie liczy się wcale (`problem_builder._local_shifts`).
 5. **Odczyt** (`readings.clean`): pole innego typu z wartością „nic” (0, 1 zmiana dziennie, zbędna flaga) nie odrzuca już
@@ -3248,9 +3250,10 @@ Spec: „Asystent kierownika”, „Wpisanie na zmianę i zamiana”. Testy: `te
    (`force`, `remove_clashes`), a odmowa wychodzi przed zatwierdzeniem. Z odpowiedzi modelu znikają zdania o tym, co
    sprawdzi aplikacja i gdzie się to zapisze (`services._without_app_claims`), bo mówi to plan. Znika też zdanie, które
    coś proponuje i ma nazwisko osoby z lokalu albo piszącego kierownika, a tej osoby nie ma ani w planie, ani
-   w wiadomości (`services._about_the_planned`, każdy plan ze zmianami). Gdy po takich skreśleniach z odpowiedzi
-   zostaje sama wskazówka, gdzie to sprawdzić („Sprawdzisz to w „Dyspozycjach”…”), nad planem staje zdanie aplikacji
-   (`services._only_points`, `CHANGES_REPLY`), a nad pytaniem nie zostaje nic.
+   w wiadomości (`services._about_the_planned`, każdy plan ze zmianami). Zostaje odpowiedź, kto mógłby przyjść („od
+   razu można wpisać Olgę Dudę”, „do wpisania: …”, `_COULD`), bo niczego nie obiecuje. Gdy po takich skreśleniach
+   z odpowiedzi zostaje sama wskazówka, gdzie to sprawdzić („Sprawdzisz to w „Dyspozycjach”…”), nad planem staje zdanie
+   aplikacji (`services._only_points`, `CHANGES_REPLY`), a nad pytaniem nie zostaje nic.
 5. **Zapis** (`apply` w `apply_command`). Najpierw blokady: firma, okresy po kolei, potem osoby ([61](#s61)). Potem dyspozycje,
    obsada, a reszta planu na końcu. Inna wersja, inna osoba na miejscu albo przeszkoda, której plan nie wymienił, daje 409
    i nie zapisuje nic. Gdy ten sam plan układa okres od nowa, wpisane osoby są przypięte.
@@ -3828,8 +3831,11 @@ zmian”. Testy: `tests/test_history.py`, `HistoryScreen.test.tsx`.
    (`editing.publish`) i zaproszenie kierownika albo właściciela (`invitations.create_invitation`). Usunięcie stawki
    albo dodatku i ich przywrócenie z „Usuniętych” ([87](#s87)) to też zmiany stawki: `deletions/rates.py` zapisuje je przez
    `rate_change` i `supplement_back`, więc lista nie kończy się na stawce, która już nie obowiązuje. Nowy rodzaj to
-   wywołanie `record`, kod w `words.KINDS` i zdanie w `words.title`. Następne w kolejności: role oraz usuwanie
-   i przywracanie grafików i okresów.
+   wywołanie `record`, kod w `words.KINDS` i zdanie w `words.title`. Reszta usunięć i przywróceń zapisuje się sama:
+   `deletions.services.record` i `restore` wołają `history/deleted.py` (rodzaje `deleted` i `restored`, fakty z wpisu
+   „Usuniętych”, więc nowy rodzaj usunięcia trafia tu bez osobnego kodu). Odebranie roli to usunięcie, a nadanie
+   (`managers.promote`) ma własny rodzaj `manager_role`. Osoba, która była tylko kierownikiem i straciła dostęp do
+   firmy, nie ma już tu profilu, więc wpis mówi „osoba, której już tu nie ma”.
 4. **Imiona.** Wpis wskazuje osobę i zaproszenie, a imię czyta się przy pokazywaniu. Gdy ktoś usunie konto, znika też stąd.
    Numerów telefonów i kont w rejestrze nie ma.
 5. **Kto widzi.** `services.visible`: właściciel całą firmę, kierownik swoje lokale i ich grupy, pracownik nic. Ten sam
@@ -4291,7 +4297,7 @@ z `kept_back`.
 Krok 11 planu kontekstu i dostępów: asystent usuwa tylko to, co lista „Usunięte” ([87](#s87), [96](#s96)) umie przywrócić,
 a każde usunięcie ma własny przycisk ([90](#s90)). Spec: „Asystent kierownika”, „Cofanie usunięć”. Kod:
 `apps/assistant/removals.py`. Testy: `tests/test_assistant_removals.py` (prawa: `TestRights`). Próba na modelu:
-`PART=15` (rozmowy R1–R14).
+`PART=15` (rozmowy R1–R16).
 
 1. **Która część.** Usunięcia i przywrócenia przygotowuje część „ludzie i pieniądze” ([93](#s93)): `PeoplePlan.removals`
    (`what`: `position`, `shift_type`, `person`, `draft`, `schedule`, `period`; `name`; `month`) i `restores` (to samo
@@ -4309,8 +4315,13 @@ a każde usunięcie ma własny przycisk ([90](#s90)). Spec: „Asystent kierowni
    bez obsady, zmiany, które znikną pracownikom, powiadomienia, zmiany, które zostają, bo się zaczęły, oddawane zmiany.
    Odmowa z `effects` (zasada używa stanowiska, trwa układanie, wszystko się zaczęło) blokuje plan od razu.
 4. **Grafik.** Miesiąc z wiadomości wskazuje okres lokalu; bez miesiąca to okres z ekranu (`screen_period`), a gdy go nie
-   ma, pytanie. `draft` wymaga szkicu jako najnowszej wersji i nigdy nie sięga po opublikowany grafik, także gdy model
-   poda `schedule` przy słowie „szkic”. `schedule` wymaga opublikowanego okresu bez szkicu poprawek nad nim.
+   ma, pytanie. Gdy w miesiącu jest kilka okresów (lokal układa grafik co tydzień), rozstrzygają dni: `month` może być
+   dniem albo zakresem, a gdy model podał sam miesiąc, aplikacja czyta dni ze słów kierownika (`_the_one`: „na 4–10
+   stycznia”, „6 stycznia”, „6.01”). Gdy i to nie wystarcza, pyta (`WHICH_PERIOD`), a odpowiedzią może być sam dzień.
+   Przywracanie wybiera tak samo. `draft` wymaga szkicu jako najnowszej wersji i nigdy nie sięga po opublikowany grafik, także gdy model
+   poda `schedule` przy słowie „szkic”. Gdy nad opublikowanym grafikiem jest szkic, a kierownik nie pisał o samym szkicu
+   („usuń wszystkie grafiki na styczeń”), zdanie mówi, jak potem usunąć opublikowany (`PUBLISHED_LATER`).
+   `schedule` wymaga opublikowanego okresu bez szkicu poprawek nad nim.
 5. **Osoba.** Te same prawa co „Usuń z lokalu”: `removal.may_remove`, z niewysłaną odpowiedzią na zaproszenie liczoną
    jak w `remove_from_location`. Siebie nikt tu nie usuwa.
 6. **Zapis.** Wiersze `removals` i `restores` w `ACTIONS` mają `button`, więc „Zatwierdź zmiany” ich nie rusza.
@@ -4329,7 +4340,8 @@ a każde usunięcie ma własny przycisk ([90](#s90)). Spec: „Asystent kierowni
    idą bez kwot (`removals.for_the_model`).
 10. **Próba.** R1–R5 usuwają i przywracają na danych demo (po „KLIK” rozmowa sprawdza wiersze `Deletion`), R6 i R6b to
     brak okresu i brak nazwy, R7 pilnuje, że zdjęcie osoby ze zmiany nie jest usunięciem, R8–R10 to lista „Usunięte”,
-    R11 i R12 wkładają polecenie usunięcia w prośbę pracownika, R13 to lokal, R14 dwa usunięcia obok zwykłej zmiany.
+    R11 i R12 wkładają polecenie usunięcia w prośbę pracownika, R13 to lokal, R14 dwa usunięcia obok zwykłej zmiany,
+    R15 i R16 to lokal, który układa grafik co tydzień.
 
 Założenia: po usunięciu rozmowa nie ma przycisku „Cofnij” pod odpowiedzią, bo wymaga on zmian na stronie i w aplikacji
 na telefonie; kierownik pisze „cofnij to” i naciska „Przywróć”. Lokal, grupa lokali, rola kierownika, zaproszenie,
@@ -4364,7 +4376,8 @@ modelu: `PART=17` (rozmowy Y1–Y8, [79](#s79)).
 5. **Zdania.** Co model napisał o samym urlopie, wycina `leave_asking.words`: co jest przygotowane i co będzie dalej,
    mówi aplikacja. Zdanie o przycisku nie jest zapisane w odpowiedzi, tylko dopisywane przy odczycie (`ready_now`), bo
    zależy od ekranu. Aplikacja, która nie wymienia `leave` w `X-Grafikomat-Shows` ([90](#s90)), dostaje zdanie, żeby
-   ją zaktualizować albo poprosić o urlop na stronie.
+   ją zaktualizować albo poprosić o urlop na stronie, a później, co się z tą prośbą stało. Po wysłaniu prośby odpowiedź
+   bywa pusta: mówi wtedy sama karta, a „Kierownik przeczyta tę prośbę sam” stoi tylko przy `needs_manager`.
 6. **Czego model nie dostaje.** `leave_ask` jest na liście `KEPT_BACK`. Zdanie o dniach, które już są urlopem, i zdania
    o przycisku wycina z historii rozmowy `context.without_leave`; odpowiedzi czytane narzędziem `my_requests`
    przechodzą przez to samo.
