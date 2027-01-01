@@ -815,8 +815,8 @@ describe('ScheduleScreen', () => {
   })
 
   it('shows other hours on a published shift and lets the manager change them', async () => {
-    const worked = { start_at: '', end_at: '', start_time: '06:00', end_time: '15:00', hours: 9, difference_minutes: 60, by_manager: false }
-    const anna = shift('s1', '2026-12-01', ['e1', 'Anna Wróbel'], { assignment_id: 'as1', worked })
+    const before = { start_time: '06:00', end_time: '13:00', difference_minutes: 60, by_manager: false }
+    const anna = shift('s1', '2026-12-01', ['e1', 'Anna Wróbel'], { assignment_id: 'as1', changed_from: before })
     const marek = shift('s2', '2026-12-01', ['e2', 'Marek Zając'], {
       assignment_id: 'as2',
       hours_report: { id: 'h1', start_time: '06:00', end_time: '12:00', hours: 6, difference_minutes: -120, reason: '' },
@@ -826,17 +826,18 @@ describe('ScheduleScreen', () => {
       if (method === 'GET' && path.endsWith('/periods')) return [200, [{ ...period, status: 'published' }]]
       if (method === 'GET' && path === '/api/versions/v1') return [200, published]
       if (method === 'GET' && path.endsWith('/explain')) return [200, { ...explanation, shift: marek, candidates: [] }]
+      if (method === 'POST' && path === '/api/assignments/as2/hours/check') return [200, { problems: [] }]
       if (method === 'POST' && path === '/api/assignments/as2/hours')
-        return [200, { assignment_id: 'as2', planned_start_time: '06:00', planned_end_time: '14:00', worked: null }]
+        return [200, { assignment_id: 'as2', start_time: '06:00', end_time: '12:30', changed_from: null }]
       return [404, { detail: 'Nie ma.' }]
     })
     show()
-    expect(await screen.findByRole('button', { name: /Anna Wróbel, 06:00–14:00, .*naprawdę 06:00–15:00/ })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /Anna Wróbel, 06:00–14:00, .*wcześniej 06:00–13:00/ })).toBeInTheDocument()
     expect(screen.getByText('inne godziny (w karcie zmiany)')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: /Marek Zając, .*czeka zgłoszenie innych godzin/ }))
     const hours = await screen.findByRole('region', { name: 'Godziny pracy' })
-    expect(hours).toHaveTextContent('Liczą się godziny z grafiku: 06:00–14:00.')
+    expect(hours).toHaveTextContent('06:00–14:00')
     expect(hours).toHaveTextContent('Marek Zając zgłasza 06:00–12:00 (krócej o 2 h)')
     fireEvent.click(within(hours).getByRole('button', { name: 'Zmień godziny' }))
     fireEvent.change(within(hours).getByLabelText('Do'), { target: { value: '12:30' } })
@@ -848,6 +849,7 @@ describe('ScheduleScreen', () => {
         start_time: '06:00',
         end_time: '12:30',
         reason: '',
+        force: false,
       }),
     )
   })
@@ -868,6 +870,30 @@ describe('ScheduleScreen', () => {
     expect(
       await screen.findByText('Przypięte zmiany, osoby wpisane mimo przeszkód i minione dni zostaną bez zmian.'),
     ).toBeInTheDocument()
+  })
+
+  it('suggests moved hours under a draft with a shift without a person', async () => {
+    api()
+    show()
+    const notice = await screen.findByRole('region', { name: 'Widełki godzin' })
+    expect(notice).toHaveTextContent('Bez obsady: 1 zmiana. Możesz spróbować ułożyć grafik z widełkami')
+    fireEvent.click(within(notice).getByRole('button', { name: 'Ułóż z widełkami' }))
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Ułożyć grafik z widełkami?')
+    // The same button stays among the others at the top.
+    expect(screen.getAllByRole('button', { name: 'Ułóż z widełkami', hidden: true }).length).toBeGreaterThan(1)
+  })
+
+  it('does not suggest them again once the schedule was arranged that way, or when every shift has a person', async () => {
+    api({ version: { ...version, with_flex: true } })
+    const first = show()
+    expect(await screen.findByRole('button', { name: 'Ułóż z widełkami' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Widełki godzin' })).not.toBeInTheDocument()
+    first.unmount()
+
+    api({ version: { ...version, scores: { ...scores, holes: 0, is_complete: true } } })
+    show()
+    expect(await screen.findByRole('button', { name: 'Ułóż z widełkami' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Widełki godzin' })).not.toBeInTheDocument()
   })
 
   it('shows one day on a phone, first the one with an empty shift, chosen on the strip', async () => {

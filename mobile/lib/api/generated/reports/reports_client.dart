@@ -12,7 +12,7 @@ class ReportsClient {
   /// Hours Report
   ///
   /// Hours of published shifts in a month, per person and location (the locations this manager runs). Approved
-  /// other hours of a shift (overtime, a shorter shift) count instead of the schedule's; `longer`/`shorter` show them.
+  /// other hours of a shift (overtime, a shorter shift) are in the schedule; `longer`/`shorter` show them.
   /// `pay` is what to pay before tax (hours × the shift's rate on its day, plus supplements, `supplements_pay` of it);
   /// hours without a rate are `unpriced_hours`.
   Future<models.HoursReportOut> hoursReport({

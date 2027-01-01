@@ -1417,7 +1417,7 @@ def checked_hours(
             continue
         shift = assignment.shift
         tz = ZoneInfo(shift.location.timezone)
-        planned = (shift.end_at - shift.start_at).total_seconds()
+        planned_start, planned_end = worktime.planned_hours(assignment)
         proposals[str(assignment.pk)] = {
             "assignment_id": str(assignment.pk),
             "period_id": str(shift.version.period_id),
@@ -1425,9 +1425,9 @@ def checked_hours(
             "date": day.isoformat(),
             "start_time": worktime.local_time(start_at, tz),
             "end_time": worktime.local_time(end_at, tz),
-            "planned_start_time": worktime.local_time(shift.start_at, tz),
-            "planned_end_time": worktime.local_time(shift.end_at, tz),
-            "difference": round(((end_at - start_at).total_seconds() - planned) / 60),
+            "planned_start_time": worktime.local_time(planned_start, tz),
+            "planned_end_time": worktime.local_time(planned_end, tz),
+            "difference": round(((end_at - start_at) - (planned_end - planned_start)).total_seconds() / 60),
             "location_name": shift.location.name,
             "position_name": shift.position.name,
             "reason": item.reason.strip()[: worktime.REASON_MAX],
@@ -2145,6 +2145,21 @@ def _without_app_claims(reply: str) -> str:
     return " ".join(x for x in readings.sentences(reply) if not re.search(claims, x, re.I))
 
 
+_DIFFERENCE = r"\b(?:dłużej|krócej) o\b|\bnadgodzin|\bróżnic|\b(?:dłuższ|krótsz)\w+ zmian|\bzmian\w* (?:dłuższ|krótsz)"
+
+
+def _without_the_difference(reply: str, *, ahead: bool) -> str:
+    """Hours to change, without the model's own count of how much longer or shorter they are: the plan's line has it
+    when it counts ("na 15:00–23:00 (dłużej o 2 h)" stood next to two shifts of 8 hours, 1.01.2027). `ahead`: every
+    shift is still to come, so there is no overtime at all, and the sentences that promise it go too."""
+    reply = re.sub(rf"\s*\([^()]*(?:{_DIFFERENCE})[^()]*\)", "", reply, flags=re.I)
+    if not ahead:
+        return reply
+    promises = re.compile(_DIFFERENCE, re.I)
+    denies = re.compile(r"\b(?:nie|bez)\b", re.I)
+    return readings.without(reply, lambda x: promises.search(x) and not denies.search(x))
+
+
 # The guide's words, in the form a person can look for: the button is „Wyślij kierownikowi” ("Wyślij kierownikiem" in a
 # live answer), the parts of "Ustawienia lokalu" are „Obsada” and „Obsada w wybrane dni” ("Obsada na dni tygodnia" and
 # "Obsada w wybór dni" in the try-out of 1.01.2027), and "zmieniasz sam" says a gender nobody told the assistant.
@@ -2336,6 +2351,8 @@ class _ManagerHours:
         self.already: list[str] = []
         self.question = ""  # which shift, when the manager named no day
         self.rejected = False
+        # Only shifts that have not started: new plans, without overtime.
+        self.ahead = False
 
     def refuse(self, note: str) -> None:
         if note not in self.notes:
@@ -2377,21 +2394,29 @@ def _checked_manager_hours(
         if key in decided and decided[key]["approve"] != decision.approve:
             result.refuse("To samo zgłoszenie godzin ma być i zatwierdzone, i odrzucone. Napisz, co z nim zrobić.")
             continue
+        problems: list[str] = []
         if decision.approve:
             try:
                 worktime.check_approve(change, assignment)
             except HttpError as exc:
                 result.refuse(f"Nie zatwierdzę zgłoszenia: {_report_words(change, assignment)}. {exc.message}")
                 continue
-        decided[key] = {"change_id": key, "approve": decision.approve, "assignment_id": str(assignment.pk)}
+            problems = worktime.check_rules(assignment, change.start_at, change.end_at)
+        decided[key] = {
+            "change_id": key,
+            "approve": decision.approve,
+            "assignment_id": str(assignment.pk),
+            "problems": problems,
+        }
         verb = "Zatwierdzę" if decision.approve else "Odrzucę"
-        decision_lines[key] = f"{verb} zgłoszenie: {_report_words(change, assignment)}."
+        decision_lines[key] = f"{verb} zgłoszenie: {_report_words(change, assignment)}.{_in_spite_of(problems)}"
         minutes[key] = int(worktime.payload(change, assignment.shift).get("difference") or 0)
 
     decided_shifts = {d["assignment_id"] for d in decided.values()}
     changed: dict[str, dict[str, Any]] = {}
     change_lines: dict[str, str] = {}
     unclear: dict[str, list] = {}  # employee -> their recent shifts
+    ahead: dict[str, bool] = {}
     for item in answer.hours_changes[:MAX_ACTIONS]:
         employee = readings.find_person(item.person, people)
         if employee is None:
@@ -2458,13 +2483,17 @@ def _checked_manager_hours(
             continue
         shift = assignment.shift
         tz = ZoneInfo(shift.location.timezone)
+        in_advance, before = worktime.compared_with(assignment, timezone.now())
+        ahead[key] = in_advance
+        problems = worktime.check_rules(assignment, start_at, end_at)
         times = {
             "date": shift.date.isoformat(),
             "start_time": worktime.local_time(start_at, tz),
             "end_time": worktime.local_time(end_at, tz),
-            "planned_start_time": worktime.local_time(shift.start_at, tz),
-            "planned_end_time": worktime.local_time(shift.end_at, tz),
-            "difference": round(((end_at - start_at) - (shift.end_at - shift.start_at)).total_seconds() / 60),
+            "planned_start_time": worktime.local_time(before[0], tz),
+            "planned_end_time": worktime.local_time(before[1], tz),
+            "difference": round(((end_at - start_at) - (before[1] - before[0])).total_seconds() / 60),
+            "in_advance": in_advance,
         }
         changed[key] = {
             "assignment_id": key,
@@ -2477,12 +2506,14 @@ def _checked_manager_hours(
             "reason": item.reason.strip()[: worktime.REASON_MAX],
             # Applying checks that the hours and the waiting report are still what this plan was made for.
             "seen": worktime.Seen.of(assignment).as_dict(),
+            # What the plan says it will save in spite of; anything else at acceptance is a refusal.
+            "problems": problems,
         }
         # The plan's lines name the person in full, as the lines about waiting reports do.
         full_name = assignment.employee.membership.user.full_name or name
-        if (start_at, end_at) == (shift.start_at, shift.end_at):
+        if (start_at, end_at) == before:
             line = (
-                f"Przywrócę godziny z grafiku: {full_name}, {_short_day(shift.date)}, "
+                f"Przywrócę poprzednie godziny: {full_name}, {_short_day(shift.date)}, "
                 f"{times['planned_start_time']}–{times['planned_end_time']}."
             )
         else:
@@ -2495,14 +2526,20 @@ def _checked_manager_hours(
                 f" Czekające zgłoszenie ({worktime.local_time(waiting.start_at, tz)}–"
                 f"{worktime.local_time(waiting.end_at, tz)}) przestanie czekać."
             )
-        change_lines[key] = line
+        change_lines[key] = line + _in_spite_of(problems)
     if unclear:
         result.question = which_shift.question(list(unclear.values()))
-    result.decisions = [{"change_id": d["change_id"], "approve": d["approve"]} for d in decided.values()]
+    keys = ("change_id", "approve", "problems")
+    result.decisions = [{key: decision[key] for key in keys} for decision in decided.values()]
     result.changes = list(changed.values())
+    result.ahead = bool(ahead) and all(ahead.values()) and not decided
     summary = [_hours_summary(decided, minutes)] if len(decided) >= HOURS_SUMMARY_FROM else []
     result.lines = [*summary, *decision_lines.values(), *change_lines.values()]
     return result
+
+
+def _in_spite_of(problems: list[str]) -> str:
+    return f" Zapiszę to mimo przeszkód: {' '.join(problems)}" if problems else ""
 
 
 def _hours_summary(decided: dict[str, dict[str, Any]], minutes: dict[str, int]) -> str:
@@ -3091,6 +3128,10 @@ def check_plan(
             reply = _without_app_claims(reply)
         if company_rules:
             reply = companywide.own_words(reply, everywhere)
+        if hours_changes or hours_decisions:
+            # A question about overtime in the same message keeps its whole answer.
+            asks_overtime = "?" in text or "nadgodzin" in text.casefold()
+            reply = _without_the_difference(reply, ahead=hours.ahead and not asks_overtime)
         if first_ask.remind and remind:
             reply = collecting.without_the_request(reply)
         if not arrange:
@@ -3614,7 +3655,9 @@ def _apply_hours(ctx: TenantContext, location: Location, plan: dict[str, Any]) -
             change = ctx.qs(HoursChange).filter(pk=decision["change_id"], location=location).first()
             if change is None:
                 raise HttpError(409, worktime.DECIDED)
-            worktime.decide(change, ctx.user, approve=decision["approve"])
+            worktime.decide(
+                change, ctx.user, approve=decision["approve"], force=False, known=decision.get("problems") or ()
+            )
         for entry in plan.get("hours_changes") or []:
             # By the shift's key, so a correction published since with the same shift still finds it.
             assignment = (
@@ -3638,6 +3681,8 @@ def _apply_hours(ctx: TenantContext, location: Location, plan: dict[str, Any]) -
                 ctx.user,
                 employee_id=entry["employee"],
                 seen=worktime.Seen.from_dict(entry.get("seen")),
+                force=False,
+                known=entry.get("problems") or (),
             )
     except HttpError as exc:
         raise HttpError(409, f"{exc.message} {NOTHING_SAVED} Napisz polecenie jeszcze raz.") from exc

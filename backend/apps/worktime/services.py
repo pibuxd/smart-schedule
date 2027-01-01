@@ -1,17 +1,20 @@
-"""Reporting, deciding and counting other hours of a published shift (overtime or leaving early).
+"""Other hours of a published shift: they are always written into the published schedule itself (docs/plan.md, 88).
 
 - `report`: an employee reports the hours they really work on one of their published shifts (at most
   `PAST_DAYS` back). It waits for the manager; a newer report of the same shift replaces the waiting one.
-- `decide`: the manager approves or rejects a waiting report. Approved hours replace earlier approved ones.
-- `set_hours`: the manager sets the hours alone, at once (over a waiting report too). The schedule's own hours
-  bring the plan back.
-- `worked_hours`: the hours that count for a list of published assignments (approved change, else the plan).
-- `refresh_after_publish` / `person_left_shift` / `person_got_shift`: a person who loses a published shift (a
-  corrected schedule, or a change in place) loses its waiting report and approved hours for good (`expired`), and
-  approved hours that a change makes run into another shift of the person expire too. They are told.
+- `decide`: the manager approves or rejects a waiting report. Approved hours become the shift's hours.
+- `set_hours`: the manager changes the hours alone, at once (over a waiting report too).
+- `_write`: the one place that changes the hours of a published shift. Newer drafts follow, open offers of the
+  shift end, and the numbers of the schedule are counted again.
+- `check_rules`: what the location's rules say about the new hours. The manager may overrule them (`force`).
+- `worked_hours`: the hours of published assignments with the approved change they come from, if any.
+- `refresh_after_publish` / `person_left_shift`: a person who loses a published shift loses its waiting report, and
+  its approved change stops being about them (`expired`). They are told.
 
-The published shift keeps its planned hours: the generator, the validator and the scores read the plan. Only the
-counting of hours (reports, "Mój grafik", the assistant) reads `worked_hours`.
+What the schedule shows is what counts: the generator, the validator, the scores, the sums and the pay all read the
+shift. An approved `HoursChange` only remembers the hours from before, so that the report can tell overtime and
+shorter shifts apart from the plan. A manager's change of a shift that has not started yet is a new plan, not
+overtime: it is kept as `HoursChange.Status.PLAN`, for the history.
 """
 
 from __future__ import annotations
@@ -34,16 +37,19 @@ from apps.worktime.models import HoursChange
 # How far back an employee may report other hours (the manager may correct any published shift).
 PAST_DAYS = 14
 MAX_LENGTH = timedelta(hours=24)
+# How far from the shift's start hours of the evening before or the night after still mean that shift.
+NEXT_DAY_REACH = timedelta(hours=4)
 REASON_MAX = 300
 TIME_PATTERN = re.compile(r"^([01]?\d|2[0-3]):([0-5]\d)$")
 
 NOT_PUBLISHED = "Inne godziny zapisuje się tylko przy zmianie z opublikowanego grafiku."
 TOO_OLD = f"Inne godziny zgłosisz najwyżej {PAST_DAYS} dni wstecz. Starszą zmianę popraw razem z kierownikiem."
-SAME_HOURS = "To są te same godziny, które liczą się teraz. Nic się nie zmieniło."
+SAME_HOURS = "To te same godziny, które są w grafiku. Nic się nie zmieniło."
 TOO_LONG = "Zmiana może trwać najwyżej 24 godziny. Sprawdź godziny początku i końca."
 DECIDED = "To zgłoszenie jest już rozstrzygnięte albo wycofane. Odśwież ekran."
 GONE = "Ta osoba nie ma już tej zmiany w opublikowanym grafiku, więc zgłoszenie wygasło."
 OTHER_PERSON = "Tę zmianę ma już inna osoba. Odśwież ekran i sprawdź, czyje godziny zmieniasz."
+BREAKS_RULES = "Te godziny łamią zasady: "
 CHANGED_MEANWHILE = "Godziny tej zmiany zmieniły się od przygotowania propozycji."
 NOBODY = "Na tej zmianie nikogo nie ma, więc nie ma czyich godzin zmienić."
 
@@ -65,15 +71,17 @@ def hours_between(start: datetime, end: datetime) -> float:
 
 
 def resolve(shift: Shift, start: time, end: time) -> tuple[datetime, datetime]:
-    """Wall-clock hours of the location -> moments. The start is the day with that hour nearest to the planned
-    start (a night shift may start before midnight or after it); the end is the first such hour after the start,
-    so an end before the start is the next day, as in the location's shift settings."""
+    """Wall-clock hours of the location -> moments. The start is on the shift's day, or on the day before or after
+    when that hour is close to the shift's start now (a night shift may start just before midnight or just after it);
+    the end is the first such hour after the start, so an end before the start is the next day, as in the location's
+    shift settings."""
     if start == end and shift.end_at - shift.start_at < timedelta(hours=23):
         raise HttpError(400, "Początek i koniec są takie same. Popraw jedną z godzin.")
     tz = ZoneInfo(shift.location.timezone)
-    planned = shift.start_at.astimezone(tz)
-    candidates = [datetime.combine(planned.date() + timedelta(days=d), start, tzinfo=tz) for d in (-1, 0, 1)]
-    start_at = min(candidates, key=lambda c: abs(c - planned))
+    now = shift.start_at.astimezone(tz)
+    on_day, *beside = (datetime.combine(shift.date + timedelta(days=d), start, tzinfo=tz) for d in (0, -1, 1))
+    near = [c for c in beside if abs(c - now) <= min(NEXT_DAY_REACH, abs(on_day - now))]
+    start_at = near[0] if near else on_day
     end_at = datetime.combine(start_at.date(), end, tzinfo=tz)
     if end_at <= start_at:
         end_at = datetime.combine(start_at.date() + timedelta(days=1), end, tzinfo=tz)
@@ -95,7 +103,7 @@ def resolve(shift: Shift, start: time, end: time) -> tuple[datetime, datetime]:
 
 @dataclass(frozen=True)
 class Worked:
-    """The hours that count for one published assignment: an approved change, or the plan."""
+    """The hours of one published assignment, and the approved change they come from (None: as planned)."""
 
     start_at: datetime
     end_at: datetime
@@ -111,12 +119,17 @@ class Worked:
         return (self.end_at - self.start_at).total_seconds()
 
     @property
-    def changed(self) -> bool:
-        return self.change is not None
+    def difference_minutes(self) -> int:
+        """Minutes more (+) or less (−) than the schedule said before the change."""
+        return difference_minutes(self.change) if self.change else 0
 
-    def difference_minutes(self, shift: Shift) -> int:
-        planned = (shift.end_at - shift.start_at).total_seconds()
-        return round(((self.end_at - self.start_at).total_seconds() - planned) / 60)
+
+def difference_minutes(change: HoursChange) -> int:
+    """How much longer (+) or shorter (−) than planned; 0 for a change of the plan made before the shift."""
+    if change.status == HoursChange.Status.PLAN:
+        return 0
+    planned = change.planned_end_at - change.planned_start_at
+    return round(((change.end_at - change.start_at) - planned).total_seconds() / 60)
 
 
 def _key(assignment: Assignment) -> tuple[str, str, str]:
@@ -138,18 +151,25 @@ def _changes_for(assignments: list[Assignment], status: str) -> dict[tuple[str, 
 
 
 def worked_hours(assignments: Iterable[Assignment]) -> dict:
-    """assignment id -> `Worked` for published assignments with a person (shift and version loaded)."""
+    """assignment id -> `Worked` for assignments with a person (shift and version loaded). The hours are always the
+    shift's own; a change that a draft or a later version has moved on from says nothing about them."""
     rows = [a for a in assignments if a.employee_id]
     approved = _changes_for(rows, HoursChange.Status.APPROVED)
     result = {}
     for assignment in rows:
-        change = approved.get(_key(assignment))
-        shift = assignment.shift
-        if change is None:
-            result[assignment.pk] = Worked(shift.start_at, shift.end_at, None)
-        else:
-            result[assignment.pk] = Worked(change.start_at, change.end_at, change)
+        change, shift = approved.get(_key(assignment)), assignment.shift
+        if change is not None and (change.start_at, change.end_at) != (shift.start_at, shift.end_at):
+            change = None
+        result[assignment.pk] = Worked(shift.start_at, shift.end_at, change)
     return result
+
+
+def planned_hours(assignment: Assignment) -> tuple[datetime, datetime]:
+    """The hours the schedule had before an approved change of them, else the ones it has."""
+    change = worked_hours([assignment])[assignment.pk].change
+    if change is None:
+        return assignment.shift.start_at, assignment.shift.end_at
+    return change.planned_start_at, change.planned_end_at
 
 
 def pending_reports(assignments: Iterable[Assignment]) -> dict:
@@ -224,34 +244,41 @@ def _load(assignment_id, company_id) -> Assignment:
 
 
 def _check_overlap(assignment: Assignment, start_at: datetime, end_at: datetime) -> None:
-    """The new hours must not run into another published shift of the same person (any location), with the
-    hours that count for that shift."""
-    others = list(
+    """The new hours must not run into another published shift of the same person (any location)."""
+    other = (
         Assignment.objects.for_company(assignment.company_id)
         .filter(
             employee_id=assignment.employee_id,
             shift__version__status=ScheduleVersion.Status.PUBLISHED,
-            shift__start_at__lt=end_at + MAX_LENGTH,
-            shift__end_at__gt=start_at - MAX_LENGTH,
+            shift__start_at__lt=end_at,
+            shift__end_at__gt=start_at,
         )
         .exclude(pk=assignment.pk)
-        .select_related("shift__version", "shift__location")
+        .select_related("shift__location")
+        .order_by("shift__start_at")
+        .first()
     )
-    for other, worked in worked_hours(others).items():
-        if worked.start_at < end_at and worked.end_at > start_at:
-            row = next(o for o in others if o.pk == other)
-            tz = ZoneInfo(row.shift.location.timezone)
-            raise HttpError(
-                409,
-                f"Te godziny nachodzą na inną zmianę tej osoby: {_day(row.shift.date)}, "
-                f"{local_time(worked.start_at, tz)}–{local_time(worked.end_at, tz)}, {row.shift.location.name}.",
-            )
+    if other is not None:
+        shift, tz = other.shift, ZoneInfo(other.shift.location.timezone)
+        raise HttpError(
+            409,
+            f"Te godziny nachodzą na inną zmianę tej osoby: {_day(shift.date)}, "
+            f"{local_time(shift.start_at, tz)}–{local_time(shift.end_at, tz)}, {shift.location.name}.",
+        )
 
 
 def _check_times(assignment: Assignment, start_at: datetime, end_at: datetime) -> None:
     if end_at - start_at > MAX_LENGTH:
         raise HttpError(400, TOO_LONG)
     _check_overlap(assignment, start_at, end_at)
+
+
+def check_rules(assignment: Assignment, start_at: datetime, end_at: datetime) -> list[str]:
+    """What the location's rules and the person's calendar have against these hours (Polish sentences; empty: fine).
+    The manager may overrule all of it. Nothing about shifts that have already started: that is how it was."""
+    from apps.scheduling.editing import problems_with_hours
+
+    return problems_with_hours(assignment, start_at, end_at)
 
 
 WEEKDAYS = ("pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz.")
@@ -267,17 +294,16 @@ def _day(day) -> str:
 def payload(change: HoursChange, shift: Shift | None = None) -> dict:
     """What a notification about a change says (the text is built on read)."""
     tz = ZoneInfo(change.location.timezone)
-    planned_start = shift.start_at if shift else change.planned_start_at
-    planned_end = shift.end_at if shift else change.planned_end_at
-    planned_minutes = (planned_end - planned_start).total_seconds() / 60
     return {
         "change_id": str(change.pk),
         "date": change.date.isoformat(),
         "start_time": local_time(change.start_at, tz),
         "end_time": local_time(change.end_at, tz),
-        "planned_start_time": local_time(planned_start, tz),
-        "planned_end_time": local_time(planned_end, tz),
-        "difference": round((change.end_at - change.start_at).total_seconds() / 60 - planned_minutes),
+        "planned_start_time": local_time(change.planned_start_at, tz),
+        "planned_end_time": local_time(change.planned_end_at, tz),
+        "difference": difference_minutes(change),
+        # The manager changed the plan before the shift: no overtime to speak of.
+        "in_advance": change.status == HoursChange.Status.PLAN,
         "location_name": change.location.name,
         "position_name": shift.position.name if shift else "",
         "employee_name": change.employee.membership.user.full_name or "Pracownik bez imienia",
@@ -332,6 +358,7 @@ def report(
             raise HttpError(404, "Nie znaleziono tej zmiany.")
         shift = assignment.shift
         start_at, end_at = check_report(assignment, start, end, today=today)
+        planned_start_at, planned_end_at = planned_hours(assignment)
         now = timezone.now()
         HoursChange.objects.for_company(profile.company_id).filter(
             period_id=shift.version.period_id,
@@ -346,8 +373,8 @@ def report(
             slot_key=shift.slot_key,
             employee=profile,
             date=shift.date,
-            planned_start_at=shift.start_at,
-            planned_end_at=shift.end_at,
+            planned_start_at=planned_start_at,
+            planned_end_at=planned_end_at,
             start_at=start_at,
             end_at=end_at,
             reason=reason.strip()[:REASON_MAX],
@@ -375,6 +402,44 @@ def cancel(change: HoursChange, profile: EmployeeProfile) -> HoursChange:
 # ----------------------------------------------------------------------------------------------- the manager
 
 
+def _write(assignment: Assignment, start_at: datetime, end_at: datetime, *, forced: bool) -> None:
+    """The published shift gets these hours. So does the same shift in newer drafts, while the person has it there
+    with the hours it had: publishing a draft must not bring the old ones back. The person stays on it with their
+    hours when the schedule is arranged again. `forced`: the manager overruled the rules. The caller holds the period
+    and the person."""
+    from apps.marketplace.services import ACTIVE, expire_offer, offer_query
+    from apps.scheduling.editing import hours_by_hand, hours_by_manager, load_version, save_scores
+
+    shift = assignment.shift
+    version, had = shift.version, (shift.start_at, shift.end_at)
+    if had == (start_at, end_at):
+        return
+    drafts = (
+        Assignment.objects.for_company(assignment.company_id)
+        .filter(
+            employee_id=assignment.employee_id,
+            shift__version__period_id=version.period_id,
+            shift__version__number__gt=version.number,
+            shift__slot_key=shift.slot_key,
+            shift__start_at=had[0],
+            shift__end_at=had[1],
+        )
+        .select_related("shift__version")
+    )
+    # Whoever wanted this shift agreed to other hours.
+    for offer in offer_query(assignment.company_id).filter(assignment=assignment, status__in=ACTIVE):
+        expire_offer(offer)
+    by_hand, started = hours_by_hand(shift, start_at, end_at), had[0] <= timezone.now()
+    for row in [*drafts, assignment]:
+        row.shift.start_at, row.shift.end_at, row.shift.own_hours = start_at, end_at, by_hand
+        row.shift.save(update_fields=["start_at", "end_at", "own_hours"])
+        hours_by_manager(row.shift)
+        # An override of a shift that has not started was about the hours before, one of a started shift is history.
+        row.pinned, row.forced = row.pinned or by_hand, forced or (row.forced and started)
+        row.save(update_fields=["pinned", "forced"])
+    save_scores(version, load_version(version).scores)
+
+
 def _replace_approved(change: HoursChange, user, now) -> None:
     HoursChange.objects.for_company(change.company_id).filter(
         period_id=change.period_id,
@@ -384,13 +449,37 @@ def _replace_approved(change: HoursChange, user, now) -> None:
     ).exclude(pk=change.pk).update(status=HoursChange.Status.REPLACED, decided_at=now, decided_by=user)
 
 
+def _rules_or_word(
+    assignment: Assignment, start_at: datetime, end_at: datetime, force: bool | None, known: Sequence[str]
+) -> bool:
+    """Whether the hours break rules the manager overrules (`force`, or problems the accepted plan named: `known`);
+    without the manager's word a 409 names them. `force=None`: an app from before this question, which saves the hours
+    as it always did."""
+    problems = check_rules(assignment, start_at, end_at)
+    if force is False and any(p not in known for p in problems):
+        raise HttpError(409, BREAKS_RULES + " ".join(problems))
+    return bool(problems)
+
+
 def check_approve(change: HoursChange, assignment: Assignment) -> None:
     """Approved hours must not run into another shift of the person (a Polish HttpError). Saves nothing."""
     _check_times(assignment, change.start_at, change.end_at)
 
 
-def decide(change: HoursChange, user, *, approve: bool) -> HoursChange:
-    """Approve or reject a waiting report. A report whose person lost the shift ends as expired (409)."""
+def _approve(change: HoursChange, assignment: Assignment, user, now, *, forced: bool) -> None:
+    """The reported hours become the shift's; the report remembers what the schedule said before."""
+    change.planned_start_at, change.planned_end_at = planned_hours(assignment)
+    _replace_approved(change, user, now)
+    _write(assignment, change.start_at, change.end_at, forced=forced)
+    change.status, change.decided_by, change.decided_at = HoursChange.Status.APPROVED, user, now
+    change.save(update_fields=["status", "decided_by", "decided_at", "planned_start_at", "planned_end_at"])
+
+
+def decide(
+    change: HoursChange, user, *, approve: bool, force: bool | None = None, known: Sequence[str] = ()
+) -> HoursChange:
+    """Approve or reject a waiting report. A report whose person lost the shift ends as expired (409). `force` and
+    `known`: see `_rules_or_word`."""
     gone = False
     with transaction.atomic():
         _lock_period(change.period_id)
@@ -412,10 +501,11 @@ def decide(change: HoursChange, user, *, approve: bool) -> HoursChange:
         else:
             if approve:
                 check_approve(locked, assignment)
-                _replace_approved(locked, user, now)
-            locked.status = HoursChange.Status.APPROVED if approve else HoursChange.Status.REJECTED
-            locked.decided_by, locked.decided_at = user, now
-            locked.save(update_fields=["status", "decided_by", "decided_at"])
+                forced = _rules_or_word(assignment, locked.start_at, locked.end_at, force, known)
+                _approve(locked, assignment, user, now, forced=forced)
+            else:
+                locked.status, locked.decided_by, locked.decided_at = HoursChange.Status.REJECTED, user, now
+                locked.save(update_fields=["status", "decided_by", "decided_at"])
             kind = "hours_approved" if approve else "hours_rejected"
             notify(locked.company_id, [_user_of(locked.employee)], kind, payload(locked, assignment.shift))
     if gone:  # after the block, so the cancelled report stays saved
@@ -436,7 +526,6 @@ def check_set(assignment: Assignment, start: time, end: time) -> tuple[datetime,
     waiting = pending_reports([assignment]).get(assignment.pk)
     if (start_at, end_at) == (current.start_at, current.end_at) and waiting is None:
         raise HttpError(400, SAME_HOURS)
-    # The plan's own hours too: another shift of the person may have been moved onto them meanwhile.
     _check_times(assignment, start_at, end_at)
     return start_at, end_at
 
@@ -473,6 +562,15 @@ class Seen:
         )
 
 
+def compared_with(assignment: Assignment, now: datetime) -> tuple[bool, tuple[datetime, datetime]]:
+    """What the manager's change of a shift is compared with: (it has not started yet, the hours before). Before the
+    start the hours it has now give way to a new plan; afterwards the plan stays and the difference counts."""
+    shift = assignment.shift
+    if shift.start_at > now:
+        return True, (shift.start_at, shift.end_at)
+    return False, planned_hours(assignment)
+
+
 def set_hours(
     assignment: Assignment,
     start: time,
@@ -482,12 +580,17 @@ def set_hours(
     *,
     employee_id=None,
     seen: Seen | None = None,
+    force: bool | None = None,
+    known: Sequence[str] = (),
 ) -> Worked:
-    """The manager's own change of one person's hours on a published shift, at once. Hours equal to the plan bring
-    the plan back. A waiting report of the shift is approved when the hours are the same, otherwise replaced.
+    """The manager's own change of one person's hours on a published shift, at once. Before the shift starts it is a
+    new plan; afterwards it says how it really was, and the difference counts as overtime or a shorter shift (the
+    hours from before bring that back to nothing). A waiting report of the shift is approved when the hours are the
+    same, otherwise replaced.
 
     `employee_id`: the person the manager saw (409 when the shift went to someone else meanwhile). `seen`: the
-    hours when the change was prepared (409 when they or the waiting report changed since)."""
+    hours when the change was prepared (409 when they or the waiting report changed since). `force` and `known`: see
+    `_rules_or_word`."""
     with transaction.atomic():
         # The period, the shift row, the person: the order of every change of a published schedule.
         _lock_period(assignment.shift.version.period_id)
@@ -509,19 +612,18 @@ def set_hours(
         if seen is not None and not seen.same_as(Seen.of(assignment)):
             raise HttpError(409, CHANGED_MEANWHILE)
         start_at, end_at = check_set(assignment, start, end)
+        forced = _rules_or_word(assignment, start_at, end_at, force, known)
         waiting = pending_reports([assignment]).get(assignment.pk)
-        to_plan = (start_at, end_at) == (shift.start_at, shift.end_at)
         now = timezone.now()
         employee_user = [_user_of(assignment.employee)]
         if waiting is not None and (waiting.start_at, waiting.end_at) == (start_at, end_at):
-            _replace_approved(waiting, user, now)
-            waiting.status, waiting.decided_by, waiting.decided_at = HoursChange.Status.APPROVED, user, now
-            waiting.save(update_fields=["status", "decided_by", "decided_at"])
+            _approve(waiting, assignment, user, now, forced=forced)
             notify(assignment.company_id, employee_user, "hours_approved", payload(waiting, shift))
-            return Worked(start_at, end_at, waiting)
+            return worked_hours([assignment])[assignment.pk]
         if waiting is not None:
             waiting.status, waiting.decided_by, waiting.decided_at = HoursChange.Status.REPLACED, user, now
             waiting.save(update_fields=["status", "decided_by", "decided_at"])
+        in_advance, plan = compared_with(assignment, now)
         change = HoursChange(
             company_id=assignment.company_id,
             location=shift.location,
@@ -529,23 +631,24 @@ def set_hours(
             slot_key=shift.slot_key,
             employee=assignment.employee,
             date=shift.date,
-            planned_start_at=shift.start_at,
-            planned_end_at=shift.end_at,
+            planned_start_at=plan[0],
+            planned_end_at=plan[1],
             start_at=start_at,
             end_at=end_at,
             reason=reason.strip()[:REASON_MAX],
-            status=HoursChange.Status.APPROVED,
+            status=HoursChange.Status.PLAN if in_advance else HoursChange.Status.APPROVED,
             by_manager=True,
             requested_by=user,
             decided_by=user,
             decided_at=now,
         )
-        # Earlier approved hours give way; hours equal to the plan need no row of their own (the plan counts).
         _replace_approved(change, user, now)
-        if not to_plan:
+        _write(assignment, start_at, end_at, forced=forced)
+        # Hours equal to the plan are no change of it.
+        if (start_at, end_at) != plan:
             change.save()
         notify(assignment.company_id, employee_user, "hours_set", payload(change, shift))
-    return Worked(start_at, end_at, None if to_plan else change)
+        return worked_hours([assignment])[assignment.pk]
 
 
 def _holders(version: ScheduleVersion) -> dict[tuple[str, str], tuple[datetime, datetime]]:
@@ -558,11 +661,9 @@ def _holders(version: ScheduleVersion) -> dict[tuple[str, str], tuple[datetime, 
     }
 
 
-def _expire(changes: list[HoursChange], *, overlap: bool = False, replanned: bool = False) -> None:
-    """End waiting reports and approved hours for good (`expired`): they never count again, even if the shift
-    comes back to the person (the manager sets the hours again, checked against the person's hours then). Each
-    person is told. The person still has the shift when `overlap` (the hours run into another shift of theirs) or
-    `replanned` (the manager gave the shift other hours in the schedule)."""
+def _expire(changes: list[HoursChange], *, replanned: bool = False) -> None:
+    """End waiting reports and approved changes for good (`expired`). Each person is told. The person still has the
+    shift when `replanned` (the manager gave it other hours in a draft)."""
     if not changes:
         return
     HoursChange.objects.for_company(changes[0].company_id).filter(pk__in=[c.pk for c in changes]).update(
@@ -573,12 +674,7 @@ def _expire(changes: list[HoursChange], *, overlap: bool = False, replanned: boo
             change.company_id,
             [_user_of(change.employee)],
             "hours_lost",
-            {
-                **payload(change),
-                "approved": change.status == HoursChange.Status.APPROVED,
-                "overlap": overlap,
-                "replanned": replanned,
-            },
+            {**payload(change), "approved": change.status == HoursChange.Status.APPROVED, "replanned": replanned},
         )
 
 
@@ -590,24 +686,10 @@ def _open_changes(company_id, **filters) -> list[HoursChange]:
     )
 
 
-def _running_into_others(changes: list[HoursChange]) -> list[HoursChange]:
-    """Approved hours that run into another published shift of the same person (with that shift's hours)."""
-    result = []
-    current = current_assignments([c for c in changes if c.status == HoursChange.Status.APPROVED])
-    for change in changes:
-        assignment = current.get(change.pk)
-        if assignment is None:
-            continue
-        try:
-            _check_overlap(assignment, change.start_at, change.end_at)
-        except HttpError:
-            result.append(change)
-    return result
-
-
 def person_left_shift(assignment: Assignment, employee_id) -> None:
     """A published shift went from `employee_id` to someone else (or nobody) in place: a handover, the manager's
-    change or swap, a clash taken off. Their waiting report and approved hours of it expire, and they are told."""
+    change or swap, a clash taken off. Their waiting report and approved change of it expire, and they are told. The
+    shift keeps its hours: whoever has it now has the hours the schedule shows."""
     if employee_id is None:
         return
     shift = assignment.shift
@@ -624,92 +706,30 @@ def shifts_deleted(company_id, period_id, slot_keys: Sequence[str]) -> None:
 
 
 def hours_came_back(company_id, change_ids) -> None:
-    """A deleted published schedule is back with the waiting reports and approved hours of its shifts, as they were
-    (docs/plan.md, section 87; the caller has set their status back). Approved hours that run into another shift the
-    person has by now end after all, and the person is told."""
-    _expire(_running_into_others(_open_changes(company_id, pk__in=list(change_ids))), overlap=True)
-
-
-def person_got_shift(assignment: Assignment) -> None:
-    """The person now on `assignment` (in place: a handover, the manager's change or swap) may have approved hours
-    on another shift that run into this one; those expire (the plan of that shift counts), and they are told."""
-    if assignment.employee_id is None:
-        return
-    shift = assignment.shift
-    nearby = _open_changes(
-        assignment.company_id,
-        employee_id=assignment.employee_id,
-        status=HoursChange.Status.APPROVED,
-        start_at__lt=shift.end_at,
-        end_at__gt=shift.start_at,
-    )
-    _expire(_running_into_others(nearby), overlap=True)
-
-
-def changed_hours(shifts: Sequence[Shift], employee_ids, *, exclude=()) -> list[tuple[Assignment, Worked]]:
-    """Published shifts of these people around `shifts` (of one company) that count with approved other hours.
-    `exclude`: assignments to leave out."""
-    ids = [e for e in employee_ids if e]
-    if not ids or not shifts:
-        return []
-    rows = list(
-        Assignment.objects.for_company(shifts[0].company_id)
-        .filter(
-            employee_id__in=ids,
-            shift__version__status=ScheduleVersion.Status.PUBLISHED,
-            shift__start_at__lt=max(s.end_at for s in shifts) + MAX_LENGTH,
-            shift__end_at__gt=min(s.start_at for s in shifts) - MAX_LENGTH,
-        )
-        .exclude(pk__in=list(exclude))
-        .select_related("shift__version", "shift__location")
-    )
-    counted = worked_hours(rows)
-    return [(row, counted[row.pk]) for row in rows if counted[row.pk].changed]
-
-
-def hours_conflicts(shift: Shift, employee_ids, *, exclude=(), changed=None) -> dict[str, str]:
-    """employee id -> a Polish sentence when that person's approved hours on another published shift run into
-    `shift` (taking it would count that time twice). `exclude`: assignments the person gives away at once.
-    `changed`: `changed_hours` of these people around this shift, when the caller has read them for many shifts."""
-    if changed is None:
-        changed = changed_hours([shift], employee_ids, exclude=exclude)
-    result: dict[str, str] = {}
-    for row, worked in changed:
-        same = row.shift.slot_key == shift.slot_key and row.shift.version.period_id == shift.version.period_id
-        if not same and worked.start_at < shift.end_at and worked.end_at > shift.start_at:
-            tz = ZoneInfo(row.shift.location.timezone)
-            result.setdefault(
-                str(row.employee_id),
-                f"Zatwierdzone godziny tej osoby nachodzą na tę zmianę: {_day(row.shift.date)}, "
-                f"{local_time(worked.start_at, tz)}–{local_time(worked.end_at, tz)}, {row.shift.location.name}.",
-            )
-    return result
+    """A deleted published schedule is back with the waiting reports and approved changes of its shifts, as they were
+    (docs/plan.md, section 87; the caller has set their status back). A schedule deleted before hours were written
+    into it (docs/plan.md, section 98) gets the approved ones now."""
+    back = [c for c in _open_changes(company_id, pk__in=list(change_ids)) if c.status == HoursChange.Status.APPROVED]
+    current = current_assignments(back)
+    for change in back:
+        if (assignment := current.get(change.pk)) is not None:
+            _write(assignment, change.start_at, change.end_at, forced=False)
 
 
 def refresh_after_publish(version: ScheduleVersion) -> int:
-    """A newly published version: waiting reports and approved hours of people who no longer have that shift
-    expire, and so do the ones written for other planned hours than it has now (the manager's newer decision counts)
-    and approved hours that the corrected schedule makes run into another shift of the person.
-    Everyone is told. Returns how many changes expired."""
+    """A newly published version: waiting reports and approved changes of people who no longer have that shift
+    expire, and so do the ones about other hours than it has now (the manager's newer decision counts).
+    Everyone is told. Returns how many expired."""
     holders = _holders(version)
     open_changes = _open_changes(version.company_id, period_id=version.period_id)
-    lost = [c for c in open_changes if (c.slot_key, str(c.employee_id)) not in holders]
+    counted = {c.key: (c.start_at, c.end_at) for c in open_changes if c.status == HoursChange.Status.APPROVED}
+    lost, replanned = [], []
+    for change in open_changes:
+        now = holders.get((change.slot_key, str(change.employee_id)))
+        if now is None:
+            lost.append(change)
+        elif now != counted.get(change.key, (change.planned_start_at, change.planned_end_at)):
+            replanned.append(change)
     _expire(lost)
-    replanned = [
-        c
-        for c in open_changes
-        if c not in lost and holders[c.slot_key, str(c.employee_id)] != (c.planned_start_at, c.planned_end_at)
-    ]
     _expire(replanned, replanned=True)
-    # Approved hours of the people of this schedule around its days, in any location (a shift here may now run
-    # into hours approved elsewhere).
-    period = version.period
-    nearby = _open_changes(
-        version.company_id,
-        status=HoursChange.Status.APPROVED,
-        employee_id__in={employee for _, employee in holders},
-        date__range=(period.start - timedelta(days=1), period.end + timedelta(days=1)),
-    )
-    overlapping = _running_into_others([c for c in nearby if c not in lost and c not in replanned])
-    _expire(overlapping, overlap=True)
-    return len(lost) + len(replanned) + len(overlapping)
+    return len(lost) + len(replanned)

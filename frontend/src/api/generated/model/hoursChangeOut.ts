@@ -24,6 +24,7 @@ export interface HoursChangeOut {
   difference_minutes: number;
   reason: string;
   by_manager: boolean;
+  in_advance?: boolean;
   created_at: string;
   decided_at: string | null;
   decided_by_name: string;

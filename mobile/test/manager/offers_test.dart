@@ -59,7 +59,7 @@ Map<String, Object?> row(String id, String employee, [String date = '2026-12-04'
   'employee_name': employee,
   'started': false,
   'offer_id': null,
-  'worked': null,
+  'changed_from': null,
   'hours_report': null,
 };
 

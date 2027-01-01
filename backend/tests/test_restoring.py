@@ -335,6 +335,8 @@ def test_given_away_shifts_and_other_hours_come_back_with_the_schedule(api, mark
         end_at=other_day.shift.end_at + timedelta(hours=1),
         status=HoursChange.Status.APPROVED,
     )
+    longer = Shift.objects.filter(pk=other_day.shift_id)
+    longer.update(end_at=other_day.shift.end_at + timedelta(hours=1), own_hours=True)
     api.login(m["manager"])
     before = everything()
     deleted = delete(api, m["version"])
@@ -348,6 +350,33 @@ def test_given_away_shifts_and_other_hours_come_back_with_the_schedule(api, mark
     assert HoursChange.objects.get().status == "approved"
     told = set(Notification.objects.filter(kind="schedule_restored").values_list("user", flat=True))
     assert user_of(m["elsewhere"]).pk in told  # the volunteer from another location was told it was deleted
+
+
+def test_hours_approved_before_they_were_written_into_the_schedule(api, market):
+    """A schedule deleted by the version before section 98 has the planned hours in its copy: the approved ones are
+    written into it when it comes back, so nothing is lost."""
+    m = market
+    row = Assignment.objects.filter(shift__version=m["version"], shift__date=MON + timedelta(days=1)).first()
+    longer = row.shift.end_at + timedelta(hours=1)
+    HoursChange.objects.create(
+        location=m["location"],
+        period=m["period"],
+        slot_key=row.shift.slot_key,
+        employee=row.employee,
+        date=row.shift.date,
+        planned_start_at=row.shift.start_at,
+        planned_end_at=row.shift.end_at,
+        start_at=row.shift.start_at,
+        end_at=longer,
+        status=HoursChange.Status.APPROVED,
+    )
+    api.login(m["manager"])
+    deleted = delete(api, m["version"])
+
+    assert restore(api, deleted).status_code == 200
+
+    assert HoursChange.objects.get().status == "approved"
+    assert Shift.objects.get(pk=row.shift_id).end_at == longer
 
 
 def test_only_the_shifts_that_had_not_started_go_and_come_back(api, shop, published, monkeypatch, subscribe):

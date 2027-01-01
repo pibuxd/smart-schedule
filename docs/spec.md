@@ -510,7 +510,7 @@ zostają puste miejsca. Nie liczy się dzień, w którym ktoś sam prosi o dwie 
   Gdy poprawka zmienia godziny zmiany, którą ktoś właśnie oddaje, oddanie się kończy, z powiadomieniem.
 - **Pobierz do Excela** nad tabelą zapisuje grafik z ekranu jako plik .xlsx, także szkic i starszą wersję (Piotr,
   28.12.2026). Arkusz „Grafik” ma dni i zmiany jak na ekranie, arkusz „Osoby” godziny każdej osoby dzień po dniu i ich
-  sumę. Na górze stoi, czy to szkic i z kiedy. Są w nim godziny z grafiku, bez nadgodzin; te są w pliku z „Godzin”. Plik
+  sumę. Na górze stoi, czy to szkic i z kiedy. W opublikowanym są też zmienione później godziny. Plik
   można pobrać także po wygaśnięciu dostępu. Zmian zrobionych w Excelu aplikacja nie wczytuje.
 - **Pobierz CSV** obok zapisuje ten sam grafik jako prostą listę: jedna zmiana w wierszu z dniem, godzinami, stanowiskiem
   i osobą. Zmiany bez obsady też są na liście.
@@ -540,6 +540,39 @@ z jakiegoś powodu nie pasuje, kierownik ma trzy drogi:
 - **„Wróć do tej wersji”** przy starszym szkicu z listy „Wersje” robi z niego nowy szkic. Nie wraca się do szkiców sprzed
   ostatniej publikacji. Wszystkie szkice zostają na liście, dopóki ktoś ich nie usunie.
 
+## Grafik z widełkami godzin
+
+Zwykłe układanie nigdy nie zmienia godzin zmian. Bywa, że zmiana zostaje bez obsady tylko przez godziny: ktoś może
+„dopiero od 15:00”, a zmiana zaczyna się o 12:30. Wtedy kierownik może nacisnąć **„Ułóż z widełkami”**.
+
+- Przycisk jest w „Grafiku” obok „Ułóż od nowa” i „Ułóż inaczej”. Pod szkicem, w którym są zmiany bez obsady, jest też
+  uwaga z tym samym przyciskiem: „Bez obsady: 2 zmiany. Możesz spróbować ułożyć grafik z widełkami, czyli z przesuniętymi
+  godzinami zmian. To może potrwać do minuty.” Pod grafikiem ułożonym już z widełkami tej uwagi nie ma. Samo z siebie nic
+  się nie układa.
+- Kierownik podaje widełki: o ile najwyżej mogą się przesunąć godziny (od 30 minut do 4 godzin), najkrótszą i najdłuższą
+  zmianę oraz czy każde stanowisko przesuwa się osobno, czy wszystkie razem. Przeglądarka pamięta ostatni wybór dla lokalu.
+- Godziny zmieniają się tylko w dniach, w których przy zwykłych godzinach zostaje zmiana bez obsady. Przesuwa się styk
+  dwóch zmian, czyli chwila, w której jedna się kończy, a druga zaczyna, więc lokal jest obsadzony tak samo:
+  5:30–15:00 + 15:00–20:00 zamiast 5:30–12:30 + 12:30–20:00. Zmiana w środku dnia, która z żadną się nie styka, może się
+  przesunąć cała. Pierwsza i ostatnia godzina pracy lokalu tego dnia zostają.
+- Nowe godziny biorą się z godzin, które ludzie wpisali w dyspozycjach tego dnia, zaokrąglonych do pół godziny.
+- **Zasady obowiązują jak zawsze.** Zasady „bez wyjątków” są nie do złamania, jak w każdym układaniu. Grafik z widełkami
+  nie może też łamać częściej niż grafik przy zwykłych godzinach zasad: „Jedna zmiana dziennie”, „Odpoczynek między
+  zmianami”, „Wolne w tygodniu”, „Dni pracy z rzędu”, „Godziny pracy w ciągu dnia”, „Zmiany w tygodniu” i „Osobiste
+  maksimum godzin”. Przesunięta zmiana nigdy nie jest dłuższa, niż pozwala „Godziny pracy w ciągu dnia”.
+  Gdy mimo widełek zostają braki, a ta zasada pozwala na mniej niż „najdłuższa zmiana” z okna, uwagi to mówią:
+  kierownik, który chce dłuższych zmian, podnosi liczbę godzin w „Zasadach”.
+- Widełki wchodzą tylko wtedy, gdy zmian bez obsady jest dzięki nim mniej, i przesuwają jak najmniej zmian. Gdy nie
+  pomagają, grafik wychodzi przy zwykłych godzinach.
+- Układanie trwa do minuty, dwa razy dłużej niż zwykłe.
+- Uwagi pod grafikiem mówią, ile braków zniknęło, które zmiany mają inne godziny i dlaczego („bo osoba z tej zmiany może
+  tego dnia dopiero od 15:00”), bez nazwisk. Szczegóły takiej zmiany mają dopisek „przesunięte widełkami”. Gdy widełki
+  nie pomogły albo nie były potrzebne, uwagi też to mówią.
+- „Ułóż od nowa” i „Ułóż inaczej” wracają do zwykłych godzin. Przypięta zmiana zachowuje przesunięte godziny. „Zmień
+  godziny” robi z nich godziny wpisane ręcznie.
+- Nie przesuwają się: zmiany przypięte i te, które już się zaczęły, zmiany dodane ręcznie w innych godzinach ani zmiany
+  w dniu, który ma kilka zestawów zmian (tam inne godziny daje zestaw zapasowy).
+
 # Godziny i pieniądze
 
 ## Nadgodziny i krótsza zmiana
@@ -548,13 +581,23 @@ z jakiegoś powodu nie pasuje, kierownik ma trzy drogi:
   będzie pracował, i powód, jeśli chce. „Wychodzę teraz” wpisuje bieżącą godzinę. Zgłosić można najwyżej 14 dni wstecz.
   Czekające zgłoszenie można zmienić albo wycofać.
 - **Kierownik** zatwierdza albo odrzuca na ekranie „Godziny”. Może też sam zmienić godziny osoby na dowolnej opublikowanej
-  zmianie swojego lokalu, także po fakcie. Pracownik dostaje powiadomienie.
-- **Liczą się tylko zatwierdzone godziny**: na ekranie „Godziny”, w pliku CSV, w „Mój grafik”, w wypłacie i w odpowiedziach
-  asystenta. Grafik jako plan się nie zmienia, a generator i oceny liczą godziny z grafiku.
-- Zmiana trwa najdłużej 24 godziny i nie może nachodzić na inną zmianę tej osoby.
-- Gdy zmianę dostaje ktoś inny, zgłoszenie i zatwierdzone godziny poprzedniej osoby wygasają na stałe, z powiadomieniem.
-  Tak żadna godzina nie liczy się dwa razy. Wygasają też, gdy kierownik zmieni w grafiku godziny tej zmiany, bo dotyczyły
-  starego planu.
+  zmianie swojego lokalu („Zmień godziny sam” i karta zmiany w „Grafiku”), także po fakcie. Pracownik dostaje
+  powiadomienie.
+- **Nowe godziny są od razu w opublikowanym grafiku** (Piotr, 1.01.2027: „najlepiej zawsze zmiany w opublikowanym grafiku po
+  prostu”), i te od kierownika, i te zatwierdzone. Widzi je cały zespół, liczą się z nich godziny, wypłata i oceny,
+  a generator układa resztę wokół nich. Nie ma drugich godzin „obok grafiku”. Zgłoszenie, które czeka, niczego nie zmienia.
+- **Zasady są sprawdzane.** Gdy nowe godziny łamią odpoczynek, „nie mogę” albo inną zasadę „bez wyjątków”, aplikacja mówi
+  którą i pyta „Zapisać mimo to?”. Tak samo przy zatwierdzaniu zgłoszenia. Bez pytania odmawia tylko wtedy, gdy zmiana
+  miałaby ponad 24 godziny albo nachodziłaby na inną zmianę tej osoby.
+- **Nadgodziny i krótsza zmiana** to różnica względem wcześniejszych godzin z grafiku. Liczy się przy zatwierdzonym
+  zgłoszeniu i przy zmianie po rozpoczęciu zmiany. Gdy kierownik zmienia godziny, zanim zmiana się zacznie, to po prostu
+  nowy plan, bez nadgodzin: nadgodziny są wtedy, gdy ktoś został dłużej, niż miał wpisane w grafiku (Piotr, 1.01.2027).
+  „Przywróć 6:00–14:00” cofa zmianę.
+- Zmiana z nowymi godzinami zostaje na swoim miejscu (np. dalej jest „Ranna”) i jest przypięta, więc „Ułóż od nowa” jej nie
+  ruszy. Zaczęty szkic dostaje te same godziny, chyba że kierownik wpisał w nim inne. Jeśli ktoś chciał oddać tę
+  zmianę, oddanie wygasa, bo chętny zgadzał się na inne godziny.
+- Gdy zmianę dostaje ktoś inny, godziny zostają przy zmianie, a zgłoszenie i nadgodziny poprzedniej osoby wygasają na
+  stałe, z powiadomieniem. Wygasają też, gdy kierownik opublikuje poprawkę z innymi godzinami tej zmiany.
 - „Nadgodziny” to godziny ponad grafik, a nie nadgodziny z Kodeksu pracy. Ekran i plik CSV to mówią.
 - Pracownik może napisać asystentowi „zostałem godzinę dłużej” i dostaje gotowe zgłoszenie z przyciskiem „Wyślij
   kierownikowi”. Kierownik może napisać „zatwierdź nadgodziny Kasi” i zatwierdza plan jak każdy inny.
@@ -579,6 +622,9 @@ wyliczenie z grafiku i stawek, więc ekrany nie nazywają go szacunkiem.
   bez stawki i numer konta. Przy osobie z lokalu innego kierownika uwaga mówi, że kwota nie jest pełna.
   Pod podsumowaniem miesiąca plik ma drugą tabelę: ile godzin każda osoba pracowała każdego dnia, z sumami osób i dni.
   Liczą się te same godziny co wyżej, a zmiana przez północ należy do dnia, w którym się zaczyna.
+- **Dwa widoki godzin** na ekranie „Godziny”, na stronie i w aplikacji: „Cały miesiąc” (podział na lokale, nadgodziny,
+  wypłata) i „Tygodnie” (godziny każdej osoby w każdym tygodniu od poniedziałku do niedzieli i suma). Tydzień na przełomie
+  miesięcy ma tylko dni z tego miesiąca, więc tygodnie sumują się do miesiąca. Ekran o tym mówi.
 - Ustawienia stawek widzi tylko kierownik. Pracownik widzi swoje kwoty, a o swoją stawkę może zapytać asystenta.
 
 # Asystent

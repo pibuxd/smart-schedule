@@ -9,6 +9,7 @@ class GenerationRunOut {
     required this.id,
     required this.status,
     required this.different,
+    this.flex = false,
     required this.solverStatus,
     required this.periodIds,
     required this.createdAt,
@@ -34,6 +35,7 @@ class GenerationRunOut {
       id: json["id"] as String,
       status: GenerationRunOutStatus.fromJson(json["status"]),
       different: json["different"] as bool,
+      flex: json.containsKey("flex") ? json["flex"] as bool : false,
       solverStatus: GenerationRunOutSolverStatus.fromJson(json["solver_status"]),
       periodIds: (json["period_ids"] as List<Object?>).map((item) => item as String).toList(),
       createdAt: DateTime.parse(json["created_at"] as String).toUtc(),
@@ -57,6 +59,8 @@ class GenerationRunOut {
 
   final bool different;
 
+  final bool flex;
+
   final GenerationRunOutSolverStatus solverStatus;
 
   final List<String> periodIds;
@@ -77,6 +81,7 @@ class GenerationRunOut {
     "id",
     "status",
     "different",
+    "flex",
     "solver_status",
     "period_ids",
     "created_at",
@@ -95,6 +100,7 @@ class GenerationRunOut {
     "id": this.id,
     "status": this.status.toJson(),
     "different": this.different,
+    "flex": this.flex,
     "solver_status": this.solverStatus.toJson(),
     "period_ids": this.periodIds.map((item) => item).toList(),
     "created_at": this.createdAt.toUtc().toIso8601String(),

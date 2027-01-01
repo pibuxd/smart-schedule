@@ -78,6 +78,7 @@ import { dayAndMonth, parseDate, shortTime, weekdayIndex, weekdayShort } from '.
 import { dragWords } from '../../lib/drag-words'
 import { useChatPeriod } from './assistant-drawer'
 import { ArrangeButton, RunFailure, RunProgress } from './ArrangeSchedule'
+import { FlexButton, FlexNotice } from './ArrangeWithFlex'
 import { useManager } from './ManagerContext'
 import { noteRuns, pickPeriod, useChosenPeriod, useEndedRun } from './periods'
 import { ClashQuestion } from './ClashQuestion'
@@ -201,7 +202,8 @@ function useLostChange({ latest_version_id: latest, latest_version_status: statu
 }
 
 /** What the card at the top shows whichever version is on screen. */
-type Head = { period: PeriodOut; picker: ReactNode; arrange: ReactNode }
+// `flex`: "Ułóż z widełkami" once more, for the note under a draft with shifts without a person.
+type Head = { period: PeriodOut; picker: ReactNode; arrange: ReactNode; flex?: ReactNode }
 
 /**
  * The card at the top of "Grafik", kept short so that the people are in view without scrolling: which schedule this
@@ -296,10 +298,14 @@ function PeriodSchedule({
           onStarted={onStarted}
         />
         {period.latest_version_id && (
-          <ArrangeButton targets={[target]} disabled={readOnly} variant="secondary" different onStarted={onStarted} />
+          <>
+            <ArrangeButton targets={[target]} disabled={readOnly} variant="secondary" different onStarted={onStarted} />
+            <FlexButton target={target} disabled={readOnly} onStarted={onStarted} />
+          </>
         )}
       </>
     ),
+    flex: period.active_run_id ? null : <FlexButton target={target} disabled={readOnly} onStarted={onStarted} />,
   }
 
   return (
@@ -411,6 +417,9 @@ function VersionView({
             <span key={p}>{p}</span>
           ))}
         </div>
+      )}
+      {data.editable && !data.with_flex && data.scores.holes > 0 && head.flex && (
+        <FlexNotice holes={data.scores.holes}>{head.flex}</FlexNotice>
       )}
       {data.editable && <UnpinnedChanges data={data} />}
       {/* Published on this screen: what the grid last said was about the draft. */}
@@ -1074,7 +1083,7 @@ function ScheduleGrid({ data }: { data: VersionOut }) {
             />
           )}
         </div>
-        <Legend person={!!personId} hours={data.shifts.some((s) => s.worked || s.hours_report)} />
+        <Legend person={!!personId} hours={data.shifts.some((s) => s.changed_from || s.hours_report)} />
       </div>
       <DayStrip
         days={days}
@@ -1332,7 +1341,7 @@ function ShiftChip({
     shift.pinned ? 'przypięta' : '',
     shift.manual ? 'zmieniona ręcznie' : '',
     shift.forced ? 'wpisana mimo przeszkód' : '',
-    shift.worked ? `naprawdę ${shift.worked.start_time}–${shift.worked.end_time}` : '',
+    shift.changed_from ? `wcześniej ${shift.changed_from.start_time}–${shift.changed_from.end_time}` : '',
     shift.hours_report ? 'czeka zgłoszenie innych godzin' : '',
     bad ? 'łamie regułę' : '',
     fit ? FIT_WORDS[fit.fit] : '',
@@ -1342,7 +1351,7 @@ function ShiftChip({
 
   const marks = (
     <>
-      {(shift.worked || shift.hours_report) && (
+      {(shift.changed_from || shift.hours_report) && (
         <Clock
           aria-hidden="true"
           size={16}
@@ -1470,8 +1479,8 @@ function PeopleHours({ data }: { data: VersionOut }) {
     <Section
       title="Godziny osób w tym grafiku"
       description={
-        'Suma to godziny z tego grafiku i z opublikowanych grafików innych lokali w tych samych dniach, bez nadgodzin ' +
-        'i innych zmian wpisanych w „Godziny”. Cel i maksimum są na dni tego grafiku. Etat to 8 godzin za każdy dzień ' +
+        'Suma to godziny z tego grafiku i z opublikowanych grafików innych lokali w tych samych dniach, także zmienione ' +
+        'później (np. nadgodziny). Cel i maksimum są na dni tego grafiku. Etat to 8 godzin za każdy dzień ' +
         'od poniedziałku do piątku, minus 8 za każde święto poza niedzielą (Kodeks pracy, art. 130). Urlop i zwolnienie ' +
         'lekarskie zmniejszają te godziny, ale aplikacja ich nie odejmuje. Jeśli okres rozliczeniowy jest dłuższy niż ' +
         'ten grafik, brakujące godziny można zaplanować później w tym okresie.'

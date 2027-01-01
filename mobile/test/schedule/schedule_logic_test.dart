@@ -115,8 +115,11 @@ void main() {
       expect(lengthText(45), '45 min');
       expect(differenceText(60), 'nadgodziny: +1 h');
       expect(differenceText(-150), 'krócej o 2 h 30 min');
-      expect(differenceText(0), 'tyle, ile w grafiku');
+      expect(differenceText(0), 'tyle samo godzin');
       expect(differenceSentence(-120), 'Krócej o 2 h');
+      expect(planSentence(90), 'Zmiana dłuższa o 1 h 30 min.');
+      expect(planSentence(-120), 'Zmiana krótsza o 2 h.');
+      expect(planSentence(0), 'Tyle samo godzin, ile teraz.');
     });
 
     test("writes the time on the location's clock, whatever zone the phone is in", () {

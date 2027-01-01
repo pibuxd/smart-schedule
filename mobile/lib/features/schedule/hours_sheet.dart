@@ -39,8 +39,8 @@ class _ReportHours extends ConsumerStatefulWidget {
 }
 
 class _ReportHoursState extends ConsumerState<_ReportHours> {
-  late final _start = TextEditingController(text: normalTime(countedStartTime(widget.shift)));
-  late final _end = TextEditingController(text: normalTime(countedEndTime(widget.shift)));
+  late final _start = TextEditingController(text: normalTime(widget.shift.startTime));
+  late final _end = TextEditingController(text: normalTime(widget.shift.endTime));
   final _reason = TextEditingController();
   bool _sent = false;
   bool _busy = false;
@@ -102,29 +102,30 @@ class _ReportHoursState extends ConsumerState<_ReportHours> {
     final api = ref.read(apiProvider);
     final start = _start.text;
     final end = _end.text;
-    final running = !countedStart(shift).isAfter(widget.now) && widget.now.isBefore(countedEnd(shift));
+    final running = !shift.startAt.isAfter(widget.now) && widget.now.isBefore(shift.endAt);
     final valid = isTime(start) && isTime(end);
-    final planned = minutesBetween(shortTimeOf(shift.startTime), shortTimeOf(shift.endTime));
+    final before = shift.changedFrom;
+    final planned = minutesBetween(
+      shortTimeOf(before?.startTime ?? shift.startTime),
+      shortTimeOf(before?.endTime ?? shift.endTime),
+    );
     final difference = valid ? minutesBetween(start, end) - planned : 0;
     final same =
-        valid &&
-        normalTime(start) == normalTime(countedStartTime(shift)) &&
-        normalTime(end) == normalTime(countedEndTime(shift));
+        valid && normalTime(start) == normalTime(shift.startTime) && normalTime(end) == normalTime(shift.endTime);
     final waiting = shift.report;
     final alreadyWaiting =
         valid &&
         waiting != null &&
         normalTime(start) == normalTime(waiting.startTime) &&
         normalTime(end) == normalTime(waiting.endTime);
-    final worked = shift.worked;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (worked != null) ...[
+        if (before != null) ...[
           Text(
-            'Liczą się ${shortTime(worked.startTime)}–${shortTime(worked.endTime)} '
-            '(${worked.byManager ? 'od kierownika' : 'zatwierdzone'}).',
+            'Wcześniej było ${shortTime(before.startTime)}–${shortTime(before.endTime)} '
+            '(${before.byManager ? 'zmienił kierownik' : 'nowe godziny zatwierdzone'}).',
           ),
           const SizedBox(height: 12),
         ],
@@ -186,7 +187,7 @@ class _ReportHoursState extends ConsumerState<_ReportHours> {
             !valid
                 ? 'Wpisz godziny od i do.'
                 : same
-                ? 'To te same godziny, które liczą się teraz.'
+                ? 'To te same godziny, które są w grafiku.'
                 : alreadyWaiting
                 ? 'Takie zgłoszenie już czeka na kierownika.'
                 : differenceSentence(difference),

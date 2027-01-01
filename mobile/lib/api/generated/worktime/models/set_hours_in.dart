@@ -10,6 +10,7 @@ class SetHoursIn {
     /// GG:MM w czasie lokalu, np. 14:30
     required this.endTime,
     this.reason = "",
+    this.force,
     this.additionalProperties = const {},
   });
 
@@ -18,6 +19,7 @@ class SetHoursIn {
     startTime: json["start_time"] as String,
     endTime: json["end_time"] as String,
     reason: json.containsKey("reason") ? json["reason"] as String : "",
+    force: json.containsKey("force") ? json["force"] as bool? : null,
     additionalProperties: {
       for (final entry in json.entries)
         if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
@@ -34,7 +36,9 @@ class SetHoursIn {
 
   final String reason;
 
-  static const _knownKeys = <String>{"employee_id", "start_time", "end_time", "reason"};
+  final bool? force;
+
+  static const _knownKeys = <String>{"employee_id", "start_time", "end_time", "reason", "force"};
 
   final Map<String, Object?> additionalProperties;
 
@@ -45,5 +49,6 @@ class SetHoursIn {
     "start_time": this.startTime,
     "end_time": this.endTime,
     "reason": this.reason,
+    if (this.force != null) "force": this.force,
   };
 }

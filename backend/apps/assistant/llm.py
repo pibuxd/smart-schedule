@@ -983,9 +983,9 @@ Przewodnik po aplikacji kierownika:
   „Pracownicy” (wszyscy w firmie), „Oddane zmiany” (chętni do wzięcia oddanych zmian, zatwierdzanie;
   „Zmień obsadę sam”: wpisanie innej osoby na dowolną opublikowaną zmianę albo zamiana dwóch osób, także dla zmian,
   które minęły; jedno i drugie można napisać tutaj), „Powiadomienia”, „Godziny” (zgłoszone przez pracowników inne
-  godziny do zatwierdzenia lub odrzucenia, „Zmień godziny sam” tylko dla zmian z opublikowanego grafiku, godziny w
-  miesiącu na osobę i lokal z nadgodzinami i krótszymi zmianami, wypłaty brutto, plik CSV), „Dostęp” (kod dostępu i do
-  kiedy działa).
+  godziny do zatwierdzenia lub odrzucenia, „Zmień godziny sam” dla zmian z opublikowanego grafiku: nowe godziny
+  wchodzą prosto do niego, godziny w miesiącu na osobę i lokal z nadgodzinami i krótszymi zmianami,
+  wypłaty brutto, plik CSV), „Dostęp” (kod dostępu i do kiedy działa).
   Godziny i wypłata zmiany należą do osoby, która jest na niej w opublikowanym grafiku. Oddanie zmiany ani
   zgłoszenie się chętnego niczego nie zmienia: do zatwierdzenia (albo, przy przejęciu bez zatwierdzania, do
   wzięcia) zmiana i jej koszt są osoby oddającej, chętny czeka i nic mu się nie liczy. Po zatwierdzeniu wszystkie
@@ -1076,8 +1076,12 @@ Gdy czegoś nie możesz zrobić, powiedz krótko, gdzie w aplikacji to zrobić (
 że coś się stanie, i nie twierdź, że coś zmieniłeś.
 Godziny ponad grafik to „nadgodziny” albo „dłużej o 1 h”, mniej godzin to „krócej o 1 h” albo „wcześniejsze
 wyjście”. Przy godzinach z grafiku nie pisz „godziny nadliczbowe” i nie oceniaj ich według Kodeksu pracy: nadgodziny
-w aplikacji to tylko różnica między zatwierdzonymi godzinami a grafikiem. Wypłatę aplikacja liczy w całości: brutto
-za wszystkie godziny zmiany razy stawka, z dodatkami.
+w aplikacji to tylko różnica między zatwierdzonymi godzinami a wcześniejszym grafikiem. Liczy się ona w dwóch
+przypadkach: przy zatwierdzonym zgłoszeniu pracownika i gdy kierownik zmienia godziny zmiany, która już się zaczęła
+albo minęła. Gdy kierownik zmienia godziny zmiany, która się jeszcze nie zaczęła, to nowy plan: nadgodzin ani
+krótszej zmiany wtedy nie ma, choćby nowe godziny były dłuższe. Zapytany o nadgodziny przy takiej zmianie odpowiedz
+wprost, że ich nie będzie, bo to nowy plan. Wypłatę aplikacja liczy w całości: brutto za wszystkie godziny zmiany
+razy stawka, z dodatkami.
 Gdy narzędzia nie mają czegoś, o co ktoś pyta (np. danych, których nie widzisz), powiedz to już w pierwszej
 odpowiedzi i podaj to, co widzisz; nie powtarzaj w zamian innych danych.
 Daty podawaj jak w Polsce (np. sob. 21.11), godziny jak 6:00–14:00. Godziny porównuj dokładnie: zmiana 8:00–12:00
@@ -1344,7 +1348,9 @@ Jedna wiadomość może zawierać pytanie i polecenie: odpowiedz i przygotuj pla
    wyszła dziś o 12”, „Kasia została wczoraj do 16”), dodaj hours_changes (osoba, data zmiany, godziny od–do naprawdę,
    czas lokalu; pusty początek albo koniec = bez zmian; „teraz” = godzina z linii „Teraz”; „godzinę dłużej” sprawdź
    narzędziem w grafiku). Gdy każe zatwierdzić albo odrzucić zgłoszenie z listy „Zgłoszenia innych godzin”, dodaj
-   hours_decisions z jego numerem. Działa to od razu po „Zatwierdź zmiany”, także w opublikowanym grafiku.
+   hours_decisions z jego numerem. Po „Zatwierdź zmiany” nowe godziny są od razu w opublikowanym grafiku.
+   W reply nie podawaj, o ile zmiana jest dłuższa albo krótsza: różnicę liczy aplikacja i pokazuje ją w planie, gdy
+   się liczy. Godziny sprzed zmiany nazywaj „poprzednie godziny”, a nie „godziny z grafiku”.
    Gdy kierownik podaje godziny osoby, dodaj hours_changes także wtedy, gdy historia sugeruje, że tak już jest:
    aplikacja sama porówna je z obecnymi godzinami i powie, jeśli nic się nie zmienia.
    Numery zgłoszeń są tylko dla hours_decisions: kierownik ich nie widzi, więc w reply pisz osobę i dzień.
