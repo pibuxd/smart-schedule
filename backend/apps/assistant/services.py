@@ -2103,6 +2103,21 @@ def _without_app_claims(reply: str) -> str:
     return " ".join(x for x in readings.sentences(reply) if not re.search(claims, x, re.I))
 
 
+_DIFFERENCE = r"\b(?:dłużej|krócej) o\b|\bnadgodzin|\bróżnic|\b(?:dłuższ|krótsz)\w+ zmian|\bzmian\w* (?:dłuższ|krótsz)"
+
+
+def _without_the_difference(reply: str, *, ahead: bool) -> str:
+    """Hours to change, without the model's own count of how much longer or shorter they are: the plan's line has it
+    when it counts ("na 15:00–23:00 (dłużej o 2 h)" stood next to two shifts of 8 hours, 1.01.2027). `ahead`: every
+    shift is still to come, so there is no overtime at all, and the sentences that promise it go too."""
+    reply = re.sub(rf"\s*\([^()]*(?:{_DIFFERENCE})[^()]*\)", "", reply, flags=re.I)
+    if not ahead:
+        return reply
+    promises = re.compile(_DIFFERENCE, re.I)
+    denies = re.compile(r"\b(?:nie|bez)\b", re.I)
+    return readings.without(reply, lambda x: promises.search(x) and not denies.search(x))
+
+
 # The guide's words, in the form a person can look for: the button is „Wyślij kierownikowi” ("Wyślij kierownikiem" in a
 # live answer), and "zmieniasz sam" says a gender nobody told the assistant.
 _WORDS = (
@@ -2289,6 +2304,8 @@ class _ManagerHours:
         self.notes: list[str] = []
         self.already: list[str] = []
         self.rejected = False
+        # Only shifts that have not started: new plans, without overtime.
+        self.ahead = False
 
     def refuse(self, note: str) -> None:
         if note not in self.notes:
@@ -2344,6 +2361,7 @@ def _checked_manager_hours(
     decided_shifts = {d["assignment_id"] for d in decided.values()}
     changed: dict[str, dict[str, Any]] = {}
     change_lines: dict[str, str] = {}
+    ahead: dict[str, bool] = {}
     for item in answer.hours_changes[:MAX_ACTIONS]:
         employee = readings.find_person(item.person, people)
         if employee is None:
@@ -2397,6 +2415,7 @@ def _checked_manager_hours(
         shift = assignment.shift
         tz = ZoneInfo(shift.location.timezone)
         in_advance, before = worktime.compared_with(assignment, timezone.now())
+        ahead[key] = in_advance
         problems = worktime.check_rules(assignment, start_at, end_at)
         times = {
             "date": shift.date.isoformat(),
@@ -2442,6 +2461,7 @@ def _checked_manager_hours(
     keys = ("change_id", "approve", "problems")
     result.decisions = [{key: decision[key] for key in keys} for decision in decided.values()]
     result.changes = list(changed.values())
+    result.ahead = bool(ahead) and all(ahead.values()) and not decided
     summary = [_hours_summary(decided, minutes)] if len(decided) >= HOURS_SUMMARY_FROM else []
     result.lines = [*summary, *decision_lines.values(), *change_lines.values()]
     return result
@@ -3027,6 +3047,10 @@ def check_plan(
             reply = _without_app_claims(reply)
         if company_rules:
             reply = companywide.own_words(reply, everywhere)
+        if hours_changes or hours_decisions:
+            # A question about overtime in the same message keeps its whole answer.
+            asks_overtime = "?" in text or "nadgodzin" in text.casefold()
+            reply = _without_the_difference(reply, ahead=hours.ahead and not asks_overtime)
         if first_ask.remind and remind:
             reply = collecting.without_the_request(reply)
         if not arrange:

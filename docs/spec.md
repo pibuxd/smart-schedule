@@ -556,7 +556,8 @@ z jakiegoś powodu nie pasuje, kierownik ma trzy drogi:
   miałaby ponad 24 godziny albo nachodziłaby na inną zmianę tej osoby.
 - **Nadgodziny i krótsza zmiana** to różnica względem wcześniejszych godzin z grafiku. Liczy się przy zatwierdzonym
   zgłoszeniu i przy zmianie po rozpoczęciu zmiany. Gdy kierownik zmienia godziny, zanim zmiana się zacznie, to po prostu
-  nowy plan, bez nadgodzin. „Przywróć 6:00–14:00” cofa zmianę.
+  nowy plan, bez nadgodzin: nadgodziny są wtedy, gdy ktoś został dłużej, niż miał wpisane w grafiku (Piotr, 1.01.2027).
+  „Przywróć 6:00–14:00” cofa zmianę.
 - Zmiana z nowymi godzinami zostaje na swoim miejscu (np. dalej jest „Ranna”) i jest przypięta, więc „Ułóż od nowa” jej nie
   ruszy. Zaczęty szkic dostaje te same godziny, chyba że kierownik wpisał w nim inne. Jeśli ktoś chciał oddać tę
   zmianę, oddanie wygasa, bo chętny zgadzał się na inne godziny.

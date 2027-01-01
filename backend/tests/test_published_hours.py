@@ -3,7 +3,7 @@
 the rules say, and what happens to drafts, given-away shifts and arranging again."""
 
 import importlib
-from datetime import timedelta
+from datetime import time, timedelta
 
 import pytest
 from django.apps import apps
@@ -15,6 +15,7 @@ from apps.notifications.services import notification_text
 from apps.rules.models import RuleSetting
 from apps.scheduling.editing import publish, start_draft
 from apps.scheduling.models import Assignment, ScheduleVersion, Shift
+from apps.worktime import services
 from apps.worktime.models import HoursChange
 from tests.test_generation import MON, shop  # noqa: F401  (fixture)
 from tests.test_schedule_editing import draft, shift_of, url  # noqa: F401  (fixture)
@@ -87,6 +88,20 @@ def test_hours_of_a_coming_shift_change_for_everyone(api, shop, published):
     assert decided["in_advance"] is True and decided["status"] == "approved" and decided["difference_minutes"] == 0
     report = api.get(f"/api/reports/hours?company_id={company}&month={MON:%Y-%m}").json()
     assert {(r["longer"], r["shorter"]) for r in report["rows"]} == {(0, 0)}
+
+
+def test_overtime_starts_where_the_longer_plan_ends(api, shop, published, monkeypatch):
+    """Two hours more written in the day before are the plan; overtime is only staying past it (Piotr, 1.01.2027)."""
+    row = shift_of(published, MON)
+    assert set_hours(api, row, "09:00", "18:00").json()["changed_from"] is None
+    row.shift.refresh_from_db()
+    after = row.shift.end_at + timedelta(hours=2)
+    monkeypatch.setattr(timezone, "now", lambda: after)
+
+    stayed = services.set_hours(row, time(9), time(19), "", shop["manager"])
+
+    assert stayed.change.planned_end_at == row.shift.end_at  # 18:00, not the hour from before the plan
+    assert stayed.difference_minutes == 60
 
 
 def test_the_usual_hours_need_no_mark(api, published):

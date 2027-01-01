@@ -416,6 +416,22 @@ class TestManagerChat:
         ewa.shift.refresh_from_db()
         assert ewa.forced and ewa.shift.start_at == at(tomorrow, 15) and ewa.shift.end_at == at(tomorrow, 23)
 
+    def test_no_overtime_is_promised_for_a_shift_still_to_come(self, api, bakery, with_key, monkeypatch):
+        b = bakery
+        tomorrow, yesterday = b["today"] + timedelta(days=1), b["today"] - timedelta(days=1)
+        b["shift"](b["ewa"], tomorrow)
+        b["shift"](b["ewa"], yesterday)
+        said = "Ewa będzie od 15:00 do 23:00 (dłużej o 2 h). Różnicę widać potem w „Godzinach”."
+
+        plan = manager_plan(hours_changes=[set_hours("Ewa", tomorrow, "15:00", "23:00")], reply=said)
+        ahead, _ = ask(api, b, monkeypatch, plan, text="Zmień Ewie jutro godziny na 15-23")
+        plan = manager_plan(hours_changes=[set_hours("Ewa", yesterday, "06:00", "16:00")], reply=said)
+        past, _ = ask(api, b, monkeypatch, plan, text="Ewa była wczoraj do 16")
+
+        assert ahead["reply"] == "Ewa będzie od 15:00 do 23:00."
+        assert past["reply"] == "Ewa będzie od 15:00 do 23:00. Różnicę widać potem w „Godzinach”."
+        assert "(nadgodziny: +2 h)" in past["lines"][0] and "nadgodziny" not in ahead["lines"][0]
+
     def test_a_plan_that_went_stale_saves_nothing(self, api, bakery, with_key, monkeypatch):
         b = bakery
         ola = b["shift"](b["ola"], b["today"])

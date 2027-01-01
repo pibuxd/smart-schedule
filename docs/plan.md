@@ -3763,5 +3763,12 @@ raporty i wypłata.
    6:00–14:00”), karta zmiany i „Mój grafik”. Aplikacja: to samo w `worked_hours.dart`, `hours_sheet.dart`
    i `my_schedule_screen.dart`.
 
+9. **Co o nadgodzinach mówi asystent** (próba z 1.01.2027: „15:00–23:00 (dłużej o 2 h)” obok zmiany, która też miała 8
+   godzin, i nadgodziny obiecane przy zmianie, która się jeszcze nie zaczęła). Instrukcja mówi, kiedy różnica się liczy,
+   a kiedy to nowy plan. Przy planie z godzinami `services._without_the_difference` usuwa z odpowiedzi różnicę policzoną
+   przez model, a gdy żadna ze zmian się nie zaczęła, także zdania o nadgodzinach; zaprzeczenia zostają. Różnicę, gdy się
+   liczy, podaje punkt planu. Rozmowy O10–O12 próby same piszą, czy tak wyszło; O11 ustawia odpoczynek „bez wyjątków”
+   i wybiera osobę, która następnego dnia zaczyna rano.
+
 Testy: `tests/test_published_hours.py`, `tests/test_worktime.py`, `tests/test_assistant_hours.py`, `HoursScreen.test.tsx`,
 `mobile/test/manager/hours_test.dart`.
