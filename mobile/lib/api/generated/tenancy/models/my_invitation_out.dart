@@ -10,6 +10,7 @@ class MyInvitationOut {
     required this.locationAddress,
     required this.role,
     required this.invitedByName,
+    this.firstName = "",
     required this.createdAt,
     this.additionalProperties = const {},
   });
@@ -21,6 +22,7 @@ class MyInvitationOut {
     locationAddress: json["location_address"] as String,
     role: MyInvitationOutRole.fromJson(json["role"]),
     invitedByName: json["invited_by_name"] as String,
+    firstName: json.containsKey("first_name") ? json["first_name"] as String : "",
     createdAt: DateTime.parse(json["created_at"] as String).toUtc(),
     additionalProperties: {
       for (final entry in json.entries)
@@ -40,6 +42,8 @@ class MyInvitationOut {
 
   final String invitedByName;
 
+  final String firstName;
+
   final DateTime createdAt;
 
   static const _knownKeys = <String>{
@@ -49,6 +53,7 @@ class MyInvitationOut {
     "location_address",
     "role",
     "invited_by_name",
+    "first_name",
     "created_at",
   };
 
@@ -63,6 +68,7 @@ class MyInvitationOut {
     "location_address": this.locationAddress,
     "role": this.role.toJson(),
     "invited_by_name": this.invitedByName,
+    "first_name": this.firstName,
     "created_at": this.createdAt.toUtc().toIso8601String(),
   };
 }

@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { Check, ChevronLeft } from 'lucide-react'
+import { ChevronLeft } from 'lucide-react'
 import { useState } from 'react'
 
 import type { AccessGrantOut, AccessOut, SupportCompanyDetailOut, SupportLocationOut } from '../../api/generated/model'
@@ -18,6 +18,8 @@ import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error
 import { cn } from '../../lib/cn'
 import { addDays, toIsoDate } from '../../lib/dates'
 import { prettyPhone } from '../auth/phone'
+import { type StepKey, STEPS, stepsOf } from '../manager/first-steps'
+import { StepMark } from '../manager/FirstSteps'
 import { PERIOD_STATUS, people, periodTitle } from '../manager/words'
 import { type CompanyPlace, useTeam } from './TeamContext'
 import { accessWords, dayWords, nextStepWords } from './words'
@@ -138,35 +140,15 @@ function BackLink() {
   )
 }
 
-type Step = { done: boolean; text: string; action?: { text: string; place: CompanyPlace } }
-
-function steps(location: SupportLocationOut): Step[] {
-  const missing = new Set(location.missing)
-  const settings: CompanyPlace = { to: '/kierownik/lokal/$locationId/ustawienia', locationId: location.id }
-  const staff: CompanyPlace = { to: '/kierownik/lokal/$locationId/pracownicy', locationId: location.id }
+/** What each of the first four steps says once it is done; the same steps and words as in the company's own panel. */
+function doneWords(location: SupportLocationOut): Record<Exclude<StepKey, 'period'>, string> {
   const invited = location.pending_invitations > 0 ? `, zaproszenia bez odpowiedzi: ${location.pending_invitations}` : ''
-  return [
-    {
-      done: !missing.has('positions'),
-      text: `Stanowiska: ${location.positions}`,
-      action: { text: 'Dodaj stanowiska', place: settings },
-    },
-    {
-      done: !missing.has('shift_types'),
-      text: `Zmiany: ${location.shift_types}`,
-      action: { text: 'Dodaj zmiany i ich godziny', place: settings },
-    },
-    {
-      done: !missing.has('staffing'),
-      text: location.staffing_rules > 0 ? 'Obsada ustawiona' : 'Obsada',
-      action: { text: 'Ustaw, ile osób potrzeba w każdy dzień', place: settings },
-    },
-    {
-      done: !missing.has('employees'),
-      text: `W grafiku: ${people(location.employees)}${invited}`,
-      action: { text: 'Zaproś pracowników', place: staff },
-    },
-  ]
+  return {
+    positions: `Stanowiska: ${location.positions}`,
+    shift_types: `Zmiany: ${location.shift_types}`,
+    staffing: 'Obsada ustawiona',
+    employees: `W grafiku: ${people(location.employees)}${invited}`,
+  }
 }
 
 function LocationSteps({
@@ -181,8 +163,15 @@ function LocationSteps({
   open: (place?: CompanyPlace) => void
   today: Date
 }) {
-  const { period } = location
+  const { period, published_until: until } = location
   const ready = location.missing.length === 0
+  const { states } = stepsOf({ setup_missing: location.missing, period: period ?? until })
+  const done: Record<StepKey, string | null> = {
+    ...doneWords(location),
+    period: until
+      ? `Grafik opublikowany do ${dayWords(until, today)}`
+      : period && `${PERIOD_STATUS[period.status]}: ${periodTitle(period.start, period.end)}`,
+  }
   return (
     <Card as="li" className="grid gap-3 md:grid-cols-[minmax(12rem,1fr)_2fr]">
       <div className="grid content-start gap-1">
@@ -196,53 +185,30 @@ function LocationSteps({
               : 'Bez kierownika'}
         </span>
       </div>
-      <ol className="m-0 grid list-none gap-1 p-0">
-        {steps(location).map((step) => (
-          <li key={step.text} className="flex flex-wrap items-center gap-x-2">
-            <StepMark done={step.done} />
-            {step.done || !step.action ? (
-              <span>{step.text}</span>
-            ) : (
-              <button type="button" className={LINK_BUTTON} onClick={() => open(step.action!.place)}>
-                {step.action.text}
-              </button>
-            )}
-          </li>
-        ))}
-        <li className="flex flex-wrap items-center gap-x-2">
-          <StepMark done={location.published_until !== null} />
-          {location.published_until ? (
-            <span>{`Grafik opublikowany do ${dayWords(location.published_until, today)}`}</span>
-          ) : period ? (
-            <span>{`${PERIOD_STATUS[period.status]}: ${periodTitle(period.start, period.end)}`}</span>
-          ) : ready ? (
-            <button
-              type="button"
-              className={LINK_BUTTON}
-              onClick={() => open({ to: '/kierownik/lokal/$locationId/dyspozycje', locationId: location.id })}
-            >
-              Ustal, na jakie dni układasz grafik
-            </button>
-          ) : (
-            <span className="text-ink-muted">Pierwszy grafik</span>
-          )}
-        </li>
+      <ol className="m-0 grid list-none gap-1.5 p-0">
+        {STEPS.map((step) => {
+          const state = states[step.number - 1]
+          return (
+            <li key={step.key} className="flex flex-wrap items-center gap-x-2.5">
+              <StepMark state={state} number={step.number} />
+              {state === 'done' ? (
+                <span>{done[step.key]}</span>
+              ) : step.key !== 'period' || ready ? (
+                <button
+                  type="button"
+                  className={LINK_BUTTON}
+                  onClick={() => open({ to: step.to, locationId: location.id, hash: step.hash })}
+                >
+                  {step.action}
+                </button>
+              ) : (
+                <span className="text-ink-muted">{step.title}</span>
+              )}
+            </li>
+          )
+        })}
       </ol>
     </Card>
-  )
-}
-
-/** Done: a tick; not yet: an empty square. Always with words for screen readers. */
-function StepMark({ done }: { done: boolean }) {
-  return done ? (
-    <span className="inline-grid size-6 place-items-center rounded-sm bg-prefer text-surface">
-      <Check aria-hidden="true" size={16} />
-      <span className="sr-only">Zrobione:</span>
-    </span>
-  ) : (
-    <span className="inline-block size-6 rounded-sm border-2 border-control">
-      <span className="sr-only">Do zrobienia:</span>
-    </span>
   )
 }
 

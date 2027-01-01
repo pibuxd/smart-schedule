@@ -12,8 +12,8 @@ export const STAGES = [
   'arranging', // going on right now; among the manager's own, so the row keeps its place when they press "Ułóż grafik"
   'ask', // nobody was asked for availability yet
   'invite', // dates without people
-  'plan', // no dates to arrange
-  'setup', // a new location before its first schedule
+  'plan', // the last schedule is over and there is no period after it
+  'setup', // a new location before its first schedule (the five steps of `first-steps.ts`)
   'collecting', // waits for the employees
   'published',
 ] as const
@@ -21,6 +21,7 @@ export type Stage = (typeof STAGES)[number]
 
 /** Does the next step belong to the manager? Such rows stand first and have a dark left edge. */
 export const waitsForManager = (stage: Stage) => stage !== 'collecting' && stage !== 'published' && stage !== 'arranging'
+export const MANAGER_EDGE = 'border-l-4 border-l-ink pl-[13px]'
 
 export type Standing = {
   stage: Stage
@@ -32,18 +33,19 @@ export type Standing = {
 
 /**
  * The period a location's row is about: the current one until its schedule is out, then the next one (`next_period`), which
- * already collects availability while the current one goes on.
+ * already collects availability while the current one goes on. `settingUp`: the location is still on the way to its first
+ * schedule (`useSettingUp`), also when its period was chosen before the rest.
  */
-export function standingOf(location: LocationSummaryOut, today: Date): Standing {
+export function standingOf(location: LocationSummaryOut, today: Date, settingUp = !location.period): Standing {
   const current = location.period
+  if (!current || settingUp) return { stage: 'setup', period: current, other: null }
   const next = location.next_period ?? null
-  const out = current?.status === 'published' && current.latest_version_status !== 'draft' && !current.active_run_id
+  const out = current.status === 'published' && current.latest_version_status !== 'draft' && !current.active_run_id
   const period = out && next ? next : current
   return { stage: stageOf(location, period, today), period, other: period === current ? next : current }
 }
 
-function stageOf(location: LocationSummaryOut, period: PeriodSummaryOut | null, today: Date): Stage {
-  if (!period) return location.setup_missing.length > 0 ? 'setup' : 'plan'
+function stageOf(location: LocationSummaryOut, period: PeriodSummaryOut, today: Date): Stage {
   if (period.active_run_id) return 'arranging'
   if (period.latest_version_status === 'draft') return 'publish'
   // A published schedule that is over, with no dates after it: there is nothing to work by any more.
@@ -69,8 +71,8 @@ const SAID: Partial<Record<Stage, (n: number) => string>> = {
   arrange: waits('ułożenie grafiku'),
   ask: waits('Twoją prośbę o dyspozycje'),
   invite: waits('pracowników'),
-  plan: waits('daty grafiku'),
-  setup: waits('ustawienia'),
+  plan: waits('nowy okres grafiku'),
+  setup: waits('przygotowanie'),
   collecting: (n) => `${verb(n, 'zbiera', 'zbierają')} dyspozycje`,
 }
 
@@ -100,9 +102,9 @@ function deadlineOf(deadlines: string[]): string {
 
 /** A company with one location: its schedule by name, not "1 lokal". */
 function oneLocation({ stage, period }: Standing): string {
-  const schedule = period && `rafik ${periodTitle(period.start, period.end)}`
-  if (stage === 'plan') return period ? 'Wybierz dni następnego grafiku.' : 'Wybierz dni pierwszego grafiku.'
-  if (!schedule) return 'Zanim ułożysz pierwszy grafik, przygotuj lokal.'
+  if (!period || stage === 'setup') return 'Zanim ułożysz pierwszy grafik, przygotuj lokal.'
+  if (stage === 'plan') return 'Wybierz okres następnego grafiku.'
+  const schedule = `rafik ${periodTitle(period.start, period.end)}`
   if (stage === 'published') return `G${schedule} jest opublikowany.`
   if (stage === 'arranging') return `Układam g${schedule}…`
   if (stage === 'collecting') return `G${schedule} czeka na dyspozycje (termin ${shortDay(period.deadline)}).`

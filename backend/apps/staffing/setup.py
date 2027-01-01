@@ -1,5 +1,5 @@
-"""What a location still lacks before its first schedule: the manager's start screen ("Zanim ułożysz pierwszy grafik")
-and the Grafikomat team's panel read it from here, for many locations at once."""
+"""What a location still lacks before its first schedule, for many locations at once: the first four of the five steps
+on the manager's screens (the fifth is its first period) and in the Grafikomat team's panel (docs/plan.md 111)."""
 
 from collections.abc import Iterable
 from typing import Literal

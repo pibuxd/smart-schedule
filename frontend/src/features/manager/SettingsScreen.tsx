@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { Moon, Plus, Trash2 } from 'lucide-react'
+import { Archive, Moon, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 
 import type {
@@ -28,6 +28,7 @@ import {
   useManagerOverview,
   useUpdateLocation,
 } from '../../api/generated/tenancy/tenancy'
+import { Anchor } from '../../components/ui/anchor'
 import { Button } from '../../components/ui/button'
 import { Card } from '../../components/ui/card'
 import { ConfirmSheet } from '../../components/ui/confirm'
@@ -38,6 +39,7 @@ import { Sheet } from '../../components/ui/sheet'
 import { ErrorState, InlineError, Loading } from '../../components/ui/status'
 import { Tag } from '../../components/ui/tag'
 import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
+import { cn } from '../../lib/cn'
 import { dayTitle, parseDate, spanHours, toIsoDate } from '../../lib/dates'
 import { useManager } from './ManagerContext'
 import { PositionForm, RateNow, SupplementsSection } from './PayRates'
@@ -45,6 +47,7 @@ import { hhmm, shiftHours } from './shift-hours'
 import { StaffingCalendar } from './StaffingCalendar'
 import { StaffingTable } from './StaffingTable'
 import { CAN_RESTORE, deletionId, useUndo } from './undo'
+import { countWords } from './words'
 
 /** The shift ends on the next morning; 0:00 is midnight, still the same evening. */
 const overnight = (st: { start_time: string | null; end_time: string | null }) =>
@@ -70,19 +73,26 @@ export function LocationSettingsScreen({ locationId }: { locationId: string }) {
   const info = location.data.data as LocationOut
   return (
     <div className="grid min-w-0 grid-cols-1 gap-10">
-      <LocationForm key={info.id} location={info} />
       <div className="grid min-w-0 grid-cols-1 gap-10 lg:grid-cols-2 lg:items-start">
         {/* Rates sit with the positions and supplements right under them, high on the page (Piotr, 25.11.2026). */}
         <div className="grid min-w-0 content-start gap-6">
           <PositionsSection locationId={locationId} setup={data} />
           <SupplementsSection locationId={locationId} />
         </div>
-        <ShiftTypesSection locationId={locationId} setup={data} />
+        <Anchor id="zmiany">
+          <ShiftTypesSection locationId={locationId} setup={data} />
+        </Anchor>
       </div>
-      <StaffingTable key={`staffing-${locationId}`} locationId={locationId} setup={data} />
-      <StaffingCalendar locationId={locationId} setup={data} />
-      <ClosuresSection locationId={locationId} setup={data} />
-      <ArchiveSection location={info} />
+      <Anchor id="obsada">
+        <StaffingTable key={`staffing-${locationId}`} locationId={locationId} setup={data} />
+      </Anchor>
+      {/* Needed a few times a year, so folded, each with a few words about what is inside. */}
+      <div className="grid min-w-0 grid-cols-1 gap-3">
+        <StaffingCalendar locationId={locationId} setup={data} />
+        <ClosuresSection locationId={locationId} setup={data} />
+        <LocationForm key={info.id} location={info} />
+        <ArchiveSection location={info} />
+      </div>
     </div>
   )
 }
@@ -122,8 +132,12 @@ function LocationForm({ location }: { location: LocationOut }) {
     )
   }
   return (
-    <Section title="Lokal">
-      <Card as="form" onSubmit={submit} className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 lg:items-start">
+    <Section
+      title="Dane lokalu"
+      collapsible
+      status={location.schedule_period === 'week' ? 'grafik na tydzień' : 'grafik na miesiąc'}
+    >
+      <form onSubmit={submit} className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 lg:items-start">
         <TextField label="Nazwa" value={name} onChange={(e) => setName(e.target.value)} required maxLength={200} />
         {role === 'owner' && groups.length > 0 && (
           <SelectField label="Grupa lokali" value={groupId} disabled={readOnly} onChange={setGroupId}
@@ -152,16 +166,16 @@ function LocationForm({ location }: { location: LocationOut }) {
           value={days}
           onChange={(e) => setDays(e.target.value)}
           required
-          hint="Podpowiedź terminu przy nowym grafiku."
+          hint="Podpowiedź przy nowym okresie grafiku."
         />
         <div className="flex flex-wrap items-center gap-3 md:col-span-2 lg:col-span-4">
-          <Button type="submit" size="normal" disabled={update.isPending || readOnly}>
+          <Button type="submit" variant="secondary" size="normal" disabled={update.isPending || readOnly}>
             Zapisz dane lokalu
           </Button>
           {saved && <span role="status" className="font-semibold text-ink">Zapisane.</span>}
           {update.isError && <InlineError>{errorMessage(update.error, NETWORK_PROBLEM)}</InlineError>}
         </div>
-      </Card>
+      </form>
     </Section>
   )
 }
@@ -179,18 +193,25 @@ function ArchiveSection({ location }: { location: LocationOut }) {
   const [removing, setRemoving] = useState(false)
   if (role !== 'owner') return null
   return (
-    <Section
-      title="Archiwum i usuwanie"
-      alwaysExplain
-      description="Dawne grafiki i godziny zostaną. Usunąć możesz tylko lokal bez pracowników i bez grafików."
-    >
-      <div className="flex flex-wrap gap-2">
-        {!location.archived && (
-          <Button variant="danger" size="normal" onClick={() => setOpen(true)} disabled={readOnly}>
+    <Section title="Archiwum i usuwanie" collapsible>
+      {!location.archived && (
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+          <p className="m-0 max-w-[62ch]">
+            <b>Archiwum</b> to przerwa. Lokal znika z listy, a pracownicy, dawne grafiki i godziny zostają. Przywrócisz go
+            w każdej chwili.
+          </p>
+          <Button variant="quiet" size="normal" onClick={() => setOpen(true)} disabled={readOnly}>
+            <Archive aria-hidden="true" size={20} />
             Przenieś lokal do archiwum
           </Button>
-        )}
-        <Button variant="quiet" size="normal" onClick={() => setRemoving(true)} disabled={readOnly}>
+        </div>
+      )}
+      <div className={cn('flex flex-wrap items-center justify-between gap-x-6 gap-y-2', !location.archived && 'border-t border-grid pt-2')}>
+        <p className="m-0 max-w-[62ch]">
+          <b>Usunięcie</b> zabiera lokal na dobre, możesz je cofnąć przez 24 godziny. Usuniesz tylko lokal bez
+          pracowników i bez grafików.
+        </p>
+        <Button variant="danger" size="normal" onClick={() => setRemoving(true)} disabled={readOnly}>
           <Trash2 aria-hidden="true" size={20} />
           Usuń lokal
         </Button>
@@ -226,7 +247,6 @@ function ArchiveSection({ location }: { location: LocationOut }) {
           </p>
           {update.isError && <InlineError>{errorMessage(update.error, NETWORK_PROBLEM)}</InlineError>}
           <Button
-            variant="danger"
             wide
             disabled={update.isPending}
             onClick={() =>
@@ -329,17 +349,11 @@ function ShiftTypesSection({ locationId, setup }: { locationId: string; setup: L
     <Section
       title="Zmiany i godziny"
       description="Gdy koniec jest wcześniej niż początek, zmiana trwa do rana (np. 22–6)."
-      action={
-        <Button variant="secondary" size="normal" onClick={() => setEditing('new')} disabled={readOnly}>
-          <Plus aria-hidden="true" size={20} />
-          Nowa zmiana
-        </Button>
-      }
     >
       <Card as="ul" kind="list" className="grid">
         {setup.shift_types.length === 0 && <li className="px-4 py-3 text-ink-muted">Nie ma jeszcze zmian.</li>}
         {setup.shift_types.map((st) => (
-          <li key={st.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-1.5 last:border-b-0">
+          <li key={st.id} className="flex items-center justify-between gap-2 border-b border-line px-4 py-1.5 last:border-b-0">
             <span className="flex flex-wrap items-center gap-2">
               <b>{st.name}</b>
               <span>{shiftHours(st)}</span>
@@ -363,6 +377,12 @@ function ShiftTypesSection({ locationId, setup }: { locationId: string; setup: L
           </li>
         ))}
       </Card>
+      <div>
+        <Button variant="secondary" size="normal" onClick={() => setEditing('new')} disabled={readOnly}>
+          <Plus aria-hidden="true" size={20} />
+          Nowa zmiana
+        </Button>
+      </div>
       <Sheet
         open={editing !== null}
         onOpenChange={(open) => !open && setEditing(null)}
@@ -457,7 +477,7 @@ function ShiftTypeForm({
       )}
       <CheckField
         label="Zmiana zamykająca"
-        hint="Zamknięcia lokalu dzielimy po równo między pracowników."
+        hint="Ostatnia zmiana dnia. Grafikomat dzieli takie zmiany po równo."
         checked={closing}
         onChange={(e) => setClosing(e.target.checked)}
       />
@@ -528,13 +548,14 @@ function ClosuresSection({ locationId, setup }: { locationId: string; setup: Loc
   return (
     <Section
       title="Dni zamknięcia"
-      alwaysExplain
+      collapsible
+      status={setup.closures.length > 0 ? countWords(setup.closures.length, ['dzień', 'dni', 'dni']) : 'nie ma żadnych'}
       description="Np. święta albo remont. Tego dnia nikt nie dostanie tu zmiany."
     >
-      {setup.closures.length > 0 ? (
-        <Card as="ul" kind="list" className="grid">
+      {setup.closures.length > 0 && (
+        <ul className="m-0 grid list-none p-0">
           {setup.closures.map((c) => (
-            <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-1.5 last:border-b-0">
+            <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-grid py-1.5">
               <span>
                 <b>{dayTitle(parseDate(c.date))}</b>
                 {c.note && <span className="text-ink-muted"> ({c.note})</span>}
@@ -557,11 +578,9 @@ function ClosuresSection({ locationId, setup }: { locationId: string; setup: Loc
               </Button>
             </li>
           ))}
-        </Card>
-      ) : (
-        <p className="m-0 text-ink-muted">Lokal nie ma zaplanowanych dni zamknięcia.</p>
+        </ul>
       )}
-      <Card as="form" onSubmit={submit} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:items-start">
+      <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:items-start">
         <DateField label="Dzień" value={date} onChange={setDate} required />
         <TextField label="Powód (nieobowiązkowo)" className="sm:col-span-2" value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} placeholder="np. Boże Narodzenie" />
         <div className="grid gap-2 sm:col-span-2 lg:col-span-4">
@@ -574,7 +593,7 @@ function ClosuresSection({ locationId, setup }: { locationId: string; setup: Loc
             </Button>
           </div>
         </div>
-      </Card>
+      </form>
     </Section>
   )
 }

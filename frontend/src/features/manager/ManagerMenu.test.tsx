@@ -88,12 +88,12 @@ describe('manager menu', () => {
 
   it('names the browser tab after the screen', async () => {
     openPanel('/kierownik/godziny')
-    await waitFor(() => expect(document.title).toBe('Godziny · Grafikomat'))
+    await waitFor(() => expect(document.title).toBe('Godziny | Grafikomat'))
   })
 
   it('names the browser tab after the screen and its location', async () => {
     openPanel('/kierownik/lokal/l1/zasady')
-    await waitFor(() => expect(document.title).toBe('Zasady · Rynek · Grafikomat'))
+    await waitFor(() => expect(document.title).toBe('Rynek · Zasady | Grafikomat'))
   })
 
   it('keeps "Lokale" marked inside one location', async () => {

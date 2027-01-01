@@ -55,8 +55,9 @@ describe('standingOf', () => {
     expect(stage({ period: period({ ...published, latest_version_status: 'draft' }) })).toBe('publish')
     expect(stage({ period: period(published) })).toBe('published')
     expect(stage({ employees: 0, period: period({ missing: [] }) })).toBe('invite')
-    expect(stage({ period: null })).toBe('plan')
-    expect(stage({ period: null, setup_missing: ['staffing'] })).toBe('setup')
+    expect(stage({ period: null })).toBe('setup')
+    // The period chosen before the rest, and nothing published yet: the five steps go on.
+    expect(standingOf(location({ setup_missing: ['staffing'] }), today, true).stage).toBe('setup')
   })
 
   it('asks for new dates once the last schedule is over', () => {
@@ -101,6 +102,9 @@ describe('overviewSentence', () => {
     )
     expect(overviewSentence([...Array.from({ length: 5 }, () => row('arrange')), row('ask')])).toBe(
       '5 lokali czeka na ułożenie grafiku, 1 czeka na Twoją prośbę o dyspozycje.',
+    )
+    expect(overviewSentence([row('setup'), row('setup'), row('plan')])).toBe(
+      '1 lokal czeka na nowy okres grafiku, 2 czekają na przygotowanie.',
     )
     expect(overviewSentence([row('arranging'), row('arranging'), row('collecting')])).toBe(
       'W 2 lokalach układam grafik, 1 zbiera dyspozycje (termin pon 25 stycznia).',

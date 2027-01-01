@@ -1,17 +1,20 @@
 import { useEffect } from 'react'
 
+/** The browser tab's title, the same as `<title>` in `index.html`. */
+export const SITE_TITLE = 'Grafikomat'
+
 /**
- * Names the browser tab after the screen that is open: "Grafik · Wieliczka – Rynek · Grafikomat", with the number of things
- * waiting on it in front ("(2) Oddane zmiany · Grafikomat"). Called in the route files. When the screen goes away, the
- * title of `index.html`, which is the one for search engines, comes back. `undefined`: no title of its own (yet).
+ * While the screen is open, the tab says what it is about: "Mój grafik | Grafikomat", and with something new waiting
+ * "(2) Mój grafik | Grafikomat", so a person with many tabs finds the one that calls for them. The name goes first,
+ * because a narrow tab cuts the end. Without a name (still being read) the tab keeps the plain title. One call for a
+ * screen, in its layout or in the screen itself, never both: a layout's effect runs last and would win.
  */
-export function usePageTitle(title: string | undefined, waiting = 0) {
+export function usePageTitle(name: string | undefined, waiting = 0) {
   useEffect(() => {
-    if (!title) return
-    const plain = document.title
-    document.title = `${waiting > 0 ? `(${waiting}) ` : ''}${title} · Grafikomat`
+    if (!name) return
+    document.title = `${waiting > 0 ? `(${waiting}) ` : ''}${name} | ${SITE_TITLE}`
     return () => {
-      document.title = plain
+      document.title = SITE_TITLE
     }
-  }, [title, waiting])
+  }, [name, waiting])
 }

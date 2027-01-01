@@ -13,8 +13,11 @@ import { EmptyState, InlineError, Note } from '../../components/ui/status'
 import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
 import { cn } from '../../lib/cn'
 import { WEEKDAY_HEADERS } from '../../lib/dates'
+import { NextStepLink } from './FirstSteps'
 import { useManager } from './ManagerContext'
+import { SaveBar } from './SaveBar'
 import { hhmm, shiftHours } from './shift-hours'
+import { countWords } from './words'
 
 type Cell = { count: string; experienced: string; start: string; end: string }
 type Cells = Record<string, Cell>
@@ -81,7 +84,7 @@ export function StaffingTable({ locationId, setup }: { locationId: string; setup
     return (
       <Section title="Obsada">
         <EmptyState title="Najpierw stanowiska i zmiany">
-          <p className="m-0">Najpierw dodaj wyżej stanowisko i zmianę. Wtedy ustawisz tu, ile osób potrzeba.</p>
+          <p className="m-0">Dodaj je wyżej. Potem ustawisz tu, ile osób potrzeba.</p>
         </EmptyState>
       </Section>
     )
@@ -193,10 +196,13 @@ export function StaffingTable({ locationId, setup }: { locationId: string; setup
 
 
   const disabled = readOnly || save.isPending
+  const stored = staffingCells(setup)
+  const dirty = !saved && Object.keys({ ...stored, ...cells }).some((key) => needs(cells[key]) !== needs(stored[key]))
+  const weekly = days.reduce((sum, { day }) => sum + places(MAIN, day), 0)
   return (
     <Section title="Obsada" alwaysExplain description="Ile osób potrzeba na każdej zmianie. Puste pole = zero.">
       <form onSubmit={submit} className="grid min-w-0 gap-4">
-        <div className="grid gap-3">
+        <div className="grid gap-3 empty:hidden">
           {spare.length > 0 && (
             <div role="group" aria-label="Zestaw zmian" className="flex flex-wrap gap-2">
               {[MAIN, ...spare].map((number) => (
@@ -283,10 +289,7 @@ export function StaffingTable({ locationId, setup }: { locationId: string; setup
             </section>
           ))}
         </Card>
-        <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit" disabled={disabled}>
-            Zapisz obsadę
-          </Button>
+        <div className="flex flex-wrap items-center gap-3 empty:hidden">
           {!experience && (
             <Button type="button" variant="quiet" size="normal" disabled={disabled} onClick={() => setExperience(true)}>
               Ustaw, ilu ma być doświadczonych
@@ -297,14 +300,19 @@ export function StaffingTable({ locationId, setup }: { locationId: string; setup
               Dodaj zapasowy zestaw zmian
             </Button>
           )}
-          {reminder && <span role="status" className="font-semibold text-ink">{reminder}</span>}
-          {saved && (
-            <span role="status" className="font-semibold text-ink">
-              Obsada zapisana.
-            </span>
-          )}
-          {save.isError && <InlineError>{errorMessage(save.error, NETWORK_PROBLEM)}</InlineError>}
         </div>
+        <SaveBar stays={dirty || saved}>
+          <Button type="submit" variant={dirty ? 'primary' : 'secondary'} disabled={disabled}>
+            {save.isPending ? 'Zapisuję…' : 'Zapisz obsadę'}
+          </Button>
+          <span role="status" className="font-semibold empty:hidden">
+            {saved
+              ? `Zapisane. ${countWords(weekly, ['miejsce', 'miejsca', 'miejsc'])} w tygodniu.`
+              : reminder || (dirty && 'Masz niezapisane zmiany.')}
+          </span>
+          {saved && <NextStepLink locationId={locationId} after="staffing" />}
+          {save.isError && <InlineError>{errorMessage(save.error, NETWORK_PROBLEM)}</InlineError>}
+        </SaveBar>
       </form>
     </Section>
   )

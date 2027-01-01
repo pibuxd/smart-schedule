@@ -24,8 +24,10 @@ import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error
 import { cn } from '../../lib/cn'
 import { ArrangeButton, RunFailure, RunProgress } from './ArrangeSchedule'
 import { AskAvailabilityButton } from './AskAvailabilityButton'
+import { useSettingUp } from './first-steps'
+import { FirstStepsCard } from './FirstSteps'
 import { useManager } from './ManagerContext'
-import { inOrder, overviewSentence, standingOf, waitsForManager, type Stage, type Standing } from './overview-stage'
+import { inOrder, MANAGER_EDGE, overviewSentence, standingOf, waitsForManager, type Stage, type Standing } from './overview-stage'
 import { arrangeTarget, choosePeriod, noteRuns, useEndedRun } from './periods'
 import { countWords, daysUntil, deadlineWords, namesList, PERIOD_STATUS, people, periodTitle, shortDay, STATUS_TONE } from './words'
 
@@ -41,6 +43,7 @@ export function OverviewScreen({ today = new Date() }: { today?: Date }) {
   // The order of the rows is settled once, when the list has been read on this visit: a step that is done (a reminder
   // sent, the last person's answer) must not move the row from under the manager's finger. The next visit sorts again.
   const [order, setOrder] = useState<string[] | null>(null)
+  const settingUp = useSettingUp(overview.data?.status === 200 ? (overview.data.data as ManagerOverviewOut).locations : [])
 
   if (overview.isPending) return <Loading>Wczytuję lokale…</Loading>
   if (failedToRead(overview)) {
@@ -51,16 +54,16 @@ export function OverviewScreen({ today = new Date() }: { today?: Date }) {
     )
   }
   const data = overview.data.data as ManagerOverviewOut
-  const rows: Row[] = data.locations.map((location) => ({ location, ...standingOf(location, today) }))
+  const rows: Row[] = data.locations.map((location) => ({ location, ...standingOf(location, today, settingUp?.has(location.id)) }))
   const byStage = inOrder(rows)
-  if (!order && overview.isFetchedAfterMount) setOrder(byStage.map((row) => row.location.id))
+  if (!order && settingUp && overview.isFetchedAfterMount) setOrder(byStage.map((row) => row.location.id))
   // A location added since stands at the end of its group.
   const place = ({ location }: Row) => (order!.includes(location.id) ? order!.indexOf(location.id) : order!.length)
   const sorted = order ? [...byStage].sort((a, b) => place(a) - place(b)) : byStage
   const sentence = overviewSentence(rows)
   // "Ułóż dla wszystkich": locations still collecting or with a draft, not being arranged right now.
-  const arrangeAll = rows.flatMap(({ location, period }) =>
-    period && period.status !== 'published' && !period.active_run_id ? [arrangeTarget(location, period, today)] : [],
+  const arrangeAll = rows.flatMap(({ location, stage, period }) =>
+    period && stage !== 'setup' && period.status !== 'published' && !period.active_run_id ? [arrangeTarget(location, period, today)] : [],
   )
   // Noted here, so a location whose run fails at once can still say why.
   const onStarted = (runs: GenerationRunOut[]) => {
@@ -77,6 +80,7 @@ export function OverviewScreen({ today = new Date() }: { today?: Date }) {
     if (!byGroup.has(key)) byGroup.set(key, { id: location.group_id, name: location.group_name ?? 'Bez grupy', rows: [] })
   }
   for (const row of sorted) byGroup.get(row.location.group_id ?? '')!.rows.push(row)
+  const firstNew = [...byGroup.values()].flatMap((group) => group.rows).find((row) => row.stage === 'setup')?.location.id
 
   return (
     <div className="grid gap-6">
@@ -97,30 +101,41 @@ export function OverviewScreen({ today = new Date() }: { today?: Date }) {
       </div>
 
       {data.locations.length === 0 && (
-        <EmptyState title="Nie masz jeszcze żadnego lokalu">
+        <EmptyState title={role === 'owner' ? 'Zacznij od lokalu' : 'Nie masz jeszcze żadnego lokalu'}>
           <p className="m-0">
             {role === 'owner'
-              ? 'Dodaj pierwszy lokal przyciskiem „Nowy lokal”. Potem ustawisz w nim stanowiska, zmiany i to, ile osób potrzeba.'
+              ? 'Potem zostanie pięć kroków do pierwszego grafiku.'
               : 'Właściciel firmy nie przypisał Ci jeszcze lokalu. Poproś go o to.'}
           </p>
+          {role === 'owner' && (
+            <div>
+              <Button onClick={() => setAdding(true)} disabled={data.subscription.read_only}>
+                <Plus aria-hidden="true" size={20} />
+                Nowy lokal
+              </Button>
+            </div>
+          )}
         </EmptyState>
       )}
 
       {[...byGroup.values()].map((group) => (
         <section key={group.id ?? 'none'} className="grid gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-ink pb-1.5">
-            <SectionTitle>{group.name}</SectionTitle>
-            {group.id && (
-              // "Usuń grupę" is on that screen too: rare, so not at the top of the list.
-              <Link
-                to="/kierownik/grupa/$groupId/zasady"
-                params={{ groupId: group.id }}
-                className="inline-flex min-h-(--touch) items-center font-semibold text-accent underline underline-offset-4"
-              >
-                Zasady wspólne dla grupy
-              </Link>
-            )}
-          </div>
+          {/* Without groups there is nothing to tell apart. */}
+          {(byGroup.size > 1 || group.id) && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-ink pb-1.5">
+              <SectionTitle>{group.name}</SectionTitle>
+              {group.id && (
+                // "Usuń grupę" is on that screen too: rare, so not at the top of the list.
+                <Link
+                  to="/kierownik/grupa/$groupId/zasady"
+                  params={{ groupId: group.id }}
+                  className="inline-flex min-h-(--touch) items-center font-semibold text-accent underline underline-offset-4"
+                >
+                  Zasady wspólne dla grupy
+                </Link>
+              )}
+            </div>
+          )}
           <ul className="m-0 grid list-none gap-3 p-0">
             {group.rows.map((row) => (
               <LocationRow
@@ -128,6 +143,7 @@ export function OverviewScreen({ today = new Date() }: { today?: Date }) {
                 row={row}
                 today={today}
                 readOnly={data.subscription.read_only}
+                mainSteps={row.location.id === firstNew}
                 onStarted={onStarted}
               />
             ))}
@@ -135,21 +151,19 @@ export function OverviewScreen({ today = new Date() }: { today?: Date }) {
         </section>
       ))}
 
-      {role === 'owner' && (
+      {role === 'owner' && data.locations.length > 0 && (
         <div className="flex flex-wrap gap-2">
-          <Button
-            variant={data.locations.length === 0 ? 'primary' : 'quiet'}
-            size="normal"
-            onClick={() => setAdding(true)}
-            disabled={data.subscription.read_only}
-          >
+          <Button variant="quiet" size="normal" onClick={() => setAdding(true)} disabled={data.subscription.read_only}>
             <Plus aria-hidden="true" size={20} />
             Nowy lokal
           </Button>
-          <Button variant="quiet" size="normal" onClick={() => setAddingGroup(true)} disabled={data.subscription.read_only}>
-            <Plus aria-hidden="true" size={20} />
-            Nowa grupa
-          </Button>
+          {/* A group is for locations with the same rules, so it takes two. */}
+          {(data.locations.length > 1 || data.groups.length > 0) && (
+            <Button variant="quiet" size="normal" onClick={() => setAddingGroup(true)} disabled={data.subscription.read_only}>
+              <Plus aria-hidden="true" size={20} />
+              Nowa grupa
+            </Button>
+          )}
         </div>
       )}
 
@@ -185,31 +199,35 @@ function LocationRow({
   row,
   today,
   readOnly,
+  mainSteps,
   onStarted,
 }: {
   row: Row
   today: Date
   readOnly: boolean
+  /** The first location without a schedule: its steps are drawn whole (`FirstStepsCard`). */
+  mainSteps: boolean
   onStarted: (runs: GenerationRunOut[]) => void
 }) {
   const { location, stage, period, other } = row
   const endedRun = useEndedRun(period)
-  const collecting = period?.status === 'collecting'
-  const daysLeft = period ? daysUntil(period.deadline, today) : 0
+  if (!period || stage === 'setup') return <FirstStepsCard location={location} main={mainSteps} readOnly={readOnly} />
+  const collecting = period.status === 'collecting'
+  const daysLeft = daysUntil(period.deadline, today)
   return (
     <Card
       as="li"
       className={cn(
         'grid gap-4 lg:grid-cols-[minmax(200px,1.3fr)_minmax(180px,1fr)_minmax(200px,1.4fr)_minmax(0,215px)]',
         // The dark edge: the next step here is the manager's.
-        waitsForManager(stage) && 'border-l-4 border-l-ink pl-[13px]',
+        waitsForManager(stage) && MANAGER_EDGE,
       )}
     >
       <div className="grid content-start gap-1">
         <Link
           to="/kierownik/lokal/$locationId/dyspozycje"
           params={{ locationId: location.id }}
-          onClick={() => period && choosePeriod(location.id, period.id)}
+          onClick={() => choosePeriod(location.id, period.id)}
           // Underlined in blue with an arrow, as a link: black words read as a plain heading.
           className="inline-flex w-fit items-center gap-1 text-lg font-extrabold text-accent underline underline-offset-4"
         >
@@ -224,22 +242,14 @@ function LocationRow({
       </div>
 
       <div className="grid content-start gap-1">
-        {period ? (
-          <>
-            <span className="font-semibold">Grafik {periodTitle(period.start, period.end)}</span>
-            <span className="empty:hidden">{stateTag(stage, period)}</span>
-            {collecting && (
-              <span className={cn('text-sm', daysLeft >= 0 && daysLeft <= 3 ? 'font-semibold' : 'text-ink-muted')}>
-                Termin: {shortDay(period.deadline)} ({deadlineWords(period.deadline, today)})
-              </span>
-            )}
-            {stage === 'plan' && <span className="text-sm">Ten grafik już się skończył. Wybierz dni następnego.</span>}
-          </>
-        ) : stage === 'setup' ? (
-          <SetupSteps location={location} />
-        ) : (
-          <span className="font-semibold">Nie ma jeszcze dat grafiku</span>
+        <span className="font-semibold">Grafik {periodTitle(period.start, period.end)}</span>
+        <span className="empty:hidden">{stateTag(stage, period)}</span>
+        {collecting && (
+          <span className={cn('text-sm', daysLeft >= 0 && daysLeft <= 3 ? 'font-semibold' : 'text-ink-muted')}>
+            Termin: {shortDay(period.deadline)} ({deadlineWords(period.deadline, today)})
+          </span>
         )}
+        {stage === 'plan' && <span className="text-sm">Ten grafik już się skończył. Wybierz dni następnego.</span>}
         {other && (
           <span className="text-sm text-ink-muted">
             {/* The published schedule that goes on now, or the dates that come after this one. */}
@@ -271,11 +281,11 @@ function LocationRow({
               ))}
           </>
         )}
-        {period?.active_run_id && <RunProgress runId={period.active_run_id} locationId={location.id} compact />}
+        {period.active_run_id && <RunProgress runId={period.active_run_id} locationId={location.id} compact />}
         {endedRun && <RunFailure runId={endedRun} />}
         {stage === 'publish' && (
           <span className="text-sm">
-            {period?.status === 'published'
+            {period.status === 'published'
               ? 'Pracownicy widzą na razie wersję bez poprawek.'
               : 'Pracownicy jeszcze nie widzą grafiku.'}
           </span>
@@ -316,12 +326,12 @@ function NextStep({
     params: { locationId: location.id },
     onClick: () => period && choosePeriod(location.id, period.id),
   }
-  // A location being set up has its steps listed instead.
-  if (stage === 'setup' || stage === 'arranging') return null
+  // Without a period the row is the five steps.
+  if (!period || stage === 'arranging') return null
   if (stage === 'plan') {
     return (
       <Link to="/kierownik/lokal/$locationId/dyspozycje" {...link} className={buttonLook({ size: 'normal' })}>
-        Wybierz dni grafiku
+        Wybierz okres grafiku
       </Link>
     )
   }
@@ -350,7 +360,6 @@ function NextStep({
       </Link>
     )
   }
-  if (!period) return null
   const ready = stage === 'arrange'
   return (
     <>
@@ -359,59 +368,14 @@ function NextStep({
       )}
       {period.missing.length > 0 && (
         <AskAvailabilityButton
-          periodId={period.id}
+          period={period}
           missing={period.missing.length}
-          asked={period.availability_requested_at !== null}
+          nobodyJoined={location.not_joined === location.employees}
           secondary={ready}
           disabled={readOnly}
         />
       )}
     </>
-  )
-}
-
-const SETUP_STEPS: { step: LocationSummaryOut['setup_missing'][number]; text: string; to: 'ustawienia' | 'pracownicy' }[] = [
-  { step: 'positions', text: 'Dodaj stanowiska', to: 'ustawienia' },
-  { step: 'shift_types', text: 'Dodaj zmiany i ich godziny', to: 'ustawienia' },
-  { step: 'staffing', text: 'Ustaw, ile osób potrzeba w każdy dzień', to: 'ustawienia' },
-  { step: 'employees', text: 'Zaproś pracowników', to: 'pracownicy' },
-]
-
-/** A new location: the steps before its first schedule, each with a link to the screen where it is done. */
-function SetupSteps({ location }: { location: LocationSummaryOut }) {
-  const missing = new Set(location.setup_missing)
-  return (
-    <div className="grid gap-1">
-      <span className="font-semibold">Zanim ułożysz pierwszy grafik</span>
-      <ol className="m-0 grid gap-0.5 pl-5">
-        {SETUP_STEPS.map(({ step, text, to }) => (
-          <li key={step} className={missing.has(step) ? '' : 'text-ink-muted line-through'}>
-            {missing.has(step) ? (
-              <Link
-                to={to === 'ustawienia' ? '/kierownik/lokal/$locationId/ustawienia' : '/kierownik/lokal/$locationId/pracownicy'}
-                params={{ locationId: location.id }}
-                className="font-semibold text-accent underline underline-offset-4"
-              >
-                {text}
-              </Link>
-            ) : (
-              <>
-                {text} <span className="sr-only">(zrobione)</span>
-              </>
-            )}
-          </li>
-        ))}
-        <li>
-          <Link
-            to="/kierownik/lokal/$locationId/dyspozycje"
-            params={{ locationId: location.id }}
-            className="font-semibold text-accent underline underline-offset-4"
-          >
-            Ustal, na jakie dni układasz grafik
-          </Link>
-        </li>
-      </ol>
-    </div>
   )
 }
 

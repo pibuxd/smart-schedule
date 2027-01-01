@@ -7,52 +7,91 @@ import { Button } from '../../components/ui/button'
 import { Card } from '../../components/ui/card'
 import { SectionTitle } from '../../components/ui/heading'
 import { Sheet } from '../../components/ui/sheet'
-import { GoneRefusal, InlineError } from '../../components/ui/status'
+import { GoneRefusal, InlineError, Note } from '../../components/ui/status'
 import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
 import { dayRanges } from '../../lib/dates'
 import { type RowOptions, useRefusal } from '../../lib/refusal'
 import { isActiveLeave, LEAVE_STATUS } from './leaves'
+import { type SaveStatus, useOnceSaved } from './once-saved'
 
 /**
  * "Czy to urlop?", asked after marking "nie mogę" on days the manager has not asked about yet. It stays with the brush
- * at the bottom of the screen and gathers the days, so somebody who taps them one by one answers once.
+ * at the bottom of the screen and gathers the days, so somebody who taps them one by one answers once. One line: a box
+ * covered the very days that were being marked.
  */
 export function LeaveQuestion({
   companyId,
   days,
   needsApproval,
-  ready,
+  status,
   onAnswered,
 }: {
   companyId: string
   days: string[]
   /** False when the leave is approved at once: the person manages their own location, or it approves automatically. */
   needsApproval: boolean
-  /** The marks are saved: the server takes only days that are "nie mogę" there. */
-  ready: boolean
-  onAnswered: () => void
+  /** The server takes only days that are "nie mogę" there, so the marks go first. */
+  status: SaveStatus
+  /** With the leave the server made, or without one after "Nie". */
+  onAnswered: (leave?: MyLeaveOut) => void
 }) {
   const queryClient = useQueryClient()
   const ask = useRequestMyLeave({ mutation: { onSuccess: () => queryClient.invalidateQueries() } })
+  const { waiting, run } = useOnceSaved(status, () =>
+    ask.mutate(
+      { data: { company_id: companyId, days } },
+      { onSuccess: (response) => onAnswered(response.data as MyLeaveOut) },
+    ),
+  )
+  const busy = waiting || ask.isPending
   return (
-    <Card as="section" aria-label="Pytanie o urlop" className="mb-2.5 grid gap-2">
-      <p role="status" className="m-0">
-        <b>Czy to urlop?</b> Zaznaczasz „nie mogę”: {dayRanges(days)}.
-      </p>
-      <div className="flex flex-wrap gap-2">
-        <Button
-          size="normal"
-          disabled={!ready || ask.isPending}
-          onClick={() => ask.mutate({ data: { company_id: companyId, days } }, { onSuccess: onAnswered })}
-        >
-          {needsApproval ? 'Tak, poproś o urlop' : 'Tak, to urlop'}
-        </Button>
-        <Button variant="secondary" size="normal" disabled={ask.isPending} onClick={onAnswered}>
-          Nie
-        </Button>
+    <Card as="section" kind="ask" aria-label="Pytanie o urlop" className="grid gap-2 p-2 text-sm">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+        {/* The words wrap beside the buttons, and the buttons go under them only on the narrowest phones. */}
+        <p role="status" className="m-0 min-w-0 flex-1 basis-24 pl-1">
+          <b>{dayRanges(days)}:</b> czy to urlop?
+        </p>
+        <span className="ml-auto flex gap-2">
+          <Button
+            size="normal"
+            className="px-3 text-sm"
+            disabled={busy || status === 'failed'}
+            onClick={run}
+          >
+            {busy ? 'Wysyłam…' : needsApproval ? 'Poproś o urlop' : 'Tak, urlop'}
+          </Button>
+          <Button
+            variant="secondary"
+            size="normal"
+            className="px-3 text-sm"
+            disabled={busy}
+            onClick={() => onAnswered()}
+          >
+            Nie
+          </Button>
+        </span>
       </div>
       {ask.isError && <InlineError>{errorMessage(ask.error, NETWORK_PROBLEM)}</InlineError>}
     </Card>
+  )
+}
+
+/**
+ * What came of the answer, in the place of the question until the next tap. In the words of the server's answer: a leave
+ * can wait for the manager also where they are approved automatically (a shift on those days, an earlier refusal).
+ */
+export function LeaveAnswer({ leave, expectedAtOnce }: { leave: MyLeaveOut; expectedAtOnce: boolean }) {
+  const days = dayRanges(leave.days)
+  const waits = leave.status === 'pending'
+  return (
+    <Note role="status" tone="done" className="text-sm">
+      <b>{waits ? 'Wysłane.' : 'Zapisane.'}</b>{' '}
+      {!waits
+        ? `Urlop ${days} jest zatwierdzony.`
+        : expectedAtOnce
+          ? `Urlop ${days} musi zatwierdzić kierownik.`
+          : `Prośba o urlop ${days} czeka na kierownika.`}
+    </Note>
   )
 }
 

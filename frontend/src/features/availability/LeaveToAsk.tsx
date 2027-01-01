@@ -19,7 +19,7 @@ const LATER: Record<Exclude<NonNullable<LeaveAskOut['status']>, 'done'>, string>
 
 /**
  * A leave the person asked the assistant for. Only the button asks: it marks the days "nie mogę" and sends the
- * request, the two things "Kiedy mogę" does after "Tak, poproś o urlop".
+ * request, the two things "Kiedy mogę" does after "Poproś o urlop".
  */
 export function LeaveToAsk({ companyId, leave }: { companyId: string; leave: LeaveAskOut | null }) {
   const queryClient = useQueryClient()

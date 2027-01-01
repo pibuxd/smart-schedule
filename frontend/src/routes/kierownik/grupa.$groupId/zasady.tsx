@@ -16,7 +16,7 @@ function Page() {
   const navigate = useNavigate()
   // The same read as the screen's own.
   const rules = useScopeRules('group', groupId)
-  usePageTitle(rules.data?.status === 200 ? `Zasady · ${(rules.data.data as RulesOut).name}` : 'Zasady')
+  usePageTitle(rules.data?.status === 200 ? `${(rules.data.data as RulesOut).name} · Zasady` : 'Zasady')
   return (
     <div className="grid gap-4">
       <Link

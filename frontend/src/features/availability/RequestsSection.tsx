@@ -15,7 +15,6 @@ import type {
   CannotMarkOut,
   DayIn,
   MyRequestOut,
-  WindowOut,
 } from "../../api/generated/model";
 import { AnswerText } from "../../components/assistant/AnswerText";
 import {
@@ -24,19 +23,26 @@ import {
   ChatTyping,
 } from "../../components/assistant/Chat";
 import { Button } from "../../components/ui/button";
-import { SMALL_BUTTON } from "../../components/ui/button-look";
+import { HELPER_BUTTON, SMALL_BUTTON } from "../../components/ui/button-look";
 import { Card } from "../../components/ui/card";
-import { Disclosure } from "../../components/ui/disclosure";
 import { inputClass } from "../../components/ui/field";
 import { CardTitle } from "../../components/ui/heading";
-import { InlineError, Note } from "../../components/ui/status";
+import {
+  ErrorState,
+  InlineError,
+  Loading,
+  Note,
+} from "../../components/ui/status";
 import { errorMessage, failedToRead, NETWORK_PROBLEM } from "../../lib/api-error";
 import { cn } from "../../lib/cn";
-import { periodWords, shortTime, sinceWords } from "../../lib/dates";
+import { periodWords, sinceWords } from "../../lib/dates";
+import { AboutRequests } from "./AboutRequests";
+import { ChatStart } from "./ChatStart";
 import { useEmployeeChat, useScreenChatScope } from "./employee-chat";
 import { DaysToMark } from "./DaysToMark";
 import { LeaveToAsk } from "./LeaveToAsk";
 import { HoursProposals } from "./HoursProposals";
+import { cannotMarkWords, clause, scheduleWords } from "./request-words";
 import { ShiftsToGive } from "./ShiftsToGive";
 import { ShiftsToTake } from "./ShiftsToTake";
 
@@ -52,56 +58,6 @@ const READING_MS = 60_000;
 
 /** A lasting request written for an earlier month: it counts here too, but belongs to that month's chat. */
 const isCarried = (request: MyRequestOut) => Boolean(request.carried_from);
-
-/** "14.12" for "2026-12-14". */
-const shortDate = (iso: string) =>
-  `${Number(iso.slice(8, 10))}.${iso.slice(5, 7)}`;
-
-/** "9:00–11:00", "od 10:00", "do 11:00", "9:00–11:00 i 14:00–16:00"; "" for the whole day. */
-function markHours(mark: CannotMarkOut): string {
-  if (mark.hours?.length) return windowsWords(mark.hours);
-  const from = mark.from_time ? shortTime(mark.from_time) : null;
-  const to = mark.to_time ? shortTime(mark.to_time) : null;
-  if (from && to) return `${from}–${to}`;
-  if (from) return `od ${from}`;
-  return to ? `do ${to}` : "";
-}
-
-/** A summary inside a sentence: no full stop, lower case (unless it starts with "Ty"). */
-function clause(summary: string): string {
-  const text = summary.trim().replace(/\.$/, "");
-  return text.startsWith("Ty ") ? text : text.charAt(0).toLowerCase() + text.slice(1);
-}
-
-/**
- * What the generator gets from an understood request. Hours someone cannot work ("nie mogę od 9 do 11") are only
- * marked in the calendar, so they count only after the button (tests of PR #82, 26.11.2026).
- */
-function generatorWords(request: MyRequestOut, marked: boolean): string {
-  const parts = request.parts ?? [];
-  const generator = parts.filter((part) => !part.calendar_only);
-  const later = request.lasting ? ", także w kolejnych miesiącach" : "";
-  if (generator.length === parts.length)
-    return `Generator grafiku spróbuje to spełnić${later}. Kalendarz się nie zmienia.`;
-  const hours = marked
-    ? "Godziny, w których nie możesz, zaczną obowiązywać dopiero po zaznaczeniu w kalendarzu przyciskiem niżej."
-    : "Godziny, w których nie możesz, obowiązują tak, jak są zaznaczone w kalendarzu.";
-  if (!generator.length) return `Generator nie dostaje tej prośby. ${hours}`;
-  return `Generator grafiku spróbuje spełnić${later}: ${generator.map((part) => clause(part.summary)).join("; ")}. ${hours}`;
-}
-
-/** "do 9:00 i od 11:00", "do 18:00", "od 10:00", "6:00–22:00": the hours left to work on those days. */
-function windowsWords(windows: WindowOut[]): string {
-  return windows
-    .map(({ start, end }) =>
-      start === "00:00"
-        ? `do ${shortTime(end)}`
-        : end === "00:00"
-          ? `od ${shortTime(start)}`
-          : `${shortTime(start)}–${shortTime(end)}`,
-    )
-    .join(" i ");
-}
 
 /** The calendar days the button writes: "nie mogę" for a whole day, otherwise "mogę" (or "chętnie") in `windows`. */
 function markedDays(mark: CannotMarkOut): DayIn[] {
@@ -125,12 +81,7 @@ function markedDays(mark: CannotMarkOut): DayIn[] {
   );
 }
 
-/**
- * Days the request says the person cannot work that the calendar does not show so. "Nie mogę" is always a whole day
- * (Piotr, 25.11.2026), so with hours ("we wtorki nie mogę od 9 do 11") the button marks those days "mogę" only in the
- * rest of the day ("do 9:00 i od 11:00"; "chętnie" stays); days the calendar blocks for the whole day can be opened
- * like that too.
- */
+/** Days the calendar does not show as the request says, and the button that marks them (`cannotMarkWords`). */
 function CannotMark({
   mark,
   disabled,
@@ -142,44 +93,12 @@ function CannotMark({
   marking: boolean;
   onMark: () => void;
 }) {
-  const hours = markHours(mark);
-  const rest = windowsWords(mark.windows ?? []);
-  const own = windowsWords(mark.own ?? []);
-  const dropped = windowsWords(mark.dropped ?? []);
-  const days = mark.days.map(shortDate).join(", ");
-  const text = mark.whole_day
-    ? `W kalendarzu te dni mają „Nie mogę” przez cały dzień, a prośba mówi tylko o godzinach ${hours}: ${days}.`
-    : own
-      ? `W kalendarzu masz w te dni godziny ${own}, a prośba mówi, że nie możesz ${hours}: ${days}.`
-      : rest
-        ? `W kalendarzu te dni są nadal do pracy także w godzinach ${hours}: ${days}.`
-        : `W kalendarzu te dni są nadal do pracy: ${days}.`;
-  const label = rest ? `Zaznacz „Mogę” ${rest}` : "Zaznacz „nie mogę”";
-  const muted = mark.whole_day
-    ? `Nie dostaniesz wtedy zmiany, która zahacza o godziny ${hours}. Nie możesz przez cały dzień? Zostaw tak, jak jest.`
-    : own && !rest
-      ? "Tego jeszcze nie ma w kalendarzu. Poza tymi godzinami nie zostaje nic do pracy, więc przycisk zaznaczy „nie mogę” na cały dzień."
-      : hours
-        ? `Tego jeszcze nie ma w kalendarzu. Naciśnij przycisk, a nie dostaniesz zmiany, która zahacza o godziny ${hours}.`
-        : "";
   return (
     <div className="grid gap-2 border-t border-grid pt-3">
-      <p className="m-0 text-sm">{text}</p>
-      {muted && (
-        <p className="m-0 text-sm text-ink-muted">
-          {muted}
-          {dropped &&
-            ` Kalendarz mieści dwa przedziały godzin dziennie, więc ${dropped} też będzie bez pracy.`}
-        </p>
-      )}
+      <p className="m-0 text-sm">{cannotMarkWords(mark)}</p>
       <div>
-        <Button
-          variant="secondary"
-          size="normal"
-          disabled={disabled || marking}
-          onClick={onMark}
-        >
-          {marking ? "Zapisuję…" : label}
+        <Button size="normal" disabled={disabled || marking} onClick={onMark}>
+          {marking ? "Zapisuję…" : "Zapisz w kalendarzu"}
         </Button>
       </div>
     </div>
@@ -288,14 +207,14 @@ function WrongChoice({
   if (!open)
     return (
       <div>
-        <Button
-          variant="quiet"
-          size="normal"
+        <button
+          type="button"
+          className={HELPER_BUTTON}
           disabled={busy}
           onClick={() => setOpen(true)}
         >
           Nie o to mi chodziło
-        </Button>
+        </button>
       </div>
     );
   return (
@@ -347,9 +266,29 @@ function WrongChoice({
   );
 }
 
-/** How the request was understood, in plain words, with a way to say "that is not what I meant". */
+/** The way round the assistant: the message goes to the manager as written. Small, so a card's button comes first. */
+function ToManager({ busy, onClick }: { busy: boolean; onClick: () => void }) {
+  return (
+    <div>
+      <button
+        type="button"
+        className={HELPER_BUTTON}
+        disabled={busy}
+        onClick={onClick}
+      >
+        Niech przeczyta kierownik
+      </button>
+    </div>
+  );
+}
+
+/**
+ * How the request was understood, in plain words, with a way to say "that is not what I meant". The cards with what
+ * the person can do about it at once (`cards`) stand right under the answer.
+ */
 function RequestStatus({
   request,
+  cards,
   editable,
   waiting = false,
   busy,
@@ -363,6 +302,7 @@ function RequestStatus({
   onCheck,
 }: {
   request: MyRequestOut;
+  cards: ReactNode;
   editable: boolean;
   /** The newest message of the chat: an open question waits for the next one. */
   waiting?: boolean;
@@ -384,31 +324,24 @@ function RequestStatus({
         <p className="m-0 text-sm text-ink-muted">
           {request.summary ?? "Ta prośba została odrzucona."}
         </p>
-        {editable && (
-          <div>
-            <Button
-              variant="quiet"
-              size="normal"
-              disabled={busy}
-              onClick={onToManager}
-            >
-              Przekaż kierownikowi
-            </Button>
-          </div>
-        )}
+        {cards}
+        {editable && <ToManager busy={busy} onClick={onToManager} />}
       </div>
     );
   if (request.status === "superseded") {
     return (
-      <p className="m-0 text-sm text-ink-muted">
-        Ta prośba została zastąpiona nowszą. Nie wpływa już na układanie
-        grafiku.
-      </p>
+      <div className="grid gap-2">
+        <p className="m-0 text-sm text-ink-muted">
+          Ta prośba została zastąpiona nowszą. Nie wpływa już na układanie
+          grafiku.
+        </p>
+        {cards}
+      </div>
     );
   }
   if (request.status === "answered") {
     // Nothing of it waits for the manager. Without any words a card below says everything ("Poproś o urlop").
-    if (!request.reply && !request.summary && !request.question) return null;
+    if (!request.reply && !request.summary && !request.question) return cards;
     return (
       <div className="grid gap-2">
         {request.reply ? (
@@ -416,38 +349,27 @@ function RequestStatus({
         ) : (
           request.summary && <p className="m-0">{request.summary}</p>
         )}
+        {cards}
         {request.question && (
           <Question question={request.question} waiting={waiting} />
         )}
-        {editable && (
-          <div>
-            <Button
-              variant="quiet"
-              size="normal"
-              disabled={busy}
-              onClick={onToManager}
-            >
-              Niech przeczyta kierownik
-            </Button>
-          </div>
-        )}
+        {editable && <ToManager busy={busy} onClick={onToManager} />}
       </div>
     );
   }
   if (request.status === "interpreted" && request.summary) {
     const marks = request.cannot_marks ?? [];
+    const words = scheduleWords(request, marks.length > 0);
     // In a request that may last, the wishes that count only here ("we wtorki nie mogę od 9 do 11").
     const periodOnly = (request.parts ?? []).filter((part) => !part.can_last);
     return (
       <div className="grid gap-2">
         <Reply request={request} />
         <p className="m-0">
-          <span className="font-semibold">Tak to zrozumieliśmy: </span>
+          <span className="font-semibold">Rozumiem to tak: </span>
           {request.summary}
         </p>
-        <p className="m-0 text-sm text-ink-muted">
-          {generatorWords(request, marks.length > 0)}
-        </p>
+        {words && <p className="m-0 text-sm text-ink-muted">{words}</p>}
         {editable && request.can_last && (
           <LastingChoice
             lasting={Boolean(request.lasting)}
@@ -472,6 +394,7 @@ function RequestStatus({
               onMark={() => onMarkCannot(mark)}
             />
           ))}
+        {cards}
         {editable && (
           <WrongChoice
             request={request}
@@ -499,9 +422,10 @@ function RequestStatus({
   return (
     <div className="grid gap-2">
       <Reply request={request} />
+      {cards}
       <p className="m-0 text-sm text-ink-muted">
-        Kierownik przeczyta tę prośbę sam. Generator nie użyje jej
-        automatycznie.
+        Kierownik przeczyta tę prośbę sam. Bez jego decyzji grafik jej nie
+        uwzględni.
       </p>
     </div>
   );
@@ -603,14 +527,16 @@ function EditForm({
   );
 }
 
-/** The bin, and a second tap to be sure. */
+/** The bin, and a second tap to be sure. In the chat it is a small button with a word, under the message. */
 function RemoveControl({
+  inChat = false,
   asking,
   busy,
   onAsk,
   onCancel,
   onRemove,
 }: {
+  inChat?: boolean;
   asking: boolean;
   busy: boolean;
   onAsk: () => void;
@@ -619,7 +545,9 @@ function RemoveControl({
 }) {
   return asking ? (
     <span className="flex flex-wrap items-center justify-end gap-2">
-      <span className="text-sm font-semibold">Usunąć tę prośbę?</span>
+      <span className="text-sm font-semibold">
+        {inChat ? "Usunąć tę wiadomość?" : "Usunąć tę prośbę?"}
+      </span>
       <Button variant="quiet" size="normal" disabled={busy} onClick={onRemove}>
         Tak, usuń
       </Button>
@@ -627,6 +555,16 @@ function RemoveControl({
         Nie
       </Button>
     </span>
+  ) : inChat ? (
+    <button
+      type="button"
+      aria-label="Usuń wiadomość"
+      className={HELPER_BUTTON}
+      onClick={onAsk}
+    >
+      <Trash2 size={16} className="text-accent" aria-hidden="true" />
+      Usuń
+    </button>
   ) : (
     <Button
       variant="quiet"
@@ -1094,6 +1032,16 @@ function RequestsWindow({
   );
 }
 
+/** Under a message: what became of it. An answer right below speaks for itself. */
+function savedAs(request: MyRequestOut, assistantReads: boolean): string {
+  if (request.status === "answered") return "";
+  if (request.status === "superseded") return "Historia prośby";
+  if (request.status === "rejected") return "Odrzucona";
+  return request.status === "new" && assistantReads
+    ? "Wysłane"
+    : "Zapisane w Twoich prośbach";
+}
+
 /**
  * The conversation, in the chat that slides in from the right (`EmployeeChatProvider`): every message with the
  * assistant's answer, and the field to write. When the assistant is on (`assistantReads`), the text also goes to
@@ -1137,7 +1085,7 @@ export function RequestsChat({
   const remove = useDeleteMyRequest({ mutation: { onSuccess: refresh } });
   const [removing, setRemoving] = useState<string | null>(null);
   const update = useUpdateMyRequest({ mutation: { onSuccess: refresh } });
-  // "Zaznacz „nie mogę”": the same save as a tap in the calendar, so the calendar screens refresh too.
+  // "Zapisz w kalendarzu": the same save as a tap in the calendar, so the calendar screens refresh too.
   const markCannot = useSaveMyCalendar({
     mutation: {
       onSuccess: () =>
@@ -1168,6 +1116,7 @@ export function RequestsChat({
     return () => clearTimeout(timer);
   }, [readingUntil]);
 
+  const fieldRef = useRef<HTMLTextAreaElement>(null);
   const feedRef = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
   const changeKey = list.map((r) => `${r.id}:${r.status}`).join(",");
@@ -1202,19 +1151,24 @@ export function RequestsChat({
         aria-live="polite"
         aria-relevant="additions text"
       >
-        {list.length === 0 && (
-          <div className="py-4">
-            <CardTitle as="h3" className="mb-2">
-              {assistantReads
-                ? "W czym pomóc?"
-                : "Co warto uwzględnić w Twoim grafiku?"}
-            </CardTitle>
-            <p className="m-0 text-sm text-ink-muted">
-              {assistantReads
-                ? "Zapytaj, na przykład: „Kiedy mam następną zmianę?”. Albo napisz prośbę: „W piątki wolę pracować rano”. Prośby zapiszę w „Twoich prośbach”."
-                : "Na przykład: „W piątki wolę pracować rano”. Prośba trafi do „Twoich próśb” i do kierownika."}
-            </p>
-          </div>
+        {requests.isPending ? (
+          <Loading>Wczytuję rozmowę…</Loading>
+        ) : failedToRead(requests) ? (
+          <ErrorState onRetry={() => void requests.refetch()}>
+            Nie udało się wczytać rozmowy. Sprawdź internet i spróbuj jeszcze
+            raz.
+          </ErrorState>
+        ) : (
+          list.length === 0 && (
+            <ChatStart
+              assistantReads={assistantReads}
+              onStart={(example) => {
+                onTextChange(example);
+                // After the text is in the field, so the cursor stands at its end.
+                requestAnimationFrame(() => fieldRef.current?.focus());
+              }}
+            />
+          )
         )}
         <ol className="m-0 grid list-none gap-6 p-0">
           {list.map((request) => (
@@ -1223,21 +1177,10 @@ export function RequestsChat({
                 <p className="m-0 whitespace-pre-wrap">{request.text}</p>
               </ChatMessage>
               <div className="flex flex-wrap items-center justify-end gap-x-2 text-xs text-ink-muted">
-                <span>
-                  {request.status === "answered" && request.question
-                    ? "Asystent dopytuje"
-                    : request.status === "answered"
-                      ? "Odpowiedź asystenta"
-                      : request.status === "superseded"
-                        ? "Historia prośby"
-                        : request.status === "rejected"
-                          ? "Odrzucona"
-                          : request.status === "new" && assistantReads
-                            ? "Wysłane"
-                            : "Zapisane w Twoich prośbach"}
-                </span>
+                <span>{savedAs(request, assistantReads)}</span>
                 {editable && !request.closed && !isSaved(request) && (
                   <RemoveControl
+                    inChat
                     asking={removing === request.id}
                     busy={remove.isPending}
                     onAsk={() => setRemoving(request.id)}
@@ -1254,6 +1197,21 @@ export function RequestsChat({
               <RequestReply request={request} assistantReads={assistantReads}>
                 <RequestStatus
                   request={request}
+                  cards={
+                    <>
+                      <HoursProposals request={request} />
+                      <ShiftsToGive shifts={request.give_away ?? []} />
+                      <ShiftsToTake shifts={request.take_shifts ?? []} />
+                      <DaysToMark
+                        companyId={companyId}
+                        marks={request.calendar_marks ?? null}
+                      />
+                      <LeaveToAsk
+                        companyId={companyId}
+                        leave={request.leave_ask ?? null}
+                      />
+                    </>
+                  }
                   editable={editable && !request.closed && request.status !== "superseded"}
                   waiting={editable && !request.closed && Boolean(request.can_answer)}
                   busy={update.isPending}
@@ -1288,17 +1246,6 @@ export function RequestsChat({
                     })
                   }
                 />
-                <HoursProposals request={request} />
-                <ShiftsToGive shifts={request.give_away ?? []} />
-                <ShiftsToTake shifts={request.take_shifts ?? []} />
-                <DaysToMark
-                  companyId={companyId}
-                  marks={request.calendar_marks ?? null}
-                />
-                <LeaveToAsk
-                  companyId={companyId}
-                  leave={request.leave_ask ?? null}
-                />
               </RequestReply>
             </li>
           ))}
@@ -1310,6 +1257,7 @@ export function RequestsChat({
         )}
         {editable ? (
           <ChatComposer
+            inputRef={fieldRef}
             text={text}
             onChange={onTextChange}
             label={assistantReads ? "Twoja wiadomość" : "Twoja prośba"}
@@ -1337,26 +1285,7 @@ export function RequestsChat({
             porozmawiaj z kierownikiem.
           </p>
         )}
-        <Disclosure
-          helper
-          className="text-xs text-ink-muted"
-          summary="O prośbach i Twoich danych"
-        >
-          <p className="mt-0 mb-2 leading-relaxed">
-            W jednej wiadomości możesz zapytać o coś i napisać do pięciu próśb.
-            Napisz też powód, jeśli jest ważny.{" "}
-            {assistantReads
-              ? "Dyspozycje zaznacz w kalendarzu albo napisz tutaj, np. „zaznacz, że 5 i 6 nie mogę”."
-              : "Dyspozycje zaznacz w kalendarzu."}{" "}
-            Prośba „Na stałe” liczy się też w kolejnych miesiącach, dopóki jej
-            nie zakończysz w „Twoich prośbach”.{" "}
-            {!periodId &&
-              "Prośba dotyczy tego miesiąca. Kierownik weźmie ją pod uwagę, gdy będzie układać na niego grafik. "}
-            {assistantReads
-              ? "Asystent AI (zewnętrzna usługa) czyta Twoją wiadomość, Twoje wcześniejsze prośby oraz imiona i nazwiska osób, nazwy zmian i nazwy Twoich lokali. Żeby odpowiedzieć, sprawdza to, co widzisz w aplikacji: Twój grafik, wypłatę, dyspozycje, prośby, zmiany do wzięcia i powiadomienia. Nie dostaje numerów telefonów. Niczego nie zmienia sam: nie układa grafiku i nie zmienia kalendarza. Kierownik i jego asystent AI widzą Twoje dyspozycje, zapisane prośby (z pytaniami asystenta o nie) i to, co przekażesz kierownikowi. Reszty rozmowy nie widzą."
-              : "Przeczyta to tylko kierownik."}
-          </p>
-        </Disclosure>
+        <AboutRequests assistantReads={assistantReads} monthly={!periodId} />
       </div>
     </>
   );

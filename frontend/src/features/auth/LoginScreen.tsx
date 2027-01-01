@@ -8,6 +8,7 @@ import { z } from 'zod'
 import { getMeQueryKey, useRequestCode, useVerifyCode } from '../../api/generated/auth/auth'
 import type { RequestCodeOut } from '../../api/generated/model'
 import { Button } from '../../components/ui/button'
+import { SMALL_BUTTON } from '../../components/ui/button-look'
 import { PageTitle, SectionTitle } from '../../components/ui/heading'
 import { InlineError, Note } from '../../components/ui/status'
 import { Wordmark } from '../../components/Wordmark'
@@ -115,8 +116,8 @@ function PhoneStep({ purpose, onSent }: { purpose: Purpose; onSent: (sent: Reque
         )}
         <p className="m-0 text-ink-muted">
           {purpose === 'register'
-            ? 'Wpisz swój numer telefonu. Wyślemy Ci SMS z kodem. Potem podasz nazwę firmy, a pracowników zaprosisz później.'
-            : 'Wyślemy Ci SMS z\u00a0kodem.'}
+            ? 'Wpisz swój numer telefonu. Dostaniesz SMS z kodem.'
+            : 'Dostaniesz SMS z\u00a0kodem.'}
         </p>
         {sessionEnded && (
           <Note role="status">Sesja wygasła. Zaloguj się jeszcze raz. To, co już zapisane, zostało.</Note>
@@ -143,7 +144,7 @@ function PhoneStep({ purpose, onSent }: { purpose: Purpose; onSent: (sent: Reque
         )}
       </div>
       {requestCode.isError && <InlineError>{errorMessage(requestCode.error, NETWORK_PROBLEM)}</InlineError>}
-      <div className="mt-auto grid gap-2">
+      <div className={cn('mt-auto grid gap-2', purpose === 'register' && 'md:mt-3')}>
         <Button type="submit" wide disabled={requestCode.isPending}>
           {requestCode.isPending ? 'Wysyłam kod…' : 'Wyślij kod SMS'}
         </Button>
@@ -216,13 +217,16 @@ function CodeStep({
   const seconds = String(left % 60).padStart(2, '0')
 
   return (
-    <div className="mt-6 flex flex-1 flex-col gap-5">
+    <div className="mt-6 grid gap-5">
       <div className="grid gap-2">
         <PageTitle>Wpisz kod z SMS-a</PageTitle>
         <p className="m-0 text-ink-muted">
-          Wysłaliśmy go na numer <b className="whitespace-nowrap text-ink">{prettyPhone(sent.phone)}</b>. Kod jest
-          ważny {Math.max(1, Math.round(sent.expires_in_s / 60))} min.
+          SMS poszedł na numer <b className="whitespace-nowrap text-ink">{prettyPhone(sent.phone)}</b>. Kod jest ważny{' '}
+          {Math.max(1, Math.round(sent.expires_in_s / 60))} min.
         </p>
+        <button type="button" onClick={onChangePhone} className={cn(SMALL_BUTTON, 'justify-self-start')}>
+          Zmień numer telefonu
+        </button>
       </div>
       <CodeInput value={code} onChange={check} disabled={opening} invalid={verify.isError} />
       {opening ? (
@@ -233,13 +237,12 @@ function CodeStep({
         <InlineError>{errorMessage(verify.error, NETWORK_PROBLEM)}</InlineError>
       ) : null}
       {resend.isError && <InlineError>{errorMessage(resend.error, NETWORK_PROBLEM)}</InlineError>}
-      <div className="mt-auto grid gap-1">
-        {left > 0 && (
-          <p className="m-0 text-center font-semibold" role="timer">
-            Nowy kod możesz dostać za {minutes}:{seconds}.
-          </p>
-        )}
-        {left === 0 && (
+      {/* Right under the code: at the end of the screen the phone's keyboard covered it. */}
+      {left > 0 ? (
+        <p className="m-0 font-semibold" role="timer">
+          Nowy kod możesz dostać za {minutes}:{seconds}.
+        </p>
+      ) : (
         <Button
           variant="secondary"
           wide
@@ -259,11 +262,7 @@ function CodeStep({
         >
           Wyślij kod jeszcze raz
         </Button>
-        )}
-        <Button variant="quiet" size="normal" wide onClick={onChangePhone}>
-          Zmień numer telefonu
-        </Button>
-      </div>
+      )}
     </div>
   )
 }
