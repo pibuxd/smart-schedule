@@ -397,9 +397,11 @@ public address, never commit server addresses, passwords or keys.
   Employee screens get the company from `useEmployee()`; component tests use `renderScreen` and `mockApi` from `src/test/render.tsx`,
   `chooseOption` (`src/test/select.ts`) for lists and `chooseDate` (`src/test/date.ts`) for days.
   Manager screens live in `src/features/manager/` under `/kierownik` and get the company from `useManager()`
-  (tests wrap them in `AsManager` from `features/manager/test-utils.tsx`). The panel's tabs are `ManagerMenu.tsx`: under
-  the header, on a phone a fixed bar at the bottom (`TabBar` measures it into `--bottom-bar`), so anything `sticky` at the
-  bottom uses `ABOVE_BOTTOM_BAR`.
+  (tests wrap them in `AsManager` from `features/manager/test-utils.tsx`). The panel's tabs are `ManagerMenu.tsx`: one
+  row under the header that never breaks in two (rare places go to `RARE`, under "Więcej"), on a phone a fixed bar at the
+  bottom (`TabBar` measures it into `--bottom-bar`), so anything `sticky` at the bottom uses `ABOVE_BOTTOM_BAR`. A wide
+  table stands on `TableSheet`, a route names its browser tab with `usePageTitle` / `useLocationTitle`, and a period is
+  named by `periodName` (on the server `core/months.period_name`), e.g. "luty 2027" (docs/plan.md 110).
 - Public pages (docs/plan.md 67): the home page with the login form (`features/home/HomePage.tsx`, shown at `/` and
   `/logowanie` to anyone logged out) and `/grafik-pracy` (`frontend/grafik-pracy.html`: plain HTML without scripts, a second
   Vite entry; a link to it is a plain `<a>`). They may say only what Grafikomat does today, so a feature that changes

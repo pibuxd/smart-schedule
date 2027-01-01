@@ -183,11 +183,23 @@ telefon ma tylko szybkie sprawy kierownika; resztę otwiera na stronie.
 
 ## Panel i lokale
 
-- „Lokale” to ekran startowy: każdy lokal z okresem, terminem, liczbą osób, które wysłały dyspozycje, i jednym głównym
-  przyciskiem, który prowadzi do następnego kroku (poproś o dyspozycje → ułóż grafik → opublikuj). Nowy lokal ma listę
-  „Zanim ułożysz pierwszy grafik”.
-- Lokal ma zakładki „Dyspozycje”, „Grafik”, „Ustalenia”, „Pracownicy”, „Ustawienia” i „Zasady”. Obok „Lokali” są
-  „Pracownicy” (wszyscy z lokali tego kierownika, z wyszukiwaniem), „Oddane zmiany”, „Urlopy”, „Godziny”, „Powiadomienia” i „Dostęp”.
+- „Lokale” to ekran startowy. Zaczyna się od jednego zdania z danych: „1 lokal czeka na publikację, 2 zbierają dyspozycje
+  (termin pon 25 stycznia).”. Niżej stoi każdy lokal z okresem, terminem, liczbą osób, które wysłały dyspozycje, i jednym
+  głównym przyciskiem, który prowadzi do następnego kroku (poproś o dyspozycje → ułóż grafik → opublikuj). Nowy lokal ma
+  listę „Zanim ułożysz pierwszy grafik”.
+- **Najpierw lokale, które czekają na kierownika** (mają ciemną lewą krawędź), potem te, które czekają na pracowników, na
+  końcu te z gotowym grafikiem. Wśród swoich najwyżej stoi lokal najbliższy końca: publikacja, ułożenie grafiku, prośba
+  o dyspozycje. Przy tym samym kroku decyduje nazwa. Grupy zostają, a kolejność nie zmienia się, dopóki ekran jest otwarty.
+- **Lokal ma jedną etykietę stanu.** Poprawiany grafik, który już wyszedł, to „Poprawki czekają na publikację”. Gdy grafik
+  bieżącego okresu jest opublikowany, wiersz mówi o następnym okresie, a bieżący ma pod spodem jedną linię.
+- Lokal ma zakładki „Dyspozycje”, „Grafik”, „Ustalenia”, „Pracownicy”, „Ustawienia” i „Zasady”.
+- **Menu na komputerze** to jeden rząd: „Lokale”, „Pracownicy” (wszyscy z lokali tego kierownika, z wyszukiwaniem), „Oddane
+  zmiany”, „Urlopy”, „Godziny” i „Powiadomienia”, a pod „Więcej” rzadsze „Usunięte”, „Historia zmian” i „Dostęp”. Liczba
+  przy zakładce mówi, ile spraw czeka. Kierownik, który sam pracuje na zmianach, ma „Mój grafik” w nagłówku obok „Twoich
+  danych”, bo prowadzi poza panel.
+- **Karta przeglądarki** nazywa się jak ekran i lokal („Grafik · Wieliczka – Rynek · Grafikomat”), a liczba na początku mówi,
+  ile spraw na nim czeka („(2) Oddane zmiany · Grafikomat”).
+- **Okres ma wszędzie tę samą nazwę**: cały miesiąc „luty 2027”, inne dni „1–7 lutego 2027”.
 - **Na telefonie** zakładki są na dole, a rzadsze miejsca pod „Menu” u góry. „Grafik” pokazuje jeden dzień: nad nim jest
   tydzień z liczbą braków przy dniach, a „Następny dzień bez pełnej obsady” prowadzi przez braki po kolei. Osobę
   przenosi się po przytrzymaniu, bo zwykłe przesunięcie palcem przewija.
@@ -287,8 +299,17 @@ działa bez zmian.
   i przypomnienie może też przygotować asystent ([Asystent kierownika](#asystent-kierownika)).
 - „Dyspozycje” pokazują siatkę pracownicy × dni („Kto kiedy może”), kto wysłał, dni zmienione po terminie i prośby
   z interpretacją asystenta. Prośbę kierownik może odrzucić albo oznaczyć jako ważniejszą lub mniej ważną.
+- **Na komputerze cały miesiąc mieści się na szerokość** (w węższym oknie, np. na tablecie, siatka przewija się w swoim polu,
+  a nazwiska i dni zostają na widoku). Pod dniami stoi, ile osób danego dnia nie może („Nie może (z 23)”). Dzień,
+  w którym nie może co trzecia osoba albo więcej, jest zaznaczony na czerwono, bo trudno go obsadzić.
+- **Na telefonie widać jeden dzień**, jak w „Grafiku”: nad nim pasek dni z liczbą przy trudnych, pod nim kto pracuje
+  chętnie, kto może, kto nie wysłał i kto nie może.
+- **Brak odpowiedzi nie wygląda jak „mogę”.** Dzień osoby, która nie wysłała dyspozycji, ma kropkowaną ramkę i blade ukośne
+  kreski, także gdy zaznaczyła już inne dni. Przy układaniu liczy się jak „mogę” i legenda to mówi. Osoba, która nie
+  przyjęła jeszcze zaproszenia, ma przy nazwisku osobną etykietę.
 - Grafik układa się, gdy minie termin albo gdy wszyscy wyślą dyspozycje (Piotr, 12.11.2026: ludzie zwlekają do ostatniej
-  chwili, więc grafik ma sens dopiero przy komplecie). Aplikacja może to tylko podpowiedzieć.
+  chwili, więc grafik ma sens dopiero przy komplecie). Aplikacja może to tylko podpowiedzieć: gdy wszyscy wysłali,
+  „Dyspozycje” mówią „Komplet. Wszyscy wysłali dyspozycje.” i mają obok „Ułóż grafik”. Same niczego nie układają.
 
 ## Kierownik zmienia dyspozycje pracowników
 
@@ -296,9 +317,9 @@ Piotr, 27.12.2026: „niech kierownik też ma władzę nad dyspozycją pracownik
 czekać, aż wszyscy się zalogują, a kartki od kogoś bez telefonu nie było gdzie wpisać.
 
 - Może to każdy kierownik lokalu i zespół Grafikomatu, przy każdej osobie z lokalu, także przed przyjęciem zaproszenia.
-- „Dyspozycje” → „Kto kiedy może” → „Zmień” przy osobie (albo stuknięcie w jej dzień) otwiera ten sam kalendarz, który ma
-  pracownik. Miesiące zmieniają strzałki, także na dalsze, na które nie ma jeszcze okresu. Wszystko zapisuje jeden
-  przycisk „Zapisz dyspozycje”, a wyjście bez zapisu pyta.
+- „Dyspozycje” → „Kto kiedy może” → nazwisko osoby (albo jej dzień) otwiera ten sam kalendarz, który ma pracownik.
+  Miesiące zmieniają strzałki, także na dalsze, na które nie ma jeszcze okresu. Wszystko zapisuje jeden przycisk „Zapisz
+  dyspozycje”, a wyjście bez zapisu pyta.
 - **„To już komplet dyspozycji tej osoby”** (gdy okres zbiera dyspozycje): osoba liczy się jak ta, która wysłała
   dyspozycje, i nie dostaje przypomnień.
 - **Pracownik wie o każdej zmianie**: dostaje jedno powiadomienie na zapis. Dopóki grafik nie jest ułożony, może dni sam
@@ -309,7 +330,7 @@ czekać, aż wszyscy się zalogują, a kartki od kogoś bez telefonu nie było g
 - **To samo można napisać asystentowi** (Piotr, 28.12.2026: „asystent, żeby mógł w imieniu kierownika zmienić pracownikowi
   dyspo”), np. „Ania nie może we wtorki w styczniu”, „Kuba ma urlop od 4 do 10”, „Ewa w soboty może tylko do 14”. Asystent
   pokazuje, komu, w które dni i na co zmieni dyspozycje, a zapisuje je dopiero „Zatwierdź zmiany”. Prawa, zamknięte dni
-  i powiadomienie są takie same jak w oknie „Zmień”.
+  i powiadomienie są takie same jak w oknie z dniami osoby.
   - Bez podanego miesiąca chodzi o okres na ekranie, a plan mówi, które to dni. Bez żadnych dni asystent o nie pyta.
   - „Nie może od 9 do 11” wycina te godziny z dnia, bo „nie mogę” jest zawsze na cały dzień. Dnia, który jest już „nie
     mogę”, to nie otwiera.
@@ -409,7 +430,8 @@ Usuniętą rzecz da się przywrócić przez 24 godziny. Potem jej dane znikają 
 - **Co da się przywrócić**: grafik (szkic, starszą wersję, opublikowany), okres grafiku, stawkę stanowiska, własną stawkę
   osoby, dodatek do stawek i jego zakończenie, osobę usuniętą z lokalu, anulowane zaproszenie pracownika, rolę kierownika,
   stanowisko, rodzaj zmiany, dzień zamknięcia, zestaw zapasowy zmian, grupę lokali i lokal.
-- **„Cofnij”** pojawia się od razu po usunięciu. Lista **„Usunięte”** w panelu kierownika pokazuje, co usunięto, kto, kiedy
+- **„Cofnij”** pojawia się od razu po usunięciu na pół minuty, a sześć gasnących kwadracików pokazuje, ile czasu zostało. Lista
+  **„Usunięte”** w panelu kierownika (na komputerze pod „Więcej”, na telefonie pod „Menu”) pokazuje, co usunięto, kto, kiedy
   i ile czasu zostało, z przyciskiem „Przywróć”. Pod spodem jest historia z 30 dni: co wróciło, a czego już się nie da
   przywrócić. To samo da się napisać asystentowi: „cofnij to”, „przywróć stanowisko Kasjer”
   ([„Asystent kierownika”](#asystent-kierownika)).
@@ -454,7 +476,7 @@ Usuniętą rzecz da się przywrócić przez 24 godziny. Potem jej dane znikają 
 
 ## Historia zmian
 
-„Historia zmian” w panelu mówi, kto, kiedy i co zmienił oraz jak było przedtem. Jest jedna dla zmian z ekranu i z asystenta.
+„Historia zmian” w panelu (obok „Usuniętych”) mówi, kto, kiedy i co zmienił oraz jak było przedtem. Jest jedna dla zmian z ekranu i z asystenta.
 
 - **Co zapisuje**: zasady lokalu i grupy (także kolejność i przejęcie oddanej zmiany bez zatwierdzania), stawki stanowisk,
   własne stawki osób, dodatki, publikację grafiku, zaproszenie kierownika, nadanie i odebranie jego roli oraz każde
@@ -695,6 +717,8 @@ wyliczenie z grafiku i stawek, więc ekrany nie nazywają go szacunkiem.
 - **Dwa widoki godzin** na ekranie „Godziny”, na stronie i w aplikacji: „Cały miesiąc” (podział na lokale, nadgodziny,
   wypłata) i „Tygodnie” (godziny każdej osoby w każdym tygodniu od poniedziałku do niedzieli i suma). Tydzień na przełomie
   miesięcy ma tylko dni z tego miesiąca, więc tygodnie sumują się do miesiąca. Ekran o tym mówi.
+- Kto prowadzi kilka lokali, widzi na stronie ludzi w „Godzinach” pod nazwą ich głównego lokalu. Nazwy kolumn i nazwiska
+  zostają na widoku przy przewijaniu.
 - Ustawienia stawek widzi tylko kierownik. Pracownik widzi swoje kwoty, a o swoją stawkę może zapytać asystenta.
 
 # Asystent
