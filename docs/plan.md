@@ -3330,7 +3330,7 @@ więc nową umiejętność asystenta sprawdza `backend/tryouts/assistant.py`, za
    ważnej zmiany kierownika ([90](#s90)). Plik to krotka (wiadomość, nazwa, treść). Skrypt zapisuje też każde zapytanie do
    modelu w całości (`SENT`), więc rozmowa może sama sprawdzić, czego w nim nie było ([101](#s101)). `ONLY` wybiera rozmowę
    po pierwszym słowie nazwy, więc dwie rozmowy z tą samą nazwą przerywają skrypt.
-4. **Uruchomienie.** Osiemnaście części (`PART=1`…`18`), każda ok. minuty. Na małym serwerze jedna po drugiej, z pustym
+4. **Uruchomienie.** Dziewiętnaście części (`PART=1`…`19`), każda ok. minuty. Na małym serwerze jedna po drugiej, z pustym
    `DEPLOY_ALERT_URL`; po poprawce wystarczą wybrane rozmowy (`ONLY="M8 E3"`). Kod gałęzi montuje się w jednorazowym
    kontenerze w miejsce kodu obrazu; polecenie jest na górze pliku. Gałąź z nową migracją tak nie ruszy na bazie serwisu,
    więc próbuje się ją na osobnej, pustej bazie: `migrate` i `review_account` z kodu gałęzi budują w niej firmę pokazową
@@ -3338,6 +3338,8 @@ więc nową umiejętność asystenta sprawdza `backend/tryouts/assistant.py`, za
    dotyka. Skrypt działa także na świeżo zbudowanej firmie: `given_away` usuwa najpierw jej własne oddanie tej zmiany.
 5. **Nowa umiejętność** dostaje tu kilka rozmów, a błąd modelu, który da się poprawić w kodzie, test
    w `tests/test_assistant_real_model.py`.
+6. **Zmienione ekrany.** `PART=19` (rozmowy Q1–Q10) pyta, gdzie co jest na stronie, i sprawdza w odpowiedzi nazwy
+   przycisków z ekranów. Nowa albo zmieniona nazwa w `EMPLOYEE_GUIDE` lub `MANAGER_GUIDE` dostaje tu swoje pytanie.
 
 <a id="s80"></a>
 
