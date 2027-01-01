@@ -3,6 +3,7 @@
 import 'package:dio/dio.dart' show Dio, Options, ResponseType, CancelToken;
 
 import 'models/hours_report_out.dart' as models show HoursReportOut;
+import 'models/person_stats_out.dart' as models show PersonStatsOut;
 
 class ReportsClient {
   ReportsClient(this._transport);
@@ -43,6 +44,41 @@ class ReportsClient {
       cancelToken: cancelToken,
     );
     return models.HoursReportOut.fromJson(response.data as Map<String, Object?>);
+  }
+
+  /// Employee Stats
+  ///
+  /// What one person worked in the last 90 days: hours, pay, positions, weeks and a few facts, from the published
+  /// shifts that have ended in the locations the asking manager runs (docs/plan.md, section 114).
+  Future<models.PersonStatsOut> employeeStats({
+    Map<String, Object?> extra = const {
+      "openapi.security": [
+        {"SessionAuth": []},
+      ],
+      "openapi.securitySchemes": {
+        "SessionAuth": {"type": "apiKey", "name": "sessionid", "in": "cookie"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required String employeeId,
+  }) async {
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(employeeId))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    final _options = (options ?? Options()).copyWith(
+      method: "GET",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/employees/" + Uri.encodeComponent(employeeId) + "/stats",
+      options: _options,
+      cancelToken: cancelToken,
+    );
+    return models.PersonStatsOut.fromJson(response.data as Map<String, Object?>);
   }
 
   /// Hours Report Csv

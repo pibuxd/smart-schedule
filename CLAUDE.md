@@ -538,6 +538,10 @@ public address, never commit server addresses, passwords or keys.
   supplements in "Dodatki do stawek" right under it); a person's own rate and pay per shift are in `MyShiftOut` (`hourly_rate`, `pay`; not on the screen).
   The generator, validator and scores never read them. Since 23.11.2026 the assistant reads pay, rates and
   supplements to work out earnings.
+- Statistics of one person (docs/plan.md 114): `GET /employees/{id}/stats` (`apps/reports/person.py`), opened from a row of
+  "Pracownicy" (`features/manager/EmployeeStats.tsx`). Ended published shifts of the last 90 days in the locations the
+  asking manager runs, with the hours and pay of "Godziny" (`reports/counting.py`, `worked_hours`, `PayRules`). They only
+  describe: no comparing or scoring of people, and neither the generator nor the assistant reads them.
 - Assistant (a language model): only `apps/assistant/llm.py` calls the API, always from a worker job, never in a request.
   Every new skill and every change of its instructions is tried on the real model before the merge (Piotr, 29.12.2026):
   add conversations to `backend/tryouts/assistant.py` and run it on the server with the branch's code (docs/plan.md 79);

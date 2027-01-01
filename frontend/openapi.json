@@ -7605,6 +7605,65 @@
         ]
       }
     },
+    "/api/employees/{employee_id}/stats": {
+      "get": {
+        "operationId": "employee_stats",
+        "summary": "Employee Stats",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "employee_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Employee Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonStatsOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "What one person worked in the last 90 days: hours, pay, positions, weeks and a few facts, from the published\nshifts that have ended in the locations the asking manager runs (docs/plan.md, section 114).",
+        "tags": [
+          "reports"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
     "/api/reports/hours.csv": {
       "get": {
         "operationId": "hours_report_csv",
@@ -20315,6 +20374,303 @@
           "hours"
         ],
         "title": "WeekHoursOut",
+        "type": "object"
+      },
+      "CompanionOut": {
+        "description": "Who was on a shift in the same place at the same time most often.",
+        "properties": {
+          "employee_id": {
+            "format": "uuid",
+            "title": "Employee Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "shifts": {
+            "title": "Shifts",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "employee_id",
+          "name",
+          "shifts"
+        ],
+        "title": "CompanionOut",
+        "type": "object"
+      },
+      "NextShiftOut": {
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "start_time": {
+            "title": "Start Time",
+            "type": "string"
+          },
+          "end_time": {
+            "title": "End Time",
+            "type": "string"
+          },
+          "location_name": {
+            "title": "Location Name",
+            "type": "string"
+          },
+          "position_name": {
+            "title": "Position Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "start_time",
+          "end_time",
+          "location_name",
+          "position_name"
+        ],
+        "title": "NextShiftOut",
+        "type": "object"
+      },
+      "PersonStatsOut": {
+        "properties": {
+          "date_from": {
+            "format": "date",
+            "title": "Date From",
+            "type": "string"
+          },
+          "date_to": {
+            "format": "date",
+            "title": "Date To",
+            "type": "string"
+          },
+          "shifts": {
+            "title": "Shifts",
+            "type": "integer"
+          },
+          "hours": {
+            "title": "Hours",
+            "type": "number"
+          },
+          "longer": {
+            "title": "Longer",
+            "type": "number"
+          },
+          "shorter": {
+            "title": "Shorter",
+            "type": "number"
+          },
+          "pay": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pay"
+          },
+          "supplements_pay": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supplements Pay"
+          },
+          "pay_per_hour": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pay Per Hour"
+          },
+          "unpriced_hours": {
+            "title": "Unpriced Hours",
+            "type": "number"
+          },
+          "elsewhere": {
+            "title": "Elsewhere",
+            "type": "boolean"
+          },
+          "positions": {
+            "items": {
+              "$ref": "#/components/schemas/PositionWorkedOut"
+            },
+            "title": "Positions",
+            "type": "array"
+          },
+          "weeks": {
+            "items": {
+              "$ref": "#/components/schemas/WeekHoursOut"
+            },
+            "title": "Weeks",
+            "type": "array"
+          },
+          "by_weekday": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "By Weekday",
+            "type": "array"
+          },
+          "usual_hours": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UsualHoursOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "companion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CompanionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "weekends_worked": {
+            "title": "Weekends Worked",
+            "type": "integer"
+          },
+          "weekends": {
+            "title": "Weekends",
+            "type": "integer"
+          },
+          "longest_streak": {
+            "title": "Longest Streak",
+            "type": "integer"
+          },
+          "given_away": {
+            "title": "Given Away",
+            "type": "integer"
+          },
+          "taken_over": {
+            "title": "Taken Over",
+            "type": "integer"
+          },
+          "first_day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Day"
+          },
+          "all_shifts": {
+            "title": "All Shifts",
+            "type": "integer"
+          },
+          "all_hours": {
+            "title": "All Hours",
+            "type": "number"
+          },
+          "next_shift": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NextShiftOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "date_from",
+          "date_to",
+          "shifts",
+          "hours",
+          "longer",
+          "shorter",
+          "pay",
+          "supplements_pay",
+          "pay_per_hour",
+          "unpriced_hours",
+          "elsewhere",
+          "positions",
+          "weeks",
+          "by_weekday",
+          "usual_hours",
+          "companion",
+          "weekends_worked",
+          "weekends",
+          "longest_streak",
+          "given_away",
+          "taken_over",
+          "first_day",
+          "all_shifts",
+          "all_hours",
+          "next_shift"
+        ],
+        "title": "PersonStatsOut",
+        "type": "object"
+      },
+      "PositionWorkedOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "shifts": {
+            "title": "Shifts",
+            "type": "integer"
+          },
+          "hours": {
+            "title": "Hours",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "shifts",
+          "hours"
+        ],
+        "title": "PositionWorkedOut",
+        "type": "object"
+      },
+      "UsualHoursOut": {
+        "description": "The hours of a shift the person worked most often (\"06:00\"–\"14:00\").",
+        "properties": {
+          "start_time": {
+            "title": "Start Time",
+            "type": "string"
+          },
+          "end_time": {
+            "title": "End Time",
+            "type": "string"
+          },
+          "shifts": {
+            "title": "Shifts",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "start_time",
+          "end_time",
+          "shifts"
+        ],
+        "title": "UsualHoursOut",
         "type": "object"
       },
       "OfferMadeOut": {

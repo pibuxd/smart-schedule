@@ -34,6 +34,7 @@ import { type RowOptions, useRefusal } from '../../lib/refusal'
 import { tidyBankAccount } from '../auth/bank-account'
 import { phoneParts, phoneToSend, POLAND, prettyPhone } from '../auth/phone'
 import { PhoneInput } from '../auth/PhoneInput'
+import { EmployeeStatsSheet, StatsButton } from './EmployeeStats'
 import { InviteManyButton } from './InviteMany'
 import { ManagersSection, PromoteEmployee, RemoveEmployee } from './LocationManagers'
 import { useManager } from './ManagerContext'
@@ -47,6 +48,7 @@ export function EmployeesScreen({ locationId }: { locationId: string }) {
   const employees = useLocationEmployees(locationId)
   const setup = useLocationSetup(locationId)
   const [editing, setEditing] = useState<EmployeeOut | null>(null)
+  const [person, setPerson] = useState<EmployeeOut | null>(null)
 
   if (employees.isPending || setup.isPending) return <Loading>Wczytuję pracowników…</Loading>
   if (failedToRead(employees) || failedToRead(setup)) {
@@ -78,7 +80,7 @@ export function EmployeesScreen({ locationId }: { locationId: string }) {
             <p className="m-0">Zaproś pierwszą osobę niżej. Wystarczy numer telefonu.</p>
           </EmptyState>
         ) : (
-          <EmployeeList employees={active} names={names} onEdit={setEditing} />
+          <EmployeeList employees={active} names={names} onEdit={setEditing} onStats={setPerson} />
         )}
         <AddMyself locationId={locationId} employees={list} />
       </Section>
@@ -92,10 +94,11 @@ export function EmployeesScreen({ locationId }: { locationId: string }) {
           title={`Wyłączeni z grafiku (${off.length})`}
           description="Nie dostają nowych zmian. Możesz ich włączyć z powrotem."
         >
-          <EmployeeList employees={off} names={names} onEdit={setEditing} />
+          <EmployeeList employees={off} names={names} onEdit={setEditing} onStats={setPerson} />
         </Section>
       )}
 
+      <EmployeeStatsSheet employee={person} onClose={() => setPerson(null)} />
       <Sheet
         open={editing !== null}
         onOpenChange={(open) => !open && setEditing(null)}
@@ -155,10 +158,12 @@ function EmployeeList({
   employees,
   names,
   onEdit,
+  onStats,
 }: {
   employees: EmployeeOut[]
   names: Map<string, string>
   onEdit: (e: EmployeeOut) => void
+  onStats: (e: EmployeeOut) => void
 }) {
   const { readOnly } = useManager()
   return (
@@ -166,10 +171,10 @@ function EmployeeList({
       {employees.map((e) => (
         <li
           key={e.id}
-          className="grid items-center gap-x-4 gap-y-1 border-b border-line px-4 py-3 last:border-b-0 md:grid-cols-[minmax(180px,1.2fr)_minmax(160px,1.3fr)_minmax(120px,auto)_minmax(160px,1.2fr)_auto]"
+          className="relative grid items-center gap-x-4 gap-y-1 border-b border-line px-4 py-3 first:rounded-t-lg last:rounded-b-lg last:border-b-0 md:grid-cols-[minmax(180px,1.2fr)_minmax(160px,1.3fr)_minmax(120px,auto)_minmax(160px,1.2fr)_auto]"
         >
           <span className="grid">
-            <b>{`${e.first_name} ${e.last_name}`.trim() || 'Bez imienia'}</b>
+            <StatsButton name={`${e.first_name} ${e.last_name}`.trim() || 'Bez imienia'} onClick={() => onStats(e)} />
             <span className="text-sm text-ink-muted">{prettyPhone(e.phone)}</span>
           </span>
           <span className="flex flex-wrap gap-1">
@@ -193,7 +198,7 @@ function EmployeeList({
               ))}
           </span>
           <span className="text-sm text-ink-muted">{hoursWords(e)}</span>
-          <Button variant="quiet" size="normal" onClick={() => onEdit(e)} disabled={readOnly} aria-label={`Zmień: ${`${e.first_name} ${e.last_name}`.trim() || prettyPhone(e.phone)}`}>
+          <Button variant="quiet" size="normal" className="relative z-10" onClick={() => onEdit(e)} disabled={readOnly} aria-label={`Zmień: ${`${e.first_name} ${e.last_name}`.trim() || prettyPhone(e.phone)}`}>
             <Pencil aria-hidden="true" size={20} />
             Zmień
           </Button>

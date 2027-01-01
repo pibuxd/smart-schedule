@@ -1,7 +1,7 @@
 // Polish date words, written out so they read naturally ("w grudniu", "4 grudnia", "pt").
 
 const WEEKDAYS_SHORT = ['pon', 'wt', 'śr', 'czw', 'pt', 'sob', 'niedz']
-const WEEKDAYS_LONG = ['poniedziałek', 'wtorek', 'środa', 'czwartek', 'piątek', 'sobota', 'niedziela']
+export const WEEKDAYS_LONG = ['poniedziałek', 'wtorek', 'środa', 'czwartek', 'piątek', 'sobota', 'niedziela']
 const WEEKDAYS_GENITIVE = ['poniedziałku', 'wtorku', 'środy', 'czwartku', 'piątku', 'soboty', 'niedzieli']
 const MONTHS_GENITIVE = [
   'stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca',
