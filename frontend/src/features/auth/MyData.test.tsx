@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 
 import type { MeOut } from '../../api/generated/model'
 import { mockApi, renderScreen } from '../../test/render'
-import { MyDataButton } from './MyData'
+import { MyAccountButton, MyDataButton } from './MyData'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -100,4 +100,32 @@ it('says why the only manager of a company cannot delete the account yet, and le
 
   fireEvent.click(within(sheet).getByRole('button', { name: 'Nie usuwaj' }))
   expect(await within(sheet).findByLabelText('Numer konta do wypłaty')).toBeInTheDocument()
+})
+
+it('says on the employee\'s screens who is logged in and where, and logs out from the end of the window', async () => {
+  let online = false
+  const calls = mockApi((method) => (method === 'POST' && online ? [204, null] : [502, {}]))
+  renderScreen(<MyAccountButton me={me} company="Piekarnia Kłos" />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Twoje dane' }))
+  const sheet = await screen.findByRole('dialog', { name: 'Twoje dane' })
+  expect(within(sheet).getByText('Ola Nowak')).toBeInTheDocument()
+  expect(within(sheet).getByText('Piekarnia Kłos')).toBeInTheDocument()
+  const buttons = within(sheet).getAllByRole('button').map((button) => button.textContent)
+  expect(buttons.slice(-2)).toEqual(['Wyloguj', 'Usuń konto'])
+
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Wyloguj' }))
+  // The window closes, so what went wrong is not under it.
+  expect(await screen.findByText(/Nie udało się wylogować\. Sesja trwa dalej\./)).toBeInTheDocument()
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  online = true
+  fireEvent.click(screen.getByRole('button', { name: 'Wyloguj jeszcze raz' }))
+  await waitFor(() => expect(calls.filter((c) => c.url === '/api/auth/logout')).toHaveLength(2))
+})
+
+it('has no "Wyloguj" in the window where it stands in a menu', async () => {
+  mockApi(() => [404, {}])
+  renderScreen(<MyDataButton me={me} />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Twoje dane' }))
+  const sheet = await screen.findByRole('dialog', { name: 'Twoje dane' })
+  expect(within(sheet).queryByRole('button', { name: 'Wyloguj' })).not.toBeInTheDocument()
 })

@@ -13,5 +13,6 @@ export interface MyInvitationOut {
   location_address: string;
   role: MyInvitationOutRole;
   invited_by_name: string;
+  first_name?: string;
   created_at: string;
 }
