@@ -4081,25 +4081,31 @@ Spec: „Grafik z widełkami godzin”. Testy: `tests/engine/test_flex.py`, `tes
    `longest`, `together`), zapisuje je w `GenerationRun.flex` (migracja `scheduling.0014`, kolumna może być pusta)
    i przekazuje do `solve(flex=Flex(...))`. Razem z `different` daje 400. Bez `flex` silnik nie zmienia żadnej godziny.
 2. **Co może się przesunąć** (`engine/flex.py`, `expand`). Tylko dni, w których grafik przy zwykłych godzinach ma brak.
-   Zmiany dnia (osobno na stanowisko albo razem, `Flex.together`) łączą się w grupy przez styki: chwile, w których jedna
-   zmiana się kończy, a inna zaczyna, poza pierwszym początkiem i ostatnim końcem dnia. Styk przesuwa się o najwyżej
-   `Flex.minutes`, a razem z nim koniec jednej i początek drugiej zmiany. Zmiana bez styku, która nie otwiera ani nie
-   zamyka dnia, przesuwa się cała. Nowe godziny są tylko tam, gdzie zaczynają się albo kończą czyjeś godziny
-   z dyspozycji tego dnia, zaokrąglone do `Flex.step` (30 minut): pełna siatka półgodzin w każdym dniu potrzebowała
-   w pomiarze 1305 MB przy limicie 900 MB. Grupa ma najwyżej 24 warianty, najbliższe zwykłym godzinom. Nie rusza się
-   grupa, w której jest miejsce przesądzone (przypięte, minione), zmiana spoza ustawień (`shift_type == ""`) albo dzień
-   z kilkoma zestawami zmian. Zmiana po przesunięciu ma od `shortest` do `longest` minut i nie więcej, niż pozwala
-   zasada `max_hours_per_day` lokalu.
+   Zmiany dnia (osobno na stanowisko albo razem, `Flex.together`) łączą się w grupy przez przekazania zmiany
+   (`_handovers`): początek późniejszej i koniec wcześniejszej na tym samym stanowisku, w jednej chwili albo z zakładką
+   do połowy krótszej zmiany. Przy kilku zmianach naraz koniec paruje się z najbliższym początkiem i odwrotnie, więc
+   zmiana, która tylko spina dwie inne (8:00–16:00 między 6:00–14:00 a 13:00–21:00), przekazania nie ma. Oba końce
+   przekazania przesuwają się o tyle samo (`_moments`; przy „razem” także przekazania innych stanowisk, które mają z nim
+   wspólną chwilę), o najwyżej `Flex.minutes`. Pierwszy początek i ostatni koniec dnia się nie ruszają i żadna zmiana
+   poza nie nie wychodzi. Zmiana bez przekazania, która nie otwiera ani nie zamyka dnia, przesuwa się cała. Nowe godziny
+   są tylko tam, gdzie zaczynają się albo kończą czyjeś godziny z dyspozycji tego dnia, zaokrąglone do `Flex.step` (30
+   minut): pełna siatka półgodzin w każdym dniu potrzebowała w pomiarze 1305 MB przy limicie 900 MB. Grupa ma najwyżej
+   24 warianty, najbliższe zwykłym godzinom. Nie rusza się grupa, w której jest miejsce przesądzone (przypięte,
+   minione), zmiana spoza ustawień (`shift_type == ""`) albo dzień z kilkoma zestawami zmian. Zmiana po przesunięciu ma
+   od `shortest` do `longest` minut i nie więcej, niż pozwala zasada `max_hours_per_day` lokalu, gdy jest „bez
+   wyjątków”.
 3. **Model.** Wariant grupy jest jak zestaw zmian ([83](#s83)): `Slot.choice` to grupa, `staffing_set` numer wariantu
    (1 = zwykłe godziny), a `Slot.set_key` = (lokal, `choice` albo data) jest kluczem wszystkiego, co w `_Builder` wybiera
    zestaw. `Problem.with_hours` daje problem z wybranymi godzinami, na którym działa walidator, ocena i zapis.
 4. **Kolejność w `solve`** (`_move_hours`), po fazie braków i wyborze zestawów, tylko gdy zostały braki:
-   - model na zwykłych godzinach liczy, ile naruszeń zasad z `FLEX_KEEP` (te z `DECIDE_SETS` oraz dni z rzędu, godziny
-     w ciągu dnia, zmiany w tygodniu i osobiste maksimum godzin) musi zostać przy tej liczbie braków (15% dodatkowego
-     czasu). Wynik to limit dla każdej zasady w każdym lokalu (`_Builder.kept`, zbierane w `add_penalty`);
-   - model z wariantami szuka, przy tych limitach, najmniej braków, a potem najmniej przesuniętych grup;
-   - wynik wchodzi tylko wtedy, gdy braków jest mniej. Dalsze fazy działają już na wybranych godzinach, z tymi samymi
-     limitami i z `braki ≤ znalezione`, więc zasady i prośby nie mogą odkupić braku ani naruszenia.
+   - model na zwykłych godzinach szuka przy tej liczbie braków grafiku, który najmniej łamie zasady z `flex.FLEX_KEEP`
+     (jedna zmiana dziennie, odpoczynek, wolne w tygodniu, dni z rzędu, godziny w ciągu dnia, zmiany w tygodniu, osobiste
+     maksimum godzin; `_Builder.kept`, zbierane w `add_penalty`). To punkt startu (15% dodatkowego czasu);
+   - model z wariantami szuka jednym celem: najmniej braków, potem najmniej naruszeń tych zasad, potem najmniej
+     przesuniętych grup i najbliżej zwykłych godzin (`_Builder.moves`; wagi `FLEX_HOLE`, `FLEX_BREACH`);
+   - wynik wchodzi tylko wtedy, gdy braków jest mniej. Dalsze fazy działają już na wybranych godzinach, z `braki ≤
+     znalezione` i z liczbą naruszeń każdej zasady nie większą niż znaleziona, więc prośby i pozostałe zasady nie mogą
+     odkupić braku ani naruszenia.
    Dodatkowy czas to najwyżej `SOLVER_TIME_LIMIT_S` minus czas wyboru zestawów, więc całe układanie mieści się
    w dwóch limitach (minuta).
 5. **Zapis** bez nowej kolumny przy zmianie: przesunięta zmiana to `Shift.own_hours=True` z nowymi `start_at`/`end_at`,
@@ -4110,27 +4116,30 @@ Spec: „Grafik z widełkami godzin”. Testy: `tests/engine/test_flex.py`, `tes
    ekranowi, co pokazać.
 6. **Uwagi** (`generation._flex_notes`) są bez nazwisk, bo zostają z wersją także po usunięciu konta: ile braków jest
    teraz, a ile przy zwykłych godzinach, które zmiany mają inne godziny i jakie godziny z dyspozycji były powodem.
+   Zdania z nazwiskami o złamanych zasadach nigdy tam nie trafiają: `VersionOut.flex_broken` (naruszenia zasad
+   z `FLEX_KEEP`, w których jest miejsce z `moved`) i `flex_broken_elsewhere` (pozostałe) liczą się przy odczycie z raportu
+   walidatora (`flex.broken_with_moved`). W pomiarze obsadzenie przesuniętej zmiany potrafiło dołożyć komuś drugą zmianę
+   w innym dniu, więc sama lista przesuniętych zmian mówiłaby za mało.
 7. **Ekran** (`ArrangeWithFlex.tsx`): `FlexButton` z oknem na widełki (ostatni wybór lokalu w `localStorage`),
-   `FlexNotice` pod szkicem z brakami, którego nie ułożono z widełkami. `RunProgress` mówi wtedy „do minuty”.
+   `FlexNotice` pod szkicem z brakami, którego nie ułożono z widełkami, `FlexBroken` („Co łamie ten grafik z widełkami”) pod
+   siatką. `RunProgress` mówi wtedy „do minuty”.
 
 Założenia: dzień z kilkoma zestawami zmian nie dostaje widełek, bo inne godziny kierownik już tam podał. Widełek nie da
 się zablokować dla jednej daty inaczej niż przypięciem zmiany. Asystent nie układa z widełkami (jego instrukcje się nie
 zmieniły). „Razem” znaczy, że styk przesuwa się o tyle samo na każdym stanowisku, które go ma.
 
-Pomiar (33 zmyślone lokale, 7–45 osób, 28 dni; każde układanie na jednym rdzeniu, 2 wątki, limit 30 s; 30 lokali miało
-braki, razem 75):
+Pomiar (zmyślone lokale, 4–45 osób, 28 dni; każde układanie na jednym rdzeniu, 2 wątki, limit 30 s; zasady domyślne, więc
+„Godziny pracy w ciągu dnia” = 8 jako zwykła zasada; liczone są tylko lokale, w których zwykłe układanie zostawia braki):
 
-| | braki | lokale z mniejszą liczbą braków | zmiany z innymi godzinami | zmiany ponad 8 godz. | najdłuższe układanie | pamięć |
-| --- | --- | --- | --- | --- | --- | --- |
-| zwykłe układanie | 75 | | | 0 | 30 s | 241 MB |
-| widełki, zasady domyślne („Godziny pracy w ciągu dnia” = 8) | 68 | 5 z 30 | 8 w 7 dniach | 0 | 60 s | 274 MB |
-| widełki, ta zasada podniesiona przez kierownika do 10 | 54 | 11 z 30 | 53 w 20 dniach | 17, najdłuższa 9,5 | 60 s | 271 MB |
+| | braki przy zwykłych godzinach | braki z widełkami | lokale z mniejszą liczbą braków | zmiany z innymi godzinami | zmiany ponad 8 godz. | naruszenia `FLEX_KEEP` | najdłuższe układanie | pamięć |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| zmiany na styk, 16 lokali | 51 | 32 | 9 | 54 w 15 dniach | 15, najdłuższa 9,5 | 222 → 219 | 61 s | 271 MB |
+| zmiany na zakładkę, 11 lokali | 57 | 37 | 11 | 45 w 19 dniach | 17, najdłuższa 10 | 41 → 38 | 61 s | 215 MB |
 
-W żadnym lokalu braków nie przybyło ani zasada z `FLEX_KEEP` nie była łamana częściej (w lokalach, którym widełki
-pomogły: 75 → 69 i 128 → 111 naruszeń). Próbna wersja bez tego ograniczenia zdejmowała więcej braków (91 → 61), ale
-dokładała za krótkie odpoczynki (289 → 315) i zmiany do 9,5 godz. mimo zasady 8 godzin. Cena trzymania się zasad jest
-więc taka: przy domyślnych zasadach widełki pomagają rzadko, bo styk 12:30 może się przesunąć najdalej na 13:30, zanim
-zmiana przekroczy 8 godzin.
+Pierwsza wersja, w której widełki nie mogły złamać zwykłej zasady częściej niż zwykłe godziny, w tych samych 16 lokalach
+zostawiała 45 braków, a zakładek nie ruszała wcale. Naruszeń w sumie nie przybywa, bo model z wariantami od razu szuka
+grafiku, który najmniej łamie te zasady, ale w pojedynczym lokalu może ich być więcej (w pomiarze najwyżej o 3). Przesunięta
+zmiana bywa za to dłuższa niż 8 godzin i to ona najczęściej trafia na listę pod grafikiem.
 
 <a id="s98"></a>
 

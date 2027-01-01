@@ -44,7 +44,7 @@ from enum import StrEnum
 
 from ortools.sat.python import cp_model
 
-from engine.flex import Flex, expand, moved_hours
+from engine.flex import FLEX_KEEP, MOST_VARIANTS, Flex, expand, moved_hours
 from engine.problem import (
     BEGINNER,
     EXPERIENCED,
@@ -82,12 +82,12 @@ DIFFERENCE_SHARE = 0.2
 # Rules that are a reason to use another set of shifts also when they are not "no exceptions": nobody should work twice
 # a day or rest too short when another set of the day avoids it.
 DECIDE_SETS = frozenset({"one_shift_a_day", "min_rest_between_shifts", "min_weekly_rest"})
-# "Ułóż z widełkami": ordinary rules about people's time that a schedule with moved hours may not break more than one
-# with the usual hours does ("no exceptions" rules hold anyway). The other ordinary rules and the requests are scored
-# as always.
-FLEX_KEEP = DECIDE_SETS | {"max_consecutive_days", "max_hours_per_day", "max_shifts_per_week", "personal_max_hours"}
 # Of the extra time for moved hours: for counting what the usual hours break of `FLEX_KEEP`; the rest is for the search.
 FLEX_COUNT_SHARE = 0.15
+# What a breach of `FLEX_KEEP` costs in that search (for hours over the personal maximum: an hour), and a place left
+# empty: more than every breach a month may have, so a place is filled first, as in any arranging.
+FLEX_BREACH = 60
+FLEX_HOLE = 1000 * FLEX_BREACH
 # With a choice of sets of shifts, on top of the time limit, so that the preferred sets keep all of theirs: at most
 # these shares for finding the fewest breaches of `DECIDE_SETS` with them, for finding the fewest holes with all the
 # sets, and then for the fewest such breaches and days with another set.
@@ -1237,6 +1237,15 @@ class _Builder:
         """How many days do not use their preferred set of shifts."""
         return sum(1 - self.uses[(*day, self.p.preferred_set(day))] for day in self.p.day_sets)
 
+    def moves(self) -> cp_model.LinearExprT:
+        """With moved hours (`engine.flex`): how many groups of shifts move, then how far (the variants of a group are
+        numbered from the usual hours to the farthest from them)."""
+        return sum(
+            (MOST_VARIANTS + number) * used
+            for (location, day, number), used in self.uses.items()
+            if number != self.p.preferred_set((location, day))
+        )
+
     def set_choice(self) -> cp_model.LinearExprT:
         """What decides about the sets of shifts once the holes are settled: first the breaches of
         `DECIDE_SETS`, then the days that do not use their preferred set."""
@@ -1521,38 +1530,46 @@ def _move_hours(
     budget_s: float,
 ) -> _Moved | None:
     """Look for a schedule with fewer holes than `schedule` (made of the usual hours of `usual`) by moving hours on
-    the days with holes, as few groups of shifts as possible, without breaking any rule of `FLEX_KEEP` more than the
-    usual hours have to. None when there is none or none was found in time."""
+    the days with holes: the fewest holes, then the fewest breaches of `FLEX_KEEP`, then as few groups of shifts as
+    possible, moved as little as possible. None when there is none or none was found in time."""
     deadline = clock.monotonic() + budget_s
     whole = expand(usual, schedule, flex, _fixed(usual))
     if len(whole.slots) == len(usual.slots):
         return None  # nothing may move on those days
-    # What the usual hours break, at best, with no more holes.
+    # Where the search starts: the usual hours with as few breaches as they allow.
     counting = _Builder(usual, choosing=True, keeping=True)
     counting.m.add(counting.holes() <= holes)
     counting.hint(schedule)
-    broken = sum(term for terms in counting.kept.values() for term in terms)
     if counting.kept:
-        counting.m.minimize(broken)
+        counting.m.minimize(_breaches(counting))
     status, solver = run(counting.m, budget_s * FLEX_COUNT_SHARE)
     if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
         return None
-    limits = {key: round(solver.value(sum(terms))) for key, terms in counting.kept.items()}
-    start = counting.read(solver)
 
     builder = _Builder(whole, choosing=True, keeping=True)
-    _limit_kept(builder, limits)
-    builder.hint(start)
-    builder.m.minimize((len(whole.day_sets) + 1) * builder.holes() + builder.other_sets())
+    builder.hint(counting.read(solver))
+    # One breach costs more than moving every group of shifts as far as it goes.
+    scale = 2 * MOST_VARIANTS * len(whole.day_sets) // FLEX_BREACH + 1  # `moves` counts at most 2 * MOST_VARIANTS each
+    builder.m.minimize(scale * (FLEX_HOLE * builder.holes() + _breaches(builder)) + builder.moves())
     status, solver = run(builder.m, deadline - clock.monotonic())
     if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
         return None
     found = builder.read(solver)
     if _holes(found) >= holes:
         return None
+    limits = {key: round(solver.value(sum(terms))) for key, terms in builder.kept.items()}
     chosen = builder.sets_in(found)
     only = _only(whole, {key: {number} for key, number in chosen.items()}, chosen)
     return _Moved(only, whole, found, limits, status == cp_model.OPTIMAL)
+
+
+def _breaches(builder: _Builder) -> cp_model.LinearExprT:
+    """What is broken of the rules in `FLEX_KEEP`: minutes over the personal maximum, single breaches of the others."""
+    return sum(
+        (1 if code == "personal_max_hours" else FLEX_BREACH) * term
+        for (_location, code), terms in builder.kept.items()
+        for term in terms
+    )
 
 
 def _holes(schedule: Mapping[str, str | None]) -> int:

@@ -33,6 +33,8 @@ class VersionOut {
     required this.unmetRequestCount,
     required this.notes,
     required this.withFlex,
+    required this.flexBroken,
+    required this.flexBrokenElsewhere,
     required this.history,
     required this.restorable,
     required this.deletes,
@@ -77,6 +79,8 @@ class VersionOut {
       unmetRequestCount: json["unmet_request_count"] as int,
       notes: (json["notes"] as List<Object?>).map((item) => item as String).toList(),
       withFlex: json["with_flex"] as bool,
+      flexBroken: (json["flex_broken"] as List<Object?>).map((item) => item as String).toList(),
+      flexBrokenElsewhere: (json["flex_broken_elsewhere"] as List<Object?>).map((item) => item as String).toList(),
       history: (json["history"] as List<Object?>)
           .map((item) => VersionSummaryOut.fromJson(item as Map<String, Object?>))
           .toList(),
@@ -132,6 +136,10 @@ class VersionOut {
 
   final bool withFlex;
 
+  final List<String> flexBroken;
+
+  final List<String> flexBrokenElsewhere;
+
   final List<VersionSummaryOut> history;
 
   final bool restorable;
@@ -165,6 +173,8 @@ class VersionOut {
     "unmet_request_count",
     "notes",
     "with_flex",
+    "flex_broken",
+    "flex_broken_elsewhere",
     "history",
     "restorable",
     "deletes",
@@ -198,6 +208,8 @@ class VersionOut {
     "unmet_request_count": this.unmetRequestCount,
     "notes": this.notes.map((item) => item).toList(),
     "with_flex": this.withFlex,
+    "flex_broken": this.flexBroken.map((item) => item).toList(),
+    "flex_broken_elsewhere": this.flexBrokenElsewhere.map((item) => item).toList(),
     "history": this.history.map((item) => item.toJson()).toList(),
     "restorable": this.restorable,
     "deletes": this.deletes.toJson(),

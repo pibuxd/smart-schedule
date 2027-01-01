@@ -1,10 +1,11 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { VersionOut } from '../../api/generated/model'
 import { mockApi, renderScreen } from '../../test/render'
 import { chooseOption, findSelect } from '../../test/select'
 import { RunProgress } from './ArrangeSchedule'
-import { FlexButton, FlexNotice } from './ArrangeWithFlex'
+import { FlexBroken, FlexButton, FlexNotice } from './ArrangeWithFlex'
 import { AsManager } from './test-utils'
 
 const run = {
@@ -55,7 +56,8 @@ describe('FlexButton', () => {
     const sheet = await open()
     expect(sheet).toHaveTextContent('Ułożyć grafik z widełkami?')
     expect(sheet).toHaveTextContent('Trwa do minuty.')
-    expect(sheet).toHaveTextContent('zasady lokalu obowiązują jak zawsze')
+    expect(sheet).toHaveTextContent('Zasad „bez wyjątków” nie złamiemy')
+    expect(sheet).toHaveTextContent('które godziny się przesunęły i co ten grafik łamie')
     expect(sheet).toHaveTextContent('Stracisz ręczne poprawki bez przypięcia: 2.')
     expect(await findSelect('O ile najwyżej przesunąć godziny')).toHaveTextContent('2 godziny')
     expect(await findSelect('Najkrótsza zmiana')).toHaveTextContent('4 godziny')
@@ -124,6 +126,53 @@ describe('FlexNotice', () => {
       'Bez obsady: 3 zmiany. Możesz spróbować ułożyć grafik z widełkami, czyli z przesuniętymi godzinami zmian. To może potrwać do minuty.',
     )
     expect(within(notice).getByRole('button', { name: 'Ułóż z widełkami' })).toBeInTheDocument()
+  })
+})
+
+describe('FlexBroken', () => {
+  const shifts = (moved: boolean) => [{ moved_hours: moved }] as VersionOut['shifts']
+  const sentence = (n: number) => `Ewa Nowak pracuje ${String(n).padStart(2, '0')}.12 9 h; najwyżej 8 h w ciągu dnia.`
+  const sentences = (count: number) => Array.from({ length: count }, (_, i) => sentence(i + 1))
+  const title = 'Co łamie ten grafik z widełkami'
+
+  it('lists what the moved shifts break, folds a long list and what the other shifts break', async () => {
+    const other = 'Jan Lis: tylko 9 h przerwy między zmianami.'
+    renderScreen(
+      <FlexBroken data={{ shifts: shifts(true), flex_broken: sentences(10), flex_broken_elsewhere: [other] }} />,
+    )
+    const section = await screen.findByRole('region', { name: title })
+    expect(within(section).getByText(sentence(8)).closest('details')).toBeNull()
+    expect(within(section).getByText(sentence(10)).closest('details')).toHaveTextContent('Pokaż pozostałe (2)')
+    expect(within(section).getByText(other).closest('details')).toHaveTextContent('Pozostałe zmiany (1)')
+  })
+
+  it('does not say that nothing is broken when only other shifts break something', async () => {
+    renderScreen(
+      <FlexBroken data={{ shifts: shifts(true), flex_broken: [], flex_broken_elsewhere: sentences(1) }} />,
+    )
+    const section = await screen.findByRole('region', { name: title })
+    expect(section).toHaveTextContent('Zmiany z przesuniętymi godzinami trzymają się zasad.')
+    expect(section).toHaveTextContent('Pozostałe zmiany:')
+    expect(within(section).getByText(sentence(1)).closest('details')).toBeNull()
+    expect(section).not.toHaveTextContent('Nic.')
+  })
+
+  it('says so when nothing is broken', async () => {
+    renderScreen(<FlexBroken data={{ shifts: shifts(true), flex_broken: [], flex_broken_elsewhere: [] }} />)
+    expect(
+      await screen.findByText('Nic. Ten grafik trzyma się zasad o czasie pracy i odpoczynku.'),
+    ).toBeInTheDocument()
+  })
+
+  it('stays away from a schedule without moved hours', async () => {
+    renderScreen(
+      <>
+        <p>Grafik</p>
+        <FlexBroken data={{ shifts: shifts(false), flex_broken: [], flex_broken_elsewhere: [] }} />
+      </>,
+    )
+    await screen.findByText('Grafik')
+    expect(screen.queryByText(title)).not.toBeInTheDocument()
   })
 })
 

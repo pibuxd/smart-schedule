@@ -36,6 +36,8 @@ export interface VersionOut {
   unmet_request_count: number;
   notes: string[];
   with_flex: boolean;
+  flex_broken: string[];
+  flex_broken_elsewhere: string[];
   history: VersionSummaryOut[];
   restorable: boolean;
   deletes: VersionOutDeletes;

@@ -393,12 +393,12 @@ def _flex_notes(usual: Problem, problem: Problem, result, location_id: str, flex
     moved = sorted((s for s in problem.slots if s.id in result.moved and s.location == location_id), key=_when)
     if not result.usual_holes:
         return ["Widełki nie były potrzebne: zwykłe godziny obsadzają wszystkie zmiany."]
-    # Why a longer shift was not tried, when places are still empty: the rule wins over the manager's limit.
+    # Why a longer shift was not tried, when places are still empty: a "no exceptions" rule wins over the limit.
     cap = longest_allowed(usual, location_id, flex)
     capped = (
         [
             f"Widełki: zmiana po przesunięciu może mieć najwyżej {_hours(cap)}, bo tyle pozwala zasada "
-            f"„{RULES_BY_CODE['max_hours_per_day'].label}”."
+            f"„{RULES_BY_CODE['max_hours_per_day'].label}”, a jest „bez wyjątków”."
         ]
         if result.holes and cap < flex.longest
         else []
@@ -406,7 +406,7 @@ def _flex_notes(usual: Problem, problem: Problem, result, location_id: str, flex
     if not moved:
         return [
             "Widełki nie pomogły: nie znaleźliśmy przesunięcia godzin w tych granicach, które obsadzi brakujące "
-            "zmiany bez łamania zasad.",
+            "zmiany.",
             *capped,
         ]
     notes = [

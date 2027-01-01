@@ -159,24 +159,73 @@ def test_limits_that_do_not_help_say_so(bakery):
 
     assert (version.scores["holes"], hours(version)) == (1, USUAL)
     assert version.scores["notes"] == [
-        "Widełki nie pomogły: nie znaleźliśmy przesunięcia godzin w tych granicach, które obsadzi brakujące "
-        "zmiany bez łamania zasad."
+        "Widełki nie pomogły: nie znaleźliśmy przesunięcia godzin w tych granicach, które obsadzi brakujące zmiany."
     ]
 
 
-def test_the_rule_about_hours_in_a_day_wins_over_the_longest_shift(bakery):
-    """5:30-15:00 is 9.5 hours: with the rule at 8 the hours do not move, and the note says why."""
+def eight_hours_a_day(bakery, **more):
     RuleSetting.objects.create(
-        location=bakery["location"], rule_code="max_hours_per_day", position=1, params={"max_hours": 8}
+        location=bakery["location"], rule_code="max_hours_per_day", position=1, params={"max_hours": 8}, **more
     )
+
+
+def test_a_no_exceptions_rule_about_hours_in_a_day_wins_over_the_longest_shift(bakery):
+    """5:30-15:00 is 9.5 hours: with the rule at 8 the hours do not move, and the note says why."""
+    eight_hours_a_day(bakery, is_hard=True)
 
     version = arrange(bakery, LIMITS)
 
     assert (version.scores["holes"], hours(version)) == (1, USUAL)
     assert version.scores["notes"][-1] == (
         "Widełki: zmiana po przesunięciu może mieć najwyżej 8 godz., bo tyle pozwala zasada "
-        "„Godziny pracy w ciągu dnia”."
+        "„Godziny pracy w ciągu dnia”, a jest „bez wyjątków”."
     )
+
+
+def test_what_the_moved_hours_break_is_listed_under_the_schedule(api, bakery):
+    """An ordinary rule gives way to an empty place, and the manager reads who and when it is about (1.01.2027)."""
+    eight_hours_a_day(bakery)
+
+    version = arrange(bakery, LIMITS)
+
+    assert (version.scores["holes"], hours(version)) == (0, MOVED)
+    assert not any("h w ciągu dnia" in note for note in version.scores["notes"])  # a note carries no names
+    morning = version.shifts.get(shift_type__name="Rano").assignment.employee.membership.user.shown_name
+    api.login(bakery["manager"])
+    address = f"/api/versions/{version.id}"
+    assert api.get(address).json()["flex_broken"] == [
+        f"{morning} pracuje {MON:%d.%m} 9 h 30 min; najwyżej 8 h w ciągu dnia."
+    ]
+    # Worked out from the schedule as it is: without the person there is nothing broken.
+    Assignment.objects.filter(shift__version=version, shift__shift_type__name="Rano").update(employee=None)
+    assert api.get(address).json()["flex_broken"] == []
+
+
+def test_what_the_other_shifts_break_is_listed_apart(api, bakery):
+    """Filling a place may cost somebody else a rule, so a schedule with moved hours names those too."""
+    eight_hours_a_day(bakery)
+    ShiftType.objects.filter(name="Środek").update(end_time=time(17))
+    AvailabilityDay.objects.filter(to_time=time(16)).update(to_time=time(17))
+
+    version = arrange(bakery, LIMITS)
+
+    api.login(bakery["manager"])
+    shown = api.get(f"/api/versions/{version.id}").json()
+    [moved], [other] = shown["flex_broken"], shown["flex_broken_elsewhere"]
+    assert "9 h 30 min" in moved and " 9 h;" in other
+
+
+def test_a_schedule_without_moved_hours_has_no_such_list(api, bakery):
+    eight_hours_a_day(bakery)
+    ShiftType.objects.filter(name="Środek").update(end_time=time(17))
+    AvailabilityDay.objects.all().delete()
+
+    version = arrange(bakery, LIMITS)
+
+    api.login(bakery["manager"])
+    shown = api.get(f"/api/versions/{version.id}").json()
+    assert shown["with_flex"] is True and "moved" not in version.scores
+    assert (shown["flex_broken"], shown["flex_broken_elsewhere"]) == ([], [])
 
 
 def test_asking_for_it(api, bakery):
