@@ -253,9 +253,11 @@ class TestInADraft:
 
         assert any("Zdejmę tę osobę z tamtej zmiany" in line for line in body["lines"])
         assert not [note for note in body["notes"] if "w ciągu dnia" in note], body["notes"]
-        # Without the clash the same rule is said: two shifts one after another make 12 hours.
+        # Without the clash the same rule is said, once: two shifts one after another make 12 hours. The manager would
+        # be asked about it on the screen too, so it stands with what the plan overrules.
         body = ask(api, shop, monkeypatch, put("Ewa", start_time="14:00", end_time="18:00"))
-        assert any("Po tej zmianie: Ewa Nowak" in note and "w ciągu dnia" in note for note in body["notes"]), body
+        assert ["w ciągu dnia" in line for line in body["lines"] if "mimo przeszkód" in line] == [True], body
+        assert not [note for note in body["notes"] if "w ciągu dnia" in note], body["notes"]
 
 
 class TestInThePublishedSchedule:

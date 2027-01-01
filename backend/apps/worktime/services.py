@@ -278,7 +278,8 @@ def check_rules(assignment: Assignment, start_at: datetime, end_at: datetime) ->
     The manager may overrule all of it. Nothing about shifts that have already started: that is how it was."""
     from apps.scheduling.editing import problems_with_hours
 
-    return problems_with_hours(assignment, start_at, end_at)
+    hard, asked = problems_with_hours(assignment, start_at, end_at)
+    return [*hard, *asked]
 
 
 WEEKDAYS = ("pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz.")
@@ -452,13 +453,15 @@ def _replace_approved(change: HoursChange, user, now) -> None:
 def _rules_or_word(
     assignment: Assignment, start_at: datetime, end_at: datetime, force: bool | None, known: Sequence[str]
 ) -> bool:
-    """Whether the hours break rules the manager overrules (`force`, or problems the accepted plan named: `known`);
-    without the manager's word a 409 names them. `force=None`: an app from before this question, which saves the hours
-    as it always did."""
-    problems = check_rules(assignment, start_at, end_at)
-    if force is False and any(p not in known for p in problems):
-        raise HttpError(409, BREAKS_RULES + " ".join(problems))
-    return bool(problems)
+    """Whether the hours break hard rules the manager overrules (`force`, or problems the accepted plan named:
+    `known`); without the manager's word a 409 names them, and the ordinary rules worth a question too. `force=None`:
+    an app from before this question, which saves the hours as it always did."""
+    from apps.scheduling.editing import problems_with_hours
+
+    hard, asked = problems_with_hours(assignment, start_at, end_at)
+    if force is False and any(p not in known for p in (*hard, *asked)):
+        raise HttpError(409, BREAKS_RULES + " ".join((*hard, *asked)))
+    return bool(hard)
 
 
 def check_approve(change: HoursChange, assignment: Assignment) -> None:

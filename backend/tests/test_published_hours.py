@@ -46,9 +46,31 @@ def user_of(profile):
     return profile.membership.user
 
 
-def rest_between_shifts(shop):
+def rest_between_shifts(shop, *, is_hard=True):
     RuleSetting.objects.create(
-        location=shop["location"], rule_code="min_rest_between_shifts", position=1, is_hard=True, params={"hours": 11}
+        location=shop["location"],
+        rule_code="min_rest_between_shifts",
+        position=1,
+        is_hard=is_hard,
+        params={"hours": 11},
+    )
+
+
+def hours_a_day(shop, hours=8, *, enabled=True):
+    RuleSetting.objects.create(
+        location=shop["location"],
+        rule_code="max_hours_per_day",
+        position=2,
+        enabled=enabled,
+        params={"max_hours": hours},
+    )
+
+
+def works_next_morning(published, row):
+    """The person of `row` has one shift on Tuesday too, and nobody else works that day."""
+    Assignment.objects.filter(shift__version=published, shift__date=TUE).update(employee=None)
+    Assignment.objects.filter(shift__in=Shift.objects.filter(version=published, date=TUE)[:1]).update(
+        employee=row.employee
     )
 
 
@@ -142,6 +164,59 @@ def test_rules_ask_before_the_hours_are_saved(api, shop, published):
 
     good = api.post(f"/api/assignments/{row.pk}/hours/check", {"start_time": "07:00", "end_time": "12:00"})
     assert good.status_code == 409  # that version is history now
+
+
+def test_a_short_rest_is_asked_about_when_the_rule_is_an_ordinary_one(api, shop, published):
+    """Only a question: the hours are no exception that the manager forces, so the shift is not marked as one."""
+    rest_between_shifts(shop, is_hard=False)
+    row = shift_of(published, MON)
+    works_next_morning(published, row)
+    before = times(row.shift)
+
+    check = api.post(f"/api/assignments/{row.pk}/hours/check", {"start_time": "15:00", "end_time": "23:00"}).json()
+    refused = set_hours(api, row, "15:00", "23:00", force=False)
+
+    assert len(check["problems"]) == 1 and "przerwy między" in check["problems"][0]
+    assert refused.status_code == 409 and check["problems"][0] in refused.json()["detail"]
+    assert times(row.shift) == before
+
+    assert set_hours(api, row, "15:00", "23:00", force=True).status_code == 200
+    row.refresh_from_db()
+    assert times(row.shift) == ("15:00", "23:00") and row.forced is False
+
+    # Still too short, but longer than before: the change only makes it better.
+    better = api.post(f"/api/assignments/{row.pk}/hours/check", {"start_time": "14:00", "end_time": "22:00"}).json()
+    assert better["problems"] == []
+
+
+def test_a_long_day_is_asked_about_when_the_rule_is_on(api, shop, published):
+    hours_a_day(shop)
+    row = shift_of(published, MON)
+
+    refused = set_hours(api, row, "06:00", "21:30", force=False)
+
+    assert refused.status_code == 409 and "najwyżej 8 h w ciągu dnia" in refused.json()["detail"]
+    assert set_hours(api, row, "06:00", "13:00", force=False).status_code == 200
+
+
+def test_other_ordinary_rules_and_rules_switched_off_ask_nothing(api, shop, published):
+    hours_a_day(shop, enabled=False)
+    RuleSetting.objects.create(
+        location=shop["location"], rule_code="max_consecutive_days", position=3, params={"days": 1}
+    )
+    row = shift_of(published, MON)
+    works_next_morning(published, row)
+
+    assert set_hours(api, row, "06:00", "21:30", force=False).status_code == 200
+
+
+def test_a_long_day_that_has_started_is_a_fact(api, shop, published, monkeypatch, subscribe):
+    subscribe(shop["company"], days=1000)
+    hours_a_day(shop)
+    row = shift_of(published, MON)
+    monkeypatch.setattr(timezone, "now", lambda: row.shift.start_at + timedelta(hours=9))
+
+    assert set_hours(api, row, *times(row.shift)[:1], "23:00", force=False).status_code == 200
 
 
 def test_an_app_from_before_the_question_saves_as_it_did(api, shop, published):

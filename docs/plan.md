@@ -3202,9 +3202,11 @@ Spec: „Edycja i publikacja”, punkt „Dowolne godziny”. Testy: `tests/test
    osoby. Odmowy: 409 poza najnowszym szkicem, w czasie układania i w dniu zamknięcia (dodawanie), 400 dla dnia poza
    okresem i dla takiego samego początku i końca. Koniec przed początkiem to następny dzień.
 3. **Edycja.** `editing.add_shift` i `change_hours` zapisują godziny, a osobę wpisują przez `apply_changes` z raportem
-   sprzed zmiany (`before`), więc pytania o przeszkody i o dwie zmiany naraz są te same. Osoba zostaje przypięta. `add_seat`
-   bierze godziny z miejsc bez `own_hours`, a `remove_seat` przenosi godziny razem z osobą z ostatniego miejsca. Zmianę
-   dodaną ręcznie można usunąć także w minionym dniu.
+   sprzed zmiany (`before`), więc pytania o przeszkody i o dwie zmiany naraz są te same. `…/check` wymienia też zwykłe
+   zasady z `explain.ASKED_ABOUT_HOURS` (`_check(hours_of=…)`, [98](#s98)): daje `ok: false` i `can_force: true`, a plan
+   asystenta mówi o nich w „Zapiszę to mimo przeszkód”. Sam zapis o nie nie pyta i nie ustawia `forced`. Osoba zostaje
+   przypięta. `add_seat` bierze godziny z miejsc bez `own_hours`, a `remove_seat` przenosi godziny razem z osobą z
+   ostatniego miejsca. Zmianę dodaną ręcznie można usunąć także w minionym dniu.
 4. **Układanie.** `problem_builder.slots` dokłada zmiany i godziny z najnowszej wersji (`_with_own_hours`); usunięta
    zmiana nie wraca z opublikowanej wersji. `generation._decided` pilnuje, czy ktoś nie zmienił ich w trakcie liczenia.
 5. **Silnik.** `Slot.shift_type == ""` pomijają zasady i prośby o rodzajach zmian (`experience_mix`,
@@ -4138,12 +4140,15 @@ raporty i wypłata.
    i różnicę względem planu. Zmiana kierownika przed rozpoczęciem ma nowy status `plan`: różnica 0, a następna zmiana liczy
    się już od nowych godzin. W API to `status: approved` z `in_advance: true`, bo starsza aplikacja nie zna nowego statusu.
    Powrót do godzin sprzed zmiany nie zostawia wiersza `approved`.
-3. **Zasady.** `check_rules` porównuje raport walidatora przed zmianą i po niej (`editing.problems_with_hours`), więc mówi
-   tylko o nowych problemach. `POST /assignments/{id}/hours/check` zwraca je bez zapisu; `force: false` przy problemach daje
-   409, `force: true` zapisuje i oznacza zmianę jako wpisaną mimo przeszkód (`Assignment.forced`), więc poprawkę grafiku
-   nadal da się opublikować. Brak `force` (aplikacja do 1.0.6) zapisuje bez pytania, jak dawniej. Zmiana na godziny już
-   zaczętej zmiany nie pyta o to, co dotyczy tylko przeszłości. Plan asystenta wymienia problemy w swoim punkcie („Zapiszę
-   to mimo przeszkód: …”), a nowy problem przy zatwierdzaniu planu daje 409.
+3. **Zasady.** `check_rules` porównuje raport walidatora przed zmianą i po niej (`editing.problems_with_hours`), więc
+   mówi tylko o nowych problemach. `POST /assignments/{id}/hours/check` zwraca je bez zapisu; `force: false` przy
+   problemach daje 409, `force: true` zapisuje i oznacza zmianę jako wpisaną mimo przeszkód (`Assignment.forced`), więc
+   poprawkę grafiku nadal da się opublikować. Zwykłe zasady z `explain.ASKED_ABOUT_HOURS` (odpoczynek między zmianami,
+   godziny w ciągu dnia) też trafiają na tę listę, gdy nowe godziny łamią je w tej zmianie pierwszy raz albo mocniej niż
+   dotąd (`explain.worse_for_shift`), ale nie ustawiają `forced`, bo nie ma czego wymuszać. Brak `force` (aplikacja do
+   1.0.6) zapisuje bez pytania, jak dawniej. Zmiana na godziny już zaczętej zmiany nie pyta o to, co dotyczy tylko
+   przeszłości. Plan asystenta wymienia problemy w swoim punkcie („Zapiszę to mimo przeszkód: …”), a nowy problem przy
+   zatwierdzaniu planu daje 409.
 4. **Dzień.** `resolve` bierze początek z dnia zmiany. Dzień wcześniej albo później tylko wtedy, gdy ta godzina jest
    najwyżej 4 godziny od obecnego początku (nocna zmiana tuż przed północą albo po niej). Dawniej najbliższa godzina
    wygrywała zawsze, więc 19:00 przy zmianie od 6:00 trafiało na poprzedni wieczór.

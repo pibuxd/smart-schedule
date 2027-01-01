@@ -53,7 +53,7 @@ from apps.scheduling.periods import ARRANGING
 from apps.scheduling.problem_builder import BuiltProblem, build_problem_for_version, saved_places, slot_key
 from apps.staffing import day_staffing
 from apps.staffing.models import MAIN_SET, EmployeeProfile, LocationClosure, Position, ShiftType, works_in_q
-from engine.explain import added_violations, new_soft_violations, new_waived_violations, without_pin
+from engine.explain import added_violations, new_soft_violations, new_waived_violations, without_pin, worse_for_shift
 from engine.problem import Problem, Slot, shift_bounds
 from engine.scoring import Scores, score
 from engine.validator import FORCEABLE, WAIVABLE, Code, ValidationReport, Violation, position_violation, validate
@@ -441,9 +441,12 @@ def _check(
     manages: set[str] | None = None,
     clashes: bool = False,
     around: _Around | None = None,
+    hours_of: str | None = None,
 ) -> CheckResult:
     """The result of putting `by_key` (slot key -> employee id or None) into the schedule of `loaded`. With
-    `clashes`, also the person's other shifts at the same time and what is left once they are taken off them."""
+    `clashes`, also the person's other shifts at the same time and what is left once they are taken off them.
+    `hours_of`: the shift whose hours the manager writes by hand, so a short rest and a long day are named among the
+    problems also when those rules are ordinary ones (`hours_to_ask_about`). They never stop a save."""
     problem = loaded.problem
     for key in by_key:  # a manual change moves the pin to the new person
         problem = without_pin(problem, key)
@@ -462,7 +465,9 @@ def _check(
     force = partial(_forcing, standing=standing, by_key=by_key, before=before, gained=gained)
     forced, after_forced = force(problem, schedule=after_schedule, new=new, location=loaded.location_id)
 
+    asked = hours_to_ask_about(problem, before, after, hours_of)
     found = find_clashes(loaded, by_key, manages, around) if clashes else []
+    asked_if_removed = asked
     problems_if_removed = [v.message for v in new]
     can_force_if_removed = bool(forced)
     if found:
@@ -475,19 +480,33 @@ def _check(
         # The change cannot be saved with both shifts, so what the manager reads counts only the one that stays.
         kept_on = accepted(added_violations(before, removed, gained))
         warnings = [v.message for v in kept_on] + new_soft_violations(before, removed)
+        asked_if_removed = hours_to_ask_about(freed, before, removed, hours_of)
+        can_force_if_removed = can_force_if_removed or (bool(asked_if_removed) and not left)
     return CheckResult(
-        ok=not new,
-        problems=[v.message for v in new],
-        warnings=warnings[:5],
+        ok=not new and not asked,
+        problems=[v.message for v in new] + asked,
+        warnings=[text for text in warnings if text not in asked_if_removed][:5],
         before=score(problem, before, location=loaded.location_id),
         after=score(problem, after, location=loaded.location_id),
-        can_force=bool(forced),
+        can_force=bool(forced) or (bool(asked) and not new),
         forced=forced,
         after_forced=after_forced,
         clashes=found,
-        problems_if_removed=problems_if_removed,
+        problems_if_removed=problems_if_removed + asked_if_removed,
         can_force_if_removed=can_force_if_removed,
     )
+
+
+def hours_to_ask_about(
+    problem: Problem, before: ValidationReport, after: ValidationReport, slot: str | None
+) -> list[str]:
+    """What the manager is asked about before hours written by hand are saved, besides the hard problems: the person
+    would rest too short or work too long that day, and those rules are switched on as ordinary ones. Nothing about
+    shifts that have already started."""
+    if slot is None:
+        return []
+    worse = worse_for_shift(before, after, slot)
+    return list(dict.fromkeys(v.message for v in worse if not _is_fact(problem, v)))
 
 
 def check_changes(
@@ -772,7 +791,7 @@ def _check_slot(loaded: LoadedVersion, slot: Slot, employee: str | None, manages
     if employee is not None and employee not in problem.employee_by_id:
         raise HttpError(404, PERSON_GONE)
     changed = replace(loaded, built=replace(loaded.built, problem=problem), schedule={**loaded.schedule, slot.id: None})
-    return _check(changed, {slot.id: employee}, loaded.report, manages=manages, clashes=True)
+    return _check(changed, {slot.id: employee}, loaded.report, manages=manages, clashes=True, hours_of=slot.id)
 
 
 def check_new_shift(
@@ -918,9 +937,10 @@ def hours_by_hand(shift: Shift, start_at: datetime, end_at: datetime) -> bool:
     return None in usual or (start_at, end_at) != shift_bounds(shift.date, *usual, tz)
 
 
-def problems_with_hours(assignment: Assignment, start_at: datetime, end_at: datetime) -> list[str]:
-    """The hard problems that other hours of a published shift would add to its schedule for the person who has it.
-    The manager may overrule them; two shifts at once are refused before (`worktime.services`)."""
+def problems_with_hours(assignment: Assignment, start_at: datetime, end_at: datetime) -> tuple[list[str], list[str]]:
+    """The problems that other hours of a published shift would add to its schedule for the person who has it: the hard
+    ones and the ones only worth a question (`hours_to_ask_about`). The manager may overrule them all; two shifts at
+    once are refused before (`worktime.services`)."""
     loaded, key = load_version(assignment.shift.version), assignment.shift.slot_key
     person, tz = str(assignment.employee_id), loaded.problem.tz
     slot = replace(loaded.problem.slot_by_id[key], start=start_at.astimezone(tz), end=end_at.astimezone(tz))
@@ -930,7 +950,8 @@ def problems_with_hours(assignment: Assignment, start_at: datetime, end_at: date
     problem = replace(without_pin(loaded.problem, key), slots=slots, forced=forced)
     after, gained = validate(problem, loaded.schedule), {key: person}
     new = [*added_violations(loaded.report, after, gained), *new_waived_violations(loaded.report, after, gained)]
-    return list(dict.fromkeys(v.message for v in blocking(new) if not _is_fact(problem, v)))
+    hard = list(dict.fromkeys(v.message for v in blocking(new) if not _is_fact(problem, v)))
+    return hard, hours_to_ask_about(problem, loaded.report, after, key)
 
 
 # ----------------------------------------------------------------------------------------------- places on a shift
