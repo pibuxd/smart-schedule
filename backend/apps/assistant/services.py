@@ -726,7 +726,7 @@ _PROMISE = re.compile(
 )
 
 
-# "Nic więcej nie trzeba." above a button that still has to be pressed ("Zaznacz „nie mogę”").
+# "Nic więcej nie trzeba." above a button that still has to be pressed ("Zapisz w kalendarzu").
 NOTHING_MORE = re.compile(r"\s*\bnic więcej nie (?:trzeba|musisz|potrzeba)\b[^.!?,;–]*[.!?,;–]?\s*(?P<next>\w?)", re.I)
 
 

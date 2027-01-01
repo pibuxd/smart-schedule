@@ -33,7 +33,7 @@ export function BrushPicker({
   )
   const icon = 'grid size-7 place-items-center rounded-sm [@media(max-height:800px)]:size-6'
   return (
-    <>
+    <div>
       <p
         id={label}
         className={cn('m-0 mb-1.5 text-sm font-semibold', !hours && '[@media(max-height:800px)]:sr-only')}
@@ -79,6 +79,6 @@ export function BrushPicker({
           }}
         />
       )}
-    </>
+    </div>
   )
 }

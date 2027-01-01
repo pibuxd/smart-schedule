@@ -17,11 +17,12 @@ import { EmptyState, ErrorState, GoneRefusal, InlineError, Loading } from '../..
 import { errorMessage, failedToRead, isOutdated, NETWORK_PROBLEM } from '../../lib/api-error'
 import { cn } from '../../lib/cn'
 import { type RowOptions, useRefusal } from '../../lib/refusal'
+import { usePageTitle } from '../../lib/page-title'
 import { isManagerRole } from '../manager/ManagerContext'
 import { countWords } from '../manager/words'
 import { prettyPhone } from './phone'
 import { ProfileNameForm } from './ProfileNameForm'
-import { MyDataButton } from './MyData'
+import { MyAccountButton } from './MyData'
 import { SignOutButton } from './SignOutButton'
 import { useWaitingInvitations } from './waiting-invitations'
 
@@ -32,8 +33,8 @@ const ROLE_WORDS: Record<MyInvitationOut['role'], string> = {
 }
 
 /**
- * Invitations waiting for this phone number. Also the screen of a person with no company yet, so it has its own
- * "Wyloguj" (someone who logged in with the wrong number must be able to try another one).
+ * Invitations waiting for this phone number. Also the screen of a person with no company yet, so at its end stand the
+ * number and "Wyloguj" (someone who logged in with the wrong number must be able to try another one).
  */
 export function InvitationsScreen({ me, onJoined }: { me: MeOut; onJoined?: (companyId: string) => void }) {
   const invitations = useWaitingInvitations()
@@ -42,18 +43,15 @@ export function InvitationsScreen({ me, onJoined }: { me: MeOut; onJoined?: (com
   const all = useAcceptAll(me, onJoined)
   const name = `${me.first_name} ${me.last_name}`.trim()
   const phone = prettyPhone(me.phone)
+  usePageTitle('Zaproszenia do pracy')
 
   return (
     <main className="mx-auto grid max-w-(--column) gap-5 px-4 pt-4 pb-10">
-      <div className="flex min-w-0 items-center justify-between gap-3 text-base text-ink-muted">
-        <span className="min-w-0 truncate">{name || phone}</span>
-        <span className="flex shrink-0 items-center gap-2">
-          <MyDataButton me={me} className={SMALL_BUTTON} />
-          <SignOutButton />
-        </span>
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-3">
+        <PageTitle className="min-w-min flex-1">Zaproszenia do pracy</PageTitle>
+        <MyAccountButton me={me} className={SMALL_BUTTON} />
       </div>
       {!name && me.companies.length > 0 && <ProfileNameForm me={me} />}
-      <PageTitle>Zaproszenia do pracy</PageTitle>
       {refusal && <GoneRefusal>{refusal}</GoneRefusal>}
       {all.problem && <GoneRefusal>{all.problem}</GoneRefusal>}
       {invitations.isPending ? (
@@ -91,6 +89,12 @@ export function InvitationsScreen({ me, onJoined }: { me: MeOut; onJoined?: (com
           <BackToSchedule me={me} />
         </>
       )}
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-line pt-4">
+        <p className="m-0 min-w-0 text-sm text-ink-muted">
+          Logujesz się numerem <span className="whitespace-nowrap">{phone}</span>.
+        </p>
+        <SignOutButton />
+      </div>
     </main>
   )
 }
@@ -212,8 +216,15 @@ function InvitationCard({
 
   return (
     <Card as="article" className="grid gap-4">
-      <CardTitle>{invitation.company_name}</CardTitle>
+      <CardTitle>{invitation.company_name} zaprasza Cię do pracy</CardTitle>
       <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
+        {/* Somebody who has an account knows their name; for a new person it says that the invitation is theirs. */}
+        {invitation.first_name && !me.first_name && (
+          <>
+            <dt className="text-ink-muted">Dla</dt>
+            <dd className="m-0 font-semibold">{invitation.first_name}</dd>
+          </>
+        )}
         <dt className="text-ink-muted">Lokal</dt>
         <dd className="m-0 font-semibold">{invitation.location_name}</dd>
         {invitation.location_address && (
@@ -274,7 +285,7 @@ function InvitationCard({
               {accept.isPending ? 'Przyjmuję…' : 'Przyjmij zaproszenie'}
             </Button>
             <Button variant="secondary" wide disabled={busy} onClick={() => setConfirmDecline(true)}>
-              Odrzucam
+              Odrzuć zaproszenie
             </Button>
           </div>
         </>

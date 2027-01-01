@@ -494,14 +494,18 @@ REPO = Path(__file__).resolve().parents[2]
 # Buttons and places the testers asked about and the assistant said do not exist (or invented).
 EMPLOYEE_PLACES = (
     "Usuń konto",
+    "Kolejne dni",
+    "Oddaj tę zmianę",
     "Jednak nie oddaję",
     "Oddaj zmianę",
     "Masz nowe zaproszenie do pracy. Zobacz",
     "Przyjmij zaproszenie",
     "Przyjmij wszystkie",
     "Wycofaj zgłoszenie",
+    "Odrzucam",
     "Tak, poproś o urlop",
     "Tak, to urlop",
+    "Tak, urlop",
     "Twoje urlopy",
     "Wycofaj urlop",
     "Poproś o urlop",

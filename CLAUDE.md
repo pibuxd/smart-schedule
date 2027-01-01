@@ -162,7 +162,9 @@ public address, never commit server addresses, passwords or keys.
   logout unpins them (`push.forget_session`); the "Na tym telefonie" switch ("Na tym urządzeniu" on a tablet; on only with the system's consent) on "Powiadomienia" unpins one phone
   (`DELETE /me/push-devices`) and the app keeps that choice per person (`PushService.setPush`). Write notifications
   only through `notify`, give each kind a route in `services.push_path` (what a tap opens: `?dzien=`, `?oferta=`,
-  `?okres=`, read by the route files) and put the ids it needs in the payload. Native code: `MainActivity.kt`
+  `?okres=`, read by the route files) and put the ids it needs in the payload. The website's list words its one button
+  from that route (`features/notifications/target.ts`); a kind about one shift of the person goes to `ONE_SHIFT` there.
+  Native code: `MainActivity.kt`
   (SMS User Consent, Firebase check), `AppDelegate.swift`.
 - Login codes: `apps/accounts/login.py`; SMS goes through `settings.SMS_BACKEND` (console by default, on the server
   the szybkisms.pl gateway `sms.SzybkiSmsSender` with `SZYBKISMS_TOKEN`; tests use the `sms_outbox` fixture). Rate
@@ -243,7 +245,9 @@ public address, never commit server addresses, passwords or keys.
   "komplet" is about, not which days: any day from today up to a year ahead is open (`GET` takes `start` / `end`), also in
   months without a period; past days stay closed. The calendar itself is shared by both screens
   (`features/availability/painting.ts`, `MonthPager`, `BrushPicker`, `DaysWithHours`). A finger that starts sideways marks the
-  days it touches, one that starts up or down scrolls (docs/plan.md 12); the app does the same. The manager's assistant
+  days it touches, one that starts up or down scrolls (docs/plan.md 12); the app does the same. In "Kiedy mogę" a closed
+  day answers a tap with the reason (`ClosedDays.tsx`), and a button that needs the days saved waits for them through
+  `useOnceSaved` instead of being disabled (108). The manager's assistant
   proposes the same change (`CommandPlan.availability_changes` → `apps/assistant/calendars.py`, docs/plan.md 74) and an
   accepted plan saves it through the same `availability.api.change_person_days`, refusing days changed since the proposal
   (`seen`); an employee's assistant only prepares the days (`EmployeeReply.calendar_changes` → `assistant/marking.py`,
@@ -278,12 +282,13 @@ public address, never commit server addresses, passwords or keys.
   another location of the person proposes nothing and brings "Przejdź do rozmowy: …" (`CommandPlan.other_location` →
   `assistant/elsewhere.py`; only what the settings part prepared, which names the location of every change, stays). An employee's "oddaj moją zmianę" (`EmployeeReply.give_away` → `assistant/giveaway.py`,
   78), "wezmę zmianę Ewy" (`take_shift` → `takeover.py`, 80), marked days and a leave are cards in `TextRequest.cards`
-  (column `give_away`, `kind` = `give|take|calendar|leave`) with a button; the assistant itself gives, takes, saves
-  and asks for nothing.
+  (column `give_away`, `kind` = `give|take|calendar|leave`) with a button, on the website right under the
+  answer (`RequestStatus` `cards`, 108); the assistant itself gives, takes, saves and asks for nothing.
 - Schedules arranged but not published (period status `draft`) lock their days in "Kiedy mogę" (`unpublished`) and
   are named in "Mój grafik" (`preparing`); employees only ever see published shifts. The requests of an
   arranged period stay on the list of its months as `MyRequestOut.closed` (`TextRequest.for_month`). "Mój grafik" says "Wolne" only
-  inside published periods (`MyScheduleOut.published`); other days read "grafiku jeszcze nie ma".
+  inside published periods (`MyScheduleOut.published`); other days read "grafiku jeszcze nie ma". On the website its
+  rows and the line of the day are `UpcomingList.tsx` and `DayLine.tsx` (only here, 108).
 - A limit or target for fewer days takes the general one's place there (`engine.problem.with_exceptions`, filled in by
   `problem_builder.requests`).
 - Everything the manager's assistant can do is a row of `ACTIONS` in `apps/assistant/actions.py` (docs/plan.md 88): the
@@ -394,7 +399,10 @@ public address, never commit server addresses, passwords or keys.
   `FloatingStrip`. Never draw a card, a tinted box or a heading by hand, and no cards in cards (`border-t border-grid`).
 - Frontend layout: screens in `src/features/<area>/`, shadcn/ui-style building blocks in `src/components/ui/`
   (`Button`, `Sheet`, `Loading`/`ErrorState`/`EmptyState`), route files in `src/routes/` only wire them up.
-  Employee screens get the company from `useEmployee()`; component tests use `renderScreen` and `mockApi` from `src/test/render.tsx`,
+  Employee screens (docs/plan.md 108) get the company from `useEmployee()` and have no title of their own: the header in
+  `routes/_pracownik.tsx` says the tab's name next to `MyAccountButton` ("Twoje dane", with "Wyloguj" inside). The
+  browser's tab is named with `usePageTitle(title, waiting)` (`lib/page-title.ts`), one call for a screen, in its layout
+  or itself; component tests use `renderScreen` and `mockApi` from `src/test/render.tsx`,
   `chooseOption` (`src/test/select.ts`) for lists and `chooseDate` (`src/test/date.ts`) for days.
   Manager screens live in `src/features/manager/` under `/kierownik` and get the company from `useManager()`
   (tests wrap them in `AsManager` from `features/manager/test-utils.tsx`). The panel's tabs are `ManagerMenu.tsx`: under
@@ -404,8 +412,10 @@ public address, never commit server addresses, passwords or keys.
   `/logowanie` to anyone logged out) and `/grafik-pracy` (`frontend/grafik-pracy.html`: plain HTML without scripts, a second
   Vite entry; a link to it is a plain `<a>`). They may say only what Grafikomat does today, so a feature that changes
   changes them too; no keyword lists, no competitors' names or slogans. Titles and descriptions for search engines are in
-  the two HTML files (`src/index-html.test.ts`). The home page's pictures are real screens with `seed_demo` data. Both
-  pages end with the same footer; its contact is `OPERATOR` in `features/legal/operator.ts`, copied by hand to the plain page.
+  the two HTML files (`src/index-html.test.ts`); the app's `<title>` is "Grafikomat" alone, because it is the browser
+  tab, and a screen with a name of its own puts it first with `usePageTitle` (`lib/page-title.ts`). The home page's
+  pictures are real screens with `seed_demo` data. Both pages end with the same footer; its contact is `OPERATOR` in
+  `features/legal/operator.ts`, copied by hand to the plain page.
 - Managers of a location (docs/plan.md 84): the role is given and taken only in `apps/tenancy/managers.py`, only by the
   owner or the team (`_require_owner`), never by a manager or the assistant. Who may be taken off a location's list or
   switched off the schedule (`is_active`) is decided only by `removal.may_remove` (managers and the owner: only by the

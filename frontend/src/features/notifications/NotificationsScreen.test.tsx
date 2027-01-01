@@ -15,6 +15,7 @@ const list = {
       kind: 'shift_offered',
       text: 'Ola Kos oddaje zmianę: pt. 04.12, 06:00–14:00, Sprzedawca, Rynek.',
       link: 'schedule',
+      path: '/grafik?oferta=o1',
       created_at: new Date(2026, 11, 3, 14, 5).toISOString(),
       read: false,
     },
@@ -23,6 +24,7 @@ const list = {
       kind: 'schedule_published',
       text: 'Jest nowy grafik na okres pon. 07.12 – niedz. 13.12 (Rynek). Sprawdź swoje zmiany.',
       link: 'schedule',
+      path: '/grafik?dzien=2026-12-07',
       created_at: new Date(2026, 11, 1, 9, 30).toISOString(),
       read: true,
     },
@@ -38,11 +40,13 @@ describe('NotificationsScreen', () => {
     expect(await screen.findByText(/Ola Kos oddaje zmianę/)).toBeInTheDocument()
     expect(screen.getByText('Nowe')).toBeInTheDocument()
     expect(screen.getByText('dzisiaj, 14:05')).toBeInTheDocument()
-    const links = screen.getAllByRole('link', { name: 'Zobacz „Mój grafik”' })
-    expect(links).toHaveLength(2)
+    // One button a card, which opens the very shift somebody gives away, not a folded list.
+    const link = screen.getByRole('link', { name: 'Zobacz tę zmianę' })
+    expect(link).toHaveAttribute('href', '/grafik?oferta=o1')
+    expect(screen.getByRole('link', { name: 'Zobacz „Mój grafik”' })).toHaveAttribute('href', '/grafik?dzien=2026-12-07')
     // The link's area covers the card, and only while the link itself stays in place.
-    expect(links[0]).toHaveClass('after:inset-0', 'active:translate-none')
-    expect(links[0]).not.toHaveClass('active:translate-y-[3px]')
+    expect(link).toHaveClass('after:inset-0', 'active:translate-none')
+    expect(link).not.toHaveClass('active:translate-y-[3px]')
     await waitFor(() =>
       expect(calls.find((c) => c.method === 'POST')).toMatchObject({
         url: '/api/me/notifications/read',
@@ -61,6 +65,7 @@ describe('NotificationsScreen', () => {
           text: 'Kierownik prosi o dyspozycje na okres pt. 01.01 – niedz. 31.01 (Rynek).',
           link: 'availability',
           month: '2027-01',
+          path: '/kiedy-moge?miesiac=2027-01',
           created_at: new Date(2026, 11, 1, 9, 30).toISOString(),
           read: true,
         },
@@ -79,6 +84,7 @@ describe('NotificationsScreen', () => {
       text: 'Kierownik zmienił Twoje dyspozycje: wt. 05.01.',
       link: 'availability',
       month: '2027-01',
+      path: '/kiedy-moge?miesiac=2027-01',
       created_at: new Date(2026, 11, 1, 9, 30).toISOString(),
       read: true,
     }
