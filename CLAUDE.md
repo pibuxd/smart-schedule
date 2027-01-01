@@ -501,13 +501,14 @@ public address, never commit server addresses, passwords or keys.
   published shift of another location after the manager confirmed a clash (`editing.take_off_published`, reason
   `manual`) and new hours (`worktime.services._write`, next point). In-app notifications are written with
   `apps.notifications.services.notify`; their Polish text is built on read in `notification_text` (add a case per kind).
-- Other hours of a published shift (overtime, leaving early; docs/plan.md 98): `apps/worktime`. There is one set of hours,
-  the published shift's own `start_at` / `end_at`: approving a report and the manager's own change write them there (only
-  `services._write`; newer drafts follow), so never keep hours beside the schedule. `HoursChange` (keyed by period +
-  `slot_key` + employee like `AssignmentEvent`) remembers what the schedule said before; overtime is that difference
-  (`services.worked_hours` → `Worked`). The manager's change before the shift starts is a new plan without overtime
-  (status `plan`, `in_advance` in the API). Rules the hours break are asked about (`check_rules`, `force`; `None` = the
-  app up to 1.0.6, saves as before); only overlapping another shift and over 24 h are refused outright.
+- Other hours of a published shift (overtime, leaving early; docs/plan.md 98): `apps/worktime`. There is one set of
+  hours, the published shift's own `start_at` / `end_at`: approving a report and the manager's own change write them
+  there (only `services._write`; newer drafts follow), so never keep hours beside the schedule. `HoursChange` (keyed by
+  period + `slot_key` + employee like `AssignmentEvent`) remembers what the schedule said before; overtime is that
+  difference (`services.worked_hours` → `Worked`). The manager's change before the shift starts is a new plan without
+  overtime (status `plan`, `in_advance` in the API). Rules the hours break are asked about (`check_rules`, `force`; also
+  the ordinary rules of `explain.ASKED_ABOUT_HOURS`, without marking the shift as forced, the same in a draft; `None` =
+  the app up to 1.0.6, saves as before); only overlapping another shift and over 24 h are refused outright.
   Employees report (`report`, at most 14 days back), managers decide (`decide`) or set hours at once (`set_hours`);
   every check lives in `check_report` / `check_set` / `check_approve`, which the assistant reuses before proposing.
   The assistant only prepares: an employee sends a prepared report with "Wyślij kierownikowi" (`request_id`), a

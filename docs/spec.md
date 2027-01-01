@@ -548,6 +548,10 @@ zostają puste miejsca. Nie liczy się dzień, w którym ktoś sam prosi o dwie 
 - **„Zapisać mimo to?”** Kierownik może wpisać osobę wbrew „nie mogę”, zasadzie „bez wyjątków” i wymogowi doświadczonych
   albo zostawić puste miejsce, które łamie zasadę. Aplikacja pyta raz, oznacza zmianę „wpisane mimo przeszkód” i nie blokuje
   publikacji, ani tej, ani następnej poprawki. W szkicu nie da się tylko wpisać osoby bez właściwego stanowiska.
+- **Godziny wpisane ręcznie** („Zmień godziny”, „Dodaj zmianę”): to samo pytanie pojawia się także wtedy, gdy przez nie ktoś
+  miałby za krótki odpoczynek między zmianami albo pracował za długo jednego dnia, a te zasady są włączone jako zwykłe
+  (decyzja z 1.01.2027). To tylko pytanie: po „Zapisz mimo to” zmiana nie ma oznaczenia „wpisane mimo przeszkód”.
+  O pozostałe zwykłe zasady aplikacja nie pyta.
 - Cel godzin i „Początkujący z doświadczonymi” oznaczone „bez wyjątków” wiążą generator, a kierownika tylko ostrzegają.
 - **Dwie zmiany naraz**: gdy osoba ma w tym czasie inną zmianę, także w innym lokalu, aplikacja pyta i po potwierdzeniu
   zdejmuje ją z tamtej. Zmianę w lokalu, którego kierownik nie prowadzi, albo taką, która już się zaczęła, zmienia tylko
@@ -637,8 +641,10 @@ Zwykłe układanie nigdy nie zmienia godzin zmian. Bywa, że zmiana zostaje bez 
   prostu”), i te od kierownika, i te zatwierdzone. Widzi je cały zespół, liczą się z nich godziny, wypłata i oceny,
   a generator układa resztę wokół nich. Nie ma drugich godzin „obok grafiku”. Zgłoszenie, które czeka, niczego nie zmienia.
 - **Zasady są sprawdzane.** Gdy nowe godziny łamią odpoczynek, „nie mogę” albo inną zasadę „bez wyjątków”, aplikacja mówi
-  którą i pyta „Zapisać mimo to?”. Tak samo przy zatwierdzaniu zgłoszenia. Bez pytania odmawia tylko wtedy, gdy zmiana
-  miałaby ponad 24 godziny albo nachodziłaby na inną zmianę tej osoby.
+  którą i pyta „Zapisać mimo to?”. Tak samo przy zatwierdzaniu zgłoszenia. O za krótki odpoczynek między zmianami i za
+  długi dzień pracy pyta też wtedy, gdy te zasady są włączone jako zwykłe (decyzja z 1.01.2027), ale nie wtedy, gdy nowe
+  godziny tylko poprawiają to, co było. Bez pytania odmawia tylko wtedy, gdy zmiana miałaby ponad 24 godziny albo
+  nachodziłaby na inną zmianę tej osoby.
 - **Nadgodziny i krótsza zmiana** to różnica względem wcześniejszych godzin z grafiku. Liczy się przy zatwierdzonym
   zgłoszeniu i przy zmianie po rozpoczęciu zmiany. Gdy kierownik zmienia godziny, zanim zmiana się zacznie, to po prostu
   nowy plan, bez nadgodzin: nadgodziny są wtedy, gdy ktoś został dłużej, niż miał wpisane w grafiku (Piotr, 1.01.2027).

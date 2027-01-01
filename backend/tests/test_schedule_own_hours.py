@@ -318,6 +318,48 @@ def test_longer_hours_that_run_into_another_shift_of_the_person_ask_first(api, s
     assert Assignment.objects.get(shift=evening["id"]).employee_id is None
 
 
+def test_a_long_day_is_asked_about_also_when_the_rule_is_an_ordinary_one(api, shop, draft):
+    """Only a question of the screen: the rule is no ban, so the shift gets no mark of an exception."""
+    RuleSetting.objects.create(
+        location=shop["location"], rule_code="max_hours_per_day", position=1, params={"max_hours": 8}
+    )
+    api.login(shop["manager"])
+    taken = shift_of(draft, MON)
+    address = url(draft, f"/shifts/{taken.shift_id}/hours")
+
+    check = api.post(f"{address}/check", hours("06:00", "21:30")).json()
+    assert check["ok"] is False and check["can_force"] is True
+    assert len(check["problems"]) == 1 and "najwyżej 8 h w ciągu dnia" in check["problems"][0]
+    assert check["problems"][0] not in check["warnings"]  # said once
+    saved = put(api, address, hours("06:00", "21:30", force=True)).json()
+    assert (saved["end_time"], saved["forced"]) == ("21:30", False)
+    assert api.post(f"{address}/check", hours("06:00", "20:00")).json()["ok"] is True  # shorter than it was
+
+    another = {**shift_in(shop, start="05:00", end="14:30", employee=free_person(shop, draft, MON))}
+    new = api.post(url(draft, "/shifts/check"), another).json()
+    assert new["ok"] is False and new["can_force"] is True and len(new["problems"]) == 1
+    # Putting a person on a shift of the usual hours asks nothing: the question is about hours written by hand.
+    evening = api.post(url(draft, "/shifts"), {**another, "employee_id": None}).json()
+    change = {"changes": [{"shift_id": evening["id"], "employee_id": another["employee_id"]}]}
+    assert api.post(url(draft, "/check"), change).json()["ok"] is True
+
+
+def test_the_question_about_a_long_day_comes_with_the_one_about_another_shift(api, shop, draft):
+    RuleSetting.objects.create(
+        location=shop["location"], rule_code="max_hours_per_day", position=1, params={"max_hours": 8}
+    )
+    api.login(shop["manager"])
+    taken = shift_of(draft, MON)
+    api.post(url(draft, "/shifts"), shift_in(shop, employee=taken.employee, force=True))
+    address = url(draft, f"/shifts/{taken.shift_id}/hours")
+
+    check = api.post(f"{address}/check", hours("06:00", "16:00")).json()
+    assert len(check["clashes"]) == 1 and check["can_force_if_removed"] is True
+    assert ["10 h" in text for text in check["problems_if_removed"]] == [True]  # without the shift that goes away
+    moved = put(api, address, hours("06:00", "16:00", force=True, remove_clashes=True))
+    assert moved.status_code == 200 and moved.json()["forced"] is False
+
+
 def test_an_empty_place_takes_other_hours_too(api, shop, draft):
     api.login(shop["manager"])
     empty = api.post(url(draft, "/seats"), seat(shop, MON)).json()

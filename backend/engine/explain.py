@@ -15,7 +15,7 @@ A deeper analysis (re-running the solver with the slot forced) is left for later
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, replace
 
 from engine.problem import AvailabilityState, Problem, Schedule, period_hours
@@ -352,6 +352,31 @@ def new_soft_violations(base: ValidationReport, after: ValidationReport, employe
         for v in m.violations
         if v.message not in known and (employee is None or v.employee in (None, employee))
     ]
+
+
+# Ordinary rules that new hours of a shift are still asked about: how long the person rests and how long they work.
+ASKED_ABOUT_HOURS = frozenset({"min_rest_between_shifts", "max_hours_per_day"})
+
+
+def worse_for_shift(
+    base: ValidationReport, after: ValidationReport, slot: str, codes: Collection[str] = ASKED_ABOUT_HOURS
+) -> list[Violation]:
+    """Breaches of ordinary rules (`codes`) by the shift `slot` that were not there before the change, or got bigger.
+    One that is still there but smaller is no news: the change made it better."""
+
+    def broken(report: ValidationReport) -> list[tuple[tuple, Violation]]:
+        return [
+            ((rule.location, rule.code, v.employee, v.slots), v)
+            for rule in report.rules
+            if not rule.hard and rule.code in codes
+            for v in rule.violations
+            if slot in v.slots
+        ]
+
+    before: dict[tuple, float] = {}
+    for key, v in broken(base):
+        before[key] = max(v.excess, before.get(key, 0.0))
+    return [v for key, v in broken(after) if v.excess > before.get(key, 0.0) + _EPS]
 
 
 def scores_after(
