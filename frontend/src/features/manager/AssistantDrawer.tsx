@@ -175,7 +175,7 @@ function LocationChat({
   }
   return (
     <div className="grid content-start gap-3 overflow-y-auto p-4">
-      <CardTitle as="h3">O którym lokalu rozmawiamy?</CardTitle>
+      <CardTitle as="h3">O którym lokalu chcesz rozmawiać?</CardTitle>
       <ul className="m-0 grid list-none gap-2 p-0">
         {live.map((location) => (
           <li key={location.id}>

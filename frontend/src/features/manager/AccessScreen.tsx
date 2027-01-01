@@ -53,13 +53,13 @@ function explanation(data: SubscriptionOut): string {
     return 'Ta firma nie ma jeszcze kodu dostępu, więc niczego nie zmienisz. Wpisz kod niżej.'
   }
   if (data.read_only && data.trial) {
-    return `Okres próbny skończył się ${until}. Niczego nie usunęliśmy i wszystko możesz oglądać. Żeby znów układać grafiki, wpisz kod.`
+    return `Okres próbny skończył się ${until}. Wszystko zostało i możesz to oglądać. Żeby znów układać grafiki, wpisz kod.`
   }
   if (data.read_only) {
-    return `Dostęp skończył się ${until}. Niczego nie usunęliśmy i wszystko możesz oglądać. Żeby znów układać grafiki, wpisz nowy kod.`
+    return `Dostęp skończył się ${until}. Wszystko zostało i możesz to oglądać. Żeby znów układać grafiki, wpisz nowy kod.`
   }
   if (data.trial) {
-    return `Do ${until}, do godz. ${hour}, możesz używać wszystkiego. Potem niczego nie usuniemy, ale żeby coś zmienić, wpiszesz kod dostępu.`
+    return `Do ${until}, do godz. ${hour}, możesz używać wszystkiego. Potem wszystko zostanie, ale żeby coś zmienić, wpiszesz kod dostępu.`
   }
   return `Masz dostęp do ${until}, do godz. ${hour}. Kolejny kod przedłuży go od tego dnia, więc nic nie przepadnie.`
 }

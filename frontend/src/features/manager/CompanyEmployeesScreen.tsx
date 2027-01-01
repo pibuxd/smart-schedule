@@ -91,7 +91,11 @@ function LocationPeople({ location, query }: { location: LocationSummaryOut; que
         ) : (
           <Card as="ul" kind="list" className="grid">
             {list.map((e) => (
-              <li key={e.id} className="flex flex-wrap justify-between gap-x-4 border-b border-line px-4 py-2 last:border-b-0">
+              // The number right after the name: at the far edge of a wide screen nobody knew whose it was.
+              <li
+                key={e.id}
+                className="grid gap-x-4 border-b border-grid px-4 py-2 last:border-b-0 md:grid-cols-[22rem_1fr]"
+              >
                 <span className="flex flex-wrap items-center gap-x-2">
                   <b>{fullName(e)}</b>
                   {e.invitation_id && <Tag tone="wait">Zaproszenie czeka</Tag>}

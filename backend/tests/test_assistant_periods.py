@@ -11,6 +11,7 @@ from pydantic import ValidationError
 from apps.assistant import llm, services
 from apps.assistant.models import AssistantCommand, AssistantRuleSet, ManagerInstruction
 from apps.availability.models import TextRequest
+from apps.core.months import period_name
 from apps.rules.models import RuleSetting
 from apps.scheduling.models import GenerationRun, SchedulePeriod, ScheduleVersion
 from apps.scheduling.problem_builder import build_problem
@@ -376,7 +377,7 @@ def test_a_new_period_starts_empty_and_takes_only_the_ticked_agreements(api, sho
     later = agreed_then_published(api, shop, monkeypatch)
     url = f"/api/locations/{shop['location'].pk}/agreements"
     offer = api.get(f"{url}/previous?period_id={later.pk}").json()
-    assert offer["period_label"].startswith(f"{shop['period'].start:%d.%m.%Y}")
+    assert offer["period_label"] == period_name(shop["period"].start, shop["period"].end)
     assert [r["code"] for r in offer["rules"]] == ["max_shifts_per_week"] and len(offer["items"]) == 2
     # Nothing moves by itself, and an empty choice copies nothing.
     assert not build_problem([later]).problem.requests and not build_problem([later]).problem.rules

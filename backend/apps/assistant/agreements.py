@@ -4,6 +4,7 @@ from django.utils import timezone
 from ninja.errors import HttpError
 
 from apps.assistant.models import AssistantCommand, AssistantRuleSet, ManagerInstruction
+from apps.core.months import period_name
 from apps.rules.services import Row, merge
 from apps.scheduling.models import SchedulePeriod
 from apps.staffing.models import Position
@@ -62,8 +63,7 @@ def current(location, period_id=None):
 def label(rule_set):
     if rule_set is None or rule_set.period_id is None:
         return "Czekają na prośbę o dyspozycje"
-    period = rule_set.period
-    return f"{period.start:%d.%m.%Y}–{period.end:%d.%m.%Y}"
+    return period_name(rule_set.period.start, rule_set.period.end)
 
 
 def base_items(location):

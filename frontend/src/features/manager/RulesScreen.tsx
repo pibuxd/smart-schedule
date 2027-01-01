@@ -27,10 +27,11 @@ import { ABOVE_BOTTOM_BAR } from '../../components/ui/bottom-bar'
 import { Button } from '../../components/ui/button'
 import { Card } from '../../components/ui/card'
 import { CheckField, inputClass } from '../../components/ui/field'
-import { SectionTitle } from '../../components/ui/heading'
+import { PageTitle, SectionTitle } from '../../components/ui/heading'
 import { SelectField } from '../../components/ui/select'
 import { Sheet } from '../../components/ui/sheet'
 import { ErrorState, InlineError, Loading, Note } from '../../components/ui/status'
+import { Switch } from '../../components/ui/switch'
 import { Tag } from '../../components/ui/tag'
 import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
 import { cn } from '../../lib/cn'
@@ -133,23 +134,20 @@ export function HandoverRule({ locationId }: { locationId: string }) {
         Oddane zmiany
       </SectionTitle>
       <Card>
-        <CheckField
+        <Switch
           label="Przejęcie oddanej zmiany bez zatwierdzania"
-          hint={
-            <>
-              Pierwsza osoba, która weźmie zmianę, dostaje ją od razu. Najpierw sprawdzamy dyspozycje, inne zmiany,
-              stanowisko i zasady „bez wyjątków”. Dostaniesz powiadomienie.
-            </>
-          }
           checked={data.handover_without_approval}
           disabled={readOnly || update.isPending}
-          onChange={(e) => toggle(e.target.checked)}
+          onCheckedChange={toggle}
         />
-        {saved && (
-          <p role="status" className="m-0 font-semibold text-ink">
-            Zapisane.
-          </p>
-        )}
+        <p className="m-0 max-w-[75ch] text-sm text-ink-muted">
+          Pierwsza osoba, która weźmie zmianę, dostaje ją od razu, jeśli pozwalają na to dyspozycje, inne zmiany,
+          stanowisko i zasady „bez wyjątków”. Dostaniesz powiadomienie.
+        </p>
+        {/* The switch itself shows that it is saved; a screen reader is told. */}
+        <p role="status" className="sr-only">
+          {saved && 'Zapisane.'}
+        </p>
         {data.handover_without_approval && waiting > 0 && (
           <Note className="mt-2">
             {waiting === 1
@@ -239,9 +237,12 @@ function RulesEditor({ data, scope, scopeId }: { data: RulesOut; scope: Scope; s
     <div className="grid gap-5">
       <div className="grid gap-2">
         <div className="flex items-center gap-1">
-          <SectionTitle>
-            {scope === 'group' ? `Zasady wspólne: ${data.name}` : 'Zasady lokalu'}
-          </SectionTitle>
+          {/* A group has a page of its own, the rules of a location are one of its tabs. */}
+          {scope === 'group' ? (
+            <PageTitle>{`Zasady wspólne: ${data.name}`}</PageTitle>
+          ) : (
+            <SectionTitle>Zasady lokalu</SectionTitle>
+          )}
           <button
             type="button"
             aria-label="Wyjaśnij: zasady"
@@ -348,8 +349,8 @@ function PreviewText({ result }: { result: PreviewOut }) {
   }
   return (
     <div className="grid gap-3">
-      <p className="m-0 text-ink-muted">Tak ostatni grafik ({result.period}) wypada przy nowych zasadach. Nie układaliśmy go od nowa, więc
-        następny grafik może się zmienić bardziej, niż tu widać.</p>
+      <p className="m-0 text-ink-muted">Tak ostatni grafik ({result.period}) wypada przy nowych zasadach. Grafik nie jest tu układany
+        od nowa, więc następny może się zmienić bardziej, niż tu widać.</p>
       {result.lines.length === 0 ? (
         <p className="m-0">Dla ostatniego grafiku to niczego nie zmienia.</p>
       ) : (

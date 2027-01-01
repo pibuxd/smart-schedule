@@ -354,7 +354,7 @@ describe('ScheduleScreen', () => {
     fireEvent.click(within(sheet).getByRole('button', { name: 'Przenieś tutaj: Marek Zając' }))
     const question = await within(sheet).findByRole('alertdialog', { name: 'Ta osoba ma w tym czasie inną zmianę' })
     expect(within(question).getByText(/w grafiku lokalu Rynek: wt. 02.12/)).toBeInTheDocument()
-    expect(within(question).getByText(/Damy znać tej osobie i kierownikowi tamtego lokalu/)).toBeInTheDocument()
+    expect(within(question).getByText(/Ona i kierownik tamtego lokalu dostaną powiadomienie/)).toBeInTheDocument()
     expect(calls.some((c) => c.method === 'PATCH')).toBe(false)
     fireEvent.click(within(question).getByRole('button', { name: 'Tak, przenieś tutaj' }))
     await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true))
