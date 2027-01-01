@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 
 import { useApproveLeave, useManagerLeaves, useRejectLeave } from '../../api/generated/leave/leave'
-import type { ManagerLeaveOut, ManagerLeavesOut } from '../../api/generated/model'
+import type { AutoLeaveLocationOut, ManagerLeaveOut, ManagerLeavesOut } from '../../api/generated/model'
 import { Button } from '../../components/ui/button'
 import { Sheet } from '../../components/ui/sheet'
 import { EmptyState, ErrorState, GoneRefusal, InlineError, Loading } from '../../components/ui/status'
@@ -10,13 +10,15 @@ import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error
 import { cn } from '../../lib/cn'
 import { dayRanges, toIsoDate } from '../../lib/dates'
 import { type RowOptions, useRefusal } from '../../lib/refusal'
+import { AutomaticLeaves } from './AutomaticLeaves'
 import { useManager } from './ManagerContext'
 import { LEAVES_REFRESH_MS } from './waiting-leaves'
 import { countWords, shortDay } from './words'
 
 /**
  * "Urlopy": days employees marked "nie mogę" before anyone asked for availability and called leave. The manager agrees
- * or refuses; the calendar says "nie mogę" either way, so no schedule changes here.
+ * or refuses, or lets the location approve by itself (`AutomaticLeaves`); the calendar says "nie mogę" either way, so no
+ * schedule changes here.
  */
 export function LeavesScreen() {
   const { companyId, readOnly } = useManager()
@@ -28,7 +30,7 @@ export function LeavesScreen() {
     <div className="grid gap-6">
       <div className="grid gap-1">
         <h1 className="m-0 text-2xl font-extrabold">Urlopy</h1>
-        <p className="m-0 max-w-[62ch] text-ink-muted">Gdy pracownik poprosi o urlop, decydujesz tutaj.</p>
+        <p className="m-0 max-w-[62ch] text-ink-muted">{intro(data?.locations ?? [])}</p>
       </div>
       {refusal && <GoneRefusal>{refusal}</GoneRefusal>}
       {leaves.isPending ? (
@@ -55,8 +57,16 @@ export function LeavesScreen() {
           <Group title="Odrzucone w ostatnich dwóch tygodniach" leaves={data.rejected} readOnly watch={watch} />
         </>
       )}
+      {data && !failedToRead(leaves) && <AutomaticLeaves locations={data.locations} readOnly={readOnly} />}
     </div>
   )
+}
+
+function intro(locations: AutoLeaveLocationOut[]): string {
+  const automatic = locations.filter((location) => location.leave_without_approval).length
+  if (automatic === 0) return 'Gdy pracownik poprosi o urlop, decydujesz tutaj.'
+  if (automatic === locations.length) return 'Urlopy zatwierdzają się automatycznie. Zgodę możesz tu cofnąć.'
+  return 'W części lokali urlopy zatwierdzają się automatycznie. O pozostałych decydujesz tutaj.'
 }
 
 type ListProps = { leaves: ManagerLeaveOut[]; readOnly: boolean; watch: (row: string) => RowOptions }
@@ -110,6 +120,7 @@ function LeaveCard({ leave, readOnly, options }: { leave: ManagerLeaveOut; readO
             ? 'własny urlop kierownika'
             : `prośba z ${shortDay(toIsoDate(new Date(leave.created_at)))}`}
           {!leave.own_decision && leave.decided_by_name && `, decyzja: ${leave.decided_by_name}`}
+          {leave.auto_approved && ', zatwierdzony automatycznie'}
         </span>
       </div>
       {waiting && !readOnly && (

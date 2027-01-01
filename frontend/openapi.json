@@ -1729,7 +1729,7 @@
             }
           }
         },
-        "description": "Name, address, group, period length, default deadline, handing over given-away shifts without approval;\narchiving (owner only) instead of deleting.",
+        "description": "Name, address, group, period length, default deadline, handing over given-away shifts and approving leaves\nwithout a manager; archiving (owner only) instead of deleting.",
         "tags": [
           "tenancy"
         ],
@@ -10848,7 +10848,7 @@
             }
           }
         },
-        "description": "My \"nie mogę\" days are leave: they go to the manager's tab \"Urlopy\" and wait for a decision. In a location I\nmanage myself they are approved at once.",
+        "description": "My \"nie mogę\" days are leave: they go to the manager's tab \"Urlopy\" and wait for a decision. In a location I\nmanage myself, or one that approves leaves automatically, they are approved at once (`status`).",
         "tags": [
           "leave"
         ],
@@ -13465,6 +13465,10 @@
             "title": "Handover Without Approval",
             "type": "boolean"
           },
+          "leave_without_approval": {
+            "title": "Leave Without Approval",
+            "type": "boolean"
+          },
           "archived": {
             "title": "Archived",
             "type": "boolean"
@@ -13479,6 +13483,7 @@
           "schedule_period",
           "availability_deadline_days",
           "handover_without_approval",
+          "leave_without_approval",
           "archived"
         ],
         "title": "LocationOut",
@@ -13538,6 +13543,10 @@
             "title": "Handover Without Approval",
             "type": "boolean"
           },
+          "leave_without_approval": {
+            "title": "Leave Without Approval",
+            "type": "boolean"
+          },
           "archived": {
             "title": "Archived",
             "type": "boolean"
@@ -13583,6 +13592,7 @@
           "schedule_period",
           "availability_deadline_days",
           "handover_without_approval",
+          "leave_without_approval",
           "archived",
           "employees",
           "pending_invitations",
@@ -13968,6 +13978,17 @@
               }
             ],
             "title": "Handover Without Approval"
+          },
+          "leave_without_approval": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Leave Without Approval"
           },
           "archived": {
             "anyOf": [
@@ -21691,6 +21712,31 @@
         "title": "LeaveIn",
         "type": "object"
       },
+      "AutoLeaveLocationOut": {
+        "description": "A location this manager runs and its setting \"Automatyczne zatwierdzanie urlopów\" (`PATCH /locations/{id}`).",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "leave_without_approval": {
+            "title": "Leave Without Approval",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "leave_without_approval"
+        ],
+        "title": "AutoLeaveLocationOut",
+        "type": "object"
+      },
       "ManagerLeaveOut": {
         "properties": {
           "id": {
@@ -21752,6 +21798,10 @@
           "own_decision": {
             "title": "Own Decision",
             "type": "boolean"
+          },
+          "auto_approved": {
+            "title": "Auto Approved",
+            "type": "boolean"
           }
         },
         "required": [
@@ -21764,7 +21814,8 @@
           "created_at",
           "decided_at",
           "decided_by_name",
-          "own_decision"
+          "own_decision",
+          "auto_approved"
         ],
         "title": "ManagerLeaveOut",
         "type": "object"
@@ -21795,13 +21846,21 @@
           "waiting": {
             "title": "Waiting",
             "type": "integer"
+          },
+          "locations": {
+            "items": {
+              "$ref": "#/components/schemas/AutoLeaveLocationOut"
+            },
+            "title": "Locations",
+            "type": "array"
           }
         },
         "required": [
           "pending",
           "approved",
           "rejected",
-          "waiting"
+          "waiting",
+          "locations"
         ],
         "title": "ManagerLeavesOut",
         "type": "object"

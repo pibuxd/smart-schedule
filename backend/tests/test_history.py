@@ -126,6 +126,19 @@ class TestRules:
         assert api.patch(f"/api/locations/{shop['bibice'].pk}", {"address": "ul. Nowa 1"}).status_code == 200
         assert len(read(api, shop)) == 2
 
+    def test_approving_leaves_automatically(self, api, shop):
+        manager = manager_of(shop, shop["bibice"])
+        url = f"/api/locations/{shop['bibice'].pk}"
+        api.login(shop["manager"])
+        for on in (True, True, False):
+            assert api.patch(url, {"leave_without_approval": on}).status_code == 200
+
+        what = "Automatyczne zatwierdzanie urlopów"
+        off, switched_on = (row["changes"] for row in read(api, shop))  # the second "True" changed nothing
+        assert switched_on == [{"what": what, "before": "wyłączone", "after": "włączone"}]
+        assert off == [{"what": what, "before": "włączone", "after": "wyłączone"}]
+        assert len(told(manager)) == 2
+
     def test_a_plan_of_the_assistant_is_one_notification_for_each_manager(self, api, shop, with_key, monkeypatch):
         rule(shop["bibice"], "max_consecutive_days", params={"days": 5})
         both = manager_of(shop, shop["centrum"], shop["zabierzów"])

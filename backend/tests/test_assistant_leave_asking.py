@@ -239,3 +239,17 @@ def test_an_app_without_the_card_is_told_where_to_ask(api, b, with_key, monkeypa
 def test_a_message_without_a_leave_is_read_as_before(api, b, with_key, monkeypatch):
     row = send(api, b, monkeypatch, reading(type="wolne_dni", weekdays=[5]), text="W piątki wolę wolne.")
     assert row["leave_ask"] is None and row["status"] == "interpreted"
+
+
+def test_a_location_that_approves_leaves_by_itself(api, b, with_key, monkeypatch):
+    """The card says what the button will do: save the leave, or ask, when a manager refused these days before."""
+    b["location"].leave_without_approval = True
+    b["location"].save()
+    row = send(api, b, monkeypatch, reply(b["free"]))
+    assert not row["leave_ask"]["needs_approval"] and row["reply"] == leave_asking.READY_OWN
+    assert press(api, b, row["leave_ask"]).json()["status"] == "approved"
+    assert [n.kind for n in Notification.objects.filter(user=b["manager"])] == ["leave_auto_approved"]
+
+    LeaveRequest.objects.update(status=LeaveRequest.Status.REJECTED)
+    again = send(api, b, monkeypatch, reply(b["free"]))
+    assert again["leave_ask"]["needs_approval"] and again["reply"] == leave_asking.READY

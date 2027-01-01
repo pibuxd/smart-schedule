@@ -4,6 +4,7 @@
  * Grafikomat API
  * OpenAPI spec version: 0.1.0
  */
+import type { AutoLeaveLocationOut } from './autoLeaveLocationOut';
 import type { ManagerLeaveOut } from './managerLeaveOut';
 
 export interface ManagerLeavesOut {
@@ -11,4 +12,5 @@ export interface ManagerLeavesOut {
   approved: ManagerLeaveOut[];
   rejected: ManagerLeaveOut[];
   waiting: number;
+  locations: AutoLeaveLocationOut[];
 }

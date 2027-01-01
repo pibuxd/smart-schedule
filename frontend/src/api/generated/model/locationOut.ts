@@ -15,5 +15,6 @@ export interface LocationOut {
   schedule_period: LocationOutSchedulePeriod;
   availability_deadline_days: number;
   handover_without_approval: boolean;
+  leave_without_approval: boolean;
   archived: boolean;
 }

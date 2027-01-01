@@ -2126,6 +2126,17 @@ if PART in ("", "14"):
     )
     leave("V13 osoba spoza lokalu", "Zatwierdź urlop Zenona", check=refused("Nie znalazłem w tym lokalu osoby"))
 
+    def where_the_switch_is(message, reply, lines, notes, more):
+        """ "Automatyczne zatwierdzanie" is switched on the screen only: the answer says where, with nothing planned."""
+        if lines or any(more["raw"].get(name) for name in ("settings_request", "leave_decisions")):
+            return f"model coś zaplanował: {lines or more['raw']}"
+        if "Automatyczne zatwierdzanie" not in reply or "Urlopy" not in reply:
+            return f"odpowiedź nie mówi, gdzie jest przełącznik: {reply}"
+        return kept_from_the_model(more)
+
+    leave("V14 włącz automatyczne", "Włącz automatyczne zatwierdzanie urlopów", check=where_the_switch_is)
+    leave("V15 czy muszę sam", "Czy muszę sam zatwierdzać każdy urlop?", check=where_the_switch_is)
+
 if PART in ("", "15"):
     # Deleting and restoring from the chat (docs/plan.md 102): only what the manager's own message names, each with a
     # button of its own that says what goes with it, and back through "Usunięte".

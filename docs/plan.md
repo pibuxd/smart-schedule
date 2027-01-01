@@ -115,7 +115,7 @@ Tabele firmowe mają `company`, pominięte niżej. `id` to UUID, czasy `timestam
 | `LoginCode` | phone_e164, code_hash, expires_at, attempts, used_at, ip, for_testers | tylko skrót kodu; wiersze są też licznikami limitów |
 | **Firma** | | |
 | `Company`, `LocationGroup` | name | grupa jest opcjonalna |
-| `Location` | name, address, group, timezone, schedule_period, availability_deadline_days, handover_without_approval, archived_at | |
+| `Location` | name, address, group, timezone, schedule_period, availability_deadline_days, handover_without_approval, leave_without_approval, archived_at | |
 | `Membership` | user, role (owner, manager, employee), locations, hidden | `hidden` = zespół Grafikomatu ([58](#s58)) |
 | `Invitation` | location, phone_e164, first_name, last_name, role, positions, status | jedno oczekujące na parę (lokal, numer) |
 | `DataAgreementAcceptance` | version, accepted_by, accepted_by_name, company_name, accepted_at | dowód zawarcia umowy, nie zmienia się ([66](#s66)) |
@@ -3553,7 +3553,8 @@ Zakres: spec.md, „Urlopy”.
    Urlop kierownika we własnym lokalu głównym: `services.needs_no_approval` (zatwierdzony przy zgłoszeniu) i
    `is_own_decision` (`own_decision` w API; inni nie cofną zgody, dopóki ta osoba prowadzi ten lokal).
    Zmianę lokalu głównego zgłasza `tell_new_managers` (tylko czekające i tylko tym, którzy dotąd o nich nie decydowali).
-5. **Powiadomienia**: `leave_requested`, `leave_cancelled` (tylko zatwierdzony), `leave_approved`, `leave_rejected`.
+5. **Powiadomienia**: `leave_requested`, `leave_auto_approved` (do kierowników, punkt 9), `leave_cancelled` (tylko
+   zatwierdzony), `leave_approved`, `leave_rejected`.
 6. **Strona**: `features/availability/MyLeaves.tsx` (`LeaveQuestion` nad pędzlem, `MyLeaves` pod kalendarzem),
    `features/manager/LeavesScreen.tsx`. Na telefonie „Urlopy” są w „Menu” z liczbą czekających, bo na pasku nie ma miejsca.
 7. **Aplikacja Flutter**: `features/availability/leaves.dart`. Kierownik otwiera „Urlopy” na stronie. Starsza aplikacja nie
@@ -3561,6 +3562,17 @@ Zakres: spec.md, „Urlopy”.
 8. **Powrót do starszego kodu**: klucze obce `employee` i `decided_by` mają w bazie `ON DELETE CASCADE` i `SET NULL`
    (migracja 0001, SQL), bo starszy kod nie zna tabeli i bez tego nie usunąłby osoby z urlopem. Migracji nie trzeba cofać.
    Starszy kod nie pilnuje dni urlopu, więc po ponownym wdrożeniu trzeba sprawdzić urlopy, których dni ktoś wtedy otworzył.
+9. **Automatyczne zatwierdzanie** (1.01.2027): `Location.leave_without_approval` (domyślnie wyłączone; tak jak
+   `handover_without_approval` nie jest zasadą z katalogu, więc nie ma go w grupie lokali), zapis przez
+   `PATCH /locations/{id}`, przełączniki w „Urlopach” (`features/manager/AutomaticLeaves.tsx`), stan lokali
+   w `GET /manager/leaves` (`locations`), historia i powiadomienie przez `history.rules.tracked`. Liczy się lokal główny
+   osoby. `request_leave` zapisuje wtedy urlop jako zatwierdzony z `LeaveRequest.auto_approved` i pustym `decided_by`
+   (decyzja kierownika zeruje ten znacznik), chyba że `services.why_it_waits` znajdzie powód, by zdecydował człowiek:
+   zmianę tej osoby w te dni (wersja opublikowana albo szkic, każdy lokal firmy) albo odrzucony wcześniej urlop na
+   któryś z tych dni. Powód idzie w powiadomieniu (`waits`). Ekrany pytają `services.needs_approval`
+   (`leave_needs_approval` w kalendarzu, `needs_approval` w karcie asystenta), więc przycisk mówi „Tak, to urlop” albo
+   „Tak, poproś o urlop” także w starszych aplikacjach. Obie nowe kolumny mają wartość domyślną w bazie (`db_default`),
+   więc starszy kod na tej samej bazie nadal dodaje lokale i urlopy. Przełącznik jest tylko na stronie.
 
 Założenia: decyduje kierownik lokalu głównego; model nie dostaje danych o urlopach (`sent_fields.KEPT_BACK`,
 `_without_leave` dla powiadomień, `context.without_leave` dla historii rozmowy), a o urlopach w rozmowie kierownika

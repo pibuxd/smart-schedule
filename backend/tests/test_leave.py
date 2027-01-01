@@ -2,7 +2,7 @@
 manager (docs/plan.md 86)."""
 
 import json
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 
 import pytest
 from django.db import connection
@@ -19,7 +19,8 @@ from apps.leave import services
 from apps.leave.models import LeaveRequest
 from apps.notifications.models import Notification
 from apps.notifications.services import notification_text, notify, push_path
-from apps.scheduling.models import SchedulePeriod
+from apps.scheduling.models import Assignment, SchedulePeriod, ScheduleVersion, Shift
+from apps.staffing.models import Position
 from apps.staffing.removal import remove_from_location
 from apps.tenancy.models import Location, Membership, Role
 from tests.conftest import behind, next_phone
@@ -385,6 +386,165 @@ def test_code_from_before_leaves_can_still_remove_people(bakery, waiting):
         cursor.execute("DELETE FROM staffing_employeeprofile WHERE id = %s", [bakery["employee"].pk])
         cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")
     assert not LeaveRequest.objects.exists()
+
+
+# ------------------------------------------------------------------- "Automatyczne zatwierdzanie urlopów"
+
+
+@pytest.fixture
+def automatic(api, bakery):
+    """The manager switched it on for the location; the employee is logged in with five days marked "nie mogę"."""
+    api.login(bakery["manager"])
+    assert switch(api, bakery["location"]).json()["leave_without_approval"] is True
+    api.login(bakery["worker"])
+    assert mark(api, bakery, bakery["days"]).status_code == 204
+    return bakery
+
+
+def switch(api, location, on=True):
+    return api.patch(f"/api/locations/{location.pk}", {"leave_without_approval": on})
+
+
+def on_shift(data, day, status=ScheduleVersion.Status.PUBLISHED, location=None):
+    location = location or data["location"]
+    period = SchedulePeriod.objects.create(location=location, start=day, end=day)
+    version = ScheduleVersion.objects.create(
+        period=period,
+        number=1,
+        status=status,
+        published_at=None if status == ScheduleVersion.Status.DRAFT else timezone.now(),
+    )
+    start = timezone.make_aware(datetime.combine(day, time(8)))
+    shift = Shift.objects.create(
+        version=version,
+        location=location,
+        position=Position.objects.create(location=location, name="Kasa"),
+        date=day,
+        start_at=start,
+        end_at=start + timedelta(hours=8),
+        slot_key=f"{day}",
+    )
+    Assignment.objects.create(shift=shift, employee=data["employee"])
+
+
+def test_only_a_manager_of_the_location_switches_it_and_it_starts_off(api, bakery, make_company, subscribe):
+    other = make_company("Kawiarnia")
+    subscribe(other["company"])
+    rynek = Location.objects.create(company=bakery["company"], name="Rynek")
+    for user, refused in ((bakery["worker"], 403), (manager_of(bakery, rynek), 403), (other["manager"], 404)):
+        api.login(user)
+        assert switch(api, bakery["location"]).status_code == refused
+    mine = {"id": str(bakery["location"].pk), "name": "Piekarnia – lokal"}
+    api.login(manager_of(bakery, bakery["location"]))  # of this location only, so "Rynek" is not on the list
+    assert tab(api, bakery)["locations"] == [{**mine, "leave_without_approval": False}]
+    assert switch(api, bakery["location"]).status_code == 200
+    assert tab(api, bakery)["locations"] == [{**mine, "leave_without_approval": True}]
+    subscribe(bakery["company"], days=-1)
+    assert switch(api, bakery["location"], False).status_code == 402
+
+
+def test_a_leave_is_approved_at_once_and_the_managers_hear_of_it(api, automatic):
+    days = automatic["days"]
+    assert calendar(api, automatic, days)["leave_needs_approval"] is False
+    created = ask(api, automatic, days).json()
+    assert (created["status"], created["own_decision"]) == ("approved", False)
+    assert set(states(automatic).values()) == {"cannot"}
+
+    note = Notification.objects.get()
+    assert (note.user, note.kind) == (automatic["manager"], "leave_auto_approved")
+    assert push_path(note.kind, note.payload) == "/kierownik/urlopy"
+    assert "ma urlop" in notification_text(note.kind, note.payload)
+    assert "Zatwierdził się automatycznie" in notification_text(note.kind, note.payload)
+
+    listed = tab(api.login(automatic["manager"]), automatic)
+    assert listed["waiting"] == 0
+    [row] = listed["approved"]
+    assert (row["auto_approved"], row["own_decision"], row["decided_by_name"]) == (True, False, "")
+
+
+def test_what_waited_before_still_waits_and_switching_off_brings_the_decision_back(api, bakery, waiting):
+    api.login(bakery["manager"])
+    switch(api, bakery["location"])
+    assert tab(api, bakery)["waiting"] == 1
+    switch(api, bakery["location"], False)
+    after = [bakery["days"][-1] + timedelta(days=i) for i in (1, 2)]
+    api.login(bakery["worker"])
+    mark(api, bakery, after)
+    assert calendar(api, bakery, after)["leave_needs_approval"] is True
+    assert ask(api, bakery, after).json()["status"] == "pending"
+
+
+@pytest.mark.parametrize("status", [ScheduleVersion.Status.PUBLISHED, ScheduleVersion.Status.DRAFT])
+@pytest.mark.parametrize("elsewhere", [False, True])
+def test_a_leave_on_a_day_with_a_shift_waits_for_the_manager(api, automatic, status, elsewhere):
+    days = automatic["days"]
+    rynek = Location.objects.create(company=automatic["company"], name="Rynek") if elsewhere else None
+    on_shift(automatic, days[2], status, rynek)
+    assert ask(api, automatic, days[:2]).json()["status"] == "approved"
+    assert ask(api, automatic, days[2:]).json()["status"] == "pending"
+    note = Notification.objects.get(kind="leave_requested")
+    assert note.user == automatic["manager"]
+    text = notification_text(note.kind, note.payload)
+    assert "ma wtedy zmianę w grafiku" in text and text.endswith("Zatwierdź albo odrzuć w „Urlopy”.")
+
+
+def test_a_replaced_schedule_does_not_count(api, automatic):
+    on_shift(automatic, automatic["days"][0], ScheduleVersion.Status.SUPERSEDED)
+    assert ask(api, automatic, automatic["days"]).json()["status"] == "approved"
+
+
+def test_days_a_manager_refused_are_not_approved_by_asking_again(api, automatic):
+    days = automatic["days"]
+    first = ask(api, automatic, days[:2]).json()
+    api.login(automatic["manager"])
+    assert api.post(f"/api/leaves/{first['id']}/reject").status_code == 200
+    [row] = tab(api, automatic)["rejected"]
+    assert row["auto_approved"] is False and row["decided_by_name"]
+    worker_note = Notification.objects.get(user=automatic["worker"])
+    assert "cofnął zgodę na Twój urlop" in notification_text(worker_note.kind, worker_note.payload)
+
+    api.login(automatic["worker"])
+    assert calendar(api, automatic, days)["leave_needs_approval"] is True
+    assert calendar(api, automatic, days[2:])["leave_needs_approval"] is False
+    assert ask(api, automatic, days[1:]).json()["status"] == "pending"
+    note = Notification.objects.get(kind="leave_requested")
+    assert "nie było wcześniej zgody" in notification_text(note.kind, note.payload)
+
+
+def test_a_withdrawn_automatic_leave_can_be_asked_for_again(api, automatic):
+    created = ask(api, automatic, automatic["days"]).json()
+    assert api.post(f"/api/leaves/{created['id']}/cancel").status_code == 200
+    assert Notification.objects.filter(user=automatic["manager"], kind="leave_cancelled").count() == 1
+    assert ask(api, automatic, automatic["days"]).json()["status"] == "approved"
+
+
+def test_the_main_locations_setting_decides(api, bakery):
+    """An extra location that approves by itself has no say in a leave, and a manager's own leave stays their own."""
+    rynek = Location.objects.create(company=bakery["company"], name="Rynek", leave_without_approval=True)
+    bakery["employee"].extra_locations.add(rynek)
+    api.login(bakery["worker"])
+    mark(api, bakery, bakery["days"])
+    assert ask(api, bakery, bakery["days"][:2]).json()["status"] == "pending"
+    Location.objects.update(leave_without_approval=True)
+    promote(bakery, Role.MANAGER)
+    Notification.objects.all().delete()
+    own = ask(api, bakery, bakery["days"][2:]).json()
+    assert (own["status"], own["own_decision"]) == ("approved", True)
+    assert not Notification.objects.exists() and not LeaveRequest.objects.get(pk=own["id"]).auto_approved
+
+
+def test_code_from_before_the_setting_can_still_add_rows(bakery, waiting):
+    """An older version put back does not name the new columns: the database fills them in."""
+    with connection.cursor() as cursor:
+        for table, column in (
+            ("tenancy_location", "leave_without_approval"),
+            ("leave_leaverequest", "auto_approved"),
+        ):
+            cursor.execute(
+                "SELECT column_default FROM information_schema.columns WHERE table_name = %s AND column_name = %s",
+                [table, column],
+            )
+            assert cursor.fetchone() == ("false",)
 
 
 # ------------------------------------------------------------------------------------- opened by somebody else
