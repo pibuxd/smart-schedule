@@ -347,7 +347,7 @@ export function ScheduleGrid({ data, ref }: { data: VersionOut; ref?: Ref<GridHa
   const empty = data.shifts.length === 0 && (
     <EmptyState title="W tym grafiku nie ma zmian">
       <p className="m-0">
-        {editable && 'Dodaj zmiany sam albo ustaw'}
+        {editable && 'Dodaj zmiany ręcznie albo ustaw'}
         {!editable && 'Ustaw'} obsadę w ustawieniach lokalu i ułóż grafik jeszcze raz.
       </p>
     </EmptyState>
@@ -488,7 +488,7 @@ export function ScheduleGrid({ data, ref }: { data: VersionOut; ref?: Ref<GridHa
                       role="rowheader"
                       data-day={row.date}
                       tabIndex={-1}
-                      className="sticky left-0 z-10 grid content-start justify-items-start gap-2 bg-inherit py-2.5 pr-1 pl-3 font-semibold outline-none max-lg:hidden lg:scroll-mt-40"
+                      className="sticky left-0 z-10 grid content-start justify-items-start gap-2 bg-inherit py-2.5 pr-1 pl-3 font-semibold -outline-offset-3 max-lg:hidden lg:scroll-mt-40"
                     >
                       {shortDay(row.date)}
                       {/* Also on days that have passed: somebody came to help. */}
