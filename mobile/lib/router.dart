@@ -9,6 +9,7 @@ import 'features/auth/delete_account_screen.dart';
 import 'features/auth/my_data_screen.dart';
 import 'features/employee/employee_shell.dart';
 import 'features/manager/hours_screen.dart';
+import 'features/manager/leaves_screen.dart';
 import 'features/manager/manager_shell.dart';
 import 'features/manager/offers_screen.dart';
 import 'features/manager/website_screen.dart';
@@ -148,6 +149,9 @@ final routerProvider = Provider<GoRouter>((ref) {
                 },
               ),
             ],
+          ),
+          StatefulShellBranch(
+            routes: [GoRoute(path: '/kierownik/urlopy', builder: (context, state) => const LeavesTab())],
           ),
           StatefulShellBranch(
             routes: [GoRoute(path: '/kierownik/godziny', builder: (context, state) => const HoursTab())],

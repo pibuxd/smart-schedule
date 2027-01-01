@@ -62,11 +62,19 @@ FakeServer managerServer({bool readOnly = false, bool worksShifts = false, List<
       ),
     )
     ..byDefault('GET /api/manager/offers', (_) => const Reply(200, {'offers': [], 'waiting': 0}))
+    ..byDefault('GET /api/manager/leaves', (_) => Reply(200, leavesJson()))
     ..byDefault('GET /api/manager/hours-changes', (_) => const Reply(200, {'pending': [], 'recent': [], 'waiting': 0}))
     ..byDefault('GET /api/manager/overview', (_) => Reply(200, overview()))
     ..byDefault('GET /api/locations/l1/handover-shifts', (_) => const Reply(200, []))
     ..byDefault('GET /api/reports/hours', (sent) => Reply(200, hoursReport(month: sent.query['month']!)));
 }
+
+/// What "Urlopy" reads: the three lists and how many wait.
+Map<String, Object?> leavesJson({
+  List<Map<String, Object?>> pending = const [],
+  List<Map<String, Object?>> approved = const [],
+  List<Map<String, Object?>> rejected = const [],
+}) => {'pending': pending, 'approved': approved, 'rejected': rejected, 'waiting': pending.length};
 
 Map<String, Object?> hoursReport({
   List<Map<String, Object?>> rows = const [],

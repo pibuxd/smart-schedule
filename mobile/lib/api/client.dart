@@ -15,9 +15,9 @@ const sessionHeader = 'X-Grafikomat-Session';
 /// What this version shows that an older one did not, as words apart by spaces. A phone keeps an older app for a
 /// while, so the server words its answer for a screen that names nothing here (`native.app_shows`):
 /// `confirm` = a button of its own for each important change in the assistant's chat; `leave` = the card "Poproś
-/// o urlop" under the assistant's answer.
+/// o urlop" under the assistant's answer; `manager_leaves` = the manager's own tab "Urlopy".
 const showsHeader = 'X-Grafikomat-Shows';
-const shows = 'confirm leave';
+const shows = 'confirm leave manager_leaves';
 
 String clientPlatform() {
   if (kIsWeb) return 'web';

@@ -65,9 +65,14 @@ void main() {
         tester,
         managerServer()
           ..on('GET /api/manager/offers', (_) => const Reply(200, {'offers': [], 'waiting': 2}))
+          ..on(
+            'GET /api/manager/leaves',
+            (_) => const Reply(200, {'pending': [], 'approved': [], 'rejected': [], 'waiting': 3}),
+          )
           ..on('GET /api/manager/hours-changes', (_) => const Reply(200, {'pending': [], 'recent': [], 'waiting': 12})),
       );
       expect(badge('2'), findsOneWidget);
+      expect(badge('3'), findsOneWidget);
       expect(badge('9+'), findsOneWidget);
     });
 
@@ -111,6 +116,32 @@ void main() {
       expect(location(container), '/kierownik/godziny');
     });
 
+    testWidgets('opens "Urlopy" from a notification about a leave', (tester) async {
+      final container = await startManager(
+        tester,
+        managerServer()..on(
+          'GET /api/me/notifications',
+          (_) => const Reply(200, {
+            'notifications': [
+              {
+                'id': 'n1',
+                'kind': 'leave_requested',
+                'text': 'Ala Nowak prosi o urlop: pon. 01.02 – śr. 03.02. Zatwierdź albo odrzuć w „Urlopy”.',
+                'link': 'leaves',
+                'created_at': '2026-11-21T10:00:00Z',
+                'read': false,
+              },
+            ],
+            'unread': 1,
+          }),
+        ),
+        at: '/kierownik/powiadomienia',
+      );
+      await tapOn(tester, find.text('Otwórz „Urlopy”'));
+      expect(location(container), '/kierownik/urlopy');
+      expect(find.text('Nikt nie prosi teraz o urlop'), findsOneWidget);
+    });
+
     testWidgets('finds the website\'s panel in "Twoje dane"', (tester) async {
       final phone = FakePhone();
       await startManager(tester, managerServer(), at: '/twoje-dane', phone: phone);
@@ -149,6 +180,15 @@ void main() {
       await settle(tester);
       expect(location(container), '/kierownik/godziny');
       expect(find.text('Godziny w miesiącu'), findsOneWidget);
+    });
+
+    testWidgets('about a leave opens "Urlopy"', (tester) async {
+      final phone = FakePhone(available: true);
+      final container = await startManager(tester, managerServer(), phone: phone);
+      phone.tap({'recipient_id': 'u1', 'path': '/kierownik/urlopy', 'company_id': 'c1'});
+      await settle(tester);
+      expect(location(container), '/kierownik/urlopy');
+      expect(find.text('Gdy pracownik poprosi o urlop, decydujesz tutaj.'), findsOneWidget);
     });
 
     testWidgets('about a screen of the website says so and opens it in the browser', (tester) async {

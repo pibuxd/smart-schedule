@@ -604,11 +604,11 @@ public address, never commit server addresses, passwords or keys.
   that knows the session header), `session/` (who is logged in, chosen company), `router.dart` (`sessionRedirect`),
   `ui/` (theme with the web's tokens, status views, `Fold` = `<Section collapsible>`, `InlineFold` = a plain `Disclosure`, `showAppSheet`; a screen's
   content pads with `columnPadding(context, …)` so it stays within the web's 560 px column on an iPad; shells put
-  their tabs in `ui/app_tabs.dart` `AppTabs`, a bar at the bottom below 600 px width, a rail at the left edge
-  from there; AppBars align the title with the column through `columnTitleSpacing`), `shared/`
+  their tabs in `ui/app_tabs.dart` `AppTabs`, a bar at the bottom below 600 px width (`BottomTabs`: each tab as wide
+  as its label needs), a rail at the left edge from there; AppBars align the title with the column through `columnTitleSpacing`), `shared/`
   (logic ported from the web with the same test cases), `features/<area>/` screens. Same Polish copy and plain-language rules as the web; every screen has empty, loading
   and error states. Managers get their own tabs under `/kierownik` (`features/manager/`: `ManagerShell` with "Oddane
-  zmiany", "Godziny", "Powiadomienia" and the assistant's page `manager_chat.dart`; data in `manager_data.dart`,
+  zmiany", "Urlopy", "Godziny", "Powiadomienia" and the assistant's page `manager_chat.dart`; data in `manager_data.dart`,
   `refreshManager` after a decision; `TabScreen(manager: true)`). Any other `/kierownik/...` route (a push about
   "Grafik", "Dyspozycje") goes to "Na stronie" (`website_screen.dart`, `websiteRoute`/`websitePath` in `router.dart`),
   whose `WebsiteButton` opens the same website path in the phone's browser through `PhoneBridge.openWebsite`; never

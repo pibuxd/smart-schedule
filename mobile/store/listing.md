@@ -42,6 +42,7 @@ DLA KIEROWNIKA
 • Automatyczny grafik: na stronie Grafikomatu grafik powstaje sam, jednym przyciskiem, z dyspozycji zespołu i Twoich zasad. Poprawisz go przeciąganiem.
 • AI: ustal zasady grafiku w rozmowie, na przykład „Ania nie może być sama na zamknięciu”, i zapytaj, kto jeszcze nie wysłał dyspozycji.
 • Oddane zmiany: zatwierdzaj zamiany i przejęcia zmian jednym dotknięciem.
+• Urlopy: zatwierdzaj prośby o urlop jednym dotknięciem.
 • Godziny: sprawdzaj przepracowane godziny i decyduj o nadgodzinach.
 
 PROSTO I BEZPIECZNIE
@@ -74,7 +75,7 @@ zmiany,dyspozycje,piekarnia,kawiarnia,restauracja,hotel,zespół,godziny,nadgodz
 ### Co nowego w tej wersji (1.0.7)
 
 <!-- release_notes -->
-• Urlop: zaznacz „nie mogę” na dni, o które kierownik jeszcze nie pytał, albo napisz do asystenta, i jednym przyciskiem poproś o urlop.
+• Urlop: zaznacz „nie mogę” na dni, o które kierownik jeszcze nie pytał, albo napisz do asystenta, i jednym przyciskiem poproś o urlop. Kierownik decyduje w „Urlopach”.
 • Asystent przygotuje też dni do zaznaczenia i zmianę do oddania lub wzięcia. Ty potwierdzasz przyciskiem.
 • Kierownik w czacie wpisze kogoś na zmianę, poprosi o dyspozycje, zmieni stawkę i zasady swoich lokali.
 • Lokal do rozmowy z asystentem wybierasz z listy.
@@ -96,12 +97,12 @@ zmiany,dyspozycje,piekarnia,kawiarnia,restauracja,hotel,zespół,godziny,nadgodz
 ### Notatki dla recenzenta (App Review Information → Notes, po angielsku)
 
 <!-- review_notes -->
-Grafikomat is a work-schedule app for shift-based venues (bakeries, cafés, restaurants, hotels). Staff see their shifts, mark the days they can work, give away or take shifts, and report overtime; managers approve shift handovers and hours. The app is in Polish.
+Grafikomat is a work-schedule app for shift-based venues (bakeries, cafés, restaurants, hotels). Staff see their shifts, mark the days they can work, give away or take shifts, and report overtime; managers approve shift handovers, leave and hours. The app is in Polish.
 
 SIGN-IN: the app signs in with a phone number and a one-time SMS code only (no passwords). The demo account below never gets an SMS and its code never changes:
 1. On the first screen the country is already Poland (+48). Type the phone number from the user name field (9 digits).
 2. Tap "Wyślij kod SMS", then type the code from the password field.
-The account is a manager of a demo bakery with made-up people, a published schedule, a shift to approve and notifications. The manager's tabs are "Oddane zmiany" (shifts given away), "Godziny" (hours), "Powiadomienia" (notifications) and "Asystent". The account also works shifts there: the "Mój grafik" button at the top opens the employee's tabs, "Mój grafik" (my schedule), "Kiedy mogę" (availability) and "Powiadomienia"; "Przejdź do panelu kierownika" goes back.
+The account is a manager of a demo bakery with made-up people, a published schedule, a shift to approve and notifications. The manager's tabs are "Oddane zmiany" (shifts given away), "Urlopy" (leave requests), "Godziny" (hours), "Powiadomienia" (notifications) and "Asystent". The account also works shifts there: the "Mój grafik" button at the top opens the employee's tabs, "Mój grafik" (my schedule), "Kiedy mogę" (availability) and "Powiadomienia"; "Przejdź do panelu kierownika" goes back.
 
 AI ASSISTANT: the "Asystent" tab is a chat with a third-party AI model (via OpenRouter). Before the first message the app shows who receives which data and asks for consent ("Zgadzam się" / "Nie teraz"). Phone numbers and bank account numbers are never sent. The consent can be withdrawn in "Twoje dane" ("Wycofaj zgodę na asystenta").
 

@@ -36,7 +36,7 @@ void main() {
       final sent = server.requests.single;
       expect(sent.headers['X-Grafikomat-Client'], isNotNull);
       // The buttons of important changes are in this version, so the server need not word its answer around them.
-      expect(sent.headers['X-Grafikomat-Shows'], 'confirm leave');
+      expect(sent.headers['X-Grafikomat-Shows'], 'confirm leave manager_leaves');
       expect(sent.headers['X-Grafikomat-Session'], 'k1');
     });
 

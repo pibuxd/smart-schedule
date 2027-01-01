@@ -211,6 +211,18 @@ class TestOutcome:
             "Dyspozycje są zmienione. Zobaczysz je na stronie, w „Dyspozycjach”."
         ]
 
+    def test_an_app_with_the_screen_reads_the_words_of_the_website(self):
+        leaves, days = self.of("leaves"), self.of("availability")
+        older, newer = {"confirm", "leave"}, {"confirm", "leave", "manager_leaves"}
+        assert actions.outcome(leaves, self.APPLIED, on_phone=True, app_shows=older) == [
+            "Decyzja o urlopie zapisana. Zobaczysz ją na stronie, w „Urlopach”."
+        ]
+        assert actions.outcome(leaves, self.APPLIED, on_phone=True, app_shows=newer) == [
+            "Decyzja o urlopie zapisana. Zobaczysz ją w „Urlopach”."
+        ]
+        # "Dyspozycje" are on the website for every app.
+        assert "na stronie" in actions.outcome(days, self.APPLIED, on_phone=True, app_shows=newer)[0]
+
     def test_agreements_and_hours_share_one_sentence(self):
         assert actions.outcome(self.of("agreements", "hours"), self.APPLIED) == [actions.AGREEMENTS_AND_HOURS.web]
         assert actions.outcome(self.of("agreements", "hours", "reminder"), self.APPLIED, on_phone=True) == [
