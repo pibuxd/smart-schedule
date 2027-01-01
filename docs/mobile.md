@@ -304,7 +304,9 @@ wyłączony**: aplikacja jest w sklepach dla wszystkich.
   zablokowane w telefonie, „Otwórz ustawienia telefonu” prowadzi tam, a po powrocie przełącznik działa. Push przy
   otwartej aplikacji pokazuje się, a dzwonek na zakładce rośnie.
 - Urlop: pracownik zaznacza „nie mogę” na dni bez prośby o dyspozycje i odpowiada „Tak, poproś o urlop” → kierownik dostaje
-  push → dotknięcie otwiera „Urlopy” → „Zatwierdź urlop” → pracownik dostaje push o decyzji.
+  push → dotknięcie otwiera „Urlopy” → „Zatwierdź urlop” → pracownik dostaje push o decyzji. Drugi raz z włączonym
+  „Automatyczne zatwierdzanie” na dole „Urlopów”: pracownik widzi „Tak, to urlop” i od razu „Zatwierdzony”, a kierownik
+  dostaje push, że ta osoba ma urlop.
 - Kierownik: dotknięty push o „Dyspozycjach” albo „Grafiku” otwiera „Na stronie”, a „Otwórz na stronie” właściwy ekran
   w przeglądarce telefonu.
 - „Wyloguj” → kolejne powiadomienia nie przychodzą na ten telefon. „Wyloguj” w trybie samolotowym → komunikat

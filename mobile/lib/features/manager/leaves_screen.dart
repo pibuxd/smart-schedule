@@ -13,12 +13,14 @@ import '../../ui/sheet.dart';
 import '../../ui/status.dart';
 import '../../ui/theme.dart';
 import '../employee/employee_shell.dart';
+import 'automatic_leaves.dart';
 import 'manager_data.dart';
 
 const _muted = TextStyle(color: AppColors.inkMuted);
 
 /// "Urlopy" (the website's `LeavesScreen`): days employees marked "nie mogę" before anyone asked for availability and
-/// called leave. The manager agrees or refuses; the calendar says "nie mogę" either way, so no schedule changes here.
+/// called leave. The manager agrees or refuses, or lets the location approve by itself ([AutomaticLeaves]); the calendar
+/// says "nie mogę" either way, so no schedule changes here.
 class LeavesTab extends ConsumerWidget {
   const LeavesTab({super.key});
 
@@ -94,9 +96,11 @@ class LeavesTab extends ConsumerWidget {
         await ref.read(managerLeavesProvider(company.id).future);
       },
       children: [
-        const Text('Gdy pracownik poprosi o urlop, decydujesz tutaj.', style: _muted),
+        Text(leavesIntro(data?.locations ?? const []), style: _muted),
         const SizedBox(height: 16),
         content,
+        if (data != null)
+          AutomaticLeaves(companyId: company.id, locations: data.locations ?? const [], readOnly: company.readOnly),
       ],
     );
   }
@@ -168,7 +172,11 @@ class _LeaveCardState extends ConsumerState<_LeaveCard> {
     final asked = leave.ownDecision
         ? 'własny urlop kierownika'
         : 'prośba z ${shortDay(toIsoDate(leave.createdAt.toLocal()))}';
-    final decided = !leave.ownDecision && leave.decidedByName.isNotEmpty ? ', decyzja: ${leave.decidedByName}' : '';
+    final decided = leave.autoApproved
+        ? ', zatwierdzony automatycznie'
+        : !leave.ownDecision && leave.decidedByName.isNotEmpty
+        ? ', decyzja: ${leave.decidedByName}'
+        : '';
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(

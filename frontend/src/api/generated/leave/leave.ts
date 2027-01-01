@@ -103,7 +103,7 @@ export const getRequestMyLeaveUrl = () => {
 
 /**
  * My "nie mogę" days are leave: they go to the manager's tab "Urlopy" and wait for a decision. In a location I
- * manage myself they are approved at once.
+ * manage myself, or one that approves leaves automatically, they are approved at once (`status`).
  * @summary Request My Leave
  */
 export const requestMyLeave = async (leaveIn: LeaveIn, options?: Parameters<typeof apiFetch>[1]): Promise<requestMyLeaveResponse> => {
@@ -171,7 +171,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     /**
  * My "nie mogę" days are leave: they go to the manager's tab "Urlopy" and wait for a decision. In a location I
- * manage myself they are approved at once.
+ * manage myself, or one that approves leaves automatically, they are approved at once (`status`).
  * @summary Request My Leave
  */
 export const useRequestMyLeave = <TError = ErrorOut,

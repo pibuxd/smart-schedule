@@ -97,6 +97,7 @@ export 'history/models/change_record_out_by_role.dart';
 export 'history/models/change_record_out_via.dart';
 export 'history/models/changes_out.dart';
 export 'leave/leave_client.dart';
+export 'leave/models/auto_leave_location_out.dart';
 export 'leave/models/leave_in.dart';
 export 'leave/models/manager_leave_out.dart';
 export 'leave/models/manager_leave_out_status.dart';

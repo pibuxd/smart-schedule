@@ -41,6 +41,17 @@ class ManagerLeaveOut(Schema):
     decided_by_name: str
     # A leave of somebody who manages this location: approved without asking, and only they withdraw it.
     own_decision: bool
+    # Approved by the location's setting "Automatyczne zatwierdzanie urlopów": nobody decided, `decided_by_name` is "".
+    # Not required, like `locations` below: a newer app still reads an older server put back in an emergency.
+    auto_approved: bool = False
+
+
+class AutoLeaveLocationOut(Schema):
+    """A location this manager runs and its setting "Automatyczne zatwierdzanie urlopów" (`PATCH /locations/{id}`)."""
+
+    id: UUID
+    name: str
+    leave_without_approval: bool
 
 
 class ManagerLeavesOut(Schema):
@@ -52,6 +63,8 @@ class ManagerLeavesOut(Schema):
     rejected: list[ManagerLeaveOut]
     # How many wait (for the badge in the menu).
     waiting: int
+    # The locations whose managers these are, by name, for the setting on the same screen.
+    locations: list[AutoLeaveLocationOut] = Field(default_factory=list)
 
 
 def _query(ctx: TenantContext):
@@ -70,13 +83,14 @@ def _leave_out(leave: LeaveRequest) -> ManagerLeaveOut:
         decided_at=leave.decided_at,
         decided_by_name=leave.decided_by.shown_name if leave.decided_by else "",
         own_decision=services.is_own_decision(leave),
+        auto_approved=leave.auto_approved,
     )
 
 
 @router.post("/me/leaves", response={201: MyLeaveOut, **ERRORS})
 def request_my_leave(request, payload: LeaveIn):
     """My "nie mogę" days are leave: they go to the manager's tab "Urlopy" and wait for a decision. In a location I
-    manage myself they are approved at once."""
+    manage myself, or one that approves leaves automatically, they are approved at once (`status`)."""
     ctx, profile = employee_context(request, payload.company_id)
     ctx.require_writable()
     return Status(201, my_leave_out(services.request_leave(profile, payload.days, ctx.user)))
@@ -113,7 +127,11 @@ def manager_leaves(request, company_id: UUID):
     for leave in rows:
         by_status[leave.status].append(_leave_out(leave))
     by_status["rejected"].sort(key=lambda leave: leave.decided_at, reverse=True)
-    return ManagerLeavesOut(**by_status, waiting=len(by_status["pending"]))
+    locations = [
+        AutoLeaveLocationOut(id=row.pk, name=row.name, leave_without_approval=row.leave_without_approval)
+        for row in ctx.managed_locations().filter(archived_at__isnull=True).order_by("name")
+    ]
+    return ManagerLeavesOut(**by_status, waiting=len(by_status["pending"]), locations=locations)
 
 
 def _decide(request, leave_id: UUID, approve: bool) -> ManagerLeaveOut:

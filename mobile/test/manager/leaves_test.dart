@@ -17,6 +17,7 @@ const leave = {
   'decided_at': null,
   'decided_by_name': '',
   'own_decision': false,
+  'auto_approved': false,
 };
 final approved = {
   ...leave,
@@ -137,6 +138,52 @@ void main() {
     expect(find.text('Zatwierdź urlop'), findsNothing);
     expect(find.text('Odrzuć'), findsNothing);
     expect(find.text('Cofnij zgodę'), findsNothing);
+  });
+
+  testWidgets('lets a location approve leaves automatically', (tester) async {
+    var locations = [
+      {'id': 'l1', 'name': 'Rynek', 'leave_without_approval': false},
+      {'id': 'l2', 'name': 'Centrum', 'leave_without_approval': true},
+    ];
+    final server = managerServer()
+      ..on('GET /api/manager/leaves', (_) => Reply(200, leavesJson(locations: locations)))
+      ..on('PATCH /api/locations/l1', (sent) {
+        locations = [
+          for (final location in locations) {...location, 'leave_without_approval': true},
+        ];
+        return Reply(200, place('l1', 'Rynek'));
+      });
+    await open(tester, server);
+    expect(find.textContaining('włączone w 1 z 2 lokali'), findsOneWidget);
+    expect(find.textContaining('W części lokali'), findsOneWidget);
+    await tapOn(tester, find.textContaining('Automatyczne zatwierdzanie'));
+    await tapOn(tester, find.text('Rynek'));
+    // Only the switch is sent: a location's other settings stay as they are.
+    expect(server.sent('PATCH /api/locations/l1').single.body, {'leave_without_approval': true});
+    expect(tester.widgetList<SwitchListTile>(find.byType(SwitchListTile)).map((tile) => tile.value), [true, true]);
+    expect(find.textContaining('Urlopy zatwierdzają się automatycznie.'), findsOneWidget);
+  });
+
+  testWidgets('keeps the switch as it was when saving fails', (tester) async {
+    final server = api()..on('PATCH /api/locations/l1', (_) => const Reply(403, {'detail': 'Nie kierujesz lokalem.'}));
+    await open(tester, server);
+    await tapOn(tester, find.textContaining('Automatyczne zatwierdzanie'));
+    await tapOn(tester, find.text('Zatwierdzaj urlopy automatycznie'));
+    expect(find.text('Nie kierujesz lokalem.'), findsOneWidget);
+    expect(tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value, isFalse);
+  });
+
+  testWidgets('says that a leave was approved automatically, and it can be taken back', (tester) async {
+    await open(
+      tester,
+      api(
+        approved: [
+          {...approved, 'auto_approved': true, 'decided_by_name': ''},
+        ],
+      ),
+    );
+    expect(find.textContaining('zatwierdzony automatycznie'), findsOneWidget);
+    expect(find.text('Cofnij zgodę'), findsOneWidget);
   });
 
   testWidgets('shows a plain error with a retry button', (tester) async {

@@ -15,6 +15,7 @@ from apps.tenancy.models import Location, LocationGroup, Membership, Role
 from engine.rules_catalog import RULES_BY_CODE
 
 HANDOVER = "Przejęcie oddanej zmiany bez zatwierdzania"
+LEAVES = "Automatyczne zatwierdzanie urlopów"
 ORDER = "Kolejność zasad"
 
 
@@ -26,7 +27,10 @@ class _Snapshot:
 
         self.items = _rules_out(_Scope(ctx, scope, obj)).items
         self.names = Names.of(ctx, obj) if scope == "location" else Names({}, {})
-        self.handover = obj.handover_without_approval if scope == "location" else None
+        # The location's two switches outside the catalog of rules.
+        self.switches = (
+            {HANDOVER: obj.handover_without_approval, LEAVES: obj.leave_without_approval} if scope == "location" else {}
+        )
 
     def changes_since(self, before: _Snapshot) -> list[dict[str, str]]:
         found = []
@@ -39,8 +43,9 @@ class _Snapshot:
         then, now = ([i.code for i in one.items if i.enabled] for one in (before, self))
         if [code for code in then if code in now] != [code for code in now if code in then]:
             found.append(change(ORDER, _order(then), _order(now)))
-        if self.handover != before.handover:
-            found.append(change(HANDOVER, *("włączone" if s.handover else "wyłączone" for s in (before, self))))
+        for label, on in self.switches.items():
+            if on != before.switches[label]:
+                found.append(change(label, *("włączone" if now else "wyłączone" for now in (not on, on))))
         return found
 
 
