@@ -321,6 +321,8 @@ ACTIONS = (
     ),
 )
 BY_NAME = {action.name: action for action in ACTIONS}
+# Every button an entry of a plan can carry: the actions' own and the ones an entry names for itself.
+BUTTONS = frozenset({action.button for action in ACTIONS if action.button} | set(supplements.BUTTONS.values()))
 
 
 def has(plan: dict[str, Any] | None, name: str) -> bool:

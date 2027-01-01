@@ -832,13 +832,18 @@ class ReadEvidence:
     dates: set[str] = field(default_factory=set)
     times: set[str] = field(default_factory=set)
     reports: list[ReportFigures] = field(default_factory=list)
+    # Names that hold an amount ("Noc 6 zł"): quoted word for word they are a name, not a claim about money.
+    names: set[str] = field(default_factory=set)
+    # "Historia zmian": the rules whose newest record read says „bez wyjątków” after the change, and those it does not.
+    strict: set[str] = field(default_factory=set)
+    loose: set[str] = field(default_factory=set)
 
     def add(self, other: ReadEvidence) -> None:
         """One more read, of the same tool or of another one."""
         scopes = [scope for scope in (self.scope, other.scope) if scope]
         self.scope = "; ".join(dict.fromkeys(scopes))
         self.report = "\n".join(dict.fromkeys(filter(None, [self.report, other.report])))
-        for name in ("money", "hours", "rates", "extras", "percents", "dates", "times"):
+        for name in ("money", "hours", "rates", "extras", "percents", "dates", "times", "names", "strict", "loose"):
             getattr(self, name).update(getattr(other, name))
         self.reports += other.reports
 
@@ -890,6 +895,13 @@ def read_evidence(value, scope: str) -> ReadEvidence:
                 amounts = MONEY_CLAIM.findall(f"{item['before']} {item['after']}")
                 evidence.money.update(map(_number, amounts))
                 evidence.rates.update(map(_number, amounts))
+                # The newest record comes first, so it is the one that says how the rule stands now.
+                what = str(item.get("what") or "")
+                if what and what not in evidence.strict | evidence.loose:
+                    (evidence.strict if STRICT.search(str(item["after"])) else evidence.loose).add(what)
+            for key, entry in item.items():
+                if isinstance(entry, str) and (key == "name" or key.endswith("_name")) and MONEY_CLAIM.search(entry):
+                    evidence.names.add(entry)
             counted = [s for s in item.get("supplements") or [] if isinstance(s, dict) and s.get("amount")]
             extra = item.get("supplements_pay") or sum(s["amount"] for s in counted)
             # What a supplement gives an hour, for "ile za 3 niedziele po 8 godzin".
@@ -1206,6 +1218,29 @@ UNSURE_FIGURES = "Nie wszystkie liczby w odpowiedzi zgadzały się z danymi, wi�
 READ_FIRST = "Ta odpowiedź mówi o danych, których w tej rozmowie nie odczytano. Odczytaj je narzędziem i odpowiedz."
 
 
+STRICT = re.compile(r"bez wyjątk", re.I)
+NOT_STRICT = (
+    "We wpisie „Historii zmian” zasada „{rule}” nie jest „bez wyjątków”. Podaj tylko to, co stoi we wpisie: before "
+    "to stan przed zmianą, after po niej. Niczego nie dopisuj."
+)
+
+
+def _strict_by_mistake(box: Toolbox, text: str) -> str:
+    """A rule the answer calls „bez wyjątków” although the record read says it is not: "liczba dni z 6 na 5, zasada
+    dalej włączona i bez wyjątków" stood over a record without those words (try-out of 1.01.2027). Whether a rule has
+    exceptions differs between locations, and the model takes it from another one."""
+    history = box.evidence.get("change_history")
+    if history is None:
+        return ""
+    for sentence in SENTENCE_END.split(text):
+        if not STRICT.search(sentence) or re.search(r"\bnie\b[^.!?]*bez wyjątk", sentence, re.I):
+            continue
+        for rule in sorted(history.loose - history.strict):
+            if rule.casefold() in sentence.casefold():
+                return rule
+    return ""
+
+
 def check_answer(box: Toolbox, source: str, text: str, question: str, known: str = "") -> AnswerCheck:
     """Check the figures of an answer against what was read in this turn. `known`: what the app itself told the model
     (its context); figures from there and from the person's own message need no read.
@@ -1213,6 +1248,22 @@ def check_answer(box: Toolbox, source: str, text: str, question: str, known: str
     Money must come from the data, and in the hours report from the right person. Other figures only send the model
     back to the data once: it may count or conclude ("nie masz wtedy zmiany"), and until 24.12.2026 a strict check
     replaced even "Proszę!" or "11 godzin odpoczynku" with an error."""
+    # A name that was read may hold an amount (a supplement called "Noc 6 zł"). Quoted word for word it is a name:
+    # the answer to "Jakie mamy dodatki?" was replaced with a refusal for the amount in one (try-out of 1.01.2027).
+    names = sorted({n for e in box.evidence.values() for n in e.names if n in text}, key=len, reverse=True)[:20]
+    marks = {f"⟦{chr(ord('a') + number)}⟧": name for number, name in enumerate(names)}
+    for mark, name in marks.items():
+        text = text.replace(name, mark)
+    check = _check_words(box, source, text, question, known)
+    if not check.problem and (rule := _strict_by_mistake(box, check.text)):
+        check = replace(check, problem=NOT_STRICT.format(rule=rule))
+    shown = check.text
+    for mark, name in marks.items():
+        shown = shown.replace(mark, name)
+    return replace(check, text=shown)
+
+
+def _check_words(box: Toolbox, source: str, text: str, question: str, known: str) -> AnswerCheck:
     text = SCOPE_NOTE.sub("", text)
     read = any(call.get("status") == 200 for call in box.calls)
     given = f"{known}\n{question}"

@@ -2437,6 +2437,11 @@ Zakres: spec.md, „Asystent”. Tylko backend, bez zmian w API i bez migracji.
    odsyła ją raz do modelu z powodem, dopiero potem aplikacja pokazuje raport (`UNSURE_FIGURES`) albo, gdy kwoty nie
    ma skąd wziąć, `NO_VERIFIED_DATA`. Inne liczby i godziny tylko odsyłają do modelu, nigdy nie zastępują odpowiedzi.
    Pytania ogólne nie wymagają odczytu. Odpowiedź wysłana razem z odczytami czeka na ich wyniki.
+   Kwota w nazwie odczytanej rzeczy (dodatek „Noc 6 zł”) nie jest twierdzeniem o pieniądzach, gdy odpowiedź cytuje tę
+   nazwę dosłownie (`ReadEvidence.names`); ta sama kwota podana poza nazwą dalej wymaga danych. Gdy odpowiedź z
+   „Historii zmian” nazywa zasadę „bez wyjątków”, a najnowszy odczytany wpis tej zasady tego nie mówi
+   (`_strict_by_mistake`), model dostaje ją raz z powrotem (`NOT_STRICT`): to, czy zasada ma wyjątki, różni się
+   między lokalami.
    `ReadEvidence` zbiera kilka odczytów naraz: w raporcie godzin osobno dla miesiąca (`ReportFigures`: osoby, sumy,
    lokale, stanowiska, dni). Zdania dzieli `_pieces`; zdanie bez imienia należy do osób z poprzedniego.
 2. **Ponawianie** (`llm.may_retry`, `RETRY_DELAYS`): połączenie, 408, 429, 5xx, błąd dostawcy w odpowiedzi 200 i nie-JSON;
@@ -3773,6 +3778,9 @@ wchodzi pięć zabezpieczeń, każde osobno. O dostępie decyduje zawsze serwer,
    (`waiting`, `done`, `closed`), a model w historii widzi, co potwierdzono. Naraz najwyżej `MAX_SENSITIVE` (10) wpisów, żeby
    nikt nie klikał długiej listy bez czytania. Nowe działanie tego rodzaju to wiersz w `ACTIONS` i funkcja zapisu; strona i
    aplikacja pokażą je same. Testy: `tests/test_assistant_sensitive.py`, `Assistant.test.tsx`, `manager_chat_test.dart`.
+   Odpowiedź modelu nie odsyła do przycisku, którego plan nie ma: zdanie o przycisku planu, którego wpis nie czeka,
+   odpada (`services._without_missing_buttons`), a gdy aplikacja nikogo nie zaprosi, odpadają też zdania modelu
+   o zaproszeniu (`_without_inviting`) i zostają uwagi z powodem.
    Telefon trzyma starszą aplikację jeszcze długo po zmianie serwera, a wersja sprzed tych przycisków nie pokazuje ani
    ich, ani wpisów. Aplikacja mówi więc w nagłówku `X-Grafikomat-Shows`, co umie pokazać (`confirm`), a serwer pyta
    `native.app_shows`: wersja, która tego słowa nie podaje, dostaje zamiast uwagi o przycisku zdanie z samą zmianą i
@@ -4273,9 +4281,12 @@ a każde usunięcie ma własny przycisk ([90](#s90)). Spec: „Asystent kierowni
    rodzajów zmian i osób, bez narzędzi, więc polecenie ukryte w cudzej prośbie do niej nie dochodzi. Część codzienna
    przekazuje jej wiadomość przez `people_request` (punkt 15 instrukcji) i sama nie ma pola na usunięcie.
 2. **Słowa kierownika.** `removals.check` bierze usunięcie pod uwagę tylko wtedy, gdy bieżąca wiadomość mówi
-   o usuwaniu (`_DELETES`) albo odpowiada na pytanie tego modułu (`is_ours`), a przywrócenie, gdy mówi o przywracaniu
-   (`_RESTORES`). Nazwa stanowiska, rodzaju zmiany i osoby musi stać w tej samej wiadomości (`assistant/written.py`);
-   wcześniejsze liczą się tylko przy odpowiedzi na pytanie. Reszta odpada bez słowa, z wpisem w logu.
+   o usuwaniu (`_DELETES`) albo odpowiada na pytanie: tego modułu (`is_ours`) albo dowolne, zadane zaraz po własnej
+   wiadomości kierownika o usuwaniu (`_answers`), bo model pyta też własnymi słowami („Które stanowisko usunąć? Na
+   liście są…”). Przywrócenie tak samo: wiadomość mówi o przywracaniu (`_RESTORES`) albo odpowiada na pytanie po
+   takiej wiadomości. Nazwa stanowiska, rodzaju zmiany i osoby musi stać w tej samej wiadomości
+   (`assistant/written.py`). Odpowiedź na pytanie modułu może się oprzeć na wcześniejszych wiadomościach kierownika,
+   odpowiedź na pytanie modelu tylko na tej, po której padło. Reszta odpada bez słowa, z wpisem w logu.
 3. **Co znika przy okazji.** Zdanie przy przycisku buduje aplikacja z `deletions.effects`: osoby ze stanowiskiem, zmiany
    bez obsady, zmiany, które znikną pracownikom, powiadomienia, zmiany, które zostają, bo się zaczęły, oddawane zmiany.
    Odmowa z `effects` (zasada używa stanowiska, trwa układanie, wszystko się zaczęło) blokuje plan od razu.
