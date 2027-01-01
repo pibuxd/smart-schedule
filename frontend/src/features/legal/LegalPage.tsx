@@ -1,8 +1,9 @@
 import { Link } from '@tanstack/react-router'
-import { useEffect, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 
 import { Wordmark } from '../../components/Wordmark'
 import { PageTitle, SectionTitle } from '../../components/ui/heading'
+import { usePageTitle } from '../../lib/page-title'
 
 /**
  * A public page for anyone, logged in or not (the stores link to it): the privacy policy, how to delete an account and
@@ -21,13 +22,7 @@ export function LegalPage({
   children: ReactNode
 }) {
   // Search engines list these pages on their own, so each has its own title.
-  useEffect(() => {
-    const before = document.title
-    document.title = `${title} | Grafikomat`
-    return () => {
-      document.title = before
-    }
-  }, [title])
+  usePageTitle(title)
 
   return (
     <main className="mx-auto grid max-w-(--column) gap-6 px-4 pt-6 pb-12">

@@ -5,6 +5,7 @@ import home from '../index.html?raw'
 import robots from '../public/robots.txt?raw'
 import sitemap from '../public/sitemap.xml?raw'
 import { OPERATOR } from './features/legal/operator'
+import { SITE_TITLE } from './lib/page-title'
 
 function read(html: string) {
   const page = new DOMParser().parseFromString(html, 'text/html')
@@ -23,13 +24,18 @@ describe('what search engines show about Grafikomat', () => {
     ['the page about how it works', about],
   ])('%s has a title and a description that fit in a result, the same in the preview of a link', (_name, html) => {
     const page = read(html)
-    expect(page.title).toContain('Grafikomat')
-    expect(page.title.length).toBeLessThanOrEqual(60)
+    const title = page.content('meta[property="og:title"]')
+    expect(title).toContain('Grafikomat')
+    expect(title.length).toBeLessThanOrEqual(60)
     const description = page.content('meta[name="description"]')
     expect(description.length).toBeGreaterThan(100)
     expect(description.length).toBeLessThanOrEqual(155)
-    expect(page.content('meta[property="og:title"]')).toBe(page.title)
     expect(page.content('meta[property="og:description"]')).toBe(description)
+  })
+
+  it('says only the name in the browser tab of the app, and the whole title on the plain page', () => {
+    expect(read(home).title).toBe(SITE_TITLE)
+    expect(read(about).title).toBe(read(about).content('meta[property="og:title"]'))
   })
 
   it('gives the same contact in the footer of the plain page as on the home page', () => {
