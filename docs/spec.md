@@ -686,7 +686,8 @@ Kierownik ma od razu widzieć, czy grafik jest dobry i co zostało do sprawdzeni
 - **Publikacja** zapisuje wersję i powiadamia pracowników. Luki nie blokują publikacji, twarde problemy tak. Poprawkę
   opublikowanego grafiku blokuje tylko to, co sama psuje, a nie problem, który ten grafik już miał.
 - **Po publikacji** pod kartą jest odcinek z tym, co się stało: „Opublikowane. 23 osoby widzą już swoje zmiany.” albo
-  „Poprawione. 2 osoby mają inne zmiany.” Wymienia też osoby bez przyjętego zaproszenia, bo im trzeba powiedzieć samemu.
+  „Poprawione. 2 osoby mają inne zmiany.” Wymienia też osoby bez przyjętego zaproszenia, bo im trzeba powiedzieć samemu,
+  i daje [gotową wiadomość](#wiadomość-dla-pracowników) dla nich.
   Liczby są z serwera: aplikacja nie twierdzi, że coś wysłała komuś, kto tego nie zobaczy.
 - **Popraw grafik** robi z opublikowanego grafiku nowy szkic. Tak samo poprawia się dni, które minęły, gdy ktoś zamienił
   się poza aplikacją: po publikacji godziny się przeliczą. Przed publikacją widać, komu zmieniają się osoby albo godziny.

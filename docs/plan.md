@@ -4728,7 +4728,8 @@ taka obsada i co jeszcze można zrobić, jest zwinięte pod listą.
 **5. Układanie i publikacja.** `RunProgress` bierze zegar z `GenerationRunOut.started_at`, a liczby z `facts`, więc wraca do
 nich po przejściu na inny ekran. `DoneSlip` mówi tylko to, co odpowiedział serwer (`PublishedOut`, wynik układania). Należy do
 wersji (`Done.versionId`), więc przeżywa ponowne czytanie i znika przy innej wersji. Przycisk, który coś zaczął, często znika
-razem z oknem, więc okna mają `returnFocus`: fokus idzie na blok układania albo na odcinek.
+razem z oknem, więc okna mają `returnFocus`: fokus idzie na blok układania albo na odcinek. Gdy `PublishedOut.not_joined`
+kogoś wymienia, odcinek ma w środku `CrewMessage kind="published"` ([111](#s111), punkt 5).
 
 **6. Jeden znacznik.** Etykietę okresu daje `periodTag(period)` w `words.ts`, na „Grafiku”, „Dyspozycjach” i „Lokalach” ta sama:
 poprawka opublikowanego grafiku to zawsze `CORRECTION_WAITS` („Poprawki czekają na publikację”). Listę „Okres grafiku” na obu

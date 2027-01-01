@@ -167,7 +167,7 @@ function PeriodSchedule({
         <ScheduleCard
           head={head}
           tag={periodTag(period)}
-          slip={head.done && <DoneSlip done={head.done} onClose={() => setDone(null)} />}
+          slip={head.done && <DoneSlip done={head.done} period={period} onClose={() => setDone(null)} />}
         >
           {!period.active_run_id && (
             <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 pb-[3px]">

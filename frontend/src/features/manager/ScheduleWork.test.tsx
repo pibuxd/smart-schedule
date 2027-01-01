@@ -311,7 +311,7 @@ describe('publishing', () => {
     const calls = await publish({ correction: false, seen_by: 23, notified: 23, not_joined: ['Ewa Lis', 'Jan Kot'] })
     expect(slip('Opublikowane.')).toHaveTextContent('23 osoby widzą już swoje zmiany.')
     expect(slip('Opublikowane.')).toHaveTextContent(
-      'Bez przyjętego zaproszenia: Ewa Lis, Jan Kot. Te osoby nie widzą jeszcze grafiku, więc powiedz im o zmianach.',
+      'Grafiku jeszcze nie widzą: Ewa Lis, Jan Kot. Najpierw muszą przyjąć zaproszenie.',
     )
     // The screen reader goes on from the slip, not from the top of the page.
     await waitFor(() => expect(slip('Opublikowane.').parentElement).toHaveFocus())
@@ -323,7 +323,21 @@ describe('publishing', () => {
   it('says after a correction how many people have other shifts', async () => {
     await publish({ correction: true, seen_by: 23, changed_people: ['Anna Wróbel'], not_joined: ['Ewa Lis'] })
     expect(slip('Poprawione.')).toHaveTextContent('1 osoba ma inne zmiany.')
-    expect(slip('Poprawione.')).toHaveTextContent('Ta osoba nie widzi jeszcze grafiku, więc powiedz jej o zmianach.')
+    expect(slip('Poprawione.')).toHaveTextContent('Grafiku jeszcze nie widzi: Ewa Lis. Najpierw musi przyjąć zaproszenie.')
+  })
+
+  it('gives the words for those who have not joined yet, without their names, and nothing when everybody has', async () => {
+    const writeText = vi.fn(async () => {})
+    vi.stubGlobal('navigator', Object.assign(Object.create(window.navigator), { clipboard: { writeText } }))
+    await publish({ correction: false, seen_by: 23, not_joined: ['Ewa Lis'] })
+    fireEvent.click(within(slip('Opublikowane.')).getByRole('button', { name: 'Skopiuj wiadomość dla pracowników' }))
+    expect(await within(slip('Opublikowane.')).findByText(/^Skopiowane\./)).toBeInTheDocument()
+    expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/^Cześć! Grafik na dni od 1 do \d+ grudnia jest gotowy\./))
+    expect(writeText).not.toHaveBeenCalledWith(expect.stringContaining('Lis'))
+    cleanup()
+    await publish({ correction: false, seen_by: 24, not_joined: [] })
+    expect(slip('Opublikowane.')).toHaveTextContent('24 osoby widzą już swoje zmiany.')
+    expect(screen.queryByRole('button', { name: 'Skopiuj wiadomość dla pracowników' })).not.toBeInTheDocument()
   })
 
   it('has one tag for a correction that waits, and says the same on the list of periods', async () => {

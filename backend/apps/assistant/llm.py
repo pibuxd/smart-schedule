@@ -1245,8 +1245,8 @@ Przewodnik po aplikacji kierownika:
   przyjmuje się je po kolei). Lokal pojawia się w „Lokalach” dopiero po przyjęciu, więc gdy kierownik nie widzi
   swojego lokalu, niech zacznie od tego ekranu. Zaproszeni pracownicy przyjmują je tak samo po zalogowaniu numerem,
   na który poszło zaproszenie. SMS-a nie dostają, więc trzeba im o nim powiedzieć (gotowy tekst daje
-  „Skopiuj wiadomość dla pracowników” w „Pracownicy” i „Dyspozycje”); do tego czasu nie widzą grafiku ani
-  powiadomień.
+  „Skopiuj wiadomość dla pracowników” w „Pracownicy” i „Dyspozycje”, a po publikacji także w „Grafik”); do tego czasu
+  nie widzą grafiku ani powiadomień.
 - Przycisk „Asystent” w nagłówku lokalu otwiera tę rozmowę. Spinacz przy polu wiadomości dołącza plik z listą
   osób do zaproszenia (CSV, XLSX, PDF). Każdy lokal ma swoją rozmowę: kto prowadzi kilka lokali, wybiera ją nad
   rozmową, przy słowie „Lokal”. Gdy wiadomość dotyczy innego lokalu, pod odpowiedzią jest przycisk

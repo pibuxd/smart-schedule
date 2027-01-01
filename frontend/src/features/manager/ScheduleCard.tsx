@@ -163,7 +163,7 @@ export function VersionCard({
       head={head}
       tag={versionTag(data)}
       standing={deleted ? undefined : standing(data)}
-      slip={head.done && <DoneSlip ref={slip} done={head.done} onClose={() => head.onDone(null)} />}
+      slip={head.done && <DoneSlip ref={slip} done={head.done} period={head.period} onClose={() => head.onDone(null)} />}
       versions={
         data.history.length > 1 && (
           <Select

@@ -1,13 +1,14 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { type ReactNode, type RefObject, useEffect, useRef } from 'react'
+import { type RefObject, useEffect, useRef } from 'react'
 
-import type { GenerationRunOut, PublishedOut, VersionOut } from '../../api/generated/model'
+import type { GenerationRunOut, PeriodOut, PublishedOut, VersionOut } from '../../api/generated/model'
 import { usePublishSchedule } from '../../api/generated/scheduling/scheduling'
 import { Button } from '../../components/ui/button'
 import { Sheet } from '../../components/ui/sheet'
 import { Slip } from '../../components/ui/slip'
 import { InlineError, Note } from '../../components/ui/status'
 import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
+import { CrewMessage } from './CrewMessage'
 import { formFor, people, shifts as shiftsWord } from './words'
 
 /** "Opublikuj": what happens to whom, and asks once. `returnFocus`: the slip, which comes when it is done. */
@@ -83,7 +84,7 @@ export type Done =
   | { kind: 'arranged'; versionId: string | null; run: GenerationRunOut }
 
 /** One word, one fact and what is still up to the manager. Only what the server said: nothing is "sent" here. */
-function doneWords(done: Done): { word: string; fact: string; more?: ReactNode } {
+function doneWords(done: Done): { word: string; fact: string; more?: string } {
   if (done.kind === 'arranged') {
     const version = done.run.versions.find((v) => v.id === done.versionId)
     if (!version) return { word: 'Anulowane.', fact: 'Nic się nie zmieniło.' }
@@ -94,30 +95,35 @@ function doneWords(done: Done): { word: string; fact: string; more?: ReactNode }
       more: 'To szkic. Pracownicy zobaczą go, gdy go opublikujesz.',
     }
   }
-  const { correction, changed_people: changed = [], seen_by: seen = 0, not_joined: waiting = [] } = done.result
-  const more = waiting.length > 0 && (
-    <>
-      Bez przyjętego zaproszenia: {waiting.join(', ')}. {waiting.length === 1 ? 'Ta osoba nie widzi' : 'Te osoby nie widzą'}{' '}
-      jeszcze grafiku, więc powiedz {waiting.length === 1 ? 'jej' : 'im'} o zmianach.
-    </>
-  )
+  const { correction, changed_people: changed = [], seen_by: seen = 0 } = done.result
   if (correction) {
     const fact =
       changed.length > 0
         ? `${people(changed.length)} ${formFor(changed.length, ['ma', 'mają', 'ma'])} inne zmiany.`
         : 'Zmiany pracowników zostały takie same.'
-    return { word: 'Poprawione.', fact, more }
+    return { word: 'Poprawione.', fact }
   }
   const fact =
     seen > 0
       ? `${people(seen)} ${formFor(seen, ['widzi', 'widzą', 'widzi'])} już swoje zmiany.`
       : 'Nikt nie ma w nim jeszcze zmiany, którą mógłby zobaczyć.'
-  return { word: 'Opublikowane.', fact, more }
+  return { word: 'Opublikowane.', fact }
 }
 
 /** The slip under the card: stays until it is closed or another version comes on screen, whatever is read again. */
-export function DoneSlip({ done, onClose, ref }: { done: Done; onClose: () => void; ref?: RefObject<HTMLDivElement | null> }) {
+export function DoneSlip({
+  done,
+  period,
+  onClose,
+  ref,
+}: {
+  done: Done
+  period: PeriodOut
+  onClose: () => void
+  ref?: RefObject<HTMLDivElement | null>
+}) {
   const { word, fact, more } = doneWords(done)
+  const notJoined = (done.kind === 'published' && done.result.not_joined) || []
   const own = useRef<HTMLDivElement>(null)
   const slip = ref ?? own
   // What had the focus (the arranging, its "Anuluj") is gone: the keyboard goes on from here.
@@ -127,7 +133,10 @@ export function DoneSlip({ done, onClose, ref }: { done: Done; onClose: () => vo
   return (
     <div ref={slip} tabIndex={-1} className="outline-none">
       <Slip attached word={word} more={more} onClose={onClose}>
-        {fact}
+        <p className="m-0">{fact}</p>
+        {notJoined.length > 0 && (
+          <CrewMessage kind="published" names={notJoined} period={{ start: period.start, end: period.end }} />
+        )}
       </Slip>
     </div>
   )
