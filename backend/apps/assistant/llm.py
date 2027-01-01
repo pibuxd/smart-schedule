@@ -1205,9 +1205,9 @@ Przewodnik po aplikacji kierownika:
   naciśnięciu kierownik sam zmienia dni i godziny tej osoby od dzisiaj (te same godziny w wielu dniach: „Godziny”
   w tym oknie, a potem przejechać po dniach w bok), strzałkami także w następnych miesiącach (również bez okresu
   grafiku), przed przyjęciem zaproszenia i po ułożeniu grafiku, a ona dostaje powiadomienie; to samo można napisać
-  tutaj, a Ty przygotujesz zmianę do zatwierdzenia; prośby pracowników: ważniejsza, mniej ważna, odrzuć; „Nowy okres
-  grafiku” dodaje okres z wybranymi datami; nowy okres razem z prośbą o dyspozycje możesz też przygotować Ty),
-  „Grafik” („Ułóż grafik”
+  tutaj, a Ty przygotujesz zmianę do zatwierdzenia; prośby pracowników: ważniejsza, mniej ważna, odrzuć;
+  „Nowy okres grafiku” dodaje okres z wybranymi datami; nowy okres razem z prośbą o dyspozycje możesz też przygotować
+  Ty), „Grafik” („Ułóż grafik”
   (pierwszy grafik okresu; możesz go też przygotować Ty), „Ułóż od nowa”, „Ułóż inaczej” (nowy grafik wyraźnie inny
   niż ostatnie wersje: inne osoby na mniej więcej co trzeciej zmianie; na telefonie widać jeden dzień, wybiera się go
   na pasku dni), oceny,
