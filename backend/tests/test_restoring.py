@@ -788,7 +788,7 @@ def test_what_deleting_a_schedule_would_take_is_known_before(shop, published, mo
 def test_what_deleting_a_period_would_take_is_known_before(shop, draft, published):
     from apps.deletions import effects
 
-    assert "Najpierw usuń go koszem" in effects.of_period(shop["period"]).refusal
+    assert "Najpierw usuń ten grafik" in effects.of_period(shop["period"]).refusal
 
     _delete(published, shop["manager"], published=True)
     with_requests(shop)

@@ -13,6 +13,8 @@ class ScoresOut {
     required this.isComplete,
     required this.isValid,
     required this.notes,
+    this.rulesMeasured = true,
+    this.requestsMeasured = true,
     this.additionalProperties = const {},
   });
 
@@ -28,6 +30,8 @@ class ScoresOut {
     isComplete: json["is_complete"] as bool,
     isValid: json["is_valid"] as bool,
     notes: (json["notes"] as List<Object?>).map((item) => item as String).toList(),
+    rulesMeasured: json.containsKey("rules_measured") ? json["rules_measured"] as bool : true,
+    requestsMeasured: json.containsKey("requests_measured") ? json["requests_measured"] as bool : true,
     additionalProperties: {
       for (final entry in json.entries)
         if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
@@ -56,6 +60,10 @@ class ScoresOut {
 
   final List<String> notes;
 
+  final bool rulesMeasured;
+
+  final bool requestsMeasured;
+
   static const _knownKeys = <String>{
     "holes",
     "slots",
@@ -68,6 +76,8 @@ class ScoresOut {
     "is_complete",
     "is_valid",
     "notes",
+    "rules_measured",
+    "requests_measured",
   };
 
   final Map<String, Object?> additionalProperties;
@@ -86,5 +96,7 @@ class ScoresOut {
     "is_complete": this.isComplete,
     "is_valid": this.isValid,
     "notes": this.notes.map((item) => item).toList(),
+    "rules_measured": this.rulesMeasured,
+    "requests_measured": this.requestsMeasured,
   };
 }

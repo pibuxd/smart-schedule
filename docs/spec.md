@@ -391,7 +391,7 @@ Kierownik może usunąć wszystko, co dodał, a historia grafików i godzin zost
 - **Lokal** (właściciel): usunąć można tylko lokal bez pracowników i okresów. Lokal, który działał, idzie do archiwum.
 - **Okres grafiku**: gdy nie ma opublikowanego grafiku i nikt w nim nie pracował. Znika ze szkicami i prośbami na ten
   okres, dyspozycje zostają.
-- **Grafik** (kosz w „Grafiku”): znika tylko wersja na ekranie, zawsze po potwierdzeniu.
+- **Grafik** („Więcej” w „Grafiku”): znika tylko wersja na ekranie, zawsze po potwierdzeniu.
   - **Szkic**: bieżąca jest znów wersja sprzed niego, a gdy nie zostaje żadna, okres wraca do zbierania dyspozycji.
   - **Opublikowany grafik** („Usuń grafik”): pracownicy przestają go widzieć i dostają powiadomienie. Zostaje nowszy
     szkic, jeśli był; inaczej wersja sprzed niego wraca jako szkic (sama się nie publikuje), a gdy nie ma żadnej, okres
@@ -521,8 +521,12 @@ zostają puste miejsca. Nie liczy się dzień, w którym ktoś sam prosi o dwie 
 - Gdy dzień ma kilka [zestawów zmian](#zestawy-zmian), generator wybiera jeden, a główny ma pierwszeństwo.
 - **Każdy lokal osobno**, z własnymi zasadami. „Ułóż dla wszystkich” uruchamia osobne układanie dla każdego. Zmiany, które
   osoba ma w innych lokalach (opublikowane i w najnowszych szkicach), są zajęte i liczą się do jej godzin i odpoczynku.
+- **W czasie układania** karta nad grafikiem pokazuje, co się układa: ile zmian, ile osób (i ile z nich wysłało
+  dyspozycje), ile zasad, oraz zegar. Paska z procentem nie ma, bo nikt nie wie, ile jeszcze potrwa. Można przejść na inny
+  ekran, szkic poczeka.
 - **Ocena** to trzy liczby: zmiany bez obsady, „Zasady kierownika” w % i „Prośby pracowników” w %. Grafik z lukami jest
-  oznaczony jako niekompletny i nie może wyglądać na dobry.
+  oznaczony jako niekompletny i nie może wyglądać na dobry. Gdy nie ma czego mierzyć (żadnej zasady ani prośby),
+  zamiast 100% są słowa.
 - **Niezależny walidator** sprawdza każdy wynik i ma ostatnie słowo. Ten sam walidator pilnuje ręcznych zmian.
 - **Stabilność**: ponowne układanie w trakcie okresu nie rusza dni, które minęły, ani zmian, które się już zaczęły. Każda
   zmiana względem opublikowanego grafiku kosztuje, żeby jedna nieobecność nie przetasowała całego miesiąca.
@@ -534,13 +538,32 @@ zostają puste miejsca. Nie liczy się dzień, w którym ktoś sam prosi o dwie 
 
 ## Edycja i publikacja
 
+### Karta nad grafikiem i droga do problemu
+
+Kierownik ma od razu widzieć, czy grafik jest dobry i co zostało do sprawdzenia, bez szukania po kilku ekranach w dół.
+
+- **Trzy klawisze z oceną**, każdy z liczbą i tym, co za nią stoi: „5 z 296 zmian bez obsady” prowadzi do pierwszego braku,
+  „88,2 %, 4 złamane” otwiera listę zasad, „86,6 %, 14 niespełnionych” listę próśb. Gdy nikogo nie brakuje, pierwszy
+  z nich nie jest klawiszem, tylko zdaniem.
+- **Jeden niebieski przycisk**: „Opublikuj”. Obok „Ułóż ponownie” otwiera sposoby układania, każdy z jednym zdaniem, a
+  „Więcej” resztę, słowami („Usuń szkic”). Przy opublikowanym grafiku jest „Popraw grafik”, a sposoby układania są
+  w „Więcej”.
+- **Pasek dni** nad tabelą pokazuje cały okres i przy każdym dniu liczbę braków. „Następny brak” prowadzi od jednego do
+  drugiego. Na komputerze pasek zostaje na górze przy przewijaniu; na telefonie tę samą rolę ma pasek z tygodniem.
+- **Zmiana, która łamie zasadę, ma znak**, a jej karta mówi którą. Zasada, którą psuje dopiero kilka dni razem („Dni pracy
+  z rzędu”), nie znaczy pojedynczych zmian. „Pokaż” przy złamanej zasadzie i niespełnionej prośbie prowadzi do jej zmian.
+- **Karta zmiany nie zasłania grafiku** na szerokim ekranie: otwiera się z boku.
+- **Poprawka, która czeka**, ma na każdym ekranie jeden znacznik: „Poprawki czekają na publikację”.
+
+### Zmienianie i publikowanie
+
 - Kierownik przeciąga osobę na inną zmianę albo wybiera ją w karcie zmiany. Wynik sprawdzenia widać na żywo. Po wybraniu
   osoby siatka pokazuje, kiedy chce, może i nie może pracować.
 - **Dowolne godziny** (Piotr, 28.12.2026: kierownik ma móc „wpisać w dowolnych godzinach”, bez dodawania „w tym celu
   nowego rodzaju zmiany w ustawieniach lokalu”). W szkicu:
   - **„Dodaj zmianę”** wpisuje osobę (albo puste miejsce) na dowolny dzień okresu, także miniony, w dowolnych godzinach i na
-    dowolne stanowisko lokalu, które ta osoba ma. Takie zmiany są w ostatniej kolumnie „Inne godziny”; „+” przy dniu
-    otwiera to samo okno z tym dniem. Zmiana może kończyć się następnego dnia.
+    dowolne stanowisko lokalu, które ta osoba ma. „+ Zmiana” przy dniu otwiera to samo okno z tym dniem. Takie zmiany są
+    w ostatniej kolumnie „Inne godziny”, którą widać dopiero, gdy jakaś jest. Zmiana może kończyć się następnego dnia.
   - **„Zmień godziny”** w karcie zmiany zmienia godziny jednego miejsca tego dnia. Reszta tej zmiany i ustawienia lokalu
     zostają bez zmian.
   - Jedno i drugie zostaje po „Ułóż od nowa”, razem z osobą. Puste miejsce w innych godzinach generator próbuje obsadzić.
@@ -563,15 +586,18 @@ zostają puste miejsca. Nie liczy się dzień, w którym ktoś sam prosi o dwie 
 - **Przypięcie** chroni zmianę (albo puste miejsce) przed ponownym układaniem.
 - **Publikacja** zapisuje wersję i powiadamia pracowników. Luki nie blokują publikacji, twarde problemy tak. Poprawkę
   opublikowanego grafiku blokuje tylko to, co sama psuje, a nie problem, który ten grafik już miał.
+- **Po publikacji** pod kartą jest odcinek z tym, co się stało: „Opublikowane. 23 osoby widzą już swoje zmiany.” albo
+  „Poprawione. 2 osoby mają inne zmiany.” Wymienia też osoby bez przyjętego zaproszenia, bo im trzeba powiedzieć samemu.
+  Liczby są z serwera: aplikacja nie twierdzi, że coś wysłała komuś, kto tego nie zobaczy.
 - **Popraw grafik** robi z opublikowanego grafiku nowy szkic. Tak samo poprawia się dni, które minęły, gdy ktoś zamienił
   się poza aplikacją: po publikacji godziny się przeliczą. Przed publikacją widać, komu zmieniają się osoby albo godziny.
   Gdy poprawka zmienia godziny zmiany, którą ktoś właśnie oddaje, oddanie się kończy, z powiadomieniem.
-- **Pobierz do Excela** nad tabelą zapisuje grafik z ekranu jako plik .xlsx, także szkic i starszą wersję (Piotr,
-  28.12.2026). Arkusz „Grafik” ma dni i zmiany jak na ekranie, arkusz „Osoby” godziny każdej osoby dzień po dniu i ich
-  sumę. Na górze stoi, czy to szkic i z kiedy. W opublikowanym są też zmienione później godziny. Plik
-  można pobrać także po wygaśnięciu dostępu. Zmian zrobionych w Excelu aplikacja nie wczytuje. Na dole każdej wydrukowanej
-  strony jest firma i lokal, adres strony z aktualnym grafikiem i numer strony: kartkę na ścianie widzą też osoby, które
-  nie otworzyły jeszcze Grafikomatu.
+- **Pobierz do Excela** (w „Pobierz” nad tabelą) zapisuje grafik z ekranu jako plik .xlsx, także szkic i starszą wersję
+  (Piotr, 28.12.2026). Arkusz „Grafik” ma dni i zmiany jak na ekranie, arkusz „Osoby” godziny każdej osoby dzień po dniu
+  i ich sumę. Na górze stoi, czy to szkic i z kiedy. W opublikowanym są też zmienione później godziny. Plik można pobrać
+  także po wygaśnięciu dostępu. Zmian zrobionych w Excelu aplikacja nie wczytuje. Na dole każdej wydrukowanej strony
+  jest firma i lokal, adres strony z aktualnym grafikiem i numer strony: kartkę na ścianie widzą też osoby, które nie
+  otworzyły jeszcze Grafikomatu.
 - **Pobierz CSV** obok zapisuje ten sam grafik jako prostą listę: jedna zmiana w wierszu z dniem, godzinami, stanowiskiem
   i osobą. Zmiany bez obsady też są na liście.
 
@@ -591,9 +617,10 @@ zostają puste miejsca. Nie liczy się dzień, w którym ktoś sam prosi o dwie 
 „Ułóż od nowa” przy tych samych ustawieniach daje prawie ten sam grafik, bo generator znów szuka najlepszego. Kiedy grafik
 z jakiegoś powodu nie pasuje, kierownik ma trzy drogi:
 
-- **„Ułóż inaczej”** działa jak „Ułóż od nowa”, ale co najmniej 30% zmian każdej wcześniejszej wersji okresu ma mieć inne
-  osoby. Najpierw liczy się jak najmniej luk, potem różnica, potem zasady i prośby. Gdy 30% się nie da, grafik jest tak
-  inny, jak się da. Uwagi do szkicu mówią, ile się zmieniło i czy coś wyszło słabiej.
+- **„Ułóż inaczej”** („Ułóż ponownie” albo „Więcej”) działa jak „Ułóż od nowa”, ale co najmniej 30% zmian każdej
+  wcześniejszej wersji okresu ma mieć inne osoby. Najpierw liczy się jak najmniej luk, potem różnica, potem zasady i
+  prośby. Gdy 30% się nie da, grafik jest tak inny, jak się da. Uwagi do szkicu mówią, ile się zmieniło i czy coś wyszło
+  słabiej.
 - **Prośba w rozmowie** („ułóż inny, żeby Ania miała mniej porannych zmian”). Plan asystenta ma wtedy na końcu punkt
   o ułożeniu grafiku, a układanie rusza po „Zatwierdź zmiany”. Dotyczy okresu, który ma już grafik. Gdy układanie nie może
   ruszyć, nic z planu się nie zapisuje.
@@ -605,10 +632,10 @@ z jakiegoś powodu nie pasuje, kierownik ma trzy drogi:
 Zwykłe układanie nigdy nie zmienia godzin zmian. Bywa, że zmiana zostaje bez obsady tylko przez godziny: ktoś może
 „dopiero od 15:00”, a zmiana zaczyna się o 12:30. Wtedy kierownik może nacisnąć **„Ułóż z widełkami”**.
 
-- Przycisk jest w „Grafiku” obok „Ułóż od nowa” i „Ułóż inaczej”. Pod szkicem, w którym są zmiany bez obsady, jest też
-  uwaga z tym samym przyciskiem: „Bez obsady: 2 zmiany. Możesz spróbować ułożyć grafik z widełkami, czyli z przesuniętymi
-  godzinami zmian. To może potrwać do minuty.” Pod grafikiem ułożonym już z widełkami tej uwagi nie ma. Samo z siebie nic
-  się nie układa.
+- Przycisk jest w „Grafiku” w „Ułóż ponownie”, obok „Ułóż od nowa” i „Ułóż inaczej”. Nad szkicem, w którym są zmiany bez
+  obsady, jest też uwaga z tym samym przyciskiem: „Bez obsady: 2 zmiany. Możesz spróbować ułożyć grafik z widełkami,
+  czyli z przesuniętymi godzinami zmian. To może potrwać do minuty.” Pod grafikiem ułożonym już z widełkami tej uwagi
+  nie ma. Samo z siebie nic się nie układa.
 - Kierownik podaje widełki: o ile najwyżej mogą się przesunąć godziny (od 30 minut do 4 godzin), najkrótszą i najdłuższą
   zmianę oraz czy każde stanowisko przesuwa się osobno, czy wszystkie razem. Przeglądarka pamięta ostatni wybór dla lokalu.
 - Godziny zmieniają się tylko w dniach, w których przy zwykłych godzinach zostaje zmiana bez obsady. Przesuwa się styk

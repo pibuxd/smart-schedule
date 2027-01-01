@@ -60,6 +60,24 @@ def test_hard_rules_and_rules_with_nothing_to_measure_are_not_scored():
     assert scores.unmeasured_rules == 1  # fair_closings: shown as "nic do oceny", not as kept
 
 
+def test_a_percentage_that_measures_nothing_is_marked():
+    """100 % of nothing is not a success: the screen shows words in its place (docs/plan.md section 109)."""
+    slots, worked = [slot("a", MON)], {"a": "anna"}
+
+    def measured(rules=(), requests=()) -> tuple[bool, bool]:
+        p = problem([employee("anna")], slots, rules=rules, requests=requests)
+        scores = score(p, validate(p, worked))
+        return scores.rules_measured, scores.requests_measured
+
+    assert measured() == (False, False)
+    # No closings to share, and a rule without exceptions, which is a constraint and not a part of the score.
+    nothing = [RuleConfig("fair_closings", LOC, 1), RuleConfig("max_consecutive_days", LOC, 2, hard=True)]
+    assert measured(nothing) == (False, False)
+    assert measured([RuleConfig("max_consecutive_days", LOC, 1)]) == (True, False)
+    wish = Request("r", "anna", "days_off", dates=frozenset({day(1)}))
+    assert measured(requests=[wish]) == (False, True)
+
+
 def test_requests_left_to_the_manager_are_counted_next_to_the_score():
     p = problem([employee("anna")], [slot("a", MON)], requests=(Request("r", "anna", "other"),))
     scores = score(p, validate(p, {"a": "anna"}))

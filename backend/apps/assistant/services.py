@@ -2329,7 +2329,7 @@ ARRANGE_PUBLISHED = (
 ARRANGE_BUSY = "Grafik na ten okres właśnie się układa. Poczekaj na wynik i napisz polecenie jeszcze raz."
 STALE_RULES = "Zasady z tego planu ktoś zmienił po jego przygotowaniu. Nic nie zapisałem. Wyślij polecenie ponownie."
 KEPT_WHEN_ARRANGED = "Przypięte zmiany, osoby wpisane mimo przeszkód i minione dni zostają bez zmian."
-BACK_TO_THE_DRAFT = "Gdy nowy szkic będzie gorszy, usuń go koszem w „Grafik”, a wróci obecny"
+BACK_TO_THE_DRAFT = "Gdy nowy szkic będzie gorszy, usuń go („Grafik”, „Więcej”, „Usuń szkic”), a wróci obecny"
 STALE_ARRANGE = "Grafiku z tego planu nie da się już ułożyć. Napisz polecenie jeszcze raz."
 NOTHING_SAVED = "Nic z tego planu się nie zapisało."
 
