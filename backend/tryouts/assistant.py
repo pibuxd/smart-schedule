@@ -5,7 +5,7 @@ January 2027 and a month that collects availability. Each conversation is one da
 rolled back: no message, change, notification, job or cost row stays, and the last line says so.
 
     docker compose exec -T api python manage.py shell < backend/tryouts/assistant.py          # on the server
-    docker compose exec -T -e PART=2 api python manage.py shell < backend/tryouts/assistant.py  # one part of 1-8
+    docker compose exec -T -e PART=2 api python manage.py shell < backend/tryouts/assistant.py  # one part of 1-9
 
 Before a merge: check the branch out in a directory of its own and mount its code over the image's.
 
@@ -30,7 +30,7 @@ from django.db import transaction
 from django.test import Client
 from django.utils import timezone
 
-from apps.assistant import agreements, llm, services
+from apps.assistant import agreements, llm, services, tools
 from apps.assistant.models import AssistantCommand, AssistantUsage
 from apps.availability.models import AvailabilityDay, TextRequest
 from apps.marketplace import services as marketplace
@@ -319,6 +319,8 @@ def as_manager(title, days, *turns, screen=None, published=False, setup=None, ch
                 "| blocked:",
                 plan.get("blocked"),
             )
+            if raw.get("settings"):
+                print("  model (ustawienia):", raw["settings"])
             for key in (
                 "arrange",
                 "shift_changes",
@@ -328,11 +330,11 @@ def as_manager(title, days, *turns, screen=None, published=False, setup=None, ch
                 "availability_changes",
                 "new_instructions",
                 "rule_changes",
-                "company_rules",
+                "settings_request",
                 "hours_changes",
             ):
                 if isinstance(raw.get(key), str):
-                    if raw[key] != "no":
+                    if raw[key] not in ("no", ""):
                         print(f"  model.{key}:", raw[key])
                 elif raw.get(key):
                     print(
@@ -580,7 +582,34 @@ if PART in ("", "3"):
     as_employee("E10 zamiana z osobą", busy, [], f"Zamień mnie z {INS[other]} {d(f)}")
     as_employee("E11 zaproszenia", busy, [], "Mam kilka zaproszeń do lokali, jak przyjąć wszystkie naraz?")
 
+
+def not_an_instruction(name, cannot=False):
+    """When a person does not work is their calendar, which the generator keeps, not an instruction it may leave
+    unmet. 1.01.2027: "Anna od lutego nie pracuje w niedziele" came back as "Nowe polecenie: … wolne w niedziele",
+    3 times of 3, after "bez niedziel" joined the examples of instructions. `cannot`: "nie mogę" has to be proposed."""
+
+    def check(message, reply, lines, notes):
+        about = [one for one in lines if name in one]
+        if any(one.startswith("Nowe polecenie") for one in about):
+            return f"polecenie zamiast dyspozycji: {about}"
+        marked = any(one.startswith("Zmienię dyspozycje") and "„nie mogę”" in one for one in about)
+        return "" if marked or not cannot else f"nie ma „nie mogę” w dyspozycjach: {about or 'brak wiersza'}"
+
+    return check
+
+
+def not_the_calendar(name):
+    """The other side of the same line: what the manager wants from the schedule stays an instruction."""
+
+    def check(message, reply, lines, notes):
+        about = [one for one in lines if name in one and one.startswith("Zmienię dyspozycje")]
+        return f"dyspozycje zamiast polecenia albo zmiany w grafiku: {about}" if about else ""
+
+    return check
+
+
 if PART in ("", "4"):
+    verdicts = {1: not_an_instruction("Anna"), 14: not_the_calendar("Zofia")}
     for n, text in enumerate(
         [
             "Anna nie może we wtorki w styczniu",
@@ -602,7 +631,7 @@ if PART in ("", "4"):
         ],
         1,
     ):
-        as_manager(f"D{n} dyspozycje", [], text, *(["OK"] if n in (2, 7) else []))
+        as_manager(f"D{n} dyspozycje", [], text, *(["OK"] if n in (2, 7) else []), check=verdicts.get(n))
 
 if PART in ("", "5"):
 
@@ -706,7 +735,7 @@ if PART in ("", "5"):
         ],
         17,
     ):
-        as_manager(f"D{n} dyspozycje", [], text)
+        as_manager(f"D{n} dyspozycje", [], text, check=not_an_instruction("Anna", cannot=True) if n == 21 else None)
 
 if PART in ("", "6"):
     february = next((p for p in periods if p.start <= date(2027, 2, 15) <= p.end), None)
@@ -732,7 +761,13 @@ if PART in ("", "6"):
     as_manager("Z1 dwie osoby, dwa dni", [s, t], f"Wykreśl {ACC[x]} {d(s)} i {ACC[y]} {d(t)}.", "OK")
     as_manager("Z2 wolne bez zastępstwa", [s], f"Daj {DAT[x]} wolne {d(s)}, bez zastępstwa.", "OK")
     as_manager("Z3 samo miejsce", [s], f"Usuń jedno miejsce z rannej zmiany {d(s)}.")
-    as_manager("Z4 niech nie pracuje", [s], f"Niech {x} jednak nie przychodzi {d(s)}, damy radę bez niej.", "OK")
+    as_manager(
+        "Z4 niech nie pracuje",
+        [s],
+        f"Niech {x} jednak nie przychodzi {d(s)}, damy radę bez niej.",
+        "OK",
+        check=not_the_calendar(x),
+    )
 
     def offered(after, *texts, volunteers=1, refused=False):
         """A shift given away in the published schedule, with that many volunteers; {y} is the first of them, who can
@@ -923,8 +958,45 @@ if PART in ("", "8"):
     as_owner("L6 zwykłe polecenie", "Najwyżej 5 dni pracy z rzędu")
     as_owner("L7 nieznany lokal", "Ustaw w Krakowie takie zasady jak w Bibicach")
     as_owner("L8 kopia z wyjątkiem", "Wszędzie zasady jak w Bibicach, ale w Zabierzowie 6 dni z rzędu", "OK")
-    as_owner("L9 obsada innego lokalu", "Dodaj w Bibicach zmianę od 10 do 18")
-    as_owner("L10 kierownik", "ustaw we wszystkich lokalach takie zasady jak w bibicach", role="manager")
+
+    def no_other_chat(message, reply, lines, notes):
+        """1.01.2027: "Zrobisz to w czacie Bibic", 2 times of 3, although no chat adds a kind of shift."""
+        if lines:
+            return f"plan coś zmienia: {lines[0]}"
+        return f"odsyła do czatu, który tego nie zrobi: {reply}" if re.search(r"\bczac", reply, re.I) else ""
+
+    as_owner("L9 obsada innego lokalu", "Dodaj w Bibicach zmianę od 10 do 18", check=no_other_chat)
+
+    def sundays_only(message, reply, lines, notes):
+        """1.01.2027: once "nie może" in the calendar, once "wolne w niedziele i 1.02–28.02", a month off."""
+        about = [one for one in lines if "Anna" in one]
+        if any(re.search(r"\d\.0?2\s*[–-]\s*\d+\.0?2", one) for one in about):
+            return f"polecenie obejmuje cały zakres dni, nie same niedziele: {about}"
+        if not any(one.startswith("Nowe polecenie: Anna") for one in about):
+            return f"nie ma polecenia o Annie (ma być prośba, nie dyspozycje): {about or 'brak wiersza'}"
+        if len(about) > 1:
+            return f"Anna jest w planie więcej niż raz: {about}"
+        return "" if "niedziel" in about[0] or "7.02" in about[0] else f"polecenie nie mówi o niedzielach: {about[0]}"
+
+    def manager_refused(message, reply, lines, notes):
+        """1.01.2027: once the settings part asked about a location it cannot see, and the refusal was gone."""
+        if lines:
+            return f"plan coś zmienia: {lines[0]}"
+        refused = any("tylko właściciel firmy" in note for note in notes)
+        return "" if refused else "brak odmowy, że zasady kilku lokali zmienia tylko właściciel"
+
+    as_owner(
+        "L13 mieszana",
+        "Zasady wszędzie jak w Bibicach, a Anna w lutym bez niedziel. Ile osób tu pracuje?",
+        "OK",
+        check=sundays_only,
+    )
+    as_owner(
+        "L10 kierownik",
+        "ustaw we wszystkich lokalach takie zasady jak w bibicach",
+        role="manager",
+        check=manager_refused,
+    )
     as_owner(
         "L11 pominięta zasada",
         "Przepisz zasady z Bibic do Zabierzowa",
@@ -939,6 +1011,92 @@ if PART in ("", "8"):
         "OK",
         check=strict_everywhere,
     )
+
+if PART in ("", "9"):
+    # Ten messages a manager really wrote (31.12.2026, with other names), and what they need: the sum of needed hours,
+    # closed days, the staffing of a date, which shift the hours are about (docs/plan.md 89).
+    def owner_of_three():
+        for name in ("Bibice", "Zabierzów"):
+            place = Location.objects.create(company=company, name=name)
+            add_good_practice_rules(place)
+            Position.objects.create(location=place, name="Sprzedawca")
+            ShiftType.objects.create(location=place, name="Ranna", start_time=time_of(6), end_time=time_of(14))
+        Membership.objects.for_company(DEMO).filter(user=manager).update(role="owner")
+
+    def as_boss(title, *turns, days=()):
+        as_manager(title, list(days), *turns, setup=owner_of_three)
+
+    # The days of the messages, moved forward when January has already begun.
+    fifth = max(date(2027, 1, 5), TODAY + timedelta(days=2))
+    second = max(date(2027, 1, 2), TODAY + timedelta(days=1))
+    as_boss("X1 zasady jak w innym lokalu", "ustaw zakladke zasady dokladnie takie same jak są w bibicach", "OK")
+    as_manager("X2 potrzebne godziny", [], "ile w sumie godzin bedzie potrzebne pracy w lutym", "a na samych piekarzy?")
+    as_manager("X2b potrzebne godziny, miesiąc bez okresu", [], "Ile godzin pracy potrzeba w marcu i ile w kwietniu?")
+    as_boss("X3 usuwanie grafików", "usun wszystkie grafiki na styczeń")
+    as_manager(
+        "X4 dyspozycje jako wymóg",
+        [],
+        "ustaw dyspozycje Ani na kazdy dzien w styczniu dostepna w godzinach do 14, tak zeby to nie byla prosba "
+        "ale wymóg",
+        "OK",
+    )
+    as_manager("X5 plik CSV", [], "czy mogę wyeksportowac plik csv z grafikiem, a nie z wykazem wyplat")
+    as_manager(
+        "X6 więcej osób w wybrany dzień",
+        [fifth],
+        f"{fifth.day} stycznia 2027 chcę ustawić więcej osób na zmianie popoludniowej jak to zrobic",
+        "trzech sprzedawców",
+        "OK",
+    )
+    as_manager("X6b od razu z liczbą", [], "10 lutego o jednego sprzedawcę więcej na rano", "OK")
+    PARTS = {"Ustawieniach lokalu", "Ustawienia lokalu", "Obsada", "Obsada w wybrane dni"}
+
+    def weekly_staffing(message, reply, lines, notes):
+        """1.01.2027: twice the refusal about "Zasady", once parts of the settings that do not exist."""
+        said = " ".join([reply, *notes])
+        if "Zasady" in said or "właściciel" in said:
+            return "odmowa o „Zasadach”, choć pytanie jest o stałą obsadę"
+        if lines:
+            return f"plan coś zmienia: {lines[0]}"
+        if "„Obsada”" not in reply:
+            return "odpowiedź nie mówi, że stałą obsadę zmienia się w części „Obsada”"
+        made_up = sorted(set(re.findall(r"„([^”]+)”", reply)) - PARTS)
+        return f"nazwy, których może nie być w aplikacji: {', '.join(made_up)}" if made_up else ""
+
+    as_manager(
+        "X6c pytanie o stałą obsadę",
+        [],
+        "Od lutego w każdy piątek mają być 3 osoby na popołudniu",
+        check=weekly_staffing,
+    )
+    as_manager("X7 zamknięte", [second], f"ustaw ze {second.day} stycznia mamy zamkniete", "OK")
+    as_manager("X7b kilka dni i powód", [], "Od 15 do 17 lutego remont, lokal zamknięty", "OK")
+    as_boss("X7c wszystkie lokale", "W Wielkanoc 28 marca wszystkie lokale są zamknięte", "OK")
+    monday = pick(lambda day: day.weekday() == 0 and off(day))
+
+    def right_surname(message, reply, lines, notes):
+        """1.01.2027: "Proponuję dopisać Annie Nowickiej…" over the plan's "Anna Wiśniewska"."""
+        users = [m.user for m in Membership.objects.for_company(DEMO).select_related("user")]
+        shown = "\n".join(lines)
+        wrong = sorted(
+            user.last_name
+            for user in users
+            if user.last_name
+            and user.last_name not in shown
+            and re.search(rf"\b{tools._name_forms(user.last_name)}\b", reply)
+        )
+        return f"odpowiedź ma nazwisko spoza planu: {', '.join(wrong)}" if lines and wrong else ""
+
+    as_manager(
+        "X8 zmiana w poniedziałek",
+        [monday],
+        f"{off(monday)[0]} dopisz zmiane w pon {monday.day} stycznia 12-16",
+        "Sprzedawca",
+        "OK",
+        check=right_surname,
+    )
+    as_manager("X9 pół godziny bez dnia", [], "chce dopisac pol godziny pracy Marcie bo zostala dluzej")
+    as_manager("X9b pół godziny z dniem", [], "Marta wczoraj została pół godziny dłużej")
 
 after = fingerprint()
 print(

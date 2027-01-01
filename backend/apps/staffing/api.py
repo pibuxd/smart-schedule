@@ -16,11 +16,11 @@ from ninja.errors import HttpError
 from ninja.responses import Status
 
 from apps.accounts.models import bank_account_ending, normalize_bank_account
-from apps.core.names import by_surname
+from apps.core.names import by_surname, polish_order
 from apps.core.schemas import DeletedOut, ErrorOut
 from apps.notifications.services import notify
 from apps.scheduling.models import Assignment, SchedulePeriod, ScheduleVersion
-from apps.staffing import day_staffing, deleting, removal
+from apps.staffing import day_staffing, deleting, needed, removal
 from apps.staffing.models import (
     MAIN_SET,
     MAX_SETS,
@@ -45,6 +45,8 @@ from apps.tenancy.models import Invitation, InvitationStatus, Location, Membersh
 router = Router(tags=["staffing"])
 
 TOO_MANY_EXPERIENCED = "Doświadczonych nie może być więcej niż wszystkich osób na zmianie."
+
+NEEDED_DAYS = 366
 
 ShiftKind = Literal["fixed", "flexible"]
 # 1 = początkujący, 2 = samodzielny, 3 = doświadczony. Only managers see it (never in employee endpoints).
@@ -121,7 +123,7 @@ class SpareStaffingCellOut(StaffingCellOut):
 class DayCellIn(Schema):
     shift_type_id: UUID
     position_id: UUID
-    count: int = Field(ge=0, le=50)  # 0 = nobody on that date
+    count: int = Field(ge=0, le=day_staffing.MAX_PEOPLE)  # 0 = nobody on that date
     experienced: int = Field(0, ge=0, le=50)
     # Other hours on that date only (required for a flexible shift that has none on that weekday).
     start_time: time | None = None
@@ -185,6 +187,42 @@ class LocationSetupOut(Schema):
     closures: list[ClosureOut]
     # Periods (not over yet) that already have a schedule: staffing changed there works after arranging again.
     arranged: list[ArrangedOut]
+
+
+class NeededSumOut(Schema):
+    name: str
+    shifts: int
+    hours: float
+
+
+class NeededArrangedOut(Schema):
+    start: date
+    end: date
+    published: bool
+    staffed_hours: float
+    unstaffed_hours: float
+    unstaffed_shifts: int
+
+
+class NeededHoursOut(Schema):
+    location_name: str
+    date_from: date
+    date_to: date
+    # Everything the staffing asks for on these days, closed days left out.
+    shifts: int
+    hours: float
+    by_position: list[NeededSumOut]
+    by_shift: list[NeededSumOut]
+    closed_days: list[date]
+    # Days whose staffing was set in the calendar and differs from the weekday's.
+    other_staffing_days: list[date]
+    # Shifts with free hours that have none in the staffing: they are not in the sums.
+    shifts_without_hours: list[str]
+    # How many of these days have a spare set of shifts that arranging may take instead of the main one, which the
+    # sums count: the arranged hours may then differ.
+    days_with_spare_sets: int = 0
+    # Schedules that already exist on these days (the newest version of each period).
+    schedules: list[NeededArrangedOut]
 
 
 class PositionLevel(Schema):
@@ -374,6 +412,46 @@ def _setup_out(ctx: TenantContext, location: Location) -> LocationSetupOut:
             .values_list("start", "end")
             .distinct()
             .order_by("start")
+        ],
+    )
+
+
+@router.get(
+    "/locations/{location_id}/needed-hours", response={200: NeededHoursOut, 400: ErrorOut, 403: ErrorOut, 404: ErrorOut}
+)
+def needed_hours(request, location_id: UUID, date_from: date, date_to: date):
+    """Hours of work the location's staffing asks for on these days, also before there is a schedule."""
+    _, location, _ = _manage(request, Location, location_id)
+    if not 0 <= (date_to - date_from).days < NEEDED_DAYS:
+        raise HttpError(400, "Podaj dni od najwcześniejszego do najpóźniejszego, najwyżej rok naraz.")
+    found = needed.needed(location, date_from, date_to)
+
+    def sums(parts: dict[str, needed.Sum]) -> list[NeededSumOut]:
+        rows = [NeededSumOut(name=name, shifts=s.shifts, hours=round(s.hours, 2)) for name, s in parts.items()]
+        return sorted(rows, key=lambda row: (-row.hours, polish_order(row.name)))
+
+    return NeededHoursOut(
+        location_name=location.name,
+        date_from=date_from,
+        date_to=date_to,
+        shifts=found.total.shifts,
+        hours=round(found.total.hours, 2),
+        by_position=sums(found.by_position),
+        by_shift=sums(found.by_shift),
+        closed_days=found.closed,
+        other_staffing_days=found.different,
+        shifts_without_hours=sorted(found.without_hours, key=polish_order),
+        days_with_spare_sets=len(found.may_take_spare),
+        schedules=[
+            NeededArrangedOut(
+                start=s.start,
+                end=s.end,
+                published=s.published,
+                staffed_hours=round(s.staffed.hours, 2),
+                unstaffed_hours=round(s.empty.hours, 2),
+                unstaffed_shifts=s.empty.shifts,
+            )
+            for s in needed.arranged(location, date_from, date_to)
         ],
     )
 
@@ -579,6 +657,7 @@ def save_day_staffing(request, location_id: UUID, day: date, payload: DayStaffin
             raise HttpError(400, "Tego zestawu zapasowego nie ma w tym dniu tygodnia. Wybierz inny zestaw.")
         cells = {}  # a spare set is used whole: other numbers for the date would be changes of the main one
     with transaction.atomic():
+        removal.lock_company(ctx.company.pk)  # an accepted plan of the assistant compares and saves under it
         if payload.day_set is not None:
             day_staffing.choose_day_set(location, day, payload.day_set or None)
         for exc in ctx.qs(StaffingException).filter(location=location, date=day):
@@ -611,15 +690,19 @@ def create_closure(request, location_id: UUID, payload: ClosureIn):
     ctx, location, _ = _change(request, Location, location_id)
     if abs((payload.date - timezone.localdate()).days) > 2 * 366:
         raise HttpError(400, "Dzień zamknięcia może być najwyżej dwa lata od dziś. Sprawdź rok.")
-    closure = LocationClosure(company=ctx.company, location=location, date=payload.date, note=payload.note.strip())
-    _unique(closure.save, "Ten dzień jest już na liście dni zamknięcia.")
+    with transaction.atomic():
+        removal.lock_company(ctx.company.pk)
+        closure = day_staffing.close(location, payload.date, payload.note)
     return Status(201, _closures_out(ctx, location, [closure])[0])
 
 
 @router.delete("/closures/{closure_id}", response={200: DeletedOut, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut})
 def delete_closure(request, closure_id: UUID):
     ctx, closure, _ = _change(request, LocationClosure, closure_id)
-    return DeletedOut(deletion_id=deleting.delete_closure(closure, ctx.user).pk)
+    with transaction.atomic():
+        removal.lock_company(ctx.company.pk)
+        deletion = deleting.delete_closure(closure, ctx.user)
+    return DeletedOut(deletion_id=deletion.pk)
 
 
 # --------------------------------------------------------------------------------------------- employees

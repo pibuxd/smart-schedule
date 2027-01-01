@@ -40,6 +40,7 @@ Map<String, Object?> command([Map<String, Object?> over = const {}]) => {
   'asks_availability': false,
   'decides_claims': false,
   'changes_company_rules': false,
+  'changes_days': false,
   'outside_agreements': false,
   'changes_agreements': true,
   'arranges': false,
@@ -289,6 +290,7 @@ void main() {
       ({'has_reminder': true}, 'Przypomnienie wysłane.'),
       ({'asks_availability': true}, 'Prośba o dyspozycje wysłana. Odpowiedzi zobaczysz na stronie, w „Dyspozycjach”.'),
       ({'changes_company_rules': true}, 'Zapisane w „Zasadach” tych lokali. Zmienisz je na stronie.'),
+      ({'changes_days': true}, 'Zapisane w „Ustawieniach lokalu”. Zmienisz to na stronie.'),
       ({'decides_claims': true}, 'Decyzja zapisana. Osoby z tej zmiany dostały powiadomienie.'),
     ]) {
       testWidgets('says what an accepted plan did: $fields', (tester) async {

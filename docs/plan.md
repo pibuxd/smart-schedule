@@ -18,7 +18,7 @@ angielsku, teksty interfejsu po polsku.
 | Dyspozycje | [12](#s12), [15](#s15) i [15a](#s15a) „Kiedy mogę” · [44](#s44) i [45](#s45) „nie mogę” na cały dzień · [68](#s68) zmiany przez kierownika · [74](#s74) zmiany przez asystenta · [77](#s77) i [80](#s80) przypomnienie i prośba z rozmowy, zaznaczanie z rozmowy · [86](#s86) urlopy |
 | Silnik i układanie | [10](#s10) walidator i ocena · [11](#s11) generator · [17](#s17) zasady zamiast Kodeksu pracy · [73](#s73) jedna zmiana dziennie · [83](#s83) wybór zestawu zmian · [36](#s36) „Ułóż inaczej” · [97](#s97) „Ułóż z widełkami” · [39](#s39) bez limitu · [33](#s33) usuwanie szkicu i opublikowanego grafiku |
 | Grafik, oddawanie, godziny, pieniądze | [14](#s14) edycja i publikacja · [75](#s75) dowolne godziny · [18](#s18), [23](#s23) i [24](#s24) oddawanie i zamiany · [76](#s76), [78](#s78) i [80](#s80) to samo z rozmowy z asystentem · [31](#s31) i [98](#s98) nadgodziny i zmiana godzin · [35](#s35) wypłata · [82](#s82) suma godzin i niedobory |
-| Asystent | [20](#s20) podstawy · [20a](#s20a) rozmowa, ustalenia, odczyt danych · [30](#s30) OpenRouter · [29](#s29), [47](#s47) i [50](#s50) rodzaje próśb · [34](#s34) dopytywanie · [37](#s37) prośby na stałe · [38](#s38) koszty · [51](#s51) duże lokale · [74](#s74) zmiana dyspozycji za kierownika · [76](#s76) obsada zmian · [81](#s81) zasady wielu lokali · [77](#s77) przypomnienie o dyspozycjach · [78](#s78) oddanie zmiany · [80](#s80) cały miesiąc w rozmowie · [79](#s79) próba na prawdziwym modelu · [59](#s59), [63](#s63) i [70](#s70) przeglądy |
+| Asystent | [20](#s20) podstawy · [20a](#s20a) rozmowa, ustalenia, odczyt danych · [30](#s30) OpenRouter · [29](#s29), [47](#s47) i [50](#s50) rodzaje próśb · [34](#s34) dopytywanie · [37](#s37) prośby na stałe · [38](#s38) koszty · [51](#s51) duże lokale · [74](#s74) zmiana dyspozycji za kierownika · [76](#s76) obsada zmian · [81](#s81) zasady wielu lokali · [77](#s77) przypomnienie o dyspozycjach · [78](#s78) oddanie zmiany · [80](#s80) cały miesiąc w rozmowie · [79](#s79) próba na prawdziwym modelu · [59](#s59), [63](#s63) i [70](#s70) przeglądy · [88](#s88) lista działań i dwie części · [89](#s89) potrzebne godziny, dni zamknięcia i obsada dnia |
 | Aplikacje i sklepy | [46](#s46) sesja aplikacji i push po stronie serwera · [48](#s48) przełącznik push · [49](#s49) Flutter · [54](#s54) sklepy |
 | Strona i wygląd | [12](#s12) tokeny · [28](#s28) i [32](#s32) zwijane sekcje, mniej napisów · [64](#s64) przyciski · [65](#s65) wygląd · [55](#s55) ikony · [67](#s67) strona główna |
 | Serwer i niezawodność | [19](#s19) wdrożenie · [63a](#s63a) kopia bazy · [60](#s60) i [61](#s61) przeglądy, blokady i wyścigi |
@@ -399,7 +399,9 @@ Grafik w pliku Excela (Piotr, 28.12.2026; spec „Edycja i publikacja”, testy 
   godziny w nagłówku, inne godziny przy osobie), a w komórce jest jedna osoba, żeby dało się ją przenieść w Excelu.
 - `apps/core/xlsx.py` pisze plik biblioteką standardową (`zipfile` i XML), bez `openpyxl`. Teksty idą do wspólnej listy
   napisów, więc nazwa zaczynająca się od `=` nie jest formułą. Wydruk: A4 poziomo na szerokość strony, nagłówek na każdej.
-- Na stronie to zwykły link nad siatką (`getScheduleXlsxUrl`), jak CSV w „Godzinach”. Aplikacja na telefon nie ma ekranu
+- `GET /versions/{id}/schedule.csv` (`schedule_csv`, 31.12.2026) to ten sam `VersionOut` jako lista: zmiana w wierszu, data
+  RRRR-MM-DD, puste miejsca jako „Bez obsady”. Prawa i nazwa pliku jak przy Excelu.
+- Na stronie to zwykłe linki nad siatką (`getScheduleXlsxUrl`, `getScheduleCsvUrl`), jak CSV w „Godzinach”. Aplikacja na telefon nie ma ekranu
   „Grafik”, więc otwiera go na stronie.
 
 
@@ -2472,6 +2474,9 @@ Zakres: spec.md, „Asystent”. Tylko backend, bez zmian w API i bez migracji.
    - `readings.weekdays_as_written`: dzień tygodnia odczytu musi paść w wiadomości albo w odpowiedzi; jeden pomylony
      dzień aplikacja poprawia sama, inaczej pyta. `tools.right_weekdays` usuwa z odpowiedzi dzień tygodnia, który nie
      pasuje do daty obok (listy i zakresy dni zostawia).
+   - `readings.weekdays_in_ranges` (prośby pracownika i polecenia kierownika): dni tygodnia obok zakresu, który jest
+     całym miesiącem albo mieści wszystkie takie dni okresu, znaczą „te dni w tym zakresie”. „Anna w lutym bez niedziel”
+     to niedziele lutego, a nie niedziele i cały luty. Krótszy zakres obok dni tygodnia dalej się z nimi sumuje.
    - `services._one_month_only`: „w lutym…” bez „na stałe”, „zawsze” i podobnych (`LASTING_WORDS`) nie jest na stałe.
    - `chce_pracowac` ze zmianą i bez dni staje się `typ_zmiany` z `rather` (chętniej ta zmiana).
    - `_kept_from_the_manager`: gdy odpowiedź mówi, że nie przekazuje wiadomości kierownikowi (`NOT_PASSED_ON`), nic
@@ -3233,7 +3238,9 @@ Spec: „Asystent kierownika”, „Wpisanie na zmianę i zamiana”. Testy: `te
 4. **Próba** (`try_out`). Zmiany wykonują się naprawdę w transakcji, która się cofa, razem z dyspozycjami z tego samego planu
    („Ania jest chora, wpisz za nią Kubę”). Dzięki temu plan wymienia dokładnie te przeszkody, które zapis pominie
    (`force`, `remove_clashes`), a odmowa wychodzi przed zatwierdzeniem. Z odpowiedzi modelu znikają zdania o tym, co
-   sprawdzi aplikacja i gdzie się to zapisze (`services._without_app_claims`), bo mówi to plan.
+   sprawdzi aplikacja i gdzie się to zapisze (`services._without_app_claims`), bo mówi to plan. Znika też zdanie, które
+   coś proponuje i ma nazwisko osoby z lokalu albo piszącego kierownika, a tej osoby nie ma ani w planie, ani
+   w wiadomości (`services._about_the_planned`, każdy plan ze zmianami).
 5. **Zapis** (`apply` w `apply_command`). Najpierw blokady: firma, okresy po kolei, potem osoby ([61](#s61)). Potem dyspozycje,
    obsada, a reszta planu na końcu. Inna wersja, inna osoba na miejscu albo przeszkoda, której plan nie wymienił, daje 409
    i nie zapisuje nic. Gdy ten sam plan układa okres od nowa, wpisane osoby są przypięte.
@@ -3293,7 +3300,7 @@ więc nową umiejętność asystenta sprawdza `backend/tryouts/assistant.py`, za
    `POST /assistant-commands/{id}/apply`. Wydruk pokazuje grafik przed i po, odpowiedź, plan, dopiski i to, co podał model.
    Dni i osoby dobiera do obsady (`pick`). `published=True` usuwa najpierw szkic, żeby zmieniać opublikowany grafik.
    Oddane zmiany i chętnych tworzy `given_away`, a „KLIK” naciska przyciski kart pracownika (`press`).
-4. **Uruchomienie.** Osiem części (`PART=1`…`8`), każda ok. minuty. Na małym serwerze jedna po drugiej, z pustym
+4. **Uruchomienie.** Dziewięć części (`PART=1`…`9`), każda ok. minuty. Na małym serwerze jedna po drugiej, z pustym
    `DEPLOY_ALERT_URL`; po poprawce wystarczą wybrane rozmowy (`ONLY="M8 E3"`). Kod gałęzi montuje się w jednorazowym
    kontenerze w miejsce kodu obrazu; polecenie jest na górze pliku. Gałąź z nową migracją tak nie ruszy: najpierw trzeba
    ją wdrożyć.
@@ -3356,7 +3363,7 @@ Spec: „Asystent kierownika”, „Zasady wielu lokali”. Testy: `tests/test_a
    firmy z rozmowy. To ważne dla zespołu, którego konto otwiera każdą firmę, więc sam endpoint by go nie zatrzymał.
 3. **Odczyt.** `tools.OWNER_TOOLS` to narzędzia kierownika, w których `location_rules` i `location_setup` mają parametr
    `location`. Lista „Lokale firmy” jest w kontekście tylko dla właściciela.
-4. **Odpowiedź modelu.** `CommandPlan.company_rules`: lokale (`["*"]` = wszystkie), `copy_from`, `rule_changes`, `handover`.
+4. **Odpowiedź modelu.** `SettingsPlan.company_rules` ([88](#s88)): lokale (`["*"]` = wszystkie), `copy_from`, `rule_changes`, `handover`.
    Kopiowanie liczy aplikacja (`copied`), model nie przepisuje zasad. Pojedyncze zmiany sprawdza ta sama funkcja co ustalenia
    (`services.checked_rule_changes`).
 5. **Plan.** `check` zapisuje dla każdego lokalu całą docelową listę i obraz obecnej (`before`, `signature`: to, co widzi
@@ -3374,8 +3381,10 @@ Spec: „Asystent kierownika”, „Zasady wielu lokali”. Testy: `tests/test_a
    `differences` dopisuje „zostaje bez wyjątków” przy zmienianej zasadzie, która w tym lokalu taka jest i zostaje; uwaga
    `SOFT_RULES_NOTE` pojawia się, gdy któraś zmieniana zasada ma gdzieś wyjątki, a `STRICT_RULES_NOTE`, gdy gdzieś ich nie ma; `companywide.own_words` usuwa z odpowiedzi
    zdania o wyjątkach, a gdy coś pominięto, także te o przepisaniu wszystkiego. Pominięte części planu są w `left_out`
-   (i w uwagach) i idą do historii rozmowy, więc na „co pominąłeś?” model odpowiada z nich. Rozmowy L3, L11 i L12 próby
-   same piszą, czy tak wyszło („SPRAWDZENIE”).
+   (i w uwagach) i idą do historii rozmowy, więc na „co pominąłeś?” model odpowiada z nich. Zdanie mówi dokładnie, czego
+   lokalowi brakuje („nie ma tam stanowiska „Cukiernik””), bo ogólne „stanowiska albo zmiany” model powtórzył jako „ani
+   stanowiska, ani zmiany”. Gdy po wycięciu zdań z odpowiedzi zostaje mniej niż 8 słów i nic o tym, co się zmienia,
+   aplikacja wstawia własne zdanie. Rozmowy L3, L11 i L12 próby same piszą, czy tak wyszło („SPRAWDZENIE”).
 
 Założenie: „takie zasady jak w Bibicach” to zakładka „Zasady” Bibic, bez ustaleń na okres.
 
@@ -3640,6 +3649,82 @@ w menu panelu i w „Menu” na telefonie. Potwierdzenia usuwania mówią, że p
 Założenia: wpis bez danych zostaje rok, żeby dało się sprawdzić, kto co usunął (spec nie mówił, jak długo). Polityka
 prywatności dostała zdanie o 24 godzinach i nową datę. Umowa powierzenia się nie zmienia: nie ma nowego podmiotu ani
 nowego rodzaju danych, a termin usunięcia kopii (14 dni) zostaje. Testy: `tests/test_restoring.py`.
+
+<a id="s88"></a>
+
+## 88. Wspólna lista działań asystenta i dwie części (31.12.2026)
+
+Spec: „Asystent kierownika”. Testy: `tests/test_assistant_actions.py`. Zakres docelowy: asystent obsłuży całą aplikację, z
+prawami osoby, która pisze, i po jej zatwierdzeniu.
+
+1. **Lista** (`apps/assistant/actions.py`, `ACTIONS`). Działanie ma pola odpowiedzi modelu, klucze w planie, zapis i część.
+   Z listy wynika, czy plan ma co zatwierdzać, co pokazują ekrany (`api._command_out`), czy publikacja okresu go zamyka
+   (`outside_agreements`) i kolejność zapisu. Sprawdzenia zostały w `services.check_plan`, bo zależą od siebie nawzajem
+   (dyspozycje i obsada, prośba i układanie).
+2. **Dwie części.** `llm.plan_command` (`CommandPlan`) to codzienna rozmowa. Nie ma pól na stałe ustawienia; przepisuje tę część
+   wiadomości do `settings_request`. Wtedy `run_command` pyta `llm.plan_settings` (`SettingsPlan`, krótkie polecenie, tylko
+   odczyt ustawień). O prawach decyduje aplikacja przy sprawdzaniu planu i przy zapisie: „Zasady” na stałe tylko
+   `companywide.may_use`, dni lokalu każdy jego kierownik ([89](#s89)). Część ustawień mówi tylko, że wiadomość dotyczy
+   zasad (`SettingsPlan.about_rules`). Kto nie ma do nich prawa, dostaje wtedy odmowę, cokolwiek ta część zaproponuje
+   albo o co zapyta, a wiadomość o czymś innym (stała obsada tygodnia) odmowy o zasadach nie dostaje.
+   Obie odpowiedzi schodzą się w jednym planie. Zwykła wiadomość to dalej jedno zapytanie, a koszt obu jest w jednym wierszu
+   `AssistantUsage`. Awaria drugiej części to awaria całej wiadomości: połowy planu nie pokazujemy.
+3. **Zasada zmieniona w międzyczasie.** Plan zapisuje `rules_before`: ustawienia zmienianych zasad, a gdy zmienia miejsce,
+   także kolejność włączonych. Przy zatwierdzeniu inny stan to 409 (`STALE_RULES`). Zmiana innej zasady nie przeszkadza.
+4. **Dalej, po kolei** (każdy krok to osobny PR i próba na prawdziwym modelu):
+   1. ustawienia lokalu: stała obsada, rodzaje zmian i ich zapasowe zestawy, stanowiska, okres i termin dyspozycji, nowy
+      lokal (dni zamknięcia, obsada dnia i suma potrzebnych godzin: [89](#s89));
+   2. ludzie: stanowiska, doświadczenie, cel i maksimum godzin, lokale, wyłączenie z grafiku, prośby, zaproszenia, urlopy,
+      rola kierownika;
+   3. stawki i dodatki od wybranego dnia, także minionego;
+   4. grafik: publikacja, przypinanie, dodatkowe miejsca, podanie pliku z grafikiem;
+   5. pracownik: wysłanie i skopiowanie dyspozycji, urlop, wycofanie oddanej zmiany, chęci i zgłoszenia, koniec prośby;
+   6. usuwanie, dopiero gdy aplikacja umie przez 24 godziny przywrócić usuniętą rzecz, i tylko to, co umie przywrócić.
+5. **Role i stawki wstecz.** Plan nazywa wprost, co osoba zyska albo straci, a przy stawkach starą i nową kwotę oraz o ile zmienią
+   się wypłaty już policzone. Zapis mówi, kto i kiedy to zatwierdził.
+6. **Poza asystentem.** Numery kont i kody dostępu, bo trafiłyby do zewnętrznego modelu, oraz akceptacja umowy powierzenia, bo to
+   oświadczenie właściciela.
+
+<a id="s89"></a>
+
+## 89. Potrzebne godziny, dni zamknięcia i obsada dnia w rozmowie (31.12.2026)
+
+Dziesięć prawdziwych poleceń kierownika sprawdzono na asystencie; tu jest to, czego brakowało. Spec: „Asystent kierownika”,
+„Asystent odpowiada na wszystko…”. Próba na modelu: `PART=9` ([79](#s79)).
+
+1. **Suma potrzebnych godzin.** `GET /locations/{id}/needed-hours` (`apps/staffing/needed.py`, najwyżej 366 dni) liczy ją
+   z obsady: dzień tygodnia, wyjątki na datę, bez dni zamknięcia, w godzinach rzeczywistych (zmiana czasu). Test porównuje
+   ją z miejscami, które zrobiłby generator. Oddaje też sumy na stanowisko i zmianę oraz godziny grafików, które już są.
+   Zmiany bez ustawionych godzin wymienia, zamiast je liczyć. Narzędzie asystenta: `needed_hours`.
+2. **Model nie sumuje.** `tools._needed_hours`: suma, której nie ma w odczycie, wraca raz do modelu, a potem kierownik dostaje
+   zdanie aplikacji. Suma podana po samym `location_setup` odsyła model do `needed_hours` (w próbie wyszło mu 1408
+   zamiast 1760). Testy: `tests/test_needed_hours.py`.
+3. **Obsada daty w jednym miejscu.** `day_staffing.Calendar` czyta obsadę dat raz dla sumy godzin i dla asystenta.
+   `day_staffing.close` i `save_day_cell` zapisują to samo z ekranu i z rozmowy. Ekran i zatwierdzenie planu biorą blokadę
+   firmy, więc nie zapisują na siebie.
+   **Zestawy zmian** ([83](#s83)): data z własną obsadą to główny zestaw z jej zmianami, data z wybranym zestawem zapasowym
+   to cały ten zestaw (`Calendar.spare`), każda inna to zestaw główny. Suma godzin liczy właśnie tak, a
+   `days_with_spare_sets` mówi, w ilu dniach układanie może jeszcze wziąć zestaw zapasowy (`Calendar.arranging_chooses`):
+   asystent mówi wtedy, że ułożony grafik może mieć inne godziny. Obsady daty z wybranym zestawem zapasowym asystent nie
+   zmienia (`SPARE_CHOSEN`: najpierw „Zestaw główny” na ekranie), a przy dniu tygodnia z zestawem zapasowym dopisuje, że
+   z własną obsadą dnia wchodzi tylko główny (`MAIN_ONLY`).
+4. **Dni zamknięcia i obsada dnia** (`location_days.py`, `SettingsPlan.closed_days` i `day_staffing`, działanie `days`). Lokal
+   szuka się po nazwie tylko wśród tych, które osoba prowadzi (`_places`), także przy zapisie. Model podaje to, co usłyszał
+   (`people=-1` = bez liczby, `more` = o ile więcej). Resztę znajduje aplikacja albo pyta, podając obecne liczby. Plan pamięta
+   obsadę każdej daty (`before`); inna przy zatwierdzeniu to 409. Dopisek o ułożonym grafiku (`about_schedules`) nie
+   pojawia się dla okresu, który ten sam plan układa. Otwarcie zamkniętego dnia usuwa go tak jak ekran
+   (`staffing.deleting.delete_closure`, `via="assistant"`), więc przez 24 godziny czeka w „Usunięte” ([96](#s96)).
+   Testy: `tests/test_assistant_location_days.py`.
+5. **Której zmiany dotyczą godziny** (`which_shift.py`). Puste `HoursSet.date`, albo dzień, którego nie ma ani w wiadomości,
+   ani wcześniej w rozmowie (`context.said_before`), to pytanie z listą zmian z 14 dni. Zmiana z odpowiedzi jest już znana,
+   bo wymieniło ją pytanie. Testy: `TestWhichShift` w `tests/test_assistant_hours.py`.
+6. **Okresy wszystkich lokali.** `tools.OF_ANY_LOCATION`: właściciel i zespół czytają też okresy i potrzebne godziny innego
+   lokalu, a grafik po identyfikatorze wersji. Część ustawień dalej czyta tylko ustawienia.
+7. **Podwójne godziny.** Gdy zmiana zdejmuje osobę z innej w tym samym czasie, `editing._check` liczy ostrzeżenia bez tej
+   drugiej. Wcześniej „ma 48 godz., a cel to 40” liczyło obie, choć zapisać można tylko jedną.
+
+Założenia: „zamknięte” to dzień zamknięcia, nie obsada 0. Kierownik kilku lokali zmienia ich dni z jednej rozmowy, bo ma
+do nich prawo na ekranie; kopiowanie zasad zostaje przy właścicielu.
 
 <a id="s96"></a>
 

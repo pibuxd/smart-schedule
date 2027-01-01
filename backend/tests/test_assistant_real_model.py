@@ -9,7 +9,7 @@ from django.utils import timezone
 
 from apps.assistant import calendars, giveaway, marking, readings, services, takeover, tools
 from apps.availability.models import AvailabilityDay, AvailabilitySubmission
-from tests.test_assistant import instruction, plan, run
+from tests.test_assistant import instruction, plan, reading, run
 from tests.test_assistant import shop as cafe  # noqa: F401  (fixture)
 from tests.test_assistant import with_key as with_key
 from tests.test_assistant_availability import ask as ask_days
@@ -91,6 +91,17 @@ class TestShifts:
         reply = "Proponuję wpisać Jana za Olę. Po zatwierdzeniu zmiana w opublikowanym grafiku zmieni się od razu."
         body = ask(api, shop, monkeypatch, put("Jan", other_person="Ola"), reply=reply)
         assert body["shifts_in"] == "draft" and body["reply"] == "Proponuję wpisać Jana za Olę."
+
+    def test_the_reply_has_no_surname_from_outside_the_plan(self, api, shop, draft, people, with_key, monkeypatch):
+        """ "Proponuję dopisać Annie Nowickiej…" over the plan's "Anna Wiśniewska": the surname was the manager's own
+        (try-out of 1.01.2027, X8)."""
+        ola, ewa, _ = people.values()
+        staff(shop, draft, MON, ola, ewa)
+        manager = shop["manager"]
+        manager.first_name, manager.last_name = "Alicja", "Kowalska"
+        manager.save()
+        body = ask(api, shop, monkeypatch, put("Jan", other_person="Ola"), reply="Proponuję wpisać Jana Kowalskiego.")
+        assert "Jan Nowak" in body["lines"][0] and body["reply"] == services.CHANGES_REPLY
 
     def test_days_people_come_instead_of_days_they_have(self, api, shop, draft, people, with_key, monkeypatch):
         """ "Jan przyjdzie w poniedziałek za Olę, a Ola we wtorek za Jana" came back with the days crossed."""
@@ -312,3 +323,69 @@ def test_from_a_month_on_says_where_the_days_end(api, cafe, with_key, monkeypatc
     body = ask_days(api, cafe, monkeypatch, days, text=f"Anna {words} {month} nie pracuje w niedziele")
     last = max(on_days(period, 7))
     assert body["can_apply"] and (calendars.UNTIL.format(last=last) in body["notes"]) == told
+
+
+# ------------------------------------------------------------------ the try-out of 1.01.2027 (docs/plan.md 79)
+
+
+FEBRUARY = (date(2027, 2, 1), date(2027, 2, 28))
+SUNDAYS = ["2027-02-07", "2027-02-14", "2027-02-21", "2027-02-28"]
+
+
+@pytest.mark.parametrize(
+    ("dates", "span", "read"),
+    [
+        # "Anna w lutym bez niedziel" in February's agreements: the Sundays, not the month.
+        (readings.day_range(*FEBRUARY), FEBRUARY, ([], [7])),
+        # The agreements wait for a period, or the period is longer: the Sundays of February by their dates.
+        (readings.day_range(*FEBRUARY), None, (SUNDAYS, [])),
+        (readings.day_range(*FEBRUARY), (date(2027, 1, 18), date(2027, 2, 28)), (SUNDAYS, [])),
+        ([*readings.day_range(*FEBRUARY), "2027-03-03"], None, ([*SUNDAYS, "2027-03-03"], [])),
+        # "W niedziele i od 8 do 14 lutego", "w niedziele i 14 lutego": both count, as before.
+        (readings.day_range(date(2027, 2, 8), date(2027, 2, 14)), FEBRUARY, None),
+        (["2027-02-14"], FEBRUARY, None),
+    ],
+    ids=["the period", "no period", "a longer period", "and a day", "a week too", "a day too"],
+)
+def test_weekdays_next_to_a_whole_month_mean_those_days_of_the_month(dates, span, read):
+    assert readings.weekdays_in_ranges(dates, [7], span) == (read or (dates, [7]))
+    assert readings.weekdays_in_ranges(dates, [], span) == (dates, [])
+
+
+def test_without_sundays_in_a_month_is_no_month_off(api, cafe, with_key, monkeypatch):
+    """ "Anna w lutym bez niedziel" came back as Sundays and every day of February: the plan read "wolne w niedziele
+    i 1.02–28.02", and accepting it saved a month off."""
+    period = cafe["period"]
+    api.login(cafe["manager"])
+    whole = instruction(person="Kasia", type="wolne_dni", weekdays=[7], dates=[f"{period.start}..{period.end}"])
+    body = run(api, cafe, monkeypatch, plan(new_instructions=[whole]), text="Kasia w tym miesiącu bez niedziel.")
+    assert body["can_apply"] and body["lines"] == ["Nowe polecenie: Kasia: wolne w niedziele."]
+
+
+def test_an_employee_without_sundays_in_the_month_asks_for_no_month_off():
+    """The same reading in an employee's request, where the month of the chat is the whole range."""
+    wish = reading(weekdays=[7], dates=[f"{FEBRUARY[0]}..{FEBRUARY[1]}"]).preferences[0]
+    data, problem = services._checked_preference(wish, FEBRUARY, {}, {}, "W lutym nie chcę pracować w niedziele.")
+    assert not problem and (data["weekdays"], data["dates"]) == ([6], [])
+
+
+@pytest.mark.parametrize(
+    ("said", "kept"),
+    [
+        # The surname of the manager who wrote, on the person the plan is about.
+        ("Proponuję dopisać Annie Nowickiej zmianę w poniedziałek 4 stycznia od 12 do 16.", ""),
+        ("Proponuję dopisać Annie Wiśniewskiej zmianę w poniedziałek.", None),
+        ("Proponuję dopisać Annie zmianę. Jan Kowalski też ma wtedy wolne.", None),
+        ("Jan Kowalski ma wtedy wolne. Proponuję wpisać Jana Kowalskiego.", "Jan Kowalski ma wtedy wolne."),
+    ],
+    ids=["another surname", "the planned person", "an answer about somebody else", "a proposal about somebody else"],
+)
+def test_a_proposal_names_nobody_the_plan_is_not_about(said, kept):
+    people = {"Anna Wiśniewska": "1", "Jan Kowalski": "2", "Ola": "3"}
+    shown = "ani dopisz zmiane w pon 4 stycznia 12-16\nWpiszę: Anna Wiśniewska, pon. 04.01, 12:00–16:00, Sprzedawca."
+    assert services._about_the_planned(said, people, "Alicja Nowicka", shown) == (said if kept is None else kept)
+
+
+def test_the_parts_of_the_settings_have_their_own_names():
+    said = "Zmienisz to w „Obsada na dni tygodnia”, a jeden dzień w „Obsada w wybór dni”."
+    assert services.right_words(said) == "Zmienisz to w „Obsada”, a jeden dzień w „Obsada w wybrane dni”."

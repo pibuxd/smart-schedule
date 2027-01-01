@@ -304,7 +304,7 @@ wyłączony**: aplikacja jest w sklepach dla wszystkich.
 - „Wyloguj” → kolejne powiadomienia nie przychodzą na ten telefon. „Wyloguj” w trybie samolotowym → komunikat
   „Sesja trwa dalej” i nadal zalogowany po restarcie.
 - iPhone: dotknięcie powiadomienia przy całkiem zamkniętej aplikacji otwiera właściwą zmianę, i tylko raz.
-- „Otwórz „Godziny” na stronie” otwiera przeglądarkę telefonu; pobrany tam plik CSV i grafik z „Pobierz do Excela”
+- „Otwórz „Godziny” na stronie” otwiera przeglądarkę telefonu; pobrany tam plik CSV i grafik z „Pobierz do Excela” i „Pobierz CSV”
   otwierają się w Excelu z poprawnymi polskimi literami.
 - Wycięcie ekranu (notch), pasek stanu i dolny pasek nawigacji nie zasłaniają przycisków.
 - iPad: obrót ekranu, podzielony ekran z inną aplikacją (Split View, Slide Over) i klawiatura zewnętrzna; treść w

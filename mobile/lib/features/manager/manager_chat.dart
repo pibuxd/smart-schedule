@@ -743,6 +743,11 @@ class _CommandReplyState extends ConsumerState<CommandReply> {
           'Zapisane w „Zasadach” tych lokali. Zmienisz je na stronie.',
           style: TextStyle(fontSize: 14, color: AppColors.prefer),
         ),
+      if (applied && row.changesDays)
+        const Text(
+          'Zapisane w „Ustawieniach lokalu”. Zmienisz to na stronie.',
+          style: TextStyle(fontSize: 14, color: AppColors.prefer),
+        ),
       if (applied && row.hasAvailability)
         const Text(
           'Dyspozycje są zmienione. Zobaczysz je na stronie, w „Dyspozycjach”.',
@@ -781,6 +786,7 @@ class _CommandReplyState extends ConsumerState<CommandReply> {
                   row.shiftsIn != null ||
                   row.decidesClaims ||
                   row.changesCompanyRules ||
+                  row.changesDays ||
                   row.hasReminder ||
                   row.asksAvailability
               ? 'Propozycja odrzucona. Nic się nie zmieniło.'

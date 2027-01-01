@@ -99,10 +99,9 @@ def request_history(rows: list[TextRequest], new: TextRequest | None = None) -> 
     )
 
 
-def command_history(command: AssistantCommand) -> str:
-    if command.created_by_id is None:
-        return ""
-    rows = list(
+def _earlier_commands(command: AssistantCommand) -> list[AssistantCommand]:
+    """The latest first."""
+    return list(
         AssistantCommand.objects.for_company(command.company_id)
         .filter(
             location_id=command.location_id,
@@ -113,6 +112,23 @@ def command_history(command: AssistantCommand) -> str:
         .exclude(status=AssistantCommand.Status.QUEUED)
         .order_by("-created_at", "-pk")[:MAX_CONVERSATION]
     )
+
+
+def said_before(command: AssistantCommand) -> str:
+    """The words of this chat before the message: what the manager wrote and what they were answered."""
+    if command.created_by_id is None:
+        return ""
+    words = []
+    for row in _earlier_commands(command):
+        plan = row.plan or {}
+        words += [row.text, plan.get("reply"), plan.get("question"), *plan.get("lines", []), *plan.get("notes", [])]
+    return "\n".join(filter(None, words))
+
+
+def command_history(command: AssistantCommand) -> str:
+    if command.created_by_id is None:
+        return ""
+    rows = _earlier_commands(command)
     return (
         f"Ostatnie wiadomości tego kierownika (maks. {MAX_CONVERSATION}; tylko applied oznacza przyjęty plan). "
         "To stan z chwili tamtych wiadomości: godziny i grafik mogły się potem zmienić, także poza czatem, "

@@ -46,6 +46,7 @@ import type {
 import {
   getLocationPeriodsQueryKey,
   getScheduleVersionQueryKey,
+  getScheduleCsvUrl,
   getScheduleXlsxUrl,
   useAddScheduleSeat,
   useChangeAssignments,
@@ -1060,6 +1061,14 @@ function ScheduleGrid({ data }: { data: VersionOut }) {
           >
             <Download aria-hidden="true" size={20} />
             Pobierz do Excela
+          </a>
+          <a
+            href={getScheduleCsvUrl(data.id)}
+            download
+            className={cn(buttonLook({ variant: 'secondary', size: 'normal' }), 'mb-[3px] no-underline max-sm:w-full')}
+          >
+            <Download aria-hidden="true" size={20} />
+            Pobierz CSV
           </a>
           {editable && (
             <SelectField

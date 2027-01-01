@@ -69,11 +69,23 @@ def change(*locations, copy_from="", rules=(), handover="no_change") -> llm.Comp
     return llm.CompanyRules(locations=list(locations), copy_from=copy_from, rule_changes=list(rules), handover=handover)
 
 
-def ask(api, shop, monkeypatch, *changes, user=None, text="Ustaw zasady.", **more):
+def ask(
+    api,
+    shop,
+    monkeypatch,
+    *changes,
+    user=None,
+    text="Ustaw zasady.",
+    question=None,
+    reply="Proponuję zmianę zasad.",
+    **more,
+):
     api.login(user or shop["manager"])
     monkeypatch.setattr(
-        llm, "plan_command", lambda text, context, toolbox=None: plan(company_rules=list(changes), **more)
+        llm, "plan_command", lambda text, context, toolbox=None: plan(reply="", settings_request=text, **more)
     )
+    settings = llm.SettingsPlan(reply=reply, question=question, company_rules=list(changes))
+    monkeypatch.setattr(llm, "plan_settings", lambda text, asked, context, toolbox: settings)
     made = api.post(f"/api/locations/{shop['location'].pk}/assistant-commands", {"text": text})
     assert made.status_code == 201, made.json()
     services.run_command(made.json()["id"])
@@ -188,6 +200,17 @@ class TestWhatOnlyTheAppKnowsOfEachLocation:
         reply = "Proponuję zasady jak w Bibicach, z wyjątkiem Zabierzowa."
         assert ask(api, shop, monkeypatch, change("Centrum", copy_from="Bibice"), reply=reply)["reply"] == reply
 
+    def test_too_little_left_of_a_reply_becomes_the_apps_own_sentence(self, api, shop, with_key, monkeypatch):
+        """The repeated try-out of L12 (31.12.2026): only "To zmiana „Zasad” na stałe." was left of the reply."""
+        strict = change("Centrum", rules=[rule_change("fair_weekends", enabled=True, is_hard=True)])
+        thin = "Ustawię tę zasadę bez wyjątków we wszystkich lokalach. To zmiana „Zasad” na stałe."
+        assert ask(api, shop, monkeypatch, strict, reply=thin)["reply"] == services.CHANGES_REPLY
+        enough = (
+            "Ustawię tę zasadę bez wyjątków. Proponuję włączyć w lokalu Centrum zasadę o sprawiedliwych weekendach."
+        )
+        body = ask(api, shop, monkeypatch, strict, reply=enough)
+        assert body["reply"] == "Proponuję włączyć w lokalu Centrum zasadę o sprawiedliwych weekendach."
+
     def test_what_was_left_out_is_never_called_everything(self, api, shop, with_key, monkeypatch):
         baker = Position.objects.create(location=shop["bibice"], name="Piekarz")
         rule(shop["bibice"], "min_position_on_closing", 1, params={"position": str(baker.pk)})
@@ -198,8 +221,10 @@ class TestWhatOnlyTheAppKnowsOfEachLocation:
         body = ask(api, shop, monkeypatch, copy, reply=said)
 
         assert body["reply"] == services.CHANGES_REPLY
-        left_out = "Centrum: zasadę „Ktoś odpowiedzialny na zamknięciu” zostawię bez zmian"
-        assert any(note.startswith(left_out) for note in body["notes"])
+        # Exactly what Centrum lacks: the model turned "stanowiska albo zmiany" into "ani stanowiska, ani zmiany".
+        left_out = "Centrum: zasadę „Ktoś odpowiedzialny na zamknięciu” zostawię bez zmian, "
+        left_out += "bo nie ma tam stanowiska „Piekarz”."
+        assert left_out in body["notes"]
         assert accept(api, body).status_code == 200
         # The next message can ask what was left out: the history says it, in the plan's words.
         chat = {"location": shop["bibice"], "created_by": shop["manager"], "rule_set_id": body["rule_set_id"]}
@@ -399,14 +424,37 @@ class TestGroups:
             names = [companywide._Names.of(ctx, shop[n]) for n in ("bibice", "centrum")]
             before = companywide.current_items(ctx, shop["centrum"])
             items, left_out = companywide.copied(wanted, names[0], before, names[1])
-            assert left_out == []
+            assert left_out == {}
             companywide.save(ctx, shop["centrum"], [item.model_dump(mode="json") for item in items])
             assert works(shop, shop["centrum"]) == works(shop, shop["bibice"])
 
 
 def test_the_owners_tools_differ_only_by_the_location():
     changed = [t.name for t, was in zip(tools.OWNER_TOOLS, tools.MANAGER_TOOLS, strict=True) if t != was]
-    assert changed == ["location_setup", "location_rules"]
+    assert sorted(changed) == ["location_periods", "location_rules", "location_setup", "needed_hours"]
+
+
+def test_the_owner_reads_periods_and_schedules_of_every_location(shop, foreign):
+    """ "Usuń wszystkie grafiki na styczeń" about the whole company: the assistant can name each of them."""
+    from apps.scheduling.models import ScheduleVersion
+
+    start = timezone.localdate().replace(day=1)
+    periods = {
+        name: SchedulePeriod.objects.create(location=place, start=start, end=start + timedelta(days=6))
+        for name, place in (("centrum", shop["centrum"]), ("foreign", foreign["location"]))
+    }
+    version = ScheduleVersion.objects.create(period=periods["centrum"], number=1)
+    hidden = ScheduleVersion.objects.create(period=periods["foreign"], number=1)
+    box = tools.manager_toolbox(
+        shop["manager"], shop["company"].pk, shop["bibice"].pk, locations={"Centrum": str(shop["centrum"].pk)}
+    )
+
+    text, failed = box.run("location_periods", {"location": "Centrum"})
+
+    assert not failed and str(version.pk) in text
+    assert not box.run("schedule_version", {"version_id": str(version.pk)})[1]
+    assert box.run("schedule_version", {"version_id": str(hidden.pk)})[1]
+    assert box.run("location_periods", {"location": "Obca"})[1]
 
 
 @pytest.mark.django_db(transaction=True)
