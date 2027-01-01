@@ -77,7 +77,8 @@ def test_version_shows_the_grid_scores_rules_and_history(api, shop, draft):
 def test_broken_rules_and_unmet_requests_lead_to_their_shifts(api, shop, draft):
     """ "Złamana 16×" has to take the manager to the 16 places, not only count them (docs/plan.md section 106)."""
     location, person = shop["location"], shop["people"][0]
-    Assignment.objects.filter(shift__version=draft, shift__date=MON + timedelta(days=6)).update(employee=None)
+    # Nobody at the weekend: whom the generator put there differs from run to run, and a sixth shift is a breach too.
+    Assignment.objects.filter(shift__version=draft, shift__date__gte=MON + timedelta(days=5)).update(employee=None)
     week = list(Shift.objects.filter(version=draft, slot_key__endswith="/1", date__lt=MON + timedelta(days=5)))
     Assignment.objects.filter(shift__in=week).update(employee=person, manual=True)
     others = Assignment.objects.filter(shift__version=draft, shift__slot_key__endswith="/2")
