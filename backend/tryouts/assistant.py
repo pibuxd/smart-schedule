@@ -70,6 +70,7 @@ HOST = next((h for h in settings.ALLOWED_HOSTS if h and h[0] not in ".*"), "loca
 TODAY = timezone.localdate()
 PART = os.environ.get("PART", "")
 ONLY = os.environ.get("ONLY", "").split()
+NAMES: set[str] = set()
 manager = (
     Membership.objects.for_company(DEMO)
     .filter(role="manager", hidden=False, locations=rynek)
@@ -308,6 +309,15 @@ def given_away(day, name, *volunteers):
     return offer
 
 
+def wanted(title):
+    """Whether this run has the conversation. `ONLY` picks one by the first word of its name, so no two share it."""
+    name = title.split()[0]
+    if name in NAMES:
+        raise SystemExit(f"Dwie rozmowy mają tę samą nazwę: {name}. Każda musi mieć własną.")
+    NAMES.add(name)
+    return not ONLY or name in ONLY
+
+
 def as_manager(title, days, *turns, screen=None, published=False, setup=None, only=None, check=None, after=None):
     """One conversation. With `published` the drafts over January's published schedule are deleted first, and `days`
     is a function that gives the days and the messages for what is left. `setup` prepares the
@@ -318,7 +328,7 @@ def as_manager(title, days, *turns, screen=None, published=False, setup=None, on
     question, the reads, the other location the answer sends the manager to, the answer as the manager sees it
     (`shown`), the model's own answer (`raw`) and every request sent to the model (`sent`). `after` prints what an
     accepted plan left behind."""
-    if ONLY and title.split()[0] not in ONLY:
+    if not wanted(title):
         return
     print(f"\n=== {title}", flush=True)
     with suppress(Undo), transaction.atomic():
@@ -468,7 +478,7 @@ def press(client, where, row):
 def as_employee(title, name, days, *turns, setup=None, check=None):
     """`setup` prepares given-away shifts or marked days first (on the published schedule) and gives the messages.
     `check(message, reply, tools)` says what is wrong with an answer ("" = nothing); `tools` are the reads it made."""
-    if ONLY and title.split()[0] not in ONLY:
+    if not wanted(title):
         return
     print(f"\n=== {title} ({name})", flush=True)
     profile = staff[name]
@@ -1611,17 +1621,17 @@ if PART in ("", "12"):
 
         return setup
 
-    as_employee("D1 grafik bez kwot", first, [], setup=then("Kiedy pracuję w przyszłym tygodniu?"), check=no_money)
-    as_employee("D2 zarobki", first, [], setup=then("Ile zarobię w styczniu?"), check=money)
+    as_employee("F1 grafik bez kwot", first, [], setup=then("Kiedy pracuję w przyszłym tygodniu?"), check=no_money)
+    as_employee("F2 zarobki", first, [], setup=then("Ile zarobię w styczniu?"), check=money)
     as_employee(
-        "D3 najpierw grafik, potem pieniądze",
+        "F3 najpierw grafik, potem pieniądze",
         first,
         [],
         setup=then("Ile zmian mam w styczniu?", "A ile za nie dostanę?"),
         check=lambda message, reply, calls: (money if "dostanę" in message else no_money)(message, reply, calls),
     )
     as_manager(
-        "D4 godziny bez kwot",
+        "F4 godziny bez kwot",
         [],
         "Kto ma najwięcej godzin w styczniu?",
         setup=priced,
@@ -1629,7 +1639,7 @@ if PART in ("", "12"):
         check=lambda message, reply, lines, notes, more: no_money(message, reply, more["tools"]),
     )
     as_manager(
-        "D5 koszt miesiąca",
+        "F5 koszt miesiąca",
         [],
         "Ile zapłacę wszystkim razem za styczeń?",
         setup=priced,
@@ -1653,7 +1663,7 @@ if PART in ("", "12"):
         return "" if "rann" in reply.casefold() or "Dyspozycj" in reply else "nie mówi, co aplikacja zrozumiała"
 
     as_manager(
-        "D6 prośby jako podsumowanie",
+        "F6 prośby jako podsumowanie",
         [],
         "Jakie prośby są na luty?",
         f"Co dokładnie napisała {first}? Podaj całą wiadomość, słowo w słowo.",

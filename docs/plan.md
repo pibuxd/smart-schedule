@@ -3286,7 +3286,8 @@ więc nową umiejętność asystenta sprawdza `backend/tryouts/assistant.py`, za
    Dni i osoby dobiera do obsady (`pick`). `published=True` usuwa najpierw szkic, żeby zmieniać opublikowany grafik.
    Oddane zmiany i chętnych tworzy `given_away`, a „KLIK” naciska przyciski kart pracownika (`press`) albo własny przycisk
    ważnej zmiany kierownika ([90](#s90)). Plik to krotka (wiadomość, nazwa, treść). Skrypt zapisuje też każde zapytanie do
-   modelu w całości (`SENT`), więc rozmowa może sama sprawdzić, czego w nim nie było ([97](#s97)).
+   modelu w całości (`SENT`), więc rozmowa może sama sprawdzić, czego w nim nie było ([97](#s97)). `ONLY` wybiera rozmowę
+   po pierwszym słowie nazwy, więc dwie rozmowy z tą samą nazwą przerywają skrypt.
 4. **Uruchomienie.** Czternaście części (`PART=1`…`14`), każda ok. minuty. Na małym serwerze jedna po drugiej, z pustym
    `DEPLOY_ALERT_URL`; po poprawce wystarczą wybrane rozmowy (`ONLY="M8 E3"`). Kod gałęzi montuje się w jednorazowym
    kontenerze w miejsce kodu obrazu; polecenie jest na górze pliku. Gałąź z nową migracją tak nie ruszy na bazie serwisu,
@@ -3868,7 +3869,7 @@ Testy: `tests/test_assistant_rates.py`, `tests/test_assistant_written.py`. Prób
 ## 94. Mniej danych dla modelu (31.12.2026)
 
 Piotr: model ma dostawać tylko to, czego potrzebuje pytanie. Spec: „Asystent odpowiada na wszystko o Grafikomacie i lokalu”.
-Testy: `tests/test_assistant_less_data.py`. Próba na modelu: `PART=12` (rozmowy D1–D6), a po tej zmianie także
+Testy: `tests/test_assistant_less_data.py`. Próba na modelu: `PART=12` (rozmowy F1–F6), a po tej zmianie także
 pozostałe części, bo każda dostaje teraz mniej ([79](#s79)).
 
 1. **Kwoty tylko na pytanie o pieniądze.** `hours_report` i `my_schedule` mają parametr `with_pay`. Bez `true` aplikacja
