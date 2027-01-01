@@ -913,6 +913,8 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
   - Po zdjęciu osoby miejsce zostaje puste i czeka na kogoś innego.
   - Na „daj Ani wolne w piątek”, gdy Ania ma wtedy zmianę w ułożonym grafiku, asystent wymienia osoby, które mogą za nią
     wejść, i pyta, kogo wpisać, czy zdjąć ją bez zastępstwa.
+  - Gdy kierownik pisze, że ktoś zachorował, i dopiero w następnej wiadomości wybiera zastępstwo („To wpisz Martę”),
+    plan zaznacza też chorej osobie „nie mogę” w tym dniu.
 - **Prośba o dyspozycje** („poproś o dyspozycje na luty, termin do 20 stycznia”) to to samo co „Poproś o dyspozycje”. Gdy nie
   ma jeszcze takiego okresu, asystent go doda. Plan podaje daty okresu, termin i liczbę osób, które dostaną prośbę.
   Bez podanego terminu proponuje zwykły termin lokalu. Gdy prośba już była, przypomina tylko tym, którzy nie wysłali.

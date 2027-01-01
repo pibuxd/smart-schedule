@@ -2135,9 +2135,7 @@ def _number_param(code: str) -> str | None:
 
 # Like the availability calendar: an instruction about days further ahead is most likely a wrong year.
 MAX_DAYS_AHEAD = 366
-BLOCKED_REPLY = (
-    "Nie mogę zapisać tego planu. Sprawdź uwagi poniżej i napisz polecenie jeszcze raz. Nic się nie zmieniło."
-)
+BLOCKED_REPLY = "Nie mogę tego zapisać. Powód jest niżej. Nic się nie zmieniło."
 CHANGES_REPLY = "Proponuję zmiany wymienione niżej. Zapiszę je dopiero, gdy je zatwierdzisz."
 NO_INVITES_REPLY = "Nikogo nowego nie zaproszę. Powód jest niżej."
 
@@ -2255,14 +2253,17 @@ def right_words(text: str) -> str:
     return text
 
 
-_INVITING = re.compile(r"\bzapro(?:s|ś)|\bzaprasz|\bSMS", re.I)
+_INVITING = re.compile(
+    r"\bzapro(?:s|ś)|\bzaprasz|\bSMS|\bznala[zź]\w*\b[^.]*\b(?:os[oó]b|list|plik)|\bpomi(?:ną|nę|ja)\w*", re.I
+)
 
 
-def _without_inviting(reply: str) -> str:
+def _without_inviting(reply: str, left_out: tuple[str, ...] = ()) -> str:
     """The model's sentences without those about an invitation, for a plan that invites nobody: "Zaproszenie
     kierownika ma w planie własny przycisk „Zaproś kierownika”" stood over a plan without that button, because only
-    the owner invites a manager (try-out of 1.01.2027, 3 times of 3). The notes say who was left out and why."""
-    return readings.kept(reply, lambda x: not _INVITING.search(x))
+    the owner invites a manager (try-out of 1.01.2027, 3 times of 3). The notes say who was left out and why, so the
+    sentences about the people of the list go too: "Znalazłem 1 osobę: Olek Próbny. Niczego nie pominąłem.\""""
+    return readings.kept(reply, lambda x: not _INVITING.search(x) and not any(name in x for name in left_out))
 
 
 def _without_missing_buttons(reply: str, shown: set[str]) -> str:
@@ -2904,6 +2905,8 @@ def check_plan(
         vacation = leaves.check(inviter, location, answer, people, today, leave_asked)
     if answer.shift_changes and inviter is not None:
         moves = shifts.check(inviter, location, answer.shift_changes, people, today)
+        days_off = calendars.absent_before(moves.freed, answer.availability_changes, people, written or [])
+        answer.availability_changes = [*answer.availability_changes, *days_off]
     first_ask = collecting.Asking()
     if inviter is not None:
         named = answer.remind_availability
@@ -3111,8 +3114,8 @@ def check_plan(
     already += moves.already
     shift_changes, remind, ask = moves.entries, reminder.entry, first_ask.entry
     decided, leave_entries = handovers.entries, vacation.entries
-    everywhere = companywide.check(inviter, settings.company_rules if settings else [])
-    dates = location_days.check(inviter, location, settings, today) if inviter else location_days.Changes()
+    everywhere = companywide.check(inviter, settings.company_rules if settings else [], text)
+    dates = location_days.check(inviter, location, settings, today, text) if inviter else location_days.Changes()
     # Who may change "Zasady" for good is the app's decision. The settings part says only that the message is about
     # them (`about_rules`); whatever else it answered or asked, somebody without the right hears the refusal, and a
     # message about something else (the staffing of every week) never does (try-out of 1.01.2027).
@@ -3329,7 +3332,9 @@ def check_plan(
     said = [everyday, settings.reply.strip() if settings else "", about_pay]
     reply = without_phone_marks(readings.joined(*said))[:1500]
     if answer.invitations and not (invites or manager_invites):
-        reply = _without_inviting(reply)  # nobody is invited: the notes say why, and no button waits
+        # Nobody is invited: the notes say why, and no button waits.
+        listed = tuple(f"{row.first_name} {row.last_name}".strip() for row in answer.invitations if row.last_name)
+        reply = _without_inviting(reply, listed)
     reply = _without_missing_buttons(reply, {actions.button_of(action, entry) for action, entry in waiting})
     if rule_changes and not company_rules:
         reply = SAVED_IN_RULES.sub(r"\1w „Ustaleniach” okresu", reply)

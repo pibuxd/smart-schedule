@@ -352,6 +352,12 @@ class TestSchedules:
         )
         every = say("Usuń wszystkie grafiki", gone("draft", month=month))  # the other one has to wait, and it says so
         assert every["to_confirm"][0]["line"] == entry["line"] + removals.PUBLISHED_LATER
+        # 1.01.2027: the model asked for both at once, or only for the published one, and nothing could be deleted.
+        draft_row, schedule_row = gone("draft", month=month), gone("schedule", month=month)
+        for rows in ((draft_row, schedule_row), (schedule_row, draft_row), (schedule_row,)):
+            both = say("usun wszystkie grafiki na ten miesiąc", *rows)
+            assert [e["line"] for e in both["to_confirm"]] == [every["to_confirm"][0]["line"]] and not blocked(both)
+            assert not any("Najpierw usuń" in note for note in both["notes"])
         answer = confirm(api, body)
         assert answer.status_code == 200, answer.json()
         assert not ScheduleVersion.objects.filter(pk=draft.pk).exists()

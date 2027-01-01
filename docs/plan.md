@@ -2443,7 +2443,13 @@ Zakres: spec.md, „Asystent”. Tylko backend, bez zmian w API i bez migracji.
    ma skąd wziąć, `NO_VERIFIED_DATA`. Inne liczby i godziny tylko odsyłają do modelu, nigdy nie zastępują odpowiedzi.
    Pytania ogólne nie wymagają odczytu. Odpowiedź wysłana razem z odczytami czeka na ich wyniki.
    Kwota w nazwie odczytanej rzeczy (dodatek „Noc 6 zł”) nie jest twierdzeniem o pieniądzach, gdy odpowiedź cytuje tę
-   nazwę dosłownie (`ReadEvidence.names`); ta sama kwota podana poza nazwą dalej wymaga danych. Gdy odpowiedź z
+   nazwę dosłownie (`ReadEvidence.names`); ta sama kwota podana poza nazwą dalej wymaga danych. Gdy obok stoi kwota
+   potwierdzona w danych, wystarczy też nazwa skrócona albo w innych znakach i zdanie o samej nazwie
+   (`_amounts_of_names`: „6 zł za godzinę, w nazwie ma dopisek o 99 zł”). Kwota znana tylko z nazwy wraca do modelu z
+   własnym powodem (`IN_A_NAME`). Godziny dodatku liczą się jako odczytane, więc „8 godzin, do 48 zł za noc” przechodzi.
+   Gdy i druga odpowiedź o dodatkach albo stawkach nie zgadza się z `pay_settings`, zamiast odmowy kierownik dostaje
+   ich listę od aplikacji (`pay_lists`, `_own_list`), a pytanie o zarobek dalej kończy się odmową. Liczba próśb albo
+   osób mniejsza niż lista pod nią wraca do modelu raz (`_miscounted`). Gdy odpowiedź z
    „Historii zmian” nazywa zasadę „bez wyjątków”, a najnowszy odczytany wpis tej zasady tego nie mówi
    (`_strict_by_mistake`), model dostaje ją raz z powrotem (`NOT_STRICT`): to, czy zasada ma wyjątki, różni się
    między lokalami.
@@ -3175,6 +3181,9 @@ Spec: „Kierownik zmienia dyspozycje pracowników” i „Asystent kierownika�
    wycina `readings.windows_left`, ale dnia, który jest już „nie mogę”, nie otwiera. „Chętnie” przy samym „może tylko”
    wraca na „mogę” (`ONLY_CAN`, `GLADLY`). Dni, które minęły, dalsze niż rok i ułożone przez innego kierownika są pominięte
    z dopiskiem. Nieznana osoba, niezrozumiałe dni albo godziny blokują cały plan.
+   Gdy kierownik napisał w poprzedniej wiadomości, że ktoś zachorował albo nie przyjdzie, a teraz wybiera tylko
+   zastępstwo („To wpisz Martę”), aplikacja sama dodaje do planu „nie mogę” zastępowanej osoby w dniu tej zmiany
+   (`absent_before`). Nie robi tego, gdy model zmienia dni tej osoby albo wiadomość mówiła o innym dniu.
 3. **Plan** ma `availability`: osoba, dni do zapisania (tylko te, które się zmienią), `seen` (co było w nich przy
    przygotowaniu) i okres, dla którego zapisać komplet. Kierownik widzi linie „Zmienię dyspozycje: …”; ponad 7 równych dni
    tygodnia to jedno zdanie, także gdy brakuje w nich do 3 dni (`days_words`: „w środy od … do … (51 dni, bez śr. 20.01)”).
@@ -3760,7 +3769,10 @@ Dziesięć prawdziwych poleceń kierownika sprawdzono na asystencie; tu jest to,
    (`people=-1` = bez liczby, `more` = o ile więcej). Resztę znajduje aplikacja albo pyta, podając obecne liczby. Plan pamięta
    obsadę każdej daty (`before`); inna przy zatwierdzeniu to 409. Dopisek o ułożonym grafiku (`about_schedules`) nie
    pojawia się dla okresu, który ten sam plan układa. Wskazuje przycisk „Grafiku” zgodny ze zmianą: „Dodaj miejsce”
-   przy większej obsadzie (`ONE_MORE`), „Usuń miejsce” przy mniejszej (`ONE_LESS`), żadnego przy samych godzinach. Otwarcie zamkniętego dnia usuwa go tak jak ekran
+   przy większej obsadzie (`ONE_MORE`), „Usuń miejsce” przy mniejszej (`ONE_LESS`), żadnego przy samych godzinach. Przy
+   opublikowanym grafiku bez szkicu nad nim dodaje, że najpierw trzeba nacisnąć „Popraw grafik” (`CORRECT_FIRST`).
+   Powód zamknięcia, którego model nie podał, to nazwa święta, gdy kierownik ją napisał („W Wielkanoc 28 marca…”,
+   `_holiday_named`). Otwarcie zamkniętego dnia usuwa go tak jak ekran
    (`staffing.deleting.delete_closure`, `via="assistant"`), więc przez 24 godziny czeka w „Usunięte” ([96](#s96)).
    Testy: `tests/test_assistant_location_days.py`.
 5. **Której zmiany dotyczą godziny** (`which_shift.py`). Puste `HoursSet.date`, albo dzień, którego nie ma ani w wiadomości,
@@ -3809,7 +3821,7 @@ wchodzi pięć zabezpieczeń, każde osobno. O dostępie decyduje zawsze serwer,
    aplikacja pokażą je same. Testy: `tests/test_assistant_sensitive.py`, `Assistant.test.tsx`, `manager_chat_test.dart`.
    Odpowiedź modelu nie odsyła do przycisku, którego plan nie ma: zdanie o przycisku planu, którego wpis nie czeka,
    odpada (`services._without_missing_buttons`), a gdy aplikacja nikogo nie zaprosi, odpadają też zdania modelu
-   o zaproszeniu (`_without_inviting`) i zostają uwagi z powodem.
+   o zaproszeniu i o osobach z listy (`_without_inviting`) i zostają uwagi z powodem.
    Telefon trzyma starszą aplikację jeszcze długo po zmianie serwera, a wersja sprzed tych przycisków nie pokazuje ani
    ich, ani wpisów. Aplikacja mówi więc w nagłówku `X-Grafikomat-Shows`, co umie pokazać (`confirm`), a serwer pyta
    `native.app_shows`: wersja, która tego słowa nie podaje, dostaje zamiast uwagi o przycisku zdanie z samą zmianą i
@@ -3981,7 +3993,8 @@ modelu: `PART=8` (rozmowy L10 i L16–L19) i `PART=13` (rozmowy N1–N9, [79](#s
    jego nazwę tak, jak ją napisano, a aplikacja odpowiada, że kierownik go nie prowadzi (z listy model nie wie, czy firma
    ma taki lokal, i w próbie z 1.01.2027 pisał, że go nie ma). `apply` szuka lokali planu znowu wśród `managed_locations`: lokal,
    którym osoba przestała kierować, to 403 (`NOT_YOURS`) i brak zmian. Gdy „wszystkie lokale” kierownika to mniej niż
-   lokale firmy, plan dopisuje, których dotyczy (`ONLY_YOURS`). Zasad grupy asystent dalej nie zmienia: lokal dostaje
+   lokale firmy, plan dopisuje, których dotyczy (`ONLY_YOURS`), także gdy model zamiast `*` wymienił nazwy
+   (`_EVERY_LOCATION` w słowach kierownika). Zasad grupy asystent dalej nie zmienia: lokal dostaje
    własne ustawienie. Wpis w „Historii zmian” powstaje jak po zmianie na ekranie; powiadomienie dostają kierownicy
    lokalu tylko wtedy, gdy zmienił właściciel albo zespół ([91](#s91)).
 4. **Odczyt.** Kierownik kilku lokali dostaje `OWNER_TOOLS` z nazwami swoich lokali: ustawienia, zasady, okresy,
@@ -4341,7 +4354,8 @@ a każde usunięcie ma własny przycisk ([90](#s90)). Spec: „Asystent kierowni
    Przywracanie wybiera tak samo. `draft` wymaga szkicu jako najnowszej wersji i nigdy nie sięga po opublikowany grafik, także gdy model
    poda `schedule` przy słowie „szkic”. Gdy nad opublikowanym grafikiem jest szkic, a kierownik nie pisał o samym szkicu
    („usuń wszystkie grafiki na styczeń”), zdanie mówi, jak potem usunąć opublikowany (`PUBLISHED_LATER`).
-   `schedule` wymaga opublikowanego okresu bez szkicu poprawek nad nim.
+   `schedule` wymaga opublikowanego okresu bez szkicu poprawek nad nim (`DRAFT_ABOVE`). Gdy ta sama wiadomość usuwa
+   też ten szkic albo mówi o wszystkich grafikach, plan usuwa szkic, a o opublikowanym mówi tylko to zdanie.
 5. **Osoba.** Te same prawa co „Usuń z lokalu”: `removal.may_remove`, z niewysłaną odpowiedzią na zaproszenie liczoną
    jak w `remove_from_location`. Siebie nikt tu nie usuwa.
 6. **Zapis.** Wiersze `removals` i `restores` w `ACTIONS` mają `button`, więc „Zatwierdź zmiany” ich nie rusza.

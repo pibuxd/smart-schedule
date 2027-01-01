@@ -8,7 +8,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import date, time, timedelta
 from typing import Any
@@ -184,6 +184,47 @@ def check(
     if result.entries:
         result.notes.insert(0, SAVED_NOTE + (TOLD_NOTE if told else ""))
     return result
+
+
+# "Julia zachorowała", "Ania jest chora", "Kuba na L4", "nie przyjdzie"; not "nie jest już chora".
+ABSENT = re.compile(
+    r"\bzachorowa|\bchor(?:a|y|uje)\b|\bl-?4\b|\bzwolnieni\w+ lekarsk|\bnie (?:przyjdzie|pojawi się)", re.I
+)
+BACK = re.compile(r"\bnie jest\b|\bjuż zdrow", re.I)
+
+
+def absent_before(
+    freed: dict[str, set[date]], items: list[llm.AvailabilityChange], people: dict[str, str], written: list[str]
+) -> list[llm.AvailabilityChange]:
+    """ "Nie mogę" of the person who is being replaced, when the manager wrote right before that they do not come:
+    "Julia zachorowała i nie przyjdzie 5.02. Kto może wejść za nią?", then "To wpisz Martę" (M6 of the try-outs: the
+    model forgot Julia 4 times of 4). `written`: the manager's messages, this one first. Nothing when the model
+    changes that person's days itself, or when the message before names other days."""
+    before = written[1] if len(written) > 1 else ""
+    said = [part for part in re.split(r"[.,;:!?\n]", before) if ABSENT.search(part) and not BACK.search(part)]
+    if not said:
+        return []
+    named_days = tools._days(before)
+    changed = {readings.find_person(item.person, people) for item in items}
+
+    def spoken_of(pattern: Callable[[str], str]) -> set[str]:
+        found = {label: re.compile(rf"\b{pattern(label.split()[0])}", re.I) for label in people}
+        return {people[label] for label, name in found.items() if any(name.search(part) for part in said)}
+
+    # "Tomek" is nobody's name on the list, so there "Tomasz" is meant.
+    absent = spoken_of(lambda name: rf"{tools._name_forms(name)}\b") or spoken_of(lambda name: re.escape(name[:3]))
+    added = []
+    for label, employee in people.items():
+        days = [
+            day.isoformat()
+            for day in sorted(freed.get(employee, ()))
+            if not named_days
+            or named_days & {day.isoformat(), f"{day.day}.{day.month}", f"{day.day}.{day.month}.{day.year}"}
+        ]
+        if days and employee in absent and employee not in changed:
+            change = {"person": label, "state": "cannot", "dates": days, "weekdays": [], "hours": []}
+            added.append(llm.AvailabilityChange(**change, one_shift=False, complete=False))
+    return added
 
 
 def _windows_in(hours: list[llm.DayHours]) -> list[Window] | None:

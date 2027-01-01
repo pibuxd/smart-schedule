@@ -6,6 +6,7 @@ import pytest
 from django.utils import timezone
 
 from apps.assistant import llm, location_days, services
+from apps.core.holidays import polish_holidays
 from apps.deletions.models import Deletion
 from apps.scheduling.models import Assignment, SchedulePeriod, ScheduleVersion, Shift
 from apps.staffing.models import (
@@ -110,6 +111,20 @@ class TestClosing:
         assert done.status_code == 200 and done.json()["notes"] == []
         [row] = LocationClosure.objects.all()
         assert (row.location, row.date, row.note) == (staffed["bibice"], day, "inwentaryzacja")
+
+    @pytest.mark.parametrize(
+        ("text", "reason", "said"),
+        [
+            ("W Wielkanoc 28 marca zamknięte", "", " (Wielkanoc)"),
+            ("w wielkanoc zamykamy", "remont", " (remont)"),
+            ("28 marca zamknięte", "", ""),  # the manager did not say why
+        ],
+    )
+    def test_a_holiday_the_manager_names_is_the_reason(self, staffed, ask, text, reason, said):
+        easter = next(day for year in (date.today().year, date.today().year + 1)
+                      for day, name in polish_holidays(year) if name == "Wielkanoc" and day > date.today())  # fmt: skip
+        body = ask(closed=[{"dates": [str(easter)], "reason": reason}], text=text)
+        assert body["lines"] == [f"Zamknę lokal Bibice: {words(easter)}{said}."]
 
     def test_a_range_opening_again_and_what_is_so_already(self, api, staffed, ask, day):
         for n in range(2):
@@ -260,6 +275,15 @@ class TestStaffingOfADate:
         assert body["notes"][-1] == said + location_days.ONE_MORE
         # Fewer people: the schedule's button that takes a place away, not the one that adds it.
         assert ask(staffing=[{**item, "people": 0}])["notes"][-1] == said + location_days.ONE_LESS
+        # A published schedule without a draft over it has no such buttons until "Popraw grafik".
+        period = SchedulePeriod.objects.get()
+        version = period.versions.get()
+        ScheduleVersion.objects.filter(pk=version.pk).update(status="published")
+        SchedulePeriod.objects.update(status="published")
+        less = said + location_days.ONE_LESS
+        assert ask(staffing=[{**item, "people": 0}])["notes"][-1] == less + location_days.CORRECT_FIRST
+        ScheduleVersion.objects.create(period=period, number=2, status="draft")
+        assert ask(staffing=[{**item, "people": 0}])["notes"][-1] == less
         # Only other hours: no place to add or take away.
         assert ask(staffing=[{**item, "people": -1, "end_time": "12:00"}])["notes"][-1] == said
 

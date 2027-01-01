@@ -222,16 +222,29 @@ def test_invitations_to_another_managed_location_and_managers_only_by_the_owner(
     assert not body["can_apply"]
 
 
-def test_a_refused_invitation_of_a_manager_is_not_sent_to_a_button(api, a, with_key, monkeypatch):
+@pytest.mark.parametrize(
+    ("said", "shown"),
+    [
+        (
+            "Zaproszenie kierownika zapisuje się osobnym przyciskiem „Zaproś kierownika” w planie, a „Zatwierdź "
+            "zmiany” go nie zapisze. Powiedz tej osobie o zaproszeniu — SMS nie jest wysyłany.",
+            services.NO_INVITES_REPLY,
+        ),
+        (
+            "Znalazłem 1 osobę z listy: Olek Próbny jako kierownik. Niczego nie pominąłem.",
+            services.NO_INVITES_REPLY,
+        ),
+        ("Znalazłem jedną osobę na liście.\n- Olek Próbny: kierownik", services.NO_INVITES_REPLY),
+        # The answer to another question of the same message stays.
+        ("Jutro rano pracuje Ewa. Olek Próbny dostanie zaproszenie.", "Jutro rano pracuje Ewa."),
+    ],
+)
+def test_a_refused_invitation_of_a_manager_is_not_sent_to_a_button(api, a, with_key, monkeypatch, said, shown):
     """Try-out of 1.01.2027, 3 times of 3: the notes refused, and the model's words above them sent the manager to the
-    button „Zaproś kierownika”, which that plan did not have."""
+    button „Zaproś kierownika”, which that plan did not have. Then once: "Niczego nie pominąłem"."""
     boss = a["manager"].__class__.objects.create_user("+48602300498")
     Membership.objects.create(company=a["company"], user=boss, role=Role.MANAGER).locations.add(a["location"])
     api.login(boss)
-    said = (
-        "Zaproszenie kierownika zapisuje się osobnym przyciskiem „Zaproś kierownika” w planie, a „Zatwierdź zmiany” "
-        "go nie zapisze. Powiedz tej osobie o zaproszeniu — SMS nie jest wysyłany."
-    )
     answer = plan(invitations=[person("Olek", "Próbny", "[TEL1]", manager=True)], reply=said)
     monkeypatch.setattr(llm, "plan_command", lambda *args, **kwargs: answer)
     sent = {"text": "Zaproś Olka Próbnego 600 100 202 na kierownika"}
@@ -240,7 +253,7 @@ def test_a_refused_invitation_of_a_manager_is_not_sent_to_a_button(api, a, with_
 
     body = api.get(f"/api/assistant-commands/{made['id']}").json()
 
-    assert body["reply"] == services.NO_INVITES_REPLY
+    assert body["reply"] == shown
     assert body["notes"] == ["Nie zaproszę: Olek Próbny (kierownika zaprasza tylko właściciel firmy)."]
     assert body["to_confirm"] == [] and body["lines"] == [] and not body["can_apply"]
 
