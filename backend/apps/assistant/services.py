@@ -2238,6 +2238,27 @@ def right_words(text: str) -> str:
     return text
 
 
+_INVITING = re.compile(r"\bzapro(?:s|ś)|\bzaprasz|\bSMS", re.I)
+
+
+def _without_inviting(reply: str) -> str:
+    """The model's sentences without those about an invitation, for a plan that invites nobody: "Zaproszenie
+    kierownika ma w planie własny przycisk „Zaproś kierownika”" stood over a plan without that button, because only
+    the owner invites a manager (try-out of 1.01.2027, 3 times of 3). The notes say who was left out and why."""
+    return readings.kept(reply, lambda x: not _INVITING.search(x))
+
+
+def _without_missing_buttons(reply: str, shown: set[str]) -> str:
+    """The model's sentences without those that send the manager to a button of the plan which this plan does not
+    have. `shown`: the buttons of the entries that wait in it."""
+    from apps.assistant import actions
+
+    missing = [f"„{button}”" for button in actions.BUTTONS - shown]
+    return readings.kept(
+        reply, lambda x: not (re.search(r"\bplan", x, re.I) and any(button in x for button in missing))
+    )
+
+
 def _only_proposes(reply: str) -> bool:
     """The model's words announce a plan ("Proponuję…", "Po zatwierdzeniu zapiszę…")."""
     return bool(re.search(r"\bproponuj|po zatwierdzeniu|\bzapiszę\b|\bzaproszę\b|\bprzygotowałem", reply, re.I))
@@ -3064,7 +3085,7 @@ def check_plan(
     spots = positions_part.check(inviter, location, rate_answer, own_words, positions_part.is_ours(asked_before))
     pay = rates.check(inviter, location, rate_answer, own_words, day, answering, spots.adding())
     extra = supplements.check(inviter, location, rate_answer, own_words, day, answering, spots.adding())
-    gone = removals.check(inviter, location, rate_answer, own_words, screen, removals.is_ours(asked_before))
+    gone = removals.check(inviter, location, rate_answer, own_words, screen, asked_before)
     # The manager's own request as an employee (docs/plan.md 100): only their own words are ever passed on.
     nothing_else = not (
         actions.asked_for(answer.model_copy(update={"own_request": ""}))
@@ -3271,6 +3292,9 @@ def check_plan(
     everyday = leaves.without_own_words(answer.reply) if leaves.took_part(answer) else answer.reply.strip()
     said = [everyday, settings.reply.strip() if settings else "", about_pay]
     reply = without_phone_marks(readings.joined(*said))[:1500]
+    if answer.invitations and not (invites or manager_invites):
+        reply = _without_inviting(reply)  # nobody is invited: the notes say why, and no button waits
+    reply = _without_missing_buttons(reply, {actions.button_of(action, entry) for action, entry in waiting})
     if rule_changes and not company_rules:
         reply = SAVED_IN_RULES.sub(r"\1w „Ustaleniach” okresu", reply)
     if only_arrange:
