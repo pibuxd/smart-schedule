@@ -10,9 +10,11 @@ w historii gita.
 **Spis treści**
 
 1. Podstawy: [Cel](#cel) · [Zasady projektowe](#zasady-projektowe) · [Firma, lokale i ludzie](#firma-lokale-i-ludzie)
+   · [Pierwsza godzina: pięć kroków](#pierwsza-godzina-pięć-kroków)
 2. Pracownik: [Mój grafik](#mój-grafik) · [Kiedy mogę](#kiedy-mogę) · [Oddawanie i branie zmian](#oddawanie-i-branie-zmian)
    · [Powiadomienia](#powiadomienia) · [Twoje dane](#twoje-dane)
 3. Kierownik: [Panel i lokale](#panel-i-lokale) · [Ustawienia lokalu](#ustawienia-lokalu) · [Pracownicy](#pracownicy)
+   · [Wiadomość dla pracowników](#wiadomość-dla-pracowników)
    · [Zapraszanie wielu osób naraz](#zapraszanie-wielu-osób-naraz) · [Zbieranie dyspozycji](#zbieranie-dyspozycji)
    · [Kierownik zmienia dyspozycje pracowników](#kierownik-zmienia-dyspozycje-pracowników) · [Usuwanie](#usuwanie)
    · [Historia zmian](#historia-zmian)
@@ -81,6 +83,25 @@ grafik czterech lokali w mniej niż 15 minut.
   Praca w lokalu, do którego ktoś nie należy, to wyjątek: wzięcie oddanej zmiany.
 - Grafikomat nie zna typu umowy i nie sprawdza Kodeksu pracy (Piotr, 13.11.2026). Limity czasu pracy to zwykłe zasady,
   a za zgodność grafiku z prawem odpowiada kierownik.
+- **Nowa firma** podaje tylko swoją nazwę, imię i nazwisko właściciela i akceptuje umowę powierzenia. Od razu ma 30 dni na
+  wypróbowanie wszystkiego. Kod dostępu, jeśli ktoś go ma, jest pod „Mam kod dostępu”. Pusty panel ma jeden przycisk:
+  „Nowy lokal”. Grupę można założyć, gdy lokale są co najmniej dwa.
+
+### Pierwsza godzina: pięć kroków
+
+Nowy lokal prowadzi do pierwszego grafiku pięcioma krokami, zawsze w tej kolejności: **stanowiska**, **zmiany i godziny**,
+**obsada**, **pracownicy**, **okres grafiku**.
+
+- Na „Lokalach” widać wszystkie pięć. Zrobiony krok to jedna linijka z tym, co już jest („Kelner, Kucharz”, „24 miejsca
+  w tygodniu”), a bieżący ma jedno zdanie i jedyny główny przycisk. Gdy nowych lokali jest kilka, w całości widać pierwszy,
+  a pozostałe mają po jednej linijce.
+- Na ekranach lokalu pod zakładkami jest pasek „Krok 3 z 5: Obsada” z przyciskiem, który prowadzi prosto do miejsca, gdzie
+  się to robi. Po piątym kroku pasek mówi, co dalej: poproś o dyspozycje, ułóż grafik, sprawdź i opublikuj.
+- **Po publikacji pierwszego grafiku pasek i kroki znikają na dobre.** Wracają tylko wtedy, gdy ktoś usunie jedyny grafik lokalu,
+  zanim ktokolwiek według niego pracował.
+- Stan kroków bierze się z danych lokalu, a nie z pamięci przeglądarki, więc jest ten sam u właściciela, kierownika
+  i zespołu Grafikomatu, na każdym urządzeniu. Krok zrobiony w innej kolejności też się liczy.
+- To, na które dni układa się grafik, wszędzie nazywa się **„okres grafiku”**.
 
 # Pracownik
 
@@ -184,8 +205,8 @@ telefon ma tylko szybkie sprawy kierownika; resztę otwiera na stronie.
 ## Panel i lokale
 
 - „Lokale” to ekran startowy: każdy lokal z okresem, terminem, liczbą osób, które wysłały dyspozycje, i jednym głównym
-  przyciskiem, który prowadzi do następnego kroku (poproś o dyspozycje → ułóż grafik → opublikuj). Nowy lokal ma listę
-  „Zanim ułożysz pierwszy grafik”.
+  przyciskiem, który prowadzi do następnego kroku (poproś o dyspozycje → ułóż grafik → opublikuj). Nowy lokal ma zamiast
+  tego [pięć kroków](#pierwsza-godzina-pięć-kroków).
 - Lokal ma zakładki „Dyspozycje”, „Grafik”, „Ustalenia”, „Pracownicy”, „Ustawienia” i „Zasady”. Obok „Lokali” są
   „Pracownicy” (wszyscy z lokali tego kierownika, z wyszukiwaniem), „Oddane zmiany”, „Urlopy”, „Godziny”, „Powiadomienia” i „Dostęp”.
 - **Na telefonie** zakładki są na dole, a rzadsze miejsca pod „Menu” u góry. „Grafik” pokazuje jeden dzień: nad nim jest
@@ -205,8 +226,14 @@ Aplikacja niczego nie zakłada z góry. Kierownik ustawia:
   ([Zestawy zmian](#zestawy-zmian)),
 - **inną obsadę wybranego dnia** w kalendarzu (tak samo działa „Dodaj miejsce” i „Usuń miejsce” w edycji grafiku),
 - **dni zamknięcia** lokalu, cały dzień bez obsady,
-- okres grafiku (tydzień albo miesiąc) i na ile dni przed nim mija termin dyspozycji,
+- **dane lokalu**: nazwę, adres, grupę, grafik na miesiąc albo tydzień i na ile dni przed nim mija termin dyspozycji,
 - dodatki do stawek ([Oczekiwana wypłata](#oczekiwana-wypłata)).
+
+Na ekranie od razu widać stanowiska, zmiany i obsadę. To, co zmienia się rzadko, jest zwinięte, a nagłówek mówi, co tam jest
+(„2 dni”, „grafik na miesiąc”). Główny przycisk jest jeden: „Zapisz obsadę”, i tylko wtedy, gdy coś czeka na zapis. Na
+końcu jest „Archiwum i usuwanie”. **Archiwum** to przerwa: lokal znika z listy, dane zostają i da się go przywrócić zawsze.
+**Usunięcie** zabiera lokal na dobre (można je cofnąć przez 24 godziny) i działa tylko, gdy nie ma w nim pracowników ani
+grafików.
 
 ### Zestawy zmian
 
@@ -255,7 +282,7 @@ działa bez zmian.
 - **Zaproszony pracownik jest w lokalu od razu** (Piotr, 27.12.2026: „to ważne żeby móc skonfigurować lokal na start”). Ma
   na liście oznaczenie „Zaproszenie czeka” i można ustawić mu wszystko, wpisać dyspozycje i dać zmiany.
   - Zanim przyjmie zaproszenie, nic nie widzi i nie dostaje powiadomień. Przy publikowaniu kierownik czyta, komu trzeba
-    powiedzieć o zmianach samemu.
+    powiedzieć o zmianach samemu. Ma do tego [gotową wiadomość](#wiadomość-dla-pracowników).
   - Literówkę w numerze poprawia kierownik lokalu głównego. Razem z nią na nowy numer przechodzą tylko te zaproszenia,
     które on sam może wysłać. Po przyjęciu numer jest loginem i zmienia go tylko administrator Grafikomatu. Tak samo jest
     u kogoś, kto już tu pracował i wraca: jego dawne zmiany i prośby otworzy tylko ten sam numer.
@@ -265,6 +292,19 @@ działa bez zmian.
   - Po odrzuceniu znika z listy, a kierownicy dostają powiadomienie, także o zmianach, które miała w opublikowanym
     grafiku. „Anuluj zaproszenie” robi to samo.
 - Kto pracuje już w innym lokalu firmy, dostaje nowy lokal od razu, a odrzucenie zabiera mu tylko ten lokal.
+- Lista pokazuje przy osobie tylko to, co odbiega od zwykłych ustawień: inny stopień niż „samodzielny”, cel albo limit
+  godzin, wyłączenie z grafiku.
+
+### Wiadomość dla pracowników
+
+Grafikomat nie wysyła zaproszeń SMS-em, więc o pierwszym wejściu mówi ludziom kierownik. **„Skopiuj wiadomość dla
+pracowników”** daje mu gotowy tekst do SMS-a albo na grupę: jaki adres otworzyć i że loguje się numerem telefonu.
+
+- Są trzy teksty: po zaproszeniu, po prośbie o dyspozycje (z okresem i terminem) i po publikacji grafiku. Przycisk jest
+  tylko wtedy, gdy ktoś nie przyjął jeszcze zaproszenia, a obok widać, kto.
+- W wiadomości nie ma nazwisk, numerów ani niczego o firmie, więc można ją wkleić w dowolne miejsce.
+- Po skopiowaniu widać „Skopiowane.” i cały tekst. Gdy przeglądarka nie pozwala kopiować, tekst jest zaznaczony i kopiuje
+  się go ręcznie.
 
 ## Zapraszanie wielu osób naraz
 
@@ -278,6 +318,7 @@ działa bez zmian.
   asystent nie może żadnego wymyślić ani przekręcić. Z pliku zostaje tylko nazwa.
 - Kierownik zaprasza tylko do swoich lokali. Kierownika zaprasza tylko właściciel, a przez asystenta tylko wtedy, gdy
   numer tej osoby jest w jego wiadomości, a nie w samym pliku. W planie ma ono własny przycisk „Zaproś kierownika”.
+- Po zaproszeniu, jednej osoby i wielu, ekran od razu podsuwa [wiadomość dla nich](#wiadomość-dla-pracowników).
 - Naraz najwyżej 300 osób z ekranu i 100 z asystenta.
 
 ## Zbieranie dyspozycji
@@ -285,6 +326,8 @@ działa bez zmian.
 - Kierownik zakłada okres grafiku (daty) i dzień, do którego czeka na dyspozycje. „Poproś o dyspozycje” wysyła
   powiadomienie wszystkim pracownikom lokalu, a „Przypomnij” tylko tym, którzy jeszcze nie wysłali. Okres, prośbę
   i przypomnienie może też przygotować asystent ([Asystent kierownika](#asystent-kierownika)).
+- Dopóki nikt nie przyjął zaproszenia, prośby nikt nie widzi. Ekran mówi wtedy, że **prośba czeka**, a nie że jest wysłana,
+  i daje [wiadomość dla pracowników](#wiadomość-dla-pracowników). Kto przyjmie zaproszenie, zobaczy prośbę od razu.
 - „Dyspozycje” pokazują siatkę pracownicy × dni („Kto kiedy może”), kto wysłał, dni zmienione po terminie i prośby
   z interpretacją asystenta. Prośbę kierownik może odrzucić albo oznaczyć jako ważniejszą lub mniej ważną.
 - Grafik układa się, gdy minie termin albo gdy wszyscy wyślą dyspozycje (Piotr, 12.11.2026: ludzie zwlekają do ostatniej
@@ -1066,6 +1109,7 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
 - **SMS-y** wysyła bramka szybkisms.pl, bez polskich znaków. Lokalnie kod jest w logu. Poza kodami nic nie wysyłamy SMS-em
   ani e-mailem.
 - **Zaproszenie** kierownik wysyła na numer telefonu, bez SMS-a. Osoba widzi je po zalogowaniu i przyjmuje albo odrzuca.
+  Skąd ma o nim wiedzieć, mówi jej kierownik ([Wiadomość dla pracowników](#wiadomość-dla-pracowników)).
   Pracownika zaprasza kierownik lokalu, kierownika tylko właściciel firmy, a właściciela tylko zespół Grafikomatu.
   Zaproszenie anuluje ten, kto może je wysłać.
   - Do każdego lokalu jest osobne zaproszenie. Gdy czeka ich kilka, ekran zaczyna się od liczby i listy lokali, a „Przyjmij
@@ -1112,7 +1156,8 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
   a w bazie zostaje, która to osoba. Odznaczenie konta od razu zabiera dostęp.
 - **Panel zespołu** pokazuje wszystkie firmy, od założonej ostatnio, z datą założenia, następnym krokiem wdrożenia, liczbą
   gotowych lokali, właścicielem i dostępem, z wyszukiwaniem i filtrami. „Wdrożenie” firmy prowadzi krok po kroku: lokale,
-  właściciel, dostęp. Lokal jest gotowy, gdy ma stanowiska, zmiany, obsadę i choć jedną osobę.
+  właściciel, dostęp. Lokal jest gotowy, gdy ma stanowiska, zmiany, obsadę i choć jedną osobę. Kroki lokalu są te same, które
+  widzi właściciel, z okresem grafiku na końcu.
 - Zespół zakłada firmę „Załóż firmę” (każda ma okres próbny) i zaprasza właściciela.
 - **Dostęp bez kodu**: zespół wpisuje ostatni dzień i notatkę, najwyżej 3 lata naprzód. Panel pokazuje historię zmian.
 - **Środki na kontach**: na górnym pasku panelu są dwie małe liczby, ile zostało na koncie Szybkiego SMS-a (kody

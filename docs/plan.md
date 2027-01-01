@@ -13,8 +13,8 @@ angielsku, teksty interfejsu po polsku.
 | Temat | Sekcje |
 |---|---|
 | Logowanie, numery, sesja, konto | [9](#s9) logowanie · [43](#s43) numery z innych krajów · [57](#s57) sesja · [52](#s52) usuwanie konta · [53](#s53) i [56](#s56) bramka SMS, testerzy, konto recenzenta |
-| Firma, dostęp, zespół | [14](#s14) okres próbny · [58](#s58) konto zespołu · [62](#s62) panel zespołu · [85](#s85) panel admina · [71](#s71) środki na kontach usług · [66](#s66) umowa powierzenia · [91](#s91) historia zmian |
-| Lokal i ludzie | [13](#s13) ekrany kierownika · [26](#s26) obsada dnia · [83](#s83) zestawy zmian · [16](#s16) i [21](#s21) doświadczenie · [27](#s27) kilka lokali · [40](#s40) i [69](#s69) zaproszenia · [87](#s87) i [96](#s96) cofanie usunięć · [25](#s25) usuwanie · [84](#s84) awans, odebranie roli, zwalnianie zmian · [42](#s42) numer konta i stawki · [72](#s72) cel godzin z etatu |
+| Firma, dostęp, zespół | [14](#s14) okres próbny · [58](#s58) konto zespołu · [62](#s62) panel zespołu · [85](#s85) panel admina · [71](#s71) środki na kontach usług · [66](#s66) umowa powierzenia · [91](#s91) historia zmian · [111](#s111) rejestracja i nowa firma |
+| Lokal i ludzie | [13](#s13) ekrany kierownika · [111](#s111) pierwsza godzina: pięć kroków, wiadomość dla pracowników, ustawienia lokalu · [26](#s26) obsada dnia · [83](#s83) zestawy zmian · [16](#s16) i [21](#s21) doświadczenie · [27](#s27) kilka lokali · [40](#s40) i [69](#s69) zaproszenia · [87](#s87) i [96](#s96) cofanie usunięć · [25](#s25) usuwanie · [84](#s84) awans, odebranie roli, zwalnianie zmian · [42](#s42) numer konta i stawki · [72](#s72) cel godzin z etatu |
 | Dyspozycje | [12](#s12), [15](#s15) i [15a](#s15a) „Kiedy mogę” · [44](#s44) i [45](#s45) „nie mogę” na cały dzień · [68](#s68) zmiany przez kierownika · [74](#s74) zmiany przez asystenta · [77](#s77) i [80](#s80) przypomnienie i prośba z rozmowy, zaznaczanie z rozmowy · [86](#s86) urlopy |
 | Silnik i układanie | [10](#s10) walidator i ocena · [11](#s11) generator · [17](#s17) zasady zamiast Kodeksu pracy · [73](#s73) jedna zmiana dziennie · [83](#s83) wybór zestawu zmian · [36](#s36) „Ułóż inaczej” · [97](#s97) „Ułóż z widełkami” · [39](#s39) bez limitu · [33](#s33) usuwanie szkicu i opublikowanego grafiku |
 | Grafik, oddawanie, godziny, pieniądze | [14](#s14) edycja i publikacja · [75](#s75) dowolne godziny · [18](#s18), [23](#s23) i [24](#s24) oddawanie i zamiany · [76](#s76), [78](#s78) i [80](#s80) to samo z rozmowy z asystentem · [31](#s31) i [98](#s98) nadgodziny i zmiana godzin · [35](#s35) wypłata · [82](#s82) suma godzin i niedobory · [106](#s106) kogo objęła publikacja, których zmian dotyczy złamana zasada |
@@ -452,7 +452,7 @@ Piotr z kolegą przetestowali wdrożoną aplikację. Zmiany w tej części:
     - zwracamy się na "ty", strona czynna, czasowniki zamiast rzeczowników ("Możesz układać grafik", nie "Można układać grafik");
     - przycisk to polecenie, które mówi, co się stanie: "Wyślij kierownikowi", "Weź zmianę", "Zrezygnuj", "Jednak nie oddaję", "Przyjmij zaproszenie", "Sprawdź i zapisz";
     - błąd mówi, co się stało i co zrobić; pusty ekran mówi, co tu będzie i co zrobić;
-    - jedno słowo na jedną rzecz. Zostają: "dyspozycje", "kierownik", "lokal", "obsada", "szkic", "przypięte", zakładka "Kiedy mogę". Znikają: "siatka dyspozycji" (teraz "Kto kiedy może"), "okres grafiku" w tekstach dla ludzi ("daty grafiku"), "generator" ("ułożone automatycznie");
+    - jedno słowo na jedną rzecz. Zostają: "dyspozycje", "kierownik", "lokal", "obsada", "szkic", "przypięte", zakładka "Kiedy mogę". Znikają: "siatka dyspozycji" (teraz "Kto kiedy może"), "daty grafiku" (teraz "okres grafiku", a gdy wiadomo, o którym mowa, "ten okres"), "generator" ("ułożone automatycznie");
     - bez form zależnych od płci tam, gdzie się da;
     - jeden głos (1.01.2027): gdy aplikacja pracuje, pierwsza osoba i wielokropek ("Układam grafik…", "Sprawdzam kod…"); gdy skończy, jedno słowo z kropką i najwyżej jeden fakt z liczbą ("Zapisane."); gdy to coś dla kogoś znaczy, jedno zdanie o skutku ("To nadal Twoja zmiana."). O sobie mówi "ja" albo bezosobowo ("Powiadomienie poszło do 3 osób"), nigdy "my".
     Nowe teksty piszemy według tych samych zasad.
@@ -685,7 +685,8 @@ Trzeci PR (ekrany kierownika, punkty 18–32):
   nie: to login, więc zgodnie ze spec zmienia go superadmin (sesje wygasają, zaproszenia trzeba wysłać ponownie).
 - Lista pracowników podaje `draft_shifts` (zmiany od dziś w nieopublikowanym szkicu); wyłączenie osoby z takimi
   zmianami pokazuje ostrzeżenie.
-- Karta lokalu bez stanowisk, zmian, obsady lub pracowników (`setup_missing`) pokazuje kroki z linkami. Gdy firma ma jedną
+- Karta lokalu bez stanowisk, zmian, obsady, pracowników (`setup_missing`) lub okresu grafiku pokazuje pięć kroków
+  ([111](#s111)). Gdy firma ma jedną
   grupę, nowy lokal domyślnie do niej trafia, a pole mówi, że lokal w grupie używa jej zasad.
 - Menu kierownika: „Lokale” i „Pracownicy” (wszyscy z lokali kierownika, z wyszukiwarką; zmiany w lokalu osoby);
   „Mój grafik” tylko dla kierownika, który sam pracuje na zmianach (`works_shifts` w `/me`). Na telefonie menu to jeden
@@ -2861,7 +2862,8 @@ jest w sekcji 64, punkt 7.
 4. **Obsada** (`StaffingTable.tsx`, wydzielone z `SettingsScreen.tsx`). Jedna siatka CSS dla wszystkich wierszy (`ROW`);
    poniżej `lg` nazwa stanowiska stoi nad siedmioma polami, które mieszczą się obok siebie od 320 px. W danych
    przykładowych jest 63 pól zamiast 126, a ustawienia lokalu na telefonie mają ok. 4 000 px zamiast 10 400.
-   Zapis (`PUT /locations/{id}/staffing`) i zachowywanie wpisanych, a niezapisanych liczb bez zmian.
+   Zapis (`PUT /locations/{id}/staffing`) i zachowywanie wpisanych, a niezapisanych liczb bez zmian. Przycisk zapisu
+   stoi w `SaveBar` ([111](#s111)).
 5. **„Mój grafik”.** Na stronie `Coworkers brief`, w aplikacji `_Coworkers(brief: true)` z `InlineFold(brief: true)`
    (ramka tak szeroka jak słowa): `coworkersCount` zamiast `coworkersText`, który zawsze podaje trzy nazwiska. W
    aplikacji lista osób jest teraz pod przyciskiem „Oddaj”, jak na stronie, więc ma całą szerokość karty, a czytnik
@@ -2880,7 +2882,7 @@ jest w sekcji 64, punkt 7.
      liczbę przy dniu (`DayStrip`). Miesiąc ma zawsze sześć rzędów, żeby strzałki nie uciekały spod palca; gdy ani nad
      polem, ani pod nim nie ma miejsca na cały miesiąc, kalendarz zakrywa pole. Ukryty `<input type="date">` zostaje
      tylko po to, żeby przeglądarka sprawdzała `required`, `min` i `max` tak jak dotąd.
-   - Pola `type="time"` zostają: godzinę się wpisuje. Ekran logowania pobiera przez listę krajów ok. 42 kB więcej (gzip).
+   - Pola `type="time"` zostają: godzinę się wpisuje. Zegar w polu rysują tokeny ([111](#s111)). Ekran logowania pobiera przez listę krajów ok. 42 kB więcej (gzip).
    - Testy: `chooseDate` / `openCalendar` (`src/test/date.ts`), `date-picker.test.tsx`, `select.test.tsx`.
 
 <a id="s66"></a>
@@ -4578,3 +4580,48 @@ Założenia:
 2. Włączony przełącznik i licznik nowych rzeczy na zakładce zostają pełne niebieskie: nie są wybranymi kafelkami.
 3. Ikony telefonu i znak Grafikomatu mają dalej jaśniejsze tło sprzed zmiany (`scripts/app-icons.mjs`), bo sklepy i ekrany
    startowe już je mają.
+
+<a id="s111"></a>
+
+## 111. Pierwsza godzina w nowej firmie (1.01.2027)
+
+Od rejestracji do pierwszego opublikowanego grafiku. Spec: „Firma, lokale i ludzie”, „Ustawienia lokalu”, „Pracownicy”,
+„Zapraszanie wielu osób naraz”, „Zbieranie dyspozycji”. API bez zmian: wszystko liczy się z pól, które już były. Testy:
+`first-steps.test.ts`, `FirstSteps.test.tsx`, `crew-message.test.ts`, `CrewMessage.test.tsx`, `AskAvailabilityButton.test.tsx`,
+`FirstPeriod.test.tsx`, `anchor.test.tsx`, `OverviewScreen.test.tsx`, `SettingsScreen.test.tsx`, `EmployeesScreen.test.tsx`,
+`CompanySetupScreen.test.tsx`.
+
+1. **Pięć kroków** (`features/manager/first-steps.ts`). `STEPS` to jedyna lista: klucz, numer, tytuł, napis przycisku, ekran
+   i miejsce na nim. Czytają ją „Lokale”, pasek w lokalu i „Wdrożenie” zespołu (`team/CompanySetupScreen.tsx`), więc słowa są te same.
+   Cztery pierwsze klucze to `setup_missing` z `staffing/setup.py`, a piąty (`period`) to `LocationSummaryOut.period` równe `null`:
+   lokal nie miał jeszcze żadnego okresu. `stepsOf` mówi, które kroki są zrobione i który jest teraz, a `afterSteps`, co robić po
+   piątym (prośba o dyspozycje, układanie, szkic, publikacja).
+2. **Kiedy kroki widać.** `useBeforeFirstSchedule` czyta okresy lokalu (`GET /locations/{id}/periods`) i sprawdza, czy któryś był
+   opublikowany (`status` albo `published_version_id`). Gdy był, nie pyta już o to ponownie, więc kroki nie wracają na otwartej
+   stronie. „Lokale” pytają o okresy tylko przy lokalu, który ma braki (`maySetUp`), a gotowe lokale nie kosztują nic.
+   W pamięci przeglądarki nic nie zostaje. Lokal tylko do odczytu (wygasły dostęp) nie ma paska ani przycisków.
+3. **Części** (`FirstSteps.tsx`). `FirstStepsCard` na „Lokalach”: `main` dla pierwszego nowego lokalu (cały, z jedynym głównym
+   przyciskiem), pozostałe w jednej linijce. `FirstStepsStrip` w `LocationLayout` pod zakładkami. `NextStepLink` po zapisaniu
+   obsady („Dalej: zaproś pracowników”). Dane są z tego samego zapytania co „Lokale”, więc pasek i karta mówią to samo.
+4. **Link do miejsca na ekranie.** `Anchor` (`components/ui/anchor.tsx`) ma `id` z adresu (`#zmiany`, `#obsada`, `#zapros`): przewija,
+   otwiera zwiniętą sekcję w środku i ustawia tam fokus, więc czytnik ekranu też trafia na miejsce.
+5. **Wiadomość dla pracowników** (`crew-message.ts`, `CrewMessage.tsx`). `<CrewMessage kind names period />`, `kind`: `invited`
+   (po zaproszeniu), `asked` (po prośbie o dyspozycje), `published` (po publikacji). Nazwiska (`names`) widać tylko na ekranie.
+   Wiadomość wychodzi poza Grafikomat, więc ma tylko adres strony (`window.location.origin`), dni i termin, a test pilnuje, że nie ma w
+   niej nazwisk ani numerów. Po udanym `navigator.clipboard.writeText` jest „Skopiowane.”, a bez schowka (http, stara
+   przeglądarka) pole z zaznaczonym tekstem.
+6. **Prośba, której nikt nie widzi.** Gdy `not_joined` równa się `employees` (na „Dyspozycjach”: wszyscy w siatce mają `invited`),
+   ekran nie pisze „Prośba wysłana”, tylko że prośba czeka. Serwer zapisuje ją tak samo ([106](#s106), punkt 7).
+7. **Ustawienia lokalu** (`SettingsScreen.tsx`). Otwarte są stanowiska, zmiany i obsada, a zwinięte „Obsada w wybrane dni”, „Dni
+   zamknięcia”, „Dane lokalu” i „Archiwum i usuwanie”. Jedyny główny przycisk to „Zapisz obsadę”, gdy są niezapisane zmiany. Stoi
+   w `SaveBar` (`SaveBar.tsx`, też w „Zasadach”): trzyma się dołu okna, dopóki jest coś do zapisania albo do powiedzenia.
+8. **Pola godzin** to dalej `<input type="time">`: pisanie, klawiatura i zegar telefonu zostają systemowe. `tokens.css` rysuje tylko
+   ikonę zegara jak w pozostałych polach. Zapis 12- albo 24-godzinny wybiera przeglądarka ze swojego języka, a nie strona.
+9. **Rejestracja** (`RegisterCompanyScreen.tsx`): kod dostępu jest pod „Mam kod dostępu”, a przy kolejnej firmie, która nie ma okresu
+   próbnego, od razu na wierzchu. Pusty panel (`OverviewScreen`) ma jeden przycisk „Nowy lokal”.
+
+Założenia:
+1. Okres grafiku jest krokiem po pracownikach, choć serwer pozwala dodać go wcześniej: bez ludzi nie ma kogo prosić o dyspozycje.
+2. „Dalej” po zapisaniu obsady prowadzi na inny ekran, więc jest przyciskiem w pasku zapisu, a nie samoczynnym przejściem.
+3. Gdy ktoś usunie jedyny opublikowany grafik lokalu, a żadna jego zmiana się nie zaczęła, kroki wrócą po odświeżeniu strony:
+   w okresach nie ma wtedy śladu publikacji. To ten sam stan, co przed pierwszym grafikiem.
