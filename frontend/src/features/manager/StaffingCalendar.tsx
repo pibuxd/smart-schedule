@@ -287,10 +287,10 @@ function DayForm({ locationId, setup, date, closure, arranged, exceptions, onDon
                 </div>
                 {cell.count > 0 && (
                   <Disclosure
+                    helper
                     // From what the day had at first: following the fields, it would close under the cursor.
                     open={(now[key]?.experienced ?? 0) > 0 || !!now[key]?.start || (st.kind === 'flexible' && !st.start_time)}
                     summary="Doświadczeni i inne godziny"
-                    summaryClassName="w-fit text-sm"
                   >
                     <div className="grid grid-cols-3 gap-2">
                       <TextField label="Doświadczeni" aria-label={`W tym doświadczonych: ${name}`} type="number" inputMode="numeric" min={0} max={cell.count}

@@ -467,7 +467,7 @@ const REASON_LABEL: Record<SlotEventOut['reason'], string> = {
 function SlotHistory({ events }: { events: SlotEventOut[] }) {
   if (events.length === 0) return null
   return (
-    <Disclosure boxed summary={`Historia tej zmiany (${events.length})`} summaryClassName="font-semibold">
+    <Disclosure helper summary={`Historia tej zmiany (${events.length})`}>
       <ol className="m-0 grid list-none gap-2 p-0">
         {events.map((event) => (
           <li key={`${event.at}-${event.to_name}`} className="grid gap-0.5 border-t border-grid pt-2 first:border-t-0">

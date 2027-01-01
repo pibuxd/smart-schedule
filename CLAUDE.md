@@ -315,7 +315,8 @@ public address, never commit server addresses, passwords or keys.
   the open one blue with a bar; web: `buttonLook` from
   `components/ui/button-look.ts`, `SMALL_BUTTON` for a row of them, `shadow-edge*`, `.choice` for picked tiles; app:
   the theme's `raisedShape` and `raisedLabel`,
-  `RaisedBox` for other tappable boxes; every list to choose from is `Select` / `SelectField`
+  `RaisedBox` for other tappable boxes; what only helps (example questions, "Jak działa asystent", a history) is smaller:
+  `HELPER_BUTTON`, `<Disclosure helper>`, in the app `AppButtons.helper()`, `InlineFold(helper: true)`; every list to choose from is `Select` / `SelectField`
   (`components/ui/select.tsx`) and every day `DatePicker` / `DateField` (`components/ui/date-picker.tsx`), never a plain
   `<select>` or `<input type="date">`, which open the system's own);
   control frames use `control` (≥3:1), `line` only for cards and dividers;

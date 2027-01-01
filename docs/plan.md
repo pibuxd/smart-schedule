@@ -2797,6 +2797,14 @@ da się stuknąć, notki podobne do przycisków i ramki kontrolek o kontraście 
    „Zmień”, „Usuń wszystkie”) były płaskie: przycisk z `foregroundBuilder` (`raisedLabel()`) Material przycina do
    obrysu kształtu, a `RaisedBorder.getOuterPath` nie obejmował krawędzi. Teraz obejmuje (wyłączony przycisk nadal
    tylko płytę). `raised_test.dart` sprawdza to na narysowanym obrazie każdego rodzaju przycisku, nie tylko w stylu.
+8. **Przyciski pomocnicze (1.01.2027).** Strona: `HELPER_BUTTON` (`button-look.ts`) i `<Disclosure helper>`: wysokość
+   `--touch-helper` (34 px, z myszą 28 px), ramka 1 px, krawędź `shadow-edge-helper` 2 px, napis 14 px. Niewidoczny
+   margines `after:` dokłada po 5 px u góry i u dołu, więc palec ma 44 px; rzędy takich przycisków mają odstęp
+   `gap-y-2.5`. Aplikacja: `AppButtons.helper()` (36 px, `helperEdge`, obszar dotyku 48 px z motywu, więc `Wrap` bez
+   `runSpacing`) i `InlineFold(helper: true)`. Używają ich przykłady w czacie kierownika, „Jak działa asystent”,
+   „O prośbach i Twoich danych”, „Porównanie z chwili przygotowania propozycji”, a na stronie też „Pozostałe zasady
+   lokalu w tym okresie”, „Historia tej zmiany”, „Zmiany stawki”, „Zakończone dodatki”, „Doświadczeni i inne godziny”
+   i „Historia dostępu”.
 
 Założenia: poprawione są aplikacja i strona (nie wiadomo, z czego korzysta tata Piotra), oba tym samym językiem.
 Wypukła krawędź jak w GOV.UK zamiast cienia (cień ginie na słabym ekranie). Główny przycisk zostaje niebieski z białym

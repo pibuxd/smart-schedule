@@ -369,19 +369,19 @@ class _ManagerAssistantChatState extends ConsumerState<ManagerAssistantChat> {
           Semantics(header: true, child: Text('W czym mogę pomóc?', style: Theme.of(context).textTheme.titleMedium)),
           const SizedBox(height: 8),
           const Text('Zapytaj o grafik, dyspozycje i godziny albo opisz zasadę układania grafiku.', style: _muted),
-          const SizedBox(height: 16),
-          for (final starter in _starters) ...[
-            OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                alignment: Alignment.centerLeft,
-                minimumSize: const Size.fromHeight(touchMain),
-              ),
-              onPressed: !enabled || readOnly ? null : () => _write(starter.text),
-              icon: Icon(starter.icon, size: 22),
-              label: Text(starter.title),
-            ),
-            const SizedBox(height: 8),
-          ],
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final starter in _starters)
+                TextButton.icon(
+                  style: AppButtons.helper(),
+                  onPressed: !enabled || readOnly ? null : () => _write(starter.text),
+                  icon: Icon(starter.icon),
+                  label: Text(starter.title),
+                ),
+            ],
+          ),
         ],
       );
     } else {
@@ -492,12 +492,12 @@ class _ManagerAssistantChatState extends ConsumerState<ManagerAssistantChat> {
           sending: _sending != null,
           waiting: waiting,
         ),
-        const SizedBox(height: 8),
         Align(
           alignment: Alignment.centerLeft,
-          // A quiet button with an "i", not small grey words that read as a footnote.
+          // A small button with an "i", not grey words that read as a footnote.
           child: TextButton.icon(
-            icon: const Icon(Icons.info_outline, size: 20),
+            style: AppButtons.helper(),
+            icon: const Icon(Icons.info_outline),
             onPressed: () => showAboutManagerAssistant(context),
             label: const Text('Jak działa asystent'),
           ),
@@ -800,8 +800,9 @@ class _CommandReplyState extends ConsumerState<CommandReply> {
           ),
         ),
       if (row.effects.isNotEmpty)
-        Fold(
-          title: 'Porównanie z chwili przygotowania propozycji',
+        InlineFold(
+          helper: true,
+          summary: const Text('Porównanie z chwili przygotowania propozycji'),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [for (final effect in row.effects) Text('• $effect', style: _muted)],
