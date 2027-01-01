@@ -3587,8 +3587,9 @@ Zakres: spec.md, „Urlopy”.
    Starszy kod nie pilnuje dni urlopu, więc po ponownym wdrożeniu trzeba sprawdzić urlopy, których dni ktoś wtedy otworzył.
 9. **Automatyczne zatwierdzanie** (1.01.2027): `Location.leave_without_approval` (domyślnie wyłączone; tak jak
    `handover_without_approval` nie jest zasadą z katalogu, więc nie ma go w grupie lokali), zapis przez
-   `PATCH /locations/{id}`, przełączniki w „Urlopach” (`features/manager/AutomaticLeaves.tsx`), stan lokali
-   w `GET /manager/leaves` (`locations`), historia i powiadomienie przez `history.rules.tracked`. Liczy się lokal główny
+   `PATCH /locations/{id}`, przełączniki w „Urlopach” (`features/manager/AutomaticLeaves.tsx` z `components/ui/switch.tsx`;
+   zapis od razu i bez „Zapisane.”: przełącznik zostaje tam, gdzie go ustawiono, albo wraca z powodem pod spodem), stan
+   lokali w `GET /manager/leaves` (`locations`), historia i powiadomienie przez `history.rules.tracked`. Liczy się lokal główny
    osoby. `request_leave` zapisuje wtedy urlop jako zatwierdzony z `LeaveRequest.auto_approved` i pustym `decided_by`
    (decyzja kierownika zeruje ten znacznik), chyba że `services.why_it_waits` znajdzie powód, by zdecydował człowiek:
    zmianę tej osoby w te dni (wersja opublikowana albo szkic, każdy lokal firmy) albo odrzucony wcześniej urlop na
