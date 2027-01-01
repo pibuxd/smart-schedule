@@ -10,7 +10,7 @@ import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
 import { dayTitle, parseDate, shortTime } from '../../lib/dates'
 
 const NOW: Record<NonNullable<ShiftToTakeOut['status']>, string> = {
-  waiting: 'Zgłoszone. Kierownik musi to zatwierdzić. Damy Ci znać. Cofniesz to w „Mój grafik”.',
+  waiting: 'Zgłoszone. Kierownik musi to zatwierdzić. Dostaniesz powiadomienie. Cofniesz to w „Mój grafik”.',
   mine: 'Ta zmiana jest Twoja. Zobaczysz ją w „Mój grafik”.',
   rejected: 'Kierownik nie zgodził się na to zgłoszenie.',
   started: 'Ta zmiana już się zaczęła, więc nie można jej wziąć.',

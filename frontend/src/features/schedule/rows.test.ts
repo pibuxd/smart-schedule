@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { MyShiftOut } from '../../api/generated/model'
-import { buildRows, coworkersCount, coworkersText } from './rows'
+import { buildRows } from './rows'
 
 function shift(date: string, id = date): MyShiftOut {
   return {
@@ -23,14 +23,30 @@ function shift(date: string, id = date): MyShiftOut {
 describe('Mój grafik list', () => {
   it('shows days off between shifts and a line at each new week', () => {
     const rows = buildRows(shift('2026-11-13'), [shift('2026-11-14'), shift('2026-11-16')])
-    expect(rows.map((r) => r.kind)).toEqual(['shift', 'off', 'week', 'shift'])
-    expect(rows[2]).toMatchObject({ label: 'Tydzień 16–22 listopada' })
+    expect(rows.map((r) => r.kind)).toEqual(['week', 'shift', 'off', 'week', 'shift'])
+    expect(rows[3]).toMatchObject({ label: 'Tydzień 16–22 listopada' })
+  })
+
+  it('sums up each week, with the nearest shift and those that are over', () => {
+    const rows = buildRows(
+      shift('2026-11-13'),
+      [shift('2026-11-14'), { ...shift('2026-11-16'), hours: 7.5 }],
+      '2026-11-24',
+      undefined,
+      [shift('2026-11-12'), shift('2026-11-13'), shift('2026-11-02')], // one given twice, one of an earlier week
+    )
+    const weeks = rows.flatMap((row) => (row.kind === 'week' ? [`${row.label}: ${row.total ?? 'bez zmian'}`] : []))
+    expect(weeks).toEqual([
+      'Tydzień 9–15 listopada: 3 zmiany · 24 godz.',
+      'Tydzień 16–22 listopada: 1 zmiana · 7,5 godz.',
+      'Tydzień 23–29 listopada: bez zmian',
+    ])
   })
 
   it('goes on to the end of the published schedule, so a free last day is shown', () => {
     const rows = buildRows(shift('2026-12-29'), [shift('2026-12-30')], '2026-12-31')
-    expect(rows.map((r) => r.kind)).toEqual(['shift', 'off'])
-    expect(buildRows(shift('2026-12-30'), [], '2026-12-31').map((r) => r.kind)).toEqual(['off'])
+    expect(rows.map((r) => r.kind)).toEqual(['week', 'shift', 'off'])
+    expect(buildRows(shift('2026-12-30'), [], '2026-12-31').map((r) => r.kind)).toEqual(['week', 'off'])
   })
 
   it('calls a day off only a day of a published schedule', () => {
@@ -49,21 +65,10 @@ describe('Mój grafik list', () => {
     // Two shifts in one day ("lub: mogę w obu"): the card shows the first one, so the list must show the other.
     const evening = { ...shift('2026-11-13', 'evening'), start_time: '18:00', end_time: '22:00' }
     const rows = buildRows(shift('2026-11-13'), [evening, shift('2026-11-14')], '2026-11-15')
-    expect(rows.map((r) => r.kind)).toEqual(['shift', 'shift', 'off'])
-    expect(rows[0]).toMatchObject({ shift: { id: 'evening' }, showDate: true })
+    expect(rows.map((r) => r.kind)).toEqual(['week', 'shift', 'shift', 'off'])
+    expect(rows[1]).toMatchObject({ shift: { id: 'evening' } })
     // The nearest shift itself is on the card, never in the list, also on a day outside my locations' schedules.
-    expect(buildRows(shift('2026-11-13'), [], '2026-11-14', [{ start: '2026-11-14', end: '2026-11-30' }]).map((r) => r.kind)).toEqual(['off'])
-  })
-
-  it('names a few coworkers and counts the rest with the right Polish form', () => {
-    expect(coworkersText(['Anna', 'Marek'])).toBe('Anna, Marek')
-    expect(coworkersText(['A', 'B', 'C', 'D', 'E'])).toBe('A, B, C i 2 inne osoby')
-    expect(coworkersText(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'])).toBe('A, B, C i 5 innych osób')
-  })
-
-  it('counts the coworkers of a later day and names a single one', () => {
-    expect(coworkersCount(['Anna Wróbel'])).toBe('Anna Wróbel')
-    expect(coworkersCount(['A', 'B'])).toBe('2 osoby')
-    expect(coworkersCount(['A', 'B', 'C', 'D', 'E'])).toBe('5 osób')
+    const free = buildRows(shift('2026-11-13'), [], '2026-11-14', [{ start: '2026-11-14', end: '2026-11-30' }])
+    expect(free.map((r) => r.kind)).toEqual(['week', 'off'])
   })
 })
