@@ -1,8 +1,9 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, renderHook, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { mockApi, renderScreen } from '../../test/render'
 import { OverviewScreen } from './OverviewScreen'
+import { useChosenPeriod } from './periods'
 import { AsManager } from './test-utils'
 
 const location = {
@@ -168,7 +169,40 @@ describe('OverviewScreen', () => {
       const { card, names } = await show({}, { status: 'draft', latest_version_id: 'v1', latest_version_status: 'draft' })
       expect(names).toEqual(['Sprawdź i opublikuj'])
       expect(within(card).getByRole('link', { name: 'Sprawdź i opublikuj' })).toHaveAttribute('href', '/kierownik/lokal/l1/grafik')
-      expect(within(card).getByText('Pracownicy jeszcze nie widzą grafiku')).toBeInTheDocument()
+      expect(within(card).getByText('Szkic czeka na publikację')).toBeInTheDocument()
+      expect(within(card).getByText('Pracownicy jeszcze nie widzą grafiku.')).toBeInTheDocument()
+    })
+
+    it('says one thing about corrections of a published schedule, not that it is published', async () => {
+      const { card, names } = await show({}, { status: 'published', latest_version_id: 'v2', latest_version_status: 'draft' })
+      expect(names).toEqual(['Sprawdź i opublikuj'])
+      expect(within(card).getByText('Poprawki czekają na publikację')).toBeInTheDocument()
+      expect(within(card).queryByText('Grafik opublikowany')).not.toBeInTheDocument()
+    })
+
+    it('says "komplet" when everyone has sent, also before the deadline', async () => {
+      const { card, names } = await show({}, { deadline: '2026-11-20', submitted: 3, missing: [] })
+      expect(names).toEqual(['Ułóż grafik'])
+      expect(within(card).getByText('Komplet.').parentElement).toHaveTextContent('Komplet. Wszyscy wysłali dyspozycje.')
+    })
+
+    it('goes on to the next period once the current schedule is out', async () => {
+      const march = { ...location.period, id: 'p2', start: '2027-01-01', end: '2027-01-31', deadline: '2026-12-20' }
+      const { card, names } = await show(
+        { next_period: march },
+        { status: 'published', latest_version_id: 'v1', latest_version_status: 'published' },
+      )
+      expect(names).toEqual(['Przypomnij (2)'])
+      expect(within(card).getByText('Grafik w styczniu')).toBeInTheDocument()
+      expect(within(card).getByText('Grafik w grudniu: opublikowany')).toBeInTheDocument()
+    })
+
+    it('asks for new dates when the last schedule is over', async () => {
+      const { names } = await show(
+        {},
+        { start: '2026-10-01', end: '2026-10-31', status: 'published', latest_version_id: 'v1', latest_version_status: 'published' },
+      )
+      expect(names).toEqual(['Wybierz dni grafiku'])
     })
 
     it('has nothing filled once the schedule is published', async () => {
@@ -186,6 +220,42 @@ describe('OverviewScreen', () => {
       const { names } = await show({ employees: 0 }, { missing: [], submitted: 0 })
       expect(names).toEqual(['Zaproś pracowników'])
     })
+  })
+
+  it('opens the tabs of a location on the period its row is about', async () => {
+    const next = { ...location.period, id: 'p2', start: '2027-01-01', end: '2027-01-31', latest_version_id: 'v2', latest_version_status: 'draft', status: 'draft' }
+    const current = { ...location.period, status: 'published', latest_version_id: 'v1', latest_version_status: 'published' }
+    mockApi(() => [200, { ...overview, locations: [{ ...location, id: 'l9', period: current, next_period: next }] }])
+    renderScreen(<AsManager><OverviewScreen today={new Date(2026, 11, 5)} /></AsManager>)
+    fireEvent.click(await screen.findByRole('link', { name: 'Sprawdź i opublikuj' }))
+    expect(renderHook(() => useChosenPeriod('l9')).result.current[0]).toBe('p2')
+  })
+
+  it('says in one sentence what waits, and lists those locations first in their group', async () => {
+    const period = (over: object) => ({ ...location.period, deadline: '2026-11-20', ...over })
+    const published = { status: 'published', latest_version_id: 'v', latest_version_status: 'published' }
+    const locations = [
+      { ...location, id: 'a', name: 'Bochnia', period: period(published) },
+      { ...location, id: 'b', name: 'Dobczyce', period: period({}) },
+      { ...location, id: 'c', name: 'Skawina', period: period({}) },
+      { ...location, id: 'd', name: 'Wieliczka', period: period({ status: 'draft', latest_version_id: 'v', latest_version_status: 'draft' }) },
+    ]
+    let answer = locations
+    mockApi((method) => (method === 'POST' ? [200, { period: {}, notified: 2 }] : [200, { ...overview, locations: answer }]))
+    renderScreen(<AsManager><OverviewScreen today={new Date(2026, 10, 12)} /></AsManager>)
+    expect(
+      await screen.findByText('1 lokal czeka na publikację, 2 zbierają dyspozycje (termin pt 20 listopada).'),
+    ).toBeInTheDocument()
+    const order = () => screen.getAllByRole('listitem').map((row) => within(row).getAllByRole('link')[0].textContent)
+    expect(order()).toEqual(['Wieliczka', 'Dobczyce', 'Skawina', 'Bochnia'])
+    expect(screen.getByRole('link', { name: 'Wieliczka' }).closest('li')).toHaveClass('border-l-ink')
+    expect(screen.getByRole('link', { name: 'Skawina' }).closest('li')).not.toHaveClass('border-l-ink')
+
+    // The last answers come in while the list is open: the sentence follows, the rows stay where they are.
+    answer = locations.map((l) => (l.id === 'c' ? { ...l, period: period({ missing: [], submitted: 3 }) } : l))
+    fireEvent.click(screen.getAllByRole('button', { name: 'Przypomnij (2)' })[0])
+    expect(await screen.findByText(/^1 lokal czeka na publikację, 1 czeka na ułożenie grafiku, 1 zbiera/)).toBeInTheDocument()
+    expect(order()).toEqual(['Wieliczka', 'Dobczyce', 'Skawina', 'Bochnia'])
   })
 
   it('leads a new location step by step to its first schedule', async () => {

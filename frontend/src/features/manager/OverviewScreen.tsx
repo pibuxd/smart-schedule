@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router'
 import { ChevronRight, Plus } from 'lucide-react'
 import { useState } from 'react'
 
-import type { GenerationRunOut, LocationSummaryOut, ManagerOverviewOut } from '../../api/generated/model'
+import type { GenerationRunOut, LocationSummaryOut, ManagerOverviewOut, PeriodSummaryOut } from '../../api/generated/model'
 import {
   useCreateGroup,
   useCreateLocation,
@@ -21,19 +21,26 @@ import { PeopleSquares } from '../../components/ui/squares'
 import { EmptyState, ErrorState, InlineError, Loading } from '../../components/ui/status'
 import { Tag } from '../../components/ui/tag'
 import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
+import { cn } from '../../lib/cn'
 import { ArrangeButton, RunFailure, RunProgress } from './ArrangeSchedule'
 import { AskAvailabilityButton } from './AskAvailabilityButton'
 import { useManager } from './ManagerContext'
-import { arrangeTarget, noteRuns, useEndedRun } from './periods'
+import { inOrder, overviewSentence, standingOf, waitsForManager, type Stage, type Standing } from './overview-stage'
+import { arrangeTarget, choosePeriod, noteRuns, useEndedRun } from './periods'
 import { countWords, daysUntil, deadlineWords, namesList, PERIOD_STATUS, people, periodTitle, shortDay, STATUS_TONE } from './words'
 
-/** The manager's start screen: every location in one list, where its availability collection stands. */
+type Row = Standing & { location: LocationSummaryOut }
+
+/** The manager's start screen: what waits for them today in one sentence, then every location and its next step. */
 export function OverviewScreen({ today = new Date() }: { today?: Date }) {
   const { companyId, role } = useManager()
   const overview = useManagerOverview({ company_id: companyId })
   const [addingGroup, setAddingGroup] = useState(false)
   const [adding, setAdding] = useState(false)
   const [, setStarted] = useState(0)
+  // The order of the rows is settled once, when the list has been read on this visit: a step that is done (a reminder
+  // sent, the last person's answer) must not move the row from under the manager's finger. The next visit sorts again.
+  const [order, setOrder] = useState<string[] | null>(null)
 
   if (overview.isPending) return <Loading>Wczytuję lokale…</Loading>
   if (failedToRead(overview)) {
@@ -44,33 +51,39 @@ export function OverviewScreen({ today = new Date() }: { today?: Date }) {
     )
   }
   const data = overview.data.data as ManagerOverviewOut
+  const rows: Row[] = data.locations.map((location) => ({ location, ...standingOf(location, today) }))
+  const byStage = inOrder(rows)
+  if (!order && overview.isFetchedAfterMount) setOrder(byStage.map((row) => row.location.id))
+  // A location added since stands at the end of its group.
+  const place = ({ location }: Row) => (order!.includes(location.id) ? order!.indexOf(location.id) : order!.length)
+  const sorted = order ? [...byStage].sort((a, b) => place(a) - place(b)) : byStage
+  const sentence = overviewSentence(rows)
   // "Ułóż dla wszystkich": locations still collecting or with a draft, not being arranged right now.
-  const arrangeAll = data.locations
-    .filter((l) => l.period && l.period.status !== 'published' && !l.period.active_run_id)
-    .map((l) => arrangeTarget(l, today))
+  const arrangeAll = rows.flatMap(({ location, period }) =>
+    period && period.status !== 'published' && !period.active_run_id ? [arrangeTarget(location, period, today)] : [],
+  )
   // Noted here, so a location whose run fails at once can still say why.
   const onStarted = (runs: GenerationRunOut[]) => {
-    noteRuns(runs, data.locations.flatMap((l) => l.period ?? []))
+    noteRuns(runs, rows.flatMap((row) => row.period ?? []))
     setStarted((n) => n + 1)
   }
-  const byGroup = new Map<string, { name: string; id: string | null; locations: LocationSummaryOut[] }>()
+  const byGroup = new Map<string, { name: string; id: string | null; rows: Row[] }>()
   if (role === 'owner') {
-    for (const group of data.groups) byGroup.set(group.id, { ...group, locations: [] })
+    for (const group of data.groups) byGroup.set(group.id, { ...group, rows: [] })
   }
-  for (const location of data.locations) {
+  // The groups in the server's order (by name), whatever waits in them.
+  for (const { location } of rows) {
     const key = location.group_id ?? ''
-    if (!byGroup.has(key)) byGroup.set(key, { id: location.group_id, name: location.group_name ?? 'Bez grupy', locations: [] })
-    byGroup.get(key)!.locations.push(location)
+    if (!byGroup.has(key)) byGroup.set(key, { id: location.group_id, name: location.group_name ?? 'Bez grupy', rows: [] })
   }
+  for (const row of sorted) byGroup.get(row.location.group_id ?? '')!.rows.push(row)
 
   return (
     <div className="grid gap-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="grid gap-1">
           <PageTitle>Lokale</PageTitle>
-          <p className="m-0 max-w-[62ch] text-ink-muted">
-            Grafik układasz, gdy minie termin albo wszyscy wyślą dyspozycje.
-          </p>
+          {sentence && <p className="m-0 max-w-[62ch]">{sentence}</p>}
         </div>
         {arrangeAll.length > 1 && (
           <ArrangeButton
@@ -109,10 +122,10 @@ export function OverviewScreen({ today = new Date() }: { today?: Date }) {
             )}
           </div>
           <ul className="m-0 grid list-none gap-3 p-0">
-            {group.locations.map((location) => (
+            {group.rows.map((row) => (
               <LocationRow
-                key={location.id}
-                location={location}
+                key={row.location.id}
+                row={row}
                 today={today}
                 readOnly={data.subscription.read_only}
                 onStarted={onStarted}
@@ -147,39 +160,45 @@ export function OverviewScreen({ today = new Date() }: { today?: Date }) {
   )
 }
 
-/** Why the schedule can already be arranged; null before that. */
-function readiness(location: LocationSummaryOut, today: Date): string | null {
-  const period = location.period
-  if (!period || period.status !== 'collecting') return null
-  if (location.employees > 0 && period.missing.length === 0) {
-    return 'Wszyscy wysłali dyspozycje. Możesz układać grafik.'
+/** The one tag of a row: what state its schedule is in. Nothing while it is being arranged (`RunProgress` says so). */
+function stateTag(stage: Stage, period: PeriodSummaryOut) {
+  if (stage === 'arranging') return null
+  // `status` alone says "Grafik opublikowany" also when corrections of it wait to be published.
+  if (stage === 'publish') {
+    return <Tag tone="wait">{period.status === 'published' ? 'Poprawki czekają na publikację' : 'Szkic czeka na publikację'}</Tag>
   }
-  if (daysUntil(period.deadline, today) < 0) {
-    return `Termin minął. Możesz układać grafik. Dyspozycji nie wysłali: ${people(period.missing.length)}.`
-  }
-  return null
+  return <Tag tone={STATUS_TONE[period.status]}>{PERIOD_STATUS[period.status]}</Tag>
 }
 
 function LocationRow({
-  location,
+  row,
   today,
   readOnly,
   onStarted,
 }: {
-  location: LocationSummaryOut
+  row: Row
   today: Date
   readOnly: boolean
   onStarted: (runs: GenerationRunOut[]) => void
 }) {
-  const period = location.period
+  const { location, stage, period, other } = row
   const endedRun = useEndedRun(period)
-  const ready = readiness(location, today)
+  const collecting = period?.status === 'collecting'
+  const daysLeft = period ? daysUntil(period.deadline, today) : 0
   return (
-    <Card as="li" className="grid gap-4 lg:grid-cols-[minmax(200px,1.3fr)_minmax(180px,1fr)_minmax(200px,1.4fr)_minmax(0,215px)]">
+    <Card
+      as="li"
+      className={cn(
+        'grid gap-4 lg:grid-cols-[minmax(200px,1.3fr)_minmax(180px,1fr)_minmax(200px,1.4fr)_minmax(0,215px)]',
+        // The dark edge: the next step here is the manager's.
+        waitsForManager(stage) && 'border-l-4 border-l-ink pl-[13px]',
+      )}
+    >
       <div className="grid content-start gap-1">
         <Link
           to="/kierownik/lokal/$locationId/dyspozycje"
           params={{ locationId: location.id }}
+          onClick={() => period && choosePeriod(location.id, period.id)}
           // Underlined in blue with an arrow, as a link: black words read as a plain heading.
           className="inline-flex w-fit items-center gap-1 text-lg font-extrabold text-accent underline underline-offset-4"
         >
@@ -197,24 +216,29 @@ function LocationRow({
         {period ? (
           <>
             <span className="font-semibold">Grafik {periodTitle(period.start, period.end)}</span>
-            <span>
-              <Tag tone={STATUS_TONE[period.status]}>{PERIOD_STATUS[period.status]}</Tag>
-            </span>
-            {period.status === 'collecting' && (
-              <span className="text-sm text-ink-muted">
+            <span className="empty:hidden">{stateTag(stage, period)}</span>
+            {collecting && (
+              <span className={cn('text-sm', daysLeft >= 0 && daysLeft <= 3 ? 'font-semibold' : 'text-ink-muted')}>
                 Termin: {shortDay(period.deadline)} ({deadlineWords(period.deadline, today)})
               </span>
             )}
+            {stage === 'plan' && <span className="text-sm">Ten grafik już się skończył. Wybierz dni następnego.</span>}
           </>
-        ) : location.setup_missing.length > 0 ? (
+        ) : stage === 'setup' ? (
           <SetupSteps location={location} />
         ) : (
           <span className="font-semibold">Nie ma jeszcze dat grafiku</span>
         )}
+        {other && (
+          <span className="text-sm text-ink-muted">
+            {/* The published schedule that goes on now, or the dates that come after this one. */}
+            Grafik {periodTitle(other.start, other.end)}: {PERIOD_WORDS[other.status]}
+          </span>
+        )}
       </div>
 
       <div className="grid content-start gap-1.5 max-lg:empty:hidden">
-        {period && period.status === 'collecting' && (
+        {collecting && (
           <>
             <Progress done={period.submitted} total={location.employees} />
             {period.missing.length > 0 && (
@@ -224,27 +248,41 @@ function LocationRow({
               </span>
             )}
             {period.late_days > 0 && (
-              <span>
-                <Tag tone="wait">Zmiany po terminie: {countWords(period.late_days, ['dzień', 'dni', 'dni'])}</Tag>
-              </span>
+              <span className="text-sm">Zmiany po terminie: {countWords(period.late_days, ['dzień', 'dni', 'dni'])}</span>
             )}
-            {ready && <span className="font-semibold">{ready}</span>}
+            {stage === 'arrange' &&
+              (period.missing.length === 0 ? (
+                <span>
+                  <b>Komplet.</b> Wszyscy wysłali dyspozycje.
+                </span>
+              ) : (
+                <span className="font-semibold">Termin minął. Możesz układać grafik.</span>
+              ))}
           </>
         )}
         {period?.active_run_id && <RunProgress runId={period.active_run_id} locationId={location.id} compact />}
         {endedRun && <RunFailure runId={endedRun} />}
-        {period && !period.active_run_id && period.latest_version_status === 'draft' && (
+        {stage === 'publish' && (
           <span className="text-sm">
-            <Tag tone="wait">Pracownicy jeszcze nie widzą grafiku</Tag>
+            {period?.status === 'published'
+              ? 'Pracownicy widzą na razie wersję bez poprawek.'
+              : 'Pracownicy jeszcze nie widzą grafiku.'}
           </span>
         )}
       </div>
 
       <div className="flex flex-wrap content-start items-start gap-2 empty:hidden lg:grid lg:justify-items-end">
-        <NextStep location={location} today={today} ready={ready !== null} readOnly={readOnly} onStarted={onStarted} />
+        <NextStep row={row} today={today} readOnly={readOnly} onStarted={onStarted} />
       </div>
     </Card>
   )
+}
+
+/** A period's state at the end of a sentence. */
+const PERIOD_WORDS: Record<PeriodSummaryOut['status'], string> = {
+  collecting: 'zbieranie dyspozycji',
+  draft: 'szkic',
+  published: 'opublikowany',
 }
 
 /**
@@ -252,59 +290,62 @@ function LocationRow({
  * Only after the deadline are there two: arranging, and a reminder for those who have not answered.
  */
 function NextStep({
-  location,
+  row: { location, stage, period },
   today,
-  ready,
   readOnly,
   onStarted,
 }: {
-  location: LocationSummaryOut
+  row: Row
   today: Date
-  ready: boolean
   readOnly: boolean
   onStarted: (runs: GenerationRunOut[]) => void
 }) {
-  const period = location.period
-  const params = { locationId: location.id }
-  if (!period) {
-    // A location being set up has its steps listed instead.
-    if (location.setup_missing.length > 0) return null
+  // The location's tabs open on the period this row is about, which need not be the current one.
+  const link = {
+    params: { locationId: location.id },
+    onClick: () => period && choosePeriod(location.id, period.id),
+  }
+  // A location being set up has its steps listed instead.
+  if (stage === 'setup' || stage === 'arranging') return null
+  if (stage === 'plan') {
     return (
-      <Link to="/kierownik/lokal/$locationId/dyspozycje" params={params} className={buttonLook({ size: 'normal' })}>
+      <Link to="/kierownik/lokal/$locationId/dyspozycje" {...link} className={buttonLook({ size: 'normal' })}>
         Wybierz dni grafiku
       </Link>
     )
   }
-  if (period.active_run_id) return null
-  // Also a corrected copy of a published schedule.
-  if (period.latest_version_status === 'draft') {
+  if (stage === 'publish') {
     return (
-      <Link to="/kierownik/lokal/$locationId/grafik" params={params} className={buttonLook({ size: 'normal' })}>
+      <Link to="/kierownik/lokal/$locationId/grafik" {...link} className={buttonLook({ size: 'normal' })}>
         Sprawdź i opublikuj
       </Link>
     )
   }
-  if (period.status !== 'collecting') {
+  if (stage === 'published') {
     return (
       <Link
         to="/kierownik/lokal/$locationId/grafik"
-        params={params}
+        {...link}
         className={buttonLook({ variant: 'secondary', size: 'normal' })}
       >
         Zobacz grafik
       </Link>
     )
   }
-  if (location.employees === 0) {
+  if (stage === 'invite') {
     return (
-      <Link to="/kierownik/lokal/$locationId/pracownicy" params={params} className={buttonLook({ size: 'normal' })}>
+      <Link to="/kierownik/lokal/$locationId/pracownicy" {...link} className={buttonLook({ size: 'normal' })}>
         Zaproś pracowników
       </Link>
     )
   }
+  if (!period) return null
+  const ready = stage === 'arrange'
   return (
     <>
-      {ready && <ArrangeButton targets={[arrangeTarget(location, today)]} disabled={readOnly} onStarted={onStarted} />}
+      {ready && (
+        <ArrangeButton targets={[arrangeTarget(location, period, today)]} disabled={readOnly} onStarted={onStarted} />
+      )}
       {period.missing.length > 0 && (
         <AskAvailabilityButton
           periodId={period.id}
