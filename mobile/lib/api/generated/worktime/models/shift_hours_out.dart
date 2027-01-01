@@ -10,6 +10,7 @@ class ShiftHoursOut {
     required this.changedFrom,
     required this.plannedStartTime,
     required this.plannedEndTime,
+    this.worked,
     this.additionalProperties = const {},
   });
 
@@ -26,6 +27,7 @@ class ShiftHoursOut {
           : ChangedFromOut.fromJson(json["changed_from"] as Map<String, Object?>),
       plannedStartTime: json["planned_start_time"] as String,
       plannedEndTime: json["planned_end_time"] as String,
+      worked: json.containsKey("worked") ? json["worked"] as String? : null,
       additionalProperties: {
         for (final entry in json.entries)
           if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
@@ -45,6 +47,8 @@ class ShiftHoursOut {
 
   final String plannedEndTime;
 
+  final String? worked;
+
   static const _knownKeys = <String>{
     "assignment_id",
     "start_time",
@@ -52,6 +56,7 @@ class ShiftHoursOut {
     "changed_from",
     "planned_start_time",
     "planned_end_time",
+    "worked",
   };
 
   final Map<String, Object?> additionalProperties;
@@ -65,5 +70,6 @@ class ShiftHoursOut {
     "changed_from": this.changedFrom?.toJson(),
     "planned_start_time": this.plannedStartTime,
     "planned_end_time": this.plannedEndTime,
+    if (this.worked != null) "worked": this.worked,
   };
 }

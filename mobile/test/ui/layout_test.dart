@@ -10,6 +10,7 @@ import 'package:grafikomat/features/schedule/hours_sheet.dart';
 import 'package:grafikomat/features/schedule/my_schedule_screen.dart';
 import 'package:grafikomat/router.dart';
 import 'package:grafikomat/session/prefs.dart';
+import 'package:grafikomat/ui/app_tabs.dart';
 import 'package:grafikomat/ui/status.dart';
 import 'package:grafikomat/ui/theme.dart';
 import 'package:material_ui/material_ui.dart';
@@ -306,6 +307,24 @@ void main() {
       await openFolds(tester);
       expect(find.text('Aleksandra Krzyżanowska'), findsOneWidget);
       expect(badlyBroken(tester, find.byType(ChangeHours)), isEmpty);
+    });
+  }
+
+  for (final (width, scale) in [(320.0, 1.0), (360.0, 1.0), (390.0, 1.3), (320.0, 2.0)]) {
+    testWidgets('the manager\'s five tabs say their whole names on a $width wide phone, text × $scale', (tester) async {
+      phone(tester, width, height: 800, scale: scale);
+      await pumpApp(tester, managerServer(), stored: {Prefs.sessionKey: 'k'});
+      await settle(tester);
+      final tabs = find.byType(BottomTabs);
+      for (final name in ['Oddane zmiany', 'Urlopy', 'Godziny', 'Powiadomienia', 'Asystent']) {
+        final label = find.descendant(of: tabs, matching: find.text(name));
+        expect(label, findsOneWidget);
+        // On one line, apart from its neighbours, and not much smaller than usual.
+        expect(tester.getSize(label).height, lessThan(24), reason: name);
+      }
+      expect(badlyBroken(tester, tabs), isEmpty);
+      final text = MediaQuery.textScalerOf(tester.element(find.descendant(of: tabs, matching: find.text('Urlopy'))));
+      expect(text.scale(12), greaterThanOrEqualTo(width < 360 ? 10.2 : 11));
     });
   }
 

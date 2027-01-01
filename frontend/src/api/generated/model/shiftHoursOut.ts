@@ -13,4 +13,5 @@ export interface ShiftHoursOut {
   changed_from: ChangedFromOut | null;
   planned_start_time: string;
   planned_end_time: string;
+  worked?: string | null;
 }

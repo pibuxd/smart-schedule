@@ -10,7 +10,7 @@ import 'manager_chat.dart';
 import 'manager_data.dart';
 
 /// The manager's tabs on a phone (the website's panel keeps the rest: schedules, locations, people, rules):
-/// "Oddane zmiany" and "Godziny" with the number of decisions waiting, "Powiadomienia" with the new ones, and the
+/// "Oddane zmiany", "Urlopy" and "Godziny" with the number of decisions waiting, "Powiadomienia" with the new ones, and the
 /// assistant's chat as the last tab, which opens over them as a page of its own. No chat while the company's access
 /// has expired, as on the website.
 class ManagerShell extends ConsumerWidget {
@@ -20,13 +20,15 @@ class ManagerShell extends ConsumerWidget {
 
   static const tabs = [
     (label: 'Oddane zmiany', icon: Icons.swap_horiz, selected: Icons.swap_horiz),
+    (label: 'Urlopy', icon: Icons.beach_access_outlined, selected: Icons.beach_access),
     (label: 'Godziny', icon: Icons.schedule_outlined, selected: Icons.schedule),
     (label: 'Powiadomienia', icon: Icons.notifications_outlined, selected: Icons.notifications),
   ];
 
   static const offersTab = 0;
-  static const hoursTab = 1;
-  static const notificationsTab = 2;
+  static const leavesTab = 1;
+  static const hoursTab = 2;
+  static const notificationsTab = 3;
 
   /// A number on a tab's icon in the accent colour (no red), "9+" above nine; [words] is what a screen reader says.
   static Widget _withBadge(Widget icon, int count, String words) {
@@ -45,9 +47,10 @@ class ManagerShell extends ConsumerWidget {
     final company = managedCompany(ref.watch(sessionProvider));
     final chat = company != null && !company.readOnly;
     final badges = company == null
-        ? const [0, 0, 0]
+        ? const [0, 0, 0, 0]
         : [
             ref.watch(managerOffersProvider(company.id)).value?.waiting ?? 0,
+            ref.watch(managerLeavesProvider(company.id)).value?.waiting ?? 0,
             ref.watch(managerHoursProvider(company.id)).value?.waiting ?? 0,
             ref.watch(notificationsProvider(company.id)).value?.unread ?? 0,
           ];

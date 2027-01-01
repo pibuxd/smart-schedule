@@ -7,8 +7,8 @@ import '../../api/generated/exports.dart';
 import '../../session/session.dart';
 import '../../shared/dates.dart';
 
-/// How often "Oddane zmiany" and "Godziny" (and their badges on the tabs) look for new volunteers and reports while
-/// the app is open, like the website's header.
+/// How often "Oddane zmiany", "Urlopy" and "Godziny" (and their badges on the tabs) look for new volunteers, requests
+/// and reports while the app is open, like the website's header.
 const managerRefresh = Duration(seconds: 60);
 
 /// Given-away shifts of my locations with their volunteers; [ManagerOffersOut.waiting] is the badge.
@@ -16,6 +16,14 @@ final managerOffersProvider = FutureProvider.autoDispose.family<ManagerOffersOut
   final timer = Timer(managerRefresh, ref.invalidateSelf);
   ref.onDispose(timer.cancel);
   return ref.watch(apiProvider).marketplace.managerOffers(companyId: companyId);
+});
+
+/// Leaves of the people whose main location I manage: waiting, approved ahead, refused lately;
+/// [ManagerLeavesOut.waiting] is the badge.
+final managerLeavesProvider = FutureProvider.autoDispose.family<ManagerLeavesOut, String>((ref, companyId) {
+  final timer = Timer(managerRefresh, ref.invalidateSelf);
+  ref.onDispose(timer.cancel);
+  return ref.watch(apiProvider).leave.managerLeaves(companyId: companyId);
 });
 
 /// Reports of other hours waiting for my decision and what was decided lately; [ManagerHoursChangesOut.waiting] is
@@ -50,10 +58,11 @@ final hoursReportProvider = FutureProvider.autoDispose.family<HoursReportOut, Re
   (ref, key) => ref.watch(apiProvider).reports.hoursReport(companyId: key.companyId, month: key.month),
 );
 
-/// After the manager changed something (a handover, a swap, hours): everything that may show it. Through the app's
+/// After the manager changed something (a handover, a swap, a leave, hours): everything that may show it. Through the app's
 /// container, so it also works after the sheet that sent it has closed.
 void refreshManager(ProviderContainer container) {
   container.invalidate(managerOffersProvider);
+  container.invalidate(managerLeavesProvider);
   container.invalidate(managerHoursProvider);
   container.invalidate(handoverShiftsProvider);
   container.invalidate(handoverCandidatesProvider);

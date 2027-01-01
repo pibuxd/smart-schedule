@@ -2002,7 +2002,7 @@ Założenia etapu 5 (powiadomienia, push i kod z SMS-a; `lib/features/notificati
 Założenia etapu 6 (kierownik z telefonu, `lib/features/manager/`):
 
 - Kierownik (właściciel albo kierownik w wybranej firmie) ma własne zakładki pod `/kierownik`: „Oddane zmiany”,
-  „Godziny”, „Powiadomienia” i „Asystent” (rozmowa nad zakładkami; bez niej, gdy firma nie ma dostępu). Po
+  „Urlopy” ([86](#s86)), „Godziny”, „Powiadomienia” i „Asystent” (rozmowa nad zakładkami; bez niej, gdy firma nie ma dostępu). Po
   zalogowaniu aplikacja otwiera „Oddane zmiany”; bez zapamiętanego wyboru firmy bierze pierwszą, którą osoba
   prowadzi. Liczby na zakładkach: ile czeka na decyzję i ile jest nowych powiadomień (kolor akcentu, „9+”). Listy
   pytają serwer co minutę, po pushu przy otwartej aplikacji i po powrocie do aplikacji.
@@ -2060,7 +2060,9 @@ Założenia etapu 7 (do sklepów):
   poniżej 500 px wysokości) ma pasek tytułu 44 px z nazwą firmy w tym samym wierszu. W „Kiedy mogę” panel stanów
   (`StateBarPlace`) jest na dole na telefonie w pionie, w liście nad kalendarzem na niskim ekranie, a obok kolumny
   (`TabScreen.side`, 300 px), gdy jest na to miejsce (`hasRoomBeside`, tablet w poziomie). Etykiety dolnego paska
-  mają po 8 px od krawędzi i mogą zmaleć do 85%, zanim słowo by się złamało. Pole czatu ma wysokość wiersza stałą
+  mają po 8 px od krawędzi i mogą zmaleć do 85%, zanim słowo by się złamało. Dolny pasek jest nasz (`BottomTabs`), a nie
+  `NavigationBar` z Materiala, bo tamten dzieli miejsce po równo i przy pięciu zakładkach kierownika łamałby
+  „Powiadomienia”; tu zakładka ma tyle miejsca, ile potrzebuje jej napis (`bottomTabLayout`). Pole czatu ma wysokość wiersza stałą
   (`forceStrutHeight`), żeby na iPhonie nie było wyższe od przycisku obok. Przełącznik push: włączony tylko przy
   zgodzie systemu, a gdy telefon nie odpowiedział (`PushSwitch.unanswered`, np. iPad zaraz po otwarciu), ekran
   pyta jeszcze 4 razy (po 1, 2, 4 i 8 s) zamiast chować przełącznik; na tablecie (krótszy bok od 600 px) „Na tym
@@ -3559,8 +3561,10 @@ Zakres: spec.md, „Urlopy”.
 5. **Powiadomienia**: `leave_requested`, `leave_cancelled` (tylko zatwierdzony), `leave_approved`, `leave_rejected`.
 6. **Strona**: `features/availability/MyLeaves.tsx` (`LeaveQuestion` nad pędzlem, `MyLeaves` pod kalendarzem),
    `features/manager/LeavesScreen.tsx`. Na telefonie „Urlopy” są w „Menu” z liczbą czekających, bo na pasku nie ma miejsca.
-7. **Aplikacja Flutter**: `features/availability/leaves.dart`. Kierownik otwiera „Urlopy” na stronie. Starsza aplikacja nie
-   pyta, a przy zmianie dnia z urlopem pokazuje zdanie z serwera.
+7. **Aplikacja Flutter**: `features/availability/leaves.dart`, a u kierownika zakładka „Urlopy” z liczbą czekających
+   (`features/manager/leaves_screen.dart`, słowa i zasady jak `LeavesScreen`; testy `test/manager/leaves_test.dart`). Aplikacja
+   do 1.0.6 otwiera „Urlopy” kierownika na stronie, pracownika nie pyta o urlop, a przy zmianie dnia z urlopem pokazuje
+   zdanie z serwera.
 8. **Powrót do starszego kodu**: klucze obce `employee` i `decided_by` mają w bazie `ON DELETE CASCADE` i `SET NULL`
    (migracja 0001, SQL), bo starszy kod nie zna tabeli i bez tego nie usunąłby osoby z urlopem. Migracji nie trzeba cofać.
    Starszy kod nie pilnuje dni urlopu, więc po ponownym wdrożeniu trzeba sprawdzić urlopy, których dni ktoś wtedy otworzył.
@@ -4130,7 +4134,7 @@ raporty i wypłata.
 3. **Zasady.** `check_rules` porównuje raport walidatora przed zmianą i po niej (`editing.problems_with_hours`), więc mówi
    tylko o nowych problemach. `POST /assignments/{id}/hours/check` zwraca je bez zapisu; `force: false` przy problemach daje
    409, `force: true` zapisuje i oznacza zmianę jako wpisaną mimo przeszkód (`Assignment.forced`), więc poprawkę grafiku
-   nadal da się opublikować. Brak `force` (aplikacja do 1.0.7) zapisuje bez pytania, jak dawniej. Zmiana na godziny już
+   nadal da się opublikować. Brak `force` (aplikacja do 1.0.6) zapisuje bez pytania, jak dawniej. Zmiana na godziny już
    zaczętej zmiany nie pyta o to, co dotyczy tylko przeszłości. Plan asystenta wymienia problemy w swoim punkcie („Zapiszę
    to mimo przeszkód: …”), a nowy problem przy zatwierdzaniu planu daje 409.
 4. **Dzień.** `resolve` bierze początek z dnia zmiany. Dzień wcześniej albo później tylko wtedy, gdy ta godzina jest
@@ -4171,7 +4175,8 @@ nowego pola, zmiany strony i nowej wersji aplikacji w sklepach. Testy: `tests/te
    szaro.
 2. **Skąd zdania.** Każde zwykłe działanie w `ACTIONS` ma `after` ([88](#s88)): zdanie dla strony i, gdy jest inne, dla
    telefonu, gdzie większość ekranów kierownika jest „na stronie” (`actions.After`). Telefon serwer poznaje po nagłówku
-   aplikacji (`native.app_platform`). Ustalenia i godziny w jednym planie dają jedno wspólne zdanie, a zmiana grafiku
+   aplikacji (`native.app_platform`). Gdy nowsza aplikacja ma ten ekran u siebie, nazywa go w `X-Grafikomat-Shows`
+   (`After.screen`, dziś `manager_leaves`) i dostaje zdanie ze strony. Ustalenia i godziny w jednym planie dają jedno wspólne zdanie, a zmiana grafiku
    mówi, czy trafiła do szkicu, czy do opublikowanego grafiku (`shifts.where_saved`). Układanie grafiku nie ma zdania:
    ekran pokazuje jego postęp po `run_id`.
 3. **Ważne zmiany** z własnym przyciskiem mają swoje zdanie przy wpisie (`ToConfirmOut.saved`, [90](#s90)) i do `outcome`

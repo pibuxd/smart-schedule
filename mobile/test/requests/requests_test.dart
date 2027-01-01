@@ -9,6 +9,7 @@ import 'package:grafikomat/features/requests/chat_parts.dart';
 import 'package:grafikomat/router.dart';
 import 'package:grafikomat/session/prefs.dart';
 import 'package:grafikomat/session/session.dart';
+import 'package:grafikomat/ui/app_tabs.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../helpers.dart';
@@ -137,7 +138,7 @@ Finder field(String label) => find.widgetWithText(TextField, label);
 
 /// The tab at the bottom that opens the chat.
 Finder chatTab(String label) => find.descendant(
-  of: find.byWidgetPredicate((w) => w is NavigationBar || w is NavigationRail),
+  of: find.byWidgetPredicate((w) => w is BottomTabs || w is NavigationRail),
   matching: find.text(label),
 );
 
@@ -1958,13 +1959,13 @@ void main() {
       // A phone held upright: the bar at the bottom. "Powiadomienia" (in the tests' wide font) does not fit its tab,
       // so the labels do not grow with the text size, and get only a little smaller.
       await openApp(tester, server(rows: () => [], assistantReads: true));
-      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.byType(BottomTabs), findsOneWidget);
       expect(labelSize(), inInclusiveRange(12 * 0.85, 12));
 
       // On its side: the bar at the left edge, so the low screen keeps its height for the content.
       tester.view.physicalSize = const Size(2532, 1170);
       await settle(tester);
-      expect(find.byType(NavigationBar), findsNothing);
+      expect(find.byType(BottomTabs), findsNothing);
       expect(find.byType(NavigationRail), findsOneWidget);
       expect(chatTab('Asystent'), findsOneWidget);
     });
