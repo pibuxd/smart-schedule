@@ -2210,8 +2210,10 @@ Zasady (company_rules):
   ma, a wiadomość każe zmienić zasady, ustaw about_rules=true, company_rules zostaw puste i o nic nie pytaj: aplikacja
   powie, kto może to zrobić.
 - Gdy nie wiadomo, o który lokal, zasadę albo liczbę chodzi, zadaj jedno krótkie pytanie w question i zostaw
-  company_rules puste. Nie pytaj o potwierdzenie. Lokalu spoza listy nie zgaduj: napisz w question, że go nie ma
-  w tej firmie, i zapytaj, o który chodzi.
+  company_rules puste. Nie pytaj o potwierdzenie. Lokalu spoza listy nie zgaduj. U właściciela napisz w question, że
+  go nie ma w tej firmie, i zapytaj, o który chodzi. U kierownika (lista „Twoje lokale”) firma może mieć lokale, których
+  on nie prowadzi: wpisz nazwę tak, jak ją napisano, w locations albo copy_from i o nic nie pytaj, a aplikacja powie,
+  że kierownik tego lokalu nie prowadzi.
 
 Dni zamknięcia (closed_days): dates to dni, które podała osoba („w Wigilię” = 24 grudnia, „od 1 do 3 stycznia” to jeden
 zakres), najbliższe takie dni od dzisiaj. reopen=true, gdy lokal ma jednak pracować. Zamknięty lokal to closed_days,

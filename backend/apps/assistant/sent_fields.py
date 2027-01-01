@@ -186,7 +186,7 @@ _KEPT_BACK = {
     "EmployeeOut": "revision phone bank_account other_company can_change_account can_change_phone can_remove",
     "HoursChangeOut": "assignment_id",
     "HoursProposalOut": "assignment_id",
-    "InvitationOut": "phone",
+    "InvitationOut": "phone deletion_id",
     "ManagerOfferOut": "assignment_id",
     "ManagerRequestOut": "text asked exchange",
     # Leave is a person's private matter (docs/plan.md 86): the model reads only "nie mogę" on those days.

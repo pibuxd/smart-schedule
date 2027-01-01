@@ -3915,7 +3915,9 @@ modelu: `PART=8` (rozmowy L10 i L16–L19) i `PART=13` (rozmowy N1–N9, [79](#s
    zostaje słowami modelu, z przyciskiem. Nazwę, której nie ma wśród lokali tej osoby, aplikacja pomija.
 3. **„Zasady” swoich lokali.** `companywide.locations_of` to lokale, którymi osoba kieruje, więc kierownik zmienia „Zasady”
    na stałe w jednym albo w kilku swoich lokalach jednym planem, tak jak w zakładce „Zasady” (`require_manager_of`).
-   Przepisać zasady może tylko z lokalu, którym kieruje. `apply` szuka lokali planu znowu wśród `managed_locations`: lokal,
+   Przepisać zasady może tylko z lokalu, którym kieruje. O lokal spoza listy „Twoje lokale” część ustawień nie pyta: wpisuje
+   jego nazwę tak, jak ją napisano, a aplikacja odpowiada, że kierownik go nie prowadzi (z listy model nie wie, czy firma
+   ma taki lokal, i w próbie z 1.01.2027 pisał, że go nie ma). `apply` szuka lokali planu znowu wśród `managed_locations`: lokal,
    którym osoba przestała kierować, to 403 (`NOT_YOURS`) i brak zmian. Gdy „wszystkie lokale” kierownika to mniej niż
    lokale firmy, plan dopisuje, których dotyczy (`ONLY_YOURS`). Zasad grupy asystent dalej nie zmienia: lokal dostaje
    własne ustawienie. Wpis w „Historii zmian” powstaje jak po zmianie na ekranie; powiadomienie dostają kierownicy
