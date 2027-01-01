@@ -18,7 +18,7 @@ angielsku, teksty interfejsu po polsku.
 | Dyspozycje | [12](#s12), [15](#s15) i [15a](#s15a) „Kiedy mogę” · [44](#s44) i [45](#s45) „nie mogę” na cały dzień · [68](#s68) zmiany przez kierownika · [74](#s74) zmiany przez asystenta · [77](#s77) i [80](#s80) przypomnienie i prośba z rozmowy, zaznaczanie z rozmowy · [86](#s86) urlopy |
 | Silnik i układanie | [10](#s10) walidator i ocena · [11](#s11) generator · [17](#s17) zasady zamiast Kodeksu pracy · [73](#s73) jedna zmiana dziennie · [83](#s83) wybór zestawu zmian · [36](#s36) „Ułóż inaczej” · [97](#s97) „Ułóż z widełkami” · [39](#s39) bez limitu · [33](#s33) usuwanie szkicu i opublikowanego grafiku |
 | Grafik, oddawanie, godziny, pieniądze | [14](#s14) edycja i publikacja · [75](#s75) dowolne godziny · [18](#s18), [23](#s23) i [24](#s24) oddawanie i zamiany · [76](#s76), [78](#s78) i [80](#s80) to samo z rozmowy z asystentem · [31](#s31) i [98](#s98) nadgodziny i zmiana godzin · [35](#s35) wypłata · [82](#s82) suma godzin i niedobory |
-| Asystent | [20](#s20) podstawy · [20a](#s20a) rozmowa, ustalenia, odczyt danych · [30](#s30) OpenRouter · [29](#s29), [47](#s47) i [50](#s50) rodzaje próśb · [34](#s34) dopytywanie · [37](#s37) prośby na stałe · [38](#s38) koszty · [51](#s51) duże lokale · [74](#s74) zmiana dyspozycji za kierownika · [76](#s76) obsada zmian · [81](#s81) zasady wielu lokali · [77](#s77) przypomnienie o dyspozycjach · [78](#s78) oddanie zmiany · [80](#s80) cały miesiąc w rozmowie · [79](#s79) próba na prawdziwym modelu · [59](#s59), [63](#s63) i [70](#s70) przeglądy · [88](#s88) lista działań i dwie części · [89](#s89) potrzebne godziny, dni zamknięcia i obsada dnia · [90](#s90) zabezpieczenia · [92](#s92) jak długo trzymamy rozmowy · [93](#s93) stawki, dodatki i stanowiska z rozmowy · [94](#s94) mniej danych dla modelu · [95](#s95) kierownik kilku lokali · [99](#s99) zdania po zatwierdzeniu z serwera · [100](#s100) własne sprawy kierownika na zmianach · [101](#s101) urlopy bez danych w modelu · [103](#s103) urlop z rozmowy pracownika · [102](#s102) usuwanie i przywracanie z rozmowy · [104](#s104) listy w odpowiedziach |
+| Asystent | [20](#s20) podstawy · [20a](#s20a) rozmowa, ustalenia, odczyt danych · [30](#s30) OpenRouter · [29](#s29), [47](#s47) i [50](#s50) rodzaje próśb · [34](#s34) dopytywanie · [37](#s37) prośby na stałe · [38](#s38) koszty · [51](#s51) duże lokale · [74](#s74) zmiana dyspozycji za kierownika · [76](#s76) obsada zmian · [81](#s81) zasady wielu lokali · [77](#s77) przypomnienie o dyspozycjach · [78](#s78) oddanie zmiany · [80](#s80) cały miesiąc w rozmowie · [79](#s79) próba na prawdziwym modelu · [59](#s59), [63](#s63) i [70](#s70) przeglądy · [88](#s88) lista działań i dwie części · [89](#s89) potrzebne godziny, dni zamknięcia i obsada dnia · [90](#s90) zabezpieczenia · [92](#s92) jak długo trzymamy rozmowy · [93](#s93) stawki, dodatki i stanowiska z rozmowy · [94](#s94) mniej danych dla modelu · [95](#s95) kierownik kilku lokali · [99](#s99) zdania po zatwierdzeniu z serwera · [100](#s100) własne sprawy kierownika na zmianach · [101](#s101) urlopy bez danych w modelu · [103](#s103) urlop z rozmowy pracownika · [102](#s102) usuwanie i przywracanie z rozmowy · [104](#s104) listy w odpowiedziach · [105](#s105) wygląd propozycji zmian |
 | Aplikacje i sklepy | [46](#s46) sesja aplikacji i push po stronie serwera · [48](#s48) przełącznik push · [49](#s49) Flutter · [54](#s54) sklepy |
 | Strona i wygląd | [12](#s12) tokeny · [28](#s28) i [32](#s32) zwijane sekcje, mniej napisów · [64](#s64) przyciski · [65](#s65) wygląd · [55](#s55) ikony · [67](#s67) strona główna |
 | Serwer i niezawodność | [19](#s19) wdrożenie · [63a](#s63a) kopia bazy · [60](#s60) i [61](#s61) przeglądy, blokady i wyścigi |
@@ -4395,3 +4395,27 @@ kierownika ekran pokazywał jako zwykły tekst z myślnikami. Spec: „Okno rozm
    i wskazówki, a `AnswerText` je rysuje: początek punktu do pierwszego dwukropka ze spacją jest pogrubiony, „Sprawdzisz to
    w …” w osobnej linii jest mniejsze i szare. Zasady i przypadki testowe są na stronie i w aplikacji te same.
 5. **Prywatność.** Listę urlopów dalej pisze aplikacja przy wyświetlaniu ([101](#s101)), a model jej nie dostaje.
+
+<a id="s105"></a>
+
+## 105. Propozycja zmian bez powtórzeń (1.01.2027)
+
+Ta sama zmiana stała w propozycji trzy razy: w zdaniach asystenta, na liście i w uwagach, a żółta ramka mieszała ostrzeżenia
+ze zwykłą informacją. Spec: „Okno rozmowy”. Testy: `tests/test_assistant_proposal.py`, `Assistant.test.tsx`,
+`mobile/test/manager/manager_chat_test.dart`. Próba na modelu: `PART=18` (rozmowy J5 i J7–J9, [79](#s79)).
+
+1. **Plan w bazie się nie zmienił.** `plan["lines"]` i `plan["notes"]` to dalej całe zdania aplikacji: czyta je model w historii
+   rozmowy i starsza aplikacja na telefonie (pola `lines` i `notes` w API). Podział na części robi przy odczycie
+   `assistant/proposal.py`, więc działa też dla propozycji sprzed zmiany.
+2. **`changes`** (`title`, `text`, `before`). `LEADS` zamienia początek zdania na osobę: „Wpiszę do grafiku: Jan Nowak, …” to
+   „**Jan Nowak:** wpiszę na …”. Zdanie bez osoby zaczyna się od tego, co stoi przed pierwszym dwukropkiem, albo zostaje całe.
+   „Było: …” i „(teraz …)” na końcu zdania trafiają do `before`: „Teraz: 6”, a po zatwierdzeniu „Było: 6”. Test pilnuje, że
+   każdy początek z `LEADS` jest w kodzie, który te zdania pisze.
+3. **`warnings`, `info`, `already`.** Informacją jest tylko to, co stoi w `proposal.INFORMATION` (gdzie się zapisze, kto dostanie
+   powiadomienie, jak to działa). **Nowa uwaga jest ostrzeżeniem**, dopóki ktoś jej tam nie wpisze. „Zapiszę to mimo przeszkód: …”
+   jest ostrzeżeniem, a nie kolejną zmianą. „To już jest ustawione: …” stoi pod odpowiedzią. `info` znika po decyzji, bo wtedy
+   mówi `outcome` ([99](#s99)).
+4. **Ekrany** (`PlanParts.tsx`, `manager_chat.dart`). Ostrzeżenia są w karcie propozycji nad przyciskami, z ikoną. Gdy plan jest
+   zablokowany i zmian nie ma, stoją same pod odpowiedzią.
+5. **Odpowiedź modelu.** Instrukcja mówi, czego przy propozycji nie pisać, bo dopisuje to aplikacja. Gdy model i tak wyliczy
+   zmiany („Proponuję trzy zmiany na luty: …”), `services._without_the_changes` zostawia początek zdania.

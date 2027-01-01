@@ -79,7 +79,9 @@ class TestTheProposal:
 
         listed = ", ".join(f"wt. {d:%d.%m}" for d in tuesdays)
         assert body["lines"] == [f"Zmienię dyspozycje: Anna, {listed}: „nie mogę”."]
+        assert body["changes"] == [{"title": "Anna", "text": f"{listed}: „nie mogę”.", "before": ""}]
         assert body["notes"] == [calendars.SAVED_NOTE + calendars.TOLD_NOTE]
+        assert body["info"] == body["notes"] and body["warnings"] == [] and body["already"] == []
         assert body["can_apply"] and body["has_availability"] and body["outside_agreements"]
         assert not body["changes_agreements"] and not calendar(anna) and not Notification.objects.exists()
 
@@ -87,6 +89,7 @@ class TestTheProposal:
 
         assert applied.status_code == 200, applied.json()
         assert applied.json()["status"] == "applied" and applied.json()["notes"] == []
+        assert applied.json()["info"] == [] and applied.json()["changes"] == body["changes"]
         assert calendar(anna) == dict.fromkeys(tuesdays, "cannot")
         assert set(AvailabilityDay.objects.values_list("source", flat=True)) == {"manager"}
         [told] = Notification.objects.filter(user=cafe["worker"])
@@ -189,6 +192,7 @@ class TestTheProposal:
         assert (
             f"To już jest ustawione: dyspozycje osoby Anna, {services._short_day(start)}: „nie mogę”." in both["notes"]
         )
+        assert len(both["already"]) == 1 and both["already"][0].startswith("To już jest ustawione: dyspozycje")
         assert accept(api, both).status_code == 200
         assert AvailabilityDay.objects.get(date=start).source == "manual"
 

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grafikomat/features/requests/chat_parts.dart';
+import 'package:grafikomat/ui/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../helpers.dart';
@@ -14,6 +15,12 @@ final now = DateTime(2026, 11, 21, 12);
 
 String at(Duration from) => now.add(from).toIso8601String();
 
+Map<String, Object?> change(String title, String text, {String before = ''}) => {
+  'title': title,
+  'text': text,
+  'before': before,
+};
+
 Map<String, Object?> command([Map<String, Object?> over = const {}]) => {
   'id': 'cmd1',
   'text': 'Ania i Kasia nie razem',
@@ -21,8 +28,12 @@ Map<String, Object?> command([Map<String, Object?> over = const {}]) => {
   'status': 'ready',
   'reply': 'Proponuję osobne zmiany.',
   'question': null,
-  'lines': ['Ania i Kasia: osobno, nie na tej samej zmianie.'],
+  'changes': [change('Ania i Kasia', 'osobno, nie na tej samej zmianie.')],
   'effects': [],
+  'already': [],
+  'warnings': [],
+  'info': [],
+  'lines': [],
   'notes': [],
   'can_apply': true,
   'to_confirm': [],
@@ -203,7 +214,7 @@ void main() {
           command({
             'can_apply': false,
             'informational': true,
-            'lines': [],
+            'changes': [],
             'reply': 'Odpoczynek między zmianami określa minimalną przerwę.',
           }),
         ],
@@ -265,7 +276,7 @@ void main() {
       final moved = command({
         'text': text,
         'reply': 'To sprawa lokalu Dworzec, a ta rozmowa jest o lokalu Rynek.',
-        'lines': [],
+        'changes': [],
         'can_apply': false,
         'other_location': {'id': 'l2', 'name': 'Dworzec'},
       });
@@ -283,7 +294,7 @@ void main() {
     testWidgets('offers no chat of a location that is no longer the manager\'s', (tester) async {
       final gone = command({
         'reply': 'To sprawa lokalu Huta.',
-        'lines': [],
+        'changes': [],
         'can_apply': false,
         'other_location': {'id': 'l9', 'name': 'Huta'},
       });
@@ -299,7 +310,7 @@ void main() {
           history: [
             command({
               'reply': 'Odpoczynek między zmianami określa minimalną przerwę.',
-              'lines': [],
+              'changes': [],
               'can_apply': false,
             }),
           ],
@@ -331,7 +342,7 @@ void main() {
           },
           history: [
             command({
-              'lines': ['Zmienię dyspozycje: Ewa Nowak, wt. 05.01: „nie mogę”.'],
+              'changes': [change('Ewa Nowak', 'wt. 05.01: „nie mogę”.')],
               'consumed_at': at(const Duration(hours: -1)),
               'has_availability': true,
               'outside_agreements': true,
@@ -419,7 +430,7 @@ void main() {
         final server = chatApi(
           history: [
             command({
-              'lines': [],
+              'changes': [],
               'can_apply': false,
               'to_confirm': [
                 {...jan, 'before': '31,00 zł', 'after': '34,00 zł'},
@@ -443,7 +454,7 @@ void main() {
           chatApi(
             history: [
               command({
-                'lines': [],
+                'changes': [],
                 'can_apply': false,
                 'expires_at': at(const Duration(minutes: -1)),
                 'to_confirm': [jan],
@@ -540,7 +551,7 @@ void main() {
             command({'id': 'other', 'rule_set_id': 'older-set', 'created_at': at(const Duration(days: -12))}),
             // Older than a day: still remembered when among the last ten.
             for (var i = 0; i < 11; i++)
-              command({'id': 'recent-$i', 'created_at': at(Duration(days: i - 11)), 'reply': null, 'lines': []}),
+              command({'id': 'recent-$i', 'created_at': at(Duration(days: i - 11)), 'reply': null, 'changes': []}),
           ],
         ),
       );
@@ -569,12 +580,40 @@ void main() {
       expect(find.text('Zatwierdź zmiany'), findsNothing);
     });
 
+    testWidgets('lists the changes by who they are about and keeps yellow for warnings', (tester) async {
+      final server = chatApi(
+        history: [
+          command({
+            'already': ['To już jest ustawione: dyspozycje osoby Tomasz Wójcik, wt. 09.02: „nie mogę”.'],
+            'changes': [change('Dni pracy z rzędu', 'liczba dni: 4.', before: 'Teraz: 6')],
+            'warnings': ['Nie znalazłem osoby „Olek”.'],
+            'info': ['Dyspozycje zapiszę w kalendarzu od razu po zatwierdzeniu.'],
+            // What an older app reads is not shown a second time.
+            'lines': ['Zasada „Dni pracy z rzędu”: liczba dni: 4 (teraz 6).'],
+            'notes': ['Nie znalazłem osoby „Olek”.'],
+          }),
+        ],
+      );
+      await openChat(tester, server);
+      expect(find.text('Dni pracy z rzędu: liczba dni: 4.'), findsOneWidget);
+      expect(find.text('Teraz: 6'), findsOneWidget);
+      expect(find.textContaining('To już jest ustawione: dyspozycje'), findsOneWidget);
+      expect(find.text('Zasada „Dni pracy z rzędu”: liczba dni: 4 (teraz 6).'), findsNothing);
+      Color? color(String words) => tester.widget<Text>(find.text(words)).style?.color;
+      expect(color('Nie znalazłem osoby „Olek”.'), AppColors.preferNot);
+      expect(color('Dyspozycje zapiszę w kalendarzu od razu po zatwierdzeniu.'), AppColors.inkMuted);
+      expect(find.text('Po zatwierdzeniu'), findsOneWidget);
+      // The warning is read before the button.
+      final accept = tester.getTopLeft(find.text('Zatwierdź zmiany')).dy;
+      expect(tester.getTopLeft(find.text('Nie znalazłem osoby „Olek”.')).dy, lessThan(accept));
+    });
+
     testWidgets('keeps a plan of hours open after publishing and says where the hours are', (tester) async {
       final server = chatApi(
         history: [
           command({
             'text': 'Ewa wyszła dziś o 12',
-            'lines': ['Zmienię godziny: Ewa Nowak, sob. 21.11, 06:00–12:00 zamiast 06:00–14:00 (krócej o 2 h).'],
+            'changes': [change('Ewa Nowak', 'sob. 21.11, 06:00–12:00 zamiast 06:00–14:00 (krócej o 2 h).')],
             'consumed_at': at(const Duration(hours: -1)),
             'has_hours': true,
             'hours_only': true,
@@ -599,7 +638,9 @@ void main() {
       final phone = FakePhone();
       final plan = command({
         'text': 'Ten grafik mi nie pasuje, ułóż inny',
-        'lines': ['Po zatwierdzeniu ułożę nowy grafik na okres 01.12–31.12.2026, wyraźnie inny niż obecny.'],
+        'changes': [
+          change('', 'Po zatwierdzeniu ułożę nowy grafik na okres 01.12–31.12.2026, wyraźnie inny niż obecny.'),
+        ],
         'changes_agreements': false,
         'arranges': true,
       });

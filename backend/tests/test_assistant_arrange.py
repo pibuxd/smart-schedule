@@ -47,7 +47,7 @@ def test_another_schedule_with_a_change_starts_arranging_only_on_acceptance(api,
         f"Po zatwierdzeniu ułożę nowy grafik na okres {label(shop['period'])}, wyraźnie inny niż obecny.",
     ]
     assert body["notes"][1].startswith("Przypięte zmiany, osoby wpisane mimo przeszkód i minione dni zostają")
-    assert "nie uruchamia układania" not in body["notes"][0]
+    assert "gotowy grafik" not in body["notes"][0]
     assert body["run_id"] is None and not GenerationRun.objects.exists()
 
     applied = api.post(f"/api/assistant-commands/{body['id']}/apply")
@@ -122,6 +122,7 @@ class TestTheFirstSchedule:
         early = run(api, shop, monkeypatch, plan(arrange="again"), text="Ułóż grafik.")
         assert f"Termin dyspozycji ({period.deadline:%d.%m}) jeszcze nie minął" in early["notes"][0]
         assert "nie wysłali ich: Anna." in early["notes"][0] and "Kasia" not in early["notes"][0]
+        assert early["warnings"] == early["notes"][:1] and early["info"] == [first_schedule.LOCKS_NOTE]
 
         period.availability_deadline = timezone.localdate() - timedelta(days=1)
         period.save()

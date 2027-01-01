@@ -119,9 +119,11 @@ describe('Assistant button on every manager screen', () => {
       status: 'ready',
       reply: 'To sprawa lokalu Dworzec, a ta rozmowa jest o lokalu Rynek.',
       question: null,
-      lines: [],
+      changes: [],
       effects: [],
-      notes: [],
+      already: [],
+      warnings: [],
+      info: [],
       can_apply: false,
       to_confirm: [],
       informational: false,
@@ -147,7 +149,8 @@ describe('Assistant button on every manager screen', () => {
 
   it('offers no chat of a location that is no longer the manager\'s', async () => {
     const gone = { id: 'c1', text: 'W Hucie wpisz Ewę', status: 'ready', reply: 'To sprawa lokalu Huta.' }
-    const row = { ...gone, lines: [], effects: [], notes: [], to_confirm: [], other_location: { id: 'l9', name: 'Huta' } }
+    const plan = { changes: [], effects: [], already: [], warnings: [], info: [], to_confirm: [] }
+    const row = { ...gone, ...plan, other_location: { id: 'l9', name: 'Huta' } }
     mockApi((_method, path) => {
       if (path === '/api/manager/overview') {
         return [200, { locations: [place('l1', 'Rynek'), place('l2', 'Dworzec')], archived: [], groups: [] }]

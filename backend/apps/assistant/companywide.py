@@ -45,6 +45,7 @@ SAVED_NOTE = (
 STRICT_RULES_NOTE = " Zasady „bez wyjątków” generator nie złamie: gdy zabraknie ludzi, zmiana zostanie bez obsady."
 NO_RIGHT = "„Zasady” na stałe zmienia przez asystenta właściciel firmy albo kierownik lokalu."
 NOT_YOURS = "Nie prowadzisz już lokalu z tego planu. Nic nie zapisałem. Wyślij polecenie ponownie."
+ONLY_PREVIEWED = "Porównanie z ostatnim grafikiem jest tylko dla pierwszych {count} lokali."
 ONLY_YOURS = "„Wszystkie lokale” to tutaj lokale, które prowadzisz: {names}."
 STALE = "Zasady lokalu {name} zmieniły się po przygotowaniu tego planu. Nic nie zapisałem. Wyślij polecenie ponownie."
 GONE = "Lokalu z tego planu nie ma już w firmie albo jest w archiwum. Nic nie zapisałem. Wyślij polecenie ponownie."
@@ -328,7 +329,7 @@ def check(ctx: TenantContext | None, answers: list[llm.CompanyRules]) -> Changes
             # A manager's "wszędzie" is narrower than the company: the plan says which locations it means.
             out.notes.insert(1, ONLY_YOURS.format(names=", ".join(location.name for location in locations)))
         if len(out.entries) > MAX_PREVIEWS:
-            out.notes.append(f"Porównanie z ostatnim grafikiem jest tylko dla pierwszych {MAX_PREVIEWS} lokali.")
+            out.notes.append(ONLY_PREVIEWED.format(count=MAX_PREVIEWS))
     return out
 
 

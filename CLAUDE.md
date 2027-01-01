@@ -562,6 +562,10 @@ public address, never commit server addresses, passwords or keys.
   draw as lists (`lib/answer-text.ts` + `AnswerText.tsx`, `shared/answer_text.dart` + `AnswerText` in `chat_parts.dart`,
   the same rules and test cases). Code that cuts sentences out of an answer or adds its own goes through `readings.kept`,
   `readings.without` and `readings.joined`, never `" ".join(readings.sentences(…))`, which glues the items together.
+  A manager's proposal is drawn from `assistant/proposal.py` (docs/plan.md 105): `changes` with the person or the thing
+  first, `warnings` (the only yellow in the chat), `info` (small, "Po zatwierdzeniu"). A plan's line about a person starts
+  with one of `proposal.LEADS`; a new note is a warning until it is put in `proposal.INFORMATION`. `lines` and `notes`
+  hold the same in whole sentences, for the model's history and older apps.
   Off-topic messages get application-owned copy; mixed messages are answered and their preferences saved. When unsure (day, person, shift, how much) the employee's
   assistant asks one question (`EmployeeReply.question`, or the app's own about a namesake, an unknown person or
   shift, or a reading below `ASSISTANT_MIN_CONFIDENCE`; saved as `TextRequest.question` on an `answered` row, nothing

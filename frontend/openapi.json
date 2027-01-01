@@ -20745,11 +20745,11 @@
             ],
             "title": "Question"
           },
-          "lines": {
+          "changes": {
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/PlanChangeOut"
             },
-            "title": "Lines",
+            "title": "Changes",
             "type": "array"
           },
           "effects": {
@@ -20757,6 +20757,34 @@
               "type": "string"
             },
             "title": "Effects",
+            "type": "array"
+          },
+          "already": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Already",
+            "type": "array"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          },
+          "info": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Info",
+            "type": "array"
+          },
+          "lines": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Lines",
             "type": "array"
           },
           "notes": {
@@ -20919,8 +20947,12 @@
           "status",
           "reply",
           "question",
-          "lines",
+          "changes",
           "effects",
+          "already",
+          "warnings",
+          "info",
+          "lines",
           "notes",
           "can_apply",
           "to_confirm",
@@ -20966,6 +20998,30 @@
           "name"
         ],
         "title": "OtherLocationOut",
+        "type": "object"
+      },
+      "PlanChangeOut": {
+        "description": "One line of a plan as the chat draws it: \"Tomasz Wójcik\" in bold, then what changes, then what there is now.",
+        "properties": {
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "before": {
+            "title": "Before",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "text",
+          "before"
+        ],
+        "title": "PlanChangeOut",
         "type": "object"
       },
       "ToConfirmOut": {

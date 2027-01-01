@@ -62,6 +62,10 @@ _HANGS = re.compile(
 _ITEM = re.compile(r"\s*(?:[-–—•*]|\d{1,2}[.)])\s+(?=\S)")
 
 
+def is_item(line: str) -> bool:
+    return _ITEM.match(line) is not None
+
+
 def kept(text: str, keep: Callable[[str], object]) -> str:
     """The sentences of a model's reply that `keep` lets through, asked in their order. Lines stay lines, so a list
     stays a list; the items go together with the line that announced them ("Proponuję wpisać:"), and that line goes

@@ -187,6 +187,8 @@ class TestInADraft:
         body = ask(api, shop, monkeypatch, put("Ewa"))
 
         assert len(body["lines"]) == 2 and body["lines"][1].startswith("Zapiszę to mimo przeszkód: ")
+        assert [change["title"] for change in body["changes"]] == ["Ewa Nowak"]
+        assert body["warnings"][0] == body["lines"][1]  # in the warnings, not one of the changes
         assert "nie mogę" in body["lines"][1]
         assert accept(api, body).status_code == 200
         row = Assignment.objects.get(shift__version=draft, shift__date=MON, employee=ewa)
