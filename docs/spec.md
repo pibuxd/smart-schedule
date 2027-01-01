@@ -191,12 +191,13 @@ które już się zaczęły albo minęły, żeby godziny zgadzały się z tym, kt
   „Podaj dyspozycje”), żeby wystarczył na zablokowanym ekranie. Nazwę Grafikomat dopisuje sam telefon.
 - Dni i godziny są zapisane jak na ekranach: „czw. 4 lutego, 6:00–14:00”, „1–28 lutego”.
 - Dotknięcie powiadomienia na telefonie otwiera to, czego dotyczy. Na liście prowadzi tam jeden przycisk, który mówi,
-  co otworzy: „Zobacz tę zmianę”, „Zobacz „Mój grafik””, „Zaznacz, kiedy możesz”, „Otwórz „Grafik””.
+  co otworzy: „Zobacz tę zmianę”, „Zobacz „Mój grafik””, „Zaznacz, kiedy możesz”, „Otwórz „Grafik””. W aplikacji
+  przycisk do ekranu kierownika, który jest tylko na stronie, mówi to: „Otwórz „Grafik” na stronie”.
 
 ## Twoje dane
 
-- Imię, nazwisko i nieobowiązkowy **numer konta do wypłaty**. Tu też jest „Usuń konto” ([Usuwanie konta](#usuwanie-konta))
-  i link do polityki prywatności. Na stronie pracownik ma tu także nazwę firmy i „Wyloguj”.
+- Imię, nazwisko i nieobowiązkowy **numer konta do wypłaty**. Tu też jest „Usuń konto” ([Usuwanie konta](#usuwanie-konta)),
+  link do polityki prywatności i „Wyloguj”, a na stronie pracownika także nazwa firmy.
 - Numer konta to zwykły tekst, zapisany tak, jak ktoś go wpisał, bo ludzie mają konta w różnych bankach, także
   zagranicznych. Aplikacja porządkuje tylko spacje i pilnuje długości (100 znaków).
 - Imię i numer należą do osoby: są jedne we wszystkich firmach. Za kogoś zmienia je tylko kierownik jego lokalu głównego
@@ -1255,9 +1256,9 @@ serwerze ani u Cloudflare. Kopie znikają najpóźniej po 14 dniach. Gdy kopia n
   ale działa na telefonie.
 - **Kierunek „kartka z zaplecza”** (zaakceptowany 12.11.2026 i 1.01.2027): ciepły papier w tle, na nim białe kartki z
   miękkim cieniem, jeden niebieski akcent jak z długopisu, krój Atkinson Hyperlegible Next. Kolory, rozmiary i odstępy
-  są tylko w `frontend/src/styles/tokens.css`. Kto czym jest na ekranie, opisuje [plan.md](plan.md#s107), sekcja 107.
-  Tak wygląda strona. Aplikacja na telefon ma te same funkcje i zasady, ale jeszcze wcześniejsze układy ekranów
-  pracownika, chłodniejsze tło i etykiety bez kreski; różnice wymienia [plan.md](plan.md#s108), sekcja 108.
+  są tylko w `frontend/src/styles/tokens.css`, a te same wartości dla aplikacji w `mobile/lib/ui/theme.dart`. Kto czym
+  jest na ekranie, opisuje [plan.md](plan.md#s107), sekcja 107. Aplikacja na telefon wygląda i mówi tak samo
+  ([plan.md](plan.md#s112), sekcja 112).
 - **Kształt mówi, co to jest**: ostry róg ma pole i notka (wpisz, przeczytaj), średni przycisk (naciśnij), a miękki kartka.
 - **Etykieta to kreska zakreślacza** pod słowami, zawsze czarnymi: żółta czeka albo prosi o uwagę, zielona jest gotowa,
   czerwona to kłopot, a beżowa zwykła informacja. Jeden stan ma jeden kolor na wszystkich ekranach.

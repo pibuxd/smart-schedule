@@ -163,7 +163,8 @@ public address, never commit server addresses, passwords or keys.
   (`DELETE /me/push-devices`) and the app keeps that choice per person (`PushService.setPush`). Write notifications
   only through `notify`, give each kind a route in `services.push_path` (what a tap opens: `?dzien=`, `?oferta=`,
   `?okres=`, read by the route files) and put the ids it needs in the payload. The website's list words its one button
-  from that route (`features/notifications/target.ts`); a kind about one shift of the person goes to `ONE_SHIFT` there.
+  from that route (`features/notifications/target.ts`, in the app `target.dart`); a kind about one shift of the person goes
+  to `ONE_SHIFT` / `_oneShift` there.
   Native code: `MainActivity.kt`
   (SMS User Consent, Firebase check), `AppDelegate.swift`.
 - Login codes: `apps/accounts/login.py`; SMS goes through `settings.SMS_BACKEND` (console by default, on the server
@@ -392,8 +393,8 @@ public address, never commit server addresses, passwords or keys.
   `<select>` or `<input type="date">`, which open the system's own);
   control frames use `control` (≥3:1), `line` only for cards and dividers;
   underline only for links in running text (`AppButtons.link()` in the app); blue only for what can be tapped; notes are
-  `Note` / `NoteBox` (stripe + icon), tags have no frame (web: `Tag`, a stroke of a highlighter with one tone per state).
-- Parts of a web screen (docs/plan.md 107, with a table of what to use when): `Card` (`kind="ask"` for a question or a
+  `Note` / `NoteBox` (stripe + icon), tags have no frame (`Tag` on both, a stroke of a highlighter with one tone per state).
+- Parts of a web screen (docs/plan.md 107, with a table of what to use when; the app's own are in 112): `Card` (`kind="ask"` for a question or a
   request that waits for a decision, `list`, `aside`), `PageTitle` / `SectionTitle` / `CardTitle`, `Note` and `InlineError` for
   what the program says, `Slip` for the answer to an important tap ("Zmiana jest Twoja."), `Tag`, `PeopleSquares`,
   `FloatingStrip`. Never draw a card, a tinted box or a heading by hand, and no cards in cards (`border-t border-grid`).
@@ -642,8 +643,10 @@ public address, never commit server addresses, passwords or keys.
   `pumpApp(phone:, platform:)`).
 - Native app layout (`mobile/lib`): `api/` (client, session header interceptor, errors; `client.dart` is the only place
   that knows the session header), `session/` (who is logged in, chosen company), `router.dart` (`sessionRedirect`),
-  `ui/` (theme with the web's tokens, status views, `Fold` = `<Section collapsible>`, `InlineFold` = a plain `Disclosure`, `showAppSheet`; a screen's
-  content pads with `columnPadding(context, …)` so it stays within the web's 560 px column on an iPad; shells put
+  `ui/` (the website's tokens and parts, docs/plan.md 112: `AppColors`, `AppCard` / `ListCard`, `SectionTitle` / `CardTitle`,
+  `NoteBox`, `Tag`, `Slip`, `Fold` = `<Section collapsible>`, `InlineFold` = a plain `Disclosure`, `RowFold` = a `boxed` one,
+  `showAppSheet`; `test/ui/theme_test.dart` counts the contrasts and fails on a colour, weight or card frame set outside
+  `lib/ui`; a screen's content pads with `columnPadding(context, …)` so it stays within the web's 560 px column on an iPad; shells put
   their tabs in `ui/app_tabs.dart` `AppTabs`, a bar at the bottom below 600 px width (`BottomTabs`: each tab as wide
   as its label needs), a rail at the left edge from there; AppBars align the title with the column through `columnTitleSpacing`), `shared/`
   (logic ported from the web with the same test cases), `features/<area>/` screens. Same Polish copy and plain-language rules as the web; every screen has empty, loading
@@ -662,7 +665,7 @@ public address, never commit server addresses, passwords or keys.
   are asked again by `ReadRetries` and a change refused with 402/404/409 re-reads everything (`outdatedProvider`), both
   in `api/`; `tellIfGone` (`ui/refusal.dart`) says why when the row is gone. Links from notifications open with `openLink`.
   Small phones and large text: words with a button beside them use `BesideButton`, two short fields `FieldPair`, titles
-  in the top bar `BarLine` (`ui/`); a row that a screen reader should read as one sentence is in `MergeSemantics`.
+  in the top bar `BarLine` (two of them: `toolbarHeight: twoLineBar(context)`), all in `ui/`; a row that a screen reader should read as one sentence is in `MergeSemantics`.
   Push and the Android SMS code (`lib/native/`): `phone.dart` (`PhoneBridge`) is the only Dart side of the channel
   `pl.grafikomat.app/phone` to `android/.../MainActivity.kt` + `PushMessagingService.kt` and
   `ios/Runner/AppDelegate.swift` (`PhoneChannel`) + `SceneDelegate.swift`; no Flutter push plugins, no Firebase on

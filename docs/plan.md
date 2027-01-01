@@ -19,8 +19,8 @@ angielsku, teksty interfejsu po polsku.
 | Silnik i układanie | [10](#s10) walidator i ocena · [11](#s11) generator · [17](#s17) zasady zamiast Kodeksu pracy · [73](#s73) jedna zmiana dziennie · [83](#s83) wybór zestawu zmian · [36](#s36) „Ułóż inaczej” · [97](#s97) „Ułóż z widełkami” · [39](#s39) bez limitu · [33](#s33) usuwanie szkicu i opublikowanego grafiku |
 | Grafik, oddawanie, godziny, pieniądze | [14](#s14) edycja i publikacja · [75](#s75) dowolne godziny · [18](#s18), [23](#s23) i [24](#s24) oddawanie i zamiany · [76](#s76), [78](#s78) i [80](#s80) to samo z rozmowy z asystentem · [31](#s31) i [98](#s98) nadgodziny i zmiana godzin · [35](#s35) wypłata · [82](#s82) suma godzin i niedobory · [108](#s108) „Mój grafik”: wiersze, kreska doby, „Z Tobą” · [106](#s106) kogo objęła publikacja, których zmian dotyczy złamana zasada |
 | Asystent | [20](#s20) podstawy · [20a](#s20a) rozmowa, ustalenia, odczyt danych · [30](#s30) OpenRouter · [29](#s29), [47](#s47) i [50](#s50) rodzaje próśb · [34](#s34) dopytywanie · [37](#s37) prośby na stałe · [38](#s38) koszty · [51](#s51) duże lokale · [74](#s74) zmiana dyspozycji za kierownika · [76](#s76) obsada zmian · [81](#s81) zasady wielu lokali · [77](#s77) przypomnienie o dyspozycjach · [78](#s78) oddanie zmiany · [80](#s80) cały miesiąc w rozmowie · [79](#s79) próba na prawdziwym modelu · [59](#s59), [63](#s63) i [70](#s70) przeglądy · [88](#s88) lista działań i dwie części · [89](#s89) potrzebne godziny, dni zamknięcia i obsada dnia · [90](#s90) zabezpieczenia · [92](#s92) jak długo trzymamy rozmowy · [93](#s93) stawki, dodatki i stanowiska z rozmowy · [94](#s94) mniej danych dla modelu · [95](#s95) kierownik kilku lokali · [99](#s99) zdania po zatwierdzeniu z serwera · [100](#s100) własne sprawy kierownika na zmianach · [101](#s101) urlopy bez danych w modelu · [103](#s103) urlop z rozmowy pracownika · [102](#s102) usuwanie i przywracanie z rozmowy · [104](#s104) listy w odpowiedziach · [105](#s105) wygląd propozycji zmian |
-| Aplikacje i sklepy | [46](#s46) sesja aplikacji i push po stronie serwera · [48](#s48) przełącznik push · [49](#s49) Flutter · [54](#s54) sklepy |
-| Strona i wygląd | [107](#s107) wygląd strony: tokeny, części i kiedy której użyć · [108](#s108) ekrany pracownika na stronie · [12](#s12) początki · [28](#s28) i [32](#s32) zwijane sekcje, mniej napisów · [64](#s64) przyciski · [65](#s65) układ ekranów · [55](#s55) ikony i tytuł karty przeglądarki · [67](#s67) strona główna · [106](#s106) dane dla ekranów, tytuły powiadomień, głos |
+| Aplikacje i sklepy | [46](#s46) sesja aplikacji i push po stronie serwera · [48](#s48) przełącznik push · [49](#s49) Flutter · [112](#s112) wygląd i słowa aplikacji · [54](#s54) sklepy |
+| Strona i wygląd | [107](#s107) wygląd strony: tokeny, części i kiedy której użyć · [108](#s108) ekrany pracownika na stronie · [112](#s112) to samo w aplikacji · [12](#s12) początki · [28](#s28) i [32](#s32) zwijane sekcje, mniej napisów · [64](#s64) przyciski · [65](#s65) układ ekranów · [55](#s55) ikony i tytuł karty przeglądarki · [67](#s67) strona główna · [106](#s106) dane dla ekranów, tytuły powiadomień, głos |
 | Serwer i niezawodność | [19](#s19) wdrożenie · [63a](#s63a) kopia bazy · [60](#s60) i [61](#s61) przeglądy, blokady i wyścigi |
 | Przeglądy zbiorcze | [22](#s22) audyt · [41](#s41) test na telefonie · [44](#s44) i [45](#s45) raporty z testów |
 
@@ -1706,9 +1706,8 @@ Spec: „Kiedy mogę”, „Prośby pracownika”.
   godzinami jest `whole_day`, dzień z własnymi godzinami zostaje (od 26.11.2026 nieaktualne: zamiast `to_mark` jest
   `_Calendar.offer`, które przycina własne godziny, a `unmarked_days` wróciło przejściowo; sekcja 45). Ekran zapisuje
   tym samym `PUT /me/calendar`: bez godzin „nie mogę”, z godzinami „mogę” (dni z `prefer_days` „chętnie”) w `windows`;
-  przycisk „Zaznacz „Mogę” do 9:00 i od 11:00” (na stronie „Zapisz w kalendarzu” pod zdaniem, co
-  zaznaczy, 108). Uwaga o „Chętnie” nie pojawia się przy prośbie z godzinami, bo
-  „Chętnie” zostaje.
+  przycisk „Zapisz w kalendarzu” stoi pod zdaniem, co zaznaczy ([108](#s108)). Uwaga o „Chętnie” nie pojawia się przy
+  prośbie z godzinami, bo „Chętnie” zostaje.
 - Stanowisko: `Preference.rather` → `readings` `rather` (tylko przy `avoid=false`), opis „chętniej stanowisko …
   (inne też mogą być)”. Silnik bez zmian: kara jak przy „tylko”, mniejsza przez poziom `mile_widziane`.
 - Plan kierownika ze zmianą zasad ma uwagę aplikacji `services.RULES_GO_TO_AGREEMENTS` (+ `SOFT_RULES_NOTE`, gdy
@@ -1728,7 +1727,7 @@ Spec: „Kiedy mogę”, „Prośby pracownika”.
   bierze nazwę lokalu z `useLocationDetail` (już w pamięci z układu lokalu).
 - Zapytania: `shouldRetry` w `lib/api-error.ts` (502/503/504 i brak połączenia do 4 razy, inny 5xx raz, 4xx nigdy).
 
-Założenia: przycisk „Zaznacz „Mogę” do 9:00 i od 11:00” pojawia się także przy dniach, które pracownik sam
+Założenia: przycisk „Zapisz w kalendarzu” pojawia się także przy dniach, które pracownik sam
 zablokował na cały dzień; to tylko propozycja, kalendarz zmienia się dopiero po naciśnięciu, a zdanie przy przycisku
 mówi, że cały dzień wolny może zostać. Nocna zmiana, która zaczyna się przed północą i kończy rano, nie mieści się w
 „od 11:00” (do północy), więc „nie mogę 9–11” (po migracji i po przycisku) blokuje też nocki zaczynające się tego
@@ -1923,8 +1922,8 @@ Założenia etapu 2 („Mój grafik”, `lib/features/schedule/`):
   godzinę z zegara lokalu (z `start_time` i `start_at` zmiany), w jakiejkolwiek strefie jest telefon.
 - Ekran odświeża się przeciągnięciem w dół, po powrocie do aplikacji i sam o początku i końcu najbliższej zmiany
   („Trwa Twoja zmiana”, przejście do „Minionych zmian”). Czas w testach daje `clockProvider` (`pumpApp(clock:)`).
-- `/grafik?dzien=` i `?oferta=` (dotknięte powiadomienie, etap 5) obrysowują dzień albo zmianę do wzięcia i
-  przewijają do niej; zwinięte „Zmiany do wzięcia” same się wtedy rozwijają.
+- `/grafik?dzien=` i `?oferta=` (dotknięte powiadomienie, etap 5) otwierają wiersz tego dnia albo obrysowują zmianę
+  do wzięcia i przewijają do niej; zwinięte „Zmiany do wzięcia” same się wtedy rozwijają.
 - Bez zmian dzień ma przycisk „Zaznacz, kiedy możesz pracować” zamiast linku w zdaniu (większe pole do dotknięcia).
   Arkusze („Oddać tę zmianę?”, „Zgłoś inne godziny”) wysuwają się od dołu nad paskiem zakładek.
 - Zwijana sekcja to `lib/ui/fold.dart` (jak `<Section collapsible>`: obracana strzałka, kilka słów stanu w
@@ -1932,9 +1931,9 @@ Założenia etapu 2 („Mój grafik”, `lib/features/schedule/`):
 
 Założenia etapu 3 („Kiedy mogę”, `lib/features/availability/`):
 
-- Ekran, słowa i zasady jak `AvailabilityScreen` na stronie (miesiące, termin, szare dni, kilka lokali,
-  „Godziny”, „Dni z godzinami”, „Wyślij kierownikowi”); `marks.ts` przeniesiony z tymi samymi przypadkami w testach,
-  testy ekranu, kalendarza i arkusza godzin z `AvailabilityScreen.test.tsx`, `AvailabilityCalendar.test.tsx` i
+- Ekran, słowa i zasady jak `AvailabilityScreen` na stronie (miesiące, termin, szare dni, kilka lokali, „Godziny”, „Dni
+  z godzinami”, „Wyślij kierownikowi”), rozpisane w [112](#s112); `marks.ts` przeniesiony z tymi samymi przypadkami w
+  testach, testy ekranu, kalendarza i arkusza godzin z `AvailabilityScreen.test.tsx`, `AvailabilityCalendar.test.tsx` i
   `DayHoursSheet.test.tsx`. `/kiedy-moge?miesiac=` otwiera miesiąc z powiadomienia jak na stronie.
 - Stuknięcie zaznacza jeden dzień, palec ruszający w bok wszystkie dni po drodze, a w górę albo w dół przewija ekran
   (sekcja 12, jak na stronie). Pasek stanów z „Godzinami” stoi na dole nad zakładkami jak `sticky` na stronie; na
@@ -1960,17 +1959,17 @@ Założenia etapu 4 („Twoje prośby” i asystent, `lib/features/requests/`):
   dotyczy miesiąca na ekranie, także zamkniętego (wtedy do czytania, jak z „Pokaż rozmowę”; review Piotra, 28.11.2026;
   strona otwiera wtedy najbliższy otwarty okres), gdzie indziej okresu, o który prosi kierownik, albo tego miesiąca.
 - Najnowsza wiadomość jest na dole i rozmowa otwiera się przy niej. Drobny druk („O prośbach i Twoich danych”) otwiera
-  się w arkuszu, krótkimi akapitami: z linku pod polem (widać go zawsze, jak zwiniętą sekcję na stronie) i z przycisku
-  „i” u góry rozmowy. Nie rozwija się pod polem, bo zabierałby rozmowę przy otwartej klawiaturze.
+  się w arkuszu, w krótkich częściach z nagłówkami, przyciskiem pod polem. Nie rozwija się pod polem, bo zabierałby
+  rozmowę przy otwartej klawiaturze.
 - Gdy firma ma wstrzymany dostęp, nie ma zakładki rozmowy, ale „Pokaż rozmowę” w „Twoich prośbach” otwiera ją do
   czytania; pod nią jest zdanie o wstrzymanym dostępie zamiast „Prośby na ten okres są już zamknięte”, a przygotowane
   zgłoszenia innych godzin nie mają wtedy „Wyślij kierownikowi”.
 - Niewysłana wiadomość zostaje po wyjściu z rozmowy (osobno dla każdej firmy i miesiąca, do wylogowania). Enter robi
   nową linię, wysyła przycisk. Wiadomość wysłana tuż przed zamknięciem rozmowy znika z pola, gdy serwer ją przyjmie.
-- „Zaznacz „Mogę”…” zapisuje kalendarz jak stuknięcie; „Kiedy mogę” wczytuje go od nowa po zapisie, także gdy rozmowa
-  została zamknięta, zanim serwer odpowiedział. Dni,
-  które jeszcze się zapisują albo się nie zapisały, zostają przy tym takie, jak wybrał pracownik. Prośba „nie mogę” na
-  stałe z wcześniejszego miesiąca (sekcja 50) ma w „Twoich prośbach” ten sam przycisk dla dni miesiąca na ekranie.
+- „Zapisz w kalendarzu” zapisuje kalendarz jak stuknięcie; „Kiedy mogę” wczytuje go od nowa po zapisie, także gdy
+  rozmowa została zamknięta, zanim serwer odpowiedział. Dni, które jeszcze się zapisują albo się nie zapisały, zostają
+  przy tym takie, jak wybrał pracownik. Prośba „nie mogę” na stałe z wcześniejszego miesiąca (sekcja 50) ma w „Twoich
+  prośbach” ten sam przycisk dla dni miesiąca na ekranie.
 - Lista próśb pyta serwer co 2 sekundy, dopóki asystent czyta świeżą wiadomość (najdłużej minutę), jak strona.
 - Zakładki mają podpisy 12 px, żeby cztery mieściły się w jednej linii na telefonie 390 px („Powiadomienia”). Przy
   większym tekście w telefonie podpisy rosną (Material najwyżej 1,3 raza), ale tylko tak, żeby najdłuższy nadal mieścił
@@ -2013,12 +2012,12 @@ Założenia etapu 6 (kierownik z telefonu, `lib/features/manager/`):
 - Kierownik, który też pracuje na zmianach (`works_shifts`), ma u góry „Mój grafik” (zakładki pracownika), a ekrany
   pracownika mają wtedy przycisk „Przejdź do panelu kierownika” (jak menu strony). Pracownik nie otwiera tras
   `/kierownik` (wraca do „Mojego grafiku”).
-- „Oddane zmiany” i „Godziny” jak `OffersScreen` i `HoursScreen` na stronie, te same słowa i zasady (testy
-  przeniesione z `OffersScreen.test.tsx` i `HoursScreen.test.tsx`): decyzje o chętnych i zgłoszonych godzinach,
-  „Wybierz osobę sam” (także wbrew zasadom: „Wpisz mimo to”), „Zakończ oddawanie”, „Zmień obsadę sam” (inna osoba
-  albo zamiana dwóch osób w opublikowanym grafiku, także po fakcie), „Zmień godziny sam” (miesiąc po miesiącu).
-  Godziny miesiąca to karty osób zamiast tabeli. Wybór osoby, zamiana i godziny otwierają się w arkuszu od dołu.
-  Pliku CSV do wypłat aplikacja nie zapisuje: przycisk otwiera „Godziny” na stronie.
+- „Oddane zmiany” i „Godziny” jak `OffersScreen` i `HoursScreen` na stronie, te same słowa i zasady (testy przeniesione
+  z `OffersScreen.test.tsx` i `HoursScreen.test.tsx`): decyzje o chętnych i zgłoszonych godzinach, „Wybierz osobę sam”
+  (także wbrew zasadom: „Wpisz mimo to”), „Zakończ oddawanie”, „Zmień obsadę sam” (inna osoba albo zamiana dwóch osób w
+  opublikowanym grafiku, także po fakcie), „Zmień godziny sam” (miesiąc po miesiącu). Godziny miesiąca to wiersze osób
+  na jednej kartce zamiast tabeli. Wybór osoby, zamiana i godziny otwierają się w arkuszu od dołu. Pliku CSV do wypłat
+  aplikacja nie zapisuje: przycisk otwiera „Godziny” na stronie.
 - Asystent kierownika jak `AssistantPanel` i `AssistantDrawer` (testy z `Assistant.test.tsx` i
   `AssistantDrawer.test.tsx`): osobny ekran nad zakładkami jak u pracownika. Przy kilku lokalach najpierw „O którym
   lokalu rozmawiamy?”, potem lista „Lokal” nad rozmową ([95](#s95)); ostatni lokal i niewysłana wiadomość każdego
@@ -2058,24 +2057,25 @@ Założenia etapu 7 (do sklepów):
   marginesy. Górny pasek zostaje na całą szerokość, ale tytuł stoi nad kolumną (`titleSpacing`,
   `columnTitleSpacing`); arkusze od dołu mają swoje 640 px z Materiala. Ten sam układ dostaje telefon na boku i
   tablet z Androidem. Zrzuty do App Store: iPad 13" (2064×2752) z prawdziwego iPada albo symulatora.
-- Poprawki z testów na Macu (29.11.2026): od szerokości 600 px (tablet, telefon na boku) zakładki są paskiem przy
-  lewej krawędzi (`lib/ui/app_tabs.dart`, `AppTabs`: `NavigationRail` 96 px, etykiety w dwóch wierszach, a treść
-  dostaje resztę szerokości jako swój ekran, więc kolumna centruje się obok paska). Niski ekran (`isLowScreen`,
-  poniżej 500 px wysokości) ma pasek tytułu 44 px z nazwą firmy w tym samym wierszu. W „Kiedy mogę” panel stanów
-  (`StateBarPlace`) jest na dole na telefonie w pionie, w liście nad kalendarzem na niskim ekranie, a obok kolumny
-  (`TabScreen.side`, 300 px), gdy jest na to miejsce (`hasRoomBeside`, tablet w poziomie). Etykiety dolnego paska
-  mają po 8 px od krawędzi i mogą zmaleć do 85%, zanim słowo by się złamało. Dolny pasek jest nasz (`BottomTabs`), a nie
-  `NavigationBar` z Materiala, bo tamten dzieli miejsce po równo i przy pięciu zakładkach kierownika łamałby
-  „Powiadomienia”; tu zakładka ma tyle miejsca, ile potrzebuje jej napis (`bottomTabLayout`). Pole czatu ma wysokość wiersza stałą
-  (`forceStrutHeight`), żeby na iPhonie nie było wyższe od przycisku obok. Przełącznik push: włączony tylko przy
-  zgodzie systemu, a gdy telefon nie odpowiedział (`PushSwitch.unanswered`, np. iPad zaraz po otwarciu), ekran
-  pyta jeszcze 4 razy (po 1, 2, 4 i 8 s) zamiast chować przełącznik; na tablecie (krótszy bok od 600 px) „Na tym
+- Poprawki z testów na Macu (29.11.2026): od szerokości 600 px (tablet, telefon na boku) zakładki są paskiem przy lewej
+  krawędzi (`lib/ui/app_tabs.dart`, `AppTabs`: `NavigationRail` 96 px, etykiety w dwóch wierszach, a treść dostaje
+  resztę szerokości jako swój ekran, więc kolumna centruje się obok paska). Niski ekran (`isLowScreen`, poniżej 500 px
+  wysokości) ma pasek tytułu 44 px z nazwą firmy w tym samym wierszu. W „Kiedy mogę” panel stanów (`AvailabilityBar`,
+  miejsce wybiera `BarPlace`) jest na dole na telefonie w pionie, w liście nad kalendarzem na niskim ekranie, a obok
+  kolumny (`TabScreen.side`, 300 px), gdy jest na to miejsce (`hasRoomBeside`, tablet w poziomie). Etykiety dolnego
+  paska mają po 8 px od krawędzi i mogą zmaleć do 85%, zanim słowo by się złamało. Dolny pasek jest nasz (`BottomTabs`),
+  a nie `NavigationBar` z Materiala, bo tamten dzieli miejsce po równo i przy pięciu zakładkach kierownika łamałby
+  „Powiadomienia”; tu zakładka ma tyle miejsca, ile potrzebuje jej napis (`bottomTabLayout`). Pole czatu ma wysokość
+  wiersza stałą (`forceStrutHeight`), żeby na iPhonie nie było wyższe od przycisku obok. Przełącznik push: włączony
+  tylko przy zgodzie systemu, a gdy telefon nie odpowiedział (`PushSwitch.unanswered`, np. iPad zaraz po otwarciu),
+  ekran pyta jeszcze 4 razy (po 1, 2, 4 i 8 s) zamiast chować przełącznik; na tablecie (krótszy bok od 600 px) „Na tym
   urządzeniu”.
-- Krój (Piotr, 30.11.2026): Atkinson Hyperlegible Next jak na stronie, w `mobile/assets/fonts` jako statyczne
-  grubości 400–800 wycięte z wersji zmiennej z google/fonts (`fonttools varLib.instancer`), licencja OFL w
-  `OFL.txt` i na liście licencji aplikacji (`main.dart`). Każdy styl motywu ma `fontFamily: appFont`, bo styl bez
-  rodziny wraca do czcionki telefonu. Ramka pola numeru jest szara jak pola kodu SMS (też na stronie), a
-  „Kiedy mogę” bez prośby kierownika nie ma ramki z wyjaśnieniem; z prośbą jest jedno zdanie z terminem.
+- Krój (Piotr, 30.11.2026): Atkinson Hyperlegible Next jak na stronie, w `mobile/assets/fonts` jako statyczne grubości
+  400, 600 i 800 (700 tylko dla „Pogrubionego tekstu” z ustawień telefonu) wycięte z wersji zmiennej z google/fonts
+  (`fonttools varLib.instancer`), licencja OFL w `OFL.txt` i na liście licencji aplikacji (`main.dart`). Każdy styl
+  motywu ma `fontFamily: appFont`, bo styl bez rodziny wraca do czcionki telefonu. Ramka pola numeru jest szara jak pola
+  kodu SMS (też na stronie), a „Kiedy mogę” bez prośby kierownika nie ma ramki z wyjaśnieniem; z prośbą jest jedno
+  zdanie z terminem.
 - `ios/Runner/PrivacyInfo.xcprivacy` wymienia zbierane dane; kod aplikacji nie używa API,
   które wymagają podania powodu (Flutter i `flutter_secure_storage` mają własne opisy).
 - Przed pilotażem (z przeglądów etapów 3 i 4): po minucie „Myślę…” czat pracownika mówi „Odpowiedź zajmuje więcej
@@ -2791,8 +2791,8 @@ da się stuknąć, notki podobne do przycisków i ramki kontrolek o kontraście 
 
 1. **Kolory.** `control` to ramki kontrolek (co najmniej 3:1 z każdym tłem), `accentEdge` dolna krawędź głównego przycisku.
    `line` zostaje tylko dla kart i podziałów. Strona: `frontend/src/styles/tokens.css` (`--color-control #6F7886`,
-   `--color-accent-edge`; liczby w [107](#s107)). Aplikacja: `mobile/lib/ui/theme.dart` (`AppColors`: `control #737D8B`,
-   4,2:1 z białym i 3,8:1 z tłem, a `cannotEdge` pod wypełnionym czerwonym przyciskiem, którego strona nie ma).
+   `--color-accent-edge`; liczby w [107](#s107)). Aplikacja: te same wartości w `mobile/lib/ui/theme.dart`
+   (`AppColors`), a do tego `cannotEdge` pod wypełnionym czerwonym przyciskiem, którego strona nie ma.
 2. **Aplikacja Flutter.** `RaisedBorder` (`ui/theme.dart`) rysuje pudełko na krawędzi `buttonEdge` (3 px), które przy
    wciśnięciu schodzi w dół (`sunk`); `raisedShape()` daje je każdemu przyciskowi motywu (wyłączony przycisk jest
    płaski). `TextButton` ma białe tło i ramkę `control` 2 px, bez podkreślenia; podkreślony jest tylko
@@ -2820,7 +2820,7 @@ da się stuknąć, notki podobne do przycisków i ramki kontrolek o kontraście 
    (`button-look.ts`) dla nagłówków, menu kierownika i zespołu, skrótów na karcie lokalu i „Spróbuj ponownie” w zdaniu,
    które były jeszcze podkreślonymi słowami; wciśnięty przycisk trzyma kliknięcie z górnej krawędzi
    (`active:before:*`); przycisk karty powiadomienia nie schodzi w dół, bo jego obszar przestawał obejmować kartę i
-   stuknięcie w tekst ginęło; „Z Tobą” ma własny wiersz pod „Oddaj”.
+   stuknięcie w tekst ginęło.
 7. **Krawędź, której nie było widać (ocena wyglądu, 25.12.2026).** W aplikacji `OutlinedButton` i `TextButton` („Oddaj”,
    „Zmień”, „Usuń wszystkie”) były płaskie: przycisk z `foregroundBuilder` (`raisedLabel()`) Material przycina do
    obrysu kształtu, a `RaisedBorder.getOuterPath` nie obejmował krawędzi. Teraz obejmuje (wyłączony przycisk nadal
@@ -3596,16 +3596,15 @@ Zakres: spec.md, „Urlopy”.
    `handover_without_approval` nie jest zasadą z katalogu, więc nie ma go w grupie lokali), zapis przez
    `PATCH /locations/{id}`, przełączniki w „Urlopach” (`features/manager/AutomaticLeaves.tsx` z `components/ui/switch.tsx`;
    zapis od razu i bez „Zapisane.”: przełącznik zostaje tam, gdzie go ustawiono, albo wraca z powodem pod spodem), stan
-   lokali w `GET /manager/leaves` (`locations`), historia i powiadomienie przez `history.rules.tracked`. Liczy się lokal główny
-   osoby. `request_leave` zapisuje wtedy urlop jako zatwierdzony z `LeaveRequest.auto_approved` i pustym `decided_by`
-   (decyzja kierownika zeruje ten znacznik), chyba że `services.why_it_waits` znajdzie powód, by zdecydował człowiek:
-   zmianę tej osoby w te dni (wersja opublikowana albo szkic, każdy lokal firmy) albo odrzucony wcześniej urlop na
-   któryś z tych dni. Powód idzie w powiadomieniu (`waits`). Ekrany pytają `services.needs_approval`
-   (`leave_needs_approval` w kalendarzu, `needs_approval` w karcie asystenta), więc przycisk mówi „Tak, to urlop” albo
-   „Tak, poproś o urlop” także w starszych aplikacjach (na stronie „Tak, urlop” albo
-   „Poproś o urlop”, sekcja 108). Obie nowe kolumny mają wartość domyślną w bazie (`db_default`),
-   więc starszy kod na tej samej bazie nadal dodaje lokale i urlopy. Aplikacja ma te same przełączniki
-   (`features/manager/automatic_leaves.dart`).
+   lokali w `GET /manager/leaves` (`locations`), historia i powiadomienie przez `history.rules.tracked`. Liczy się lokal
+   główny osoby. `request_leave` zapisuje wtedy urlop jako zatwierdzony z `LeaveRequest.auto_approved` i pustym
+   `decided_by` (decyzja kierownika zeruje ten znacznik), chyba że `services.why_it_waits` znajdzie powód, by zdecydował
+   człowiek: zmianę tej osoby w te dni (wersja opublikowana albo szkic, każdy lokal firmy) albo odrzucony wcześniej
+   urlop na któryś z tych dni. Powód idzie w powiadomieniu (`waits`). Ekrany pytają `services.needs_approval`
+   (`leave_needs_approval` w kalendarzu, `needs_approval` w karcie asystenta), więc przycisk mówi „Tak, urlop” albo
+   „Poproś o urlop” (w aplikacji sprzed [112](#s112) „Tak, to urlop” albo „Tak, poproś o urlop”). Obie nowe kolumny mają
+   wartość domyślną w bazie (`db_default`), więc starszy kod na tej samej bazie nadal dodaje lokale i urlopy. Aplikacja
+   ma te same przełączniki (`features/manager/automatic_leaves.dart`).
 
 Założenia: decyduje kierownik lokalu głównego; model nie dostaje danych o urlopach (`sent_fields.KEPT_BACK`,
 `_without_leave` dla powiadomień, `context.without_leave` dla historii rozmowy), a o urlopach w rozmowie kierownika
@@ -4204,7 +4203,7 @@ raporty i wypłata.
    zmianą dostaje te godziny przy „Przywróć” (`hours_came_back`).
 8. **Ekrany.** Strona: `WorkedHours.tsx` („Teraz w grafiku … Wcześniej było …”, pytanie „Zapisać mimo to?”, „Przywróć
    6:00–14:00”), karta zmiany i „Mój grafik”. Aplikacja: to samo w `worked_hours.dart`, `hours_sheet.dart`
-   i `my_schedule_screen.dart`.
+   i `shift_parts.dart`.
 9. **Co o nadgodzinach mówi asystent** (próba z 1.01.2027: „15:00–23:00 (dłużej o 2 h)” obok zmiany, która też miała 8
    godzin, i nadgodziny obiecane przy zmianie, która się jeszcze nie zaczęła). Instrukcja mówi, kiedy różnica się liczy,
    a kiedy to nowy plan. Przy planie z godzinami `services._without_the_difference` usuwa z odpowiedzi różnicę policzoną
@@ -4510,7 +4509,7 @@ i publikacja”, „UX i wygląd”. Testy: `tests/test_push.py`, `tests/test_sc
 
 Zakres: spec.md, „UX i wygląd” i „Przyciski odróżnione od tekstu”. Ekran składa się z gotowych części z `components/ui/`
 i z tokenów z `styles/tokens.css`. Kolor, rozmiar pisma, promień albo cień wpisany gdzie indziej jest błędem, a pilnuje tego
-`styles/tokens.test.ts`. Aplikacja na telefon ma jeszcze wcześniejsze kolory i etykiety (`mobile/lib/ui/theme.dart`).
+`styles/tokens.test.ts`. Aplikacja na telefon ma te same części w `mobile/lib/ui/` ([112](#s112)).
 
 **1. Której części użyć**
 
@@ -4595,7 +4594,7 @@ Założenia:
 ## 108. Ekrany pracownika na stronie (1.01.2027)
 
 Zakres: spec.md, „Pracownik”, „Urlopy”, „Okno rozmowy” i „Logowanie i zaproszenia”. To opis strony. Aplikacja na
-telefon ma te same funkcje i jeszcze wcześniejsze układy oraz nazwy; co ją różni, mówi punkt 9.
+telefon ma te same ekrany i napisy, a z czego są zbudowane i czym się różnią, mówi [112](#s112).
 
 **1. Nagłówek** (`routes/_pracownik.tsx`). `TABS` ma jedną nazwę na zakładkę i tytuł ekranu, więc ekran nie pisze
 tytułu sam. Zakładki stoją w kodzie przed nagłówkiem: na komputerze są nad nim, a na telefonie i tak na dole. Obok
@@ -4668,12 +4667,10 @@ poza ekran, więc i zakładki zostają na miejscu. Co pęka pierwsze, to tekst, 
 rosną więc najwyżej do ułamka szerokości (`text-[length:min(var(--text-…),…vw)]`), a wiersze z datą łamią się całymi
 częściami.
 
-**9. Czego aplikacja na telefon jeszcze nie ma**: wierszy, które się otwierają, kreski doby, grup „Z Tobą”, sumy
-tygodnia, przyklejonego „Wyślij kierownikowi”, odpowiedzi po stuknięciu w zamknięty dzień, przycisku z `path` na
-liście powiadomień, gotowych początków rozmowy i kart przed „Niech przeczyta kierownik”. Ma wcześniejsze napisy:
-„Oddaj” przy kolejnych zmianach, „Tak, poproś o urlop”, „Tak, to urlop”, „Odrzucam”, „Zaznacz „Mogę” do 9:00 i od
-11:00”. Dlatego przewodnik asystenta (`llm.EMPLOYEE_GUIDE`) podaje oba, a `TestGuides` szuka ich na stronie i w
-aplikacji.
+**9. Przewodnik asystenta** (`llm.EMPLOYEE_GUIDE`) nazywa przyciski tak, jak są na stronie i w aplikacji, a `TestGuides`
+szuka ich w kodzie obu. Kto nie zaktualizował aplikacji, widzi wcześniejsze napisy: „Oddaj”, „Tak, poproś o urlop”,
+„Tak, to urlop” i „Odrzucam”. Przewodnik podaje je jako napisy „starszej aplikacji na telefon”, dopóki ktoś z niej
+korzysta.
 
 Założenia:
 1. Tytuł ekranu to „Kiedy mogę”, jak zakładka, a nie „Kiedy mogę pracować”: mieści się w jednej linii obok „Twoje
@@ -4681,3 +4678,72 @@ Założenia:
 2. Zatrzymanie oddawanej zmiany pyta jeszcze raz, bo zgłoszenie chętnej osoby wtedy przepada.
 3. Przy najbliższej zmianie „Oddaj tę zmianę” zostaje na wierzchu. To najczęstsza zmiana do oddania i nie ma jej na
    liście poniżej.
+
+<a id="s112"></a>
+
+## 112. Wygląd i słowa aplikacji na telefon (1.01.2027)
+
+Zakres: spec.md, „UX i wygląd” i rozdział „Pracownik”. Ekrany i napisy są te same co na stronie ([107](#s107),
+[108](#s108)); ten sam człowiek przechodzi między nimi i niczego nie uczy się drugi raz. Tu jest to, z czego aplikacja
+jest zbudowana, i gdzie świadomie robi inaczej. Układ zakładek, iPad, sieć i powiadomienia push opisuje [49](#s49).
+
+**1. Części** (`mobile/lib/ui/`)
+
+| Na stronie | W aplikacji | Uwagi |
+|---|---|---|
+| `tokens.css` | `theme.dart`: `AppColors`, `AppRadius`, `AppMotion`, `cardShadow` | te same wartości |
+| `Card`, `kind="ask"`, `kind="aside"` | `AppCard` z `CardKind` | `CardLine` dzieli kartkę |
+| `Card kind="list"`, tabela godzin | `ListCard` | `total` to suma pod grubą kreską |
+| `PageTitle`, `SectionTitle`, `CardTitle` | te same nazwy w `heading.dart` | |
+| `Note`, `InlineError` | `NoteBox` z `NoteTone`, `InlineError` | `Notice` to `NoteBox`, który czyta od razu czytnik ekranu |
+| `Tag` | `Tag` z `TagTone` | nigdy jako `WidgetSpan` w tekście: przy powiększonym tekście urósłby dwa razy (`Fold.tags`) |
+| `Slip` | `Slip` | |
+| `Perforation`, `.torn-edge` | `Perforation`, `TornEdge` w `slip.dart` | |
+| `MarkSquares`, `Loading`, `EmptyState` | `MarkSquares`, `LoadingView`, `EmptyView` | |
+| `Section collapsible` | `Fold` | |
+| `Disclosure`, `helper`, `boxed chevronAtEnd` | `InlineFold`, `helper: true`, `RowFold` | |
+| `bg-paper-deep` w kartce | `Hollow` | |
+
+`test/ui/theme_test.dart` liczy kontrasty i nie przepuszcza koloru, grubości pisma ani ramki kartki wpisanych poza
+`lib/ui`. Najmniejsze pismo to 13 px, poza zakładkami na dole (12 px, [49](#s49)).
+
+**2. „Mój grafik”** (`features/schedule/`): `next_shift.dart` (bilet i `BlankTicket`), `upcoming_list.dart` z
+`rows.dart` (tydzień z sumą, zmiana, „Wolne”), `day_line.dart`, `coworkers.dart` i `shift_parts.dart` robią to samo co
+pliki strony o tych nazwach. Przypadki w testach też są te same.
+
+**3. „Kiedy mogę”** (`features/availability/`)
+
+- `availability_bar.dart`: `AvailabilityBar` z odpowiedziami na stuknięcia, `BrushPicker` i `SendToManager`. `BarPlace`
+  mówi, gdzie stoi: na dole, obok kalendarza na szerokim ekranie albo nad nim na niskim.
+- „Wyślij kierownikowi”, „Poproś o urlop” i strzałka miesiąca naciśnięte w trakcie zapisu dni czekają na jego koniec.
+- `period_note.dart` to jedno zdanie z terminem albo „Wysłane 1 stycznia. …”. `closed_days.dart` ma `ClosedNote` nad
+  kalendarzem i `ClosedAnswer` po stuknięciu w zamknięty dzień. O „Moim grafiku” mówi zwykłymi słowami, bo ta zakładka
+  jest na dole tego samego ekranu.
+- `leaves.dart`: `LeaveQuestion` w jednej linii i `LeaveAnswer` ze `status` odpowiedzi serwera.
+
+**4. Powiadomienia** (`features/notifications/target.dart`): `targetOf` robi z `NotificationOut.path` cel i napis
+jednego przycisku. Ekran kierownika, który jest tylko na stronie, otwiera „Na stronie” z napisem „Otwórz „Grafik” na
+stronie”. Nieznany adres nie ma przycisku, więc nowy ekran kierownika dopisuje się do jednej z dwóch map na górze pliku.
+
+**5. Rozmowa pracownika** (`features/requests/`): `chat_start.dart` ma gotowe początki, które wpisują tekst w pole i
+niczego nie wysyłają, `about_requests.dart` „O prośbach i Twoich danych” w arkuszu, a `request_words.dart` zdania
+`scheduleWords` i `cannotMarkWords`. `RequestStatus(cards:)` stawia kartę z przyciskiem zaraz pod odpowiedzią. Pole i
+przycisk wysyłania stoją obok siebie, bo nad klawiaturą telefonu liczy się każda linia.
+
+**6. Kierownik** (`features/manager/`) ma te same kartki, etykiety i napisy co strona, bez nowych ekranów. Kilka
+chętnych na jedną zmianę dzieli linia, a nie osobne pudełka. Zdanie o tym, jak działa asystent, otwiera jeden przycisk
+pod polem.
+
+**7. Logowanie i zaproszenia** (`features/auth/`): „Zmień numer telefonu” stoi pod zdaniem o numerze, a licznik albo
+„Wyślij kod jeszcze raz” zaraz pod polem kodu, bo na końcu ekranu zasłaniała je klawiatura. Zaproszenie pokazuje imię
+tylko osobie bez własnego (`first_name`, [108](#s108), punkt 6).
+
+**8. Starszy serwer i starsza aplikacja.** Pole, którego serwer jeszcze nie zna, ma wartość domyślną, a ekran bez niego
+mówi mniej, nie źle. Wcześniejsze napisy w starszej aplikacji: [108](#s108), punkt 9.
+
+Założenia:
+1. Ikona aplikacji i ekran startowy mają dalej jaśniejsze tło, jak na stronie ([107](#s107), założenie 3). Okno Androida
+   za ekranami ma już nowy papier.
+2. Wybrana zakładka na dole zostaje z pastylką Materiala pod ikoną: tak wyglądają zakładki w telefonach.
+3. Treść zgody na asystenta (`ai_consent.dart`) nie zmieniła się ani o słowo, bo to na nią ludzie się zgodzili. Zostało
+   w niej więc „pomijamy”.
