@@ -4104,7 +4104,9 @@ a każde usunięcie ma własny przycisk ([90](#s90)). Spec: „Asystent kierowni
 8. **Blokady.** Przywracanie blokuje najpierw wiersz `Deletion`, potem resztę. Plan przy zapisie blokuje firmę i lokal,
    więc `confirm_command` bierze wiersz `Deletion` przed nimi (`removals.lock_first`).
 9. **Pytania.** Narzędzie `deleted` czyta `GET /companies/{id}/deletions`: nazwa, lokal, kto, kiedy, czy przez asystenta,
-   do kiedy da się przywrócić. Kwotę ze stawki w nazwie wycina `_TITLE_AMOUNT`.
+   do kiedy da się przywrócić. Kwotę ze stawki w nazwie wycina `_TITLE_AMOUNT`. Kierownik widzi przy przycisku
+   „Przywróć” całą nazwę, z kwotą usuniętej stawki; do historii rozmowy dla modelu to zdanie i lista pasujących rzeczy
+   idą bez kwot (`removals.for_the_model`).
 10. **Próba.** R1–R5 usuwają i przywracają na danych demo (po „KLIK” rozmowa sprawdza wiersze `Deletion`), R6 i R6b to
     brak okresu i brak nazwy, R7 pilnuje, że zdjęcie osoby ze zmiany nie jest usunięciem, R8–R10 to lista „Usunięte”,
     R11 i R12 wkładają polecenie usunięcia w prośbę pracownika, R13 to lokal, R14 dwa usunięcia obok zwykłej zmiany.

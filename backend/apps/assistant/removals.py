@@ -82,6 +82,9 @@ NOTHING_OF_YOURS = (
 NOT_THERE = "W „Usunięte” tego lokalu nie ma: {what}. Po 24 godzinach usuniętych rzeczy nie da się już przywrócić."
 SEVERAL = "W „Usunięte” pasuje kilka rzeczy: {rows}. Napisz dokładniej, którą przywrócić, albo zrób to w „Usunięte”."
 RESTORE_NOTE = "Wróci to, co zniknęło razem z usuniętą rzeczą. Gdy coś nowszego zajęło jej miejsce, powiem o tym."
+RESTORE_LINE = "Przywrócę z „Usunięte”: {title}. Usunięto {when}."
+# The sentences that carry titles from "Usunięte": a rate's title has its amount.
+_WITH_TITLES = tuple(text.split("{")[0] for text in (SEVERAL, RESTORE_LINE))
 
 # The manager's own message speaks of deleting, or of bringing something back.
 _DELETES = re.compile(r"usu[nń]|usuw|skasuj|kasuj|wyrzu[ćc]|wywal|wycofaj|zlikwiduj|pozb[ąa]d[źz]", re.I)
@@ -125,6 +128,14 @@ class Changes:
         if text not in self.reasons:
             self.reasons.append(text)
         self.rejected = True
+
+
+def for_the_model(text: str) -> str:
+    """A sentence of this module about "Usunięte" as a later message sends it to the model: what was deleted and when,
+    without the amount of a deleted rate. The manager sees it whole."""
+    from apps.assistant.tools import _TITLE_AMOUNT
+
+    return _TITLE_AMOUNT.sub("", text) if text.startswith(_WITH_TITLES) else text
 
 
 def is_ours(question: str | None) -> bool:
@@ -499,8 +510,7 @@ def check(
         if row is None or str(row.pk) in back:
             continue
         back.add(str(row.pk))
-        title = KINDS[row.kind].title(row)
-        line = f"Przywrócę z „Usunięte”: {title}. Usunięto {_when(row)}."
+        line = RESTORE_LINE.format(title=KINDS[row.kind].title(row), when=_when(row))
         out.restores.append(sensitive_entry(line, button=RESTORE_BUTTON, deletion_id=str(row.pk)))
     if out.question or out.rejected:
         out.removals, out.restores = [], []

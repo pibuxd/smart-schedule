@@ -399,3 +399,25 @@ class TestTheList:
         assert not failed and "Stanowisko „Kasjer”" in text and "Stawka stanowiska: Sprzedawca" in text
         assert "34,50" not in text and "zł" not in text
         assert '"id"' not in text and "payload" not in text
+
+    def test_a_rate_that_comes_back_shows_its_amount_to_the_manager_only(self, api, bakery, say):
+        from apps.assistant import context
+        from apps.pay import removal as pay_removal
+
+        b = bakery
+        day = b["today"] + timedelta(days=40)
+        for amount in ("34.50", "36.00"):
+            step = PositionRate.objects.create(position=b["position"], hourly_rate=amount, valid_from=day)
+            pay_removal.delete_rate(step, b["manager"])
+
+        several = say("Przywróć stawkę sprzedawcy", back("rate", "Sprzedawca"))
+        assert blocked(several) and any("34,50 zł" in note and "36,00 zł" in note for note in several["notes"])
+        PositionRate.objects.all().delete()
+        Deletion.objects.filter(facts__hourly_rate="36.00").delete()
+        one = say("Przywróć stawkę sprzedawcy", back("rate", "Sprzedawca"))
+        assert ["34,50 zł" in entry["line"] for entry in one["to_confirm"]] == [True]
+
+        later = api.post(f"/api/locations/{b['location'].pk}/assistant-commands", {"text": "A co z grafikiem?"}).json()
+        history = context.command_history(AssistantCommand.objects.get(pk=later["id"]))
+        assert "Stawka stanowiska: Sprzedawca" in history and "kilka rzeczy" in history
+        assert "34,50" not in history and "36,00" not in history

@@ -166,7 +166,7 @@ def people_history(command: AssistantCommand) -> str:
 
 
 def command_history(command: AssistantCommand) -> str:
-    from apps.assistant import leaves
+    from apps.assistant import leaves, removals
     from apps.assistant.actions import to_confirm
 
     if command.created_by_id is None:
@@ -198,7 +198,10 @@ def command_history(command: AssistantCommand) -> str:
                 **(
                     {
                         "confirmed_one_by_one": [
-                            {"line": without_numbers(entry["line"]), "confirmed": bool(entry["confirmed_at"])}
+                            {
+                                "line": removals.for_the_model(without_numbers(entry["line"])),
+                                "confirmed": bool(entry["confirmed_at"]),
+                            }
                             for entry in alone
                         ]
                     }
@@ -209,7 +212,7 @@ def command_history(command: AssistantCommand) -> str:
                 **(
                     {
                         "notes": [
-                            without_numbers(note)
+                            removals.for_the_model(without_numbers(note))
                             for note in (row.plan or {}).get("notes", [])[:6]
                             if without_leave(note)
                         ]
