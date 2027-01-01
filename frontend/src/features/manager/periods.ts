@@ -68,7 +68,22 @@ export function nextPeriodDates(location: LocationOut, periods: PeriodOut[], tod
   return { start: toIsoDate(start), end: toIsoDate(end), deadline: toIsoDate(deadline) }
 }
 
-/** What the "Ułóż grafik" sheet needs to know about a location from the overview. */
+/** What the "Ułóż grafik" sheet needs to know about one period of a location, on the location's own screens. */
+export function periodTarget(period: PeriodOut, locationName: string, today: Date): ArrangeTarget {
+  return {
+    periodId: period.id,
+    locationId: period.location_id,
+    locationName,
+    missing: period.missing_availability,
+    deadlinePassed: daysUntil(period.deadline, today) < 0,
+    manualChanges: period.manual_changes,
+    hasVersion: period.latest_version_id !== null,
+    published: period.status === 'published',
+    experiencedShort: period.experienced_short,
+  }
+}
+
+/** The same from the overview. */
 export function arrangeTarget(location: LocationSummaryOut, today: Date): ArrangeTarget {
   const period = location.period!
   return {

@@ -67,7 +67,7 @@ export function AssistantDrawerProvider({ children }: { children: ReactNode }) {
   return (
     <AssistantDrawerContext.Provider value={api}>
       {/* On a wide screen the page moves aside, so the agreements stay visible next to the chat. */}
-      <div className={cn('min-w-0', open ? 'xl:pr-[420px]' : !readOnly && '[--fab-room:72px]')}>{children}</div>
+      <div className={cn('min-w-0', open ? 'xl:pr-(--chat-room) xl:[--chat-room:420px]' : !readOnly && '[--fab-room:72px]')}>{children}</div>
       {!readOnly && (
         // On a phone the button is a tab in the bar at the bottom (`AssistantTab`).
         <AssistantFab nameFrom="wide" hidden={open} className="hidden md:inline-flex" onClick={() => api.openChat()} />

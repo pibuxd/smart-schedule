@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import { AvailabilityGrid } from './AvailabilityGrid'
@@ -30,11 +30,28 @@ const data = {
 }
 
 describe('AvailabilityGrid', () => {
-  it('keeps the days in view while a long list of people scrolls', () => {
+  it('keeps the days and the names in view while the table scrolls', () => {
     render(<AvailabilityGrid data={data} />)
-    // jsdom has no layout: the box scrolls (its height is limited) and every heading sticks to its top.
-    expect(screen.getByLabelText('Kto kiedy może')).toHaveClass('max-h-[85dvh]', 'overflow-auto')
+    // jsdom has no layout: what sticks is read from the classes (`TableSheet` decides what it sticks to).
     for (const heading of screen.getAllByRole('columnheader')) expect(heading).toHaveClass('sticky', 'top-0')
+    for (const name of screen.getAllByRole('rowheader')) expect(name).toHaveClass('sticky', 'left-0')
+  })
+
+  it('counts above the people who cannot work each day and says which days are hard', () => {
+    const [anna] = data.employees
+    const people = ['Anna Wróbel', 'Ewa Nowak', 'Jan Lis', 'Ola Kot'].map((name, n) => ({
+      ...anna,
+      id: `e${n}`,
+      name,
+      days: [
+        { ...anna.days[0], state: n < 2 ? ('cannot' as const) : ('neutral' as const) },
+        { ...anna.days[1], state: n < 1 ? ('cannot' as const) : ('neutral' as const) },
+      ],
+    }))
+    render(<AvailabilityGrid data={{ ...data, employees: people }} />)
+    const row = screen.getByRole('row', { name: /^Nie może \(z 4\)/ })
+    const counts = within(row).getAllByRole('cell')
+    expect(counts.map((cell) => cell.textContent)).toEqual(['2 (trudny dzień)', '1', '–'])
   })
 
   it('describes every day in words, with hours and the late mark', () => {
@@ -43,15 +60,30 @@ describe('AvailabilityGrid', () => {
     expect(
       screen.getByRole('img', { name: 'środa 2 grudnia: chętnie 6–14, zmienione po terminie' }),
     ).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: 'czwartek 3 grudnia: mogę' })).toBeInTheDocument()
+    // Nothing was sent, so the third day is not her "mogę", although it counts like one.
+    expect(screen.getByRole('img', { name: 'czwartek 3 grudnia: nie wysłano' })).toHaveClass('avail-unknown')
     expect(screen.getByText('Nie wysłano')).toBeInTheDocument()
   })
 
-  it('opens a person to change them, by the button or by any of their days', () => {
+  it('shows an unmarked day as "mogę" once the person has sent', () => {
+    const [anna] = data.employees
+    render(<AvailabilityGrid data={{ ...data, employees: [{ ...anna, submitted_at: '2026-11-20T10:00:00Z' }] }} />)
+    expect(screen.getByRole('img', { name: 'czwartek 3 grudnia: mogę' })).toHaveClass('avail-neutral')
+    expect(screen.queryByText('Nie wysłano')).not.toBeInTheDocument()
+  })
+
+  it('says who has not accepted the invitation yet, instead of "nie wysłano"', () => {
+    const [anna] = data.employees
+    render(<AvailabilityGrid data={{ ...data, employees: [{ ...anna, invited: true }] }} />)
+    expect(screen.getByText('Zaproszenie czeka')).toBeInTheDocument()
+    expect(screen.queryByText('Nie wysłano')).not.toBeInTheDocument()
+  })
+
+  it('opens a person to change them, by the name or by any of their days', () => {
     const onChange = vi.fn()
     render(<AvailabilityGrid data={data} onChange={onChange} />)
     fireEvent.click(screen.getByRole('button', { name: 'Zmień dyspozycje: Anna Wróbel' }))
-    fireEvent.click(screen.getByRole('img', { name: 'czwartek 3 grudnia: mogę' }))
+    fireEvent.click(screen.getByRole('img', { name: 'czwartek 3 grudnia: nie wysłano' }))
     // The day tells which month to open.
     expect(onChange.mock.calls.map(([person, day]) => [person.id, day])).toEqual([
       ['e1', undefined],
@@ -69,7 +101,7 @@ describe('AvailabilityGrid', () => {
 
   it('says whose days were just saved', () => {
     render(<AvailabilityGrid data={data} savedId="e1" />)
-    expect(screen.getByText('Zapisano')).toBeInTheDocument()
+    expect(screen.getByText('Zapisane.')).toBeInTheDocument()
   })
 
   it('has nothing to press when the data is read-only', () => {

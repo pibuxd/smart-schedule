@@ -355,6 +355,14 @@
     }
   }
 
+  /* A table that may be wider than the page's column (`TableSheet`): as wide as it asks (`--sheet-width`), up to 16 px from
+     the edges of the window and from the open chat (`--chat-room`), in the middle while both margins have room. */
+  .into-margins {
+    --page: calc(100vw - var(--chat-room, 0px));
+    width: min(var(--sheet-width), var(--page) - 2rem);
+    margin-left: min(0px, max((100% - var(--sheet-width)) / 2, (var(--wide) - var(--page)) / 2));
+  }
+
   /* The slip that says something is done (`Slip`) comes out in steps, as paper from a printer. */
   .slip {
     animation: slip-out var(--dur-slow) steps(5, end);
@@ -512,6 +520,14 @@
     color: var(--color-prefer);
     border-color: var(--color-prefer);
     background: var(--color-prefer-fill);
+  }
+  /* Not one of the states: nothing came from this person yet (the manager's grid). Blank paper with a dotted frame and
+     pale slanted lines, so nobody takes it for "Mogę". */
+  .avail-unknown {
+    color: var(--color-ink-muted);
+    border-color: var(--color-control);
+    --tw-border-style: dotted; /* what Tailwind's `border-2` draws */
+    background: repeating-linear-gradient(-45deg, transparent 0 5px, var(--color-grid) 5px 6px), var(--color-surface);
   }
   /* The manager's grid, for the picked person: a shift they cannot take (the manager may still put them there). */
   .fit-cannot {
