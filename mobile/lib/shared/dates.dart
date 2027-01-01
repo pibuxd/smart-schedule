@@ -142,6 +142,12 @@ String periodWords(String startIso, String endIso) {
   return '${dayAndMonth(start)} – ${dayAndMonth(end)}';
 }
 
+/// The same after "na": "luty" for a whole month, otherwise "7–13 grudnia".
+String periodFor(String startIso, String endIso) {
+  final words = periodWords(startIso, endIso);
+  return words.startsWith('w ') ? _monthsNominative[parseDate(startIso).month - 1] : words;
+}
+
 /// Days in words, neighbours together: "1–5 lutego, 10 lutego", "28 stycznia – 3 lutego". [days] in order.
 String dayRanges(List<String> days) {
   final ranges = <({DateTime first, DateTime last})>[];

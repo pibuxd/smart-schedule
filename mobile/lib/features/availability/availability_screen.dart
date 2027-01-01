@@ -19,14 +19,16 @@ import '../employee/employee_shell.dart';
 import '../requests/requests_data.dart';
 import '../requests/requests_window.dart';
 import '../schedule/schedule_data.dart';
+import 'availability_bar.dart';
 import 'availability_calendar.dart';
 import 'availability_data.dart';
 import 'brush.dart';
+import 'closed_days.dart';
 import 'day_hours_sheet.dart';
 import 'leaves.dart';
 import 'marks.dart';
 import 'pending_days.dart';
-import 'state_look.dart';
+import 'period_note.dart';
 
 const _title = 'Kiedy mogę';
 const _loadFailed = 'Nie udało się wczytać kalendarza. Sprawdź internet i spróbuj jeszcze raz.';
@@ -167,23 +169,23 @@ class _AvailabilityTabState extends ConsumerState<AvailabilityTab> {
       onBrush: (brush) => setState(() => _brush = brush),
       maybeLeave: _maybeLeave.company == company.id ? _maybeLeave.days : const [],
       onMaybeLeave: (days) => setState(() => _maybeLeave = (company: company.id, days: days)),
-      pager: ({required bool busy, Future<bool> Function()? leave}) => _MonthPager(
+      pager: ({Future<bool> Function()? leave}) => _MonthPager(
         month: month,
         onChange: (month) async {
           if (leave != null && !await leave()) return;
           if (mounted) setState(() => _chosen = (company: company.id, month: month));
         },
-        canGoBack: !busy && month.compareTo(thisMonth) > 0,
-        canGoForward: !busy && month.compareTo(lastMonth) < 0,
+        canGoBack: month.compareTo(thisMonth) > 0,
+        canGoForward: month.compareTo(lastMonth) < 0,
       ),
     );
   }
 }
 
-/// [busy]: a save is running, so the arrows wait. [leave]: some marks did not save; it asks before they are dropped
-/// and says whether to change the month.
-typedef _PagerBuilder = Widget Function({required bool busy, Future<bool> Function()? leave});
+/// [leave] says whether the month may change: it waits for the marks being saved and asks about those that did not save.
+typedef _PagerBuilder = Widget Function({Future<bool> Function()? leave});
 
+/// The month with an arrow on each side. Where there is no further month there is no arrow.
 class _MonthPager extends StatelessWidget {
   const _MonthPager({required this.month, required this.onChange, required this.canGoBack, required this.canGoForward});
 
@@ -194,11 +196,17 @@ class _MonthPager extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget arrow(IconData icon, String label, bool enabled, int by) => IconButton.outlined(
-      tooltip: label,
-      onPressed: enabled ? () => onChange(addMonths(month, by)) : null,
-      style: AppButtons.icon(),
-      icon: Icon(icon, size: 26),
+    Widget arrow(IconData icon, String label, bool visible, int by) => Visibility(
+      visible: visible,
+      maintainState: true,
+      maintainAnimation: true,
+      maintainSize: true,
+      child: IconButton.outlined(
+        tooltip: label,
+        onPressed: visible ? () => onChange(addMonths(month, by)) : null,
+        style: AppButtons.icon(),
+        icon: Icon(icon, size: 26),
+      ),
     );
     return Row(
       children: [
@@ -263,7 +271,7 @@ class _MonthEditor extends ConsumerWidget {
       return TabScreen(
         title: _title,
         children: [
-          pager(busy: false),
+          pager(),
           const SizedBox(height: 16),
           if (pending.hasError)
             ErrorView(
@@ -361,6 +369,7 @@ class _EditorState extends ConsumerState<_Editor> {
   @override
   void dispose() {
     _lifecycle.dispose();
+    _whenSaved?.complete(false);
     super.dispose();
   }
 
@@ -449,6 +458,15 @@ class _EditorState extends ConsumerState<_Editor> {
   _SaveStatus _status = _SaveStatus.saved;
   String? _saveError;
 
+  /// Done when the save on its way ends, with whether the server has every mark.
+  Completer<bool>? _whenSaved;
+
+  /// For a button that needs the marked days on the server: a tap while the last ones are still being saved waits for
+  /// them, instead of a button that fades for a moment after every marked day. When the save fails, the tap is
+  /// forgotten: the screen then asks to save again.
+  Future<bool> _saved() =>
+      _status == _SaveStatus.saving ? (_whenSaved ??= Completer()).future : Future.value(_status == _SaveStatus.saved);
+
   /// Why the last marks were let go: their days got closed before they were saved.
   String? _letGo;
   int _pending = 0;
@@ -461,6 +479,16 @@ class _EditorState extends ConsumerState<_Editor> {
 
   bool _submitting = false;
   Object? _submitError;
+
+  /// What the strip at the bottom answers to the last tap: why this day is closed, or what came of the question about
+  /// leave. Until the next mark.
+  String? _closedDay;
+  ({MyLeaveOut leave, bool expectedAtOnce})? _leaveAnswer;
+
+  void _forgetAnswer() {
+    _closedDay = null;
+    _leaveAnswer = null;
+  }
 
   bool get _editable => !widget.readOnly && _locked.length < _dates.length;
 
@@ -511,6 +539,8 @@ class _EditorState extends ConsumerState<_Editor> {
         _pending -= 1;
         if (_pending == 0 && mounted) {
           setState(() => _status = _failed.isEmpty ? _SaveStatus.saved : _SaveStatus.failed);
+          _whenSaved?.complete(_status == _SaveStatus.saved);
+          _whenSaved = null;
         }
       }
     }();
@@ -535,6 +565,7 @@ class _EditorState extends ConsumerState<_Editor> {
     setState(() {
       _marks = {..._marks, date: mark};
       _letGo = null;
+      _forgetAnswer();
     });
   }
 
@@ -576,7 +607,19 @@ class _EditorState extends ConsumerState<_Editor> {
 
   Future<void> _chooseHours() async {
     final hours = await showHoursSheet(context, mark: widget.brush.hours);
-    if (hours != null && mounted) widget.onBrush(Brush.withHours(hours));
+    if (hours != null && mounted) _chooseBrush(Brush.withHours(hours));
+  }
+
+  void _chooseBrush(Brush brush) {
+    setState(_forgetAnswer);
+    widget.onBrush(brush);
+  }
+
+  WhyClosed _whyClosed(String date, String today) {
+    if (widget.readOnly) return WhyClosed.access;
+    if (date.compareTo(today) < 0) return WhyClosed.past;
+    if (_unpublished.contains(date)) return WhyClosed.preparing;
+    return _locked.contains(date) ? WhyClosed.published : WhyClosed.leave;
   }
 
   Future<void> _submit(AvailabilityPeriodOut period) async {
@@ -586,6 +629,7 @@ class _EditorState extends ConsumerState<_Editor> {
       _submitError = null;
     });
     try {
+      if (!await _saved() || !mounted) return;
       final sent = await ref
           .read(apiProvider)
           .availability
@@ -600,10 +644,13 @@ class _EditorState extends ConsumerState<_Editor> {
     }
   }
 
-  /// Another month starts from what the server has, so marks that did not save would be dropped: ask first. "Zapisz
+  /// Another month starts from what the server has, so marks that did not save would be dropped: ask first. Those on
+  /// their way are waited for. "Zapisz
   /// jeszcze raz" stays on this month; changing it anyway is allowed, so a save the server keeps refusing never traps
   /// the screen.
   Future<bool> _leaveUnsaved() async {
+    if (await _saved()) return true;
+    if (!mounted) return false;
     final leave = await showAppSheet<bool>(
       context,
       title: 'Zmiany się nie zapisały',
@@ -682,46 +729,80 @@ class _EditorState extends ConsumerState<_Editor> {
     final preparing = shown.any(_unpublished.contains);
     const muted = TextStyle(fontSize: 14, color: AppColors.inkMuted);
     const gap = SizedBox(height: 16);
-    const autosave = Text('Wszystko zapisuje się samo. Dni, których nie ruszysz, zostają jako „Mogę”.', style: muted);
+    final failed = _status == _SaveStatus.failed;
+    final byManager = _submittedAt == initial.submittedAt && initial.submittedByManager;
+    // A leave withdrawn meanwhile opens its days again.
+    final closedDay = editable && !_locked.contains(_closedDay) && !_leave.contains(_closedDay) ? null : _closedDay;
 
-    final place = stateBarPlace(context);
-    Widget stateBar() => StateBar(
-      place: place,
-      mark: widget.brush.mark,
-      onState: (state) => widget.onBrush(widget.brush.withState(state)),
-      onHours: _chooseHours,
-      above: widget.maybeLeave.isEmpty
-          ? null
-          : LeaveQuestion(
-              companyId: widget.companyId,
-              days: widget.maybeLeave,
-              needsApproval: widget.initial.leaveNeedsApproval,
-              ready: _status == _SaveStatus.saved,
-              onAnswered: () => widget.onMaybeLeave(const []),
-            ),
-    );
+    final answers = [
+      if (_letGo case final reason?) InlineError(reason),
+      if (failed) InlineError(_saveError ?? networkProblem),
+      if (closedDay != null) ClosedAnswer(date: closedDay, why: _whyClosed(closedDay, todayIso)),
+      if (widget.maybeLeave.isNotEmpty)
+        LeaveQuestion(
+          companyId: widget.companyId,
+          days: widget.maybeLeave,
+          needsApproval: initial.leaveNeedsApproval,
+          saved: _saved,
+          saveFailed: failed,
+          onAnswered: (leave) {
+            widget.onMaybeLeave(const []);
+            setState(() {
+              _forgetAnswer();
+              if (leave != null) _leaveAnswer = (leave: leave, expectedAtOnce: !initial.leaveNeedsApproval);
+            });
+          },
+        )
+      else if (_leaveAnswer case final answer?)
+        LeaveAnswer(leave: answer.leave, expectedAtOnce: answer.expectedAtOnce),
+    ];
+    final place = BarPlace.of(context);
+    final bar = editable || onlyAnswer || answers.isNotEmpty
+        ? AvailabilityBar(
+            place: place,
+            children: [
+              ...answers,
+              if (editable)
+                BrushPicker(
+                  place: place,
+                  mark: widget.brush.mark,
+                  onState: (state) => _chooseBrush(widget.brush.withState(state)),
+                  onHours: _chooseHours,
+                ),
+              if (failed)
+                OutlinedButton(onPressed: () => _send(Map.of(_failed)), child: const Text('Zapisz jeszcze raz'))
+              // One filled button at a time: first the question about leave.
+              else if (period != null && (editable || onlyAnswer) && widget.maybeLeave.isEmpty)
+                SendToManager(
+                  period: period,
+                  sent: _submittedAt != null,
+                  byManager: byManager,
+                  sending: _submitting,
+                  error: _submitError == null ? null : errorMessage(_submitError, networkProblem),
+                  onSend: () => _submit(period),
+                ),
+            ],
+          )
+        : null;
 
     return TabScreen(
       title: _title,
       onRefresh: _refresh,
-      bottom: editable && place == StateBarPlace.bottom ? stateBar() : null,
-      side: editable && place == StateBarPlace.side ? stateBar() : null,
+      bottom: place == BarPlace.bottom ? bar : null,
+      side: place == BarPlace.side ? bar : null,
       children: [
-        widget.pager(busy: _status == _SaveStatus.saving, leave: _status == _SaveStatus.failed ? _leaveUnsaved : null),
+        widget.pager(leave: _leaveUnsaved),
         // Nothing to say before the manager asks: marking days needs no explanation (Piotr, 30.11.2026).
         if (period != null || widget.readOnly) ...[
           gap,
-          _PeriodNote(
+          PeriodNote(
             period: period,
             readOnly: widget.readOnly,
             today: widget.today,
             onlyAnswer: onlyAnswer,
-            sent: _submittedAt != null,
+            sentAt: _submittedAt,
+            byManager: byManager,
           ),
-        ],
-        if (editable) ...[
-          const SizedBox(height: 8),
-          _SaveIndicator(status: _letGo != null && _status == _SaveStatus.saved ? _SaveStatus.failed : _status),
         ],
         if (initial.locationNames.length > 1) ...[
           gap,
@@ -732,31 +813,19 @@ class _EditorState extends ConsumerState<_Editor> {
             style: muted,
           ),
         ],
-        if (preparing) ...[
+        if (arranged || preparing) ...[
           gap,
-          Text(
-            'Grafik na ${arranged ? 'część szarych dni' : 'szare dni'} jest w przygotowaniu. Zobaczysz go w Moim '
-            'grafiku, gdy kierownik go opublikuje.${arranged ? '' : ' Jeśli coś Ci wypadło, skontaktuj się z kierownikiem.'}',
-            style: muted,
+          ClosedNote(
+            start: initial.start,
+            end: initial.end,
+            all: open.isEmpty,
+            published: arranged,
+            preparing: preparing,
+            readOnly: widget.readOnly,
           ),
-        ],
-        if (arranged) ...[
-          gap,
-          Text(
-            '${preparing ? 'Na pozostałe szare dni grafik jest już opublikowany.' : 'Na szare dni grafik jest już opublikowany.'} '
-            '${widget.readOnly ? 'Jeśli coś Ci wypadło, skontaktuj się z kierownikiem.' : 'Jeśli masz opublikowaną zmianę, która jeszcze się nie zaczęła, możesz ją oddać w Moim grafiku. W pozostałych przypadkach skontaktuj się z kierownikiem.'}',
-            style: muted,
-          ),
-        ],
-        if (_letGo case final reason?) ...[gap, InlineError(reason)],
-        if (_status == _SaveStatus.failed) ...[
-          gap,
-          InlineError(_saveError ?? networkProblem),
-          const SizedBox(height: 8),
-          OutlinedButton(onPressed: () => _send(Map.of(_failed)), child: const Text('Zapisz jeszcze raz')),
         ],
         gap,
-        if (editable && place == StateBarPlace.inline) ...[stateBar(), const SizedBox(height: 12)],
+        if (place == BarPlace.inline && bar != null) ...[bar, const SizedBox(height: 12)],
         AvailabilityCalendar(
           start: initial.start,
           end: initial.end,
@@ -766,56 +835,57 @@ class _EditorState extends ConsumerState<_Editor> {
           locked: _locked,
           leave: _leave,
           onTapDay: _tapDay,
+          onClosedDay: (date) => setState(() {
+            _forgetAnswer();
+            _closedDay = date;
+          }),
           onStrokeDay: _strokeDay,
           onStrokeEnd: _endStroke,
         ),
         _DaysWithHours(marks: _marks, dates: shown, locked: _locked, editable: editable, onOpen: _openDay),
         if (open.isNotEmpty) ...[
           gap,
-          Semantics(
-            liveRegion: true,
-            child: Wrap(
-              spacing: 14,
-              runSpacing: 4,
-              children: [
-                for (final state in [AvailabilityState.prefer, AvailabilityState.neutral, AvailabilityState.cannot])
-                  Text.rich(
-                    TextSpan(
-                      text: '${state.label}: ',
-                      children: [
-                        TextSpan(
-                          text: '${counts[state]}',
-                          style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.ink),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Semantics(
+                  liveRegion: true,
+                  child: Wrap(
+                    spacing: 14,
+                    runSpacing: 4,
+                    children: [
+                      for (final state in [
+                        AvailabilityState.prefer,
+                        AvailabilityState.neutral,
+                        AvailabilityState.cannot,
+                      ])
+                        Text.rich(
+                          TextSpan(
+                            text: '${state.label}: ',
+                            children: [
+                              TextSpan(
+                                text: '${counts[state]}',
+                                style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.ink),
+                              ),
+                            ],
+                          ),
+                          style: muted,
                         ),
-                      ],
-                    ),
-                    style: muted,
+                    ],
                   ),
+                ),
+              ),
+              if (editable) ...[
+                const SizedBox(width: 14),
+                _SaveIndicator(status: _letGo != null && _status == _SaveStatus.saved ? _SaveStatus.failed : _status),
               ],
-            ),
+            ],
           ),
         ],
-        if (editable || onlyAnswer) ...[
+        if (editable) ...[
           gap,
-          if (period == null)
-            autosave
-          else if (_submittedAt != null)
-            _Sent(
-              at: _submittedAt!,
-              byManager: _submittedAt == widget.initial.submittedAt && widget.initial.submittedByManager,
-              changeable: !onlyAnswer,
-            )
-          else ...[
-            FilledButton(
-              onPressed: _submitting || _status != _SaveStatus.saved ? null : () => _submit(period),
-              child: const Text('Wyślij kierownikowi'),
-            ),
-            if (editable) ...[const SizedBox(height: 8), autosave],
-            if (_submitError != null) ...[
-              const SizedBox(height: 8),
-              InlineError(errorMessage(_submitError, networkProblem)),
-            ],
-          ],
+          const Text('Wszystko zapisuje się samo. Dni, których nie ruszysz, zostają jako „Mogę”.', style: muted),
         ],
         MyLeaves(
           leaves: initial.leaves ?? const [],
@@ -851,67 +921,7 @@ class _EditorState extends ConsumerState<_Editor> {
   }
 }
 
-/// What the manager is waiting for, if anything.
-class _PeriodNote extends StatelessWidget {
-  const _PeriodNote({
-    required this.period,
-    required this.readOnly,
-    required this.today,
-    required this.onlyAnswer,
-    required this.sent,
-  });
-
-  final AvailabilityPeriodOut? period;
-  final bool readOnly;
-  final DateTime today;
-
-  /// See [nothingToMark].
-  final bool onlyAnswer;
-  final bool sent;
-
-  @override
-  Widget build(BuildContext context) {
-    final period = this.period;
-    final InlineSpan text;
-    if (readOnly) {
-      text = const TextSpan(
-        text: 'Firma ma teraz wstrzymany dostęp do aplikacji, więc nic nie zaznaczysz. Grafik nadal widać.',
-      );
-    } else if (period == null) {
-      return const SizedBox.shrink();
-    } else if (onlyAnswer) {
-      text = TextSpan(
-        text:
-            'Kierownik pyta, kiedy możesz pracować ${periodWords(period.start, period.end)}, ale na szare dni grafik '
-            'jest już ułożony.${sent ? '' : ' Wyślij mu odpowiedź bez zaznaczania.'}',
-      );
-    } else {
-      // One sentence: the deadline is what the person needs.
-      final deadline = parseDate(period.deadline);
-      final when = periodWords(period.start, period.end);
-      text = toIsoDate(today).compareTo(period.deadline) > 0
-          ? TextSpan(
-              text: 'Termin minął ${dayAndMonth(deadline)}, ale do ułożenia grafiku możesz jeszcze zmieniać dni $when.',
-            )
-          : TextSpan(
-              children: [
-                TextSpan(text: 'Zaznacz, kiedy możesz pracować $when, do '),
-                TextSpan(
-                  text: '${weekdayGenitive(deadline)} ${dayAndMonth(deadline)}',
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-                const TextSpan(text: '.'),
-              ],
-            );
-    }
-    // A note with a stripe: a pale blue box looked like a button that says "Zaznacz…".
-    return NoteBox(
-      icon: Icons.event_outlined,
-      child: Text.rich(text, style: const TextStyle(fontSize: 14)),
-    );
-  }
-}
-
+/// Beside the counts, right above the strip: whether the server already has them.
 class _SaveIndicator extends StatelessWidget {
   const _SaveIndicator({required this.status});
 
@@ -937,116 +947,7 @@ class _SaveIndicator extends StatelessWidget {
         ],
       ),
     };
-    return Semantics(
-      liveRegion: true,
-      child: Align(alignment: Alignment.centerRight, child: content),
-    );
-  }
-}
-
-/// "Wysłane do kierownika 20 listopada…" after "Wyślij kierownikowi".
-class _Sent extends StatelessWidget {
-  const _Sent({required this.at, required this.byManager, required this.changeable});
-
-  final DateTime at;
-
-  /// The manager entered them for the person: nothing was sent and nothing is waited for.
-  final bool byManager;
-
-  /// Some asked day can still be marked.
-  final bool changeable;
-
-  @override
-  Widget build(BuildContext context) {
-    final day = dayAndMonth(at.toLocal());
-    final said = byManager
-        ? 'Kierownik wpisał Twoje dyspozycje $day. Nie musisz ich wysyłać.'
-        : 'Wysłane do kierownika $day.';
-    return NoteBox(
-      tone: NoteTone.done,
-      child: Text(
-        '$said'
-        '${changeable ? ' Dopóki kierownik nie ułoży grafiku, możesz jeszcze coś zmienić. Zapisuje się samo.' : ''}',
-      ),
-    );
-  }
-}
-
-/// Where "Nie mogę / Mogę / Chętnie / Godziny" goes: at the bottom of the screen while the calendar scrolls, so what
-/// is chosen is always in sight; beside the column on a wide screen (it would cover the last weeks there); in the list
-/// right above the calendar on a phone on its side, where a fixed bar would leave no room for the calendar.
-enum StateBarPlace { bottom, side, inline }
-
-StateBarPlace stateBarPlace(BuildContext context) => hasRoomBeside(context)
-    ? StateBarPlace.side
-    : isLowScreen(context)
-    ? StateBarPlace.inline
-    : StateBarPlace.bottom;
-
-/// What a tap or a stroke marks ([StateBarPlace]): the website's `BrushPicker`. The line above says what to do now ("w
-/// bok", because a finger that goes up or down scrolls); a short screen shows it only with hours, which are not written
-/// anywhere else, and gets lower buttons.
-class StateBar extends StatelessWidget {
-  const StateBar({
-    super.key,
-    required this.mark,
-    required this.onState,
-    required this.onHours,
-    this.place = StateBarPlace.bottom,
-    this.above,
-  });
-
-  /// What the brush marks now.
-  final Mark mark;
-  final ValueChanged<AvailabilityState> onState;
-  final VoidCallback onHours;
-  final StateBarPlace place;
-
-  /// A question about what was just marked ("Czy to urlop?").
-  final Widget? above;
-
-  @override
-  Widget build(BuildContext context) {
-    final compact = MediaQuery.sizeOf(context).height < 800 && place != StateBarPlace.side;
-    final hours = cellHours(mark);
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.paper,
-        border: place == StateBarPlace.bottom ? const Border(top: BorderSide(color: AppColors.line)) : null,
-      ),
-      padding: switch (place) {
-        // Above the system's gesture bar where no tab bar takes it (a tablet: the tabs are at the left edge).
-        StateBarPlace.bottom => columnPadding(
-          context,
-          top: compact ? 6 : 8,
-          bottom: (compact ? 6 : 10) + MediaQuery.paddingOf(context).bottom,
-        ),
-        StateBarPlace.side => const EdgeInsets.symmetric(horizontal: gutter, vertical: 8),
-        StateBarPlace.inline => EdgeInsets.zero,
-      },
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (above case final question?) ...[question, const SizedBox(height: 10)],
-          if (hours != null || !compact) ...[
-            Text(
-              hours == null
-                  ? 'Wybierz i stuknij dni albo przejedź po nich w bok:'
-                  : '${mark.state.label} $hours: przejedź w bok po dniach',
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 6),
-          ],
-          StateButtons(
-            value: hours == null ? mark.state : null,
-            onChanged: onState,
-            onHours: onHours,
-            compact: compact,
-          ),
-        ],
-      ),
-    );
+    return Semantics(liveRegion: true, child: content);
   }
 }
 
@@ -1111,7 +1012,7 @@ class _DaysWithHours extends StatelessWidget {
             )
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [const SectionTitle('Dni z godzinami'), const SizedBox(height: 8), list],
+              children: [const CardTitle('Dni z godzinami'), const SizedBox(height: 8), list],
             ),
     );
   }

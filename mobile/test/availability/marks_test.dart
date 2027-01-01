@@ -101,6 +101,8 @@ void main() {
     expect(periodWords('2026-12-01', '2026-12-31'), 'w grudniu');
     expect(periodWords('2026-12-07', '2026-12-13'), '7–13 grudnia');
     expect(periodWords('2026-12-28', '2027-01-03'), '28 grudnia – 3 stycznia');
+    expect(periodFor('2027-02-01', '2027-02-28'), 'luty');
+    expect(periodFor('2026-12-07', '2026-12-13'), '7–13 grudnia');
     expect(compactTime('14:00'), '14');
     expect(compactTime('06:30'), '6:30');
     expect(spanHours('20:00', '16:00'), 20);

@@ -233,7 +233,7 @@ class _OfferCardState extends ConsumerState<_OfferCard> {
             if (waiting) ...[
               const NoteBox(
                 tone: NoteTone.warn,
-                icon: Icons.hourglass_top,
+                icon: Icons.hourglass_empty,
                 announce: true,
                 child: Text('Zgłoszone. Kierownik musi to zatwierdzić. Dostaniesz powiadomienie.'),
               ),

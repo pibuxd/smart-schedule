@@ -27,14 +27,23 @@ class StateLook {
   };
 }
 
-/// A box in a state's colours and pattern, e.g. a calendar day or the small square in a state button.
+/// A box in a state's colours and pattern, e.g. a calendar day or the small square in a state button. A [closed] day is
+/// not faded (its number and sign must stay readable), only without the look of a control: paper in a thin frame.
 class StateBox extends StatelessWidget {
-  const StateBox({super.key, required this.state, required this.child, this.radius = AppRadius.sm, this.padding});
+  const StateBox({
+    super.key,
+    required this.state,
+    required this.child,
+    this.radius = AppRadius.sm,
+    this.padding,
+    this.closed = false,
+  });
 
   final AvailabilityState state;
   final Widget child;
   final double radius;
   final EdgeInsetsGeometry? padding;
+  final bool closed;
 
   @override
   Widget build(BuildContext context) {
@@ -42,9 +51,9 @@ class StateBox extends StatelessWidget {
     final shape = BorderRadius.circular(radius);
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: look.fill,
+        color: closed ? AppColors.paper : look.fill,
         borderRadius: shape,
-        border: Border.all(color: look.border, width: 2),
+        border: Border.all(color: closed ? AppColors.line : look.border, width: closed ? 1 : 2),
       ),
       child: ClipRRect(
         borderRadius: shape,
