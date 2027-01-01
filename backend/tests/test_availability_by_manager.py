@@ -132,14 +132,15 @@ def test_one_notification_says_which_days_changed(api, bakery):
 def test_the_notification_names_a_few_days_and_counts_the_rest():
     days = [f"2027-01-{n:02d}" for n in range(1, 11)]
     assert notification_text("availability_set", {"days": days[:2]}) == (
-        "Kierownik zmienił Twoje dyspozycje: pt. 01.01, sob. 02.01. Sprawdź je w „Kiedy mogę”."
+        "Kierownik zmienił Twoje dyspozycje: pt. 1 stycznia, sob. 2 stycznia. Sprawdź je w „Kiedy mogę”."
     )
-    assert "wt. 05.01 i jeszcze 5 dni." in notification_text("availability_set", {"days": days})
+    assert "wt. 5 stycznia i jeszcze 5 dni." in notification_text("availability_set", {"days": days})
     # "Komplet" names the period, so only days of other months need naming.
     january = {"complete": True, "start": "2027-01-01", "end": "2027-01-31", "location_name": "Rynek"}
-    assert "inne dni" not in notification_text("availability_set", {**january, "days": days})
+    text = notification_text("availability_set", {**january, "days": days})
+    assert "na okres 1–31 stycznia (Rynek)" in text and "inne dni" not in text
     text = notification_text("availability_set", {**january, "days": [*days, "2027-03-02"]})
-    assert "Zmienił też inne dni: wt. 02.03. Nie musisz" in text
+    assert "Zmienił też inne dni: wt. 2 marca. Nie musisz" in text
 
 
 def test_complete_means_nobody_waits_for_the_person(api, bakery):

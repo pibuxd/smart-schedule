@@ -3,6 +3,7 @@
 import 'generated_version_out.dart';
 import 'generation_run_out_solver_status.dart';
 import 'generation_run_out_status.dart';
+import 'run_facts_out.dart';
 
 class GenerationRunOut {
   const GenerationRunOut({
@@ -18,6 +19,7 @@ class GenerationRunOut {
     required this.timeMs,
     required this.error,
     required this.versions,
+    this.facts,
     this.additionalProperties = const {},
   });
 
@@ -46,6 +48,11 @@ class GenerationRunOut {
       versions: (json["versions"] as List<Object?>)
           .map((item) => GeneratedVersionOut.fromJson(item as Map<String, Object?>))
           .toList(),
+      facts: json.containsKey("facts")
+          ? json["facts"] == null
+                ? null
+                : RunFactsOut.fromJson(json["facts"] as Map<String, Object?>)
+          : null,
       additionalProperties: {
         for (final entry in json.entries)
           if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
@@ -77,6 +84,8 @@ class GenerationRunOut {
 
   final List<GeneratedVersionOut> versions;
 
+  final RunFactsOut? facts;
+
   static const _knownKeys = <String>{
     "id",
     "status",
@@ -90,6 +99,7 @@ class GenerationRunOut {
     "time_ms",
     "error",
     "versions",
+    "facts",
   };
 
   final Map<String, Object?> additionalProperties;
@@ -109,5 +119,6 @@ class GenerationRunOut {
     "time_ms": this.timeMs,
     "error": this.error,
     "versions": this.versions.map((item) => item.toJson()).toList(),
+    if (this.facts != null) "facts": this.facts?.toJson(),
   };
 }

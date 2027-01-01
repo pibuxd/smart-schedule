@@ -20,6 +20,8 @@ class LocationSummaryOut {
     required this.pendingInvitations,
     required this.setupMissing,
     required this.period,
+    this.nextPeriod,
+    this.notJoined = 0,
     this.additionalProperties = const {},
   });
 
@@ -50,6 +52,12 @@ class LocationSummaryOut {
           .map((item) => LocationSummaryOutSetupMissingItem.fromJson(item))
           .toList(),
       period: json["period"] == null ? null : PeriodSummaryOut.fromJson(json["period"] as Map<String, Object?>),
+      nextPeriod: json.containsKey("next_period")
+          ? json["next_period"] == null
+                ? null
+                : PeriodSummaryOut.fromJson(json["next_period"] as Map<String, Object?>)
+          : null,
+      notJoined: json.containsKey("not_joined") ? json["not_joined"] as int : 0,
       additionalProperties: {
         for (final entry in json.entries)
           if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
@@ -85,6 +93,10 @@ class LocationSummaryOut {
 
   final PeriodSummaryOut? period;
 
+  final PeriodSummaryOut? nextPeriod;
+
+  final int notJoined;
+
   static const _knownKeys = <String>{
     "id",
     "name",
@@ -100,6 +112,8 @@ class LocationSummaryOut {
     "pending_invitations",
     "setup_missing",
     "period",
+    "next_period",
+    "not_joined",
   };
 
   final Map<String, Object?> additionalProperties;
@@ -121,5 +135,7 @@ class LocationSummaryOut {
     "pending_invitations": this.pendingInvitations,
     "setup_missing": this.setupMissing.map((item) => item.toJson()).toList(),
     "period": this.period?.toJson(),
+    if (this.nextPeriod != null) "next_period": this.nextPeriod?.toJson(),
+    "not_joined": this.notJoined,
   };
 }

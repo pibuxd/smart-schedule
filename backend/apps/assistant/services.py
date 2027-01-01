@@ -2433,11 +2433,22 @@ def pending_hours(location: Location) -> list[tuple[Any, Any]]:
 
 def _report_words(change, assignment) -> str:
     """'Ania Nowak, pt. 20.11, 06:00–12:00 zamiast 06:00–14:00 (krócej o 2 h)'"""
-    from apps.notifications.services import hours_words
     from apps.worktime.services import payload
 
     words = payload(change, assignment.shift)
-    return f"{words['employee_name']}, {hours_words(words)}"
+    return f"{words['employee_name']}, {_other_hours(words)}"
+
+
+def _other_hours(words: dict[str, Any]) -> str:
+    """'pt. 20.11, 06:00–15:00 zamiast 06:00–14:00 (nadgodziny: +1 h)': `notifications.hours_words` with the day and the
+    hours as everywhere in a plan, which the model reads too."""
+    from apps.notifications.services import difference_words
+
+    changed = (
+        f"{_short_day(date.fromisoformat(words['date']))}, {words['start_time']}–{words['end_time']} zamiast "
+        f"{words['planned_start_time']}–{words['planned_end_time']}"
+    )
+    return changed if words.get("in_advance") else f"{changed} ({difference_words(words['difference'])})"
 
 
 def _short_day(day: date) -> str:
@@ -2476,7 +2487,6 @@ def _checked_manager_hours(
     Nothing is saved: the manager accepts the whole plan or nothing. A change without a day (neither in `text` nor
     earlier in the chat, `said`) is about the person's only recent shift, or the app asks which one."""
     from apps.assistant import which_shift
-    from apps.notifications.services import hours_words
     from apps.scheduling.models import Assignment, ScheduleVersion
     from apps.worktime import services as worktime
 
@@ -2621,7 +2631,7 @@ def _checked_manager_hours(
                 f"{times['planned_start_time']}–{times['planned_end_time']}."
             )
         else:
-            line = f"Zmienię godziny: {full_name}, {hours_words(times)}."
+            line = f"Zmienię godziny: {full_name}, {_other_hours(times)}."
         waiting = worktime.pending_reports([assignment]).get(assignment.pk)
         if waiting is not None and (waiting.start_at, waiting.end_at) == (start_at, end_at):
             line += " Takie samo zgłoszenie już czeka, więc zostanie zatwierdzone."
@@ -3477,7 +3487,7 @@ def _never_staffed(location: Location, employee: str, data: dict[str, Any], peri
 # People one plan may invite (a file's list); the rest is left out with a note.
 MAX_INVITES = 100
 INVITES_NOTE = (
-    "Zaproszenia zapiszę po zatwierdzeniu. SMS-a nie wysyłamy: powiedz tym osobom, żeby zalogowały się w Grafikomacie "
+    "Zaproszenia zapiszę po zatwierdzeniu. SMS-a nie wysyłam: powiedz tym osobom, żeby zalogowały się w Grafikomacie "
     "swoim numerem, a zobaczą zaproszenie."
 )
 CONFIRM_NOTE = "Ważne zmiany potwierdzasz osobno, ich własnym przyciskiem: {buttons}."

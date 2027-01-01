@@ -18,6 +18,7 @@ export interface PersonAvailabilityOut {
   submitted_by_manager?: boolean;
   days: GridDayOut[];
   late_days: number;
+  invited?: boolean;
   locked: string[];
   leave?: string[];
   arranged: string[];

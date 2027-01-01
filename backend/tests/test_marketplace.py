@@ -13,7 +13,7 @@ from apps.marketplace import services
 from apps.marketplace.models import ShiftClaim, ShiftOffer
 from apps.notifications import api as notifications_api
 from apps.notifications.models import Notification
-from apps.notifications.services import notification_text
+from apps.notifications.services import MONTHS, WEEKDAYS, notification_text
 from apps.rules.models import RuleSetting
 from apps.scheduling.editing import publish, start_draft
 from apps.scheduling.generation import request_generation, run_generation
@@ -50,6 +50,11 @@ def market(shop):
         "busy": busy_row.employee,
         "free": free,
     }
+
+
+def words(day):
+    """ "pon. 1 lutego", as notifications write a day."""
+    return f"{WEEKDAYS[day.weekday()]} {day.day} {MONTHS[day.month - 1]}"
 
 
 def user_of(profile):
@@ -297,7 +302,7 @@ def test_notifications_list_and_mark_read(api, market):
     assert body["unread"] == 1
     note = body["notifications"][0]
     assert note["kind"] == "shift_offered" and note["link"] == "schedule" and note["read"] is False
-    assert note["text"].startswith(f"{user_of(m['giver']).full_name} oddaje zmianę: pon. {MON:%d.%m}, 06:00–14:00")
+    assert note["text"].startswith(f"{user_of(m['giver']).full_name} oddaje zmianę: {words(MON)}, 6:00–14:00")
     assert api.post("/api/me/notifications/read", {"company_id": str(m["company"].id)}).status_code == 204
     assert api.get(url).json()["unread"] == 0
     # Someone else's notifications are not touched.
@@ -475,7 +480,7 @@ def test_manager_puts_another_person_on_a_published_shift(api, market):
     assert told("shift_assigned") == {user_of(m["free"]).pk}
     assert told("shift_unassigned") == {user_of(m["giver"]).pk}
     text = api.login(user_of(m["giver"])).get(f"/api/me/notifications?company_id={m['company'].id}").json()
-    assert text["notifications"][0]["text"].startswith(f"Kierownik zdjął Cię ze zmiany pon. {MON:%d.%m}")
+    assert text["notifications"][0]["text"].startswith(f"Kierownik zdjął Cię ze zmiany {words(MON)}")
 
 
 def test_manager_can_overrule_the_validator_but_the_shift_is_not_pinned(api, market):
@@ -585,7 +590,7 @@ def test_manager_swaps_two_people(api, market):
     note = Notification.objects.get(kind="shift_swapped", user=user_of(m["giver"]))
     assert note.payload["date"] == other.shift.date.isoformat() and note.payload["given"]["date"] == MON.isoformat()
     text = api.login(user_of(m["giver"])).get(f"/api/me/notifications?company_id={m['company'].id}").json()
-    assert f"Zamiast pon. {MON:%d.%m}" in text["notifications"][0]["text"]
+    assert f"Zamiast {words(MON)}" in text["notifications"][0]["text"]
     # The same shift twice, or the same person on both, is refused.
     api.login(m["manager"])
     assert (
@@ -686,9 +691,9 @@ def test_read_only_company_cannot_change_shifts_by_hand(api, market, subscribe):
 
 def test_the_number_of_people_told_agrees_with_its_words():
     one = notification_text("offer_made", {"offered_by_name": "Anna", "able": 1})
-    assert "Daliśmy znać jednej osobie, która może ją wziąć." in one
-    assert "Daliśmy znać 3 osobom, które mogą ją wziąć." in notification_text("offer_made", {"able": 3})
-    assert "Daliśmy znać jednej osobie." in notification_text("offer_opened_for_you", {"able": 1})
+    assert "Powiadomienie poszło do jednej osoby, która może ją wziąć." in one
+    assert "Powiadomienie poszło do 3 osób, które mogą ją wziąć." in notification_text("offer_made", {"able": 3})
+    assert "Powiadomienie poszło do jednej osoby." in notification_text("offer_opened_for_you", {"able": 1})
 
 
 def test_someone_without_the_position_put_on_a_published_shift(api, market):

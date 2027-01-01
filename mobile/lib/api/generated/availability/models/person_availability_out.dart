@@ -13,6 +13,7 @@ class PersonAvailabilityOut {
     this.submittedByManager = false,
     required this.days,
     required this.lateDays,
+    this.invited = false,
     required this.locked,
     this.leave,
     required this.arranged,
@@ -31,6 +32,7 @@ class PersonAvailabilityOut {
       submittedByManager: json.containsKey("submitted_by_manager") ? json["submitted_by_manager"] as bool : false,
       days: (json["days"] as List<Object?>).map((item) => GridDayOut.fromJson(item as Map<String, Object?>)).toList(),
       lateDays: json["late_days"] as int,
+      invited: json.containsKey("invited") ? json["invited"] as bool : false,
       locked: (json["locked"] as List<Object?>).map((item) => item as String).toList(),
       leave: json.containsKey("leave") ? (json["leave"] as List<Object?>).map((item) => item as String).toList() : null,
       arranged: (json["arranged"] as List<Object?>).map((item) => item as String).toList(),
@@ -55,6 +57,8 @@ class PersonAvailabilityOut {
 
   final int lateDays;
 
+  final bool invited;
+
   final List<String> locked;
 
   final List<String>? leave;
@@ -69,6 +73,7 @@ class PersonAvailabilityOut {
     "submitted_by_manager",
     "days",
     "late_days",
+    "invited",
     "locked",
     "leave",
     "arranged",
@@ -86,6 +91,7 @@ class PersonAvailabilityOut {
     "submitted_by_manager": this.submittedByManager,
     "days": this.days.map((item) => item.toJson()).toList(),
     "late_days": this.lateDays,
+    "invited": this.invited,
     "locked": this.locked.map((item) => item).toList(),
     if (this.leave != null) "leave": this.leave?.map((item) => item).toList(),
     "arranged": this.arranged.map((item) => item).toList(),

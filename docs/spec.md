@@ -92,7 +92,8 @@ Pracownik używa Grafikomatu głównie na telefonie: w aplikacji albo na stronie
 - Opublikowane zmiany: data, lokal, godziny, stanowisko. Najbliższa zmiana jest wyróżniona na górze, a minione są
   w zwijanej sekcji „Minione zmiany”.
 - „Z Tobą” podaje przy najbliższej zmianie kilka nazwisk i liczbę pozostałych, w kolejnych dniach samą liczbę osób. Po
-  stuknięciu rozwija się w listę wszystkich osób na tej zmianie z ich stanowiskiem i godzinami.
+  stuknięciu rozwija się w listę wszystkich osób na tej zmianie z ich stanowiskiem i godzinami. Nazwiska są w kolejności
+  alfabetycznej, a na liście najpierw osoby, które zaczynają wcześniej.
 - Suma godzin każdego miesiąca i wypłata brutto, gdy stanowiska mają stawki ([Oczekiwana wypłata](#oczekiwana-wypłata)).
 - „Wolne” jest napisane tylko przy dniach z opublikowanych grafików. Przy innych stoi, że grafiku jeszcze nie ma, a gdy
   kierownik ma już szkic, że grafik na te dni jest w przygotowaniu.
@@ -158,6 +159,9 @@ które już się zaczęły albo minęły, żeby godziny zgadzały się z tym, kt
 - Telefon z aplikacją iOS albo Android dostaje ten sam tekst jako push
   ([Aplikacje na iPhone'a i Androida](#aplikacje-na-iphonea-i-androida)). SMS-em idzie tylko kod logowania, a e-maili nie
   wysyłamy.
+- **Pierwszy, pogrubiony wiersz push** mówi w dwóch, trzech słowach, co się stało („Nowy grafik”, „Zmiana do decyzji”,
+  „Podaj dyspozycje”), żeby wystarczył na zablokowanym ekranie. Nazwę Grafikomat dopisuje sam telefon.
+- Dni i godziny są zapisane jak na ekranach: „czw. 4 lutego, 6:00–14:00”, „1–28 lutego”.
 - Dotknięcie powiadomienia otwiera to, czego dotyczy.
 
 ## Twoje dane
@@ -565,7 +569,9 @@ zostają puste miejsca. Nie liczy się dzień, w którym ktoś sam prosi o dwie 
 - **Pobierz do Excela** nad tabelą zapisuje grafik z ekranu jako plik .xlsx, także szkic i starszą wersję (Piotr,
   28.12.2026). Arkusz „Grafik” ma dni i zmiany jak na ekranie, arkusz „Osoby” godziny każdej osoby dzień po dniu i ich
   sumę. Na górze stoi, czy to szkic i z kiedy. W opublikowanym są też zmienione później godziny. Plik
-  można pobrać także po wygaśnięciu dostępu. Zmian zrobionych w Excelu aplikacja nie wczytuje.
+  można pobrać także po wygaśnięciu dostępu. Zmian zrobionych w Excelu aplikacja nie wczytuje. Na dole każdej wydrukowanej
+  strony jest firma i lokal, adres strony z aktualnym grafikiem i numer strony: kartkę na ścianie widzą też osoby, które
+  nie otworzyły jeszcze Grafikomatu.
 - **Pobierz CSV** obok zapisuje ten sam grafik jako prostą listę: jedna zmiana w wierszu z dniem, godzinami, stanowiskiem
   i osobą. Zmiany bez obsady też są na liście.
 
@@ -1200,6 +1206,8 @@ serwerze ani u Cloudflare. Kopie znikają najpóźniej po 14 dniach. Gdy kopia n
 
 - **Prosto, także dla osób niechętnych technologii.** Zwykłe słowa, krótkie zdania, forma „ty”, jedno słowo na jedną rzecz.
   Dłuższe wyjaśnienia są schowane pod „i”. Każdą pomyłkę da się poprawić od ręki.
+- **Jeden głos.** Gdy Grafikomat pracuje, mówi w pierwszej osobie („Układam grafik…”). Gdy skończy, mówi jedno słowo z kropką
+  („Zapisane.”) i najwyżej jeden fakt. O sobie mówi „ja” albo bezosobowo, nigdy „my”.
 - **Pracownik ma dwa ekrany**: „Mój grafik” i „Kiedy mogę”, najpierw pod telefon. Panel kierownika jest najpierw pod komputer,
   ale działa na telefonie.
 - **Kierunek „kartka z zaplecza”** (zaakceptowany 12.11.2026): spokojne tło jak papier, jeden niebieski akcent jak z długopisu,

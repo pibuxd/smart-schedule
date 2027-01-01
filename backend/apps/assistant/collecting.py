@@ -27,7 +27,7 @@ ASKED_BEFORE = (
     "o inny miesiąc, napisz, o jaki."
 )
 REMINDS_REPLY = "Proponuję przypomnieć o dyspozycjach tym, którzy ich nie wysłali."
-ARRANGED = "Grafik na okres {label} jest już ułożony, więc nie zbieramy na niego dyspozycji."
+ARRANGED = "Grafik na okres {label} jest już ułożony, więc nie można już prosić o dyspozycje."
 BAD_DATES = (
     "Te dni już się zaczęły albo minęły. Daty takiego okresu ustawisz w zakładce „Dyspozycje” przyciskiem „Nowy okres "
     "grafiku”."

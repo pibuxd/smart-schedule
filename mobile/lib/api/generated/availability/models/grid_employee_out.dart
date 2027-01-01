@@ -11,6 +11,7 @@ class GridEmployeeOut {
     this.submittedByManager = false,
     required this.days,
     required this.lateDays,
+    this.invited = false,
     this.additionalProperties = const {},
   });
 
@@ -26,6 +27,7 @@ class GridEmployeeOut {
       submittedByManager: json.containsKey("submitted_by_manager") ? json["submitted_by_manager"] as bool : false,
       days: (json["days"] as List<Object?>).map((item) => GridDayOut.fromJson(item as Map<String, Object?>)).toList(),
       lateDays: json["late_days"] as int,
+      invited: json.containsKey("invited") ? json["invited"] as bool : false,
       additionalProperties: {
         for (final entry in json.entries)
           if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
@@ -47,6 +49,8 @@ class GridEmployeeOut {
 
   final int lateDays;
 
+  final bool invited;
+
   static const _knownKeys = <String>{
     "id",
     "name",
@@ -55,6 +59,7 @@ class GridEmployeeOut {
     "submitted_by_manager",
     "days",
     "late_days",
+    "invited",
   };
 
   final Map<String, Object?> additionalProperties;
@@ -69,5 +74,6 @@ class GridEmployeeOut {
     "submitted_by_manager": this.submittedByManager,
     "days": this.days.map((item) => item.toJson()).toList(),
     "late_days": this.lateDays,
+    "invited": this.invited,
   };
 }

@@ -17,10 +17,10 @@ angielsku, teksty interfejsu po polsku.
 | Lokal i ludzie | [13](#s13) ekrany kierownika · [26](#s26) obsada dnia · [83](#s83) zestawy zmian · [16](#s16) i [21](#s21) doświadczenie · [27](#s27) kilka lokali · [40](#s40) i [69](#s69) zaproszenia · [87](#s87) i [96](#s96) cofanie usunięć · [25](#s25) usuwanie · [84](#s84) awans, odebranie roli, zwalnianie zmian · [42](#s42) numer konta i stawki · [72](#s72) cel godzin z etatu |
 | Dyspozycje | [12](#s12), [15](#s15) i [15a](#s15a) „Kiedy mogę” · [44](#s44) i [45](#s45) „nie mogę” na cały dzień · [68](#s68) zmiany przez kierownika · [74](#s74) zmiany przez asystenta · [77](#s77) i [80](#s80) przypomnienie i prośba z rozmowy, zaznaczanie z rozmowy · [86](#s86) urlopy |
 | Silnik i układanie | [10](#s10) walidator i ocena · [11](#s11) generator · [17](#s17) zasady zamiast Kodeksu pracy · [73](#s73) jedna zmiana dziennie · [83](#s83) wybór zestawu zmian · [36](#s36) „Ułóż inaczej” · [97](#s97) „Ułóż z widełkami” · [39](#s39) bez limitu · [33](#s33) usuwanie szkicu i opublikowanego grafiku |
-| Grafik, oddawanie, godziny, pieniądze | [14](#s14) edycja i publikacja · [75](#s75) dowolne godziny · [18](#s18), [23](#s23) i [24](#s24) oddawanie i zamiany · [76](#s76), [78](#s78) i [80](#s80) to samo z rozmowy z asystentem · [31](#s31) i [98](#s98) nadgodziny i zmiana godzin · [35](#s35) wypłata · [82](#s82) suma godzin i niedobory |
+| Grafik, oddawanie, godziny, pieniądze | [14](#s14) edycja i publikacja · [75](#s75) dowolne godziny · [18](#s18), [23](#s23) i [24](#s24) oddawanie i zamiany · [76](#s76), [78](#s78) i [80](#s80) to samo z rozmowy z asystentem · [31](#s31) i [98](#s98) nadgodziny i zmiana godzin · [35](#s35) wypłata · [82](#s82) suma godzin i niedobory · [106](#s106) kogo objęła publikacja, których zmian dotyczy złamana zasada |
 | Asystent | [20](#s20) podstawy · [20a](#s20a) rozmowa, ustalenia, odczyt danych · [30](#s30) OpenRouter · [29](#s29), [47](#s47) i [50](#s50) rodzaje próśb · [34](#s34) dopytywanie · [37](#s37) prośby na stałe · [38](#s38) koszty · [51](#s51) duże lokale · [74](#s74) zmiana dyspozycji za kierownika · [76](#s76) obsada zmian · [81](#s81) zasady wielu lokali · [77](#s77) przypomnienie o dyspozycjach · [78](#s78) oddanie zmiany · [80](#s80) cały miesiąc w rozmowie · [79](#s79) próba na prawdziwym modelu · [59](#s59), [63](#s63) i [70](#s70) przeglądy · [88](#s88) lista działań i dwie części · [89](#s89) potrzebne godziny, dni zamknięcia i obsada dnia · [90](#s90) zabezpieczenia · [92](#s92) jak długo trzymamy rozmowy · [93](#s93) stawki, dodatki i stanowiska z rozmowy · [94](#s94) mniej danych dla modelu · [95](#s95) kierownik kilku lokali · [99](#s99) zdania po zatwierdzeniu z serwera · [100](#s100) własne sprawy kierownika na zmianach · [101](#s101) urlopy bez danych w modelu · [103](#s103) urlop z rozmowy pracownika · [102](#s102) usuwanie i przywracanie z rozmowy · [104](#s104) listy w odpowiedziach · [105](#s105) wygląd propozycji zmian |
 | Aplikacje i sklepy | [46](#s46) sesja aplikacji i push po stronie serwera · [48](#s48) przełącznik push · [49](#s49) Flutter · [54](#s54) sklepy |
-| Strona i wygląd | [12](#s12) tokeny · [28](#s28) i [32](#s32) zwijane sekcje, mniej napisów · [64](#s64) przyciski · [65](#s65) wygląd · [55](#s55) ikony · [67](#s67) strona główna |
+| Strona i wygląd | [12](#s12) tokeny · [28](#s28) i [32](#s32) zwijane sekcje, mniej napisów · [64](#s64) przyciski · [65](#s65) wygląd · [55](#s55) ikony · [67](#s67) strona główna · [106](#s106) dane dla ekranów, tytuły powiadomień, głos |
 | Serwer i niezawodność | [19](#s19) wdrożenie · [63a](#s63a) kopia bazy · [60](#s60) i [61](#s61) przeglądy, blokady i wyścigi |
 | Przeglądy zbiorcze | [22](#s22) audyt · [41](#s41) test na telefonie · [44](#s44) i [45](#s45) raporty z testów |
 
@@ -398,7 +398,8 @@ Grafik w pliku Excela (Piotr, 28.12.2026; spec „Edycja i publikacja”, testy 
   plik i siatka mówią to samo. Kolumny arkusza „Grafik” są jak w `schedule-grid.ts` (typ zmiany i stanowisko, najczęstsze
   godziny w nagłówku, inne godziny przy osobie), a w komórce jest jedna osoba, żeby dało się ją przenieść w Excelu.
 - `apps/core/xlsx.py` pisze plik biblioteką standardową (`zipfile` i XML), bez `openpyxl`. Teksty idą do wspólnej listy
-  napisów, więc nazwa zaczynająca się od `=` nie jest formułą. Wydruk: A4 poziomo na szerokość strony, nagłówek na każdej.
+  napisów, więc nazwa zaczynająca się od `=` nie jest formułą. Wydruk: A4 poziomo na szerokość strony, nagłówek na każdej,
+  a na dole (`Sheet.footer`) firma i lokal, adres strony i numer strony ([106](#s106)).
 - `GET /versions/{id}/schedule.csv` (`schedule_csv`, 31.12.2026) to ten sam `VersionOut` jako lista: zmiana w wierszu, data
   RRRR-MM-DD, puste miejsca jako „Bez obsady”. Prawa i nazwa pliku jak przy Excelu.
 - Na stronie to zwykłe linki nad siatką (`getScheduleXlsxUrl`, `getScheduleCsvUrl`), jak CSV w „Godzinach”. Aplikacja na telefon nie ma ekranu
@@ -452,7 +453,8 @@ Piotr z kolegą przetestowali wdrożoną aplikację. Zmiany w tej części:
     - przycisk to polecenie, które mówi, co się stanie: "Wyślij kierownikowi", "Weź zmianę", "Zrezygnuj", "Jednak nie oddaję", "Przyjmij zaproszenie", "Sprawdź i zapisz";
     - błąd mówi, co się stało i co zrobić; pusty ekran mówi, co tu będzie i co zrobić;
     - jedno słowo na jedną rzecz. Zostają: "dyspozycje", "kierownik", "lokal", "obsada", "szkic", "przypięte", zakładka "Kiedy mogę". Znikają: "siatka dyspozycji" (teraz "Kto kiedy może"), "okres grafiku" w tekstach dla ludzi ("daty grafiku"), "generator" ("ułożone automatycznie");
-    - bez form zależnych od płci tam, gdzie się da.
+    - bez form zależnych od płci tam, gdzie się da;
+    - jeden głos (1.01.2027): gdy aplikacja pracuje, pierwsza osoba i wielokropek ("Układam grafik…", "Sprawdzam kod…"); gdy skończy, jedno słowo z kropką i najwyżej jeden fakt z liczbą ("Zapisane."); gdy to coś dla kogoś znaczy, jedno zdanie o skutku ("To nadal Twoja zmiana."). O sobie mówi "ja" albo bezosobowo ("Powiadomienie poszło do 3 osób"), nigdy "my".
     Nowe teksty piszemy według tych samych zasad.
 
 <a id="s16"></a>
@@ -1794,7 +1796,8 @@ serwerowa została bez zmian. Budowanie i sklepy: [mobile.md](mobile.md).
   w drugim środowisku. FCM HTTP v1 z tokenem OAuth konta usługi. Token nieznany usłudze usuwa telefon. Innych błędów nie
   ponawiamy, bo to dubluje push, a powiadomienie i tak jest w aplikacji. Usługa, która nie odpowiada na 3 telefony
   z rzędu, w tym zadaniu nie jest już pytana (`GIVE_UP_AFTER`).
-- **Tekst i trasa**: `services.push_text` (tekst powiadomienia bez końcówki numeru konta) i `services.push_path`:
+- **Tytuł, tekst i trasa**: `services.push_title` (osobny dla każdego rodzaju, `TITLES`, [106](#s106)), `services.push_text`
+  (tekst powiadomienia bez końcówki numeru konta) i `services.push_path`:
   `/grafik?dzien=<data>`, `/grafik?oferta=<id>`, `/kierownik/oddane-zmiany?oferta=<id>`,
   `/kierownik/lokal/<id>/grafik?okres=<id>`, `/kierownik/lokal/<id>/dyspozycje`, `/kiedy-moge?miesiac=…`,
   `/kierownik/godziny`. Strona czyta te same parametry (`src/lib/focus.ts`).
@@ -4446,3 +4449,46 @@ ze zwykłą informacją. Spec: „Okno rozmowy”. Testy: `tests/test_assistant_
    zablokowany i zmian nie ma, stoją same pod odpowiedzią.
 5. **Odpowiedź modelu.** Instrukcja mówi, czego przy propozycji nie pisać, bo dopisuje to aplikacja. Gdy model i tak wyliczy
    zmiany („Proponuję trzy zmiany na luty: …”), `services._without_the_changes` zostawia początek zdania.
+
+<a id="s106"></a>
+
+## 106. Dane dla nowego wyglądu ekranów (1.01.2027)
+
+Nowy wygląd ma prowadzić do miejsca, o którym mówi, i podawać fakty z liczbą. Serwer daje do tego dane. API ma tylko nowe pola
+z wartościami domyślnymi, więc starsza aplikacja i otwarta karta strony działają jak dotąd. Spec: „Powiadomienia”, „Edycja
+i publikacja”, „UX i wygląd”. Testy: `tests/test_push.py`, `tests/test_schedule_editing.py`, `tests/test_generation.py`,
+`tests/engine/test_shifts_against.py`, `tests/test_manager_api.py`, `tests/test_schedule_export.py`.
+
+1. **Powiadomienia** (`notifications/services.py`). `TITLES` ma tytuł push dla każdego rodzaju, najwyżej 25 znaków; nowy rodzaj bez
+   tytułu nie przechodzi testu. Poprawka opublikowanego grafiku ma tytuł „Grafik poprawiony” (`push_title`).
+   `NotificationOut.path` to ta sama trasa co w push (`push_path`) albo `null`, gdy nie ma czego otworzyć (`notification_path`);
+   `link` i `month` zostają dla starszych ekranów. Dni i godziny piszą `_day`, `_span` i `_hours` („czw. 4 lutego”,
+   „1–28 lutego”, „6:00–14:00”). Plany i kontekst asystenta mają dalej krótki zapis „pon. 04.01, 06:00–14:00”, bo czyta go
+   `assistant/proposal.py` i model.
+2. **Publikacja** (`editing.publish_version` → `Publication`, endpoint `publish` → `PublishedOut`): `seen_by` (osoby ze zmianą w tym
+   grafiku, które mogą go teraz otworzyć), `notified` (ile osób dostało powiadomienie, czyli wynik `notify`), `not_joined` (nazwiska
+   osób ze zmianą, które nie przyjęły zaproszenia), `correction` i `changed_people` (komu poprawka zmieniła zmiany). Liczby i
+   powiadomienie biorą osoby z tego samego miejsca (`_with_shift`, `_readers`). `publish` zwraca samą wersję, jak dotąd.
+3. **Układanie w toku** (`GenerationRun.facts`, `GenerationRunOut.facts`): ile zmian jest do obsadzenia (bez minionych
+   i przypiętych, główny zestaw zmian), ile osób ma lokal, ile z nich wysłało dyspozycje i ile zasad się liczy. Worker liczy to raz
+   z tego samego `Problem`, który dostaje solver (`generation._facts`). W kolejce jest `null`. To nie jest postęp, bo solver go nie zna.
+4. **Której zmiany dotyczy złamana zasada** (`RuleResultOut.breaches`). Każde naruszenie z walidatora ma tekst, osobę i `shift_ids`.
+   `together` znaczy, że zmiany tylko się sumują (godziny w miesiącu, dni z rzędu) i żadna nie jest zła sama: ekran do nich
+   prowadzi, ale nie oznacza każdej. Zasady o równym podziale i cel godzin nie mają zmian. `examples` i `broken` bez zmian.
+5. **Której zmiany dotyczy niespełniona prośba** (`UnmetRequestOut.employee_id`, `shift_ids`, `together`).
+   `engine.validator.shifts_against` używa tych samych warunków, z których powstaje stopień niespełnienia (`_judged`,
+   `_days_too_many`, `_followed`). Test z losowymi grafikami pilnuje, że bez wskazanych zmian prośba jest spełniona, a spełniona nie ma
+   żadnych. Liczy się to tylko dla ekranu wersji, nie przy każdym sprawdzeniu kandydata. Prośba o coś, czego brakuje (więcej godzin,
+   zmiana w dniu „chętnie”), nie ma zmian. Walidator, solver i ocena decydują tak samo jak wcześniej.
+6. **„Lokale”** (`GET /manager/overview`): `next_period` to najbliższy okres po bieżącym, którego grafik nie jest opublikowany.
+   Gdy trwa opublikowany styczeń, luty już czeka na kierownika, a `period` o nim nie mówi. `not_joined` to liczba osób z
+   `employees`, które nie przyjęły zaproszenia.
+7. **Siatka dyspozycji**: `GridEmployeeOut.invited` to osoba, która nie przyjęła jeszcze zaproszenia. „Nie wysłano” to brak
+   `submitted_at`, a liczbę „nie mogę” w dniu ekran liczy z `days`. „Poproś o dyspozycje” zapisuje datę prośby także wtedy, gdy
+   nikt nie przyjął jeszcze zaproszenia, bo od tej chwili ustalenia z asystentem należą do okresu (`agreements.takes_agreements`).
+   Ekran poznaje to po `not_joined` równym `employees`.
+8. **Nazwiska**: osoby z tej samej zmiany w „Mój grafik” i osoby, którym zmienia się grafik, są po nazwisku (`names.by_surname`).
+9. **Stopka wydruku** (`Sheet.footer` → `headerFooter` zaraz po `pageSetup`, bo inaczej Excel odrzuca plik): firma i lokal, adres
+   strony, numer strony. `&` w nazwie jest podwojone, a całość mieści się w 255 znakach. Adres to pierwszy z
+   `CSRF_TRUSTED_ORIGINS` (`http.public_address`), więc każdy serwer podaje własny.
+10. **Asystent** nie dostaje nowych pól (`sent_fields.KEPT_BACK`): prowadzą ekran do miejsca, a model ma już zdania i liczby.

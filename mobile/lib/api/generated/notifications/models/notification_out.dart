@@ -9,6 +9,7 @@ class NotificationOut {
     required this.text,
     required this.link,
     this.month,
+    this.path,
     required this.createdAt,
     required this.read,
     this.additionalProperties = const {},
@@ -20,6 +21,7 @@ class NotificationOut {
     text: json["text"] as String,
     link: NotificationOutLink.fromJson(json["link"]),
     month: json.containsKey("month") ? json["month"] as String? : null,
+    path: json.containsKey("path") ? json["path"] as String? : null,
     createdAt: DateTime.parse(json["created_at"] as String).toUtc(),
     read: json["read"] as bool,
     additionalProperties: {
@@ -38,11 +40,13 @@ class NotificationOut {
 
   final String? month;
 
+  final String? path;
+
   final DateTime createdAt;
 
   final bool read;
 
-  static const _knownKeys = <String>{"id", "kind", "text", "link", "month", "created_at", "read"};
+  static const _knownKeys = <String>{"id", "kind", "text", "link", "month", "path", "created_at", "read"};
 
   final Map<String, Object?> additionalProperties;
 
@@ -54,6 +58,7 @@ class NotificationOut {
     "text": this.text,
     "link": this.link.toJson(),
     if (this.month != null) "month": this.month,
+    if (this.path != null) "path": this.path,
     "created_at": this.createdAt.toUtc().toIso8601String(),
     "read": this.read,
   };

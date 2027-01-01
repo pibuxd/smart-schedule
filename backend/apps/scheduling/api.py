@@ -1,7 +1,7 @@
 """Schedule periods and generating a schedule (the solver runs in the worker; the frontend polls the run)."""
 
 from collections import Counter, defaultdict
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import date, datetime, time, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Literal
@@ -16,7 +16,8 @@ from ninja.errors import HttpError
 from ninja.responses import Status
 
 from apps.core import xlsx
-from apps.core.names import polish_order
+from apps.core.http import public_address
+from apps.core.names import by_surname, polish_order
 from apps.core.schemas import DeletedOut, ErrorOut
 from apps.scheduling import asking, periods
 from apps.scheduling.editing import manual_changes_in
@@ -134,6 +135,15 @@ class GeneratedVersionOut(Schema):
     scores: ScoresOut
 
 
+class RunFactsOut(Schema):
+    """What is being arranged, for the screen that waits. Counted once, when the work started; not progress."""
+
+    shifts: int  # to fill: ahead, without the pinned ones
+    people: int  # who work in the location and are not switched off
+    answered: int  # of them: sent their availability for this period
+    rules: int  # the location's rules that count in this period
+
+
 class GenerationRunOut(Schema):
     id: UUID
     status: RunStatus
@@ -150,6 +160,8 @@ class GenerationRunOut(Schema):
     # Polish text for the manager when the run failed (may have several lines).
     error: str
     versions: list[GeneratedVersionOut]
+    # None while it waits in the queue (another schedule is being arranged first).
+    facts: RunFactsOut | None = None
 
 
 def _period_out(period: SchedulePeriod) -> PeriodOut:
@@ -247,6 +259,7 @@ def _run_out(run: GenerationRun) -> GenerationRunOut:
         time_ms=run.time_ms,
         error=run.error,
         versions=versions,
+        facts=RunFactsOut(**run.facts) if run.facts else None,
     )
 
 
@@ -397,7 +410,7 @@ class MyShiftOut(Schema):
     shift_type_name: str
     # True when the shift is in another location than my home one.
     away: bool
-    # "Z Tobą": the names, sorted and each once.
+    # "Z Tobą": the names by surname, each once.
     coworkers: list[str]
     # The same people with their position and hours, earliest start first (one entry per shift).
     coworker_shifts: list[CoworkerOut] = Field(default_factory=list)
@@ -503,7 +516,7 @@ def my_schedule(request, company_id: UUID):
             .exclude(employee=profile)
             .select_related("shift__position", "employee__membership__user")
         )
-        for other in same_days:
+        for other in sorted(same_days, key=lambda o: by_surname(o.employee.membership.user)):
             others[(other.shift.location_id, other.shift.date)].append(other)
 
     from apps.marketplace.models import ShiftOffer
@@ -528,8 +541,8 @@ def my_schedule(request, company_id: UUID):
             for o in others[(shift.location_id, shift.date)]
             if o.shift.start_at < shift.end_at and o.shift.end_at > shift.start_at
         ]
-        names = sorted({o.employee.membership.user.full_name for o in overlapping})
-        overlapping.sort(key=lambda o: (o.shift.start_at, o.employee.membership.user.full_name))
+        names = list(dict.fromkeys(o.employee.membership.user.full_name for o in overlapping))
+        overlapping.sort(key=lambda o: o.shift.start_at)  # people with the same start stay in the order of surnames
         return MyShiftOut(
             id=assignment.id,
             date=shift.date,
@@ -703,6 +716,20 @@ class VersionEmployeeOut(Schema):
     home_location_name: str | None = None
 
 
+class RuleBreachOut(Schema):
+    """One place where a rule is broken, as the validator found it."""
+
+    text: str
+    # The person it is about; None when it is about a whole shift (e.g. nobody of a position at closing).
+    employee_id: UUID | None = None
+    # The shifts of this schedule it is about, earliest first. Empty: about nobody's shift in particular (fair shares,
+    # the target of hours).
+    shift_ids: list[UUID] = Field(default_factory=list)
+    # The shifts only add up to it (hours of a month, days in a row), none of them is wrong by itself: lead to them,
+    # do not mark each one.
+    together: bool = False
+
+
 class RuleResultOut(Schema):
     code: str
     label: str
@@ -711,15 +738,22 @@ class RuleResultOut(Schema):
     percent: float | None
     broken: int
     examples: list[str]
+    # All the places it is broken in (`broken` of them; `examples` are the texts of the first three).
+    breaches: list[RuleBreachOut] = Field(default_factory=list)
 
 
 class UnmetRequestOut(Schema):
     employee_name: str
+    employee_id: UUID | None = None
     text: str
     # "text" (written request), "prefer" ("chętnie" days), "unscored" (left to you),
     # "instruction" (the manager's own instruction about a person, scored with the manager's rules)
     kind: Literal["text", "prefer", "unscored", "instruction"]
     percent_kept: float | None
+    # The shifts that are not as asked, earliest first (`engine.validator.shifts_against`). Empty when something is
+    # missing instead (more hours, a shift on a "chętnie" day) or when it is left to the manager.
+    shift_ids: list[UUID] = Field(default_factory=list)
+    together: bool = False  # as in `RuleBreachOut`
 
 
 class VersionSummaryOut(Schema):
@@ -732,6 +766,22 @@ class VersionSummaryOut(Schema):
     created_by_name: str
     # "Wróć do tej wersji": the number of the older draft this version is a copy of.
     restored_from: int | None
+
+
+class PublishedOut(VersionSummaryOut):
+    """The version just published and what it did, for the sentence right after: "Opublikowane. 23 osoby widzą już
+    swoje zmiany.", "Poprawione. 4 osoby mają inne zmiany."."""
+
+    # It replaced a schedule people already had: they got "Grafik poprawiony", not "Nowy grafik".
+    correction: bool = False
+    # In a correction: names of the people whose shifts are different now, by surname.
+    changed_people: list[str] = Field(default_factory=list)
+    # People with a shift in it who can open it in "Mój grafik" now.
+    seen_by: int = 0
+    # People who got the notification (the location's people without a shift too).
+    notified: int = 0
+    # Names of the people with a shift who have not accepted the invitation: they see nothing and were not told.
+    not_joined: list[str] = Field(default_factory=list)
 
 
 class PositionNameOut(Schema):
@@ -1010,11 +1060,23 @@ def _shift_rows(loaded, today: date) -> dict[str, VersionShiftOut]:
     return rows
 
 
-def _rule_results(loaded) -> list[RuleResultOut]:
+def _rule_results(loaded, shift_ids: Mapping[str, UUID]) -> list[RuleResultOut]:
+    """`shift_ids`: slot key -> shift id of the version."""
     from engine.rules_catalog import RULES_BY_CODE
 
     results = []
     location = loaded.location_id
+    slots = loaded.problem.slot_by_id
+
+    def breach(violation) -> RuleBreachOut:
+        about = [key for key in violation.slots or violation.counted if key in shift_ids]
+        return RuleBreachOut(
+            text=violation.message,
+            employee_id=violation.employee,
+            shift_ids=[shift_ids[key] for key in sorted(about, key=lambda key: slots[key].start_utc)],
+            together=not violation.slots and bool(about),
+        )
+
     for measure in sorted(loaded.report.rules, key=lambda m: m.rank):
         if measure.location != location:
             continue
@@ -1029,6 +1091,7 @@ def _rule_results(loaded) -> list[RuleResultOut]:
                 percent=round(100 * (1 - measure.degree), 1) if measure.instances else None,
                 broken=len(measure.violations),
                 examples=[v.message for v in measure.violations[:3]],
+                breaches=[breach(v) for v in measure.violations],
             )
         )
     return results
@@ -1037,11 +1100,11 @@ def _rule_results(loaded) -> list[RuleResultOut]:
 UNMET_LISTED = 30  # employee requests listed on the schedule card; the count covers all of them
 
 
-def _unmet_requests(loaded) -> tuple[list[UnmetRequestOut], int]:
+def _unmet_requests(loaded, shift_ids: Mapping[str, UUID]) -> tuple[list[UnmetRequestOut], int]:
     """Unmet requests to list, and how many employee requests are unmet in total.
     The manager's own instructions are never cut: there are few and they matter most."""
     from engine.scoring import unmet_requests
-    from engine.validator import RequestKind
+    from engine.validator import RequestKind, ShiftsAgainst, shifts_against
 
     problem = loaded.problem
     names = {e.id: e.name for e in problem.employees}
@@ -1049,8 +1112,10 @@ def _unmet_requests(loaded) -> tuple[list[UnmetRequestOut], int]:
     measures = unmet_requests(loaded.report, location=loaded.location_id)
     orders = [m for m in measures if m.by_manager]
     asked = [m for m in measures if not m.by_manager]
+    listed = orders + asked[:UNMET_LISTED]
+    against = shifts_against(problem, loaded.schedule, [m.request_id for m in listed if m.request_id])
     result = []
-    for measure in orders + asked[:UNMET_LISTED]:
+    for measure in listed:
         kept = round(100 * (1 - measure.degree), 1)
         if measure.kind == RequestKind.TEXT:
             text = requests[measure.request_id].summary
@@ -1058,14 +1123,29 @@ def _unmet_requests(loaded) -> tuple[list[UnmetRequestOut], int]:
             share = f"{kept:g}".replace(".", ",")
             text = f"Dni „chętnie”: zmiany są w {share} % z nich (tyle, ile się dało)."
         kind = "instruction" if measure.by_manager else measure.kind.value
-        result.append(UnmetRequestOut(employee_name=names[measure.employee], text=text, kind=kind, percent_kept=kept))
+        found = against.get(measure.request_id, ShiftsAgainst())
+        result.append(
+            UnmetRequestOut(
+                employee_name=names[measure.employee],
+                employee_id=measure.employee,
+                text=text,
+                kind=kind,
+                percent_kept=kept,
+                shift_ids=[shift_ids[key] for key in found.slots if key in shift_ids],
+                together=found.together,
+            )
+        )
     for request_id in loaded.report.unscored_requests:
         request = requests[request_id]
         if problem.request_location(request) != loaded.location_id:
             continue
         result.append(
             UnmetRequestOut(
-                employee_name=names[request.employee], text=request.summary, kind="unscored", percent_kept=None
+                employee_name=names[request.employee],
+                employee_id=request.employee,
+                text=request.summary,
+                kind="unscored",
+                percent_kept=None,
             )
         )
     return result, len(asked)
@@ -1098,6 +1178,7 @@ def _version_out(ctx, loaded, today: date) -> VersionOut:
     from apps.scheduling.editing import (
         changed_people,
         is_editable,
+        not_joined,
         restore_refusal,
         stops_publishing,
         to_fix,
@@ -1160,15 +1241,10 @@ def _version_out(ctx, loaded, today: date) -> VersionOut:
     moved = (version.scores or {}).get(MOVED)
     flex_broken, flex_broken_elsewhere = broken_with_moved(loaded.report, location_id, moved) if moved else ([], [])
     position_ids = {str(s.position) for s in problem.slots}
-    unmet, unmet_count = _unmet_requests(loaded)
+    shifts = _shift_rows(loaded, today)
+    shift_ids = {key: shift.id for key, shift in shifts.items()}
+    unmet, unmet_count = _unmet_requests(loaded, shift_ids)
     stopping = stops_publishing(loaded)
-    invited = {
-        str(pk)
-        for pk in ctx.qs(EmployeeProfile)
-        .filter(pk__in=[pk for pk, count in shift_count.items() if count])
-        .exclude(membership__user__invited_phone="")
-        .values_list("pk", flat=True)
-    }
     return VersionOut(
         id=version.id,
         number=version.number,
@@ -1180,7 +1256,7 @@ def _version_out(ctx, loaded, today: date) -> VersionOut:
         location_id=period.location_id,
         location_name=period.location.name,
         scores=_scores_out(loaded.scores),
-        shifts=list(_shift_rows(loaded, today).values()),
+        shifts=list(shifts.values()),
         employees=employees,
         positions=sorted(
             (PositionNameOut(id=pk, name=name) for pk, name in problem.position_names.items() if pk in position_ids),
@@ -1188,7 +1264,7 @@ def _version_out(ctx, loaded, today: date) -> VersionOut:
         ),
         hard_problems=[v.message for v in stopping],
         accepted_problems=[v.message for v in to_fix(loaded) if v not in stopping],
-        rules=_rule_results(loaded),
+        rules=_rule_results(loaded, shift_ids),
         unmet_requests=unmet,
         unmet_request_count=unmet_count,
         notes=notes,
@@ -1200,7 +1276,7 @@ def _version_out(ctx, loaded, today: date) -> VersionOut:
         deletes=what_goes(version),
         today=today,
         changed_people=changed_people(loaded),
-        not_joined=[e.name for e in employees if str(e.id) in invited],
+        not_joined=not_joined(version),
     )
 
 
@@ -1222,7 +1298,8 @@ def schedule_xlsx(request, version_id: UUID):
     ctx, version = _version_context(request, version_id)
     now = timezone.localtime()
     data = _version_out(ctx, load_version(version), now.date())
-    response = HttpResponse(schedule_workbook(data, now), content_type=xlsx.CONTENT_TYPE)
+    content = schedule_workbook(data, now, company=ctx.company.name, address=public_address())
+    response = HttpResponse(content, content_type=xlsx.CONTENT_TYPE)
     response["Content-Disposition"] = content_disposition_header(True, file_name(data))
     return response
 
@@ -1597,13 +1674,22 @@ def delete_schedule_version(request, version_id: UUID, published: bool = False):
 
 @router.post(
     "/versions/{version_id}/publish",
-    response={200: VersionSummaryOut, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut},
+    response={200: PublishedOut, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut},
 )
 def publish_schedule(request, version_id: UUID):
-    """Publish the newest draft: employees see it in "Mój grafik"; the previous version stays as history."""
-    from apps.scheduling.editing import publish
+    """Publish the newest draft: employees see it in "Mój grafik"; the previous version stays as history. The answer
+    says how many people see it now and who does not."""
+    from apps.scheduling.editing import publish_version
 
     ctx, version = _version_context(request, version_id)
     ctx.require_writable()
-    published = publish(version, ctx.user)
-    return next(v for v in _history(published) if v.id == published.id)
+    done = publish_version(version, ctx.user)
+    summary = next(v for v in _history(done.version) if v.id == done.version.id)
+    return PublishedOut(
+        **summary.dict(),
+        correction=done.correction,
+        changed_people=done.changed_people,
+        seen_by=done.seen_by,
+        notified=done.notified,
+        not_joined=done.not_joined,
+    )

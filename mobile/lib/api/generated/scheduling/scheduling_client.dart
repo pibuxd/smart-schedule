@@ -18,6 +18,7 @@ import 'models/period_in.dart' as models show PeriodIn;
 import 'models/period_out.dart' as models show PeriodOut;
 import 'models/period_update_in.dart' as models show PeriodUpdateIn;
 import 'models/pin_in.dart' as models show PinIn;
+import 'models/published_out.dart' as models show PublishedOut;
 import 'models/seat_in.dart' as models show SeatIn;
 import 'models/shift_explanation_out.dart' as models show ShiftExplanationOut;
 import 'models/shift_fit_out.dart' as models show ShiftFitOut;
@@ -1084,8 +1085,9 @@ class SchedulingClient {
 
   /// Publish Schedule
   ///
-  /// Publish the newest draft: employees see it in "Mój grafik"; the previous version stays as history.
-  Future<models.VersionSummaryOut> publishSchedule({
+  /// Publish the newest draft: employees see it in "Mój grafik"; the previous version stays as history. The answer
+  /// says how many people see it now and who does not.
+  Future<models.PublishedOut> publishSchedule({
     Map<String, Object?> extra = const {
       "openapi.security": [
         {"SessionAuth": []},
@@ -1113,6 +1115,6 @@ class SchedulingClient {
       options: _options,
       cancelToken: cancelToken,
     );
-    return models.VersionSummaryOut.fromJson(response.data as Map<String, Object?>);
+    return models.PublishedOut.fromJson(response.data as Map<String, Object?>);
   }
 }

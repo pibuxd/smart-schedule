@@ -4,6 +4,7 @@
  * Grafikomat API
  * OpenAPI spec version: 0.1.0
  */
+import type { RuleBreachOut } from './ruleBreachOut';
 
 export interface RuleResultOut {
   code: string;
@@ -12,4 +13,5 @@ export interface RuleResultOut {
   percent: number | null;
   broken: number;
   examples: string[];
+  breaches?: RuleBreachOut[];
 }

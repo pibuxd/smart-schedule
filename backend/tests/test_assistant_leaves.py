@@ -13,7 +13,6 @@ from apps.assistant import context, leaves, llm, services
 from apps.assistant.models import AssistantCommand
 from apps.leave.models import LeaveRequest
 from apps.notifications.models import Notification
-from apps.notifications.services import _stretches_words
 from apps.tenancy.models import Location, Membership, Role
 from tests.conftest import next_phone
 from tests.test_assistant import plan, rule_change, run
@@ -46,7 +45,7 @@ def leave(person, days, status=Status.PENDING) -> LeaveRequest:
 
 
 def words(row: LeaveRequest) -> str:
-    return _stretches_words(row.days)
+    return leaves._days(row)
 
 
 def decision(person, what="approve", **more) -> llm.LeaveDecision:

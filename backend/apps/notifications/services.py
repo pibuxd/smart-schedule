@@ -8,7 +8,7 @@ fix also changes old notifications.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from datetime import date
 from urllib.parse import quote
 
@@ -20,6 +20,10 @@ from apps.notifications.models import Notification
 from apps.tenancy.models import Location, Membership, Role
 
 WEEKDAYS = ("pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz.")
+MONTHS = (
+    "stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca",
+    "lipca", "sierpnia", "września", "października", "listopada", "grudnia",
+)  # fmt: skip
 
 # Where the screen sends the person from a notification.
 LINKS = {
@@ -101,6 +105,9 @@ MY_SHIFT_KINDS = {
 OFFER_KINDS = {"offer_made", "shift_claimed", "handover_done"}
 
 
+HOME = "/"
+
+
 def month_to_open(day) -> str | None:
     """ "2026-12-01" -> "2026-12"; the month "Kiedy mogę" opens on (today's when the period has started)."""
     try:
@@ -119,6 +126,7 @@ def push_path(kind: str, payload: dict) -> str:
     """The app's screen a push notification opens: the shift or period it is about, else the closest screen.
 
     Routes and their search parameters are the SPA's (`frontend/src/routes`); unknown ids only open the screen.
+    `closed`: set by the list of notifications when the period asked about is not open any more.
     """
     p = payload or {}
 
@@ -126,13 +134,13 @@ def push_path(kind: str, payload: dict) -> str:
         return quote(str(value), safe="")
 
     match kind:
-        case "availability_requested":
+        case "availability_requested" if p.get("closed") != "published":
             month = month_to_open(p.get("start"))
             return f"/kiedy-moge?miesiac={month}" if month else "/kiedy-moge"
         case "availability_set" | "leave_approved" | "leave_rejected":
             month = month_to_open(first_day_set(p))
             return f"/kiedy-moge?miesiac={month}" if month else "/kiedy-moge"
-        case "schedule_published":
+        case "schedule_published" | "availability_requested":
             start = p.get("start")
             return f"/grafik?dzien={q(max(str(start), timezone.localdate().isoformat()))}" if start else "/grafik"
         case "schedule_deleted" | "shifts_taken_off":
@@ -173,7 +181,85 @@ def push_path(kind: str, payload: dict) -> str:
         )
     if kind in MY_SHIFT_KINDS and p.get("date"):
         return f"/grafik?dzien={q(p['date'])}"
-    return "/grafik" if kind in MY_SHIFT_KINDS or kind == "bank_account_set" else "/"
+    return "/grafik" if kind in MY_SHIFT_KINDS or kind == "bank_account_set" else HOME
+
+
+# Nothing behind these in the app: the offer of a borrowed shift is another location's, the account number is in
+# "Twoje dane" at the top of every screen. Their push still opens the app.
+_NOTHING_TO_OPEN = {"borrowed", "bank_account_set"}
+
+
+def notification_path(kind: str, payload: dict) -> str | None:
+    """What a tap opens in the list of notifications: the same as from the push, None when there is nothing to open."""
+    if kind in _NOTHING_TO_OPEN or (payload or {}).get("closed") == "arranging":
+        return None
+    path = push_path(kind, payload)
+    return None if path == HOME else path
+
+
+APP = "Grafikomat"
+# The bold first line of a push: two or three words that say what happened, so that it makes sense on a lock screen
+# without opening the phone. The system shows the app's name above it by itself.
+TITLES = {
+    "availability_requested": "Podaj dyspozycje",
+    "availability_set": "Zmienione dyspozycje",
+    "schedule_published": "Nowy grafik",
+    "schedule_restored": "Grafik przywrócony",
+    "schedule_deleted": "Grafik usunięty",
+    "shift_offered": "Zmiana do wzięcia",
+    "offer_made": "Oddana zmiana",
+    "borrowed": "Zmiana w innym lokalu",
+    "shift_claimed": "Zmiana do decyzji",
+    "offer_claimed": "Ktoś chce Twoją zmianę",
+    "claim_approved": "Bierzesz zmianę",
+    "claim_rejected": "Brak zgody na zmianę",
+    "offer_taken": "Zmiana oddana",
+    "claim_taken": "Bierzesz zmianę",
+    "offer_taken_auto": "Zmiana oddana",
+    "handover_done": "Zmiana przejęta",
+    "offer_cancelled": "Nie musisz brać zmiany",
+    "request_for_manager": "Prośba do przeczytania",
+    "request_ended": "Prośba zakończona",
+    "request_to_assistant": "Twoja prośba",
+    "offer_opened_for_you": "Twoja zmiana do wzięcia",
+    "offer_closed": "Zmiana zostaje Twoja",
+    "shift_assigned": "Nowa zmiana",
+    "shift_unassigned": "Jedna zmiana mniej",
+    "shift_swapped": "Zamiana zmian",
+    "offer_expired": "Oddanie nieaktualne",
+    "shift_removed": "Jedna zmiana mniej",
+    "hours_reported": "Godziny do decyzji",
+    "leave_requested": "Urlop do decyzji",
+    "leave_auto_approved": "Nowy urlop",
+    "leave_cancelled": "Urlop odwołany",
+    "leave_approved": "Urlop zatwierdzony",
+    "leave_rejected": "Brak zgody na urlop",
+    "hours_approved": "Godziny zatwierdzone",
+    "hours_rejected": "Brak zgody na godziny",
+    "hours_set": "Zmienione godziny",
+    "hours_lost": "Godziny nieaktualne",
+    "shift_emptied": "Zmiana bez obsady",
+    "account_deleted": "Usunięte konto",
+    "invitation_declined": "Odrzucone zaproszenie",
+    "shifts_freed": "Zmiany bez obsady",
+    "shifts_taken_off": "Mój grafik",
+    "back_in_location": "Wracasz do lokalu",
+    "person_back": "Powrót do lokalu",
+    "made_manager": "Nowa rola: kierownik",
+    "manager_role_taken": "Zmiana roli",
+    "company_taken_over": "Firma należy do Ciebie",
+    "rules_changed": "Zmiana zasad",
+    "bank_account_set": "Numer konta do wypłaty",
+}
+
+
+def push_title(kind: str, payload: dict) -> str:
+    p = payload or {}
+    if (kind == "schedule_published" and p.get("changed")) or (
+        kind in ("shift_assigned", "shift_unassigned") and p.get("past")
+    ):
+        return "Grafik poprawiony"
+    return TITLES.get(kind, APP)
 
 
 def push_text(kind: str, payload: dict) -> str:
@@ -210,31 +296,54 @@ def tell_managers_of_request(row) -> None:
 
 
 def _day(value: str | None) -> str:
+    """ "czw. 4 lutego", as on the screens."""
     if not value:
         return ""
     try:
         day = date.fromisoformat(value)
     except ValueError:
         return value
-    return f"{WEEKDAYS[day.weekday()]} {day:%d.%m}"
+    return f"{WEEKDAYS[day.weekday()]} {_day_and_month(day)}"
+
+
+def _day_and_month(day: date) -> str:
+    return f"{day.day} {MONTHS[day.month - 1]}"
 
 
 def _date(value: str | None) -> str:
-    """ "1.12.2026" (no weekday: the first day of a period or month)."""
+    """ "1 grudnia 2026" (no weekday: the first day of a period or month)."""
     try:
         day = date.fromisoformat(value or "")
     except ValueError:
         return value or ""
-    return f"{day.day}.{day:%m.%Y}"
+    return f"{_day_and_month(day)} {day.year}"
+
+
+def _span(first: date, last: date) -> str:
+    """ "1–28 lutego", "28 stycznia – 3 lutego", "4 lutego"."""
+    if first == last:
+        return _day_and_month(first)
+    if (first.year, first.month) == (last.year, last.month):
+        return f"{first.day}–{_day_and_month(last)}"
+    return f"{_day_and_month(first)} – {_day_and_month(last)}"
 
 
 def _range(payload: dict) -> str:
-    return f"{_day(payload.get('start'))} – {_day(payload.get('end'))}"
+    start, end = payload.get("start"), payload.get("end")
+    try:
+        return _span(date.fromisoformat(start or ""), date.fromisoformat(end or ""))
+    except ValueError:
+        return f"{_day(start)} – {_day(end)}"
+
+
+def _hours(start: str | None, end: str | None) -> str:
+    """ "06:00", "14:00" -> "6:00–14:00"."""
+    return f"{(start or '').removeprefix('0')}–{(end or '').removeprefix('0')}"
 
 
 def shift_words(payload: dict) -> str:
-    """'pt. 11.12, 06:00–14:00, Sprzedawca, Piekarnia Rynek'"""
-    parts = [f"{_day(payload.get('date'))}, {payload.get('start_time', '')}–{payload.get('end_time', '')}"]
+    """'pt. 11 grudnia, 6:00–14:00, Sprzedawca, Piekarnia Rynek'"""
+    parts = [f"{_day(payload.get('date'))}, {_hours(payload.get('start_time'), payload.get('end_time'))}"]
     parts += [str(payload[key]) for key in ("position_name", "location_name") if payload.get(key)]
     return ", ".join(parts)
 
@@ -257,11 +366,11 @@ def difference_words(minutes: int) -> str:
 
 
 def hours_words(payload: dict) -> str:
-    """'pt. 20.11, 06:00–15:00 zamiast 06:00–14:00 (nadgodziny: +1 h)'; without the difference when the manager only
-    changed the plan of a shift that has not started (`in_advance`)."""
+    """'pt. 20 listopada, 6:00–15:00 zamiast 6:00–14:00 (nadgodziny: +1 h)'; without the difference when the manager
+    only changed the plan of a shift that has not started (`in_advance`)."""
     words = (
-        f"{_day(payload.get('date'))}, {payload.get('start_time', '')}–{payload.get('end_time', '')} zamiast "
-        f"{payload.get('planned_start_time', '')}–{payload.get('planned_end_time', '')}"
+        f"{_day(payload.get('date'))}, {_hours(payload.get('start_time'), payload.get('end_time'))} zamiast "
+        f"{_hours(payload.get('planned_start_time'), payload.get('planned_end_time'))}"
     )
     if payload.get("in_advance"):
         return words
@@ -273,7 +382,7 @@ DAYS_NAMED = 5
 
 
 def _days_words(days: list[str]) -> str:
-    """'pt. 02.01, sob. 03.01', 'pt. 02.01, … i jeszcze 12 dni'."""
+    """'pt. 2 stycznia, sob. 3 stycznia', 'pt. 2 stycznia, … i jeszcze 12 dni'."""
     if len(days) <= DAYS_NAMED + 1:
         return ", ".join(_day(day) for day in days)
     return f"{', '.join(_day(day) for day in days[:DAYS_NAMED])} i jeszcze {len(days) - DAYS_NAMED} dni"
@@ -283,8 +392,8 @@ def _days_words(days: list[str]) -> str:
 STRETCHES_NAMED = 3
 
 
-def _stretches_words(days: list[str]) -> str:
-    """Leave in words: 'pon. 01.02 – pt. 05.02', 'pon. 01.02, śr. 03.02 – pt. 05.02'."""
+def stretches_words(days: list[str], span: Callable[[date, date], str] = _span) -> str:
+    """Leave in words: '1–5 lutego', '1 lutego, 3–5 lutego'. `span` writes one stretch: its first day and last."""
     stretches: list[list[date]] = []
     for day in map(date.fromisoformat, days):
         if stretches and (day - stretches[-1][-1]).days == 1:
@@ -292,20 +401,21 @@ def _stretches_words(days: list[str]) -> str:
         else:
             stretches.append([day])
     named, rest = stretches[:STRETCHES_NAMED], sum(len(s) for s in stretches[STRETCHES_NAMED:])
-    words = ", ".join(" – ".join(_day(d.isoformat()) for d in ([s[0], s[-1]] if len(s) > 1 else s)) for s in named)
+    words = ", ".join(span(stretch[0], stretch[-1]) for stretch in named)
     if rest:
         words += f" i jeszcze {rest} {'dzień' if rest == 1 else 'dni'}"
     return words
 
 
-def _people_dative(count: int) -> str:
-    """'jednej osobie', '38 osobom'."""
-    return "jednej osobie" if count == 1 else f"{count} osobom"
+def _told(count: int) -> str:
+    """'Powiadomienie poszło do jednej osoby', 'Powiadomienie poszło do 38 osób'."""
+    return f"Powiadomienie poszło do {'jednej osoby' if count == 1 else f'{count} osób'}"
 
 
-def _people_who_can(count: int) -> str:
-    """'jednej osobie, która może', '3 osobom, które mogą'."""
-    return f"{_people_dative(count)}, {'która może' if count == 1 else 'które mogą'}"
+def _free_shifts(payload: dict) -> str:
+    """'jest wolna zmiana pt. 4 lutego', 'są wolne zmiany (3), najbliższa pt. 4 lutego'."""
+    count, nearest = int(payload.get("count") or 1), _day(payload.get("date"))
+    return f"jest wolna zmiana {nearest}" if count == 1 else f"są wolne zmiany ({count}), najbliższa {nearest}"
 
 
 def notification_text(kind: str, payload: dict) -> str:
@@ -361,7 +471,8 @@ def notification_text(kind: str, payload: dict) -> str:
                     f"{giver} oddaje zmianę {shift}, ale nikt inny nie może jej teraz wziąć. "
                     "Do decyzji ta osoba nadal ma tę zmianę; może warto porozmawiać."
                 )
-            return f"{giver} oddaje zmianę {shift}. Daliśmy znać {_people_who_can(p['able'])} ją wziąć."
+            who = "która może" if p["able"] == 1 else "które mogą"
+            return f"{giver} oddaje zmianę {shift}. {_told(p['able'])}, {who} ją wziąć."
         case "borrowed":
             if p.get("auto"):
                 return (
@@ -418,7 +529,7 @@ def notification_text(kind: str, payload: dict) -> str:
                     "To nadal Twoja zmiana."
                 )
             return (
-                f"Kierownik szuka kogoś na Twoją zmianę {shift}. Daliśmy znać {_people_dative(p['able'])}. "
+                f"Kierownik szuka kogoś na Twoją zmianę {shift}. {_told(p['able'])}. "
                 "Dopóki nikt jej nie weźmie, to nadal Twoja zmiana."
             )
         case "offer_closed":
@@ -458,34 +569,34 @@ def notification_text(kind: str, payload: dict) -> str:
             }.get(p.get("waits"))
             why = f"{reason}, więc urlop nie zatwierdził się automatycznie. " if reason else ""
             return (
-                f"{p.get('employee_name') or 'Pracownik'} prosi o urlop: {_stretches_words(p.get('days') or [])}. "
+                f"{p.get('employee_name') or 'Pracownik'} prosi o urlop: {stretches_words(p.get('days') or [])}. "
                 f"{why}Zatwierdź albo odrzuć w „Urlopy”."
             )
         case "leave_auto_approved":
             return (
-                f"{p.get('employee_name') or 'Pracownik'} ma urlop: {_stretches_words(p.get('days') or [])}. "
+                f"{p.get('employee_name') or 'Pracownik'} ma urlop: {stretches_words(p.get('days') or [])}. "
                 "Zatwierdził się automatycznie. Zgodę możesz cofnąć w „Urlopy”."
             )
         case "leave_cancelled":
             if p.get("opened"):
                 return (
                     f"{p.get('employee_name') or 'Pracownik'} nie ma już urlopu: "
-                    f"{_stretches_words(p.get('days') or [])}. Inny kierownik zmienił te dni w dyspozycjach."
+                    f"{stretches_words(p.get('days') or [])}. Inny kierownik zmienił te dni w dyspozycjach."
                 )
             return (
                 f"{p.get('employee_name') or 'Pracownik'} rezygnuje z zatwierdzonego urlopu: "
-                f"{_stretches_words(p.get('days') or [])}."
+                f"{stretches_words(p.get('days') or [])}."
             )
         case "leave_approved":
-            return f"Kierownik zatwierdził Twój urlop: {_stretches_words(p.get('days') or [])}."
+            return f"Kierownik zatwierdził Twój urlop: {stretches_words(p.get('days') or [])}."
         case "leave_rejected":
             what = "cofnął zgodę na Twój urlop" if p.get("withdrawn") else "nie zatwierdził Twojego urlopu"
             return (
-                f"Kierownik {what}: {_stretches_words(p.get('days') or [])}. W kalendarzu te dni to nadal „nie mogę”. "
+                f"Kierownik {what}: {stretches_words(p.get('days') or [])}. W kalendarzu te dni to nadal „nie mogę”. "
                 "Jeśli możesz wtedy pracować, zmień je w „Kiedy mogę”."
             )
         case "hours_approved":
-            return f"Kierownik zatwierdził Twoje godziny: {hours_words(p)}. Tak liczymy tę zmianę."
+            return f"Kierownik zatwierdził Twoje godziny: {hours_words(p)}. Tak liczy się ta zmiana."
         case "hours_rejected":
             return (
                 f"Kierownik nie zatwierdził zgłoszonych godzin: {hours_words(p)}. "
@@ -495,11 +606,11 @@ def notification_text(kind: str, payload: dict) -> str:
             if p.get("start_time") == p.get("planned_start_time") and p.get("end_time") == p.get("planned_end_time"):
                 return (
                     f"Kierownik przywrócił poprzednie godziny Twojej zmiany {_day(p.get('date'))}: "
-                    f"{p.get('start_time', '')}–{p.get('end_time', '')}."
+                    f"{_hours(p.get('start_time'), p.get('end_time'))}."
                 )
             if p.get("in_advance"):
                 return f"Kierownik zmienił w grafiku godziny Twojej zmiany: {hours_words(p)}."
-            return f"Kierownik zmienił godziny Twojej zmiany: {hours_words(p)}. Tak liczymy tę zmianę."
+            return f"Kierownik zmienił godziny Twojej zmiany: {hours_words(p)}. Tak liczy się ta zmiana."
         case "hours_lost":
             if p.get("overlap"):  # written until 1.01.2027
                 return (
@@ -537,18 +648,16 @@ def notification_text(kind: str, payload: dict) -> str:
                 "Tej osoby nie ma już na liście pracowników."
             )
             if count := int(p.get("count") or 0):
-                shifts = "zmianę" if count == 1 else f"zmiany ({count}), najbliższą"
                 if p.get("freed"):
-                    text += f" Zwolniliśmy {shifts} {_day(p.get('date'))}. Wpisz kogoś innego w „Grafik”."
+                    text += f" W grafiku {_free_shifts(p)}. Wpisz kogoś innego w „Grafik”."
                 else:
+                    shifts = "zmianę" if count == 1 else f"zmiany ({count}), najbliższą"
                     text += f" W grafiku ma jeszcze {shifts} {_day(p.get('date'))}. Wpisz kogoś innego."
             return text
         case "shifts_freed":
-            count = int(p.get("count") or 1)
-            empty = "jest wolna zmiana" if count == 1 else f"są wolne zmiany ({count}), najbliższa"
             return (
                 f"{p.get('name') or 'Ktoś'} nie będzie już pracować w lokalu {p.get('location_name', '')}, "
-                f"więc w grafiku {empty} {_day(p.get('date'))}. Wpisz kogoś innego w „Grafik”."
+                f"więc w grafiku {_free_shifts(p)}. Wpisz kogoś innego w „Grafik”."
             )
         case "shifts_taken_off":
             return (

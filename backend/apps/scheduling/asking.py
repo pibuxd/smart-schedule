@@ -14,7 +14,7 @@ from apps.scheduling.models import SchedulePeriod
 from apps.staffing.models import EmployeeProfile, works_in_q
 from apps.tenancy.context import TenantContext
 
-ARRANGED = "Grafik na ten okres jest już ułożony, więc nie zbieramy dyspozycji."
+ARRANGED = "Grafik na ten okres jest już ułożony, więc nie można już prosić o dyspozycje."
 
 
 def people_asked(ctx: TenantContext, period: SchedulePeriod, *, only_missing: bool = False):

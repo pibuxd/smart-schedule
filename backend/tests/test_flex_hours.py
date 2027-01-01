@@ -159,7 +159,7 @@ def test_limits_that_do_not_help_say_so(bakery):
 
     assert (version.scores["holes"], hours(version)) == (1, USUAL)
     assert version.scores["notes"] == [
-        "Widełki nie pomogły: nie znaleźliśmy przesunięcia godzin w tych granicach, które obsadzi brakujące zmiany."
+        "Widełki nie pomogły: w tych granicach nie znalazło się przesunięcie godzin, które obsadzi brakujące zmiany."
     ]
 
 

@@ -10,7 +10,7 @@ import pytest
 from django.db import models
 from django.utils import timezone
 
-from apps.availability.models import AvailabilityDay
+from apps.availability.models import AvailabilityDay, TextRequest
 from apps.core.working_time import full_time_hours
 from apps.notifications.models import Notification
 from apps.rules.models import RuleSetting
@@ -72,6 +72,48 @@ def test_version_shows_the_grid_scores_rules_and_history(api, shop, draft):
     assert body["hard_problems"] == []
     assert [h["number"] for h in body["history"]] == [1] and body["history"][0]["generated"] is True
     assert body["period"]["latest_version_status"] == "draft"
+
+
+def test_broken_rules_and_unmet_requests_lead_to_their_shifts(api, shop, draft):
+    """ "Złamana 16×" has to take the manager to the 16 places, not only count them (docs/plan.md section 106)."""
+    location, person = shop["location"], shop["people"][0]
+    Assignment.objects.filter(shift__version=draft, shift__date=MON + timedelta(days=6)).update(employee=None)
+    week = list(Shift.objects.filter(version=draft, slot_key__endswith="/1", date__lt=MON + timedelta(days=5)))
+    Assignment.objects.filter(shift__in=week).update(employee=person, manual=True)
+    others = Assignment.objects.filter(shift__version=draft, shift__slot_key__endswith="/2")
+    others.update(employee=shop["people"][1])
+    rules = {"max_shifts_per_week": {"shifts": 4}, "max_consecutive_days": {"days": 3}, "target_hours": {}}
+    for place, (code, params) in enumerate(rules.items(), 1):
+        RuleSetting.objects.create(location=location, rule_code=code, position=place, params=params)
+    person.target_hours_month = 400
+    person.save()
+    tuesday = MON + timedelta(days=1)
+    TextRequest.objects.create(
+        employee=person,
+        period=shop["period"],
+        text="Wtorek wolny, jeśli się da",
+        status=TextRequest.Status.INTERPRETED,
+        interpretation={"type": "wolne_dni", "dates": [str(tuesday)], "level": "wazne"},
+    )
+    api.login(shop["manager"])
+
+    body = api.get(url(draft)).json()
+
+    mine = [str(s.pk) for s in sorted(week, key=lambda s: s.date)]
+    breaches = {
+        rule["code"]: [b for b in rule["breaches"] if b["employee_id"] == str(person.pk)] for rule in body["rules"]
+    }
+    [too_many], [in_row], [hours] = (breaches[code] for code in rules)
+    assert too_many["shift_ids"] == in_row["shift_ids"] == mine
+    # Days in a row only add up: no single shift is wrong. Hours that are missing have no shift at all.
+    assert too_many["together"] is False and in_row["together"] is True
+    assert hours["shift_ids"] == [] and hours["together"] is False
+    for rule in body["rules"]:
+        assert len(rule["breaches"]) == rule["broken"]
+        assert [b["text"] for b in rule["breaches"]][:3] == rule["examples"]
+    [request] = body["unmet_requests"]
+    assert request["employee_id"] == str(person.pk) and request["together"] is False
+    assert request["shift_ids"] == [str(s.pk) for s in week if s.date == tuesday]
 
 
 def test_explanation_lists_who_could_take_the_shift(api, shop, draft):
@@ -298,6 +340,15 @@ def test_publishing_records_history_and_notifies_employees(api, shop, draft):
     response = api.post(url(draft, "/publish"))
 
     assert response.status_code == 200 and response.json()["status"] == "published"
+    working = set(Assignment.objects.filter(shift__version=draft).values_list("employee", flat=True)) - {None}
+    said = {key: response.json()[key] for key in ("correction", "changed_people", "seen_by", "notified", "not_joined")}
+    assert said == {
+        "correction": False,
+        "changed_people": [],
+        "seen_by": len(working),
+        "notified": len(shop["people"]),
+        "not_joined": [],
+    }
     draft.refresh_from_db()
     shop["period"].refresh_from_db()
     assert draft.status == "published" and draft.published_at is not None
@@ -313,6 +364,18 @@ def test_publishing_records_history_and_notifies_employees(api, shop, draft):
         ).status_code
         == 409
     )
+
+
+def test_only_people_who_can_open_the_schedule_count_as_seeing_it(api, shop, draft):
+    """Somebody taken off the company keeps their past shifts in the schedule, but no longer opens the app."""
+    gone = shift_of(draft, MON).employee
+    gone.is_active, gone.removed_at = False, timezone.now()
+    gone.save()
+    working = set(Assignment.objects.filter(shift__version=draft).values_list("employee", flat=True)) - {None}
+
+    done = editing.publish_version(draft, shop["manager"], notify=False)
+
+    assert done.seen_by == len(working) - 1 and done.notified == 0 and done.not_joined == []
 
 
 def test_correcting_a_published_schedule_starts_a_draft_copy(api, shop, draft):
@@ -333,7 +396,9 @@ def test_correcting_a_published_schedule_starts_a_draft_copy(api, shop, draft):
     )
     changed = api.get(url(corrected)).json()["changed_people"]
     assert len(changed) == 2 and api.get(url(draft)).json()["changed_people"] == []
-    assert api.post(url(corrected, "/publish")).status_code == 200
+    corrected_now = api.post(url(corrected, "/publish"))
+    assert corrected_now.status_code == 200
+    assert corrected_now.json()["correction"] is True and corrected_now.json()["changed_people"] == changed
 
     draft.refresh_from_db()
     assert draft.status == "superseded"

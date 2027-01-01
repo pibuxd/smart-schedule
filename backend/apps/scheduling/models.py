@@ -95,6 +95,8 @@ class GenerationRun(CompanyOwnedModel):
     solver_status = models.CharField(max_length=24, choices=SolverStatus.choices, blank=True)
     time_ms = models.PositiveIntegerField(null=True, blank=True)
     error = models.TextField(blank=True)
+    # What is being arranged, counted when the work started (`generation._facts`): for the screen that waits.
+    facts = models.JSONField("co jest układane", null=True, blank=True)
 
     class Meta:
         verbose_name = "generowanie grafiku"

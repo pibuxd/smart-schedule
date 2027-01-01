@@ -1,7 +1,7 @@
 """Push notifications to the iOS and Android apps (docs/mobile.md).
 
 A notification is still a row first (`services.notify`). When someone it is for has a phone with the app, the same
-transaction queues `tasks.send_push`; the worker then sends the notification's text to each of their phones:
+transaction queues `tasks.send_push`; the worker then sends the notification's title and text to each of their phones:
 iPhones through Apple's APNs, Android phones through Firebase Cloud Messaging (FCM v1). Tapping it opens the
 screen of the shift or period it is about (`services.push_path`).
 
@@ -42,7 +42,6 @@ from apps.tenancy.models import Membership
 
 logger = logging.getLogger(__name__)
 
-TITLE = "Grafikomat"
 # Android notification channel the app creates (MainActivity.kt): its name is what the phone's settings show.
 ANDROID_CHANNEL = "grafik"
 TIMEOUT_S = 10
@@ -56,6 +55,7 @@ class Message:
     recipient_id: str
     notification_id: str
     company_id: str
+    title: str  # what happened, in two or three words (`services.push_title`)
     body: str
     # Route of the app to open on tap, e.g. "/grafik?dzien=2026-12-04".
     path: str
@@ -112,7 +112,7 @@ def queue(notifications: list[Notification]) -> None:
 
 def deliver(notification_ids: list[str]) -> int:
     """Send these notifications to the phones of the people they are for. Returns how many pushes went out."""
-    from apps.notifications.services import push_path, push_text
+    from apps.notifications.services import push_path, push_text, push_title
 
     senders = configured_senders()
     if not senders:
@@ -137,6 +137,7 @@ def deliver(notification_ids: list[str]) -> int:
             notification_id=str(note.pk),
             recipient_id=str(note.user_id),
             company_id=str(note.company_id),
+            title=push_title(note.kind, note.payload),
             body=push_text(note.kind, note.payload),
             path=push_path(note.kind, note.payload),
             expires_at=int((note.created_at + timedelta(seconds=settings.PUSH_MAX_AGE_S)).timestamp()),
@@ -253,7 +254,7 @@ class ApnsSender:
 
     def payload(self, message: Message) -> dict:
         return {
-            "aps": {"alert": {"title": TITLE, "body": message.body}, "sound": "default"},
+            "aps": {"alert": {"title": message.title, "body": message.body}, "sound": "default"},
             "path": message.path,
             "company_id": message.company_id,
             "recipient_id": message.recipient_id,
@@ -357,7 +358,7 @@ class FcmSender:
         return {
             "message": {
                 "token": device.token,
-                "notification": {"title": TITLE, "body": message.body},
+                "notification": {"title": message.title, "body": message.body},
                 # Read by the app when the notification is tapped, also when the app was closed.
                 "data": {
                     "path": message.path,
