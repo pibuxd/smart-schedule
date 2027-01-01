@@ -21,7 +21,7 @@ router = Router(tags=["notifications"])
 # The newest notifications shown on the screen.
 LIMIT = 50
 
-Link = Literal["schedule", "availability", "offers", "hours", "leaves", "none"]
+Link = Literal["schedule", "availability", "offers", "hours", "leaves", "changes", "none"]
 
 
 class NotificationOut(Schema):

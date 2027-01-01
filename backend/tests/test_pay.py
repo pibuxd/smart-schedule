@@ -73,7 +73,8 @@ def test_the_assistant_reads_sums_per_location_and_position(api, bakery):
     box = tools.manager_toolbox(b["manager"], b["company"].pk, b["location"].pk)
 
     def read(**narrow):
-        text, error = box.run("hours_report", {"month": f"{first:%Y-%m}", "person": None, "position": None, **narrow})
+        asked = {"month": f"{first:%Y-%m}", "person": None, "position": None, "with_pay": True, **narrow}
+        text, error = box.run("hours_report", asked)
         assert not error
         return json.loads(text)
 

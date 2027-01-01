@@ -12,6 +12,12 @@ import 'generated/grafikomat_api.dart';
 const clientHeader = 'X-Grafikomat-Client';
 const sessionHeader = 'X-Grafikomat-Session';
 
+/// What this version shows that an older one did not, as words apart by spaces. A phone keeps an older app for a
+/// while, so the server words its answer for a screen that names nothing here (`native.app_shows`):
+/// `confirm` = a button of its own for each important change in the assistant's chat.
+const showsHeader = 'X-Grafikomat-Shows';
+const shows = 'confirm';
+
 String clientPlatform() {
   if (kIsWeb) return 'web';
   return switch (defaultTargetPlatform) {
@@ -37,6 +43,7 @@ class SessionInterceptor extends Interceptor {
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
     options.headers[clientHeader] = clientPlatform();
+    options.headers[showsHeader] = shows;
     final key = _prefs.get(Prefs.sessionKey);
     if (key != null) options.headers[sessionHeader] = key;
     handler.next(options);

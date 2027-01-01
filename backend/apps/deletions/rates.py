@@ -6,7 +6,7 @@ once, as if it had never gone.
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 
 from ninja.errors import HttpError
 
@@ -14,6 +14,7 @@ from apps.deletions import services
 from apps.deletions.models import Deletion
 from apps.deletions.snapshot import Watch, label, loaded, set_back, taken
 from apps.deletions.words import day
+from apps.history import pay as history
 from apps.pay.models import PaySupplement, PersonalRate, PositionRate
 from apps.staffing.models import EmployeeProfile, Position
 
@@ -100,14 +101,17 @@ def restore_rate(deletion: Deletion, user) -> list[str]:
     if position is None or position.removed_at is not None:
         raise HttpError(409, POSITION_GONE)
     same_day = model.objects.for_company(deletion.company_id).filter(position=position, valid_from=step.valid_from)
-    if model is PersonalRate:
+    personal = model is PersonalRate
+    if personal:
         person = EmployeeProfile.objects.for_company(deletion.company_id).filter(pk=step.employee_id).first()
         if person is None or person.removed_at is not None or not person.positions.filter(pk=position.pk).exists():
             raise HttpError(409, PERSON_GONE)
         same_day = same_day.filter(employee=person)
     if same_day.exists():
         raise HttpError(409, DAY_TAKEN)
-    back.insert()
+    # The rate changes again, so "Historia zmian" says who put it back (docs/plan.md 91).
+    with history.rate_change(deletion.company_id, user, position, step.valid_from, person if personal else None):
+        back.insert()
     return []
 
 
@@ -116,11 +120,17 @@ def restore_supplement(deletion: Deletion, user) -> list[str]:
     if payload["changed"]:  # it was ended from a day: it has no end again, or the end it had
         if set_back(payload["changed"]):
             raise HttpError(409, SUPPLEMENT_CHANGED)
+        ended = payload["changed"][0]
+        supplement = PaySupplement.objects.for_company(deletion.company_id).get(pk=ended["pk"])
+        since = date.fromisoformat(ended["now"]["valid_until"]) + timedelta(days=1)
+        history.supplement_back(supplement, user, "zakończony", since)
         return []
     back = loaded(payload["rows"], deletion.company_id)
     if not back.of(PaySupplement):
         raise HttpError(409, LOCATION_GONE)
     back.insert()
+    supplement = back.of(PaySupplement)[0]
+    history.supplement_back(supplement, user, "usunięty", supplement.valid_from)
     lost = back.dropped[label(PaySupplement.positions.through)]
     if lost:
         return ["Dodatek wrócił bez stanowiska, którego już nie ma."]

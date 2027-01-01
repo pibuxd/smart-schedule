@@ -78,6 +78,7 @@ GROUPS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
             "pay.PositionRate",
             "pay.PersonalRate",
             "pay.PaySupplement",
+            "history.ChangeRecord",
         ),
     ),
     (

@@ -260,6 +260,8 @@ def positions_held(location, employee_id, data: dict) -> bool:
 
 def copy_from_previous(location, period_id, rule_codes, instruction_ids, user):
     """Caller holds the company and location locks. Copies only what the manager ticked; nothing by default."""
+    from apps.assistant import readings
+
     source = previous(location, period_id)
     target = for_command(location, period_id)
     rules, instructions = copyable(location, source, target, target.period)
@@ -276,9 +278,9 @@ def copy_from_previous(location, period_id, rule_codes, instruction_ids, user):
             location=location,
             rule_set=target,
             employee=row.employee,
-            data=row.data,
+            # Without the message it came from: that belongs to the chat, which does not last (`retention`).
+            data=readings.saved_reading(row.data, row.source_text),
             position=n,
-            source_text=row.source_text,
             created_by=user,
         )
     return target

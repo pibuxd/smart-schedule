@@ -9479,6 +9479,94 @@
         ]
       }
     },
+    "/api/assistant-commands/{command_id}/confirm/{number}": {
+      "post": {
+        "operationId": "confirm_assistant_change",
+        "summary": "Confirm Assistant Change",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "command_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Command Id",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "number",
+            "schema": {
+              "title": "Number",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantCommandOut"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Accept one sensitive change of the plan (`to_confirm`), with its own button. The rest of the plan waits.",
+        "tags": [
+          "assistant"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
     "/api/assistant-commands/{command_id}/dismiss": {
       "post": {
         "operationId": "dismiss_assistant_command",
@@ -11941,6 +12029,145 @@
         "description": "\"Cofnij\" / \"Przywróć\": the deleted thing comes back as it was, with everything that went with it. Refused (409)\nafter 24 hours, and when something newer is in its place: a new schedule of the period, a period on the same days,\nanother rate from the same day. Nothing ever comes back half.",
         "tags": [
           "deletions"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/companies/{company_id}/changes": {
+      "get": {
+        "operationId": "company_changes",
+        "summary": "Company Changes",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "location_id",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Location Id"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "date_from",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date From"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "date_to",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date To"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 50,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangesOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Who changed the rules, the rates and the schedules, and what they were before. The owner reads the whole\ncompany, a manager the locations they manage.",
+        "tags": [
+          "history"
         ],
         "security": [
           {
@@ -20269,6 +20496,7 @@
               "offers",
               "hours",
               "leaves",
+              "changes",
               "none"
             ],
             "title": "Link",
@@ -20463,6 +20691,13 @@
             "title": "Can Apply",
             "type": "boolean"
           },
+          "to_confirm": {
+            "items": {
+              "$ref": "#/components/schemas/ToConfirmOut"
+            },
+            "title": "To Confirm",
+            "type": "array"
+          },
           "informational": {
             "title": "Informational",
             "type": "boolean"
@@ -20504,6 +20739,13 @@
               }
             ],
             "title": "Consumed At"
+          },
+          "outcome": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Outcome",
+            "type": "array"
           },
           "has_hours": {
             "title": "Has Hours",
@@ -20579,6 +20821,16 @@
               }
             ],
             "title": "Run Id"
+          },
+          "other_location": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OtherLocationOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -20592,12 +20844,14 @@
           "effects",
           "notes",
           "can_apply",
+          "to_confirm",
           "informational",
           "created_at",
           "expires_at",
           "rule_set_id",
           "period_label",
           "consumed_at",
+          "outcome",
           "has_hours",
           "hours_only",
           "has_invites",
@@ -20614,6 +20868,74 @@
           "run_id"
         ],
         "title": "AssistantCommandOut",
+        "type": "object"
+      },
+      "OtherLocationOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "OtherLocationOut",
+        "type": "object"
+      },
+      "ToConfirmOut": {
+        "description": "One sensitive change of a plan (who manages a location…): it has a button of its own.",
+        "properties": {
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "line": {
+            "title": "Line",
+            "type": "string"
+          },
+          "before": {
+            "title": "Before",
+            "type": "string"
+          },
+          "after": {
+            "title": "After",
+            "type": "string"
+          },
+          "button": {
+            "title": "Button",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "waiting",
+              "done",
+              "closed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "saved": {
+            "title": "Saved",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "line",
+          "before",
+          "after",
+          "button",
+          "state",
+          "saved"
+        ],
+        "title": "ToConfirmOut",
         "type": "object"
       },
       "CommandIn": {
@@ -22019,6 +22341,139 @@
           "notes"
         ],
         "title": "RestoredOut",
+        "type": "object"
+      },
+      "ChangeLineOut": {
+        "properties": {
+          "what": {
+            "title": "What",
+            "type": "string"
+          },
+          "before": {
+            "title": "Before",
+            "type": "string"
+          },
+          "after": {
+            "title": "After",
+            "type": "string"
+          }
+        },
+        "required": [
+          "what",
+          "before",
+          "after"
+        ],
+        "title": "ChangeLineOut",
+        "type": "object"
+      },
+      "ChangeRecordOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "location_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Id"
+          },
+          "location_name": {
+            "title": "Location Name",
+            "type": "string"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/ChangeLineOut"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "by_name": {
+            "title": "By Name",
+            "type": "string"
+          },
+          "by_role": {
+            "enum": [
+              "owner",
+              "manager",
+              "support",
+              ""
+            ],
+            "title": "By Role",
+            "type": "string"
+          },
+          "via": {
+            "enum": [
+              "screen",
+              "assistant"
+            ],
+            "title": "Via",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "kind",
+          "title",
+          "location_id",
+          "location_name",
+          "changes",
+          "by_name",
+          "by_role",
+          "via"
+        ],
+        "title": "ChangeRecordOut",
+        "type": "object"
+      },
+      "ChangesOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ChangeRecordOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "older_before": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Older Before"
+          }
+        },
+        "required": [
+          "items",
+          "older_before"
+        ],
+        "title": "ChangesOut",
         "type": "object"
       },
       "BalanceOut": {

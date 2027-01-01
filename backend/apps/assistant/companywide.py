@@ -1,9 +1,10 @@
-"""The owner's chat reads and changes the rules of any location of the company ("ustaw we wszystkich lokalach takie
-zasady jak w Bibicach", docs/plan.md 81).
+"""The chat reads and changes the rules of several locations of the company at once ("ustaw we wszystkich lokalach
+takie zasady jak w Bibicach", docs/plan.md 81 and 95).
 
-Only the company's owner and the Grafikomat team (`may_use`). That is checked when the assistant's tools are built,
+The company's owner and the Grafikomat team in any location of the company, a manager in the locations they manage
+(`may_use`, `locations_of`): the rights of the "Zasady" tab. That is checked when the assistant's tools are built,
 when its plan is checked (worker) and once more when the plan is accepted. The model names locations; a name is only
-ever looked up among the locations of the company the chat belongs to (`locations_of`), so no other company's
+ever looked up among those locations of the company the chat belongs to (`locations_of`), so no other company's
 location can be reached, also by the team, whose account opens every company.
 
 `check` turns the answer into the whole wanted list of rules of each location; `apply` saves it in "Zasady" for good,
@@ -13,7 +14,6 @@ all locations or none. A location whose rules changed since the plan was made is
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
 from dataclasses import dataclass, field
 from difflib import SequenceMatcher
 from typing import Any
@@ -24,9 +24,10 @@ from ninja.errors import HttpError
 
 from apps.assistant import llm, readings
 from apps.assistant.models import AssistantRuleSet
+from apps.history.rules import tracked
 from apps.rules.services import NUMBER_PARAMS
+from apps.rules.words import Names, settings, signature
 from apps.scheduling.models import SchedulePeriod
-from apps.staffing.models import Position, ShiftType
 from apps.tenancy.context import TenantContext, has_access
 from apps.tenancy.models import Location, LocationGroup, Role
 from engine.rules_catalog import RULES, RULES_BY_CODE
@@ -39,14 +40,12 @@ MAX_MOVED = 4  # with more rules moved the plan writes the whole order instead
 HANDOVER = "przejęcie oddanej zmiany bez zatwierdzania"
 
 SAVED_NOTE = (
-    "Zapiszę to na stałe w „Zasadach” tych lokali. Gotowe grafiki się nie zmienią, nowe zasady liczą się od "
-    "następnego układania."
+    "Zapiszę to na stałe w „Zasadach”. Gotowe grafiki się nie zmienią, nowe zasady liczą się od następnego układania."
 )
 STRICT_RULES_NOTE = " Zasady „bez wyjątków” generator nie złamie: gdy zabraknie ludzi, zmiana zostanie bez obsady."
-OWNER_ONLY = (
-    "„Zasady” kilku lokali naraz zmienia przez asystenta tylko właściciel firmy. Zasady swojego lokalu zmienisz "
-    "w zakładce „Zasady”."
-)
+NO_RIGHT = "„Zasady” na stałe zmienia przez asystenta właściciel firmy albo kierownik lokalu."
+NOT_YOURS = "Nie prowadzisz już lokalu z tego planu. Nic nie zapisałem. Wyślij polecenie ponownie."
+ONLY_YOURS = "„Wszystkie lokale” to tutaj lokale, które prowadzisz: {names}."
 STALE = "Zasady lokalu {name} zmieniły się po przygotowaniu tego planu. Nic nie zapisałem. Wyślij polecenie ponownie."
 GONE = "Lokalu z tego planu nie ma już w firmie albo jest w archiwum. Nic nie zapisałem. Wyślij polecenie ponownie."
 
@@ -71,24 +70,35 @@ class Changes:
         self.rejected = True
 
 
-def may_use(ctx: TenantContext | None) -> bool:
+def is_owner(ctx: TenantContext | None) -> bool:
     """The owner of the company, or the Grafikomat team while the account still is the team's."""
     return ctx is not None and ctx.role == Role.OWNER and has_access(ctx.membership)
 
 
-def locations_of(ctx: TenantContext) -> list[Location]:
-    """The live locations of this one company; empty for anybody who is not its owner."""
-    if not may_use(ctx):
+def may_use(ctx: TenantContext | None) -> bool:
+    """Whoever may change "Zasady" somewhere in this company: its owner, the team, a manager of a location."""
+    return bool(locations_of(ctx))
+
+
+def locations_of(ctx: TenantContext | None) -> list[Location]:
+    """The live locations of this one company whose rules the person may change: all of them for the owner and the
+    team, the managed ones for a manager, none for anybody else."""
+    if ctx is None or not has_access(ctx.membership) or ctx.role not in (Role.OWNER, Role.MANAGER):
         return []
     return list(ctx.managed_locations().filter(archived_at__isnull=True).select_related("group").order_by("name"))
 
 
 def context_lines(ctx: TenantContext | None) -> list[str]:
-    """The company's locations; nothing for a manager who is not the owner."""
-    locations = locations_of(ctx) if ctx is not None else []
+    """The locations the person may read and change from the chat, by name."""
+    locations = locations_of(ctx)
     if not locations:
         return []
-    lines = ["Lokale firmy (pisze jej właściciel, punkt 11):"]
+    title = (
+        "Lokale firmy (pisze jej właściciel, punkt 11):"
+        if is_owner(ctx)
+        else "Twoje lokale (pisze ich kierownik; innych lokali firmy nie czyta i nie zmienia, punkt 11):"
+    )
+    lines = [title]
     for location in locations:
         group = f"grupa {location.group.name}" if location.group_id else "bez grupy"
         state = "włączone" if location.handover_without_approval else "wyłączone"
@@ -122,33 +132,7 @@ def current_items(ctx: TenantContext, location: Location) -> list:
     return _rule_items(_scope(ctx, location))
 
 
-def signature(items: Iterable) -> list[list]:
-    """What the generator would see: the rules that are on, in order, with their settings (JSON values)."""
-    return [
-        [i.code, bool(i.is_hard), {k: v if isinstance(v, int) or v is None else str(v) for k, v in i.params.items()}]
-        for i in items
-        if i.enabled
-    ]
-
-
-@dataclass
-class _Names:
-    """The live positions and the shifts of one location: name -> id."""
-
-    position: dict[str, str]
-    shift_type: dict[str, str]
-
-    @classmethod
-    def of(cls, ctx: TenantContext, location: Location) -> _Names:
-        positions = ctx.qs(Position).filter(location=location, removed_at__isnull=True)
-        shifts = ctx.qs(ShiftType).filter(location=location)
-        return cls({p.name: str(p.pk) for p in positions}, {s.name: str(s.pk) for s in shifts})
-
-    def label(self, param: str, value: Any) -> str | None:
-        return next((name for name, pk in getattr(self, param).items() if pk == str(value)), None)
-
-
-def copied(source: list, source_names: _Names, target: list, names: _Names) -> tuple[list, dict[str, list[str]]]:
+def copied(source: list, source_names: Names, target: list, names: Names) -> tuple[list, dict[str, list[str]]]:
     """The source's list for another location: its order, switches, numbers and "bez wyjątków". Positions and shifts
     are matched by name; a rule about one the location does not have stays there as it is (the second value: code ->
     what the location lacks, "stanowiska „Cukiernik”")."""
@@ -175,19 +159,7 @@ def copied(source: list, source_names: _Names, target: list, names: _Names) -> t
     return result, left_out
 
 
-def _settings(item, names: _Names) -> dict[str, str]:
-    said = {}
-    for param, value in item.params.items():
-        if param in NUMBER_PARAMS:
-            said[NUMBER_PARAMS[param][2]] = str(value)
-        elif param == "position":
-            said["stanowisko"] = names.label(param, value) or "wszystkie"
-        elif param == "shift_type":
-            said["zmiana"] = names.label(param, value) or "nie wybrano"
-    return said
-
-
-def differences(before: list, after: list, names: _Names) -> list[str]:
+def differences(before: list, after: list, names: Names) -> list[str]:
     """What changes in one location, in plain words; empty when the generator would see no difference."""
     old = {item.code: item for item in before}
     on = [item for item in after if item.enabled]
@@ -202,7 +174,7 @@ def differences(before: list, after: list, names: _Names) -> list[str]:
     said = []
     for item in after:
         was, label = old[item.code], RULES_BY_CODE[item.code].label
-        now = _settings(item, names)
+        now = settings(item, names)
         if not item.enabled:
             if was.enabled:
                 said.append(f"wyłączę „{label}”")
@@ -212,7 +184,7 @@ def differences(before: list, after: list, names: _Names) -> list[str]:
             details += [] if reordered else [f"miejsce {on.index(item) + 1} na liście"]
             said.append(f"włączę „{label}”" + (f" ({', '.join(details)})" if details else ""))
         else:
-            then = _settings(was, names)
+            then = settings(was, names)
             details = [f"{what}: {value} (teraz {then[what]})" for what, value in now.items() if value != then[what]]
             if item.is_hard != was.is_hard:
                 details.append("bez wyjątków" if item.is_hard else "z wyjątkami (już nie „bez wyjątków”)")
@@ -232,9 +204,11 @@ def differences(before: list, after: list, names: _Names) -> list[str]:
 # --------------------------------------------------------------------------------------------------- the plan
 
 
-def _unknown(name: str, locations: list[Location]) -> str:
+def _unknown(ctx: TenantContext, name: str, locations: list[Location]) -> str:
     listed = ", ".join(location.name for location in locations)
-    return f"W tej firmie nie ma lokalu „{name.strip()[:80]}”. Lokale firmy: {listed}."
+    if is_owner(ctx):
+        return f"W tej firmie nie ma lokalu „{name.strip()[:80]}”. Lokale firmy: {listed}."
+    return f"Nie prowadzisz lokalu „{name.strip()[:80]}”. Twoje lokale: {listed}."
 
 
 def check(ctx: TenantContext | None, answers: list[llm.CompanyRules]) -> Changes:
@@ -246,7 +220,7 @@ def check(ctx: TenantContext | None, answers: list[llm.CompanyRules]) -> Changes
     if not answers:
         return out
     if not may_use(ctx):
-        out.refuse(OWNER_ONLY)
+        out.refuse(NO_RIGHT)
         return out
     if len(answers) > MAX_ENTRIES or any(len(answer.rule_changes) > MAX_ACTIONS for answer in answers):
         out.refuse("Polecenie ma za dużo zmian. Podziel je na mniejsze części.")
@@ -254,14 +228,14 @@ def check(ctx: TenantContext | None, answers: list[llm.CompanyRules]) -> Changes
     locations = locations_of(ctx)
     ids = {location.name: str(location.pk) for location in locations}
     by_id = {str(location.pk): location for location in locations}
-    names: dict[str, _Names] = {}
+    names: dict[str, Names] = {}
     before: dict[str, list] = {}
     wanted: dict[str, list] = {}
     handover: dict[str, bool] = {}
 
     def read(pk: str) -> None:
         if pk not in before:
-            names[pk] = _Names.of(ctx, by_id[pk])
+            names[pk] = Names.of(ctx, by_id[pk])
             before[pk] = wanted[pk] = current_items(ctx, by_id[pk])
             handover[pk] = by_id[pk].handover_without_approval
 
@@ -269,13 +243,13 @@ def check(ctx: TenantContext | None, answers: list[llm.CompanyRules]) -> Changes
     for answer in answers:
         source = readings._lookup(answer.copy_from, ids)
         if answer.copy_from.strip() and source is None:
-            out.refuse(_unknown(answer.copy_from, locations))
+            out.refuse(_unknown(ctx, answer.copy_from, locations))
             continue
         targets = []
         for name in answer.locations:
             found = list(by_id) if name.strip() == EVERYWHERE else [readings._lookup(name, ids)]
             if found == [None]:
-                out.refuse(_unknown(name, locations))
+                out.refuse(_unknown(ctx, name, locations))
             else:
                 targets += found
         targets = [pk for pk in dict.fromkeys(targets) if pk != source]
@@ -349,6 +323,10 @@ def check(ctx: TenantContext | None, answers: list[llm.CompanyRules]) -> Changes
         hard = {i.is_hard for pk, codes in changed.items() for i in wanted[pk] if i.enabled and i.code in codes}
         saved = SAVED_NOTE + (SOFT_RULES_NOTE if False in hard else "") + (STRICT_RULES_NOTE if True in hard else "")
         out.notes = [saved, *out.notes, *_warnings(ctx, by_id, before, wanted, changed)]
+        everywhere = any(name.strip() == EVERYWHERE for answer in answers for name in answer.locations)
+        if everywhere and ctx.qs(Location).filter(archived_at__isnull=True).count() > len(locations):
+            # A manager's "wszędzie" is narrower than the company: the plan says which locations it means.
+            out.notes.insert(1, ONLY_YOURS.format(names=", ".join(location.name for location in locations)))
         if len(out.entries) > MAX_PREVIEWS:
             out.notes.append(f"Porównanie z ostatnim grafikiem jest tylko dla pierwszych {MAX_PREVIEWS} lokali.")
     return out
@@ -447,7 +425,7 @@ def apply(ctx: TenantContext, plan: dict[str, Any]) -> None:
     if not entries:
         return
     if not may_use(ctx):
-        raise HttpError(403, OWNER_ONLY)
+        raise HttpError(403, NO_RIGHT)
     ids = [entry["location"] for entry in entries]
     # `no_key`: other people's rows that only point at these locations do not wait for the plan.
     live = ctx.qs(Location).filter(pk__in=ids, archived_at__isnull=True)
@@ -455,18 +433,22 @@ def apply(ctx: TenantContext, plan: dict[str, Any]) -> None:
     locations = {str(location.pk): location for location in rows}
     if set(locations) != set(ids):
         raise HttpError(409, GONE)
+    # Read after the lock: a manager taken off one of the locations since the plan was made saves none of it.
+    if set(locations) - {str(pk) for pk in ctx.managed_locations().values_list("pk", flat=True)}:
+        raise HttpError(403, NOT_YOURS)
     # A group's rules are these locations' rules too: nobody changes them between the comparison and the save.
     groups = {location.group_id for location in locations.values() if location.group_id}
     list(ctx.qs(LocationGroup).filter(pk__in=groups).order_by("pk").select_for_update(no_key=True))
-    for entry in entries:
-        location = locations[entry["location"]]
-        now = {"rules": signature(current_items(ctx, location)), "handover": location.handover_without_approval}
-        if now != entry["before"]:
-            raise HttpError(409, STALE.format(name=location.name))
-        save(ctx, location, entry["items"])
-        if entry["handover"] != location.handover_without_approval:
-            location.handover_without_approval = entry["handover"]
-            location.save(update_fields=["handover_without_approval"])
+    with tracked(ctx, *locations.values()):
+        for entry in entries:
+            location = locations[entry["location"]]
+            now = {"rules": signature(current_items(ctx, location)), "handover": location.handover_without_approval}
+            if now != entry["before"]:
+                raise HttpError(409, STALE.format(name=location.name))
+            save(ctx, location, entry["items"])
+            if entry["handover"] != location.handover_without_approval:
+                location.handover_without_approval = entry["handover"]
+                location.save(update_fields=["handover_without_approval"])
 
 
 def save(ctx: TenantContext, location: Location, items: list[dict[str, Any]]) -> None:

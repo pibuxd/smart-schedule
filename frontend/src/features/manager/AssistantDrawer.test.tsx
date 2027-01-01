@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { InstructionsOut } from '../../api/generated/model'
 import { mockApi, renderScreen } from '../../test/render'
+import { chooseOption, findSelect } from '../../test/select'
 import { useChatLocation, useChatPeriod } from './assistant-drawer'
 import { AssistantDrawerProvider } from './AssistantDrawer'
 import { AsManager } from './test-utils'
@@ -62,7 +63,8 @@ describe('Assistant button on every manager screen', () => {
     const chat = await screen.findByRole('dialog', { name: 'Asystent' })
     expect(await within(chat).findByLabelText('Twoja wiadomość')).toBeInTheDocument()
     expect(historyOf(calls, 'l1')).toBe(true)
-    expect(within(chat).queryByText(/Lokal:/)).not.toBeInTheDocument()
+    // One location: nothing to choose from.
+    expect(within(chat).queryByRole('combobox', { name: 'Lokal' })).not.toBeInTheDocument()
     // The open chat covers the corner, so the button steps aside.
     expect(screen.queryByRole('button', { name: 'Asystent' })).not.toBeInTheDocument()
   })
@@ -100,10 +102,74 @@ describe('Assistant button on every manager screen', () => {
     expect(historyOf(calls, 'l1') || historyOf(calls, 'l2')).toBe(false)
 
     fireEvent.click(within(chat).getByRole('button', { name: 'Dworzec' }))
-    expect(await within(chat).findByText('Dworzec')).toBeInTheDocument()
+    expect(await findSelect('Lokal')).toHaveTextContent('Dworzec')
     await waitFor(() => expect(historyOf(calls, 'l2')).toBe(true))
-    fireEvent.click(within(chat).getByRole('button', { name: 'Zmień lokal' }))
-    expect(within(chat).getByRole('button', { name: 'Rynek' })).toBeInTheDocument()
+    expect(historyOf(calls, 'l1')).toBe(false)
+    // One choice from the list above the chat moves to the other location's chat.
+    await chooseOption('Lokal', 'Rynek')
+    expect(await findSelect('Lokal')).toHaveTextContent('Rynek')
+    await waitFor(() => expect(historyOf(calls, 'l1')).toBe(true))
+  })
+
+  it('moves a message about another location to that location\'s chat, unsent', async () => {
+    const text = 'W Dworcu wpisz Ewę jutro na rano'
+    const moved = {
+      id: 'c1',
+      text,
+      status: 'ready',
+      reply: 'To sprawa lokalu Dworzec, a ta rozmowa jest o lokalu Rynek.',
+      question: null,
+      lines: [],
+      effects: [],
+      notes: [],
+      can_apply: false,
+      to_confirm: [],
+      informational: false,
+      created_at: new Date().toISOString(),
+      expires_at: new Date(Date.now() + 86_400_000).toISOString(),
+      other_location: { id: 'l2', name: 'Dworzec' },
+    }
+    const calls = mockApi((_method, path) => {
+      if (path === '/api/manager/overview') {
+        return [200, { locations: [place('l1', 'Rynek'), place('l2', 'Dworzec')], archived: [], groups: [] }]
+      }
+      if (path.endsWith('/instructions')) return [200, instructions]
+      return [200, path === '/api/locations/l1/assistant-commands' ? [moved] : []]
+    })
+    show(<LocationScreen id="l1" />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Asystent' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Przejdź do rozmowy: Dworzec' }))
+    expect(await findSelect('Lokal')).toHaveTextContent('Dworzec')
+    await waitFor(() => expect(screen.getByLabelText('Twoja wiadomość')).toHaveValue(text))
+    // Only put into the field: the manager sends it.
+    expect(calls.some((c) => c.method === 'POST')).toBe(false)
+  })
+
+  it('offers no chat of a location that is no longer the manager\'s', async () => {
+    const gone = { id: 'c1', text: 'W Hucie wpisz Ewę', status: 'ready', reply: 'To sprawa lokalu Huta.' }
+    const row = { ...gone, lines: [], effects: [], notes: [], to_confirm: [], other_location: { id: 'l9', name: 'Huta' } }
+    mockApi((_method, path) => {
+      if (path === '/api/manager/overview') {
+        return [200, { locations: [place('l1', 'Rynek'), place('l2', 'Dworzec')], archived: [], groups: [] }]
+      }
+      if (path.endsWith('/instructions')) return [200, instructions]
+      return [200, path === '/api/locations/l1/assistant-commands' ? [row] : []]
+    })
+    show(<LocationScreen id="l1" />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Asystent' }))
+    expect(await screen.findByText('To sprawa lokalu Huta.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Przejdź do rozmowy/ })).not.toBeInTheDocument()
+  })
+
+  it('keeps what was typed about each location when the manager switches', async () => {
+    api([place('l1', 'Rynek'), place('l2', 'Dworzec')])
+    show(<LocationScreen id="l1" />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Asystent' }))
+    fireEvent.change(await screen.findByLabelText('Twoja wiadomość'), { target: { value: 'Ola nie zamyka' } })
+    await chooseOption('Lokal', 'Dworzec')
+    await waitFor(() => expect(screen.getByLabelText('Twoja wiadomość')).toHaveValue(''))
+    await chooseOption('Lokal', 'Rynek')
+    await waitFor(() => expect(screen.getByLabelText('Twoja wiadomość')).toHaveValue('Ola nie zamyka'))
   })
 
   it('talks about the location on screen without asking', async () => {
@@ -115,8 +181,11 @@ describe('Assistant button on every manager screen', () => {
     expect(historyOf(calls, 'l2')).toBe(true)
     expect(within(chat).queryByText('O którym lokalu rozmawiamy?')).not.toBeInTheDocument()
     // With several locations the chat names its own, also when it covers the page on a phone.
-    expect(await within(chat).findByText('Dworzec')).toBeInTheDocument()
-    expect(within(chat).queryByRole('button', { name: 'Zmień lokal' })).not.toBeInTheDocument()
+    expect(await findSelect('Lokal')).toHaveTextContent('Dworzec')
+    // Another location's chat is one choice away, also from this location's screen.
+    await chooseOption('Lokal', 'Rynek')
+    await waitFor(() => expect(historyOf(calls, 'l1')).toBe(true))
+    expect(await findSelect('Lokal')).toHaveTextContent('Rynek')
   })
 
   it('keeps what was typed when the drawer is closed, and empties the field once it was sent', async () => {

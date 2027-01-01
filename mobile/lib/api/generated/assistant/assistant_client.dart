@@ -214,6 +214,47 @@ class AssistantClient {
     return models.AssistantCommandOut.fromJson(response.data as Map<String, Object?>);
   }
 
+  /// Confirm Assistant Change
+  ///
+  /// Accept one sensitive change of the plan (`to_confirm`), with its own button. The rest of the plan waits.
+  Future<models.AssistantCommandOut> confirmAssistantChange({
+    Map<String, Object?> extra = const {
+      "openapi.security": [
+        {"SessionAuth": []},
+      ],
+      "openapi.securitySchemes": {
+        "SessionAuth": {"type": "apiKey", "name": "sessionid", "in": "cookie"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required String commandId,
+    required int number,
+  }) async {
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(commandId))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(number.toString()))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    final _options = (options ?? Options()).copyWith(
+      method: "POST",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/assistant-commands/" +
+          Uri.encodeComponent(commandId) +
+          "/confirm/" +
+          Uri.encodeComponent(number.toString()),
+      options: _options,
+      cancelToken: cancelToken,
+    );
+    return models.AssistantCommandOut.fromJson(response.data as Map<String, Object?>);
+  }
+
   /// Dismiss Assistant Command
   ///
   /// Throw the plan away; nothing changes.

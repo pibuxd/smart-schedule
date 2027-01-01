@@ -301,8 +301,9 @@ class TestWho:
 
         [(context, toolbox)] = ask.asked
         assert "Zmiany w lokalu Bibice: Ranna, Popołudniowa." in context and "Bibice, Centrum." in context
-        assert "Katalog zasad" not in context and "Zabierzów" not in context
-        assert toolbox.tools and not any("location" in tool.params for tool in toolbox.tools)
+        assert "Katalog zasad" in context and "Zabierzów" not in context  # the rules of their locations too (95)
+        assert toolbox.tools and all("location" in tool.params for tool in toolbox.tools)
+        assert toolbox.run("location_setup", {"location": "Zabierzów"})[1]
         assert body["lines"] == [f"Zamknę lokal Centrum: {words(day)}."] and accept(api, body).status_code == 200
 
         other = ask(closed=[{"dates": [str(day)], "locations": ["Zabierzów"]}], user=user)
@@ -310,13 +311,16 @@ class TestWho:
         everywhere = ask(closed=[{"dates": [str(day)], "locations": ["*"]}], user=user)
         assert everywhere["lines"] == [f"Zamknę lokal Bibice: {words(day)}."]  # Centrum already is
 
-    def test_the_rules_of_locations_stay_with_the_owner(self, staffed, ask, day):
+    def test_a_manager_changes_days_and_rules_of_their_location_with_one_plan(self, api, staffed, ask, day):
         user = manager_of(staffed, staffed["bibice"])
         rules = [change("Bibice", rules=[rule_change("max_consecutive_days", number=4)])]
 
         body = ask(closed=[{"dates": [str(day)]}], rules=rules, user=user)
 
-        assert not body["can_apply"] and "właściciel firmy" in " ".join(body["notes"])
+        assert body["can_apply"] and body["changes_days"] and body["changes_company_rules"]
+        assert accept(api, body).status_code == 200 and LocationClosure.objects.count() == 1
+        other = ask(closed=[{"dates": [str(day)]}], rules=[change("Centrum", rules=rules[0].rule_changes)], user=user)
+        assert not other["can_apply"] and "Nie prowadzisz lokalu „Centrum”" in " ".join(other["notes"])
 
     def test_a_manager_who_lost_the_location_saves_nothing(self, api, staffed, ask, day):
         user = manager_of(staffed, staffed["bibice"], staffed["centrum"])

@@ -5,6 +5,7 @@ import {
   Bell,
   CalendarDays,
   Clock,
+  History,
   KeyRound,
   LogOut,
   Menu,
@@ -72,6 +73,7 @@ export function ManagerTabs({ companyId, worksShifts }: { companyId: string; wor
       <Tab to="/kierownik/godziny" label="Godziny" Icon={Clock} count={hours} countLabel="czeka" />
       <Tab to="/kierownik/powiadomienia" label="Powiadomienia" Icon={Bell} count={unread} countLabel="nowe" />
       <Tab to="/kierownik/usuniete" label="Usunięte" Icon={ArchiveRestore} className="hidden md:flex" />
+      <Tab to="/kierownik/historia" label="Historia zmian" Icon={History} className="hidden md:flex" />
       <Tab to="/kierownik/dostep" label="Dostęp" Icon={KeyRound} className="hidden md:flex" />
       {worksShifts && <Tab to="/grafik" label="Mój grafik" Icon={CalendarDays} className="hidden md:flex" />}
       <AssistantTab />
@@ -196,6 +198,10 @@ export function ManagerMenuButton({ me, companyId, companyName, worksShifts, onS
           <Link to="/kierownik/usuniete" onClick={close} className={row}>
             <ArchiveRestore aria-hidden="true" size={20} />
             Usunięte
+          </Link>
+          <Link to="/kierownik/historia" onClick={close} className={row}>
+            <History aria-hidden="true" size={20} />
+            Historia zmian
           </Link>
           <Link to="/kierownik/dostep" onClick={close} className={row}>
             <KeyRound aria-hidden="true" size={20} />

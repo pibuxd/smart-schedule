@@ -53,6 +53,7 @@ INSTALLED_APPS = [
     "apps.leave",
     "apps.pay",
     "apps.deletions",
+    "apps.history",
     "apps.support",
 ]
 

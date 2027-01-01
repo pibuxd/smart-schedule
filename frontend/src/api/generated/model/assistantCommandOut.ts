@@ -6,6 +6,8 @@
  */
 import type { AssistantCommandOutShiftsIn } from './assistantCommandOutShiftsIn';
 import type { AssistantCommandOutStatus } from './assistantCommandOutStatus';
+import type { OtherLocationOut } from './otherLocationOut';
+import type { ToConfirmOut } from './toConfirmOut';
 
 export interface AssistantCommandOut {
   id: string;
@@ -18,12 +20,14 @@ export interface AssistantCommandOut {
   effects: string[];
   notes: string[];
   can_apply: boolean;
+  to_confirm: ToConfirmOut[];
   informational: boolean;
   created_at: string;
   expires_at: string;
   rule_set_id: string | null;
   period_label: string;
   consumed_at: string | null;
+  outcome: string[];
   has_hours: boolean;
   hours_only: boolean;
   has_invites: boolean;
@@ -38,4 +42,5 @@ export interface AssistantCommandOut {
   changes_agreements: boolean;
   arranges: boolean;
   run_id: string | null;
+  other_location?: OtherLocationOut | null;
 }

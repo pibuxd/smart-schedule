@@ -16,6 +16,9 @@ from apps.tenancy.people_list import without_numbers
 
 # How many earlier messages of the same chat (and their replies) the assistant reads, however old (Piotr, 20.11.2026).
 MAX_CONVERSATION = 10
+# How much of an earlier plan the history carries (docs/plan.md 94): the last one whole, because the next message
+# usually corrects it; of the older ones the first few sentences and how many more there were.
+LATEST_LINES, OLDER_LINES = 20, 5
 
 
 def as_json(value) -> str:
@@ -125,12 +128,60 @@ def said_before(command: AssistantCommand) -> str:
     return "\n".join(filter(None, words))
 
 
+def written_before(command: AssistantCommand) -> list[str]:
+    """What this manager wrote in this chat before the message, the latest first: their own words only."""
+    return [row.text for row in _earlier_commands(command)] if command.created_by_id else []
+
+
+def last_question(command: AssistantCommand) -> str:
+    """What this manager was asked right before the message, "" when the last answer was no question."""
+    rows = _earlier_commands(command) if command.created_by_id else []
+    return ((rows[0].plan or {}).get("question") or "") if rows else ""
+
+
+def last_plan(command: AssistantCommand) -> dict | None:
+    """The plan this manager got right before the message."""
+    rows = _earlier_commands(command) if command.created_by_id else []
+    return rows[0].plan if rows else None
+
+
+def people_history(command: AssistantCommand) -> str:
+    """For the part that prepares rates: the manager's earlier messages, and the question asked when that part took
+    part. Never what the everyday part answered, because it reads what other people wrote (docs/plan.md 93)."""
+    if command.created_by_id is None:
+        return ""
+    rows = [
+        {
+            "sent_at": sent_at(row),
+            "text": without_numbers(row.text),
+            **(
+                {"question": row.plan["question"]}
+                if (row.plan or {}).get("question") and (row.assistant_answer or {}).get("people")
+                else {}
+            ),
+        }
+        for row in reversed(_earlier_commands(command))
+    ]
+    return f"Wcześniejsze wiadomości tego kierownika (maks. {MAX_CONVERSATION}):\n" + as_json(rows)
+
+
 def command_history(command: AssistantCommand) -> str:
+    from apps.assistant import leaves, removals
+    from apps.assistant.actions import to_confirm
+
     if command.created_by_id is None:
         return ""
     rows = _earlier_commands(command)
+    latest = rows[0].pk if rows else None
+
+    def lines_of(row: AssistantCommand) -> dict:
+        lines = [without_numbers(line) for line in (row.plan or {}).get("lines", [])]
+        limit = LATEST_LINES if row.pk == latest else OLDER_LINES
+        return {"lines": lines[:limit], **({"more_lines": len(lines) - limit} if len(lines) > limit else {})}
+
     return (
-        f"Ostatnie wiadomości tego kierownika (maks. {MAX_CONVERSATION}; tylko applied oznacza przyjęty plan). "
+        f"Ostatnie wiadomości tego kierownika (maks. {MAX_CONVERSATION}; tylko applied oznacza przyjęty plan; "
+        "more_lines = ile dalszych zmian tamtego planu tu nie pokazano). "
         "To stan z chwili tamtych wiadomości: godziny i grafik mogły się potem zmienić, także poza czatem, "
         "więc obecny stan bierz z list w kontekście i z narzędzi:\n"
     ) + as_json(
@@ -142,12 +193,26 @@ def command_history(command: AssistantCommand) -> str:
                 "status": row.status,
                 "reply": without_leave((row.plan or {}).get("reply")),
                 "question": (row.plan or {}).get("question"),
-                "lines": [without_numbers(line) for line in (row.plan or {}).get("lines", [])],
+                **lines_of(row),
+                # Each has a button of its own, whatever the status of the plan says.
+                **(
+                    {
+                        "confirmed_one_by_one": [
+                            {
+                                "line": removals.for_the_model(without_numbers(entry["line"])),
+                                "confirmed": bool(entry["confirmed_at"]),
+                            }
+                            for entry in alone
+                        ]
+                    }
+                    if (alone := [entry for _, entry in to_confirm(row.plan)])
+                    else {}
+                ),
                 # Why a plan could not be saved: the next message often answers exactly that.
                 **(
                     {
                         "notes": [
-                            without_numbers(note)
+                            removals.for_the_model(without_numbers(note))
                             for note in (row.plan or {}).get("notes", [])[:6]
                             if without_leave(note)
                         ]
@@ -155,6 +220,8 @@ def command_history(command: AssistantCommand) -> str:
                     if (row.plan or {}).get("blocked")
                     else {}
                 ),
+                # Whose leave and when stays with the manager: the model learns only that a plan decided about some.
+                **({"leave": about} if (about := leaves.for_the_model(row.plan)) else {}),
                 # What a plan about several locations did not do, and why ("co pominąłeś?").
                 **({"left_out": (row.plan or {})["left_out"]} if (row.plan or {}).get("left_out") else {}),
                 **({"file": row.attachment["name"]} if row.attachment else {}),

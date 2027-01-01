@@ -5,6 +5,8 @@ Each tool is one existing endpoint (the tool name is its operation id). The work
 so the endpoint checks permissions exactly as for the app: an employee sees what the employee's screens show, a
 manager what the manager's screens show, and a 403/404 goes back to the model as a tool error. The server fills in
 the company and the location; the model picks only periods, versions, shifts, months and how to narrow long lists.
+Every read is pinned to the company of the conversation (`Toolbox._request`), also one addressed by an object's id, and
+only the fields listed in `sent_fields.py` go on.
 
 There are no write tools on purpose: changes go through the manager's proposals (`services.check_plan`) or the
 employee's preferences, and everything else the assistant only explains (where in the app to do it).
@@ -28,34 +30,14 @@ from django.test import RequestFactory
 from django.urls import Resolver404, resolve
 from django.utils import timezone
 
+from apps.assistant.sent_fields import only_sent
+
 logger = logging.getLogger(__name__)
 
 # One tool result goes back to the model in full up to this size (about 45 thousand tokens; the model takes a million);
 # larger ones are cut with a note that says how much is missing. 40 000 was too little: in a hotel of 150 people one
 # day of the schedule came back cut and the model answered from half of it (docs/plan.md section 51).
 MAX_RESULT_CHARS = 120_000
-# Never sent to the model: phone and bank account numbers (personal data) and fields that only drive the screens.
-# Pay, rates and supplements are sent since 23.11.2026 (Piotr: the assistant works out earnings; personal-data rules
-# come later, docs/plan.md section 35).
-DROPPED_KEYS = frozenset(
-    {
-        "phone",
-        "phone_e164",
-        "bank_account",
-        "revision",
-        "headers",
-        "link",
-        "assignment_id",
-        # What the "Pracownicy" form may change: only the screen needs it.
-        "can_change_account",
-        "can_change_phone",
-        # Leave stays out of the model until its guides know it (docs/plan.md 86; notifications: `_without_leave`).
-        "leaves",
-        "leave_askable",
-        "leave_needs_approval",
-        "leave",
-    }
-)
 # `<x>_id` next to `<x>_name` is dropped (the model reads the name), except the ids it passes to other tools.
 KEPT_IDS = ("version_id", "period_id", "shift_id")
 # What `unstaffed_shifts` says about each hole of a schedule version (`id` goes to explain_shift).
@@ -64,6 +46,17 @@ UNSTAFFED_KEYS = ("id", "date", "start_time", "end_time", "shift_type_name", "po
 NULLABLE_DATE = {"anyOf": [{"type": "string"}, {"type": "null"}], "description": "YYYY-MM-DD albo null"}
 NULLABLE_ID = {"anyOf": [{"type": "string"}, {"type": "null"}], "description": "Identyfikator (UUID) albo null"}
 ID = {"type": "string", "description": "Identyfikator (UUID) z kontekstu albo z wyniku innego narzędzia"}
+WITH_PAY = {
+    "anyOf": [{"type": "boolean"}, {"type": "null"}],
+    "description": "true tylko wtedy, gdy pytanie dotyczy pieniędzy (wypłata, zarobki, stawka, dodatek, koszt): wynik "
+    "ma wtedy kwoty. false albo null: wynik bez stawek i wypłat.",
+}
+# What a result says about money; cut out of a read that did not ask for it.
+PAY_KEYS = frozenset({"pay", "supplements_pay", "unpriced_hours", "hourly_rate", "supplements"})
+PAY_LEFT_OUT = (
+    "Stawki i wypłaty pominięto, bo with_pay nie było true. Gdy pytanie dotyczy pieniędzy, odczytaj jeszcze raz "
+    "z with_pay=true; nie pisz, że kwot nie ma."
+)
 
 
 @dataclass(frozen=True)
@@ -101,6 +94,8 @@ class ApiTool:
     fixed: dict[str, str] = field(default_factory=dict)  # filled by the server: name -> key in `Toolbox.ids`
     narrow: tuple[Narrow, ...] = ()
     follow: tuple[Follow, ...] = ()
+    # The result holds rates and pay: they are cut out unless the model asks with `with_pay` (docs/plan.md 94).
+    pay: bool = False
 
     def schema(self) -> dict:
         properties = dict(self.params)
@@ -122,6 +117,8 @@ class ApiTool:
                 "anyOf": [{"type": "string"}, {"type": "null"}],
                 "description": "Tylko zmiany o tej nazwie (np. Nocna).",
             }
+        if self.pay:
+            properties["with_pay"] = WITH_PAY
         # Not `strict`: the API allows at most 16 union-typed parameters across all strict schemas of a request,
         # and the answer schema (`output_config.format`) already uses most of them. `argument_error` checks each
         # call against this schema instead, and a wrong argument comes back to the model as a tool error.
@@ -156,9 +153,10 @@ EMPLOYEE_TOOLS = (
         "(by_position) i weekendy całkiem wolne (free_weekends, sobota/niedziela). Tydzień albo kilka dni: podaj "
         "date_from i date_to, a sums będzie tylko z tych dni; nie sumuj sam. Kto jest, gdy moja zmiana się zaczyna: "
         "with_me_at_start; kto jest do jej końca (z kim zamykam): with_me_at_end; coworker_shifts to wszyscy, których "
-        "godziny choć trochę pokrywają się z moimi.",
+        "godziny choć trochę pokrywają się z moimi. Stawka, wypłaty i dodatki są w wyniku tylko z with_pay=true.",
         fixed=_company(),
         narrow=(Narrow("shifts", date="date"), Narrow("recent", date="date")),
+        pay=True,
     ),
     ApiTool(
         "my_availability",
@@ -278,7 +276,9 @@ MANAGER_TOOLS = (
     ApiTool(
         "period_requests",
         "/api/periods/{period_id}/requests",
-        "Prośby tekstem pracowników na okres i to, jak asystent je zrozumiał.",
+        "Prośby pracowników na okres tak, jak zrozumiała je aplikacja (summary: kto, kiedy, co). Dosłownego tekstu "
+        "nie dostajesz: kierownik czyta go w „Dyspozycjach”. Prośba bez summary (unread_reason) czeka tam na "
+        "przeczytanie przez kierownika.",
         params={"period_id": ID},
         narrow=(Narrow("", person=("employee_name",)),),
     ),
@@ -367,7 +367,8 @@ MANAGER_TOOLS = (
         "godzin (total), ze stanowiskami (positions). Gotowe sumy: by_location (na lokal), by_position (zmiany na "
         "danym stanowisku w danym lokalu) i by_day (każdy dzień w bieżącym lokalu). Tydzień, kilka dni albo część "
         "miesiąca: podaj date_from i date_to (także na przełomie miesięcy), a wszystkie sumy i osoby będą tylko "
-        "z tych dni; nie sumuj sam. Z position wszystko liczy się tylko ze zmian na tym stanowisku.",
+        "z tych dni; nie sumuj sam. Z position wszystko liczy się tylko ze zmian na tym stanowisku. Wypłaty są "
+        "w wyniku tylko z with_pay=true.",
         params={
             "month": {"type": "string", "description": "RRRR-MM (przy date_from i date_to: miesiąc pierwszego dnia)"},
             "date_from": {**NULLABLE_DATE, "description": "Pierwszy dzień (YYYY-MM-DD); null = cały miesiąc."},
@@ -378,6 +379,7 @@ MANAGER_TOOLS = (
             Narrow("rows", person=("name",), position=("worked_as",)),
             Narrow("by_position", position=("position",)),
         ),
+        pay=True,
     ),
     ApiTool(
         "manager_offers",
@@ -422,6 +424,28 @@ MANAGER_TOOLS = (
         ),
     ),
     ApiTool(
+        "change_history",
+        "/api/companies/{company_id}/changes",
+        "„Historia zmian” tego lokalu: kto i kiedy zmienił „Zasady”, stawki, dodatki, opublikował grafik albo zaprosił "
+        "kierownika, z wartością przed (before) i po (after), od najnowszych. via=assistant: zatwierdzony plan "
+        "asystenta. Starsze niż older_before: podaj date_to. Zmian wcześniejszych niż najstarsza na liście aplikacja "
+        "nie zapisywała.",
+        params={
+            "date_from": {**NULLABLE_DATE, "description": "Od tego dnia (YYYY-MM-DD); null = bez ograniczenia."},
+            "date_to": {**NULLABLE_DATE, "description": "Do tego dnia (YYYY-MM-DD); null = do dzisiaj."},
+        },
+        fixed=_company(location_id="location_id"),
+    ),
+    ApiTool(
+        "deleted",
+        "/api/companies/{company_id}/deletions",
+        "Lista „Usunięte”: co usunięto w lokalach, które prowadzę (title: nazwa rzeczy, location_name), kto i kiedy "
+        "(deleted_by_name, deleted_at), czy przez asystenta (via=assistant), do kiedy da się to przywrócić (waiting: "
+        "can_restore i expires_at) i co już przywrócono albo przepadło po 24 godzinach (earlier). Tylko nazwy i czas: "
+        "co było w środku usuniętej rzeczy, tego tu nie ma.",
+        fixed=_company(),
+    ),
+    ApiTool(
         "subscription",
         "/api/companies/{company_id}/subscription",
         "Dostęp firmy: do kiedy działa i czy to okres próbny.",
@@ -436,20 +460,21 @@ MANAGER_TOOLS = (
     ApiTool(
         "my_schedule",
         "/api/me/schedule",
-        "Moje własne opublikowane zmiany, jeśli sam pracuję na zmianach.",
+        "Moje własne opublikowane zmiany, jeśli sam pracuję na zmianach. Moja stawka i wypłata tylko z with_pay=true.",
         fixed=_company(),
         narrow=(Narrow("shifts", date="date"),),
+        pay=True,
     ),
 )
 
 
-JSON_TYPES = {"string": str, "null": type(None)}
+JSON_TYPES = {"string": str, "null": type(None), "boolean": bool}
 
 
 LOCATION_SETTINGS = ("location_setup", "location_rules")
 # The owner's chat reads these of any location of the company (docs/plan.md 81 and 89); a schedule of another location
 # by the id of its version from `location_periods`.
-OF_ANY_LOCATION = (*LOCATION_SETTINGS, "location_periods", "needed_hours")
+OF_ANY_LOCATION = (*LOCATION_SETTINGS, "location_periods", "needed_hours", "change_history")
 OWNER_TOOLS = tuple(
     replace(
         tool,
@@ -457,7 +482,7 @@ OWNER_TOOLS = tuple(
             **tool.params,
             "location": {
                 "anyOf": [{"type": "string"}, {"type": "null"}],
-                "description": "Nazwa innego lokalu z listy „Lokale firmy”; null = bieżący lokal.",
+                "description": "Nazwa innego lokalu z listy „Lokale firmy” albo „Twoje lokale”; null = bieżący lokal.",
             },
         },
     )
@@ -530,6 +555,8 @@ class Toolbox:
             return "Nie ma takiego narzędzia.", True
         if isinstance(arguments, dict):
             arguments = {k: None if str(v).strip().casefold() in NO_VALUE else v for k, v in arguments.items()}
+            if isinstance(arguments.get("with_pay"), str):  # "true" in quotes is still an answer
+                arguments["with_pay"] = arguments["with_pay"].strip().casefold() in ("true", "tak", "1")
         problem = argument_error(tool, arguments)
         if problem:
             self.calls.append({"tool": name, "status": 400})
@@ -539,7 +566,7 @@ class Toolbox:
             found = next((pk for n, pk in self.locations.items() if n.casefold() == wanted.strip().casefold()), None)
             if found is None:
                 self.calls.append({"tool": name, "status": 404})
-                return f"Błąd: w tej firmie nie ma takiego lokalu. Lokale: {', '.join(self.locations)}.", True
+                return f"Błąd: nie ma takiego lokalu na liście. Lokale: {', '.join(self.locations)}.", True
             arguments["location"] = found
         status, body = self._get(tool, arguments)
         self.calls.append({"tool": name, "status": status})
@@ -547,6 +574,11 @@ class Toolbox:
             detail = body.get("detail") if isinstance(body, dict) else None
             return f"Błąd {status}: {detail or 'nie udało się odczytać danych'}", True
         body = self._prepared(tool, body, arguments)
+        no_pay = tool.pay and arguments.get("with_pay") is not True
+        if no_pay:
+            body = without_pay(body)
+        elif tool.pay:
+            self.calls[-1]["with_pay"] = True  # kept with the answer: which reads carried money
         problem = narrowing_error(tool, body, arguments)
         if problem:
             self.calls[-1]["status"] = 400
@@ -571,6 +603,8 @@ class Toolbox:
             self.evidence[name].add(read)  # two months or two people compared: both reads support the answer
         else:
             self.evidence[name] = read
+        if no_pay and isinstance(cleaned, dict):
+            cleaned = {**cleaned, "pay_left_out": PAY_LEFT_OUT}  # after the evidence: a note, not data
         return fit(cleaned, hint=narrowing_hint(tool, arguments)) + nobody, False
 
     def _prepared(self, tool: ApiTool, body: Any, arguments: dict) -> Any:
@@ -602,6 +636,11 @@ class Toolbox:
                     row["period_id"] = row.pop("id")  # as the tools call it: the model passed it as version_id
         elif tool.name == "my_notifications" and isinstance(body, dict):
             _without_leave(body)
+        elif tool.name == "deleted" and isinstance(body, dict):
+            # The name of a deleted rate says its amount; a question about what was deleted is not one about money.
+            for row in [*(body.get("waiting") or []), *(body.get("earlier") or [])]:
+                if isinstance(row, dict) and isinstance(row.get("title"), str):
+                    row["title"] = _TITLE_AMOUNT.sub("", row["title"])
         elif tool.name == "handover_shifts" and isinstance(body, list):
             for row in body:
                 if isinstance(row, dict):
@@ -643,9 +682,7 @@ class Toolbox:
         from apps.reports.api import parts_between, report_between
         from apps.tenancy.context import tenant_context
 
-        request = RequestFactory().get("/")
-        request.user = self.user
-        ctx = tenant_context(request, self.ids["company_id"])
+        ctx = tenant_context(self._request("/"), self.ids["company_id"])
         first, nxt = month_range(str(body.get("month") or ""))
         start, end = _parse_day(arguments.get("date_from")), _parse_day(arguments.get("date_to"))
         if start or end:
@@ -653,7 +690,7 @@ class Toolbox:
             end = end or max(nxt - timedelta(days=1), start)
             start, end = min(start, end), max(start, end)
             first, nxt = start, end + timedelta(days=1)
-            body = report_between(ctx, first, nxt).model_dump(mode="json")
+            body = only_sent("/api/reports/hours", report_between(ctx, first, nxt).model_dump(mode="json"))
             del body["month"]
             body.update(date_from=start.isoformat(), date_to=end.isoformat())
         return body, parts_between(ctx, first, nxt, daily=self.ids.get("location_id"))
@@ -667,13 +704,10 @@ class Toolbox:
     def _positions_of(self, profile_ids: list[Any]) -> dict[str, list[str]]:
         """Profile id -> names of the person's live positions (in all locations of the company)."""
         from apps.staffing.models import EmployeeProfile
-
-        ids = [str(pid) for pid in profile_ids if pid]
         from apps.tenancy.context import tenant_context
 
-        request = RequestFactory().get("/")
-        request.user = self.user
-        visible = tenant_context(request, self.ids["company_id"]).managed_locations()
+        ids = [str(pid) for pid in profile_ids if pid]
+        visible = tenant_context(self._request("/"), self.ids["company_id"]).managed_locations()
         rows = (
             EmployeeProfile.objects.for_company(self.ids["company_id"])
             .filter(pk__in=ids, positions__location__in=visible, positions__removed_at__isnull=True)
@@ -684,6 +718,15 @@ class Toolbox:
         for pk, name in rows.order_by("positions__name"):
             held.setdefault(str(pk), []).append(name)
         return held
+
+    def _request(self, path: str, values: dict | None = None):
+        """A read as the person who wrote, in the company of the conversation and in no other."""
+        from apps.tenancy.context import pin_to_company
+
+        request = RequestFactory().get(path, values)
+        request.user = self.user
+        pin_to_company(request, self.ids["company_id"])
+        return request
 
     def _get(self, tool: ApiTool, arguments: dict) -> tuple[int, Any]:
         ids = self.ids
@@ -703,15 +746,15 @@ class Toolbox:
                 path = path.replace(placeholder, quote(values.pop(name), safe=""))
         if "{" in path:
             return 400, {"detail": "Brakuje identyfikatora w zapytaniu."}
-        request = RequestFactory().get(path, values)
-        request.user = self.user
+        request = self._request(path, values)
         try:
             match = resolve(path)
         except Resolver404:
             return 404, {"detail": "Nie znaleziono."}
         try:
             response = match.func(request, *match.args, **match.kwargs)
-            return response.status_code, json.loads(response.content or b"null")
+            body = json.loads(response.content or b"null")
+            return response.status_code, only_sent(tool.path, body) if response.status_code == 200 else body
         except Exception:
             logger.exception("assistant tool %s failed", tool.name)
             return 500, {"detail": "Błąd aplikacji."}
@@ -743,9 +786,10 @@ HOUR_FIELDS = {
     "half",
 }
 # Reads that can support an amount of money.
-PAY_TOOLS = ("my_schedule", "hours_report", "pay_settings", "personal_rates")
+PAY_TOOLS = ("my_schedule", "hours_report", "pay_settings", "personal_rates", "change_history")
 _AMOUNT = r"((?:\d{1,3}(?:[ \xa0\u202f]\d{3})+|\d+)(?:[.,]\d+)?)"  # also "11 728"
 MONEY_CLAIM = re.compile(rf"(?<![\w.,]){_AMOUNT}\s*(?:zł|pln)", re.I)
+_TITLE_AMOUNT = re.compile(rf",?\s*{_AMOUNT}\s*zł")
 HOUR_CLAIM = re.compile(rf"(?<![\w.,:]){_AMOUNT}\s*(?:godz\w*|h\b)", re.I)
 NO_VERIFIED_DATA = (
     "Nie udało mi się potwierdzić tej odpowiedzi w aktualnych danych. Sprawdź okres i osobę lub spróbuj ponownie."
@@ -835,6 +879,10 @@ def read_evidence(value, scope: str) -> ReadEvidence:
             for entry in item:
                 visit(entry)
         elif isinstance(item, dict):
+            if "before" in item and "after" in item:  # change_history writes the old and the new rate in words
+                amounts = MONEY_CLAIM.findall(f"{item['before']} {item['after']}")
+                evidence.money.update(map(_number, amounts))
+                evidence.rates.update(map(_number, amounts))
             counted = [s for s in item.get("supplements") or [] if isinstance(s, dict) and s.get("amount")]
             extra = item.get("supplements_pay") or sum(s["amount"] for s in counted)
             # What a supplement gives an hour, for "ile za 3 niedziele po 8 godzin".
@@ -1381,8 +1429,10 @@ def employee_toolbox(user, company_id) -> Toolbox:
 
 
 def manager_toolbox(user, company_id, location_id, locations: dict[str, str] | None = None) -> Toolbox:
-    """`locations`: name -> id of the company's locations whose settings the owner may read from this chat
-    (`companywide.locations_of`); empty for a manager, whose chat is about one location."""
+    """`locations`: name -> id of the locations whose settings the person may read from this chat
+    (`companywide.locations_of`: the company's for the owner, the managed ones for a manager). Only somebody with
+    another location than the chat's gets the tools that take a location's name."""
+    locations = locations if locations and set(locations.values()) - {str(location_id)} else None
     return Toolbox(
         user=user,
         tools=OWNER_TOOLS if locations else MANAGER_TOOLS,
@@ -1405,14 +1455,23 @@ def settings_toolbox(everyday: Toolbox) -> Toolbox:
 WEEKDAYS = ("poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela")
 
 
+def without_pay(value: Any) -> Any:
+    """The same result without rates, pay and supplements, at every depth."""
+    if isinstance(value, dict):
+        return {key: without_pay(item) for key, item in value.items() if key not in PAY_KEYS}
+    if isinstance(value, list):
+        return [without_pay(item) for item in value]
+    return value
+
+
 def clean(value: Any) -> Any:
-    """Without personal and screen-only fields, empty values, nulls, `false` and ids the model never needs next to
-    their names: shorter for the model, same meaning (the prompt says a missing yes/no field means no). Every `date`
-    gets its Polish weekday next to it, so the model never works out "sobota 21.11" by itself."""
+    """Without empty values, nulls, `false` and ids the model never needs next to their names: shorter for the model,
+    same meaning (the prompt says a missing yes/no field means no). Every `date` gets its Polish weekday next to it, so
+    the model never works out "sobota 21.11" by itself. Which fields come here at all: `sent_fields.py`."""
     if isinstance(value, dict):
         result = {}
         for key, item in value.items():
-            if key in DROPPED_KEYS or _named_id(key, value):
+            if _named_id(key, value):
                 continue
             item = clean(item)
             if item is None or item is False or item == [] or item == {} or item == "":
