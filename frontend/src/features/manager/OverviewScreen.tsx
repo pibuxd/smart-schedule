@@ -160,9 +160,20 @@ export function OverviewScreen({ today = new Date() }: { today?: Date }) {
   )
 }
 
-/** The one tag of a row: what state its schedule is in. Nothing while it is being arranged (`RunProgress` says so). */
+/** What a period that still collects availability waits for, when it is not the employees. */
+const WAITS_FOR: Partial<Record<Stage, string>> = {
+  arrange: 'Czeka na ułożenie',
+  ask: 'Czeka na prośbę o dyspozycje',
+  invite: 'Czeka na pracowników',
+}
+
+/**
+ * The one tag of a row, in the words of the sentence at the top (`overviewSentence`): `status` alone would say "Zbieranie
+ * dyspozycji" beside "Komplet.". Nothing while the schedule is being arranged (`RunProgress` says so).
+ */
 function stateTag(stage: Stage, period: PeriodSummaryOut) {
   if (stage === 'arranging') return null
+  if (WAITS_FOR[stage]) return <Tag tone="wait">{WAITS_FOR[stage]}</Tag>
   // `status` alone says "Grafik opublikowany" also when corrections of it wait to be published.
   if (stage === 'publish') {
     return <Tag tone="wait">{period.status === 'published' ? 'Poprawki czekają na publikację' : 'Szkic czeka na publikację'}</Tag>

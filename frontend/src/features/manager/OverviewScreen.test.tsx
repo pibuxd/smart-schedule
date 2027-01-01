@@ -184,6 +184,9 @@ describe('OverviewScreen', () => {
       const { card, names } = await show({}, { deadline: '2026-11-20', submitted: 3, missing: [] })
       expect(names).toEqual(['Ułóż grafik'])
       expect(within(card).getByText('Komplet.').parentElement).toHaveTextContent('Komplet. Wszyscy wysłali dyspozycje.')
+      // The tag says the same: nothing is being collected any more.
+      expect(within(card).getByText('Czeka na ułożenie')).toBeInTheDocument()
+      expect(within(card).queryByText('Zbieranie dyspozycji')).not.toBeInTheDocument()
     })
 
     it('goes on to the next period once the current schedule is out', async () => {

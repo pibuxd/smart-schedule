@@ -190,8 +190,9 @@ telefon ma tylko szybkie sprawy kierownika; resztę otwiera na stronie.
 - **Najpierw lokale, które czekają na kierownika** (mają ciemną lewą krawędź), potem te, które czekają na pracowników, na
   końcu te z gotowym grafikiem. Wśród swoich najwyżej stoi lokal najbliższy końca: publikacja, ułożenie grafiku, prośba
   o dyspozycje. Przy tym samym kroku decyduje nazwa. Grupy zostają, a kolejność nie zmienia się, dopóki ekran jest otwarty.
-- **Lokal ma jedną etykietę stanu.** Poprawiany grafik, który już wyszedł, to „Poprawki czekają na publikację”. Gdy grafik
-  bieżącego okresu jest opublikowany, wiersz mówi o następnym okresie, a bieżący ma pod spodem jedną linię.
+- **Lokal ma jedną etykietę stanu**, tymi samymi słowami co zdanie na górze: gdy wszyscy wysłali dyspozycje, jest to „Czeka na
+  ułożenie”, a poprawiany grafik, który już wyszedł, to „Poprawki czekają na publikację”. Gdy grafik bieżącego okresu
+  jest opublikowany, wiersz mówi o następnym okresie, a bieżący ma pod spodem jedną linię.
 - Lokal ma zakładki „Dyspozycje”, „Grafik”, „Ustalenia”, „Pracownicy”, „Ustawienia” i „Zasady”.
 - **Menu na komputerze** to jeden rząd: „Lokale”, „Pracownicy” (wszyscy z lokali tego kierownika, z wyszukiwaniem), „Oddane
   zmiany”, „Urlopy”, „Godziny” i „Powiadomienia”, a pod „Więcej” rzadsze „Usunięte”, „Historia zmian” i „Dostęp”. Liczba
