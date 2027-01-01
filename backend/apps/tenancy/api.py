@@ -605,6 +605,11 @@ class LocationSummaryOut(LocationOut):
     setup_missing: list[SetupStep]
     # The current or next period (the latest one when every period has ended); None: no period yet.
     period: PeriodSummaryOut | None
+    # The nearest period after that one whose schedule is not published yet: while January runs, February is collecting
+    # availability or waits to be published. None: there is no such period.
+    next_period: PeriodSummaryOut | None = None
+    # Of `employees`: who have not accepted the invitation yet, so they see no schedule and no request.
+    not_joined: int = 0
 
 
 class SubscriptionSummaryOut(Schema):
@@ -643,25 +648,28 @@ def _location_out(location: Location) -> LocationOut:
     )
 
 
-def _period_summary(ctx, location: Location, today: date) -> PeriodSummaryOut | None:
-    from apps.availability.api import late_after
-    from apps.availability.models import AvailabilityDay, AvailabilitySubmission
-    from apps.scheduling.editing import latest_version, manual_changes
-    from apps.scheduling.generation import ACTIVE
-    from apps.scheduling.models import GenerationRun, SchedulePeriod
-    from apps.staffing.models import EmployeeProfile, works_in_q
+def _periods_shown(ctx, location: Location, today: date) -> tuple:
+    """(the current or next period, the nearest one after it that is not published yet), None where there is none."""
+    from apps.scheduling.models import SchedulePeriod
 
     periods = ctx.qs(SchedulePeriod).filter(location=location).select_related("location")
     period = periods.filter(end__gte=today).order_by("start").first() or periods.order_by("-start").first()
     if period is None:
+        return None, None
+    later = periods.filter(start__gt=period.start).exclude(status=SchedulePeriod.Status.PUBLISHED)
+    return period, later.order_by("start").first()
+
+
+def _period_summary(ctx, period, people: list) -> PeriodSummaryOut | None:
+    """`people`: the location's active people by surname."""
+    from apps.availability.api import late_after
+    from apps.availability.models import AvailabilityDay, AvailabilitySubmission
+    from apps.scheduling.editing import latest_version, manual_changes
+    from apps.scheduling.generation import ACTIVE
+    from apps.scheduling.models import GenerationRun
+
+    if period is None:
         return None
-    people = list(
-        ctx.qs(EmployeeProfile)
-        .filter(works_in_q(location), is_active=True)
-        .select_related("membership__user")
-        .order_by("pk")
-    )
-    people.sort(key=lambda p: by_surname(p.membership.user))
     latest = latest_version(period)
     done = set(ctx.qs(AvailabilitySubmission).filter(period=period).values_list("employee_id", flat=True))
     late = (
@@ -688,7 +696,7 @@ def _period_summary(ctx, location: Location, today: date) -> PeriodSummaryOut | 
         .values_list("pk", flat=True)
         .first(),
         manual_changes=manual_changes(latest),
-        experienced_short=experienced_shortage(period.company_id, location.pk, period.start, period.end),
+        experienced_short=experienced_shortage(period.company_id, period.location_id, period.start, period.end),
     )
 
 
@@ -709,14 +717,24 @@ def manager_overview(request, company_id: UUID):
     missing = missing_steps(loc.pk for loc in active)
     summaries = []
     for location in active:
+        people = list(
+            ctx.qs(EmployeeProfile)
+            .filter(works_in_q(location), is_active=True)
+            .select_related("membership__user")
+            .order_by("pk")
+        )
+        people.sort(key=lambda p: by_surname(p.membership.user))
+        period, later = _periods_shown(ctx, location, today)
         summaries.append(
             LocationSummaryOut(
                 **_location_out(location).dict(),
-                employees=ctx.qs(EmployeeProfile).filter(works_in_q(location), is_active=True).count(),
+                employees=len(people),
+                not_joined=sum(1 for p in people if p.membership.user.invited_phone),
                 pending_invitations=ctx.qs(Invitation)
                 .filter(location=location, status=InvitationStatus.PENDING)
                 .count(),
-                period=_period_summary(ctx, location, today),
+                period=_period_summary(ctx, period, people),
+                next_period=_period_summary(ctx, later, people),
                 setup_missing=missing[location.pk],
             )
         )
