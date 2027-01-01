@@ -99,6 +99,10 @@ kompilacji, bo ten jest tylko dla sklepów.
 
 Następna wersja: co najmniej 1.0.7 (10), w obu sklepach. Po wysłaniu dopisz ją tutaj.
 
+Najpierw serwer, potem sklepy: aplikacja wymaga pól, które dodała do API jej własna wersja kodu, więc przed wysłaniem
+commit z pliku `.deployed-commit` na serwerze musi zawierać ten, z którego budujesz (`git merge-base --is-ancestor
+<budowany> <wdrożony>`).
+
 ## Budowanie do sklepów
 
 Zawsze z aktualnego `main` i z `API_ORIGIN=https://grafikomat.app` w `config/local.json`.
