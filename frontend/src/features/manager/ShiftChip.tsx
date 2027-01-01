@@ -99,8 +99,7 @@ export function ShiftChip({
               ? 'border-dashed border-cannot bg-cannot-soft font-semibold text-cannot'
               : bad
                 ? 'border-cannot bg-surface'
-                : 'border-control bg-surface hover:border-accent',
-          shift.past && !fit && 'opacity-70',
+                : cn('border-control bg-surface hover:border-accent', shift.past && 'bg-paper text-ink-muted'),
           marked && FOCUSED,
           draggable.isDragging && 'opacity-40',
           droppable.isOver && dragging && 'border-accent ring-3 ring-accent-soft',

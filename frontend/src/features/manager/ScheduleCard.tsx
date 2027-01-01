@@ -296,7 +296,7 @@ function ScoreKey({ score, short, onLead, children }: { score: Score; short: str
   )
   if (!lead) {
     return (
-      <div className={cn(KEY, 'min-h-(--touch-main) rounded-md bg-paper px-3 py-1.5 max-sm:px-2.5')}>
+      <div className={cn(KEY, 'min-h-(--touch-main) rounded-md bg-paper px-2.5 py-1.5')}>
         {number}
         <span className="grid gap-0.5">
           <span className="text-ink-muted">{label}</span>
@@ -319,7 +319,7 @@ function ScoreKey({ score, short, onLead, children }: { score: Score; short: str
       className={cn(
         buttonLook({ variant: tone === 'problem' ? 'danger' : 'quiet' }),
         KEY,
-        'justify-start px-3 py-1.5 text-left font-normal max-sm:px-2',
+        'justify-start px-2.5 py-1.5 text-left font-normal max-sm:px-2',
       )}
     >
       {number}
