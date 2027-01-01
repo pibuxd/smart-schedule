@@ -141,7 +141,8 @@ Next steps, all from $APP_DIR:
   docker compose exec api python manage.py createsuperuser      # admin panel: https://$site/api/admin/
   docker compose exec api python manage.py seed_demo            # optional demo data
   New versions merged to the main branch are deployed automatically within about 10 minutes
-  (log: /var/log/grafikomat-update.log; by hand: ./deploy/update.sh, which waits for the tests).
+  (log: /var/log/grafikomat-update.log; by hand: ./deploy/update.sh, which waits for the
+  tests, or ./deploy/update-background.sh, which goes on after you close the terminal).
 DONE
 }
 

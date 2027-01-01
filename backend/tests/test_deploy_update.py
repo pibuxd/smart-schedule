@@ -1,13 +1,16 @@
 """deploy/update.sh waits for the tests of a version, it and deploy/ci-ready.py say why a version is not deployed
 instead of ending without a word, and the build cache is cleaned however a deploy ends."""
 
+import contextlib
 import importlib.util
 import io
 import json
 import os
 import re
 import shutil
+import signal
 import subprocess
+import time
 from pathlib import Path
 from urllib.error import URLError
 
@@ -178,7 +181,8 @@ class Vps:
             f'while read -r code start; do case "$*" in "$start"*) exit "$code" ;; esac; done < {self.docker_failures}',
         )
         (self.github / "deploy").mkdir(parents=True)
-        shutil.copy(DEPLOY / "update.sh", self.github / "deploy")
+        for name in ("update.sh", "update-background.sh"):
+            shutil.copy(DEPLOY / name, self.github / "deploy")
         self.script(self.github / "deploy" / "backup.sh", "exit 0")
         self.script(self.github / "deploy" / "check-health.sh", "exit 0")
         self.tests_say("")
@@ -266,6 +270,72 @@ def test_a_version_from_outside_the_branch_is_named(vps):
     other = vps.commit(vps.github)
     vps.git(vps.app, "fetch", "--quiet", "origin", "other")
     vps.assert_refused(vps.update(other), "nie ma na gałęzi main")
+
+
+@pytest.fixture
+def background(vps, tmp_path):
+    """Starts update-background.sh like in a terminal and closes that terminal right after the script ends."""
+    log = tmp_path / "update.log"
+    log.write_text("yesterday\n")
+    vps.env["GRAFIKOMAT_UPDATE_LOG"] = str(log)
+    vps.script(vps.bin / "flock", "exit 0")
+    vps.script(vps.bin / "sleep", "exec /bin/sleep 1")
+
+    def start():
+        process = subprocess.Popen(  # noqa: S603
+            [vps.app / "deploy" / "update-background.sh"],
+            env=vps.env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            start_new_session=True,
+        )
+        said, _ = process.communicate(timeout=20)
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(process.pid, signal.SIGHUP)
+        return process.returncode, said, log
+
+    return start
+
+
+def test_the_update_in_the_background_goes_on_after_the_terminal_is_closed(vps, background):
+    newest = vps.commit(vps.github)
+    (vps.app / "deploy" / "ci-ready.py").write_text(
+        "import time\nprint('Czekam na testy.', flush=True)\ntime.sleep(3)\n"
+    )
+    code, said, log = background()
+    assert code == 0
+    assert said.startswith("Czekam na testy.")
+    assert "Możesz zamknąć terminal" in said
+    deployed = vps.app / ".deployed-commit"
+    assert not deployed.exists()
+    for _ in range(100):
+        if deployed.exists() and "compose ps" in vps.docker_calls.read_text():
+            break
+        time.sleep(0.1)
+    assert deployed.read_text().strip() == newest
+    assert log.read_text().startswith("yesterday\nCzekam na testy.")
+
+
+def test_the_update_in_the_background_says_at_once_that_it_was_refused(vps, background):
+    vps.commit(vps.github)
+    vps.tests_say("Testy nie przeszły")
+    code, said, _ = background()
+    assert code == 1
+    assert "Testy nie przeszły" in said
+    assert "Nic nie wdrożono" in said
+    assert "yesterday" not in said
+    assert "Możesz zamknąć" not in said
+
+
+def test_a_second_update_in_the_background_does_not_start(vps, background):
+    vps.script(vps.bin / "flock", "exit 1")
+    vps.commit(vps.github)
+    code, said, log = background()
+    assert code == 1
+    assert "już trwa" in said
+    assert log.read_text() == "yesterday\n"
+    assert not vps.docker_calls.exists()
 
 
 def test_the_build_cache_is_cleaned_once_when_the_deploy_ends(vps):

@@ -178,12 +178,9 @@ czas, a zapytania do API czekają na start nowej wersji (kilkanaście sekund, na
   albo GitHub nie odpowiada trzy razy z rzędu, kończy, pisze dlaczego i niczego nie wdraża. Ctrl+C w czasie czekania też
   niczego nie zmienia. Automat nie czeka, tylko sprawdza testy przy każdym uruchomieniu i zapisuje powód w logu; gdy
   działa `update.sh`, także gdy dopiero czeka, automat nic nie robi.
-- To samo, gdy chcesz od razu zamknąć terminal (podgląd: `tail -f /var/log/grafikomat-update.log`):
-
-  ```bash
-  nohup /opt/grafikomat/deploy/update.sh >> /var/log/grafikomat-update.log 2>&1 &
-  ```
-
+- To samo w tle: `/opt/grafikomat/deploy/update-background.sh`. Po 5 sekundach pokazuje, na co czeka (albo dlaczego nie
+  ruszył), i można zamknąć terminal i komputer. Wynik: `tail -n 50 /var/log/grafikomat-update.log`. Gdy inna
+  aktualizacja trwa albo czeka na testy, drugiej nie zaczyna.
 - Wyłączenie automatu: `rm /etc/cron.d/grafikomat-auto-update`. Ponowne włączenie: uruchom jeszcze raz polecenie z
   punktu 1.
 - Nie zmieniaj na serwerze plików śledzonych w repo (np. `deploy/Caddyfile`): `git pull` zatrzyma się na nich i automat
