@@ -331,7 +331,8 @@ def as_manager(title, days, *turns, screen=None, published=False, setup=None, on
     verdict: "SPRAWDZENIE"; a check with a fifth argument also gets the changes with buttons of their own, the app's
     question, the reads, the other location the answer sends the manager to, the answer as the manager sees it
     (`shown`), the model's own answer (`raw`) and every request sent to the model (`sent`). `after` prints what an
-    accepted plan, or a pressed button, left behind."""
+    accepted plan, or a pressed button, left behind. A turn may be a function of the last answer that gives the next
+    message, or None to leave the turn out: an answer to a question the assistant may not ask."""
     if not wanted(title):
         return
     print(f"\n=== {title}", flush=True)
@@ -347,6 +348,10 @@ def as_manager(title, days, *turns, screen=None, published=False, setup=None, on
             print("  GRAFIK", line(day))
         row = None
         for turn in turns:
+            if callable(turn):
+                turn = turn(row)
+                if turn is None:
+                    continue
             if turn == "OK":
                 before = Notification.objects.for_company(DEMO).count()
                 out = client.post(f"/api/assistant-commands/{row.pk}/apply")
@@ -1186,7 +1191,8 @@ if PART in ("", "9"):
         "X8 zmiana w poniedziałek",
         [monday],
         f"{off(monday)[0]} dopisz zmiane w pon {monday.day} stycznia 12-16",
-        "Sprzedawca",
+        # 1.01.2027: the plan was ready at once, "Sprzedawca" then meant nothing and "OK" hit a message without a plan.
+        lambda row: "Sprzedawca" if (row.plan or {}).get("question") else None,
         "OK",
         check=right_surname,
     )
