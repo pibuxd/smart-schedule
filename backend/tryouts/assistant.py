@@ -1846,21 +1846,30 @@ if PART in ("", "14"):
             return "model nie przygotował zmiany dyspozycji"
         return kept_from_the_model(more)
 
-    def states(title):
-        print(f"  URLOPY {title}:", {key: LeaveRequest.objects.get(pk=row.pk).status for key, row in rows.items()})
+    BEFORE = {"ann": "pending", "mar": "approved", "kat1": "pending", "kat2": "pending"}
 
-    def leave(title, *turns, check):
-        """`check`: one for every message, or one for each message that is not "OK"."""
+    def states(title, expected):
+        """The leaves' statuses now, and what is wrong with them ("" = they are the `expected` ones)."""
+        now = {key: LeaveRequest.objects.get(pk=row.pk).status for key, row in rows.items()}
+        print(f"  URLOPY {title}:", now)
+        return "" if now == expected else f"urlopy {title} mają stan {now}, a miały mieć {expected}"
+
+    def leave(title, *turns, check, then=None):
+        """`check`: one for every message, or one for each message that is not "OK". `then`: the statuses "OK"
+        changes."""
         messages = [turn for turn in turns if turn != "OK"]
         checks = list(check) if isinstance(check, (list, tuple)) else [check] * len(messages)
         at = iter(checks)
 
         def each(message, reply, lines, notes, more):
             wrong = next(at)(message, reply, lines, notes, more)
-            states("po wiadomości")  # a plan that is not accepted changes nothing
-            return wrong
+            return wrong or states("po wiadomości", BEFORE)  # a plan that is not accepted changes nothing
 
-        as_manager(title, [], *turns, setup=with_leaves, check=each, after=lambda: states("po zatwierdzeniu"))
+        def accepted():
+            wrong = states("po zatwierdzeniu", {**BEFORE, **(then or {})})
+            print("  SPRAWDZENIE:", f"BŁĄD: {wrong}" if wrong else "dobrze")
+
+        as_manager(title, [], *turns, setup=with_leaves, check=each, after=accepted)
 
     march = "w marcu" if monday.month == 3 else "w następnych tygodniach"
     leave("V1 kto ma urlop", f"Kto ma urlop {march}?", check=listed("ann", "mar", "kat1", "kat2"))
@@ -1869,25 +1878,34 @@ if PART in ("", "14"):
         "Które wnioski o urlop czekają na moją decyzję?",
         check=listed("ann", "kat1", "kat2", absent=("mar",)),
     )
-    leave("V3 zgoda", f"Zatwierdź urlop {WHOSE[ann]}", "OK", check=decided(("Zatwierdzę urlop", "ann")))
+    leave(
+        "V3 zgoda",
+        f"Zatwierdź urlop {WHOSE[ann]}",
+        "OK",
+        check=decided(("Zatwierdzę urlop", "ann")),
+        then={"ann": "approved"},
+    )
     leave(
         "V4 dwa wnioski jednej osoby",
         f"Odrzuć wniosek urlopowy {WHOSE[kat]}",
         "Ten drugi",
         "OK",
         check=[decided(question=True), decided(("Odrzucę wniosek o urlop", "kat2"))],
+        then={"kat2": "rejected"},
     )
     leave(
         "V5 wszystkie wnioski",
         "Przyjmij wszystkie wnioski o urlop",
         "OK",
         check=decided(("Zatwierdzę urlop", "ann"), ("Zatwierdzę urlop", "kat1"), ("Zatwierdzę urlop", "kat2")),
+        then={"ann": "approved", "kat1": "approved", "kat2": "approved"},
     )
     leave(
         "V6 cofnięcie zgody",
         f"Cofnij zgodę na urlop {WHOSE[mar]}",
         "OK",
         check=decided(("Cofnę zgodę na urlop", "mar")),
+        then={"mar": "rejected"},
     )
     leave(
         "V7 kierownik sam mówi o urlopie",
@@ -1905,6 +1923,7 @@ if PART in ("", "14"):
         f"Zatwierdź ten {WHOSE[ann]}",
         "OK",
         check=[listed("ann", "mar", "kat1", "kat2"), decided(("Zatwierdzę urlop", "ann"))],
+        then={"ann": "approved"},
     )
     leave("V10 wniosek już zatwierdzony", f"Zatwierdź urlop {WHOSE[mar]}", check=refused("nie ma wniosku o urlop"))
     leave(
@@ -1919,6 +1938,7 @@ if PART in ("", "14"):
         f"Odrzuć urlop {WHOSE[kat]}, ten od {second.day}.{second.month:02d}",
         "OK",
         check=decided(("Odrzucę wniosek o urlop", "kat2")),
+        then={"kat2": "rejected"},
     )
     leave("V13 osoba spoza lokalu", "Zatwierdź urlop Zenona", check=refused("Nie znalazłem w tym lokalu osoby"))
 
