@@ -2264,6 +2264,16 @@ def _only_proposes(reply: str) -> bool:
     return bool(re.search(r"\bproponuj|po zatwierdzeniu|\bzapiszę\b|\bzaproszę\b|\bprzygotowałem", reply, re.I))
 
 
+_POINTS = re.compile(r"(?:sprawdzisz|zobaczysz|znajdziesz) (?:to|je|ją|go)\b", re.I)
+
+
+def _only_points(reply: str) -> bool:
+    """All that is left of the model's words says where to look: "Sprawdzisz to w „Dyspozycjach”, w „Kto kiedy może”."
+    was the whole answer over a plan, once the sentence it went on about was dropped (try-out of 1.01.2027)."""
+    parts = readings.sentences(reply)
+    return bool(parts) and all(_POINTS.match(part) for part in parts)
+
+
 NO_CHANGES_REPLY = "Nie ma żadnych zmian do zatwierdzenia. Ustawienia i grafik pozostały bez zmian."
 
 
@@ -3305,6 +3315,7 @@ def check_plan(
         reply = BLOCKED_REPLY
     elif asks:
         reply = _without_proposals(_without_app_claims(reply))
+        reply = "" if _only_points(reply) else reply
     elif changes:
         if availability or shift_changes or decided or leave_entries or remind or ask:
             reply = _without_app_claims(reply)
@@ -3320,7 +3331,7 @@ def check_plan(
             reply = readings.kept(reply, lambda x: not _ARRANGES.search(x))
         writer = inviter.user.full_name if inviter is not None else ""
         reply = _about_the_planned(reply, people, writer, "\n".join([text, *lines]))
-        reply = reply or CHANGES_REPLY
+        reply = CHANGES_REPLY if not reply or _only_points(reply) else reply
     elif vacation.listed and not question and (not reply or _only_proposes(reply)):
         reply = ""  # the app's list of leaves is the whole answer (`kept_back`)
     elif not question and (not reply or skipped or (_only_proposes(reply) and not _only_replies(answer))):
