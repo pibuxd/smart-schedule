@@ -991,6 +991,9 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
   na ekranie. Starsze wiadomości zostają do przeczytania.
 - **Rozmowa znika po 180 dniach** (Piotr, 31.12.2026). Zapisane prośby zostają, bo należą do historii grafiku, razem
   z pytaniami asystenta, które ich dotyczyły. Zostają też ustalenia, zasady, grafik i „Historia zmian”.
+- **Odpowiedź da się przeczytać w biegu.** Najpierw jedno zdanie z tym, o co ktoś pyta. Kilka zmian, dni albo osób to lista
+  z pogrubionym początkiem punktu („**sob. 2.01:** 14:00–21:00”), na stronie i w aplikacji tak samo. Jedna lub dwie rzeczy
+  zostają zwykłym zdaniem.
 - Gdy pracuje, widać „Myślę…”. Gdy trwa to długo, rozmowa daje „Sprawdź odpowiedź”.
 - U kierownika Enter wysyła, a Shift+Enter dodaje wiersz. U pracownika wysyła tylko przycisk. Zamknięcie rozmowy nie kasuje
   niewysłanej wiadomości.

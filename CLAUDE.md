@@ -67,7 +67,7 @@ DJANGO_DEBUG=1 uv run python manage.py runserver          # API on :8000
 DJANGO_DEBUG=1 uv run python manage.py procrastinate worker   # all queues (in Docker: `worker`, `assistant`, `solver`)
 uv run python manage.py assistant_misses --days 30 > misses.csv   # what the assistant could not turn into settings
 uv run python manage.py assistant_costs --month 2026-11 --by person > costs.csv   # what the assistant cost (also --by location|company)
-docker compose exec -T -e PART=1 api python manage.py shell < tryouts/assistant.py   # talk to the real model, saves nothing (parts 1-17, docs/plan.md 79)
+docker compose exec -T -e PART=1 api python manage.py shell < tryouts/assistant.py   # talk to the real model, saves nothing (parts 1-18, docs/plan.md 79)
 uv run python manage.py generate_schedule --company 6a1e0000-0000-4000-8000-000000000001  # try the generator now
 uv run python manage.py tester_location [--name "…"] [--days 90]   # the store testers' location: create it or see places
 uv run python manage.py review_account [--reset|--delete]  # the store reviewers' demo company (REVIEW_LOGIN_* set)
@@ -558,6 +558,10 @@ public address, never commit server addresses, passwords or keys.
   A question the model would leave to the manager is passed on only after a "tak" to `ASK_TO_PASS_ON`
   (docs/plan.md 70). Buttons named in the guides (`llm.EMPLOYEE_GUIDE`, `MANAGER_GUIDE`) must exist on the screens
   (`TestGuides`): a new or renamed button changes its guide too.
+  An answer is plain text with lists in it (docs/plan.md 104): lines "- who or when: what" and "1. …", which both screens
+  draw as lists (`lib/answer-text.ts` + `AnswerText.tsx`, `shared/answer_text.dart` + `AnswerText` in `chat_parts.dart`,
+  the same rules and test cases). Code that cuts sentences out of an answer or adds its own goes through `readings.kept`,
+  `readings.without` and `readings.joined`, never `" ".join(readings.sentences(…))`, which glues the items together.
   Off-topic messages get application-owned copy; mixed messages are answered and their preferences saved. When unsure (day, person, shift, how much) the employee's
   assistant asks one question (`EmployeeReply.question`, or the app's own about a namesake, an unknown person or
   shift, or a reading below `ASSISTANT_MIN_CONFIDENCE`; saved as `TextRequest.question` on an `answered` row, nothing

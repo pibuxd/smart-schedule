@@ -752,7 +752,7 @@ class _CommandReplyState extends ConsumerState<CommandReply> {
     final alone = row.toConfirm;
     final waits = !widget.expired && alone.any((change) => change.state == ToConfirmOutState.waiting);
     final children = <Widget>[
-      if (row.reply != null && row.reply!.isNotEmpty) Text(row.reply!),
+      if (row.reply != null && row.reply!.isNotEmpty) AnswerText(row.reply!),
       if (row.question != null && row.question!.isNotEmpty)
         Text(row.question!, style: const TextStyle(fontWeight: FontWeight.w600)),
       // The message is about another location of this manager: its chat opens with the same words in the field.

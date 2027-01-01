@@ -17,6 +17,7 @@ import type {
   MyRequestOut,
   WindowOut,
 } from "../../api/generated/model";
+import { AnswerText } from "../../components/assistant/AnswerText";
 import {
   ChatComposer,
   ChatMessage,
@@ -183,9 +184,7 @@ function CannotMark({
 
 /** The assistant's own words to the person: an answer, or a word about the request. */
 function Reply({ request }: { request: MyRequestOut }) {
-  return request.reply ? (
-    <p className="m-0 whitespace-pre-wrap">{request.reply}</p>
-  ) : null;
+  return request.reply ? <AnswerText text={request.reply} /> : null;
 }
 
 /**

@@ -58,15 +58,62 @@ _HANGS = re.compile(
 )
 
 
+# A line of a list: "- Ewa Nowak: rano", "1. Otwórz „Grafik”". The screens draw such lines as a list (docs/plan.md 104).
+_ITEM = re.compile(r"\s*(?:[-–—•*]|\d{1,2}[.)])\s+(?=\S)")
+
+
+def kept(text: str, keep: Callable[[str], object]) -> str:
+    """The sentences of a model's reply that `keep` lets through, asked in their order. Lines stay lines, so a list
+    stays a list; the items go together with the line that announced them ("Proponuję wpisać:"), and that line goes
+    when none of its items is left."""
+    lines: list[str] = []
+    announced: int | None = None  # where in `lines` the announcement of the list is, when it was kept
+    goes = emptied = False  # the announcement was cut out; the list had items and none of them is left so far
+
+    def close() -> None:
+        if announced is not None and emptied:
+            lines[announced:] = filter(None, [" ".join(sentences(lines[announced])[:-1])])
+
+    for line in text.strip().split("\n"):
+        item = _ITEM.match(line)
+        if not line.strip():
+            lines.append("")
+        elif item:
+            if said := "" if goes else " ".join(filter(keep, sentences(line[item.end() :]))):
+                lines.append(f"{item.group()}{said}")
+                announced = None  # it has something to announce
+            emptied = emptied or not said
+        else:
+            close()
+            if said := " ".join(filter(keep, sentences(line))):
+                lines.append(said)
+            stays = said.endswith(":")
+            goes, emptied = line.rstrip().endswith(":") and not stays, False
+            announced = len(lines) - 1 if stays else None
+    close()
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
+
+
+def joined(*parts: str | None) -> str:
+    """The parts of a reply one after another, a list always on lines of its own: a sentence of the app put after the
+    last item would read as a part of it."""
+    text = ""
+    for part in filter(None, parts):
+        listed = _ITEM.match(text.rsplit("\n", 1)[-1]) or _ITEM.match(part)
+        text = f"{text}{chr(10) if listed else ' '}{part}" if text else part
+    return text
+
+
 def without(text: str, drop: Callable[[str], object]) -> str:
     """The sentences of a model's reply without those to `drop` and those that only went on about them."""
-    kept: list[str] = []
     after_dropped = False
-    for part in sentences(text):
+
+    def keep(part: str) -> bool:
+        nonlocal after_dropped
         after_dropped = bool(drop(part) or (after_dropped and _HANGS.match(part)))
-        if not after_dropped:
-            kept.append(part)
-    return " ".join(kept)
+        return not after_dropped
+
+    return kept(text, keep)
 
 
 TYPES = (

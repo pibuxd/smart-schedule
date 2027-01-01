@@ -178,7 +178,7 @@ def test_a_sum_nobody_has_gives_the_apps_own_sums_instead_of_a_refusal():
     box = read_box(hours_report={**BIG_REPORT, **PLACES})
     check = tools.check_answer(box, "hours_report", "Rynek kosztuje 31 000 zł.", "Ile kosztuje Rynek?")
     assert "31 000 zł" in check.problem and "by_location" in check.problem
-    assert "Rynek: 1000 godz., 30000,00 zł brutto." in check.text and not check.final
+    assert "- Rynek: 1000 godz., 30000,00 zł brutto\n" in check.text and not check.final
 
 
 def test_one_persons_figure_for_another_still_goes_back_to_the_data():

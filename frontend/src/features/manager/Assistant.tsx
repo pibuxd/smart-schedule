@@ -31,6 +31,7 @@ import type {
   ToConfirmOut,
 } from "../../api/generated/model";
 import { useManagerOverview } from "../../api/generated/tenancy/tenancy";
+import { AnswerText } from "../../components/assistant/AnswerText";
 import {
   ChatComposer,
   ChatMessage,
@@ -632,7 +633,7 @@ function CommandReply({
   };
   return (
     <>
-      {data.reply && <p className="m-0 whitespace-pre-wrap">{data.reply}</p>}
+      {data.reply && <AnswerText text={data.reply} />}
       {data.question && <p className="m-0 font-semibold">{data.question}</p>}
       {data.other_location && data.other_location.id !== locationId && (
         <OtherChat place={data.other_location} text={data.text} />

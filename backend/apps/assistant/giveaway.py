@@ -140,21 +140,20 @@ def check(items: list[llm.ShiftToGive], row: TextRequest) -> tuple[list[dict[str
 
 def reply(answer: str, proposals: list[dict[str, Any]], notes: list[str]) -> str:
     """The answer with what the person has to do next."""
-    return " ".join(filter(None, [words(answer, proposals), ready(proposals), *notes]))
+    return readings.joined(words(answer, proposals), ready(proposals), *notes)
 
 
 def words(answer: str, proposals: list[dict[str, Any]], notes: Sequence[str] = ()) -> str:
     """The model's answer without claims that a shift was given away already."""
-    sentences = [x for x in readings.sentences(answer) if not _DONE.search(x)]
-    sentences = [x for x in sentences if _CALL.search(x) or not (_CARD if proposals else _READY).search(x)]
-    said = " ".join(sentences)
+    ready_words = _CARD if proposals else _READY
+    said = readings.kept(answer, lambda x: not _DONE.search(x) and (_CALL.search(x) or not ready_words.search(x)))
     return _ALSO.sub("", said) if proposals else said
 
 
 def with_a_call(answer: str, text: str) -> str:
     """The advice to call the manager for whoever wrote (`text`) that they cannot come, when the model left it out."""
     if _CANNOT_COME.search(text) and not _CALL.search(answer):
-        return " ".join(filter(None, [answer, CALL]))
+        return readings.joined(answer, CALL)
     return answer
 
 
