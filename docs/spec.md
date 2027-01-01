@@ -1235,6 +1235,8 @@ serwerze ani u Cloudflare. Kopie znikają najpóźniej po 14 dniach. Gdy kopia n
   miesiąc zamieniał się w ciężką kratę, a stan dnia widać po kolorze, ikonie i wzorze.
 - Stan zawsze pokazuje kolor razem z ikoną albo wzorem i podpisem.
 - Każdy ekran ma stan pusty, ładowania i błędu w ludzkim języku.
+- **Karta przeglądarki** ma znak i samo „Grafikomat”. Na ekranach lokalu w panelu kierownika zaczyna się od jego nazwy
+  („Bibice | Grafikomat”), żeby dało się rozróżnić kilka otwartych lokali. Publiczne strony mają własne tytuły.
 - Listy wyboru i kalendarze na stronie są nasze, nie systemowe. Listy osób są w polskiej kolejności alfabetycznej.
 
 ## Przyciski odróżnione od tekstu
