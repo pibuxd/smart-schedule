@@ -3487,7 +3487,7 @@ def _never_staffed(location: Location, employee: str, data: dict[str, Any], peri
 # People one plan may invite (a file's list); the rest is left out with a note.
 MAX_INVITES = 100
 INVITES_NOTE = (
-    "Zaproszenia zapiszę po zatwierdzeniu. SMS-a nie wysyłamy: powiedz tym osobom, żeby zalogowały się w Grafikomacie "
+    "Zaproszenia zapiszę po zatwierdzeniu. SMS-a nie wysyłam: powiedz tym osobom, żeby zalogowały się w Grafikomacie "
     "swoim numerem, a zobaczą zaproszenie."
 )
 CONFIRM_NOTE = "Ważne zmiany potwierdzasz osobno, ich własnym przyciskiem: {buttons}."

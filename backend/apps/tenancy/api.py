@@ -220,7 +220,7 @@ def create_company(request, payload: CompanyIn):
     first_name = user.first_name or payload.first_name.strip()
     last_name = user.last_name or payload.last_name.strip()
     if not user.is_support and not (first_name and last_name):
-        raise HttpError(400, "Podaj swoje imię i nazwisko. Zapisujemy je przy umowie powierzenia danych.")
+        raise HttpError(400, "Podaj swoje imię i nazwisko. Będą zapisane przy umowie powierzenia danych.")
 
     subscription = None
     try:
@@ -282,7 +282,7 @@ def accept_data_agreement(request, company_id: UUID, payload: DataAgreementIn):
         raise HttpError(403, "Umowę akceptuje właściciel firmy, nie zespół Grafikomatu.")
     data_agreement.check_version(payload.version)
     if not (ctx.user.first_name and ctx.user.last_name):
-        raise HttpError(400, "Najpierw uzupełnij imię i nazwisko w „Twoje dane”. Zapisujemy je przy umowie.")
+        raise HttpError(400, "Najpierw uzupełnij imię i nazwisko w „Twoje dane”. Będą zapisane przy umowie.")
     data_agreement.accept(ctx.company, ctx.user)
     return _data_agreement_out(ctx)
 
