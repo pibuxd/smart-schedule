@@ -136,7 +136,7 @@ limitu.
 ## 3. Aktualizacja
 
 **W skrócie:** to, co trafi na `main` i ma zielone testy, wchodzi samo. Na grafikomat.app dzieje się to w nocy, między
-3:00 a 3:59. Od razu wdraża `/opt/grafikomat/deploy/update.sh`.
+3:00 a 3:59. Bez czekania na noc wdraża `/opt/grafikomat/deploy/update.sh`: sam poczeka na testy i zacznie, gdy przejdą.
 
 Serwer aktualizuje się sam. Co 5 minut `deploy/auto-update.sh` (cron `/etc/cron.d/grafikomat-auto-update`) sprawdza, czy
 na gałęzi `main` w GitHubie jest nowy kod z zielonymi testami. Jeśli jest, uruchamia `deploy/update.sh`: kopia bazy,
@@ -171,10 +171,16 @@ czas, a zapytania do API czekają na start nowej wersji (kilkanaście sekund, na
   jest na grafikomat.app od 26.12.2026). Automat zaczyna wtedy wdrożenie tylko między 3:00 a 3:59 czasu serwera
   (`timedatectl`), bo druga liczba to godzina, od której już nie wdraża. Pilną poprawkę wdróż ręcznie. Bez tego
   ustawienia każdy merge do `main` trafia na działający serwis od razu, o dowolnej porze.
-- Ręcznie, bez czekania: `/opt/grafikomat/deploy/update.sh`. Po merge'u testy na `main` lecą jeszcze raz (zwykle kilka
-  minut) i dopóki nie są zielone, skrypt niczego nie wdraża. Pisze wtedy dlaczego (testy jeszcze nie ruszyły, trwają,
-  nie przeszły albo GitHub nie odpowiada) i podaje link do nich; uruchom go ponownie, gdy będą zielone. Automat zapisuje
-  ten sam powód w logu.
+- Ręcznie, bez czekania na noc: `/opt/grafikomat/deploy/update.sh`, także zaraz po merge'u. Testy na `main` lecą wtedy
+  jeszcze raz (około 9 minut), a skrypt pyta o nie GitHuba co minutę i zaczyna wdrożenie, gdy przejdą. Wdraża wersję,
+  która była na `main`, gdy go uruchomiono; to, co dojdzie później, wymaga kolejnego uruchomienia albo wejdzie w nocy.
+  Czeka tylko na testy w toku, najwyżej 40 minut (5, gdy w ogóle nie ruszyły). Gdy testy nie przeszły, zostały przerwane
+  albo GitHub nie odpowiada trzy razy z rzędu, kończy, pisze dlaczego i niczego nie wdraża. Ctrl+C w czasie czekania też
+  niczego nie zmienia. Automat nie czeka, tylko sprawdza testy przy każdym uruchomieniu i zapisuje powód w logu; gdy
+  działa `update.sh`, także gdy dopiero czeka, automat nic nie robi.
+- To samo w tle: `/opt/grafikomat/deploy/update-background.sh`. Po 5 sekundach pokazuje, na co czeka (albo dlaczego nie
+  ruszył), i można zamknąć terminal i komputer. Wynik: `tail -n 50 /var/log/grafikomat-update.log`. Gdy inna
+  aktualizacja trwa albo czeka na testy, drugiej nie zaczyna.
 - Wyłączenie automatu: `rm /etc/cron.d/grafikomat-auto-update`. Ponowne włączenie: uruchom jeszcze raz polecenie z
   punktu 1.
 - Nie zmieniaj na serwerze plików śledzonych w repo (np. `deploy/Caddyfile`): `git pull` zatrzyma się na nich i automat

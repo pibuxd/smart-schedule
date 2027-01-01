@@ -204,10 +204,11 @@ export function StaffingTable({ locationId, setup }: { locationId: string; setup
               ))}
             </div>
           )}
-          {spare.length > 0 && shown === MAIN && (
+          {spare.length > 0 && (
+            // Under both sets: ticking the whole week in a spare one does not switch the whole week at once.
             <p className="m-0 text-ink-muted">
-              Zapasowy zestaw wchodzi w dni, w które przy głównym zostałaby zmiana bez obsady albo ktoś miałby dwie zmiany
-              lub za krótki odpoczynek.
+              Grafikomat wybiera zestaw dla każdego dnia osobno. Zapasowy wchodzi tylko w te dni, w które przy głównym
+              zostałaby zmiana bez obsady albo ktoś miałby dwie zmiany lub za krótki odpoczynek.
             </p>
           )}
           {smaller.map(({ number, names }) => (

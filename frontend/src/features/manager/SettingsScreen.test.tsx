@@ -106,6 +106,16 @@ describe('spare sets of shifts', () => {
     return calls.find((c) => c.method === 'PUT')?.body
   }
 
+  it('says under both sets that each day gets its set on its own', async () => {
+    await open([])
+    const words = /Grafikomat wybiera zestaw dla każdego dnia osobno\. Zapasowy wchodzi tylko w te dni, w które przy głównym zostałaby zmiana bez obsady albo ktoś miałby dwie zmiany lub za krótki odpoczynek\./
+    expect(screen.queryByText(words)).toBeNull() // one set: nothing to choose
+    press('Dodaj zapasowy zestaw zmian')
+    expect(screen.getByText(words)).toBeInTheDocument()
+    press('Zestaw główny')
+    expect(screen.getByText(words)).toBeInTheDocument()
+  })
+
   it('starts a day of a new set as a copy of the main one and saves it next to it', async () => {
     const calls = await open([])
     expect(screen.queryByRole('group', { name: 'Zestaw zmian' })).toBeNull()
