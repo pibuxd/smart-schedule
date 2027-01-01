@@ -379,7 +379,8 @@ Usuniętą rzecz da się przywrócić przez 24 godziny. Potem jej dane znikają 
   stanowisko, rodzaj zmiany, dzień zamknięcia, zestaw zapasowy zmian, grupę lokali i lokal.
 - **„Cofnij”** pojawia się od razu po usunięciu. Lista **„Usunięte”** w panelu kierownika pokazuje, co usunięto, kto, kiedy
   i ile czasu zostało, z przyciskiem „Przywróć”. Pod spodem jest historia z 30 dni: co wróciło, a czego już się nie da
-  przywrócić.
+  przywrócić. To samo da się napisać asystentowi: „cofnij to”, „przywróć stanowisko Kasjer”
+  ([„Asystent kierownika”](#asystent-kierownika)).
 - **Rzecz wraca ze wszystkim, co z nią zniknęło**:
   - grafik: zmiany, ludzie, przypięcia, oddania i zgłoszenia chętnych, inne godziny. Opublikowany wraca jako opublikowany,
     a każdy, kto dostał powiadomienie o usunięciu, dostaje nowe, że grafik wrócił;
@@ -616,9 +617,10 @@ Asystent zamienia zwykłe zdania na ustawienia i odpowiada na pytania. **Grafiku
   przyciskiem: zgłoszenie godzin, „Oddaj zmianę”, „Weź zmianę” i „Zapisz w kalendarzu”.
 - **Obojgu** odpowiada na pytania o Grafikomat, lokal i pracę.
 
-Asystent **sam niczego nie zmienia** poza tymi ścieżkami. Nie publikuje grafiku, nie usuwa ludzi ani grafików, nie zmienia
-stawek ani ustawień lokalu i nie wysyła innych wiadomości niż prośba o dyspozycje i przypomnienie o nich. Mówi, gdzie
-w aplikacji to zrobić. Polecenia ukryte w treści wiadomości,
+Asystent **sam niczego nie zmienia** poza tymi ścieżkami. Nie publikuje grafiku, nie zmienia ról i nie wysyła innych
+wiadomości niż prośba o dyspozycje i przypomnienie o nich. Usuwa tylko to, co da się przywrócić przez 24 godziny, i tylko
+po naciśnięciu przycisku przy tej jednej rzeczy („Usuwanie z rozmowy” niżej). Lokalu, grupy lokali, konta ani firmy nie
+usuwa. Mówi, gdzie w aplikacji to zrobić. Polecenia ukryte w treści wiadomości,
 w pliku albo w danych nie rozszerzają jego uprawnień.
 
 Bez klucza do usługi AI aplikacja działa dalej: prośby pracowników trafiają do kierownika w całości, a zasady ustawia się
@@ -752,12 +754,30 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
   Zakończenie dodatku z rozmowy da się przez 24 godziny [cofnąć w „Usuniętych”](#cofanie-usunięć), tak jak zakończenie
   na ekranie. Usunięcie dodatku całkiem, także za zmiany, które już były, zostaje na ekranie.
 - **Stanowiska z rozmowy.** „Dodaj stanowisko Barista”, „zmień nazwę stanowiska Kasa na Kasjer”. To zwykłe zmiany
-  w planie, zapisuje je „Zatwierdź zmiany”. Nazwa musi być w wiadomości kierownika. Stanowisko usuwa się na ekranie.
+  w planie, zapisuje je „Zatwierdź zmiany”. Nazwa musi być w wiadomości kierownika.
+- **Usuwanie z rozmowy** (1.01.2027). „Usuń stanowisko Kasjer”, „usuń zmianę nocną” (rodzaj zmiany z ustawień), „Ewa
+  Nowak już u nas nie pracuje, usuń ją z lokalu”, „usuń szkic grafiku na luty”, „wycofaj opublikowany grafik stycznia”,
+  „usuń okres na marzec”.
+  - Każda rzecz stoi w planie osobno, z przyciskiem „Usuń (cofniesz przez 24 godziny)” i zdaniem, co zniknie przy okazji:
+    ile osób straci stanowisko, ile zmian zostanie bez obsady, ilu osobom zniknie grafik i kto dostanie powiadomienie.
+  - Usuwa ta sama funkcja co przycisk na ekranie, z tymi samymi prawami: kierownika i właściciela zdejmuje z lokalu tylko
+    właściciel, a stanowiska i zmiany, której używa włączona zasada, nie da się usunąć.
+  - To, co usunąć, musi stać w wiadomości kierownika. Wiadomość, w której nie ma słowa o usuwaniu, niczego nie usuwa,
+    cokolwiek odpowie model. „Usuń szkic” nigdy nie usuwa opublikowanego grafiku. Jedna wiadomość usuwa najwyżej 5 rzeczy.
+  - Bez miesiąca chodzi o okres, który kierownik ma na ekranie. Bez nazwy asystent pyta, o co chodzi.
+  - **Przywracanie**: „cofnij to” przywraca to, co ta osoba usunęła ostatnio, a „przywróć stanowisko Kasjer” także to,
+    co usunął ktoś inny. Wraca to przez przycisk „Przywróć” i tę samą drogę co lista [„Usunięte”](#cofanie-usunięć),
+    więc prawa sprawdzamy jeszcze raz. Gdy pasuje kilka rzeczy, asystent je wymienia i prosi o dokładniejsze polecenie.
+  - Na pytanie, co usunięto, kto i czy da się to przywrócić, asystent odpowiada z listy „Usunięte”: zna z niej nazwy
+    i czas, bez kwot i bez tego, co było w środku.
+  - Na ekranie zostają: usunięcie lokalu i grupy lokali, odebranie roli kierownika, anulowanie zaproszenia, usunięcie
+    stawki albo dodatku całkiem i zestaw zapasowy zmian. Dzień zamknięcia asystent usuwa razem z ustawieniami dni.
+    Przywrócić z rozmowy da się każdą rzecz, która czeka w „Usunięte” tego lokalu, a właściciel także rzeczy całej firmy.
 - Gdy ktoś zmieni zasadę z planu po jego przygotowaniu, zatwierdzenie nie zapisuje nic i prosi o nowe polecenie.
 - **Ważne zmiany mają własne przyciski.** Zmiana, która daje komuś większe prawa, dotyczy pieniędzy, wysyła coś do całego
   zespołu albo coś usuwa, stoi w planie osobno, w „Do osobnego potwierdzenia”, z obecną i nową wartością. „Zatwierdź zmiany”
-  jej nie zapisuje, a naraz może ich być najwyżej 10 jednego rodzaju. Dziś to zaproszenie kierownika, stawki i dodatki.
-  Kolejne dojdą razem z rolami, publikacją i usuwaniem. Starsza wersja aplikacji na telefonie, która tych przycisków nie
+  jej nie zapisuje, a naraz może ich być najwyżej 10 jednego rodzaju (usunięć 5). Dziś to zaproszenie kierownika, stawki,
+  dodatki, usunięcia i przywrócenia. Kolejne dojdą razem z rolami i publikacją. Starsza wersja aplikacji na telefonie, która tych przycisków nie
   ma, mówi wprost, co czeka, i że trzeba zaktualizować aplikację albo potwierdzić to w tej samej rozmowie na stronie.
 - **Cel:** asystent zrobi wszystko, co ta osoba może zrobić w aplikacji, zawsze po zatwierdzeniu planu (poza prośbami pracownika,
   które zapisują się od razu). Usuwać będzie tylko to, co przez 24 godziny da się przywrócić. Kolejność prac: `docs/plan.md` 88.

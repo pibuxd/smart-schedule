@@ -437,6 +437,15 @@ MANAGER_TOOLS = (
         fixed=_company(location_id="location_id"),
     ),
     ApiTool(
+        "deleted",
+        "/api/companies/{company_id}/deletions",
+        "Lista „Usunięte”: co usunięto w lokalach, które prowadzę (title: nazwa rzeczy, location_name), kto i kiedy "
+        "(deleted_by_name, deleted_at), czy przez asystenta (via=assistant), do kiedy da się to przywrócić (waiting: "
+        "can_restore i expires_at) i co już przywrócono albo przepadło po 24 godzinach (earlier). Tylko nazwy i czas: "
+        "co było w środku usuniętej rzeczy, tego tu nie ma.",
+        fixed=_company(),
+    ),
+    ApiTool(
         "subscription",
         "/api/companies/{company_id}/subscription",
         "Dostęp firmy: do kiedy działa i czy to okres próbny.",
@@ -627,6 +636,11 @@ class Toolbox:
                     row["period_id"] = row.pop("id")  # as the tools call it: the model passed it as version_id
         elif tool.name == "my_notifications" and isinstance(body, dict):
             _without_leave(body)
+        elif tool.name == "deleted" and isinstance(body, dict):
+            # The name of a deleted rate says its amount; a question about what was deleted is not one about money.
+            for row in [*(body.get("waiting") or []), *(body.get("earlier") or [])]:
+                if isinstance(row, dict) and isinstance(row.get("title"), str):
+                    row["title"] = _TITLE_AMOUNT.sub("", row["title"])
         elif tool.name == "handover_shifts" and isinstance(body, list):
             for row in body:
                 if isinstance(row, dict):
@@ -773,6 +787,7 @@ HOUR_FIELDS = {
 PAY_TOOLS = ("my_schedule", "hours_report", "pay_settings", "personal_rates", "change_history")
 _AMOUNT = r"((?:\d{1,3}(?:[ \xa0\u202f]\d{3})+|\d+)(?:[.,]\d+)?)"  # also "11 728"
 MONEY_CLAIM = re.compile(rf"(?<![\w.,]){_AMOUNT}\s*(?:zł|pln)", re.I)
+_TITLE_AMOUNT = re.compile(rf",?\s*{_AMOUNT}\s*zł")
 HOUR_CLAIM = re.compile(rf"(?<![\w.,:]){_AMOUNT}\s*(?:godz\w*|h\b)", re.I)
 NO_VERIFIED_DATA = (
     "Nie udało mi się potwierdzić tej odpowiedzi w aktualnych danych. Sprawdź okres i osobę lub spróbuj ponownie."

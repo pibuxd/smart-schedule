@@ -1903,7 +1903,7 @@ def screen_line(period: SchedulePeriod | None) -> str:
 
 def run_command(command_id: str, today: date | None = None) -> str:
     """Worker: ask the assistant, check its plan and save it for the manager to accept. Safe to run twice."""
-    from apps.assistant import claims, companywide, leaves, location_days, rates, supplements
+    from apps.assistant import claims, companywide, leaves, location_days, rates, removals, supplements
 
     command = (
         AssistantCommand.objects.select_related(
@@ -2016,6 +2016,7 @@ def run_command(command_id: str, today: date | None = None) -> str:
                         [
                             _today_line(today),
                             *rates.context_lines(command.location),
+                            *removals.context_lines(command.location),
                             *supplements.context_lines(command.location, today),
                             facts.people_history(command),
                         ]
@@ -2707,6 +2708,7 @@ def check_plan(
         location_days,
         rates,
         reminders,
+        removals,
         shifts,
         supplements,
     )
@@ -3014,11 +3016,13 @@ def check_plan(
     spots = positions_part.check(inviter, location, rate_answer, own_words, positions_part.is_ours(asked_before))
     pay = rates.check(inviter, location, rate_answer, own_words, day, answering, spots.adding())
     extra = supplements.check(inviter, location, rate_answer, own_words, day, answering, spots.adding())
+    gone = removals.check(inviter, location, rate_answer, own_words, screen, removals.is_ours(asked_before))
     lines += everywhere.lines + dates.lines + spots.lines
     already += everywhere.already + dates.already + spots.already + pay.already + extra.already
     company_rules = everywhere.entries
     closed_days, staffing_days = dates.closed, dates.staffing
     position_entries, rate_entries, supplement_entries = spots.entries, pay.entries, extra.entries
+    removal_entries, restore_entries = gone.removals, gone.restores
     rejected = rejected or any(
         part.rejected
         for part in (
@@ -3034,6 +3038,7 @@ def check_plan(
             spots,
             pay,
             extra,
+            gone,
         )
     )
     # A list of people is not one instruction: whoever cannot be invited is left out with a note, the rest stays.
@@ -3065,6 +3070,8 @@ def check_plan(
             "positions": position_entries,
             "rates": rate_entries,
             "supplements": supplement_entries,
+            "removals": removal_entries,
+            "restores": restore_entries,
         }
 
     effects: list[str] = []
@@ -3118,6 +3125,7 @@ def check_plan(
         or spots.question
         or pay.question
         or extra.question
+        or gone.question
         or vacation.question
     )
     if asks:
@@ -3130,7 +3138,7 @@ def check_plan(
         hours_changes, hours_decisions, availability, shift_changes = [], [], [], []
         arrange, arrange_note, remind, ask, decided = None, "", None, None, []
         company_rules, closed_days, staffing_days, rate_entries, supplement_entries = [], [], [], [], []
-        position_entries, leave_entries = [], []
+        position_entries, leave_entries, removal_entries, restore_entries = [], [], [], []
         invites, manager_invites, invite_notes = [], [], invite_notes if only_arrange else []
     if asks:
         notes, already = [], []
@@ -3180,7 +3188,8 @@ def check_plan(
     if hours_changes or hours_decisions:
         notes.insert(0, HOURS_NOTE)
     if not asks:
-        for part in (marks, reminder, first_ask, handovers, vacation, moves, everywhere, dates, spots, pay, extra):
+        parts = (marks, reminder, first_ask, handovers, vacation, moves, everywhere, dates, spots, pay, extra, gone)
+        for part in parts:
             notes[:0] = part.reasons if rejected else part.notes
     notes += invite_notes
     if invites:
@@ -3627,14 +3636,20 @@ def apply_command(ctx: TenantContext, command: AssistantCommand) -> None:
 def confirm_command(ctx: TenantContext, command: AssistantCommand, number: int) -> None:
     """The manager pressed the button of one sensitive entry of the plan. Also after the rest was accepted; the plan
     counts as accepted once nothing in it waits any more."""
-    from apps.assistant import actions
+    from apps.assistant import actions, removals
 
-    with _saving(ctx, command, AssistantCommand.Status.READY, AssistantCommand.Status.APPLIED) as saving:
-        actions.confirm(saving, number)
-        waits = any(not entry["confirmed_at"] for _, entry in actions.to_confirm(saving.plan))
-        if saving.command.status == AssistantCommand.Status.READY and not waits and not actions.ordinary(saving.plan):
-            saving.command.status = AssistantCommand.Status.APPLIED
-            saving.command.decided_at = timezone.now()
+    with transaction.atomic():
+        # The row of "Usunięte" that is coming back is locked before anything else, as its screen does.
+        removals.lock_first(ctx, actions.entry_numbered(command.plan, number))
+        with _saving(ctx, command, AssistantCommand.Status.READY, AssistantCommand.Status.APPLIED) as saving:
+            actions.confirm(saving, number)
+            if saving.notes:
+                saving.command.plan = {**saving.plan, "notes": [*(saving.plan.get("notes") or []), *saving.notes]}
+            plan = saving.command.plan
+            waits = any(not entry["confirmed_at"] for _, entry in actions.to_confirm(plan))
+            if saving.command.status == AssistantCommand.Status.READY and not waits and not actions.ordinary(plan):
+                saving.command.status = AssistantCommand.Status.APPLIED
+                saving.command.decided_at = timezone.now()
 
 
 def drop_file_text(attachment: dict | None) -> dict | None:

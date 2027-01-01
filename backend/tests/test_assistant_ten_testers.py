@@ -528,6 +528,8 @@ MANAGER_PLACES = (
     "Odbierz rolę kierownika",
     "Zatwierdź urlop",
     "Cofnij zgodę",
+    "Usunięte",
+    "Przywróć",
 )
 
 

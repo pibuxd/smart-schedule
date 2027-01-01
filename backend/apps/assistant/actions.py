@@ -7,12 +7,14 @@ and a module with its `check` and `apply`.
 
 The parts (`Part`): `everyday` answers questions and prepares changes of the schedule and of a period; `settings`
 prepares settings of the company's locations (rules for good, closed days, the staffing of a date); `people` prepares
-hourly rates, supplements to them and positions, and reads nothing but the manager's own words (docs/plan.md 93). Each
+hourly rates, supplements to them and positions, and what is deleted or restored (98), and reads nothing but the
+manager's own words (docs/plan.md 93). Each
 part's answer schema has only its own fields, so the everyday part cannot express a change of settings or of pay,
 whatever a message says.
 
-A sensitive action (`Action.button`: who manages a location, rates, later publishing and deleting) never hides in a
-longer plan: "Zatwierdź zmiany" leaves it alone, and each of its entries has a button of its own (docs/plan.md 90).
+A sensitive action (`Action.button`: who manages a location, rates, deleting and restoring, later publishing) never
+hides in a longer plan: "Zatwierdź zmiany" leaves it alone, and each of its entries has a button of its own
+(docs/plan.md 90).
 """
 
 from __future__ import annotations
@@ -35,6 +37,7 @@ from apps.assistant import (
     positions,
     rates,
     reminders,
+    removals,
     services,
     shifts,
     supplements,
@@ -180,6 +183,24 @@ ACTIONS = (
         button="Zmień dodatek",  # each entry names its own: "Dodaj dodatek", "Zakończ dodatek"
         saved="Dodatek zapisany.",
     ),
+    Action(
+        "removals",
+        ("removals",),
+        ("removals",),
+        lambda s: removals.apply(s.ctx, s.location, s.entry),
+        part=Part.PEOPLE,
+        button=removals.DELETE_BUTTON,
+        saved=removals.DELETED,
+    ),
+    Action(
+        "restores",
+        ("restores",),
+        ("restores",),
+        lambda s: removals.restore(s.ctx, s.entry, s.notes),
+        part=Part.PEOPLE,
+        button=removals.RESTORE_BUTTON,
+        saved=removals.RESTORED,
+    ),
     Action("reminder", ("remind_availability",), ("reminder",), lambda s: reminders.apply(s.ctx, s.location, s.plan)),
     Action("ask", ("ask_availability",), ("ask",), lambda s: collecting.apply(s.ctx, s.location, s.plan)),
     Action("claims", ("claim_decisions",), ("claims",), lambda s: claims.apply(s.ctx, s.location, s.plan)),
@@ -208,6 +229,11 @@ def ordinary(plan: dict[str, Any] | None) -> list[Action]:
 def to_confirm(plan: dict[str, Any] | None) -> list[tuple[Action, dict[str, Any]]]:
     """The entries with buttons of their own, confirmed ones too."""
     return [(action, entry) for action in in_plan(plan) if action.button for entry in plan[action.plan[0]]]
+
+
+def entry_numbered(plan: dict[str, Any] | None, number: int) -> dict[str, Any] | None:
+    """The sensitive entry with this number, before anything is locked."""
+    return next((entry for _, entry in to_confirm(plan) if entry.get("number") == number), None)
 
 
 def numbered(plan: dict[str, Any]) -> dict[str, Any]:

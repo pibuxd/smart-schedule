@@ -67,7 +67,7 @@ DJANGO_DEBUG=1 uv run python manage.py runserver          # API on :8000
 DJANGO_DEBUG=1 uv run python manage.py procrastinate worker   # all queues (in Docker: `worker`, `assistant`, `solver`)
 uv run python manage.py assistant_misses --days 30 > misses.csv   # what the assistant could not turn into settings
 uv run python manage.py assistant_costs --month 2026-11 --by person > costs.csv   # what the assistant cost (also --by location|company)
-docker compose exec -T -e PART=1 api python manage.py shell < tryouts/assistant.py   # talk to the real model, saves nothing (parts 1-14, docs/plan.md 79)
+docker compose exec -T -e PART=1 api python manage.py shell < tryouts/assistant.py   # talk to the real model, saves nothing (parts 1-15, docs/plan.md 79)
 uv run python manage.py generate_schedule --company 6a1e0000-0000-4000-8000-000000000001  # try the generator now
 uv run python manage.py tester_location [--name "…"] [--days 90]   # the store testers' location: create it or see places
 uv run python manage.py review_account [--reset|--delete]  # the store reviewers' demo company (REVIEW_LOGIN_* set)
@@ -298,6 +298,14 @@ public address, never commit server addresses, passwords or keys.
   leaves it alone and each entry has its own button (`actions.sensitive_entry`, `services.confirm_command`, docs/plan.md
   90); the web and the app show such entries by themselves. A new place where the model reads what other people wrote gets
   a conversation in `PART=10` of the try-outs.
+  Deleting and restoring from the chat (`PeoplePlan.removals` / `restores` → `assistant/removals.py`, docs/plan.md 98):
+  a position, a kind of shift, a person in the location, a draft, the published schedule and a period, each with the
+  button "Usuń (cofniesz przez 24 godziny)", through the screens' own delete functions with `via="assistant"`, and only
+  when the manager's own message speaks of deleting and names the thing (`MAX_REMOVALS` a message). What goes with it
+  is worded by the app from `deletions.effects`. "Cofnij to" and "przywróć …" become a "Przywróć" button that calls
+  `deletions.services.restore`; `confirm_command` takes the `Deletion` row before the plan's own locks
+  (`removals.lock_first`). The model reads "Usunięte" only through the tool `deleted` (titles without amounts). A new
+  kind the assistant may delete is a branch of `removals.check` and `_carry_out`, never a delete of its own.
 - "Historia zmian" (`apps/history`, docs/plan.md 91): a change of rules, pay, rights, a publication or a deletion is
   written with `history.services.record` in the same transaction, with the old and the new value; `ChangeRecord` rows are
   only ever added. Rules go through `history.rules.tracked` (it also notifies the location's managers when the owner or
