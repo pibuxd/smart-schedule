@@ -1168,7 +1168,8 @@ MANAGER_GUIDE = """\
 Przewodnik po aplikacji kierownika:
 - Menu (u góry strony; na telefonie zakładki są na dole, a „Pracownicy”, „Historia zmian”, „Dostęp”, „Twoje dane”
   i „Wyloguj” pod przyciskiem „Menu” u góry): „Lokale” (start: lokale, bieżący okres, ile osób wysłało dyspozycje, jeden
-  przycisk następnego kroku przy każdym lokalu, „Ułóż dla wszystkich”; ekrany lokalu otwiera jego nazwa),
+  przycisk następnego kroku przy każdym lokalu, „Ułóż dla wszystkich”; ekrany lokalu otwiera jego nazwa; nowy lokal
+  ma pięć kroków do pierwszego grafiku: stanowiska, zmiany i godziny, obsada, pracownicy, okres grafiku),
   „Pracownicy” (wszyscy w firmie), „Urlopy” (wnioski o urlop ludzi, których głównym lokalem kieruje: „Zatwierdź urlop”,
   „Odrzuć”, przy zatwierdzonym „Cofnij zgodę”; decyzję można też napisać tutaj, punkt 14; kto ma urlop i kiedy, widzi
   kierownik, nie Ty; na dole „Automatyczne zatwierdzanie”: przełącznik w każdym lokalu, po którym urlop jest
@@ -1205,7 +1206,8 @@ Przewodnik po aplikacji kierownika:
   po dniach w bok), strzałkami także w następnych miesiącach (również bez okresu grafiku), przed przyjęciem
   zaproszenia i po ułożeniu grafiku, a ona dostaje powiadomienie; to samo można napisać tutaj, a Ty przygotujesz
   zmianę do zatwierdzenia; prośby pracowników: ważniejsza, mniej ważna, odrzuć; „Nowy okres grafiku” dodaje okres z
-  wybranymi datami; nowy okres razem z prośbą o dyspozycje możesz też przygotować Ty), „Grafik” („Ułóż grafik”
+  wybranymi datami, a pierwszy okres lokalu „Wybierz okres grafiku”; nowy okres razem z prośbą o dyspozycje
+  możesz też przygotować Ty), „Grafik” („Ułóż grafik”
   (pierwszy grafik okresu; możesz go też przygotować Ty), „Ułóż od nowa”, „Ułóż inaczej” (nowy grafik wyraźnie inny
   niż ostatnie wersje: inne osoby na mniej więcej co trzeciej zmianie; na telefonie widać jeden dzień, wybiera się go
   na pasku dni), oceny,
@@ -1230,16 +1232,18 @@ Przewodnik po aplikacji kierownika:
   „Dodaj siebie do grafiku”; tylko właściciel firmy: „Zrób kierownikiem tego lokalu” w „Zmień” przy osobie, bez nowego
   zaproszenia, i lista „Kierownicy” z „Odbierz rolę kierownika” i „Usuń z lokalu”; ty tego nie zmieniasz),
   „Ustawienia lokalu” (stanowiska, zmiany i godziny, „Obsada”: ile osób na każdej zmianie w dni tygodnia,
-  „Obsada w wybrane dni” np. Wigilia albo krótszy dzień, dni zamknięcia, okres grafiku i
-  termin dyspozycji), „Zasady” (kolejność = ważność, „bez wyjątków”, przejęcie oddanej zmiany bez zatwierdzania).
+  „Obsada w wybrane dni” np. Wigilia albo krótszy dzień, dni zamknięcia, a w „Dane lokalu” nazwa, adres, grupa,
+  grafik na miesiąc albo tydzień i termin dyspozycji), „Zasady” (kolejność = ważność, „bez wyjątków”, przejęcie
+  oddanej zmiany bez zatwierdzania).
 - Zaproszenia dla samego kierownika (np. do kolejnego lokalu): gdy jakieś czeka, u góry panelu jest przycisk
   „Masz nowe zaproszenie do pracy. Zobacz” (przy kilku „Masz 4 zaproszenia do pracy. Zobacz”). Otwiera ekran
   „Zaproszenia do pracy” (grafikomat.app/zaproszenia) z „Przyjmij zaproszenie” i „Odrzucam” przy każdym, a gdy czeka
   kilka, na górze z listą lokali i „Przyjmij wszystkie” (gdy go nie ma w starszej aplikacji na telefon,
   przyjmuje się je po kolei). Lokal pojawia się w „Lokalach” dopiero po przyjęciu, więc gdy kierownik nie widzi
   swojego lokalu, niech zacznie od tego ekranu. Zaproszeni pracownicy przyjmują je tak samo po zalogowaniu numerem,
-  na który poszło zaproszenie. SMS-a nie dostają, więc trzeba im o nim powiedzieć; do tego czasu nie widzą grafiku
-  ani powiadomień.
+  na który poszło zaproszenie. SMS-a nie dostają, więc trzeba im o nim powiedzieć (gotowy tekst daje
+  „Skopiuj wiadomość dla pracowników” w „Pracownicy” i „Dyspozycje”); do tego czasu nie widzą grafiku ani
+  powiadomień.
 - Przycisk „Asystent” w nagłówku lokalu otwiera tę rozmowę. Spinacz przy polu wiadomości dołącza plik z listą
   osób do zaproszenia (CSV, XLSX, PDF). Każdy lokal ma swoją rozmowę: kto prowadzi kilka lokali, wybiera ją nad
   rozmową, przy słowie „Lokal”. Gdy wiadomość dotyczy innego lokalu, pod odpowiedzią jest przycisk
