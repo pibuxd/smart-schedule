@@ -59,7 +59,7 @@ export function MyScheduleScreen({
     if (fixedTime || !shifts?.length) return
     const now = Date.now()
     const boundaries = shifts
-      .flatMap((s) => [Date.parse(counted(s).start_at), Date.parse(counted(s).end_at)])
+      .flatMap((s) => [Date.parse(s.start_at), Date.parse(s.end_at)])
       .filter((t) => t > now)
     // Midnight as well: "jutro" becomes "dzisiaj".
     const delay = Math.min(addDays(new Date(now), 1).getTime(), ...boundaries) - now + 1
@@ -84,7 +84,7 @@ export function MyScheduleScreen({
     )
   }
   const data = schedule.data.data as MyScheduleOut
-  const ahead = (shift: MyShiftOut) => Date.parse(counted(shift).end_at) > today.getTime()
+  const ahead = (shift: MyShiftOut) => Date.parse(shift.end_at) > today.getTime()
   const [next, ...rest] = data.shifts.filter(ahead)
   // A shift that ended while the screen was open moves to "Minione zmiany" at once (newest first), so
   // "Zgłoś inne godziny" stays at hand right when the work ends.
@@ -219,25 +219,19 @@ function MonthTotal({ month }: { month: MonthHoursOut }) {
   )
 }
 
-/** The hours that count: approved other hours, else the schedule's. */
-function counted(shift: MyShiftOut) {
-  return shift.worked ?? shift
-}
-
 function timeRange(shift: MyShiftOut): string {
-  const hours = counted(shift)
-  return `${shortTime(hours.start_time)}–${shortTime(hours.end_time)}`
+  return `${shortTime(shift.start_time)}–${shortTime(shift.end_time)}`
 }
 
-/** Under a shift: the schedule's hours when others count, and my report waiting for the manager. */
+/** Under a shift: its hours before a change (overtime, a shorter shift), and my report waiting for the manager. */
 function HoursNote({ shift }: { shift: MyShiftOut }) {
-  if (!shift.worked && !shift.report) return null
+  if (!shift.changed_from && !shift.report) return null
   return (
     <div className="grid text-sm text-ink-muted">
-      {shift.worked && (
+      {shift.changed_from && (
         <span>
-          W grafiku {shortTime(shift.start_time)}–{shortTime(shift.end_time)}, {differenceText(shift.worked.difference_minutes)}{' '}
-          ({shift.worked.by_manager ? 'od kierownika' : 'zatwierdzone'})
+          Wcześniej {shortTime(shift.changed_from.start_time)}–{shortTime(shift.changed_from.end_time)},{' '}
+          {differenceText(shift.changed_from.difference_minutes)} ({shift.changed_from.by_manager ? 'od kierownika' : 'zatwierdzone'})
         </span>
       )}
       {shift.report && (

@@ -142,11 +142,11 @@ EMPLOYEE_TOOLS = (
     ApiTool(
         "my_schedule",
         "/api/me/schedule",
-        "Ekran „Mój grafik”: moje opublikowane zmiany, które się nie skończyły (shifts: data, godziny z grafiku, "
+        "Ekran „Mój grafik”: moje opublikowane zmiany, które się nie skończyły (shifts: data, godziny, "
         "lokal, stanowisko, kto jest ze mną, czy oddaję zmianę), moje zmiany z ostatnich 14 dni (recent), przy "
-        "zmianie godziny naprawdę zatwierdzone przez kierownika (worked), moje zgłoszenie czekające na kierownika "
-        "(report), moja stawka za godzinę (hourly_rate) i wypłata brutto za zmianę z dodatkami (pay; dodatki tej "
-        "zmiany w supplements: nazwa, godziny dodatku, ile godzin zmiany obejmuje, kwota), suma moich "
+        "zmianie z nadgodzinami albo krótszej godziny sprzed zmiany (changed_from), moje zgłoszenie czekające na "
+        "kierownika (report), moja stawka za godzinę (hourly_rate) i wypłata brutto za zmianę z dodatkami (pay; "
+        "dodatki tej zmiany w supplements: nazwa, godziny dodatku, ile godzin zmiany obejmuje, kwota), suma moich "
         "godzin i wypłata brutto w każdym miesiącu (months: hours, pay, z tego dodatki supplements_pay, godziny bez "
         "stawki unpriced_hours) oraz grafiki ułożone, ale jeszcze nieopublikowane (preparing). Gotowe sumy zmian z "
         "tego wyniku są w sums: razem, w każdym tygodniu (by_week), w weekendy (weekends), na każdym stanowisku "
@@ -410,8 +410,8 @@ MANAGER_TOOLS = (
     ApiTool(
         "handover_shifts",
         "/api/locations/{location_id}/handover-shifts",
-        "Opublikowane zmiany lokalu (dwa tygodnie wstecz, dwa miesiące naprzód) z osobami, godzinami naprawdę "
-        "(worked) i czekającym zgłoszeniem innych godzin (hours_report).",
+        "Opublikowane zmiany lokalu (dwa tygodnie wstecz, dwa miesiące naprzód) z osobami, godzinami sprzed "
+        "nadgodzin albo skrócenia (changed_from) i czekającym zgłoszeniem innych godzin (hours_report).",
         fixed={"location_id": "location_id"},
         narrow=(
             Narrow(
@@ -661,10 +661,12 @@ class Toolbox:
                         entry["position_name"] = names[entry["position_id"]]
         elif tool.name == "hours_report" and isinstance(body, dict) and isinstance(body.get("rows"), list):
             body, parts = self._hours_parts(body, arguments)
+            body.pop("weeks", None)  # the weeks are for the screen: the model asks for days with date_from and date_to
             rows = [row for row in body["rows"] if isinstance(row, dict)]
             held = self._positions_of([row.get("employee_id") for row in rows])
             for row in rows:
                 person = str(row.pop("employee_id", None))
+                row.pop("by_week", None)
                 row["positions"] = held.get(person, [])
                 row["by_position"] = parts["by_person"].get(person, [])
                 row["worked_as"] = [part["position"] for part in row["by_position"]]
@@ -1843,12 +1845,12 @@ def _add_sums(body: Any, arguments: dict) -> None:
 
 
 def _sum_of(shifts: list[dict]) -> dict:
-    """Shifts, hours that count and pay before tax; without a rate the pay is left out, never 0."""
+    """Shifts, hours and pay before tax; without a rate the pay is left out, never 0."""
     paid = [shift["pay"] for shift in shifts if shift.get("pay") is not None]
     extra = sum(part.get("amount") or 0 for shift in shifts for part in shift.get("supplements") or [])
     total = {
         "shifts": len(shifts),
-        "hours": round(sum((shift.get("worked") or shift).get("hours") or 0 for shift in shifts), 2),
+        "hours": round(sum(shift.get("hours") or 0 for shift in shifts), 2),
     }
     if paid:
         total |= {"pay": round(sum(paid), 2), "supplements_pay": round(extra, 2)}

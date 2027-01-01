@@ -54,6 +54,32 @@ class TestSentences:
     def test_the_plan_says_where_a_change_is_saved_not_the_model(self, said, kept):
         assert services._without_app_claims(said) == kept
 
+    @pytest.mark.parametrize(
+        ("said", "ahead", "kept"),
+        [
+            (
+                "Zmieniam Julii w pon. 11.01 godziny z 06:00–14:00 na 15:00–23:00 (dłużej o 2 h).",
+                True,
+                "Zmieniam Julii w pon. 11.01 godziny z 06:00–14:00 na 15:00–23:00.",
+            ),
+            (
+                "Zmieniam godziny na 15:00–23:00. Różnicę widać potem w „Godzinach”.",
+                True,
+                "Zmieniam godziny na 15:00–23:00.",
+            ),
+            ("Ewa zacznie o 11:00. Nadgodzin nie będzie, bo to nowy plan.", True, None),
+            (
+                "Ewa wyszła o 12:00 (krócej o 2 h). Różnicę widać w „Godzinach”.",
+                False,
+                "Ewa wyszła o 12:00. Różnicę widać w „Godzinach”.",
+            ),
+            ("Wpisuję Ewie 11:00–18:00 (pt. 8.01).", True, None),
+        ],
+    )
+    def test_the_plan_counts_the_difference_not_the_model(self, said, ahead, kept):
+        """ "dłużej o 2 h" about two shifts of 8 hours, and overtime promised for a shift still to come (1.01.2027)."""
+        assert services._without_the_difference(said, ahead=ahead) == (kept or said)
+
     def test_a_reply_does_not_guess_who_reads_it(self):
         assert services.right_words("Robisz to sam w „Grafik”. Zrobisz to sama.") == "Robisz to w „Grafik”. Zrobisz to."
 

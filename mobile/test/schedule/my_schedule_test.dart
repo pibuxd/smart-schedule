@@ -561,7 +561,7 @@ void main() {
       );
       await open(tester, s, clock: () => now);
       await tap(tester, find.text('Zgłoś inne godziny'));
-      expect(find.text('To te same godziny, które liczą się teraz.'), findsOneWidget);
+      expect(find.text('To te same godziny, które są w grafiku.'), findsOneWidget);
       // The screen was opened at 11:00; the tap comes at 11:15 by the location's clock.
       now = shiftStart.add(const Duration(hours: 5, minutes: 15));
       await tap(tester, find.text('Wychodzę teraz'));
@@ -601,15 +601,10 @@ void main() {
         shifts: [
           withShift({
             'can_report': true,
-            'worked': {
-              'start_at': shift['start_at'],
-              'end_at': '2026-11-13T15:00:00+01:00',
-              'start_time': '06:00',
-              'end_time': '15:00',
-              'hours': 9,
-              'difference_minutes': 60,
-              'by_manager': false,
-            },
+            'end_at': '2026-11-13T15:00:00+01:00',
+            'end_time': '15:00',
+            'hours': 9,
+            'changed_from': {'start_time': '06:00', 'end_time': '14:00', 'difference_minutes': 60, 'by_manager': false},
             'report': {
               'id': 'h1',
               'start_time': '06:00',
@@ -623,7 +618,7 @@ void main() {
       );
       await open(tester, s, clock: () => shiftStart);
       expect(find.text('6:00–15:00'), findsOneWidget);
-      expect(find.text('W grafiku 6:00–14:00, nadgodziny: +1 h (zatwierdzone)'), findsOneWidget);
+      expect(find.text('Wcześniej 6:00–14:00, nadgodziny: +1 h (zatwierdzone)'), findsOneWidget);
       expect(find.text('Zgłoszone 6:00–16:00: czeka na kierownika'), findsOneWidget);
       await tap(tester, find.text('Zgłoszone inne godziny: zmień albo wycofaj'));
       expect(rich('Czeka na kierownika: 6:00–16:00 (nadgodziny: +2 h)'), findsOneWidget);

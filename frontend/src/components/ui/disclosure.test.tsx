@@ -26,6 +26,20 @@ test('a fold can start open', () => {
   expect(screen.getByRole('group')).toHaveAttribute('open')
 })
 
+test('a helper fold is a low line as wide as its words', () => {
+  const { container } = render(
+    <Disclosure helper summary="Jak działa asystent">
+      <p>Ty decydujesz</p>
+    </Disclosure>,
+  )
+  const line = container.querySelector('summary')!
+  expect(line.className).toContain('min-h-(--touch-helper)')
+  expect(line.className).toContain('w-fit')
+  expect(line.className).not.toContain('min-h-(--touch) ')
+  fireEvent.click(screen.getByText('Jak działa asystent'))
+  expect(screen.getByRole('group')).toHaveAttribute('open')
+})
+
 test('a folded section shows its status next to the heading while closed', () => {
   render(
     <Section title="Jak grafik trzyma się zasad" collapsible status="2 złamane">

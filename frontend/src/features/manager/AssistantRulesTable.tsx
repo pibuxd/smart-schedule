@@ -268,6 +268,7 @@ export function AssistantRulesTable({
 
       {!compact && inherited.length > 0 && (
         <Disclosure
+          helper
           className="text-sm"
           summary={`Pozostałe zasady lokalu w tym okresie (${inherited.length})`}
         >

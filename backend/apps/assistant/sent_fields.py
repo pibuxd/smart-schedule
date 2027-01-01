@@ -33,6 +33,8 @@ _SENT = {
     "CannotMarkOut": "days from_time to_time hours windows prefer_days one_shift_days dropped whole_day own",
     "ChangeLineOut": "what before after",
     "ChangeRecordOut": "at title location_name changes by_name by_role via",
+    # What the schedule said before overtime or a shorter shift (docs/plan.md 98).
+    "ChangedFromOut": "start_time end_time difference_minutes by_manager",
     "ChangesOut": "items older_before",
     "DeletionOut": (
         "title location_name via deleted_by_name deleted_at expires_at can_restore restored_at restored_by_name"
@@ -61,7 +63,7 @@ _SENT = {
     "HoursChangeOut": (
         "id status employee_id employee_name location_id location_name position_name date planned_start_time "
         "planned_end_time planned_hours start_time end_time hours difference_minutes reason by_manager created_at "
-        "decided_at decided_by_name"
+        "decided_at decided_by_name in_advance"
     ),
     "HoursProposalOut": (
         "date start_time end_time planned_start_time planned_end_time difference_minutes location_name "
@@ -94,7 +96,7 @@ _SENT = {
         "id employee_id employee_name status summary employee_corrected unread_reason can_reread "
         "manager_priority manager_rejected created_at lasting carried_from ended ended_by"
     ),
-    "ManagerShiftOut": "id version_id shift employee_id employee_name started offer_id worked hours_report",
+    "ManagerShiftOut": "id version_id shift employee_id employee_name started offer_id changed_from hours_report",
     "MonthHoursOut": "month hours pay supplements_pay unpriced_hours",
     "MyAvailabilityOut": "period days submitted_at submitted_by_manager assistant_reads request_month",
     "MyCalendarOut": "start end days locked unpublished period submitted_at submitted_by_manager location_names",
@@ -106,8 +108,8 @@ _SENT = {
     "MyScheduleOut": "home_location_name shifts recent published_until published months preparing",
     "MyShiftOut": (
         "id date start_at end_at start_time end_time hours location_name position_name shift_type_name away "
-        "coworkers coworker_shifts offer_id offer_status handover_at_once worked report can_report hourly_rate pay "
-        "supplements"
+        "coworkers coworker_shifts offer_id offer_status handover_at_once changed_from report can_report hourly_rate "
+        "pay supplements"
     ),
     "NamedOut": "id name",
     "NeededArrangedOut": "start end published staffed_hours unstaffed_hours unstaffed_shifts",
@@ -169,16 +171,16 @@ _SENT = {
     "VersionOut": (
         "id number status created_at published_at editable period location_id location_name scores shifts employees "
         "positions hard_problems accepted_problems rules unmet_requests unmet_request_count notes history "
-        "restorable deletes today changed_people not_joined"
+        "restorable deletes today changed_people not_joined with_flex"
     ),
     "VersionShiftOut": (
         "id date start_time end_time hours shift_type_id shift_type_name position_id position_name employee_id "
-        "employee_name pinned manual borrowed wish problems past forced overridden worked hours_report own_hours"
+        "employee_name pinned manual borrowed wish problems past forced overridden changed_from hours_report "
+        "own_hours moved_hours"
     ),
     "VersionSummaryOut": "id number status created_at published_at generated created_by_name restored_from",
     "WaitingHoursOut": "id start_time end_time hours difference_minutes reason",
     "WindowOut": "start end",
-    "WorkedOut": "start_at end_at start_time end_time hours difference_minutes by_manager",
 }
 
 # Never the numbers of phones and bank accounts, also when somebody asks for them. And what an employee wrote in a
@@ -186,11 +188,13 @@ _SENT = {
 _KEPT_BACK = {
     "ChangeRecordOut": "id kind location_id",
     "DeletionOut": "id kind location_id",
-    "EmployeeHoursOut": "bank_account",
+    # The weeks of "Godziny" are for the screen: the model asks for days with date_from and date_to.
+    "EmployeeHoursOut": "bank_account by_week",
     # `can_…`: what the "Pracownicy" form may change, only the screen needs it.
     "EmployeeOut": "revision phone bank_account other_company can_change_account can_change_phone can_remove",
     "HoursChangeOut": "assignment_id",
     "HoursProposalOut": "assignment_id",
+    "HoursReportOut": "weeks",
     "InvitationOut": "phone deletion_id",
     "ManagerOfferOut": "assignment_id",
     "ManagerRequestOut": "text asked exchange",
@@ -201,6 +205,7 @@ _KEPT_BACK = {
     "PersonAvailabilityOut": "leave",
     "ShiftToGiveOut": "assignment_id",
     "VersionShiftOut": "assignment_id",
+    "WeekHoursOut": "start end hours",
 }
 
 SENT = {schema: frozenset(fields.split()) for schema, fields in _SENT.items()}

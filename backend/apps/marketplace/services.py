@@ -38,7 +38,7 @@ from apps.scheduling.models import Assignment, AssignmentEvent, SchedulePeriod, 
 from apps.scheduling.problem_builder import build_problem_for_version
 from apps.staffing.models import EmployeeProfile, Position, works_in_q
 from apps.staffing.removal import lock_person
-from apps.worktime.services import changed_hours, hours_conflicts, person_got_shift, person_left_shift
+from apps.worktime.services import person_left_shift
 from engine.explain import added_violations, new_waived_violations, without_pin
 from engine.problem import Problem
 from engine.scoring import score
@@ -161,23 +161,16 @@ def _added(before: ValidationReport, after: ValidationReport, gained: dict[str, 
     return tuple(dict.fromkeys(v.message for v in added))
 
 
-def _verdicts(
-    assignment: Assignment, candidates, problem: Problem, schedule, plain=None, changed=None
-) -> list[Verdict]:
+def _verdicts(assignment: Assignment, candidates, problem: Problem, schedule, plain=None) -> list[Verdict]:
     """`check_assignment` for people already chosen, in a schedule already read. `plain`: the report of that schedule
-    as it is, `changed`: their `changed_hours`, when the caller has them."""
+    as it is, when the caller has it."""
     key = assignment.shift.slot_key
     unpinned = without_pin(problem, key)
     before = plain if plain is not None and unpinned is problem else validate(unpinned, schedule)
-    # Approved other hours of a candidate's neighbouring shift that run into this one would count twice.
-    hours = hours_conflicts(assignment.shift, [p.pk for p in candidates], changed=changed)
     verdicts = []
     for person in candidates:
         gained = {key: str(person.pk)}
-        problems = _added(before, validate(unpinned, {**schedule, **gained}), gained)
-        if str(person.pk) in hours:
-            problems = (*problems, hours[str(person.pk)])
-        verdicts.append(Verdict(person, problems))
+        verdicts.append(Verdict(person, _added(before, validate(unpinned, {**schedule, **gained}), gained)))
     return verdicts
 
 
@@ -216,8 +209,6 @@ def check_offers(asked: Sequence[tuple[ShiftOffer, Sequence[EmployeeProfile]]]) 
     """offer id -> `check_people` of that offer and those people. For lists: each schedule is read once, however many
     of its shifts are given away (reading a month of a big location takes a quarter of a second); so are the people."""
     found = _with_position(asked)
-    everyone = {person.pk for people in found.values() for person in people}
-    changed = changed_hours([offer.assignment.shift for offer, _ in asked], everyone)
     by_version: dict = defaultdict(list)
     for offer, _ in asked:
         if found[offer.pk]:
@@ -229,7 +220,7 @@ def check_offers(asked: Sequence[tuple[ShiftOffer, Sequence[EmployeeProfile]]]) 
         built, schedule = build_problem_for_version(version, extra_employees=sorted(ids))
         plain = validate(built.problem, schedule)
         for offer in offers:
-            result[offer.pk] = _verdicts(offer.assignment, found[offer.pk], built.problem, schedule, plain, changed)
+            result[offer.pk] = _verdicts(offer.assignment, found[offer.pk], built.problem, schedule, plain)
     return result
 
 
@@ -390,8 +381,9 @@ def _move(assignment: Assignment, to: EmployeeProfile, pinned: bool = True, forc
 
 def _transfer(published: Assignment, taker: EmployeeProfile, reason: str, by, now, forced: bool = False) -> None:
     """Move a published shift (and the newest draft's copy, when it still has the same person) to `taker`, with
-    a history row; the person before loses their other hours of it (`worktime.person_left_shift`). The caller
-    holds the locks and saves the scores afterwards (`_rescore`). `forced`: the manager overruled the validator."""
+    a history row. The shift keeps its hours; a report or an approved change of them ends for the person before
+    (`worktime.person_left_shift`). The caller holds the locks and saves the scores afterwards (`_rescore`). `forced`:
+    the manager overruled the validator."""
     shift = published.shift
     before = published.employee_id
     _move(published, taker, pinned=not forced, forced=forced)
@@ -444,7 +436,6 @@ def _hand_over(offer: ShiftOffer, claim: ShiftClaim, taker: EmployeeProfile, by,
     now = timezone.now()
     shift = offer.assignment.shift
     _transfer(offer.assignment, taker, AssignmentEvent.Reason.OFFER, by, now)
-    person_got_shift(offer.assignment)
     _rescore(shift.version)
 
     claim.status = ShiftClaim.Status.APPROVED
@@ -595,7 +586,6 @@ def manager_reassign(assignment: Assignment, taker: EmployeeProfile, user, force
         shift = assignment.shift
         before = assignment.employee
         _transfer(assignment, taker, AssignmentEvent.Reason.MANUAL, user, now, forced=bool(problems))
-        person_got_shift(assignment)
         _rescore(shift.version)
         _end_offer_after_change(assignment, taker, user, now)
 
@@ -621,10 +611,7 @@ def swap_problems(first: Assignment, second: Assignment) -> tuple[str, ...]:
     keys = (first.shift.slot_key, second.shift.slot_key)
     problem = without_pin(without_pin(built.problem, keys[0]), keys[1])
     gained = {keys[0]: str(second.employee_id), keys[1]: str(first.employee_id)}
-    problems = _added(validate(problem, schedule), validate(problem, {**schedule, **gained}), gained)
-    gets_first = hours_conflicts(first.shift, [second.employee_id], exclude=[second.pk])
-    gets_second = hours_conflicts(second.shift, [first.employee_id], exclude=[first.pk])
-    return (*problems, *gets_first.values(), *gets_second.values())
+    return _added(validate(problem, schedule), validate(problem, {**schedule, **gained}), gained)
 
 
 def manager_swap(first: Assignment, second: Assignment, user, force: bool = False) -> None:
@@ -644,8 +631,6 @@ def manager_swap(first: Assignment, second: Assignment, user, force: bool = Fals
         one, two = people[first.employee_id], people[second.employee_id]
         _transfer(first, two, AssignmentEvent.Reason.SWAP, user, now, forced=bool(problems))
         _transfer(second, one, AssignmentEvent.Reason.SWAP, user, now, forced=bool(problems))
-        person_got_shift(first)
-        person_got_shift(second)
         _rescore(first.shift.version)
         for row in (first, second):
             _end_offer_after_change(row, None, user, now)

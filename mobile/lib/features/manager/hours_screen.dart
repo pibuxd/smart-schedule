@@ -8,6 +8,7 @@ import '../../shared/dates.dart';
 import '../../shared/money.dart';
 import '../../ui/status.dart';
 import '../../ui/theme.dart';
+import '../availability/state_look.dart';
 import '../employee/employee_shell.dart';
 import '../schedule/schedule_data.dart';
 import 'manager_data.dart';
@@ -26,6 +27,13 @@ String hoursNumber(num value) {
   return '${hundredths < 0 ? '−' : ''}$grouped${rest.isEmpty ? '' : ',$rest'}';
 }
 
+/// "4–10.01", or "31.01" when only one day of the week is in the month.
+String weekWords(WeekHoursOut week) {
+  final last = parseDate(week.end);
+  final days = week.start == week.end ? '' : '${parseDate(week.start).day}–';
+  return '$days${last.day}.${last.month.toString().padLeft(2, '0')}';
+}
+
 /// "Godziny" (the website's `HoursScreen`): reports of other hours to decide, the manager's own change of hours, and
 /// the hours of published shifts in a month per person, with the pay. The CSV for payroll stays on the website.
 class HoursTab extends ConsumerStatefulWidget {
@@ -39,6 +47,9 @@ class _HoursTabState extends ConsumerState<HoursTab> {
   /// The month picked with the arrows; null = this month. The tab lives as long as the app, so on 1 December "this
   /// month" must not stay November.
   String? _picked;
+
+  /// The month as a whole, or every week apart.
+  bool _weeks = false;
 
   @override
   Widget build(BuildContext context) {
@@ -61,7 +72,13 @@ class _HoursTabState extends ConsumerState<HoursTab> {
             )
           : const LoadingView('Liczę godziny…');
     } else {
-      hours = _HoursList(data: data, thisMonth: thisMonth, onShowMonth: showMonth);
+      hours = _HoursList(
+        data: data,
+        thisMonth: thisMonth,
+        onShowMonth: showMonth,
+        weeks: _weeks,
+        onWeeks: (weeks) => setState(() => _weeks = weeks),
+      );
     }
 
     return TabScreen(
@@ -100,11 +117,19 @@ class _HoursTabState extends ConsumerState<HoursTab> {
 
 /// The month's hours per person, as cards instead of the website's wide table.
 class _HoursList extends StatelessWidget {
-  const _HoursList({required this.data, required this.thisMonth, required this.onShowMonth});
+  const _HoursList({
+    required this.data,
+    required this.thisMonth,
+    required this.onShowMonth,
+    required this.weeks,
+    required this.onWeeks,
+  });
 
   final HoursReportOut data;
   final String thisMonth;
   final ValueChanged<String> onShowMonth;
+  final bool weeks;
+  final ValueChanged<bool> onWeeks;
 
   @override
   Widget build(BuildContext context) {
@@ -124,6 +149,34 @@ class _HoursList extends StatelessWidget {
         ],
       );
     }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            for (final (value, label) in const [(false, 'Cały miesiąc'), (true, 'Tygodnie')]) ...[
+              if (value) const SizedBox(width: 8),
+              Expanded(
+                child: ChoiceBox(
+                  chosen: weeks == value,
+                  onTap: () => onWeeks(value),
+                  child: Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: 12),
+        if (weeks) _WeeksList(data: data) else _month(),
+      ],
+    );
+  }
+
+  Widget _month() {
     final names = {for (final l in data.locations) l.id: l.name};
     final many = data.locations.length > 1;
     // Only when someone worked other hours than the schedule says.
@@ -241,6 +294,105 @@ class _HoursList extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// Each person's hours week by week; the weeks add up to the same month as in the other view.
+class _WeeksList extends StatelessWidget {
+  const _WeeksList({required this.data});
+
+  final HoursReportOut data;
+
+  @override
+  Widget build(BuildContext context) {
+    final weeks = data.weeks ?? const <WeekHoursOut>[];
+    // Only a month from a Monday to a Sunday has nothing but whole weeks.
+    final cut =
+        weeks.isNotEmpty &&
+        (weekdayIndex(parseDate(weeks.first.start)) > 0 || weekdayIndex(parseDate(weeks.last.end)) < 6);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final row in data.rows) ...[
+          _WeeksCard(
+            name: row.name,
+            under: row.homeLocationName,
+            total: row.total,
+            weeks: [for (final (n, week) in weeks.indexed) (weekWords(week), row.byWeek?.elementAtOrNull(n) ?? 0)],
+            partial: row.elsewhere,
+          ),
+          const SizedBox(height: 8),
+        ],
+        _WeeksCard(
+          name: 'Razem',
+          total: data.total,
+          weeks: [for (final week in weeks) (weekWords(week), week.hours)],
+          frame: Border.all(color: AppColors.ink, width: 2),
+        ),
+        if (cut) ...[
+          const SizedBox(height: 8),
+          const Text('Tydzień na przełomie miesięcy ma tu tylko dni z tego miesiąca.', style: _small),
+        ],
+      ],
+    );
+  }
+}
+
+class _WeeksCard extends StatelessWidget {
+  const _WeeksCard({
+    required this.name,
+    required this.total,
+    required this.weeks,
+    this.under,
+    this.partial = false,
+    this.frame,
+  });
+
+  final String name;
+  final String? under;
+  final num total;
+  final List<(String, num)> weeks;
+
+  /// Some of the person's hours are in locations this manager does not run.
+  final bool partial;
+  final BoxBorder? frame;
+
+  @override
+  Widget build(BuildContext context) {
+    const bold = TextStyle(fontWeight: FontWeight.w700);
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: frame ?? Border.all(color: AppColors.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: Text(name, style: bold)),
+              Text('${hoursNumber(total)} h', style: bold),
+            ],
+          ),
+          if (under != null) Text(under!, style: _small),
+          const SizedBox(height: 4),
+          for (final (days, hours) in weeks)
+            MergeSemantics(
+              child: Row(
+                children: [
+                  Expanded(child: Text(days)),
+                  Text(hours == 0 ? '–' : '${hoursNumber(hours)} h'),
+                ],
+              ),
+            ),
+          if (partial)
+            const Text('Pracuje też w lokalach, których nie prowadzisz, więc suma jest niepełna.', style: _warning),
+        ],
+      ),
     );
   }
 }

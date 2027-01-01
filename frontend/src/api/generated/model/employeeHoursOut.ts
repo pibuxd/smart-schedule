@@ -15,6 +15,7 @@ export interface EmployeeHoursOut {
   longer?: number;
   shorter?: number;
   by_location: LocationHoursOut[];
+  by_week?: number[];
   elsewhere: boolean;
   pay?: number | null;
   supplements_pay?: number | null;

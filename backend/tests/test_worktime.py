@@ -10,6 +10,7 @@ import pytest
 from django.db import connections
 from django.test import Client
 from django.utils import timezone
+from ninja.errors import HttpError
 
 from apps.notifications.models import Notification
 from apps.notifications.services import notification_text
@@ -132,7 +133,7 @@ def test_employee_reports_overtime_and_the_manager_approves(api, bakery):
     api.login(user_of(b["ola"]))
     mine = api.get(f"/api/me/schedule?company_id={b['company'].id}").json()
     [recent] = [s for s in mine["recent"] if s["id"] == str(row.pk)]
-    assert recent["worked"] is None and recent["report"]["end_time"] == "15:30" and recent["can_report"]
+    assert recent["changed_from"] is None and recent["report"]["end_time"] == "15:30" and recent["can_report"]
 
     api.login(b["manager"])
     listing = api.get(f"/api/manager/hours-changes?company_id={b['company'].id}").json()
@@ -156,11 +157,15 @@ def test_employee_reports_overtime_and_the_manager_approves(api, bakery):
     mine = api.get(f"/api/me/schedule?company_id={b['company'].id}").json()
     [recent] = [s for s in mine["recent"] if s["id"] == str(row.pk)]
     assert recent["report"] is None
-    assert recent["worked"]["start_time"] == "06:00" and recent["worked"]["end_time"] == "15:30"
-    assert recent["worked"]["hours"] == 9.5 and recent["worked"]["difference_minutes"] == 90
+    assert (recent["start_time"], recent["end_time"], recent["hours"]) == ("06:00", "15:30", 9.5)
+    assert recent["changed_from"] == {
+        "start_time": "06:00",
+        "end_time": "14:00",
+        "difference_minutes": 90,
+        "by_manager": False,
+    }
     month = next(m for m in mine["months"] if m["month"] == f"{yesterday:%Y-%m}")
     assert month["hours"] == 9.5
-    assert recent["hours"] == 8  # the schedule itself is the plan
 
 
 def test_leaving_early_while_the_shift_runs_and_a_rejection(api, bakery):
@@ -180,7 +185,7 @@ def test_leaving_early_while_the_shift_runs_and_a_rejection(api, bakery):
     api.login(user_of(b["ola"]))
     mine = api.get(f"/api/me/schedule?company_id={b['company'].id}").json()
     [running] = [s for s in mine["shifts"] if s["id"] == str(row.pk)]
-    assert running["report"]["end_time"] == leave and running["worked"] is None
+    assert running["report"]["end_time"] == leave and running["changed_from"] is None
 
     api.login(b["manager"])
     rejected = api.post(f"/api/hours-changes/{sent.json()['id']}/reject")
@@ -263,7 +268,7 @@ def test_the_manager_sets_hours_alone_and_brings_the_plan_back(api, bakery):
     )
 
     assert shorter.status_code == 200, shorter.json()
-    assert shorter.json()["worked"]["end_time"] == "12:00" and shorter.json()["worked"]["by_manager"]
+    assert shorter.json()["end_time"] == "12:00" and shorter.json()["changed_from"]["by_manager"]
     [told] = notes("hours_set")
     assert told.user_id == user_of(b["ola"]).pk
     assert "krócej o 2 h" in notification_text(told.kind, told.payload)
@@ -274,7 +279,8 @@ def test_the_manager_sets_hours_alone_and_brings_the_plan_back(api, bakery):
         f"/api/assignments/{row.pk}/hours",
         {"employee_id": str(row.employee_id), "start_time": "06:00", "end_time": "14:30"},
     )
-    assert longer.json()["worked"]["difference_minutes"] == 30
+    assert longer.json()["changed_from"]["difference_minutes"] == 30  # against the first plan, not the last change
+    assert longer.json()["planned_end_time"] == "14:00"
     assert list(HoursChange.objects.order_by("created_at").values_list("status", flat=True)) == [
         "replaced",
         "approved",
@@ -297,11 +303,11 @@ def test_the_manager_sets_hours_alone_and_brings_the_plan_back(api, bakery):
         {"employee_id": str(row.employee_id), "start_time": "06:00", "end_time": "14:00"},
     )
 
-    assert back.status_code == 200 and back.json()["worked"] is None
+    assert back.status_code == 200 and back.json()["changed_from"] is None
     assert not HoursChange.objects.filter(status="approved").exists()
     assert hours_of(api, b, day, "Pracownik")["total"] == 8
     last = Notification.objects.filter(kind="hours_set").order_by("-created_at").first()
-    assert "przywrócił godziny z grafiku" in notification_text(last.kind, last.payload)
+    assert "przywrócił poprzednie godziny" in notification_text(last.kind, last.payload)
     assert (
         api.post(
             f"/api/assignments/{row.pk}/hours",
@@ -364,7 +370,8 @@ def test_a_correction_that_gives_the_shift_to_someone_else_ends_the_report(api, 
     assert HoursChange.objects.get(pk=waiting["id"]).status == "expired"
     assert HoursChange.objects.get(pk=kept.pk).status == "expired"
     body = api.get(f"/api/reports/hours?company_id={b['company'].id}&month={day:%Y-%m}").json()
-    assert [(r["name"], r["total"]) for r in body["rows"]] == [("Ewa Nowak", 16)]  # Ola's 10 h no longer count
+    # What the schedule shows is what counts: Ewa has the shift as it is there, 06:00–16:00, with no overtime of hers.
+    assert [(r["name"], r["total"], r["longer"]) for r in body["rows"]] == [("Ewa Nowak", 18, 0)]
     assert api.post(f"/api/hours-changes/{waiting['id']}/approve").status_code == 409
     # Ola hears about both: the report that ended and the approved hours that stopped counting.
     told = {n.payload["change_id"]: n for n in notes("hours_lost")}
@@ -374,13 +381,14 @@ def test_a_correction_that_gives_the_shift_to_someone_else_ends_the_report(api, 
     dropped = notification_text("hours_lost", told[str(kept.pk)].payload)
     assert "zatwierdzone godziny już się nie liczą" in dropped and "nadgodziny: +2 h" in dropped
 
-    # The next correction says nothing again; giving the shift back brings the plan, not the old hours.
+    # The next correction says nothing again; the shift given back has the hours of the schedule, and no overtime.
     again = start_draft(draft, b["manager"])
     publish(again, b["manager"], notify=False)
     back = start_draft(again, b["manager"])
     Assignment.objects.filter(shift__version=back, shift__slot_key=approved.shift.slot_key).update(employee=b["ola"])
     publish(back, b["manager"], notify=False)
-    assert hours_of(api, b, day, "Pracownik")["total"] == 8
+    given_back = hours_of(api, b, day, "Pracownik")
+    assert (given_back["total"], given_back["longer"]) == (10, 0)
     assert len(notes("hours_lost")) == 2
 
 
@@ -444,11 +452,13 @@ def test_a_change_in_place_ends_the_report_and_says_the_hours_stop_counting(api,
     assert last.user_id == user_of(b["ola"]).pk and last.payload["approved"] is True
     assert "krócej o 2 h" in notification_text(last.kind, last.payload)
     assert HoursChange.objects.get(employee=b["ola"], by_manager=True).status == "expired"
-    assert hours_of(api, b, day, "Pracownik")["total"] == 8  # Ola now has Ewa's old shift, at its planned hours
+    assert hours_of(api, b, day, "Pracownik")["total"] == 8  # Ola now has Ewa's old shift, at its hours
+    assert hours_of(api, b, day, "Ewa Nowak")["total"] == 6  # and Ewa the shorter one
 
 
-def test_old_hours_do_not_come_back_with_the_shift(api, bakery):
-    """Ola's approved 06:00–16:00 must not count again after her next shift was moved to start at 14:00."""
+def test_no_hour_counts_twice_when_a_shift_comes_back(api, bakery):
+    """Ola's 06:00–16:00 went to Ewa and Ola's next shift was moved to start at 14:00: the shift cannot come back to
+    her just like that, because it still ends at 16:00."""
     b = bakery
     day = b["today"] - timedelta(days=1)
     first = b["shift"](b["ola"], day)
@@ -459,36 +469,26 @@ def test_old_hours_do_not_come_back_with_the_shift(api, bakery):
 
     back = api.post(f"/api/assignments/{first.pk}/reassign", {"employee_id": str(b["ola"].pk)})
 
-    assert back.status_code == 200, back.json()
-    counted = hours_of(api, b, day, "Pracownik")
-    assert (counted["total"], counted["longer"]) == (16, 2)  # 06:00–14:00 and 14:00–22:00, no hour twice
-    assert not HoursChange.objects.filter(employee=b["ola"], slot_key=first.shift.slot_key, status="approved").exists()
+    assert back.status_code == 409 and "06:00–16:00" in back.json()["detail"]
+    assert hours_of(api, b, day, "Pracownik")["total"] == 8
 
 
-def test_taking_a_shift_that_approved_hours_run_into(api, bakery):
+def test_taking_a_shift_that_longer_hours_run_into(api, bakery):
     b = bakery
     day = b["today"] - timedelta(days=1)
     mine = b["shift"](b["ola"], day)
     late = b["shift"](b["ewa"], day, (14, 0), (22, 0))
     set_hours(api, b, mine, "06:00", "16:00")
-    body = {"employee_id": str(b["ola"].pk)}
 
     candidates = api.get(f"/api/assignments/{late.pk}/handover-candidates").json()
-    refused = api.post(f"/api/assignments/{late.pk}/reassign", body)
+    refused = api.post(f"/api/assignments/{late.pk}/reassign", {"employee_id": str(b["ola"].pk)})
 
     [ola] = [c for c in candidates if c["employee_id"] == str(b["ola"].pk)]
-    assert any("Zatwierdzone godziny tej osoby nachodzą" in p for p in ola["problems"])
+    assert any("dwie zmiany w tym samym czasie" in p and "06:00–16:00" in p for p in ola["problems"])
     assert refused.status_code == 409 and "06:00–16:00" in refused.json()["detail"]
 
-    forced = api.post(f"/api/assignments/{late.pk}/reassign", {**body, "force": True})
 
-    assert forced.status_code == 200
-    assert hours_of(api, b, day, "Pracownik")["total"] == 16  # her 06:00–16:00 gave way to the plan
-    last = Notification.objects.filter(kind="hours_lost").latest("created_at")
-    assert last.payload["overlap"] and "nachodzą na inną Twoją zmianę" in notification_text(last.kind, last.payload)
-
-
-def test_a_correction_that_runs_into_approved_hours_ends_them(api, bakery):
+def test_a_correction_that_runs_into_longer_hours_is_not_published(api, bakery):
     b = bakery
     day = b["today"] - timedelta(days=1)
     mine = b["shift"](b["ola"], day)
@@ -497,12 +497,10 @@ def test_a_correction_that_runs_into_approved_hours_ends_them(api, bakery):
 
     draft = start_draft(b["version"], b["manager"])
     Assignment.objects.filter(shift__version=draft, employee=b["ewa"]).update(employee=b["ola"])
-    publish(draft, b["manager"], notify=False)
+    with pytest.raises(HttpError, match="dwie zmiany w tym samym czasie"):
+        publish(draft, b["manager"], notify=False)
 
-    assert HoursChange.objects.get(employee=b["ola"]).status == "expired"
-    assert hours_of(api, b, day, "Pracownik")["total"] == 16
-    [told] = notes("hours_lost")
-    assert told.payload["overlap"] is True
+    assert HoursChange.objects.get(employee=b["ola"]).status == "approved"
 
 
 def test_the_form_changes_only_the_person_it_shows(api, bakery):
@@ -550,7 +548,7 @@ def test_the_24_hour_limit_counts_a_change_of_the_clock(api, bakery):
 
     assert too_long.status_code == 400 and "24 godziny" in too_long.json()["detail"]
     assert longest.status_code == 200, longest.json()
-    assert longest.json()["worked"]["hours"] == 24
+    assert longest.json()["end_time"] == "11:00"
     report_body = api.get(f"/api/reports/hours?company_id={b['company'].id}&month=2026-10").json()
     assert report_body["rows"][0]["total"] == 24
 
@@ -584,10 +582,12 @@ def test_the_grid_and_the_list_of_published_shifts_show_the_hours(api, bakery):
     )
 
     grid = {s["assignment_id"]: s for s in api.get(f"/api/versions/{b['version'].pk}").json()["shifts"]}
-    assert grid[str(row.pk)]["worked"]["start_time"] == "07:00" and grid[str(row.pk)]["hours_report"] is None
-    assert grid[str(other.pk)]["worked"] is None and grid[str(other.pk)]["hours_report"]["end_time"] == "15:00"
+    assert grid[str(row.pk)]["start_time"] == "07:00" and grid[str(row.pk)]["hours_report"] is None
+    assert grid[str(row.pk)]["changed_from"]["start_time"] == "06:00"
+    assert grid[str(other.pk)]["changed_from"] is None and grid[str(other.pk)]["hours_report"]["end_time"] == "15:00"
     listed = {s["id"]: s for s in api.get(f"/api/locations/{b['location'].pk}/handover-shifts").json()}
-    assert listed[str(row.pk)]["worked"]["difference_minutes"] == -60
+    assert listed[str(row.pk)]["shift"]["start_time"] == "07:00"
+    assert listed[str(row.pk)]["changed_from"]["difference_minutes"] == -60
     assert listed[str(other.pk)]["hours_report"]["difference_minutes"] == 60
 
 

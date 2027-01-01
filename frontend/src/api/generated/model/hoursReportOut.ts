@@ -6,11 +6,13 @@
  */
 import type { EmployeeHoursOut } from './employeeHoursOut';
 import type { LocationColumnOut } from './locationColumnOut';
+import type { WeekHoursOut } from './weekHoursOut';
 
 export interface HoursReportOut {
   month: string;
   locations: LocationColumnOut[];
   rows: EmployeeHoursOut[];
+  weeks?: WeekHoursOut[];
   total: number;
   pay?: number | null;
   supplements_pay?: number | null;

@@ -323,6 +323,7 @@ def test_hours_already_worked_still_count_and_reports_of_deleted_shifts_end(api,
             end_at=row.shift.end_at + timedelta(hours=1),
             status=HoursChange.Status.APPROVED,
         )
+        Shift.objects.filter(pk=row.shift_id).update(end_at=row.shift.end_at + timedelta(hours=1))
     api.login(b["manager"])
 
     assert delete(api, b["version"]).status_code == 200

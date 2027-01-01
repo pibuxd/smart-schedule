@@ -16,9 +16,9 @@ angielsku, teksty interfejsu po polsku.
 | Firma, dostęp, zespół | [14](#s14) okres próbny · [58](#s58) konto zespołu · [62](#s62) panel zespołu · [85](#s85) panel admina · [71](#s71) środki na kontach usług · [66](#s66) umowa powierzenia · [91](#s91) historia zmian |
 | Lokal i ludzie | [13](#s13) ekrany kierownika · [26](#s26) obsada dnia · [83](#s83) zestawy zmian · [16](#s16) i [21](#s21) doświadczenie · [27](#s27) kilka lokali · [40](#s40) i [69](#s69) zaproszenia · [87](#s87) i [96](#s96) cofanie usunięć · [25](#s25) usuwanie · [84](#s84) awans, odebranie roli, zwalnianie zmian · [42](#s42) numer konta i stawki · [72](#s72) cel godzin z etatu |
 | Dyspozycje | [12](#s12), [15](#s15) i [15a](#s15a) „Kiedy mogę” · [44](#s44) i [45](#s45) „nie mogę” na cały dzień · [68](#s68) zmiany przez kierownika · [74](#s74) zmiany przez asystenta · [77](#s77) i [80](#s80) przypomnienie i prośba z rozmowy, zaznaczanie z rozmowy · [86](#s86) urlopy |
-| Silnik i układanie | [10](#s10) walidator i ocena · [11](#s11) generator · [17](#s17) zasady zamiast Kodeksu pracy · [73](#s73) jedna zmiana dziennie · [83](#s83) wybór zestawu zmian · [36](#s36) „Ułóż inaczej” · [39](#s39) bez limitu · [33](#s33) usuwanie szkicu i opublikowanego grafiku |
-| Grafik, oddawanie, godziny, pieniądze | [14](#s14) edycja i publikacja · [75](#s75) dowolne godziny · [18](#s18), [23](#s23) i [24](#s24) oddawanie i zamiany · [76](#s76), [78](#s78) i [80](#s80) to samo z rozmowy z asystentem · [31](#s31) nadgodziny · [35](#s35) wypłata · [82](#s82) suma godzin i niedobory |
-| Asystent | [20](#s20) podstawy · [20a](#s20a) rozmowa, ustalenia, odczyt danych · [30](#s30) OpenRouter · [29](#s29), [47](#s47) i [50](#s50) rodzaje próśb · [34](#s34) dopytywanie · [37](#s37) prośby na stałe · [38](#s38) koszty · [51](#s51) duże lokale · [74](#s74) zmiana dyspozycji za kierownika · [76](#s76) obsada zmian · [81](#s81) zasady wielu lokali · [77](#s77) przypomnienie o dyspozycjach · [78](#s78) oddanie zmiany · [80](#s80) cały miesiąc w rozmowie · [79](#s79) próba na prawdziwym modelu · [59](#s59), [63](#s63) i [70](#s70) przeglądy · [88](#s88) lista działań i dwie części · [89](#s89) potrzebne godziny, dni zamknięcia i obsada dnia · [90](#s90) zabezpieczenia · [92](#s92) jak długo trzymamy rozmowy · [93](#s93) stawki, dodatki i stanowiska z rozmowy · [94](#s94) mniej danych dla modelu · [95](#s95) kierownik kilku lokali · [101](#s101) urlopy bez danych w modelu · [102](#s102) usuwanie i przywracanie z rozmowy · [99](#s99) zdania po zatwierdzeniu z serwera · [100](#s100) własne sprawy kierownika na zmianach |
+| Silnik i układanie | [10](#s10) walidator i ocena · [11](#s11) generator · [17](#s17) zasady zamiast Kodeksu pracy · [73](#s73) jedna zmiana dziennie · [83](#s83) wybór zestawu zmian · [36](#s36) „Ułóż inaczej” · [97](#s97) „Ułóż z widełkami” · [39](#s39) bez limitu · [33](#s33) usuwanie szkicu i opublikowanego grafiku |
+| Grafik, oddawanie, godziny, pieniądze | [14](#s14) edycja i publikacja · [75](#s75) dowolne godziny · [18](#s18), [23](#s23) i [24](#s24) oddawanie i zamiany · [76](#s76), [78](#s78) i [80](#s80) to samo z rozmowy z asystentem · [31](#s31) i [98](#s98) nadgodziny i zmiana godzin · [35](#s35) wypłata · [82](#s82) suma godzin i niedobory |
+| Asystent | [20](#s20) podstawy · [20a](#s20a) rozmowa, ustalenia, odczyt danych · [30](#s30) OpenRouter · [29](#s29), [47](#s47) i [50](#s50) rodzaje próśb · [34](#s34) dopytywanie · [37](#s37) prośby na stałe · [38](#s38) koszty · [51](#s51) duże lokale · [74](#s74) zmiana dyspozycji za kierownika · [76](#s76) obsada zmian · [81](#s81) zasady wielu lokali · [77](#s77) przypomnienie o dyspozycjach · [78](#s78) oddanie zmiany · [80](#s80) cały miesiąc w rozmowie · [79](#s79) próba na prawdziwym modelu · [59](#s59), [63](#s63) i [70](#s70) przeglądy · [88](#s88) lista działań i dwie części · [89](#s89) potrzebne godziny, dni zamknięcia i obsada dnia · [90](#s90) zabezpieczenia · [92](#s92) jak długo trzymamy rozmowy · [93](#s93) stawki, dodatki i stanowiska z rozmowy · [94](#s94) mniej danych dla modelu · [95](#s95) kierownik kilku lokali · [99](#s99) zdania po zatwierdzeniu z serwera · [100](#s100) własne sprawy kierownika na zmianach · [101](#s101) urlopy bez danych w modelu · [102](#s102) usuwanie i przywracanie z rozmowy |
 | Aplikacje i sklepy | [46](#s46) sesja aplikacji i push po stronie serwera · [48](#s48) przełącznik push · [49](#s49) Flutter · [54](#s54) sklepy |
 | Strona i wygląd | [12](#s12) tokeny · [28](#s28) i [32](#s32) zwijane sekcje, mniej napisów · [64](#s64) przyciski · [65](#s65) wygląd · [55](#s55) ikony · [67](#s67) strona główna |
 | Serwer i niezawodność | [19](#s19) wdrożenie · [63a](#s63a) kopia bazy · [60](#s60) i [61](#s61) przeglądy, blokady i wyścigi |
@@ -62,7 +62,7 @@ backend/
     rules/           zasady lokalu i grupy, profil wag
     scheduling/      okresy, układanie, wersje grafiku, edycja, publikacja
     marketplace/     oddawanie i zamiany zmian
-    worktime/        inne godziny zmiany niż w grafiku
+    worktime/        zmiany godzin w opublikowanym grafiku, nadgodziny
     pay/             stawki, dodatki, wypłata
     deletions/       usunięte rzeczy przez 24 godziny i ich przywracanie
     reports/         „Godziny” i CSV (grafik do Excela: scheduling/export.py)
@@ -142,7 +142,7 @@ Tabele firmowe mają `company`, pominięte niżej. `id` to UUID, czasy `timestam
 | `WeightProfile` | manager_share, level_weights, rank_decay, stability_penalty | tylko w adminie, nigdy na ekranach |
 | **Grafik** | | |
 | `SchedulePeriod` | location, start, end, status (collecting, draft, published), availability_deadline, availability_requested_at | |
-| `GenerationRun` | periods, status, different, solver_status, time_ms, requested_by, error | jedno układanie |
+| `GenerationRun` | periods, status, different, flex, solver_status, time_ms, requested_by, error | jedno układanie |
 | `ScheduleVersion` | period, number, status (draft, published, superseded), scores, is_complete, from_run, restored_from | publikacja nie kasuje starszych wersji |
 | `Shift` | version, date, shift_type, position, start_at, end_at, slot_key, needs_experienced, own_hours | miejsce na jedną osobę; `slot_key` jest stały między wersjami; `own_hours` = godziny wpisane ręcznie, bez `shift_type` = zmiana spoza ustawień lokalu |
 | `Assignment` | shift, employee (puste = brak), pinned, manual, forced, borrowed | |
@@ -186,6 +186,8 @@ kara = manager_share × Σ_z  w_z × naruszenie_z            (zasady i polecenia
 - Faza 1 ma do 40% limitu czasu, a jej wynik jest podpowiedzią dla fazy 2. Gdy nie zdąży udowodnić, że mniej braków się
   nie da, faza 2 szuka dalej także mniejszej liczby braków. Limit to `SOLVER_TIME_LIMIT_S` (30 s).
 - Gdy jakiś dzień ma kilka zestawów zmian, między fazami jest wybór zestawów ([83](#s83)).
+- „Ułóż z widełkami” dokłada po fazie braków szukanie innych godzin w dniach z brakiem, w dodatkowym czasie do
+  drugiego limitu ([97](#s97)). Zwykłe układanie godzin nie rusza.
 - „Ułóż inaczej” dokłada między fazami trzecią, która oddala grafik od wcześniejszych wersji ([36](#s36)).
 - Każdy lokal układa się osobno. Zmiany osób w innych lokalach i sąsiednich okresach wchodzą jako `ExternalShift`.
 
@@ -211,7 +213,7 @@ się z kodem. Z `DJANGO_DEBUG=1` dokumentacja jest też pod `/api/docs`. Nazwa w
 | `rules` | zasady lokalu i grupy, podgląd skutku |
 | `scheduling` | okresy, układanie, wersje, edycja, publikacja, `GET /me/schedule` |
 | `marketplace` | oddawanie, branie, decyzje, zamiany w opublikowanym grafiku |
-| `worktime` | zgłoszenia innych godzin i decyzje |
+| `worktime` | zgłoszenia innych godzin, decyzje i godziny sprzed zmiany |
 | `leave` | urlopy: prośba pracownika, decyzja kierownika |
 | `pay` | stawki stanowisk i osób, dodatki |
 | `deletions` | lista „Usunięte” i przywracanie |
@@ -388,7 +390,7 @@ Założenia:
 4. Publikacja jest możliwa z dziurami (kierownik dostaje ostrzeżenie), ale nie z naruszeniem twardej reguły; wyjątki: brak doświadczonych po ręcznej zmianie kierownika (sekcja 26, punkt 7) i cel godzin (sekcja 61). Historia przypisań (`AssignmentEvent`) jest zapisywana przy publikacji, dla każdej zmienionej względem poprzedniej publikacji zmiany, z powodem "ręcznie" albo "ułożone". Publikacja zapisuje powiadomienie `schedule_published` dla pracowników lokalu (sekcja 18).
 5. Okres próbny dostaje tylko pierwsza firma danej osoby; kolejne firmy bez kodu są od razu tylko do odczytu.
 6. Wyjaśnienie zmiany liczy szybkie sprawdzenie walidatorem dla każdej osoby (ok. 5 ms na osobę). Głębsza analiza ("kto by mógł, gdyby przestawić inne zmiany") wymaga solvera w workerze i zostaje na później.
-7. Raport godzin liczy tylko opublikowane zmiany w lokalach, którymi zarządza kierownik, w podanym miesiącu kalendarzowym (zmiana należy do dnia, w którym się zaczyna). CSV: średniki, przecinek dziesiętny, BOM, żeby Excel otworzył polskie znaki. Pod podsumowaniem miesiąca, po pustym wierszu, plik ma tabelę „Godziny każdego dnia” (`reports.api._daily_table`): wiersz na osobę, kolumna na każdy dzień miesiąca („pon 7.12”, żeby Excel nie zrobił z tego daty), sumy osób i dni; dni dodają się do „Razem” (`_rounded_days`: trzy dni po 7 h 20 min to 7,33, 7,34 i 7,33, razem 22,00); dzień bez zmiany jest pusty, a pusty miesiąc nie ma tej tabeli.
+7. Raport godzin liczy tylko opublikowane zmiany w lokalach, którymi zarządza kierownik, w podanym miesiącu kalendarzowym (zmiana należy do dnia, w którym się zaczyna). CSV: średniki, przecinek dziesiętny, BOM, żeby Excel otworzył polskie znaki. Pod podsumowaniem miesiąca, po pustym wierszu, plik ma tabelę „Godziny każdego dnia” (`reports.api._daily_table`): wiersz na osobę, kolumna na każdy dzień miesiąca („pon 7.12”, żeby Excel nie zrobił z tego daty), sumy osób i dni; dni dodają się do „Razem” (`_rounded_days`: trzy dni po 7 h 20 min to 7,33, 7,34 i 7,33, razem 22,00); dzień bez zmiany jest pusty, a pusty miesiąc nie ma tej tabeli. Widok „Tygodnie” bierze z tych samych dni `weeks` (tygodnie od poniedziałku, przycięte do miesiąca: `_weeks`) i `by_week` każdej osoby, w tej samej kolejności; asystent ich nie dostaje, bo o tydzień pyta datami.
 
 Grafik w pliku Excela (Piotr, 28.12.2026; spec „Edycja i publikacja”, testy `tests/test_schedule_export.py`):
 - `GET /versions/{id}/schedule.xlsx` (`schedule_xlsx`) daje dowolną wersję, także szkic, kierownikowi lokalu, również
@@ -1047,6 +1049,9 @@ OpenRouter z DeepSeek V4.1 Flash. Identyfikator sprawdzony 21.11.2026 w `GET htt
 ## 31. Nadgodziny i krótsza zmiana (20.11.2026)
 
 Zakres produktu: spec.md, „Nadgodziny i krótsza zmiana”.
+
+> Od 1.01.2027 ([98](#s98)) godziny zmienia się w samym opublikowanym grafiku. Nieaktualne są niżej: godziny nakładane
+> obok grafiku (`worked_hours` jako drugi zestaw, `WorkedOut`), `hours_conflicts`, `person_got_shift` i `overlap`.
 
 - Nowa aplikacja `apps/worktime`. Model `HoursChange` (firma, lokal, okres, `slot_key`, pracownik, `date`, godziny z
   grafiku w chwili zapisu `planned_start_at`/`planned_end_at`, godziny naprawdę `start_at`/`end_at`, `reason`,
@@ -2799,6 +2804,14 @@ da się stuknąć, notki podobne do przycisków i ramki kontrolek o kontraście 
    „Zmień”, „Usuń wszystkie”) były płaskie: przycisk z `foregroundBuilder` (`raisedLabel()`) Material przycina do
    obrysu kształtu, a `RaisedBorder.getOuterPath` nie obejmował krawędzi. Teraz obejmuje (wyłączony przycisk nadal
    tylko płytę). `raised_test.dart` sprawdza to na narysowanym obrazie każdego rodzaju przycisku, nie tylko w stylu.
+8. **Przyciski pomocnicze (1.01.2027).** Strona: `HELPER_BUTTON` (`button-look.ts`) i `<Disclosure helper>`: wysokość
+   `--touch-helper` (34 px, z myszą 28 px), ramka 1 px, krawędź `shadow-edge-helper` 2 px, napis 14 px. Niewidoczny
+   margines `after:` dokłada po 5 px u góry i u dołu, więc palec ma 44 px; rzędy takich przycisków mają odstęp
+   `gap-y-2.5`. Aplikacja: `AppButtons.helper()` (36 px, `helperEdge`, obszar dotyku 48 px z motywu, więc `Wrap` bez
+   `runSpacing`) i `InlineFold(helper: true)`. Używają ich przykłady w czacie kierownika, „Jak działa asystent”,
+   „O prośbach i Twoich danych”, „Porównanie z chwili przygotowania propozycji”, a na stronie też „Pozostałe zasady
+   lokalu w tym okresie”, „Historia tej zmiany”, „Zmiany stawki”, „Zakończone dodatki”, „Doświadczeni i inne godziny”
+   i „Historia dostępu”.
 
 Założenia: poprawione są aplikacja i strona (nie wiadomo, z czego korzysta tata Piotra), oba tym samym językiem.
 Wypukła krawędź jak w GOV.UK zamiast cienia (cień ginie na słabym ekranie). Główny przycisk zostaje niebieski z białym
@@ -3189,7 +3202,8 @@ Spec: „Edycja i publikacja”, punkt „Dowolne godziny”. Testy: `tests/test
    `preferred_shift_type_for_position`, `same_shift_type_in_week`, `SAME_SHIFT_TYPE`), tak samo w walidatorze i solverze.
 6. **Publikacja.** Oddanie zmiany wygasa, gdy zmieniły się jej godziny (`marketplace.refresh_after_publish`), a zgłoszone
    i zatwierdzone inne godziny, gdy zmienił się plan (`worktime.refresh_after_publish`, powiadomienie `hours_lost`
-   z `replanned`). `changed_people` liczy też zmianę godzin. Przed tą sekcją godziny opublikowanej zmiany mogły się zmienić
+   z `replanned`). `changed_people` liczy też zmianę godzin. Od 1.01.2027 godziny zmienia się też wprost
+   w opublikowanym grafiku ([98](#s98)). Przed tą sekcją godziny opublikowanej zmiany mogły się zmienić
    tylko przez ustawienia lokalu i ponowne układanie, i wtedy te trzy rzeczy były pomijane.
 7. **Strona.** `features/manager/OwnHours.tsx` (okno „Dodaj zmianę”, „Zmień godziny” w karcie zmiany szkicu), kolumna
    `OWN_HOURS_COLUMN` w `schedule-grid.ts` (w szkicu zawsze, w opublikowanym tylko gdy są takie zmiany). Szkic bez zmian
@@ -3198,8 +3212,8 @@ Spec: „Edycja i publikacja”, punkt „Dowolne godziny”. Testy: `tests/test
 8. **Aplikacja Flutter.** Tylko nowy wygenerowany klient: ekrany pracownika pokazują zmianę bez nazwy godzinami
    i stanowiskiem.
 
-Założenia: stanowisko nadal musi być wśród stanowisk osoby (jak przy każdej zmianie w szkicu), a opublikowany grafik
-zmienia się przez „Popraw grafik”. Zmianę w dowolnych godzinach może też przygotować asystent ([76](#s76)).
+Założenia: stanowisko nadal musi być wśród stanowisk osoby (jak przy każdej zmianie w szkicu). „Dodaj zmianę” działa tylko
+w szkicu, więc w opublikowanym grafiku przez „Popraw grafik”. Zmianę w dowolnych godzinach może też przygotować asystent ([76](#s76)).
 
 <a id="s76"></a>
 
@@ -4024,6 +4038,117 @@ ma polskie nazwy nowych rodzajów (`deletions/admin.py`, test pilnuje kompletu).
 Założenia: przywrócony kierownik nie dostaje z powrotem roli po cichu, tylko z powiadomieniem jak nowy. Polityka
 prywatności mówi teraz wprost, że usunięta z lokalu osoba czeka 24 godziny razem z dyspozycjami i prośbami. Umowa
 powierzenia się nie zmienia. Testy: `tests/test_restoring_setup.py`, `tests/test_restoring_people.py`.
+
+<a id="s97"></a>
+
+## 97. „Ułóż z widełkami”: godziny zmian, które mogą się przesunąć (1.01.2027)
+
+Spec: „Grafik z widełkami godzin”. Testy: `tests/engine/test_flex.py`, `tests/test_flex_hours.py`,
+`ArrangeWithFlex.test.tsx`.
+
+1. **Tylko na żądanie.** `POST /periods/generate` przyjmuje `flex` (`FlexIn`: `minutes` 30–240 co 30, `shortest`,
+   `longest`, `together`), zapisuje je w `GenerationRun.flex` (migracja `scheduling.0014`, kolumna może być pusta)
+   i przekazuje do `solve(flex=Flex(...))`. Razem z `different` daje 400. Bez `flex` silnik nie zmienia żadnej godziny.
+2. **Co może się przesunąć** (`engine/flex.py`, `expand`). Tylko dni, w których grafik przy zwykłych godzinach ma brak.
+   Zmiany dnia (osobno na stanowisko albo razem, `Flex.together`) łączą się w grupy przez styki: chwile, w których jedna
+   zmiana się kończy, a inna zaczyna, poza pierwszym początkiem i ostatnim końcem dnia. Styk przesuwa się o najwyżej
+   `Flex.minutes`, a razem z nim koniec jednej i początek drugiej zmiany. Zmiana bez styku, która nie otwiera ani nie
+   zamyka dnia, przesuwa się cała. Nowe godziny są tylko tam, gdzie zaczynają się albo kończą czyjeś godziny
+   z dyspozycji tego dnia, zaokrąglone do `Flex.step` (30 minut): pełna siatka półgodzin w każdym dniu potrzebowała
+   w pomiarze 1305 MB przy limicie 900 MB. Grupa ma najwyżej 24 warianty, najbliższe zwykłym godzinom. Nie rusza się
+   grupa, w której jest miejsce przesądzone (przypięte, minione), zmiana spoza ustawień (`shift_type == ""`) albo dzień
+   z kilkoma zestawami zmian. Zmiana po przesunięciu ma od `shortest` do `longest` minut i nie więcej, niż pozwala
+   zasada `max_hours_per_day` lokalu.
+3. **Model.** Wariant grupy jest jak zestaw zmian ([83](#s83)): `Slot.choice` to grupa, `staffing_set` numer wariantu
+   (1 = zwykłe godziny), a `Slot.set_key` = (lokal, `choice` albo data) jest kluczem wszystkiego, co w `_Builder` wybiera
+   zestaw. `Problem.with_hours` daje problem z wybranymi godzinami, na którym działa walidator, ocena i zapis.
+4. **Kolejność w `solve`** (`_move_hours`), po fazie braków i wyborze zestawów, tylko gdy zostały braki:
+   - model na zwykłych godzinach liczy, ile naruszeń zasad z `FLEX_KEEP` (te z `DECIDE_SETS` oraz dni z rzędu, godziny
+     w ciągu dnia, zmiany w tygodniu i osobiste maksimum godzin) musi zostać przy tej liczbie braków (15% dodatkowego
+     czasu). Wynik to limit dla każdej zasady w każdym lokalu (`_Builder.kept`, zbierane w `add_penalty`);
+   - model z wariantami szuka, przy tych limitach, najmniej braków, a potem najmniej przesuniętych grup;
+   - wynik wchodzi tylko wtedy, gdy braków jest mniej. Dalsze fazy działają już na wybranych godzinach, z tymi samymi
+     limitami i z `braki ≤ znalezione`, więc zasady i prośby nie mogą odkupić braku ani naruszenia.
+   Dodatkowy czas to najwyżej `SOLVER_TIME_LIMIT_S` minus czas wyboru zestawów, więc całe układanie mieści się
+   w dwóch limitach (minuta).
+5. **Zapis** bez nowej kolumny przy zmianie: przesunięta zmiana to `Shift.own_hours=True` z nowymi `start_at`/`end_at`,
+   a jej `slot_key` jest w `ScheduleVersion.scores["moved"]` (`models.MOVED`). Starszy kod na tej samej bazie widzi więc
+   zwykłe godziny wpisane ręcznie. `problem_builder._with_own_hours` przy kolejnym układaniu nie przenosi godzin
+   z `moved`, chyba że miejsce jest przypięte. `editing.save_scores` zachowuje `moved`, a `change_hours` zdejmuje
+   z niego miejsce (od tej chwili to godziny kierownika). `VersionShiftOut.moved_hours` i `VersionOut.with_flex` mówią
+   ekranowi, co pokazać.
+6. **Uwagi** (`generation._flex_notes`) są bez nazwisk, bo zostają z wersją także po usunięciu konta: ile braków jest
+   teraz, a ile przy zwykłych godzinach, które zmiany mają inne godziny i jakie godziny z dyspozycji były powodem.
+7. **Ekran** (`ArrangeWithFlex.tsx`): `FlexButton` z oknem na widełki (ostatni wybór lokalu w `localStorage`),
+   `FlexNotice` pod szkicem z brakami, którego nie ułożono z widełkami. `RunProgress` mówi wtedy „do minuty”.
+
+Założenia: dzień z kilkoma zestawami zmian nie dostaje widełek, bo inne godziny kierownik już tam podał. Widełek nie da
+się zablokować dla jednej daty inaczej niż przypięciem zmiany. Asystent nie układa z widełkami (jego instrukcje się nie
+zmieniły). „Razem” znaczy, że styk przesuwa się o tyle samo na każdym stanowisku, które go ma.
+
+Pomiar (33 zmyślone lokale, 7–45 osób, 28 dni; każde układanie na jednym rdzeniu, 2 wątki, limit 30 s; 30 lokali miało
+braki, razem 75):
+
+| | braki | lokale z mniejszą liczbą braków | zmiany z innymi godzinami | zmiany ponad 8 godz. | najdłuższe układanie | pamięć |
+| --- | --- | --- | --- | --- | --- | --- |
+| zwykłe układanie | 75 | | | 0 | 30 s | 241 MB |
+| widełki, zasady domyślne („Godziny pracy w ciągu dnia” = 8) | 68 | 5 z 30 | 8 w 7 dniach | 0 | 60 s | 274 MB |
+| widełki, ta zasada podniesiona przez kierownika do 10 | 54 | 11 z 30 | 53 w 20 dniach | 17, najdłuższa 9,5 | 60 s | 271 MB |
+
+W żadnym lokalu braków nie przybyło ani zasada z `FLEX_KEEP` nie była łamana częściej (w lokalach, którym widełki
+pomogły: 75 → 69 i 128 → 111 naruszeń). Próbna wersja bez tego ograniczenia zdejmowała więcej braków (91 → 61), ale
+dokładała za krótkie odpoczynki (289 → 315) i zmiany do 9,5 godz. mimo zasady 8 godzin. Cena trzymania się zasad jest
+więc taka: przy domyślnych zasadach widełki pomagają rzadko, bo styk 12:30 może się przesunąć najdalej na 13:30, zanim
+zmiana przekroczy 8 godzin.
+
+<a id="s98"></a>
+
+## 98. Godziny zmieniane w opublikowanym grafiku (1.01.2027)
+
+Spec: „Nadgodziny i krótsza zmiana”. Do tej pory „Zmień godziny sam” i zatwierdzone zgłoszenie zapisywały godziny obok
+grafiku ([31](#s31)): siatka i zespół widzieli 9:00–16:00, a godziny i wypłata liczyły 11:00–18:00. Teraz jest jeden zestaw
+godzin: ten w `Shift.start_at/end_at` opublikowanej wersji. Czytają go siatka, współpracownicy, walidator, generator, oceny,
+raporty i wypłata.
+
+1. **Zapis.** Jedyne miejsce to `worktime.services._write`, wołane przez `set_hours` (kierownik) i `decide` (zatwierdzenie),
+   także z rozmowy z asystentem. Pod blokadą okresu i osoby: zmienia godziny zmiany, ustawia `Shift.own_hours` (chyba że to
+   godziny z ustawień lokalu), przypina osobę, kończy otwarte oddanie, liczy oceny wersji. Nowsze szkice okresu dostają to
+   samo, jeśli ta osoba ma tam tę zmianę w tych samych godzinach co dotąd; szkic z innymi godzinami zostaje przy swoich.
+   Zmiana przesunięta widełkami ([97](#s97)) staje się wtedy godzinami kierownika (`editing.hours_by_manager`).
+2. **`HoursChange`** mówi już tylko, kto zmienił godziny i co było przedtem (`planned_start_at`/`planned_end_at`). Z tego
+   są „Nadgodziny” i „Krótsze zmiany”. Zatwierdzone zgłoszenie i zmiana kierownika po rozpoczęciu mają status `approved`
+   i różnicę względem planu. Zmiana kierownika przed rozpoczęciem ma nowy status `plan`: różnica 0, a następna zmiana liczy
+   się już od nowych godzin. W API to `status: approved` z `in_advance: true`, bo starsza aplikacja nie zna nowego statusu.
+   Powrót do godzin sprzed zmiany nie zostawia wiersza `approved`.
+3. **Zasady.** `check_rules` porównuje raport walidatora przed zmianą i po niej (`editing.problems_with_hours`), więc mówi
+   tylko o nowych problemach. `POST /assignments/{id}/hours/check` zwraca je bez zapisu; `force: false` przy problemach daje
+   409, `force: true` zapisuje i oznacza zmianę jako wpisaną mimo przeszkód (`Assignment.forced`), więc poprawkę grafiku
+   nadal da się opublikować. Brak `force` (aplikacja do 1.0.7) zapisuje bez pytania, jak dawniej. Zmiana na godziny już
+   zaczętej zmiany nie pyta o to, co dotyczy tylko przeszłości. Plan asystenta wymienia problemy w swoim punkcie („Zapiszę
+   to mimo przeszkód: …”), a nowy problem przy zatwierdzaniu planu daje 409.
+4. **Dzień.** `resolve` bierze początek z dnia zmiany. Dzień wcześniej albo później tylko wtedy, gdy ta godzina jest
+   najwyżej 4 godziny od obecnego początku (nocna zmiana tuż przed północą albo po niej). Dawniej najbliższa godzina
+   wygrywała zawsze, więc 19:00 przy zmianie od 6:00 trafiało na poprzedni wieczór.
+5. **Zmiana osoby.** Godziny zostają przy zmianie, a zgłoszenie i nadgodziny poprzedniej osoby wygasają. Odpadły
+   `hours_conflicts`, `person_got_shift` i wygasanie przez nachodzenie: walidator widzi prawdziwe godziny, więc nachodzenie
+   to zwykły problem. Gdy kierownik je wymusi, liczą się obie zmiany, jak zawsze przy dwóch zmianach naraz.
+6. **API odczytu.** Przy zmianach zamiast `worked` jest `changed_from` (godziny sprzed zmiany, różnica, `by_manager`), tylko
+   dla statusu `approved`.
+7. **Dane.** Migracja `worktime.0002` wpisuje do grafiku godziny zatwierdzone do tej pory (opublikowana wersja i szkice
+   z niej), a w `HoursChange` zapisuje plan. Sumy i wypłaty się nie zmieniają. Jest odwracalna. Grafik usunięty przed tą
+   zmianą dostaje te godziny przy „Przywróć” (`hours_came_back`).
+8. **Ekrany.** Strona: `WorkedHours.tsx` („Teraz w grafiku … Wcześniej było …”, pytanie „Zapisać mimo to?”, „Przywróć
+   6:00–14:00”), karta zmiany i „Mój grafik”. Aplikacja: to samo w `worked_hours.dart`, `hours_sheet.dart`
+   i `my_schedule_screen.dart`.
+9. **Co o nadgodzinach mówi asystent** (próba z 1.01.2027: „15:00–23:00 (dłużej o 2 h)” obok zmiany, która też miała 8
+   godzin, i nadgodziny obiecane przy zmianie, która się jeszcze nie zaczęła). Instrukcja mówi, kiedy różnica się liczy,
+   a kiedy to nowy plan. Przy planie z godzinami `services._without_the_difference` usuwa z odpowiedzi różnicę policzoną
+   przez model, a gdy żadna ze zmian się nie zaczęła, także zdania o nadgodzinach; zaprzeczenia zostają. Różnicę, gdy się
+   liczy, podaje punkt planu. Rozmowy O10–O12 próby same piszą, czy tak wyszło; O11 ustawia odpoczynek „bez wyjątków”
+   i wybiera osobę, która następnego dnia zaczyna rano.
+
+Testy: `tests/test_published_hours.py`, `tests/test_worktime.py`, `tests/test_assistant_hours.py`, `HoursScreen.test.tsx`,
+`mobile/test/manager/hours_test.dart`.
 
 <a id="s99"></a>
 

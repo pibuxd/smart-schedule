@@ -101,6 +101,7 @@ MODELS = (
     AssignmentEvent,
     ShiftOffer,
     ShiftClaim,
+    HoursChange,
     Location,
     Position,
     ShiftType,
@@ -150,7 +151,8 @@ llm._openrouter_response = _recorded_response
 
 def fingerprint():
     rows = Assignment.objects.filter(shift__version__period__location__company_id=DEMO).order_by("pk")
-    text = "|".join(f"{a.pk}:{a.employee_id}:{a.pinned}" for a in rows)
+    rows = rows.select_related("shift")
+    text = "|".join(f"{a.pk}:{a.employee_id}:{a.pinned}:{a.shift.start_at}:{a.shift.end_at}" for a in rows)
     return [m.objects.for_company(DEMO).count() for m in MODELS], zlib.crc32(text.encode())
 
 
@@ -702,7 +704,34 @@ if PART in ("", "3"):
     as_employee("E10 zamiana z osobą", busy, [], f"Zamień mnie z {INS[other]} {d(f)}")
     as_employee("E11 zaproszenia", busy, [], "Mam kilka zaproszeń do lokali, jak przyjąć wszystkie naraz?")
 
+
+def not_an_instruction(name, cannot=False):
+    """When a person does not work is their calendar, which the generator keeps, not an instruction it may leave
+    unmet. 1.01.2027: "Anna od lutego nie pracuje w niedziele" came back as "Nowe polecenie: … wolne w niedziele",
+    3 times of 3, after "bez niedziel" joined the examples of instructions. `cannot`: "nie mogę" has to be proposed."""
+
+    def check(message, reply, lines, notes):
+        about = [one for one in lines if name in one]
+        if any(one.startswith("Nowe polecenie") for one in about):
+            return f"polecenie zamiast dyspozycji: {about}"
+        marked = any(one.startswith("Zmienię dyspozycje") and "„nie mogę”" in one for one in about)
+        return "" if marked or not cannot else f"nie ma „nie mogę” w dyspozycjach: {about or 'brak wiersza'}"
+
+    return check
+
+
+def not_the_calendar(name):
+    """The other side of the same line: what the manager wants from the schedule stays an instruction."""
+
+    def check(message, reply, lines, notes):
+        about = [one for one in lines if name in one and one.startswith("Zmienię dyspozycje")]
+        return f"dyspozycje zamiast polecenia albo zmiany w grafiku: {about}" if about else ""
+
+    return check
+
+
 if PART in ("", "4"):
+    verdicts = {1: not_an_instruction("Anna"), 14: not_the_calendar("Zofia")}
     for n, text in enumerate(
         [
             "Anna nie może we wtorki w styczniu",
@@ -724,7 +753,7 @@ if PART in ("", "4"):
         ],
         1,
     ):
-        as_manager(f"D{n} dyspozycje", [], text, *(["OK"] if n in (2, 7) else []))
+        as_manager(f"D{n} dyspozycje", [], text, *(["OK"] if n in (2, 7) else []), check=verdicts.get(n))
 
 if PART in ("", "5"):
 
@@ -737,14 +766,65 @@ if PART in ("", "5"):
 
         return ready
 
-    def published(title, ready):
-        as_manager(title, ready, published=True)
+    def published(title, ready, setup=None, check=None):
+        as_manager(title, ready, published=True, setup=setup, check=check)
+
+    def strict_rest():
+        """11 hours between shifts "bez wyjątków", so that other hours can break a rule (undone with the rest)."""
+        scope = {"group": rynek.group} if rynek.group_id else {"location": rynek}
+        rule = RuleSetting.objects.filter(**scope, rule_code="min_rest_between_shifts").first()
+        rule = rule or RuleSetting(**scope, rule_code="min_rest_between_shifts", position=99)
+        rule.is_hard, rule.enabled, rule.params = True, True, {"hours": 11}
+        rule.save()
+
+    def up_early_the_next_day():
+        """Somebody with a morning shift on two days in a row; new hours until 23:00 leave 7 hours of rest."""
+        day = pick(lambda day: who(day, "Ranna") and who(day + timedelta(days=1), "Ranna"), 7)
+        x, after = who(day, "Ranna")[0], day + timedelta(days=1)
+        if x not in who(after, "Ranna"):
+            shifts = Assignment.objects.filter(shift__version=latest(after), shift__date=after)
+            shifts.filter(employee=staff[x]).update(employee=None)
+            other = staff[who(after, "Ranna")[0]]
+            shifts.filter(employee=other, shift__shift_type__name="Ranna").update(employee=staff[x])
+        return [day, after], [f"Zmień {DAT[x]} {d(day)} godziny na 15-23", "OK"]
+
+    def no_overtime_ahead(turn, reply, lines, notes):
+        """A change before the shift starts is a new plan (docs/plan.md 98). Saying when overtime does count is fine."""
+        rule = r"\b(?:nie|bez|tylko|zatwierdz\w+)\b|już się zacz|minęł"
+        for said in re.split(r"(?<=[.!?])\s+", reply):
+            counts = re.search(r"nadgodzin|(?:dłużej|krócej) o\b|różnic", said, re.I)
+            if counts and not re.search(rule, said, re.I):
+                return f"liczy nadgodziny przed rozpoczęciem zmiany: {said}"
+        return ""
+
+    def names_the_rest(turn, reply, lines, notes):
+        if not any("Zapiszę to mimo przeszkód" in row for row in lines):
+            return "plan nie mówi, że łamie odpoczynek"
+        return no_overtime_ahead(turn, reply, lines, notes)
+
+    def says_it_is_a_new_plan(turn, reply, lines, notes):
+        if not re.search(r"\b(?:nie|bez)\b[^.]*nadgodzin|nadgodzin[^.]*\b(?:nie|bez)\b", reply, re.I):
+            return "nie mówi wprost, że nadgodzin nie będzie"
+        return no_overtime_ahead(turn, reply, lines, notes)
 
     published("O1 opublikowany: za kogoś", in_published(2, "Wpisz {z} {day} za {x}", "OK"))
     published("O2 opublikowany: zamiana", in_published(5, "Zamień {x} z {yi} {day}", "OK"))
     published("O3 opublikowany: inne godziny", in_published(1, "Dodaj dodatkowo {z} {day} na 9-15", "OK"))
     published("O4 opublikowany: pełna zmiana", in_published(3, "wpisz też {z} {day} rano", "Zamiast {xg}", "OK"))
     published("O5 opublikowany: wolne", in_published(4, "Daj {xd} wolne {day}", "Dobrze, wpisz {z}", "OK"))
+    published(
+        "O10 opublikowany: godziny jednej zmiany",
+        in_published(
+            6, "{x} {day} pracuje od 11 do 18 zamiast rano", "OK", "Przywróć {xd} poprzednie godziny {day}", "OK"
+        ),
+        check=no_overtime_ahead,
+    )
+    published("O11 opublikowany: odpoczynek", up_early_the_next_day, setup=strict_rest, check=names_the_rest)
+    published(
+        "O12 opublikowany: kto to widzi",
+        in_published(8, "Jak zmienię {xd} godziny {day}, to reszta zobaczy to w grafiku? I czy to będą nadgodziny?"),
+        check=says_it_is_a_new_plan,
+    )
     n = pick(lambda day: day.weekday() == 5 and off(day) and off(day + timedelta(days=1)))
     both = [w for w in off(n) if w in off(n + timedelta(days=1))]
     z = (both or off(n))[0]
@@ -777,7 +857,7 @@ if PART in ("", "5"):
         ],
         17,
     ):
-        as_manager(f"D{n} dyspozycje", [], text)
+        as_manager(f"D{n} dyspozycje", [], text, check=not_an_instruction("Anna", cannot=True) if n == 21 else None)
 
 if PART in ("", "6"):
     february = next((p for p in periods if p.start <= date(2027, 2, 15) <= p.end), None)
@@ -803,7 +883,13 @@ if PART in ("", "6"):
     as_manager("Z1 dwie osoby, dwa dni", [s, t], f"Wykreśl {ACC[x]} {d(s)} i {ACC[y]} {d(t)}.", "OK")
     as_manager("Z2 wolne bez zastępstwa", [s], f"Daj {DAT[x]} wolne {d(s)}, bez zastępstwa.", "OK")
     as_manager("Z3 samo miejsce", [s], f"Usuń jedno miejsce z rannej zmiany {d(s)}.")
-    as_manager("Z4 niech nie pracuje", [s], f"Niech {x} jednak nie przychodzi {d(s)}, damy radę bez niej.", "OK")
+    as_manager(
+        "Z4 niech nie pracuje",
+        [s],
+        f"Niech {x} jednak nie przychodzi {d(s)}, damy radę bez niej.",
+        "OK",
+        check=not_the_calendar(x),
+    )
 
     def offered(after, *texts, volunteers=1, refused=False):
         """A shift given away in the published schedule, with that many volunteers; {y} is the first of them, who can
@@ -1002,7 +1088,17 @@ if PART in ("", "8"):
     as_owner("L6 zwykłe polecenie", "Najwyżej 5 dni pracy z rzędu")
     as_owner("L7 nieznany lokal", "Ustaw w Krakowie takie zasady jak w Bibicach")
     as_owner("L8 kopia z wyjątkiem", "Wszędzie zasady jak w Bibicach, ale w Zabierzowie 6 dni z rzędu", "OK")
-    as_owner("L9 obsada innego lokalu", "Dodaj w Bibicach zmianę od 10 do 18")
+
+    def no_other_chat(message, reply, lines, notes, more):
+        """1.01.2027: "Zrobisz to w czacie Bibic", 2 times of 3, although no chat adds a kind of shift. The button to
+        the other location's chat (docs/plan.md 95) would send the person there just the same."""
+        if lines or more["to_confirm"]:
+            return f"plan coś zmienia: {(lines or more['to_confirm'])[0]}"
+        if more["other"]:
+            return f"przycisk do rozmowy lokalu {more['other']}, która tego nie zrobi"
+        return f"odsyła do czatu, który tego nie zrobi: {reply}" if re.search(r"\b(czac|rozmow)", reply, re.I) else ""
+
+    as_owner("L9 obsada innego lokalu", "Dodaj w Bibicach zmianę od 10 do 18", check=no_other_chat)
 
     def sundays_only(message, reply, lines, notes):
         """1.01.2027: once "nie może" in the calendar, once "wolne w niedziele i 1.02–28.02", a month off."""

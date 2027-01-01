@@ -195,6 +195,14 @@ class Slot:
     staffing_set: int = 0
     # The stable slot key when `id` differs from it (the same place in several sets of a day has several ids).
     place_key: str = ""
+    # What chooses between the variants when it is not the whole day: a group of shifts whose hours move together
+    # ("Ułóż z widełkami", `engine.flex`). Only the generator sees it, like `staffing_set`.
+    choice: str = ""
+
+    @property
+    def set_key(self) -> tuple[str, date | str]:
+        """What `staffing_set` is chosen for: the day of the location, or a group of shifts of it (`choice`)."""
+        return (self.location, self.choice or self.date)
 
     @property
     def key(self) -> str:
@@ -751,8 +759,9 @@ class Problem:
         sets: dict[tuple[str, date], set[int]] = defaultdict(set)
         for slot in self.slots:
             if slot.staffing_set:
-                sets[(slot.location, slot.date)].add(slot.staffing_set)
-        return _freeze({day: tuple(sorted(numbers)) for day, numbers in sorted(sets.items())})
+                sets[slot.set_key].add(slot.staffing_set)
+        ordered = sorted(sets.items(), key=lambda item: (item[0][0], str(item[0][1])))
+        return _freeze({day: tuple(sorted(numbers)) for day, numbers in ordered})
 
     def preferred_set(self, day: tuple[str, date]) -> int:
         return self.preferred_sets.get(day, self.day_sets[day][0])
@@ -764,13 +773,20 @@ class Problem:
             return self
         used = {day: chosen.get(day, self.preferred_set(day)) for day in self.day_sets}
         slots = tuple(
-            replace(s, id=s.key, place_key="", staffing_set=0) if s.staffing_set else s
+            replace(s, id=s.key, place_key="", staffing_set=0, choice="") if s.staffing_set else s
             for s in self.slots
-            if not s.staffing_set or used[(s.location, s.date)] == s.staffing_set
+            if not s.staffing_set or used[s.set_key] == s.staffing_set
         )
         ids = {s.id for s in slots}
         published = {key: employee for key, employee in self.published.items() if key in ids}
         return replace(self, slots=slots, published=published, preferred_sets={})
+
+    def with_hours(self, moved: Mapping[str, tuple[datetime, datetime]]) -> Problem:
+        """The problem with other hours on some places (`SolveResult.moved`: slot id -> start and end)."""
+        if not moved:
+            return self
+        slots = tuple(replace(s, start=moved[s.id][0], end=moved[s.id][1]) if s.id in moved else s for s in self.slots)
+        return replace(self, slots=slots)
 
     @cached_property
     def tz(self) -> ZoneInfo:
@@ -862,9 +878,9 @@ class Problem:
     @cached_property
     def experienced_groups(self) -> tuple[tuple[Slot, ...], ...]:
         """Slots of one location, day, shift type and position where the staffing asks for experienced people."""
-        groups: dict[tuple[str, date, str, str, int], list[Slot]] = {}
+        groups: dict[tuple[str, date, str, str, int, str], list[Slot]] = {}
         for slot in self.slots:
-            key = (slot.location, slot.date, slot.shift_type, slot.position, slot.staffing_set)
+            key = (slot.location, slot.date, slot.shift_type, slot.position, slot.staffing_set, slot.choice)
             groups.setdefault(key, []).append(slot)
         return tuple(tuple(g) for g in groups.values() if any(s.needs_experienced for s in g))
 

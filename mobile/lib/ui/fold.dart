@@ -94,13 +94,15 @@ class _FoldState extends State<Fold> {
 }
 
 /// A smaller fold inside a card, the website's plain `Disclosure`: [summary] in a frame with a chevron after it that
-/// turns when open, and [child] under it only while open. A [brief] one is as wide as its words, not as the card.
+/// turns when open, and [child] under it only while open. A [brief] one is as wide as its words, not as the card. A
+/// [helper] one is for what is rarely read: a low line like the helper button ([AppButtons.helper]).
 class InlineFold extends StatefulWidget {
-  const InlineFold({super.key, required this.summary, required this.child, this.brief = false});
+  const InlineFold({super.key, required this.summary, required this.child, this.brief = false, this.helper = false});
 
   final Widget summary;
   final Widget child;
   final bool brief;
+  final bool helper;
 
   @override
   State<InlineFold> createState() => _InlineFoldState();
@@ -109,30 +111,51 @@ class InlineFold extends StatefulWidget {
 class _InlineFoldState extends State<InlineFold> {
   bool _open = false;
 
+  void _toggle() => setState(() => _open = !_open);
+
+  Widget _helperLine() => Align(
+    alignment: Alignment.centerLeft,
+    child: MergeSemantics(
+      child: Semantics(
+        expanded: _open,
+        child: TextButton.icon(
+          style: AppButtons.helper(),
+          onPressed: _toggle,
+          iconAlignment: IconAlignment.end,
+          icon: _Chevron(open: _open, size: 18),
+          label: widget.summary,
+        ),
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: widget.brief ? CrossAxisAlignment.start : CrossAxisAlignment.stretch,
       children: [
-        Semantics(
-          // Its own stop for a screen reader: otherwise it swallows the text it stands in.
-          container: true,
-          button: true,
-          expanded: _open,
-          // Framed like a quiet button: grey words with an arrow read as a caption.
-          child: RaisedBox(
-            onTap: () => setState(() => _open = !_open),
-            padding: const EdgeInsets.fromLTRB(10, 4, 4, 4),
-            child: Row(
-              mainAxisSize: widget.brief ? MainAxisSize.min : MainAxisSize.max,
-              children: [
-                if (widget.brief) Flexible(child: widget.summary) else Expanded(child: widget.summary),
-                const SizedBox(width: 4),
-                _Chevron(open: _open, size: 24),
-              ],
+        if (widget.helper)
+          _helperLine()
+        else
+          Semantics(
+            // Its own stop for a screen reader: otherwise it swallows the text it stands in.
+            container: true,
+            button: true,
+            expanded: _open,
+            // Framed like a quiet button: grey words with an arrow read as a caption.
+            child: RaisedBox(
+              onTap: _toggle,
+              padding: const EdgeInsets.fromLTRB(10, 4, 4, 4),
+              child: Row(
+                mainAxisSize: widget.brief ? MainAxisSize.min : MainAxisSize.max,
+                children: [
+                  if (widget.brief) Flexible(child: widget.summary) else Expanded(child: widget.summary),
+                  const SizedBox(width: 4),
+                  _Chevron(open: _open, size: 24),
+                ],
+              ),
             ),
           ),
-        ),
         AnimatedSize(
           duration: const Duration(milliseconds: 150),
           alignment: Alignment.topCenter,

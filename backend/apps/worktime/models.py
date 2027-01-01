@@ -1,8 +1,8 @@
-"""Hours worked other than the published schedule says: longer (overtime) or shorter (leaving early).
+"""Changes of the hours of published shifts: longer (overtime), shorter (leaving early) or simply others.
 
 An employee reports the hours of one of their published shifts and the manager approves or rejects; the manager
-can also set them alone. The published schedule itself stays the plan (generator, validator and scores read it);
-reports of hours and "Mój grafik" count the approved hours instead (`services.worked_hours`).
+can also set them alone. The new hours are written into the published schedule (`services._write`), which is what
+everything reads; the row here remembers who changed them and what the schedule said before.
 """
 
 from django.conf import settings
@@ -19,17 +19,21 @@ from apps.tenancy.models import Location
 
 class HoursChange(CompanyOwnedModel):
     """Other hours for one person on one shift. The shift is (period, slot key), stable between versions, like
-    `AssignmentEvent`: a corrected schedule keeps the change as long as the same person has the shift."""
+    `AssignmentEvent`: a corrected schedule keeps the change as long as the same person has the shift with these
+    hours."""
 
     class Status(models.TextChoices):
         PENDING = "pending", "czeka na kierownika"
+        # The shift has these hours in the published schedule; the difference from the plan counts as overtime (+) or
+        # a shorter shift (−).
         APPROVED = "approved", "zatwierdzone"
+        # The manager gave the shift other hours before it started: a new plan, kept here for the history only.
+        PLAN = "plan", "zmiana w grafiku"
         REJECTED = "rejected", "odrzucone"
         CANCELLED = "cancelled", "wycofane"
         # Newer hours of the same shift were approved, or the manager set other hours over a waiting report.
         REPLACED = "replaced", "zastąpione"
-        # The person lost the shift (a correction or a change in place), or a corrected schedule made the hours run
-        # into another shift of theirs. Never counts again, even if the shift comes back.
+        # The person lost the shift (a correction or a change in place), or a corrected schedule gave it other hours.
         EXPIRED = "expired", "wygasłe"
 
     company_from = "location"
@@ -40,7 +44,7 @@ class HoursChange(CompanyOwnedModel):
     slot_key = models.CharField(max_length=120)
     employee = models.ForeignKey(EmployeeProfile, on_delete=models.CASCADE, related_name="hours_changes")
     date = models.DateField("dzień zmiany")
-    # The published hours when the change was written (for the history; the current plan is the shift itself).
+    # What the schedule said before: overtime is counted from here, also after a second change of the same shift.
     planned_start_at = models.DateTimeField("początek w grafiku")
     planned_end_at = models.DateTimeField("koniec w grafiku")
     start_at = models.DateTimeField("początek naprawdę")

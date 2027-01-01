@@ -12,6 +12,7 @@ class EmployeeHoursOut {
     this.longer = 0,
     this.shorter = 0,
     required this.byLocation,
+    this.byWeek,
     required this.elsewhere,
     this.pay,
     this.supplementsPay,
@@ -31,6 +32,7 @@ class EmployeeHoursOut {
     byLocation: (json["by_location"] as List<Object?>)
         .map((item) => LocationHoursOut.fromJson(item as Map<String, Object?>))
         .toList(),
+    byWeek: json.containsKey("by_week") ? (json["by_week"] as List<Object?>).map((item) => item as num).toList() : null,
     elsewhere: json["elsewhere"] as bool,
     pay: json.containsKey("pay") ? json["pay"] as num? : null,
     supplementsPay: json.containsKey("supplements_pay") ? json["supplements_pay"] as num? : null,
@@ -58,6 +60,8 @@ class EmployeeHoursOut {
 
   final List<LocationHoursOut> byLocation;
 
+  final List<num>? byWeek;
+
   final bool elsewhere;
 
   final num? pay;
@@ -77,6 +81,7 @@ class EmployeeHoursOut {
     "longer",
     "shorter",
     "by_location",
+    "by_week",
     "elsewhere",
     "pay",
     "supplements_pay",
@@ -97,6 +102,7 @@ class EmployeeHoursOut {
     "longer": this.longer,
     "shorter": this.shorter,
     "by_location": this.byLocation.map((item) => item.toJson()).toList(),
+    if (this.byWeek != null) "by_week": this.byWeek?.map((item) => item).toList(),
     "elsewhere": this.elsewhere,
     if (this.pay != null) "pay": this.pay,
     if (this.supplementsPay != null) "supplements_pay": this.supplementsPay,

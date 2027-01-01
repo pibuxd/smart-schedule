@@ -32,6 +32,7 @@ class VersionOut {
     required this.unmetRequests,
     required this.unmetRequestCount,
     required this.notes,
+    required this.withFlex,
     required this.history,
     required this.restorable,
     required this.deletes,
@@ -75,6 +76,7 @@ class VersionOut {
           .toList(),
       unmetRequestCount: json["unmet_request_count"] as int,
       notes: (json["notes"] as List<Object?>).map((item) => item as String).toList(),
+      withFlex: json["with_flex"] as bool,
       history: (json["history"] as List<Object?>)
           .map((item) => VersionSummaryOut.fromJson(item as Map<String, Object?>))
           .toList(),
@@ -128,6 +130,8 @@ class VersionOut {
 
   final List<String> notes;
 
+  final bool withFlex;
+
   final List<VersionSummaryOut> history;
 
   final bool restorable;
@@ -160,6 +164,7 @@ class VersionOut {
     "unmet_requests",
     "unmet_request_count",
     "notes",
+    "with_flex",
     "history",
     "restorable",
     "deletes",
@@ -192,6 +197,7 @@ class VersionOut {
     "unmet_requests": this.unmetRequests.map((item) => item.toJson()).toList(),
     "unmet_request_count": this.unmetRequestCount,
     "notes": this.notes.map((item) => item).toList(),
+    "with_flex": this.withFlex,
     "history": this.history.map((item) => item.toJson()).toList(),
     "restorable": this.restorable,
     "deletes": this.deletes.toJson(),

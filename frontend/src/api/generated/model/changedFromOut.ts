@@ -6,14 +6,11 @@
  */
 
 /**
- * Hours that count instead of the schedule's (approved overtime or a shorter shift).
+ * What the schedule said before the hours of this shift were changed (approved overtime, a shorter shift).
  */
-export interface WorkedOut {
-  start_at: string;
-  end_at: string;
+export interface ChangedFromOut {
   start_time: string;
   end_time: string;
-  hours: number;
   difference_minutes: number;
   by_manager: boolean;
 }

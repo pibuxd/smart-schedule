@@ -256,12 +256,15 @@ def difference_words(minutes: int) -> str:
 
 
 def hours_words(payload: dict) -> str:
-    """'pt. 20.11, 06:00–15:00 zamiast 06:00–14:00 (nadgodziny: +1 h)'"""
-    what = difference_words(int(payload.get("difference") or 0))
-    return (
+    """'pt. 20.11, 06:00–15:00 zamiast 06:00–14:00 (nadgodziny: +1 h)'; without the difference when the manager only
+    changed the plan of a shift that has not started (`in_advance`)."""
+    words = (
         f"{_day(payload.get('date'))}, {payload.get('start_time', '')}–{payload.get('end_time', '')} zamiast "
-        f"{payload.get('planned_start_time', '')}–{payload.get('planned_end_time', '')} ({what})"
+        f"{payload.get('planned_start_time', '')}–{payload.get('planned_end_time', '')}"
     )
+    if payload.get("in_advance"):
+        return words
+    return f"{words} ({difference_words(int(payload.get('difference') or 0))})"
 
 
 # Days named in one sentence; the rest are counted.
@@ -480,12 +483,14 @@ def notification_text(kind: str, payload: dict) -> str:
         case "hours_set":
             if p.get("start_time") == p.get("planned_start_time") and p.get("end_time") == p.get("planned_end_time"):
                 return (
-                    f"Kierownik przywrócił godziny z grafiku dla Twojej zmiany {_day(p.get('date'))}: "
+                    f"Kierownik przywrócił poprzednie godziny Twojej zmiany {_day(p.get('date'))}: "
                     f"{p.get('start_time', '')}–{p.get('end_time', '')}."
                 )
+            if p.get("in_advance"):
+                return f"Kierownik zmienił w grafiku godziny Twojej zmiany: {hours_words(p)}."
             return f"Kierownik zmienił godziny Twojej zmiany: {hours_words(p)}. Tak liczymy tę zmianę."
         case "hours_lost":
-            if p.get("overlap"):
+            if p.get("overlap"):  # written until 1.01.2027
                 return (
                     f"Po zmianie grafiku Twoje zatwierdzone godziny nachodzą na inną Twoją zmianę, więc już się nie "
                     f"liczą: {hours_words(p)}. Liczą się godziny z grafiku."

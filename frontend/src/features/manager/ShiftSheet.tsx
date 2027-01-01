@@ -21,7 +21,7 @@ import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error
 import { ClashQuestion } from './ClashQuestion'
 import { PlannedHours } from './OwnHours'
 import { isOwnShift, percent } from './schedule-grid'
-import { differenceText } from '../schedule/hours'
+import { differenceText, hasStarted } from '../schedule/hours'
 import { useManager } from './ManagerContext'
 import { WorkedHoursForm } from './WorkedHours'
 import { shortDay } from './words'
@@ -410,7 +410,7 @@ function ShiftDetails({
   )
 }
 
-/** Hours of the person on a published shift: what counts, a waiting report, and "Zmień godziny". */
+/** The hours of a published shift: what they were before a change, a waiting report, and "Zmień godziny". */
 function ShiftHours({ shift, assignmentId, onDone }: { shift: VersionShiftOut; assignmentId: string; onDone: () => void }) {
   const { readOnly } = useManager()
   const [open, setOpen] = useState(false)
@@ -421,9 +421,9 @@ function ShiftHours({ shift, assignmentId, onDone }: { shift: VersionShiftOut; a
         <Clock aria-hidden="true" size={18} /> Godziny pracy
       </h3>
       <p className="m-0">
-        {shift.worked
-          ? `Liczą się ${range(shift.worked.start_time, shift.worked.end_time)} zamiast ${range(shift.start_time, shift.end_time)} (${differenceText(shift.worked.difference_minutes)}).`
-          : `Liczą się godziny z grafiku: ${range(shift.start_time, shift.end_time)}.`}
+        {range(shift.start_time, shift.end_time)}
+        {shift.changed_from &&
+          ` zamiast ${range(shift.changed_from.start_time, shift.changed_from.end_time)} (${differenceText(shift.changed_from.difference_minutes)})`}
       </p>
       {shift.hours_report && !open && (
         <p className="m-0 font-semibold text-prefer-not">
@@ -438,9 +438,10 @@ function ShiftHours({ shift, assignmentId, onDone }: { shift: VersionShiftOut; a
             employeeId: shift.employee_id!,
             name: shift.employee_name,
             date: shift.date,
-            plannedStart: shift.start_time,
-            plannedEnd: shift.end_time,
-            worked: shift.worked,
+            start: shift.start_time,
+            end: shift.end_time,
+            started: hasStarted(shift.date, shift.start_time),
+            changedFrom: shift.changed_from,
             report: shift.hours_report,
           }}
           onDone={onDone}
@@ -467,7 +468,7 @@ const REASON_LABEL: Record<SlotEventOut['reason'], string> = {
 function SlotHistory({ events }: { events: SlotEventOut[] }) {
   if (events.length === 0) return null
   return (
-    <Disclosure boxed summary={`Historia tej zmiany (${events.length})`} summaryClassName="font-semibold">
+    <Disclosure helper summary={`Historia tej zmiany (${events.length})`}>
       <ol className="m-0 grid list-none gap-2 p-0">
         {events.map((event) => (
           <li key={`${event.at}-${event.to_name}`} className="grid gap-0.5 border-t border-grid pt-2 first:border-t-0">

@@ -275,7 +275,7 @@ def day_out(day, hours=8.0, pay=256.0, position="Barista", start="07:00", end="1
 MY_SCHEDULE = {
     "shifts": [
         day_out("2027-01-04"),
-        day_out("2027-01-09", worked={"hours": 6.0}, pay=192.0),
+        day_out("2027-01-09", hours=6.0, end="13:00", pay=192.0),
         day_out("2027-01-10", pay=304.0, supplements=[{"name": "Niedziela", "hours": 8.0, "amount": 48.0}]),
         day_out("2027-01-13", position="Kelner"),
     ],

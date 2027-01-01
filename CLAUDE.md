@@ -366,7 +366,8 @@ public address, never commit server addresses, passwords or keys.
   the open one blue with a bar; web: `buttonLook` from
   `components/ui/button-look.ts`, `SMALL_BUTTON` for a row of them, `shadow-edge*`, `.choice` for picked tiles; app:
   the theme's `raisedShape` and `raisedLabel`,
-  `RaisedBox` for other tappable boxes; every list to choose from is `Select` / `SelectField`
+  `RaisedBox` for other tappable boxes; what only helps (example questions, "Jak działa asystent", a history) is smaller:
+  `HELPER_BUTTON`, `<Disclosure helper>`, in the app `AppButtons.helper()`, `InlineFold(helper: true)`; every list to choose from is `Select` / `SelectField`
   (`components/ui/select.tsx`) and every day `DatePicker` / `DateField` (`components/ui/date-picker.tsx`), never a plain
   `<select>` or `<input type="date">`, which open the system's own);
   control frames use `control` (≥3:1), `line` only for cards and dividers;
@@ -469,6 +470,13 @@ public address, never commit server addresses, passwords or keys.
   a `StaffingException` uses the main set with its changes only; the manager may choose the set of a date
   (`DaySetChoice`, written by `day_staffing.choose_day_set`, read in `problem_builder._settle_sets`). The set of a saved day is recognised, not stored
   (`closest_set`, `editing.used_set`).
+- "Ułóż z widełkami" (docs/plan.md 97) is the only thing that moves the hours of shifts, and only when the manager
+  asks with limits (`GenerateIn.flex` → `GenerationRun.flex` → `engine.flex.Flex`); plain arranging never does. Hours
+  move only on days where the usual ones leave a hole, as variants of a group of shifts (`Slot.choice`, key
+  `Slot.set_key`; in the solver ask `set_key`, never `(location, date)` alone), and never break a rule of
+  `solver.FLEX_KEEP` more than the usual hours have to. A moved shift is saved as `Shift.own_hours` with its slot key
+  in `ScheduleVersion.scores["moved"]` (`models.MOVED`): arranging again brings the usual hours back unless the place
+  is pinned, and whatever rewrites `scores` keeps that list (`editing.save_scores`). Its notes carry no names.
 - Hours written by hand in a draft (docs/plan.md 75): `Shift.own_hours`; without a `shift_type` it is a shift outside the
   location's settings ("Dodaj zmianę", any day, hours and position; `slot_key` with a uuid of its own), with one it is other
   hours of a single place ("Zmień godziny" in the shift sheet). Written only by `editing.add_shift` / `change_hours`, kept
@@ -480,17 +488,20 @@ public address, never commit server addresses, passwords or keys.
   (`manager_reassign` / `manager_swap`: the validator's objections are shown but the manager may overrule them with
   `force`; a forced change is not pinned; shifts that have started can be corrected too) and taking a person off a
   published shift of another location after the manager confirmed a clash (`editing.take_off_published`, reason
-  `manual`). In-app notifications are written with
+  `manual`) and new hours (`worktime.services._write`, next point). In-app notifications are written with
   `apps.notifications.services.notify`; their Polish text is built on read in `notification_text` (add a case per kind).
-- Other hours of a published shift (overtime, leaving early): `apps/worktime` (`HoursChange`, keyed by period +
-  `slot_key` + employee like `AssignmentEvent`). The published shift keeps its planned hours (generator, validator,
-  scores); counting hours (reports, CSV, "Mój grafik", the assistant) goes through `worktime.services.worked_hours`.
+- Other hours of a published shift (overtime, leaving early; docs/plan.md 98): `apps/worktime`. There is one set of hours,
+  the published shift's own `start_at` / `end_at`: approving a report and the manager's own change write them there (only
+  `services._write`; newer drafts follow), so never keep hours beside the schedule. `HoursChange` (keyed by period +
+  `slot_key` + employee like `AssignmentEvent`) remembers what the schedule said before; overtime is that difference
+  (`services.worked_hours` → `Worked`). The manager's change before the shift starts is a new plan without overtime
+  (status `plan`, `in_advance` in the API). Rules the hours break are asked about (`check_rules`, `force`; `None` = the
+  app up to 1.0.7, saves as before); only overlapping another shift and over 24 h are refused outright.
   Employees report (`report`, at most 14 days back), managers decide (`decide`) or set hours at once (`set_hours`);
   every check lives in `check_report` / `check_set` / `check_approve`, which the assistant reuses before proposing.
   The assistant only prepares: an employee sends a prepared report with "Wyślij kierownikowi" (`request_id`), a
   manager's hours plan applies on "Zatwierdź zmiany" and does not need an open rule set. A person who loses a shift
-  loses its other hours for good (`expired`, never revived), so no time counts twice; gaining a shift that approved
-  hours run into is a problem in `check_assignment` and expires them when forced (`person_got_shift`).
+  loses their report and overtime for good (`expired`, never revived); the hours stay with the shift.
 - Pay ("Mój grafik", "Godziny", CSV; gross, never called an estimate): `apps/pay` (`services.PayRules` + `Pay`), the
   hours from `worked_hours` times the shift's rate on `Shift.date`, plus `PaySupplement`s for the part of the shift
   inside their hours. Rates are steps from a day (`PositionRate`, `PersonalRate`; `valid_from` null = from the start),
