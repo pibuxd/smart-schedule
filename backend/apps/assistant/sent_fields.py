@@ -196,11 +196,14 @@ _KEPT_BACK = {
     "HoursProposalOut": "assignment_id",
     "HoursReportOut": "weeks",
     "InvitationOut": "phone deletion_id",
+    # What became of a leave the person asked for in the chat says whether they have one (docs/plan.md 103).
+    "LeaveAskOut": "days mark needs_approval status",
     "ManagerOfferOut": "assignment_id",
     "ManagerRequestOut": "text asked exchange",
     # Leave is a person's private matter (docs/plan.md 86): the model reads only "nie mogę" on those days.
     "MyCalendarOut": "leaves leave_askable leave_needs_approval",
     "MyLeaveOut": "id days status own_decision",
+    "MyRequestOut": "leave_ask",
     "NotificationOut": "link",
     "PersonAvailabilityOut": "leave",
     "ShiftToGiveOut": "assignment_id",

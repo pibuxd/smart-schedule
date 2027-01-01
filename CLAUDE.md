@@ -67,7 +67,7 @@ DJANGO_DEBUG=1 uv run python manage.py runserver          # API on :8000
 DJANGO_DEBUG=1 uv run python manage.py procrastinate worker   # all queues (in Docker: `worker`, `assistant`, `solver`)
 uv run python manage.py assistant_misses --days 30 > misses.csv   # what the assistant could not turn into settings
 uv run python manage.py assistant_costs --month 2026-11 --by person > costs.csv   # what the assistant cost (also --by location|company)
-docker compose exec -T -e PART=1 api python manage.py shell < tryouts/assistant.py   # talk to the real model, saves nothing (parts 1-16, docs/plan.md 79)
+docker compose exec -T -e PART=1 api python manage.py shell < tryouts/assistant.py   # talk to the real model, saves nothing (parts 1-17, docs/plan.md 79)
 uv run python manage.py generate_schedule --company 6a1e0000-0000-4000-8000-000000000001  # try the generator now
 uv run python manage.py tester_location [--name "…"] [--days 90]   # the store testers' location: create it or see places
 uv run python manage.py review_account [--reset|--delete]  # the store reviewers' demo company (REVIEW_LOGIN_* set)
@@ -153,7 +153,7 @@ public address, never commit server addresses, passwords or keys.
 - The apps (`apps/core/native.py`): a request with `X-Grafikomat-Client: ios|android` carries the session key in
   `X-Grafikomat-Session` (cookies dropped, so no CSRF), the new or emptied key comes back in that header, CORS only for
   `NATIVE_APP_ORIGINS`. Phones keep an older app for a while: when an answer needs something on the screen that an
-  older version does not have (a button of its own for an important change), the app names it in `X-Grafikomat-Shows`
+  older version does not have (a button of its own for an important change, the leave card), the app names it in `X-Grafikomat-Shows`
   (`client.dart` `shows`) and the server asks `native.app_shows` and words the answer for a screen without it.
   The website uses cookies and CSRF tokens. On both a day of use moves the session's end
   (`apps/core/sessions.py`; 60 days without use log out). Push: `services.notify` queues `notifications.send_push` (`push.queue`) when a
@@ -257,6 +257,10 @@ public address, never commit server addresses, passwords or keys.
   passes on only the manager's words (`CommandPlan.leave_decisions`, `leaves_asked`), and every sentence with leave
   data lives in `plan["leaves"]` and `plan["kept_back"]`, which the screens get through `leaves.shown` and the chat's
   history never reads. A new sentence about somebody's leave goes there, never into `reply`, `lines` or `notes`.
+  An employee may also ask in the chat (`EmployeeReply.leave_days` → `assistant/leave_asking.py`, docs/plan.md 103): the
+  model reads the days from the message only, and the card "Poproś o urlop" (`MyRequestOut.leave_ask`) marks the days
+  and sends the request through the two endpoints "Kiedy mogę" uses; the sentence about the button is added on read
+  (`ready_now`), so an app that does not name `leave` in `X-Grafikomat-Shows` is told to update or use the website.
 - The manager's assistant also puts people on shifts, swaps them and takes them off (`CommandPlan.shift_changes` →
   `apps/assistant/shifts.py`, docs/plan.md 76 and 80) and reminds about availability (`remind_availability` → `assistant/reminders.py`, 77), always through the
   services the screens use (`scheduling.editing`, `manager_reassign` / `manager_swap`, `scheduling.asking.ask`). The plan is
@@ -270,8 +274,9 @@ public address, never commit server addresses, passwords or keys.
   name in `companywide.locations_of`, never by an id from the model. One plan changes one location: a message about
   another location of the person proposes nothing and brings "Przejdź do rozmowy: …" (`CommandPlan.other_location` →
   `assistant/elsewhere.py`; only what the settings part prepared, which names the location of every change, stays). An employee's "oddaj moją zmianę" (`EmployeeReply.give_away` → `assistant/giveaway.py`,
-  78), "wezmę zmianę Ewy" (`take_shift` → `takeover.py`, 80) and marked days are cards in `TextRequest.cards` (column
-  `give_away`, `kind` = `give|take|calendar`) with a button; the assistant itself gives, takes and saves nothing.
+  78), "wezmę zmianę Ewy" (`take_shift` → `takeover.py`, 80), marked days and a leave are cards in `TextRequest.cards`
+  (column `give_away`, `kind` = `give|take|calendar|leave`) with a button; the assistant itself gives, takes, saves
+  and asks for nothing.
 - Schedules arranged but not published (period status `draft`) lock their days in "Kiedy mogę" (`unpublished`) and
   are named in "Mój grafik" (`preparing`); employees only ever see published shifts. The requests of an
   arranged period stay on the list of its months as `MyRequestOut.closed` (`TextRequest.for_month`). "Mój grafik" says "Wolne" only

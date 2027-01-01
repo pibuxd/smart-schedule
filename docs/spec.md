@@ -340,8 +340,22 @@ o dyspozycje, zapytaj go, czy to urlop, a gdy to potwierdzi, daj to u kierownika
   serwerze, pod odpowiedzią i w planie. Decyzję zapisuje dopiero „Zatwierdź zmiany”, tak jak przyciski w „Urlopach”,
   i tylko w rozmowie głównego lokalu tej osoby. Gdy osoba ma kilka wniosków, aplikacja pyta, o który chodzi. Polityka
   prywatności i umowa powierzenia się przez to nie zmieniają.
-- Pracownik prosi o urlop tylko w „Kiedy mogę”. Prośbę o urlop napisaną w rozmowie asystent przekazuje kierownikowi, a dni
-  urlopu pomija, gdy przygotowuje kalendarz.
+- **Pracownik w rozmowie z asystentem** (Piotr, 1.01.2027: „pracownik pisze „chcę urlop 10–14 lutego”, aplikacja pokazuje
+  gotową prośbę, a on ją zatwierdza”): asystent odczytuje z wiadomości dni, a aplikacja pokazuje je pod odpowiedzią
+  z przyciskiem „Poproś o urlop” (u kierownika własnego lokalu „Zapisz urlop”). Dopiero przycisk zaznacza te dni jako
+  „nie mogę” i wysyła prośbę, tak samo jak „Tak, poproś o urlop” w „Kiedy mogę”. Do naciśnięcia nic się nie zmienia.
+  - Zapisują się same dni, bez powodu. Bez dni („chcę urlop w lutym”) asystent pyta, od kiedy do kiedy.
+  - Tak jak w „Kiedy mogę”, chodzi o dni, o które żaden lokal tej osoby nie poprosił jeszcze o dyspozycje. O dniach,
+    o które kierownik już poprosił, asystent pisze, żeby zaznaczyć je jako „nie mogę”, a o dniach z ułożonym grafikiem, żeby
+    powiedzieć kierownikowi. W obu przypadkach wiadomość czyta też kierownik, jak dotąd.
+  - Dni, które minęły, dni dalej niż rok naprzód i dni, na które osoba ma już urlop, są pominięte z wyjaśnieniem.
+  - Propozycja wygasa po 24 godzinach, a po wysłaniu prośby karta mówi, gdzie ją znaleźć („Twoje urlopy”).
+  - Model czyta tylko wiadomość pracownika. Zapisanych urlopów ani decyzji kierownika nie dostaje, więc na pytanie,
+    czy urlop jest przyznany, wskazuje „Twoje urlopy”. Polityka prywatności i umowa powierzenia się przez to nie
+    zmieniają: treść wiadomości do asystenta model czytał już wcześniej.
+  - Aplikacja na telefon w wersji bez tej karty dostaje zamiast zdania o przycisku zdanie, żeby zaktualizować aplikację
+    albo poprosić o urlop na stronie.
+- Dni urlopu asystent pomija, gdy przygotowuje kalendarz.
 
 ## Usuwanie
 
@@ -660,7 +674,7 @@ Asystent zamienia zwykłe zdania na ustawienia i odpowiada na pytania. **Grafiku
   dyspozycje, zasady i polecenia o osobach. Nic się nie zapisuje ani nie wysyła, dopóki kierownik nie naciśnie
   „Zatwierdź zmiany”, a przy ważnej zmianie jej własnego przycisku.
 - **Pracownikowi** zamienia prośby na życzenia dla generatora i przygotowuje to, co pracownik kończy sam, jednym
-  przyciskiem: zgłoszenie godzin, „Oddaj zmianę”, „Weź zmianę” i „Zapisz w kalendarzu”.
+  przyciskiem: zgłoszenie godzin, „Oddaj zmianę”, „Weź zmianę”, „Zapisz w kalendarzu” i „Poproś o urlop”.
 - **Obojgu** odpowiada na pytania o Grafikomat, lokal i pracę.
 
 Asystent **sam niczego nie zmienia** poza tymi ścieżkami. Nie publikuje grafiku, nie zmienia ról i nie wysyła innych
@@ -707,12 +721,14 @@ Zasady:
   - Asystent pisze, co w kalendarzu już tak jest. Gdy nie wiadomo, które dni, pyta.
   - Propozycja wygasa po 24 godzinach, żeby stara wiadomość nie cofnęła nowszych zmian.
   - Samo „nie mogę w piątki” zostaje prośbą z przyciskiem jak wyżej, a „wolę” i „chcę” to życzenia, nie dyspozycje.
+- **„Chcę urlop od 10 do 14 lutego”**: pod odpowiedzią są te dni i przycisk „Poproś o urlop”, który zaznacza je jako
+  „nie mogę” i wysyła prośbę kierownikowi ([Urlopy](#urlopy)).
 - **Dni z opublikowanym grafikiem**: prośba niczego w nim nie zmieni, więc asystent to mówi, wskazuje „Oddaj zmianę” albo
   „Zmiany do wzięcia”, a prośbę przekazuje kierownikowi z powiadomieniem.
 - **Poprawka** („jednak czwartki, nie środy”) zastępuje wcześniejszą prośbę. Stara zostaje w historii rozmowy i się nie liczy.
   Ważność nadana przez kierownika przechodzi na poprawioną prośbę.
 - **Pytanie nie idzie do kierownika bez zgody.** Gdy asystent nie zna odpowiedzi, pyta „Mam przekazać to pytanie
-  kierownikowi?” i przekazuje po „tak”. Prośba („potrzebuję urlopu”) i wiadomość z „przekaż” idzie od razu.
+  kierownikowi?” i przekazuje po „tak”. Prośba („chcę się zamienić z Olą w piątek”) i wiadomość z „przekaż” idzie od razu.
 - **Skarga na kierownika** dostaje tylko odpowiedź. Nic się z niej nie zapisuje, bo kierownik widzi treść zapisanych próśb.
 - **Kto co czyta**: kierownik i jego asystent widzą dyspozycje, zapisane prośby razem z pytaniami asystenta, które do nich
   prowadziły, i to, co pracownik sam przekaże. Reszta rozmowy zostaje u pracownika. Mówi to „O prośbach i Twoich danych”.
@@ -748,7 +764,8 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
 - **Inna liczba w wybranym tygodniu** („najwyżej 3 zmiany, ale w ostatnim nawet 6”) zastępuje tam zwykłą.
 - **„Nie w pojedynkę”**: generator może dać zmianę komuś innemu, ale drugiej osoby nie dopisze, bo obsadę ustawia kierownik. Gdy
   powodem jest bezpieczeństwo, wiadomość czyta też kierownik.
-- **Do kierownika idą**: zamiana z konkretną osobą, urlop, nowe stanowisko albo lokal, stawki, choroba w opublikowanym grafiku
+- **Do kierownika idą**: zamiana z konkretną osobą, urlop na dni, o które kierownik już poprosił albo które są
+  w ułożonym grafiku, nowe stanowisko albo lokal, stawki, choroba w opublikowanym grafiku
   i „nie więcej zamknięć (weekendów) niż inni”. Równy podział ustawia kierownik zasadami (Piotr, 27.11.2026).
 
 ## Asystent pracownika dopytuje

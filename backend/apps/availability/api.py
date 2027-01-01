@@ -19,7 +19,7 @@ from ninja import Field, Router, Schema
 from ninja.errors import HttpError
 from ninja.responses import Status
 
-from apps.assistant import giveaway, llm, marking, takeover
+from apps.assistant import giveaway, leave_asking, llm, marking, takeover
 from apps.assistant.context import MAX_CONVERSATION
 from apps.assistant.services import may_be_read, queue_request
 from apps.availability.models import (
@@ -29,6 +29,7 @@ from apps.availability.models import (
     AvailabilitySubmission,
     TextRequest,
 )
+from apps.core import native
 from apps.core.names import by_surname
 from apps.core.schemas import ErrorOut
 from apps.leave import services as leave
@@ -248,6 +249,22 @@ class CalendarMarksOut(Schema):
     status: Literal["done", "closed", "expired"] | None
 
 
+class LeaveAskOut(Schema):
+    """A leave I asked the assistant for. Only "Poproś o urlop" asks: `PUT /me/calendar` with `mark` (when there
+    is anything in it), then `POST /me/leaves` with `days`, as "Kiedy mogę" does."""
+
+    # While `status` is None: the days the button asks for. Later: the days the message was about.
+    days: list[date]
+    # Of `days`, the ones my calendar does not show as "nie mogę" yet.
+    mark: list["DayIn"]
+    # False when I manage my main location: the leave is approved at once ("Zapisz urlop").
+    needs_approval: bool
+    # None = it can be asked for; done = a leave for these days was asked for since the message; closed = the days
+    # have passed, their schedule is arranged or the manager has asked for availability meanwhile; expired = the
+    # message is older than a day.
+    status: Literal["done", "closed", "expired"] | None
+
+
 class WindowOut(Schema):
     start: str  # "HH:MM"
     end: str  # "HH:MM"; "00:00" = midnight
@@ -319,6 +336,8 @@ class MyRequestOut(Schema):
     take_shifts: list[ShiftToTakeOut] = Field(default_factory=list)
     # Days this message asks to mark in my calendar.
     calendar_marks: CalendarMarksOut | None = None
+    # The leave this message asks for, to send with "Poproś o urlop".
+    leave_ask: LeaveAskOut | None = None
     # The assistant was not sure what the person meant and asks them this (nothing is saved until they answer).
     question: str | None = None
     # The question has no answer yet: "Twoje prośby" lists the message as not saved, so it is not lost quietly.
@@ -755,10 +774,12 @@ def _request_out(
     later: int = 0,
     carried_to: date | None = None,
     screen: tuple[date, date] | None = None,
+    shows_leave: bool = True,
 ) -> MyRequestOut:
     """`later`: how many messages of the same chat came after this one (the assistant reads the last few).
     `carried_to`: the first day of the period (month) on screen when the request is a lasting one written earlier;
-    `screen`: the days of that period (month), where its lasting "nie mogę" can be marked in the calendar."""
+    `screen`: the days of that period (month), where its lasting "nie mogę" can be marked in the calendar.
+    `shows_leave`: the screen that asks has the card with "Poproś o urlop" (`_shows_leave`)."""
     carried = carried_to is not None
     ended = carried and text_request.ends_from is not None and text_request.ends_from <= carried_to
     if calendar is None or (carried and (screen is None or ended)):
@@ -770,12 +791,13 @@ def _request_out(
     interpreted = text_request.status == TextRequest.Status.INTERPRETED
     question = (text_request.question or None) if text_request.status == TextRequest.Status.ANSWERED else None
     waiting = bool(question) and not text_request.answers.all()
+    leave_ask = leave_asking.card_now(text_request)
     return MyRequestOut(
         id=text_request.id,
         text=text_request.text,
         status=text_request.status,
         summary=_with_pause(_summary(text_request), text_request),
-        reply=text_request.reply or None,
+        reply=" ".join(filter(None, [text_request.reply, leave_asking.ready_now(leave_ask, shows_leave)])) or None,
         cannot_marks=unmarked,
         unmarked_days=sorted(d for mark in unmarked if not mark.windows for d in mark.days),
         parts=_parts(text_request),
@@ -785,6 +807,7 @@ def _request_out(
         give_away=[ShiftToGiveOut(**item) for item in giveaway.proposals_now(text_request)],
         take_shifts=[ShiftToTakeOut(**card) for card in takeover.cards_now(text_request)],
         calendar_marks=CalendarMarksOut(**card) if (card := marking.card_now(text_request)) else None,
+        leave_ask=LeaveAskOut(**leave_ask) if leave_ask else None,
         question=question,
         waiting=waiting,
         can_answer=waiting and later < MAX_CONVERSATION,
@@ -797,6 +820,12 @@ def _request_out(
         ended=ended,
         closed=bool(_closed(text_request)),
     )
+
+
+def _shows_leave(request) -> bool:
+    """Whether the screen that asks has the card with "Poproś o urlop" (the website has; a phone app says so in
+    `X-Grafikomat-Shows`): the words under the answer name the button only for a screen that shows it."""
+    return native.app_shows(request, "leave")
 
 
 def _exchange(row: TextRequest) -> list["AskedOut"]:
@@ -1045,8 +1074,11 @@ def my_requests(request, company_id: UUID, period_id: UUID | None = None, month:
         chat = (r.period_id, r.month) if r.pk in carried else None  # the rest is one chat, `context.chat_q`
         later.append(seen.get(chat, 0))
         seen[chat] = seen.get(chat, 0) + 1
+    shows = _shows_leave(request)
     return [
-        _request_out(r, calendar, n, carried_to=first_day if r.pk in carried else None, screen=screen)
+        _request_out(
+            r, calendar, n, carried_to=first_day if r.pk in carried else None, screen=screen, shows_leave=shows
+        )
         for r, n in zip(requests, reversed(later), strict=True)
     ]
 
@@ -1135,7 +1167,7 @@ def create_my_request(request, payload: RequestIn):
     """ "Coś jeszcze?": a request in words for things the calendar cannot say. Only managers read it."""
     ctx, profile = employee_context(request, payload.company_id)
     sent = send_request(ctx, profile, payload.text, payload.period_id, payload.month, payload.client_message_id)
-    return Status(201, _request_out(sent))
+    return Status(201, _request_out(sent, shows_leave=_shows_leave(request)))
 
 
 @router.patch(
@@ -1212,7 +1244,7 @@ def update_my_request(request, request_id: UUID, payload: RequestChangeIn):
                 raise HttpError(409, _cannot_last(text_request))
             text_request.set_lasting(payload.lasting)
             text_request.save(update_fields=["lasting", "ends_from", "ended_by", "interpretation", "updated_at"])
-    return _request_out(text_request)
+    return _request_out(text_request, shows_leave=_shows_leave(request))
 
 
 @router.post(
@@ -1257,7 +1289,7 @@ def end_my_request(request, request_id: UUID, payload: RequestEndIn):
                 raise HttpError(409, "Tę prośbę zakończył kierownik. Napisz nową, jeśli nadal jest aktualna.")
             text_request.ends_from, text_request.ended_by = None, None
         text_request.save(update_fields=["ends_from", "ended_by", "updated_at"])
-    return _request_out(text_request, carried_to=first_day)
+    return _request_out(text_request, carried_to=first_day, shows_leave=_shows_leave(request))
 
 
 @router.delete("/me/requests/{request_id}", response={204: None, 402: ErrorOut, 404: ErrorOut, 409: ErrorOut})

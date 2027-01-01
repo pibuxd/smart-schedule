@@ -11,6 +11,7 @@ import '../../ui/theme.dart';
 import '../schedule/schedule_data.dart';
 import 'chat_parts.dart';
 import 'days_to_mark.dart';
+import 'leave_to_ask.dart';
 import 'request_status.dart';
 import 'request_words.dart';
 import 'requests_data.dart';
@@ -363,6 +364,7 @@ class _Exchange extends StatelessWidget {
         ShiftsToGive(shifts: request.giveAway ?? const [], readOnly: readOnly),
         ShiftsToTake(shifts: request.takeShifts ?? const [], readOnly: readOnly),
         if (request.calendarMarks case final marks?) DaysToMark(companyId: companyId, marks: marks, readOnly: readOnly),
+        if (request.leaveAsk case final leave?) LeaveToAsk(companyId: companyId, leave: leave, readOnly: readOnly),
       ],
     );
     final fromAssistant =

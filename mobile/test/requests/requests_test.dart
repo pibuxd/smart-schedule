@@ -1564,6 +1564,122 @@ void main() {
     });
   });
 
+  group('a leave to ask for in the chat', () {
+    const days = ['2026-12-10', '2026-12-11'];
+    Map<String, Object?> answer(String? status, {bool marked = false, bool needsApproval = true}) => request({
+      'text': 'Chcę urlop 10 i 11 grudnia.',
+      'status': 'answered',
+      'summary': null,
+      'reply': 'Sprawdź dni niżej i naciśnij „Poproś o urlop”.',
+      'leave_ask': {
+        'days': days,
+        'mark': marked
+            ? const <Object?>[]
+            : [
+                for (final day in days) {'date': day, 'state': 'cannot'},
+              ],
+        'needs_approval': needsApproval,
+        'status': status,
+      },
+    });
+    Reply leaveSaved(Sent sent) =>
+        const Reply(201, {'id': 'l1', 'days': days, 'status': 'pending', 'own_decision': false});
+
+    testWidgets('marks the days and asks only when the person presses the button', (tester) async {
+      var asked = false;
+      final api = server(asked: null, assistantReads: true, rows: () => [asked ? answer('done') : answer(null)])
+        ..on('POST /api/me/leaves', (sent) {
+          asked = true;
+          return leaveSaved(sent);
+        });
+      await open(tester, api);
+      await openChat(tester);
+      final card = part('Prośba o urlop');
+      expect(within(card, find.text('10–11 grudnia (2 dni)')), findsOneWidget);
+      expect(within(card, find.text('Te dni będą „nie mogę”, a prośbę dostanie kierownik.')), findsOneWidget);
+      expect(api.sent('PUT /api/me/calendar'), isEmpty);
+      expect(api.sent('POST /api/me/leaves'), isEmpty);
+
+      await tap(tester, within(card, find.text('Poproś o urlop')));
+      final marks = api.sent('PUT /api/me/calendar').single.body as Map<String, Object?>;
+      expect(marks['company_id'], 'c1');
+      expect([for (final day in marks['days'] as List) (day as Map)['date']], days);
+      expect((marks['days'] as List).first, containsPair('state', 'cannot'));
+      expect(api.sent('POST /api/me/leaves').single.body, {'company_id': 'c1', 'days': days});
+      expect(
+        within(card, find.text('Gotowe. Ten urlop znajdziesz w „Kiedy mogę”, w części „Twoje urlopy”.')),
+        findsOneWidget,
+      );
+      expect(within(card, find.text('Poproś o urlop')), findsNothing);
+    });
+
+    testWidgets('only asks when the days are "nie mogę" already', (tester) async {
+      final api = server(asked: null, assistantReads: true, rows: () => [answer(null, marked: true)])
+        ..on('POST /api/me/leaves', leaveSaved);
+      await open(tester, api);
+      await openChat(tester);
+      await tap(tester, find.text('Poproś o urlop'));
+      expect(api.sent('PUT /api/me/calendar'), isEmpty);
+      expect(api.sent('POST /api/me/leaves'), hasLength(1));
+    });
+
+    testWidgets('a leave nobody has to approve says so', (tester) async {
+      final api = server(asked: null, assistantReads: true, rows: () => [answer(null, needsApproval: false)]);
+      await open(tester, api);
+      await openChat(tester);
+      final card = part('Prośba o urlop');
+      expect(within(card, find.text('Urlop')), findsOneWidget);
+      expect(within(card, find.text('Te dni będą „nie mogę”. Nikt nie musi zatwierdzać tego urlopu.')), findsOneWidget);
+      expect(within(card, find.text('Zapisz urlop')), findsOneWidget);
+    });
+
+    testWidgets('says why the leave was not asked for, and asks nothing after refused marks', (tester) async {
+      final api = server(asked: null, assistantReads: true, rows: () => [answer(null)])
+        ..on('PUT /api/me/calendar', (_) => const Reply(409, {'detail': 'Grafik na te dni jest już ułożony.'}))
+        ..on('POST /api/me/leaves', leaveSaved);
+      await open(tester, api);
+      await openChat(tester);
+      await tap(tester, find.text('Poproś o urlop'));
+      expect(find.text('Grafik na te dni jest już ułożony.'), findsOneWidget);
+      expect(api.sent('POST /api/me/leaves'), isEmpty);
+    });
+
+    for (final (status, words) in [
+      (
+        'closed',
+        'O urlop na te dni już tu nie poprosisz: minęły, kierownik zbiera na nie dyspozycje albo ich grafik jest '
+            'ułożony.',
+      ),
+      ('expired', 'Ta propozycja wygasła po 24 godzinach. Napisz o urlopie jeszcze raz.'),
+    ]) {
+      testWidgets('shows what became of the leave: $status', (tester) async {
+        await open(tester, server(asked: null, assistantReads: true, rows: () => [answer(status)]));
+        await openChat(tester);
+        expect(find.text(words), findsOneWidget);
+        expect(find.text('Poproś o urlop'), findsNothing);
+      });
+    }
+
+    testWidgets('asks for nothing while the company has no access', (tester) async {
+      await open(
+        tester,
+        server(
+          asked: null,
+          assistantReads: true,
+          readOnly: true,
+          rows: () => [
+            request(),
+            {...answer(null), 'id': 'r2'},
+          ],
+        ),
+      );
+      await tap(tester, find.text('Pokaż rozmowę'));
+      expect(part('Prośba o urlop'), findsOneWidget);
+      expect(find.text('Poproś o urlop'), findsNothing);
+      expect(find.textContaining('więc o urlop tu nie poprosisz'), findsOneWidget);
+    });
+  });
+
   group('requests that last', () {
     testWidgets('switches a saved request between this month only and lasting', (tester) async {
       final api = server(

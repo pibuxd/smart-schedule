@@ -28,9 +28,11 @@ def as_json(value) -> str:
 def without_leave(text: str | None) -> str | None:
     """An earlier answer without the app's own sentences about days left out because of a leave: the model gets no
     leave data (docs/plan.md 86)."""
-    from apps.assistant import calendars, marking
+    from apps.assistant import calendars, leave_asking, marking
 
-    for template in (marking.ON_LEAVE, calendars.ON_LEAVE):
+    # The sentence about "Poproś o urlop" is there only while the leave has not been asked for.
+    asked = (leave_asking.ON_LEAVE, leave_asking.READY, leave_asking.READY_OWN, leave_asking.NO_CARD)
+    for template in (marking.ON_LEAVE, calendars.ON_LEAVE, *asked):
         words = re.escape(template).replace(r"\{name\}", ".*?").replace(r"\{days\}", ".*?")
         text = re.sub(rf"\s*{words}", "", text) if text else text
     return text
