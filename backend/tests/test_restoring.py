@@ -353,7 +353,7 @@ def test_given_away_shifts_and_other_hours_come_back_with_the_schedule(api, mark
 
 
 def test_hours_approved_before_they_were_written_into_the_schedule(api, market):
-    """A schedule deleted by the version before section 97 has the planned hours in its copy: the approved ones are
+    """A schedule deleted by the version before section 98 has the planned hours in its copy: the approved ones are
     written into it when it comes back, so nothing is lost."""
     m = market
     row = Assignment.objects.filter(shift__version=m["version"], shift__date=MON + timedelta(days=1)).first()

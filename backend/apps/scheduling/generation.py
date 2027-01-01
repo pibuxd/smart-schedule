@@ -21,7 +21,8 @@ import math
 import threading
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+from itertools import groupby
 
 from django.conf import settings
 from django.db import connection, transaction
@@ -31,12 +32,14 @@ from ninja.errors import HttpError
 
 from apps.core import memory
 from apps.core.alerts import alert
-from apps.scheduling.models import Assignment, GenerationRun, SchedulePeriod, ScheduleVersion, Shift
+from apps.scheduling.models import MOVED, Assignment, GenerationRun, SchedulePeriod, ScheduleVersion, Shift
 from apps.scheduling.problem_builder import BuildError, BuiltProblem, build_problem
 from apps.staffing.models import MAIN_SET, EmployeeProfile
 from apps.tenancy.context import TenantContext
 from apps.tenancy.models import Company
-from engine.problem import Problem
+from engine.flex import Flex, longest_allowed
+from engine.problem import AvailabilityState, Problem
+from engine.rules_catalog import RULES_BY_CODE
 from engine.scoring import Scores, score
 from engine.validator import validate
 
@@ -71,11 +74,12 @@ ALREADY_FINISHED = "Układanie grafiku już się skończyło, więc nie ma czego
 
 
 def request_generation(
-    ctx: TenantContext, periods: Sequence[SchedulePeriod], *, different: bool = False
+    ctx: TenantContext, periods: Sequence[SchedulePeriod], *, different: bool = False, flex: dict | None = None
 ) -> list[GenerationRun]:
     """Queue one generation per period. Locations are independent: each is arranged on its own, with its own
     rules and weights ("arrange all" = one run per location).
-    `different`: the result has to differ clearly from the period's latest versions ("Ułóż inaczej")."""
+    `different`: the result has to differ clearly from the period's latest versions ("Ułóż inaczej").
+    `flex`: where the usual hours leave a place empty, hours may move within these limits ("Ułóż z widełkami")."""
     periods = list({p.pk: p for p in periods}.values())
     for period in periods:
         ctx.require_manager_of(period.location)
@@ -95,7 +99,7 @@ def request_generation(
         runs = []
         for period in periods:
             run = GenerationRun.objects.create(
-                company=ctx.company, location=period.location, requested_by=ctx.user, different=different
+                company=ctx.company, location=period.location, requested_by=ctx.user, different=different, flex=flex
             )
             run.periods.set([period])
             solve_schedule.defer(run_id=str(run.pk))
@@ -207,6 +211,7 @@ def run_generation(
             should_stop=stop,
             diversity_from=[schedule for versions in earlier.values() for _, schedule in versions],
             min_difference=DIFFERENT_SHARE,
+            flex=Flex(**run.flex) if run.flex else None,
         )
         run.time_ms = result.time_ms
         if result.status == SolveStatus.STOPPED and stop.exceeded_at is not None:
@@ -221,6 +226,7 @@ def run_generation(
         if not result.has_schedule:
             return _fail(run, "\n".join(result.messages), result.status)
         whole, built = built.problem, built.with_sets(result.sets)
+        usual, built = built.problem, built.with_hours(result.moved)
         report = validate(built.problem, result.schedule)
         if not report.ok:
             logger.error(
@@ -256,8 +262,10 @@ def run_generation(
                 if by_manager:
                     days = ", ".join(f"{day:%d.%m}" for day in by_manager)
                     used.append(f"Zestaw zmian wybrany w ustawieniach lokalu: {days}.")
+                if run.flex:
+                    used += _flex_notes(usual, built.problem, result, locations[period.pk], Flex(**run.flex))
                 notes[period.pk] = [*notes.get(period.pk, []), *used]
-            _save_versions(run, built, result.schedule, report, notes)
+            _save_versions(run, built, result.schedule, report, notes, result.moved)
             run.status = GenerationRun.Status.SUCCEEDED
             run.solver_status = result.status
             run.finished_at = timezone.now()
@@ -378,6 +386,70 @@ def _spare_set_notes(sets: Mapping[tuple[str, date], int], location_id: str) -> 
     ]
 
 
+def _flex_notes(usual: Problem, problem: Problem, result, location_id: str, flex: Flex) -> list[str]:
+    """What "Ułóż z widełkami" did in a location: which shifts got other hours and why. Without names: a note stays
+    with the version after the person's account is gone."""
+    before = {s.id: s for s in usual.slots}
+    moved = sorted((s for s in problem.slots if s.id in result.moved and s.location == location_id), key=_when)
+    if not result.usual_holes:
+        return ["Widełki nie były potrzebne: zwykłe godziny obsadzają wszystkie zmiany."]
+    # Why a longer shift was not tried, when places are still empty: the rule wins over the manager's limit.
+    cap = longest_allowed(usual, location_id, flex)
+    capped = (
+        [
+            f"Widełki: zmiana po przesunięciu może mieć najwyżej {_hours(cap)}, bo tyle pozwala zasada "
+            f"„{RULES_BY_CODE['max_hours_per_day'].label}”."
+        ]
+        if result.holes and cap < flex.longest
+        else []
+    )
+    if not moved:
+        return [
+            "Widełki nie pomogły: nie znaleźliśmy przesunięcia godzin w tych granicach, które obsadzi brakujące "
+            "zmiany bez łamania zasad.",
+            *capped,
+        ]
+    notes = [
+        f"Ułożony z widełkami: zmian bez obsady jest {result.holes}, a przy zwykłych godzinach {result.usual_holes}."
+    ]
+    for day, slots in groupby(moved, key=lambda s: s.date):
+        parts = []
+        for slot in slots:
+            name = slot.shift_name or "Zmiana"
+            position = problem.position_names.get(slot.position, "")
+            usual_hours = _span(before[slot.id].start, before[slot.id].end)
+            part = f"{name}{f' ({position})' if position else ''} {_span(slot.start, slot.end)} zamiast {usual_hours}"
+            parts.append(part + _why(usual, before[slot.id], result.schedule.get(slot.id)))
+        notes.append(f"Inne godziny {day:%d.%m}: {'; '.join(dict.fromkeys(parts))}.")
+    return notes + capped
+
+
+def _hours(minutes: int) -> str:
+    return f"{minutes / 60:g}".replace(".", ",") + " godz."
+
+
+def _when(slot) -> tuple:
+    return (slot.date, slot.start, slot.position, slot.id)
+
+
+def _span(start: datetime, end: datetime) -> str:
+    return f"{start:%-H:%M}–{end:%-H:%M}"
+
+
+def _why(usual: Problem, slot, employee_id: str | None) -> str:
+    """The person's hours of that day, when they are why the usual hours of the place were not for them."""
+    entry = usual.availability_by_key.get((employee_id, slot.date)) if employee_id else None
+    if entry is None or not entry.has_hours or usual.availability_for(employee_id, slot) != AvailabilityState.CANNOT:
+        return ""
+    if entry.from_time_2 is not None:
+        return ", bo osoba z tej zmiany może tego dnia tylko w wybranych godzinach"
+    if entry.from_time and entry.to_time:
+        return f", bo osoba z tej zmiany może tego dnia tylko {entry.from_time:%-H:%M}–{entry.to_time:%-H:%M}"
+    if entry.from_time:
+        return f", bo osoba z tej zmiany może tego dnia dopiero od {entry.from_time:%-H:%M}"
+    return f", bo osoba z tej zmiany może tego dnia tylko do {entry.to_time:%-H:%M}"
+
+
 def _percent(value: float) -> str:
     """Like the screen: one decimal at most, a decimal comma ("81,6 %", "90 %")."""
     return f"{round(value, 1):g}".replace(".", ",") + " %"
@@ -389,7 +461,7 @@ def _shifts_of(count: int) -> str:
 
 
 def _save_versions(
-    run: GenerationRun, built: BuiltProblem, schedule, report, extra_notes: dict | None = None
+    run: GenerationRun, built: BuiltProblem, schedule, report, extra_notes: dict | None = None, moved=()
 ) -> list[ScheduleVersion]:
     problem = built.problem
     people = problem.employee_by_id
@@ -408,6 +480,9 @@ def _save_versions(
             is_complete=scores.is_complete,
         )
         slots = [s for s in problem.slots if s.location == location_id]
+        if here := sorted(s.id for s in slots if s.id in moved):
+            version.scores = {**version.scores, MOVED: here}
+            version.save(update_fields=["scores"])
         shifts = Shift.objects.bulk_create(
             Shift(
                 company_id=period.company_id,

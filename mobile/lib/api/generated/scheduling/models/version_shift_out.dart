@@ -29,6 +29,7 @@ class VersionShiftOut {
     this.changedFrom,
     this.hoursReport,
     this.ownHours = false,
+    this.movedHours = false,
     this.additionalProperties = const {},
   });
 
@@ -74,6 +75,7 @@ class VersionShiftOut {
                 : WaitingHoursOut.fromJson(json["hours_report"] as Map<String, Object?>)
           : null,
       ownHours: json.containsKey("own_hours") ? json["own_hours"] as bool : false,
+      movedHours: json.containsKey("moved_hours") ? json["moved_hours"] as bool : false,
       additionalProperties: {
         for (final entry in json.entries)
           if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
@@ -127,6 +129,8 @@ class VersionShiftOut {
 
   final bool ownHours;
 
+  final bool movedHours;
+
   static const _knownKeys = <String>{
     "id",
     "date",
@@ -151,6 +155,7 @@ class VersionShiftOut {
     "changed_from",
     "hours_report",
     "own_hours",
+    "moved_hours",
   };
 
   final Map<String, Object?> additionalProperties;
@@ -181,5 +186,6 @@ class VersionShiftOut {
     if (this.changedFrom != null) "changed_from": this.changedFrom?.toJson(),
     if (this.hoursReport != null) "hours_report": this.hoursReport?.toJson(),
     "own_hours": this.ownHours,
+    "moved_hours": this.movedHours,
   };
 }

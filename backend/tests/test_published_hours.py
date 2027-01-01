@@ -1,5 +1,5 @@
 # ruff: noqa: F811  (the `shop` and `draft` fixtures are imported)
-"""Hours are always changed in the published schedule itself (docs/plan.md, section 97): what the schedule shows, what
+"""Hours are always changed in the published schedule itself (docs/plan.md, section 98): what the schedule shows, what
 the rules say, and what happens to drafts, given-away shifts and arranging again."""
 
 import importlib
@@ -245,6 +245,8 @@ def test_hours_approved_until_now_are_written_into_the_schedule(shop, published)
     """The migration: sums stay the same, because the shift gets the hours that counted, also in the open draft."""
     row, other = shift_of(published, MON), shift_of(published, TUE)
     plan, longer = (row.shift.start_at, row.shift.end_at), row.shift.end_at + timedelta(hours=1)
+    published.scores = {**published.scores, "moved": [row.shift.slot_key, other.shift.slot_key]}
+    published.save()
     correction = start_draft(published, shop["manager"])
     common = {"location": shop["location"], "period": shop["period"], "start_at": plan[0], "end_at": longer}
     old_plan = {"planned_start_at": plan[0], "planned_end_at": plan[1]}
@@ -263,6 +265,8 @@ def test_hours_approved_until_now_are_written_into_the_schedule(shop, published)
     row.shift.refresh_from_db()
     change.refresh_from_db()
     assert row.shift.end_at == copy.end_at == longer and row.shift.own_hours
+    for version in ScheduleVersion.objects.filter(pk__in=(published.pk, correction.pk)):
+        assert version.scores["moved"] == [other.shift.slot_key]
     assert (change.planned_start_at, change.planned_end_at) == plan
     unchanged = Shift.objects.get(pk=other.shift_id)
     assert (unchanged.start_at, unchanged.end_at) == (other.shift.start_at, other.shift.end_at)

@@ -157,6 +157,7 @@ export 'scheduling/models/clash_out.dart';
 export 'scheduling/models/coworker_out.dart';
 export 'scheduling/models/days_out.dart';
 export 'scheduling/models/drop_check_out.dart';
+export 'scheduling/models/flex_in.dart';
 export 'scheduling/models/generate_in.dart';
 export 'scheduling/models/generated_version_out.dart';
 export 'scheduling/models/generation_run_out.dart';

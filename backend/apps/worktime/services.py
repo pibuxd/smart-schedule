@@ -408,7 +408,7 @@ def _write(assignment: Assignment, start_at: datetime, end_at: datetime, *, forc
     hours when the schedule is arranged again. `forced`: the manager overruled the rules. The caller holds the period
     and the person."""
     from apps.marketplace.services import ACTIVE, expire_offer, offer_query
-    from apps.scheduling.editing import hours_by_hand, load_version, save_scores
+    from apps.scheduling.editing import hours_by_hand, hours_by_manager, load_version, save_scores
 
     shift = assignment.shift
     version, had = shift.version, (shift.start_at, shift.end_at)
@@ -424,7 +424,7 @@ def _write(assignment: Assignment, start_at: datetime, end_at: datetime, *, forc
             shift__start_at=had[0],
             shift__end_at=had[1],
         )
-        .select_related("shift")
+        .select_related("shift__version")
     )
     # Whoever wanted this shift agreed to other hours.
     for offer in offer_query(assignment.company_id).filter(assignment=assignment, status__in=ACTIVE):
@@ -433,6 +433,7 @@ def _write(assignment: Assignment, start_at: datetime, end_at: datetime, *, forc
     for row in [*drafts, assignment]:
         row.shift.start_at, row.shift.end_at, row.shift.own_hours = start_at, end_at, by_hand
         row.shift.save(update_fields=["start_at", "end_at", "own_hours"])
+        hours_by_manager(row.shift)
         # An override of a shift that has not started was about the hours before, one of a started shift is history.
         row.pinned, row.forced = row.pinned or by_hand, forced or (row.forced and started)
         row.save(update_fields=["pinned", "forced"])
@@ -707,7 +708,7 @@ def shifts_deleted(company_id, period_id, slot_keys: Sequence[str]) -> None:
 def hours_came_back(company_id, change_ids) -> None:
     """A deleted published schedule is back with the waiting reports and approved changes of its shifts, as they were
     (docs/plan.md, section 87; the caller has set their status back). A schedule deleted before hours were written
-    into it (docs/plan.md, section 97) gets the approved ones now."""
+    into it (docs/plan.md, section 98) gets the approved ones now."""
     back = [c for c in _open_changes(company_id, pk__in=list(change_ids)) if c.status == HoursChange.Status.APPROVED]
     current = current_assignments(back)
     for change in back:

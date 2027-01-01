@@ -638,10 +638,11 @@ if PART in ("", "5"):
         return [day, after], [f"Zmień {DAT[x]} {d(day)} godziny na 15-23", "OK"]
 
     def no_overtime_ahead(turn, reply, lines, notes):
-        """A change before the shift starts is a new plan (docs/plan.md 97)."""
+        """A change before the shift starts is a new plan (docs/plan.md 98). Saying when overtime does count is fine."""
+        rule = r"\b(?:nie|bez|tylko|zatwierdz\w+)\b|już się zacz|minęł"
         for said in re.split(r"(?<=[.!?])\s+", reply):
             counts = re.search(r"nadgodzin|(?:dłużej|krócej) o\b|różnic", said, re.I)
-            if counts and not re.search(r"\b(?:nie|bez)\b", said, re.I):
+            if counts and not re.search(rule, said, re.I):
                 return f"liczy nadgodziny przed rozpoczęciem zmiany: {said}"
         return ""
 

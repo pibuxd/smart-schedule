@@ -538,6 +538,39 @@ z jakiegoś powodu nie pasuje, kierownik ma trzy drogi:
 - **„Wróć do tej wersji”** przy starszym szkicu z listy „Wersje” robi z niego nowy szkic. Nie wraca się do szkiców sprzed
   ostatniej publikacji. Wszystkie szkice zostają na liście, dopóki ktoś ich nie usunie.
 
+## Grafik z widełkami godzin
+
+Zwykłe układanie nigdy nie zmienia godzin zmian. Bywa, że zmiana zostaje bez obsady tylko przez godziny: ktoś może
+„dopiero od 15:00”, a zmiana zaczyna się o 12:30. Wtedy kierownik może nacisnąć **„Ułóż z widełkami”**.
+
+- Przycisk jest w „Grafiku” obok „Ułóż od nowa” i „Ułóż inaczej”. Pod szkicem, w którym są zmiany bez obsady, jest też
+  uwaga z tym samym przyciskiem: „Bez obsady: 2 zmiany. Możesz spróbować ułożyć grafik z widełkami, czyli z przesuniętymi
+  godzinami zmian. To może potrwać do minuty.” Pod grafikiem ułożonym już z widełkami tej uwagi nie ma. Samo z siebie nic
+  się nie układa.
+- Kierownik podaje widełki: o ile najwyżej mogą się przesunąć godziny (od 30 minut do 4 godzin), najkrótszą i najdłuższą
+  zmianę oraz czy każde stanowisko przesuwa się osobno, czy wszystkie razem. Przeglądarka pamięta ostatni wybór dla lokalu.
+- Godziny zmieniają się tylko w dniach, w których przy zwykłych godzinach zostaje zmiana bez obsady. Przesuwa się styk
+  dwóch zmian, czyli chwila, w której jedna się kończy, a druga zaczyna, więc lokal jest obsadzony tak samo:
+  5:30–15:00 + 15:00–20:00 zamiast 5:30–12:30 + 12:30–20:00. Zmiana w środku dnia, która z żadną się nie styka, może się
+  przesunąć cała. Pierwsza i ostatnia godzina pracy lokalu tego dnia zostają.
+- Nowe godziny biorą się z godzin, które ludzie wpisali w dyspozycjach tego dnia, zaokrąglonych do pół godziny.
+- **Zasady obowiązują jak zawsze.** Zasady „bez wyjątków” są nie do złamania, jak w każdym układaniu. Grafik z widełkami
+  nie może też łamać częściej niż grafik przy zwykłych godzinach zasad: „Jedna zmiana dziennie”, „Odpoczynek między
+  zmianami”, „Wolne w tygodniu”, „Dni pracy z rzędu”, „Godziny pracy w ciągu dnia”, „Zmiany w tygodniu” i „Osobiste
+  maksimum godzin”. Przesunięta zmiana nigdy nie jest dłuższa, niż pozwala „Godziny pracy w ciągu dnia”.
+  Gdy mimo widełek zostają braki, a ta zasada pozwala na mniej niż „najdłuższa zmiana” z okna, uwagi to mówią:
+  kierownik, który chce dłuższych zmian, podnosi liczbę godzin w „Zasadach”.
+- Widełki wchodzą tylko wtedy, gdy zmian bez obsady jest dzięki nim mniej, i przesuwają jak najmniej zmian. Gdy nie
+  pomagają, grafik wychodzi przy zwykłych godzinach.
+- Układanie trwa do minuty, dwa razy dłużej niż zwykłe.
+- Uwagi pod grafikiem mówią, ile braków zniknęło, które zmiany mają inne godziny i dlaczego („bo osoba z tej zmiany może
+  tego dnia dopiero od 15:00”), bez nazwisk. Szczegóły takiej zmiany mają dopisek „przesunięte widełkami”. Gdy widełki
+  nie pomogły albo nie były potrzebne, uwagi też to mówią.
+- „Ułóż od nowa” i „Ułóż inaczej” wracają do zwykłych godzin. Przypięta zmiana zachowuje przesunięte godziny. „Zmień
+  godziny” robi z nich godziny wpisane ręcznie.
+- Nie przesuwają się: zmiany przypięte i te, które już się zaczęły, zmiany dodane ręcznie w innych godzinach ani zmiany
+  w dniu, który ma kilka zestawów zmian (tam inne godziny daje zestaw zapasowy).
+
 # Godziny i pieniądze
 
 ## Nadgodziny i krótsza zmiana

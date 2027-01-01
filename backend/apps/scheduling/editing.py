@@ -40,7 +40,15 @@ from django.db.models import Max
 from django.utils import timezone
 from ninja.errors import HttpError
 
-from apps.scheduling.models import Assignment, AssignmentEvent, GenerationRun, SchedulePeriod, ScheduleVersion, Shift
+from apps.scheduling.models import (
+    MOVED,
+    Assignment,
+    AssignmentEvent,
+    GenerationRun,
+    SchedulePeriod,
+    ScheduleVersion,
+    Shift,
+)
 from apps.scheduling.periods import ARRANGING
 from apps.scheduling.problem_builder import BuiltProblem, build_problem_for_version, saved_places, slot_key
 from apps.staffing import day_staffing
@@ -163,7 +171,7 @@ def stops_publishing(loaded: LoadedVersion) -> list[Violation]:
 
 def save_scores(version: ScheduleVersion, scores: Scores) -> None:
     notes = (version.scores or {}).get("notes", [])
-    version.scores = {**scores.as_dict(), "notes": notes}
+    version.scores = {**scores.as_dict(), "notes": notes, **moved_hours(version)}
     version.is_complete = scores.is_complete
     version.save(update_fields=["scores", "is_complete"])
 
@@ -881,6 +889,8 @@ def change_hours(
         shift.start_at, shift.end_at = shift_bounds(shift.date, start, end, tz)
         shift.own_hours = hours_by_hand(shift, shift.start_at, shift.end_at)
         shift.save(update_fields=["start_at", "end_at", "own_hours"])
+        shift.version = version
+        hours_by_manager(shift)
         assignment = shift.assignment
         employee, pinned = assignment.employee_id, assignment.pinned
         if employee is not None:
@@ -1112,6 +1122,20 @@ def restore_refusal(version: ScheduleVersion) -> str:
     if period.generation_runs.filter(status__in=(GenerationRun.Status.QUEUED, GenerationRun.Status.RUNNING)).exists():
         return ARRANGING
     return ""
+
+
+def moved_hours(version: ScheduleVersion) -> dict[str, list[str]]:
+    """The part of a version's `scores` that says which hours the generator moved, to keep when they are rewritten."""
+    moved = (version.scores or {}).get(MOVED)
+    return {MOVED: moved} if moved else {}
+
+
+def hours_by_manager(shift: Shift) -> None:
+    """The manager gave this shift its hours, so they are no longer the ones "Ułóż z widełkami" moved."""
+    version = shift.version
+    if shift.slot_key in (version.scores or {}).get(MOVED, []):
+        version.scores = {**version.scores, MOVED: [key for key in version.scores[MOVED] if key != shift.slot_key]}
+        version.save(update_fields=["scores"])
 
 
 def _copy_version(version: ScheduleVersion, number: int, user, *, restored: bool = False) -> ScheduleVersion:

@@ -1,4 +1,4 @@
-"""Hours of published shifts are written into the schedule itself (docs/plan.md, section 97).
+"""Hours of published shifts are written into the schedule itself (docs/plan.md, section 98).
 
 Until now an approved change counted beside the schedule, which kept the planned hours. Every shift that counted with
 other hours gets them here, in the published version and in the drafts made from it, and the change remembers what the
@@ -40,6 +40,12 @@ def _give_hours(apps, change, assignment, start_at, end_at, own_hours):
         rows.update(pinned=True)
     Shift.objects.filter(pk__in=shifts).update(start_at=start_at, end_at=end_at)
     Shift.objects.filter(pk__in=shifts, shift_type__isnull=False).update(own_hours=own_hours)
+    # Hours somebody approved are no longer the ones "Ułóż z widełkami" moved (section 97).
+    for version in apps.get_model("scheduling", "ScheduleVersion").objects.filter(shifts__pk__in=shifts):
+        moved = (version.scores or {}).get("moved", [])
+        if change.slot_key in moved:
+            version.scores = {**version.scores, "moved": [key for key in moved if key != change.slot_key]}
+            version.save(update_fields=["scores"])
 
 
 def into_the_schedule(apps, schema_editor):

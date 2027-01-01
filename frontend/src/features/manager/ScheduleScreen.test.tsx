@@ -871,6 +871,30 @@ describe('ScheduleScreen', () => {
     ).toBeInTheDocument()
   })
 
+  it('suggests moved hours under a draft with a shift without a person', async () => {
+    api()
+    show()
+    const notice = await screen.findByRole('region', { name: 'Widełki godzin' })
+    expect(notice).toHaveTextContent('Bez obsady: 1 zmiana. Możesz spróbować ułożyć grafik z widełkami')
+    fireEvent.click(within(notice).getByRole('button', { name: 'Ułóż z widełkami' }))
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Ułożyć grafik z widełkami?')
+    // The same button stays among the others at the top.
+    expect(screen.getAllByRole('button', { name: 'Ułóż z widełkami', hidden: true }).length).toBeGreaterThan(1)
+  })
+
+  it('does not suggest them again once the schedule was arranged that way, or when every shift has a person', async () => {
+    api({ version: { ...version, with_flex: true } })
+    const first = show()
+    expect(await screen.findByRole('button', { name: 'Ułóż z widełkami' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Widełki godzin' })).not.toBeInTheDocument()
+    first.unmount()
+
+    api({ version: { ...version, scores: { ...scores, holes: 0, is_complete: true } } })
+    show()
+    expect(await screen.findByRole('button', { name: 'Ułóż z widełkami' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Widełki godzin' })).not.toBeInTheDocument()
+  })
+
   it('shows one day on a phone, first the one with an empty shift, chosen on the strip', async () => {
     api()
     show()

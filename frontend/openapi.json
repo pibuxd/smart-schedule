@@ -13940,6 +13940,11 @@
             "title": "Different",
             "type": "boolean"
           },
+          "flex": {
+            "default": false,
+            "title": "Flex",
+            "type": "boolean"
+          },
           "solver_status": {
             "enum": [
               "",
@@ -14093,6 +14098,44 @@
         "title": "ScoresOut",
         "type": "object"
       },
+      "FlexIn": {
+        "description": "How far the hours of shifts may move, in minutes (`engine.flex.Flex`).",
+        "properties": {
+          "minutes": {
+            "maximum": 240,
+            "minimum": 30,
+            "multipleOf": 30,
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "shortest": {
+            "maximum": 720,
+            "minimum": 60,
+            "multipleOf": 30,
+            "title": "Shortest",
+            "type": "integer"
+          },
+          "longest": {
+            "maximum": 960,
+            "minimum": 120,
+            "multipleOf": 30,
+            "title": "Longest",
+            "type": "integer"
+          },
+          "together": {
+            "default": false,
+            "title": "Together",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "minutes",
+          "shortest",
+          "longest"
+        ],
+        "title": "FlexIn",
+        "type": "object"
+      },
       "GenerateIn": {
         "properties": {
           "period_ids": {
@@ -14109,6 +14152,16 @@
             "default": false,
             "title": "Different",
             "type": "boolean"
+          },
+          "flex": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FlexIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -14909,6 +14962,10 @@
             "title": "Notes",
             "type": "array"
           },
+          "with_flex": {
+            "title": "With Flex",
+            "type": "boolean"
+          },
           "history": {
             "items": {
               "$ref": "#/components/schemas/VersionSummaryOut"
@@ -14969,6 +15026,7 @@
           "unmet_requests",
           "unmet_request_count",
           "notes",
+          "with_flex",
           "history",
           "restorable",
           "deletes",
@@ -15129,6 +15187,11 @@
           "own_hours": {
             "default": false,
             "title": "Own Hours",
+            "type": "boolean"
+          },
+          "moved_hours": {
+            "default": false,
+            "title": "Moved Hours",
             "type": "boolean"
           }
         },

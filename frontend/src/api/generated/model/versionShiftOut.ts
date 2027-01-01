@@ -32,4 +32,5 @@ export interface VersionShiftOut {
   changed_from?: ChangedFromOut | null;
   hours_report?: WaitingHoursOut | null;
   own_hours?: boolean;
+  moved_hours?: boolean;
 }

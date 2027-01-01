@@ -283,7 +283,9 @@ export function RunProgress({ runId, locationId, compact }: { runId: string; loc
               : data?.status === 'running'
                 ? 'Układam grafik…'
                 : 'Grafik czeka w kolejce…'}
-            {!compact && !cancel.isPending && !slow && <span className="font-normal text-ink-muted">To trwa do pół minuty.</span>}
+            {!compact && !cancel.isPending && !slow && (
+              <span className="font-normal text-ink-muted">{data?.flex ? 'To trwa do minuty.' : 'To trwa do pół minuty.'}</span>
+            )}
           </p>
           {!readOnly && (
             <Button
