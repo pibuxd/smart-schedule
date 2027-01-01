@@ -74,10 +74,11 @@ zmiany,dyspozycje,piekarnia,kawiarnia,restauracja,hotel,zespół,godziny,nadgodz
 ### Co nowego w tej wersji (1.0.7)
 
 <!-- release_notes -->
-• Urlop: zaznacz „nie mogę” na dni, o które kierownik jeszcze nie pytał, i jednym przyciskiem poproś o urlop. Decyzję zobaczysz w „Kiedy mogę”.
-• Asystent przygotuje dni do zaznaczenia albo zmianę do oddania lub wzięcia. Ty potwierdzasz przyciskiem.
-• Kierownik może w czacie wpisać kogoś na zmianę, poprosić o dyspozycje i wybrać, kto weźmie oddaną zmianę.
-• Właściciel zmieni w czacie zasady we wszystkich lokalach naraz.
+• Urlop: zaznacz „nie mogę” na dni, o które kierownik jeszcze nie pytał, albo napisz do asystenta, i jednym przyciskiem poproś o urlop.
+• Asystent przygotuje też dni do zaznaczenia i zmianę do oddania lub wzięcia. Ty potwierdzasz przyciskiem.
+• Kierownik w czacie wpisze kogoś na zmianę, poprosi o dyspozycje, zmieni stawkę i zasady swoich lokali.
+• Lokal do rozmowy z asystentem wybierasz z listy.
+• W „Godzinach” zobaczysz też każdy tydzień osobno.
 <!-- /release_notes -->
 
 ### Pozostałe pola
