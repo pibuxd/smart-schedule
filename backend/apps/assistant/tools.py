@@ -989,12 +989,12 @@ def payroll_summary(report: dict, scope: str) -> str:
         return f"{title} Brak osób w wybranym zakresie."
     lines = [title, f"Razem: {amounts(report)}."]
     if len(rows) <= 10:
-        lines.extend(f"{row['name']}: {amounts(row)}." for row in rows)
+        lines.extend(f"- {row['name']}: {amounts(row)}" for row in rows)
     else:
         if len(places) > 1:
             for place in places[:20]:
                 where = ", ".join(filter(None, [place["location"], place.get("position")]))
-                lines.append(f"{where}: {amounts({**place, 'total': place['hours']})}.")
+                lines.append(f"- {where}: {amounts({**place, 'total': place['hours']})}")
         lines.append(f"Liczba osób w raporcie: {len(rows)}. Podaj nazwisko, aby sprawdzić konkretną osobę.")
     return "\n".join(lines)
 
@@ -1005,7 +1005,7 @@ def needed_summary(needed: dict) -> str:
     where = f"{needed.get('location_name')}, {days}"
     lines = [f"Potrzebne godziny pracy ({where}): {_comma(needed['hours'])} godz., zmian: {needed['shifts']}."]
     if len(needed.get("by_position") or []) > 1:
-        lines += [f"{row['name']}: {_comma(row['hours'])} godz." for row in needed["by_position"]]
+        lines += [f"- {row['name']}: {_comma(row['hours'])} godz." for row in needed["by_position"]]
     if missing := needed.get("shifts_without_hours"):
         lines.append(f"Bez zmian, które nie mają ustawionych godzin: {', '.join(missing)}.")
     if needed.get("days_with_spare_sets"):
@@ -1356,7 +1356,8 @@ def _check_money(
             if about_money and any(not re.match(r"(?:1|28|29|30|31)\.", day) for day in days - known_days):
                 return refused
     scope = (reads.get(source) or next(iter(reads.values()))).scope
-    return AnswerCheck(f"{text} (Zakres: {scope}.)" if scope else text, problem)
+    # After a list on a line of its own, or it would read as a part of the last item.
+    return AnswerCheck(f"{text}{chr(10) if chr(10) in text else ' '}(Zakres: {scope}.)" if scope else text, problem)
 
 
 def _against_report(text: str, report: ReadEvidence, allowed: set[Decimal]) -> AnswerCheck | None:

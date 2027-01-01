@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../shared/answer_text.dart';
 import '../../ui/theme.dart';
 
 /// The conversation with the panel to write in under it. The panel takes at most what the screen has: with the keyboard
@@ -130,6 +131,64 @@ class ChatMessage extends StatelessWidget {
         ),
       ],
     );
+  }
+}
+
+/// The assistant's answer: its lists as lists, with the person or the day first in bold.
+class AnswerText extends StatelessWidget {
+  const AnswerText(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget line(String mark, double width, InlineSpan words) => MergeSemantics(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: MediaQuery.textScalerOf(context).scale(width),
+            child: Text(
+              mark,
+              semanticsLabel: mark == '•' ? '' : null,
+              style: const TextStyle(color: AppColors.inkMuted),
+            ),
+          ),
+          Expanded(child: Text.rich(words)),
+        ],
+      ),
+    );
+    final lines = <Widget>[];
+    void add(Widget child, {double above = 8}) {
+      if (lines.isNotEmpty) lines.add(SizedBox(height: above));
+      lines.add(child);
+    }
+
+    for (final block in answerBlocks(text)) {
+      switch (block) {
+        case AnswerWords(:final text, :final hint):
+          add(Text(text, style: hint ? const TextStyle(fontSize: 14, color: AppColors.inkMuted) : null));
+        case AnswerList(:final items):
+          for (final (i, item) in items.indexed) {
+            final words = TextSpan(
+              children: [
+                if (item.label.isNotEmpty)
+                  TextSpan(
+                    text: '${item.label}: ',
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                TextSpan(text: item.text),
+              ],
+            );
+            add(line('•', 16, words), above: i > 0 ? 4 : 8);
+          }
+        case AnswerSteps(:final items):
+          for (final (i, step) in items.indexed) {
+            add(line('${i + 1}.', 24, TextSpan(text: step)), above: i > 0 ? 4 : 8);
+          }
+      }
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: lines);
   }
 }
 
