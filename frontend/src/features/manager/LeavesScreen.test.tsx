@@ -16,19 +16,28 @@ const leave = {
   decided_at: null,
   decided_by_name: '',
   own_decision: false,
+  auto_approved: false,
 }
 const approved = { ...leave, id: 'u2', status: 'approved', employee_name: 'Jan Wrona', decided_by_name: 'Teresa Gawlik' }
 
-type Lists = { pending?: object[]; approved?: object[]; rejected?: object[] }
+const rynek = { id: 'l1', name: 'Rynek', leave_without_approval: false }
 
-function show({ pending = [], approved = [], rejected = [] }: Lists, readOnly = false, refuse = false) {
+type Lists = { pending?: object[]; approved?: object[]; rejected?: object[]; locations?: (typeof rynek)[] }
+
+function show({ pending = [], approved = [], rejected = [], ...more }: Lists, readOnly = false, refuse = false) {
   let waiting = pending
-  const calls = mockApi((method, path) => {
+  let locations = more.locations ?? [rynek]
+  const calls = mockApi((method, path, body) => {
+    if (method === 'PATCH') {
+      if (refuse) return [403, { detail: 'Nie kierujesz tym lokalem.' }]
+      locations = locations.map((row) => (path.endsWith(row.id) ? { ...row, ...(body as object) } : row))
+      return [200, {}]
+    }
     if (method === 'POST') {
       waiting = []
       return refuse ? [409, { detail: 'Ten urlop jest już rozpatrzony albo wycofany.' }] : [200, leave]
     }
-    if (path === '/api/manager/leaves') return [200, { pending: waiting, approved, rejected, waiting: waiting.length }]
+    if (path === '/api/manager/leaves') return [200, { pending: waiting, approved, rejected, waiting: waiting.length, locations }]
     return [404, { detail: 'Nie ma' }]
   })
   renderScreen(
@@ -87,9 +96,53 @@ describe('LeavesScreen', () => {
     expect(screen.queryByRole('button', { name: 'Cofnij zgodę' })).not.toBeInTheDocument()
   })
 
+  it('lets one location approve leaves automatically', async () => {
+    const calls = show({})
+    expect(await screen.findByText('wyłączone')).toBeInTheDocument()
+    expect(screen.getByText('Gdy pracownik poprosi o urlop, decydujesz tutaj.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('heading', { name: 'Automatyczne zatwierdzanie' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Zatwierdzaj urlopy automatycznie' }))
+    expect(await screen.findByText('Zapisane.')).toBeInTheDocument()
+    const patch = calls.find((c) => c.method === 'PATCH')!
+    expect([patch.url, patch.body]).toEqual(['/api/locations/l1', { leave_without_approval: true }])
+    expect(screen.getByRole('checkbox', { name: 'Zatwierdzaj urlopy automatycznie' })).toBeChecked()
+    expect(screen.getByText('włączone')).toBeInTheDocument()
+    expect(screen.getByText(/^Urlopy zatwierdzają się automatycznie/)).toBeInTheDocument()
+  })
+
+  it('has a switch for each location and says how many are on', async () => {
+    const centrum = { id: 'l2', name: 'Centrum', leave_without_approval: true }
+    const calls = show({ locations: [centrum, rynek] })
+    expect(await screen.findByText('włączone w 1 z 2 lokali')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('heading', { name: 'Automatyczne zatwierdzanie' }))
+    expect(screen.getByRole('checkbox', { name: 'Rynek' })).not.toBeChecked()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Centrum' }))
+    await waitFor(() => expect(screen.getByText('wyłączone')).toBeInTheDocument())
+    expect(calls.find((c) => c.method === 'PATCH')).toMatchObject({
+      url: '/api/locations/l2',
+      body: { leave_without_approval: false },
+    })
+  })
+
+  it('says why a location could not be switched and keeps it as it was', async () => {
+    show({}, false, true)
+    fireEvent.click(await screen.findByRole('heading', { name: 'Automatyczne zatwierdzanie' }))
+    const box = screen.getByRole('checkbox', { name: 'Zatwierdzaj urlopy automatycznie' })
+    fireEvent.click(box)
+    expect(await screen.findByText('Nie kierujesz tym lokalem.')).toBeInTheDocument()
+    expect(box).not.toBeChecked()
+  })
+
+  it('says that a leave was approved automatically, and it can be taken back', async () => {
+    show({ approved: [{ ...approved, auto_approved: true, decided_by_name: '' }] })
+    expect(await screen.findByText(/, zatwierdzony automatycznie$/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Cofnij zgodę' })).toBeInTheDocument()
+  })
+
   it('only shows the lists when the company is read-only', async () => {
     show({ pending: [leave], approved: [approved] }, true)
     expect(await screen.findByText('Ala Nowak')).toBeInTheDocument()
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { hidden: true })).toBeDisabled()
   })
 })

@@ -13,5 +13,6 @@ export interface LocationUpdateIn {
   schedule_period?: LocationUpdateInSchedulePeriod;
   availability_deadline_days?: number | null;
   handover_without_approval?: boolean | null;
+  leave_without_approval?: boolean | null;
   archived?: boolean | null;
 }

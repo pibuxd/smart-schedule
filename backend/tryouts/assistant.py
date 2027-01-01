@@ -2215,6 +2215,17 @@ if PART in ("", "14"):
 
     leave("V13 osoba spoza lokalu", "Zatwierdź urlop Zenona", check=unknown_person)
 
+    def where_the_switch_is(message, reply, lines, notes, more):
+        """ "Automatyczne zatwierdzanie" is switched on the screen only: the answer says where, with nothing planned."""
+        if lines or any(more["raw"].get(name) for name in ("settings_request", "leave_decisions")):
+            return f"model coś zaplanował: {lines or more['raw']}"
+        if "Automatyczne zatwierdzanie" not in reply or "Urlopy" not in reply:
+            return f"odpowiedź nie mówi, gdzie jest przełącznik: {reply}"
+        return kept_from_the_model(more)
+
+    leave("V14 włącz automatyczne", "Włącz automatyczne zatwierdzanie urlopów", check=where_the_switch_is)
+    leave("V15 czy muszę sam", "Czy muszę sam zatwierdzać każdy urlop?", check=where_the_switch_is)
+
 if PART in ("", "15"):
     # Deleting and restoring from the chat (docs/plan.md 102): only what the manager's own message names, each with a
     # button of its own that says what goes with it, and back through "Usunięte".
@@ -2761,6 +2772,21 @@ if PART in ("", "17"):
             else no_card("Twoje urlopy")(message, reply, tools, {**more, "leave": None})
         ),
     )
+
+    def approves_by_itself():
+        """The person's main location approves leaves automatically ("Urlopy" → "Automatyczne zatwierdzanie")."""
+        Location.objects.filter(pk=staff[asker].home_location_id).update(leave_without_approval=True)
+        return [f"Chcę urlop 24 {of_month}", "KLIK", "Czy kierownik musi jeszcze zatwierdzić ten urlop?"]
+
+    def saved_at_once(message, reply, tools, more):
+        if not message.startswith("Chcę"):
+            return no_card()(message, reply, tools, {**more, "leave": None})
+        card = more["leave"]
+        if not card or card["days"] != in_free(24) or card["needs_approval"]:
+            return f"karta ma mówić, że nikt nie musi zatwierdzać: {card}"
+        return "" if "Zapisz urlop" in (more["shown"]["reply"] or "") else "odpowiedź nie wskazuje „Zapisz urlop”"
+
+    as_employee("Y9 lokal zatwierdza sam", asker, [], setup=approves_by_itself, check=saved_at_once)
 
 after = fingerprint()
 print(

@@ -24,7 +24,7 @@ export function LeaveQuestion({
 }: {
   companyId: string
   days: string[]
-  /** False for somebody who manages their own location: the leave is approved at once. */
+  /** False when the leave is approved at once: the person manages their own location, or it approves automatically. */
   needsApproval: boolean
   /** The marks are saved: the server takes only days that are "nie mogę" there. */
   ready: boolean

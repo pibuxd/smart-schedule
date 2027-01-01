@@ -12,6 +12,7 @@ class LocationOut {
     required this.schedulePeriod,
     required this.availabilityDeadlineDays,
     required this.handoverWithoutApproval,
+    this.leaveWithoutApproval = false,
     required this.archived,
     this.additionalProperties = const {},
   });
@@ -32,6 +33,7 @@ class LocationOut {
       schedulePeriod: LocationOutSchedulePeriod.fromJson(json["schedule_period"]),
       availabilityDeadlineDays: json["availability_deadline_days"] as int,
       handoverWithoutApproval: json["handover_without_approval"] as bool,
+      leaveWithoutApproval: json.containsKey("leave_without_approval") ? json["leave_without_approval"] as bool : false,
       archived: json["archived"] as bool,
       additionalProperties: {
         for (final entry in json.entries)
@@ -56,6 +58,8 @@ class LocationOut {
 
   final bool handoverWithoutApproval;
 
+  final bool leaveWithoutApproval;
+
   final bool archived;
 
   static const _knownKeys = <String>{
@@ -67,6 +71,7 @@ class LocationOut {
     "schedule_period",
     "availability_deadline_days",
     "handover_without_approval",
+    "leave_without_approval",
     "archived",
   };
 
@@ -83,6 +88,7 @@ class LocationOut {
     "schedule_period": this.schedulePeriod.toJson(),
     "availability_deadline_days": this.availabilityDeadlineDays,
     "handover_without_approval": this.handoverWithoutApproval,
+    "leave_without_approval": this.leaveWithoutApproval,
     "archived": this.archived,
   };
 }

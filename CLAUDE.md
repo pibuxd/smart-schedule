@@ -252,7 +252,9 @@ public address, never commit server addresses, passwords or keys.
   (`leave_askable` in `GET /me/calendar`) brings "Czy to urlop?"; a "tak" waits in the manager's tab for the main location's
   managers. Days of a waiting or approved leave are always "nie mogę" in the calendar, the only thing the generator
   reads: whatever writes `AvailabilityDay` for a person goes through `leave.services.guard` or `release`. A manager's own
-  leave in their main location is approved at once (`needs_no_approval`). A decision never
+  leave in their main location is approved at once (`needs_no_approval`), and so is anybody's in a location with
+  `Location.leave_without_approval` ("Automatyczne zatwierdzanie" in "Urlopy"), unless `leave.services.why_it_waits` finds
+  a shift or an earlier refusal on those days; screens ask `needs_approval`. A decision never
   changes the calendar or a schedule. The model never gets who has a leave or when. In the manager's chat the app
   itself lists the leaves and adds a request's days to the plan (`assistant/leaves.py`, docs/plan.md 101): the model
   passes on only the manager's words (`CommandPlan.leave_decisions`, `leaves_asked`), and every sentence with leave
