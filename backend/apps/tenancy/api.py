@@ -22,6 +22,7 @@ from apps.billing.services import (
 from apps.core.http import client_ip
 from apps.core.names import by_surname, polish_order
 from apps.core.schemas import DeletedOut, ErrorOut
+from apps.history.rules import tracked
 from apps.staffing.models import EmployeeProfile, Position
 from apps.staffing.setup import SetupStep, missing_steps
 from apps.staffing.shortage import ExperiencedShortOut, experienced_shortage
@@ -846,7 +847,8 @@ def update_location(request, location_id: UUID, payload: LocationUpdateIn):
             location.archived_at = timezone.now()
         elif not payload.archived:
             location.archived_at = None
-    with transaction.atomic():
+    rules_may_change = [location] if group_sent or payload.handover_without_approval is not None else []
+    with transaction.atomic(), tracked(ctx, *rules_may_change):
         if group_sent:
             # Locked, so two saves at once do not both copy the rules.
             before = ctx.qs(Location).select_for_update(no_key=True).get(pk=location.pk).group

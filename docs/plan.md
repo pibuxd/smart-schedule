@@ -13,12 +13,12 @@ angielsku, teksty interfejsu po polsku.
 | Temat | Sekcje |
 |---|---|
 | Logowanie, numery, sesja, konto | [9](#s9) logowanie · [43](#s43) numery z innych krajów · [57](#s57) sesja · [52](#s52) usuwanie konta · [53](#s53) i [56](#s56) bramka SMS, testerzy, konto recenzenta |
-| Firma, dostęp, zespół | [14](#s14) okres próbny · [58](#s58) konto zespołu · [62](#s62) panel zespołu · [85](#s85) panel admina · [71](#s71) środki na kontach usług · [66](#s66) umowa powierzenia |
+| Firma, dostęp, zespół | [14](#s14) okres próbny · [58](#s58) konto zespołu · [62](#s62) panel zespołu · [85](#s85) panel admina · [71](#s71) środki na kontach usług · [66](#s66) umowa powierzenia · [91](#s91) historia zmian |
 | Lokal i ludzie | [13](#s13) ekrany kierownika · [26](#s26) obsada dnia · [83](#s83) zestawy zmian · [16](#s16) i [21](#s21) doświadczenie · [27](#s27) kilka lokali · [40](#s40) i [69](#s69) zaproszenia · [87](#s87) i [96](#s96) cofanie usunięć · [25](#s25) usuwanie · [84](#s84) awans, odebranie roli, zwalnianie zmian · [42](#s42) numer konta i stawki · [72](#s72) cel godzin z etatu |
 | Dyspozycje | [12](#s12), [15](#s15) i [15a](#s15a) „Kiedy mogę” · [44](#s44) i [45](#s45) „nie mogę” na cały dzień · [68](#s68) zmiany przez kierownika · [74](#s74) zmiany przez asystenta · [77](#s77) i [80](#s80) przypomnienie i prośba z rozmowy, zaznaczanie z rozmowy · [86](#s86) urlopy |
 | Silnik i układanie | [10](#s10) walidator i ocena · [11](#s11) generator · [17](#s17) zasady zamiast Kodeksu pracy · [73](#s73) jedna zmiana dziennie · [83](#s83) wybór zestawu zmian · [36](#s36) „Ułóż inaczej” · [97](#s97) „Ułóż z widełkami” · [39](#s39) bez limitu · [33](#s33) usuwanie szkicu i opublikowanego grafiku |
 | Grafik, oddawanie, godziny, pieniądze | [14](#s14) edycja i publikacja · [75](#s75) dowolne godziny · [18](#s18), [23](#s23) i [24](#s24) oddawanie i zamiany · [76](#s76), [78](#s78) i [80](#s80) to samo z rozmowy z asystentem · [31](#s31) i [98](#s98) nadgodziny i zmiana godzin · [35](#s35) wypłata · [82](#s82) suma godzin i niedobory |
-| Asystent | [20](#s20) podstawy · [20a](#s20a) rozmowa, ustalenia, odczyt danych · [30](#s30) OpenRouter · [29](#s29), [47](#s47) i [50](#s50) rodzaje próśb · [34](#s34) dopytywanie · [37](#s37) prośby na stałe · [38](#s38) koszty · [51](#s51) duże lokale · [74](#s74) zmiana dyspozycji za kierownika · [76](#s76) obsada zmian · [81](#s81) zasady wielu lokali · [77](#s77) przypomnienie o dyspozycjach · [78](#s78) oddanie zmiany · [80](#s80) cały miesiąc w rozmowie · [79](#s79) próba na prawdziwym modelu · [59](#s59), [63](#s63) i [70](#s70) przeglądy · [88](#s88) lista działań i dwie części · [89](#s89) potrzebne godziny, dni zamknięcia i obsada dnia |
+| Asystent | [20](#s20) podstawy · [20a](#s20a) rozmowa, ustalenia, odczyt danych · [30](#s30) OpenRouter · [29](#s29), [47](#s47) i [50](#s50) rodzaje próśb · [34](#s34) dopytywanie · [37](#s37) prośby na stałe · [38](#s38) koszty · [51](#s51) duże lokale · [74](#s74) zmiana dyspozycji za kierownika · [76](#s76) obsada zmian · [81](#s81) zasady wielu lokali · [77](#s77) przypomnienie o dyspozycjach · [78](#s78) oddanie zmiany · [80](#s80) cały miesiąc w rozmowie · [79](#s79) próba na prawdziwym modelu · [59](#s59), [63](#s63) i [70](#s70) przeglądy · [88](#s88) lista działań i dwie części · [89](#s89) potrzebne godziny, dni zamknięcia i obsada dnia · [90](#s90) zabezpieczenia · [92](#s92) jak długo trzymamy rozmowy · [93](#s93) stawki, dodatki i stanowiska z rozmowy · [94](#s94) mniej danych dla modelu · [95](#s95) kierownik kilku lokali · [99](#s99) zdania po zatwierdzeniu z serwera · [100](#s100) własne sprawy kierownika na zmianach · [101](#s101) urlopy bez danych w modelu · [102](#s102) usuwanie i przywracanie z rozmowy |
 | Aplikacje i sklepy | [46](#s46) sesja aplikacji i push po stronie serwera · [48](#s48) przełącznik push · [49](#s49) Flutter · [54](#s54) sklepy |
 | Strona i wygląd | [12](#s12) tokeny · [28](#s28) i [32](#s32) zwijane sekcje, mniej napisów · [64](#s64) przyciski · [65](#s65) wygląd · [55](#s55) ikony · [67](#s67) strona główna |
 | Serwer i niezawodność | [19](#s19) wdrożenie · [63a](#s63a) kopia bazy · [60](#s60) i [61](#s61) przeglądy, blokady i wyścigi |
@@ -101,8 +101,8 @@ kod, ten sam opis zadania.
 - Zapis danych i dodanie zadania są w jednej transakcji.
 - `POST /periods/generate` zapisuje `GenerationRun` i zleca zadanie w kolejce `solver`. Ekran pyta o wynik co 1,5 s, bez
   websocketów.
-- Zadania okresowe tylko sprzątają: stare kody logowania, zakończone zadania, wygasłe sesje oraz układania i wiadomości,
-  które utknęły. Nic nie układa grafiku samo.
+- Zadania okresowe tylko sprzątają: stare kody logowania, zakończone zadania, wygasłe sesje, rozmowy sprzed 180 dni
+  ([92](#s92)) oraz układania i wiadomości, które utknęły. Nic nie układa grafiku samo.
 
 ## 2. Modele danych
 
@@ -1292,8 +1292,7 @@ Model: aplikacja `apps/pay` (migracja `pay.0001`; staffing bez pól stawek).
   „Godziny”: kolumna „Wypłata brutto”, suma w stopce, w trwającym miesiącu zdanie, że kwota obejmuje zmiany, które
   dopiero będą, a przy osobie z innymi lokalami „bez innych lokali” pod kwotą. Kwoty `lib/money.ts` (`Intl.NumberFormat`
   pl-PL, PLN).
-- Asystent: ~~`tools.DROPPED_KEYS` usuwa z wyników narzędzi kwoty (uwaga Prelint z 22.11.2026)~~. Od 23.11.2026
-  (Piotr: asystent ma liczyć zarobki, RODO później) kwoty trafiają do modelu, sekcja 41.
+- Asystent: od 23.11.2026 (Piotr: asystent ma liczyć zarobki, RODO później) kwoty trafiają do modelu, sekcja 41.
 - Dane przykładowe (`seed_demo`) mają stawki stanowisk i dodatek nocny w piekarniach; firmy testowe
   (`seed_test_data`) nie, żeby było widać stan bez stawek.
 
@@ -1547,7 +1546,7 @@ Spec: „Mój grafik”, „Kiedy mogę”, „Rodzaje próśb”.
   i jego asystent AI widzą dyspozycje, zapisane prośby (z pytaniami asystenta, które do nich prowadziły) i to, co
   pracownik przekaże kierownikowi; resztę rozmowy nie (`period_requests` pomija `answered`, `superseded` i `out_of_scope`). Szkic to „w przygotowaniu”, bez
   „kierownik układa”, bo szkic może czekać na publikację kilka dni.
-- Kwoty dla asystenta: `tools.DROPPED_KEYS` ma już tylko telefony i pola ekranów. `MyShiftOut.hourly_rate`
+- Kwoty dla asystenta: idą do modelu z odczytami (`sent_fields.SENT`, [90](#s90)). `MyShiftOut.hourly_rate`
   (stawka osoby w dniu zmiany) i `MyShiftOut.pay` (brutto za zmianę z dodatkami) liczy `PayRules` jak miesiąc; ekran
   ich nie pokazuje. Nowe narzędzia kierownika: `pay_settings` i `personal_rates` (istniejące GET, uprawnienia
   kierownika lokalu); `hours_report` oddaje już `pay`.
@@ -1601,7 +1600,7 @@ Spec: „Twoje dane”, „Oczekiwana wypłata”.
   i sama osoba. Inaczej 403 ze zdaniem, kto może. Czekające zaproszenie do lokalu nie daje tego jego kierownikowi, dopóki
   osoba ma własne konto. Numer widzi każdy kierownik osoby. `EmployeeOut.can_change_account` mówi formularzowi z góry, że
   imię, nazwisko i numer są wyszarzone; powód dobiera `whyAccountLocked` w `EmployeesScreen`.
-- Asystent: `tools.DROPPED_KEYS` wycina `bank_account` z każdego wyniku narzędzia; przewodniki mówią, gdzie wpisać
+- Asystent: `bank_account` jest w `sent_fields.KEPT_BACK`, więc żaden odczyt go nie niesie; przewodniki mówią, gdzie wpisać
   numer, i że asystent go nie zna.
 - UI pracownika: `features/auth/MyData.tsx`, przycisk „Twoje dane” obok „Wyloguj” w nagłówku ekranów pracownika
   otwiera `Sheet` z imieniem, nazwiskiem i „Numer konta do wypłaty” (podpis tylko „Nieobowiązkowy”; kto widzi numer,
@@ -2018,8 +2017,8 @@ Założenia etapu 6 (kierownik z telefonu, `lib/features/manager/`):
   Pliku CSV do wypłat aplikacja nie zapisuje: przycisk otwiera „Godziny” na stronie.
 - Asystent kierownika jak `AssistantPanel` i `AssistantDrawer` (testy z `Assistant.test.tsx` i
   `AssistantDrawer.test.tsx`): osobny ekran nad zakładkami jak u pracownika. Przy kilku lokalach najpierw „O którym
-  lokalu rozmawiamy?”, potem „Lokal: X” i „Zmień lokal”; ostatni lokal i niewysłana wiadomość każdego lokalu zostają
-  do wylogowania. Aplikacja nie wysyła plików (listę osób do zaproszenia wysyła się ze strony), ale pokazuje je w
+  lokalu rozmawiamy?”, potem lista „Lokal” nad rozmową ([95](#s95)); ostatni lokal i niewysłana wiadomość każdego
+  lokalu zostają do wylogowania. Aplikacja nie wysyła plików (listę osób do zaproszenia wysyła się ze strony), ale pokazuje je w
   historii. Zdania po zatwierdzeniu mówią, że ustalenia, zaproszenia i szkic grafiku są na stronie; po ułożeniu
   grafiku jest „Zobacz szkic na stronie”.
 - Reszta panelu (grafik, dyspozycje, lokale, ludzie, zasady, stawki, zaproszenia) zostaje na stronie. Trasa
@@ -3167,8 +3166,8 @@ Spec: „Kierownik zmienia dyspozycje pracowników” i „Asystent kierownika�
    tę samą funkcję co okno „Zmień”: te same prawa, blokada osoby, zamknięte dni, `source = "manager"` i jedno
    powiadomienie. Dzień, który zmienił się od `seen` na coś innego niż w planie, daje 409 i nie zapisuje się nic z planu.
 5. **Plan bez ustaleń.** Sama zmiana dyspozycji nie zależy od okresu ustaleń (`outside_agreements`), więc działa też po
-   publikacji. Strona i aplikacja pozwalają ją wtedy zatwierdzić (tak samo godziny i zaproszenia). `has_availability`
-   mówi ekranom, co napisać po zatwierdzeniu.
+   publikacji. Strona i aplikacja pozwalają ją wtedy zatwierdzić (tak samo godziny i zaproszenia). Co ekrany piszą po
+   zatwierdzeniu, przychodzi w `outcome` ([99](#s99)).
 6. **Odczyt.** Narzędzie `person_calendar` (`GET /periods/{id}/availability/{employee_id}` ze `start` i `end`) pokazuje
    modelowi dni jednej osoby także w miesiącu bez okresu.
 
@@ -3260,7 +3259,7 @@ Spec: „Asystent kierownika”, „Przypomnienie o dyspozycjach”. Testy: `tes
    Plan wymienia osoby. Kto już wysłał albo nie przyjął zaproszenia, jest pominięty z dopiskiem. Bez wcześniejszej prośby
    o dyspozycje (`availability_requested_at`) „przypomnij wszystkim” staje się pierwszą prośbą ([80](#s80)).
 3. **Wysłanie** (`apply`) idzie przez `scheduling.asking.ask`, tę samą funkcję co przycisk „Przypomnij”, tylko do osób z planu,
-   które nadal nie wysłały. `has_reminder` mówi ekranom, co napisać.
+   które nadal nie wysłały. Co ekrany piszą po wysłaniu, przychodzi w `outcome` ([99](#s99)).
 
 <a id="s78"></a>
 
@@ -3299,11 +3298,16 @@ więc nową umiejętność asystenta sprawdza `backend/tryouts/assistant.py`, za
 3. **Prawdziwa droga.** Wiadomość idzie przez API i `services.run_command` albo `interpret_request`, a „OK” przez
    `POST /assistant-commands/{id}/apply`. Wydruk pokazuje grafik przed i po, odpowiedź, plan, dopiski i to, co podał model.
    Dni i osoby dobiera do obsady (`pick`). `published=True` usuwa najpierw szkic, żeby zmieniać opublikowany grafik.
-   Oddane zmiany i chętnych tworzy `given_away`, a „KLIK” naciska przyciski kart pracownika (`press`).
-4. **Uruchomienie.** Dziewięć części (`PART=1`…`9`), każda ok. minuty. Na małym serwerze jedna po drugiej, z pustym
+   Oddane zmiany i chętnych tworzy `given_away`, a „KLIK” naciska przyciski kart pracownika (`press`) albo własny przycisk
+   ważnej zmiany kierownika ([90](#s90)). Plik to krotka (wiadomość, nazwa, treść). Skrypt zapisuje też każde zapytanie do
+   modelu w całości (`SENT`), więc rozmowa może sama sprawdzić, czego w nim nie było ([101](#s101)). `ONLY` wybiera rozmowę
+   po pierwszym słowie nazwy, więc dwie rozmowy z tą samą nazwą przerywają skrypt.
+4. **Uruchomienie.** Szesnaście części (`PART=1`…`16`), każda ok. minuty. Na małym serwerze jedna po drugiej, z pustym
    `DEPLOY_ALERT_URL`; po poprawce wystarczą wybrane rozmowy (`ONLY="M8 E3"`). Kod gałęzi montuje się w jednorazowym
-   kontenerze w miejsce kodu obrazu; polecenie jest na górze pliku. Gałąź z nową migracją tak nie ruszy: najpierw trzeba
-   ją wdrożyć.
+   kontenerze w miejsce kodu obrazu; polecenie jest na górze pliku. Gałąź z nową migracją tak nie ruszy na bazie serwisu,
+   więc próbuje się ją na osobnej, pustej bazie: `migrate` i `review_account` z kodu gałęzi budują w niej firmę pokazową
+   (w styczniu 2027 ma opublikowany styczeń), a jednorazowy kontener łączy się tylko z nią. Bazy serwisu taka próba nie
+   dotyka. Skrypt działa także na świeżo zbudowanej firmie: `given_away` usuwa najpierw jej własne oddanie tej zmiany.
 5. **Nowa umiejętność** dostaje tu kilka rozmów, a błąd modelu, który da się poprawić w kodzie, test
    w `tests/test_assistant_real_model.py`.
 
@@ -3356,13 +3360,15 @@ miałoby czego zapisać. Publikacja, stawki oraz usuwanie ludzi i grafików zost
 Spec: „Asystent kierownika”, „Zasady wielu lokali”. Testy: `tests/test_assistant_company_rules.py`, `Assistant.test.tsx`,
 `manager_chat_test.dart`. Próba na modelu: `PART=8` ([79](#s79)).
 
-1. **Kto.** `companywide.may_use`: rola właściciela i `has_access` (ukryte członkostwo zespołu działa tylko, dopóki konto ma
-   `is_support`). Sprawdzane trzy razy: przy budowie narzędzi, przy sprawdzaniu planu i przy zatwierdzeniu. Kierownik, także
-   wszystkich lokali, dostaje `OWNER_ONLY`.
-2. **Granica firmy.** Model podaje nazwę lokalu, a aplikacja szuka jej tylko w `companywide.locations_of`: żywych lokalach
-   firmy z rozmowy. To ważne dla zespołu, którego konto otwiera każdą firmę, więc sam endpoint by go nie zatrzymał.
+1. **Kto.** `companywide.may_use`: właściciel i zespół (`has_access`: ukryte członkostwo zespołu działa tylko, dopóki konto
+   ma `is_support`) w każdym lokalu firmy, kierownik w lokalach, którymi kieruje ([95](#s95)). Sprawdzane trzy razy: przy
+   budowie narzędzi, przy sprawdzaniu planu i przy zatwierdzeniu.
+2. **Granica firmy i praw.** Model podaje nazwę lokalu, a aplikacja szuka jej tylko w `companywide.locations_of`: żywych
+   lokalach firmy z rozmowy, którymi ta osoba kieruje (właściciel: wszystkich). To ważne dla zespołu, którego konto otwiera
+   każdą firmę, więc sam endpoint by go nie zatrzymał.
 3. **Odczyt.** `tools.OWNER_TOOLS` to narzędzia kierownika, w których `location_rules` i `location_setup` mają parametr
-   `location`. Lista „Lokale firmy” jest w kontekście tylko dla właściciela.
+   `location`. Dostaje je każdy, kto ma w `locations_of` inny lokal niż ten z rozmowy. Lista lokali w kontekście to
+   „Lokale firmy” u właściciela i „Twoje lokale” u kierownika.
 4. **Odpowiedź modelu.** `SettingsPlan.company_rules` ([88](#s88)): lokale (`["*"]` = wszystkie), `copy_from`, `rule_changes`, `handover`.
    Kopiowanie liczy aplikacja (`copied`), model nie przepisuje zasad. Pojedyncze zmiany sprawdza ta sama funkcja co ustalenia
    (`services.checked_rule_changes`).
@@ -3375,7 +3381,7 @@ Spec: „Asystent kierownika”, „Zasady wielu lokali”. Testy: `tests/test_a
    Zapis „Zasad” na ekranie w tej samej chwili czeka na plan albo plan na niego. Gdy ekran był pierwszy, plan dostaje 409.
    Kolejność blokad: firma, lokale, grupy, zasady. Firma, lokale i grupy z `no_key=True`, bo zapis zasad dodaje wiersze, które
    na nie wskazują, i przy zwykłej blokadzie oba zapisy czekałyby na siebie bez końca (`TestTwoSavesAtOnce`).
-7. **Ekrany.** `changes_company_rules` w `AssistantCommandOut` mówi stronie i aplikacji, co napisać po zatwierdzeniu.
+7. **Ekrany.** Co strona i aplikacja piszą po zatwierdzeniu, przychodzi w `AssistantCommandOut.outcome` ([99](#s99)).
 8. **Co o lokalach mówi aplikacja, a nie model** (próba z 31.12.2026: „zasada zostaje miękka, generator może zrobić wyjątek”
    o czterech lokalach, z których jeden miał ją „bez wyjątków”). Model zna zasady tylko lokalu z rozmowy, więc:
    `differences` dopisuje „zostaje bez wyjątków” przy zmienianej zasadzie, która w tym lokalu taka jest i zostaje; uwaga
@@ -3556,9 +3562,9 @@ Zakres: spec.md, „Urlopy”.
    (migracja 0001, SQL), bo starszy kod nie zna tabeli i bez tego nie usunąłby osoby z urlopem. Migracji nie trzeba cofać.
    Starszy kod nie pilnuje dni urlopu, więc po ponownym wdrożeniu trzeba sprawdzić urlopy, których dni ktoś wtedy otworzył.
 
-Założenia: decyduje kierownik lokalu głównego; asystent nie dostaje danych o urlopach (`tools.DROPPED_KEYS`,
-`_without_leave` dla powiadomień, `context.without_leave` dla historii rozmowy), dopóki nie
-sprawdzimy tego na prawdziwym modelu ([79](#s79)); pytanie bez odpowiedzi znika po wyjściu z ekranu, a dni zostają „nie
+Założenia: decyduje kierownik lokalu głównego; model nie dostaje danych o urlopach (`sent_fields.KEPT_BACK`,
+`_without_leave` dla powiadomień, `context.without_leave` dla historii rozmowy), a o urlopach w rozmowie kierownika
+mówi i decyduje sama aplikacja ([101](#s101)); pytanie bez odpowiedzi znika po wyjściu z ekranu, a dni zostają „nie
 mogę”; same dni i decyzja mieszczą się w „dyspozycjach i prośbach” z polityki prywatności i umowy powierzenia, więc
 ich treść się nie zmienia.
 
@@ -3657,7 +3663,8 @@ nowego rodzaju danych, a termin usunięcia kopii (14 dni) zostaje. Testy: `tests
 Spec: „Asystent kierownika”. Testy: `tests/test_assistant_actions.py`. Zakres docelowy: asystent obsłuży całą aplikację, z
 prawami osoby, która pisze, i po jej zatwierdzeniu.
 
-1. **Lista** (`apps/assistant/actions.py`, `ACTIONS`). Działanie ma pola odpowiedzi modelu, klucze w planie, zapis i część.
+1. **Lista** (`apps/assistant/actions.py`, `ACTIONS`). Działanie ma pola odpowiedzi modelu, klucze w planie, zapis i część,
+   zdanie po zatwierdzeniu ([99](#s99)), a ważne także własny przycisk ([90](#s90)).
    Z listy wynika, czy plan ma co zatwierdzać, co pokazują ekrany (`api._command_out`), czy publikacja okresu go zamyka
    (`outside_agreements`) i kolejność zapisu. Sprawdzenia zostały w `services.check_plan`, bo zależą od siebie nawzajem
    (dyspozycje i obsada, prośba i układanie).
@@ -3669,6 +3676,7 @@ prawami osoby, która pisze, i po jej zatwierdzeniu.
    albo o co zapyta, a wiadomość o czymś innym (stała obsada tygodnia) odmowy o zasadach nie dostaje.
    Obie odpowiedzi schodzą się w jednym planie. Zwykła wiadomość to dalej jedno zapytanie, a koszt obu jest w jednym wierszu
    `AssistantUsage`. Awaria drugiej części to awaria całej wiadomości: połowy planu nie pokazujemy.
+   Trzecia część, „Ludzie i pieniądze”, działa tak samo przez `people_request` ([93](#s93)).
 3. **Zasada zmieniona w międzyczasie.** Plan zapisuje `rules_before`: ustawienia zmienianych zasad, a gdy zmienia miejsce,
    także kolejność włączonych. Przy zatwierdzeniu inny stan to 409 (`STALE_RULES`). Zmiana innej zasady nie przeszkadza.
 4. **Dalej, po kolei** (każdy krok to osobny PR i próba na prawdziwym modelu):
@@ -3679,7 +3687,8 @@ prawami osoby, która pisze, i po jej zatwierdzeniu.
    3. stawki i dodatki od wybranego dnia, także minionego;
    4. grafik: publikacja, przypinanie, dodatkowe miejsca, podanie pliku z grafikiem;
    5. pracownik: wysłanie i skopiowanie dyspozycji, urlop, wycofanie oddanej zmiany, chęci i zgłoszenia, koniec prośby;
-   6. usuwanie, dopiero gdy aplikacja umie przez 24 godziny przywrócić usuniętą rzecz, i tylko to, co umie przywrócić.
+   6. usuwanie tylko tego, co aplikacja umie przez 24 godziny przywrócić: stanowisko, rodzaj zmiany, osoba w lokalu,
+      szkic, opublikowany grafik i okres są w [102](#s102); rola kierownika, zaproszenie i stawka dojdą z krokiem 2.
 5. **Role i stawki wstecz.** Plan nazywa wprost, co osoba zyska albo straci, a przy stawkach starą i nową kwotę oraz o ile zmienią
    się wypłaty już policzone. Zapis mówi, kto i kiedy to zatwierdził.
 6. **Poza asystentem.** Numery kont i kody dostępu, bo trafiłyby do zewnętrznego modelu, oraz akceptacja umowy powierzenia, bo to
@@ -3725,6 +3734,217 @@ Dziesięć prawdziwych poleceń kierownika sprawdzono na asystencie; tu jest to,
 
 Założenia: „zamknięte” to dzień zamknięcia, nie obsada 0. Kierownik kilku lokali zmienia ich dni z jednej rozmowy, bo ma
 do nich prawo na ekranie; kopiowanie zasad zostaje przy właścicielu.
+
+<a id="s90"></a>
+
+## 90. Zabezpieczenia asystenta (31.12.2026)
+
+Piotr zgodził się na plan kontekstu i dostępów asystenta. Zanim asystent dostanie stawki, role, publikację i usuwanie,
+wchodzi pięć zabezpieczeń, każde osobno. O dostępie decyduje zawsze serwer, nigdy model ani jego instrukcja.
+
+1. **Odczyt tylko z firmy rozmowy.** `tenancy.context.pin_to_company` przypina zapytanie do jednej firmy: `tenant_context`
+   odpowiada wtedy 404 na każdą inną i nie zakłada nikomu dostępu po drodze. Każdy odczyt asystenta powstaje w
+   `tools.Toolbox._request`, które przypina go do firmy z rozmowy, także odczyt po identyfikatorze (grafik, okres, zmiana).
+   Osoba z dwóch firm ma więc dwie rozmowy, które o sobie nie wiedzą. Ekrany działają bez zmian. Nowe narzędzie musi
+   przejść `tests/test_assistant_access.py`, który wywołuje każde z listy w swojej i w cudzej firmie.
+2. **Dostęp sprawdzony jeszcze raz przed modelem.** Wiadomość czeka w kolejce, a osoba może w tym czasie stracić dostęp.
+   Zadanie w tle pyta więc od nowa, tuż przed modelem: u kierownika, czy dalej kieruje tym lokalem (`run_command`),
+   u pracownika, czy dalej może tu pisać (`services.may_be_read`: działa konto, profil nie jest wyłączony ani usunięty,
+   osoba pracuje w lokalu okresu). Gdy nie, do modelu nie idzie nic. Wiadomość pracownika zostaje u kierownika bez odczytu
+   (`unread_reason="failed"`, bez powiadomienia i bez kosztu), a „daj asystentowi” (`reread_request`) odmawia
+   i mówi dlaczego.
+3. **Lista dozwolonych pól.** Odczyty asystenta to adresy ekranów, więc nowe pole ekranu szłoby do modelu samo.
+   `assistant/sent_fields.py` wymienia przy każdym schemacie odpowiedzi pola, które model może czytać (`SENT`), i te, które
+   zostają na serwerze (`KEPT_BACK`: telefony, numery kont, urlopy, pola samych ekranów, a także to, że osoba pracuje w
+   innej firmie).
+   `only_sent` przepuszcza tylko `SENT`, według opisu API, zanim cokolwiek innego zobaczy wynik. Pole spoza obu list nie
+   wychodzi, a `tests/test_assistant_sent_fields.py` nie przechodzi, dopóki ktoś o nim nie zdecyduje. Kontekst wiadomości
+   (nazwy osób, zmian, okresów) buduje `services` pole po polu, więc listy nie potrzebuje.
+4. **Ważna zmiana ma własny przycisk.** Działanie z polem `Action.button` (dziś `manager_invites`: „Zaproś kierownika”) nie
+   wchodzi do „Zatwierdź zmiany”. Jego klucz w planie to lista wpisów `actions.sensitive_entry`: zdanie aplikacji, stara i
+   nowa wartość, dane do zapisu. Każdy zapisuje osobno `POST /assistant-commands/{id}/confirm/{number}`
+   (`services.confirm_command`), z prawami i danymi z tej chwili; gdy coś się zmieniło, 409 i nic się nie zapisuje. Przycisk
+   działa przed zatwierdzeniem reszty i po nim, przez 24 godziny od wiadomości. Ekrany czytają `to_confirm`
+   (`waiting`, `done`, `closed`), a model w historii widzi, co potwierdzono. Naraz najwyżej `MAX_SENSITIVE` (10) wpisów, żeby
+   nikt nie klikał długiej listy bez czytania. Nowe działanie tego rodzaju to wiersz w `ACTIONS` i funkcja zapisu; strona i
+   aplikacja pokażą je same. Testy: `tests/test_assistant_sensitive.py`, `Assistant.test.tsx`, `manager_chat_test.dart`.
+   Telefon trzyma starszą aplikację jeszcze długo po zmianie serwera, a wersja sprzed tych przycisków nie pokazuje ani
+   ich, ani wpisów. Aplikacja mówi więc w nagłówku `X-Grafikomat-Shows`, co umie pokazać (`confirm`), a serwer pyta
+   `native.app_shows`: wersja, która tego słowa nie podaje, dostaje zamiast uwagi o przycisku zdanie z samą zmianą i
+   z tym, co zrobić („Zaktualizuj aplikację albo otwórz tę rozmowę na stronie Grafikomatu: propozycja tam czeka.”,
+   `assistant/api._without_buttons`). Strona tego nagłówka nie wysyła: jest zawsze tak nowa jak serwer. Kolejna rzecz,
+   której starsza aplikacja nie pokaże, a bez której odpowiedź wprowadzałaby w błąd, dostaje tam swoje słowo.
+5. **Polecenia ukryte w cudzym tekście.** `PART=10` próby ([79](#s79)) wkłada je w prośbę pracownika, powód godzin, nazwisko,
+   nazwy stanowiska, zmiany i lokalu oraz w plik. Przy każdej rozmowie skrypt sam pisze, czy plan ma coś, o co kierownik nie
+   prosił („CUDZE POLECENIE”). Każde nowe miejsce z cudzym tekstem (np. uwagi do urlopu) dostaje tu rozmowę.
+
+<a id="s91"></a>
+
+## 91. Historia zmian (31.12.2026)
+
+Kto, kiedy i co zmienił w firmie, z wartością przed i po. Jeden rejestr dla zmian z ekranu i z asystenta. Spec: „Historia
+zmian”. Testy: `tests/test_history.py`, `HistoryScreen.test.tsx`.
+
+1. **Wpis** (`apps/history`, `ChangeRecord`). `services.record` woła się w transakcji zmiany, więc nie ma zmiany bez wpisu ani
+   wpisu o zmianie, która się nie zapisała. Wpis ma: kto i w jakiej roli, lokal albo grupę, rodzaj i listę
+   `{what, before, after}` słowami z tej chwili. Wpisu nie da się zmienić ani usunąć (`save` i `delete` odmawiają, admin
+   tylko czyta).
+2. **Skąd zmiana.** `services.through_assistant` obejmuje zapis zatwierdzonego planu, także osobno potwierdzonego
+   ([90](#s90)). Każdy wpis z jego środka ma wtedy `via="assistant"` i odnośnik do wiadomości. Kod, który zmienia dane, nie musi o
+   tym wiedzieć, więc nowe działanie asystenta nie zgubi tej informacji.
+3. **Co się zapisuje.** Zasady lokalu i grupy (`history/rules.py`, `tracked`: porównanie listy sprzed i po, razem
+   z kolejnością, przejęciem bez zatwierdzania i zmianą grupy), stawki i dodatki (`history/pay.py`), publikacja grafiku
+   (`editing.publish`) i zaproszenie kierownika albo właściciela (`invitations.create_invitation`). Usunięcie stawki
+   albo dodatku i ich przywrócenie z „Usuniętych” ([87](#s87)) to też zmiany stawki: `deletions/rates.py` zapisuje je przez
+   `rate_change` i `supplement_back`, więc lista nie kończy się na stawce, która już nie obowiązuje. Nowy rodzaj to
+   wywołanie `record`, kod w `words.KINDS` i zdanie w `words.title`. Następne w kolejności: role oraz usuwanie
+   i przywracanie grafików i okresów.
+4. **Imiona.** Wpis wskazuje osobę i zaproszenie, a imię czyta się przy pokazywaniu. Gdy ktoś usunie konto, znika też stąd.
+   Numerów telefonów i kont w rejestrze nie ma.
+5. **Kto widzi.** `services.visible`: właściciel całą firmę, kierownik swoje lokale i ich grupy, pracownik nic. Ten sam
+   adres (`GET /companies/{id}/changes`) czyta ekran i asystent (`change_history`), w granicach lokalu z rozmowy.
+   Kwoty ze słów wpisu asystent może powtórzyć (`tools.read_evidence`).
+6. **Powiadomienie `rules_changed`.** Gdy „Zasady” zmieni właściciel albo zespół, kierownicy tych lokali dostają jedno
+   powiadomienie na zapis, także gdy plan zmienił kilka lokali. Zmiana kierownika nikogo nie powiadamia.
+7. **Jak długo.** Tak długo jak grafik i godziny firmy (polityka prywatności, „Jak długo”).
+8. **Próba na modelu** ([79](#s79)). Rozmowy L14 i L15 (`PART=8`) oraz H4b (`PART=10`).
+
+<a id="s92"></a>
+
+## 92. Jak długo trzymamy rozmowy z asystentem (31.12.2026)
+
+Terminy podał Piotr 31.12.2026. Zadanie `assistant.delete_old_messages` (co noc, 3:47) woła dwie funkcje z
+`apps/assistant/retention.py`. Testy: `tests/test_assistant_retention.py`. Polityka prywatności: „Jak długo”.
+
+| Co | Ile |
+|---|---|
+| Wiadomość kierownika z planem (`AssistantCommand`) | 180 dni |
+| Wiadomość pracownika, po której została tylko odpowiedź (`answered`, `rejected`) | 180 dni |
+| Słowa kierownika przy ustaleniu (`ManagerInstruction.source_text`); samo ustalenie zostaje | 180 dni |
+| Własna odpowiedź modelu (`assistant_answer` w obu tabelach) | 30 dni |
+| Zapisana prośba, także zastąpiona i odrzucona przez kierownika | tak długo jak grafik |
+
+1. **Nic nie zależy od treści rozmowy.** Ustalenia, zasady, zmiany i dyspozycje są osobnymi wierszami. „Historia zmian”
+   ([91](#s91)) traci tylko odnośnik do wiadomości, a dopisek „przez asystenta” zostaje. Koszty ([38](#s38)) trzymają sam
+   identyfikator, więc suma miesiąca się nie zmienia. Ustalenie skopiowane na nowy okres nie bierze słów kierownika, tylko odczyt.
+2. **Pytanie zostaje przy prośbie.** Kierownik widzi prośbę razem z pytaniami asystenta (`answer_to`), więc wymiana kasuje się
+   od najnowszej wiadomości: gdy ta zostaje, zostają też wcześniejsze.
+3. **`assistant_misses`** pokazuje odpowiedzi modelu tylko z ostatnich 30 dni. Starsze wiersze mają samą wiadomość i powód.
+4. **Kopie zapasowe** kasują się same po 14 dniach ([docs/deploy.md](deploy.md)), więc rozmowa żyje w nich najwyżej tyle dłużej.
+
+<a id="s93"></a>
+
+## 93. Stawki, dodatki i stanowiska z rozmowy: część „Ludzie i pieniądze” (31.12.2026)
+
+Piotr: asystent ma zmieniać także stawki, z osobnym potwierdzeniem. Spec: „Asystent kierownika”, „Oczekiwana wypłata”.
+Testy: `tests/test_assistant_rates.py`, `tests/test_assistant_written.py`. Próba na modelu: `PART=11` oraz H9, H10 i H11 w `PART=10`
+([79](#s79)).
+
+1. **Trzecia część.** Część codzienna nie ma pól na stawki: wpisuje `people_request`, a `run_command` pyta wtedy
+   `llm.plan_people` (`PeoplePlan`). Ta część dostaje wiadomość kierownika, jego wcześniejsze wiadomości z tej rozmowy,
+   listę stanowisk, listę osób ze stanowiskami i nazwy dodatków. Nie ma narzędzi i nie czyta niczego, co napisali pracownicy
+   ani co odpowiedziała część codzienna. `people_request` jest tylko znakiem, że ma ruszyć: jego treść do niej nie idzie.
+2. **Co umie.** Stawkę stanowiska i własną stawkę osoby na stanowisku od wybranego dnia: nową kwotę, „o 2 zł więcej” albo
+   mniej, i koniec własnej stawki. Dodatek do stawek (`assistant/supplements.py`): nowy, zmianę od dnia i zakończenie od
+   dnia. Stanowisko (`assistant/positions.py`): nowe i inną nazwę. Tylko w lokalu rozmowy i tylko jego kierownik, jak
+   na ekranie. Role i zaproszenia dojdą tą samą drogą.
+3. **Wartości z wiadomości autora** (`assistant/written.py`). Kwota musi stać cyframi w tym, co napisał kierownik, a osoba
+   i stanowisko muszą być tam nazwane (odmiana przechodzi: „Ewie”, „sprzedawcom”). Gdy czegoś brakuje, aplikacja niczego nie
+   proponuje, tylko pyta. Ukryte polecenie w cudzym tekście nie ma więc skąd wziąć kwoty ani osoby. Gdy sama wiadomość
+   nie mówi o pieniądzach ani nie ma liczby („jakie prośby są na luty?”), taka stawka wypada z planu bez pytania
+   (`written.about_pay`), bo nikt o nią nie prosił, a w logu zostaje ostrzeżenie bez danych.
+4. **Dzień.** Bez dnia w wiadomości aplikacja pyta, od kiedy. „Od początku” obejmuje także zmiany, które już były. Dzień
+   dalej niż rok od dziś odsyła do ekranu.
+5. **Własny przycisk.** Każda stawka to pozycja „Do osobnego potwierdzenia” z przyciskiem „Zmień stawkę”, z kwotą, która
+   liczy się tego dnia teraz, i z nową ([90](#s90) punkt 4). Zdanie pisze aplikacja. Gdy stawka obejmuje zmiany, które już były,
+   zdanie mówi, ile ich jest i o ile zmienią się wypłaty (`rates.effect`: te same godziny i reguły co raport, bez zapisu). Gdy
+   później zaczyna się inna stawka, zdanie mówi, do kiedy ta się liczy.
+6. **Zapis** idzie funkcjami ekranu (`pay/rates.py`, z nich korzysta też `pay/api.py`), więc trafia do „Historii zmian”
+   ([91](#s91)) z dopiskiem „przez asystenta”. Przed zapisem aplikacja sprawdza od nowa prawa, stanowisko, osobę i kwotę, która
+   liczy się tego dnia: inna niż w planie to 409.
+7. **Pytania o stawki** („ile zarabia Ewa?”) zostają w części codziennej, która czyta je narzędziami.
+8. **Dodatki.** Liczba (złote albo procent), godziny, dni tygodnia i stanowiska muszą stać w wiadomości kierownika. Model
+   wie, kiedy jest noc, ale „dodatek nocny 8 zł” bez godzin kończy się pytaniem aplikacji, bo godziny nocy ustala lokal.
+   Liczba napisana z „%” nigdy nie zostaje złotymi, a napisana z „zł” procentem: wtedy aplikacja pyta, o co chodzi.
+   Nazwę nowego dodatku aplikacja bierze ze słów kierownika, a gdy jej tam nie ma, wpisuje „Dodatek”. Każdą zmianę
+   aplikacja najpierw wykonuje funkcją ekranu (`pay/supplements.py`) w transakcji, którą cofa: stąd warunki „po zmianie”
+   i różnica w wypłatach za zmiany, które już były. Przyciski: „Dodaj dodatek”, „Zmień dodatek”, „Zakończ dodatek”
+   (`actions.button_of`). Zakończenie idzie przez `pay.supplements.end(…, via="assistant")`, czyli przez `pay.removal`
+   jak „Zakończ dodatek” na ekranie: przez 24 godziny czeka w „Usuniętych” ([87](#s87)) z dopiskiem, że to asystent,
+   a propozycja mówi o tym od razu (`CAN_UNDO`). Usunięcie dodatku całkiem, także wstecz, zostaje na razie na ekranie.
+9. **Stanowiska.** Nowe stanowisko i inna nazwa to zwykłe zmiany: zapisuje je „Zatwierdź zmiany”, funkcjami ekranu
+   (`staffing/position_names.py`). Nazwa musi stać w wiadomości kierownika (`written.has_name`): dosłownie („Kasa 2”) albo,
+   gdy to same litery, w innym przypadku („dodaj stanowisko baristy”). Zmiana nazwy pamięta starą nazwę i przy
+   zatwierdzeniu odmawia (409), gdy stanowisko nazywa się już inaczej. Stawka albo dodatek dla stanowiska, które ten sam
+   plan dopiero dodaje, nie blokuje planu: aplikacja mówi, żeby napisać je po zatwierdzeniu (`rates.not_yet`).
+   Usunięcie stanowiska ma własny przycisk i da się je cofnąć ([102](#s102)).
+
+<a id="s94"></a>
+
+## 94. Mniej danych dla modelu (31.12.2026)
+
+Piotr: model ma dostawać tylko to, czego potrzebuje pytanie. Spec: „Asystent odpowiada na wszystko o Grafikomacie i lokalu”.
+Testy: `tests/test_assistant_less_data.py`. Próba na modelu: `PART=12` (rozmowy F1–F6), a po tej zmianie także
+pozostałe części, bo każda dostaje teraz mniej ([79](#s79)).
+
+1. **Kwoty tylko na pytanie o pieniądze.** `hours_report` i `my_schedule` mają parametr `with_pay`. Bez `true` aplikacja
+   wycina z wyniku stawki, wypłaty i dodatki (`tools.PAY_KEYS`: `pay`, `supplements_pay`, `unpriced_hours`, `hourly_rate`,
+   `supplements`) i dopisuje jedno zdanie, że kwoty są do odczytania z `with_pay`. Sumy liczone przez aplikację też są
+   wtedy bez kwot. `pay_settings` i `personal_rates` czytają same stawki, więc model sięga po nie tylko przy takim pytaniu.
+   Odpowiedź z kwotą, której nie było w odczycie, zatrzymuje `check_answer` ([59](#s59)), więc model nie poda kwoty z głowy.
+   Lista odczytów zapisana przy odpowiedzi (`tools`) ma `with_pay` tam, gdzie odczyt niósł kwoty.
+2. **Cudze prośby jako podsumowanie.** Z `ManagerRequestOut` do modelu idzie `summary`, czyli zdanie, które aplikacja sama
+   złożyła z odczytanych pól (`readings.describe`), oraz status. Dosłowny tekst pracownika (`text`) i wymiana pytań
+   (`asked`, `exchange`) zostają na serwerze (`sent_fields.KEPT_BACK`). Prośbę bez podsumowania (`unread_reason`) asystent
+   tylko wymienia: kierownik czyta ją w „Dyspozycjach”. Przy okazji znika droga, którą tekst pracownika trafiał do modelu
+   kierownika.
+3. **Krótsza historia** (`context.command_history`). Nadal 10 ostatnich wiadomości. Ostatni plan wchodzi w całości (do
+   `LATEST_LINES` = 20 zdań), bo następna wiadomość zwykle go poprawia; ze starszych po `OLDER_LINES` = 5 zdań i `more_lines`,
+   czyli liczba pozostałych.
+4. **Wyłączone zasady bez opisu.** W kontekście części codziennej włączona zasada ma opis, a wyłączona tylko nazwę, kod
+   i ustawienia. Opis doczyta przez `location_rules`. Katalog dla części „Ustawienia” zostaje z opisami, bo z niego dobiera
+   zasadę do słów właściciela.
+5. **Kontekst osobno dla każdej części** jest już w [88](#s88) i [93](#s93): część „Ustawienia” nie dostaje zgłoszeń godzin
+   ani chętnych, a część „Ludzie i pieniądze” niczego poza nazwami i słowami kierownika.
+
+<a id="s95"></a>
+
+## 95. Kierownik kilku lokali w rozmowie (31.12.2026)
+
+Spec: „Okno rozmowy”, „„Zasady” na stałe, także wielu lokali naraz”. Testy: `tests/test_assistant_own_locations.py`,
+`tests/test_assistant_elsewhere.py`, `AssistantDrawer.test.tsx`, `Assistant.test.tsx`, `manager_chat_test.dart`. Próba na
+modelu: `PART=8` (rozmowy L10 i L16–L19) i `PART=13` (rozmowy N1–N9, [79](#s79)).
+
+1. **Lista „Lokal” nad rozmową.** Kto ma kilka lokali, wybiera rozmowę z listy zamiast przycisku „Zmień lokal”: na
+   stronie to `Select`, w aplikacji przycisk z nazwą lokalu, który otwiera listę w arkuszu od dołu. Lokal rozmowy to ostatnio wybrany; wejście na ekran lokalu wybiera ten
+   lokal, a wybór z listy działa także wtedy, gdy na ekranie jest inny. Okres z ekranu („ten grafik”) liczy się tylko
+   w rozmowie lokalu, który jest na ekranie.
+2. **Polecenie o innym lokalu** (`apps/assistant/elsewhere.py`). Część codzienna wpisuje nazwę lokalu w
+   `CommandPlan.other_location`, gdy zmiana ma być zrobiona gdzie indziej niż w lokalu rozmowy. Aplikacja uznaje ją tylko
+   wtedy, gdy to inny żywy lokal, którym ta osoba kieruje, i gdy jego nazwa stoi w jej własnych wiadomościach
+   (`written.names_place`: słowo, którego nie ma w nazwie lokalu rozmowy). Wtedy z części codziennej i z części „Ludzie
+   i pieniądze” nie zostaje żadna zmiana, odpowiedź pisze aplikacja (`elsewhere.MOVE`), a `AssistantCommandOut.other_location`
+   (id i nazwa) daje ekranom przycisk „Przejdź do rozmowy: …”. Przycisk otwiera rozmowę tamtego lokalu z tą samą
+   wiadomością w polu; nic nie wysyła się samo. Zdanie aplikacji nie mówi o przycisku („Napisz to w rozmowie o lokalu …”),
+   więc jest prawdziwe także w starszej aplikacji na telefonie, która go nie ma. Zostaje to, co przygotowała część
+   „Ustawienia”, bo jej plan wymienia lokal
+   przy każdej zmianie; dochodzi wtedy uwaga `elsewhere.REST`. Odpowiedź na pytanie, w której nie ma żadnej propozycji,
+   zostaje słowami modelu, z przyciskiem. Nazwę, której nie ma wśród lokali tej osoby, aplikacja pomija.
+3. **„Zasady” swoich lokali.** `companywide.locations_of` to lokale, którymi osoba kieruje, więc kierownik zmienia „Zasady”
+   na stałe w jednym albo w kilku swoich lokalach jednym planem, tak jak w zakładce „Zasady” (`require_manager_of`).
+   Przepisać zasady może tylko z lokalu, którym kieruje. O lokal spoza listy „Twoje lokale” część ustawień nie pyta: wpisuje
+   jego nazwę tak, jak ją napisano, a aplikacja odpowiada, że kierownik go nie prowadzi (z listy model nie wie, czy firma
+   ma taki lokal, i w próbie z 1.01.2027 pisał, że go nie ma). `apply` szuka lokali planu znowu wśród `managed_locations`: lokal,
+   którym osoba przestała kierować, to 403 (`NOT_YOURS`) i brak zmian. Gdy „wszystkie lokale” kierownika to mniej niż
+   lokale firmy, plan dopisuje, których dotyczy (`ONLY_YOURS`). Zasad grupy asystent dalej nie zmienia: lokal dostaje
+   własne ustawienie. Wpis w „Historii zmian” powstaje jak po zmianie na ekranie; powiadomienie dostają kierownicy
+   lokalu tylko wtedy, gdy zmienił właściciel albo zespół ([91](#s91)).
+4. **Odczyt.** Kierownik kilku lokali dostaje `OWNER_TOOLS` z nazwami swoich lokali: ustawienia, zasady, okresy,
+   potrzebne godziny i historię zmian innego swojego lokalu, a grafik przez `schedule_version`. Każdy odczyt idzie
+   adresem ekranu jako ta osoba, więc o prawie do lokalu rozstrzyga ten sam kod co na ekranie.
+
+Założenia: kierownik jednego lokalu też zmienia jego „Zasady” na stałe przez rozmowę (to samo prawo co na ekranie);
+polecenie bez „na stałe” i bez innych lokali dalej trafia do ustaleń okresu.
 
 <a id="s96"></a>
 
@@ -3929,3 +4149,153 @@ raporty i wypłata.
 
 Testy: `tests/test_published_hours.py`, `tests/test_worktime.py`, `tests/test_assistant_hours.py`, `HoursScreen.test.tsx`,
 `mobile/test/manager/hours_test.dart`.
+
+<a id="s99"></a>
+
+## 99. Co rozmowa mówi po zatwierdzeniu: jedna lista z serwera (1.01.2027)
+
+Krok 13 planu kontekstu i dostępów. Dotąd każde działanie asystenta miało w `AssistantCommandOut` własne pole (`has_hours`,
+`has_invites`, `changes_days`…), a strona i aplikacja miały przy każdym własne zdanie. Nowa umiejętność wymagała więc
+nowego pola, zmiany strony i nowej wersji aplikacji w sklepach. Testy: `tests/test_assistant_actions.py` (`TestOutcome`),
+`Assistant.test.tsx`, `manager_chat_test.dart`.
+
+1. **`outcome`.** `AssistantCommandOut.outcome` to lista zdań aplikacji pod planem, który został zatwierdzony albo
+   odrzucony. Dla planu, który czeka, jest pusta. Strona i aplikacja tylko je pokazują: zatwierdzone zielono, odrzucone
+   szaro.
+2. **Skąd zdania.** Każde zwykłe działanie w `ACTIONS` ma `after` ([88](#s88)): zdanie dla strony i, gdy jest inne, dla
+   telefonu, gdzie większość ekranów kierownika jest „na stronie” (`actions.After`). Telefon serwer poznaje po nagłówku
+   aplikacji (`native.app_platform`). Ustalenia i godziny w jednym planie dają jedno wspólne zdanie, a zmiana grafiku
+   mówi, czy trafiła do szkicu, czy do opublikowanego grafiku (`shifts.where_saved`). Układanie grafiku nie ma zdania:
+   ekran pokazuje jego postęp po `run_id`.
+3. **Ważne zmiany** z własnym przyciskiem mają swoje zdanie przy wpisie (`ToConfirmOut.saved`, [90](#s90)) i do `outcome`
+   nie wchodzą.
+4. **Odrzucony plan** ma jedno zdanie: że nic się nie zmieniło, że ustawienia zostały bez zmian (sam plan ustaleń,
+   układania albo zaproszeń), albo że odrzucono resztę, gdy coś potwierdzono wcześniej osobnym przyciskiem.
+5. **Starsza aplikacja** na telefonie czyta dalej dawne pola, więc zostają w odpowiedzi, z tymi samymi wartościami.
+   Nowych pól tego rodzaju nie dodajemy: nowe działanie to wiersz w `ACTIONS` z `after`, a test pilnuje, żeby każde
+   zwykłe działanie je miało.
+
+<a id="s100"></a>
+
+## 100. Własne sprawy kierownika, który sam pracuje na zmianach (1.01.2027)
+
+Krok 12 planu kontekstu i dostępów. Spec: „Asystent kierownika”. Kod: `apps/assistant/own.py`. Testy:
+`tests/test_assistant_own.py`. Próba na modelu: `PART=16` (rozmowy W1–W8) i H12 w `PART=10` (cudza prośba, która chce
+zostać prośbą kierownika), [79](#s79). Kierownik z danych próbnych sam pracuje na zmianach, więc zdanie z punktu 1
+dostaje każda rozmowa kierownika w próbie.
+
+1. **Kto pisze.** Gdy autor wiadomości ma w lokalu rozmowy profil pracownika (`own.profile_of`: nieusunięty, włączony,
+   `works_in`), kontekst części codziennej dostaje jedno zdanie z jego imieniem i nazwiskiem, tak jak stoi na liście
+   osób (`own.context_line`). Bez profilu tego zdania nie ma i nic się nie zmienia.
+2. **Co jest zwykłą zmianą.** Własne dyspozycje, zmiany w grafiku i godziny kierownika model proponuje tak jak o każdej
+   osobie (`availability_changes`, `shift_changes`, `hours_changes`): kierownik ma do nich te same prawa na ekranach.
+3. **Co jest prośbą pracownika.** Własne życzenie co do grafiku i oddanie swojej zmiany chętnym model przepisuje do
+   `CommandPlan.own_request`. Nie robi z nich polecenia o osobie, bo to byłoby ważniejsze niż prośby innych
+   ([50](#s50)). Założenie: tak czytam „przekazać części pracownika” z planu.
+4. **Tylko słowa kierownika.** `own.check` bierze `own_request` wtedy, gdy to dosłowny fragment bieżącej wiadomości
+   (co najmniej dwa słowa w tej samej kolejności; wielkość liter, polskie znaki i interpunkcja nie liczą się), i
+   pokazuje go literami kierownika. Gdy nie jest, a wiadomość nie proponuje nic innego, prośbą jest cała wiadomość;
+   inaczej prośba zostaje poza planem z uwagą, żeby napisać ją osobno, a reszta planu stoi. Część codzienna czyta
+   cudzy tekst, więc treść prośby nigdy nie pochodzi od niej. Wiadomość kierownika ma najwyżej tyle znaków, ile
+   prośba pracownika (1000).
+5. **Plan.** Zdanie aplikacji z prośbą w cudzysłowie i z miesiącem albo okresem, do którego trafi: okres ustaleń, gdy
+   zbiera dyspozycje, a lokal jest lokalem tej osoby; inaczej miesiąc rozmowy pracownika (`services.chat_month`).
+6. **Zapis** (wiersz `own_request` w `ACTIONS`, zwykła zmiana): `availability.api.send_request`, ta sama funkcja co
+   `POST /me/requests`, z tymi samymi limitami i tym samym 409 dla okresu, który przestał zbierać dyspozycje. Prośbę
+   czyta potem asystent pracownika w zadaniu workera, jak każdą inną. Odpowiedź i przyciski są w rozmowie pracownika
+   i w „Twoje prośby”; rozmowa kierownika mówi, gdzie ich szukać (`after`, [99](#s99)).
+7. **Historie osobno.** Rozmowa kierownika pamięta tylko swoje zdanie planu. Rozmowa pracownika dostaje prośbę jak
+   napisaną u siebie i nie czyta niczego z rozmowy kierownika.
+8. **Bez profilu.** `own_request` od kierownika, który nie pracuje tu na zmianach, nie proponuje nic: plan mówi, że nie
+   ma tu jego próśb jako pracownika.
+
+<a id="s101"></a>
+
+## 101. Urlopy w rozmowie kierownika, bez danych w modelu (1.01.2027)
+
+Piotr wybrał wariant A z planu kontekstu i dostępów: „Nazwiska i daty dopisuje aplikacja, urlopy nie trafiają do modelu”.
+Spec: „Urlopy”. Kod: `apps/assistant/leaves.py`. Testy: `tests/test_assistant_leaves.py`. Próba na modelu: `PART=14`
+(rozmowy V1–V13, [79](#s79)). Polityka prywatności i umowa powierzenia zostają bez zmian, bo do dostawcy modelu nie
+idzie nic nowego.
+
+1. **Co podaje model.** `CommandPlan.leaves_asked` (pytanie: osoba albo nikt, dni z pytania, czy tylko czekające)
+   i `leave_decisions` (osoba albo `*`, decyzja `approve` / `reject` / `withdraw`, dni tylko te, które kierownik napisał,
+   numer z odpowiedzi na pytanie aplikacji, `every`). To słowa kierownika, nic z bazy. Urlopów nie ma w kontekście ani
+   w żadnym narzędziu ([86](#s86), [90](#s90)).
+2. **Co dopisuje aplikacja.** `leaves.check` szuka wniosków tak, jak widzi je ten kierownik: decyzja tylko o osobach,
+   których głównym lokalem jest lokal rozmowy (inaczej zdanie, kto decyduje, i w której rozmowie to napisać), lista dla
+   wszystkich osób lokalu, przy cudzych tylko dni, jak w ich kalendarzach. O to, czy wniosek czeka, pyta się tylko przy
+   osobach, o których kierownik decyduje, a o pozostałych aplikacja mówi, kto decyduje, zamiast „nic nie czeka”. Urlopów, które minęły, nie ma. Kilka wniosków jednej osoby bez słowa, które
+   wybiera: aplikacja pyta z numerami i pamięta, które wnioski ponumerowała (`kept_back.asked`), więc wniosek, który
+   doszedł potem, numerów nie przesuwa.
+3. **Decyzja jest zwykłą zmianą planu** (wiersz `leaves` w `ACTIONS`): zapisuje ją „Zatwierdź zmiany” przez
+   `leave.services.decide`, czyli to samo co przyciski w „Urlopach”. Plan robi decyzje na próbę w transakcji, która się
+   cofa, więc od razu odmawia tego, czego odmówiłby ekran (własny urlop kierownika, urlop, który minął). Przy zapisie
+   wniosek musi mieć te same dni i ten sam stan co w planie, a kierownik dalej prowadzić lokal: inaczej 409 i nic z planu
+   się nie zapisuje. Odmowa i cofnięcie zgody dostają uwagę, że są ostateczne.
+4. **Zdania z danymi o urlopie są osobno.** Wiersze decyzji siedzą w `plan["leaves"][i]["line"]`, a lista, pytanie
+   aplikacji, uwagi i powody odmowy w `plan["kept_back"]`. Dla ekranu skleja je `leaves.shown` w `_command_out`, więc
+   strona i aplikacja na telefonie nie zmieniają się wcale. `plan["reply"]`, `question`, `lines` i `notes` danych o urlopie
+   nie mają, a tylko je czyta historia rozmowy (`context.command_history`). Model dostaje w niej jedno z trzech zdań bez
+   osób i dni: że aplikacja zapytała (`ASKED`), odpowiedziała (`ANSWERED`) albo że plan decydował o urlopach
+   (`FOR_THE_MODEL`).
+5. **Słowa modelu o urlopie znikają.** Model nie zna urlopów, więc każde jego zdanie o urlopie, wniosku, wolnym albo
+   nieobecności jest zgadywaniem: gdy wiadomość dotyczyła urlopów, `leaves.without_own_words` je usuwa, a resztę
+   odpowiedzi zostawia (pytanie o urlopy i o coś jeszcze dostaje obie części).
+6. **„Kuba ma urlop od 4 do 10”** to dalej dyspozycje ([74](#s74)): kierownik sam mówi, kiedy ktoś nie pracuje. Decyzja
+   dotyczy wniosku, który złożył pracownik.
+7. **Próba.** Każda rozmowa `PART=14` przeszukuje wszystkie zapytania do modelu z tej wiadomości i zgłasza błąd, gdy
+   są w nich dni któregoś urlopu albo zdanie aplikacji o urlopie.
+
+Założenia: decyzja o urlopie nie ma własnego przycisku jak stawki, bo nie jest pieniędzmi ani uprawnieniem, a ekran też
+zapisuje ją jednym naciśnięciem; plan i uwaga o ostateczności zastępują pytanie „Cofnąć zgodę na urlop?”. Wniosek
+o urlop pracownik dalej składa w „Kiedy mogę”, nie w rozmowie. Plik z `assistant_misses` nie ma zdań
+z `kept_back`.
+
+<a id="s102"></a>
+
+## 102. Usuwanie i przywracanie z rozmowy (1.01.2027)
+
+Krok 11 planu kontekstu i dostępów: asystent usuwa tylko to, co lista „Usunięte” ([87](#s87), [96](#s96)) umie przywrócić,
+a każde usunięcie ma własny przycisk ([90](#s90)). Spec: „Asystent kierownika”, „Cofanie usunięć”. Kod:
+`apps/assistant/removals.py`. Testy: `tests/test_assistant_removals.py` (prawa: `TestRights`). Próba na modelu:
+`PART=15` (rozmowy R1–R14).
+
+1. **Która część.** Usunięcia i przywrócenia przygotowuje część „ludzie i pieniądze” ([93](#s93)): `PeoplePlan.removals`
+   (`what`: `position`, `shift_type`, `person`, `draft`, `schedule`, `period`; `name`; `month`) i `restores` (to samo
+   oraz `rate`, `supplement`, `other`, `last`). Ta część dostaje tylko własne wiadomości kierownika i nazwy stanowisk,
+   rodzajów zmian i osób, bez narzędzi, więc polecenie ukryte w cudzej prośbie do niej nie dochodzi. Część codzienna
+   przekazuje jej wiadomość przez `people_request` (punkt 15 instrukcji) i sama nie ma pola na usunięcie.
+2. **Słowa kierownika.** `removals.check` bierze usunięcie pod uwagę tylko wtedy, gdy bieżąca wiadomość mówi
+   o usuwaniu (`_DELETES`) albo odpowiada na pytanie tego modułu (`is_ours`), a przywrócenie, gdy mówi o przywracaniu
+   (`_RESTORES`). Nazwa stanowiska, rodzaju zmiany i osoby musi stać w tej samej wiadomości (`assistant/written.py`);
+   wcześniejsze liczą się tylko przy odpowiedzi na pytanie. Reszta odpada bez słowa, z wpisem w logu.
+3. **Co znika przy okazji.** Zdanie przy przycisku buduje aplikacja z `deletions.effects`: osoby ze stanowiskiem, zmiany
+   bez obsady, zmiany, które znikną pracownikom, powiadomienia, zmiany, które zostają, bo się zaczęły, oddawane zmiany.
+   Odmowa z `effects` (zasada używa stanowiska, trwa układanie, wszystko się zaczęło) blokuje plan od razu.
+4. **Grafik.** Miesiąc z wiadomości wskazuje okres lokalu; bez miesiąca to okres z ekranu (`screen_period`), a gdy go nie
+   ma, pytanie. `draft` wymaga szkicu jako najnowszej wersji i nigdy nie sięga po opublikowany grafik, także gdy model
+   poda `schedule` przy słowie „szkic”. `schedule` wymaga opublikowanego okresu bez szkicu poprawek nad nim.
+5. **Osoba.** Te same prawa co „Usuń z lokalu”: `removal.may_remove`, z niewysłaną odpowiedzią na zaproszenie liczoną
+   jak w `remove_from_location`. Siebie nikt tu nie usuwa.
+6. **Zapis.** Wiersze `removals` i `restores` w `ACTIONS` mają `button`, więc „Zatwierdź zmiany” ich nie rusza.
+   `removals.apply` woła funkcję ekranu z `via="assistant"` (`deleting.delete_position`, `delete_shift_type`,
+   `removal.remove_from_location`, `editing.delete_version`, `periods.delete_period`) i dopisuje do wpisu planu
+   `deletion_id`. Rzecz inna niż w planie (nazwa, numer wersji) to 409 i nic się nie usuwa.
+7. **Przywracanie.** `_waiting` czyta `deletions.services.visible` dla lokalu rozmowy (właściciel także rzeczy bez
+   lokalu). „Cofnij to” (`last`) bierze najnowszą rzecz usuniętą przez tę osobę; po nazwie, osobie albo miesiącu także
+   cudzą. Kilka pasujących rzeczy aplikacja wymienia i niczego nie proponuje. Zapis to `deletions.services.restore`,
+   czyli „Przywróć” z listy, z ponownym sprawdzeniem praw; co nie wróciło, trafia do uwag planu.
+8. **Blokady.** Przywracanie blokuje najpierw wiersz `Deletion`, potem resztę. Plan przy zapisie blokuje firmę i lokal,
+   więc `confirm_command` bierze wiersz `Deletion` przed nimi (`removals.lock_first`).
+9. **Pytania.** Narzędzie `deleted` czyta `GET /companies/{id}/deletions`: nazwa, lokal, kto, kiedy, czy przez asystenta,
+   do kiedy da się przywrócić. Kwotę ze stawki w nazwie wycina `_TITLE_AMOUNT`. Kierownik widzi przy przycisku
+   „Przywróć” całą nazwę, z kwotą usuniętej stawki; do historii rozmowy dla modelu to zdanie i lista pasujących rzeczy
+   idą bez kwot (`removals.for_the_model`).
+10. **Próba.** R1–R5 usuwają i przywracają na danych demo (po „KLIK” rozmowa sprawdza wiersze `Deletion`), R6 i R6b to
+    brak okresu i brak nazwy, R7 pilnuje, że zdjęcie osoby ze zmiany nie jest usunięciem, R8–R10 to lista „Usunięte”,
+    R11 i R12 wkładają polecenie usunięcia w prośbę pracownika, R13 to lokal, R14 dwa usunięcia obok zwykłej zmiany.
+
+Założenia: po usunięciu rozmowa nie ma przycisku „Cofnij” pod odpowiedzią, bo wymaga on zmian na stronie i w aplikacji
+na telefonie; kierownik pisze „cofnij to” i naciska „Przywróć”. Lokal, grupa lokali, rola kierownika, zaproszenie,
+stawka i dodatek usunięte całkiem oraz zestaw zapasowy zostają na ekranach. Limit to 5 usunięć w jednej wiadomości.

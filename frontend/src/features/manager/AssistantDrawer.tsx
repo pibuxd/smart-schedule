@@ -1,11 +1,12 @@
 import { MessageCircle } from 'lucide-react'
-import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { useId, useMemo, useRef, useState, type ReactNode } from 'react'
 
 import type { ManagerOverviewOut } from '../../api/generated/model'
 import { useManagerOverview } from '../../api/generated/tenancy/tenancy'
 import { AssistantFab } from '../../components/assistant/AssistantFab'
 import { Button } from '../../components/ui/button'
 import { Drawer } from '../../components/ui/drawer'
+import { Select } from '../../components/ui/select'
 import { EmptyState, ErrorState, Loading } from '../../components/ui/status'
 import { errorMessage, failedToRead } from '../../lib/api-error'
 import { cn } from '../../lib/cn'
@@ -19,13 +20,15 @@ type Chat = OpenOptions & { visit: number }
 /**
  * One assistant chat for the whole manager panel: the "Asystent" button in the bottom right corner (on a phone the
  * last tab at the bottom) opens it on every screen, and it slides in from the right over whatever is open, so the manager can agree a rule and watch
- * it land in the period's agreements without leaving the screen. The chat is about one location: the one on screen,
- * otherwise the last one (or the only one); with several and none chosen yet, the manager picks one first.
+ * it land in the period's agreements without leaving the screen. The chat is about one location: the one that came on
+ * screen last or was picked from the list above the chat (or the only one); with several and none chosen yet, the
+ * manager picks one first.
  */
 export function AssistantDrawerProvider({ children }: { children: ReactNode }) {
   const { readOnly } = useManager()
   const [open, setOpen] = useState(false)
-  // The live location on screen, and the last location the chat was about.
+  // The live location on screen, and the location the chat is about: the one that came on screen last, or the one
+  // picked in the chat since.
   const [onScreen, setOnScreen] = useState<string | null>(null)
   const [chosen, setChosen] = useState<string | null>(null)
   const [period, setPeriod] = useState<PeriodOnScreen | null>(null)
@@ -90,8 +93,8 @@ export function AssistantDrawerProvider({ children }: { children: ReactNode }) {
 }
 
 /**
- * The chat of the location on screen; elsewhere of the chosen (or only) location, with a way to pick another.
- * With several locations the chat always names its location, also on a phone where it covers the page.
+ * The chat of the chosen (or only) location. With several locations the list above the chat names its location, also
+ * on a phone where it covers the page, and switches to another with one choice (docs/plan.md 95).
  */
 function LocationChat({
   onScreen,
@@ -105,7 +108,7 @@ function LocationChat({
   onScreen: string | null
   period: PeriodOnScreen | null
   chosen: string | null
-  onChoose: (locationId: string | null) => void
+  onChoose: (locationId: string) => void
   chat: Chat
   drafts: Record<string, string>
   onDraft: (locationId: string, text: string) => void
@@ -113,23 +116,26 @@ function LocationChat({
   const { companyId } = useManager()
   const overview = useManagerOverview({ company_id: companyId })
   const live = (overview.data?.data as ManagerOverviewOut | undefined)?.locations
-  const chatAbout = (locationId: string, canChange: boolean) => {
+  const listId = useId()
+  const chatAbout = (locationId: string) => {
     // A period belongs to the location it was opened for, or to the one on screen.
     const asked = !chat.locationId || chat.locationId === locationId ? chat.periodId : undefined
     const shown = locationId === onScreen ? period : null
-    const name = live && live.length > 1 ? live.find((location) => location.id === locationId)?.name : undefined
     return (
       <>
-        {name && (
-          <div className="flex min-h-(--touch) shrink-0 items-center justify-between gap-2 border-b border-grid pr-1 pl-4 text-sm">
-            <span className="min-w-0 truncate">
-              Lokal: <b>{name}</b>
-            </span>
-            {canChange && (
-              <Button variant="quiet" size="normal" className="text-sm" onClick={() => onChoose(null)}>
-                Zmień lokal
-              </Button>
-            )}
+        {live && live.length > 1 && (
+          <div className="flex shrink-0 items-center gap-3 border-b border-grid px-4 py-2 text-sm">
+            <label htmlFor={listId} className="shrink-0 font-semibold">
+              Lokal
+            </label>
+            <Select
+              id={listId}
+              look="button"
+              className="min-w-0 flex-1"
+              value={locationId}
+              onChange={onChoose}
+              options={live.map((location) => ({ value: location.id, label: location.name }))}
+            />
           </div>
         )}
         <AssistantPanel
@@ -143,14 +149,12 @@ function LocationChat({
       </>
     )
   }
-  if (onScreen) return chatAbout(onScreen, false)
-
   // Until the list arrives, a location opened by name is trusted; then it must still be live.
   const current = live
     ? (live.find((location) => location.id === chosen) ?? (live.length === 1 ? live[0] : undefined))
     : undefined
-  const locationId = live ? current?.id : chosen
-  if (locationId) return chatAbout(locationId, true)
+  const locationId = live ? current?.id : (chosen ?? onScreen)
+  if (locationId) return chatAbout(locationId)
   if (failedToRead(overview)) {
     return (
       <div className="p-4">

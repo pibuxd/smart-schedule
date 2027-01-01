@@ -21,7 +21,7 @@ from ninja.responses import Status
 
 from apps.assistant import giveaway, llm, marking, takeover
 from apps.assistant.context import MAX_CONVERSATION
-from apps.assistant.services import queue_request
+from apps.assistant.services import may_be_read, queue_request
 from apps.availability.models import (
     AvailabilityDay,
     AvailabilityPattern,
@@ -1078,26 +1078,33 @@ def _require_request_open(text_request: TextRequest) -> None:
         raise HttpError(409, why)
 
 
-@router.post("/me/requests", response={201: MyRequestOut, 400: ErrorOut, 402: ErrorOut, 404: ErrorOut, 409: ErrorOut})
-def create_my_request(request, payload: RequestIn):
-    """ "Coś jeszcze?": a request in words for things the calendar cannot say. Only managers read it."""
-    ctx, profile = employee_context(request, payload.company_id)
+def send_request(
+    ctx: TenantContext,
+    profile: EmployeeProfile,
+    text: str,
+    period_id: UUID | None = None,
+    month: date | None = None,
+    client_message_id: UUID | None = None,
+) -> TextRequest:
+    """The person's request in words, for a period that collects availability or for a month, with the limits of
+    the employee's chat; the assistant reads it in the worker. Also how a manager who works on shifts sends their own
+    request from the manager's chat (docs/plan.md 100)."""
     with transaction.atomic():
         ctx.qs(EmployeeProfile).select_for_update().get(pk=profile.pk)
-        if payload.client_message_id is not None:
-            existing = ctx.qs(TextRequest).filter(employee=profile, client_message_id=payload.client_message_id).first()
+        if client_message_id is not None:
+            existing = ctx.qs(TextRequest).filter(employee=profile, client_message_id=client_message_id).first()
             if existing is not None:
-                return Status(201, _request_out(existing))
-        if payload.period_id is not None:
-            period, month = _editable_period(ctx, profile, payload.period_id), None
+                return existing
+        if period_id is not None:
+            period, month = _editable_period(ctx, profile, period_id), None
             scope = {"period": period}
         else:
             ctx.require_writable()
-            if payload.month is None:
+            if month is None:
                 raise HttpError(400, "Wybierz miesiąc.")
-            period, month = None, _request_month(payload.month)
+            period, month = None, _request_month(month)
             scope = {"period": None, "month": month}
-        text = payload.text.strip()
+        text = text.strip()
         if not text:
             raise HttpError(400, "Napisz, o co chodzi.")
         if llm.is_enabled():
@@ -1117,10 +1124,18 @@ def create_my_request(request, payload: RequestIn):
             period=period,
             month=month,
             text=text,
-            client_message_id=payload.client_message_id,
+            client_message_id=client_message_id,
         )
         queue_request(text_request)  # the assistant reads it in the worker; without a key the manager does
-    return Status(201, _request_out(text_request))
+    return text_request
+
+
+@router.post("/me/requests", response={201: MyRequestOut, 400: ErrorOut, 402: ErrorOut, 404: ErrorOut, 409: ErrorOut})
+def create_my_request(request, payload: RequestIn):
+    """ "Coś jeszcze?": a request in words for things the calendar cannot say. Only managers read it."""
+    ctx, profile = employee_context(request, payload.company_id)
+    sent = send_request(ctx, profile, payload.text, payload.period_id, payload.month, payload.client_message_id)
+    return Status(201, _request_out(sent))
 
 
 @router.patch(
@@ -1649,6 +1664,12 @@ def _manager_request_out(row: TextRequest, period: SchedulePeriod | None = None)
     )
 
 
+NOT_READ_ANY_MORE = (
+    "Ta osoba jest wyłączona z grafiku albo nie pracuje już w tym lokalu, więc asystent nie czyta jej wiadomości. "
+    "Przeczytaj tę prośbę samodzielnie."
+)
+
+
 def _can_reread(row: TextRequest) -> bool:
     return (
         llm.is_enabled()
@@ -1752,6 +1773,8 @@ def reread_request(request, request_id: UUID):
         row = ctx.qs(TextRequest).select_for_update().get(pk=row.pk)
         if not _can_reread(row):
             raise HttpError(409, "Tej prośby nie da się teraz dać asystentowi. Odśwież stronę.")
+        if not may_be_read(row):
+            raise HttpError(409, NOT_READ_ANY_MORE)
         was_off = row.unread_reason == TextRequest.UnreadReason.OFF
         row.status = TextRequest.Status.NEW
         row.interpretation = None

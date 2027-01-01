@@ -67,7 +67,7 @@ DJANGO_DEBUG=1 uv run python manage.py runserver          # API on :8000
 DJANGO_DEBUG=1 uv run python manage.py procrastinate worker   # all queues (in Docker: `worker`, `assistant`, `solver`)
 uv run python manage.py assistant_misses --days 30 > misses.csv   # what the assistant could not turn into settings
 uv run python manage.py assistant_costs --month 2026-11 --by person > costs.csv   # what the assistant cost (also --by location|company)
-docker compose exec -T -e PART=1 api python manage.py shell < tryouts/assistant.py   # talk to the real model, saves nothing (parts 1-9, docs/plan.md 79)
+docker compose exec -T -e PART=1 api python manage.py shell < tryouts/assistant.py   # talk to the real model, saves nothing (parts 1-16, docs/plan.md 79)
 uv run python manage.py generate_schedule --company 6a1e0000-0000-4000-8000-000000000001  # try the generator now
 uv run python manage.py tester_location [--name "…"] [--days 90]   # the store testers' location: create it or see places
 uv run python manage.py review_account [--reset|--delete]  # the store reviewers' demo company (REVIEW_LOGIN_* set)
@@ -152,7 +152,10 @@ public address, never commit server addresses, passwords or keys.
   When a failure must leave a trace (attempt counters), raise after the `transaction.atomic()` block, not inside.
 - The apps (`apps/core/native.py`): a request with `X-Grafikomat-Client: ios|android` carries the session key in
   `X-Grafikomat-Session` (cookies dropped, so no CSRF), the new or emptied key comes back in that header, CORS only for
-  `NATIVE_APP_ORIGINS`. The website uses cookies and CSRF tokens. On both a day of use moves the session's end
+  `NATIVE_APP_ORIGINS`. Phones keep an older app for a while: when an answer needs something on the screen that an
+  older version does not have (a button of its own for an important change), the app names it in `X-Grafikomat-Shows`
+  (`client.dart` `shows`) and the server asks `native.app_shows` and words the answer for a screen without it.
+  The website uses cookies and CSRF tokens. On both a day of use moves the session's end
   (`apps/core/sessions.py`; 60 days without use log out). Push: `services.notify` queues `notifications.send_push` (`push.queue`) when a
   recipient has a `PushDevice`; phones register after login (`POST /me/push-devices`, tied to the session) and
   logout unpins them (`push.forget_session`); the "Na tym telefonie" switch ("Na tym urządzeniu" on a tablet; on only with the system's consent) on "Powiadomienia" unpins one phone
@@ -200,7 +203,7 @@ public address, never commit server addresses, passwords or keys.
   to the person like the name: set in "Twoje dane" (`PATCH /me`) or by a manager with the name's rule
   (`staffing.api._changed_account`, `EmployeeOut.other_company`; the person gets `bank_account_set`). Which manager
   changes the name and the number is decided only by `staffing/personal_data.py` (`PersonalData`). Only the person and
-  the managers of their locations see it; never put it in the assistant's tool results (`tools.DROPPED_KEYS`).
+  the managers of their locations see it; the assistant never gets it (`assistant/sent_fields.KEPT_BACK`).
 - Lists of people the API sends are in the Polish alphabet: sort with `apps/core/names.py` (`by_surname`,
   `polish_order`), never with the database's or Python's order of characters.
 - A person can work in several locations of a company: `EmployeeProfile.home_location` (main) plus
@@ -249,7 +252,11 @@ public address, never commit server addresses, passwords or keys.
   managers. Days of a waiting or approved leave are always "nie mogę" in the calendar, the only thing the generator
   reads: whatever writes `AvailabilityDay` for a person goes through `leave.services.guard` or `release`. A manager's own
   leave in their main location is approved at once (`needs_no_approval`). A decision never
-  changes the calendar or a schedule.
+  changes the calendar or a schedule. The model never gets who has a leave or when. In the manager's chat the app
+  itself lists the leaves and adds a request's days to the plan (`assistant/leaves.py`, docs/plan.md 101): the model
+  passes on only the manager's words (`CommandPlan.leave_decisions`, `leaves_asked`), and every sentence with leave
+  data lives in `plan["leaves"]` and `plan["kept_back"]`, which the screens get through `leaves.shown` and the chat's
+  history never reads. A new sentence about somebody's leave goes there, never into `reply`, `lines` or `notes`.
 - The manager's assistant also puts people on shifts, swaps them and takes them off (`CommandPlan.shift_changes` →
   `apps/assistant/shifts.py`, docs/plan.md 76 and 80) and reminds about availability (`remind_availability` → `assistant/reminders.py`, 77), always through the
   services the screens use (`scheduling.editing`, `manager_reassign` / `manager_swap`, `scheduling.asking.ask`). The plan is
@@ -257,10 +264,12 @@ public address, never commit server addresses, passwords or keys.
   app, not the model, asks which place is meant. It also (80) arranges a period's first schedule (`arrange` →
   `first_schedule.py`), asks for availability the first time, adding the period (`ask_availability` → `collecting.py`,
   dates and deadline checked by `scheduling/periods.py`, shared with the API), and decides about volunteers
-  (`claim_decisions` → `claims.py`). The owner and the Grafikomat team (never a manager) also change "Zasady" of any
-  locations of the company for good and read their settings (`SettingsPlan.company_rules` → `companywide.py`, docs/plan.md 81): who may
-  is `companywide.may_use`, and a location is only ever looked up by name in `companywide.locations_of`, never by an id
-  from the model. An employee's "oddaj moją zmianę" (`EmployeeReply.give_away` → `assistant/giveaway.py`,
+  (`claim_decisions` → `claims.py`). The owner and the Grafikomat team change "Zasady" of any locations of the company
+  for good and read their settings, a manager those of the locations they manage (`SettingsPlan.company_rules` →
+  `companywide.py`, docs/plan.md 81 and 95): who may is `companywide.may_use`, and a location is only ever looked up by
+  name in `companywide.locations_of`, never by an id from the model. One plan changes one location: a message about
+  another location of the person proposes nothing and brings "Przejdź do rozmowy: …" (`CommandPlan.other_location` →
+  `assistant/elsewhere.py`; only what the settings part prepared, which names the location of every change, stays). An employee's "oddaj moją zmianę" (`EmployeeReply.give_away` → `assistant/giveaway.py`,
   78), "wezmę zmianę Ewy" (`take_shift` → `takeover.py`, 80) and marked days are cards in `TextRequest.cards` (column
   `give_away`, `kind` = `give|take|calendar`) with a button; the assistant itself gives, takes and saves nothing.
 - Schedules arranged but not published (period status `draft`) lock their days in "Kiedy mogę" (`unpublished`) and
@@ -271,14 +280,46 @@ public address, never commit server addresses, passwords or keys.
   `problem_builder.requests`).
 - Everything the manager's assistant can do is a row of `ACTIONS` in `apps/assistant/actions.py` (docs/plan.md 88): the
   answer's fields, the plan's keys, the function that saves it and its part. A new skill is a module with `check` and
-  `apply` and a row there. The chat is one, the assistant has two parts: `everyday` (`llm.CommandPlan`) and `settings`
-  (`llm.SettingsPlan`, called only when the first one passes on `settings_request`; the app then refuses what the person
-  may not change: the part says that a message is about "Zasady", `about_rules`, and never who may). Settings go only to `SettingsPlan`; `CommandPlan` must not be able to express them. Besides the
-  owner's rules they are closed days and the staffing of a date, for any manager of the location
-  (`assistant/location_days.py`, docs/plan.md 89). A plan remembers what it was
-  compared with, and saving it over something changed meanwhile is a 409. The aim (Piotr,
-  31.12.2026) is everything the person may do in the app, always through an accepted plan; removing only what can be
-  restored for 24 hours. Manual stay bank accounts, access codes and accepting the agreement.
+  `apply` and a row there. The row's `after` is what the chat says under the plan once it is accepted: the screens only
+  show `AssistantCommandOut.outcome`, which the server words for the website or for the phone (docs/plan.md 99), so a
+  new action never gets a `has_…` field or a sentence of its own on a screen (the old fields stay for older apps).
+  The chat is one, the assistant has three parts: `everyday` (`llm.CommandPlan`), `settings`
+  (`llm.SettingsPlan`, called only when the first one passes on `settings_request`; the app then refuses what the
+  person may not change: the part says that a message is about "Zasady", `about_rules`, and never who may) and `people`
+  (`llm.PeoplePlan`, on `people_request`: hourly rates, supplements to them and
+  positions, `assistant/rates.py`, `supplements.py` and `positions.py`, docs/plan.md 93). Settings go only to
+  `SettingsPlan`, rates and supplements only to `PeoplePlan`; `CommandPlan` must not be able to express them. The part
+  for rates gets the manager's own messages and names only, no tools and nothing the everyday part read or wrote; an
+  amount, a person and a position of a rate must stand in the manager's words (`assistant/written.py`), else the app
+  asks. They are saved by `pay/rates.py`, `pay/supplements.py` and `staffing/position_names.py`, the screens' own
+  functions. Besides the owner's rules the settings are closed days and the staffing of a date, for any manager of the
+  location (`assistant/location_days.py`, docs/plan.md 89). A plan remembers what it was compared with, and saving it
+  over something changed meanwhile is a 409. The aim (Piotr, 31.12.2026) is everything the person may do in the app,
+  always through an accepted plan; removing only what can be restored for 24 hours. Manual stay bank accounts, access
+  codes and accepting the agreement.
+  A change of somebody's rights, of money, a publication or a deletion is a row with `Action.button`: "Zatwierdź zmiany"
+  leaves it alone and each entry has its own button (`actions.sensitive_entry`, `services.confirm_command`, docs/plan.md
+  90); the web and the app show such entries by themselves. A new place where the model reads what other people wrote gets
+  a conversation in `PART=10` of the try-outs.
+  Deleting and restoring from the chat (`PeoplePlan.removals` / `restores` → `assistant/removals.py`, docs/plan.md 102):
+  a position, a kind of shift, a person in the location, a draft, the published schedule and a period, each with the
+  button "Usuń (cofniesz przez 24 godziny)", through the screens' own delete functions with `via="assistant"`, and only
+  when the manager's own message speaks of deleting and names the thing (`MAX_REMOVALS` a message). What goes with it
+  is worded by the app from `deletions.effects`. "Cofnij to" and "przywróć …" become a "Przywróć" button that calls
+  `deletions.services.restore`; `confirm_command` takes the `Deletion` row before the plan's own locks
+  (`removals.lock_first`). The model reads "Usunięte" only through the tool `deleted` (titles without amounts). A new
+  kind the assistant may delete is a branch of `removals.check` and `_carry_out`, never a delete of its own.
+  A manager who works on shifts writes about themselves in the same chat (`assistant/own.py`, docs/plan.md 100): the
+  context names them (`own.context_line`), so their own days, shifts and hours are ordinary changes. Their own wish
+  about the schedule is an employee's request, never a manager's instruction: the model copies it into
+  `CommandPlan.own_request`, the app takes it only as a fragment of the manager's own message (`own.as_written`; the
+  whole message when nothing else is proposed) and an accepted plan sends it through `availability.api.send_request`,
+  the function behind `POST /me/requests`; the employee's part reads it in the worker. The two chats share no history.
+- "Historia zmian" (`apps/history`, docs/plan.md 91): a change of rules, pay, rights, a publication or a deletion is
+  written with `history.services.record` in the same transaction, with the old and the new value; `ChangeRecord` rows are
+  only ever added. Rules go through `history.rules.tracked` (it also notifies the location's managers when the owner or
+  the team changed them), rates and supplements through `history.pay`. Never put a person's name or number in a record:
+  link the person. That a change came from the assistant is known by itself (`through_assistant` around an accepted plan).
 - What only the operator can fix (the model's service refuses: no credit, a bad key) goes through `apps/core/alerts.py`
   to `DEPLOY_ALERT_URL`, without personal data; tests read it from the `alerts` fixture.
 - Rules a location can use come only from `engine/rules_catalog.py`; `RuleSetting.rule_code` must be in it.
@@ -470,8 +511,7 @@ public address, never commit server addresses, passwords or keys.
   rate settings (position rates in "Stanowiska i stawki", one "Zmień" per position opens name, rate and removal;
   supplements in "Dodatki do stawek" right under it); a person's own rate and pay per shift are in `MyShiftOut` (`hourly_rate`, `pay`; not on the screen).
   The generator, validator and scores never read them. Since 23.11.2026 the assistant reads pay, rates and
-  supplements to work out earnings (`assistant/tools.DROPPED_KEYS` drops only phone and bank account numbers and
-  screen fields).
+  supplements to work out earnings.
 - Assistant (a language model): only `apps/assistant/llm.py` calls the API, always from a worker job, never in a request.
   Every new skill and every change of its instructions is tried on the real model before the merge (Piotr, 29.12.2026):
   add conversations to `backend/tryouts/assistant.py` and run it on the server with the branch's code (docs/plan.md 79);
@@ -481,7 +521,10 @@ public address, never commit server addresses, passwords or keys.
   Its main power is unchanged: a manager's command becomes a proposal (`apps/assistant/services.py` checks names
   against the location's data and builds action descriptions itself), an employee's message becomes preferences. Beyond
   that it answers anything about Grafikomat and the location, reading data only through `apps/assistant/tools.py`:
-  existing `GET /api/...` endpoints run as the person who wrote (same permissions as the app, phones stripped). Never
+  existing `GET /api/...` endpoints run as the person who wrote (same permissions as the app, phones stripped), each
+  pinned to the company of the conversation (`Toolbox._request` → `pin_to_company`, docs/plan.md 90). Only the fields in
+  `assistant/sent_fields.SENT` reach the model: every new field of such an answer goes there or to `KEPT_BACK`, or
+  `tests/test_assistant_sent_fields.py` fails. Never
   give it write tools; it says where in the app to do things. Results are compact (`tools.clean` drops `false` fields
   and `<x>_id` next to `<x>_name`), narrow by date, person, position and shift (`Narrow`; side lists `Follow` the
   shifts; holes are `unstaffed` and listed whole in `unstaffed_shifts`) and are cut only past `MAX_RESULT_CHARS` with a
@@ -523,7 +566,8 @@ public address, never commit server addresses, passwords or keys.
   The chat UI slides in from the right (`components/ui/drawer.tsx`) and is one tap away on every screen after login
   (`components/assistant/AssistantFab.tsx` in the corner; on a phone the last tab of the bottom bar, employees' and managers').
   Managers: one `AssistantDrawerProvider` in the panel layout, `useAssistantDrawer().openChat({ locationId?, periodId?, text? })`;
-  the chat is about the location on screen (`useChatLocation`), else the last one, else it asks which. Employees:
+  the chat is about the location that came on screen last (`useChatLocation`) or was picked from the list "Lokal"
+  above the chat since, else it asks which. Employees:
   `EmployeeChatProvider` in the employee layout, `useEmployeeChat().openChat(scope?)`; "Kiedy mogę" sets the month
   (`useScreenChatScope`), else the requested period or `MyAvailabilityOut.request_month` (the first month
   without a published schedule). "Grafik" and "Dyspozycje" call `useChatPeriod`, so "ten grafik" is the period on screen
@@ -539,6 +583,8 @@ public address, never commit server addresses, passwords or keys.
   manager copies chosen ones from the previous period (`copy_from_previous`); nothing carries over by itself. Before publication a set holds only the rules changed in the chat, the rest are the
   location's current ones (`rule_items`); publishing stores the whole list. An
   employee may forward a rejected message to the manager (`unread_reason="rejected"`); it is never scored.
+  Chats are kept for 180 days, the model's own answers for 30 (`assistant/retention.py`, every night, docs/plan.md 92):
+  nothing that counts may live only in a message, so save it as a row of its own.
   Costs (Piotr 22.11.2026): every model call in `services` runs inside `with llm.tracking(usage)` and is saved by
   `costs.record` as one `AssistantUsage` row (company, location, person, kind, tokens, dollars from OpenRouter's
   `usage.cost`; Claude gives no price), also when the answer failed. Only the superadmin sees them (admin
