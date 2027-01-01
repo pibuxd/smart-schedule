@@ -310,7 +310,8 @@ public address, never commit server addresses, passwords or keys.
   Deleting and restoring from the chat (`PeoplePlan.removals` / `restores` → `assistant/removals.py`, docs/plan.md 102):
   a position, a kind of shift, a person in the location, a draft, the published schedule and a period, each with the
   button "Usuń (cofniesz przez 24 godziny)", through the screens' own delete functions with `via="assistant"`, and only
-  when the manager's own message speaks of deleting and names the thing (`MAX_REMOVALS` a message). What goes with it
+  when the manager's own message speaks of deleting and names the thing, or names it in answer to a question that
+  followed such a message (`removals._answers`; `MAX_REMOVALS` a message). What goes with it
   is worded by the app from `deletions.effects`. "Cofnij to" and "przywróć …" become a "Przywróć" button that calls
   `deletions.services.restore`; `confirm_command` takes the `Deletion` row before the plan's own locks
   (`removals.lock_first`). The model reads "Usunięte" only through the tool `deleted` (titles without amounts). A new
@@ -538,7 +539,8 @@ public address, never commit server addresses, passwords or keys.
   model by full name (`readings.labels`, Piotr 28.11.2026); `readings.find_person` takes any name that fits one person.
   Answers made only of words are checked against what was read (`tools.check_answer`, docs/plan.md 59): only money and
   hours-report figures the data does not have can stop one, after the model got one chance to correct it (then the app
-  shows its own report). Sums come from the app: `my_schedule` brings `sums` of its shifts (`tools._add_sums`), and
+  shows its own report; an amount inside a name quoted word for word is the name, `ReadEvidence.names`). Sums come
+  from the app: `my_schedule` brings `sums` of its shifts (`tools._add_sums`), and
   `hours_report` takes any `date_from`/`date_to` and gives totals per
   location, position, day and person (`reports.api.parts_between`), so never ask the model to add up. Passing
   failures of the service are retried (`llm.may_retry`). Names in tool calls go through `tools.chosen_names` /
@@ -546,7 +548,8 @@ public address, never commit server addresses, passwords or keys.
   The app corrects what the model tends to get wrong: weekdays must be the ones written (`readings.weekdays_as_written`),
   weekdays next to a whole month mean those days of the month, not the month too (`readings.weekdays_in_ranges`),
   a wish that names one month is never lasting (`services._one_month_only`), a proposal that names somebody the plan
-  is not about is dropped (`services._about_the_planned`), and a complaint about the manager is only
+  is not about is dropped (`services._about_the_planned`), a sentence that sends the manager to a button the plan
+  does not have goes (`_without_missing_buttons`, `_without_inviting`), and a complaint about the manager is only
   answered, with nothing saved, because managers see the text of saved requests (`_kept_from_the_manager`).
   A question the model would leave to the manager is passed on only after a "tak" to `ASK_TO_PASS_ON`
   (docs/plan.md 70). Buttons named in the guides (`llm.EMPLOYEE_GUIDE`, `MANAGER_GUIDE`) must exist on the screens
