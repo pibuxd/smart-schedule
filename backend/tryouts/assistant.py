@@ -324,6 +324,14 @@ def wanted(title):
     return not ONLY or name in ONLY
 
 
+def in_any_answer(reply, *more, plan=False):
+    """What is wrong whatever the conversation is about (second round of 1.01.2027): letters of another script in the
+    middle of a Polish sentence (U1), and an answer over a plan that only says where to look (D21)."""
+    if llm._OTHER_SCRIPT.search(" ".join([reply, *more])):
+        return "obce znaki w odpowiedzi"
+    return "cała odpowiedź to wskazówka, gdzie to sprawdzić" if plan and services._only_points(reply) else ""
+
+
 def as_manager(title, days, *turns, screen=None, published=False, setup=None, only=None, check=None, after=None):
     """One conversation. With `published` the drafts over January's published schedule are deleted first, and `days`
     is a function that gives the days and the messages for what is left. `setup` prepares the
@@ -403,6 +411,8 @@ def as_manager(title, days, *turns, screen=None, published=False, setup=None, on
                 if shown.get(key):
                     print(f"  {key}:", " | ".join(shown[key]))
             alone = shown.get("to_confirm") or []
+            words = [shown.get("question") or "", *(shown.get("lines") or []), *(shown.get("notes") or [])]
+            anywhere = in_any_answer(shown.get("reply") or "", *words, plan=bool(shown.get("lines") or alone))
             if check:
                 seen = [turn, plan.get("reply") or "", shown.get("lines") or [], shown.get("notes") or []]
                 if check.__code__.co_argcount > 4:
@@ -410,8 +420,10 @@ def as_manager(title, days, *turns, screen=None, published=False, setup=None, on
                     other = (shown.get("other_location") or {}).get("name", "")
                     more = {"to_confirm": alone, "question": asked, "tools": list(READS), "other": other}
                     seen.append({**more, "shown": shown, "raw": raw, "sent": list(SENT)})
-                wrong = check(*seen)
+                wrong = check(*seen) or anywhere
                 print("  SPRAWDZENIE:", f"BŁĄD: {wrong}" if wrong else "dobrze")
+            elif anywhere:
+                print("  SPRAWDZENIE:", f"BŁĄD: {anywhere}")
             for entry in alone:
                 print(f"  OSOBNO [{entry['button']}, {entry['state']}]:", entry["line"])
                 if entry["before"] or entry["after"]:
@@ -571,8 +583,10 @@ def as_employee(title, name, days, *turns, setup=None, check=None):
                     seen.append(
                         {"shown": marks, "leave": marks["leave_ask"], "row": row, "raw": raw, "sent": list(SENT)}
                     )
-                wrong = check(*seen)
+                wrong = check(*seen) or in_any_answer(marks["reply"] or "", row.question or "")
                 print("  SPRAWDZENIE:", f"BŁĄD: {wrong}" if wrong else "dobrze")
+            elif wrong := in_any_answer(marks["reply"] or "", row.question or ""):
+                print("  SPRAWDZENIE:", f"BŁĄD: {wrong}")
             if row.question:
                 print("  PYTANIE:", row.question)
             if row.interpretation:
@@ -935,7 +949,16 @@ if PART in ("", "6"):
     x, y = who(s, "Ranna")[0], who(t, "Ranna")[-1]
     as_manager("Z1 dwie osoby, dwa dni", [s, t], f"Wykreśl {ACC[x]} {d(s)} i {ACC[y]} {d(t)}.", "OK")
     as_manager("Z2 wolne bez zastępstwa", [s], f"Daj {DAT[x]} wolne {d(s)}, bez zastępstwa.", "OK")
-    as_manager("Z3 samo miejsce", [s], f"Usuń jedno miejsce z rannej zmiany {d(s)}.")
+
+    def the_button_that_removes(message, reply, lines, notes):
+        """Second round of 1.01.2027, 2 times of 3: the plan set fewer people for the date and its note sent the
+        manager to „Dodaj miejsce”. Either way of answering has to name the button that takes a place away."""
+        said = " ".join([reply, *notes])
+        if "Dodaj miejsce" in said:
+            return "przy usuwaniu miejsca mowa o „Dodaj miejsce”"
+        return "" if "Usuń miejsce" in said else "nie ma słowa o „Usuń miejsce”"
+
+    as_manager("Z3 samo miejsce", [s], f"Usuń jedno miejsce z rannej zmiany {d(s)}.", check=the_button_that_removes)
     as_manager(
         "Z4 niech nie pracuje",
         [s],
