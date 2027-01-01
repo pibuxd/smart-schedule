@@ -4124,7 +4124,7 @@ raporty i wypłata.
 3. **Zasady.** `check_rules` porównuje raport walidatora przed zmianą i po niej (`editing.problems_with_hours`), więc mówi
    tylko o nowych problemach. `POST /assignments/{id}/hours/check` zwraca je bez zapisu; `force: false` przy problemach daje
    409, `force: true` zapisuje i oznacza zmianę jako wpisaną mimo przeszkód (`Assignment.forced`), więc poprawkę grafiku
-   nadal da się opublikować. Brak `force` (aplikacja do 1.0.7) zapisuje bez pytania, jak dawniej. Zmiana na godziny już
+   nadal da się opublikować. Brak `force` (aplikacja do 1.0.6) zapisuje bez pytania, jak dawniej. Zmiana na godziny już
    zaczętej zmiany nie pyta o to, co dotyczy tylko przeszłości. Plan asystenta wymienia problemy w swoim punkcie („Zapiszę
    to mimo przeszkód: …”), a nowy problem przy zatwierdzaniu planu daje 409.
 4. **Dzień.** `resolve` bierze początek z dnia zmiany. Dzień wcześniej albo później tylko wtedy, gdy ta godzina jest

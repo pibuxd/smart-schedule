@@ -501,7 +501,7 @@ public address, never commit server addresses, passwords or keys.
   `slot_key` + employee like `AssignmentEvent`) remembers what the schedule said before; overtime is that difference
   (`services.worked_hours` → `Worked`). The manager's change before the shift starts is a new plan without overtime
   (status `plan`, `in_advance` in the API). Rules the hours break are asked about (`check_rules`, `force`; `None` = the
-  app up to 1.0.7, saves as before); only overlapping another shift and over 24 h are refused outright.
+  app up to 1.0.6, saves as before); only overlapping another shift and over 24 h are refused outright.
   Employees report (`report`, at most 14 days back), managers decide (`decide`) or set hours at once (`set_hours`);
   every check lives in `check_report` / `check_set` / `check_approve`, which the assistant reuses before proposing.
   The assistant only prepares: an employee sends a prepared report with "Wyślij kierownikowi" (`request_id`), a
