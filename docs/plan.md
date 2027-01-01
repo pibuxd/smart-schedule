@@ -17,10 +17,10 @@ angielsku, teksty interfejsu po polsku.
 | Lokal i ludzie | [13](#s13) ekrany kierownika · [26](#s26) obsada dnia · [83](#s83) zestawy zmian · [16](#s16) i [21](#s21) doświadczenie · [27](#s27) kilka lokali · [40](#s40) i [69](#s69) zaproszenia · [87](#s87) i [96](#s96) cofanie usunięć · [25](#s25) usuwanie · [84](#s84) awans, odebranie roli, zwalnianie zmian · [42](#s42) numer konta i stawki · [72](#s72) cel godzin z etatu |
 | Dyspozycje | [12](#s12), [15](#s15) i [15a](#s15a) „Kiedy mogę” · [44](#s44) i [45](#s45) „nie mogę” na cały dzień · [68](#s68) zmiany przez kierownika · [74](#s74) zmiany przez asystenta · [77](#s77) i [80](#s80) przypomnienie i prośba z rozmowy, zaznaczanie z rozmowy · [86](#s86) urlopy |
 | Silnik i układanie | [10](#s10) walidator i ocena · [11](#s11) generator · [17](#s17) zasady zamiast Kodeksu pracy · [73](#s73) jedna zmiana dziennie · [83](#s83) wybór zestawu zmian · [36](#s36) „Ułóż inaczej” · [97](#s97) „Ułóż z widełkami” · [39](#s39) bez limitu · [33](#s33) usuwanie szkicu i opublikowanego grafiku |
-| Grafik, oddawanie, godziny, pieniądze | [14](#s14) edycja i publikacja · [75](#s75) dowolne godziny · [18](#s18), [23](#s23) i [24](#s24) oddawanie i zamiany · [76](#s76), [78](#s78) i [80](#s80) to samo z rozmowy z asystentem · [31](#s31) i [98](#s98) nadgodziny i zmiana godzin · [35](#s35) wypłata · [82](#s82) suma godzin i niedobory · [106](#s106) kogo objęła publikacja, których zmian dotyczy złamana zasada |
+| Grafik, oddawanie, godziny, pieniądze | [14](#s14) edycja i publikacja · [109](#s109) ekran „Grafik”: karta, droga do problemu, karta zmiany · [75](#s75) dowolne godziny · [18](#s18), [23](#s23) i [24](#s24) oddawanie i zamiany · [76](#s76), [78](#s78) i [80](#s80) to samo z rozmowy z asystentem · [31](#s31) i [98](#s98) nadgodziny i zmiana godzin · [35](#s35) wypłata · [82](#s82) suma godzin i niedobory · [106](#s106) kogo objęła publikacja, których zmian dotyczy złamana zasada |
 | Asystent | [20](#s20) podstawy · [20a](#s20a) rozmowa, ustalenia, odczyt danych · [30](#s30) OpenRouter · [29](#s29), [47](#s47) i [50](#s50) rodzaje próśb · [34](#s34) dopytywanie · [37](#s37) prośby na stałe · [38](#s38) koszty · [51](#s51) duże lokale · [74](#s74) zmiana dyspozycji za kierownika · [76](#s76) obsada zmian · [81](#s81) zasady wielu lokali · [77](#s77) przypomnienie o dyspozycjach · [78](#s78) oddanie zmiany · [80](#s80) cały miesiąc w rozmowie · [79](#s79) próba na prawdziwym modelu · [59](#s59), [63](#s63) i [70](#s70) przeglądy · [88](#s88) lista działań i dwie części · [89](#s89) potrzebne godziny, dni zamknięcia i obsada dnia · [90](#s90) zabezpieczenia · [92](#s92) jak długo trzymamy rozmowy · [93](#s93) stawki, dodatki i stanowiska z rozmowy · [94](#s94) mniej danych dla modelu · [95](#s95) kierownik kilku lokali · [99](#s99) zdania po zatwierdzeniu z serwera · [100](#s100) własne sprawy kierownika na zmianach · [101](#s101) urlopy bez danych w modelu · [103](#s103) urlop z rozmowy pracownika · [102](#s102) usuwanie i przywracanie z rozmowy · [104](#s104) listy w odpowiedziach · [105](#s105) wygląd propozycji zmian |
 | Aplikacje i sklepy | [46](#s46) sesja aplikacji i push po stronie serwera · [48](#s48) przełącznik push · [49](#s49) Flutter · [54](#s54) sklepy |
-| Strona i wygląd | [107](#s107) wygląd strony: tokeny, części i kiedy której użyć · [12](#s12) początki · [28](#s28) i [32](#s32) zwijane sekcje, mniej napisów · [64](#s64) przyciski · [65](#s65) układ ekranów · [55](#s55) ikony · [67](#s67) strona główna · [106](#s106) dane dla ekranów, tytuły powiadomień, głos |
+| Strona i wygląd | [107](#s107) wygląd strony: tokeny, części i kiedy której użyć · [12](#s12) początki · [28](#s28) i [32](#s32) zwijane sekcje, mniej napisów · [64](#s64) przyciski · [65](#s65) układ ekranów · [109](#s109) „Grafik” · [55](#s55) ikony · [67](#s67) strona główna · [106](#s106) dane dla ekranów, tytuły powiadomień, głos |
 | Serwer i niezawodność | [19](#s19) wdrożenie · [63a](#s63a) kopia bazy · [60](#s60) i [61](#s61) przeglądy, blokady i wyścigi |
 | Przeglądy zbiorcze | [22](#s22) audyt · [41](#s41) test na telefonie · [44](#s44) i [45](#s45) raporty z testów |
 
@@ -380,7 +380,7 @@ Założenia:
 
 - Decyzja Piotra (12.11.2026): firma założona bez kodu dostaje okres próbny (`Subscription.source = "trial"`, `TRIAL_DAYS` w ustawieniach, domyślnie 30). Najpierw 14 dni; 13.11.2026 Piotr zgodził się na 30 po uwadze Prelinta, że 14 dni nie mieści pełnego miesięcznego cyklu. Po nim tryb tylko do odczytu jak po wygaśnięciu kodu; ekran "Dostęp" mówi, ile dni zostało. Baner (`AccessBanner`) od 26.11.2026 tylko w trybie tylko do odczytu albo przy `expiring_soon`: dostęp z kodu 7 dni przed końcem (`SUBSCRIPTION_BANNER_DAYS`), okres próbny 2 dni przed końcem (`TRIAL_BANNER_DAYS`); wcześniej okres próbny był na banerze cały czas. Ten sam znacznik nadaje kolor ostrzeżenia stanowi na ekranie "Dostęp". Otwarty panel pyta o stan ponownie wtedy, gdy spada liczba dni (`access-refresh.ts`, `untilNextChange`: `ends_at` minus `days_left - 1` dni, co najmniej po minucie), więc baner pojawia się bez odświeżania strony.
 - Ekrany: "Załóż firmę" (`/rejestracja`: numer, kod SMS, nazwa firmy, imię i nazwisko, opcjonalny kod; link z ekranu logowania), "Dostęp" (`/kierownik/dostep`: stan i wpisanie kodu), baner dostępu w panelu kierownika, "Godziny" (`/kierownik/godziny`: miesiąc, tabela osób z podziałem na lokale, CSV) i karta "Grafik" w lokalu (`/kierownik/lokal/{id}/grafik`). Na "Lokale" przycisk "Ułóż grafik" przy każdym lokalu i "Ułóż dla wszystkich" (każdy lokal osobno), z arkuszem, który ostrzega przed terminem, mówi, ilu osób brakuje i ile nieprzypiętych ręcznych poprawek zniknie; postęp odpytywany co 1,5 s.
-- Karta "Grafik": trzy wartości oceny, twarde problemy, siatka dni × zmiany (przypięte, ręczne, pożyczone, bez obsady; znacznik "woli nie" usunięty 13.11.2026, zob. sekcja 15), przeciąganie osoby na inną zmianę z wynikiem sprawdzenia na żywo w trakcie przeciągania (prośba Piotra z 18.11.2026: bez napisu "Sprawdzam…"; gdy kierownik chwyci kafelek, jedno zapytanie liczy wynik dla wszystkich zmian, więc po najechaniu na zmianę wynik jest od razu; zanim ta odpowiedź przyjdzie, zmiana pod kursorem jest sprawdzana osobno, bez opóźnienia), arkusz zmiany z wyjaśnieniem (kto może, ile to kosztuje, kto nie może i dlaczego) i akcjami "Wpisz", "Zostaw bez obsady", "Przypnij", godziny osób, zasady z procentem, niespełnione prośby, wersje, "Opublikuj" i "Popraw grafik".
+- Karta "Grafik": trzy wartości oceny, twarde problemy, siatka dni × zmiany (przypięte, ręczne, pożyczone, bez obsady; znacznik "woli nie" usunięty 13.11.2026, zob. sekcja 15; układ ekranu: [109](#s109)), przeciąganie osoby na inną zmianę z wynikiem sprawdzenia na żywo w trakcie przeciągania (prośba Piotra z 18.11.2026: bez napisu "Sprawdzam…"; gdy kierownik chwyci kafelek, jedno zapytanie liczy wynik dla wszystkich zmian, więc po najechaniu na zmianę wynik jest od razu; zanim ta odpowiedź przyjdzie, zmiana pod kursorem jest sprawdzana osobno, bez opóźnienia), arkusz zmiany z wyjaśnieniem (kto może, ile to kosztuje, kto nie może i dlaczego) i akcjami "Wpisz", "Zostaw bez obsady", "Przypnij", godziny osób, zasady z procentem, niespełnione prośby, wersje, "Opublikuj" i "Popraw grafik".
 - Nowe pole `Assignment.manual` (ręczna zmiana). Nowy moduł `engine/explain.py` (bez Django): dla każdej osoby ze stanowiskiem sprawdza walidatorem grafik z tą osobą na zmianie, więc wyjaśnienie zgadza się z walidatorem. `apps/scheduling/editing.py`: sprawdzanie i zapis ręcznych zmian, przypinanie, poprawka opublikowanego grafiku, publikacja. Raport godzin: `apps/reports`.
 
 Założenia:
@@ -402,8 +402,8 @@ Grafik w pliku Excela (Piotr, 28.12.2026; spec „Edycja i publikacja”, testy 
   a na dole (`Sheet.footer`) firma i lokal, adres strony i numer strony ([106](#s106)).
 - `GET /versions/{id}/schedule.csv` (`schedule_csv`, 31.12.2026) to ten sam `VersionOut` jako lista: zmiana w wierszu, data
   RRRR-MM-DD, puste miejsca jako „Bez obsady”. Prawa i nazwa pliku jak przy Excelu.
-- Na stronie to zwykłe linki nad siatką (`getScheduleXlsxUrl`, `getScheduleCsvUrl`), jak CSV w „Godzinach”. Aplikacja na telefon nie ma ekranu
-  „Grafik”, więc otwiera go na stronie.
+- Na stronie to adresy do pobrania w menu „Pobierz” nad siatką (`getScheduleXlsxUrl`, `getScheduleCsvUrl`). Aplikacja na
+  telefon nie ma ekranu „Grafik”, więc otwiera go na stronie.
 
 
 Swobodna edycja (decyzje Piotra z 18.11.2026; zmieniają punkty 2 i 4 wyżej):
@@ -848,7 +848,7 @@ Prośba Piotra: lista wyjątków (dzień, zmiana, stanowisko, każdy wpis osobno
   zwykłej obsady. Zastępuje `POST /locations/{id}/staffing-exceptions` i `DELETE /staffing-exceptions/{id}`.
 - Edycja grafiku (najnowszy szkic): `POST /versions/{id}/seats` dodaje puste miejsce na zmianie i stanowisku danego
   dnia, `DELETE /versions/{id}/shifts/{shift_id}` usuwa miejsce razem z osobą. Oba zapisują tę samą liczbę jako
-  obsadę tej daty, więc "Ułóż od nowa" jej nie cofa. Przyciski są w arkuszu zmiany ("Ile osób na tej zmianie"),
+  obsadę tej daty, więc "Ułóż od nowa" jej nie cofa. Przyciski są w karcie zmiany ("Ile osób na tej zmianie"),
   a w pustej komórce siatki jest "+".
 
 Założenia:
@@ -957,7 +957,7 @@ Prośby Piotra z 20.11.2026: "niech »Niespełnione prośby« i »Jak grafik trz
    bez rozwijania wiedział, czy warto zajrzeć. Nowe zwijane miejsca używają `Disclosure`, nie gołego `<details>`.
 2. Karta "Grafik": "Jak grafik trzyma się zasad" i "Niespełnione prośby" są zwinięte na start. Przy zasadach status
    "N złamanych" i "N spełnionych częściowo" (kolor "woli nie"; częściowo = procent poniżej 100 bez policzonego
-   złamania, np. cel godzin 95 %), a gdy nic takiego nie ma: "wszystkie spełnione" tylko wtedy, gdy każda zasada ma
+   złamania, np. cel godzin 95 %), a gdy nic takiego nie ma: "spełnione" tylko wtedy, gdy każda zasada ma
    100 %, inaczej "żadna nie jest złamana" (zasady z "nic do oceny" nie są spełnione). Przy prośbach "N próśb" (kolor)
    i "N do Twojej oceny" dla próśb, których nie umiemy sprawdzić (są w środku, pod "Do Twojej oceny"); "wszystkie
    spełnione" tylko wtedy, gdy nie ma ani jednych, ani drugich. Po uwadze Prelinta (#51) liczba niespełnionych próśb
@@ -1169,7 +1169,7 @@ rzecz, wersję na ekranie, nigdy kilka naraz.
     i wypłata, a generator zamraża je jak zawsze (`Problem.started`). Okres przestaje być `published`
     (`collecting` albo `draft`). **Opublikowana wersja w nieopublikowanym okresie znaczy więc „usunięty, zostały
     zaczęte zmiany”**: takiego okresu nie liczą „Wolne” w „Mój grafik”, podgląd skutków zasad ani panel zespołu.
-  - Zaczęły się wszystkie zmiany: 409, a kosza nie ma na ekranie. `VersionOut.deletes` mówi ekranowi, co zniknie
+  - Zaczęły się wszystkie zmiany: 409, a usuwania nie ma na ekranie. `VersionOut.deletes` mówi ekranowi, co zniknie
     (`everything`, `not_started`, `nothing`).
   - Zapisuje `AssignmentEvent` (osoba → nikt, `manual`) za każdą usuniętą zmianę z osobą. Oddania i zgłoszenia idą
     kaskadą; oddanie, wzięcie albo decyzja wysłane w tej samej chwili dostają 409 (`marketplace.services._still_there`).
@@ -1178,9 +1178,9 @@ rzecz, wersję na ekranie, nigdy kilka naraz.
     oddane zmiany z innych lokali. Otwiera „Mój grafik”.
   - Ustalenia z rozmowy z asystentem, zużyte przy publikacji, wracają (`agreements.reopen`) i liczą się do nowego
     grafiku. Jego publikacja mówi „Jest nowy grafik”, nie „poprawiony”.
-- Ekran: czerwona ikona kosza (opis w `aria-label` i `title`): „Usuń szkic”, „Usuń grafik” albo „Usuń wersję”.
+- Ekran: w „Więcej” na karcie grafiku „Usuń szkic”, „Usuń grafik” albo „Usuń wersję”.
   `ConfirmSheet` mówi, co zniknie, co zobaczą pracownicy i która wersja zostaje. Po usunięciu grafiku z zaczętymi
-  zmianami „Grafik” pokazuje je jako „Usunięty”, bez ocen i zasad, z przyciskiem „Ułóż od nowa”.
+  zmianami „Grafik” pokazuje je jako „Usunięty”, bez ocen i zasad, z przyciskiem „Ułóż ponownie”.
 - `DELETE /periods/{id}` (sekcja 25) działa też po usunięciu opublikowanego grafiku, o ile nikt w nim nie pracował.
 
 Założenia: usunięcie nie cofa tego, co poprawki zrobiły poza samym grafikiem: obsada dnia z „Dodaj miejsce” / „Usuń
@@ -1339,7 +1339,7 @@ dawało prawie ten sam grafik (kara stabilności liczy się tylko względem opub
   (`restore_version`, 201 `VersionSummaryOut`); `VersionOut.restorable`, `VersionSummaryOut.restored_from`. Ekran:
   „Wróć do tej wersji” przy starszej wersji, lista „Wersje” pisze „jak wersja 5”. Wspólne kopiowanie z
   `start_draft` w `_copy_version`.
-- Ekran „Grafik”: `ArrangeButton different` („Ułóż inaczej”, ikona Shuffle) obok „Ułóż od nowa”, gdy okres ma
+- Ekran „Grafik”: „Ułóż inaczej” w menu „Ułóż ponownie” albo „Więcej” (`useArrangeWays`, [109](#s109)), gdy okres ma
   wersję. Arkusz „Ułożyć inny grafik?” mówi o co trzeciej zmianie, ostrzega o ręcznych poprawkach jak zwykle, mówi o
   koszu i ma „Napisz asystentowi, co ma być inaczej” (`openChat` z okresem i tekstem „Ułóż inny grafik, żeby ”).
 - Asystent: `llm.CommandPlan.arrange` (`no` / `again` / `different`, domyślnie `no`), opis w `COMMAND_SYSTEM`
@@ -2852,11 +2852,9 @@ jest w sekcji 64, punkt 7.
    przycisk na karcie (`AskAvailabilityButton` ma `secondary`, gdy obok jest „Ułóż grafik”). Usuwanie grupy przeniesione
    do `DeleteGroup.tsx` na `/kierownik/grupa/{id}/zasady`. Testy: „has one main button for a location”,
    `DeleteGroup.test.tsx`.
-3. **Grafik** (`ScheduleScreen.tsx`). `HeadCard` to jedna karta u góry: tytuł, stan, listy okresów i wersji w pierwszym
-   wierszu, ocena (`verdict`, `Scores`) i przyciski w drugim. Pierwsza osoba w siatce na 1440×900: 582 px od góry
-   (było ok. 835), na telefonie 390 px cały ekran grafiku ma ok. 3 000 px (było 18 000–24 000).
-   Poniżej `lg` siatka pokazuje jeden wiersz (`max-lg:hidden` na pozostałych, więc przeciąganie i zapytania są te
-   same), a `DayStrip` (logika w `day-strip.ts`) wybiera dzień. Na tablecie zmiany dnia są w dwóch kolumnach.
+3. **Grafik** (`ScheduleScreen.tsx`, cały ekran: [109](#s109)). Jedna karta u góry zamiast kilku, więc osoby widać bez
+   przewijania. Poniżej `lg` siatka pokazuje jeden dzień (`max-lg:hidden` na pozostałych, więc przeciąganie i zapytania
+   są te same), a `DayStrip` (logika w `day-strip.ts`) wybiera który. Na tablecie zmiany dnia są w dwóch kolumnach.
    Testy: `day-strip.test.ts`, „shows one day on a phone”.
 4. **Obsada** (`StaffingTable.tsx`, wydzielone z `SettingsScreen.tsx`). Jedna siatka CSS dla wszystkich wierszy (`ROW`);
    poniżej `lg` nazwa stanowiska stoi nad siedmioma polami, które mieszczą się obok siebie od 320 px. W danych
@@ -3224,7 +3222,7 @@ Spec: „Edycja i publikacja”, punkt „Dowolne godziny”. Testy: `tests/test
    w opublikowanym grafiku ([98](#s98)). Przed tą sekcją godziny opublikowanej zmiany mogły się zmienić
    tylko przez ustawienia lokalu i ponowne układanie, i wtedy te trzy rzeczy były pomijane.
 7. **Strona.** `features/manager/OwnHours.tsx` (okno „Dodaj zmianę”, „Zmień godziny” w karcie zmiany szkicu), kolumna
-   `OWN_HOURS_COLUMN` w `schedule-grid.ts` (w szkicu zawsze, w opublikowanym tylko gdy są takie zmiany). Szkic bez zmian
+   `OWN_HOURS_COLUMN` w `schedule-grid.ts` (tylko gdy są takie zmiany; „+ Zmiana” przy dniu jest zawsze). Szkic bez zmian
    pokazuje siatkę, żeby dało się go wypełnić ręcznie. Na kafelku godziny inne niż w nagłówku są pod nazwiskiem, bo obok
    niego w wąskiej kolumnie nazwisko znikało, a karta przeciągana nad ostatnią kolumną nie wychodzi poza okno.
 8. **Aplikacja Flutter.** Tylko nowy wygenerowany klient: ekrany pracownika pokazują zmianę bez nazwy godzinami
@@ -4133,8 +4131,8 @@ Spec: „Grafik z widełkami godzin”. Testy: `tests/engine/test_flex.py`, `tes
    z `FLEX_KEEP`, w których jest miejsce z `moved`) i `flex_broken_elsewhere` (pozostałe) liczą się przy odczycie z raportu
    walidatora (`flex.broken_with_moved`). W pomiarze obsadzenie przesuniętej zmiany potrafiło dołożyć komuś drugą zmianę
    w innym dniu, więc sama lista przesuniętych zmian mówiłaby za mało.
-7. **Ekran** (`ArrangeWithFlex.tsx`): `FlexButton` z oknem na widełki (ostatni wybór lokalu w `localStorage`),
-   `FlexNotice` pod szkicem z brakami, którego nie ułożono z widełkami, `FlexBroken` („Co łamie ten grafik z widełkami”) pod
+7. **Ekran** (`ArrangeWithFlex.tsx`): `FlexSheet`, okno na widełki (ostatni wybór lokalu w `localStorage`) otwierane z menu
+   sposobów układania i z `FlexButton`; `FlexNotice` nad szkicem z brakami, którego nie ułożono z widełkami, `FlexBroken` („Co łamie ten grafik z widełkami”) pod
    siatką. `RunProgress` mówi wtedy „do minuty”.
 
 Założenia: dzień z kilkoma zestawami zmian nie dostaje widełek, bo inne godziny kierownik już tam podał. Widełek nie da
@@ -4518,6 +4516,7 @@ i z tokenów z `styles/tokens.css`. Kolor, rozmiar pisma, promień albo cień wp
 | stan rzeczy w kilku słowach | `Tag` z `tone` | `fact` informacja, `wait` czeka, `done` gotowe, `problem` kłopot; stan grafiku bierze kolor ze `STATUS_TONE` (`manager/words.ts`) |
 | że coś trwa albo nic jeszcze nie ma | `Loading`, `EmptyState` | kwadraciki znaku (`MarkSquares`) są w środku |
 | ile osób z ilu | `PeopleSquares` | kwadrat na osobę, od 31 osób pasek; te same liczby zawsze stoją słowami obok |
+| kilka czynności pod jednym przyciskiem | `Menu` | nazwa mówi, co je łączy („Ułóż ponownie”); `hint` to jedno zdanie, `danger` usuwa; wybór wartości z listy to `Select` |
 | wybór z kilku | `.choice` na przycisku albo etykiecie z polem | wybrany zostaje wciśnięty; klasa elementu ustala tylko rozmiar i układ |
 | bilet | `Perforation`, `.torn-edge` | linia odrywania i ząbki pod czarnym paskiem („Najbliższa zmiana”); kartka bez odstępu po bokach i bez `overflow-hidden` |
 | pasek nad dołem ekranu | `FloatingStrip` | „Cofnij”, „Dane mogą być stare” |
@@ -4578,3 +4577,58 @@ Założenia:
 2. Włączony przełącznik i licznik nowych rzeczy na zakładce zostają pełne niebieskie: nie są wybranymi kafelkami.
 3. Ikony telefonu i znak Grafikomatu mają dalej jaśniejsze tło sprzed zmiany (`scripts/app-icons.mjs`), bo sklepy i ekrany
    startowe już je mają.
+
+<a id="s109"></a>
+
+## 109. Ekran „Grafik”: karta, droga do problemu, karta zmiany (1.01.2027)
+
+Zakres: spec.md, „Karta nad grafikiem i droga do problemu” i „Zmienianie i publikowanie”. Wszystko jest w `features/manager/`.
+
+**1. Karta** (`ScheduleCard.tsx`, słowa w `verdict.ts` i `version-words.ts`).
+- Trzy klawisze (`ScoreKey`): `holesScore`, `rulesScore`, `requestsScore`. Klawisz powstaje tylko wtedy, gdy ma dokąd prowadzić
+  (`lead`), inaczej to zwykłe zdanie. Procent pokazuje się tylko przy `ScoresOut.rules_measured` / `requests_measured`:
+  serwer liczy pusty zbiór jako 100, więc bez tych pól lokal bez zasad chwaliłby się „100 %”. Gdy w grafiku złamane są
+  same polecenia kierownika, klawisz zasad prowadzi do nich (`to: 'orders'`), bo liczą się w tym samym procencie.
+- Przyciski według stanu: szkic i usunięty grafik mają „Ułóż ponownie”, opublikowany „Popraw grafik”, starsza wersja „Wróć
+  do tej wersji”. Opublikowany, starszy i miniony (`isOver`) trzymają sposoby układania w „Więcej”. Niebieski jest zawsze
+  tylko „Opublikuj”. Sposoby układania z ich oknami daje `useArrangeWays`, więc menu i karta mówią to samo.
+- Bez miejsca na wszystko w jednym rzędzie (okno poniżej 87 rem) przyciski tracą ikony, a na telefonie klawisze mają liczbę
+  i jedno słowo, obok siebie.
+
+**2. Droga do problemu** (`schedule-leading.ts`, `ScheduleRibbon.tsx`, `GridHandle` w `ScheduleGrid.tsx`).
+- `goTo` przewija i przenosi fokus, `openFold(id)` otwiera zwiniętą sekcję (`Section` z `id`). Miejsce zatrzymania
+  wyznacza `scroll-mt` elementu, żeby nie wjechał pod przyklejony pasek.
+- `nextHole` idzie od pokazanego dnia i po ostatnim braku wraca do pierwszego. Ta sama funkcja jest za klawiszem, za paskiem
+  i za przyciskiem w karcie zmiany. Na telefonie najpierw zmienia się dzień (`flushSync`), bo inne dni są ukryte.
+- Znaki na zmianach są z `RuleResultOut.breaches` ([106](#s106)). Naruszenie z `together: true` nie znaczy zmian, tylko prowadzi
+  do nich z listy. Zmiana wpisana mimo przeszkód ma swój znak zamiast tego.
+- „Pokaż” w listach pod grafikiem prowadzi do pierwszej zmiany, a pasek na dole mówi, o którą zasadę chodzi, i ma
+  „Następna zmiana” oraz „Wróć do listy”, skąd się przyszło.
+
+**3. Karta zmiany** (`ShiftSheet.tsx`). Od 80 rem szerokości i przy zamkniętej rozmowie to panel z boku (`Drawer` z `side`, bez
+przyciemnienia), po tej stronie, po której nie zasłania swojej zmiany. Zostaje po zapisie i mówi „Zapisane.”. W innym razie
+to zwykłe okno (`Sheet`). Kto może przyjść, jest na liście od razu (sześć osób, reszta zwinięta), a skąd
+taka obsada i co jeszcze można zrobić, jest zwinięte pod listą.
+
+**4. Siatka** (`ScheduleGrid.tsx`, `ShiftChip.tsx`).
+- **W czasie przeciągania nic w siatce nie zmienia rozmiaru.** dnd-kit mierzy miejsca na początku. Gdy znak „może” stał obok
+  nazwiska, nazwisko się łamało, wiersze rosły i osoba lądowała na innej zmianie niż ta pod kursorem. Dlatego znak jest na
+  rogu (`absolute`), a legenda osoby zasłania resztę legendy zamiast dodać wiersz.
+- Pasek dni i nagłówki są przyklejone (`--ribbon`). Zmierzone w Chromium, 296 zmian, 1440×900: przewijanie i
+  przeciąganie mają medianę klatki 16,7 ms, tak jak przed przebudową.
+
+**5. Układanie i publikacja.** `RunProgress` bierze zegar z `GenerationRunOut.started_at`, a liczby z `facts`, więc wraca do
+nich po przejściu na inny ekran. `DoneSlip` mówi tylko to, co odpowiedział serwer (`PublishedOut`, wynik układania). Należy do
+wersji (`Done.versionId`), więc przeżywa ponowne czytanie i znika przy innej wersji. Przycisk, który coś zaczął, często znika
+razem z oknem, więc okna mają `returnFocus`: fokus idzie na blok układania albo na odcinek.
+
+**6. Jeden znacznik.** `CORRECTION_WAITS` („Poprawki czekają na publikację”) i `correctionWaits(period)` są w `words.ts`; każdy ekran,
+który mówi o poprawce szkicu opublikowanego grafiku, bierze je stamtąd.
+
+**7. Testy.** `ScheduleWork.test.tsx` (klawisze, droga, panel, układanie, odcinek), `verdict.test.ts`, `schedule-leading.test.ts`,
+`ArrangeWays.test.tsx`, `ShiftChip.test.tsx`, `menu.test.tsx`. Dane wspólne: `schedule-test-data.ts`; menu w testach otwierają
+`openMenu` i `chooseFromMenu` (`src/test/menu.ts`).
+
+Założenia:
+1. Strona zostaje na 1240 px. Szersza siatka wymagałaby innej szerokości dla całego panelu kierownika.
+2. Karta nie mówi, ile braków zniknie po wpisaniu danej osoby: na liście jednej zmiany ta liczba jest zawsze taka sama.

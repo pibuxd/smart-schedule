@@ -384,7 +384,8 @@ public address, never commit server addresses, passwords or keys.
   `RaisedBox` for other tappable boxes; what only helps (example questions, "Jak działa asystent", a history) is smaller:
   `HELPER_BUTTON`, `<Disclosure helper>`, in the app `AppButtons.helper()`, `InlineFold(helper: true)`; every list to choose from is `Select` / `SelectField`
   (`components/ui/select.tsx`) and every day `DatePicker` / `DateField` (`components/ui/date-picker.tsx`), never a plain
-  `<select>` or `<input type="date">`, which open the system's own);
+  `<select>` or `<input type="date">`, which open the system's own; several actions under one button are `Menu`
+  (`components/ui/menu.tsx`));
   control frames use `control` (≥3:1), `line` only for cards and dividers;
   underline only for links in running text (`AppButtons.link()` in the app); blue only for what can be tapped; notes are
   `Note` / `NoteBox` (stripe + icon), tags have no frame (web: `Tag`, a stroke of a highlighter with one tone per state).
@@ -395,7 +396,8 @@ public address, never commit server addresses, passwords or keys.
 - Frontend layout: screens in `src/features/<area>/`, shadcn/ui-style building blocks in `src/components/ui/`
   (`Button`, `Sheet`, `Loading`/`ErrorState`/`EmptyState`), route files in `src/routes/` only wire them up.
   Employee screens get the company from `useEmployee()`; component tests use `renderScreen` and `mockApi` from `src/test/render.tsx`,
-  `chooseOption` (`src/test/select.ts`) for lists and `chooseDate` (`src/test/date.ts`) for days.
+  `chooseOption` (`src/test/select.ts`) for lists, `chooseDate` (`src/test/date.ts`) for days and `chooseFromMenu`
+  (`src/test/menu.ts`) for menus.
   Manager screens live in `src/features/manager/` under `/kierownik` and get the company from `useManager()`
   (tests wrap them in `AsManager` from `features/manager/test-utils.tsx`). The panel's tabs are `ManagerMenu.tsx`: under
   the header, on a phone a fixed bar at the bottom (`TabBar` measures it into `--bottom-bar`), so anything `sticky` at the

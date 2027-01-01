@@ -547,12 +547,13 @@ Kierownik ma od razu widzieć, czy grafik jest dobry i co zostało do sprawdzeni
   z nich nie jest klawiszem, tylko zdaniem.
 - **Jeden niebieski przycisk**: „Opublikuj”. Obok „Ułóż ponownie” otwiera sposoby układania, każdy z jednym zdaniem, a
   „Więcej” resztę, słowami („Usuń szkic”). Przy opublikowanym grafiku jest „Popraw grafik”, a sposoby układania są
-  w „Więcej”.
+  w „Więcej”. Tak samo w okresie, który już minął: tam nie ma czego układać, można tylko poprawić, kto pracował.
 - **Pasek dni** nad tabelą pokazuje cały okres i przy każdym dniu liczbę braków. „Następny brak” prowadzi od jednego do
   drugiego. Na komputerze pasek zostaje na górze przy przewijaniu; na telefonie tę samą rolę ma pasek z tygodniem.
 - **Zmiana, która łamie zasadę, ma znak**, a jej karta mówi którą. Zasada, którą psuje dopiero kilka dni razem („Dni pracy
   z rzędu”), nie znaczy pojedynczych zmian. „Pokaż” przy złamanej zasadzie i niespełnionej prośbie prowadzi do jej zmian.
-- **Karta zmiany nie zasłania grafiku** na szerokim ekranie: otwiera się z boku.
+- **Karta zmiany nie zasłania grafiku** na szerokim ekranie: otwiera się z boku i zostaje po wpisaniu osoby, więc
+  „Następny brak” w karcie prowadzi przez wszystkie braki bez zamykania jej.
 - **Poprawka, która czeka**, ma na każdym ekranie jeden znacznik: „Poprawki czekają na publikację”.
 
 ### Zmienianie i publikowanie
@@ -604,7 +605,8 @@ Kierownik ma od razu widzieć, czy grafik jest dobry i co zostało do sprawdzeni
 ### Godziny osób pod grafikiem
 
 - Tabela pokazuje przy każdej osobie zmiany, godziny z tego grafiku i **sumę**: te godziny razem z opublikowanymi grafikami
-  innych lokali w tych samych dniach. Na dole jest suma wszystkich osób (31.12.2026).
+  innych lokali w tych samych dniach. Gdy nikt nie ma czego doliczyć, jest jedna kolumna godzin. Na dole jest suma
+  wszystkich osób (31.12.2026).
 - **Za mało godzin** jest oznaczone przy osobie: „brakuje 12 godz. do pełnego etatu” (3/4, 1/2 etatu), a przy własnej liczbie
   „do celu”. Nad tabelą jest liczba osób na etacie z niedoborem. To tylko ostrzeżenie: grafik można opublikować.
 - Etat liczy się z art. 130 Kodeksu pracy na dni grafiku i nie zmniejsza go maksimum osoby. Urlopów i zwolnień aplikacja nie

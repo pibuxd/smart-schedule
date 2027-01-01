@@ -36,8 +36,8 @@ export function PublishSheet({
         </p>
         {data.changed_people.length > 0 && (
           <Note tone="warn">
-            Zmieniasz zmiany tych osób: {data.changed_people.join(', ')}. Dostaną powiadomienie, ale
-            powiedz im też sam, bo mogły już coś zaplanować.
+            Zmieniasz zmiany tych osób: {data.changed_people.join(', ')}. Dostaną powiadomienie, ale powiedz im też
+            osobiście, bo mogły już coś zaplanować.
           </Note>
         )}
         {data.not_joined.length > 0 && (
