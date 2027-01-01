@@ -40,7 +40,7 @@ import { EmptyState, ErrorState, InlineError, Loading } from '../../components/u
 import { Tag } from '../../components/ui/tag'
 import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
 import { cn } from '../../lib/cn'
-import { periodName, sinceWords } from '../../lib/dates'
+import { sinceWords } from '../../lib/dates'
 import { ArrangeButton, RunProgress } from './ArrangeSchedule'
 import { useChatPeriod } from './assistant-drawer'
 import { AssistantRulesTable } from './AssistantRulesTable'
@@ -52,7 +52,7 @@ import { PersonAvailabilitySheet } from './PersonAvailabilitySheet'
 import { nextPeriodDates, noteRuns, periodTarget, pickPeriod, useChosenPeriod } from './periods'
 import { CAN_RESTORE, deletionId, useUndo } from './undo'
 import { Progress } from './OverviewScreen'
-import { countWords, daysUntil, deadlineWords, namesList, PERIOD_STATUS, periodTitle, shortDay, STATUS_TONE } from './words'
+import { countWords, daysUntil, deadlineWords, namesList, periodOptions, periodTag, periodTitle, shortDay } from './words'
 
 export function AvailabilityOverviewScreen({ locationId, today = new Date() }: { locationId: string; today?: Date }) {
   const periods = useLocationPeriods(locationId)
@@ -80,12 +80,7 @@ export function AvailabilityOverviewScreen({ locationId, today = new Date() }: {
             value={period.id}
             onChange={setChosen}
             className="min-w-64"
-            options={[...list]
-              .sort((a, b) => b.start.localeCompare(a.start))
-              .map((p) => ({
-                value: p.id,
-                label: `${periodName(p.start, p.end)} (${PERIOD_STATUS[p.status].toLowerCase()})`,
-              }))}
+            options={periodOptions(list)}
           />
         ) : (
           period && <span />
@@ -135,6 +130,7 @@ function PeriodView({ period, today }: { period: PeriodOut; today: Date }) {
   const missing = data.employees.filter((e) => !e.submitted_at)
   const late = data.employees.filter((e) => e.late_days > 0)
   const collecting = period.status === 'collecting'
+  const tag = periodTag(period)
   const total = data.employees.length
   const passed = daysUntil(period.deadline, today) < 0
   const open = collecting && !period.active_run_id
@@ -156,7 +152,7 @@ function PeriodView({ period, today }: { period: PeriodOut; today: Date }) {
           <div className="grid content-start gap-2">
             <SectionTitle>Grafik {periodTitle(period.start, period.end)}</SectionTitle>
             <span>
-              <Tag tone={STATUS_TONE[period.status]}>{PERIOD_STATUS[period.status]}</Tag>
+              <Tag tone={tag.tone}>{tag.words}</Tag>
             </span>
             <DeadlineEditor period={period} today={today} disabled={readOnly || !collecting} />
             {period.status !== 'published' && !period.published_version_id && <DeletePeriod period={period} disabled={readOnly} />}

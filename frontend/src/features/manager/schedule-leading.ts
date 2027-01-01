@@ -30,17 +30,3 @@ export function breachesByShift(rules: RuleResultOut[]): Map<string, Breach[]> {
   }
   return found
 }
-
-/** Opens a fold (`Section` with an `id`) from a button elsewhere and goes there. */
-export function openFold(id: string) {
-  const fold = document.getElementById(id)
-  if (!fold) return
-  if (fold instanceof HTMLDetailsElement) fold.open = true
-  goTo(fold.querySelector<HTMLElement>('summary') ?? fold, 'start')
-}
-
-/** Brings an element into view and gives it the focus, so the keyboard and a screen reader go on from there. */
-export function goTo(element: HTMLElement | null | undefined, block: ScrollLogicalPosition = 'center') {
-  element?.scrollIntoView?.({ block, inline: 'nearest' })
-  element?.focus({ preventScroll: true })
-}

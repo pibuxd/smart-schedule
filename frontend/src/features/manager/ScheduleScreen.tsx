@@ -13,7 +13,7 @@ import { Select } from '../../components/ui/select'
 import { EmptyState, ErrorState, InlineError, Loading, Note } from '../../components/ui/status'
 import { errorMessage, failedToRead, isOutdated, NETWORK_PROBLEM } from '../../lib/api-error'
 import { cn } from '../../lib/cn'
-import { periodName } from '../../lib/dates'
+import { openFold } from '../../lib/focus'
 import { useChatPeriod } from './assistant-drawer'
 import { ArrangeButton, RunFailure } from './ArrangeSchedule'
 import { FlexBroken, FlexButton, FlexNotice } from './ArrangeWithFlex'
@@ -22,11 +22,10 @@ import { noteRuns, periodTarget, pickPeriod, useChosenPeriod, useEndedRun } from
 import { type Done, DoneSlip } from './PublishSchedule'
 import { ArrangeAgain, type Head, type LeadTo, PICKER, ScheduleCard, VersionCard } from './ScheduleCard'
 import { type GridHandle, ScheduleGrid } from './ScheduleGrid'
-import { openFold } from './schedule-leading'
 import { ORDERS_LIST, PeopleHours, REQUESTS_LIST, RULES_LIST, RulesList, UnmetOrders, UnmetRequests } from './ScheduleResults'
 import { isOver } from './verdict'
 import { isDeleted } from './version-words'
-import { CORRECTION_WAITS, correctionWaits, PERIOD_STATUS, STATUS_TONE } from './words'
+import { periodOptions, periodTag } from './words'
 
 /** "Grafik" of one location: arrange it, look at the result with its scores, correct it and publish it. */
 export function ScheduleScreen({
@@ -86,12 +85,7 @@ export function ScheduleScreen({
               setChosen(id)
             }}
             className={PICKER}
-            options={[...list]
-              .sort((a, b) => b.start.localeCompare(a.start))
-              .map((p) => ({
-                value: p.id,
-                label: `${periodName(p.start, p.end)} (${(correctionWaits(p) ? CORRECTION_WAITS : PERIOD_STATUS[p.status]).toLowerCase()})`,
-              }))}
+            options={periodOptions(list)}
           />
         )
       }
@@ -172,7 +166,7 @@ function PeriodSchedule({
       {!versionId && (
         <ScheduleCard
           head={head}
-          tag={{ words: PERIOD_STATUS[period.status], tone: STATUS_TONE[period.status] }}
+          tag={periodTag(period)}
           slip={head.done && <DoneSlip done={head.done} onClose={() => setDone(null)} />}
         >
           {!period.active_run_id && (

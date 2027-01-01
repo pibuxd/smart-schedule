@@ -1,8 +1,8 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import type { RuleResultOut, VersionShiftOut } from '../../api/generated/model'
 import { buildGrid } from './schedule-grid'
-import { breachesByShift, inGridOrder, nextHole, openFold } from './schedule-leading'
+import { breachesByShift, inGridOrder, nextHole } from './schedule-leading'
 
 const shift = (id: string, date: string, start: string, employee: string | null = 'e1') =>
   ({
@@ -67,17 +67,5 @@ describe('breachesByShift', () => {
     ])
     expect(found.get('b')).toHaveLength(1)
     expect(found.size).toBe(2)
-  })
-})
-
-describe('openFold', () => {
-  afterEach(() => document.body.replaceChildren())
-
-  it('unfolds the list and puts the focus on its heading', () => {
-    document.body.innerHTML = '<details id="zasady"><summary tabindex="0">Zasady</summary>treść</details>'
-    openFold('zasady')
-    expect(document.querySelector('details')!.open).toBe(true)
-    expect(document.activeElement).toBe(document.querySelector('summary'))
-    expect(() => openFold('nie-ma')).not.toThrow()
   })
 })

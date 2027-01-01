@@ -4704,7 +4704,7 @@ Zakres: spec.md, „Karta nad grafikiem i droga do problemu” i „Zmienianie i
   i jedno słowo, obok siebie.
 
 **2. Droga do problemu** (`schedule-leading.ts`, `ScheduleRibbon.tsx`, `GridHandle` w `ScheduleGrid.tsx`).
-- `goTo` przewija i przenosi fokus, `openFold(id)` otwiera zwiniętą sekcję (`Section` z `id`). Miejsce zatrzymania
+- `goTo` przewija i przenosi fokus, `openFold(id)` otwiera zwiniętą sekcję (`Section` z `id`); oba są w `lib/focus.ts`. Miejsce zatrzymania
   wyznacza `scroll-mt` elementu, żeby nie wjechał pod przyklejony pasek.
 - `nextHole` idzie od pokazanego dnia i po ostatnim braku wraca do pierwszego. Ta sama funkcja jest za klawiszem, za paskiem
   i za przyciskiem w karcie zmiany. Na telefonie najpierw zmienia się dzień (`flushSync`), bo inne dni są ukryte.
@@ -4730,8 +4730,9 @@ nich po przejściu na inny ekran. `DoneSlip` mówi tylko to, co odpowiedział se
 wersji (`Done.versionId`), więc przeżywa ponowne czytanie i znika przy innej wersji. Przycisk, który coś zaczął, często znika
 razem z oknem, więc okna mają `returnFocus`: fokus idzie na blok układania albo na odcinek.
 
-**6. Jeden znacznik.** `CORRECTION_WAITS` („Poprawki czekają na publikację”) i `correctionWaits(period)` są w `words.ts`; każdy ekran,
-który mówi o poprawce szkicu opublikowanego grafiku, bierze je stamtąd.
+**6. Jeden znacznik.** Etykietę okresu daje `periodTag(period)` w `words.ts`, na „Grafiku”, „Dyspozycjach” i „Lokalach” ta sama:
+poprawka opublikowanego grafiku to zawsze `CORRECTION_WAITS` („Poprawki czekają na publikację”). Listę „Okres grafiku” na obu
+ekranach składa `periodOptions`.
 
 **7. Testy.** `ScheduleWork.test.tsx` (klawisze, droga, panel, układanie, odcinek), `verdict.test.ts`, `schedule-leading.test.ts`,
 `ArrangeWays.test.tsx`, `ShiftChip.test.tsx`, `menu.test.tsx`. Dane wspólne: `schedule-test-data.ts`; menu w testach otwierają

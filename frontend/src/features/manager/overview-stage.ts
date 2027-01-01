@@ -1,6 +1,6 @@
 import type { LocationSummaryOut, PeriodSummaryOut } from '../../api/generated/model'
 import { toIsoDate } from '../../lib/dates'
-import { countWords, daysUntil, periodTitle, shortDay } from './words'
+import { countWords, daysUntil, formFor, periodTitle, shortDay } from './words'
 
 /**
  * Where a location stands on "Lokale": what happens next and who does it. In the order the list goes: first what waits
@@ -61,10 +61,7 @@ export function inOrder<T extends { stage: Stage }>(rows: T[]): T[] {
   return [...rows].sort((a, b) => place(a) - place(b))
 }
 
-/** "czeka" / "czekają" after a number. */
-const verb = (n: number, one: string, few: string) => countWords(n, [one, few, one]).replace(/^\d+ /, '')
-
-const waits = (what: string) => (n: number) => `${verb(n, 'czeka', 'czekają')} na ${what}`
+const waits = (what: string) => (n: number) => `${formFor(n, ['czeka', 'czekają', 'czeka'])} na ${what}`
 
 const SAID: Partial<Record<Stage, (n: number) => string>> = {
   publish: waits('publikację'),
@@ -73,7 +70,7 @@ const SAID: Partial<Record<Stage, (n: number) => string>> = {
   invite: waits('pracowników'),
   plan: waits('nowy okres grafiku'),
   setup: waits('przygotowanie'),
-  collecting: (n) => `${verb(n, 'zbiera', 'zbierają')} dyspozycje`,
+  collecting: (n) => `${formFor(n, ['zbiera', 'zbierają', 'zbiera'])} dyspozycje`,
 }
 
 /** One sentence about the whole company: "1 lokal czeka na publikację, 2 zbierają dyspozycje (termin pon 25 stycznia)." */

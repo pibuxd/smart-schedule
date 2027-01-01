@@ -1,6 +1,6 @@
 import type { PeriodOut, SubscriptionOut, VersionShiftOut } from '../../api/generated/model'
 import type { TagTone } from '../../components/ui/tag'
-import { dayAndMonth, parseDate, periodWords, toIsoDate, weekdayShort } from '../../lib/dates'
+import { dayAndMonth, parseDate, periodName, periodWords, toIsoDate, weekdayShort } from '../../lib/dates'
 
 export const PERIOD_STATUS: Record<string, string> = {
   collecting: 'Zbieranie dyspozycji',
@@ -16,6 +16,21 @@ export const correctionWaits = (period: Pick<PeriodOut, 'status' | 'latest_versi
 
 /** The tone of a schedule's tag, the same on every screen: until it is out it waits for somebody. */
 export const STATUS_TONE: Record<string, TagTone> = { collecting: 'wait', draft: 'wait', published: 'done' }
+
+/** A period's one tag. */
+export const periodTag = (period: Pick<PeriodOut, 'status' | 'latest_version_status'>): { words: string; tone: TagTone } =>
+  correctionWaits(period)
+    ? { words: CORRECTION_WAITS, tone: 'wait' }
+    : { words: PERIOD_STATUS[period.status], tone: STATUS_TONE[period.status] }
+
+/** Periods in a list to choose from, the newest first: "luty 2027 (szkic grafiku)". */
+export const periodOptions = (periods: PeriodOut[]) =>
+  [...periods]
+    .sort((a, b) => b.start.localeCompare(a.start))
+    .map((p) => ({
+      value: p.id,
+      label: `${periodName(p.start, p.end)} (${periodTag(p).words.toLowerCase()})`,
+    }))
 
 /** "w grudniu" or "1–7 grudnia" with a capital letter for headings: "Grudzień" reads worse than "Okres: w grudniu". */
 export function periodTitle(start: string, end: string): string {
@@ -69,10 +84,7 @@ export function countWords(n: number, forms: [string, string, string]): string {
 
 /** 1 osoba, 2 osoby, 5 osób */
 export function people(n: number): string {
-  if (n === 1) return '1 osoba'
-  const last = n % 10
-  const teen = n % 100 >= 12 && n % 100 <= 14
-  return `${n} ${last >= 2 && last <= 4 && !teen ? 'osoby' : 'osób'}`
+  return countWords(n, ['osoba', 'osoby', 'osób'])
 }
 
 /** Experience levels set by the manager; the employee never sees them. */

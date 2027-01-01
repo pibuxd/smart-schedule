@@ -29,7 +29,7 @@ import { FirstStepsCard } from './FirstSteps'
 import { useManager } from './ManagerContext'
 import { inOrder, MANAGER_EDGE, overviewSentence, standingOf, waitsForManager, type Stage, type Standing } from './overview-stage'
 import { arrangeTarget, choosePeriod, noteRuns, useEndedRun } from './periods'
-import { countWords, daysUntil, deadlineWords, namesList, PERIOD_STATUS, people, periodTitle, shortDay, STATUS_TONE } from './words'
+import { correctionWaits, countWords, daysUntil, deadlineWords, namesList, people, periodTag, periodTitle, shortDay } from './words'
 
 type Row = Standing & { location: LocationSummaryOut }
 
@@ -188,11 +188,9 @@ const WAITS_FOR: Partial<Record<Stage, string>> = {
 function stateTag(stage: Stage, period: PeriodSummaryOut) {
   if (stage === 'arranging') return null
   if (WAITS_FOR[stage]) return <Tag tone="wait">{WAITS_FOR[stage]}</Tag>
-  // `status` alone says "Grafik opublikowany" also when corrections of it wait to be published.
-  if (stage === 'publish') {
-    return <Tag tone="wait">{period.status === 'published' ? 'Poprawki czekają na publikację' : 'Szkic czeka na publikację'}</Tag>
-  }
-  return <Tag tone={STATUS_TONE[period.status]}>{PERIOD_STATUS[period.status]}</Tag>
+  if (stage === 'publish' && !correctionWaits(period)) return <Tag tone="wait">Szkic czeka na publikację</Tag>
+  const { words, tone } = periodTag(period)
+  return <Tag tone={tone}>{words}</Tag>
 }
 
 function LocationRow({
