@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'theme.dart';
@@ -28,38 +29,14 @@ class AppTabs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
-    final labels = [for (final tab in tabs) tab.label];
     if (media.size.width < railFrom) {
       return Scaffold(
         body: body,
-        bottomNavigationBar: ColoredBox(
-          color: AppColors.surface,
-          // A little room at both edges, so the outer labels ("Oddane zmiany") do not touch the phone's frame.
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: LayoutBuilder(
-              // The bar's own MediaQuery (inside the Scaffold, without the status bar's padding at the top): the
-              // outer one would make the bar's SafeArea add that padding above the icons.
-              builder: (context, box) => MediaQuery(
-                data: MediaQuery.of(context).copyWith(
-                  textScaler: tabLabelScaler(context, labels, box.maxWidth.isFinite ? box.maxWidth / tabs.length : 0),
-                ),
-                child: NavigationBar(
-                  selectedIndex: selected,
-                  onDestinationSelected: onSelected,
-                  destinations: [
-                    for (final tab in tabs)
-                      NavigationDestination(icon: tab.icon, selectedIcon: tab.selectedIcon, label: tab.label),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
+        bottomNavigationBar: BottomTabs(tabs: tabs, selected: selected, onSelected: onSelected),
       );
     }
     final rail = MediaQuery(
-      data: media.copyWith(textScaler: tabLabelScaler(context, labels, railWidth)),
+      data: media.copyWith(textScaler: railLabelScaler(context, [for (final tab in tabs) tab.label])),
       child: NavigationRail(
         selectedIndex: selected,
         onDestinationSelected: onSelected,
@@ -126,16 +103,150 @@ class AppTabs extends StatelessWidget {
   }
 }
 
-/// The tab labels grow with the phone's text size, but only as far as the longest one ("Powiadomienia") still fits
-/// its tab of [tabWidth], so no label breaks in the middle of a word. On a very narrow phone they may get a little
-/// smaller than normal rather than be cut.
-TextScaler tabLabelScaler(BuildContext context, List<String> labels, double tabWidth) {
-  final scaler = MediaQuery.textScalerOf(context);
-  if (labels.isEmpty || !tabWidth.isFinite || tabWidth <= 0) return scaler;
-  const style = TextStyle(fontFamily: appFont, fontSize: 12, fontWeight: FontWeight.w600);
-  final words = [
-    for (final label in labels) ...(label.contains(' ') && tabWidth >= railWidth ? label.split(' ') : [label]),
-  ];
-  // A little room stays at the tab's edges.
-  return scalerThatFits(context, words, style, tabWidth - 12);
+/// The tabs at the bottom of a phone. It looks like Material's `NavigationBar`, which gives every tab the same width:
+/// with the manager's five tabs "Powiadomienia" would break in the middle of the word while "Urlopy" had room to
+/// spare. Here a tab is as wide as its label needs ([bottomTabLayout]).
+class BottomTabs extends StatelessWidget {
+  const BottomTabs({super.key, required this.tabs, required this.selected, required this.onSelected});
+
+  final List<AppTab> tabs;
+  final int selected;
+  final ValueChanged<int> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.surface,
+      child: SafeArea(
+        top: false,
+        // A little room at both edges, so the outer labels ("Oddane zmiany") do not touch the phone's frame.
+        minimum: const EdgeInsets.symmetric(horizontal: 8),
+        child: Semantics(
+          role: SemanticsRole.tabBar,
+          explicitChildNodes: true,
+          container: true,
+          child: SizedBox(
+            height: 80,
+            child: LayoutBuilder(
+              builder: (context, box) {
+                final layout = bottomTabLayout(context, [for (final tab in tabs) tab.label], box.maxWidth);
+                return MediaQuery(
+                  data: MediaQuery.of(context).copyWith(textScaler: layout.scaler),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final (index, tab) in tabs.indexed)
+                        SizedBox(
+                          width: layout.widths[index],
+                          child: _BottomTab(
+                            tab: tab,
+                            selected: index == selected,
+                            place: MaterialLocalizations.of(context)
+                                .tabLabel(tabIndex: index + 1, tabCount: tabs.length),
+                            onTap: () => onSelected(index),
+                          ),
+                        ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
+
+class _BottomTab extends StatelessWidget {
+  const _BottomTab({required this.tab, required this.selected, required this.place, required this.onTap});
+
+  final AppTab tab;
+  final bool selected;
+
+  /// "Karta 1 z 5", for a screen reader.
+  final String place;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = NavigationBarTheme.of(context);
+    final states = {if (selected) WidgetState.selected};
+    return MergeSemantics(
+      child: Semantics(
+        role: SemanticsRole.tab,
+        selected: selected,
+        button: true,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            InkWell(
+              onTap: onTap,
+              customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.lg)),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    width: 64,
+                    height: 32,
+                    margin: const EdgeInsets.symmetric(horizontal: 2),
+                    alignment: Alignment.center,
+                    decoration: ShapeDecoration(
+                      color: selected ? theme.indicatorColor : theme.indicatorColor?.withValues(alpha: 0),
+                      shape: const StadiumBorder(),
+                    ),
+                    child: IconTheme.merge(
+                      data: theme.iconTheme?.resolve(states) ?? const IconThemeData(),
+                      child: selected ? tab.selectedIcon : tab.icon,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(tab.label, textAlign: TextAlign.center, style: theme.labelTextStyle?.resolve(states)),
+                ],
+              ),
+            ),
+            Semantics(label: place),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+const _labelStyle = TextStyle(fontFamily: appFont, fontSize: 12, fontWeight: FontWeight.w600);
+
+/// How wide each tab of the bar at the bottom is in [room], and how big the labels are. The labels grow with the
+/// phone's text size, but only as far as all of them fit next to each other, so none breaks in the middle of a word.
+/// On a very narrow phone they may get a little smaller than normal (85%) rather than be cut. What is left goes to
+/// the narrowest tabs first, so the tabs are as even as the labels let them be.
+({TextScaler scaler, List<double> widths}) bottomTabLayout(BuildContext context, List<String> labels, double room) {
+  const edges = 12.0;
+  double width(String label, TextScaler scaler) => textWidth(context, label, _labelStyle, scaler: scaler);
+  final plain = labels.fold(0.0, (sum, label) => sum + width(label, TextScaler.noScaling));
+  final most = math.max(0.85, (room - edges * labels.length) / plain);
+  final scaler = MediaQuery.textScalerOf(context).clamp(minScaleFactor: 0.85, maxScaleFactor: most);
+  final needed = [for (final label in labels) width(label, scaler) + edges];
+  final total = needed.fold(0.0, (sum, width) => sum + width);
+  // Narrower than any phone: every tab gives up the same share.
+  if (total >= room) return (scaler: scaler, widths: [for (final width in needed) width * room / total]);
+  // The tabs wider than an even share keep what they need; the others share the rest evenly.
+  final wide = <int>{};
+  var even = room / labels.length;
+  while (true) {
+    final more = [
+      for (final (i, width) in needed.indexed)
+        if (!wide.contains(i) && width > even) i,
+    ];
+    if (more.isEmpty) break;
+    wide.addAll(more);
+    even = (room - wide.fold(0.0, (sum, i) => sum + needed[i])) / (labels.length - wide.length);
+  }
+  return (scaler: scaler, widths: [for (final (i, width) in needed.indexed) wide.contains(i) ? width : even]);
+}
+
+/// The labels of the bar at the left edge grow with the phone's text size, but only as far as the longest word
+/// ("Powiadomienia") still fits it; the words of one label go on two lines.
+TextScaler railLabelScaler(BuildContext context, List<String> labels) =>
+    // A little room stays at the edges.
+    scalerThatFits(context, [for (final label in labels) ...label.split(' ')], _labelStyle, railWidth - 12);

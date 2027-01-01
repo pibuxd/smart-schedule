@@ -268,7 +268,12 @@ def _command_out(command: AssistantCommand, request) -> AssistantCommandOut:
         rule_set_id=command.rule_set_id,
         period_label=agreements.label(command.rule_set),
         consumed_at=consumed_at,
-        outcome=actions.outcome(plan, command.status, on_phone=native.app_platform(request) is not None),
+        outcome=actions.outcome(
+            plan,
+            command.status,
+            on_phone=native.app_platform(request) is not None,
+            app_shows=native.named_by_app(request),
+        ),
         has_hours="hours" in does,
         hours_only="hours" in does and not does & {"agreements", "arrange"},
         has_invites="invites" in does,

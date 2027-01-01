@@ -35,8 +35,9 @@ dart run swagger_parser                         # po zmianie API: klient z ../fr
 - Żądania aplikacji mają nagłówek `X-Grafikomat-Client` i klucz sesji w `X-Grafikomat-Session`
   (`apps/core/native.py`). Telefon nie wysyła originu, więc `NATIVE_APP_ORIGINS` dotyczy tylko podglądu w przeglądarce.
   W `X-Grafikomat-Shows` aplikacja wymienia, co umie pokazać, a czego starsza wersja nie miała (dziś `confirm`: osobny
-  przycisk ważnej zmiany w rozmowie z asystentem, i `leave`: karta „Poproś o urlop” pod odpowiedzią asystenta); serwer
-  układa wtedy odpowiedź dla tego, co telefon ma (`plan.md` 90 i 103).
+  przycisk ważnej zmiany w rozmowie z asystentem, `leave`: karta „Poproś o urlop” pod odpowiedzią asystenta,
+  i `manager_leaves`: zakładka „Urlopy” kierownika); serwer układa wtedy odpowiedź dla tego, co telefon ma (`plan.md` 90,
+  99 i 103).
 - Podgląd ekranów bez telefonu: `flutter build web --profile --dart-define=API_ORIGIN=http://localhost:8000`, katalog
   `build/web` serwowany lokalnie, a serwer Django z `NATIVE_APP_ORIGINS=http://localhost:<port>`. Tego podglądu nie
   publikujemy.
@@ -302,6 +303,8 @@ wyłączony**: aplikacja jest w sklepach dla wszystkich.
 - Przełącznik „Na tym telefonie”: wyłączony, push nie przychodzi, także po ponownym zalogowaniu. Gdy powiadomienia są
   zablokowane w telefonie, „Otwórz ustawienia telefonu” prowadzi tam, a po powrocie przełącznik działa. Push przy
   otwartej aplikacji pokazuje się, a dzwonek na zakładce rośnie.
+- Urlop: pracownik zaznacza „nie mogę” na dni bez prośby o dyspozycje i odpowiada „Tak, poproś o urlop” → kierownik dostaje
+  push → dotknięcie otwiera „Urlopy” → „Zatwierdź urlop” → pracownik dostaje push o decyzji.
 - Kierownik: dotknięty push o „Dyspozycjach” albo „Grafiku” otwiera „Na stronie”, a „Otwórz na stronie” właściwy ekran
   w przeglądarce telefonu.
 - „Wyloguj” → kolejne powiadomienia nie przychodzą na ten telefon. „Wyloguj” w trybie samolotowym → komunikat

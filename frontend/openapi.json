@@ -21627,6 +21627,17 @@
           "planned_end_time": {
             "title": "Planned End Time",
             "type": "string"
+          },
+          "worked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Worked"
           }
         },
         "required": [

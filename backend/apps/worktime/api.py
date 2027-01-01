@@ -254,9 +254,12 @@ class ShiftHoursOut(Schema):
     start_time: str
     end_time: str
     changed_from: ChangedFromOut | None
-    # What the schedule said before (the same as now without `changed_from`); the app up to 1.0.7 needs both.
+    # What the schedule said before (the same as now without `changed_from`); the app up to 1.0.6 needs both.
     planned_start_time: str
     planned_end_time: str
+    # Always empty, read by nobody. The app up to 1.0.6 cannot read an answer without this field: the hours are saved,
+    # but it says that the connection failed.
+    worked: str | None = None
 
 
 @router.post("/assignments/{assignment_id}/hours", response={200: ShiftHoursOut, **ERRORS})

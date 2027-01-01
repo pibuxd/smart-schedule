@@ -19,7 +19,7 @@ hides in a longer plan: "Zatwierdź zmiany" leaves it alone, and each of its ent
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any
@@ -69,13 +69,15 @@ class Saving:
 @dataclass(frozen=True)
 class After:
     """What the chat says under an accepted plan about one action: on the website, and in the phone app when the
-    words differ, because most of the manager's screens are on the website there."""
+    words differ, because most of the manager's screens are on the website there. `screen` is what a newer app names
+    in `X-Grafikomat-Shows` when it has that screen itself: the website's words are then true there too."""
 
     web: str
     phone: str = ""
+    screen: str = ""
 
-    def words(self, on_phone: bool) -> str:
-        return (self.phone or self.web) if on_phone else self.web
+    def words(self, on_phone: bool, app_shows: Collection[str] = ()) -> str:
+        return self.phone if on_phone and self.phone and self.screen not in app_shows else self.web
 
 
 @dataclass(frozen=True)
@@ -304,6 +306,7 @@ ACTIONS = (
         after=After(
             "Decyzja o urlopie zapisana. Zobaczysz ją w „Urlopach”.",
             "Decyzja o urlopie zapisana. Zobaczysz ją na stronie, w „Urlopach”.",
+            screen="manager_leaves",
         ),
     ),
     Action(
@@ -365,7 +368,9 @@ def outside_agreements(plan: dict[str, Any] | None) -> bool:
     return bool(found) and not again and not any(action.in_agreements for action in found)
 
 
-def outcome(plan: dict[str, Any] | None, status: str, on_phone: bool = False) -> list[str]:
+def outcome(
+    plan: dict[str, Any] | None, status: str, on_phone: bool = False, app_shows: Collection[str] = ()
+) -> list[str]:
     """What the chat says under a plan that was accepted or dismissed, in the app's own sentences (docs/plan.md 99).
     The entries with buttons of their own say theirs next to the entry (`Action.saved`)."""
     does = ordinary(plan)
@@ -384,7 +389,7 @@ def outcome(plan: dict[str, Any] | None, status: str, on_phone: bool = False) ->
             after = AGREEMENTS_AND_HOURS
         else:
             after = action.after if isinstance(action.after, After) else action.after(plan)
-        said.append(after.words(on_phone))
+        said.append(after.words(on_phone, app_shows))
     return said
 
 

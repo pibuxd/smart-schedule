@@ -158,6 +158,14 @@ def test_an_app_from_before_the_question_saves_as_it_did(api, shop, published):
     assert row.forced is True
 
 
+def test_the_app_up_to_1_0_6_can_read_the_answer(api, published):
+    """Its client refuses an answer without any of these fields, and then says that the connection failed."""
+    saved = set_hours(api, shift_of(published, MON), "07:00", "12:00").json()
+
+    assert {"assignment_id", "planned_start_time", "planned_end_time", "worked"} <= saved.keys()
+    assert saved["worked"] is None
+
+
 def test_a_report_that_breaks_rules_asks_too(api, shop, published):
     rest_between_shifts(shop)
     row = shift_of(published, MON)

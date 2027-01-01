@@ -1111,7 +1111,7 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
 - Natywna aplikacja we Flutterze na iPhone'a, iPada i Androida, z tym samym API co strona (Piotr, 27.11.2026: natywna, a nie
   strona w ramce). Wygląd, słowa i krój pisma są takie jak na stronie.
 - **Pracownik ma w niej wszystko**: „Mój grafik”, „Kiedy mogę”, prośby z asystentem, powiadomienia, zaproszenia i „Twoje dane”.
-- **Kierownik ma szybkie sprawy**: „Oddane zmiany”, „Godziny”, „Powiadomienia” i asystenta. Grafik, ustawienia i ludzie zostają
+- **Kierownik ma szybkie sprawy**: „Oddane zmiany”, „Urlopy”, „Godziny”, „Powiadomienia” i asystenta. Grafik, ustawienia i ludzie zostają
   na stronie; aplikacja otwiera właściwy ekran w przeglądarce. Nie ma w niej „Dostępu”, cen ani „Załóż firmę”
   (Apple, wytyczna 3.1.1).
 - **Kod SMS** podpowiada system: na Androidzie po jednym „Zezwól”, na iPhonie nad klawiaturą. Aplikacja nie dostaje uprawnienia
