@@ -636,6 +636,13 @@ class Toolbox:
                     row["period_id"] = row.pop("id")  # as the tools call it: the model passed it as version_id
         elif tool.name == "my_notifications" and isinstance(body, dict):
             _without_leave(body)
+        elif tool.name == "my_requests" and isinstance(body, list):
+            # What the app wrote about days left out because of a leave is leave data too (docs/plan.md 86).
+            from apps.assistant.context import without_leave
+
+            for row in body:
+                if isinstance(row, dict) and row.get("reply"):
+                    row["reply"] = without_leave(row["reply"]) or None
         elif tool.name == "deleted" and isinstance(body, dict):
             # The name of a deleted rate says its amount; a question about what was deleted is not one about money.
             for row in [*(body.get("waiting") or []), *(body.get("earlier") or [])]:

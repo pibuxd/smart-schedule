@@ -23,7 +23,7 @@ from django.utils import timezone
 from ninja.errors import HttpError
 
 from apps.accounts.models import POLISH_PREFIX, phone_for_text
-from apps.assistant import agreements, costs, giveaway, llm, marking, readings, takeover, tools
+from apps.assistant import agreements, costs, giveaway, leave_asking, llm, marking, readings, takeover, tools
 from apps.assistant import context as facts
 from apps.assistant.models import AssistantCommand, AssistantUsage, ManagerInstruction
 from apps.assistant.privacy import redact_accounts
@@ -601,7 +601,7 @@ def _confirmed_reading(row: TextRequest, asked: list[TextRequest]) -> llm.Employ
     except ValueError:
         return None
     # Hours reports and the cards with buttons were shown under the question itself.
-    shown = {key: [] for key in ("hours_changes", "give_away", "take_shift", "calendar_changes")}
+    shown = {key: [] for key in ("hours_changes", "give_away", "take_shift", "calendar_changes", "leave_days")}
     return reply.model_copy(update={"question": None, "answer": "", "answers_question": len(asked), **shown})
 
 
@@ -611,7 +611,7 @@ def _only_answers(reply: llm.EmployeeReply) -> bool:
         reply.topic == "app"
         and reply.answer.strip()
         and not (reply.preferences or reply.hours_changes or reply.question or reply.leave_to_manager)
-        and not (reply.give_away or reply.take_shift or reply.calendar_changes)
+        and not (reply.give_away or reply.take_shift or reply.calendar_changes or reply.leave_days)
     )
 
 
@@ -884,7 +884,7 @@ def _checked_reply(
         if preference.type == "stanowisko" and (preference.avoid or preference.avoid_shift_type):
             preference.avoid_position = True  # "not there" said with the flag of another type
     asks_something = reply.preferences or reply.hours_changes or reply.leave_to_manager or reply.question
-    has_cards = bool(reply.give_away or reply.take_shift or reply.calendar_changes)
+    has_cards = bool(reply.give_away or reply.take_shift or reply.calendar_changes or reply.leave_days)
     asks_something = asks_something or has_cards
     if reply.topic == "unrelated" and not asks_something:
         outcome = _Outcome(TextRequest.Status.REJECTED)
@@ -897,10 +897,16 @@ def _checked_reply(
     alone = reply.replaces_request is None and reply.answers_question is None
     other_day = alone and readings.weekdays_as_written(reply.preferences, row.text, answer)
     hours, hours_notes = checked_hours(reply.hours_changes, row, today or timezone.localdate())
+    leave = leave_asking.check(reply.leave_days, row, today or timezone.localdate())
+    if leave.to_manager:
+        # Days the button cannot ask for (availability already collected, a schedule arranged): the manager reads the
+        # message, as every wish for a leave before there was a button.
+        reply.leave_to_manager = True
     prepared = [
         (giveaway, *giveaway.check(reply.give_away, row)),
         (takeover, *takeover.check(reply.take_shift, row)),
         (marking, *marking.check(_marks_asked_for(reply, row, alone), row, today or timezone.localdate())),
+        (leave_asking, leave.cards, leave.notes),
     ]
     # Up to MAX_QUESTIONS questions in a row about one request: each answer is read with the earlier messages, and
     # what is still unclear after the last one goes to the manager.
@@ -931,6 +937,8 @@ def _checked_reply(
         if not question:
             question = _hours_meaning_question(reply)
             why = "około czy co najmniej" if question else ""
+        if not question and leave.unclear:
+            question, why = leave_asking.WHICH_DAYS, "dni urlopu"
         if not question and unclear:
             question, why = UNCLEAR_QUESTION, "niejasne pytanie"
     if question and can_ask:
@@ -988,6 +996,9 @@ def _checked_reply(
         outcome.cards = [card for _, cards, _ in used for card in cards]
         added = [words for module, cards, notes in used for words in (module.ready(cards), *notes)]
         outcome.reply = " ".join(filter(None, [said, *added]))
+    if leave.to_manager and outcome.status == TextRequest.Status.NEEDS_MANAGER:
+        outcome.reply = " ".join(filter(None, [outcome.reply, leave_asking.TO_MANAGER]))
+        outcome.tell_managers = outcome.tell_managers or leave.arranged
     return outcome
 
 
@@ -1014,7 +1025,7 @@ def _kept_from_the_manager(reply: llm.EmployeeReply, answer: str, raw: dict[str,
     answer goes to the manager would show them the whole message (24.12.2026)."""
     outcome = _Outcome(TextRequest.Status.ANSWERED)
     said = [x for x in readings.sentences(answer) if NOT_PASSED_ON.search(x) or not _PROMISE.search(x)]
-    has_cards = reply.give_away or reply.take_shift or reply.calendar_changes
+    has_cards = reply.give_away or reply.take_shift or reply.calendar_changes or reply.leave_days
     asked = reply.preferences or reply.hours_changes or has_cards or reply.question
     outcome.reply = " ".join([*said, COMPLAINT_NOTE] if asked else said)
     outcome.raw = raw

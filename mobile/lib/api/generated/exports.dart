@@ -51,6 +51,8 @@ export 'availability/models/grid_period_out.dart';
 export 'availability/models/grid_period_out_status.dart';
 export 'availability/models/hours_proposal_out.dart';
 export 'availability/models/hours_proposal_out_sent_status.dart';
+export 'availability/models/leave_ask_out.dart';
+export 'availability/models/leave_ask_out_status.dart';
 export 'availability/models/manager_request_out.dart';
 export 'availability/models/manager_request_out_ended_by.dart';
 export 'availability/models/manager_request_out_manager_priority.dart';

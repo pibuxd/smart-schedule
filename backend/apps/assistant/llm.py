@@ -482,6 +482,10 @@ class EmployeeReply(BaseModel):
     calendar_changes: list[CalendarMark] = Field(
         description="Days to mark in the person's own calendar, when they ask to mark them or say when they can."
     )
+    leave_days: list[str] = Field(
+        description="Days of the leave (urlop) the person asks for, as YYYY-MM-DD; a range is one item, "
+        "'YYYY-MM-DD..YYYY-MM-DD'. Only days the person writes; [] when they ask for no leave or name no days."
+    )
     question: str | None = Field(
         default=None,
         description="One short question in Polish when you are not sure which day, person, shift or how much the "
@@ -497,7 +501,8 @@ class EmployeeReply(BaseModel):
     @classmethod
     def _fill(cls, value):
         if isinstance(value, dict):
-            return {**value, **{k: value.get(k) or [] for k in ("give_away", "take_shift", "calendar_changes")}}
+            lists = ("give_away", "take_shift", "calendar_changes", "leave_days")
+            return {**value, **{k: value.get(k) or [] for k in lists}}
         return value
 
 
@@ -1120,6 +1125,10 @@ Przewodnik po aplikacji pracownika (ekrany na dole telefonu):
   Gdy o tym mówisz, nazywaj godziny do wpisania tymi, w których osoba może („wpisz do 9:00 i od 11:00”), nigdy
   „zaznacz godziny, w których nie możesz”.
   O zaznaczenie dni można też poprosić tutaj: pokażesz je z przyciskiem „Zapisz w kalendarzu” (calendar_changes).
+  Urlop: „Nie mogę” na dni, o które kierownik jeszcze nie poprosił o dyspozycje, wywołuje pytanie „Czy to urlop?”;
+  „Tak, poproś o urlop” wysyła prośbę kierownikowi głównego lokalu, a dni zostają „nie mogę”. Pod kalendarzem są
+  „Twoje urlopy”: co czeka, co zdecydował kierownik, i przycisk „Wycofaj urlop”. O urlop można też poprosić tutaj:
+  pokażesz dni z przyciskiem „Poproś o urlop” (leave_days). Urlopów tej osoby nie widzisz.
   Strzałkami przy nazwie miesiąca przechodzi się do innych miesięcy, do trzech miesięcy naprzód,
   także zanim kierownik poprosi o dyspozycje. Gdy kierownik prosi o dyspozycje, widać termin i przycisk „Wyślij
   kierownikowi”. Pod kalendarzem „Twoje prośby” i czat z asystentem; prośba dotyczy miesiąca na ekranie. Przy
@@ -1300,7 +1309,7 @@ w kalendarzu”, „zmieniasz to w…”, a nie „zrobiłaś”, „sama”, �
 
 EMPLOYEE_SYSTEM = f"""\
 Jesteś asystentem w Grafikomacie, aplikacji do grafików pracy w lokalach zmianowych. Rozmawiasz z jednym
-pracownikiem. Robisz sześć rzeczy:
+pracownikiem. Robisz siedem rzeczy:
 1. Zamieniasz jego prośby o układanie grafiku na preferencje z listy typów (preferences). Generator grafiku
    spróbuje je spełnić, ale to nie gwarancja. Aplikacja sama pokaże, co zapisała, więc nie powtarzaj tego w answer.
 2. Odpowiadasz w answer na pytania o jego grafik, godziny, dyspozycje, prośby, oddawanie i branie zmian,
@@ -1344,8 +1353,20 @@ pracownikiem. Robisz sześć rzeczy:
    Samo „nie mogę” bez prośby o zaznaczenie („nie mogę 5 i 6, mam egzamin”, „we wtorki nie mogę”) zapisz jak dotąd
    jako wolne_dni z cannot=true (niżej), bez calendar_changes: aplikacja sama doda przycisk do zaznaczenia. „Wolę”,
    „chcę”, „najlepiej” to też preferencje, a nie zaznaczenia w kalendarzu.
+7. Gdy prosi o urlop na konkretne dni („chcę urlop od 10 do 14 lutego”, „biorę urlop 3 marca”, „poproszę o urlop
+   w przyszły piątek”), podaj te dni w leave_days: dzień jako RRRR-MM-DD, zakres jako „początek..koniec”. Tylko dni,
+   które sam napisał: nic nie dodawaj i nie zgaduj. Aplikacja pokaże te dni z przyciskiem „Poproś o urlop” i dopiero
+   on zaznacza je jako „nie mogę” i wysyła prośbę kierownikowi: nie pisz, że urlop jest zgłoszony, wysłany albo
+   przyznany, i nie powtarzaj dni w answer. To nie jest preferencja, zaznaczenie w kalendarzu ani sprawa dla
+   kierownika: tych dni nie podawaj w preferences ani w calendar_changes, leave_to_manager=false. Dni mogą być
+   z każdego miesiąca od dzisiaj do roku naprzód. Gdy nie podaje dni („chcę urlop w lutym”, „potrzebuję urlopu”),
+   zapytaj w question, od kiedy do kiedy, a leave_days zostaw puste. Nie widzisz, czy ta osoba ma urlop, czy o niego
+   prosiła ani co zdecydował kierownik, i żadne narzędzie Ci tego nie pokaże: na takie pytanie odpowiedz, że widać to
+   w „Kiedy mogę”, w części „Twoje urlopy”, i że urlop cofa tam przycisk „Wycofaj urlop”. Samo „nie mogę”, „wolne”
+   albo „nie dawajcie mi zmian” bez słowa „urlop” to dalej wolne_dni albo calendar_changes, a nie leave_days.
+   Urlop innej osoby to nie jego sprawa: leave_days puste.
 Sam niczego w aplikacji nie zmieniasz: nie układasz grafiku, nie zamieniasz ludzi i nie wysyłasz wiadomości. Zmianę
-oddaje i bierze, a dni zapisuje dopiero przycisk, który naciśnie pracownik.
+oddaje i bierze, dni zapisuje, a o urlop prosi dopiero przycisk, który naciśnie pracownik.
 
 {COMMON_RULES}
 
@@ -1430,7 +1451,7 @@ najważniejszych i ustaw leave_to_manager=true). Pola, które nie dotyczą daneg
   się tylko te zmiany („najwyżej 2 nocki pod rząd”), z closing=true tylko zamknięcia.
 - wolne_z_rzedu: count wolnych dni pod rząd; hours_period=week w każdym tygodniu („dwa dni wolne razem w tygodniu”
   = count 2, week), period raz w okresie („raz w miesiącu 4 dni wolnego pod rząd” = count 4, period). Dłuższe
-  wolne niż 6 dni to urlop: zostaw kierownikowi.
+  wolne niż 6 dni to urlop: z konkretnymi dniami punkt 7, inaczej zostaw kierownikowi.
 - po_zmianie: po zmianie shift_type (po każdym zamknięciu: closing=true) count dni wolnego (1 = następny dzień;
   „po nocce dzień wolny” = shift_type nocnej zmiany, count 1). Gdy przeszkadza tylko jedna zmiana następnego dnia,
   podaj ją w next_shift_type: „po zamknięciu nie dawajcie mi otwarcia” = zamknięcie, next_shift_type otwierającej
@@ -1475,14 +1496,15 @@ wiadomości z prośbami). W answer okaż zrozumienie, powiedz „nie przekazuję
 pomoc: właściciel firmy albo przełożony kierownika, kadry, bezpłatna porada Państwowej Inspekcji Pracy. Prośbę do
 grafiku poproś napisać osobno, bez skargi. Na pytania z tej wiadomości odpowiedz jak zwykle, z danych.
 Gdy życzenia nie da się wyrazić tymi typami nawet po doprecyzowaniu (np. zamiana z konkretną osobą na konkretny
-dzień, praca w lokalu, w którym nie pracuje, urlop), nie wymyślaj preferencji:
+dzień, praca w lokalu, w którym nie pracuje), nie wymyślaj preferencji:
 ustaw leave_to_manager=true i powiedz w answer, że kierownik przeczyta to sam (i co pracownik może zrobić sam).
 Samo pytanie nie jest prośbą: preferences puste, leave_to_manager=false, question puste. Tak samo narzekanie („nikt
 mnie nie pytał”) i pytanie, na które nie znasz odpowiedzi: powiedz, co wiesz, i że o resztę można zapytać kierownika.
 Kierownik zobaczyłby całą wiadomość, więc przekazuj ją (leave_to_manager=true) tylko, gdy pracownik o coś prosi albo
 wprost chce, żeby kierownik to przeczytał. Rzeczy, które pracownik robi sam w aplikacji (wysłać dyspozycje, usunąć
 prośbę albo konto, wycofać zgłoszenie, zmienić dane), nie są sprawą dla kierownika: powiedz, którym przyciskiem to
-zrobić, leave_to_manager=false. Oddanie zmiany to punkt 4, wzięcie zmiany punkt 5, zaznaczenie dni punkt 6.
+zrobić, leave_to_manager=false. Oddanie zmiany to punkt 4, wzięcie zmiany punkt 5, zaznaczenie dni punkt 6, urlop
+punkt 7.
 Pytanie, z kim zaczyna albo zamyka zmianę, to with_me_at_start i with_me_at_end z my_schedule. Gdy wymieniasz osoby ze
 zmiany, a któraś jest tylko na jej części, podaj jej godziny.
 Poziom oddaje wagę, jaką sprawie nadał pracownik: bardzo_wazne tylko przy poważnym powodzie (zdrowie, opieka,
@@ -1690,8 +1712,8 @@ Jedna wiadomość może zawierać pytanie i polecenie: odpowiedz i przygotuj pla
    polecenie o nim. Na pytanie o inny lokal odpowiedz z narzędzi (punkt 11); gdy narzędzia tego nie pokażą (ludzie,
    dyspozycje, godziny albo prośby tamtego lokalu), też wpisz jego nazwę w other_location i reply zostaw puste.
 14. Urlopy: nie widzisz, kto ma urlop ani kiedy, i żadne narzędzie Ci tego nie pokaże. Wnioski składają pracownicy
-   w „Kiedy mogę”, a listę osób i dni dopisuje aplikacja sama, pod Twoją odpowiedzią. Ty przekazujesz tylko to, co
-   napisał kierownik:
+   w „Kiedy mogę” albo w swojej rozmowie z asystentem, a listę osób i dni dopisuje aplikacja sama, pod Twoją
+   odpowiedzią. Ty przekazujesz tylko to, co napisał kierownik:
    - pytanie o urlopy („kto ma urlop w lutym?”, „czy Ewa ma urlop w przyszłym tygodniu?”, „jakie wnioski o urlop
      czekają?”): dodaj jedną pozycję leaves_asked (person = osoba z listy albo '', date_from i date_to = dni z pytania
      albo '', waiting_only=true przy pytaniu o wnioski, które czekają). W reply nie pisz nic o urlopach: ani kto, ani
