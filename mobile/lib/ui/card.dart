@@ -39,11 +39,13 @@ class AppCard extends StatelessWidget {
   }
 }
 
-/// A card of rows, which have their own padding and reach its edges, with a thin line between them.
+/// A card of rows, which have their own padding and reach its edges, with a thin line between them. [total] is their
+/// sum, under a thick line like the last row of the website's tables.
 class ListCard extends StatelessWidget {
-  const ListCard({super.key, required this.children});
+  const ListCard({super.key, required this.children, this.total});
 
   final List<Widget> children;
+  final Widget? total;
 
   @override
   Widget build(BuildContext context) {
@@ -55,6 +57,7 @@ class ListCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             for (final (i, row) in children.indexed) ...[if (i > 0) const CardLine(), row],
+            if (total != null) ...[const Divider(height: 2, thickness: 2, color: AppColors.ink), total!],
           ],
         ),
       ),

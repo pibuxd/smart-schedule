@@ -16,6 +16,7 @@ import '../../ui/card.dart';
 import '../../ui/fold.dart';
 import '../../ui/heading.dart';
 import '../../ui/sheet.dart';
+import '../../ui/squares.dart';
 import '../../ui/status.dart';
 import '../../ui/theme.dart';
 import '../requests/ai_consent.dart';
@@ -25,7 +26,7 @@ import 'manager_data.dart';
 import 'website_screen.dart';
 
 const _muted = TextStyle(fontSize: 14, color: AppColors.inkMuted);
-const _divider = TextStyle(fontSize: 12, color: AppColors.inkMuted);
+const _divider = TextStyle(fontSize: 13, color: AppColors.inkMuted);
 
 /// How long an answer usually takes; after that the chat says it takes longer and stops asking. A list of people
 /// (a file sent from the website) takes the model longer.
@@ -298,13 +299,6 @@ class _ManagerChatPageState extends ConsumerState<ManagerChatPage> {
             ),
           ],
         ),
-        actions: [
-          IconButton(
-            tooltip: 'Jak działa asystent',
-            icon: const Icon(Icons.info_outline),
-            onPressed: () => showAboutManagerAssistant(context),
-          ),
-        ],
       ),
       body: body,
     );
@@ -421,7 +415,7 @@ class _ManagerAssistantChatState extends ConsumerState<ManagerAssistantChat> {
       feed = ListView(
         padding: columnPadding(context, top: gutter, bottom: gutter),
         children: [
-          const CardTitle('W czym mogę pomóc?'),
+          const SectionTitle('W czym mogę pomóc?'),
           const SizedBox(height: 8),
           const Text('Zapytaj o grafik, dyspozycje i godziny albo opisz zasadę układania grafiku.', style: _muted),
           const SizedBox(height: 8),
@@ -889,7 +883,7 @@ class _Proposal extends StatelessWidget {
               SizedBox(width: 4),
               Text(
                 'Zatwierdzona',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.prefer),
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.prefer),
               ),
             ],
           )
@@ -899,10 +893,10 @@ class _Proposal extends StatelessWidget {
             children: [
               Icon(Icons.close, size: 16, color: AppColors.inkMuted),
               SizedBox(width: 4),
-              Text('Odrzucona', style: TextStyle(fontSize: 12, color: AppColors.inkMuted)),
+              Text('Odrzucona', style: TextStyle(fontSize: 13, color: AppColors.inkMuted)),
             ],
           )
-        : Text(label ?? '', style: const TextStyle(fontSize: 12, color: AppColors.inkMuted));
+        : Text(label ?? '', style: const TextStyle(fontSize: 13, color: AppColors.inkMuted));
     return ListCard(
       children: [
         Container(
@@ -931,14 +925,17 @@ class _Proposal extends StatelessWidget {
                   children: [
                     ExcludeSemantics(
                       child: Container(
-                        width: 22,
-                        height: 22,
+                        // No blue circle: it would look like something to tap.
+                        constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
                         margin: const EdgeInsets.only(top: 1),
                         alignment: Alignment.center,
-                        decoration: const BoxDecoration(color: AppColors.accentSoft, shape: BoxShape.circle),
+                        decoration: BoxDecoration(
+                          color: AppColors.markFact,
+                          borderRadius: BorderRadius.circular(AppRadius.sm),
+                        ),
                         child: Text(
                           '${i + 1}',
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.ink),
+                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.ink),
                         ),
                       ),
                     ),
@@ -1171,6 +1168,8 @@ class _RunProgressState extends ConsumerState<RunProgress> {
         children: [
           Row(
             children: [
+              const MarkSquares(working: true),
+              const SizedBox(width: 8),
               Expanded(
                 child: Semantics(
                   liveRegion: true,

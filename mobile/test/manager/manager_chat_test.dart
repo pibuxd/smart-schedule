@@ -164,6 +164,13 @@ ButtonStyleButton buttonWith(WidgetTester tester, String text) => tester.widget<
 );
 
 void main() {
+  testWidgets('says how the assistant works from one button, under the field', (tester) async {
+    await openChat(tester, chatApi());
+    expect(find.byIcon(Icons.info_outline), findsOneWidget);
+    await tapOn(tester, find.text('Jak działa asystent'));
+    expect(find.textContaining('Ty decydujesz: to, co proponuje asystent'), findsOneWidget);
+  });
+
   group('Consent to the assistant', () {
     testWidgets('is asked before the first message and opens the chat on „Zgadzam się”', (tester) async {
       final server = chatApi();

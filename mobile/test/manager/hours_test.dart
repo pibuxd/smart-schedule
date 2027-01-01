@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../helpers.dart';
 import 'manager_helpers.dart';
 
-// The website's `HoursScreen.test.tsx`, case by case; the month's table is a list of cards on a phone.
+// The website's `HoursScreen.test.tsx`, case by case; the month's table is a list of rows on a phone.
 
 Map<String, Object?> change([Map<String, Object?> over = const {}]) => {
   'id': 'h1',
@@ -109,8 +109,8 @@ FakeServer api({
 Future<void> show(WidgetTester tester, FakeServer server) =>
     startManager(tester, server, at: '/kierownik/godziny', now: DateTime(2026, 11, 21, 12));
 
-/// The card of one person in the month's hours.
-Finder card(String name) => find.ancestor(of: find.text(name), matching: find.byType(Container)).first;
+/// The row of one person in the hours of the month.
+Finder card(String name) => find.ancestor(of: find.text(name), matching: find.byType(Padding)).first;
 
 ButtonStyleButton buttonFor(WidgetTester tester, String label) => tester.widget<ButtonStyleButton>(
   find.ancestor(of: find.bySemanticsLabel(label), matching: find.bySubtype<ButtonStyleButton>()).first,

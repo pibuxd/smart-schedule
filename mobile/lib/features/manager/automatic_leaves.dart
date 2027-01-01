@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../api/client.dart';
 import '../../api/errors.dart';
 import '../../api/generated/exports.dart';
+import '../../ui/card.dart';
 import '../../ui/fold.dart';
 import '../../ui/status.dart';
 import '../../ui/theme.dart';
@@ -50,16 +51,19 @@ class AutomaticLeaves extends StatelessWidget {
               'Urlop zatwierdza się od razu, gdy pracownik o niego poprosi. Dostaniesz powiadomienie i możesz cofnąć '
               'zgodę.',
             ),
-            for (final location in locations) ...[
-              const SizedBox(height: 8),
-              _Switch(
-                key: ValueKey(location.id),
-                companyId: companyId,
-                location: location,
-                label: several ? location.name : 'Zatwierdzaj urlopy automatycznie',
-                readOnly: readOnly,
-              ),
-            ],
+            const SizedBox(height: 12),
+            ListCard(
+              children: [
+                for (final location in locations)
+                  _Switch(
+                    key: ValueKey(location.id),
+                    companyId: companyId,
+                    location: location,
+                    label: several ? location.name : 'Zatwierdzaj urlopy automatycznie',
+                    readOnly: readOnly,
+                  ),
+              ],
+            ),
             const SizedBox(height: 12),
             const Text('Także po włączeniu decydujesz o prośbach:', style: _small),
             for (final which in const [
@@ -137,11 +141,6 @@ class _SwitchState extends ConsumerState<_Switch> {
         // Its own Material, so the tap's ripple shows on the card.
         Material(
           color: AppColors.surface,
-          shape: RoundedRectangleBorder(
-            side: const BorderSide(color: AppColors.line),
-            borderRadius: BorderRadius.circular(AppRadius.lg),
-          ),
-          clipBehavior: Clip.antiAlias,
           child: SwitchListTile.adaptive(
             title: Text(widget.label, style: const TextStyle(fontWeight: FontWeight.w600)),
             value: _picked ?? widget.location.leaveWithoutApproval,
@@ -150,7 +149,11 @@ class _SwitchState extends ConsumerState<_Switch> {
             contentPadding: const EdgeInsets.symmetric(horizontal: 16),
           ),
         ),
-        if (_error != null) ...[const SizedBox(height: 8), InlineError(errorMessage(_error, networkProblem))],
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: InlineError(errorMessage(_error, networkProblem)),
+          ),
       ],
     );
   }

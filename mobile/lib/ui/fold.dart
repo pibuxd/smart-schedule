@@ -12,6 +12,7 @@ class Fold extends StatefulWidget {
     required this.title,
     required this.child,
     this.status,
+    this.tags = const [],
     this.description,
     this.initiallyOpen = false,
   });
@@ -21,6 +22,9 @@ class Fold extends StatefulWidget {
 
   /// A few words at the end of the folded heading ("2 zmiany · czeka na kierownika: 1").
   final InlineSpan? status;
+
+  /// Tags beside the heading. Not in [status]: a widget inside a text grows twice when the phone's text is enlarged.
+  final List<Widget> tags;
   final String? description;
 
   /// Open at first, e.g. when a tapped notification is about something inside.
@@ -51,16 +55,24 @@ class _FoldState extends State<Fold> {
             child: Row(
               children: [
                 Expanded(
-                  child: Text.rich(
-                    TextSpan(
-                      children: [
-                        TextSpan(text: widget.title, style: heading),
-                        if (widget.status != null) ...[
-                          const TextSpan(text: '  '),
-                          TextSpan(style: const TextStyle(fontSize: 14), children: [widget.status!]),
-                        ],
-                      ],
-                    ),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(text: widget.title, style: heading),
+                            if (widget.status != null) ...[
+                              const TextSpan(text: '  '),
+                              TextSpan(style: const TextStyle(fontSize: 14), children: [widget.status!]),
+                            ],
+                          ],
+                        ),
+                      ),
+                      ...widget.tags,
+                    ],
                   ),
                 ),
                 const SizedBox(width: 4),

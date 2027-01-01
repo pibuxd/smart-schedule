@@ -11,7 +11,9 @@ import '../../ui/fold.dart';
 import '../../ui/heading.dart';
 import '../../ui/sheet.dart';
 import '../../ui/status.dart';
+import '../../ui/tag.dart';
 import '../../ui/theme.dart';
+import '../availability/state_look.dart';
 import '../schedule/schedule_data.dart';
 import 'manager_data.dart';
 
@@ -89,30 +91,6 @@ class ChoiceField extends StatelessWidget {
   }
 }
 
-/// A small label next to a name ("chce wziąć", the person's home location).
-class Tag extends StatelessWidget {
-  const Tag(this.text, {super.key, this.accent = false});
-
-  final String text;
-  final bool accent;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      // No frame and no blue words: a framed pill is taken for a button.
-      decoration: BoxDecoration(
-        color: accent ? AppColors.accentSoft : AppColors.paper,
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-      ),
-      child: Text(
-        text,
-        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: accent ? AppColors.ink : AppColors.inkMuted),
-      ),
-    );
-  }
-}
-
 /// The location to work on: a choice when the manager has several, the only one otherwise. [builder] gets its id.
 class LocationChoice extends ConsumerStatefulWidget {
   const LocationChoice({super.key, required this.companyId, required this.builder});
@@ -172,7 +150,7 @@ class ChangeStaffing extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const CardTitle('Zmień obsadę sam'),
+        const SectionTitle('Zmień obsadę sam'),
         const SizedBox(height: 4),
         const Text('Wpisz inną osobę albo zamień dwie osoby w opublikowanym grafiku. Także po fakcie.', style: _small),
         const SizedBox(height: 12),
@@ -383,20 +361,10 @@ class _PersonPickerState extends ConsumerState<_PersonPicker> with _SheetChange 
             Fold(
               title: 'Z innych lokali (${away.length})',
               initiallyOpen: here.isEmpty,
-              status: TextSpan(
-                children: [
-                  if (wantingAway > 0)
-                    WidgetSpan(
-                      alignment: PlaceholderAlignment.middle,
-                      child: Padding(
-                        padding: const EdgeInsets.only(right: 6),
-                        child: Tag('chce wziąć: $wantingAway', accent: true),
-                      ),
-                    ),
-                  if (freeAway > 0)
-                    WidgetSpan(alignment: PlaceholderAlignment.middle, child: Tag('mogą przyjść: $freeAway')),
-                ],
-              ),
+              tags: [
+                if (wantingAway > 0) Tag('chce wziąć: $wantingAway', tone: TagTone.done),
+                if (freeAway > 0) Tag('mogą przyjść: $freeAway'),
+              ],
               child: _CandidateList(candidates: away, busy: busy, onPut: put),
             ),
           ],
@@ -457,7 +425,7 @@ class _CandidateList extends StatelessWidget {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(c.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                    if (c.wants) const Tag('chce wziąć', accent: true),
+                    if (c.wants) const Tag('chce wziąć', tone: TagTone.done),
                     if (!c.here) Tag(c.homeLocationName),
                   ],
                 ),
@@ -572,17 +540,13 @@ class _SwapPickerState extends ConsumerState<_SwapPicker> with _SheetChange {
           ),
           const SizedBox(height: 12),
           for (final s in rows.where((s) => s.shift.date == shown)) ...[
-            OutlinedButton(
-              style: OutlinedButton.styleFrom(
-                backgroundColor: other?.id == s.id ? AppColors.accentSoft : null,
-                alignment: Alignment.centerLeft,
-              ),
-              onPressed: () => _pick(s),
-              child: Semantics(
-                selected: other?.id == s.id,
-                child: Text(
-                  '${s.employeeName}, ${timeRange(s.shift.startTime, s.shift.endTime)}, ${s.shift.positionName}',
-                ),
+            ChoiceBox(
+              chosen: other?.id == s.id,
+              onTap: () => _pick(s),
+              alignment: Alignment.centerLeft,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              child: Text(
+                '${s.employeeName}, ${timeRange(s.shift.startTime, s.shift.endTime)}, ${s.shift.positionName}',
               ),
             ),
             const SizedBox(height: 8),

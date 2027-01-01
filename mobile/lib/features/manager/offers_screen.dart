@@ -217,9 +217,11 @@ class _OfferCardState extends ConsumerState<_OfferCard> {
             const SizedBox(height: 6),
             Text(
               _status(offer),
-              style: TextStyle(fontWeight: FontWeight.w600, color: waiting ? AppColors.preferNot : AppColors.inkMuted),
+              style: TextStyle(fontWeight: FontWeight.w600, color: waiting ? AppColors.ink : AppColors.inkMuted),
             ),
             for (final claim in pending) ...[
+              const SizedBox(height: 12),
+              const CardLine(),
               const SizedBox(height: 12),
               _ClaimRow(
                 claim: claim,
@@ -291,35 +293,30 @@ class _ClaimRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final possible = claim.problems.isEmpty;
-    return Hollow(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('Chce wziąć: ${claim.name}', style: const TextStyle(fontWeight: FontWeight.w600)),
-          if (claim.homeLocationName != location)
-            Text(
-              'Na co dzień: ${claim.homeLocationName}',
-              style: const TextStyle(fontSize: 14, color: AppColors.inkMuted),
-            ),
-          for (final problem in claim.problems)
-            Text(problem, style: const TextStyle(fontSize: 14, color: AppColors.cannot)),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              FilledButton(
-                onPressed: disabled || !possible ? null : onApprove,
-                child: Text('Zatwierdź: ${claim.name}'),
-              ),
-              OutlinedButton(
-                onPressed: disabled ? null : onReject,
-                child: Semantics(label: 'Odrzuć: ${claim.name}', excludeSemantics: true, child: const Text('Odrzuć')),
-              ),
-            ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Chce wziąć: ${claim.name}', style: const TextStyle(fontWeight: FontWeight.w600)),
+        if (claim.homeLocationName != location)
+          Text(
+            'Na co dzień: ${claim.homeLocationName}',
+            style: const TextStyle(fontSize: 14, color: AppColors.inkMuted),
           ),
-        ],
-      ),
+        for (final problem in claim.problems)
+          Text(problem, style: const TextStyle(fontSize: 14, color: AppColors.cannot)),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            FilledButton(onPressed: disabled || !possible ? null : onApprove, child: Text('Zatwierdź: ${claim.name}')),
+            OutlinedButton(
+              onPressed: disabled ? null : onReject,
+              child: Semantics(label: 'Odrzuć: ${claim.name}', excludeSemantics: true, child: const Text('Odrzuć')),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }
