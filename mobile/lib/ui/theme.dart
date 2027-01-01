@@ -41,12 +41,21 @@ abstract final class AppColors {
 /// How tall the edge under a button is: it stands on it like a key, and sinks into it under the finger.
 const double buttonEdge = 3;
 
+/// The lower edge under a helper button ([AppButtons.helper]).
+const double helperEdge = 2;
+
 /// The shape of every button and of everything else that can be tapped ([RaisedBox]): a rounded box standing on a darker
 /// edge along its bottom, which sinks into it while pressed ([sunk] 1). Older people took flat blue words for text
 /// (Piotr's father, 25.12.2026, docs/spec.md "Przyciski odróżnione od tekstu"). The box keeps its whole height, so
 /// nothing around it moves.
 class RaisedBorder extends OutlinedBorder {
-  const RaisedBorder({super.side, this.edgeColor = AppColors.control, this.sunk = 0, this.radius = AppRadius.md});
+  const RaisedBorder({
+    super.side,
+    this.edgeColor = AppColors.control,
+    this.sunk = 0,
+    this.radius = AppRadius.md,
+    this.depth = buttonEdge,
+  });
 
   final Color edgeColor;
 
@@ -54,11 +63,14 @@ class RaisedBorder extends OutlinedBorder {
   final double sunk;
   final double radius;
 
+  /// How tall the edge is ([helperEdge] under a helper button).
+  final double depth;
+
   Rect _face(Rect rect) => Rect.fromLTRB(
     rect.left,
-    rect.top + buttonEdge * sunk,
+    rect.top + depth * sunk,
     rect.right,
-    math.max(rect.top + buttonEdge * sunk, rect.bottom - buttonEdge * (1 - sunk)),
+    math.max(rect.top + depth * sunk, rect.bottom - depth * (1 - sunk)),
   );
 
   RRect _round(Rect rect) => RRect.fromRectAndRadius(rect, Radius.circular(radius));
@@ -84,7 +96,7 @@ class RaisedBorder extends OutlinedBorder {
     final face = _face(rect);
     if (sunk < 1 && edgeColor.a > 0) {
       // Where the face would be when pressed, less where it is now: a crescent along the bottom.
-      final down = Rect.fromLTRB(rect.left, rect.top + buttonEdge, rect.right, rect.bottom);
+      final down = Rect.fromLTRB(rect.left, rect.top + depth, rect.right, rect.bottom);
       final edge = Path.combine(
         PathOperation.difference,
         Path()..addRRect(_round(down)),
@@ -103,11 +115,12 @@ class RaisedBorder extends OutlinedBorder {
     edgeColor: edgeColor ?? this.edgeColor,
     sunk: sunk ?? this.sunk,
     radius: radius,
+    depth: depth,
   );
 
   @override
   ShapeBorder scale(double t) =>
-      RaisedBorder(side: side.scale(t), edgeColor: edgeColor, sunk: sunk, radius: radius * t);
+      RaisedBorder(side: side.scale(t), edgeColor: edgeColor, sunk: sunk, radius: radius * t, depth: depth * t);
 
   @override
   ShapeBorder? lerpFrom(ShapeBorder? a, double t) {
@@ -117,6 +130,7 @@ class RaisedBorder extends OutlinedBorder {
         edgeColor: Color.lerp(a.edgeColor, edgeColor, t)!,
         sunk: lerpDouble(a.sunk, sunk, t)!,
         radius: lerpDouble(a.radius, radius, t)!,
+        depth: lerpDouble(a.depth, depth, t)!,
       );
     }
     return super.lerpFrom(a, t);
@@ -134,26 +148,27 @@ class RaisedBorder extends OutlinedBorder {
       other.side == side &&
       other.edgeColor == edgeColor &&
       other.sunk == sunk &&
-      other.radius == radius;
+      other.radius == radius &&
+      other.depth == depth;
 
   @override
-  int get hashCode => Object.hash(side, edgeColor, sunk, radius);
+  int get hashCode => Object.hash(side, edgeColor, sunk, radius, depth);
 }
 
 /// [RaisedBorder] for a button's states: down while pressed, flat (no edge) while it cannot be used.
-WidgetStateProperty<OutlinedBorder> raisedShape({Color edge = AppColors.control}) {
+WidgetStateProperty<OutlinedBorder> raisedShape({Color edge = AppColors.control, double depth = buttonEdge}) {
   return WidgetStateProperty.resolveWith((states) {
-    if (states.contains(WidgetState.disabled)) return const RaisedBorder(edgeColor: Color(0x00000000));
-    return RaisedBorder(edgeColor: edge, sunk: states.contains(WidgetState.pressed) ? 1 : 0);
+    if (states.contains(WidgetState.disabled)) return RaisedBorder(edgeColor: const Color(0x00000000), depth: depth);
+    return RaisedBorder(edgeColor: edge, sunk: states.contains(WidgetState.pressed) ? 1 : 0, depth: depth);
   });
 }
 
 /// Keeps a button's words on its face: [RaisedBorder] takes the edge off the box, which the button's padding does not
 /// know, so a label of two lines would run into the frame. They go down with the face ([sunk]: a chosen tile's).
-ButtonLayerBuilder raisedLabel({bool sunk = false}) => (context, states, child) {
+ButtonLayerBuilder raisedLabel({bool sunk = false, double depth = buttonEdge}) => (context, states, child) {
   final down = sunk || (states.contains(WidgetState.pressed) && !states.contains(WidgetState.disabled));
   return Padding(
-    padding: EdgeInsets.only(top: down ? 4 + buttonEdge : 4, bottom: down ? 4 : 4 + buttonEdge),
+    padding: EdgeInsets.only(top: down ? 4 + depth : 4, bottom: down ? 4 : 4 + depth),
     child: child,
   );
 };
@@ -186,6 +201,26 @@ abstract final class AppButtons {
         side: WidgetStateProperty.resolveWith(
           (states) =>
               BorderSide(color: states.contains(WidgetState.disabled) ? AppColors.line : AppColors.control, width: 2),
+        ),
+      );
+
+  /// A helper button: an example question for the assistant, "Jak działa asystent" (docs/spec.md "Przyciski odróżnione
+  /// od tekstu"). Still a box on an edge, but low, thin and with black words, so it does not compete with what the
+  /// screen is for. For a [TextButton]; a finger still gets the theme's 48 px, as unseen room above and under it.
+  static ButtonStyle helper() =>
+      TextButton.styleFrom(
+        minimumSize: const Size(0, 36),
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        foregroundColor: AppColors.ink,
+        iconColor: AppColors.accent,
+        iconSize: 16,
+        textStyle: const TextStyle(fontFamily: appFont, fontSize: 14, fontWeight: FontWeight.w500),
+        tapTargetSize: MaterialTapTargetSize.padded,
+        foregroundBuilder: raisedLabel(depth: helperEdge),
+      ).copyWith(
+        shape: raisedShape(depth: helperEdge),
+        side: WidgetStateProperty.resolveWith(
+          (states) => BorderSide(color: states.contains(WidgetState.disabled) ? AppColors.line : AppColors.control),
         ),
       );
 

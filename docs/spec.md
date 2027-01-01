@@ -1042,6 +1042,9 @@ i w aplikacji:
 
 - **Każdy przycisk to wypukłe pudełko** z ciemniejszą krawędzią u dołu. Są trzy rodzaje: główny (najwyżej jeden na ekranie),
   zwykły i cichy. Nie ma przycisków z samych słów. Zakładki to nie przyciski: mają ikonę i słowo.
+- **Przyciski pomocnicze są mniejsze**: przykładowe polecenia dla asystenta, „Jak działa asystent”, „O prośbach i Twoich
+  danych”, historia, zakończone wpisy i rzadko potrzebne pola. Są niskie, mają cienką ramkę i czarny napis, stoją obok
+  siebie i nie zajmują całej szerokości, ale palcem trafia się w nie tak samo łatwo.
 - **Podkreślenie znaczy link** w treści zdania. **Niebieski znaczy „da się stuknąć”.**
 - **Ramki kontrolek** mają kontrast co najmniej 3:1 z tłem. Jasna linia jest tylko dla kart i podziałów.
 - **Zwijane sekcje** wyglądają jak przyciski i mają strzałkę po prawej.

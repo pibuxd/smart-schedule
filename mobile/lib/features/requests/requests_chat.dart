@@ -302,13 +302,13 @@ class _RequestsChatState extends ConsumerState<RequestsChat> {
                 : 'Prośby na ten okres są już zamknięte. Jeśli coś się zmieniło, porozmawiaj z kierownikiem.',
             style: _muted,
           ),
-        const SizedBox(height: 8),
         // Who reads the messages stays one tap away under the field, as on the website.
         Align(
           alignment: Alignment.centerLeft,
-          // A quiet button with an "i", not small grey words that read as a footnote.
+          // A small button with an "i", not grey words that read as a footnote.
           child: TextButton.icon(
-            icon: const Icon(Icons.info_outline, size: 20),
+            style: AppButtons.helper(),
+            icon: const Icon(Icons.info_outline),
             onPressed: () =>
                 showAboutRequests(context, assistantReads: assistantReads, month: widget.scope.periodId == null),
             label: const Text('O prośbach i Twoich danych'),

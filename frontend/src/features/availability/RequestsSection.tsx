@@ -1338,6 +1338,7 @@ export function RequestsChat({
           </p>
         )}
         <Disclosure
+          helper
           className="text-xs text-ink-muted"
           summary="O prośbach i Twoich danych"
         >

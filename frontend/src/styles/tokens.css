@@ -82,6 +82,7 @@
      text (Piotr's father, 25.12.2026, spec "Przyciski odróżnione od tekstu"). The app draws the same edge. */
   --shadow-edge: 0 3px 0 var(--color-control);
   --shadow-edge-accent: 0 3px 0 var(--color-accent);
+  --shadow-edge-helper: 0 2px 0 var(--color-control);
   --shadow-edge-main: 0 3px 0 var(--color-accent-edge);
   --shadow-edge-cannot: 0 3px 0 var(--color-cannot);
   --shadow-edge-cannot-main: 0 3px 0 var(--color-cannot-edge);
@@ -92,6 +93,8 @@
      These are for a finger; with a mouse or trackpad they get smaller (see the media query below). */
   --touch: 44px;
   --touch-main: 48px;
+  /* A helper button (`HELPER_BUTTON`) looks smaller; an unseen margin around it still makes 44 px for a finger. */
+  --touch-helper: 34px;
   /* Readable column for the employee screens on a computer. */
   --column: 560px;
   /* Page width of the manager's panel (computer first). */
@@ -102,6 +105,7 @@
   :root {
     --touch: 36px;
     --touch-main: 40px;
+    --touch-helper: 28px;
   }
 }
 
