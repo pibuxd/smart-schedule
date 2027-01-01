@@ -17,6 +17,7 @@ import { ProfileNameForm } from '../features/auth/ProfileNameForm'
 import { storeCompany, useSession } from '../features/auth/session'
 import { isManagerRole } from '../features/manager/ManagerContext'
 import { useUnreadNotifications } from '../features/notifications/unread'
+import { cn } from '../lib/cn'
 import { usePageTitle } from '../lib/page-title'
 
 export const Route = createFileRoute('/_pracownik')({
@@ -77,7 +78,11 @@ function EmployeeLayout() {
           </TabBar>
           <Header me={me} company={company} chooseCompany={session.chooseCompany} />
           <main key={company.id} className="mx-auto max-w-(--column) px-4 pt-4 pb-10">
-            {!me.first_name && <ProfileNameForm me={me} />}
+            {!me.first_name && (
+              <div className="mb-5">
+                <ProfileNameForm me={me} />
+              </div>
+            )}
             <Outlet />
           </main>
         </div>
@@ -127,7 +132,7 @@ function Header({
         />
       )}
       {isManagerRole(company.role) && (
-        <Link to="/kierownik" className={buttonLook({ variant: 'secondary', size: 'normal' })}>
+        <Link to="/kierownik" className={cn(buttonLook({ variant: 'secondary', size: 'normal' }), 'text-center')}>
           Przejdź do panelu kierownika
         </Link>
       )}

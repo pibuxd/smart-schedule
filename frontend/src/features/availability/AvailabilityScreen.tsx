@@ -445,7 +445,7 @@ function AvailabilityEditor({
       <DaysWithHours marks={marks} dates={shown} locked={locked} editable={editable} onOpen={setOpenDay} />
 
       {open.length > 0 && (
-        <div className="flex flex-wrap items-baseline gap-x-3.5 gap-y-1 text-sm text-ink-muted">
+        <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-sm text-ink-muted">
           <p className="m-0 flex flex-wrap gap-x-3.5 gap-y-1" aria-live="polite">
             <span>
               Chętnie: <b className="text-ink">{counts.prefer}</b>

@@ -11,7 +11,7 @@ export function NewInvitations({ me, className }: { me: MeOut; className?: strin
   const count = useWaitingInvitationsCount(me)
   if (count === 0) return null
   return (
-    <Link to="/zaproszenia" className={cn(buttonLook({ variant: 'secondary', size: 'normal' }), className)}>
+    <Link to="/zaproszenia" className={cn(buttonLook({ variant: 'secondary', size: 'normal' }), 'text-center', className)}>
       {count === 1
         ? 'Masz nowe zaproszenie do pracy. Zobacz'
         : `Masz ${countWords(count, ['zaproszenie', 'zaproszenia', 'zaproszeń'])} do pracy. Zobacz`}
