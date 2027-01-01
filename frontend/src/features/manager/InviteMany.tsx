@@ -22,6 +22,7 @@ import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
 import { cn } from '../../lib/cn'
 import { isE164, PHONE_COUNTRIES, phoneCountry, POLAND, prettyPhone } from '../auth/phone'
 import { useAssistantDrawer } from './assistant-drawer'
+import { CrewMessage } from './CrewMessage'
 import { useManager } from './ManagerContext'
 import { people, persons } from './words'
 
@@ -215,10 +216,13 @@ function InviteMany({
   return (
     <div className="grid gap-4">
       {invited > 0 && (
-        <Slip word={invited === 1 ? 'Zaproszono 1 osobę.' : `Zaproszono ${persons(invited)}.`}>
-          {invited === 1
-            ? 'Jest już na liście pracowników, więc możesz ją ustawić od razu. Nie wysyłamy SMS-a, więc powiedz jej, żeby zalogowała się w Grafikomacie swoim numerem.'
-            : 'Są już na liście pracowników, więc możesz je ustawić od razu. Nie wysyłamy SMS-ów, więc powiedz im, żeby zalogowały się w Grafikomacie swoim numerem.'}
+        <Slip word={`Zaproszono ${persons(invited)}.`}>
+          <p className="m-0">
+            {invited === 1
+              ? 'Jest już na liście pracowników. Zaproszenie nie przychodzi SMS-em, więc daj tej osobie znać.'
+              : 'Są już na liście pracowników. Zaproszenia nie przychodzą SMS-em, więc daj tym osobom znać.'}
+          </p>
+          <CrewMessage kind="invited" />
         </Slip>
       )}
       {rows.length > 0 && (
