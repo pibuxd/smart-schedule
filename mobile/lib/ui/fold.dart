@@ -70,7 +70,7 @@ class _FoldState extends State<Fold> {
           ),
         ),
         AnimatedSize(
-          duration: const Duration(milliseconds: 150),
+          duration: AppMotion.quick,
           alignment: Alignment.topCenter,
           child: _open
               ? Padding(
@@ -157,7 +157,7 @@ class _InlineFoldState extends State<InlineFold> {
             ),
           ),
         AnimatedSize(
-          duration: const Duration(milliseconds: 150),
+          duration: AppMotion.quick,
           alignment: Alignment.topCenter,
           child: _open ? widget.child : const SizedBox(width: double.infinity),
         ),
@@ -177,7 +177,7 @@ class _Chevron extends StatelessWidget {
   Widget build(BuildContext context) {
     return AnimatedRotation(
       turns: open ? 0.5 : 0,
-      duration: const Duration(milliseconds: 150),
+      duration: AppMotion.quick,
       child: Icon(Icons.expand_more, size: size, color: AppColors.accent),
     );
   }

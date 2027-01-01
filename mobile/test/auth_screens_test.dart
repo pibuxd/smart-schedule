@@ -212,6 +212,46 @@ void main() {
     expect(find.text('Mój grafik'), findsWidgets);
   });
 
+  testWidgets('an invitation says who it is for only to a new person, and asks before it is declined', (tester) async {
+    var waiting = true;
+    final answers = <String>[];
+    const invitation = {
+      'id': 'i1',
+      'company_name': 'Piekarnia Pod Lipą',
+      'location_name': 'Lipowa',
+      'location_address': '',
+      'role': 'employee',
+      'invited_by_name': '',
+      'first_name': 'Zofia',
+      'created_at': '2026-11-27T10:00:00Z',
+    };
+    FakeServer server(Map<String, dynamic> me) => FakeServer()
+      ..on('GET /api/me', (_) => Reply(200, me))
+      ..on('GET /api/me/invitations', (_) => Reply(200, [if (waiting) invitation]))
+      ..on('POST /api/invitations/i1/decline', (_) {
+        answers.add('no');
+        waiting = false;
+        return const Reply(200, invitation);
+      });
+    final newcomer = meJson(companies: [], pendingInvitations: 1)..['first_name'] = '';
+    await pumpApp(tester, server(newcomer), stored: {Prefs.sessionKey: 'k'});
+    expect(find.text('Piekarnia Pod Lipą zaprasza Cię do pracy'), findsOneWidget);
+    expect(find.text('Dla'), findsOneWidget);
+    expect(find.text('Zofia'), findsOneWidget);
+    await tester.tap(find.text('Odrzuć zaproszenie'));
+    await settle(tester);
+    expect(answers, isEmpty);
+    await tester.tap(find.text('Tak, odrzucam'));
+    await settle(tester);
+    expect(answers, ['no']);
+    expect(find.text('Nie masz żadnych zaproszeń'), findsOneWidget);
+
+    waiting = true;
+    await pumpApp(tester, server(meJson(companies: [], pendingInvitations: 1)), stored: {Prefs.sessionKey: 'k'});
+    expect(find.text('Lipowa'), findsOneWidget);
+    expect(find.text('Dla'), findsNothing);
+  });
+
   testWidgets('someone who works elsewhere too sees the company they have just joined', (tester) async {
     var joined = false;
     final companies = Completer<void>(); // the invitations are read first, so the card is gone before this answer

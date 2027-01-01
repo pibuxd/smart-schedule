@@ -12,6 +12,7 @@ import '../../session/prefs.dart';
 import '../../session/session.dart';
 import '../schedule/schedule_data.dart';
 import '../../shared/phone.dart';
+import '../../ui/heading.dart';
 import '../../ui/status.dart';
 import '../../ui/theme.dart';
 import '../../ui/wordmark.dart';
@@ -170,12 +171,11 @@ class _PhoneStepState extends ConsumerState<_PhoneStep> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return AutofillGroup(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Semantics(header: true, child: Text('Zaloguj się', style: theme.textTheme.headlineSmall)),
+          const PageTitle('Zaloguj się'),
           const SizedBox(height: 8),
           const Text('Wpisz swój numer telefonu. Wyślemy Ci SMS z kodem.', style: TextStyle(color: AppColors.inkMuted)),
           if (widget.sessionEnded) ...[
@@ -305,14 +305,13 @@ class _CodeStepState extends ConsumerState<_CodeStep> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final minutes = _left ~/ 60;
     final seconds = (_left % 60).toString().padLeft(2, '0');
     final valid = (widget.sent.expiresInS / 60).round().clamp(1, 999);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Semantics(header: true, child: Text('Wpisz kod z SMS-a', style: theme.textTheme.headlineSmall)),
+        const PageTitle('Wpisz kod z SMS-a'),
         const SizedBox(height: 8),
         Text.rich(
           TextSpan(
@@ -321,7 +320,7 @@ class _CodeStepState extends ConsumerState<_CodeStep> {
               const TextSpan(text: 'Wysłaliśmy go na numer '),
               TextSpan(
                 text: prettyPhone(widget.sent.phone),
-                style: const TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700),
+                style: const TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600),
               ),
               TextSpan(text: '. Kod jest ważny $valid min.'),
             ],

@@ -49,7 +49,7 @@ class _RaisedBoxState extends State<RaisedBox> {
     return Material(
       color: widget.color,
       shape: shape,
-      animationDuration: const Duration(milliseconds: 80),
+      animationDuration: AppMotion.press,
       child: InkWell(
         customBorder: shape,
         onTap: widget.onTap,

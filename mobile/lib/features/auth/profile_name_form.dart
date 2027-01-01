@@ -5,8 +5,9 @@ import '../../api/client.dart';
 import '../../api/errors.dart';
 import '../../api/generated/exports.dart';
 import '../../session/session.dart';
+import '../../ui/card.dart';
+import '../../ui/heading.dart';
 import '../../ui/status.dart';
-import '../../ui/theme.dart';
 
 /// Asked at the top of the screens until the person has a name (an account starts without one).
 class ProfileNameForm extends ConsumerStatefulWidget {
@@ -62,21 +63,12 @@ class _ProfileNameFormState extends ConsumerState<ProfileNameForm> {
   @override
   Widget build(BuildContext context) {
     final ready = _first.text.trim().isNotEmpty && _last.text.trim().isNotEmpty;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        border: Border.all(color: AppColors.line),
-        borderRadius: BorderRadius.circular(AppRadius.md),
-      ),
+    return AppCard(
       child: AutofillGroup(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Semantics(
-              header: true,
-              child: Text('Jak podpisać Cię w grafiku?', style: Theme.of(context).textTheme.titleMedium),
-            ),
+            const CardTitle('Jak podpisać Cię w grafiku?'),
             const SizedBox(height: 12),
             NameFields(first: _first, last: _last),
             if (_error != null) ...[const SizedBox(height: 12), InlineError(_error!)],

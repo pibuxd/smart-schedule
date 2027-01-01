@@ -7,6 +7,7 @@ import '../../api/errors.dart';
 import '../../api/generated/exports.dart';
 import '../../shared/dates.dart';
 import '../../ui/beside_button.dart';
+import '../../ui/card.dart';
 import '../../ui/sheet.dart';
 import '../../ui/status.dart';
 import '../../ui/theme.dart';
@@ -130,9 +131,7 @@ class _ReportHoursState extends ConsumerState<_ReportHours> {
           const SizedBox(height: 12),
         ],
         if (waiting != null) ...[
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: AppColors.paper, borderRadius: BorderRadius.circular(AppRadius.md)),
+          Hollow(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

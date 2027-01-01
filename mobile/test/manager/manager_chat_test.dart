@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grafikomat/features/requests/chat_parts.dart';
+import 'package:grafikomat/ui/status.dart';
 import 'package:grafikomat/ui/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -600,7 +601,9 @@ void main() {
       expect(find.textContaining('To już jest ustawione: dyspozycje'), findsOneWidget);
       expect(find.text('Zasada „Dni pracy z rzędu”: liczba dni: 4 (teraz 6).'), findsNothing);
       Color? color(String words) => tester.widget<Text>(find.text(words)).style?.color;
-      expect(color('Nie znalazłem osoby „Olek”.'), AppColors.preferNot);
+      NoteBox note(String words) =>
+          tester.widget<NoteBox>(find.ancestor(of: find.text(words), matching: find.byType(NoteBox)));
+      expect(note('Nie znalazłem osoby „Olek”.').tone, NoteTone.warn);
       expect(color('Dyspozycje zapiszę w kalendarzu od razu po zatwierdzeniu.'), AppColors.inkMuted);
       expect(find.text('Po zatwierdzeniu'), findsOneWidget);
       // The warning is read before the button.

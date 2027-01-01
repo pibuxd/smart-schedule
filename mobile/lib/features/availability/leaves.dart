@@ -6,6 +6,8 @@ import '../../api/errors.dart';
 import '../../api/generated/exports.dart';
 import '../../shared/dates.dart';
 import '../../ui/beside_button.dart';
+import '../../ui/card.dart';
+import '../../ui/heading.dart';
 import '../../ui/refusal.dart';
 import '../../ui/sheet.dart';
 import '../../ui/status.dart';
@@ -73,13 +75,7 @@ class _LeaveQuestionState extends ConsumerState<LeaveQuestion> {
   Widget build(BuildContext context) {
     return Semantics(
       container: true,
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          border: Border.all(color: AppColors.line),
-          borderRadius: BorderRadius.circular(AppRadius.md),
-        ),
+      child: AppCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
@@ -91,7 +87,7 @@ class _LeaveQuestionState extends ConsumerState<LeaveQuestion> {
                   children: [
                     const TextSpan(
                       text: 'Czy to urlop?',
-                      style: TextStyle(fontWeight: FontWeight.w800),
+                      style: TextStyle(fontWeight: FontWeight.w600),
                     ),
                     TextSpan(text: ' Zaznaczasz „nie mogę”: ${dayRanges(widget.days)}.'),
                   ],
@@ -136,7 +132,7 @@ class MyLeaves extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Semantics(header: true, child: Text('Twoje urlopy', style: Theme.of(context).textTheme.titleMedium)),
+          const SectionTitle('Twoje urlopy'),
           for (final leave in leaves) ...[
             const SizedBox(height: 8),
             _LeaveRow(key: ValueKey(leave.id), leave: leave, calendar: calendar, readOnly: readOnly),
@@ -217,18 +213,12 @@ class _LeaveRowState extends ConsumerState<_LeaveRow> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(dayRanges(leave.days), style: const TextStyle(fontWeight: FontWeight.w800)),
+          Text(dayRanges(leave.days), style: const TextStyle(fontWeight: FontWeight.w600)),
           Text(status, style: muted),
         ],
       ),
     );
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        border: Border.all(color: AppColors.line),
-        borderRadius: BorderRadius.circular(AppRadius.md),
-      ),
+    return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

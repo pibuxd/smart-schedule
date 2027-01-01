@@ -5,6 +5,8 @@ import '../../api/client.dart';
 import '../../api/errors.dart';
 import '../../api/generated/exports.dart';
 import '../../shared/dates.dart';
+import '../../ui/card.dart';
+import '../../ui/heading.dart';
 import '../../ui/status.dart';
 import '../../ui/theme.dart';
 import 'chat_parts.dart';
@@ -200,13 +202,8 @@ class _RequestsWindowState extends ConsumerState<RequestsWindow> {
     );
 
     const gap = SizedBox(height: 12);
-    return Container(
+    return AppCard(
       padding: const EdgeInsets.all(gutter),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        border: Border.all(color: AppColors.line),
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -216,7 +213,7 @@ class _RequestsWindowState extends ConsumerState<RequestsWindow> {
             spacing: 8,
             runSpacing: 8,
             children: [
-              Semantics(header: true, child: Text('Twoje prośby', style: Theme.of(context).textTheme.titleMedium)),
+              const SectionTitle('Twoje prośby'),
               if (editable || list.isNotEmpty)
                 OutlinedButton.icon(
                   onPressed: _openChat,

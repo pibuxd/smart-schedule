@@ -11,7 +11,9 @@ import '../../session/session.dart';
 import '../../shared/dates.dart';
 import '../../shared/chat_draft.dart';
 import '../../ui/bar_line.dart';
+import '../../ui/card.dart';
 import '../../ui/fold.dart';
+import '../../ui/heading.dart';
 import '../../ui/sheet.dart';
 import '../../ui/status.dart';
 import '../../ui/theme.dart';
@@ -267,10 +269,7 @@ class _ManagerChatPageState extends ConsumerState<ManagerChatPage> {
       body = ListView(
         padding: columnPadding(context, top: gutter, bottom: gutter),
         children: [
-          Semantics(
-            header: true,
-            child: Text('O którym lokalu rozmawiamy?', style: Theme.of(context).textTheme.titleMedium),
-          ),
+          const CardTitle('O którym lokalu rozmawiamy?'),
           const SizedBox(height: 12),
           for (final location in live) ...[
             OutlinedButton(
@@ -420,7 +419,7 @@ class _ManagerAssistantChatState extends ConsumerState<ManagerAssistantChat> {
       feed = ListView(
         padding: columnPadding(context, top: gutter, bottom: gutter),
         children: [
-          Semantics(header: true, child: Text('W czym mogę pomóc?', style: Theme.of(context).textTheme.titleMedium)),
+          const CardTitle('W czym mogę pomóc?'),
           const SizedBox(height: 8),
           const Text('Zapytaj o grafik, dyspozycje i godziny albo opisz zasadę układania grafiku.', style: _muted),
           const SizedBox(height: 8),
@@ -902,92 +901,79 @@ class _Proposal extends StatelessWidget {
             ],
           )
         : Text(label ?? '', style: const TextStyle(fontSize: 12, color: AppColors.inkMuted));
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: AppColors.grid),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Container(
-            color: AppColors.paper,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 12,
-              runSpacing: 4,
-              children: [
-                const Text('Propozycja zmian', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                state,
-              ],
-            ),
+    return ListCard(
+      children: [
+        Container(
+          color: AppColors.paper,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 4,
+            children: [
+              const Text('Propozycja zmian', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+              state,
+            ],
           ),
+        ),
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (i, change) in row.changes.indexed) ...[
+                if (i > 0) const SizedBox(height: 12),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ExcludeSemantics(
+                      child: Container(
+                        width: 22,
+                        height: 22,
+                        margin: const EdgeInsets.only(top: 1),
+                        alignment: Alignment.center,
+                        decoration: const BoxDecoration(color: AppColors.accentSoft, shape: BoxShape.circle),
+                        child: Text(
+                          '${i + 1}',
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.ink),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text.rich(
+                            TextSpan(
+                              children: [
+                                if (change.title.isNotEmpty)
+                                  TextSpan(
+                                    text: '${change.title}: ',
+                                    style: const TextStyle(fontWeight: FontWeight.w600),
+                                  ),
+                                TextSpan(text: change.text),
+                              ],
+                            ),
+                          ),
+                          if (change.before.isNotEmpty) Text(change.before, style: _muted),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+              if (row.warnings.isNotEmpty) ...[const SizedBox(height: 16), _Warnings(row.warnings)],
+            ],
+          ),
+        ),
+        if (footer.isNotEmpty)
           Padding(
             padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final (i, change) in row.changes.indexed) ...[
-                  if (i > 0) const SizedBox(height: 12),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      ExcludeSemantics(
-                        child: Container(
-                          width: 22,
-                          height: 22,
-                          margin: const EdgeInsets.only(top: 1),
-                          alignment: Alignment.center,
-                          decoration: const BoxDecoration(color: AppColors.accentSoft, shape: BoxShape.circle),
-                          child: Text(
-                            '${i + 1}',
-                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.ink),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Text.rich(
-                              TextSpan(
-                                children: [
-                                  if (change.title.isNotEmpty)
-                                    TextSpan(
-                                      text: '${change.title}: ',
-                                      style: const TextStyle(fontWeight: FontWeight.w600),
-                                    ),
-                                  TextSpan(text: change.text),
-                                ],
-                              ),
-                            ),
-                            if (change.before.isNotEmpty) Text(change.before, style: _muted),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-                if (row.warnings.isNotEmpty) ...[const SizedBox(height: 16), _Warnings(row.warnings)],
-              ],
-            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: footer),
           ),
-          if (footer.isNotEmpty)
-            DecoratedBox(
-              decoration: const BoxDecoration(
-                border: Border(top: BorderSide(color: AppColors.grid)),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: footer),
-              ),
-            ),
-        ],
-      ),
+      ],
     );
   }
 }
@@ -1000,28 +986,13 @@ class _Warnings extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: AppColors.preferNotSoft, borderRadius: BorderRadius.circular(AppRadius.md)),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    return NoteBox(
+      tone: NoteTone.warn,
+      small: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Padding(
-            padding: EdgeInsets.only(top: 1),
-            child: Icon(Icons.warning_amber_rounded, size: 18, color: AppColors.preferNot, semanticLabel: 'Uwaga'),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final (i, warning) in warnings.indexed) ...[
-                  if (i > 0) const SizedBox(height: 8),
-                  Text(warning, style: const TextStyle(fontSize: 14, color: AppColors.preferNot)),
-                ],
-              ],
-            ),
-          ),
+          for (final (i, warning) in warnings.indexed) ...[if (i > 0) const SizedBox(height: 8), Text(warning)],
         ],
       ),
     );
@@ -1081,64 +1052,53 @@ class _ConfirmedAlone extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const line = Border(top: BorderSide(color: AppColors.grid));
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: AppColors.grid),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Container(
-            color: AppColors.paper,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            child: const Text('Do osobnego potwierdzenia', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-          ),
-          for (final change in changes)
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: const BoxDecoration(border: line),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(change.line),
-                  if (change.before.isNotEmpty || change.after.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      'Teraz: ${_value(change.before)}. Po zmianie: ${_value(change.after)}.',
-                      style: const TextStyle(fontSize: 14),
-                    ),
-                  ],
+    return ListCard(
+      children: [
+        Container(
+          color: AppColors.paper,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: const Text('Do osobnego potwierdzenia', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+        ),
+        for (final change in changes)
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(change.line),
+                if (change.before.isNotEmpty || change.after.isNotEmpty) ...[
                   const SizedBox(height: 8),
-                  if (change.state == ToConfirmOutState.done)
-                    Semantics(
-                      liveRegion: true,
-                      child: Text(change.saved, style: const TextStyle(fontSize: 14, color: AppColors.prefer)),
-                    )
-                  else if (change.state != ToConfirmOutState.waiting || expired)
-                    Text(
-                      dismissed ? 'Odrzucone.' : 'Nikt tego nie potwierdził na czas. Napisz polecenie jeszcze raz.',
-                      style: _muted,
-                    )
-                  else
-                    FilledButton(
-                      onPressed: disabled ? null : () => onConfirm(change.number),
-                      child: Text(saving == change.number ? 'Zapisuję…' : change.button),
-                    ),
+                  Text(
+                    'Teraz: ${_value(change.before)}. Po zmianie: ${_value(change.after)}.',
+                    style: const TextStyle(fontSize: 14),
+                  ),
                 ],
-              ),
+                const SizedBox(height: 8),
+                if (change.state == ToConfirmOutState.done)
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(change.saved, style: const TextStyle(fontSize: 14, color: AppColors.prefer)),
+                  )
+                else if (change.state != ToConfirmOutState.waiting || expired)
+                  Text(
+                    dismissed ? 'Odrzucone.' : 'Nikt tego nie potwierdził na czas. Napisz polecenie jeszcze raz.',
+                    style: _muted,
+                  )
+                else
+                  FilledButton(
+                    onPressed: disabled ? null : () => onConfirm(change.number),
+                    child: Text(saving == change.number ? 'Zapisuję…' : change.button),
+                  ),
+              ],
             ),
-          if (onDismiss != null)
-            Container(
-              alignment: Alignment.centerLeft,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: const BoxDecoration(border: line),
-              child: TextButton(onPressed: disabled ? null : onDismiss, child: const Text('Odrzuć')),
-            ),
-        ],
-      ),
+          ),
+        if (onDismiss != null)
+          Container(
+            alignment: Alignment.centerLeft,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: TextButton(onPressed: disabled ? null : onDismiss, child: const Text('Odrzuć')),
+          ),
+      ],
     );
   }
 
@@ -1239,18 +1199,14 @@ class _RunProgressState extends ConsumerState<RunProgress> {
       return const Text('Anulowane. Nic się nie zmieniło.', style: TextStyle(fontWeight: FontWeight.w600));
     }
     if (data.status == GenerationRunOutStatus.failed) {
-      return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(color: AppColors.cannotSoft, borderRadius: BorderRadius.circular(AppRadius.sm)),
+      return NoteBox(
+        tone: NoteTone.error,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Nie udało się ułożyć grafiku.',
-              style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.cannot),
-            ),
+            const Text('Nie udało się ułożyć grafiku.', style: TextStyle(fontWeight: FontWeight.w600)),
             for (final line in data.error.split('\n'))
-              if (line.isNotEmpty) Text(line, style: const TextStyle(color: AppColors.cannot)),
+              if (line.isNotEmpty) Text(line),
           ],
         ),
       );

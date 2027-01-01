@@ -5,6 +5,7 @@ import '../../api/client.dart';
 import '../../api/errors.dart';
 import '../../api/generated/exports.dart';
 import '../../session/sign_out.dart';
+import '../../ui/heading.dart';
 import '../../ui/status.dart';
 import '../../ui/theme.dart';
 
@@ -82,7 +83,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
     return ListView(
       padding: columnPadding(context, top: 8, bottom: 32),
       children: [
-        Semantics(header: true, child: Text('Usunąć konto na zawsze?', style: Theme.of(context).textTheme.titleLarge)),
+        const SectionTitle('Usunąć konto na zawsze?'),
         const SizedBox(height: 8),
         const Text(
           'Znikną Twoje imię i nazwisko, numer telefonu, numer konta, dyspozycje i prośby. Tego nie da się cofnąć.',
@@ -101,13 +102,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
               'przekaż mu firmę tutaj.',
             )
           else ...[
-            Semantics(
-              header: true,
-              child: Text(
-                'Kto przejmie firmę „${handover.companyName}”?',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-            ),
+            CardTitle('Kto przejmie firmę „${handover.companyName}”?'),
             RadioGroup<String>(
               groupValue: _heirs[handover.companyId],
               onChanged: (id) {

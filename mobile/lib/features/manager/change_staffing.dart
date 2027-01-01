@@ -6,7 +6,9 @@ import '../../api/errors.dart';
 import '../../api/generated/exports.dart';
 import '../../shared/dates.dart';
 import '../../ui/beside_button.dart';
+import '../../ui/card.dart';
 import '../../ui/fold.dart';
+import '../../ui/heading.dart';
 import '../../ui/sheet.dart';
 import '../../ui/status.dart';
 import '../../ui/theme.dart';
@@ -170,7 +172,7 @@ class ChangeStaffing extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Semantics(header: true, child: Text('Zmień obsadę sam', style: Theme.of(context).textTheme.titleMedium)),
+        const CardTitle('Zmień obsadę sam'),
         const SizedBox(height: 4),
         const Text('Wpisz inną osobę albo zamień dwie osoby w opublikowanym grafiku. Także po fakcie.', style: _small),
         const SizedBox(height: 12),
@@ -241,13 +243,8 @@ class _ShiftRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final who = row.employeeName.isEmpty ? 'Bez obsady' : row.employeeName;
     final hours = timeRange(row.shift.startTime, row.shift.endTime);
-    return Container(
+    return AppCard(
       padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: AppColors.line),
-      ),
       child: BesideButton(
         room: 230,
         gap: 8,
@@ -264,7 +261,7 @@ class _ShiftRow extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(who, style: const TextStyle(fontWeight: FontWeight.w700)),
+              Text(who, style: const TextStyle(fontWeight: FontWeight.w600)),
               Text('$hours, ${row.shift.positionName}${row.offerId != null ? ' · oddawana' : ''}', style: _small),
             ],
           ),
@@ -450,13 +447,7 @@ class _CandidateList extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final c in candidates) ...[
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              border: Border.all(color: AppColors.line),
-            ),
+          AppCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -568,7 +559,7 @@ class _SwapPickerState extends ConsumerState<_SwapPicker> with _SheetChange {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Semantics(header: true, child: Text('Zamień z inną zmianą', style: Theme.of(context).textTheme.titleMedium)),
+        const CardTitle('Zamień z inną zmianą'),
         const SizedBox(height: 12),
         if (shown == null)
           const Text('W tym grafiku nie ma zmiany innej osoby do zamiany.', style: _small)
@@ -601,13 +592,7 @@ class _SwapPickerState extends ConsumerState<_SwapPicker> with _SheetChange {
           const SizedBox(height: 4),
           Semantics(
             liveRegion: true,
-            child: Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                border: Border.all(color: AppColors.line),
-              ),
+            child: AppCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [

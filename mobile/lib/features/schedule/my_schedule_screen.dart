@@ -11,7 +11,9 @@ import '../../session/session.dart';
 import '../../shared/dates.dart';
 import '../../shared/money.dart';
 import '../../ui/beside_button.dart';
+import '../../ui/card.dart';
 import '../../ui/fold.dart';
+import '../../ui/heading.dart';
 import '../../ui/sheet.dart';
 import '../../ui/status.dart';
 import '../../ui/theme.dart';
@@ -270,14 +272,8 @@ class _MonthTotal extends StatelessWidget {
     final pay = month.pay;
     final unpriced = month.unpricedHours;
     final supplements = month.supplementsPay ?? 0;
-    return Container(
+    return AppCard(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        // A thin line: a thick frame is what a button or a tile to choose has.
-        border: Border.all(color: AppColors.line),
-        borderRadius: BorderRadius.circular(AppRadius.md),
-      ),
       child: MergeSemantics(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -473,13 +469,9 @@ class _NextShift extends StatelessWidget {
       child: Semantics(
         container: true,
         explicitChildNodes: true,
-        child: Container(
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            border: Border.all(color: AppColors.line),
-            borderRadius: BorderRadius.circular(AppRadius.lg),
-          ),
+        child: AppCard(
+          padding: EdgeInsets.zero,
+          /*LIST?*/
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -691,13 +683,9 @@ class _Card extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        border: Border.all(color: AppColors.line),
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-      ),
+    return AppCard(
+      padding: EdgeInsets.zero,
+      /*LIST?*/
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -763,7 +751,7 @@ class _UpcomingList extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Semantics(header: true, child: Text('Kolejne dni', style: Theme.of(context).textTheme.titleMedium)),
+        const SectionTitle('Kolejne dni'),
         const SizedBox(height: 12),
         _Card(
           children: [

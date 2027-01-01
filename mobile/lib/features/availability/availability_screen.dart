@@ -9,7 +9,9 @@ import '../../api/generated/exports.dart';
 import '../../session/prefs.dart';
 import '../../session/session.dart';
 import '../../shared/dates.dart';
+import '../../ui/card.dart';
 import '../../ui/fold.dart';
+import '../../ui/heading.dart';
 import '../../ui/sheet.dart';
 import '../../ui/status.dart';
 import '../../ui/theme.dart';
@@ -26,7 +28,7 @@ import 'marks.dart';
 import 'pending_days.dart';
 import 'state_look.dart';
 
-const _title = 'Kiedy mogę pracować';
+const _title = 'Kiedy mogę';
 const _loadFailed = 'Nie udało się wczytać kalendarza. Sprawdź internet i spróbuj jeszcze raz.';
 
 /// How many months ahead of the current one the calendar reaches.
@@ -783,11 +785,7 @@ class _EditorState extends ConsumerState<_Editor> {
                       children: [
                         TextSpan(
                           text: '${counts[state]}',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.ink,
-                            fontFeatures: [FontFeature.tabularFigures()],
-                          ),
+                          style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.ink),
                         ),
                       ],
                     ),
@@ -900,7 +898,7 @@ class _PeriodNote extends StatelessWidget {
                 TextSpan(text: 'Zaznacz, kiedy możesz pracować $when, do '),
                 TextSpan(
                   text: '${weekdayGenitive(deadline)} ${dayAndMonth(deadline)}',
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
                 const TextSpan(text: '.'),
               ],
@@ -964,29 +962,11 @@ class _Sent extends StatelessWidget {
     final said = byManager
         ? 'Kierownik wpisał Twoje dyspozycje $day. Nie musisz ich wysyłać.'
         : 'Wysłane do kierownika $day.';
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: AppColors.preferSoft,
-        border: Border.all(color: AppColors.prefer, width: 2),
-        borderRadius: BorderRadius.circular(AppRadius.md),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Padding(
-            padding: EdgeInsets.only(top: 2),
-            child: Icon(Icons.check, size: 22, color: AppColors.prefer),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              '$said'
-              '${changeable ? ' Dopóki kierownik nie ułoży grafiku, możesz jeszcze coś zmienić. Zapisuje się samo.' : ''}',
-              style: const TextStyle(color: AppColors.prefer),
-            ),
-          ),
-        ],
+    return NoteBox(
+      tone: NoteTone.done,
+      child: Text(
+        '$said'
+        '${changeable ? ' Dopóki kierownik nie ułoży grafiku, możesz jeszcze coś zmienić. Zapisuje się samo.' : ''}',
       ),
     );
   }
@@ -1093,43 +1073,31 @@ class _DaysWithHours extends StatelessWidget {
   Widget build(BuildContext context) {
     final withHours = dates.where((date) => hasHours(markOf(marks, date))).toList();
     if (withHours.isEmpty) return const SizedBox.shrink();
-    final list = Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        border: Border.all(color: AppColors.line),
-        borderRadius: BorderRadius.circular(AppRadius.md),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final (i, date) in withHours.indexed)
-            Container(
-              decoration: BoxDecoration(
-                border: i == 0 ? null : const Border(top: BorderSide(color: AppColors.grid)),
-              ),
-              padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(dayTitle(parseDate(date)), style: const TextStyle(fontWeight: FontWeight.w600)),
-                        Text(
-                          describeMark(markOf(marks, date)),
-                          style: const TextStyle(fontSize: 14, color: AppColors.inkMuted),
-                        ),
-                      ],
-                    ),
+    final list = ListCard(
+      children: [
+        for (final date in withHours)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(dayTitle(parseDate(date)), style: const TextStyle(fontWeight: FontWeight.w600)),
+                      Text(
+                        describeMark(markOf(marks, date)),
+                        style: const TextStyle(fontSize: 14, color: AppColors.inkMuted),
+                      ),
+                    ],
                   ),
-                  if (editable && !locked.contains(date))
-                    TextButton(onPressed: () => onOpen(date), child: const Text('Zmień')),
-                ],
-              ),
+                ),
+                if (editable && !locked.contains(date))
+                  TextButton(onPressed: () => onOpen(date), child: const Text('Zmień')),
+              ],
             ),
-        ],
-      ),
+          ),
+      ],
     );
     return Padding(
       padding: const EdgeInsets.only(top: 16),
@@ -1143,14 +1111,7 @@ class _DaysWithHours extends StatelessWidget {
             )
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Semantics(
-                  header: true,
-                  child: const Text('Dni z godzinami', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-                ),
-                const SizedBox(height: 8),
-                list,
-              ],
+              children: [const SectionTitle('Dni z godzinami'), const SizedBox(height: 8), list],
             ),
     );
   }

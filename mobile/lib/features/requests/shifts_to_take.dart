@@ -39,7 +39,7 @@ class ShiftsToTake extends StatelessWidget {
 
 String _now(ShiftToTakeOutStatus status) => switch (status) {
   ShiftToTakeOutStatusKnown(value: ShiftToTakeOutStatusValue.waiting) =>
-    'Zgłoszone. Kierownik musi to zatwierdzić. Damy Ci znać. Cofniesz to w „Mój grafik”.',
+    'Zgłoszone. Kierownik musi to zatwierdzić. Dostaniesz powiadomienie. Cofniesz to w „Mój grafik”.',
   ShiftToTakeOutStatusKnown(value: ShiftToTakeOutStatusValue.mine) =>
     'Ta zmiana jest Twoja. Zobaczysz ją w „Mój grafik”.',
   ShiftToTakeOutStatusKnown(value: ShiftToTakeOutStatusValue.rejected) => 'Kierownik nie zgodził się na to zgłoszenie.',

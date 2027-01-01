@@ -7,6 +7,6 @@
     </style>
     <!-- The window behind Flutter while it runs: the paper colour of the screens. -->
     <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
-        <item name="android:windowBackground">@color/grafikomat_paper</item>
+        <item name="android:windowBackground">@color/grafikomat_screen</item>
     </style>
 </resources>

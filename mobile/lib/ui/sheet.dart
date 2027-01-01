@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'heading.dart';
 import 'theme.dart';
 
 /// A sheet that slides up from the bottom, like the website's `Sheet`: a title, one line saying what it is about, and
@@ -27,10 +28,10 @@ Future<T?> showAppSheet<T>(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Semantics(header: true, child: Text(title, style: Theme.of(context).textTheme.titleLarge)),
+            SectionTitle(title),
             if (description != null) ...[
               const SizedBox(height: 4),
-              Text(description, style: const TextStyle(color: AppColors.inkMuted)),
+              Text(description, style: Theme.of(context).textTheme.bodySmall),
             ],
             const SizedBox(height: 16),
             builder(context),

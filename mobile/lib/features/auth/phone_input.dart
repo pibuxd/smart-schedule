@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/phone.dart';
+import '../../ui/heading.dart';
 import '../../ui/theme.dart';
 
 /// A phone number with its country in front: "+48" unless someone picks another one from the list (a sheet from the
@@ -159,10 +160,7 @@ class _CountrySheet extends StatelessWidget {
       builder: (context, scroll) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(gutter, 0, gutter, 8),
-            child: Semantics(header: true, child: Text('Kraj numeru', style: Theme.of(context).textTheme.titleMedium)),
-          ),
+          Padding(padding: const EdgeInsets.fromLTRB(gutter, 0, gutter, 8), child: const CardTitle('Kraj numeru')),
           Expanded(
             child: ListView(
               controller: scroll,

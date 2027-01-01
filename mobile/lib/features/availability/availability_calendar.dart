@@ -217,14 +217,14 @@ class _DayCell extends StatelessWidget {
     height: 1.2,
     fontWeight: FontWeight.w800,
     color: AppColors.ink,
-    fontFeatures: [FontFeature.tabularFigures()],
+    fontFeatures: appDigits,
   );
   static const hoursStyle = TextStyle(
     fontFamily: appFont,
     fontSize: 12,
     height: 1,
     fontWeight: FontWeight.w600,
-    fontFeatures: [FontFeature.tabularFigures()],
+    fontFeatures: appDigits,
   );
 
   @override

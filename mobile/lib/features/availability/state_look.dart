@@ -49,7 +49,7 @@ class StateBox extends StatelessWidget {
       child: ClipRRect(
         borderRadius: shape,
         child: CustomPaint(
-          painter: look.hatched ? const _Hatch(Color(0x29B3261E)) : null,
+          painter: look.hatched ? _Hatch(AppColors.cannot.withValues(alpha: 0.16)) : null,
           child: Padding(padding: padding ?? EdgeInsets.zero, child: child),
         ),
       ),
@@ -312,7 +312,7 @@ class _ChoiceFaceState extends State<_ChoiceFace> {
     return Material(
       color: chosen ? AppColors.accentSoft : AppColors.surface,
       shape: shape,
-      animationDuration: const Duration(milliseconds: 80),
+      animationDuration: AppMotion.press,
       child: InkWell(
         customBorder: shape,
         onTap: widget.onTap,

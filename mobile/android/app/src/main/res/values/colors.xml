@@ -4,4 +4,6 @@
     <color name="grafikomat_accent">#1E44B8</color>
     <!-- The paper colour behind the app icon (Android 8+) and on the launch screen (tool/app_icons.mjs) -->
     <color name="grafikomat_paper">#F3F5F1</color>
+    <!-- lib/ui/theme.dart: the paper colour of the screens (the icon and the launch screen keep the paler one) -->
+    <color name="grafikomat_screen">#F5F1E8</color>
 </resources>

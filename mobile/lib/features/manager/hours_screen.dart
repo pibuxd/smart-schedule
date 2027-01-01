@@ -6,6 +6,8 @@ import '../../api/generated/exports.dart';
 import '../../session/session.dart';
 import '../../shared/dates.dart';
 import '../../shared/money.dart';
+import '../../ui/card.dart';
+import '../../ui/heading.dart';
 import '../../ui/status.dart';
 import '../../ui/theme.dart';
 import '../availability/state_look.dart';
@@ -93,7 +95,7 @@ class _HoursTabState extends ConsumerState<HoursTab> {
         const SizedBox(height: 16),
         ChangeHours(companyId: company.id, readOnly: company.readOnly),
         const SizedBox(height: 24),
-        Semantics(header: true, child: Text('Godziny w miesiącu', style: Theme.of(context).textTheme.titleMedium)),
+        const SectionTitle('Godziny w miesiącu'),
         const SizedBox(height: 4),
         const Text(
           'Zmiany z opublikowanych grafików, z zatwierdzonymi nadgodzinami i krótszymi zmianami.',
@@ -189,13 +191,7 @@ class _HoursList extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final row in data.rows) ...[
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              border: Border.all(color: AppColors.line),
-            ),
+          AppCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -203,9 +199,9 @@ class _HoursList extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
-                      child: Text(row.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                      child: Text(row.name, style: const TextStyle(fontWeight: FontWeight.w600)),
                     ),
-                    Text('${hoursNumber(row.total)} h', style: const TextStyle(fontWeight: FontWeight.w700)),
+                    Text('${hoursNumber(row.total)} h', style: const TextStyle(fontWeight: FontWeight.w600)),
                   ],
                 ),
                 Text('${row.homeLocationName} · ${shiftsWords(row.shifts)}', style: _small),
@@ -242,13 +238,8 @@ class _HoursList extends StatelessWidget {
           ),
           const SizedBox(height: 8),
         ],
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            border: Border.all(color: AppColors.ink, width: 2),
-          ),
+        AppCard(
+          kind: CardKind.ask,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -324,12 +315,7 @@ class _WeeksList extends StatelessWidget {
           ),
           const SizedBox(height: 8),
         ],
-        _WeeksCard(
-          name: 'Razem',
-          total: data.total,
-          weeks: [for (final week in weeks) (weekWords(week), week.hours)],
-          frame: Border.all(color: AppColors.ink, width: 2),
-        ),
+        _WeeksCard(name: 'Razem', total: data.total, weeks: [for (final week in weeks) (weekWords(week), week.hours)]),
         if (cut) ...[
           const SizedBox(height: 8),
           const Text('Tydzień na przełomie miesięcy ma tu tylko dni z tego miesiąca.', style: _small),
@@ -340,14 +326,7 @@ class _WeeksList extends StatelessWidget {
 }
 
 class _WeeksCard extends StatelessWidget {
-  const _WeeksCard({
-    required this.name,
-    required this.total,
-    required this.weeks,
-    this.under,
-    this.partial = false,
-    this.frame,
-  });
+  const _WeeksCard({required this.name, required this.total, required this.weeks, this.under, this.partial = false});
 
   final String name;
   final String? under;
@@ -356,18 +335,11 @@ class _WeeksCard extends StatelessWidget {
 
   /// Some of the person's hours are in locations this manager does not run.
   final bool partial;
-  final BoxBorder? frame;
 
   @override
   Widget build(BuildContext context) {
-    const bold = TextStyle(fontWeight: FontWeight.w700);
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: frame ?? Border.all(color: AppColors.line),
-      ),
+    const bold = TextStyle(fontWeight: FontWeight.w600);
+    return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

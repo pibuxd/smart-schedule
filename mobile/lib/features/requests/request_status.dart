@@ -5,6 +5,7 @@ import '../../api/client.dart';
 import '../../api/errors.dart';
 import '../../api/generated/exports.dart';
 import '../../shared/dates.dart';
+import '../../ui/card.dart';
 import '../../ui/status.dart';
 import '../../ui/theme.dart';
 import '../schedule/hours.dart';
@@ -168,13 +169,13 @@ class _Notes extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: AppColors.preferNotSoft, borderRadius: BorderRadius.circular(AppRadius.md)),
+    return NoteBox(
+      tone: NoteTone.warn,
+      small: true,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final note in notes) Text(note, style: const TextStyle(fontSize: 14, color: AppColors.preferNot)),
+          for (final (i, note) in notes.indexed) ...[if (i > 0) const SizedBox(height: 8), Text(note)],
         ],
       ),
     );
@@ -208,8 +209,8 @@ class LastingChoice extends StatelessWidget {
           child: OutlinedButton(
             // The chosen one is pressed in, like the other tiles: standing up it looked like the main button.
             style: OutlinedButton.styleFrom(
-              backgroundColor: chosen ? AppColors.accent : AppColors.surface,
-              foregroundColor: chosen ? AppColors.accentInk : AppColors.ink,
+              backgroundColor: chosen ? AppColors.accentSoft : AppColors.surface,
+              foregroundColor: AppColors.ink,
               side: BorderSide(color: chosen ? AppColors.accent : AppColors.control, width: 2),
               minimumSize: const Size(0, touch),
               padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -273,12 +274,7 @@ class CannotMarkCard extends StatelessWidget {
         ? 'Tego jeszcze nie ma w kalendarzu. Naciśnij przycisk, a nie dostaniesz zmiany, która zahacza o godziny '
               '$hours.'
         : '';
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        border: Border.all(color: AppColors.line),
-        borderRadius: BorderRadius.circular(AppRadius.md),
-      ),
+    return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -514,13 +510,7 @@ class _ProposalState extends ConsumerState<_Proposal> {
       _ => null,
     };
     final assignmentId = proposal.assignmentId;
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        border: Border.all(color: AppColors.line),
-        borderRadius: BorderRadius.circular(AppRadius.md),
-      ),
+    return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

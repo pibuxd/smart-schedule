@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../api/client.dart';
+import '../../ui/heading.dart';
 import '../../ui/status.dart';
 import '../../ui/theme.dart';
 import '../auth/privacy_link.dart';
@@ -137,10 +138,7 @@ class AiConsentView extends StatelessWidget {
           child: ListView(
             padding: columnPadding(context, top: gutter, bottom: gutter),
             children: [
-              Semantics(
-                header: true,
-                child: Text('Zgoda na asystenta AI', style: Theme.of(context).textTheme.titleLarge),
-              ),
+              const SectionTitle('Zgoda na asystenta AI'),
               const SizedBox(height: 12),
               const Text('Asystent to model AI zewnętrznej firmy. Gdy do niego piszesz, dostaje:', style: line),
               point('Twoją wiadomość i kilka poprzednich z tej rozmowy.'),

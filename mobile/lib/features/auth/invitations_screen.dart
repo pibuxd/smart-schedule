@@ -11,6 +11,8 @@ import '../../session/session.dart';
 import '../../shared/phone.dart';
 import '../../ui/bar_line.dart';
 import '../../ui/beside_button.dart';
+import '../../ui/card.dart';
+import '../../ui/heading.dart';
 import '../../ui/refusal.dart';
 import '../../ui/status.dart';
 import '../../ui/theme.dart';
@@ -120,6 +122,7 @@ class _InvitationsScreenState extends ConsumerState<InvitationsScreen> {
       appBar: AppBar(
         titleSpacing: columnTitleSpacing(context, back: Navigator.canPop(context)),
         title: const BarLine('Zaproszenia do pracy'),
+        actionsPadding: EdgeInsetsDirectional.only(end: sideGutter(context)),
         actions: const [BarButton(child: SignOutButton())],
       ),
       body: RefreshIndicator.adaptive(
@@ -198,16 +201,11 @@ class _AllInvitations extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final oneCompany = invitations.map((i) => i.companyName).toSet().length == 1;
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: _cardLook,
+    return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Semantics(
-            header: true,
-            child: Text('Masz ${invitationsCount(invitations.length)}', style: Theme.of(context).textTheme.titleMedium),
-          ),
+          CardTitle('Masz ${invitationsCount(invitations.length)}'),
           const SizedBox(height: 12),
           for (final i in invitations)
             Padding(
@@ -233,12 +231,6 @@ class _AllInvitations extends StatelessWidget {
     );
   }
 }
-
-final _cardLook = BoxDecoration(
-  color: AppColors.surface,
-  border: Border.all(color: AppColors.line),
-  borderRadius: BorderRadius.circular(AppRadius.lg),
-);
 
 class _InvitationCard extends ConsumerStatefulWidget {
   const _InvitationCard({super.key, required this.invitation, required this.acceptingAll});
@@ -288,19 +280,20 @@ class _InvitationCardState extends ConsumerState<_InvitationCard> {
   @override
   Widget build(BuildContext context) {
     final invitation = widget.invitation;
+    final named = ref.watch(sessionProvider.select((s) => s is SessionReady && s.me.firstName.isNotEmpty));
     final rows = <(String, String)>[
+      // Somebody who has an account knows their name; for a new person it says that the invitation is theirs.
+      if (invitation.firstName.isNotEmpty && !named) ('Dla', invitation.firstName),
       ('Lokal', invitation.locationName),
       if (invitation.locationAddress.isNotEmpty) ('Adres', invitation.locationAddress),
       if (invitation.invitedByName.isNotEmpty) ('Zaprasza', invitation.invitedByName),
       ('Jako', _roleWord(invitation.role)),
     ];
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: _cardLook,
+    return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Semantics(header: true, child: Text(invitation.companyName, style: Theme.of(context).textTheme.titleMedium)),
+          CardTitle('${invitation.companyName} zaprasza Cię do pracy'),
           const SizedBox(height: 12),
           for (final (label, value) in rows)
             Padding(
@@ -325,9 +318,8 @@ class _InvitationCardState extends ConsumerState<_InvitationCard> {
             ),
           const SizedBox(height: 10),
           if (_confirmDecline)
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(color: AppColors.cannotSoft, borderRadius: BorderRadius.circular(AppRadius.md)),
+            NoteBox(
+              tone: NoteTone.error,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -363,7 +355,7 @@ class _InvitationCardState extends ConsumerState<_InvitationCard> {
             const SizedBox(height: 8),
             OutlinedButton(
               onPressed: _busy ? null : () => setState(() => _confirmDecline = true),
-              child: const Text('Odrzucam'),
+              child: const Text('Odrzuć zaproszenie'),
             ),
           ],
           if (_error != null) ...[const SizedBox(height: 12), InlineError(_error!)],

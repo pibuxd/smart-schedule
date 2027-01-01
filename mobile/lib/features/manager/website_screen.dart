@@ -6,6 +6,7 @@ import '../../api/client.dart';
 import '../../native/phone.dart';
 import '../../router.dart';
 import '../../session/session.dart';
+import '../../ui/heading.dart';
 import '../../ui/status.dart';
 import '../../ui/theme.dart';
 import 'manager_data.dart';
@@ -57,7 +58,7 @@ class WebsiteScreen extends ConsumerWidget {
       body: ListView(
         padding: columnPadding(context, top: 8, bottom: 32),
         children: [
-          Semantics(header: true, child: Text(websiteTitle(path), style: Theme.of(context).textTheme.titleLarge)),
+          SectionTitle(websiteTitle(path)),
           if (location != null) ...[
             const SizedBox(height: 4),
             Text(location.name, style: const TextStyle(color: AppColors.inkMuted)),

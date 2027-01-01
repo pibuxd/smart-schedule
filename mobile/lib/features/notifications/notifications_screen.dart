@@ -281,7 +281,7 @@ class _NotificationCard extends StatelessWidget {
                               ),
                               // Black, not blue: blue is what can be tapped.
                               if (fresh)
-                                const Text('Nowe', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                                const Text('Nowe', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
                             ],
                           ),
                           const SizedBox(height: 8),

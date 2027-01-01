@@ -6,6 +6,6 @@
         <item name="android:windowSplashScreenBackground">@color/grafikomat_paper</item>
     </style>
     <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
-        <item name="android:windowBackground">@color/grafikomat_paper</item>
+        <item name="android:windowBackground">@color/grafikomat_screen</item>
     </style>
 </resources>

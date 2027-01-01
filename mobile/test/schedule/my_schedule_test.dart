@@ -360,7 +360,7 @@ void main() {
     expect(find.text('Weź zmianę'), findsNothing);
     await tap(tester, rich('Zmiany do wzięcia'));
     expect(find.text('Weź zmianę'), findsOneWidget);
-    expect(find.text('Zgłoszone. Kierownik musi to zatwierdzić. Damy Ci znać.'), findsOneWidget);
+    expect(find.text('Zgłoszone. Kierownik musi to zatwierdzić. Dostaniesz powiadomienie.'), findsOneWidget);
   });
 
   testWidgets('lists shifts to take and asks for one', (tester) async {
@@ -387,7 +387,7 @@ void main() {
     await tap(tester, rich('Zmiany do wzięcia'));
     await tap(tester, find.text('Weź zmianę'));
     await tap(tester, find.text('Tak, zgłoś mnie'));
-    expect(find.text('Zgłoszone. Kierownik musi to zatwierdzić. Damy Ci znać.'), findsOneWidget);
+    expect(find.text('Zgłoszone. Kierownik musi to zatwierdzić. Dostaniesz powiadomienie.'), findsOneWidget);
     expect(find.text('Weź zmianę'), findsNothing);
     await tap(tester, find.text('Zrezygnuj'));
     expect(s.sent('POST /api/claims/c1/withdraw'), hasLength(1));
@@ -512,7 +512,7 @@ void main() {
     await open(tester, api, clock: () => dayBefore);
     expect(find.text('Nie masz jeszcze zmian w grafiku'), findsOneWidget);
     await tap(tester, find.text('Zaznacz, kiedy możesz pracować'));
-    expect(find.text('Kiedy mogę pracować'), findsOneWidget);
+    expect(find.descendant(of: find.byType(AppBar), matching: find.text('Kiedy mogę')), findsOneWidget);
   });
 
   testWidgets('says which schedule the manager is still arranging', (tester) async {

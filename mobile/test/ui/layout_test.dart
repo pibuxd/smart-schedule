@@ -23,7 +23,7 @@ import '../manager/manager_helpers.dart';
 
 Future<void> loadAppFont() async {
   final font = FontLoader(appFont);
-  for (final weight in ['Regular', 'Medium', 'SemiBold', 'Bold', 'ExtraBold']) {
+  for (final weight in ['Regular', 'SemiBold', 'Bold', 'ExtraBold']) {
     font.addFont(rootBundle.load('assets/fonts/AtkinsonHyperlegibleNext-$weight.ttf'));
   }
   await font.load();
@@ -344,7 +344,7 @@ void main() {
       for (final (at, title) in [
         ('/kierownik/oddane-zmiany', 'Oddane zmiany'),
         ('/kierownik/powiadomienia', 'Powiadomienia'),
-        ('/kiedy-moge', 'Kiedy mogę pracować'),
+        ('/kiedy-moge', 'Kiedy mogę'),
         ('/zaproszenia', 'Zaproszenia do pracy'),
       ]) {
         container.read(routerProvider).go(at);
@@ -383,7 +383,7 @@ void main() {
         for (final (at, title) in [
           ('/grafik', 'Mój grafik'),
           ('/powiadomienia', 'Powiadomienia'),
-          ('/kiedy-moge', 'Kiedy mogę pracować'),
+          ('/kiedy-moge', 'Kiedy mogę'),
         ]) {
           container.read(routerProvider).go(at);
           await settle(tester);
