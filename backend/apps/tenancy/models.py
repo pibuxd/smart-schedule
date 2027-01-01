@@ -57,6 +57,10 @@ class Location(CompanyOwnedModel):
     # "Przejęcie oddanej zmiany bez zatwierdzania": "Weź zmianę" moves a given-away shift of this location at once
     # (still only when the validator finds no new hard problem); off = the manager approves each one.
     handover_without_approval = models.BooleanField("przejęcie oddanej zmiany bez zatwierdzania", default=False)
+    # "Automatyczne zatwierdzanie urlopów": a leave of somebody whose main location this is waits for no manager, unless
+    # `leave.services.why_it_waits` says otherwise. `db_default`: a version of the code from before this column, put
+    # back in an emergency, can still add a location.
+    leave_without_approval = models.BooleanField("automatyczne zatwierdzanie urlopów", default=False, db_default=False)
     # An archived location keeps its history but drops out of the manager's lists and of generation.
     archived_at = models.DateTimeField("zarchiwizowany", null=True, blank=True)
 

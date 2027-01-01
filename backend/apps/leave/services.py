@@ -9,12 +9,13 @@ from collections.abc import Iterable
 from datetime import date, timedelta
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 from ninja.errors import HttpError
 
 from apps.leave.models import LeaveRequest
 from apps.notifications.services import location_manager_ids, notify
-from apps.scheduling.models import SchedulePeriod
+from apps.scheduling.models import Assignment, SchedulePeriod, ScheduleVersion
 from apps.staffing.models import EmployeeProfile
 from apps.staffing.removal import lock_person
 from apps.tenancy.context import TenantContext
@@ -36,6 +37,9 @@ TAKEN = "Część tych dni jest już zgłoszona jako urlop."
 DECIDED = "Ten urlop jest już rozpatrzony albo wycofany."
 OVER = "Ten urlop już minął."
 OWN = "To urlop kierownika, o którym decyduje on sam. Wycofać go może tylko w „Kiedy mogę”."
+
+# Why a leave waits for the manager although the location approves them by itself (`why_it_waits`).
+ON_SHIFT, REFUSED_BEFORE = "shift", "refused"
 
 
 def _active(company_id, employee_id):
@@ -129,6 +133,38 @@ def is_own_decision(leave: LeaveRequest) -> bool:
     return needs_no_approval(leave.employee)
 
 
+# ---------------------------------------------------------------------- "Automatyczne zatwierdzanie urlopów"
+
+
+def why_it_waits(profile: EmployeeProfile, days: Iterable[date]) -> str:
+    """What a manager has to look at before this leave, also in a location that approves leaves by itself; "" when
+    there is nothing:
+    - the person has a shift on one of the days, in a published schedule or a draft of any location (no schedule
+      changes by a leave, so somebody has to find a replacement),
+    - a manager has refused the person a leave on one of the days, or taken an approval back."""
+    days = set(days)
+    if not days:
+        return ""
+    shifts = Assignment.objects.for_company(profile.company_id).filter(
+        Q(shift__version__status=ScheduleVersion.Status.PUBLISHED) | Q(shift__version__published_at=None),
+        employee=profile,
+        shift__date__in=days,
+    )
+    if shifts.exists():
+        return ON_SHIFT
+    refused = LeaveRequest.objects.for_company(profile.company_id).filter(
+        employee=profile, status=Status.REJECTED, first_day__lte=max(days), last_day__gte=min(days)
+    )
+    return REFUSED_BEFORE if any(days.intersection(leave.dates) for leave in refused) else ""
+
+
+def needs_approval(profile: EmployeeProfile, days: Iterable[date]) -> bool:
+    """Whether a leave on these days would wait for a manager: what the screens say before the person asks."""
+    if needs_no_approval(profile):
+        return False
+    return not profile.home_location.leave_without_approval or bool(why_it_waits(profile, days))
+
+
 # ----------------------------------------------------------------------------------------------- the employee
 
 
@@ -141,10 +177,10 @@ def _payload(leave: LeaveRequest) -> dict:
     }
 
 
-def _tell_managers(leave: LeaveRequest, kind: str, user) -> None:
+def _tell_managers(leave: LeaveRequest, kind: str, user, **more) -> None:
     """The managers of the person's main location decide (a manager who asks for their own leave needs no notice)."""
     managers = set(location_manager_ids(leave.employee.home_location)) - {user.pk}
-    notify(leave.company_id, managers, kind, _payload(leave))
+    notify(leave.company_id, managers, kind, {**_payload(leave), **more})
 
 
 def tell_new_managers(profile: EmployeeProfile, before: Location) -> None:
@@ -169,8 +205,9 @@ def _locked(leave: LeaveRequest) -> LeaveRequest:
 
 @transaction.atomic
 def request_leave(profile: EmployeeProfile, days: Iterable[date], user) -> LeaveRequest:
-    """ "Tak, to urlop": the marked days wait for the manager's decision. A manager's own leave waits for nobody: it is
-    approved at once and only shows in "Urlopy"."""
+    """ "Tak, to urlop": the marked days wait for the manager's decision. Two leaves are approved at once: a manager's
+    own, which only shows in "Urlopy", and one in a location with "Automatyczne zatwierdzanie urlopów", which its
+    managers hear of (when `why_it_waits` finds something, it waits for them like any other)."""
     from apps.availability.models import AvailabilityDay, AvailabilityState
 
     lock_person(profile)
@@ -190,8 +227,15 @@ def request_leave(profile: EmployeeProfile, days: Iterable[date], user) -> Leave
         leave.status, leave.decided_by, leave.decided_at = Status.APPROVED, user, timezone.now()
         leave.save()
         return leave
+    automatic = profile.home_location.leave_without_approval
+    waits = why_it_waits(profile, wanted) if automatic else ""
+    if automatic and not waits:
+        leave.status, leave.auto_approved, leave.decided_at = Status.APPROVED, True, timezone.now()
+        leave.save()
+        _tell_managers(leave, "leave_auto_approved", user)
+        return leave
     leave.save()
-    _tell_managers(leave, "leave_requested", user)
+    _tell_managers(leave, "leave_requested", user, waits=waits)
     return leave
 
 
@@ -228,7 +272,7 @@ def decide(leave: LeaveRequest, user, *, approve: bool) -> LeaveRequest:
         raise HttpError(409, OVER)
     withdrawn = leave.status == Status.APPROVED
     leave.status = Status.APPROVED if approve else Status.REJECTED
-    leave.decided_by, leave.decided_at = user, timezone.now()
+    leave.decided_by, leave.decided_at, leave.auto_approved = user, timezone.now(), False
     leave.save()
     if leave.employee.membership.user_id != user.pk:
         kind = "leave_approved" if approve else "leave_rejected"

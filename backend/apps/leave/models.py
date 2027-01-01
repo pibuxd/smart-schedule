@@ -47,6 +47,9 @@ class LeaveRequest(CompanyOwnedModel):
         related_name="+",
     )
     decided_at = models.DateTimeField(null=True, blank=True)
+    # Approved by the location's setting "Automatyczne zatwierdzanie urlopów", not by a person (`decided_by` is empty).
+    # `db_default` for the same reason as above.
+    auto_approved = models.BooleanField("zatwierdzony automatycznie", default=False, db_default=False)
 
     class Meta:
         verbose_name = "urlop"

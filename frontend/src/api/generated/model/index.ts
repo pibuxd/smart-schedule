@@ -21,6 +21,7 @@ export * from './askedOut';
 export * from './assistantCommandOut';
 export * from './assistantCommandOutShiftsIn';
 export * from './assistantCommandOutStatus';
+export * from './autoLeaveLocationOut';
 export * from './availabilityDayOut';
 export * from './availabilityDayOutState';
 export * from './availabilityGridOut';

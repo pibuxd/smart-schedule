@@ -558,6 +558,8 @@ class LocationUpdateIn(Schema):
     availability_deadline_days: int | None = Field(None, ge=0, le=60)
     # "Przejęcie oddanej zmiany bez zatwierdzania" (a rule on the location's "Zasady" screen).
     handover_without_approval: bool | None = None
+    # "Automatyczne zatwierdzanie urlopów" (set in the manager's tab "Urlopy").
+    leave_without_approval: bool | None = None
     # True archives the location (it keeps its history), False brings it back.
     archived: bool | None = None
 
@@ -571,6 +573,7 @@ class LocationOut(Schema):
     schedule_period: PeriodKind
     availability_deadline_days: int
     handover_without_approval: bool
+    leave_without_approval: bool = False
     archived: bool
 
 
@@ -635,6 +638,7 @@ def _location_out(location: Location) -> LocationOut:
         schedule_period=location.schedule_period,
         availability_deadline_days=location.availability_deadline_days,
         handover_without_approval=location.handover_without_approval,
+        leave_without_approval=location.leave_without_approval,
         archived=location.archived_at is not None,
     )
 
@@ -818,8 +822,8 @@ def location_detail(request, location_id: UUID):
     response={200: LocationOut, 400: ErrorOut, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut},
 )
 def update_location(request, location_id: UUID, payload: LocationUpdateIn):
-    """Name, address, group, period length, default deadline, handing over given-away shifts without approval;
-    archiving (owner only) instead of deleting."""
+    """Name, address, group, period length, default deadline, handing over given-away shifts and approving leaves
+    without a manager; archiving (owner only) instead of deleting."""
     from django.utils import timezone
 
     ctx, location = context_for(request, Location, location_id)
@@ -841,13 +845,16 @@ def update_location(request, location_id: UUID, payload: LocationUpdateIn):
         location.availability_deadline_days = payload.availability_deadline_days
     if payload.handover_without_approval is not None:
         location.handover_without_approval = payload.handover_without_approval
+    if payload.leave_without_approval is not None:
+        location.leave_without_approval = payload.leave_without_approval
     if payload.archived is not None:
         _require_owner(ctx)
         if payload.archived and location.archived_at is None:
             location.archived_at = timezone.now()
         elif not payload.archived:
             location.archived_at = None
-    rules_may_change = [location] if group_sent or payload.handover_without_approval is not None else []
+    switched = payload.handover_without_approval is not None or payload.leave_without_approval is not None
+    rules_may_change = [location] if group_sent or switched else []
     with transaction.atomic(), tracked(ctx, *rules_may_change):
         if group_sent:
             # Locked, so two saves at once do not both copy the rules.

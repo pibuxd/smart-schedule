@@ -54,6 +54,7 @@ LINKS = {
     "person_back": "none",
     "manager_role_taken": "none",
     "leave_requested": "leaves",
+    "leave_auto_approved": "leaves",
     "leave_cancelled": "leaves",
     "leave_approved": "availability",
     "leave_rejected": "availability",
@@ -146,7 +147,7 @@ def push_path(kind: str, payload: dict) -> str:
             return "/kiedy-moge"
         case "hours_reported":
             return "/kierownik/godziny"
-        case "leave_requested" | "leave_cancelled":
+        case "leave_requested" | "leave_auto_approved" | "leave_cancelled":
             return "/kierownik/urlopy"
         case "request_for_manager":
             if p.get("location_id"):
@@ -451,9 +452,19 @@ def notification_text(kind: str, payload: dict) -> str:
                 "Zatwierdź albo odrzuć w „Godziny”."
             )
         case "leave_requested":
+            reason = {
+                "shift": "Ta osoba ma wtedy zmianę w grafiku",
+                "refused": "Na któryś z tych dni nie było wcześniej zgody",
+            }.get(p.get("waits"))
+            why = f"{reason}, więc urlop nie zatwierdził się automatycznie. " if reason else ""
             return (
                 f"{p.get('employee_name') or 'Pracownik'} prosi o urlop: {_stretches_words(p.get('days') or [])}. "
-                "Zatwierdź albo odrzuć w „Urlopy”."
+                f"{why}Zatwierdź albo odrzuć w „Urlopy”."
+            )
+        case "leave_auto_approved":
+            return (
+                f"{p.get('employee_name') or 'Pracownik'} ma urlop: {_stretches_words(p.get('days') or [])}. "
+                "Zatwierdził się automatycznie. Zgodę możesz cofnąć w „Urlopy”."
             )
         case "leave_cancelled":
             if p.get("opened"):

@@ -80,12 +80,12 @@ _SENT = {
     "LocationHoursOut": "location_id hours",
     "LocationOut": (
         "id name address group_id group_name schedule_period availability_deadline_days handover_without_approval "
-        "archived"
+        "leave_without_approval archived"
     ),
     "LocationSetupOut": "positions shift_types staffing spare_staffing day_sets exceptions closures arranged",
     "LocationSummaryOut": (
         "id name address group_id group_name schedule_period availability_deadline_days handover_without_approval "
-        "archived employees pending_invitations setup_missing period"
+        "leave_without_approval archived employees pending_invitations setup_missing period"
     ),
     "ManagerHoursChangesOut": "pending recent waiting",
     "ManagerOfferOut": "id status shift offered_by_name created_at decided_at claims auto_approved",

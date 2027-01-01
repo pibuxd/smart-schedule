@@ -10,6 +10,7 @@ class LocationUpdateIn {
     this.schedulePeriod,
     this.availabilityDeadlineDays,
     this.handoverWithoutApproval,
+    this.leaveWithoutApproval,
     this.archived,
     this.additionalProperties = const {},
   });
@@ -29,6 +30,7 @@ class LocationUpdateIn {
     handoverWithoutApproval: json.containsKey("handover_without_approval")
         ? json["handover_without_approval"] as bool?
         : null,
+    leaveWithoutApproval: json.containsKey("leave_without_approval") ? json["leave_without_approval"] as bool? : null,
     archived: json.containsKey("archived") ? json["archived"] as bool? : null,
     additionalProperties: {
       for (final entry in json.entries)
@@ -48,6 +50,8 @@ class LocationUpdateIn {
 
   final bool? handoverWithoutApproval;
 
+  final bool? leaveWithoutApproval;
+
   final bool? archived;
 
   static const _knownKeys = <String>{
@@ -57,6 +61,7 @@ class LocationUpdateIn {
     "schedule_period",
     "availability_deadline_days",
     "handover_without_approval",
+    "leave_without_approval",
     "archived",
   };
 
@@ -71,6 +76,7 @@ class LocationUpdateIn {
     if (this.schedulePeriod != null) "schedule_period": this.schedulePeriod?.toJson(),
     if (this.availabilityDeadlineDays != null) "availability_deadline_days": this.availabilityDeadlineDays,
     if (this.handoverWithoutApproval != null) "handover_without_approval": this.handoverWithoutApproval,
+    if (this.leaveWithoutApproval != null) "leave_without_approval": this.leaveWithoutApproval,
     if (this.archived != null) "archived": this.archived,
   };
 }

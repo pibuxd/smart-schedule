@@ -501,6 +501,7 @@ EMPLOYEE_PLACES = (
     "Przyjmij wszystkie",
     "Wycofaj zgłoszenie",
     "Tak, poproś o urlop",
+    "Tak, to urlop",
     "Twoje urlopy",
     "Wycofaj urlop",
     "Poproś o urlop",
@@ -532,6 +533,7 @@ MANAGER_PLACES = (
     "Odbierz rolę kierownika",
     "Zatwierdź urlop",
     "Cofnij zgodę",
+    "Automatyczne zatwierdzanie",
     "Usunięte",
     "Przywróć",
 )

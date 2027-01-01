@@ -14,6 +14,7 @@ class LocationSummaryOut {
     required this.schedulePeriod,
     required this.availabilityDeadlineDays,
     required this.handoverWithoutApproval,
+    this.leaveWithoutApproval = false,
     required this.archived,
     required this.employees,
     required this.pendingInvitations,
@@ -41,6 +42,7 @@ class LocationSummaryOut {
       schedulePeriod: LocationSummaryOutSchedulePeriod.fromJson(json["schedule_period"]),
       availabilityDeadlineDays: json["availability_deadline_days"] as int,
       handoverWithoutApproval: json["handover_without_approval"] as bool,
+      leaveWithoutApproval: json.containsKey("leave_without_approval") ? json["leave_without_approval"] as bool : false,
       archived: json["archived"] as bool,
       employees: json["employees"] as int,
       pendingInvitations: json["pending_invitations"] as int,
@@ -71,6 +73,8 @@ class LocationSummaryOut {
 
   final bool handoverWithoutApproval;
 
+  final bool leaveWithoutApproval;
+
   final bool archived;
 
   final int employees;
@@ -90,6 +94,7 @@ class LocationSummaryOut {
     "schedule_period",
     "availability_deadline_days",
     "handover_without_approval",
+    "leave_without_approval",
     "archived",
     "employees",
     "pending_invitations",
@@ -110,6 +115,7 @@ class LocationSummaryOut {
     "schedule_period": this.schedulePeriod.toJson(),
     "availability_deadline_days": this.availabilityDeadlineDays,
     "handover_without_approval": this.handoverWithoutApproval,
+    "leave_without_approval": this.leaveWithoutApproval,
     "archived": this.archived,
     "employees": this.employees,
     "pending_invitations": this.pendingInvitations,

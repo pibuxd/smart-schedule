@@ -23,6 +23,7 @@ KINDS = {
     "hours_set": "godziny zmienione przez kierownika",
     "invitation_declined": "zaproszenie odrzucone",
     "leave_approved": "urlop zatwierdzony",
+    "leave_auto_approved": "urlop zatwierdzony automatycznie",
     "leave_cancelled": "urlop wycofany",
     "leave_rejected": "urlop odrzucony",
     "leave_requested": "prośba o urlop",
