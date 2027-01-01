@@ -151,7 +151,7 @@ describe('ScheduleScreen', () => {
     show()
     const heading = await screen.findByRole('heading', { name: 'Jak grafik trzyma się zasad' })
     expect(heading.closest('summary')).toHaveTextContent('1 spełniona częściowo')
-    expect(heading.closest('summary')).not.toHaveTextContent('wszystkie spełnione')
+    expect(heading.closest('summary')).not.toHaveTextContent('spełnione')
   })
 
   it('does not call a rule "bez wyjątków" that the manager overruled kept', async () => {
@@ -781,6 +781,15 @@ describe('ScheduleScreen', () => {
     // It stays among the ways to arrange.
     expect(await openMenu('Ułóż ponownie')).toContain('Ułóż z widełkami')
     expect(screen.queryByRole('region', { name: 'Widełki godzin' })).not.toBeInTheDocument()
+  })
+
+  it('does not push arranging in a period that is over, where only what happened is written down', async () => {
+    api({ version: { ...version, today: '2027-01-02' } })
+    show()
+    expect(await openMenu('Więcej')).toEqual(['Ułóż od nowa', 'Ułóż inaczej', 'Ułóż z widełkami', 'Usuń szkic'])
+    expect(screen.queryByRole('button', { name: 'Ułóż ponownie' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Widełki godzin' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Opublikuj' })).toBeInTheDocument()
   })
 
   it('shows one day on a phone, first the one with an empty shift, chosen on the strip', async () => {

@@ -20,7 +20,7 @@ import { useArrangeWays } from './ArrangeWays'
 import { DeleteVersion } from './DeleteVersion'
 import { useManager } from './ManagerContext'
 import { type Done, DoneSlip, PublishSheet } from './PublishSchedule'
-import { holesScore, requestsScore, rulesScore, type Score, standing, verdict } from './verdict'
+import { holesScore, isOver, requestsScore, rulesScore, type Score, standing, verdict } from './verdict'
 import { deletingWords, isDeleted, versionOrigin, versionStatus, versionTag } from './version-words'
 import { periodTitle } from './words'
 
@@ -143,7 +143,7 @@ export function VersionCard({
   // While a schedule is being arranged only an older version from the history can go.
   const deletable = data.deletes !== 'nothing' && !(data.period.active_run_id && (isNewest || data.status === 'published'))
   // Arranging again is the next step of a draft; what people already see is corrected first, and arranged again rarely.
-  const arrangesNext = data.status === 'draft' || deleted
+  const arrangesNext = (data.status === 'draft' || deleted) && !isOver(data)
   const more: MenuItem[] = [
     ...(arranging || arrangesNext || readOnly ? [] : ways.items),
     ...(deletable && !readOnly
@@ -185,7 +185,7 @@ export function VersionCard({
       ) : (
         sentence && <p className="m-0 max-w-[75ch] font-semibold">{sentence}</p>
       )}
-      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         {!deleted && <Scores data={data} onLead={onLead} />}
         <div className="flex flex-wrap gap-2 pb-[3px] max-sm:w-full sm:ml-auto sm:justify-end">
           {arrangesNext && !arranging && (
@@ -281,7 +281,7 @@ function Scores({ data, onLead }: { data: VersionOut; onLead: (to: LeadTo) => vo
   )
 }
 
-const KEY = 'flex items-center gap-x-2.5 text-sm leading-tight max-sm:flex-col max-sm:items-start max-sm:justify-center'
+const KEY = 'flex items-center gap-x-2 text-sm leading-tight max-sm:flex-col max-sm:items-start max-sm:justify-center'
 
 /**
  * One number of the card. With something behind it, it is a key that leads there; otherwise a plain sentence, so nobody
@@ -290,8 +290,7 @@ const KEY = 'flex items-center gap-x-2.5 text-sm leading-tight max-sm:flex-col m
 function ScoreKey({ score, short, onLead, children }: { score: Score; short: string; onLead: () => void; children?: ReactNode }) {
   const { value, label, lead, note, tone } = score
   const number = (
-    <span className={cn('flex items-center gap-1.5 text-xl font-extrabold whitespace-nowrap max-sm:text-lg', tone === 'problem' ? 'text-cannot' : 'text-ink')}>
-      {tone === 'good' && <Check aria-hidden="true" size={20} strokeWidth={3} className="shrink-0 text-prefer" />}
+    <span className={cn('text-xl font-extrabold whitespace-nowrap max-sm:text-lg', tone === 'problem' ? 'text-cannot' : 'text-ink')}>
       {value}
     </span>
   )
@@ -301,7 +300,12 @@ function ScoreKey({ score, short, onLead, children }: { score: Score; short: str
         {number}
         <span className="grid gap-0.5">
           <span className="text-ink-muted">{label}</span>
-          {note && <span className="text-ink-muted">{note}</span>}
+          {note && (
+            <span className="flex items-center gap-1 text-ink-muted max-sm:sr-only">
+              {tone === 'good' && <Check aria-hidden="true" size={16} strokeWidth={3} className="shrink-0 text-prefer" />}
+              {note}
+            </span>
+          )}
           {children}
         </span>
       </div>

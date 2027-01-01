@@ -87,7 +87,7 @@ describe('the keys above the schedule', () => {
     const rules = [{ hard: false, broken: 1, percent: 80 }, { hard: true, broken: 2, percent: 90 }, { hard: false, broken: 0, percent: 95 }]
     expect(rulesScore(make({ rules }))).toMatchObject({ value: '91,3\u00a0%', lead: '2 złamane', to: 'rules' })
     expect(rulesScore(make({ rules: rules.slice(2) })).lead).toBe('1 spełniona częściowo')
-    expect(rulesScore(base).lead).toBe('wszystkie spełnione')
+    expect(rulesScore(base).lead).toBe('spełnione')
   })
 
   it('leads to the orders of the manager when only they are not kept', () => {

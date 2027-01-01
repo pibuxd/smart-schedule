@@ -108,12 +108,15 @@ export function ShiftChip({
           settling && 'cursor-progress',
         )}
       >
-        {fit ? (
-          <span className="shrink-0" title={fit.reason}>
-            <StateIcon state={fit.fit === 'can' ? 'neutral' : fit.fit} size={20} />
+        {hole && <AlertTriangle aria-hidden="true" size={20} className="shrink-0" />}
+        {/* On the corner, not beside the name: it must not move anything, or a dragged person lands on another shift. */}
+        {fit && (
+          <span
+            title={fit.reason}
+            className={cn('absolute -top-1.5 -right-1 grid size-5 place-items-center rounded-full text-accent-ink', FIT_BADGE[fit.fit])}
+          >
+            <StateIcon state={fit.fit === 'can' ? 'neutral' : fit.fit} size={16} />
           </span>
-        ) : (
-          hole && <AlertTriangle aria-hidden="true" size={20} className="shrink-0" />
         )}
         <span className={cn('grid min-w-0 flex-1 leading-tight', otherHours && 'py-1')}>
           <span className="line-clamp-3 wrap-anywhere" title={label}>
@@ -140,51 +143,76 @@ const FIT_CLASS: Record<ShiftFitOut['fit'], string> = {
   cannot: 'fit-cannot',
 }
 
+const FIT_BADGE: Record<ShiftFitOut['fit'], string> = {
+  prefer: 'bg-prefer',
+  can: 'bg-can',
+  cannot: 'bg-prefer-not',
+}
+
 const FIT_WORDS: Record<ShiftFitOut['fit'], string> = {
   prefer: 'wybrana osoba chętnie',
   can: 'wybrana osoba może',
   cannot: 'wybrana osoba nie może',
 }
 
-/** What the marks on the shifts mean; those that only some schedules have are named only there. */
-export function Legend({ person, hours, broken, className }: { person: boolean; hours: boolean; broken: boolean; className?: string }) {
+const LEGEND_ROW = 'm-0 flex list-none flex-wrap gap-x-5 gap-y-1 p-0'
+const LEGEND_MARK = 'flex items-center gap-1.5'
+const LEGEND_FIT = `${LEGEND_MARK} rounded-sm border px-1.5 font-semibold`
+
+/**
+ * What the marks on the shifts mean; those that only some schedules have are named only there. `person`: how somebody
+ * fits them. While that person is dragged it covers the rest, so that no new line moves the grid under the pointer.
+ */
+export function Legend({
+  person,
+  hours,
+  broken,
+  className,
+}: {
+  person: 'picked' | 'dragged' | null
+  hours: boolean
+  broken: boolean
+  className?: string
+}) {
   return (
-    <ul className={cn('m-0 flex list-none flex-wrap gap-x-5 gap-y-1 p-0 text-sm text-ink-muted', className)}>
+    <div className={cn('relative flex flex-wrap gap-x-5 gap-y-1 text-sm text-ink-muted', className)}>
       {person && (
-        <>
-          <li className="avail-prefer flex items-center gap-1.5 rounded-sm border px-1.5 font-semibold">
+        <ul className={cn(LEGEND_ROW, person === 'dragged' && 'absolute top-0 left-0 xl:right-0 xl:left-auto')}>
+          <li className={cn(LEGEND_FIT, 'avail-prefer')}>
             <StateIcon state="prefer" size={16} /> chętnie
           </li>
-          <li className="avail-neutral flex items-center gap-1.5 rounded-sm border px-1.5 font-semibold">
+          <li className={cn(LEGEND_FIT, 'avail-neutral')}>
             <StateIcon state="neutral" size={16} /> może
           </li>
-          <li className="fit-cannot flex items-center gap-1.5 rounded-sm border px-1.5 font-semibold">
+          <li className={cn(LEGEND_FIT, 'fit-cannot')}>
             <StateIcon state="cannot" size={16} /> nie może
           </li>
-        </>
+        </ul>
       )}
-      <li className="flex items-center gap-1.5">
-        <AlertTriangle aria-hidden="true" size={16} className="text-cannot" /> bez obsady
-      </li>
-      {broken && (
-        <li className="flex items-center gap-1.5">
-          <CircleAlert aria-hidden="true" size={16} className="text-prefer-not" /> łamie zasadę
+      <ul className={cn(LEGEND_ROW, 'xl:justify-end', person === 'dragged' && 'invisible')}>
+        <li className={LEGEND_MARK}>
+          <AlertTriangle aria-hidden="true" size={16} className="text-cannot" /> bez obsady
         </li>
-      )}
-      <li className="flex items-center gap-1.5">
-        <Hand aria-hidden="true" size={16} /> zmienione ręcznie
-      </li>
-      <li className="flex items-center gap-1.5">
-        <Pin aria-hidden="true" size={16} className="text-accent" /> przypięte
-      </li>
-      <li className="flex items-center gap-1.5">
-        <ShieldAlert aria-hidden="true" size={16} className="text-prefer-not" /> wpisane mimo przeszkód
-      </li>
-      {hours && (
-        <li className="flex items-center gap-1.5">
-          <Clock aria-hidden="true" size={16} /> inne godziny (w karcie zmiany)
+        {broken && (
+          <li className={LEGEND_MARK}>
+            <CircleAlert aria-hidden="true" size={16} className="text-prefer-not" /> łamie zasadę
+          </li>
+        )}
+        <li className={LEGEND_MARK}>
+          <Hand aria-hidden="true" size={16} /> zmienione ręcznie
         </li>
-      )}
-    </ul>
+        <li className={LEGEND_MARK}>
+          <Pin aria-hidden="true" size={16} className="text-accent" /> przypięte
+        </li>
+        <li className={LEGEND_MARK}>
+          <ShieldAlert aria-hidden="true" size={16} className="text-prefer-not" /> wpisane mimo przeszkód
+        </li>
+        {hours && (
+          <li className={LEGEND_MARK}>
+            <Clock aria-hidden="true" size={16} /> inne godziny (w karcie zmiany)
+          </li>
+        )}
+      </ul>
+    </div>
   )
 }

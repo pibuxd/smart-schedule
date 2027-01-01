@@ -397,7 +397,7 @@ export function ScheduleGrid({ data, ref }: { data: VersionOut; ref?: Ref<GridHa
         </div>
         <Legend
           className="xl:min-w-96 xl:flex-1 xl:justify-end"
-          person={!!personId}
+          person={dragging ? 'dragged' : picked ? 'picked' : null}
           hours={data.shifts.some((s) => s.changed_from || s.hours_report)}
           broken={[...breaches.values()].some((list) => list.some((breach) => !breach.together))}
         />

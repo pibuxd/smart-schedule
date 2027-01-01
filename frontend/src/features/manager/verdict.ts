@@ -26,7 +26,7 @@ export function rulesWords(rules: RuleResultOut[]): { words: string[]; bad: bool
   if (rules.every((rule) => rule.percent == null)) return { words: ['nic do oceny'], bad: false }
   // "Nic do oceny" beside kept ones is not "spełniona".
   const all = rules.every((rule) => rule.percent === 100)
-  return { words: [all ? 'wszystkie spełnione' : 'żadna nie jest złamana'], bad: false }
+  return { words: [all ? 'spełnione' : 'żadna nie jest złamana'], bad: false }
 }
 
 /** One number of the card above the schedule. Without `lead` nothing stands behind it, so it is not a key. */
@@ -43,7 +43,7 @@ export type Score = {
 
 export function holesScore({ scores: { holes, slots } }: VersionOut): Score {
   if (slots === 0) return { value: '0 zmian', label: 'w tym grafiku', tone: 'plain' }
-  if (holes === 0) return { value: `${slots} z ${slots}`, label: 'zmian ma obsadę', note: 'nikogo nie brakuje', tone: 'good' }
+  if (holes === 0) return { value: `${slots} z ${slots}`, label: 'zmian ma obsadę', note: 'komplet', tone: 'good' }
   const lead = holes === 1 ? 'Pokaż brak' : 'Pokaż braki'
   return { value: `${holes} z ${slots}`, label: 'zmian bez obsady', lead, tone: 'problem' }
 }
@@ -75,8 +75,11 @@ export function requestsScore(data: VersionOut): Score {
     return { value, label: 'prośby pracowników', lead, tone: 'plain' }
   }
   if (yours > 0) return { value, label: 'prośby pracowników', lead: `${yours} do Twojej oceny`, tone: 'plain' }
-  return { value, label: 'prośby pracowników', note: 'wszystkie spełnione', tone: 'good' }
+  return { value, label: 'prośby pracowników', note: 'spełnione', tone: 'good' }
 }
+
+/** The last day is behind: nothing to arrange any more, only what happened to write down. */
+export const isOver = (data: VersionOut) => data.period.end < data.today
 
 /** Beside the tag: who sees this version and since when. */
 export function standing(data: VersionOut): string {
@@ -97,7 +100,7 @@ export function verdict(data: VersionOut): string {
     if (data.editable) return `${broken} Popraw go, zanim go opublikujesz.`
     return correctable ? `${broken} Wybierz „Popraw grafik”, żeby to zmienić.` : broken
   }
-  if (correctable && data.period.end < data.today) {
+  if (correctable && isOver(data)) {
     return 'Ten okres już minął. Jeśli pracował ktoś inny, wybierz „Popraw grafik”, żeby godziny się zgadzały.'
   }
   const { holes, slots, unscored_requests: yours, rules_measured: rules, requests_measured: requests } = data.scores

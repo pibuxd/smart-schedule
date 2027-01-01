@@ -23,6 +23,7 @@ import { ArrangeAgain, type Head, type LeadTo, PICKER, ScheduleCard, VersionCard
 import { type GridHandle, ScheduleGrid } from './ScheduleGrid'
 import { openFold } from './schedule-leading'
 import { ORDERS_LIST, PeopleHours, REQUESTS_LIST, RULES_LIST, RulesList, UnmetOrders, UnmetRequests } from './ScheduleResults'
+import { isOver } from './verdict'
 import { isDeleted } from './version-words'
 import { CORRECTION_WAITS, correctionWaits, daysUntil, PERIOD_STATUS, periodTitle, STATUS_TONE } from './words'
 
@@ -300,7 +301,7 @@ function VersionView({
           ))}
         </Note>
       )}
-      {data.editable && !data.with_flex && data.scores.holes > 0 && !head.period.active_run_id && (
+      {data.editable && !isOver(data) && !data.with_flex && data.scores.holes > 0 && !head.period.active_run_id && (
         <FlexNotice holes={data.scores.holes}>
           <FlexButton target={head.target} disabled={readOnly} onStarted={head.onStarted} returnFocus={head.working} />
         </FlexNotice>
