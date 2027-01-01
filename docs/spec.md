@@ -265,6 +265,17 @@ działa bez zmian.
   - Po odrzuceniu znika z listy, a kierownicy dostają powiadomienie, także o zmianach, które miała w opublikowanym
     grafiku. „Anuluj zaproszenie” robi to samo.
 - Kto pracuje już w innym lokalu firmy, dostaje nowy lokal od razu, a odrzucenie zabiera mu tylko ten lokal.
+- **Statystyki osoby** (decyzja z 1.01.2027). Na stronie „Pracownicy” i na liście pracowników lokalu cały wiersz osoby jest
+  przyciskiem: pod kursorem dostaje niebieską ramkę, a kliknięcie otwiera okno z ostatnimi 90 dniami.
+  - Na górze są godziny i koszt brutto, niżej najczęstsze stanowiska, godziny tydzień po tygodniu i ciekawostki:
+    najczęstszy dzień i godziny, z kim osoba najczęściej pracuje, weekendy, najwięcej dni z rzędu, nadgodziny, oddane
+    i wzięte zmiany, suma od początku i najbliższa zmiana. Ciekawostka, której nie ma z czego policzyć, nie pojawia się.
+  - Liczą się zakończone zmiany z opublikowanych grafików, tak samo jak w „Godzinach”. Koszt to godziny razy stawka
+    i dodatki, bez składek pracodawcy. Bez stawki okno pisze, gdzie ją wpisać, a nie „0 zł”.
+  - Kierownik widzi tylko to, co osoba przepracowała w jego lokalach. Gdy pracuje też gdzie indziej, okno mówi, że liczby
+    są niepełne. Pracownik statystyk nie widzi, także swoich.
+  - Statystyki tylko opisują. Aplikacja nie ocenia ludzi, nie porównuje ich ze sobą i nie używa tych liczb przy układaniu
+    grafiku. Asystent ich nie czyta.
 
 ## Zapraszanie wielu osób naraz
 

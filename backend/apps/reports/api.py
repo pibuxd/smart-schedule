@@ -1,5 +1,5 @@
 """Hours worked in a month, from published schedules, split by location, with the pay; also as a CSV file for
-payroll.
+payroll. And the statistics of one person (`apps.reports.person`).
 
 The schedule has the approved hours of a shift (overtime, leaving early; `apps.worktime`). Pay is
 those hours times the rate of each shift on its day, plus supplements (`apps.pay.services`)."""
@@ -20,8 +20,11 @@ from apps.core.months import month_range
 from apps.core.names import by_surname, polish_order
 from apps.core.schemas import ErrorOut
 from apps.pay.services import Pay, PayRules, amounts_total
+from apps.reports.counting import WeekHoursOut, published_shifts, rounded_days, staffed_assignments, weeks_between
+from apps.reports.person import PersonStatsOut, person_stats
 from apps.scheduling.models import Assignment, ScheduleVersion
-from apps.tenancy.context import TenantContext, tenant_context
+from apps.staffing.models import EmployeeProfile
+from apps.tenancy.context import TenantContext, context_for, tenant_context
 from apps.worktime.services import worked_hours
 
 router = Router(tags=["reports"])
@@ -41,15 +44,6 @@ class LocationColumnOut(Schema):
 
 class LocationHoursOut(Schema):
     location_id: UUID
-    hours: float
-
-
-class WeekHoursOut(Schema):
-    """A week from Monday to Sunday, or the part of it inside the days of the report."""
-
-    start: date
-    end: date
-    # Hours of everybody in the report.
     hours: float
 
 
@@ -94,34 +88,13 @@ class HoursReportOut(Schema):
     latest_month: str | None
 
 
-def _staffed_assignments(ctx: TenantContext, locations: list, first: date, nxt: date) -> list[Assignment]:
-    """Staffed shifts of published schedules in these locations, from `first` to the day before `nxt`."""
-    return list(
-        ctx.qs(Assignment)
-        .filter(
-            employee__isnull=False,
-            shift__version__status=ScheduleVersion.Status.PUBLISHED,
-            shift__location__in=locations,
-            shift__date__gte=first,
-            shift__date__lt=nxt,
-        )
-        .select_related(
-            "shift__version",
-            "shift__position",
-            "shift__location",
-            "employee__membership__user",
-            "employee__home_location",
-        )
-    )
-
-
 def parts_between(ctx: TenantContext, first: date, nxt: date, daily: str | None = None) -> dict[str, Any]:
     """The same hours and pay as the report from `first` to the day before `nxt`, added up per location, per position
     of a location (what a shift was for, not what else the person can do), for the location with id `daily` also per
     day, and per position of each person (`by_person`: employee id -> rows). For the assistant's `hours_report`."""
     ctx.require_manager()
     locations = list(ctx.managed_locations().order_by("name"))
-    rows = _staffed_assignments(ctx, locations, first, nxt)
+    rows = list(staffed_assignments(ctx, locations, first, nxt))
     worked, rules = worked_hours(rows), PayRules(rows)
     # Each part keeps its people apart: the report rounds per person, and these sums must equal its own.
     parts: dict[tuple[str, ...], dict[Any, tuple[Pay, list[float]]]] = defaultdict(
@@ -173,7 +146,7 @@ def _report_and_days(ctx: TenantContext, first: date, nxt: date) -> tuple[HoursR
     """The report and, from the same shifts, the hours of each person on each day."""
     ctx.require_manager()
     locations = list(ctx.managed_locations().order_by("name"))
-    rows = _staffed_assignments(ctx, locations, first, nxt)
+    rows = list(staffed_assignments(ctx, locations, first, nxt))
     worked = worked_hours(rows)
     rules = PayRules(rows)
     day_seconds: dict = defaultdict(lambda: defaultdict(float))
@@ -211,8 +184,8 @@ def _report_and_days(ctx: TenantContext, first: date, nxt: date) -> tuple[HoursR
         for employee_id, by_location in seconds.items()
     }
     used = [loc for loc in locations if any(loc.pk in h for h in hours.values())]
-    by_day = {employee_id: _rounded_days(days) for employee_id, days in day_seconds.items()}
-    weeks = _weeks(first, nxt)
+    by_day = {employee_id: rounded_days(days) for employee_id, days in day_seconds.items()}
+    weeks = weeks_between(first, nxt)
     result = []
     # By the main location, then by surname, as every list of people.
     listed = sorted(
@@ -244,15 +217,7 @@ def _report_and_days(ctx: TenantContext, first: date, nxt: date) -> tuple[HoursR
                 bank_account=profile.membership.user.bank_account,
             )
         )
-    latest = (
-        ctx.qs(Assignment)
-        .filter(
-            employee__isnull=False,
-            shift__version__status=ScheduleVersion.Status.PUBLISHED,
-            shift__location__in=locations,
-        )
-        .aggregate(day=Max("shift__date"))["day"]
-    )
+    latest = published_shifts(ctx, locations).aggregate(day=Max("shift__date"))["day"]
     report = HoursReportOut(
         month=f"{first:%Y-%m}",
         locations=[LocationColumnOut(id=loc.pk, name=loc.name) for loc in used],
@@ -270,28 +235,6 @@ def _report_and_days(ctx: TenantContext, first: date, nxt: date) -> tuple[HoursR
     return report, by_day
 
 
-def _weeks(first: date, nxt: date) -> list[tuple[date, date]]:
-    """Weeks from Monday to Sunday between `first` and the day before `nxt`, cut to these days."""
-    result, start = [], first
-    while start < nxt:
-        end = min(start + timedelta(days=6 - start.weekday()), nxt - timedelta(days=1))
-        result.append((start, end))
-        start = end + timedelta(days=1)
-    return result
-
-
-def _rounded_days(seconds: dict[date, float]) -> dict[date, float]:
-    """Hours of each day that add up to the person's total, rounded once: three days of 7 h 20 min are 22.00 h, so they
-    read 7.33, 7.34 and 7.33. Each day is the step of the rounded running sum, at most 0.01 h from its own hours."""
-    result, running, before = {}, 0.0, 0.0
-    for day in sorted(seconds):
-        running += seconds[day]
-        now = round(running / 3600, 2)
-        result[day] = round(now - before, 2)
-        before = now
-    return result
-
-
 @router.get("/reports/hours", response={200: HoursReportOut, 400: ErrorOut, 403: ErrorOut, 404: ErrorOut})
 def hours_report(request, company_id: UUID, month: str):
     """Hours of published shifts in a month, per person and location (the locations this manager runs). Approved
@@ -299,6 +242,14 @@ def hours_report(request, company_id: UUID, month: str):
     `pay` is what to pay before tax (hours × the shift's rate on its day, plus supplements, `supplements_pay` of it);
     hours without a rate are `unpriced_hours`."""
     return report_between(tenant_context(request, company_id), *month_range(month))
+
+
+@router.get("/employees/{employee_id}/stats", response={200: PersonStatsOut, 403: ErrorOut, 404: ErrorOut})
+def employee_stats(request, employee_id: UUID):
+    """What one person worked in the last 90 days: hours, pay, positions, weeks and a few facts, from the published
+    shifts that have ended in the locations the asking manager runs (docs/plan.md, section 114)."""
+    ctx, profile = context_for(request, EmployeeProfile, employee_id)
+    return person_stats(ctx, profile)
 
 
 def _number(value: float) -> Decimal:

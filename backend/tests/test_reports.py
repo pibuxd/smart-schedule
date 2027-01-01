@@ -8,7 +8,7 @@ import pytest
 from django.db.models import F
 
 from apps.core.months import month_range
-from apps.reports.api import _weeks
+from apps.reports.counting import weeks_between
 from apps.scheduling.editing import publish
 from apps.scheduling.generation import request_generation, run_generation
 from tests.test_generation import FAST, MON, _ctx, shop  # noqa: F401  (fixture)
@@ -136,7 +136,7 @@ def test_hours_of_each_week_add_up_to_the_month(api, shop, published):
     ],
 )
 def test_weeks_of_a_month(month, weeks):
-    assert [(start.day, end.day) for start, end in _weeks(*month_range(month))] == weeks
+    assert [(start.day, end.day) for start, end in weeks_between(*month_range(month))] == weeks
 
 
 def test_csv_of_an_empty_month_has_no_daily_table(api, shop, published):

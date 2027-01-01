@@ -12,6 +12,7 @@ import { Tag } from '../../components/ui/tag'
 import { errorMessage, failedToRead } from '../../lib/api-error'
 import { searchable } from '../../lib/search'
 import { prettyPhone } from '../auth/phone'
+import { EmployeeStatsSheet, StatsButton } from './EmployeeStats'
 import { useManager } from './ManagerContext'
 
 const fullName = (e: EmployeeOut) => `${e.first_name} ${e.last_name}`.trim() || 'Bez imienia'
@@ -21,6 +22,7 @@ export function CompanyEmployeesScreen() {
   const { companyId } = useManager()
   const overview = useManagerOverview({ company_id: companyId })
   const [query, setQuery] = useState('')
+  const [person, setPerson] = useState<EmployeeOut | null>(null)
 
   if (overview.isPending) return <Loading>Wczytuję lokale…</Loading>
   if (failedToRead(overview)) {
@@ -36,7 +38,7 @@ export function CompanyEmployeesScreen() {
       <div className="grid gap-1">
         <PageTitle>Pracownicy</PageTitle>
         <p className="m-0 max-w-[62ch] text-ink-muted">
-          Wszyscy z Twoich lokali. Żeby coś zmienić u osoby, otwórz jej lokal.
+          Kliknij osobę, żeby zobaczyć jej statystyki. Żeby coś zmienić, otwórz jej lokal.
         </p>
       </div>
       {data.locations.length === 0 ? (
@@ -53,10 +55,11 @@ export function CompanyEmployeesScreen() {
             onChange={(e) => setQuery(e.target.value)}
           />
           {data.locations.map((location) => (
-            <LocationPeople key={location.id} location={location} query={query} />
+            <LocationPeople key={location.id} location={location} query={query} onOpen={setPerson} />
           ))}
         </>
       )}
+      <EmployeeStatsSheet employee={person} onClose={() => setPerson(null)} />
     </div>
   )
 }
@@ -68,7 +71,15 @@ function matches(e: EmployeeOut, query: string): boolean {
   return searchable(fullName(e)).includes(words) || (digits.length >= 3 && e.phone.includes(digits))
 }
 
-function LocationPeople({ location, query }: { location: LocationSummaryOut; query: string }) {
+function LocationPeople({
+  location,
+  query,
+  onOpen,
+}: {
+  location: LocationSummaryOut
+  query: string
+  onOpen: (employee: EmployeeOut) => void
+}) {
   const employees = useLocationEmployees(location.id)
   const list = ((employees.data?.data as EmployeeOut[] | undefined) ?? []).filter((e) => e.is_active && matches(e, query))
   return (
@@ -91,9 +102,12 @@ function LocationPeople({ location, query }: { location: LocationSummaryOut; que
         ) : (
           <Card as="ul" kind="list" className="grid">
             {list.map((e) => (
-              <li key={e.id} className="flex flex-wrap justify-between gap-x-4 border-b border-line px-4 py-2 last:border-b-0">
+              <li
+                key={e.id}
+                className="relative flex min-h-(--touch) flex-wrap items-center justify-between gap-x-4 border-b border-line px-4 py-2 first:rounded-t-lg last:rounded-b-lg last:border-b-0"
+              >
                 <span className="flex flex-wrap items-center gap-x-2">
-                  <b>{fullName(e)}</b>
+                  <StatsButton name={fullName(e)} onClick={() => onOpen(e)} />
                   {e.invitation_id && <Tag tone="wait">Zaproszenie czeka</Tag>}
                 </span>
                 <span className="text-ink-muted">{prettyPhone(e.phone)}</span>

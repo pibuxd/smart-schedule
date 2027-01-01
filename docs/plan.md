@@ -14,7 +14,7 @@ angielsku, teksty interfejsu po polsku.
 |---|---|
 | Logowanie, numery, sesja, konto | [9](#s9) logowanie · [43](#s43) numery z innych krajów · [57](#s57) sesja · [52](#s52) usuwanie konta · [53](#s53) i [56](#s56) bramka SMS, testerzy, konto recenzenta |
 | Firma, dostęp, zespół | [14](#s14) okres próbny · [58](#s58) konto zespołu · [62](#s62) panel zespołu · [85](#s85) panel admina · [71](#s71) środki na kontach usług · [66](#s66) umowa powierzenia · [91](#s91) historia zmian |
-| Lokal i ludzie | [13](#s13) ekrany kierownika · [26](#s26) obsada dnia · [83](#s83) zestawy zmian · [16](#s16) i [21](#s21) doświadczenie · [27](#s27) kilka lokali · [40](#s40) i [69](#s69) zaproszenia · [87](#s87) i [96](#s96) cofanie usunięć · [25](#s25) usuwanie · [84](#s84) awans, odebranie roli, zwalnianie zmian · [42](#s42) numer konta i stawki · [72](#s72) cel godzin z etatu |
+| Lokal i ludzie | [13](#s13) ekrany kierownika · [26](#s26) obsada dnia · [83](#s83) zestawy zmian · [16](#s16) i [21](#s21) doświadczenie · [27](#s27) kilka lokali · [40](#s40) i [69](#s69) zaproszenia · [87](#s87) i [96](#s96) cofanie usunięć · [25](#s25) usuwanie · [84](#s84) awans, odebranie roli, zwalnianie zmian · [42](#s42) numer konta i stawki · [72](#s72) cel godzin z etatu · [114](#s114) statystyki osoby |
 | Dyspozycje | [12](#s12), [15](#s15) i [15a](#s15a) „Kiedy mogę” · [44](#s44) i [45](#s45) „nie mogę” na cały dzień · [68](#s68) zmiany przez kierownika · [74](#s74) zmiany przez asystenta · [77](#s77) i [80](#s80) przypomnienie i prośba z rozmowy, zaznaczanie z rozmowy · [86](#s86) urlopy |
 | Silnik i układanie | [10](#s10) walidator i ocena · [11](#s11) generator · [17](#s17) zasady zamiast Kodeksu pracy · [73](#s73) jedna zmiana dziennie · [83](#s83) wybór zestawu zmian · [36](#s36) „Ułóż inaczej” · [97](#s97) „Ułóż z widełkami” · [39](#s39) bez limitu · [33](#s33) usuwanie szkicu i opublikowanego grafiku |
 | Grafik, oddawanie, godziny, pieniądze | [14](#s14) edycja i publikacja · [75](#s75) dowolne godziny · [18](#s18), [23](#s23) i [24](#s24) oddawanie i zamiany · [76](#s76), [78](#s78) i [80](#s80) to samo z rozmowy z asystentem · [31](#s31) i [98](#s98) nadgodziny i zmiana godzin · [35](#s35) wypłata · [82](#s82) suma godzin i niedobory · [106](#s106) kogo objęła publikacja, których zmian dotyczy złamana zasada |
@@ -4583,3 +4583,29 @@ Założenia:
 2. Włączony przełącznik i licznik nowych rzeczy na zakładce zostają pełne niebieskie: nie są wybranymi kafelkami.
 3. Ikony telefonu i znak Grafikomatu mają dalej jaśniejsze tło sprzed zmiany (`scripts/app-icons.mjs`), bo sklepy i ekrany
    startowe już je mają.
+
+<a id="s114"></a>
+
+## 114. Statystyki osoby (1.01.2027)
+
+Kierownik klika osobę na liście i widzi jej ostatnie 90 dni. Spec: „Pracownicy”. Testy: `tests/test_person_stats.py`,
+`EmployeeStats.test.tsx`.
+
+1. **`GET /employees/{id}/stats`** (`apps/reports/person.py`, `person_stats`). Czyta ten sam kod co „Godziny”: zmiany z
+   `reports/counting.py`, godziny z `worked_hours`, kwoty z `PayRules`. Test porównuje obie odpowiedzi. Nic nie jest zapisywane,
+   wszystko liczy się przy otwarciu okna.
+2. **Co się liczy.** Opublikowane zmiany, które już się skończyły (`end_at` najpóźniej teraz), z dniem w ostatnich 90 dniach razem
+   z dzisiejszym (`STATS_DAYS`). „Od początku” liczy wszystkie. Stanowiska o tej samej nazwie w dwóch lokalach są jednym.
+   Pierwszy i ostatni tydzień bywają ucięte, więc tygodnie sumują się do godzin na górze.
+3. **Kto widzi.** Kierownik co najmniej jednego lokalu, w którym osoba pracuje, i tylko liczby z lokali, które prowadzi
+   (`managed_locations`). `elsewhere` mówi o reszcie. Pracownik i inny kierownik dostają 403, usunięta osoba i obca firma 404.
+   Firma bez dostępu dalej czyta, bo to tylko odczyt.
+4. **Ciekawostki.** „Zwykle” i „najczęściej” wymagają co najmniej dwóch zmian (`USUAL_FROM`). „Najczęściej na zmianie z” to osoba,
+   której zmiany w tym samym lokalu najczęściej nachodziły na zmiany tej osoby. Usuniętych osób nie wymienia. Oddane i wzięte
+   zmiany to `AssignmentEvent` z powodem `offer`. Najczęstszy dzień wybiera ekran i milczy, gdy trzy dni mają tyle samo.
+5. **Ekran** (`EmployeeStats.tsx`). `StatsButton` to imię, którego `after:` przykrywa cały wiersz i rysuje niebieską ramkę, więc
+   przycisk „Zmień” stoi nad nim (`relative z-10`) i działa osobno. Wiersz to świadomie nie jest wypukły przycisk, tylko
+   ramka pod kursorem; na telefonie, gdzie kursora nie ma, klikalność pokazuje niebieska ikona. Słupki są szare, bo niebieskie jest
+   tylko to, co można kliknąć. Czytnik ekranu dostaje tygodnie jako tabelę.
+6. **Poza zakresem.** Aplikacja na telefon nie ma listy pracowników, więc zmienił się w niej tylko wygenerowany klient API.
+   Asystent nie dostał tego odczytu.

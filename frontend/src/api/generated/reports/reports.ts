@@ -23,7 +23,8 @@ import type {
   ErrorOut,
   HoursReportCsvParams,
   HoursReportOut,
-  HoursReportParams
+  HoursReportParams,
+  PersonStatsOut
 } from '../model';
 
 import { apiFetch } from '../../http';
@@ -201,6 +202,148 @@ export function useHoursReport<TData = Awaited<ReturnType<typeof hoursReport>>, 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getHoursReportQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export type employeeStatsResponse200 = {
+  data: PersonStatsOut
+  status: 200
+}
+
+export type employeeStatsResponse403 = {
+  data: ErrorOut
+  status: 403
+}
+
+export type employeeStatsResponse404 = {
+  data: ErrorOut
+  status: 404
+}
+
+export type employeeStatsResponseSuccess = (employeeStatsResponse200) & {
+  headers: Headers;
+};
+export type employeeStatsResponseError = (employeeStatsResponse403 | employeeStatsResponse404) & {
+  headers: Headers;
+};
+
+export type employeeStatsResponse = (employeeStatsResponseSuccess | employeeStatsResponseError)
+
+export const getEmployeeStatsUrl = (employeeId: string,) => {
+
+
+
+
+  return `/api/employees/${employeeId}/stats`
+}
+
+/**
+ * What one person worked in the last 90 days: hours, pay, positions, weeks and a few facts, from the published
+ * shifts that have ended in the locations the asking manager runs (docs/plan.md, section 114).
+ * @summary Employee Stats
+ */
+export const employeeStats = async (employeeId: string, options?: Parameters<typeof apiFetch>[1]): Promise<employeeStatsResponse> => {
+
+  return apiFetch<employeeStatsResponse>(getEmployeeStatsUrl(employeeId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getEmployeeStatsQueryKey = (employeeId: string,) => {
+    return [
+    `/api/employees/${employeeId}/stats`
+    ] as const;
+    }
+
+
+export const getEmployeeStatsQueryOptions = <TData = Awaited<ReturnType<typeof employeeStats>>, TError = ErrorOut>(employeeId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof employeeStats>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getEmployeeStatsQueryKey(employeeId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof employeeStats>>> = ({ signal }) => employeeStats(employeeId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: employeeId !== null && employeeId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof employeeStats>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type EmployeeStatsQueryResult = NonNullable<Awaited<ReturnType<typeof employeeStats>>>
+export type EmployeeStatsQueryError = ErrorOut
+
+
+/**
+ * What one person worked in the last 90 days: hours, pay, positions, weeks and a few facts, from the published
+ * shifts that have ended in the locations the asking manager runs (docs/plan.md, section 114).
+ * @summary Employee Stats
+ */
+export function useEmployeeStats<TData = Awaited<ReturnType<typeof employeeStats>>, TError = ErrorOut>(
+ employeeId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof employeeStats>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof employeeStats>>,
+          TError,
+          Awaited<ReturnType<typeof employeeStats>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What one person worked in the last 90 days: hours, pay, positions, weeks and a few facts, from the published
+ * shifts that have ended in the locations the asking manager runs (docs/plan.md, section 114).
+ * @summary Employee Stats
+ */
+export function useEmployeeStats<TData = Awaited<ReturnType<typeof employeeStats>>, TError = ErrorOut>(
+ employeeId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof employeeStats>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof employeeStats>>,
+          TError,
+          Awaited<ReturnType<typeof employeeStats>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What one person worked in the last 90 days: hours, pay, positions, weeks and a few facts, from the published
+ * shifts that have ended in the locations the asking manager runs (docs/plan.md, section 114).
+ * @summary Employee Stats
+ */
+export function useEmployeeStats<TData = Awaited<ReturnType<typeof employeeStats>>, TError = ErrorOut>(
+ employeeId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof employeeStats>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What one person worked in the last 90 days: hours, pay, positions, weeks and a few facts, from the published
+ * shifts that have ended in the locations the asking manager runs (docs/plan.md, section 114).
+ * @summary Employee Stats
+ */
+export function useEmployeeStats<TData = Awaited<ReturnType<typeof employeeStats>>, TError = ErrorOut>(
+ employeeId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof employeeStats>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getEmployeeStatsQueryOptions(employeeId,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
