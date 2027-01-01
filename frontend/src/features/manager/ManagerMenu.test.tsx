@@ -49,10 +49,51 @@ describe('manager menu', () => {
     const menu = await tabs()
     expect(menu.getByRole('link', { name: 'Godziny' })).toHaveAttribute('aria-current', 'page')
     expect(menu.getByRole('link', { name: 'Godziny' })).toHaveClass('text-accent')
-    for (const name of ['Lokale', 'Pracownicy', 'Oddane zmiany', 'Powiadomienia', 'Usunięte', 'Dostęp']) {
+    for (const name of ['Lokale', 'Pracownicy', 'Oddane zmiany', 'Urlopy', 'Powiadomienia']) {
       expect(menu.getByRole('link', { name })).not.toHaveAttribute('aria-current')
       expect(menu.getByRole('link', { name })).not.toHaveClass('text-accent')
     }
+    expect(menu.getByRole('button', { name: 'Więcej' })).not.toHaveAttribute('aria-current')
+  })
+
+  it('has six tabs in the row and the less used places under "Więcej"', async () => {
+    const router = openPanel('/kierownik/godziny')
+    const menu = await tabs()
+    expect(menu.getAllByRole('link').map((link) => link.textContent)).toHaveLength(6)
+    for (const name of ['Usunięte', 'Historia zmian', 'Dostęp']) {
+      expect(menu.queryByRole('link', { name })).not.toBeInTheDocument()
+    }
+    fireEvent.click(menu.getByRole('button', { name: 'Więcej' }))
+    const more = within(await screen.findByRole('dialog', { name: 'Więcej' }))
+    expect(more.getAllByRole('link').map((link) => link.textContent)).toEqual(['Usunięte', 'Historia zmian', 'Dostęp'])
+    fireEvent.click(more.getByRole('link', { name: 'Historia zmian' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/kierownik/historia'))
+    expect(screen.queryByRole('dialog', { name: 'Więcej' })).not.toBeInTheDocument()
+  })
+
+  it('marks "Więcej" while one of its screens is open', async () => {
+    openPanel('/kierownik/usuniete')
+    const menu = await tabs()
+    expect(menu.getByRole('button', { name: 'Więcej' })).toHaveAttribute('aria-current', 'true')
+    expect(menu.getByRole('button', { name: 'Więcej' })).toHaveClass('text-accent')
+    expect(menu.getByRole('link', { name: 'Lokale' })).not.toHaveAttribute('aria-current')
+  })
+
+  it('puts "Mój grafik" beside "Twoje dane", because it leaves the panel', async () => {
+    openPanel('/kierownik/godziny', { works_shifts: true })
+    expect((await tabs()).queryByRole('link', { name: 'Mój grafik' })).not.toBeInTheDocument()
+    const header = within(screen.getByRole('banner'))
+    expect(header.getByRole('link', { name: 'Mój grafik' })).toHaveAttribute('href', '/grafik')
+  })
+
+  it('names the browser tab after the screen', async () => {
+    openPanel('/kierownik/godziny')
+    await waitFor(() => expect(document.title).toBe('Godziny · Grafikomat'))
+  })
+
+  it('names the browser tab after the screen and its location', async () => {
+    openPanel('/kierownik/lokal/l1/zasady')
+    await waitFor(() => expect(document.title).toBe('Zasady · Rynek · Grafikomat'))
   })
 
   it('keeps "Lokale" marked inside one location', async () => {
