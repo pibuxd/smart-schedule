@@ -23,4 +23,6 @@ export interface LocationSummaryOut {
   pending_invitations: number;
   setup_missing: LocationSummaryOutSetupMissingItem[];
   period: PeriodSummaryOut | null;
+  next_period?: PeriodSummaryOut | null;
+  not_joined?: number;
 }

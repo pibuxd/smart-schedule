@@ -12,6 +12,7 @@ export interface NotificationOut {
   text: string;
   link: NotificationOutLink;
   month?: string | null;
+  path?: string | null;
   created_at: string;
   read: boolean;
 }

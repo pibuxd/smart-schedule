@@ -5,9 +5,12 @@ import 'unmet_request_out_kind.dart';
 class UnmetRequestOut {
   const UnmetRequestOut({
     required this.employeeName,
+    this.employeeId,
     required this.text,
     required this.kind,
     required this.percentKept,
+    this.shiftIds,
+    this.together = false,
     this.additionalProperties = const {},
   });
 
@@ -17,9 +20,14 @@ class UnmetRequestOut {
     }
     return UnmetRequestOut(
       employeeName: json["employee_name"] as String,
+      employeeId: json.containsKey("employee_id") ? json["employee_id"] as String? : null,
       text: json["text"] as String,
       kind: UnmetRequestOutKind.fromJson(json["kind"]),
       percentKept: json["percent_kept"] as num?,
+      shiftIds: json.containsKey("shift_ids")
+          ? (json["shift_ids"] as List<Object?>).map((item) => item as String).toList()
+          : null,
+      together: json.containsKey("together") ? json["together"] as bool : false,
       additionalProperties: {
         for (final entry in json.entries)
           if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
@@ -29,13 +37,27 @@ class UnmetRequestOut {
 
   final String employeeName;
 
+  final String? employeeId;
+
   final String text;
 
   final UnmetRequestOutKind kind;
 
   final num? percentKept;
 
-  static const _knownKeys = <String>{"employee_name", "text", "kind", "percent_kept"};
+  final List<String>? shiftIds;
+
+  final bool together;
+
+  static const _knownKeys = <String>{
+    "employee_name",
+    "employee_id",
+    "text",
+    "kind",
+    "percent_kept",
+    "shift_ids",
+    "together",
+  };
 
   final Map<String, Object?> additionalProperties;
 
@@ -43,8 +65,11 @@ class UnmetRequestOut {
     for (final entry in additionalProperties.entries)
       if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
     "employee_name": this.employeeName,
+    if (this.employeeId != null) "employee_id": this.employeeId,
     "text": this.text,
     "kind": this.kind.toJson(),
     "percent_kept": this.percentKept,
+    if (this.shiftIds != null) "shift_ids": this.shiftIds?.map((item) => item).toList(),
+    "together": this.together,
   };
 }

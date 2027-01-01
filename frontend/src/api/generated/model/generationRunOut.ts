@@ -7,6 +7,7 @@
 import type { GeneratedVersionOut } from './generatedVersionOut';
 import type { GenerationRunOutSolverStatus } from './generationRunOutSolverStatus';
 import type { GenerationRunOutStatus } from './generationRunOutStatus';
+import type { RunFactsOut } from './runFactsOut';
 
 export interface GenerationRunOut {
   id: string;
@@ -21,4 +22,5 @@ export interface GenerationRunOut {
   time_ms: number | null;
   error: string;
   versions: GeneratedVersionOut[];
+  facts?: RunFactsOut | null;
 }
