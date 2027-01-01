@@ -674,7 +674,7 @@ void main() {
   testWidgets('shows a plain error with a retry button', (tester) async {
     final s = server()..on('GET /api/me/schedule', (_) => const Reply(500, {}));
     await open(tester, s, clock: () => dayBefore);
-    expect(rich('To błąd po naszej stronie'), findsOneWidget);
+    expect(rich('To błąd Grafikomatu'), findsOneWidget);
     expect(find.text('Spróbuj jeszcze raz'), findsOneWidget);
   });
 

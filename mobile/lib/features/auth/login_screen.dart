@@ -177,7 +177,7 @@ class _PhoneStepState extends ConsumerState<_PhoneStep> {
         children: [
           const PageTitle('Zaloguj się'),
           const SizedBox(height: 8),
-          const Text('Wpisz swój numer telefonu. Wyślemy Ci SMS z kodem.', style: TextStyle(color: AppColors.inkMuted)),
+          const Text('Dostaniesz SMS z\u00a0kodem.', style: TextStyle(color: AppColors.inkMuted)),
           if (widget.sessionEnded) ...[
             const SizedBox(height: 8),
             const Notice('Sesja wygasła. Zaloguj się jeszcze raz. To, co już zapisane, zostało.'),
@@ -317,38 +317,41 @@ class _CodeStepState extends ConsumerState<_CodeStep> {
           TextSpan(
             style: const TextStyle(color: AppColors.inkMuted),
             children: [
-              const TextSpan(text: 'Wysłaliśmy go na numer '),
+              const TextSpan(text: 'SMS poszedł na numer '),
               TextSpan(
-                text: prettyPhone(widget.sent.phone),
+                // Never broken over two lines.
+                text: prettyPhone(widget.sent.phone).replaceAll(' ', '\u00a0'),
                 style: const TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600),
               ),
               TextSpan(text: '. Kod jest ważny $valid min.'),
             ],
           ),
         ),
+        const SizedBox(height: 4),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            style: AppButtons.helper(),
+            onPressed: widget.onChangePhone,
+            child: const Text('Zmień numer telefonu'),
+          ),
+        ),
         const SizedBox(height: 20),
         CodeInput(controller: _code, enabled: !_checking, invalid: _verifyError != null),
         const SizedBox(height: 16),
-        if (_checking)
-          const Text('Sprawdzam kod…', style: TextStyle(color: AppColors.inkMuted))
-        else if (_verifyError != null)
+        if (_checking) ...[
+          const Text('Sprawdzam kod…', style: TextStyle(color: AppColors.inkMuted)),
+          const SizedBox(height: 16),
+        ] else if (_verifyError != null) ...[
           InlineError(_verifyError!),
-        if (_resendError != null) ...[const SizedBox(height: 8), InlineError(_resendError!)],
-        const Spacer(),
-        const SizedBox(height: 24),
+          const SizedBox(height: 16),
+        ],
+        if (_resendError != null) ...[InlineError(_resendError!), const SizedBox(height: 16)],
+        // Right under the code: at the end of the screen the phone's keyboard covered it.
         if (_left > 0)
-          Semantics(
-            liveRegion: false,
-            child: Text(
-              'Nowy kod możesz dostać za $minutes:$seconds.',
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontWeight: FontWeight.w600),
-            ),
-          )
+          Text('Nowy kod możesz dostać za $minutes:$seconds.', style: const TextStyle(fontWeight: FontWeight.w600))
         else
           OutlinedButton(onPressed: _resending ? null : _resend, child: const Text('Wyślij kod jeszcze raz')),
-        const SizedBox(height: 4),
-        TextButton(onPressed: widget.onChangePhone, child: const Text('Zmień numer telefonu')),
       ],
     );
   }

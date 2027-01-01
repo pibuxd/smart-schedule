@@ -1,4 +1,4 @@
-/// Errors of API calls in plain Polish, the same words as the website (`frontend/src/lib/api-error.ts`).
+/// Errors of API calls in plain Polish, as on the website (`frontend/src/lib/api-error.ts`).
 /// The generated client throws `DioException`; an answer from the server carries its status and body.
 library;
 
@@ -6,7 +6,7 @@ import 'package:dio/dio.dart';
 
 const networkProblem = 'Nie udało się połączyć z serwerem. Sprawdź internet i spróbuj jeszcze raz.';
 
-const serverProblem = 'To błąd po naszej stronie, nie Twojego internetu. Spróbuj za chwilę jeszcze raz.';
+const serverProblem = 'To błąd Grafikomatu, nie Twojego internetu. Spróbuj za chwilę jeszcze raz.';
 
 const _invalidData = 'Coś jest źle wypełnione. Popraw dane i spróbuj jeszcze raz.';
 
@@ -14,7 +14,7 @@ const _invalidData = 'Coś jest źle wypełnione. Popraw dane i spróbuj jeszcze
 int? errorStatus(Object? error) => error is DioException ? error.response?.statusCode : null;
 
 /// The Polish message the API sent (`{"detail": ...}`). When the server answered without one (a crash, a proxy
-/// error), the problem is on our side, so the person is not sent to check the internet. The fallback is for
+/// error), the problem is the server's, so the person is not sent to check the internet. The fallback is for
 /// network problems.
 String errorMessage(Object? error, String fallback) {
   if (error is DioException && error.response != null) {

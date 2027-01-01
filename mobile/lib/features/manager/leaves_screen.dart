@@ -69,8 +69,8 @@ class LeavesTab extends ConsumerWidget {
         title: 'Nikt nie prosi teraz o urlop',
         children: [
           Text(
-            'Gdy pracownik zaznaczy „nie mogę” na dni, o które nie było jeszcze prośby o dyspozycje, zapytamy go, czy '
-            'to urlop. Jeśli tak, zobaczysz go tutaj.',
+            'Gdy pracownik zaznaczy „nie mogę” na dni, o które nie było jeszcze prośby o dyspozycje, dostanie pytanie, '
+            'czy to urlop. Jeśli tak, zobaczysz go tutaj.',
           ),
         ],
       );
