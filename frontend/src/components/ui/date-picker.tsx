@@ -188,7 +188,7 @@ function Calendar({ value, onChange, min, max, days, marks }: Choice) {
           disabled={from !== undefined && month <= from.slice(0, 7)}
           onClick={() => setMonth(shiftMonth(month, -1))}
         >
-          <ChevronLeft aria-hidden="true" size={22} />
+          <ChevronLeft aria-hidden="true" size={24} />
         </Button>
         <span aria-live="polite" className="font-extrabold">
           {monthName(month)}
@@ -201,7 +201,7 @@ function Calendar({ value, onChange, min, max, days, marks }: Choice) {
           disabled={to !== undefined && month >= to.slice(0, 7)}
           onClick={() => setMonth(shiftMonth(month, 1))}
         >
-          <ChevronRight aria-hidden="true" size={22} />
+          <ChevronRight aria-hidden="true" size={24} />
         </Button>
       </div>
       <div className="grid grid-cols-7 text-center text-xs font-semibold text-ink-muted" aria-hidden="true">
@@ -230,10 +230,10 @@ function Calendar({ value, onChange, min, max, days, marks }: Choice) {
               aria-label={`${dayTitle(parseDate(date))}${mark ? `, ${mark.words}` : ''}`}
               onClick={() => onChange(date)}
               className={cn(
-                'relative grid min-h-(--touch) cursor-pointer place-items-center rounded-sm border-2 border-transparent font-semibold tabular-nums',
-                'hover:bg-accent-soft disabled:cursor-not-allowed disabled:bg-transparent disabled:font-normal disabled:text-ink-muted disabled:opacity-50',
+                'relative grid min-h-(--touch) cursor-pointer place-items-center rounded-sm border-2 border-transparent font-semibold',
+                'hover:bg-accent-wash disabled:cursor-not-allowed disabled:bg-transparent disabled:font-normal disabled:text-ink-muted disabled:opacity-50',
                 date === today && 'border-control',
-                date === value && 'border-accent bg-accent text-accent-ink hover:bg-accent',
+                date === value && 'border-accent bg-accent-soft hover:bg-accent-soft',
               )}
             >
               {parseDate(date).getDate()}

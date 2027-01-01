@@ -25,9 +25,13 @@ import {
 } from "../../components/assistant/Chat";
 import { Button } from "../../components/ui/button";
 import { SMALL_BUTTON } from "../../components/ui/button-look";
+import { Card } from "../../components/ui/card";
 import { Disclosure } from "../../components/ui/disclosure";
-import { InlineError } from "../../components/ui/status";
+import { inputClass } from "../../components/ui/field";
+import { CardTitle } from "../../components/ui/heading";
+import { InlineError, Note } from "../../components/ui/status";
 import { errorMessage, failedToRead, NETWORK_PROBLEM } from "../../lib/api-error";
+import { cn } from "../../lib/cn";
 import { periodWords, shortTime, sinceWords } from "../../lib/dates";
 import { useEmployeeChat, useScreenChatScope } from "./employee-chat";
 import { DaysToMark } from "./DaysToMark";
@@ -159,7 +163,7 @@ function CannotMark({
         ? `Tego jeszcze nie ma w kalendarzu. Naciśnij przycisk, a nie dostaniesz zmiany, która zahacza o godziny ${hours}.`
         : "";
   return (
-    <div className="grid gap-2 rounded-md border border-line p-3">
+    <div className="grid gap-2 border-t border-grid pt-3">
       <p className="m-0 text-sm">{text}</p>
       {muted && (
         <p className="m-0 text-sm text-ink-muted">
@@ -213,11 +217,13 @@ function Question({
 /** Notes from the app: the calendar says the opposite, or the shift is not on the person's position. */
 function Notes({ notes }: { notes: string[] }) {
   return notes.length > 0 ? (
-    <ul className="m-0 grid list-none gap-1 rounded-md bg-prefer-not-soft p-3 text-sm text-prefer-not">
-      {notes.map((note, i) => (
-        <li key={i}>{note}</li>
-      ))}
-    </ul>
+    <Note tone="warn" className="text-sm">
+      <ul className="m-0 grid list-none gap-1 p-0">
+        {notes.map((note, i) => (
+          <li key={i}>{note}</li>
+        ))}
+      </ul>
+    </Note>
   ) : null;
 }
 
@@ -253,12 +259,7 @@ function LastingChoice({
           type="button"
           aria-pressed={lasting === option.value}
           onClick={() => lasting !== option.value && onChange(option.value)}
-          className={
-            "choice min-h-(--touch) cursor-pointer rounded-sm border-2 px-3 text-sm font-semibold " +
-            (lasting === option.value
-              ? "border-accent bg-accent text-accent-ink"
-              : "border-control bg-surface text-ink hover:border-accent")
-          }
+          className="choice px-3 text-sm"
         >
           {option.label}
         </button>
@@ -308,7 +309,7 @@ function WrongChoice({
       <label className="grid gap-1 text-sm">
         Napisz to inaczej
         <textarea
-          className="rounded-md border-2 border-ink p-2 text-base"
+          className={cn(inputClass, "py-2")}
           maxLength={1000}
           rows={3}
           value={text}
@@ -567,7 +568,7 @@ function EditForm({
         <label className="grid gap-1">
           Treść prośby
           <textarea
-            className="rounded-md border-2 border-ink p-2"
+            className={cn(inputClass, "py-2")}
             maxLength={1000}
             rows={3}
             value={text}
@@ -635,7 +636,7 @@ function RemoveControl({
       className="min-w-(--touch) px-2"
       onClick={onAsk}
     >
-      <Trash2 size={18} aria-hidden="true" />
+      <Trash2 size={20} aria-hidden="true" />
     </Button>
   );
 }
@@ -757,17 +758,17 @@ function RequestsWindow({
     );
 
   return (
-    <section
+    <Card as="section"
       aria-labelledby="requests-title"
-      className="grid gap-3 rounded-lg border border-line bg-surface p-4"
+      className="grid gap-3"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="requests-title" className="m-0 text-lg font-semibold">
+        <CardTitle id="requests-title">
           Twoje prośby
-        </h2>
+        </CardTitle>
         {chat && (editable || list.length > 0) && (
           <Button variant="secondary" size="normal" onClick={openChat}>
-            <MessageCircle size={18} aria-hidden="true" />
+            <MessageCircle size={20} aria-hidden="true" />
             {!editable
               ? "Pokaż rozmowę"
               : assistantReads
@@ -794,13 +795,13 @@ function RequestsWindow({
       )}
       {waiting.length > 0 && (
         <ul
-          className="m-0 grid list-none gap-2 p-0"
+          className="m-0 grid list-none p-0"
           aria-label="Czekają na Twoją odpowiedź"
         >
           {waiting.map((request) => (
             <li
               key={request.id}
-              className="rounded-md border border-dashed border-line py-1 pr-1 pl-3"
+              className="border-t border-grid py-1"
             >
               {editing?.id === request.id ? (
                 <EditForm
@@ -890,13 +891,13 @@ function RequestsWindow({
         )}
       {saved.length > 0 && (
         <ul
-          className="m-0 grid list-none gap-2 p-0"
+          className="m-0 grid list-none p-0"
           aria-label="Zapisane prośby"
         >
           {saved.map((request) => (
             <li
               key={request.id}
-              className="rounded-md border border-grid py-1 pr-1 pl-3"
+              className="border-t border-grid py-1"
             >
               {canChange(request) && editing?.id === request.id ? (
                 <EditForm
@@ -966,7 +967,7 @@ function RequestsWindow({
                             setEditing({ id: request.id, text: request.text })
                           }
                         >
-                          <Pencil size={18} aria-hidden="true" />
+                          <Pencil size={20} aria-hidden="true" />
                         </Button>
                       )}
                       <RemoveControl
@@ -991,17 +992,13 @@ function RequestsWindow({
       )}
       {carried.length > 0 && (
         <ul
-          className="m-0 grid list-none gap-2 p-0"
+          className="m-0 grid list-none p-0"
           aria-label="Prośby na stałe z wcześniejszych miesięcy"
         >
           {carried.map((request) => (
             <li
               key={request.id}
-              className={
-                request.ended
-                  ? "rounded-md border border-dashed border-line py-1 pr-1 pl-3"
-                  : "rounded-md border border-grid py-1 pr-1 pl-3"
-              }
+              className="border-t border-grid py-1"
             >
               <div className="flex flex-wrap items-center gap-x-2">
                 <span className="min-w-0 flex-1 basis-48 py-2">
@@ -1093,7 +1090,7 @@ function RequestsWindow({
       {failure && !chatOpen && (
         <InlineError>{errorMessage(failure, NETWORK_PROBLEM)}</InlineError>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -1207,11 +1204,11 @@ export function RequestsChat({
       >
         {list.length === 0 && (
           <div className="py-4">
-            <h3 className="m-0 mb-2 text-lg font-semibold">
+            <CardTitle as="h3" className="mb-2">
               {assistantReads
                 ? "W czym pomóc?"
                 : "Co warto uwzględnić w Twoim grafiku?"}
-            </h3>
+            </CardTitle>
             <p className="m-0 text-sm text-ink-muted">
               {assistantReads
                 ? "Zapytaj, na przykład: „Kiedy mam następną zmianę?”. Albo napisz prośbę: „W piątki wolę pracować rano”. Prośby zapiszę w „Twoich prośbach”."

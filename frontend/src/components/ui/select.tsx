@@ -71,7 +71,7 @@ export function Select<T extends string>({
         </span>
         <ChevronDown
           aria-hidden="true"
-          size={18}
+          size={20}
           className="shrink-0 text-accent transition-transform group-disabled/opener:text-ink-muted group-data-[state=open]/opener:rotate-180"
         />
       </RadixSelect.Trigger>
@@ -96,7 +96,7 @@ export function Select<T extends string>({
           )}
         >
           <RadixSelect.ScrollUpButton className={SCROLL}>
-            <ChevronUp aria-hidden="true" size={18} />
+            <ChevronUp aria-hidden="true" size={20} />
           </RadixSelect.ScrollUpButton>
           <RadixSelect.Viewport className="space-y-0.5 p-1">
             {options.map((option) => (
@@ -121,7 +121,7 @@ export function Select<T extends string>({
             ))}
           </RadixSelect.Viewport>
           <RadixSelect.ScrollDownButton className={SCROLL}>
-            <ChevronDown aria-hidden="true" size={18} />
+            <ChevronDown aria-hidden="true" size={20} />
           </RadixSelect.ScrollDownButton>
         </RadixSelect.Content>
       </RadixSelect.Portal>

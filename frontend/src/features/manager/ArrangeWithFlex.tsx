@@ -6,6 +6,7 @@ import type { FlexIn, GenerationRunOut, VersionOut } from '../../api/generated/m
 import { useGenerateSchedule } from '../../api/generated/scheduling/scheduling'
 import { Button } from '../../components/ui/button'
 import { Disclosure } from '../../components/ui/disclosure'
+import { CardTitle } from '../../components/ui/heading'
 import { SelectField } from '../../components/ui/select'
 import { Sheet } from '../../components/ui/sheet'
 import { InlineError, Note } from '../../components/ui/status'
@@ -155,9 +156,7 @@ function FlexSheet({
           }
         />
         {target.manualChanges > 0 && (
-          <p className="m-0 rounded-sm border-l-4 border-cannot bg-cannot-soft px-3 py-2 text-ink">
-            Stracisz ręczne poprawki bez przypięcia: {target.manualChanges}.
-          </p>
+          <Note tone="error">Stracisz ręczne poprawki bez przypięcia: {target.manualChanges}.</Note>
         )}
         <p className="m-0 text-sm text-ink-muted">
           Dostaniesz szkic do poprawek. Pod grafikiem zobaczysz, które godziny się przesunęły i co ten grafik łamie.
@@ -177,7 +176,7 @@ function FlexSheet({
 export function FlexNotice({ holes, children }: { holes: number; children: ReactNode }) {
   return (
     <section aria-label="Widełki godzin" className="grid justify-items-start gap-2">
-      <Note tone="wait">
+      <Note tone="warn">
         Bez obsady: {shifts(holes)}. Możesz spróbować ułożyć grafik z widełkami, czyli z przesuniętymi godzinami zmian.
         To może potrwać do minuty.
       </Note>
@@ -205,9 +204,9 @@ export function FlexBroken({
   const others = data.flex_broken_elsewhere
   return (
     <section aria-labelledby={titleId} className="grid gap-2">
-      <h2 id={titleId} className="m-0 text-lg font-extrabold">
+      <CardTitle id={titleId}>
         Co łamie ten grafik z widełkami
-      </h2>
+      </CardTitle>
       {moved.length + others.length === 0 && (
         <p className="m-0 text-ink-muted">Nic. Ten grafik trzyma się zasad o czasie pracy i odpoczynku.</p>
       )}

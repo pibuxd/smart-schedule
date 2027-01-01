@@ -92,7 +92,7 @@ function ReportHours({ shift, now, onClose }: { shift: MyShiftOut; now: Date; on
         </p>
       )}
       {waiting && (
-        <div className="grid gap-2 rounded-md bg-paper p-3">
+        <div className="grid gap-2 rounded-sm bg-paper-deep p-3">
           <p className="m-0">
             Czeka na kierownika: {shortTime(waiting.start_time)}–{shortTime(waiting.end_time)} (
             {differenceText(waiting.difference_minutes)}). Nowe godziny zastąpią to zgłoszenie.

@@ -2,7 +2,9 @@ import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 
 import { buttonLook } from '../../components/ui/button-look'
+import { CardTitle, PageTitle, SectionTitle } from '../../components/ui/heading'
 import { Wordmark } from '../../components/Wordmark'
+import { Card } from '../../components/ui/card'
 import { cn } from '../../lib/cn'
 import { OPERATOR } from '../legal/operator'
 import scheduleShot from './images/grafik.webp'
@@ -33,9 +35,9 @@ export function HomePage({ login }: { login: ReactNode }) {
             <Wordmark />
             <div className="mt-6 grid gap-6 lg:mt-14 lg:grid-cols-[1fr_24rem] lg:grid-rows-[auto_1fr] lg:gap-x-16 lg:gap-y-8">
               <div className="grid content-start gap-3 sm:gap-5">
-                <h1 className="m-0 text-2xl font-extrabold tracking-tight sm:text-hero sm:leading-none">
+                <PageTitle className="tracking-tight sm:text-hero sm:leading-none">
                   Grafikomat układa grafik pracy za Ciebie
-                </h1>
+                </PageTitle>
                 <p className="m-0 max-w-[34rem] sm:text-lg">
                   Dla piekarni, kawiarni, restauracji i{NBSP}hoteli.{' '}
                   {/* Not on a phone: with large text the button of the form would leave the first view. */}
@@ -45,12 +47,12 @@ export function HomePage({ login }: { login: ReactNode }) {
                 </p>
               </div>
               {/* Search engines describe Grafikomat with the page, not with the form and its list of countries. */}
-              <div
+              <Card
                 data-nosnippet
-                className="rounded-lg border border-line bg-surface p-4 sm:p-6 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start"
+                className="sm:p-6 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start"
               >
                 {login}
-              </div>
+              </Card>
               <div className="grid justify-items-start gap-3">
                 <p className="m-0 max-w-[26rem]">
                   Prowadzisz lokal? Masz 30 dni na wypróbowanie wszystkiego za darmo.
@@ -76,7 +78,7 @@ export function HomePage({ login }: { login: ReactNode }) {
                 height={1440}
                 alt="Szkic grafiku na luty: przy każdym dniu osoby przydzielone do kolejnych zmian."
                 decoding="async"
-                className="block h-auto w-full rounded-lg border border-line"
+                className="block h-auto w-full rounded-lg border border-line shadow-card"
               />
             </picture>
           </section>
@@ -156,7 +158,7 @@ function OwnerLinks() {
 function Words({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="grid content-start gap-2">
-      <h2 className="m-0 text-xl font-extrabold">{title}</h2>
+      <SectionTitle>{title}</SectionTitle>
       <p className="m-0 max-w-[42rem]">{children}</p>
     </div>
   )
@@ -166,7 +168,7 @@ function Words({ title, children }: { title: string; children: ReactNode }) {
 function Feature({ title, shot, alt, children }: { title: string; shot: string; alt: string; children: ReactNode }) {
   return (
     <section className="grid gap-3 md:row-span-3 md:grid-rows-subgrid">
-      <h2 className="m-0 text-xl font-extrabold">{title}</h2>
+      <SectionTitle>{title}</SectionTitle>
       <p className="m-0">{children}</p>
       <img
         src={shot}
@@ -175,7 +177,7 @@ function Feature({ title, shot, alt, children }: { title: string; shot: string; 
         alt={alt}
         loading="lazy"
         decoding="async"
-        className="mt-1 block h-auto w-full max-w-[390px] rounded-lg border border-line"
+        className="mt-1 block h-auto w-full max-w-[390px] rounded-lg border border-line shadow-card"
       />
     </section>
   )
@@ -189,7 +191,7 @@ function Footer() {
     <footer className="border-t border-line bg-surface">
       <div className={cn(PAGE, 'grid gap-6 py-8')}>
         <section className="grid gap-1">
-          <h2 className="m-0 text-lg font-extrabold">Kontakt</h2>
+          <CardTitle>Kontakt</CardTitle>
           <address className="flex flex-wrap gap-x-8 not-italic">
             <a href={`mailto:${OPERATOR.email}`} className={contact}>
               {OPERATOR.email}

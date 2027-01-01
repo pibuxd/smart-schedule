@@ -25,10 +25,13 @@ import { usePreviewScopeRules, useSaveScopeRules, useScopeRules } from '../../ap
 import { useLocationDetail, useUpdateLocation } from '../../api/generated/tenancy/tenancy'
 import { ABOVE_BOTTOM_BAR } from '../../components/ui/bottom-bar'
 import { Button } from '../../components/ui/button'
-import { CheckField, inputClass, Tag } from '../../components/ui/field'
+import { Card } from '../../components/ui/card'
+import { CheckField, inputClass } from '../../components/ui/field'
+import { SectionTitle } from '../../components/ui/heading'
 import { SelectField } from '../../components/ui/select'
 import { Sheet } from '../../components/ui/sheet'
-import { ErrorState, InlineError, Loading } from '../../components/ui/status'
+import { ErrorState, InlineError, Loading, Note } from '../../components/ui/status'
+import { Tag } from '../../components/ui/tag'
 import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
 import { cn } from '../../lib/cn'
 import { dragWords } from '../../lib/drag-words'
@@ -76,7 +79,7 @@ export function RulesScreen({ scope, scopeId }: { scope: Scope; scopeId: string 
       {scope === 'location' && (
         <>
           <AssistantRulesTable locationId={scopeId} compact />
-          <h2 className="m-0 text-lg font-semibold">Domyślne zasady lokalu</h2>
+          <SectionTitle>Domyślne zasady lokalu</SectionTitle>
         </>
       )}
       <RulesEditor key={JSON.stringify(data.items)} data={data} scope={scope} scopeId={scopeId} />
@@ -126,10 +129,10 @@ export function HandoverRule({ locationId }: { locationId: string }) {
   }
   return (
     <section aria-labelledby="handover" className="grid gap-2">
-      <h2 id="handover" className="m-0 text-xl font-extrabold">
+      <SectionTitle id="handover">
         Oddane zmiany
-      </h2>
-      <div className="rounded-md border border-line bg-surface p-3">
+      </SectionTitle>
+      <Card>
         <CheckField
           label="Przejęcie oddanej zmiany bez zatwierdzania"
           hint={
@@ -148,15 +151,15 @@ export function HandoverRule({ locationId }: { locationId: string }) {
           </p>
         )}
         {data.handover_without_approval && waiting > 0 && (
-          <p className="m-0 mt-2 rounded-sm border border-line bg-paper px-3 py-2">
+          <Note className="mt-2">
             {waiting === 1
               ? 'Jedna oddana zmiana z tego lokalu nadal czeka na Twoją decyzję, bo ktoś zgłosił się do niej przed włączeniem tego ustawienia.'
               : `${waiting} oddane zmiany z tego lokalu nadal czekają na Twoją decyzję, bo ktoś zgłosił się do nich przed włączeniem tego ustawienia.`}{' '}
             Zdecyduj w „Oddane zmiany”.
-          </p>
+          </Note>
         )}
         {update.isError && <InlineError>{errorMessage(update.error, NETWORK_PROBLEM)}</InlineError>}
-      </div>
+      </Card>
     </section>
   )
 }
@@ -225,9 +228,9 @@ function RulesEditor({ data, scope, scopeId }: { data: RulesOut; scope: Scope; s
 
   const hardCount = items.filter((item) => item.enabled && item.is_hard).length
   const hardWarning = hardCount >= 3 && (
-    <p role="status" className="m-0 rounded-md bg-prefer-not-soft p-3">
+    <Note tone="warn" role="status">
       Liczba zasad bez wyjątków: {hardCount}. Gdy nie da się spełnić ich razem, część zmian może zostać bez obsady.
-    </p>
+    </Note>
   )
   const result = preview.data?.data as PreviewOut | undefined
   let place = 0
@@ -236,19 +239,19 @@ function RulesEditor({ data, scope, scopeId }: { data: RulesOut; scope: Scope; s
     <div className="grid gap-5">
       <div className="grid gap-2">
         <div className="flex items-center gap-1">
-          <h2 className="m-0 text-xl font-extrabold">
+          <SectionTitle>
             {scope === 'group' ? `Zasady wspólne: ${data.name}` : 'Zasady lokalu'}
-          </h2>
+          </SectionTitle>
           <button
             type="button"
             aria-label="Wyjaśnij: zasady"
             aria-expanded={explained}
             aria-controls={explanationId}
             onClick={() => setExplained((open) => !open)}
-            className="grid min-h-(--touch) min-w-(--touch) shrink-0 cursor-pointer place-items-center rounded-full text-accent"
+            className="-my-2.5 grid min-h-(--touch) min-w-(--touch) shrink-0 cursor-pointer place-items-center rounded-full text-accent"
           >
-            <span className="grid size-8 place-items-center rounded-full border-2 border-control bg-surface hover:bg-accent-soft">
-              <Info aria-hidden="true" size={18} />
+            <span className="grid size-8 place-items-center rounded-full border-2 border-control bg-surface hover:bg-accent-wash">
+              <Info aria-hidden="true" size={20} />
             </span>
           </button>
         </div>
@@ -357,7 +360,7 @@ function PreviewText({ result }: { result: PreviewOut }) {
         </ul>
       )}
       {result.manager_rules_before !== null && result.manager_rules_after !== null && (
-        <p className="m-0 rounded-sm border border-line bg-surface px-3 py-2">
+        <p className="m-0">
           Zgodność z zasadami kierownika: <b>{Math.round(result.manager_rules_before)} %</b> →{' '}
           <b>{Math.round(result.manager_rules_after)} %</b>
         </p>
@@ -366,10 +369,10 @@ function PreviewText({ result }: { result: PreviewOut }) {
   )
 }
 
-const SOURCE: Record<string, { text: string; tone: 'muted' | 'accent' | 'warn' } | null> = {
-  group: { text: 'z grupy', tone: 'muted' },
-  location: { text: 'zmienione w tym lokalu', tone: 'accent' },
-  own: { text: 'tylko w tym lokalu', tone: 'accent' },
+const SOURCE: Record<string, string | null> = {
+  group: 'z grupy',
+  location: 'zmienione w tym lokalu',
+  own: 'tylko w tym lokalu',
   off: null,
 }
 
@@ -409,39 +412,37 @@ function RuleCard({
   const source = scope === 'location' ? SOURCE[item.source] : null
 
   return (
-    <li
+    <Card
+      as="li"
+      kind={item.enabled ? 'normal' : 'aside'}
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={cn(
-        'grid grid-cols-[auto_1fr] gap-3 rounded-md border bg-surface p-3',
-        item.enabled ? 'border-line' : 'border-dashed border-line bg-paper',
-        isDragging && 'relative z-30 border-accent shadow-sheet',
-      )}
+      className={cn('grid grid-cols-[auto_minmax(0,1fr)] gap-3', isDragging && 'relative z-30 border-accent bg-surface shadow-sheet')}
     >
       <div className="grid content-start justify-items-center gap-1">
         <span
-          className={cn('grid size-10 place-items-center rounded-sm text-lg font-extrabold tabular-nums', place ? 'bg-ink text-accent-ink' : 'bg-grid text-ink-muted')}
+          className={cn('grid size-10 place-items-center rounded-sm text-lg font-extrabold', place ? 'bg-ink text-accent-ink' : 'bg-grid text-ink-muted')}
           aria-label={place ? `Miejsce ${place}` : 'Wyłączona'}
         >
           {place ?? '–'}
         </span>
         <button
           type="button"
-          className="grid min-h-(--touch) min-w-(--touch) cursor-grab touch-none place-items-center rounded-sm text-ink-muted hover:bg-accent-soft active:cursor-grabbing"
+          className="grid min-h-(--touch) min-w-(--touch) cursor-grab touch-none place-items-center rounded-sm text-ink-muted hover:bg-accent-wash active:cursor-grabbing"
           aria-label={`Przeciągnij: ${item.label}`}
           disabled={disabled}
           {...attributes}
           {...listeners}
         >
-          <GripVertical aria-hidden="true" size={22} />
+          <GripVertical aria-hidden="true" size={24} />
         </button>
       </div>
       <div className="grid gap-2">
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="grid gap-0.5">
+          <div className="grid min-w-0 gap-0.5 wrap-anywhere">
             <span className="flex flex-wrap items-center gap-2">
               <b className="text-lg">{item.label}</b>
-              {source && <Tag tone={source.tone}>{source.text}</Tag>}
+              {source && <Tag>{source}</Tag>}
             </span>
             <span className="text-sm text-ink-muted">{item.description}</span>
           </div>
@@ -494,7 +495,7 @@ function RuleCard({
           </div>
         )}
       </div>
-    </li>
+    </Card>
   )
 }
 
@@ -538,7 +539,7 @@ function ParamInput({
         type="number"
         inputMode="numeric"
         min={name === 'tolerance_pct' ? 0 : 1}
-        className={cn(inputClass, 'w-24 tabular-nums')}
+        className={cn(inputClass, 'w-24')}
         value={typeof value === 'number' ? value : ''}
         disabled={disabled}
         onChange={(e) => set(e.target.value === '' ? null : Number(e.target.value))}

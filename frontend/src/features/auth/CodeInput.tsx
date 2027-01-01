@@ -28,7 +28,7 @@ export function CodeInput({
           <span
             key={i}
             className={cn(
-              'grid h-16 place-items-center rounded-md border-2 bg-surface text-xl font-extrabold tabular-nums',
+              'grid h-16 place-items-center rounded-sm border-2 bg-surface text-2xl font-semibold',
               invalid ? 'border-cannot' : 'border-control',
               !disabled && i === active && 'border-accent ring-3 ring-accent-soft',
             )}

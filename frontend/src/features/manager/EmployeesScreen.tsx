@@ -22,10 +22,13 @@ import {
 } from '../../api/generated/staffing/staffing'
 import { useCancelInvitation, useInviteToLocation, useLocationInvitations } from '../../api/generated/tenancy/tenancy'
 import { Button } from '../../components/ui/button'
-import { CheckField, Section, Tag, TextField } from '../../components/ui/field'
+import { Card } from '../../components/ui/card'
+import { CheckField, Section, TextField } from '../../components/ui/field'
+import { CardTitle } from '../../components/ui/heading'
 import { Select } from '../../components/ui/select'
 import { Sheet } from '../../components/ui/sheet'
 import { EmptyState, ErrorState, GoneRefusal, InlineError, Loading, Note } from '../../components/ui/status'
+import { Tag } from '../../components/ui/tag'
 import { errorMessage, errorStatus, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
 import { type RowOptions, useRefusal } from '../../lib/refusal'
 import { tidyBankAccount } from '../auth/bank-account'
@@ -125,7 +128,7 @@ function AddMyself({ locationId, employees }: { locationId: string; employees: E
   // The Grafikomat team never works shifts in the companies it sets up.
   if (support || !phone || employees.some((e) => e.phone === phone && e.is_active)) return null
   return (
-    <div className="grid gap-2 rounded-md border border-dashed border-line bg-surface px-4 py-3">
+    <Card kind="aside" className="grid gap-2 px-4 py-3">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <span>
           <b>Też pracujesz na zmianach?</b>
@@ -144,7 +147,7 @@ function AddMyself({ locationId, employees }: { locationId: string; employees: E
         </Button>
       </div>
       {add.isError && <InlineError>{errorMessage(add.error, NETWORK_PROBLEM)}</InlineError>}
-    </div>
+    </Card>
   )
 }
 
@@ -159,7 +162,7 @@ function EmployeeList({
 }) {
   const { readOnly } = useManager()
   return (
-    <ul className="m-0 grid list-none overflow-hidden rounded-md border border-line bg-surface p-0">
+    <Card as="ul" kind="list" className="grid">
       {employees.map((e) => (
         <li
           key={e.id}
@@ -167,16 +170,16 @@ function EmployeeList({
         >
           <span className="grid">
             <b>{`${e.first_name} ${e.last_name}`.trim() || 'Bez imienia'}</b>
-            <span className="text-sm text-ink-muted tabular-nums">{prettyPhone(e.phone)}</span>
+            <span className="text-sm text-ink-muted">{prettyPhone(e.phone)}</span>
           </span>
           <span className="flex flex-wrap gap-1">
             {e.position_ids.length ? (
               e.position_ids.map((id) => <Tag key={id}>{names.get(id) ?? 'Stanowisko'}</Tag>)
             ) : (
-              <Tag tone="warn">Bez stanowiska</Tag>
+              <Tag tone="wait">Bez stanowiska</Tag>
             )}
-            {e.invitation_id && <Tag tone="warn">Zaproszenie czeka</Tag>}
-            {e.is_manager && <Tag tone="accent">Kierownik</Tag>}
+            {e.invitation_id && <Tag tone="wait">Zaproszenie czeka</Tag>}
+            {e.is_manager && <Tag>Kierownik</Tag>}
             {e.is_home === false && <Tag>{`Lokal główny: ${e.home_location_name}`}</Tag>}
           </span>
           <span className="flex flex-wrap gap-1">
@@ -191,12 +194,12 @@ function EmployeeList({
           </span>
           <span className="text-sm text-ink-muted">{hoursWords(e)}</span>
           <Button variant="quiet" size="normal" onClick={() => onEdit(e)} disabled={readOnly} aria-label={`Zmień: ${`${e.first_name} ${e.last_name}`.trim() || prettyPhone(e.phone)}`}>
-            <Pencil aria-hidden="true" size={18} />
+            <Pencil aria-hidden="true" size={20} />
             Zmień
           </Button>
         </li>
       ))}
-    </ul>
+    </Card>
   )
 }
 
@@ -296,7 +299,7 @@ function EmployeeForm({
   return (
     <div className="grid gap-5">
       {employee.invitation_id && (
-        <Note icon={MailQuestionMark} tone="wait">
+        <Note icon={MailQuestionMark} tone="warn">
           {employee.invited
             ? 'Ta osoba nie przyjęła jeszcze zaproszenia. Możesz już wszystko ustawić i wpisać ją do grafiku. Zobaczy go, gdy zaloguje się swoim numerem i przyjmie zaproszenie.'
             : 'Ta osoba pracuje już w Twojej firmie, ale nie odpowiedziała na zaproszenie do tego lokalu. Możesz ją tu ustawić i wpisać do grafiku.'}
@@ -440,9 +443,9 @@ function EmployeeForm({
           )
         )}
         {!active && employee.is_active && (employee.draft_shifts ?? 0) > 0 && (
-          <p role="alert" className="m-0 rounded-sm bg-prefer-not-soft px-3 py-2 text-ink">
+          <Note tone="warn" role="alert">
             {`Ta osoba ma ${shifts(employee.draft_shifts ?? 0)} w szkicu grafiku. Po zapisaniu ułóż grafik od nowa albo przenieś je ręcznie.`}
-          </p>
+          </Note>
         )}
         {update.isError && <InlineError>{errorMessage(update.error, NETWORK_PROBLEM)}</InlineError>}
         <Button type="submit" wide disabled={update.isPending}>
@@ -525,7 +528,7 @@ function InvitationsSection({
       description="Zaproszona osoba jest od razu na liście: ustaw jej stanowiska i godziny, zanim się zaloguje. Potem zaloguje się kodem z SMS-a i przyjmie zaproszenie. Listę osób wkleisz albo wgrasz w „Zaproś kilka osób”."
       action={<InviteManyButton locationId={locationId} positions={positions} />}
     >
-      <form onSubmit={submit} className="grid gap-4 rounded-md border border-line bg-surface p-4 md:grid-cols-[1fr_1fr_1fr_auto] md:items-end">
+      <Card as="form" onSubmit={submit} className="grid gap-4 md:grid-cols-[1fr_1fr_1fr_auto] md:items-end">
         <div className="grid content-start gap-1">
           <label htmlFor={phoneId} className="text-sm font-semibold">
             Numer telefonu
@@ -572,7 +575,7 @@ function InvitationsSection({
             </Note>
             {added && (
               <Button variant="secondary" size="normal" onClick={() => onEdit(added)}>
-                <Pencil aria-hidden="true" size={18} />
+                <Pencil aria-hidden="true" size={20} />
                 Ustaw stanowiska i godziny
               </Button>
             )}
@@ -583,12 +586,12 @@ function InvitationsSection({
             <InlineError>{errorMessage(invite.error, NETWORK_PROBLEM)}</InlineError>
           </div>
         )}
-      </form>
+      </Card>
       {failedToRead(invitations) && <InlineError>Nie udało się wczytać zaproszeń.</InlineError>}
       {refusal && <GoneRefusal>{refusal}</GoneRefusal>}
       {pending.length > 0 && (
         <div className="grid gap-2">
-          <h3 className="m-0 text-base font-extrabold">Czekają na odpowiedź ({pending.length})</h3>
+          <CardTitle as="h3">Czekają na odpowiedź ({pending.length})</CardTitle>
           <ul className="m-0 grid list-none gap-2 p-0">
             {pending.map((i) => (
               <PendingInvitation key={i.id} invitation={i} names={names} decision={watch(i.id)} />
@@ -620,11 +623,11 @@ function PendingInvitation({
   })
   const queryClient = useQueryClient()
   return (
-    <li className="grid gap-2 rounded-md border border-dashed border-line bg-surface px-4 py-2">
+    <Card as="li" kind="aside" className="grid gap-2 px-4 py-2">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span>
-            <b className="tabular-nums">{prettyPhone(i.phone)}</b>
+            <b>{prettyPhone(i.phone)}</b>
             {(i.first_name || i.last_name) && ` ${i.first_name} ${i.last_name}`}
             {i.role === 'manager' && ' (kierownik)'}
             {i.role === 'owner' && ' (właściciel)'}
@@ -645,6 +648,6 @@ function PendingInvitation({
         )}
       </div>
       {cancel.isError && <InlineError>{errorMessage(cancel.error, NETWORK_PROBLEM)}</InlineError>}
-    </li>
+    </Card>
   )
 }

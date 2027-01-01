@@ -7,6 +7,7 @@ import type { AvailabilityPeriodOut, MyAvailabilityOut } from '../../api/generat
 import { AssistantFab } from '../../components/assistant/AssistantFab'
 import { Drawer } from '../../components/ui/drawer'
 import { ErrorState, Loading } from '../../components/ui/status'
+import { TAB } from '../../components/ui/tab-look'
 import { failedToRead } from '../../lib/api-error'
 import { cn } from '../../lib/cn'
 import { monthLocative, monthName, parseDate, periodWords } from '../../lib/dates'
@@ -146,12 +147,9 @@ export function EmployeeChatTab({ className }: { className?: string }) {
     <button
       type="button"
       onClick={() => chat.openChat()}
-      className={cn(
-        'grid min-h-16 min-w-0 cursor-pointer place-items-center gap-0.5 px-0.5 py-2 text-sm font-semibold whitespace-nowrap text-ink-muted',
-        className,
-      )}
+      className={cn(TAB, 'text-ink-muted', className)}
     >
-      <MessageCircle aria-hidden="true" size={26} />
+      <MessageCircle aria-hidden="true" size={24} />
       {chatLabel(chat.assistantReads)}
     </button>
   )

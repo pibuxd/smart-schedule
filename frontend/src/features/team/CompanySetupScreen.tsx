@@ -7,10 +7,13 @@ import type { AccessGrantOut, AccessOut, SupportCompanyDetailOut, SupportLocatio
 import { useSetCompanyAccess, useSupportCompany } from '../../api/generated/support/support'
 import { Button } from '../../components/ui/button'
 import { SMALL_BUTTON } from '../../components/ui/button-look'
+import { Card } from '../../components/ui/card'
 import { Disclosure } from '../../components/ui/disclosure'
 import { DateField } from '../../components/ui/date-picker'
-import { Section, Tag, TextField } from '../../components/ui/field'
+import { Section, TextField } from '../../components/ui/field'
+import { PageTitle } from '../../components/ui/heading'
 import { EmptyState, ErrorState, InlineError, Loading } from '../../components/ui/status'
+import { Tag } from '../../components/ui/tag'
 import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
 import { cn } from '../../lib/cn'
 import { addDays, toIsoDate } from '../../lib/dates'
@@ -47,9 +50,9 @@ export function CompanySetupScreen({ companyId, today = new Date() }: { companyI
         <BackLink />
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="grid gap-1">
-            <h1 className="m-0 text-2xl font-extrabold">{company.name}</h1>
+            <PageTitle>{company.name}</PageTitle>
             <span className="flex flex-wrap items-center gap-2 text-sm text-ink-muted">
-              <Tag tone={company.next_step ? 'warn' : 'accent'}>{nextStepWords(company.next_step)}</Tag>
+              <Tag tone={company.next_step ? 'wait' : 'done'}>{nextStepWords(company.next_step)}</Tag>
               {`Założona ${dayWords(company.created_at, today)}${company.created_by_team ? ' przez zespół' : ''}`}
             </span>
           </div>
@@ -87,7 +90,7 @@ export function CompanySetupScreen({ companyId, today = new Date() }: { companyI
       </Section>
 
       <Section title="Właściciel">
-        <div className="grid gap-2 rounded-md border border-line bg-surface p-4">
+        <Card className="grid gap-2">
           {company.owners.map((owner) => (
             <span key={owner.phone}>
               <span className="font-semibold">{owner.name}</span>
@@ -96,7 +99,7 @@ export function CompanySetupScreen({ companyId, today = new Date() }: { companyI
           ))}
           {company.owner_invitations.map((invitation) => (
             <span key={`${invitation.location_id}-${invitation.phone}`}>
-              <Tag tone="warn">Zaproszony</Tag>{' '}
+              <Tag tone="wait">Zaproszony</Tag>{' '}
               <span className="font-semibold">{invitation.name || 'Bez imienia'}</span>
               <span className="text-ink-muted">
                 {`, ${prettyPhone(invitation.phone)}, ${dayWords(invitation.created_at, today)}`}
@@ -118,7 +121,7 @@ export function CompanySetupScreen({ companyId, today = new Date() }: { companyI
             ) : (
               <span className="text-sm text-ink-muted">Właściciela zaprosisz z lokalu, więc najpierw dodaj lokal.</span>
             ))}
-        </div>
+        </Card>
       </Section>
 
       <AccessSection companyId={company.id} access={company.access} history={access_history} today={today} />
@@ -129,7 +132,7 @@ export function CompanySetupScreen({ companyId, today = new Date() }: { companyI
 function BackLink() {
   return (
     <Link to="/zespol" className="inline-flex w-fit items-center gap-1 font-semibold text-accent underline underline-offset-4">
-      <ChevronLeft aria-hidden="true" size={18} />
+      <ChevronLeft aria-hidden="true" size={20} />
       Wszystkie firmy
     </Link>
   )
@@ -181,7 +184,7 @@ function LocationSteps({
   const { period } = location
   const ready = location.missing.length === 0
   return (
-    <li className="grid gap-3 rounded-md border border-line bg-surface p-4 md:grid-cols-[minmax(12rem,1fr)_2fr]">
+    <Card as="li" className="grid gap-3 md:grid-cols-[minmax(12rem,1fr)_2fr]">
       <div className="grid content-start gap-1">
         <span className="text-lg font-extrabold">{location.name}</span>
         {location.address && <span className="text-sm text-ink-muted">{location.address}</span>}
@@ -225,19 +228,19 @@ function LocationSteps({
           )}
         </li>
       </ol>
-    </li>
+    </Card>
   )
 }
 
-/** Done: a tick; not yet: an empty circle. Always with words for screen readers. */
+/** Done: a tick; not yet: an empty square. Always with words for screen readers. */
 function StepMark({ done }: { done: boolean }) {
   return done ? (
-    <span className="inline-grid size-6 place-items-center rounded-full bg-accent text-accent-ink">
+    <span className="inline-grid size-6 place-items-center rounded-sm bg-prefer text-surface">
       <Check aria-hidden="true" size={16} />
       <span className="sr-only">Zrobione:</span>
     </span>
   ) : (
-    <span className="inline-block size-6 rounded-full border-2 border-line">
+    <span className="inline-block size-6 rounded-sm border-2 border-control">
       <span className="sr-only">Do zrobienia:</span>
     </span>
   )
@@ -284,9 +287,9 @@ function AccessSection({
       title="Dostęp"
       description="Ustawiasz ostatni dzień dostępu bez kodu, na przykład po wpłacie. Firma widzi tylko nową datę."
     >
-      <div className="grid gap-4 rounded-md border border-line bg-surface p-4">
+      <Card className="grid gap-4">
         <span>
-          <Tag tone={access.read_only ? 'bad' : 'accent'}>{accessWords(access, today)}</Tag>
+          <Tag tone={access.read_only ? 'problem' : 'done'}>{accessWords(access, today)}</Tag>
         </span>
         <form className="grid gap-3 sm:grid-cols-[12rem_1fr_auto] sm:items-end" onSubmit={submit}>
           <DateField
@@ -329,7 +332,7 @@ function AccessSection({
             </ul>
           </Disclosure>
         )}
-      </div>
+      </Card>
     </Section>
   )
 }

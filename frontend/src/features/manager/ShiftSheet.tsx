@@ -13,9 +13,11 @@ import {
   useRemoveScheduleSeat,
 } from '../../api/generated/scheduling/scheduling'
 import { Button } from '../../components/ui/button'
+import { Card } from '../../components/ui/card'
 import { Disclosure } from '../../components/ui/disclosure'
+import { CardTitle } from '../../components/ui/heading'
 import { Sheet } from '../../components/ui/sheet'
-import { ErrorState, InlineError, Loading } from '../../components/ui/status'
+import { ErrorState, InlineError, Loading, Note } from '../../components/ui/status'
 import { StateIcon } from '../availability/StateIcon'
 import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
 import { ClashQuestion } from './ClashQuestion'
@@ -198,7 +200,7 @@ function ShiftDetails({
         </p>
       )}
       <section className="grid gap-2" aria-label="Wyjaśnienie przydziału">
-        <h3 className="m-0 text-lg font-extrabold">{shift.employee_id ? 'Co uzasadnia ten przydział w obecnym grafiku?' : 'Dlaczego zmiana jest bez obsady?'}</h3>
+        <CardTitle as="h3">{shift.employee_id ? 'Co uzasadnia ten przydział w obecnym grafiku?' : 'Dlaczego zmiana jest bez obsady?'}</CardTitle>
         {shift.manual && shift.employee_id && <p className="m-0">Ten przydział zmieniono ręcznie.</p>}
         {shift.pinned && <p className="m-0">{shift.employee_id ? 'Przypięcie zachowuje tę osobę przy ponownym układaniu grafiku.' : 'Kierownik przypiął to miejsce jako puste.'}</p>}
         <p className="m-0">{data.summary}</p>
@@ -215,20 +217,16 @@ function ShiftDetails({
         <InlineError key={problem}>{problem}</InlineError>
       ))}
       {data.shift.forced && (
-        <div className="grid gap-1 rounded-sm border-l-4 border-prefer-not bg-prefer-not-soft px-3 py-2">
-          <span className="flex items-center gap-1.5 font-semibold">
-            <ShieldAlert aria-hidden="true" size={18} /> Wpisane mimo przeszkód
-          </span>
+        <Note tone="warn" icon={ShieldAlert}>
+          <p className="m-0 font-semibold">Wpisane mimo przeszkód</p>
           {data.shift.overridden.map((problem) => (
-            <span key={problem} className="text-sm">
-              {problem}
-            </span>
+            <p key={problem} className="m-0 text-sm">{problem}</p>
           ))}
-        </div>
+        </Note>
       )}
 
       {current && (
-        <div className="grid gap-2 rounded-md border-2 border-ink bg-surface p-3">
+        <Card className="grid gap-2">
           <span className="text-sm font-semibold text-ink-muted">Na tej zmianie</span>
           <CandidateLine candidate={current} />
           {editable && (
@@ -265,7 +263,7 @@ function ShiftDetails({
               </div>
             </div>
           )}
-        </div>
+        </Card>
       )}
 
       {published && shift.employee_id && shift.assignment_id && (
@@ -275,7 +273,7 @@ function ShiftDetails({
       {editable && <PlannedHours versionId={versionId} shift={shift} onDone={onDone} />}
 
       {!current && editable && (
-        <div className="grid gap-2 rounded-md border-2 border-dashed border-line bg-surface p-3">
+        <Card kind="aside" className="grid gap-2">
           <span className="font-semibold">Ta zmiana jest bez obsady.</span>
           <span className="text-sm text-ink-muted">
             {shift.pinned
@@ -286,11 +284,11 @@ function ShiftDetails({
             {shift.pinned ? <PinOff aria-hidden="true" size={20} /> : <Pin aria-hidden="true" size={20} />}
             {shift.pinned ? 'Odepnij' : 'Zostaw pustą na stałe'}
           </Button>
-        </div>
+        </Card>
       )}
 
       {!current && able.length === 0 && (
-        <div className="grid gap-1 rounded-md border border-line bg-surface p-3">
+        <Card className="grid gap-1">
           <span className="font-semibold">Nikt nie może wziąć tej zmiany.</span>
           <span className="text-sm">
             Każda osoba ma powód, np. dzień „nie mogę”, inną zmianę o tej porze albo zasadę bez wyjątków. Osobę z
@@ -309,7 +307,7 @@ function ShiftDetails({
             )}
             <li>dodać komuś to stanowisko w „Pracownicy” albo zostawić zmianę pustą.</li>
           </ul>
-        </div>
+        </Card>
       )}
 
       {change.isError && <InlineError>{errorMessage(change.error, NETWORK_PROBLEM)}</InlineError>}
@@ -318,10 +316,10 @@ function ShiftDetails({
 
       {able.length > 0 && (
         <section className="grid gap-2">
-          <h3 className="m-0 text-base font-extrabold">{current ? 'Mogą pracować zamiast' : 'Mogą wziąć tę zmianę'}</h3>
+          <CardTitle as="h3">{current ? 'Mogą pracować zamiast' : 'Mogą wziąć tę zmianę'}</CardTitle>
           <ul className="m-0 grid list-none gap-2 p-0">
             {able.map((candidate) => (
-              <li key={candidate.employee_id} className="grid gap-2 rounded-md border border-line bg-surface p-3">
+              <Card as="li" key={candidate.employee_id} className="grid gap-2">
                 <CandidateLine candidate={candidate} />
                 {editable && !asked(candidate) && (
                   <Button size="normal" className="w-fit" disabled={busy} onClick={() => choose(candidate.employee_id)}>
@@ -329,7 +327,7 @@ function ShiftDetails({
                   </Button>
                 )}
                 {asked(candidate)}
-              </li>
+              </Card>
             ))}
           </ul>
         </section>
@@ -339,7 +337,7 @@ function ShiftDetails({
         <Disclosure summary={`Nie mogą wziąć tej zmiany (${blocked.length})`} summaryClassName="font-semibold">
           <ul className="m-0 mt-2 grid list-none gap-2 p-0">
             {blocked.map((candidate) => (
-              <li key={candidate.employee_id} className="grid gap-1 rounded-md border border-dashed border-line bg-surface p-3">
+              <Card as="li" kind="aside" key={candidate.employee_id} className="grid gap-1">
                 <span className="font-semibold">{candidate.name}</span>
                 {candidate.problems.map((problem) => (
                   <span key={problem} className="text-sm text-cannot">
@@ -367,14 +365,14 @@ function ShiftDetails({
                   </Button>
                 )}
                 {asked(candidate)}
-              </li>
+              </Card>
             ))}
           </ul>
         </Disclosure>
       )}
       {editable && (
-        <section className="grid gap-2 rounded-md border border-line bg-surface p-3">
-          <h3 className="m-0 text-base font-extrabold">{own ? 'Zmiana dodana ręcznie' : 'Ile osób na tej zmianie'}</h3>
+        <Card as="section" className="grid gap-2">
+          <CardTitle as="h3">{own ? 'Zmiana dodana ręcznie' : 'Ile osób na tej zmianie'}</CardTitle>
           <p className="m-0 text-sm text-ink-muted">
             {own
               ? 'Zostanie w grafiku także, gdy ułożysz go od nowa.'
@@ -403,7 +401,7 @@ function ShiftDetails({
           </div>
           {addSeat.isError && <InlineError>{errorMessage(addSeat.error, NETWORK_PROBLEM)}</InlineError>}
           {removeSeat.isError && <InlineError>{errorMessage(removeSeat.error, NETWORK_PROBLEM)}</InlineError>}
-        </section>
+        </Card>
       )}
       <SlotHistory events={data.history} />
     </div>
@@ -416,10 +414,10 @@ function ShiftHours({ shift, assignmentId, onDone }: { shift: VersionShiftOut; a
   const [open, setOpen] = useState(false)
   const range = (start: string, end: string) => `${start}–${end}`
   return (
-    <section className="grid gap-2 rounded-md border border-line bg-surface p-3" aria-label="Godziny pracy">
-      <h3 className="m-0 flex items-center gap-1.5 text-base font-extrabold">
-        <Clock aria-hidden="true" size={18} /> Godziny pracy
-      </h3>
+    <Card as="section" className="grid gap-2" aria-label="Godziny pracy">
+      <CardTitle as="h3" className="flex items-center gap-1.5">
+        <Clock aria-hidden="true" size={20} /> Godziny pracy
+      </CardTitle>
       <p className="m-0">
         {range(shift.start_time, shift.end_time)}
         {shift.changed_from &&
@@ -453,7 +451,7 @@ function ShiftHours({ shift, assignmentId, onDone }: { shift: VersionShiftOut; a
           </Button>
         </div>
       )}
-    </section>
+    </Card>
   )
 }
 

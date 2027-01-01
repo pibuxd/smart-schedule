@@ -65,12 +65,15 @@ import { useLocationDetail } from '../../api/generated/tenancy/tenancy'
 import { ABOVE_BOTTOM_BAR } from '../../components/ui/bottom-bar'
 import { Button } from '../../components/ui/button'
 import { buttonLook } from '../../components/ui/button-look'
+import { Card } from '../../components/ui/card'
 import { ConfirmSheet } from '../../components/ui/confirm'
 import { Disclosure } from '../../components/ui/disclosure'
-import { Section, Tag } from '../../components/ui/field'
+import { Section } from '../../components/ui/field'
+import { CardTitle, SectionTitle } from '../../components/ui/heading'
 import { Select, SelectField } from '../../components/ui/select'
 import { Sheet } from '../../components/ui/sheet'
 import { EmptyState, ErrorState, InlineError, Loading, Note } from '../../components/ui/status'
+import { Tag } from '../../components/ui/tag'
 import { errorMessage, failedToRead, isOutdated, NETWORK_PROBLEM } from '../../lib/api-error'
 import { cn } from '../../lib/cn'
 import { StateIcon } from '../availability/StateIcon'
@@ -90,7 +93,7 @@ import { buildGrid, type GridColumn, isOwnShift, OWN_HOURS_COLUMN, percent, swap
 import { ShiftSheet } from './ShiftSheet'
 import { CAN_RESTORE, deletionId, useUndo } from './undo'
 import { verdict } from './verdict'
-import { addedShift, countWords, daysUntil, people, PERIOD_STATUS, periodTitle, shifts as shiftsWord, shortDay } from './words'
+import { addedShift, countWords, daysUntil, people, PERIOD_STATUS, periodTitle, shifts as shiftsWord, shortDay, STATUS_TONE } from './words'
 
 const VERSION_STATUS: Record<VersionOut['status'], string> = {
   draft: 'Szkic',
@@ -104,6 +107,9 @@ const isDeleted = (status: VersionOut['status'], period: PeriodOut) =>
 
 const versionStatus = (status: VersionOut['status'], period: PeriodOut) =>
   isDeleted(status, period) ? 'Usunięty' : VERSION_STATUS[status]
+
+const versionTone = (status: VersionOut['status'], period: PeriodOut) =>
+  isDeleted(status, period) || status === 'superseded' ? 'fact' : STATUS_TONE[status]
 
 /** A list in the card at the top; its options say what it is about, so the label is only for screen readers. */
 const PICKER = 'max-w-full max-sm:flex-1'
@@ -223,10 +229,10 @@ function HeadCard({
   children?: ReactNode
 }) {
   return (
-    <section className="grid grid-cols-1 gap-3 rounded-md border border-line bg-surface p-4">
+    <Card as="section" className="grid grid-cols-1 gap-3">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <h2 className="m-0 text-xl font-extrabold">Grafik {periodTitle(head.period.start, head.period.end)}</h2>
+          <SectionTitle>Grafik {periodTitle(head.period.start, head.period.end)}</SectionTitle>
           {tags}
         </div>
         <div className="flex min-w-0 flex-wrap gap-2 empty:hidden max-sm:w-full">
@@ -242,7 +248,7 @@ function HeadCard({
           {actions}
         </div>
       </div>
-    </section>
+    </Card>
   )
 }
 
@@ -311,7 +317,7 @@ function PeriodSchedule({
   return (
     <div className="grid gap-5">
       {!versionId && (
-        <HeadCard head={head} tags={<Tag tone="muted">{PERIOD_STATUS[period.status]}</Tag>}>
+        <HeadCard head={head} tags={<Tag tone={STATUS_TONE[period.status]}>{PERIOD_STATUS[period.status]}</Tag>}>
           {period.status === 'collecting' && (
             <p className="m-0 text-sm text-ink-muted">
               Dyspozycji nie wysłało jeszcze: {period.missing_availability}.
@@ -340,11 +346,11 @@ function PeriodSchedule({
       )}
 
       {lostChange && (
-        // At the bottom of the screen, like the grid's own messages (the assistant's button is in the right corner).
-        <p role="alert" className={cn('sticky z-20 m-0 rounded-sm bg-cannot-soft p-3 text-cannot shadow-sheet md:pr-20', ABOVE_BOTTOM_BAR)}>
+        // At the bottom of the screen, like the grid's own messages.
+        <Note tone="error" role="alert" className={cn('sticky z-20 shadow-sheet', ABOVE_BOTTOM_BAR)}>
           Twoja ostatnia zmiana się nie zapisała. W tym czasie ten grafik został opublikowany, usunięty albo ułożony od
           nowa. Widzisz już aktualną wersję.
-        </p>
+        </Note>
       )}
     </div>
   )
@@ -401,22 +407,22 @@ function VersionView({
     <div className="grid gap-5">
       <VersionHeader data={data} head={head} onShowVersion={onShowVersion} />
       {data.hard_problems.length > 0 && (
-        <div role="alert" className="grid gap-1 rounded-md border border-cannot bg-cannot-soft p-3 text-cannot">
-          <span className="font-semibold">
+        <Note tone="error" role="alert">
+          <p className="m-0 font-semibold">
             {data.editable ? 'Tego grafiku nie można opublikować, bo łamie zasady:' : 'Złamane zasady:'}
-          </span>
+          </p>
           {data.hard_problems.map((p) => (
-            <span key={p}>{p}</span>
+            <p key={p} className="m-0">{p}</p>
           ))}
-        </div>
+        </Note>
       )}
       {data.accepted_problems.length > 0 && (
-        <div className="grid gap-1 rounded-md border-l-4 border-prefer-not bg-prefer-not-soft px-3 py-2">
-          <span className="font-semibold">Grafik odbiega od ustawień lokalu. Możesz go tak opublikować:</span>
+        <Note tone="warn">
+          <p className="m-0 font-semibold">Grafik odbiega od ustawień lokalu. Możesz go tak opublikować:</p>
           {data.accepted_problems.map((p) => (
-            <span key={p}>{p}</span>
+            <p key={p} className="m-0">{p}</p>
           ))}
-        </div>
+        </Note>
       )}
       {data.editable && !data.with_flex && data.scores.holes > 0 && head.flex && (
         <FlexNotice holes={data.scores.holes}>{head.flex}</FlexNotice>
@@ -435,7 +441,7 @@ function VersionView({
           </div>
           {data.notes.length > 0 && (
             <section className="grid gap-2">
-              <h2 className="m-0 text-lg font-extrabold">Uwagi</h2>
+              <SectionTitle>Uwagi</SectionTitle>
               {data.notes.map((note) => (
                 <p key={note} className="m-0 text-sm text-ink-muted">
                   {note}
@@ -474,7 +480,7 @@ function VersionHeader({
       head={head}
       tags={
         <>
-          <Tag tone={deleted || data.status === 'superseded' ? 'muted' : data.status === 'draft' ? 'warn' : 'accent'}>
+          <Tag tone={versionTone(data.status, data.period)}>
             {versionStatus(data.status, data.period)}
           </Tag>
           <span className="text-sm text-ink-muted">
@@ -629,7 +635,7 @@ function DeleteVersion({ data, current, onDeleted }: { data: VersionOut; current
         title={words.label}
         className={cn(buttonLook({ variant: 'danger', size: 'normal' }), 'min-w-(--touch) px-2')}
       >
-        <Trash2 aria-hidden="true" size={22} />
+        <Trash2 aria-hidden="true" size={20} />
       </button>
       <ConfirmSheet
         open={open}
@@ -730,15 +736,19 @@ function UnpinnedChanges({ data }: { data: VersionOut }) {
     }
   }
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border-l-4 border-prefer-not bg-prefer-not-soft px-3 py-2">
-      <p className="m-0">
+    <div className="grid gap-2">
+      <Note
+        tone="warn"
+        action={
+          <Button variant="secondary" size="normal" disabled={pinning} onClick={() => void pinAll()}>
+            <Pin aria-hidden="true" size={20} />
+            {pinning ? 'Przypinam…' : `Przypnij poprawki (${unpinned.length})`}
+          </Button>
+        }
+      >
         Ręczne poprawki bez przypięcia: {unpinned.length}. Znikną, jeśli ułożysz grafik od nowa. Przypięte zostaną na
         miejscu.
-      </p>
-      <Button variant="secondary" size="normal" disabled={pinning} onClick={() => void pinAll()}>
-        <Pin aria-hidden="true" size={20} />
-        {pinning ? 'Przypinam…' : `Przypnij poprawki (${unpinned.length})`}
-      </Button>
+      </Note>
       {pin.isError && <InlineError>{errorMessage(pin.error, NETWORK_PROBLEM)}</InlineError>}
     </div>
   )
@@ -756,23 +766,23 @@ function PublishSheet({ data, open, onOpenChange }: { data: VersionOut; open: bo
           {data.period.published_version_id ? ' Poprzednia wersja zostanie w historii.' : ''}
         </p>
         {data.changed_people.length > 0 && (
-          <p className="m-0 rounded-sm border-l-4 border-prefer-not bg-prefer-not-soft px-3 py-2">
+          <Note tone="warn">
             Zmieniasz zmiany tych osób: {data.changed_people.join(', ')}. Dostaną powiadomienie, ale
             powiedz im też sam, bo mogły już coś zaplanować.
-          </p>
+          </Note>
         )}
         {data.not_joined.length > 0 && (
-          <p className="m-0 rounded-sm border-l-4 border-prefer-not bg-prefer-not-soft px-3 py-2">
+          <Note tone="warn">
             Bez przyjętego zaproszenia: {data.not_joined.join(', ')}.{' '}
             {data.not_joined.length === 1
               ? 'Ta osoba zobaczy grafik dopiero, gdy się zaloguje, więc powiedz jej o zmianach.'
               : 'Te osoby zobaczą grafik dopiero, gdy się zalogują, więc powiedz im o zmianach.'}
-          </p>
+          </Note>
         )}
         {holes > 0 && (
-          <p className="m-0 rounded-sm border-l-4 border-cannot bg-cannot-soft px-3 py-2">
+          <Note tone="error">
             W grafiku są dziury: {shiftsWord(holes)} bez obsady. Możesz go opublikować i obsadzić te zmiany później.
-          </p>
+          </Note>
         )}
         {publish.isError && <InlineError>{errorMessage(publish.error, NETWORK_PROBLEM)}</InlineError>}
         <Button
@@ -823,7 +833,7 @@ function Score({ label, className, children }: { label: string; className: strin
   return (
     <div className="flex items-baseline gap-1.5">
       <dt className="text-ink-muted">{label}</dt>
-      <dd className={cn('m-0 flex items-baseline gap-1 text-base font-extrabold', className)}>{children}</dd>
+      <dd className={cn('m-0 flex items-baseline gap-1 text-base font-semibold', className)}>{children}</dd>
     </div>
   )
 }
@@ -1111,19 +1121,19 @@ function ScheduleGrid({ data }: { data: VersionOut }) {
           return shift ? `${shift.employee_name || 'bez obsady'}, ${shortDay(shift.date)}, ${shift.start_time}` : ''
         })}
       >
-        <div
+        <Card
           ref={box}
-          className={cn('rounded-md border border-line bg-surface', wide && 'lg:max-h-[85dvh] lg:overflow-auto')}
+          className={cn('p-0', wide && 'lg:max-h-[85dvh] lg:overflow-auto')}
           tabIndex={wide ? 0 : undefined}
           style={gridStyle}
         >
           <div
             className={cn(
-              'sticky z-20 hidden min-w-(--grid-min) rounded-t-md border-b-2 border-ink bg-surface lg:grid lg:grid-cols-(--grid-cols)',
+              'sticky z-20 hidden min-w-(--grid-min) rounded-t-lg border-b-2 border-ink bg-surface lg:grid lg:grid-cols-(--grid-cols)',
               wide ? 'top-0' : 'top-[env(safe-area-inset-top)]',
             )}
           >
-            <span className="sticky left-0 rounded-tl-md bg-surface px-3 py-2 text-sm font-semibold text-ink-muted">Dzień</span>
+            <span className="sticky left-0 rounded-tl-lg bg-surface px-3 py-2 text-sm font-semibold text-ink-muted">Dzień</span>
             {columns.map((c) => (
               <span key={c.key} className="grid min-w-0 content-start px-2 py-2 wrap-anywhere">
                 <span className="font-semibold">{columnName(c)}</span>
@@ -1138,7 +1148,7 @@ function ScheduleGrid({ data }: { data: VersionOut }) {
               <div
                 key={row.date}
                 className={cn(
-                  'grid gap-3 rounded-md border-grid p-3 sm:max-lg:grid-cols-2 lg:rounded-none lg:min-w-(--grid-min) lg:grid-cols-(--grid-cols) lg:gap-0 lg:border-b lg:p-0 lg:last:rounded-b-md',
+                  'grid gap-3 rounded-lg border-grid p-3 sm:max-lg:grid-cols-2 lg:rounded-none lg:min-w-(--grid-min) lg:grid-cols-(--grid-cols) lg:gap-0 lg:border-b lg:p-0 lg:last:rounded-b-lg',
                   weekend ? 'lg:bg-paper' : 'bg-surface',
                   row.date !== day && 'max-lg:hidden',
                 )}
@@ -1166,7 +1176,7 @@ function ScheduleGrid({ data }: { data: VersionOut }) {
                           aria-label={`Dodaj miejsce: ${column.shiftTypeName} · ${column.positionName}, ${weekdayShort(date)} ${dayAndMonth(date)}`}
                           className={PLUS}
                         >
-                          <Plus aria-hidden="true" size={18} />
+                          <Plus aria-hidden="true" size={20} />
                         </button>
                       )}
                       {cell.map((shift) => (
@@ -1192,7 +1202,7 @@ function ScheduleGrid({ data }: { data: VersionOut }) {
                           aria-label={`Dodaj zmianę w innych godzinach, ${weekdayShort(date)} ${dayAndMonth(date)}`}
                           className={cn(PLUS, 'max-lg:hidden')}
                         >
-                          <Plus aria-hidden="true" size={18} />
+                          <Plus aria-hidden="true" size={20} />
                         </button>
                       )}
                     </div>
@@ -1204,7 +1214,7 @@ function ScheduleGrid({ data }: { data: VersionOut }) {
           {!days.some((d) => d.date === day && columns.some((c) => rows.find((r) => r.date === day)?.cells[c.key])) && (
             <p className="m-0 p-3 text-ink-muted lg:hidden">Tego dnia nie ma zmian.</p>
           )}
-        </div>
+        </Card>
         <DragOverlay dropAnimation={null} modifiers={[withinWindow]}>{dragging && <DragCard dragging={dragging} target={target} check={check} />}</DragOverlay>
       </DndContext>
       {following && (
@@ -1222,18 +1232,14 @@ function ScheduleGrid({ data }: { data: VersionOut }) {
         </Button>
       )}
       {message && (
-        // A month is several screens long, so the answer to a tap or a drop stays at the bottom of the screen
-        // (on the left: the assistant's button is in the right corner).
-        <p
+        // A month is several screens long, so the answer to a tap or a drop stays at the bottom of the screen.
+        <Note
           role="status"
-          className={cn(
-            'sticky z-20 order-2 m-0 rounded-sm p-3 shadow-sheet md:pr-20',
-            ABOVE_BOTTOM_BAR,
-            message.bad ? 'bg-cannot-soft text-cannot' : 'bg-accent-soft',
-          )}
+          tone={message.bad ? 'error' : 'done'}
+          className={cn('sticky z-20 order-2 shadow-sheet', ABOVE_BOTTOM_BAR)}
         >
           {message.text}
-        </p>
+        </Note>
       )}
       <ShiftSheet
         versionId={data.id}
@@ -1272,11 +1278,11 @@ function ScheduleGrid({ data }: { data: VersionOut }) {
       <Sheet open={override !== null} onOpenChange={(o) => !o && setOverride(null)} title="Zapisać mimo to?">
         {override && (
           <div className="grid gap-4">
-            <div className="grid gap-1 rounded-sm border-l-4 border-prefer-not bg-prefer-not-soft px-3 py-2">
+            <Note tone="warn">
               {override.problems.map((problem) => (
-                <span key={problem}>{problem}</span>
+                <p key={problem} className="m-0">{problem}</p>
               ))}
-            </div>
+            </Note>
             <p className="m-0 text-sm text-ink-muted">
               Decyzja należy do Ciebie. Zmiana zostanie oznaczona i przypięta, więc ponowne układanie jej nie cofnie.
             </p>
@@ -1392,10 +1398,10 @@ function ShiftChip({
       >
         {fit ? (
           <span className="shrink-0" title={fit.reason}>
-            <StateIcon state={fit.fit === 'can' ? 'neutral' : fit.fit} size={18} />
+            <StateIcon state={fit.fit === 'can' ? 'neutral' : fit.fit} size={20} />
           </span>
         ) : (
-          hole && <AlertTriangle aria-hidden="true" size={18} className="shrink-0" />
+          hole && <AlertTriangle aria-hidden="true" size={20} className="shrink-0" />
         )}
         <span className={cn('grid min-w-0 flex-1 leading-tight', otherHours && 'py-1')}>
           <span className="line-clamp-3 wrap-anywhere" title={label}>
@@ -1488,11 +1494,11 @@ function PeopleHours({ data }: { data: VersionOut }) {
       }
     >
       {underJob > 0 && (
-        <Note tone="wait" icon={AlertTriangle}>
+        <Note tone="warn" icon={AlertTriangle}>
           Mniej godzin, niż wynosi etat: {people(underJob)}. Urlopy i zwolnienia odejmij samodzielnie.
         </Note>
       )}
-      <div className="overflow-x-auto rounded-md border border-line bg-surface">
+      <Card kind="list" className="overflow-x-auto">
         <table aria-label="Godziny osób w tym grafiku" className="w-full border-collapse text-left max-sm:[&_:is(td,th)]:px-1.5">
           <thead>
             <tr className="border-b-2 border-ink">
@@ -1519,25 +1525,25 @@ function PeopleHours({ data }: { data: VersionOut }) {
                     {!e.active && <span className="block text-sm text-ink-muted">wyłączony z grafiku</span>}
                     {missing > 0 && (
                       <span className="block">
-                        <Tag tone={e.job_fte ? 'bad' : 'warn'}>
-                          <AlertTriangle aria-hidden="true" size={14} className="shrink-0" />
+                        <Tag tone={e.job_fte ? 'problem' : 'wait'}>
+                          <AlertTriangle aria-hidden="true" size={16} className="shrink-0" />
                           brakuje {hoursOrDash(missing)} godz. do {e.job_fte ? JOB_TO[e.job_fte] : 'celu'}
                         </Tag>
                       </span>
                     )}
                   </td>
-                  <td className="px-3 py-2 text-right tabular-nums">{e.shifts}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">
+                  <td className="px-3 py-2 text-right">{e.shifts}</td>
+                  <td className="px-3 py-2 text-right">
                     {hoursOrDash(e.hours)}
                     {elsewhere > 0 && (
                       <span className="block text-sm text-ink-muted">+{hoursOrDash(elsewhere)} w innych lokalach</span>
                     )}
                   </td>
-                  <td className={cn('px-3 py-2 text-right font-semibold tabular-nums', over && 'text-cannot')}>
+                  <td className={cn('px-3 py-2 text-right font-semibold', over && 'text-cannot')}>
                     {hoursOrDash(total)}
                     {over && <span className="block text-sm">ponad maks.</span>}
                   </td>
-                  <td className="px-3 py-2 text-right text-ink-muted tabular-nums">
+                  <td className="px-3 py-2 text-right text-ink-muted">
                     {hoursOrDash(e.target_hours)} / {hoursOrDash(e.max_hours)}
                   </td>
                 </tr>
@@ -1549,16 +1555,16 @@ function PeopleHours({ data }: { data: VersionOut }) {
               <th scope="row" className="px-3 py-2">
                 Razem
               </th>
-              <td className="px-3 py-2 text-right tabular-nums">{sumOf(data.employees.map((e) => e.shifts))}</td>
-              <td className="px-3 py-2 text-right tabular-nums">{hoursOrDash(sumOf(data.employees.map((e) => e.hours)))}</td>
-              <td className="px-3 py-2 text-right tabular-nums">
+              <td className="px-3 py-2 text-right">{sumOf(data.employees.map((e) => e.shifts))}</td>
+              <td className="px-3 py-2 text-right">{hoursOrDash(sumOf(data.employees.map((e) => e.hours)))}</td>
+              <td className="px-3 py-2 text-right">
                 {hoursOrDash(sumOf(data.employees.map((e) => e.hours_total ?? 0)))}
               </td>
               <td />
             </tr>
           </tfoot>
         </table>
-      </div>
+      </Card>
     </Section>
   )
 }
@@ -1584,7 +1590,7 @@ function RulesList({ data }: { data: VersionOut }) {
             </span>
           )
           return (
-            <li key={rule.code} className="rounded-sm border border-line bg-paper p-2">
+            <li key={rule.code} className="border-t border-grid py-1 first:border-t-0">
               {rule.examples.length > 0 ? (
                 <Disclosure summary={head}>
                   <ul className="mt-0 mb-2 grid gap-0.5 pl-5 text-sm text-ink-muted">
@@ -1614,14 +1620,14 @@ function UnmetOrders({ data }: { data: VersionOut }) {
   if (orders.length === 0) return null
   return (
     <section className="grid gap-2">
-      <h2 className="m-0 text-lg font-extrabold">Twoje polecenia, których nie udało się spełnić w całości</h2>
-      <ul className="m-0 grid list-none gap-1 p-0">
-        {orders.map((r, i) => (
-          <li key={`o${i}`} className="rounded-sm border border-prefer-not bg-prefer-not-soft px-3 py-2">
-            {r.text}
-          </li>
-        ))}
-      </ul>
+      <SectionTitle>Twoje polecenia, których nie udało się spełnić w całości</SectionTitle>
+      <Note tone="warn">
+        <ul className="m-0 grid list-none gap-1 p-0">
+          {orders.map((r, i) => (
+            <li key={`o${i}`}>{r.text}</li>
+          ))}
+        </ul>
+      </Note>
     </section>
   )
 }
@@ -1668,7 +1674,7 @@ function UnmetRequests({ data }: { data: VersionOut }) {
       ) : (
         <ul className="m-0 grid list-none gap-1 p-0">
           {shown.map((r, i) => (
-            <li key={`${r.employee_name}-${i}`} className="rounded-sm border border-line bg-paper px-3 py-2">
+            <li key={`${r.employee_name}-${i}`} className="border-t border-grid py-2 first:border-t-0">
               <span className="font-semibold">{r.employee_name}: </span>
               {r.text}
             </li>
@@ -1680,11 +1686,11 @@ function UnmetRequests({ data }: { data: VersionOut }) {
       )}
       {yours.length > 0 && (
         <>
-          <h3 className="m-0 mt-2 text-base font-extrabold">Do Twojej oceny</h3>
+          <CardTitle as="h3" className="mt-2">Do Twojej oceny</CardTitle>
           <p className="m-0 text-sm text-ink-muted">Tych próśb nie umiemy sprawdzić. Zobacz sam, czy są spełnione.</p>
           <ul className="m-0 grid list-none gap-1 p-0">
             {yours.map((r, i) => (
-              <li key={`${r.employee_name}-u${i}`} className="rounded-sm border border-dashed border-line bg-paper px-3 py-2">
+              <li key={`${r.employee_name}-u${i}`} className="border-t border-grid py-2 first:border-t-0">
                 <span className="font-semibold">{r.employee_name}: </span>
                 {r.text}
               </li>

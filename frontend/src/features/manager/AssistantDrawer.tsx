@@ -6,6 +6,7 @@ import { useManagerOverview } from '../../api/generated/tenancy/tenancy'
 import { AssistantFab } from '../../components/assistant/AssistantFab'
 import { Button } from '../../components/ui/button'
 import { Drawer } from '../../components/ui/drawer'
+import { CardTitle } from '../../components/ui/heading'
 import { Select } from '../../components/ui/select'
 import { EmptyState, ErrorState, Loading } from '../../components/ui/status'
 import { errorMessage, failedToRead } from '../../lib/api-error'
@@ -66,7 +67,7 @@ export function AssistantDrawerProvider({ children }: { children: ReactNode }) {
   return (
     <AssistantDrawerContext.Provider value={api}>
       {/* On a wide screen the page moves aside, so the agreements stay visible next to the chat. */}
-      <div className={open ? 'min-w-0 xl:pr-[420px]' : 'min-w-0'}>{children}</div>
+      <div className={cn('min-w-0', open ? 'xl:pr-[420px]' : !readOnly && '[--fab-room:72px]')}>{children}</div>
       {!readOnly && (
         // On a phone the button is a tab in the bar at the bottom (`AssistantTab`).
         <AssistantFab nameFrom="wide" hidden={open} className="hidden md:inline-flex" onClick={() => api.openChat()} />
@@ -174,7 +175,7 @@ function LocationChat({
   }
   return (
     <div className="grid content-start gap-3 overflow-y-auto p-4">
-      <h3 className="m-0 text-lg font-semibold">O którym lokalu rozmawiamy?</h3>
+      <CardTitle as="h3">O którym lokalu rozmawiamy?</CardTitle>
       <ul className="m-0 grid list-none gap-2 p-0">
         {live.map((location) => (
           <li key={location.id}>
@@ -195,7 +196,7 @@ export function AssistantTab() {
   if (readOnly || !drawer) return null
   return (
     <button type="button" onClick={() => drawer.openChat()} className={cn(PANEL_TAB, 'text-ink-muted md:hidden')}>
-      <MessageCircle aria-hidden="true" className="size-6.5" />
+      <MessageCircle aria-hidden="true" size={24} />
       Asystent
     </button>
   )
@@ -217,7 +218,7 @@ export function OpenAssistantButton({
   if (!drawer) return null
   return (
     <Button variant={variant} size="normal" onClick={() => drawer.openChat({ locationId, periodId })}>
-      <MessageCircle aria-hidden="true" size={18} />
+      <MessageCircle aria-hidden="true" size={20} />
       {children}
     </Button>
   )

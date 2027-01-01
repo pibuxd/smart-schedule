@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 
+import { CardTitle } from '../../components/ui/heading'
 import { monthName, shiftMonth } from '../../lib/dates'
 
 /** The month on screen with an arrow on each side: "Kiedy mogę" and the manager's window for a person. */
@@ -26,11 +27,11 @@ export function MonthPager({
         disabled={!canGoBack}
         onClick={() => onChange(shiftMonth(month, -1))}
       >
-        <ChevronLeft aria-hidden="true" size={26} />
+        <ChevronLeft aria-hidden="true" size={24} />
       </button>
-      <h2 className="m-0 text-lg font-extrabold" aria-live="polite">
+      <CardTitle aria-live="polite">
         {monthName(month)}
-      </h2>
+      </CardTitle>
       <button
         type="button"
         className={arrow}
@@ -38,7 +39,7 @@ export function MonthPager({
         disabled={!canGoForward}
         onClick={() => onChange(shiftMonth(month, 1))}
       >
-        <ChevronRight aria-hidden="true" size={26} />
+        <ChevronRight aria-hidden="true" size={24} />
       </button>
     </div>
   )

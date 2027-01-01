@@ -1,4 +1,5 @@
 import type { SubscriptionOut, VersionShiftOut } from '../../api/generated/model'
+import type { TagTone } from '../../components/ui/tag'
 import { dayAndMonth, parseDate, periodWords, toIsoDate, weekdayShort } from '../../lib/dates'
 
 export const PERIOD_STATUS: Record<string, string> = {
@@ -6,6 +7,9 @@ export const PERIOD_STATUS: Record<string, string> = {
   draft: 'Szkic grafiku',
   published: 'Grafik opublikowany',
 }
+
+/** The tone of a schedule's tag, the same on every screen: until it is out it waits for somebody. */
+export const STATUS_TONE: Record<string, TagTone> = { collecting: 'wait', draft: 'wait', published: 'done' }
 
 /** "w grudniu" or "1–7 grudnia" with a capital letter for headings: "Grudzień" reads worse than "Okres: w grudniu". */
 export function periodTitle(start: string, end: string): string {
@@ -57,10 +61,10 @@ export function people(n: number): string {
 }
 
 /** Experience levels set by the manager; the employee never sees them. */
-export const EXPERIENCE: Record<1 | 2 | 3, { label: string; hint: string; tone: 'warn' | 'muted' | 'accent' }> = {
-  1: { label: 'Początkujący', hint: 'Dopiero się uczy, nie powinien zostawać sam z innymi nowymi.', tone: 'warn' },
-  2: { label: 'Samodzielny', hint: 'Radzi sobie sam, ale nie prowadzi nowych.', tone: 'muted' },
-  3: { label: 'Doświadczony', hint: 'Może pilnować początkujących na zmianie.', tone: 'accent' },
+export const EXPERIENCE: Record<1 | 2 | 3, { label: string; hint: string; tone: TagTone }> = {
+  1: { label: 'Początkujący', hint: 'Dopiero się uczy, nie powinien zostawać sam z innymi nowymi.', tone: 'wait' },
+  2: { label: 'Samodzielny', hint: 'Radzi sobie sam, ale nie prowadzi nowych.', tone: 'fact' },
+  3: { label: 'Doświadczony', hint: 'Może pilnować początkujących na zmianie.', tone: 'done' },
 }
 
 /** "1 zmiana", "3 zmiany", "5 zmian" */

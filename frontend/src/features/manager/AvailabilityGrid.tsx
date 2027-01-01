@@ -2,7 +2,8 @@ import { Check, Clock, Pencil } from 'lucide-react'
 
 import type { AvailabilityGridOut, GridDayOut, GridEmployeeOut } from '../../api/generated/model'
 import { SMALL_BUTTON } from '../../components/ui/button-look'
-import { Tag } from '../../components/ui/field'
+import { Card } from '../../components/ui/card'
+import { Tag } from '../../components/ui/tag'
 import { cn } from '../../lib/cn'
 import {
   addDays,
@@ -58,7 +59,7 @@ export function GridLegend() {
       ))}
       <li className="flex items-center gap-1.5">
         <span className="relative grid size-7 place-items-center rounded-sm border-2 border-line bg-surface outline-2 outline-offset-1 outline-accent">
-          <Clock aria-hidden="true" size={14} className="text-accent" />
+          <Clock aria-hidden="true" size={16} className="text-accent" />
         </span>
         Zmienione po terminie
       </li>
@@ -103,12 +104,12 @@ export function AvailabilityGrid({
         )}
       >
         <span className="block text-xs font-normal text-ink-muted">{weekdayShort(day)}</span>
-        <span className="block text-base tabular-nums">{day.getDate()}</span>
+        <span className="block text-base">{day.getDate()}</span>
       </th>
     )
   })
   return (
-    <div className="max-h-[85dvh] overflow-auto rounded-md border border-line bg-surface" tabIndex={0} aria-label="Kto kiedy może">
+    <Card kind="list" className="max-h-[85dvh] overflow-auto" tabIndex={0} aria-label="Kto kiedy może">
       <table className="border-separate border-spacing-0 text-sm">
         <caption className="sr-only">Dyspozycje pracowników na każdy dzień okresu</caption>
         <thead>
@@ -148,7 +149,7 @@ export function AvailabilityGrid({
           ))}
         </tbody>
       </table>
-    </div>
+    </Card>
   )
 }
 
@@ -174,7 +175,7 @@ function Row({
               {employee.positions.length > 0 && (
                 <span className="text-xs text-ink-muted">{employee.positions.join(', ')}</span>
               )}
-              {!employee.submitted_at && <Tag tone="warn">Nie wysłano</Tag>}
+              {!employee.submitted_at && <Tag tone="wait">Nie wysłano</Tag>}
               {employee.submitted_by_manager && <Tag>Wpisał kierownik</Tag>}
             </span>
             {saved && (
@@ -217,11 +218,11 @@ function Row({
                 day?.late && 'outline-2 outline-offset-1 outline-accent',
               )}
             >
-              {day && day.state !== 'neutral' && <StateIcon state={day.state} size={hours ? 14 : 18} />}
-              {hours && <span className="text-cell font-semibold whitespace-nowrap tabular-nums">{hours}</span>}
+              {day && day.state !== 'neutral' && <StateIcon state={day.state} size={hours ? 16 : 20} />}
+              {hours && <span className="text-cell font-semibold whitespace-nowrap">{hours}</span>}
               {day?.one_shift && day.from_time_2 && <span className="text-cell font-semibold">albo</span>}
               {day?.late && (
-                <Clock aria-hidden="true" size={12} className="absolute -top-1.5 -right-1.5 rounded-full bg-surface text-accent" />
+                <Clock aria-hidden="true" size={16} className="absolute -top-1.5 -right-1.5 rounded-full bg-surface text-accent" />
               )}
             </div>
           </td>

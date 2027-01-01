@@ -5,6 +5,7 @@ import { useSaveMyCalendar } from '../../api/generated/availability/availability
 import { useRequestMyLeave } from '../../api/generated/leave/leave'
 import type { LeaveAskOut } from '../../api/generated/model'
 import { Button } from '../../components/ui/button'
+import { Card } from '../../components/ui/card'
 import { InlineError } from '../../components/ui/status'
 import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
 import { dayRanges } from '../../lib/dates'
@@ -38,7 +39,7 @@ export function LeaveToAsk({ companyId, leave }: { companyId: string; leave: Lea
       : ask.mutate({ data: { company_id: companyId, days: leave.days } })
   const failure = mark.error ?? ask.error
   return (
-    <div role="group" aria-label="Prośba o urlop" className="grid gap-2 rounded-md border border-line bg-surface p-3">
+    <Card role="group" aria-label="Prośba o urlop" className="grid gap-2">
       <span className="flex items-center gap-1.5 text-sm font-semibold text-ink-muted">
         <Palmtree size={16} aria-hidden="true" /> {own ? 'Urlop' : 'Prośba o urlop'}
       </span>
@@ -66,6 +67,6 @@ export function LeaveToAsk({ companyId, leave }: { companyId: string; leave: Lea
         </p>
       )}
       {failure != null && <InlineError>{errorMessage(failure, NETWORK_PROBLEM)}</InlineError>}
-    </div>
+    </Card>
   )
 }

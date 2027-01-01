@@ -5,7 +5,8 @@ import { useState } from 'react'
 import { useAccountDeletion, useDeleteAccount } from '../../api/generated/auth/auth'
 import type { AccountDeletionOut } from '../../api/generated/model'
 import { Button } from '../../components/ui/button'
-import { ErrorState, InlineError, Loading } from '../../components/ui/status'
+import { CardTitle } from '../../components/ui/heading'
+import { ErrorState, InlineError, Loading, Note } from '../../components/ui/status'
 import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
 
 /**
@@ -44,7 +45,7 @@ export function DeleteAccount({ onCancel }: { onCancel: () => void }) {
 
   return (
     <div className="grid gap-4">
-      <h3 className="m-0 text-lg font-extrabold">Usunąć konto na zawsze?</h3>
+      <CardTitle as="h3">Usunąć konto na zawsze?</CardTitle>
       <p className="m-0">
         Znikną Twoje imię i nazwisko, numer telefonu, numer konta, dyspozycje i prośby. Tego nie da się cofnąć.
       </p>
@@ -55,10 +56,10 @@ export function DeleteAccount({ onCancel }: { onCancel: () => void }) {
       )}
       {handovers.map((handover) =>
         handover.candidates.length === 0 ? (
-          <p key={handover.company_id} role="alert" className="m-0 rounded-md bg-cannot-soft px-3 py-2 font-semibold">
+          <Note key={handover.company_id} tone="error" role="alert">
             W firmie „{handover.company_name}” nie ma innego kierownika. Najpierw zaproś kierownika, a potem przekaż mu
             firmę tutaj.
-          </p>
+          </Note>
         ) : (
           <fieldset key={handover.company_id} className="m-0 grid gap-1 border-0 p-0">
             <legend className="mb-1 font-semibold">Kto przejmie firmę „{handover.company_name}”?</legend>

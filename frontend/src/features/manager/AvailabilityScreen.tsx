@@ -26,12 +26,15 @@ import {
 } from '../../api/generated/scheduling/scheduling'
 import { useLocationDetail } from '../../api/generated/tenancy/tenancy'
 import { Button } from '../../components/ui/button'
+import { Card } from '../../components/ui/card'
 import { ConfirmSheet } from '../../components/ui/confirm'
 import { DateField } from '../../components/ui/date-picker'
-import { Section, Tag } from '../../components/ui/field'
+import { Section } from '../../components/ui/field'
+import { SectionTitle } from '../../components/ui/heading'
 import { SelectField } from '../../components/ui/select'
 import { Sheet } from '../../components/ui/sheet'
 import { EmptyState, ErrorState, InlineError, Loading } from '../../components/ui/status'
+import { Tag } from '../../components/ui/tag'
 import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
 import { sinceWords, toIsoDate } from '../../lib/dates'
 import { useChatPeriod } from './assistant-drawer'
@@ -43,7 +46,7 @@ import { PersonAvailabilitySheet } from './PersonAvailabilitySheet'
 import { nextPeriodDates, pickPeriod, useChosenPeriod } from './periods'
 import { CAN_RESTORE, deletionId, useUndo } from './undo'
 import { Progress } from './OverviewScreen'
-import { countWords, daysUntil, deadlineWords, namesList, PERIOD_STATUS, periodTitle, shortDay } from './words'
+import { countWords, daysUntil, deadlineWords, namesList, PERIOD_STATUS, periodTitle, shortDay, STATUS_TONE } from './words'
 
 export function AvailabilityOverviewScreen({ locationId, today = new Date() }: { locationId: string; today?: Date }) {
   const periods = useLocationPeriods(locationId)
@@ -126,11 +129,11 @@ function PeriodView({ period, today }: { period: PeriodOut; today: Date }) {
 
   return (
     <div className="grid gap-8">
-      <section className="grid gap-5 rounded-md border border-line bg-surface p-4 md:grid-cols-[1.2fr_1fr_auto]">
+      <Card as="section" className="grid gap-5 md:grid-cols-[1.2fr_1fr_auto]">
         <div className="grid content-start gap-2">
-          <h2 className="m-0 text-xl font-extrabold">Grafik {periodTitle(period.start, period.end)}</h2>
+          <SectionTitle>Grafik {periodTitle(period.start, period.end)}</SectionTitle>
           <span>
-            <Tag tone={collecting ? 'accent' : 'muted'}>{PERIOD_STATUS[period.status]}</Tag>
+            <Tag tone={STATUS_TONE[period.status]}>{PERIOD_STATUS[period.status]}</Tag>
           </span>
           <DeadlineEditor period={period} today={today} disabled={readOnly || !collecting} />
           {period.status !== 'published' && !period.published_version_id && <DeletePeriod period={period} disabled={readOnly} />}
@@ -159,7 +162,7 @@ function PeriodView({ period, today }: { period: PeriodOut; today: Date }) {
             disabled={readOnly}
           />
         )}
-      </section>
+      </Card>
 
       {missing.length > 0 && (
         <Section
@@ -250,7 +253,7 @@ function DeletePeriod({ period, disabled }: { period: PeriodOut; disabled: boole
   return (
     <div>
       <Button variant="quiet" size="normal" disabled={disabled} onClick={() => setOpen(true)}>
-        <Trash2 aria-hidden="true" size={18} />
+        <Trash2 aria-hidden="true" size={20} />
         Usuń ten okres
       </Button>
       <ConfirmSheet
@@ -553,26 +556,26 @@ export function RequestCard({ request, periodId }: { request: ManagerRequestOut;
   const ended = carried && Boolean(request.ended)
   if (ended)
     return (
-      <li className="grid gap-3 rounded-md border border-dashed border-line bg-paper p-4">
+      <Card as="li" kind="aside" className="grid gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <b>{request.employee_name}</b>
           <Tag>Zakończona</Tag>
         </div>
         <p className="m-0 text-ink-muted">„{request.text}”</p>
         <LastingControls request={request} periodId={periodId!} />
-      </li>
+      </Card>
     )
   return (
-    <li className={rejected ? 'grid gap-3 rounded-md border border-dashed border-line bg-paper p-4' : 'grid gap-3 rounded-md border border-line bg-surface p-4'}>
+    <Card as="li" kind={rejected ? 'aside' : 'normal'} className="grid gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <b>{request.employee_name}</b>
         <span className="flex flex-wrap gap-1">
           {request.lasting && (
-            <Tag tone="accent">
+            <Tag>
               {request.carried_from ? `Na stałe ${sinceWords(request.carried_from)}` : 'Na stałe'}
             </Tag>
           )}
-          {rejected && <Tag tone="bad">Odrzucona</Tag>}
+          {rejected && <Tag tone="problem">Odrzucona</Tag>}
         </span>
       </div>
       {/* The earlier messages of this request: the text below answers the assistant's last question. */}
@@ -607,7 +610,7 @@ export function RequestCard({ request, periodId }: { request: ManagerRequestOut;
       )}
       {reread.isError && <InlineError>{errorMessage(reread.error, NETWORK_PROBLEM)}</InlineError>}
       {!rejected && (
-        <fieldset className="m-0 flex flex-wrap gap-1 border-0 p-0" disabled={readOnly || update.isPending}>
+        <fieldset className="m-0 flex flex-wrap gap-2 border-0 p-0" disabled={readOnly || update.isPending}>
           <legend className="sr-only">Ważność prośby</legend>
           {PRIORITY.map((p) => (
             <button
@@ -615,12 +618,7 @@ export function RequestCard({ request, periodId }: { request: ManagerRequestOut;
               type="button"
               aria-pressed={request.manager_priority === p.value}
               onClick={() => change({ manager_priority: p.value })}
-              className={
-                'choice min-h-(--touch) cursor-pointer rounded-sm border-2 px-3 text-sm font-semibold ' +
-                (request.manager_priority === p.value
-                  ? 'border-accent bg-accent text-accent-ink'
-                  : 'border-control bg-surface text-ink hover:border-accent')
-              }
+              className="choice px-3 text-sm"
             >
               {p.label}
             </button>
@@ -639,7 +637,7 @@ export function RequestCard({ request, periodId }: { request: ManagerRequestOut;
         {carried && request.lasting && <LastingControls request={request} periodId={periodId!} />}
       </div>
       {update.isError && <InlineError>{errorMessage(update.error, NETWORK_PROBLEM)}</InlineError>}
-    </li>
+    </Card>
   )
 }
 

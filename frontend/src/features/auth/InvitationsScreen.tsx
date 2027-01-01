@@ -11,6 +11,8 @@ import {
 } from '../../api/generated/tenancy/tenancy'
 import { Button } from '../../components/ui/button'
 import { buttonLook, SMALL_BUTTON } from '../../components/ui/button-look'
+import { Card } from '../../components/ui/card'
+import { CardTitle, PageTitle } from '../../components/ui/heading'
 import { EmptyState, ErrorState, GoneRefusal, InlineError, Loading } from '../../components/ui/status'
 import { errorMessage, failedToRead, isOutdated, NETWORK_PROBLEM } from '../../lib/api-error'
 import { cn } from '../../lib/cn'
@@ -51,7 +53,7 @@ export function InvitationsScreen({ me, onJoined }: { me: MeOut; onJoined?: (com
         </span>
       </div>
       {!name && me.companies.length > 0 && <ProfileNameForm me={me} />}
-      <h1 className="m-0 text-xl font-extrabold">Zaproszenia do pracy</h1>
+      <PageTitle>Zaproszenia do pracy</PageTitle>
       {refusal && <GoneRefusal>{refusal}</GoneRefusal>}
       {all.problem && <GoneRefusal>{all.problem}</GoneRefusal>}
       {invitations.isPending ? (
@@ -168,10 +170,10 @@ function AllInvitations({
 }) {
   const oneCompany = invitations.every((i) => i.company_name === invitations[0]?.company_name)
   return (
-    <section className="grid gap-3 rounded-lg border border-line bg-surface p-5">
-      <h2 className="m-0 text-lg font-extrabold">
+    <Card as="section" className="grid gap-3">
+      <CardTitle>
         Masz {countWords(invitations.length, ['zaproszenie', 'zaproszenia', 'zaproszeń'])}
-      </h2>
+      </CardTitle>
       <ul className="m-0 grid list-none gap-1 p-0">
         {invitations.map((i) => (
           <li key={i.id}>
@@ -184,7 +186,7 @@ function AllInvitations({
         {busy ? 'Przyjmuję…' : 'Przyjmij wszystkie'}
       </Button>
       <p className="m-0 text-ink-muted">Niżej możesz odpowiedzieć na każde osobno.</p>
-    </section>
+    </Card>
   )
 }
 
@@ -209,8 +211,8 @@ function InvitationCard({
   const busy = accept.isPending || decline.isPending || acceptingAll
 
   return (
-    <article className="grid gap-4 rounded-lg border border-line bg-surface p-5">
-      <h2 className="m-0 text-lg font-extrabold">{invitation.company_name}</h2>
+    <Card as="article" className="grid gap-4">
+      <CardTitle>{invitation.company_name}</CardTitle>
       <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
         <dt className="text-ink-muted">Lokal</dt>
         <dd className="m-0 font-semibold">{invitation.location_name}</dd>
@@ -230,7 +232,7 @@ function InvitationCard({
         <dd className="m-0 font-semibold">{ROLE_WORDS[invitation.role]}</dd>
       </dl>
       {confirmDecline ? (
-        <div className="grid gap-3 rounded-md bg-cannot-soft p-4">
+        <Card kind="ask" className="grid gap-3 border-cannot">
           <p className="m-0">
             Na pewno odrzucić? Jeśli zmienisz zdanie, kierownik będzie musiał zaprosić Cię jeszcze raz.
           </p>
@@ -245,7 +247,7 @@ function InvitationCard({
           <Button variant="secondary" wide disabled={busy} onClick={() => setConfirmDecline(false)}>
             Wróć
           </Button>
-        </div>
+        </Card>
       ) : (
         <>
           <p className="m-0 text-ink-muted">
@@ -280,6 +282,6 @@ function InvitationCard({
       {(accept.isError || decline.isError) && (
         <InlineError>{errorMessage(accept.error ?? decline.error, NETWORK_PROBLEM)}</InlineError>
       )}
-    </article>
+    </Card>
   )
 }

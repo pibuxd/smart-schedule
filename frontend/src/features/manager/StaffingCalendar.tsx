@@ -5,8 +5,10 @@ import { useState } from 'react'
 import type { ClosureOut, LocationSetupOut, ShiftTypeOut, StaffingExceptionOut } from '../../api/generated/model'
 import { useCreateClosure, useDeleteClosure, useSaveDayStaffing } from '../../api/generated/staffing/staffing'
 import { Button } from '../../components/ui/button'
+import { Card } from '../../components/ui/card'
 import { Disclosure } from '../../components/ui/disclosure'
 import { Section, TextField } from '../../components/ui/field'
+import { CardTitle } from '../../components/ui/heading'
 import { SelectField } from '../../components/ui/select'
 import { Sheet } from '../../components/ui/sheet'
 import { InlineError, Note } from '../../components/ui/status'
@@ -89,14 +91,14 @@ export function StaffingCalendar({ locationId, setup, today = new Date() }: { lo
 
   return (
     <Section title="Obsada w wybrane dni" description="Wybierz dzień, żeby ustawić w nim inną obsadę niż zwykle, np. w Wigilię. Gdy dzień tygodnia ma zapasowy zestaw zmian, wybierzesz tu też, który zestaw obowiązuje tego dnia.">
-      <div className="grid gap-2 rounded-md border border-line bg-surface p-3">
+      <Card className="grid gap-2">
         <div className="flex items-center justify-between gap-2">
           <Button variant="quiet" size="normal" aria-label="Poprzedni miesiąc" disabled={offset === 0} onClick={() => setOffset(offset - 1)}>
-            <ChevronLeft aria-hidden="true" size={22} />
+            <ChevronLeft aria-hidden="true" size={24} />
           </Button>
-          <h3 className="m-0 text-lg font-extrabold" aria-live="polite">{monthName(toIsoDate(first))}</h3>
+          <CardTitle as="h3" aria-live="polite">{monthName(toIsoDate(first))}</CardTitle>
           <Button variant="quiet" size="normal" aria-label="Następny miesiąc" disabled={offset >= 24} onClick={() => setOffset(offset + 1)}>
-            <ChevronRight aria-hidden="true" size={22} />
+            <ChevronRight aria-hidden="true" size={24} />
           </Button>
         </div>
         <div className="grid grid-cols-7 gap-1 text-center text-xs font-semibold text-ink-muted" aria-hidden="true">
@@ -129,8 +131,8 @@ export function StaffingCalendar({ locationId, setup, today = new Date() }: { lo
                   <span className="flex items-center gap-0.5 text-sm font-semibold">
                     {closure ? <Lock aria-hidden="true" size={16} /> : (
                       <>
-                        {other && <PenLine aria-hidden="true" size={14} className="text-accent" />}
-                        {chosen > 0 && <Layers aria-hidden="true" size={14} className="text-accent" />}
+                        {other && <PenLine aria-hidden="true" size={16} className="text-accent" />}
+                        {chosen > 0 && <Layers aria-hidden="true" size={16} className="text-accent" />}
                         {total}
                       </>
                     )}
@@ -148,7 +150,7 @@ export function StaffingCalendar({ locationId, setup, today = new Date() }: { lo
           )}
           <li className="flex items-center gap-1.5"><Lock aria-hidden="true" size={16} /> lokal zamknięty</li>
         </ul>
-      </div>
+      </Card>
       <Sheet
         open={open !== null}
         onOpenChange={(o) => !o && setOpen(null)}
@@ -204,9 +206,9 @@ function DayForm({ locationId, setup, date, closure, arranged, exceptions, onDon
   const error = save.error ?? close.error ?? reopen.error
 
   const arrangedNote = arranged && (
-    <p className="m-0 rounded-sm border-l-4 border-prefer-not bg-prefer-not-soft px-3 py-2">
+    <Note tone="warn">
       Ten dzień jest już w ułożonym grafiku. Zmiana obsady albo zamknięcie lokalu zadziała, gdy ułożysz grafik od nowa.
-    </p>
+    </Note>
   )
 
   if (closure) {
@@ -258,8 +260,8 @@ function DayForm({ locationId, setup, date, closure, arranged, exceptions, onDon
         </Note>
       )}
       {!whole && setup.shift_types.map((st) => (
-        <fieldset key={st.id} disabled={readOnly || busy} className="m-0 grid gap-2 rounded-md border border-line bg-surface p-3">
-          <legend className="px-1 font-bold">{st.name} <span className="font-normal text-ink-muted">({usualHours(st)})</span></legend>
+        <Card as="fieldset" key={st.id} disabled={readOnly || busy} className="grid gap-2">
+          <legend className="px-1 font-semibold">{st.name} <span className="font-normal text-ink-muted">({usualHours(st)})</span></legend>
           {setup.positions.map((pos) => {
             const key = pairKey(st.id, pos.id)
             const cell = cells[key] ?? { count: 0, experienced: 0, start: '', end: '' }
@@ -303,7 +305,7 @@ function DayForm({ locationId, setup, date, closure, arranged, exceptions, onDon
               </div>
             )
           })}
-        </fieldset>
+        </Card>
       ))}
       {!whole && <TextField label="Powód (nieobowiązkowo)" value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} placeholder="np. Wigilia" />}
       {error && <InlineError>{errorMessage(error, NETWORK_PROBLEM)}</InlineError>}
@@ -324,7 +326,7 @@ function StepButton({ label, disabled, onClick, children }: { label: string; dis
   return (
     <button
       type="button" aria-label={label} disabled={disabled} onClick={onClick}
-      className="inline-flex min-h-(--touch) min-w-(--touch) cursor-pointer items-center justify-center rounded-sm border-2 border-accent bg-surface text-accent shadow-edge-accent hover:bg-accent-soft active:translate-y-[3px] active:shadow-none disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
+      className="inline-flex min-h-(--touch) min-w-(--touch) cursor-pointer items-center justify-center rounded-md border-2 border-accent bg-surface text-accent shadow-edge-accent hover:bg-accent-wash active:translate-y-[3px] active:shadow-none disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
     >
       {children}
     </button>

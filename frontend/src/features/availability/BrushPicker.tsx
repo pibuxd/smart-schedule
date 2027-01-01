@@ -25,12 +25,12 @@ export function BrushPicker({
   const { mark } = brush
   const hours = hasHours(mark)
   const [choosing, setChoosing] = useState(false)
-  const tile = (chosen: boolean) =>
-    cn(
-      'choice grid min-h-16 min-w-0 cursor-pointer content-center justify-items-center gap-0.5 rounded-md border-2 border-control bg-surface px-0.5 py-1.5 text-center text-sm leading-tight font-semibold',
-      '[@media(max-height:800px)]:min-h-13 [@media(max-height:800px)]:py-1',
-      chosen && 'border-accent bg-accent-soft ring-3 ring-accent-soft',
-    )
+  const tile = cn(
+    // Four in a row: with enlarged text the words grow only as far as their tile.
+    'choice grid min-h-16 min-w-0 content-center justify-items-center gap-0.5 px-0.5 py-1.5 text-center',
+    'text-[length:min(var(--text-sm),4.2vw)] leading-tight',
+    '[@media(max-height:800px)]:min-h-13 [@media(max-height:800px)]:py-1',
+  )
   const icon = 'grid size-7 place-items-center rounded-sm [@media(max-height:800px)]:size-6'
   return (
     <>
@@ -52,7 +52,7 @@ export function BrushPicker({
               type="button"
               aria-pressed={chosen}
               onClick={() => onChange({ ...brush, mark: { state, from: null, to: null } })}
-              className={tile(chosen)}
+              className={tile}
             >
               <i className={cn(`avail-${state}`, icon, 'border-2')}>
                 <StateIcon state={state} size={16} />
@@ -61,9 +61,9 @@ export function BrushPicker({
             </button>
           )
         })}
-        <button type="button" aria-pressed={hours} onClick={() => setChoosing(true)} className={tile(hours)}>
+        <button type="button" aria-pressed={hours} onClick={() => setChoosing(true)} className={tile}>
           <i className={icon}>
-            <Clock aria-hidden="true" size={22} className="text-accent" />
+            <Clock aria-hidden="true" size={20} className="text-accent" />
           </i>
           Godziny
         </button>

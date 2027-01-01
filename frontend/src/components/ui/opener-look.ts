@@ -16,7 +16,7 @@ export const openerLook = {
   field: cn(
     inputClass,
     'group/opener flex min-w-0 cursor-pointer items-center justify-between gap-2 text-left select-none',
-    'hover:bg-accent-soft disabled:cursor-not-allowed disabled:hover:bg-paper data-[state=open]:border-accent',
+    'hover:bg-accent-wash disabled:cursor-not-allowed disabled:hover:bg-paper data-[state=open]:border-accent',
   ),
 }
 

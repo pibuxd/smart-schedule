@@ -4,6 +4,7 @@ import { useId, useState } from 'react'
 
 import { cn } from '../../lib/cn'
 import { Disclosure } from './disclosure'
+import { CardTitle, SectionTitle } from './heading'
 
 // Form building blocks for the manager's screens, styled only with the Grafikomat tokens.
 
@@ -54,24 +55,6 @@ export function CheckField({
 }
 
 /**
- * Small label next to a name: "z grupy", "po terminie"… Never colour alone: it always has words. No frame and no blue
- * words, which are what a button has (spec "Przyciski odróżnione od tekstu").
- */
-export function Tag({ children, tone = 'muted' }: { children: ReactNode; tone?: 'muted' | 'accent' | 'warn' | 'bad' }) {
-  const tones = {
-    muted: 'bg-grid text-ink-muted',
-    accent: 'bg-accent-soft text-ink',
-    warn: 'bg-prefer-not-soft text-prefer-not',
-    bad: 'bg-cannot-soft text-cannot',
-  }
-  return (
-    <span className={cn('inline-flex items-center gap-1 rounded-sm px-2 py-0.5 text-sm font-semibold', tones[tone])}>
-      {children}
-    </span>
-  )
-}
-
-/**
  * A titled section of a screen: a heading with an optional action on the right.
  * The description stays hidden until the "i" button next to the heading is pressed, so screens are not walls of text.
  * `alwaysExplain` keeps it in view: use it when the text states a consequence (hard to undo, a surprising empty value).
@@ -108,7 +91,7 @@ export function Section({
         contentClassName="grid gap-2"
         summary={
           <span className="flex flex-1 flex-wrap items-baseline justify-between gap-x-3 py-1">
-            <h2 className="m-0 text-base font-extrabold">{title}</h2>
+            <CardTitle>{title}</CardTitle>
             {status && <span className="text-sm">{status}</span>}
           </span>
         }
@@ -123,7 +106,7 @@ export function Section({
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="grid gap-1">
           <div className="flex items-center gap-1">
-            <h2 className="m-0 text-lg font-extrabold">{title}</h2>
+            <SectionTitle>{title}</SectionTitle>
             {description && !alwaysExplain && (
               <button
                 type="button"
@@ -131,11 +114,12 @@ export function Section({
                 aria-expanded={explained}
                 aria-controls={descriptionId}
                 onClick={() => setExplained((open) => !open)}
-                className="grid min-h-(--touch) min-w-(--touch) shrink-0 cursor-pointer place-items-center text-accent"
+                // Taller than the heading: the margins keep the space under every heading the same, with "i" or without.
+                className="-my-2.5 grid min-h-(--touch) min-w-(--touch) shrink-0 cursor-pointer place-items-center text-accent"
               >
                 {/* A ring around the "i": a bare icon was not seen as a button. */}
-                <span className="grid size-8 place-items-center rounded-full border-2 border-control bg-surface hover:bg-accent-soft [button:active>&]:bg-accent-soft">
-                  <Info aria-hidden="true" size={18} />
+                <span className="grid size-8 place-items-center rounded-full border-2 border-control bg-surface hover:bg-accent-wash [button:active>&]:bg-accent-soft">
+                  <Info aria-hidden="true" size={20} />
                 </span>
               </button>
             )}

@@ -223,18 +223,18 @@ function DayCell({
         className={cn(
           `avail-${mark.state}`,
           'grid h-full min-h-16 w-full min-w-0 cursor-pointer grid-rows-[auto_1fr_auto] justify-items-center rounded-sm border-2 px-0 py-1',
-          'transition-colors duration-75',
+          'transition-colors duration-(--dur-press)',
           (disabled || onLeave) && 'cursor-default',
           disabled && 'opacity-45',
         )}
         onClick={onClick}
       >
-        <span className="text-base leading-tight font-extrabold text-ink tabular-nums">{day.getDate()}</span>
+        <span className="text-base leading-tight font-extrabold text-ink">{day.getDate()}</span>
         <span className="self-center">
           <StateIcon state={mark.state} size={hours || onLeave ? 16 : 20} />
         </span>
         {onLeave && <span className="text-cell font-semibold">urlop</span>}
-        {hours && !onLeave && <span className="text-center text-cell font-semibold tabular-nums">{hours}</span>}
+        {hours && !onLeave && <span className="text-center text-cell font-semibold">{hours}</span>}
       </button>
     </div>
   )

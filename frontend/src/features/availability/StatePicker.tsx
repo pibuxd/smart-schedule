@@ -2,7 +2,7 @@ import { cn } from '../../lib/cn'
 import { type AvailabilityState, STATE_LABEL, STATES } from './marks'
 import { StateIcon } from './StateIcon'
 
-/** Big buttons, one per state; the chosen one is outlined in the accent colour. */
+/** Big buttons, one per state, and the chosen one stays pressed in. */
 export function StatePicker({
   value,
   onChange,
@@ -22,13 +22,10 @@ export function StatePicker({
           type="button"
           aria-pressed={value === state}
           onClick={() => onChange(state)}
-          className={cn(
-            'grid min-h-(--touch-main) min-w-0 cursor-pointer place-items-center gap-1 choice rounded-md border-2 border-control bg-surface px-1 py-2 text-center font-semibold',
-            value === state && 'border-accent bg-accent-soft ring-3 ring-accent-soft',
-          )}
+          className="choice grid min-h-(--touch-main) min-w-0 place-items-center gap-1 px-1 py-2 text-center"
         >
-          <i className={cn(`avail-${state}`, 'grid size-7.5 flex-none place-items-center rounded-sm border-2')}>
-            <StateIcon state={state} size={18} />
+          <i className={cn(`avail-${state}`, 'grid size-8 flex-none place-items-center rounded-sm border-2')}>
+            <StateIcon state={state} size={20} />
           </i>
           {STATE_LABEL[state]}
         </button>

@@ -1,12 +1,14 @@
 /*
- * Visual tokens of Grafikomat, accepted by Piotr on 12.11.2026 ("kartka z zaplecza").
- * The only source of colours, type, radii and touch sizes: Tailwind's defaults are switched off below,
+ * Visual tokens of Grafikomat, accepted by Piotr on 12.11.2026 ("kartka z zaplecza") and 1.01.2027 (docs/plan.md 107,
+ * with the table of contrasts; `tokens.test.ts` counts them from this file).
+ * The only source of colours, type, radii, shadows, motion and touch sizes: Tailwind's defaults are switched off below,
  * so a class like `bg-blue-500` does not exist and every screen uses these names.
  *
- *   paper    calm, slightly cool background         ink        main text (7:1+ on white)
- *   surface  cards and fields                       ink-muted  secondary text (7:1 on white)
- *   line     borders, grid  light squared paper     accent     the one accent colour ("ballpoint blue"), only for
+ *   paper    the worktop: warm, under everything     ink        main text
+ *   surface  the sheets that lie on it: cards        ink-muted  secondary text
+ *   line     the edge of a sheet, grid  lines in it  accent     the one accent colour ("ballpoint blue"), only for
  *   control  frames of what can be tapped                       what can be tapped
+ *   mark-*   the strokes of a highlighter under a tag (`Tag`), always with words in ink
  *
  * Availability states differ by colour, icon AND pattern (see `.avail-*` below), never by colour alone.
  */
@@ -14,16 +16,22 @@
   --color-*: initial;
   --color-transparent: transparent;
   --color-current: currentColor;
-  --color-paper: #f3f5f1;
+  --color-paper: #f5f1e8;
+  /* A hollow in the paper: the track of a bar, what is worked out from the fields above it. */
+  --color-paper-deep: #ebe6da;
   --color-surface: #ffffff;
   --color-ink: #17212f;
-  --color-ink-muted: #4a5566;
-  --color-line: #cdd3da;
-  --color-grid: #e1e6ea;
+  --color-ink-muted: #465062;
+  --color-line: #d4cec0;
+  --color-grid: #e8e3d8;
+  /* The squares of `.squared-paper`: an ornament of the public pages, as pale as the lines of a notebook. */
+  --color-squares: #dde5f6;
   --color-accent: #1e44b8;
   --color-accent-strong: #163590;
   --color-accent-ink: #ffffff;
+  /* `accent-soft` says "chosen" or "open"; under a mouse it is the paler `accent-wash`. */
   --color-accent-soft: #e5ebfa;
+  --color-accent-wash: #f2f5fd;
   --color-cannot: #b3261e;
   --color-cannot-soft: #fce9e7;
   --color-prefer-not: #7a5300;
@@ -32,23 +40,40 @@
   --color-prefer-soft: #dff2e6;
   /* "Chętnie" is the fuller green, "Mogę" the pale one. */
   --color-prefer-fill: #b4e0c4;
+  /* Words in this green only on `can-soft` or white: on bare paper it is 4.45:1. */
   --color-can: #2f7d55;
-  --color-can-line: #9fcfb3;
+  /* The frame of a "Mogę" day is 2.3:1 on purpose (spec "UX i wygląd"): at 3:1 the month turned into a heavy lattice, and
+     the day says its state with colour, icon and pattern. Every other frame of a control is `control`. */
+  --color-can-line: #6fae8c;
   --color-can-soft: #edf8f0;
-  /* The frame of what can be tapped (a quiet button, a field, a fold, a tile to choose): 4.2:1 on white and 3.8:1 on
-     paper (WCAG 1.4.11), where `line` (1.5:1) is not seen by everyone. `line` stays for cards and dividers. */
-  --color-control: #737d8b;
-  /* The darker edge under a main button and a red one. */
+  /* A day off inside a published schedule ("Wolne"): lavender, so it is not read as a state of availability. */
+  --color-day-off: #e8e3f2;
+  --color-mark-fact: #e4e1d8;
+  --color-mark-wait: #ffe58a;
+  --color-mark-done: #c4ecd2;
+  --color-mark-problem: #fbd3cf;
+  /* The frame of what can be tapped (a quiet button, a field, a fold, a tile to choose): 4.5:1 on white and 4:1 on
+     paper (WCAG 1.4.11), where `line` (1.6:1) is not seen by everyone. `line` stays for cards and dividers. */
+  --color-control: #6f7886;
+  /* The darker edge under a main button. */
   --color-accent-edge: #0e1f5b;
-  --color-cannot-edge: #6e140f;
 
   --font-*: initial;
   --font-sans: 'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible', 'Segoe UI', Roboto, system-ui, sans-serif;
 
+  /* Three weights: 400 text, 600 labels, buttons, hours and what stands out in a sentence, 800 headings, the number of a
+     day and sums. Hours are never 800: there the slashed "0" of this typeface fills up and looks like an "8". */
+  --font-weight-*: initial;
+  --font-weight-normal: 400;
+  --font-weight-semibold: 600;
+  --font-weight-extrabold: 800;
+
   --text-*: initial;
   /* Body text is 16 px (spec, compact layout from 18.11.2026). Smaller sizes are only for short labels: the hours
      inside a calendar day ("14–22", also listed full size under the calendar), weekday headers and week labels.
-     `rem` follows the body size, so Tailwind spacing (p-4, gap-3…) shrinks together with the text. */
+     `rem` follows the body size, so Tailwind spacing (p-4, gap-3…) shrinks together with the text.
+     Headings have one size for each role: `2xl` the title of a page (`PageTitle`), `xl` a section (`SectionTitle`),
+     `lg` a heading inside a card (`CardTitle`). */
   --text-cell: 13px;
   --text-cell--line-height: 1;
   --text-xs: 13px;
@@ -58,34 +83,46 @@
   --text-base: 16px;
   --text-base--line-height: 1.45;
   --text-lg: 18px;
-  --text-lg--line-height: 1.35;
-  --text-xl: 21px;
+  --text-lg--line-height: 1.3;
+  --text-xl: 22px;
   --text-xl--line-height: 1.2;
-  --text-2xl: 26px;
-  --text-2xl--line-height: 1.1;
+  --text-2xl: 28px;
+  --text-2xl--line-height: 1.12;
   --text-hero: 56px;
   --text-hero--line-height: 0.95;
 
+  /* The shape says what something is: sharp is a field, a cell or a note (what is filled in and read), medium a key to
+     press, soft a sheet (cards, sheets, windows). */
   --radius-*: initial;
-  --radius-sm: 8px;
+  --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 14px;
   --radius-full: 9999px;
 
   --shadow-*: initial;
+  /* A sheet lies on the worktop with a soft shadow; a button stands on a hard edge. Never the other way round. */
+  --shadow-card: 0 1px 0 rgb(23 33 47 / 0.08), 0 3px 8px -4px rgb(23 33 47 / 0.16);
   --shadow-sheet: 0 -12px 32px -16px rgb(23 33 47 / 0.35);
-  --shadow-chat: 0 8px 30px -18px rgb(23 33 47 / 0.18);
   --shadow-drawer: -16px 0 40px -20px rgb(23 33 47 / 0.4);
   --shadow-menu: 0 12px 28px -12px rgb(23 33 47 / 0.4);
   --shadow-fab: 0 8px 24px -8px rgb(23 33 47 / 0.5);
   /* Every button stands on a darker edge and sinks into it while pressed (`Button`): flat blue words were taken for
-     text (Piotr's father, 25.12.2026, spec "Przyciski odróżnione od tekstu"). The app draws the same edge. */
+     text (Piotr's father, 25.12.2026, spec "Przyciski odróżnione od tekstu"). The app draws the same edge. The main one
+     also has a thin light at the top, because its dark edge alone hardly parts from the blue. */
   --shadow-edge: 0 3px 0 var(--color-control);
   --shadow-edge-accent: 0 3px 0 var(--color-accent);
   --shadow-edge-helper: 0 2px 0 var(--color-control);
-  --shadow-edge-main: 0 3px 0 var(--color-accent-edge);
+  --shadow-edge-main: inset 0 1px 0 rgb(255 255 255 / 0.22), 0 3px 0 var(--color-accent-edge);
   --shadow-edge-cannot: 0 3px 0 var(--color-cannot);
-  --shadow-edge-cannot-main: 0 3px 0 var(--color-cannot-edge);
+
+  /* Motion says that something answered, came or went, and never makes anybody wait (docs/plan.md 107). Times are below
+     in `:root`, as Tailwind has no names for them: `duration-(--dur-press)`. */
+  --animate-*: initial;
+  --ease-*: initial;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --default-transition-duration: 140ms;
+  --default-transition-timing-function: var(--ease-out);
 }
 
 :root {
@@ -99,6 +136,30 @@
   --column: 560px;
   /* Page width of the manager's panel (computer first). */
   --wide: 1240px;
+
+  --dur-press: 80ms; /* a button or a tile sits down on its edge */
+  --dur-quick: 140ms; /* a small change: a colour, an icon, a chevron, the page dims */
+  --dur-move: 220ms; /* something comes in: a sheet, the chat, a strip at the bottom */
+  --dur-leave: 150ms; /* the same goes away: always faster than it came */
+  --dur-slow: 360ms; /* shown once to confirm: the slip */
+
+  /* How much of the bottom of the screen the bar of tabs covers on a phone: `TabBar` measures it and writes it here (it
+     grows with large text); until then the height with text of the usual size. 0 where the tabs are not at the bottom. */
+  --bottom-bar: calc(65px + env(safe-area-inset-bottom));
+}
+
+@media (min-width: 48rem), (max-height: 500px) {
+  :root {
+    --bottom-bar: 0px;
+  }
+}
+
+/* On a phone the headings are a step smaller, so a long name of a month or a location stays in one line. */
+@media (width < 48rem) {
+  :root {
+    --text-xl: 20px;
+    --text-2xl: 24px;
+  }
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -116,6 +177,8 @@
     font-family: var(--font-sans);
     font-size: var(--text-base);
     line-height: 1.45;
+    /* Digits of one width stand in even columns, and this typeface gives them a "1" with a foot. */
+    font-variant-numeric: tabular-nums;
     /* A touch tints what was tapped, as the app does: a phone has no hover. */
     -webkit-tap-highlight-color: rgb(30 68 184 / 0.15);
   }
@@ -131,6 +194,18 @@
   h3 {
     text-wrap: balance;
   }
+  h1 {
+    letter-spacing: -0.012em;
+  }
+  b,
+  strong {
+    font-weight: var(--font-weight-semibold);
+  }
+  /* Icons come in three sizes: 16 beside small words and in cells, 20 in buttons and notes, 24 standing alone (tabs, the
+     arrows of a month). The biggest one is drawn with a thinner line, so all three look equally heavy. */
+  .lucide[width='24'] {
+    stroke-width: 1.75;
+  }
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
@@ -142,26 +217,52 @@
 }
 
 @layer components {
-  /* The sheet of squared paper from the back room, as on the mark of Grafikomat: the public pages (24 px squares). */
+  /* The sheet of squared paper from the back room, as on the mark of Grafikomat: the public pages (24 px squares). Never
+     under a table or sentences of the app. */
   .squared-paper {
     background:
-      linear-gradient(var(--color-grid) 1px, transparent 1px) 0 0 / 24px 24px,
-      linear-gradient(90deg, var(--color-grid) 1px, transparent 1px) 0 0 / 24px 24px,
+      linear-gradient(var(--color-squares) 1px, transparent 1px) 0 0 / 24px 24px,
+      linear-gradient(90deg, var(--color-squares) 1px, transparent 1px) 0 0 / 24px 24px,
       var(--color-surface);
   }
-  /* A tile to choose (an aria-pressed button, a label with a radio): it stands on the quiet button's edge, and stays
-     pressed in while chosen. Its frame is `border-control` in the element's own classes. */
+  /* A tile to choose (an aria-pressed button, a label with a radio, a tab of a location): it stands on the quiet button's
+     edge, and while chosen stays pressed in, pale blue with words in ink. That is the one look of "chosen"; a blue
+     filling is only the main button of a screen. Its size, its padding and where its words stand are in the element's
+     own classes, its colours never are. */
   .choice {
+    position: relative;
+    min-height: var(--touch);
+    border: 2px solid var(--color-control);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    color: var(--color-ink);
+    font-weight: var(--font-weight-semibold);
+    text-decoration: none;
+    cursor: pointer;
+    user-select: none;
     box-shadow: var(--shadow-edge);
     transition:
-      translate 75ms,
-      box-shadow 75ms;
+      translate var(--dur-press) var(--ease-out),
+      box-shadow var(--dur-press) var(--ease-out),
+      background-color var(--dur-quick) var(--ease-out);
+  }
+  @media (hover: hover) {
+    .choice:hover {
+      background: var(--color-accent-wash);
+    }
   }
   .choice:active,
   .choice[aria-pressed='true'],
+  .choice[aria-current='page'],
   .choice:has(:checked) {
     box-shadow: none;
     translate: 0 3px;
+  }
+  .choice[aria-pressed='true'],
+  .choice[aria-current='page'],
+  .choice:has(:checked) {
+    border-color: var(--color-accent);
+    background: var(--color-accent-soft);
   }
   /* Pressed, the tile leaves the pointer that caught its top edge; this strip keeps the click on it. */
   .choice:active::before {
@@ -171,24 +272,183 @@
     height: 8px;
   }
   .choice:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
     box-shadow: none;
     translate: none;
   }
+
+  /* A tag is a stroke of a highlighter: slanted ends, no frame, no round corners, so nobody takes it for a button. */
+  .highlighter {
+    clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+  }
+
+  /* The tear-off line of a ticket (`Perforation`): dashes with a half-round notch bitten out of each side of the sheet.
+     It lies across the whole sheet, whose own side lines the notches cover. */
+  .perforation {
+    position: relative;
+    border-top: 2px dashed var(--color-control);
+    margin-inline: 12px;
+  }
+  .perforation::before,
+  .perforation::after {
+    content: '';
+    position: absolute;
+    top: -9px;
+    width: 16px;
+    height: 16px;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-full);
+    background: var(--color-paper);
+  }
+  .perforation::before {
+    left: -21px;
+    clip-path: inset(0 0 0 7px);
+  }
+  .perforation::after {
+    right: -21px;
+    clip-path: inset(0 7px 0 0);
+  }
+  /* The dark strip at the top of a ticket is torn from a roll: small teeth of the sheet bite into its bottom edge. */
+  .torn-edge {
+    position: relative;
+    padding-bottom: 12px;
+  }
+  .torn-edge::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 -1px;
+    height: 7px;
+    background: radial-gradient(circle at 7px 7px, var(--color-surface) 4.5px, transparent 5px) 0 0 / 14px 7px repeat-x;
+  }
+
+  /* The six squares of the mark (`MarkSquares`), in ink. Working: they fill one after another, then empty the same way.
+     With reduced motion three of them stand filled. */
+  .mark-squares {
+    display: inline-grid;
+    flex: none;
+    width: max-content;
+    grid-template-columns: repeat(3, 1fr);
+    gap: calc(var(--square) * 0.28);
+  }
+  .mark-squares > i {
+    width: var(--square);
+    height: var(--square);
+    border: calc(var(--square) * 0.2) solid var(--color-ink);
+    border-radius: calc(var(--square) * 0.2);
+  }
+  .mark-squares[data-working] > i {
+    animation: square-fill 3s step-end infinite;
+    /* Already running at the first look, so the first square never waits. */
+    animation-delay: calc(var(--i) * 250ms - 3s);
+  }
+  .mark-squares[data-working] > i:nth-child(-n + 3) {
+    background: var(--color-ink);
+  }
+  @keyframes square-fill {
+    0% {
+      background: var(--color-ink);
+    }
+    50%,
+    100% {
+      background: transparent;
+    }
+  }
+
+  /* The slip that says something is done (`Slip`) comes out in steps, as paper from a printer. */
+  .slip {
+    animation: slip-out var(--dur-slow) steps(5, end);
+  }
+  @keyframes slip-out {
+    from {
+      clip-path: inset(0 0 100%);
+      transform: translateY(-8px);
+    }
+    to {
+      clip-path: inset(0);
+    }
+  }
+
+  /* A sheet slides up from the bottom of a phone; on a computer it rises a little in the middle. The page dims. */
+  .sheet-overlay[data-state='open'] {
+    animation: fade-in var(--dur-quick) linear;
+  }
+  .sheet-overlay[data-state='closed'] {
+    animation: fade-out var(--dur-leave) linear;
+  }
+  .sheet-panel[data-state='open'] {
+    animation: sheet-in var(--dur-move) var(--ease-out);
+  }
+  .sheet-panel[data-state='closed'] {
+    animation: sheet-out var(--dur-leave) var(--ease-in);
+  }
+  @media (min-width: 48rem) {
+    .sheet-panel[data-state='open'] {
+      animation-name: sheet-rise;
+    }
+    .sheet-panel[data-state='closed'] {
+      animation-name: fade-out;
+    }
+  }
   /* The panel that slides in from the right edge (assistant chat). */
-  .drawer-panel {
-    animation: drawer-in 200ms ease-out;
+  .drawer-panel[data-state='open'] {
+    animation: drawer-in var(--dur-move) var(--ease-out);
+  }
+  .drawer-panel[data-state='closed'] {
+    animation: drawer-out var(--dur-leave) var(--ease-in);
+  }
+  /* What floats in over the bottom of a page: "Cofnij", "Dane mogą być stare". */
+  .strip-in {
+    animation: strip-in var(--dur-move) var(--ease-out);
+  }
+  /* What opens under its button (`Select`, `DatePicker`): it drops down from it. */
+  .popup {
+    animation: popup-in var(--dur-quick) var(--ease-out);
+  }
+  .popup[data-side='top'] {
+    animation-name: popup-in-up;
+  }
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes fade-out {
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes sheet-in {
+    from {
+      transform: translateY(100%);
+    }
+  }
+  @keyframes sheet-out {
+    to {
+      transform: translateY(100%);
+    }
+  }
+  @keyframes sheet-rise {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
   }
   @keyframes drawer-in {
     from {
       transform: translateX(100%);
     }
   }
-  /* What opens under its button (`Select`, `DatePicker`): it drops down from it. */
-  .popup {
-    animation: popup-in 120ms ease-out;
+  @keyframes drawer-out {
+    to {
+      transform: translateX(100%);
+    }
   }
-  .popup[data-side='top'] {
-    animation-name: popup-in-up;
+  @keyframes strip-in {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
   }
   @keyframes popup-in {
     from {

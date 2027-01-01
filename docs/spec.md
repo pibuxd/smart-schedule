@@ -95,8 +95,8 @@ Pracownik używa Grafikomatu głównie na telefonie: w aplikacji albo na stronie
   stuknięciu rozwija się w listę wszystkich osób na tej zmianie z ich stanowiskiem i godzinami. Nazwiska są w kolejności
   alfabetycznej, a na liście najpierw osoby, które zaczynają wcześniej.
 - Suma godzin każdego miesiąca i wypłata brutto, gdy stanowiska mają stawki ([Oczekiwana wypłata](#oczekiwana-wypłata)).
-- „Wolne” jest napisane tylko przy dniach z opublikowanych grafików. Przy innych stoi, że grafiku jeszcze nie ma, a gdy
-  kierownik ma już szkic, że grafik na te dni jest w przygotowaniu.
+- „Wolne” jest napisane tylko przy dniach z opublikowanych grafików, na stronie na lawendowym tle. Przy innych stoi, że
+  grafiku jeszcze nie ma, a gdy kierownik ma już szkic, że grafik na te dni jest w przygotowaniu.
 - „Oddaj” przy zmianie i „Zgłoś inne godziny” przy dzisiejszej i minionych.
 - „Zmiany do wzięcia” to zwijana sekcja, zwinięta na start, z liczbą zmian w nagłówku.
 - Pracownik widzi tylko opublikowany grafik. Nie widzi, czy jego prośby zostały spełnione, ani powodów.
@@ -1018,7 +1018,7 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
   zostają zwykłym zdaniem.
 - **Propozycja zmian mówi każdą rzecz raz.** Zdanie asystenta mówi krótko, co proponuje, a zmiany są na liście pod nim: najpierw
   osoba albo zasada, potem zmiana, a pod spodem to, co jest teraz („**Dni pracy z rzędu:** liczba dni: 4”, „Teraz: 6”).
-  Na żółtym tle, nad przyciskiem „Zatwierdź zmiany”, jest tylko to, na co trzeba uważać: co zostało pominięte, nie zadziała
+  Z ikoną ostrzeżenia, nad przyciskiem „Zatwierdź zmiany”, jest tylko to, na co trzeba uważać: co zostało pominięte, nie zadziała
   albo coś kosztuje. Gdzie zmiany się zapiszą i kto dostanie powiadomienie, mówi mały szary tekst „Po zatwierdzeniu”.
 - Gdy pracuje, widać „Myślę…”. Gdy trwa to długo, rozmowa daje „Sprawdź odpowiedź”.
 - U kierownika Enter wysyła, a Shift+Enter dodaje wiersz. U pracownika wysyła tylko przycisk. Zamknięcie rozmowy nie kasuje
@@ -1210,11 +1210,29 @@ serwerze ani u Cloudflare. Kopie znikają najpóźniej po 14 dniach. Gdy kopia n
   („Zapisane.”) i najwyżej jeden fakt. O sobie mówi „ja” albo bezosobowo, nigdy „my”.
 - **Pracownik ma dwa ekrany**: „Mój grafik” i „Kiedy mogę”, najpierw pod telefon. Panel kierownika jest najpierw pod komputer,
   ale działa na telefonie.
-- **Kierunek „kartka z zaplecza”** (zaakceptowany 12.11.2026): spokojne tło jak papier, jeden niebieski akcent jak z długopisu,
-  krój Atkinson Hyperlegible Next. Kolory, rozmiary i odstępy są tylko w `frontend/src/styles/tokens.css`.
+- **Kierunek „kartka z zaplecza”** (zaakceptowany 12.11.2026 i 1.01.2027): ciepły papier w tle, na nim białe kartki z miękkim
+  cieniem, jeden niebieski akcent jak z długopisu, krój Atkinson Hyperlegible Next. Kolory, rozmiary i odstępy są tylko
+  w `frontend/src/styles/tokens.css`. Kto czym jest na ekranie, opisuje [plan.md](plan.md#s107), sekcja 107. Tak wygląda
+  strona. Aplikacja na telefon ma te same układy i przyciski, ale jeszcze chłodniejsze tło i etykiety bez kreski.
+- **Kształt mówi, co to jest**: ostry róg ma pole i notka (wpisz, przeczytaj), średni przycisk (naciśnij), a miękki kartka.
+- **Etykieta to kreska zakreślacza** pod słowami, zawsze czarnymi: żółta czeka albo prosi o uwagę, zielona jest gotowa,
+  czerwona to kłopot, a beżowa zwykła informacja. Jeden stan ma jeden kolor na wszystkich ekranach.
+- **Kwadraciki ze znaku Grafikomatu pracują**: zapełniają się, gdy coś się wczytuje albo układa, puste stoją tam, gdzie nic
+  jeszcze nie ma, a na „Lokalach” każda osoba ma swój, zaznaczony po wysłaniu dyspozycji. Poza stroną główną nie ma kratki
+  pod tekstem.
+- **Po ważnej czynności wychodzi odcinek**, jak z kasy: krótko i z kropką, co się stało, a pod spodem jeden fakt („Zmiana jest
+  Twoja. Masz ją już w swoim grafiku.”). Tak kończą się wzięcie zmiany i zaproszenie wielu osób. Zwykły zapis nie potrzebuje
+  odcinka.
+- **Głos.** Gdy Grafikomat pracuje, mówi w pierwszej osobie i z wielokropkiem („Wczytuję lokal…”). Gdy skończy, mówi jednym
+  słowem i kropką. O sobie mówi „ja” albo bezosobowo, nigdy „my”.
+- **Ruch tylko wtedy, gdy coś odpowiada, przychodzi albo odchodzi**, najdłużej ok. jednej trzeciej sekundy. Nikt nie czeka na
+  animację, a kto wyłączył ruch w systemie, nie widzi jej wcale.
 - **Bez generycznego wyglądu**: żadnych fioletowych gradientów, szkła, emoji jako ikon, kart w kartach ani kafelków ze
-  statystykami.
-- Elementy dotykowe mają co najmniej 44 px na telefonie i 36 px przy myszce, a tekst podstawowy 16 px.
+  statystykami. Na razie bez ciemnego motywu.
+- Elementy dotykowe mają co najmniej 44 px na telefonie i 36 px przy myszce, a tekst podstawowy 16 px. Ekrany mieszczą się
+  w 320 px szerokości.
+- Tekst ma kontrast co najmniej 4,5:1, a ramki kontrolek 3:1. **Jedyny wyjątek to ramka dnia „Mogę”** (2,3:1): przy 3:1 cały
+  miesiąc zamieniał się w ciężką kratę, a stan dnia widać po kolorze, ikonie i wzorze.
 - Stan zawsze pokazuje kolor razem z ikoną albo wzorem i podpisem.
 - Każdy ekran ma stan pusty, ładowania i błędu w ludzkim języku.
 - Listy wyboru i kalendarze na stronie są nasze, nie systemowe. Listy osób są w polskiej kolejności alfabetycznej.
@@ -1225,15 +1243,21 @@ Zasady powstały, bo tata Piotra na telefonie nie odróżniał przycisków od te
 i w aplikacji:
 
 - **Każdy przycisk to wypukłe pudełko** z ciemniejszą krawędzią u dołu. Są trzy rodzaje: główny (najwyżej jeden na ekranie),
-  zwykły i cichy. Nie ma przycisków z samych słów. Zakładki to nie przyciski: mają ikonę i słowo.
+  zwykły i cichy. Nie ma przycisków z samych słów. Zakładki na dole ekranu i w nagłówku to nie przyciski: mają ikonę i słowo.
+- **Wybrane wygląda jak wciśnięte**: kafelek, który ktoś wybrał, i otwarta karta lokalu stoją 3 px niżej, bez krawędzi, na
+  bladoniebieskim tle z czarnym napisem. Pełny niebieski ma tylko główny przycisk.
 - **Przyciski pomocnicze są mniejsze**: przykładowe polecenia dla asystenta, „Jak działa asystent”, „O prośbach i Twoich
   danych”, historia, zakończone wpisy i rzadko potrzebne pola. Są niskie, mają cienką ramkę i czarny napis, stoją obok
   siebie i nie zajmują całej szerokości, ale palcem trafia się w nie tak samo łatwo.
 - **Podkreślenie znaczy link** w treści zdania. **Niebieski znaczy „da się stuknąć”.**
 - **Ramki kontrolek** mają kontrast co najmniej 3:1 z tłem. Jasna linia jest tylko dla kart i podziałów.
 - **Zwijane sekcje** wyglądają jak przyciski i mają strzałkę po prawej.
-- **Informacja nie wygląda jak przycisk**: notki mają pasek z lewej i ikonę, a etykiety są bez ramki.
+- **Informacja nie wygląda jak przycisk.** Wszystko, co program sam mówi na ekranie, to jeden rodzaj notki: pasek z lewej
+  i ikona w kolorze sprawy (szary wyjaśnia, bursztynowy ostrzega, czerwony mówi, co się nie udało, zielony, co już
+  załatwione), a słowa czarne. Etykiety są bez ramki. Pytanie, które czeka na decyzję, stoi na kartce z czarną ramką.
 - **Ikona bez słowa** zostaje tylko tam, gdzie jest oczywista: zamknięcie i strzałki miesięcy.
+- **Zakładki na dole telefonu są zawsze całe na ekranie**, także na najwęższym telefonie i przy powiększonym tekście: pasek
+  rośnie, a długie słowo się dzieli („Powiado-mienia”).
 
 ## Słaba sieć i praca kilku osób naraz
 

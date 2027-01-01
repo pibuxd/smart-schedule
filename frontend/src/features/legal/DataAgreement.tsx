@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 
+import { CardTitle } from '../../components/ui/heading'
 import { LegalList, LegalPage, LegalSection } from './LegalPage'
 import { agreementDate, DATA_AGREEMENT_VERSION, OPERATOR } from './operator'
 import { STANDARD_CLAUSES, type ClausePart } from './standard-clauses'
@@ -183,9 +184,9 @@ export function DataAgreement() {
       <LegalSection id="klauzule" title="Standardowe klauzule umowne">
         {STANDARD_CLAUSES.map((section) => (
           <div key={section.title} className="grid gap-3">
-            <h3 className="m-0 mt-2 break-after-avoid text-base font-extrabold">
+            <CardTitle as="h3" className="mt-2 break-after-avoid">
               {section.name ? `${section.title}. ${section.name}` : section.title}
-            </h3>
+            </CardTitle>
             {section.clauses.map((clause) => (
               <div key={clause.title} className="grid gap-2">
                 <h4 className="m-0 mt-1 break-after-avoid text-base font-semibold">

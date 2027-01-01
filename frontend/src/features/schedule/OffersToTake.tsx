@@ -12,7 +12,9 @@ import {
 import type { AvailableOfferOut } from '../../api/generated/model'
 
 import { Button } from '../../components/ui/button'
+import { Card } from '../../components/ui/card'
 import { Section } from '../../components/ui/field'
+import { Slip } from '../../components/ui/slip'
 import { InlineError, Note } from '../../components/ui/status'
 import { errorMessage, failedToRead, isOutdated, NETWORK_PROBLEM } from '../../lib/api-error'
 import { cn } from '../../lib/cn'
@@ -92,13 +94,12 @@ export function OffersToTake({ companyId, readOnly, focus }: { companyId: string
 /** Shown in place of the list after a shift became mine at once (the card itself is gone from the list). */
 function TakenNote({ onClose }: { onClose: () => void }) {
   return (
-    <div role="status" className="grid gap-2 rounded-lg border border-prefer bg-prefer-soft p-4">
-      <b className="text-lg">Zmiana jest Twoja.</b>
+    <Slip word="Zmiana jest Twoja.">
       <p className="m-0">Masz ją już w swoim grafiku. Przyjdź do pracy o tej godzinie.</p>
       <Button variant="secondary" size="normal" onClick={onClose}>
         Rozumiem
       </Button>
-    </div>
+    </Slip>
   )
 }
 
@@ -136,14 +137,14 @@ function OfferCard({
   }
 
   return (
-    <li
+    <Card as="li"
       ref={focused ? scrollTo : undefined}
       aria-current={focused || undefined}
-      className={cn('grid gap-3 rounded-lg border border-line bg-surface p-4', focused && FOCUSED)}
+      className={cn('grid gap-3', focused && FOCUSED)}
     >
       <div className="grid gap-0.5">
         <b className="text-lg">{dayTitle(parseDate(shift.date))}</b>
-        <span className="text-xl font-extrabold tabular-nums">
+        <span className="text-xl font-semibold">
           {shortTime(shift.start_time)}–{shortTime(shift.end_time)}
         </span>
         <span className="font-semibold">
@@ -157,7 +158,7 @@ function OfferCard({
       </div>
       {waiting ? (
         <>
-          <Note role="status" tone="wait" icon={Hourglass}>
+          <Note role="status" tone="warn" icon={Hourglass}>
             Zgłoszone. Kierownik musi to zatwierdzić. Damy Ci znać.
           </Note>
           <Button
@@ -220,6 +221,6 @@ function OfferCard({
         </Button>
       )}
       {error && <InlineError>{errorMessage(error, NETWORK_PROBLEM)}</InlineError>}
-    </li>
+    </Card>
   )
 }

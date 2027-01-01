@@ -27,7 +27,7 @@ export function Sheet({
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         {/* As high as the panel, so a sheet opened from a sheet dims the one below it. */}
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-ink/40" />
+        <Dialog.Overlay className="sheet-overlay fixed inset-0 z-50 bg-ink/40" />
         <Dialog.Content
           onOpenAutoFocus={() => {
             opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
@@ -39,7 +39,7 @@ export function Sheet({
             }
           }}
           className={
-            'fixed inset-x-0 bottom-0 z-50 max-h-[92dvh] overflow-y-auto rounded-t-lg bg-paper px-4 pt-4 ' +
+            'sheet-panel fixed inset-x-0 bottom-0 z-50 max-h-[92dvh] overflow-y-auto rounded-t-lg bg-paper px-4 pt-4 ' +
             'pb-[max(24px,env(safe-area-inset-bottom))] shadow-sheet ' +
             'md:inset-auto md:top-1/2 md:left-1/2 md:w-[min(520px,calc(100vw-32px))] md:-translate-x-1/2 ' +
             'md:-translate-y-1/2 md:rounded-lg md:pb-6'
@@ -55,7 +55,7 @@ export function Sheet({
               )}
             </div>
             <Dialog.Close className={cn(buttonLook({ variant: 'quiet', size: 'normal' }), 'shrink-0 gap-1 px-3')}>
-              <X aria-hidden="true" size={18} />
+              <X aria-hidden="true" size={20} />
               Zamknij
             </Dialog.Close>
           </div>

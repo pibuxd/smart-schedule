@@ -4,6 +4,8 @@ import { useCompanyChanges } from '../../api/generated/history/history'
 import type { ChangeRecordOut, ChangesOut, ManagerOverviewOut } from '../../api/generated/model'
 import { useManagerOverview } from '../../api/generated/tenancy/tenancy'
 import { Button } from '../../components/ui/button'
+import { Card } from '../../components/ui/card'
+import { PageTitle } from '../../components/ui/heading'
 import { SelectField } from '../../components/ui/select'
 import { EmptyState, ErrorState, Loading } from '../../components/ui/status'
 import { errorMessage, failedToRead } from '../../lib/api-error'
@@ -33,9 +35,9 @@ export function HistoryScreen({
   const chosen = locations.length > 0 && !locations.some((l) => l.id === locationId) ? null : locationId
 
   return (
-    <div className="mx-auto grid w-full max-w-(--column) gap-4">
+    <div className="grid max-w-(--column) gap-4">
       <div className="grid gap-1">
-        <h1 className="m-0 text-xl font-extrabold">Historia zmian</h1>
+        <PageTitle>Historia zmian</PageTitle>
         <p className="m-0 text-ink-muted">Kto i kiedy zmienił zasady, stawki, role i grafik albo coś usunął.</p>
       </div>
       {locations.length > 1 && (
@@ -128,7 +130,7 @@ function Page({
 
 function Change({ row, now, showLocation }: { row: ChangeRecordOut; now: Date; showLocation: boolean }) {
   return (
-    <li className="grid gap-2 rounded-md border border-line bg-surface p-3">
+    <Card as="li" className="grid gap-2">
       <div className="grid gap-0.5">
         <b>{row.title}</b>
         <span className="text-sm text-ink-muted">{whoAndWhen(row, now, showLocation)}</span>
@@ -144,7 +146,7 @@ function Change({ row, now, showLocation }: { row: ChangeRecordOut; now: Date; s
           ))}
         </ul>
       )}
-    </li>
+    </Card>
   )
 }
 

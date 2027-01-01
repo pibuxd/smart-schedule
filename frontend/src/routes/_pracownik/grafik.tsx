@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 
+import { PageTitle } from '../../components/ui/heading'
 import { useEmployee } from '../../features/auth/EmployeeContext'
 import { MyScheduleScreen } from '../../features/schedule/MyScheduleScreen'
 import { searchDay, searchId } from '../../lib/focus'
@@ -19,7 +20,7 @@ function MySchedulePage() {
   const { dzien, oferta } = Route.useSearch()
   return (
     <div className="grid gap-4">
-      <h1 className="m-0 text-xl font-extrabold">Mój grafik</h1>
+      <PageTitle>Mój grafik</PageTitle>
       <MyScheduleScreen
         key={`${dzien ?? ''}/${oferta ?? ''}`}
         companyId={companyId}

@@ -13,12 +13,14 @@ import type { HandoverCandidateOut, ManagerShiftOut, OfferShiftOut, SwapCheckOut
 import { useManagerOverview } from '../../api/generated/tenancy/tenancy'
 import type { ManagerOverviewOut } from '../../api/generated/model'
 import { Button } from '../../components/ui/button'
+import { Card } from '../../components/ui/card'
 import { Disclosure } from '../../components/ui/disclosure'
 import { DateField } from '../../components/ui/date-picker'
-import { Tag } from '../../components/ui/field'
+import { SectionTitle } from '../../components/ui/heading'
 import { SelectField } from '../../components/ui/select'
 import { Sheet } from '../../components/ui/sheet'
 import { ErrorState, InlineError, Loading } from '../../components/ui/status'
+import { Tag } from '../../components/ui/tag'
 import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
 import { shortTime, toIsoDate } from '../../lib/dates'
 import { useManager } from './ManagerContext'
@@ -57,9 +59,9 @@ export function ChangeStaffing() {
   return (
     <section aria-labelledby="change-staffing" className="grid gap-3">
       <div className="grid gap-1">
-        <h2 id="change-staffing" className="m-0 text-lg font-extrabold">
+        <SectionTitle id="change-staffing">
           Zmień obsadę sam
-        </h2>
+        </SectionTitle>
         <p className="m-0 text-sm text-ink-muted">
           Wpisz inną osobę albo zamień dwie osoby w opublikowanym grafiku. Także po fakcie.
         </p>
@@ -112,9 +114,9 @@ function LocationShifts({ locationId, readOnly }: { locationId: string; readOnly
         {rows
           .filter((s) => s.shift.date === shown)
           .map((s) => (
-            <li
+            <Card as="li"
               key={s.id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line bg-surface p-3"
+              className="flex flex-wrap items-center justify-between gap-2"
             >
               <div className="grid gap-0.5">
                 <b>{s.employee_name || 'Bez obsady'}</b>
@@ -126,7 +128,7 @@ function LocationShifts({ locationId, readOnly }: { locationId: string; readOnly
               <Button variant="secondary" size="normal" disabled={readOnly} onClick={() => setTarget(s)}>
                 Zmień<span className="sr-only">: {s.employee_name || 'bez obsady'}, {hoursOf(s.shift)}</span>
               </Button>
-            </li>
+            </Card>
           ))}
       </ul>
       {target && <ShiftChangeSheet target={target} onClose={() => setTarget(null)} />}
@@ -205,7 +207,7 @@ function PersonPicker({ target, onSwap, onDone }: { target: ShiftTarget; onSwap:
               summary={
                 <span className="flex flex-wrap items-center gap-2">
                   Z innych lokali ({away.length})
-                  {wantingAway > 0 && <Tag tone="accent">chce wziąć: {wantingAway}</Tag>}
+                  {wantingAway > 0 && <Tag tone="done">chce wziąć: {wantingAway}</Tag>}
                   {freeAway > 0 && <Tag>mogą przyjść: {freeAway}</Tag>}
                 </span>
               }
@@ -252,11 +254,11 @@ function CandidateList({
   return (
     <ul className="m-0 grid list-none gap-2 p-0">
       {candidates.map((c) => (
-        <li key={c.employee_id} className="grid gap-2 rounded-md border border-line bg-surface p-3">
+        <Card as="li" key={c.employee_id} className="grid gap-2">
           <div className="grid gap-0.5">
             <span className="flex flex-wrap items-center gap-2 font-semibold">
               {c.name}
-              {c.wants && <Tag tone="accent">chce wziąć</Tag>}
+              {c.wants && <Tag tone="done">chce wziąć</Tag>}
               {!c.here && <Tag>{c.home_location_name}</Tag>}
             </span>
             {c.problems.map((problem) => (
@@ -273,7 +275,7 @@ function CandidateList({
           >
             {c.problems.length ? 'Wpisz mimo to' : 'Wpisz'}: {c.name}
           </Button>
-        </li>
+        </Card>
       ))}
     </ul>
   )
@@ -319,23 +321,21 @@ function SwapPicker({ target, onBack, onDone }: { target: ShiftTarget; onBack: (
               .filter((s) => s.shift.date === shown)
               .map((s) => (
                 <li key={s.id}>
-                  <Button
-                    wide
-                    size="normal"
-                    variant="secondary"
+                  <button
+                    type="button"
                     aria-pressed={other?.id === s.id}
-                    className={other?.id === s.id ? 'bg-accent-soft' : ''}
+                    className="choice w-full px-4 py-1"
                     onClick={() => pick(s)}
                   >
                     {s.employee_name}, {hoursOf(s.shift)}, {s.shift.position_name}
-                  </Button>
+                  </button>
                 </li>
               ))}
           </ul>
         </>
       )}
       {other && (
-        <div className="grid gap-2 rounded-md border border-line bg-surface p-3" aria-live="polite">
+        <Card className="grid gap-2" aria-live="polite">
           <span className="font-semibold">
             {target.employee_name} ↔ {other.employee_name}
           </span>
@@ -368,7 +368,7 @@ function SwapPicker({ target, onBack, onDone }: { target: ShiftTarget; onBack: (
           {(check.error ?? swap.error) && (
             <InlineError>{errorMessage(check.error ?? swap.error, NETWORK_PROBLEM)}</InlineError>
           )}
-        </div>
+        </Card>
       )}
       <div>
         <Button variant="quiet" size="normal" onClick={onBack}>

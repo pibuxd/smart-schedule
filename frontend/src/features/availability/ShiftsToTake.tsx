@@ -4,6 +4,7 @@ import { CalendarPlus } from 'lucide-react'
 import { useClaimOffer } from '../../api/generated/marketplace/marketplace'
 import type { ShiftToTakeOut } from '../../api/generated/model'
 import { Button } from '../../components/ui/button'
+import { Card } from '../../components/ui/card'
 import { InlineError } from '../../components/ui/status'
 import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
 import { dayTitle, parseDate, shortTime } from '../../lib/dates'
@@ -36,7 +37,7 @@ function ShiftToTake({ shift }: { shift: ShiftToTakeOut }) {
   // Pending until everything is read again, so the button does not come back for a moment.
   const claim = useClaimOffer({ mutation: { onSuccess: () => queryClient.invalidateQueries() } })
   return (
-    <li className="grid gap-2 rounded-md border border-line bg-surface p-3">
+    <Card as="li" className="grid gap-2">
       <span className="flex items-center gap-1.5 text-sm font-semibold text-ink-muted">
         <CalendarPlus size={16} aria-hidden="true" /> Zmiana do wzięcia
       </span>
@@ -65,6 +66,6 @@ function ShiftToTake({ shift }: { shift: ShiftToTakeOut }) {
         </>
       )}
       {claim.isError && <InlineError>{errorMessage(claim.error, NETWORK_PROBLEM)}</InlineError>}
-    </li>
+    </Card>
   )
 }

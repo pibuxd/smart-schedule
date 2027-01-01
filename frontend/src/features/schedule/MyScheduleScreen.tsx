@@ -5,8 +5,11 @@ import type { DaysOut, MonthHoursOut, MyScheduleOut, MyShiftOut, PreparingOut } 
 import { useMySchedule } from '../../api/generated/scheduling/scheduling'
 import { Button } from '../../components/ui/button'
 import { SMALL_BUTTON } from '../../components/ui/button-look'
+import { Card } from '../../components/ui/card'
 import { Disclosure } from '../../components/ui/disclosure'
 import { Section } from '../../components/ui/field'
+import { SectionTitle } from '../../components/ui/heading'
+import { Perforation } from '../../components/ui/slip'
 import { EmptyState, ErrorState, Loading } from '../../components/ui/status'
 import { errorMessage, failedToRead } from '../../lib/api-error'
 import { cn } from '../../lib/cn'
@@ -194,16 +197,16 @@ function preparingText(preparing: PreparingOut[], home: string): string {
 function MonthTotal({ month }: { month: MonthHoursOut }) {
   const unpriced = month.unpriced_hours ?? 0
   return (
-    <div className="grid gap-1 rounded-md border border-line bg-surface px-4 py-3.5">
+    <Card className="grid gap-1 px-4 py-3.5">
       <div className="flex flex-wrap items-center justify-between gap-x-3">
         <span>Razem {inMonth(month.month)}</span>
-        <b className="text-xl tabular-nums">{hoursText(month.hours)}</b>
+        <b className="text-xl">{hoursText(month.hours)}</b>
       </div>
       {month.pay != null && (
         <>
           <div className="flex flex-wrap items-center justify-between gap-x-3">
             <span>Wypłata brutto</span>
-            <b className="tabular-nums">{moneyText(month.pay)}</b>
+            <b>{moneyText(month.pay)}</b>
           </div>
           {(month.supplements_pay ?? 0) > 0 && (
             <p className="m-0 text-sm text-ink-muted">{`W tym dodatki: ${moneyText(month.supplements_pay ?? 0)}.`}</p>
@@ -215,7 +218,7 @@ function MonthTotal({ month }: { month: MonthHoursOut }) {
           )}
         </>
       )}
-    </div>
+    </Card>
   )
 }
 
@@ -302,7 +305,10 @@ function Coworkers({ shift, brief = false }: { shift: MyShiftOut; brief?: boolea
   )
 }
 
-/** The nearest shift, drawn like a page of a tear-off calendar: a big day number to read at arm's length. */
+/**
+ * The nearest shift, drawn like a ticket: a big day number to read at arm's length, and what can be done about the shift
+ * on a stub to tear off.
+ */
 function NextShift({
   shift,
   today,
@@ -319,21 +325,23 @@ function NextShift({
   const day = parseDate(shift.date)
   const scrollTo = useScrollIntoViewOnce()
   return (
-    <article
+    <Card
+      as="article"
       ref={focused ? scrollTo : undefined}
       aria-label="Najbliższa zmiana"
       aria-current={focused || undefined}
-      className={cn('overflow-hidden rounded-lg border border-line bg-surface', focused && FOCUSED)}
+      // Not `kind="list"`, which would cut the notches of the perforation off.
+      className={cn('p-0', focused && FOCUSED)}
     >
       {/* Dark, not blue: a blue bar with white words is what a button looks like. */}
-      <div className="flex flex-wrap justify-between gap-x-4 border-b-2 border-dashed border-accent-ink/55 bg-ink px-4 py-2 font-semibold text-accent-ink">
+      <div className="torn-edge -mx-px -mt-px flex flex-wrap justify-between gap-x-4 rounded-t-lg bg-ink px-4 pt-2 font-semibold text-accent-ink">
         <span>{Date.parse(shift.start_at) <= today.getTime() ? 'Trwa Twoja zmiana' : 'Najbliższa zmiana'}</span>
         <span>{relativeDay(day, today)}</span>
       </div>
       {/* With enlarged text the shift goes under its date instead of off the screen. */}
       <div className="flex flex-wrap items-start gap-4 px-4 pt-3.5 pb-4.5">
         <div className="min-w-21 text-center">
-          <b className="block text-hero font-extrabold tracking-tight tabular-nums">{day.getDate()}</b>
+          <b className="block text-hero font-extrabold tracking-tight">{day.getDate()}</b>
           <span className="text-sm font-semibold text-ink-muted">
             {weekdayLong(day)}
             <br />
@@ -341,7 +349,7 @@ function NextShift({
           </span>
         </div>
         <div className="grid min-w-0 flex-1 basis-36 gap-0.5 wrap-anywhere">
-          <div className="text-xl font-extrabold tabular-nums">{timeRange(shift)}</div>
+          <div className="text-2xl font-semibold">{timeRange(shift)}</div>
           <HoursNote shift={shift} />
           <div className="font-semibold">{shiftLine(shift)}</div>
           <div className="text-sm text-ink-muted">
@@ -356,23 +364,26 @@ function NextShift({
         </div>
       </div>
       {(onGive || onReport) && (
-        <div className="grid gap-2 border-t border-grid px-4 py-3">
-          <GiveButton shift={shift} onGive={onGive} wide />
-          {onReport && (
-            <Button variant="secondary" size="normal" wide onClick={() => onReport(shift)}>
-              {shift.report ? 'Zgłoszone inne godziny: zmień albo wycofaj' : 'Zgłoś inne godziny'}
-            </Button>
-          )}
-        </div>
+        <>
+          <Perforation />
+          <div className="grid gap-2 px-4 pt-3 pb-4">
+            <GiveButton shift={shift} onGive={onGive} wide />
+            {onReport && (
+              <Button variant="secondary" size="normal" wide onClick={() => onReport(shift)}>
+                {shift.report ? 'Zgłoszone inne godziny: zmień albo wycofaj' : 'Zgłoś inne godziny'}
+              </Button>
+            )}
+          </div>
+        </>
       )}
-    </article>
+    </Card>
   )
 }
 
 function DateCell({ date }: { date: Date }) {
   return (
     <div className="text-center leading-tight">
-      <b className="block text-xl font-extrabold tabular-nums">{date.getDate()}</b>
+      <b className="block text-xl font-extrabold">{date.getDate()}</b>
       <span className="text-xs font-semibold text-ink-muted">{weekdayShort(date)}</span>
     </div>
   )
@@ -409,10 +420,10 @@ function UpcomingList({
     key === focusKey ? { ref: scrollTo, 'aria-current': true as const, 'data-focused': true } : {}
   return (
     <section aria-labelledby="upcoming" className="grid gap-3">
-      <h2 id="upcoming" className="m-0 text-lg font-extrabold">
+      <SectionTitle id="upcoming">
         Kolejne dni
-      </h2>
-      <ol className="m-0 grid list-none overflow-hidden rounded-lg border border-line bg-surface p-0">
+      </SectionTitle>
+      <Card as="ol" kind="list" className="grid">
         {rows.map((row) =>
           row.kind === 'week' ? (
             <li key={row.key} className="border-t border-grid bg-paper px-4 py-1.5 text-xs font-semibold text-ink-muted">
@@ -433,7 +444,7 @@ function UpcomingList({
               key={row.key}
               {...mark(row.key)}
               className={cn(
-                'grid grid-cols-[52px_1fr] items-center gap-3 border-t border-grid px-4 py-2 first:border-t-0',
+                'grid grid-cols-[52px_1fr] items-center gap-3 border-t border-grid bg-day-off px-4 py-2 first:border-t-0',
                 row.key === focusKey && FOCUSED,
               )}
             >
@@ -452,7 +463,7 @@ function UpcomingList({
             >
               {row.showDate ? <DateCell date={parseDate(row.shift.date)} /> : <span />}
               <div className="min-w-0">
-                <div className="text-lg font-extrabold tabular-nums">{timeRange(row.shift)}</div>
+                <div className="text-lg font-semibold">{timeRange(row.shift)}</div>
                 <HoursNote shift={row.shift} />
                 {onReport && row.shift.report && row.shift.can_report && (
                   <button type="button" className={SMALL_BUTTON} onClick={() => onReport(row.shift)}>
@@ -479,7 +490,7 @@ function UpcomingList({
             </li>
           ),
         )}
-      </ol>
+      </Card>
     </section>
   )
 }
@@ -505,7 +516,7 @@ function PastShifts({
       status={waiting > 0 ? <span className="font-semibold text-prefer-not">czeka: {waiting}</span> : undefined}
       description="Ostatnie dwa tygodnie. Gdy praca trwała dłużej albo krócej niż w grafiku, zgłoś to kierownikowi."
     >
-      <ol className="m-0 grid list-none overflow-hidden rounded-lg border border-line bg-surface p-0">
+      <Card as="ol" kind="list" className="grid">
         {shifts.map((shift) => (
           <li
             key={shift.id}
@@ -518,7 +529,7 @@ function PastShifts({
           >
             <DateCell date={parseDate(shift.date)} />
             <div className="min-w-0">
-              <div className="font-extrabold tabular-nums">{timeRange(shift)}</div>
+              <div className="font-semibold">{timeRange(shift)}</div>
               <HoursNote shift={shift} />
               <div className="text-sm text-ink-muted">
                 {shiftLine(shift)}
@@ -534,7 +545,7 @@ function PastShifts({
             )}
           </li>
         ))}
-      </ol>
+      </Card>
     </Section>
   )
 }

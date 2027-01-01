@@ -8,6 +8,7 @@ import { z } from 'zod'
 import { getMeQueryKey, useRequestCode, useVerifyCode } from '../../api/generated/auth/auth'
 import type { RequestCodeOut } from '../../api/generated/model'
 import { Button } from '../../components/ui/button'
+import { PageTitle, SectionTitle } from '../../components/ui/heading'
 import { InlineError, Note } from '../../components/ui/status'
 import { Wordmark } from '../../components/Wordmark'
 import { CodeInput } from './CodeInput'
@@ -108,9 +109,9 @@ function PhoneStep({ purpose, onSent }: { purpose: Purpose; onSent: (sent: Reque
     <form className={cn('flex flex-col gap-5', purpose === 'register' && 'mt-6 flex-1')} onSubmit={submit} noValidate>
       <div className="grid gap-2">
         {purpose === 'register' ? (
-          <h1 className="m-0 text-2xl font-extrabold">Załóż firmę</h1>
+          <PageTitle>Załóż firmę</PageTitle>
         ) : (
-          <h2 className="m-0 text-xl font-extrabold">Zaloguj się</h2>
+          <SectionTitle>Zaloguj się</SectionTitle>
         )}
         <p className="m-0 text-ink-muted">
           {purpose === 'register'
@@ -217,7 +218,7 @@ function CodeStep({
   return (
     <div className="mt-6 flex flex-1 flex-col gap-5">
       <div className="grid gap-2">
-        <h1 className="m-0 text-2xl font-extrabold">Wpisz kod z SMS-a</h1>
+        <PageTitle>Wpisz kod z SMS-a</PageTitle>
         <p className="m-0 text-ink-muted">
           Wysłaliśmy go na numer <b className="whitespace-nowrap text-ink">{prettyPhone(sent.phone)}</b>. Kod jest
           ważny {Math.max(1, Math.round(sent.expires_in_s / 60))} min.

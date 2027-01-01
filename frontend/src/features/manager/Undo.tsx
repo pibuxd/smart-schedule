@@ -7,6 +7,7 @@ import { useRestoreDeletion } from '../../api/generated/deletions/deletions'
 import type { RestoredOut } from '../../api/generated/model'
 import { Button } from '../../components/ui/button'
 import { SMALL_BUTTON } from '../../components/ui/button-look'
+import { FloatingStrip } from '../../components/ui/floating-strip'
 import { InlineError } from '../../components/ui/status'
 import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
 import { UndoContext } from './undo'
@@ -17,8 +18,7 @@ const SHOWN_MS = 30_000
 type Offer = { id: string; what: string }
 
 /**
- * "Cofnij" right after a deletion (docs/plan.md, section 87): a strip that floats over the screen, as `StaleNotice`
- * does, so it moves nothing the manager is about to tap. The screens call `useUndo().offer` with what the deleting
+ * "Cofnij" right after a deletion (docs/plan.md, section 87), in a strip like `StaleNotice`. The screens call `useUndo().offer` with what the deleting
  * endpoint answered.
  */
 export function UndoProvider({ children }: { children: ReactNode }) {
@@ -57,10 +57,7 @@ function UndoStrip({ offered, onClose }: { offered: Offer; onClose: () => void }
   }, [waits, onClose, restore.isSuccess])
 
   return (
-    <div
-      role="status"
-      className="fixed inset-x-4 bottom-[calc(9rem+env(safe-area-inset-bottom))] z-40 mx-auto grid max-w-md gap-2 rounded-md border border-line bg-surface p-2 pl-4 shadow-sheet md:bottom-[calc(5.5rem+env(safe-area-inset-bottom))]"
-    >
+    <FloatingStrip className="z-40 grid gap-2">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="min-w-40 flex-1">{restore.isSuccess ? 'Przywrócono.' : offered.what}</span>
         {!restore.isSuccess && (
@@ -70,12 +67,12 @@ function UndoStrip({ offered, onClose }: { offered: Offer; onClose: () => void }
             disabled={restore.isPending}
             onClick={() => restore.mutate({ deletionId: offered.id })}
           >
-            <Undo2 aria-hidden="true" size={18} />
+            <Undo2 aria-hidden="true" size={20} />
             {restore.isPending ? 'Przywracam…' : 'Cofnij'}
           </Button>
         )}
         <button type="button" onClick={onClose} aria-label="Zamknij" title="Zamknij" className={SMALL_BUTTON}>
-          <X aria-hidden="true" size={18} />
+          <X aria-hidden="true" size={20} />
         </button>
       </div>
       {notes.length > 0 && (
@@ -97,6 +94,6 @@ function UndoStrip({ offered, onClose }: { offered: Offer; onClose: () => void }
           </span>
         </div>
       )}
-    </div>
+    </FloatingStrip>
   )
 }

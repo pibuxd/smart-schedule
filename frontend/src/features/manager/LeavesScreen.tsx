@@ -4,10 +4,11 @@ import { useState } from 'react'
 import { useApproveLeave, useManagerLeaves, useRejectLeave } from '../../api/generated/leave/leave'
 import type { AutoLeaveLocationOut, ManagerLeaveOut, ManagerLeavesOut } from '../../api/generated/model'
 import { Button } from '../../components/ui/button'
+import { Card } from '../../components/ui/card'
+import { PageTitle, SectionTitle } from '../../components/ui/heading'
 import { Sheet } from '../../components/ui/sheet'
 import { EmptyState, ErrorState, GoneRefusal, InlineError, Loading } from '../../components/ui/status'
 import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
-import { cn } from '../../lib/cn'
 import { dayRanges, toIsoDate } from '../../lib/dates'
 import { type RowOptions, useRefusal } from '../../lib/refusal'
 import { AutomaticLeaves } from './AutomaticLeaves'
@@ -29,7 +30,7 @@ export function LeavesScreen() {
   return (
     <div className="grid gap-6">
       <div className="grid gap-1">
-        <h1 className="m-0 text-2xl font-extrabold">Urlopy</h1>
+        <PageTitle>Urlopy</PageTitle>
         <p className="m-0 max-w-[62ch] text-ink-muted">{intro(data?.locations ?? [])}</p>
       </div>
       {refusal && <GoneRefusal>{refusal}</GoneRefusal>}
@@ -75,7 +76,7 @@ function Group({ title, ...list }: ListProps & { title: string }) {
   if (list.leaves.length === 0) return null
   return (
     <section aria-label={title} className="grid gap-3">
-      <h2 className="m-0 text-lg font-extrabold">{title}</h2>
+      <SectionTitle>{title}</SectionTitle>
       <LeaveList {...list} />
     </section>
   )
@@ -103,12 +104,7 @@ function LeaveCard({ leave, readOnly, options }: { leave: ManagerLeaveOut; readO
   const waiting = leave.status === 'pending'
   const refuse = () => reject.mutate({ leaveId: leave.id }, { onSettled: () => setTakingBack(false) })
   return (
-    <li
-      className={cn(
-        'grid gap-3 rounded-lg border bg-surface p-4',
-        waiting ? 'border-l-[6px] border-prefer-not' : 'border-line',
-      )}
-    >
+    <Card as="li" kind={waiting ? 'ask' : 'normal'} className="grid gap-3">
       <div className="grid gap-0.5">
         <b className="text-lg">{leave.employee_name}</b>
         <span>
@@ -154,6 +150,6 @@ function LeaveCard({ leave, readOnly, options }: { leave: ManagerLeaveOut; readO
           </Button>
         </div>
       </Sheet>
-    </li>
+    </Card>
   )
 }

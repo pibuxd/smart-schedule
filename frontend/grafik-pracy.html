@@ -44,7 +44,7 @@
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <meta name="theme-color" content="#f3f5f1" />
+    <meta name="theme-color" content="#f5f1e8" />
     <link rel="stylesheet" href="/src/public-page.css" />
   </head>
   <body class="bg-paper text-ink">
@@ -61,7 +61,7 @@
         </a>
         <a
           href="/"
-          class="inline-flex min-h-(--touch) items-center justify-center rounded-md border-2 border-control bg-surface px-4 text-base font-semibold text-accent no-underline shadow-edge transition-[translate,box-shadow,background-color] duration-75 hover:bg-accent-soft active:translate-y-[3px] active:shadow-none"
+          class="inline-flex min-h-(--touch) items-center justify-center rounded-md border-2 border-control bg-surface px-4 text-base font-semibold text-accent no-underline shadow-edge transition-[translate,box-shadow,background-color] duration-(--dur-press) hover:bg-accent-wash active:translate-y-[3px] active:shadow-none"
           >Zaloguj się</a
         >
       </header>
@@ -77,7 +77,7 @@
             <div class="grid justify-items-start gap-3">
               <a
                 href="/rejestracja"
-                class="inline-flex min-h-(--touch-main) items-center justify-center rounded-md border-2 border-accent bg-accent px-6 text-base font-semibold text-accent-ink no-underline shadow-edge-main transition-[translate,box-shadow,background-color] duration-75 hover:border-accent-strong hover:bg-accent-strong active:translate-y-[3px] active:shadow-none"
+                class="inline-flex min-h-(--touch-main) items-center justify-center rounded-md border-2 border-accent bg-accent px-6 text-base font-semibold text-accent-ink no-underline shadow-edge-main transition-[translate,box-shadow,background-color] duration-(--dur-press) hover:border-accent-strong hover:bg-accent-strong active:translate-y-[3px] active:shadow-none"
                 >Załóż konto firmy</a
               >
               <p class="m-0 text-sm text-ink-muted">Masz 30 dni na wypróbowanie wszystkiego za darmo.</p>
@@ -88,13 +88,13 @@
             <div class="grid content-start gap-4">
               <h2 class="m-0 text-lg font-extrabold">Co napisał zespół</h2>
               <ul class="m-0 grid list-none gap-3 p-0">
-                <li class="rounded-md border border-line bg-surface p-3">
+                <li class="rounded-lg border border-line bg-surface p-3 shadow-card">
                   <b>Ola:</b> „W&nbsp;piątek mogę tylko rano, potem mam zajęcia”.
                 </li>
-                <li class="rounded-md border border-line bg-surface p-3">
+                <li class="rounded-lg border border-line bg-surface p-3 shadow-card">
                   <b>Marek:</b> „Wolę nocki, ale najwyżej dwie z&nbsp;rzędu”.
                 </li>
-                <li class="rounded-md border border-line bg-surface p-3">
+                <li class="rounded-lg border border-line bg-surface p-3 shadow-card">
                   <b>Kierownik:</b> „Kasia nie może zamykać sama”.
                 </li>
               </ul>
@@ -146,7 +146,7 @@
         </section>
 
         <section class="grid gap-6">
-          <h2 class="m-0 text-2xl font-extrabold">Jak ułożyć grafik pracy w&nbsp;Grafikomacie</h2>
+          <h2 class="m-0 text-xl font-extrabold sm:text-2xl">Jak ułożyć grafik pracy w&nbsp;Grafikomacie</h2>
           <ol class="m-0 grid list-none gap-x-10 gap-y-7 p-0 sm:grid-cols-2">
             <li class="grid grid-cols-[2.25rem_1fr] gap-x-2">
               <span aria-hidden="true" class="text-2xl font-extrabold text-ink-muted">1</span>
@@ -192,7 +192,7 @@
         </section>
 
         <section class="grid gap-6">
-          <h2 class="m-0 text-2xl font-extrabold">Grafik pracy w&nbsp;gastronomii i&nbsp;hotelu</h2>
+          <h2 class="m-0 text-xl font-extrabold sm:text-2xl">Grafik pracy w&nbsp;gastronomii i&nbsp;hotelu</h2>
           <dl class="m-0 grid border-t-2 border-ink">
             <div class="grid gap-1 border-b border-line py-4 sm:grid-cols-[14rem_1fr] sm:gap-6">
               <dt class="text-lg font-extrabold">Grafik pracy w piekarni</dt>
@@ -258,7 +258,7 @@
         </section>
 
         <section class="grid gap-6">
-          <h2 class="m-0 text-2xl font-extrabold">Pytania o grafik pracy online</h2>
+          <h2 class="m-0 text-xl font-extrabold sm:text-2xl">Pytania o grafik pracy online</h2>
           <div class="grid gap-x-12 gap-y-7 sm:grid-cols-2">
             <div class="grid content-start gap-1">
               <h3 class="m-0 text-lg font-extrabold">Jak działa automatyczny grafik pracy?</h3>
@@ -318,14 +318,14 @@
         </section>
 
         <section class="grid justify-items-start gap-4">
-          <h2 class="m-0 text-2xl font-extrabold">Ułóż następny grafik w&nbsp;Grafikomacie</h2>
+          <h2 class="m-0 text-xl font-extrabold sm:text-2xl">Ułóż następny grafik w&nbsp;Grafikomacie</h2>
           <p class="m-0 max-w-[38rem]">
             Podaj numer telefonu i&nbsp;nazwę firmy, dodaj lokal i&nbsp;zaproś zespół. Listę osób możesz wkleić albo dodać
             z&nbsp;pliku.
           </p>
           <a
             href="/rejestracja"
-            class="inline-flex min-h-(--touch-main) items-center justify-center rounded-md border-2 border-accent bg-accent px-6 text-base font-semibold text-accent-ink no-underline shadow-edge-main transition-[translate,box-shadow,background-color] duration-75 hover:border-accent-strong hover:bg-accent-strong active:translate-y-[3px] active:shadow-none"
+            class="inline-flex min-h-(--touch-main) items-center justify-center rounded-md border-2 border-accent bg-accent px-6 text-base font-semibold text-accent-ink no-underline shadow-edge-main transition-[translate,box-shadow,background-color] duration-(--dur-press) hover:border-accent-strong hover:bg-accent-strong active:translate-y-[3px] active:shadow-none"
             >Załóż konto firmy</a
           >
         </section>

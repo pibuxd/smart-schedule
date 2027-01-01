@@ -20,11 +20,12 @@ import { useState } from 'react'
 import type { MeOut } from '../../api/generated/model'
 import { buttonLook, SMALL_BUTTON } from '../../components/ui/button-look'
 import { Sheet } from '../../components/ui/sheet'
+import { TabBar, TabWords } from '../../components/ui/tab-bar'
 import { cn } from '../../lib/cn'
 import { MyDataSheet } from '../auth/MyData'
 import { useUnreadNotifications } from '../notifications/unread'
 import { AssistantTab } from './AssistantDrawer'
-import { PANEL_TAB } from './panel-tab'
+import { OPEN_PANEL_TAB, PANEL_TAB } from './panel-tab'
 import { useWaitingClaims } from './waiting-claims'
 import { useWaitingHours } from './waiting-hours'
 import { useWaitingLeaves } from './waiting-leaves'
@@ -42,26 +43,13 @@ export function ManagerTabs({ companyId, worksShifts }: { companyId: string; wor
   const path = useLocation({ select: (location) => location.pathname })
   const inLocation = /^\/kierownik\/(lokal|grupa)\//.test(path)
   return (
-    <nav
-      aria-label="Menu kierownika"
-      className={
-        'fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] ' +
-        'md:static md:mx-auto md:max-w-(--wide) md:flex-wrap md:gap-x-1 md:border-t-0 md:px-2 lg:px-1.5 ' +
-        // A phone lying on its side has no room for a fixed bar: the tabs stay at the top of the page.
-        '[@media(max-height:500px)]:static'
-      }
+    <TabBar
+      label="Menu kierownika"
+      className="md:mx-auto md:flex md:max-w-(--wide) md:flex-wrap md:gap-x-1 md:border-t-0 md:px-2 lg:px-1.5"
     >
       <Tab to="/kierownik" exact current={inLocation} label="Lokale" Icon={Store} />
       <Tab to="/kierownik/pracownicy" label="Pracownicy" Icon={Users} className="hidden md:flex" />
-      <Tab
-        to="/kierownik/oddane-zmiany"
-        label="Oddane zmiany"
-        Icon={ArrowLeftRight}
-        count={claims}
-        countLabel="czeka"
-        // Two lines on the narrowest phones, so the words of the tabs do not touch.
-        className="max-[359px]:max-w-15"
-      />
+      <Tab to="/kierownik/oddane-zmiany" label="Oddane zmiany" Icon={ArrowLeftRight} count={claims} countLabel="czeka" />
       <Tab
         to="/kierownik/urlopy"
         label="Urlopy"
@@ -77,7 +65,7 @@ export function ManagerTabs({ companyId, worksShifts }: { companyId: string; wor
       <Tab to="/kierownik/dostep" label="Dostęp" Icon={KeyRound} className="hidden md:flex" />
       {worksShifts && <Tab to="/grafik" label="Mój grafik" Icon={CalendarDays} className="hidden md:flex" />}
       <AssistantTab />
-    </nav>
+    </TabBar>
   )
 }
 
@@ -101,18 +89,17 @@ function Tab({
   countLabel?: string
   className?: string
 }) {
-  const open = 'text-accent before:bg-accent md:bg-accent-soft'
   return (
     <Link
       to={to}
       activeOptions={{ exact }}
       aria-current={current ? 'true' : undefined}
       className={cn(PANEL_TAB, className)}
-      activeProps={{ className: open }}
-      inactiveProps={{ className: current ? open : 'text-ink-muted md:hover:bg-paper md:hover:text-ink' }}
+      activeProps={{ className: OPEN_PANEL_TAB }}
+      inactiveProps={{ className: current ? OPEN_PANEL_TAB : 'text-ink-muted md:hover:bg-paper md:hover:text-ink' }}
     >
-      <Icon aria-hidden="true" className="size-6.5 md:hidden lg:block lg:size-5" />
-      <span>{label}</span>
+      <Icon aria-hidden="true" size={24} className="md:hidden lg:block lg:size-5" />
+      <TabWords>{label}</TabWords>
       {count > 0 && (
         <span
           aria-label={`${countLabel}: ${count}`}
@@ -138,7 +125,7 @@ export function ManagerAccount({ me, onSignOut }: Pick<AccountProps, 'me' | 'onS
         </Link>
       )}
       <button type="button" onClick={() => setData(true)} className={SMALL_BUTTON}>
-        <UserRound aria-hidden="true" size={18} />
+        <UserRound aria-hidden="true" size={20} />
         Twoje dane
       </button>
       <button type="button" onClick={onSignOut} className={SMALL_BUTTON}>
@@ -169,7 +156,7 @@ export function ManagerMenuButton({ me, companyId, companyName, worksShifts, onS
   return (
     <div className="md:hidden">
       <button type="button" onClick={() => setOpen(true)} className={SMALL_BUTTON}>
-        <Menu aria-hidden="true" size={18} />
+        <Menu aria-hidden="true" size={20} />
         Menu
         <WaitingCount count={leaves} />
       </button>

@@ -1,4 +1,5 @@
 import { SMALL_BUTTON } from '../../components/ui/button-look'
+import { Note } from '../../components/ui/status'
 import { cn } from '../../lib/cn'
 import { type SignOut, useSignOut } from './sign-out'
 
@@ -27,20 +28,23 @@ export function SignOutFailed({ signOut }: { signOut: SignOut }) {
   if (!signOut.failed) return null
   return (
     <div className="fixed inset-x-0 top-[env(safe-area-inset-top)] z-50 px-4 pt-2">
-      <div
+      <Note
+        tone="error"
         role="alert"
-        className="mx-auto flex max-w-(--column) flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-cannot bg-cannot-soft px-3 py-2 text-cannot shadow-chat"
+        className="mx-auto max-w-(--column) shadow-menu"
+        action={
+          <span className="flex flex-wrap items-center gap-2 pb-1">
+            <button type="button" onClick={signOut.run} disabled={signOut.pending} className={SMALL_BUTTON}>
+              Wyloguj jeszcze raz
+            </button>
+            <button type="button" onClick={signOut.dismiss} className={SMALL_BUTTON}>
+              Zamknij
+            </button>
+          </span>
+        }
       >
-        <p className="m-0 min-w-0 flex-1">Nie udało się wylogować. Sesja trwa dalej. Sprawdź internet.</p>
-        <span className="flex flex-wrap items-center gap-2 pb-1">
-          <button type="button" onClick={signOut.run} disabled={signOut.pending} className={SMALL_BUTTON}>
-            Wyloguj jeszcze raz
-          </button>
-          <button type="button" onClick={signOut.dismiss} className={SMALL_BUTTON}>
-            Zamknij
-          </button>
-        </span>
-      </div>
+        Nie udało się wylogować. Sesja trwa dalej. Sprawdź internet.
+      </Note>
     </div>
   )
 }

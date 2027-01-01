@@ -4,6 +4,7 @@ import { CalendarX } from 'lucide-react'
 import { useOfferMyShift } from '../../api/generated/marketplace/marketplace'
 import type { OfferMadeOut, ShiftToGiveOut } from '../../api/generated/model'
 import { Button } from '../../components/ui/button'
+import { Card } from '../../components/ui/card'
 import { InlineError } from '../../components/ui/status'
 import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
 import { dayTitle, parseDate, shortTime } from '../../lib/dates'
@@ -37,7 +38,7 @@ function ShiftToGive({ shift }: { shift: ShiftToGiveOut }) {
   const offer = useOfferMyShift({ mutation: { onSuccess: () => queryClient.invalidateQueries() } })
   const made = offer.data?.data as OfferMadeOut | undefined
   return (
-    <li className="grid gap-2 rounded-md border border-line bg-surface p-3">
+    <Card as="li" className="grid gap-2">
       <span className="flex items-center gap-1.5 text-sm font-semibold text-ink-muted">
         <CalendarX size={16} aria-hidden="true" /> Zmiana do oddania
       </span>
@@ -73,6 +74,6 @@ function ShiftToGive({ shift }: { shift: ShiftToGiveOut }) {
         </>
       )}
       {offer.isError && <InlineError>{errorMessage(offer.error, NETWORK_PROBLEM)}</InlineError>}
-    </li>
+    </Card>
   )
 }

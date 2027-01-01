@@ -4,6 +4,8 @@ import { useState } from 'react'
 import { useApproveClaim, useCloseOffer, useManagerOffers, useRejectClaim } from '../../api/generated/marketplace/marketplace'
 import type { ClaimOut, ManagerOfferOut, ManagerOffersOut } from '../../api/generated/model'
 import { Button } from '../../components/ui/button'
+import { Card } from '../../components/ui/card'
+import { PageTitle, SectionTitle } from '../../components/ui/heading'
 import { EmptyState, ErrorState, GoneRefusal, InlineError, Loading } from '../../components/ui/status'
 import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
 import { cn } from '../../lib/cn'
@@ -47,7 +49,7 @@ export function OffersScreen({ focusOffer }: { focusOffer?: string }) {
   return (
     <div className="grid gap-6">
       <div className="grid gap-1">
-        <h1 className="m-0 text-2xl font-extrabold">Oddane zmiany</h1>
+        <PageTitle>Oddane zmiany</PageTitle>
         <p className="m-0 max-w-[62ch] text-ink-muted">
           Gdy ktoś zgłosi się po oddaną zmianę, decydujesz tutaj.
         </p>
@@ -94,9 +96,9 @@ function OfferList({ offers, readOnly, focus, watch }: { offers: ManagerOfferOut
       )}
       {done.length > 0 && (
         <section aria-labelledby="done-offers" className="grid gap-3">
-          <h2 id="done-offers" className="m-0 text-lg font-extrabold">
+          <SectionTitle id="done-offers">
             Ostatnie dwa tygodnie
-          </h2>
+          </SectionTitle>
           <ul className="m-0 grid list-none gap-3 p-0">
             {done.map((offer) => (
               <OfferCard key={offer.id} offer={offer} readOnly focused={offer.id === focus} watch={watch} />
@@ -119,10 +121,12 @@ function OfferCard({ offer, readOnly, focused, watch }: { offer: ManagerOfferOut
   const close = useCloseOffer({ mutation: watch(offer.id) })
   const queryClient = useQueryClient()
   return (
-    <li
+    <Card
+      as="li"
+      kind={waiting ? 'ask' : 'normal'}
       ref={focused ? scrollTo : undefined}
       aria-current={focused || undefined}
-      className={cn('grid gap-3 rounded-lg border bg-surface p-4', waiting ? 'border-prefer-not border-l-[6px]' : 'border-line', focused && FOCUSED)}
+      className={cn('grid gap-3', focused && FOCUSED)}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div className="grid gap-0.5">
@@ -183,7 +187,7 @@ function OfferCard({ offer, readOnly, focused, watch }: { offer: ManagerOfferOut
           onClose={() => setChoosing(false)}
         />
       )}
-    </li>
+    </Card>
   )
 }
 
@@ -196,7 +200,7 @@ function ClaimRow({ claim, location, readOnly, watch }: { claim: ClaimOut; locat
   const possible = claim.problems.length === 0
   const error = approve.error ?? reject.error
   return (
-    <li className="grid gap-2 rounded-md border border-line bg-paper p-3">
+    <li className="grid gap-2 border-t border-grid pt-3">
       <div className="grid gap-0.5">
         <span className="font-semibold">Chce wziąć: {claim.name}</span>
         {claim.home_location_name !== location && (

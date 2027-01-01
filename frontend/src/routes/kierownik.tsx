@@ -2,8 +2,9 @@ import { useEffect } from 'react'
 import { createFileRoute, Link, Navigate, Outlet, useMatch, useNavigate } from '@tanstack/react-router'
 
 import { StaleNotice } from '../components/StaleNotice'
+import { CLEAR_OF_FAB } from '../components/ui/bottom-bar'
 import { Select } from '../components/ui/select'
-import { ErrorState, Loading } from '../components/ui/status'
+import { ErrorState, Loading, Note } from '../components/ui/status'
 import { Wordmark } from '../components/Wordmark'
 import { LoginRedirect } from '../features/auth/LoginRedirect'
 import { NewInvitations } from '../features/auth/NewInvitations'
@@ -17,6 +18,7 @@ import { AgreementPrompt } from '../features/manager/CompanyAgreement'
 import { isManagerRole, ManagerContext } from '../features/manager/ManagerContext'
 import { ManagerAccount, ManagerMenuButton, ManagerTabs } from '../features/manager/ManagerMenu'
 import { UndoProvider } from '../features/manager/Undo'
+import { cn } from '../lib/cn'
 
 export const Route = createFileRoute('/kierownik')({
   component: ManagerLayout,
@@ -117,18 +119,17 @@ function ManagerLayout() {
           <ManagerTabs companyId={company.id} worksShifts={company.works_shifts ?? false} />
         </header>
         <SignOutFailed signOut={signOut} />
-        {company.support && (
-          <p className="m-0 border-b border-line bg-accent-soft px-4 py-2 text-center text-ink">
-            Jesteś tu jako zespół Grafikomatu, niewidoczny dla ludzi tej firmy.
-          </p>
-        )}
-        <AccessBanner companyId={company.id} />
         <StaleNotice />
         {/* Room at the bottom, so the end of every screen can scroll clear of the tabs or the assistant's button. */}
         <main
           key={company.id}
-          className="mx-auto grid max-w-(--wide) grid-cols-1 gap-6 px-4 pt-5 pb-[calc(92px+env(safe-area-inset-bottom))] md:pb-24"
+          className={cn(
+            'mx-auto grid max-w-(--wide) grid-cols-1 gap-6 px-4 pt-5 pb-[calc(var(--bottom-bar)+27px)] md:pb-24',
+            CLEAR_OF_FAB,
+          )}
         >
+          {company.support && <Note>Jesteś tu jako zespół Grafikomatu, niewidoczny dla ludzi tej firmy.</Note>}
+          <AccessBanner companyId={company.id} />
           <NewInvitations me={me} className="justify-self-start" />
           {me.first_name ? (
             // "Dostęp" has the agreement in a section of its own.

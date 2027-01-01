@@ -2,11 +2,12 @@ import { Link } from '@tanstack/react-router'
 
 import { useSubscription } from '../../api/generated/billing/billing'
 import type { SubscriptionOut } from '../../api/generated/model'
+import { Note } from '../../components/ui/status'
 import { untilNextChange } from './access-refresh'
 import { statusWords } from './words'
 
 /**
- * A strip at the top of the manager's panel, only for read-only mode or access ending soon (`expiring_soon`:
+ * A note at the top of every screen of the manager's panel, only for read-only mode or access ending soon (`expiring_soon`:
  * 7 days before a code ends, 2 before the trial does). Until then the state is only on "Dostęp" (Piotr, 26.11.2026).
  */
 export function AccessBanner({ companyId }: { companyId: string }) {
@@ -21,23 +22,26 @@ export function AccessBanner({ companyId }: { companyId: string }) {
   if (!subscription.data) return null
   const data = subscription.data.data as SubscriptionOut
   if (!data.read_only && !data.expiring_soon) return null
-  const tone = data.read_only ? 'border-cannot bg-cannot-soft text-cannot' : 'border-accent bg-accent-soft text-ink'
   const words = data.read_only
     ? data.trial
       ? 'Okres próbny minął. Grafiki możesz oglądać, ale nie zmieniać.'
       : 'Grafiki możesz teraz tylko oglądać.'
     : `${statusWords(data)}.`
   return (
-    <div role="status" className={`border-b-2 ${tone}`}>
-      <div className="mx-auto flex max-w-(--wide) flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2">
-        <span className="font-semibold">{words}</span>
+    <Note
+      role="status"
+      tone={data.read_only ? 'error' : 'warn'}
+      className="items-center"
+      action={
         <Link
           to="/kierownik/dostep"
           className="inline-flex min-h-(--touch) items-center font-semibold text-accent underline underline-offset-4"
         >
           {data.read_only ? 'Wpisz kod dostępu' : 'Dostęp i kod'}
         </Link>
-      </div>
-    </div>
+      }
+    >
+      <p className="m-0 font-semibold">{words}</p>
+    </Note>
   )
 }
