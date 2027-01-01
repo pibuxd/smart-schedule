@@ -31,11 +31,13 @@ class RequestActions {
 }
 
 /// How the message was understood, in plain words, with a way to say "that is not what I meant" (the website's
-/// `RequestStatus`).
+/// `RequestStatus`). The cards with what the person can do about it at once ([cards]) stand right under the answer, before
+/// the way round the assistant.
 class RequestStatus extends StatelessWidget {
   const RequestStatus({
     super.key,
     required this.request,
+    required this.cards,
     required this.editable,
     required this.waiting,
     required this.busy,
@@ -47,6 +49,7 @@ class RequestStatus extends StatelessWidget {
   });
 
   final MyRequestOut request;
+  final List<Widget> cards;
   final bool editable;
 
   /// The newest message of the chat: an open question waits for the next one.
@@ -73,27 +76,37 @@ class RequestStatus extends StatelessWidget {
         for (final (i, child) in children.indexed) ...[if (i > 0) const SizedBox(height: 8), child],
       ],
     );
-    Widget quiet(String label, VoidCallback? onPressed) => Align(
+    // Small, so a card's button comes first.
+    Widget toManager() => Align(
       alignment: Alignment.centerLeft,
-      child: TextButton(onPressed: onPressed, child: Text(label)),
+      child: TextButton(
+        style: AppButtons.helper(),
+        onPressed: busy ? null : actions.toManager,
+        child: const Text('Niech przeczyta kierownik'),
+      ),
     );
 
     if (status == MyRequestOutStatus.rejected) {
       return column([
         Text(request.summary ?? 'Ta prośba została odrzucona.', style: _small),
-        if (editable) quiet('Przekaż kierownikowi', busy ? null : actions.toManager),
+        ...cards,
+        if (editable) toManager(),
       ]);
     }
     if (status == MyRequestOutStatus.superseded) {
-      return const Text('Ta prośba została zastąpiona nowszą. Nie wpływa już na układanie grafiku.', style: _small);
+      return column([
+        const Text('Ta prośba została zastąpiona nowszą. Nie wpływa już na układanie grafiku.', style: _small),
+        ...cards,
+      ]);
     }
     if (status == MyRequestOutStatus.answered) {
       // Nothing of it waits for the manager. Without any words a card below says everything ("Poproś o urlop").
-      if (reply == null && request.summary == null && request.question == null) return const SizedBox.shrink();
+      if (reply == null && request.summary == null && request.question == null) return column(cards);
       return column([
         if (reply != null) reply else if (request.summary != null) Text(request.summary!),
+        ...cards,
         if (request.question != null) _Question(question: request.question!, waiting: waiting),
-        if (editable) quiet('Niech przeczyta kierownik', busy ? null : actions.toManager),
+        if (editable) toManager(),
       ]);
     }
     if (status == MyRequestOutStatus.interpreted && request.summary != null) {
@@ -106,14 +119,14 @@ class RequestStatus extends StatelessWidget {
           TextSpan(
             children: [
               const TextSpan(
-                text: 'Tak to zrozumieliśmy: ',
+                text: 'Rozumiem to tak: ',
                 style: TextStyle(fontWeight: FontWeight.w600),
               ),
               TextSpan(text: request.summary),
             ],
           ),
         ),
-        Text(generatorWords(request, marked: marks.isNotEmpty), style: _small),
+        if (scheduleWords(request, marked: marks.isNotEmpty) case final words?) Text(words, style: _small),
         if (editable && request.canLast)
           LastingChoice(lasting: request.lasting, only: only, disabled: busy, onChanged: actions.setLasting),
         if (editable && request.canLast && periodOnly.isNotEmpty)
@@ -121,7 +134,8 @@ class RequestStatus extends StatelessWidget {
         if (request.notes.isNotEmpty) _Notes(notes: request.notes),
         if (editable)
           for (final mark in marks)
-            CannotMarkCard(mark: mark, disabled: busy, marking: marking, onMark: () => actions.markCannot(mark)),
+            CannotMark(mark: mark, disabled: busy, marking: marking, onMark: () => actions.markCannot(mark)),
+        ...cards,
         if (editable) _WrongChoice(request: request, busy: busy, actions: actions),
       ]);
     }
@@ -137,7 +151,8 @@ class RequestStatus extends StatelessWidget {
     }
     return column([
       ?reply,
-      const Text('Kierownik przeczyta tę prośbę sam. Generator nie użyje jej automatycznie.', style: _small),
+      ...cards,
+      const Text('Kierownik przeczyta tę prośbę sam. Bez jego decyzji grafik jej nie uwzględni.', style: _small),
     ]);
   }
 }
@@ -232,11 +247,10 @@ class LastingChoice extends StatelessWidget {
   }
 }
 
-/// Days the request says the person cannot work that the calendar does not show so (in the chat, and under a lasting
-/// request from an earlier month in "Twoje prośby", for this month's days). "Nie mogę" is always a whole day
-/// (Piotr, 25.11.2026), so with hours the button marks those days "mogę" only in the rest of the day.
-class CannotMarkCard extends StatelessWidget {
-  const CannotMarkCard({
+/// Days the calendar does not show as the request says, and the button that marks them ([cannotMarkWords]): in the chat,
+/// and under a lasting request from an earlier month in "Twoje prośby", for this month's days.
+class CannotMark extends StatelessWidget {
+  const CannotMark({
     super.key,
     required this.mark,
     required this.disabled,
@@ -251,48 +265,19 @@ class CannotMarkCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hours = markHours(mark);
-    final rest = windowsWords(mark.windows ?? const []);
-    final own = windowsWords(mark.own ?? const []);
-    final dropped = windowsWords(mark.dropped ?? const []);
-    final days = mark.days.map(shortDate).join(', ');
-    final text = mark.wholeDay
-        ? 'W kalendarzu te dni mają „Nie mogę” przez cały dzień, a prośba mówi tylko o godzinach $hours: $days.'
-        : own.isNotEmpty
-        ? 'W kalendarzu masz w te dni godziny $own, a prośba mówi, że nie możesz $hours: $days.'
-        : rest.isNotEmpty
-        ? 'W kalendarzu te dni są nadal do pracy także w godzinach $hours: $days.'
-        : 'W kalendarzu te dni są nadal do pracy: $days.';
-    final label = rest.isNotEmpty ? 'Zaznacz „Mogę” $rest' : 'Zaznacz „nie mogę”';
-    final muted = mark.wholeDay
-        ? 'Nie dostaniesz wtedy zmiany, która zahacza o godziny $hours. Nie możesz przez cały dzień? Zostaw tak, jak '
-              'jest.'
-        : own.isNotEmpty && rest.isEmpty
-        ? 'Tego jeszcze nie ma w kalendarzu. Poza tymi godzinami nie zostaje nic do pracy, więc przycisk zaznaczy „nie '
-              'mogę” na cały dzień.'
-        : hours.isNotEmpty
-        ? 'Tego jeszcze nie ma w kalendarzu. Naciśnij przycisk, a nie dostaniesz zmiany, która zahacza o godziny '
-              '$hours.'
-        : '';
-    return AppCard(
+    return Container(
+      padding: const EdgeInsets.only(top: 12),
+      decoration: const BoxDecoration(
+        border: Border(top: BorderSide(color: AppColors.grid)),
+      ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(text, style: const TextStyle(fontSize: 14)),
-          if (muted.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Text(
-              '$muted${dropped.isEmpty ? '' : ' Kalendarz mieści dwa przedziały godzin dziennie, więc $dropped też '
-                        'będzie bez pracy.'}',
-              style: _small,
-            ),
-          ],
+          Text(cannotMarkWords(mark), style: const TextStyle(fontSize: 14)),
           const SizedBox(height: 8),
-          // The hours make a long label: the whole width, and room for a second line.
-          OutlinedButton(
-            style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10)),
+          FilledButton(
             onPressed: disabled || marking ? null : onMark,
-            child: Text(marking ? 'Zapisuję…' : label, textAlign: TextAlign.center),
+            child: Text(marking ? 'Zapisuję…' : 'Zapisz w kalendarzu'),
           ),
         ],
       ),
@@ -330,6 +315,7 @@ class _WrongChoiceState extends State<_WrongChoice> {
       return Align(
         alignment: Alignment.centerLeft,
         child: TextButton(
+          style: AppButtons.helper(),
           onPressed: busy ? null : () => setState(() => _open = true),
           child: const Text('Nie o to mi chodziło'),
         ),
@@ -373,10 +359,11 @@ class _WrongChoiceState extends State<_WrongChoice> {
   }
 }
 
-/// "Usuń", and a second tap to be sure.
+/// "Usuń", and a second tap to be sure. In the chat it is a small button under the message.
 class RemoveControl extends StatelessWidget {
   const RemoveControl({
     super.key,
+    this.inChat = false,
     required this.asking,
     required this.busy,
     required this.onAsk,
@@ -384,6 +371,7 @@ class RemoveControl extends StatelessWidget {
     required this.onRemove,
   });
 
+  final bool inChat;
   final bool asking;
   final bool busy;
   final VoidCallback onAsk;
@@ -395,9 +383,10 @@ class RemoveControl extends StatelessWidget {
     if (!asking) {
       // With its word: a lone grey bin was not seen as a button.
       return TextButton.icon(
+        style: inChat ? AppButtons.helper() : null,
         onPressed: onAsk,
-        icon: const Icon(Icons.delete_outline, size: 20),
-        label: const Text('Usuń', semanticsLabel: 'Usuń prośbę'),
+        icon: Icon(Icons.delete_outline, size: inChat ? 16 : 20),
+        label: Text('Usuń', semanticsLabel: inChat ? 'Usuń wiadomość' : 'Usuń prośbę'),
       );
     }
     return Wrap(
@@ -406,7 +395,10 @@ class RemoveControl extends StatelessWidget {
       crossAxisAlignment: WrapCrossAlignment.center,
       alignment: WrapAlignment.end,
       children: [
-        const Text('Usunąć tę prośbę?', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+        Text(
+          inChat ? 'Usunąć tę wiadomość?' : 'Usunąć tę prośbę?',
+          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+        ),
         TextButton(onPressed: busy ? null : onRemove, child: const Text('Tak, usuń')),
         TextButton(onPressed: onCancel, child: const Text('Nie')),
       ],
@@ -434,16 +426,15 @@ class HoursProposals extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final proposal in proposals)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: _Proposal(
-                key: ValueKey('${proposal.date}:${proposal.startTime}:${proposal.endTime}'),
-                proposal: proposal,
-                requestId: request.id,
-                readOnly: readOnly,
-              ),
+          for (final (i, proposal) in proposals.indexed) ...[
+            if (i > 0) const SizedBox(height: 8),
+            _Proposal(
+              key: ValueKey('${proposal.date}:${proposal.startTime}:${proposal.endTime}'),
+              proposal: proposal,
+              requestId: request.id,
+              readOnly: readOnly,
             ),
+          ],
         ],
       ),
     );

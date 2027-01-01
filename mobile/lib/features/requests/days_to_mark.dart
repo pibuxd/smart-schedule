@@ -58,29 +58,23 @@ class _DaysToMarkState extends ConsumerState<DaysToMark> {
     return Semantics(
       label: 'Dni do zaznaczenia',
       container: true,
-      child: Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: ChatCard(
-          icon: Icons.edit_calendar_outlined,
-          title: 'Dni do zaznaczenia',
-          children: [
-            for (final line in marks.lines) Text(line, style: const TextStyle(fontWeight: FontWeight.w600)),
-            if (status != null) ...[
-              const SizedBox(height: 8),
-              Semantics(
-                liveRegion: true,
-                child: Text(_now(status), style: cardSmall.copyWith(fontWeight: FontWeight.w600)),
-              ),
-            ] else if (widget.readOnly) ...[
-              const SizedBox(height: 8),
-              const Text(
-                'Firma ma teraz wstrzymany dostęp do aplikacji, więc tych dni nie zapiszesz.',
-                style: cardSmall,
-              ),
-            ] else
-              CardButton(label: 'Zapisz w kalendarzu', busyLabel: 'Zapisuję…', action: _save),
-          ],
-        ),
+      child: ChatCard(
+        icon: Icons.edit_calendar_outlined,
+        title: 'Dni do zaznaczenia',
+        children: [
+          for (final line in marks.lines) Text(line, style: const TextStyle(fontWeight: FontWeight.w600)),
+          if (status != null) ...[
+            const SizedBox(height: 8),
+            Semantics(
+              liveRegion: true,
+              child: Text(_now(status), style: cardSmall.copyWith(fontWeight: FontWeight.w600)),
+            ),
+          ] else if (widget.readOnly) ...[
+            const SizedBox(height: 8),
+            const Text('Firma ma teraz wstrzymany dostęp do aplikacji, więc tych dni nie zapiszesz.', style: cardSmall),
+          ] else
+            CardButton(label: 'Zapisz w kalendarzu', busyLabel: 'Zapisuję…', action: _save),
+        ],
       ),
     );
   }

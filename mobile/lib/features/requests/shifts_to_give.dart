@@ -27,11 +27,10 @@ class ShiftsToGive extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final (i, shift) in shifts.indexed)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: _ShiftToGive(key: ValueKey(i), shift: shift, readOnly: readOnly),
-            ),
+          for (final (i, shift) in shifts.indexed) ...[
+            if (i > 0) const SizedBox(height: 8),
+            _ShiftToGive(key: ValueKey(i), shift: shift, readOnly: readOnly),
+          ],
         ],
       ),
     );

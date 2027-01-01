@@ -286,6 +286,7 @@ class _ManagerChatPageState extends ConsumerState<ManagerChatPage> {
 
     return Scaffold(
       appBar: AppBar(
+        toolbarHeight: twoLineBar(context),
         titleSpacing: columnTitleSpacing(context, back: true),
         title: const Column(
           crossAxisAlignment: CrossAxisAlignment.start,

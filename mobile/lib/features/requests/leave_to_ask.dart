@@ -18,7 +18,7 @@ String _now(LeaveAskOutStatus status) => switch (status) {
 };
 
 /// A leave the person asked the assistant for. Only the button asks: it marks the days "nie mogę" and sends the
-/// request, the two things "Kiedy mogę" does after "Tak, poproś o urlop".
+/// request, the two things "Kiedy mogę" does after "Poproś o urlop".
 class LeaveToAsk extends ConsumerStatefulWidget {
   const LeaveToAsk({super.key, required this.companyId, required this.leave, this.readOnly = false});
 
@@ -71,35 +71,32 @@ class _LeaveToAskState extends ConsumerState<LeaveToAsk> {
     return Semantics(
       label: 'Prośba o urlop',
       container: true,
-      child: Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: ChatCard(
-          icon: Icons.beach_access_outlined,
-          title: own ? 'Urlop' : 'Prośba o urlop',
-          children: [
-            Text('${dayRanges(leave.days)} ($count)', style: const TextStyle(fontWeight: FontWeight.w600)),
-            const SizedBox(height: 8),
-            if (status != null)
-              Semantics(
-                liveRegion: true,
-                child: Text(_now(status), style: cardSmall.copyWith(fontWeight: FontWeight.w600)),
-              )
-            else if (widget.readOnly)
-              const Text(
-                'Firma ma teraz wstrzymany dostęp do aplikacji, więc o urlop tu nie poprosisz.',
-                style: cardSmall,
-              )
-            else ...[
-              Text(
-                own
-                    ? 'Te dni będą „nie mogę”. Nikt nie musi zatwierdzać tego urlopu.'
-                    : 'Te dni będą „nie mogę”, a prośbę dostanie kierownik.',
-                style: cardSmall,
-              ),
-              CardButton(label: own ? 'Zapisz urlop' : 'Poproś o urlop', busyLabel: 'Wysyłam…', action: _ask),
-            ],
+      child: ChatCard(
+        icon: Icons.beach_access_outlined,
+        title: own ? 'Urlop' : 'Prośba o urlop',
+        children: [
+          Text('${dayRanges(leave.days)} ($count)', style: const TextStyle(fontWeight: FontWeight.w600)),
+          const SizedBox(height: 8),
+          if (status != null)
+            Semantics(
+              liveRegion: true,
+              child: Text(_now(status), style: cardSmall.copyWith(fontWeight: FontWeight.w600)),
+            )
+          else if (widget.readOnly)
+            const Text(
+              'Firma ma teraz wstrzymany dostęp do aplikacji, więc o urlop tu nie poprosisz.',
+              style: cardSmall,
+            )
+          else ...[
+            Text(
+              own
+                  ? 'Te dni będą „nie mogę”. Nikt nie musi zatwierdzać tego urlopu.'
+                  : 'Te dni będą „nie mogę”, a prośbę dostanie kierownik.',
+              style: cardSmall,
+            ),
+            CardButton(label: own ? 'Zapisz urlop' : 'Poproś o urlop', busyLabel: 'Wysyłam…', action: _ask),
           ],
-        ),
+        ],
       ),
     );
   }

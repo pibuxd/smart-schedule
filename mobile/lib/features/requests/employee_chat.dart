@@ -85,6 +85,7 @@ class EmployeeChatPage extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
+        toolbarHeight: twoLineBar(context),
         titleSpacing: columnTitleSpacing(context, back: true),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -96,15 +97,6 @@ class EmployeeChatPage extends ConsumerWidget {
             ),
           ],
         ),
-        actions: [
-          if (scope != null)
-            IconButton(
-              tooltip: 'O prośbach i Twoich danych',
-              icon: const Icon(Icons.info_outline),
-              onPressed: () =>
-                  showAboutRequests(context, assistantReads: assistantReads, month: scope.periodId == null),
-            ),
-        ],
       ),
       body: scope != null
           // Before the first message to the model, the person agrees to it (Apple 5.1.2(i)); messages the assistant

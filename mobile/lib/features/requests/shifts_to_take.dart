@@ -26,11 +26,10 @@ class ShiftsToTake extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final shift in shifts)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: _ShiftToTake(key: ValueKey(shift.offerId), shift: shift, readOnly: readOnly),
-            ),
+          for (final (i, shift) in shifts.indexed) ...[
+            if (i > 0) const SizedBox(height: 8),
+            _ShiftToTake(key: ValueKey(shift.offerId), shift: shift, readOnly: readOnly),
+          ],
         ],
       ),
     );

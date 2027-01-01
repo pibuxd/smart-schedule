@@ -185,7 +185,11 @@ class TabScreen extends ConsumerWidget {
           );
     final crowded = (manager && company != null && company.worksShifts) || !_wordsFit(context, title, contentWidth);
     final appBar = AppBar(
-      toolbarHeight: low ? 44 : null,
+      toolbarHeight: low
+          ? 44
+          : companyName == null
+          ? null
+          : twoLineBar(context),
       centerTitle: wide ? false : null,
       titleSpacing: wide ? 0 : side,
       actionsPadding: EdgeInsetsDirectional.only(end: side),

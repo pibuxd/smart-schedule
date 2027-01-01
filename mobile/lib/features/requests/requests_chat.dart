@@ -5,11 +5,12 @@ import '../../api/client.dart';
 import '../../api/errors.dart';
 import '../../api/generated/exports.dart';
 import '../../shared/chat_draft.dart';
-import '../../ui/sheet.dart';
 import '../../ui/status.dart';
 import '../../ui/theme.dart';
 import '../schedule/schedule_data.dart';
+import 'about_requests.dart';
 import 'chat_parts.dart';
+import 'chat_start.dart';
 import 'days_to_mark.dart';
 import 'leave_to_ask.dart';
 import 'request_status.dart';
@@ -19,35 +20,6 @@ import 'shifts_to_give.dart';
 import 'shifts_to_take.dart';
 
 const _muted = TextStyle(fontSize: 14, color: AppColors.inkMuted);
-
-/// The fine print of the chat, behind the "i" button at its top: what a request is, and who reads it.
-/// The same words as the website's fold, in short paragraphs for a phone.
-String aboutRequests({required bool assistantReads, required bool month}) => [
-  'W jednej wiadomości możesz zapytać o coś i napisać do pięciu próśb. Napisz też powód, jeśli jest ważny. '
-      '${assistantReads ? 'Dyspozycje zaznacz w kalendarzu albo napisz tutaj, np. „zaznacz, że 5 i 6 nie mogę”.' : 'Dyspozycje zaznacz w kalendarzu.'}',
-  'Prośba „Na stałe” liczy się też w kolejnych miesiącach, dopóki jej nie zakończysz w „Twoich prośbach”.'
-      '${month ? ' Prośba dotyczy tego miesiąca. Kierownik weźmie ją pod uwagę, gdy będzie układać na niego grafik.' : ''}',
-  if (assistantReads) ...[
-    'Asystent AI (zewnętrzna usługa) czyta Twoją wiadomość, Twoje wcześniejsze prośby oraz imiona i nazwiska osób, '
-        'nazwy zmian i nazwy Twoich lokali. Żeby odpowiedzieć, sprawdza to, co widzisz w aplikacji: Twój grafik, '
-        'wypłatę, dyspozycje, prośby, zmiany do wzięcia i powiadomienia. Nie dostaje numerów telefonów. Niczego nie '
-        'zmienia sam: nie układa grafiku i nie zmienia kalendarza.',
-    'Kierownik i jego asystent AI widzą Twoje dyspozycje, zapisane prośby (z pytaniami asystenta o nie) i to, co '
-        'przekażesz kierownikowi. Reszty rozmowy nie widzą.',
-  ] else
-    'Przeczyta to tylko kierownik.',
-].join('\n\n');
-
-/// "O prośbach i Twoich danych": from the "i" at the top of the chat and the line under the field.
-Future<void> showAboutRequests(BuildContext context, {required bool assistantReads, required bool month}) =>
-    showAppSheet<void>(
-      context,
-      title: 'O prośbach i Twoich danych',
-      builder: (context) => Text(
-        aboutRequests(assistantReads: assistantReads, month: month),
-        style: const TextStyle(height: 1.5),
-      ),
-    );
 
 /// The conversation (the website's `RequestsChat`): every message with the assistant's answer, newest at the bottom,
 /// and the field to write. The message being written lives outside ([draft]), so leaving the chat does not lose it.
@@ -82,6 +54,7 @@ class RequestsChat extends ConsumerStatefulWidget {
 class _RequestsChatState extends ConsumerState<RequestsChat> {
   TextEditingController get _text => widget.draft;
   final _feed = ScrollController();
+  final _field = FocusNode();
 
   bool _creating = false;
   bool _updating = false;
@@ -95,6 +68,7 @@ class _RequestsChatState extends ConsumerState<RequestsChat> {
   @override
   void dispose() {
     _feed.dispose();
+    _field.dispose();
     super.dispose();
   }
 
@@ -126,6 +100,15 @@ class _RequestsChatState extends ConsumerState<RequestsChat> {
 
   void _toBottom() {
     if (_feed.hasClients) _feed.jumpTo(0);
+  }
+
+  /// An example from the empty chat: written in the field, for the person to end and send.
+  void _start(String text) {
+    _text.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+    _field.requestFocus();
   }
 
   Future<void> _send() async {
@@ -169,7 +152,7 @@ class _RequestsChatState extends ConsumerState<RequestsChat> {
     if (mounted) setState(() => _removing = null);
   }
 
-  /// "Zaznacz „nie mogę”": the same save as a tap in the calendar, so "Kiedy mogę" shows it too.
+  /// "Zapisz w kalendarzu": the same save as a tap in the calendar, so "Kiedy mogę" shows it too.
   Future<void> _markCannot(CannotMarkOut mark) => _change(
     () => ref
         .read(apiProvider)
@@ -180,6 +163,20 @@ class _RequestsChatState extends ConsumerState<RequestsChat> {
     (busy) => _marking = busy,
     calendar: true,
   );
+
+  /// What the assistant prepared for one message; the button of each does it.
+  List<Widget> _cards(MyRequestOut request) {
+    final companyId = widget.companyId;
+    final readOnly = widget.readOnly;
+    return [
+      if (request.hoursReports?.isNotEmpty ?? false) HoursProposals(request: request, readOnly: readOnly),
+      if (request.giveAway case final shifts? when shifts.isNotEmpty) ShiftsToGive(shifts: shifts, readOnly: readOnly),
+      if (request.takeShifts case final shifts? when shifts.isNotEmpty)
+        ShiftsToTake(shifts: shifts, readOnly: readOnly),
+      if (request.calendarMarks case final marks?) DaysToMark(companyId: companyId, marks: marks, readOnly: readOnly),
+      if (request.leaveAsk case final leave?) LeaveToAsk(companyId: companyId, leave: leave, readOnly: readOnly),
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -208,23 +205,7 @@ class _RequestsChatState extends ConsumerState<RequestsChat> {
     } else if (list.isEmpty) {
       feed = ListView(
         padding: columnPadding(context, top: gutter, bottom: gutter),
-        children: [
-          Semantics(
-            header: true,
-            child: Text(
-              assistantReads ? 'W czym pomóc?' : 'Co warto uwzględnić w Twoim grafiku?',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            assistantReads
-                ? 'Zapytaj, na przykład: „Kiedy mam następną zmianę?”. Albo napisz prośbę: „W piątki wolę pracować '
-                      'rano”. Prośby zapiszę w „Twoich prośbach”.'
-                : 'Na przykład: „W piątki wolę pracować rano”. Prośba trafi do „Twoich próśb” i do kierownika.',
-            style: _muted,
-          ),
-        ],
+        children: [ChatStart(assistantReads: assistantReads, onStart: editable ? _start : null)],
       );
     } else {
       // Upside down, so the chat opens at the newest message and stays there while answers grow.
@@ -241,12 +222,11 @@ class _RequestsChatState extends ConsumerState<RequestsChat> {
             final request = list[list.length - 1 - index];
             return _Exchange(
               key: ValueKey(request.id),
-              companyId: widget.companyId,
               request: request,
               assistantReads: assistantReads,
-              readOnly: widget.readOnly,
               status: RequestStatus(
                 request: request,
+                cards: _cards(request),
                 editable: editable && !request.closed && request.status != MyRequestOutStatus.superseded,
                 waiting: editable && !request.closed && request.canAnswer,
                 busy: _updating,
@@ -263,6 +243,7 @@ class _RequestsChatState extends ConsumerState<RequestsChat> {
               ),
               remove: editable && !request.closed && !isSaved(request)
                   ? RemoveControl(
+                      inChat: true,
                       asking: _removing == request.id,
                       busy: _deleting,
                       onAsk: () => setState(() => _removing = request.id),
@@ -283,6 +264,7 @@ class _RequestsChatState extends ConsumerState<RequestsChat> {
         if (editable)
           ChatComposer(
             controller: _text,
+            focusNode: _field,
             onSend: _send,
             label: assistantReads ? 'Twoja wiadomość' : 'Twoja prośba',
             sendLabel: 'Wyślij',
@@ -304,69 +286,44 @@ class _RequestsChatState extends ConsumerState<RequestsChat> {
             style: _muted,
           ),
         // Who reads the messages stays one tap away under the field, as on the website.
+        const SizedBox(height: 4),
         Align(
           alignment: Alignment.centerLeft,
-          // A small button with an "i", not grey words that read as a footnote.
-          child: TextButton.icon(
-            style: AppButtons.helper(),
-            icon: const Icon(Icons.info_outline),
-            onPressed: () =>
-                showAboutRequests(context, assistantReads: assistantReads, month: widget.scope.periodId == null),
-            label: const Text('O prośbach i Twoich danych'),
-          ),
+          child: AboutRequests(assistantReads: assistantReads, monthly: widget.scope.periodId == null),
         ),
       ],
     );
   }
 }
 
+/// Under a message: what became of it. An answer right below speaks for itself.
+String _savedAs(MyRequestOut request, bool assistantReads) => switch (request.status) {
+  MyRequestOutStatus.answered => '',
+  MyRequestOutStatus.superseded => 'Historia prośby',
+  MyRequestOutStatus.rejected => 'Odrzucona',
+  MyRequestOutStatus.new2 when assistantReads => 'Wysłane',
+  _ => 'Zapisane w Twoich prośbach',
+};
+
 /// One message with what became of it: my words, a line saying where they went, and the assistant's answer.
 class _Exchange extends StatelessWidget {
   const _Exchange({
     super.key,
-    required this.companyId,
     required this.request,
     required this.assistantReads,
     required this.status,
     required this.remove,
-    this.readOnly = false,
   });
 
-  final String companyId;
   final MyRequestOut request;
   final bool assistantReads;
   final Widget status;
   final Widget? remove;
 
-  /// The company's access has expired: nothing the assistant prepared can be sent, taken or saved.
-  final bool readOnly;
-
   @override
   Widget build(BuildContext context) {
-    final request = this.request;
     final state = request.status;
-    final where = state == MyRequestOutStatus.answered && request.question != null
-        ? 'Asystent dopytuje'
-        : state == MyRequestOutStatus.answered
-        ? 'Odpowiedź asystenta'
-        : state == MyRequestOutStatus.superseded
-        ? 'Historia prośby'
-        : state == MyRequestOutStatus.rejected
-        ? 'Odrzucona'
-        : state == MyRequestOutStatus.new2 && assistantReads
-        ? 'Wysłane'
-        : 'Zapisane w Twoich prośbach';
-    final answer = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        status,
-        HoursProposals(request: request, readOnly: readOnly),
-        ShiftsToGive(shifts: request.giveAway ?? const [], readOnly: readOnly),
-        ShiftsToTake(shifts: request.takeShifts ?? const [], readOnly: readOnly),
-        if (request.calendarMarks case final marks?) DaysToMark(companyId: companyId, marks: marks, readOnly: readOnly),
-        if (request.leaveAsk case final leave?) LeaveToAsk(companyId: companyId, leave: leave, readOnly: readOnly),
-      ],
-    );
+    final where = _savedAs(request, assistantReads);
     final fromAssistant =
         state == MyRequestOutStatus.interpreted ||
         state == MyRequestOutStatus.answered ||
@@ -375,31 +332,33 @@ class _Exchange extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ChatMessage(mine: true, at: request.createdAt, child: Text(request.text)),
-        Align(
-          alignment: Alignment.centerRight,
-          child: Wrap(
-            alignment: WrapAlignment.end,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 4,
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Text(where, style: const TextStyle(fontSize: 12, color: AppColors.inkMuted)),
-              ),
-              ?remove,
-            ],
+        if (where.isNotEmpty || remove != null)
+          Align(
+            alignment: Alignment.centerRight,
+            child: Wrap(
+              alignment: WrapAlignment.end,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              children: [
+                if (where.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Text(where, style: const TextStyle(fontSize: 13, color: AppColors.inkMuted)),
+                  ),
+                ?remove,
+              ],
+            ),
           ),
-        ),
         const SizedBox(height: 4),
         if (fromAssistant)
-          ChatMessage(mine: false, child: answer)
+          ChatMessage(mine: false, child: status)
         else
           Container(
             padding: const EdgeInsets.only(left: 12),
             decoration: const BoxDecoration(
               border: Border(left: BorderSide(color: AppColors.line, width: 2)),
             ),
-            child: answer,
+            child: status,
           ),
       ],
     );

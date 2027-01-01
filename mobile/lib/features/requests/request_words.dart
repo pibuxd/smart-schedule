@@ -32,21 +32,42 @@ String clause(String summary) {
   return text.startsWith('Ty ') || text.isEmpty ? text : '${text[0].toLowerCase()}${text.substring(1)}';
 }
 
-/// What the generator gets from an understood request. Hours someone cannot work ("nie mogę od 9 do 11") are only
-/// marked in the calendar, so they count only after the button (tests of PR #82, 26.11.2026).
-String generatorWords(MyRequestOut request, {required bool marked}) {
+/// What an understood request does to the schedule. Hours somebody cannot work ("nie mogę od 9 do 11") count only as
+/// marked in the calendar: with a button for them under the request ([marked]), that one says it, so this does not.
+String? scheduleWords(MyRequestOut request, {required bool marked}) {
   final parts = request.parts ?? const [];
-  final generator = parts.where((part) => !part.calendarOnly).toList();
+  final wishes = parts.where((part) => !part.calendarOnly).toList();
   final later = request.lasting ? ', także w kolejnych miesiącach' : '';
-  if (generator.length == parts.length) {
-    return 'Generator grafiku spróbuje to spełnić$later. Kalendarz się nie zmienia.';
+  if (wishes.length == parts.length) {
+    return 'Przy układaniu grafiku spróbuję to spełnić$later.${marked ? '' : ' Kalendarz się nie zmienia.'}';
   }
-  final hours = marked
-      ? 'Godziny, w których nie możesz, zaczną obowiązywać dopiero po zaznaczeniu w kalendarzu przyciskiem niżej.'
-      : 'Godziny, w których nie możesz, obowiązują tak, jak są zaznaczone w kalendarzu.';
-  if (generator.isEmpty) return 'Generator nie dostaje tej prośby. $hours';
-  return 'Generator grafiku spróbuje spełnić$later: ${generator.map((part) => clause(part.summary)).join('; ')}. '
-      '$hours';
+  final hours = marked ? '' : 'Godziny, w których nie możesz, liczą się tak, jak są w kalendarzu.';
+  if (wishes.isEmpty) return hours.isEmpty ? null : hours;
+  return 'Przy układaniu grafiku spróbuję spełnić$later: ${wishes.map((part) => clause(part.summary)).join('; ')}. $hours'
+      .trim();
+}
+
+/// Days the request says the person cannot work that the calendar does not show so: what differs, and what the button
+/// under it will mark. "Nie mogę" is always a whole day (Piotr, 25.11.2026), so hours become "mogę" in the rest of it.
+String cannotMarkWords(CannotMarkOut mark) {
+  final hours = markHours(mark);
+  final rest = windowsWords(mark.windows ?? const []);
+  final own = windowsWords(mark.own ?? const []);
+  final dropped = windowsWords(mark.dropped ?? const []);
+  final days = mark.days.map(shortDate).join(', ');
+  return [
+    mark.wholeDay
+        ? 'W kalendarzu te dni mają „Nie mogę” przez cały dzień, a prośba mówi tylko o godzinach $hours.'
+        : own.isNotEmpty
+        ? 'W kalendarzu te dni mają godziny $own, a prośba mówi, że nie możesz $hours.'
+        : hours.isNotEmpty
+        ? 'Te godziny liczą się dopiero w kalendarzu.'
+        : 'W kalendarzu te dni są nadal do pracy.',
+    if (own.isNotEmpty && rest.isEmpty) 'Poza tymi godzinami nic nie zostaje.',
+    'Zaznaczę ${rest.isEmpty ? '„Nie mogę” na cały dzień' : '„Mogę” $rest'}: $days.',
+    if (dropped.isNotEmpty) 'Kalendarz mieści dwa przedziały godzin dziennie, więc $dropped też będzie bez pracy.',
+    if (mark.wholeDay) 'Nie możesz przez cały dzień? Zostaw tak, jak jest.',
+  ].join(' ');
 }
 
 /// "do 9:00 i od 11:00", "do 18:00", "od 10:00", "6:00–22:00": the hours left to work on those days.
