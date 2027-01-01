@@ -126,12 +126,15 @@ function ShiftRow({
       // Under the hours, where the words of the row stand; on a very narrow phone names need the whole width.
       contentClassName="grid gap-3 pt-1 min-[360px]:pl-19"
       summary={
-        <>
+        // With enlarged text on a narrow phone the hours go under the date instead of off the screen.
+        <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
           <DateCell date={parseDate(shift.date)} />
-          <span className="grid min-w-0 flex-1 wrap-anywhere">
+          <span className="grid min-w-0 flex-1 basis-[min(7.5rem,52vw)] wrap-anywhere">
             <span className="flex flex-wrap items-center gap-x-3">
               {/* One width for all hours, so the lines of all days stand one under another. */}
-              <b className="min-w-[10ch] text-lg font-semibold whitespace-nowrap">{timeRange(shift)}</b>
+              <b className="min-w-[10ch] text-[length:min(var(--text-lg),8vw)] font-semibold whitespace-nowrap">
+                {timeRange(shift)}
+              </b>
               <DayLine start={shift.start_time} end={shift.end_time} className="flex-1" />
             </span>
             <HoursNote shift={shift} />
@@ -145,7 +148,7 @@ function ShiftRow({
               </span>
             )}
           </span>
-        </>
+        </span>
       }
     >
       <CoworkerList groups={coworkerGroups(shift)} />
