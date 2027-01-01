@@ -1,7 +1,7 @@
 """Schedule periods and generating a schedule (the solver runs in the worker; the frontend polls the run)."""
 
 from collections import Counter, defaultdict
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import date, datetime, time, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Literal
@@ -715,6 +715,20 @@ class VersionEmployeeOut(Schema):
     home_location_name: str | None = None
 
 
+class RuleBreachOut(Schema):
+    """One place where a rule is broken, as the validator found it."""
+
+    text: str
+    # The person it is about; None when it is about a whole shift (e.g. nobody of a position at closing).
+    employee_id: UUID | None = None
+    # The shifts of this schedule it is about, earliest first. Empty: about nobody's shift in particular (fair shares,
+    # the target of hours).
+    shift_ids: list[UUID] = Field(default_factory=list)
+    # The shifts only add up to it (hours of a month, days in a row), none of them is wrong by itself: lead to them,
+    # do not mark each one.
+    together: bool = False
+
+
 class RuleResultOut(Schema):
     code: str
     label: str
@@ -723,15 +737,22 @@ class RuleResultOut(Schema):
     percent: float | None
     broken: int
     examples: list[str]
+    # All the places it is broken in (`broken` of them; `examples` are the texts of the first three).
+    breaches: list[RuleBreachOut] = Field(default_factory=list)
 
 
 class UnmetRequestOut(Schema):
     employee_name: str
+    employee_id: UUID | None = None
     text: str
     # "text" (written request), "prefer" ("chętnie" days), "unscored" (left to you),
     # "instruction" (the manager's own instruction about a person, scored with the manager's rules)
     kind: Literal["text", "prefer", "unscored", "instruction"]
     percent_kept: float | None
+    # The shifts that are not as asked, earliest first (`engine.validator.shifts_against`). Empty when something is
+    # missing instead (more hours, a shift on a "chętnie" day) or when it is left to the manager.
+    shift_ids: list[UUID] = Field(default_factory=list)
+    together: bool = False  # as in `RuleBreachOut`
 
 
 class VersionSummaryOut(Schema):
@@ -1038,11 +1059,23 @@ def _shift_rows(loaded, today: date) -> dict[str, VersionShiftOut]:
     return rows
 
 
-def _rule_results(loaded) -> list[RuleResultOut]:
+def _rule_results(loaded, shift_ids: Mapping[str, UUID]) -> list[RuleResultOut]:
+    """`shift_ids`: slot key -> shift id of the version."""
     from engine.rules_catalog import RULES_BY_CODE
 
     results = []
     location = loaded.location_id
+    slots = loaded.problem.slot_by_id
+
+    def breach(violation) -> RuleBreachOut:
+        about = [key for key in violation.slots or violation.counted if key in shift_ids]
+        return RuleBreachOut(
+            text=violation.message,
+            employee_id=violation.employee,
+            shift_ids=[shift_ids[key] for key in sorted(about, key=lambda key: slots[key].start_utc)],
+            together=not violation.slots and bool(about),
+        )
+
     for measure in sorted(loaded.report.rules, key=lambda m: m.rank):
         if measure.location != location:
             continue
@@ -1057,6 +1090,7 @@ def _rule_results(loaded) -> list[RuleResultOut]:
                 percent=round(100 * (1 - measure.degree), 1) if measure.instances else None,
                 broken=len(measure.violations),
                 examples=[v.message for v in measure.violations[:3]],
+                breaches=[breach(v) for v in measure.violations],
             )
         )
     return results
@@ -1065,11 +1099,11 @@ def _rule_results(loaded) -> list[RuleResultOut]:
 UNMET_LISTED = 30  # employee requests listed on the schedule card; the count covers all of them
 
 
-def _unmet_requests(loaded) -> tuple[list[UnmetRequestOut], int]:
+def _unmet_requests(loaded, shift_ids: Mapping[str, UUID]) -> tuple[list[UnmetRequestOut], int]:
     """Unmet requests to list, and how many employee requests are unmet in total.
     The manager's own instructions are never cut: there are few and they matter most."""
     from engine.scoring import unmet_requests
-    from engine.validator import RequestKind
+    from engine.validator import RequestKind, ShiftsAgainst, shifts_against
 
     problem = loaded.problem
     names = {e.id: e.name for e in problem.employees}
@@ -1077,8 +1111,10 @@ def _unmet_requests(loaded) -> tuple[list[UnmetRequestOut], int]:
     measures = unmet_requests(loaded.report, location=loaded.location_id)
     orders = [m for m in measures if m.by_manager]
     asked = [m for m in measures if not m.by_manager]
+    listed = orders + asked[:UNMET_LISTED]
+    against = shifts_against(problem, loaded.schedule, [m.request_id for m in listed if m.request_id])
     result = []
-    for measure in orders + asked[:UNMET_LISTED]:
+    for measure in listed:
         kept = round(100 * (1 - measure.degree), 1)
         if measure.kind == RequestKind.TEXT:
             text = requests[measure.request_id].summary
@@ -1086,14 +1122,29 @@ def _unmet_requests(loaded) -> tuple[list[UnmetRequestOut], int]:
             share = f"{kept:g}".replace(".", ",")
             text = f"Dni „chętnie”: zmiany są w {share} % z nich (tyle, ile się dało)."
         kind = "instruction" if measure.by_manager else measure.kind.value
-        result.append(UnmetRequestOut(employee_name=names[measure.employee], text=text, kind=kind, percent_kept=kept))
+        found = against.get(measure.request_id, ShiftsAgainst())
+        result.append(
+            UnmetRequestOut(
+                employee_name=names[measure.employee],
+                employee_id=measure.employee,
+                text=text,
+                kind=kind,
+                percent_kept=kept,
+                shift_ids=[shift_ids[key] for key in found.slots if key in shift_ids],
+                together=found.together,
+            )
+        )
     for request_id in loaded.report.unscored_requests:
         request = requests[request_id]
         if problem.request_location(request) != loaded.location_id:
             continue
         result.append(
             UnmetRequestOut(
-                employee_name=names[request.employee], text=request.summary, kind="unscored", percent_kept=None
+                employee_name=names[request.employee],
+                employee_id=request.employee,
+                text=request.summary,
+                kind="unscored",
+                percent_kept=None,
             )
         )
     return result, len(asked)
@@ -1189,7 +1240,9 @@ def _version_out(ctx, loaded, today: date) -> VersionOut:
     moved = (version.scores or {}).get(MOVED)
     flex_broken, flex_broken_elsewhere = broken_with_moved(loaded.report, location_id, moved) if moved else ([], [])
     position_ids = {str(s.position) for s in problem.slots}
-    unmet, unmet_count = _unmet_requests(loaded)
+    shifts = _shift_rows(loaded, today)
+    shift_ids = {key: shift.id for key, shift in shifts.items()}
+    unmet, unmet_count = _unmet_requests(loaded, shift_ids)
     stopping = stops_publishing(loaded)
     return VersionOut(
         id=version.id,
@@ -1202,7 +1255,7 @@ def _version_out(ctx, loaded, today: date) -> VersionOut:
         location_id=period.location_id,
         location_name=period.location.name,
         scores=_scores_out(loaded.scores),
-        shifts=list(_shift_rows(loaded, today).values()),
+        shifts=list(shifts.values()),
         employees=employees,
         positions=sorted(
             (PositionNameOut(id=pk, name=name) for pk, name in problem.position_names.items() if pk in position_ids),
@@ -1210,7 +1263,7 @@ def _version_out(ctx, loaded, today: date) -> VersionOut:
         ),
         hard_problems=[v.message for v in stopping],
         accepted_problems=[v.message for v in to_fix(loaded) if v not in stopping],
-        rules=_rule_results(loaded),
+        rules=_rule_results(loaded, shift_ids),
         unmet_requests=unmet,
         unmet_request_count=unmet_count,
         notes=notes,
