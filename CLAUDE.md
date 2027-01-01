@@ -367,15 +367,19 @@ public address, never commit server addresses, passwords or keys.
   `components/ui/disclosure.tsx` (chevron that turns, tint on hover), never a bare `<details>`.
 - UI copy follows the plain-language rules in `docs/plan.md` 15a point 10: short sentences, "ty" form, active verbs, buttons as
   commands that say what happens ("Wyślij kierownikowi"), one word per concept (keep "dyspozycje", "kierownik", "lokal").
-- Visual tokens live in `frontend/src/styles/tokens.css` (Tailwind `@theme`; default colours, font sizes, radii and
-  shadows are switched off, so only token classes exist: `bg-paper`, `text-ink`, `text-accent`, `rounded-md`, `text-lg`…).
+- Visual tokens live in `frontend/src/styles/tokens.css` (Tailwind `@theme`; default colours, font sizes, weights, radii,
+  shadows and easings are switched off, so only token classes exist: `bg-paper`, `text-ink`, `text-accent`, `rounded-md`,
+  `text-lg`…); `tokens.test.ts` counts the contrasts and fails on any other colour, size or weight. Radii: `sm` a field or a
+  note, `md` a button, `lg` a card or a window. Weights: 400, 600 (also hours and codes), 800 (headings, sums). Icons: 16, 20
+  or 24 px. Motion only through `--dur-*` and the classes there.
   Control sizes: `min-h-(--touch)` (44 px, 36 px with a mouse) and `min-h-(--touch-main)` (48 px / 40 px). Body text is 16 px;
   spacing is in `rem`, so it follows the body size. No purple gradients, glass, emoji icons.
   Availability states always use colour + icon + pattern (`.avail-<state>` + `StateIcon`).
 - Buttons never look like text and text never looks like a button (spec.md "Przyciski odróżnione od tekstu", plan.md 64):
   every button is a raised box on a 3 px darker bottom edge that sinks when pressed (tabs are not buttons: icon + word,
   the open one blue with a bar; web: `buttonLook` from
-  `components/ui/button-look.ts`, `SMALL_BUTTON` for a row of them, `shadow-edge*`, `.choice` for picked tiles; app:
+  `components/ui/button-look.ts`, `SMALL_BUTTON` for a row of them, `shadow-edge*`; what is chosen, a location's open tab too,
+  is `.choice`: pressed in on pale blue, because a blue filling is only the main button; app:
   the theme's `raisedShape` and `raisedLabel`,
   `RaisedBox` for other tappable boxes; what only helps (example questions, "Jak działa asystent", a history) is smaller:
   `HELPER_BUTTON`, `<Disclosure helper>`, in the app `AppButtons.helper()`, `InlineFold(helper: true)`; every list to choose from is `Select` / `SelectField`
@@ -383,14 +387,19 @@ public address, never commit server addresses, passwords or keys.
   `<select>` or `<input type="date">`, which open the system's own);
   control frames use `control` (≥3:1), `line` only for cards and dividers;
   underline only for links in running text (`AppButtons.link()` in the app); blue only for what can be tapped; notes are
-  `Note` / `NoteBox` (stripe + icon), tags have no frame.
+  `Note` / `NoteBox` (stripe + icon), tags have no frame (web: `Tag`, a stroke of a highlighter with one tone per state).
+- Parts of a web screen (docs/plan.md 107, with a table of what to use when): `Card` (`kind="ask"` for a question or a
+  request that waits for a decision, `list`, `aside`), `PageTitle` / `SectionTitle` / `CardTitle`, `Note` and `InlineError` for
+  what the program says, `Slip` for the answer to an important tap ("Zmiana jest Twoja."), `Tag`, `PeopleSquares`,
+  `FloatingStrip`. Never draw a card, a tinted box or a heading by hand, and no cards in cards (`border-t border-grid`).
 - Frontend layout: screens in `src/features/<area>/`, shadcn/ui-style building blocks in `src/components/ui/`
   (`Button`, `Sheet`, `Loading`/`ErrorState`/`EmptyState`), route files in `src/routes/` only wire them up.
   Employee screens get the company from `useEmployee()`; component tests use `renderScreen` and `mockApi` from `src/test/render.tsx`,
   `chooseOption` (`src/test/select.ts`) for lists and `chooseDate` (`src/test/date.ts`) for days.
   Manager screens live in `src/features/manager/` under `/kierownik` and get the company from `useManager()`
   (tests wrap them in `AsManager` from `features/manager/test-utils.tsx`). The panel's tabs are `ManagerMenu.tsx`: under
-  the header, on a phone a fixed bar at the bottom, so anything `sticky` at the bottom uses `ABOVE_BOTTOM_BAR`.
+  the header, on a phone a fixed bar at the bottom (`TabBar` measures it into `--bottom-bar`), so anything `sticky` at the
+  bottom uses `ABOVE_BOTTOM_BAR`.
 - Public pages (docs/plan.md 67): the home page with the login form (`features/home/HomePage.tsx`, shown at `/` and
   `/logowanie` to anyone logged out) and `/grafik-pracy` (`frontend/grafik-pracy.html`: plain HTML without scripts, a second
   Vite entry; a link to it is a plain `<a>`). They may say only what Grafikomat does today, so a feature that changes

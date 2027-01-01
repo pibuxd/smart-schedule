@@ -20,7 +20,7 @@ angielsku, teksty interfejsu po polsku.
 | Grafik, oddawanie, godziny, pieniądze | [14](#s14) edycja i publikacja · [75](#s75) dowolne godziny · [18](#s18), [23](#s23) i [24](#s24) oddawanie i zamiany · [76](#s76), [78](#s78) i [80](#s80) to samo z rozmowy z asystentem · [31](#s31) i [98](#s98) nadgodziny i zmiana godzin · [35](#s35) wypłata · [82](#s82) suma godzin i niedobory |
 | Asystent | [20](#s20) podstawy · [20a](#s20a) rozmowa, ustalenia, odczyt danych · [30](#s30) OpenRouter · [29](#s29), [47](#s47) i [50](#s50) rodzaje próśb · [34](#s34) dopytywanie · [37](#s37) prośby na stałe · [38](#s38) koszty · [51](#s51) duże lokale · [74](#s74) zmiana dyspozycji za kierownika · [76](#s76) obsada zmian · [81](#s81) zasady wielu lokali · [77](#s77) przypomnienie o dyspozycjach · [78](#s78) oddanie zmiany · [80](#s80) cały miesiąc w rozmowie · [79](#s79) próba na prawdziwym modelu · [59](#s59), [63](#s63) i [70](#s70) przeglądy · [88](#s88) lista działań i dwie części · [89](#s89) potrzebne godziny, dni zamknięcia i obsada dnia · [90](#s90) zabezpieczenia · [92](#s92) jak długo trzymamy rozmowy · [93](#s93) stawki, dodatki i stanowiska z rozmowy · [94](#s94) mniej danych dla modelu · [95](#s95) kierownik kilku lokali · [99](#s99) zdania po zatwierdzeniu z serwera · [100](#s100) własne sprawy kierownika na zmianach · [101](#s101) urlopy bez danych w modelu · [103](#s103) urlop z rozmowy pracownika · [102](#s102) usuwanie i przywracanie z rozmowy · [104](#s104) listy w odpowiedziach · [105](#s105) wygląd propozycji zmian |
 | Aplikacje i sklepy | [46](#s46) sesja aplikacji i push po stronie serwera · [48](#s48) przełącznik push · [49](#s49) Flutter · [54](#s54) sklepy |
-| Strona i wygląd | [12](#s12) tokeny · [28](#s28) i [32](#s32) zwijane sekcje, mniej napisów · [64](#s64) przyciski · [65](#s65) wygląd · [55](#s55) ikony · [67](#s67) strona główna |
+| Strona i wygląd | [107](#s107) wygląd strony: tokeny, części i kiedy której użyć · [12](#s12) początki · [28](#s28) i [32](#s32) zwijane sekcje, mniej napisów · [64](#s64) przyciski · [65](#s65) układ ekranów · [55](#s55) ikony · [67](#s67) strona główna |
 | Serwer i niezawodność | [19](#s19) wdrożenie · [63a](#s63a) kopia bazy · [60](#s60) i [61](#s61) przeglądy, blokady i wyścigi |
 | Przeglądy zbiorcze | [22](#s22) audyt · [41](#s41) test na telefonie · [44](#s44) i [45](#s45) raporty z testów |
 
@@ -340,7 +340,7 @@ Założenia:
 
 ## 12. Etap 6: wygląd i ekrany pracownika
 
-- Kierunek wizualny "kartka z zaplecza" zaakceptowany przez Piotra 12.11.2026 (podgląd: https://claude.ai/artifact/1oXFa1qyj6754qT9KLoKrx). Tokeny: `frontend/src/styles/tokens.css` (blok `@theme` Tailwinda z wyłączonymi domyślnymi kolorami, rozmiarami pisma, promieniami i cieniami, więc klasy spoza tokenów nie istnieją). Krój Atkinson Hyperlegible Next z paczki `@fontsource-variable` (bez zapytań do Google Fonts). Komponenty w stylu shadcn/ui: `src/components/ui/` (przycisk na `class-variance-authority`, panel na Radix Dialog).
+- Kierunek wizualny "kartka z zaplecza" zaakceptowany przez Piotra 12.11.2026 (podgląd: https://claude.ai/artifact/1oXFa1qyj6754qT9KLoKrx). Tokeny: `frontend/src/styles/tokens.css` (blok `@theme` Tailwinda z wyłączonymi domyślnymi kolorami, rozmiarami pisma, promieniami i cieniami, więc klasy spoza tokenów nie istnieją); dzisiejsze kolory, rozmiary i części opisuje [107](#s107). Krój Atkinson Hyperlegible Next z paczki `@fontsource-variable` (bez zapytań do Google Fonts). Komponenty w stylu shadcn/ui: `src/components/ui/` (przycisk na `class-variance-authority`, panel na Radix Dialog).
 - Ekrany: `/logowanie` (numer, potem kod: sześć pól, wpisanie szóstej cyfry loguje, odliczanie do ponownego wysłania), `/zaproszenia`, `/grafik` ("Mój grafik"), `/kiedy-moge`. Ekrany pracownika mają zakładki na dole na telefonie i u góry na komputerze, kolumna do 560 px. `/` kieruje do zaproszeń albo grafiku, a niezalogowanemu pokazuje stronę główną z logowaniem (od 26.12.2026, sekcja 67). Każdy ekran po zalogowaniu ma "Wyloguj", także zaproszenia i "Załóż firmę" (osoba bez firmy, np. zalogowana innym numerem, musi móc się wylogować; prośba Piotra z 25.11.2026). Pusty stan zaproszeń podaje numer, na który ktoś się zalogował, a "Wróć do grafiku" pokazuje tylko osobie z firmą (bez firmy `/` wraca do zaproszeń). Kilka zaproszeń naraz (kierownik czterech lokali, 28.12.2026): na górze `AllInvitations` z liczbą, listą lokali i "Przyjmij wszystkie" (zaproszenia po kolei, `useAcceptAll`; nieaktualne nie zatrzymuje reszty, brak sieci tak), pod spodem osobne karty. Bez tego na ekranie laptopa mieściły się dwie karty i nic nie mówiło o następnych. Listę czyta `useWaitingInvitations` (co minutę i po powrocie do karty), a `NewInvitations` prowadzi do niej z ekranów pracownika i z panelu kierownika. W aplikacji to samo w `invitations_screen.dart`; odświeża ją powrót do aplikacji (`push_events.dart`).
 - "Kiedy mogę": pasek z "pędzlem" przyklejony do dołu ekranu (`BrushPicker`: trzy stany i "Godziny"), zaznaczanie dni stuknięciem albo jednym ruchem po wielu dniach, zapis od razu po każdym ruchu (jeden `PUT` na ruch), godziny jednego dnia (`DayHoursSheet`; otwiera go stuknięcie w dzień, który już ma to, czym się maluje, i lista "Dni z godzinami" pod kalendarzem), "Wyślij kierownikowi", a pod kalendarzem "Twoje prośby". Dzisiejszy kształt ekranu opisuje sekcja 15a.
 - Ruch palcem po dniach (Piotr, 28.12.2026; wcześniej palcem tylko stuknięcie, bo malowanie w każdą stronę blokowało przewijanie): o tym, co znaczy ruch, decyduje jego początek. W bok = malowanie, także gdy palec zejdzie potem do innego tygodnia; w górę albo w dół = przewijanie. `AvailabilityCalendar`: `touch-action: pan-y pinch-zoom` oraz `preventDefault` na `touchmove` w trakcie malowania (Safari). Malowane są też dni między dwoma odczytami palca, a pas trzyma się swojego tygodnia, dopóki palec nie wejdzie wyraźnie w następny (kciuk rusza się po łuku). "Godziny" (`painting.ts`, `Brush`): godziny wybiera się raz w `DayHoursSheet` bez daty (bez "Nie mogę" i "Cały dzień"), a pędzel żyje w ekranie, nie w miesiącu. To samo w oknie kierownika (sekcja 68) i w aplikacji (`brush.dart`, `GestureDetector.onHorizontalDrag…`, który o ruch palca rywalizuje z przewijaniem listy).
@@ -361,7 +361,7 @@ Założenia:
 ## 13. Etap 7: ekrany kierownika
 
 - Zasada produktowa (Piotr, 12.11.2026, spec.md, „Zasady projektowe”): grafik powstaje tylko na świadome polecenie kierownika, po terminie dyspozycji albo przy komplecie. W kodzie nic nie układa grafiku samo; zadania okresowe workera to tylko sprzątanie (kody logowania, od 25.12.2026 też zakończone zadania i wygasłe sesje) i oznaczanie zawieszonych generowań jako nieudane.
-- Ekrany (`frontend/src/features/manager/`, trasy `/kierownik/...`): "Lokale" (start kierownika: każdy lokal z okresem, terminem, paskiem "wpisali X z Y", listą osób bez dyspozycji, liczbą dni zmienionych po terminie, przyciskiem "Poproś o dyspozycje" / "Przypomnij (N)" i napisem "Można układać grafik", gdy termin minął albo wszyscy wpisali; archiwum lokali), a w lokalu karty "Dyspozycje" (okres i termin, siatka pracownicy × dni z godzinami i znakiem zegara przy zmianach po terminie, prośby tekstem z decyzją kierownika), "Pracownicy" (stanowiska, cel i maksimum godzin, wyłączenie z grafiku, zaproszenia), "Ustawienia lokalu" (dane lokalu, stanowiska, zmiany i godziny, tabela obsady, wyjątki na daty, archiwizacja) i "Zasady" (jedna lista do przeciągania albo strzałkami, przełącznik, "bez wyjątków", parametry, "z grupy" / "zmienione w tym lokalu", podgląd skutku przed zapisem). Zasady grupy: `/kierownik/grupa/{id}/zasady`.
+- Ekrany (`frontend/src/features/manager/`, trasy `/kierownik/...`): "Lokale" (start kierownika: każdy lokal z okresem, terminem, "wpisali X z Y" z kwadracikiem na osobę, listą osób bez dyspozycji, liczbą dni zmienionych po terminie, przyciskiem "Poproś o dyspozycje" / "Przypomnij (N)" i napisem "Można układać grafik", gdy termin minął albo wszyscy wpisali; archiwum lokali), a w lokalu karty "Dyspozycje" (okres i termin, siatka pracownicy × dni z godzinami i znakiem zegara przy zmianach po terminie, prośby tekstem z decyzją kierownika), "Pracownicy" (stanowiska, cel i maksimum godzin, wyłączenie z grafiku, zaproszenia), "Ustawienia lokalu" (dane lokalu, stanowiska, zmiany i godziny, tabela obsady, wyjątki na daty, archiwizacja) i "Zasady" (jedna lista do przeciągania albo strzałkami, przełącznik, "bez wyjątków", parametry, "z grupy" / "zmienione w tym lokalu", podgląd skutku przed zapisem). Zasady grupy: `/kierownik/grupa/{id}/zasady`.
 - Nowe pola: `Location.archived_at`, `SchedulePeriod.availability_deadline` (dzień układania = ostatni dzień dyspozycji; puste = `availability_deadline_days` lokalu) i `SchedulePeriod.availability_requested_at`.
 - Nowe endpointy: `GET /manager/overview?company_id=`, `POST /groups`, `POST /locations`, `GET/PATCH /locations/{id}` (także `archived`), `GET /locations/{id}/setup`, `POST /locations/{id}/positions`, `PATCH/DELETE /positions/{id}`, `POST /locations/{id}/shift-types`, `PATCH/DELETE /shift-types/{id}`, `PUT /locations/{id}/staffing` (cała tabela tygodnia), `PUT /locations/{id}/staffing-days/{day}` i dni zamknięcia (sekcja 26), `GET /locations/{id}/employees`, `PATCH /employees/{id}`, `PATCH /periods/{id}` (termin), `POST /periods/{id}/ask-availability`, `GET /periods/{id}/availability`, `GET /periods/{id}/requests`, `PATCH /requests/{id}`, `GET/PUT /scopes/{location|group}/{id}/rules`, `POST /scopes/{location|group}/{id}/rules/preview`.
 
@@ -870,7 +870,7 @@ Założenia:
    uzupełnia je z obsady dla szkiców i opublikowanych grafików od dziś), więc walidator sprawdza wymóg także
    w zapisanym grafiku. Generator zawsze go spełnia. Ręczna zmiana, usunięcie miejsca i publikacja go nie blokują:
    `editing.MANAGER_MAY_BREAK` przenosi takie naruszenia do ostrzeżeń (`CheckOut.warnings`,
-   `VersionOut.accepted_problems`, żółta ramka nad siatką), a `hard_problems` zawiera tylko to, co blokuje publikację.
+   `VersionOut.accepted_problems`, notka nad siatką), a `hard_problems` zawiera tylko to, co blokuje publikację.
    Przypięta zmiana kierownika zmniejsza wymóg przy "Ułóż od nowa" (`_keep_pinned_beginners`), zamiast przerywać
    układanie. Oddawanie zmian między pracownikami nadal wymaga doświadczonej osoby, bo tam o przejęciu decyduje
    pracownik (albo zasada lokalu bez zatwierdzania), a władza łamania wymogu należy tylko do kierownika.
@@ -2780,10 +2780,10 @@ badania) znalazła ~70 miejsc w aplikacji i ~200 przycisków na stronie, z czego
 z samych słów (`TextButton`, wariant `quiet`), zwijane nagłówki wyglądające jak tytuły, niebieskie napisy, których nie
 da się stuknąć, notki podobne do przycisków i ramki kontrolek o kontraście 1,4:1.
 
-1. **Kolory.** Nowe `control #737D8B` (ramki kontrolek: 4,2:1 z białym, 3,8:1 z tłem), `accentEdge #0E1F5B` i
-   `cannotEdge #6E140F` (dolne krawędzie). `line` zostaje tylko dla kart i podziałów. To samo w
-   `frontend/src/styles/tokens.css` (`--color-control`, `--color-accent-edge`, `--color-cannot-edge`) i w
-   `mobile/lib/ui/theme.dart` (`AppColors`).
+1. **Kolory.** `control` to ramki kontrolek (co najmniej 3:1 z każdym tłem), `accentEdge` dolna krawędź głównego przycisku.
+   `line` zostaje tylko dla kart i podziałów. Strona: `frontend/src/styles/tokens.css` (`--color-control #6F7886`,
+   `--color-accent-edge`; liczby w [107](#s107)). Aplikacja: `mobile/lib/ui/theme.dart` (`AppColors`: `control #737D8B`,
+   4,2:1 z białym i 3,8:1 z tłem, a `cannotEdge` pod wypełnionym czerwonym przyciskiem, którego strona nie ma).
 2. **Aplikacja Flutter.** `RaisedBorder` (`ui/theme.dart`) rysuje pudełko na krawędzi `buttonEdge` (3 px), które przy
    wciśnięciu schodzi w dół (`sunk`); `raisedShape()` daje je każdemu przyciskowi motywu (wyłączony przycisk jest
    płaski). `TextButton` ma białe tło i ramkę `control` 2 px, bez podkreślenia; podkreślony jest tylko
@@ -2795,8 +2795,9 @@ da się stuknąć, notki podobne do przycisków i ramki kontrolek o kontraście 
 3. **Strona.** `buttonVariants` i `buttonLook` w `components/ui/button-look.ts`: każdy wariant ma cień-krawędź
    (`shadow-edge`, `shadow-edge-accent`, `shadow-edge-main`, `shadow-edge-cannot`) i `active:translate-y-[3px]`;
    `quiet` ma ramkę `control` zamiast podkreślenia. Klasa `.choice` (tokens.css) robi to samo z kafelkami wyboru
-   (wciśnięty, gdy `aria-pressed` albo zaznaczony). `Disclosure` w ramce `control` jak przycisk; `Note`
-   (`components/ui/status.tsx`) jak `NoteBox`; `Tag` bez ramki; zakładki lokalu (`LocationLayout`) jako przyciski;
+   i z otwartą zakładką lokalu (`LocationLayout`): wybrany zostaje wciśnięty, na `accent-soft`, gdy ma `aria-pressed`,
+   `aria-current="page"` albo zaznaczone pole w środku. `Disclosure` w ramce `control` jak przycisk; `Note`
+   (`components/ui/status.tsx`) jak `NoteBox`; `Tag` (`components/ui/tag.tsx`) bez ramki, kreska zakreślacza;
    „Zamknij” w `Sheet` i `Drawer` jako cichy przycisk ze słowem.
 4. **Niebieski tylko do stukania.** Pasek „Najbliższa zmiana” jest czarny, liczby, stany i „Nowe” są czarne albo
    w kolorze stanu.
@@ -2837,7 +2838,8 @@ jest w sekcji 64, punkt 7.
 
 1. **Menu kierownika** (`features/manager/ManagerMenu.tsx`). `ManagerTabs` to jedna `<nav>`: od `md` rząd zakładek pod
    nagłówkiem, na telefonie pasek na dole (`fixed`, przy telefonie położonym poziomo u góry strony, jak u pracownika).
-   Wygląd zakładki jest w `panel-tab.ts` (wspólny z `AssistantTab`). „Lokale” ma `aria-current="true"` na ekranach
+   Pasek rysuje `TabBar` (`components/ui/tab-bar.tsx`, wspólny z ekranami pracownika, [107](#s107)), a zakładkę
+   `panel-tab.ts` (wspólne z `AssistantTab`). „Lokale” ma `aria-current="true"` na ekranach
    lokalu i grupy, a `page` tylko na samej liście. `ManagerAccount` (komputer) i `ManagerMenuButton` (telefon, okno
    „Menu”) otwierają „Twoje dane” przez `MyDataSheet`. Okrągły przycisk asystenta jest dopiero od `md`.
    Paski trzymające się dołu ekranu (zapis zasad, przeciąganie w grafiku) używają `ABOVE_BOTTOM_BAR`
@@ -4446,3 +4448,87 @@ ze zwykłą informacją. Spec: „Okno rozmowy”. Testy: `tests/test_assistant_
    zablokowany i zmian nie ma, stoją same pod odpowiedzią.
 5. **Odpowiedź modelu.** Instrukcja mówi, czego przy propozycji nie pisać, bo dopisuje to aplikacja. Gdy model i tak wyliczy
    zmiany („Proponuję trzy zmiany na luty: …”), `services._without_the_changes` zostawia początek zdania.
+
+<a id="s107"></a>
+
+## 107. Wygląd strony: z czego zbudowany jest ekran (1.01.2027)
+
+Zakres: spec.md, „UX i wygląd” i „Przyciski odróżnione od tekstu”. Ekran składa się z gotowych części z `components/ui/`
+i z tokenów z `styles/tokens.css`. Kolor, rozmiar pisma, promień albo cień wpisany gdzie indziej jest błędem, a pilnuje tego
+`styles/tokens.test.ts`. Aplikacja na telefon ma jeszcze wcześniejsze kolory i etykiety (`mobile/lib/ui/theme.dart`).
+
+**1. Której części użyć**
+
+| Chcę pokazać | Część | Uwagi |
+|---|---|---|
+| kartkę z treścią | `Card` | jeden róg, jeden odstęp, jeden cień; `as` wybiera element |
+| listę wierszy | `Card kind="list"` | wiersze mają własny odstęp i linię `border-t border-grid` |
+| pytanie albo prośbę, która czeka na decyzję | `Card kind="ask"` | czarna ramka; przy usuwaniu `border-cannot` |
+| to, co się skończyło, zostało odrzucone albo jeszcze nie istnieje | `Card kind="aside"` | przerywana ramka, bez cienia |
+| tytuł strony, sekcji i karty | `PageTitle`, `SectionTitle`, `CardTitle` | `Section` rysuje swój sam |
+| zdanie od programu | `Note` z `tone` | `info` wyjaśnia, `warn` ostrzega, `error` mówi, co się nie udało, `done` co już załatwione; `action` to przycisk na końcu |
+| błąd pod polem albo przyciskiem | `InlineError` | czyta go od razu czytnik ekranu |
+| odpowiedź na ważne stuknięcie | `Slip` | `word` z kropką, w środku jeden fakt, `more` to, co zostało do zrobienia; `onClose` daje „Zamknij”, `attached` odrywa odcinek od kartki nad nim |
+| stan rzeczy w kilku słowach | `Tag` z `tone` | `fact` informacja, `wait` czeka, `done` gotowe, `problem` kłopot; stan grafiku bierze kolor ze `STATUS_TONE` (`manager/words.ts`) |
+| że coś trwa albo nic jeszcze nie ma | `Loading`, `EmptyState` | kwadraciki znaku (`MarkSquares`) są w środku |
+| ile osób z ilu | `PeopleSquares` | kwadrat na osobę, od 31 osób pasek; te same liczby zawsze stoją słowami obok |
+| wybór z kilku | `.choice` na przycisku albo etykiecie z polem | wybrany zostaje wciśnięty; klasa elementu ustala tylko rozmiar i układ |
+| bilet | `Perforation`, `.torn-edge` | linia odrywania i ząbki pod czarnym paskiem („Najbliższa zmiana”); kartka bez odstępu po bokach i bez `overflow-hidden` |
+| pasek nad dołem ekranu | `FloatingStrip` | „Cofnij”, „Dane mogą być stare” |
+| zakładki ekranów | `TabBar`, `TabWords`, `tab-look.ts` | punkt 5 |
+
+W kartce nie ma kartki: części dzieli `border-t border-grid`, a to, co wynika z pól powyżej, leży w zagłębieniu
+`bg-paper-deep`. Pytanie przed usunięciem albo zapisem to `Card kind="ask"`, a nie notka. Notka mówi o ekranie, odcinek
+odpowiada na stuknięcie, więc po powrocie na ekran ten sam fakt jest już notką `done`.
+
+**2. Tokeny.** `paper` to blat, `surface` kartki, `line` ich brzeg, `grid` linie w środku, `control` ramka tego, co się stuka,
+`accent` długopis. `accent-soft` znaczy „wybrane”, a pod myszą jest bledszy `accent-wash`. `day-off` to lawenda dnia
+„Wolne”, `mark-*` zakreślacz. Promienie: `sm` pole, komórka i notka, `md` przycisk, `lg` kartka i okno. Pismo: `2xl` tytuł strony,
+`xl` sekcja, `lg` karta (28, 22 i 18 px, na telefonie 24, 20 i 18). Grubości są trzy: 400 tekst, 600 przyciski, godziny, kody
+i wyróżnienia, 800 nagłówki, numer dnia i sumy. Godziny nigdy nie są 800, bo przekreślone zero tego kroju zalewa się wtedy
+i wygląda jak 8. Cyfry wszędzie mają jedną szerokość.
+
+**3. Ruch.** `--dur-press` 80 ms (przycisk siada), `--dur-quick` 140 (kolor, strzałka), `--dur-move` 220 (coś wjeżdża),
+`--dur-leave` 150 (to samo znika, zawsze szybciej), `--dur-slow` 360 (odcinek). Krzywe: `ease-out` przy wejściu, `ease-in`
+przy wyjściu. Dłużej ruszają się tylko kwadraciki i robot obok „Myślę…”, bo coś naprawdę trwa. `prefers-reduced-motion` wyłącza
+wszystko jedną regułą, a trzy kwadraciki stoją wtedy pełne.
+
+**4. Ikony** mają 16 px przy drobnym tekście i w komórkach, 20 w przyciskach i notkach, 24, gdy stoją same (zakładki, strzałki
+miesięcy). Największe mają cieńszą linię (`stroke-width` 1.75), żeby wszystkie ważyły tyle samo.
+
+**5. Dolny pasek telefonu.** `TabBar` daje każdej zakładce tyle miejsca, ile potrzebuje jej słowo, a resztę dzieli. Gdy
+miejsca brak, słowo się łamie (`TabWords` zna miejsce podziału, a czytnik ekranu dostaje je w całości), a pismo rośnie najwyżej
+do 5% szerokości. Wysokość paska jest mierzona i trafia do `--bottom-bar`, a z niej liczą się `ABOVE_BOTTOM_BAR`, `FloatingStrip`
+i miejsce na końcu strony. Tam, gdzie zakładki są u góry, zmienna wynosi 0. Zmierzone: 65 px zwykle, 76–78 px przy 288 px
+szerokości, 97–101 px przy tekście ×1,5. Zakładki mieszczą się od 288 px, a przy tekście ×1,5 od 360 px (kierownik od 320).
+
+**6. Przycisk asystenta w rogu** nie zasłania przycisków na końcach wierszy: `CLEAR_OF_FAB` (`bottom-bar.ts`) zostawia po
+prawej miejsce na niego, gdy okno jest za wąskie na margines i rozmowa jest zamknięta (`--fab-room`).
+
+**7. Kontrasty** (WCAG, liczone z `tokens.css`; próg sprawdza `tokens.test.ts`)
+
+| Słowa | na kartce | na papierze | na innych tłach |
+|---|---|---|---|
+| `ink` | 16,2 | 14,4 | zakreślacz 11,8–13,0 · `day-off` 12,9 · `accent-soft` 13,6 |
+| `ink-muted` | 8,1 | 7,2 | `paper-deep` 6,5 · `day-off` 6,5 |
+| `accent` | 8,2 | 7,2 | `accent-soft` 6,8 · biały na `accent` 8,2 |
+| `cannot` | 6,5 | 5,8 | `cannot-soft` 5,6 |
+| `prefer-not` | 6,9 | 6,1 | `prefer-not-soft` 6,1 |
+| `prefer` | 7,0 | 6,2 | `prefer-fill` 4,8 |
+| `can` | 5,0 | 4,45, więc nie stawiamy | `can-soft` 4,6 |
+
+| Ramka | na kartce | na papierze | na innych tłach |
+|---|---|---|---|
+| `control` | 4,5 | 4,0 | `paper-deep` 3,6 · `day-off` 3,6 |
+| `can-line` (dzień „Mogę”, świadomy wyjątek od 3:1) | 2,6 | 2,3 | `can-soft` 2,4 |
+| `line` (tylko brzeg kartki) | 1,6 | 1,4 | |
+
+**8. Testy.** `styles/tokens.test.ts`: kontrasty, `theme-color` stron równy papierowi, klasy spoza tokenów, kolory wpisane
+ręcznie, ikony innych rozmiarów. Obok każdej części stoi jej test. Kto dodaje kolor, dopisuje jego pary do testu i do tabeli.
+
+Założenia:
+1. Kratka zeszytu (`.squared-paper`) została na stronie głównej i `/grafik-pracy`, gdzie jest znakiem firmowym, bledsza niż
+   dotąd. W aplikacji nie ma jej nigdzie.
+2. Włączony przełącznik i licznik nowych rzeczy na zakładce zostają pełne niebieskie: nie są wybranymi kafelkami.
+3. Ikony telefonu i znak Grafikomatu mają dalej jaśniejsze tło sprzed zmiany (`scripts/app-icons.mjs`), bo sklepy i ekrany
+   startowe już je mają.
