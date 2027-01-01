@@ -720,7 +720,8 @@ def _passes_on(answered: TextRequest | None, text: str) -> bool | None:
 
 # Words of a sentence that says something was (will be) done: "Zapisałem…", "Uwzględnię to", "Przekażę kierownikowi".
 _PROMISE = re.compile(
-    r"\bgenerator\w*\s+(?:\w+\s+)?(?:spróbuj|postara|weźmie|będzie)|\b(?:zapis|zapam|uwzgl|dodał|dodaj[ęe]|dodam|ustawi|przyj[ąę]ł|przyjmuj|przekaz|przekaż|zgłos|przygotow|wyśl|wysł)",
+    r"\bgenerator\w*\s+(?:\w+\s+)?(?:spróbuj|postara|weźmie|będzie)|\bweźmie\b[^.!?]*\bpod uwagę"
+    r"|\b(?:zapis|zapam|uwzgl|dodał|dodaj[ęe]|dodam|ustawi|przyj[ąę]ł|przyjmuj|przekaz|przekaż|zgłos|przygotow|wyśl|wysł)",
     re.I,
 )
 
@@ -730,9 +731,10 @@ NOTHING_MORE = re.compile(r"\s*\bnic więcej nie (?:trzeba|musisz|potrzeba)\b[^.
 
 
 def without_promises(answer: str) -> str:
-    """The model's words without the sentences saying the wish is (will be) saved or passed on, for a message of
-    which the app saved nothing: "Zapisałem Twoją prośbę." above "O którą osobę chodzi?" would not be true."""
-    return " ".join(x for x in readings.sentences(answer) if not _PROMISE.search(x))
+    """The model's words without the sentences saying the wish is (will be) saved or passed on, and those that went on
+    about it ("Sprawdzisz to w…"), for a message of which the app saved nothing: "Zapisałem Twoją prośbę." above
+    "O którą osobę chodzi?" would not be true."""
+    return readings.without(answer, _PROMISE.search)
 
 
 UNCLEAR_QUESTION = "Nie wiem na pewno, o co chodzi. Napisz dokładniej: kogo, kiedy albo której zmiany to dotyczy?"
@@ -1247,6 +1249,7 @@ def _checked_preferences(
     outcome.raw = raw
     if reply.only_pauses or reply.replaces_request is not None:
         outcome.reply = without_promises(outcome.reply)  # "Zapisałem przerwę" with nothing saved
+        outcome.reply = outcome.reply or ("" if notes else NOT_UNDERSTOOD_REPLY)
     if notes:
         outcome.reply = without_promises(outcome.reply)
         saved = [] if other_days else ["Tej prośby nie zapisuję."]
@@ -2168,21 +2171,28 @@ def _without_proposals(reply: str) -> str:
     return " ".join(x for x in readings.sentences(reply) if not re.search(announces, x, re.I))
 
 
+# "Od razu mogę wpisać tylko Annę", "Ewa może ją zastąpić": who could take a shift, not a change that is being made.
+_COULD = re.compile(r"\b(?:m[oó][żg]\w*|da się)\b", re.I)
+_TO_DO = re.compile(r"\b(?:wpisać|dopisać|zamienić|zastąpić|zdjąć)\b", re.I)
+
+
 def _about_the_planned(reply: str, people: dict[str, str], writer: str, shown: str) -> str:
     """The model's sentences without a proposal that names somebody the plan is not about: "Proponuję dopisać Annie
     Nowickiej…" stood over the plan's "Anna Wiśniewska", with the surname of the manager who wrote (try-out of
-    1.01.2027). `people`: the location's people by label; `writer`: the full name of who wrote; `shown`: the plan's own
-    lines and the message, where a person may be named."""
+    1.01.2027). An answer to "kto może ją zastąpić?" keeps the people who could (`_COULD`). `people`: the location's
+    people by label; `writer`: the full name of who wrote; `shown`: the plan's own lines and the message, where a
+    person may be named."""
     surnames = {name.split()[-1] for name in (*people, writer) if len(name.split()) > 1}
     forms = {surname: rf"\b{tools._name_forms(surname)}\b" for surname in surnames}
     # In the answer a surname has its capital letter; the manager may have written it without one.
     others = [re.compile(form) for form in forms.values() if not re.search(form, shown, re.I)]
     announces = r"\b(?:proponuj|przygotowa|zapi[sz]|wpis|dopis|zamieni|zastąpi|zdejm)"
-    return " ".join(
-        sentence
-        for sentence in readings.sentences(reply)
-        if not (re.search(announces, sentence, re.I) and any(pattern.search(sentence) for pattern in others))
-    )
+
+    def is_about_others(sentence: str) -> bool:
+        said = _TO_DO.sub("", sentence) if _COULD.search(sentence) else sentence
+        return bool(re.search(announces, said, re.I)) and any(pattern.search(sentence) for pattern in others)
+
+    return " ".join(sentence for sentence in readings.sentences(reply) if not is_about_others(sentence))
 
 
 # "Po zatwierdzeniu zapisze się w „Ustaleniach” i ułoży się według niego grafik": accepting arranges nothing by itself.
@@ -2192,10 +2202,10 @@ _ARRANGES = re.compile(r"\bpo zatwierdzeniu\b.*\buł[oó]ż(?:y|ę|ymy|ony zosta
 def _without_app_claims(reply: str) -> str:
     """The model's sentences without those about what the app is going to check and where a change of shifts is saved:
     it was checked already, and only the plan knows where ("od razu w opublikowanym grafiku" stood next to the plan's
-    "zmienię szkic", 29.12.2026)."""
+    "zmienię szkic", 29.12.2026). Nor is there a „Kiedy mogę” in the manager's „Dyspozycje” (1.01.2027)."""
     claims = (
         r"\baplikacja\b.*\b(?:sprawdzi|poka[żz]e|znajdzie|zapisze|zapyta|wpisze|ustali)\b|\bpo zatwierdzeniu\b"
-        r"|\b(?:sprawdzisz|zobaczysz)\b.*\b(?:grafiku?\b|planie)|\bopublikowan\w+ grafik\w*.*\bod razu\b"
+        r"|\b(?:sprawdzisz|zobaczysz)\b.*(?:\bgrafiku?\b|\bplanie|„Kiedy mogę”)|\bopublikowan\w+ grafik\w*.*\bod razu\b"
         r"|\bod razu\b.*\bopublikowan\w+ grafik"
     )
     return " ".join(x for x in readings.sentences(reply) if not re.search(claims, x, re.I))

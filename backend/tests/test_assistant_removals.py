@@ -378,6 +378,82 @@ class TestSchedules:
         assert blocked(body)
 
 
+GENITIVE = ("stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca", "lipca", "sierpnia", "września")
+GENITIVE += ("października", "listopada", "grudnia")
+
+
+class TestWeeklyPeriods:
+    """A location that plans week by week has a few periods in a month, and the model names the month (1.01.2027)."""
+
+    @pytest.fixture
+    def weeks(self, bakery):
+        first = (bakery["today"].replace(day=1) + timedelta(days=95)).replace(day=1)
+        rows = []
+        for day in (4, 11, 18):
+            start = first.replace(day=day)
+            row = SchedulePeriod.objects.create(
+                location=bakery["location"], start=start, end=start + timedelta(days=6), status="draft"
+            )
+            ScheduleVersion.objects.create(period=row, number=1, status="draft")
+            rows.append(row)
+        return rows
+
+    @pytest.mark.parametrize(
+        ("words", "which"),
+        [
+            ("4–10 {month}", 0),
+            ("od 11 do 17 {month}", 1),
+            ("18.{number:02}–24.{number:02}", 2),
+            ("tydzień, w którym jest 6 {month}", 0),
+            ("dzień 19.{number:02}", 2),
+        ],
+    )
+    def test_the_days_the_manager_wrote_settle_which(self, api, bakery, say, weeks, words, which):
+        month = weeks[0].start
+        said = words.format(month=GENITIVE[month.month - 1], number=month.month)
+        body = say(f"Usuń szkic grafiku na {said}", gone("draft", month=month_of(month)))
+        [entry] = body["to_confirm"]
+        assert span(weeks[which].start, weeks[which].end) in entry["line"]
+        assert confirm(api, body).status_code == 200
+        assert [ScheduleVersion.objects.filter(period=row).exists() for row in weeks] == [n != which for n in range(3)]
+
+        undo = say(f"Przywróć szkic grafiku na {said}", back("schedule", month=month_of(month)))
+        assert confirm(api, undo).status_code == 200
+        assert ScheduleVersion.objects.filter(period=weeks[which]).exists()
+
+    def test_days_from_the_model_settle_it_too(self, api, bakery, say, weeks):
+        days = f"{weeks[1].start}..{weeks[1].end}"
+        body = say("Usuń szkic na tamten tydzień", gone("draft", month=days))
+        assert span(weeks[1].start, weeks[1].end) in body["to_confirm"][0]["line"]
+        body = say("Usuń okres", gone("period", month=str(weeks[2].start)))
+        assert span(weeks[2].start, weeks[2].end) in body["to_confirm"][0]["line"]
+
+    @pytest.mark.parametrize("answer", ["{day} {month}", "{day}"])
+    def test_only_the_month_is_asked_about_and_a_day_answers(self, api, bakery, say, weeks, answer):
+        month = month_of(weeks[0].start)
+        asked = say("Usuń szkic grafiku", gone("draft", month=month))
+        assert asked["to_confirm"] == [] and removals.is_ours(asked["question"])
+        assert "są w tym lokalu 3 okresy: " in asked["question"]
+
+        # The draft stays a draft whatever the model makes of an answer that is only a day.
+        words = answer.format(day=12, month=GENITIVE[weeks[0].start.month - 1])
+        body = say(words, gone("schedule", month=month))
+        [entry] = body["to_confirm"]
+        assert entry["line"].startswith(f"Usunę szkic grafiku na {span(weeks[1].start, weeks[1].end)}")
+
+    def test_days_of_two_periods_are_asked_about(self, api, bakery, say, weeks):
+        body = say("Usuń szkice z 6 i 12", gone("draft", month=f"{weeks[0].start}..{weeks[1].end}"))
+        assert body["to_confirm"] == [] and "są w tym lokalu 2 okresy: " in body["question"]
+
+
+def test_what_people_lose_is_counted_in_plain_polish(api, bakery, say):
+    b = bakery
+    for person, day in (("ewa", 2), ("ola", 3)):
+        b["shift"](b[person], b["today"] + timedelta(days=day))
+    body = say("Wycofaj opublikowany grafik", gone("schedule"), screen=b["period"])
+    assert "pracownikom znikną 2 zmiany, w tym 2 z osobami." in body["to_confirm"][0]["line"]
+
+
 class TestRestoring:
     def test_nothing_to_restore_and_nothing_of_mine(self, api, bakery, say):
         b = bakery

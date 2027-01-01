@@ -1039,7 +1039,10 @@ class Removal(BaseModel):
     name: str = Field(
         description="The position, the kind of shift or the person, exactly as listed; '' for a schedule or a period."
     )
-    month: str = Field(description="draft, schedule, period: the month the manager named, YYYY-MM; '' when none.")
+    month: str = Field(
+        description="draft, schedule, period: what the manager named: a month YYYY-MM, a day YYYY-MM-DD or days "
+        "YYYY-MM-DD..YYYY-MM-DD; '' when none."
+    )
 
     @model_validator(mode="before")
     @classmethod
@@ -1053,7 +1056,7 @@ class Restore(BaseModel):
 
     what: Literal["position", "shift_type", "person", "schedule", "period", "rate", "supplement", "other", "last"]
     name: str = Field(description="What it was called, in the manager's words; '' when not said.")
-    month: str = Field(description="schedule, period: the month the manager named, YYYY-MM; '' when none.")
+    month: str = Field(description="schedule, period: the month, day or days the manager named, as in removals.")
 
     @model_validator(mode="before")
     @classmethod
@@ -1172,11 +1175,11 @@ Przewodnik po aplikacji kierownika:
   godziny do zatwierdzenia lub odrzucenia, „Zmień godziny sam” dla zmian z opublikowanego grafiku: nowe godziny
   wchodzą prosto do niego, godziny w miesiącu na osobę i lokal z nadgodzinami i krótszymi zmianami,
   wypłaty brutto, plik CSV), „Historia zmian” (kto, kiedy i co zmienił w zasadach, stawkach i dodatkach, kto
-  opublikował grafik i zaprosił kierownika, z wartością przed i po; na pytanie, kto coś zmienił, odpowiadaj
-  z narzędzia change_history), „Usunięte” (to, co usunięto w ostatnich 24 godzinach: grafik, okres, stanowisko,
-  rodzaj zmiany, osoba zdjęta z lokalu, stawka, dodatek; „Przywróć” cofa usunięcie razem z tym, co zniknęło przy
-  okazji, a po 24 godzinach już się nie da; usunąć i przywrócić można też tutaj, punkt 15), „Dostęp” (kod dostępu
-  i do kiedy działa).
+  opublikował grafik, zaprosił kierownika, nadał albo odebrał jego rolę, usunął coś i przywrócił, z wartością przed
+  i po; na pytanie, kto coś zmienił, odpowiadaj z narzędzia change_history), „Usunięte” (to, co usunięto
+  w ostatnich 24 godzinach: grafik, okres, stanowisko, rodzaj zmiany, osoba zdjęta z lokalu, stawka, dodatek;
+  „Przywróć” cofa usunięcie razem z tym, co zniknęło przy okazji, a po 24 godzinach już się nie da; usunąć
+  i przywrócić można też tutaj, punkt 15), „Dostęp” (kod dostępu i do kiedy działa).
   Godziny i wypłata zmiany należą do osoby, która jest na niej w opublikowanym grafiku. Oddanie zmiany ani
   zgłoszenie się chętnego niczego nie zmienia: do zatwierdzenia (albo, przy przejęciu bez zatwierdzania, do
   wzięcia) zmiana i jej koszt są osoby oddającej, chętny czeka i nic mu się nie liczy. Po zatwierdzeniu wszystkie
@@ -1238,6 +1241,7 @@ Przewodnik po aplikacji kierownika:
   rozmową, przy słowie „Lokal”. Gdy wiadomość dotyczy innego lokalu, pod odpowiedzią jest przycisk
   „Przejdź do rozmowy: …”, który otwiera tamtą rozmowę z tą wiadomością w polu (starsza aplikacja na telefonie
   go nie ma).
+- „Kiedy mogę” to ekran pracownika; w panelu kierownika te same dni są w „Kto kiedy może”, w zakładce „Dyspozycje”.
 - Ułożony grafik, także jeszcze nieopublikowany, blokuje dni tego okresu w kalendarzach pracowników („Kiedy mogę”).
   Kierownik może je wtedy zmienić za pracownika („Zmień” w „Kto kiedy może” albo tutaj); grafik się od tego nie
   zmienia, więc trzeba go poprawić albo ułożyć od nowa. Żeby pracownicy zmienili je sami, trzeba usunąć szkic
@@ -2472,8 +2476,9 @@ Jedna pozycja removals to jedna rzecz, którą kierownik każe usunąć. Przez 2
   od nowa”). what schedule: opublikowany grafik („wycofaj opublikowany grafik lutego”, „usuń grafik, który widzą
   pracownicy”). Gdy nie napisał, czy chodzi o szkic, czy o opublikowany („usuń grafik na luty”): draft, aplikacja
   sprawdzi, co jest. what period: cały okres grafiku razem z dyspozycjami („usuń okres lutego”, „okres na marzec
-  dodałem przez pomyłkę”). Przy tych trzech name zostaw '', a month to miesiąc, który nazwał, jako YYYY-MM („na
-  luty” = najbliższy luty, licząc od „Dzisiaj”); gdy nie nazwał miesiąca, ''.
+  dodałem przez pomyłkę”). Przy tych trzech name zostaw '', a month to termin, który nazwał: miesiąc jako YYYY-MM
+  („na luty” = najbliższy luty, licząc od „Dzisiaj”), dzień jako YYYY-MM-DD („grafik, w którym jest 6 stycznia”),
+  kilka dni jako YYYY-MM-DD..YYYY-MM-DD („na 4–10 stycznia”, „na przyszły tydzień”); gdy nie nazwał terminu, ''.
 - Kilka rzeczy w jednej wiadomości to kilka pozycji. Tylko to, co wiadomość każe usunąć: niczego nie dopisuj.
 
 Jedna pozycja restores to jedna usunięta rzecz, która ma wrócić („przywróć stanowisko Kasjer”, „cofnij usunięcie

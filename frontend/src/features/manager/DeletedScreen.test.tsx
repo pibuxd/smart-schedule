@@ -83,7 +83,7 @@ describe('DeletedScreen', () => {
     api({})
     show()
     expect(await screen.findByRole('heading', { name: 'Nic nie czeka na przywrócenie' })).toBeInTheDocument()
-    expect(screen.getByText(/przez 24 godziny znajdziesz je tutaj/)).toBeInTheDocument()
+    expect(screen.getByText(/przez 24 godziny znajdziesz to tutaj/)).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Wcześniej' })).not.toBeInTheDocument()
   })
 

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import logging
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Any
@@ -56,7 +57,11 @@ WHICH_POSITION = "Które stanowisko usunąć? Stanowiska w tym lokalu: {names}."
 WHICH_SHIFT = "Który rodzaj zmiany usunąć? Zmiany w ustawieniach tego lokalu: {names}."
 WHO = "Kogo usunąć z lokalu? Napisz imię i nazwisko."
 WHICH_MONTH = "Na który miesiąc? Napisz miesiąc grafiku, który mam usunąć."
-_QUESTIONS = (WHICH_POSITION, WHICH_SHIFT, WHO, WHICH_MONTH)
+# The manager answers it with a day ("6 stycznia"), so it is a question: a refusal would not wait for the answer.
+WHICH_PERIOD = (
+    "Który okres grafiku? Na {month} są w tym lokalu {count}: {spans}. Napisz dzień, który jest tylko w jednym z nich."
+)
+_QUESTIONS = (WHICH_POSITION, WHICH_SHIFT, WHO, WHICH_MONTH, WHICH_PERIOD)
 
 NO_POSITION = "Nie ma stanowiska „{name}” w tym lokalu."
 NO_SHIFT = "Nie ma rodzaju zmiany „{name}” w ustawieniach tego lokalu."
@@ -64,7 +69,6 @@ SHIFT_IN_A_RULE = "Najpierw zmień lub wyłącz zasadę lokalu, która używa te
 NO_PERSON = "Nie znam osoby „{name}” w tym lokalu albo pasuje do niej kilka osób."
 YOURSELF = "Siebie z lokalu tutaj nie usuniesz. Zrób to w „Pracownicy”."
 NO_PERIOD = "W tym lokalu nie ma okresu grafiku na {month}."
-SEVERAL_PERIODS = "Na {month} są w tym lokalu {count} okresy: {spans}. Napisz dzień, który jest tylko w jednym z nich."
 NO_SCHEDULE = "Okres {span} nie ma jeszcze żadnego grafiku."
 NO_DRAFT = (
     "W okresie {span} nie ma szkicu, jest tylko opublikowany grafik. Żeby go usunąć, napisz „usuń opublikowany "
@@ -170,8 +174,11 @@ def _offers(count: int, whose: str = "") -> str:
 
 
 def _month(value: str) -> tuple[date, date] | None:
-    """ "2027-02" is the month, "2027-02-14" the day."""
+    """ "2027-02" is the month, "2027-02-14" the day, "2027-02-08..2027-02-14" those days."""
     value = (value or "").strip()
+    if ".." in value:
+        ends = [readings._parse_date(end.strip()) for end in value.split("..")]
+        return (min(ends), max(ends)) if len(ends) == 2 and None not in ends else None
     if re.fullmatch(r"\d{4}-\d{2}", value):
         first = readings._parse_date(f"{value}-01")
         if first is None:
@@ -186,11 +193,63 @@ def _month_words(days: tuple[date, date]) -> str:
     from apps.assistant.tools import MONTH_NAMES
 
     first, last = days
-    return f"{first.day}.{first:%m.%Y}" if first == last else f"{MONTH_NAMES[first.month - 1]} {first.year}"
+    if first == last:
+        return f"{first.day}.{first:%m.%Y}"
+    whole = (
+        first.day == 1 and (last + timedelta(days=1)).day == 1 and (first.year, first.month) == (last.year, last.month)
+    )
+    return f"{MONTH_NAMES[first.month - 1]} {first.year}" if whole else span(first, last)
 
 
-def _period(location: Location, row, screen: SchedulePeriod | None, out: Changes, ask) -> SchedulePeriod | None:
-    """The period of this location the manager means: the month they named, else the one on their screen."""
+# A day with its month, "6 stycznia" or "6.01"; a number alone is a day only in an answer ("6", "szóstego" is not read).
+_DAY = re.compile(r"(?<![\d:.,-])(\d{1,2})(?:\.(\d{1,2})(?![\d:])|\s+([^\W\d]{3,}))")
+_NUMBER = re.compile(r"(?<![\d:.,])(\d{1,2})(?![\d:])")
+
+
+def _days_written(text: str, answering: bool) -> tuple[set[tuple[int, int]], set[tuple[int, int | None]]]:
+    """What the manager's own words say about days: ranges as (first day, last day), and single days as (day, month),
+    without the month in an answer that is only a number."""
+    from apps.assistant.tools import MONTH_WORD
+
+    ranges = {(int(first), int(last)) for first, last in readings._RANGE.findall(text)}
+    days: set[tuple[int, int | None]] = set()
+    for day, number, word in _DAY.findall(text):
+        named = MONTH_WORD.match(word) if word else None
+        month = int(number) if number else int(named.lastgroup[1:]) if named else None
+        if month:
+            days.add((int(day), month))
+    if answering and not days and not ranges:
+        days = {(int(day), None) for day in _NUMBER.findall(text)}
+    return ranges, days
+
+
+def _the_one[T](items: list[T], ends: Callable[[T], tuple[date, date]], days: tuple[date, date], text: str, answering):
+    """Of several periods of the days the model gave, those the manager's words point at: a location that plans week
+    by week has a few in a month, and the model named only the month (1.01.2027: "Usuń szkic grafiku na 4–10
+    stycznia"). All of them when the words do not settle it."""
+    if len(items) < 2:
+        return items
+    exact = [item for item in items if ends(item) == days]
+    if exact:
+        return exact
+    ranges, single = _days_written(text, answering)
+    whole = [item for item in items if (ends(item)[0].day, ends(item)[1].day) in ranges]
+    if whole:
+        return whole
+
+    def holds(item: T) -> bool:
+        first, last = ends(item)
+        inside = (first + timedelta(days=n) for n in range((last - first).days + 1))
+        return any((day.day, month) in single for day in inside for month in (day.month, None))
+
+    return [item for item in items if holds(item)] or items
+
+
+def _period(
+    location: Location, row, screen: SchedulePeriod | None, out: Changes, ask, text: str, answering: bool
+) -> SchedulePeriod | None:
+    """The period of this location the manager means: the month or the days they named, else the one on their
+    screen."""
     days = _month(row.month)
     if days is None:
         if screen is not None and screen.location_id == location.pk:
@@ -205,9 +264,11 @@ def _period(location: Location, row, screen: SchedulePeriod | None, out: Changes
     if not rows:
         out.refuse(NO_PERIOD.format(month=_month_words(days)))
         return None
+    rows = _the_one(rows, lambda one: (one.start, one.end), days, text, answering)
     if len(rows) > 1:
+        count = _count(len(rows), "okres", "okresy", "okresów")
         spans = "; ".join(span(one.start, one.end) for one in rows)
-        out.refuse(SEVERAL_PERIODS.format(month=_month_words(days), count=len(rows), spans=spans))
+        ask(WHICH_PERIOD.format(month=_month_words(days), count=count, spans=spans))
         return None
     return rows[0]
 
@@ -256,7 +317,8 @@ def _of_schedule(period: SchedulePeriod, row, text: str, out: Changes) -> dict[s
         else:
             line += " Pracownicy znowu będą mogli zmieniać dyspozycje na te dni."
     else:
-        line = f"Usunę opublikowany grafik na {days}: pracownikom zniknie {shifts}{staffed}."
+        gone = plural(found.shifts, "zniknie", "znikną", "zniknie")
+        line = f"Usunę opublikowany grafik na {days}: pracownikom {gone} {shifts}{staffed}."
         if found.people_told:
             told = plural(found.people_told, "osoba dostanie", "osoby dostaną", "osób dostanie")
             line += f" {found.people_told} {told} powiadomienie."
@@ -413,6 +475,11 @@ def _is_named(row: Deletion, wanted, said: list[str]) -> bool:
     return bool(name) and written.names_thing(str(name), said)
 
 
+def _days_of(row: Deletion) -> tuple[date, date]:
+    """The days of a deleted schedule or period; `_is_named` has read them already."""
+    return date.fromisoformat(str(row.facts["start"])), date.fromisoformat(str(row.facts["end"]))
+
+
 def _when(row: Deletion) -> str:
     at = timezone.localtime(row.deleted_at)
     return f"{at.day}.{at:%m} o {at:%H:%M}"
@@ -434,6 +501,9 @@ def _to_restore(ctx: TenantContext, location: Location, wanted, said: list[str],
     # The other kinds (a closed day, a spare set) have no name to look for: the list is short, so the app shows it.
     said_which = bool(kinds) and bool(wanted.name.strip() or wanted.month.strip())
     found = named if (named or said_which) else of_kind
+    days = _month(wanted.month)
+    if days and wanted.what in ("schedule", "period"):
+        found = _the_one(found, _days_of, days, said[0] if said else "", False)
     if not found:
         what = wanted.name.strip()[:60] or WHAT_WORDS.get(wanted.what, "ta rzecz")
         out.refuse(NOT_THERE.format(what=what))
@@ -479,6 +549,8 @@ def check(
 
     # What to delete must stand in this very message; only an answer to the app's question leans on the earlier ones.
     named = said if answering else said[:1]
+    # "Usuń szkic grafiku", and then only "6 stycznia": the draft is still the one they told to delete.
+    which = next((one for one in named if _ABOUT_DRAFT.search(one) or _ABOUT_PUBLISHED.search(one)), text)
     seen: set[tuple[str, str]] = set()
     for row in removals:
         if len(out.removals) == MAX_REMOVALS:
@@ -491,10 +563,10 @@ def check(
         elif row.what == "person":
             entry = _of_person(ctx, location, row, named, out, ask)
         else:
-            period = _period(location, row, screen, out, ask)
+            period = _period(location, row, screen, out, ask, text, answering)
             if period is None:
                 continue
-            entry = _of_period(period, out) if row.what == "period" else _of_schedule(period, row, text, out)
+            entry = _of_period(period, out) if row.what == "period" else _of_schedule(period, row, which, out)
         if entry is None:
             continue
         key = (entry["what"], next(value for name, value in entry.items() if name.endswith("_id")))

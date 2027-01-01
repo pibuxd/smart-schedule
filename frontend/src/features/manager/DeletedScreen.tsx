@@ -90,7 +90,7 @@ function Lists({
       {data.waiting.length === 0 ? (
         <EmptyState title="Nic nie czeka na przywrócenie">
           <p className="m-0">
-            Gdy usuniesz grafik, okres grafiku, stawkę albo dodatek, przez 24 godziny znajdziesz je tutaj.
+            Gdy usuniesz grafik, osobę z lokalu, stawkę albo coś z ustawień lokalu, przez 24 godziny znajdziesz to tutaj.
           </p>
         </EmptyState>
       ) : (

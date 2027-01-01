@@ -36,6 +36,9 @@ NO_CARD = (
     "Ta wersja aplikacji nie ma przycisku do tej prośby. Zaktualizuj aplikację albo poproś o urlop na stronie "
     "grafikomat.app, w „Kiedy mogę”."
 )
+# The same screens once the button could not ask any more: without the card nothing else would say what became of it.
+NO_CARD_DONE = "Ten urlop znajdziesz na stronie grafikomat.app, w „Kiedy mogę”, w części „Twoje urlopy”."
+NO_CARD_OVER = "Ta propozycja urlopu jest już nieaktualna."
 
 WHICH_DAYS = "Napisz, od kiedy do kiedy chcesz urlop."
 PAST = "Te dni już minęły: {days}."
@@ -184,10 +187,12 @@ def card_now(row: TextRequest) -> dict[str, Any] | None:
 
 
 def ready_now(card: dict[str, Any] | None, shows: bool) -> str:
-    """The sentence under the answer while the button can still ask: for a screen that has the card (`shows`), where
-    to press; for an older phone app, where else to do it."""
-    if card is None or card["status"] is not None:
+    """The sentence under the answer. For a screen that has the card (`shows`): where to press while the button can
+    still ask, later the card says the rest. For an older phone app: where else to ask, and then what became of it."""
+    if card is None:
         return ""
     if not shows:
-        return NO_CARD
+        return NO_CARD if card["status"] is None else NO_CARD_DONE if card["status"] == "done" else NO_CARD_OVER
+    if card["status"] is not None:
+        return ""
     return READY if card["needs_approval"] else READY_OWN

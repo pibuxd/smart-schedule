@@ -30,8 +30,9 @@ def without_leave(text: str | None) -> str | None:
     leave data (docs/plan.md 86)."""
     from apps.assistant import calendars, leave_asking, marking
 
-    # The sentence about "Poproś o urlop" is there only while the leave has not been asked for.
-    asked = (leave_asking.ON_LEAVE, leave_asking.READY, leave_asking.READY_OWN, leave_asking.NO_CARD)
+    # The sentence about "Poproś o urlop" says whether the leave has been asked for.
+    asked = (leave_asking.ON_LEAVE, leave_asking.READY, leave_asking.READY_OWN)
+    asked += (leave_asking.NO_CARD, leave_asking.NO_CARD_DONE, leave_asking.NO_CARD_OVER)
     for template in (marking.ON_LEAVE, calendars.ON_LEAVE, *asked):
         words = re.escape(template).replace(r"\{name\}", ".*?").replace(r"\{days\}", ".*?")
         text = re.sub(rf"\s*{words}", "", text) if text else text

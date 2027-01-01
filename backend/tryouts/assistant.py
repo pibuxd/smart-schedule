@@ -893,6 +893,15 @@ if PART in ("", "5"):
     )
     as_manager("O8 dzień bez grafiku", [], f"Wpisz {ACC[z]} 10 marca na rano.")
     as_manager("O9 kto może", [n], f"Kto może przyjść {d(n)} rano zamiast {GEN[who(n, 'Ranna')[0]]}?")
+
+    def keeps_who_could(message, reply, lines, notes, more):
+        """The plan is about the one who does not come, but the answer still says who could (1.01.2027)."""
+        surnames = [p.membership.user.last_name for p in staff.values() if p.membership.user.last_name]
+        said = [name for name in surnames if name in (more["raw"].get("reply") or "") and name not in reply]
+        return f"w odpowiedzi nie ma osób, które nazwał model: {said}" if said else ""
+
+    absent = who(n, "Ranna")[0]
+    as_manager("O20 nie przyjdzie", [n], f"{absent} nie przyjdzie {d(n)}, kto może zastąpić?", check=keeps_who_could)
     busy = max(SELLERS, key=lambda n: sum(1 for day in JAN for *_, w in on(day) if w == n))
     own = [day for day in JAN for *_, w in on(day) if w == busy]
     as_employee("E12 choroba", busy, [], f"jestem chora, nie przyjde {d(own[0])}")
@@ -2338,6 +2347,32 @@ if PART in ("", "15"):
             entries("Kasjer", "szkic grafiku", count=2)(message, reply, lines, notes, more)
             or ("" if lines else "zwykłej zmiany (dyspozycje) nie ma w planie")
         ),
+    )
+
+    def weekly_may():
+        """A location that plans week by week: three periods with drafts in one month (1.01.2027)."""
+        for day in (3, 10, 17):
+            week = SchedulePeriod.objects.create(
+                location=rynek, start=date(2027, 5, day), end=date(2027, 5, day + 6), status="draft"
+            )
+            ScheduleVersion.objects.create(period=week, number=1, status="draft")
+
+    as_manager(
+        "R15 szkic jednego tygodnia",
+        [],
+        "Usuń szkic grafiku na 10–16 maja",
+        setup=weekly_may,
+        only=("removals",),
+        check=entries("10.05.2027"),
+    )
+    as_manager(
+        "R16 tylko miesiąc, potem dzień",
+        [],
+        "Usuń szkic grafiku na maj",
+        "19 maja",
+        setup=weekly_may,
+        only=("removals",),
+        check=each(none("Który okres grafiku", "3.05.2027"), entries("szkic grafiku na 17.05.2027")),
     )
 
 if PART in ("", "16"):

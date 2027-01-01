@@ -73,12 +73,12 @@ class TenantContext:
 
     def require_manager(self) -> None:
         if not self.is_manager:
-            raise HttpError(403, "Ta czynność jest dostępna tylko dla menedżera.")
+            raise HttpError(403, "Ta czynność jest dostępna tylko dla kierownika.")
 
     def require_manager_of(self, location: Location) -> None:
         """The owner, or a manager assigned to this location."""
         if not self.managed_locations().filter(pk=location.pk).exists():
-            raise HttpError(403, "Ta czynność jest dostępna tylko dla menedżera tego lokalu.")
+            raise HttpError(403, "Ta czynność jest dostępna tylko dla kierownika tego lokalu.")
 
     def require_writable(self) -> None:
         """Refuse changes when the company's access has expired (402, so the frontend can tell it apart)."""

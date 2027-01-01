@@ -17,7 +17,7 @@ from ninja import Field, Router, Schema
 from apps.accounts.models import bank_account_text
 from apps.core.csv_file import csv_file
 from apps.core.months import month_range
-from apps.core.names import polish_order
+from apps.core.names import by_surname, polish_order
 from apps.core.schemas import ErrorOut
 from apps.pay.services import Pay, PayRules, amounts_total
 from apps.scheduling.models import Assignment, ScheduleVersion
@@ -214,7 +214,11 @@ def _report_and_days(ctx: TenantContext, first: date, nxt: date) -> tuple[HoursR
     by_day = {employee_id: _rounded_days(days) for employee_id, days in day_seconds.items()}
     weeks = _weeks(first, nxt)
     result = []
-    for employee_id, profile in people.items():
+    # By the main location, then by surname, as every list of people.
+    listed = sorted(
+        people.items(), key=lambda p: (polish_order(p[1].home_location.name), by_surname(p[1].membership.user))
+    )
+    for employee_id, profile in listed:
         result.append(
             EmployeeHoursOut(
                 employee_id=employee_id,
@@ -240,7 +244,6 @@ def _report_and_days(ctx: TenantContext, first: date, nxt: date) -> tuple[HoursR
                 bank_account=profile.membership.user.bank_account,
             )
         )
-    result.sort(key=lambda r: (polish_order(r.home_location_name), polish_order(r.name)))
     latest = (
         ctx.qs(Assignment)
         .filter(

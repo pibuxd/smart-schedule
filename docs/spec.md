@@ -442,8 +442,8 @@ Usuniętą rzecz da się przywrócić przez 24 godziny. Potem jej dane znikają 
 „Historia zmian” w panelu mówi, kto, kiedy i co zmienił oraz jak było przedtem. Jest jedna dla zmian z ekranu i z asystenta.
 
 - **Co zapisuje**: zasady lokalu i grupy (także kolejność i przejęcie oddanej zmiany bez zatwierdzania), stawki stanowisk,
-  własne stawki osób, dodatki (także ich usunięcie i [przywrócenie](#cofanie-usunięć)), publikację grafiku i zaproszenie
-  kierownika. Kolejne rodzaje zmian dojdą później.
+  własne stawki osób, dodatki, publikację grafiku, zaproszenie kierownika, nadanie i odebranie jego roli oraz każde
+  usunięcie i [przywrócenie](#cofanie-usunięć): grafiku, okresu, osoby z lokalu, ustawień lokalu, lokalu i grupy.
 - **Każda pozycja** ma czas, osobę i jej rolę w tej chwili, lokal, wartość przed i po oraz dopisek, gdy zmiana przeszła przez
   asystenta. Zespół Grafikomatu podpisuje się jako „Zespół Grafikomatu”.
 - **Kto widzi**: właściciel całą firmę, kierownik swoje lokale, pracownik nic.
@@ -830,7 +830,9 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
     właściciel, a stanowiska i zmiany, której używa włączona zasada, nie da się usunąć.
   - To, co usunąć, musi stać w wiadomości kierownika. Wiadomość, w której nie ma słowa o usuwaniu, niczego nie usuwa,
     cokolwiek odpowie model. „Usuń szkic” nigdy nie usuwa opublikowanego grafiku. Jedna wiadomość usuwa najwyżej 5 rzeczy.
-  - Bez miesiąca chodzi o okres, który kierownik ma na ekranie. Bez nazwy asystent pyta, o co chodzi.
+  - Bez miesiąca chodzi o okres, który kierownik ma na ekranie. Bez nazwy asystent pyta, o co chodzi. Lokal, który układa
+    grafik co tydzień, podaje dni („usuń szkic na 4–10 stycznia”), a przy samym miesiącu asystent wymienia okresy i pyta
+    o dzień.
   - **Przywracanie**: „cofnij to” przywraca to, co ta osoba usunęła ostatnio, a „przywróć stanowisko Kasjer” także to,
     co usunął ktoś inny. Wraca to przez przycisk „Przywróć” i tę samą drogę co lista [„Usunięte”](#cofanie-usunięć),
     więc prawa sprawdzamy jeszcze raz. Gdy pasuje kilka rzeczy, asystent je wymienia i prosi o dokładniejsze polecenie.

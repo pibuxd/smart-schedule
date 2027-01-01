@@ -330,7 +330,7 @@ def invite_to_location(request, location_id: UUID, payload: InvitationIn):
     ctx.require_manager_of(location)
     ctx.require_writable()
     if payload.role == Role.MANAGER and ctx.role != Role.OWNER:
-        raise HttpError(403, "Menedżera może zaprosić tylko właściciel firmy.")
+        raise HttpError(403, "Kierownika może zaprosić tylko właściciel firmy.")
     if payload.role == Role.OWNER and not ctx.is_support:
         raise HttpError(403, "Właściciela firmy zaprasza tylko zespół Grafikomatu.")
     try:
@@ -507,7 +507,7 @@ def make_manager(request, location_id: UUID, payload: PromoteIn):
     ctx, location = context_for(request, Location, location_id)
     _require_owner(ctx)
     ctx.require_writable()
-    membership = managers.promote(ctx.get(EmployeeProfile, pk=payload.employee_id), location)
+    membership = managers.promote(ctx.get(EmployeeProfile, pk=payload.employee_id), location, ctx.user)
     return Status(201, _manager_out(membership, location))
 
 

@@ -365,6 +365,19 @@ describe('EmployeesScreen', () => {
       )
     })
 
+    it('says how many shifts a manager leaves behind, when they leave and not when only the role goes', async () => {
+      const ala = { ...person('e1', 'Ala', 1), is_manager: true, published_shifts: 2, draft_shifts: 5 }
+      show([{ ...alaRuns, also_works_in: [] }], [ala])
+      fireEvent.click(await screen.findByRole('button', { name: 'Odbierz rolę kierownika: Ala Nowak' }))
+      expect(await screen.findByText(/Zostanie w nim pracownikiem/)).toBeInTheDocument()
+      expect(screen.queryByText(/w opublikowanym grafiku/)).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Zostaw' }))
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Usuń z lokalu: Ala Nowak' }))
+      expect(await screen.findByText(/ma jeszcze 2 zmiany w opublikowanym grafiku/)).toBeInTheDocument()
+      expect(screen.getByText(/ma 5 zmian w szkicu grafiku/)).toBeInTheDocument()
+    })
+
     it('removes a manager from the people list together with the role', async () => {
       const calls = show([{ ...alaRuns, also_works_in: [] }], [{ ...person('e1', 'Ala', 1), is_manager: true, published_shifts: 2 }])
       const sheet = await open('Ala Nowak')

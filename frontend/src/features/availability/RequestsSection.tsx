@@ -406,10 +406,9 @@ function RequestStatus({
       </p>
     );
   }
-  if (
-    request.status === "answered" &&
-    (request.reply || request.summary || request.question)
-  ) {
+  if (request.status === "answered") {
+    // Nothing of it waits for the manager. Without any words a card below says everything ("Poproś o urlop").
+    if (!request.reply && !request.summary && !request.question) return null;
     return (
       <div className="grid gap-2">
         {request.reply ? (

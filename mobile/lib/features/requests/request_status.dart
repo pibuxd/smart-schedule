@@ -86,8 +86,9 @@ class RequestStatus extends StatelessWidget {
     if (status == MyRequestOutStatus.superseded) {
       return const Text('Ta prośba została zastąpiona nowszą. Nie wpływa już na układanie grafiku.', style: _small);
     }
-    if (status == MyRequestOutStatus.answered &&
-        (request.reply != null || request.summary != null || request.question != null)) {
+    if (status == MyRequestOutStatus.answered) {
+      // Nothing of it waits for the manager. Without any words a card below says everything ("Poproś o urlop").
+      if (reply == null && request.summary == null && request.question == null) return const SizedBox.shrink();
       return column([
         if (reply != null) reply else if (request.summary != null) Text(request.summary!),
         if (request.question != null) _Question(question: request.question!, waiting: waiting),

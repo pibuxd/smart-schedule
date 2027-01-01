@@ -39,8 +39,31 @@ const FREED = 'Zmiany, które się jeszcze nie zaczęły, staną się wolne. Daw
 /** What "Cofnij" is offered for after "Usuń z lokalu". */
 const REMOVED = 'Usunięto osobę z lokalu.'
 
-/** Who runs the location besides the owner, also those who work no shifts and are on no other list. */
-export function ManagersSection({ locationId }: { locationId: string }) {
+/** How many shifts somebody who leaves the location still has. The counts are of all their locations, so nothing is said
+ * about a person who works in others too. */
+function ShiftsLeft({ employee }: { employee: EmployeeOut }) {
+  if ((employee.other_location_names ?? []).length > 0) return null
+  const published = employee.published_shifts ?? 0
+  const drafted = employee.draft_shifts ?? 0
+  return (
+    <>
+      {published > 0 && (
+        <p className="m-0 rounded-sm bg-prefer-not-soft px-3 py-2 text-ink">
+          {`Ta osoba ma jeszcze ${shifts(published)} w opublikowanym grafiku. Po usunięciu wpisz na nie kogoś innego.`}
+        </p>
+      )}
+      {drafted > 0 && (
+        <p className="m-0 rounded-sm bg-prefer-not-soft px-3 py-2 text-ink">
+          {`Ta osoba ma ${shifts(drafted)} w szkicu grafiku. Po usunięciu ułóż grafik od nowa albo wpisz kogoś ręcznie.`}
+        </p>
+      )}
+    </>
+  )
+}
+
+/** Who runs the location besides the owner, also those who work no shifts and are on no other list. `employees`: the
+ * people of the location, for what a manager who works shifts leaves behind. */
+export function ManagersSection({ locationId, employees }: { locationId: string; employees: EmployeeOut[] }) {
   const { role, readOnly } = useManager()
   const { query, managers } = useManagersOf(locationId)
   const queryClient = useQueryClient()
@@ -61,6 +84,7 @@ export function ManagersSection({ locationId }: { locationId: string }) {
     setAsking({ manager, leave })
   }
   const name = asking ? nameOf(asking.manager) : ''
+  const leaving = asking?.leave ? employees.find((e) => e.id === asking.manager.employee_id) : undefined
   return (
     <Section
       title={managers ? `Kierownicy (${managers.length})` : 'Kierownicy'}
@@ -132,6 +156,7 @@ export function ManagersSection({ locationId }: { locationId: string }) {
             {asking.leave && asking.manager.employee_id && ` ${FREED}`} {CAN_RESTORE}
           </p>
         )}
+        {leaving && <ShiftsLeft employee={leaving} />}
       </ConfirmSheet>
     </Section>
   )
@@ -245,23 +270,13 @@ export function RemoveEmployee({
     if (employee.is_manager) return 'Zniknie z listy pracowników i nie dostanie nowych zmian. Dalej będzie kierownikiem.'
     return 'Zniknie z listy i straci dostęp do firmy w Grafikomacie.'
   }
-  const published = employee.published_shifts ?? 0
   const onSuccess = onDone
   return (
     <div role="alert" className="grid gap-3 rounded-md border border-cannot bg-surface p-4">
       <p className="m-0">
         <b>{question}</b> {`${what()} ${FREED} ${CAN_RESTORE}`}
       </p>
-      {others.length === 0 && published > 0 && (
-        <p className="m-0 rounded-sm bg-prefer-not-soft px-3 py-2 text-ink">
-          {`Ta osoba ma jeszcze ${shifts(published)} w opublikowanym grafiku. Po usunięciu wpisz na nie kogoś innego.`}
-        </p>
-      )}
-      {others.length === 0 && (employee.draft_shifts ?? 0) > 0 && (
-        <p className="m-0 rounded-sm bg-prefer-not-soft px-3 py-2 text-ink">
-          {`Ta osoba ma ${shifts(employee.draft_shifts ?? 0)} w szkicu grafiku. Po usunięciu ułóż grafik od nowa albo wpisz kogoś ręcznie.`}
-        </p>
-      )}
+      <ShiftsLeft employee={employee} />
       {error ? <InlineError>{errorMessage(error, NETWORK_PROBLEM)}</InlineError> : null}
       <Button
         variant="danger"
