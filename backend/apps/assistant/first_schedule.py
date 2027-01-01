@@ -71,12 +71,12 @@ def never_arranged(period: SchedulePeriod) -> bool:
 
 
 def check(location: Location, period: SchedulePeriod) -> tuple[dict[str, Any] | None, str, str]:
-    """(the plan's entry, its line, its note) for a period without a schedule, else (None, "", why not)."""
+    """(the plan's entry, its line, its notes, one in a line) for a period without a schedule, else (None, "", why)."""
     if steps := missing_steps([location.pk])[location.pk]:
         return None, "", NOT_READY.format(missing=", ".join(STEP_WORDS[step] for step in steps))
     said = [_who_is_missing(location, period), LOCKS_NOTE, _short(location, period)]
     entry = {"period_id": str(period.pk), "different": False, "first": True}
-    return entry, LINE.format(label=services._period_label(period)), " ".join(filter(None, said))
+    return entry, LINE.format(label=services._period_label(period)), "\n".join(filter(None, said))
 
 
 def _who_is_missing(location: Location, period: SchedulePeriod) -> str:

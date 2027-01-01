@@ -2311,6 +2311,8 @@ ARRANGE_PUBLISHED = (
 )
 ARRANGE_BUSY = "Grafik na ten okres właśnie się układa. Poczekaj na wynik i napisz polecenie jeszcze raz."
 STALE_RULES = "Zasady z tego planu ktoś zmienił po jego przygotowaniu. Nic nie zapisałem. Wyślij polecenie ponownie."
+KEPT_WHEN_ARRANGED = "Przypięte zmiany, osoby wpisane mimo przeszkód i minione dni zostają bez zmian."
+BACK_TO_THE_DRAFT = "Gdy nowy szkic będzie gorszy, usuń go koszem w „Grafik”, a wróci obecny"
 STALE_ARRANGE = "Grafiku z tego planu nie da się już ułożyć. Napisz polecenie jeszcze raz."
 NOTHING_SAVED = "Nic z tego planu się nie zapisało."
 
@@ -2324,8 +2326,9 @@ def _checked_arrange(
     screen: SchedulePeriod | None = None,
     with_agreements: bool = False,
 ):
-    """(the plan's entry, its line, its note) when the schedule can be arranged, else (None, "", why not): the period
-    of the agreements again or for the first time, another one only for the first time (`first_schedule`).
+    """(the plan's entry, its line, its notes, one in a line) when the schedule can be arranged, else (None, "", why
+    not): the period of the agreements again or for the first time, another one only for the first time
+    (`first_schedule`).
     `with_agreements`: the same plan changes the agreements of `period`."""
     from apps.assistant import calendars, first_schedule
     from apps.scheduling.editing import latest_version, manual_changes
@@ -2353,14 +2356,13 @@ def _checked_arrange(
         line = f"Po zatwierdzeniu ułożę nowy grafik na okres {_period_label(period)}, wyraźnie inny niż obecny."
     else:
         line = f"Po zatwierdzeniu ułożę grafik na okres {_period_label(period)} od nowa."
-    note = "Przypięte zmiany, osoby wpisane mimo przeszkód i minione dni zostają bez zmian."
+    notes = [KEPT_WHEN_ARRANGED]
     lost = manual_changes(newest)
     if lost:
-        note += f" Stracisz ręczne poprawki bez przypięcia: {lost}."
+        notes.append(f"Stracisz ręczne poprawki bez przypięcia: {lost}.")
     # Deleting the new draft makes the current one editable again, with its manual changes (editing.delete_version).
-    note += " Gdy nowy szkic będzie gorszy, usuń go koszem w „Grafik”, a wróci obecny"
-    note += " razem z poprawkami." if lost else "."
-    return {"period_id": str(period.pk), "different": different}, line, note
+    notes.append(f"{BACK_TO_THE_DRAFT}{' razem z poprawkami' if lost else ''}.")
+    return {"period_id": str(period.pk), "different": different}, line, "\n".join(notes)
 
 
 def _asked_first(location, period, text: str, screen, ask: dict[str, Any]) -> bool:
@@ -3254,25 +3256,22 @@ def check_plan(
             "bez obsady, bo generator nie może ich złamać nawet wtedy, gdy brakuje ludzi."
         )
     if new_instructions and len(instructions) - len(removed) + len(new_instructions) > 1:
-        notes.append(
-            "Polecenia mają kolejność: to wyżej wygrywa, gdy nie da się spełnić wszystkich. "
-            "Kolejność możesz zmienić na liście poleceń."
-        )
+        notes.append(ORDER_NOTE)
     if arrange_note:
-        notes.insert(0, arrange_note)
+        notes[:0] = arrange_note.split("\n")
     if new_instructions:
         # First, so the assistant's own words above can never read as a promise of a shift.
         notes.insert(
             0,
-            "Polecenia o osobach są preferencjami. Generator spróbuje je spełnić, ale nie gwarantują przydziału."
+            PREFERENCES_NOTE
             + (
                 ""
                 if shift_changes
-                else ("" if arrange else " Zatwierdzenie nie zmienia gotowego grafiku i nie uruchamia układania.")
+                else ("" if arrange else " Gotowy grafik zostanie bez zmian.")
                 if availability
-                else " Zatwierdzenie nie zmienia dyspozycji."
+                else " Dyspozycje zostaną bez zmian."
                 if arrange
-                else " Zatwierdzenie nie zmienia dyspozycji ani gotowego grafiku i nie uruchamia układania."
+                else " Dyspozycje i gotowy grafik zostaną bez zmian."
             ),
         )
     if hours_changes or hours_decisions:
@@ -3291,9 +3290,9 @@ def check_plan(
         note = CONFIRM_NOTE.format(buttons=", ".join(buttons))
         notes.insert(0, f"{note} {NOT_WITH_THE_REST}" if actions.ordinary(proposed_now()) else note)
     if already and (only_arrange or not rejected):
-        notes.insert(0, f"To już jest ustawione: {'; '.join(already)}.")
+        notes.insert(0, ALREADY_SET.format(what="; ".join(already)))
     if reminder.already and not rejected:
-        notes.insert(0, f"Bez przypomnienia: {'; '.join(reminder.already)}.")
+        notes.insert(0, NOT_REMINDED.format(why="; ".join(reminder.already)))
     changes = bool(actions.in_plan(proposed_now()))
     # The app writes every sentence about a rate; the words of that part stay only when it proposed nothing.
     proposed = rate_answer is not None and actions.asked_for(rate_answer)
@@ -3331,6 +3330,7 @@ def check_plan(
             reply = readings.kept(reply, lambda x: not _ARRANGES.search(x))
         writer = inviter.user.full_name if inviter is not None else ""
         reply = _about_the_planned(reply, people, writer, "\n".join([text, *lines]))
+        reply = _without_the_changes(reply, lines)
         reply = CHANGES_REPLY if not reply or _only_points(reply) else reply
     elif vacation.listed and not question and (not reply or _only_proposes(reply)):
         reply = ""  # the app's list of leaves is the whole answer (`kept_back`)
@@ -3370,6 +3370,25 @@ def check_plan(
         elif not answered:
             plan["notes"].append(elsewhere.REST.format(other=other.name))
     return plan
+
+
+_COUNTS_CHANGES = re.compile(
+    r"Proponuję (?:dwie|dwa|trzy|cztery|pięć|sześć|kilka|\d+) (?:zmian|ustale)\w*[^:\n]*(?=:)", re.I
+)
+
+
+def _without_the_changes(reply: str, lines: list[str]) -> str:
+    """ "Proponuję trzy zmiany na luty: dyspozycje Tomasza, wolne niedziele…" says what stands right under it in the
+    plan: only the start of the sentence stays, a list after it goes too."""
+    counted = _COUNTS_CHANGES.match(reply)
+    if counted is None or len(lines) < 2:
+        return reply
+    first, *rest = reply.split("\n")
+    listed = first.rstrip().endswith(":")
+    after = [] if listed else readings.sentences(first)[1:]
+    while listed and rest and readings.is_item(rest[0]):
+        rest.pop(0)
+    return "\n".join([" ".join([f"{counted[0]}.", *after]), *rest])
 
 
 def _full_stop(text: str) -> str:
@@ -3657,10 +3676,16 @@ def _personal_effects(sc, location, additions, removed, names, shift_names, peri
     return lines
 
 
+ALREADY_SET = "To już jest ustawione: {what}."
+NOT_REMINDED = "Bez przypomnienia: {why}."
+PREFERENCES_NOTE = "Polecenia o osobach są preferencjami: generator spróbuje je spełnić, ale nie gwarantują przydziału."
+ORDER_NOTE = (
+    "Polecenia mają kolejność: to wyżej wygrywa, gdy nie da się spełnić wszystkich. Kolejność możesz zmienić na "
+    "liście poleceń."
+)
 RULES_GO_TO_AGREEMENTS = "Zmiany zasad zapiszę w „Ustaleniach” okresu. „Zasady” lokalu zostaną bez zmian."
 SOFT_RULES_NOTE = (
-    " Zasada bez „bez wyjątków” jest mocnym życzeniem: generator może ją złamać, gdy inaczej zostałaby zmiana bez "
-    "obsady."
+    " Zasadę, która nie jest „bez wyjątków”, generator może złamać, gdy inaczej zostałaby zmiana bez obsady."
 )
 
 

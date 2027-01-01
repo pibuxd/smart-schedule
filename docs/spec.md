@@ -1002,6 +1002,10 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
 - **Odpowiedź da się przeczytać w biegu.** Najpierw jedno zdanie z tym, o co ktoś pyta. Kilka zmian, dni albo osób to lista
   z pogrubionym początkiem punktu („**sob. 2.01:** 14:00–21:00”), na stronie i w aplikacji tak samo. Jedna lub dwie rzeczy
   zostają zwykłym zdaniem.
+- **Propozycja zmian mówi każdą rzecz raz.** Zdanie asystenta mówi krótko, co proponuje, a zmiany są na liście pod nim: najpierw
+  osoba albo zasada, potem zmiana, a pod spodem to, co jest teraz („**Dni pracy z rzędu:** liczba dni: 4”, „Teraz: 6”).
+  Na żółtym tle, nad przyciskiem „Zatwierdź zmiany”, jest tylko to, na co trzeba uważać: co zostało pominięte, nie zadziała
+  albo coś kosztuje. Gdzie zmiany się zapiszą i kto dostanie powiadomienie, mówi mały szary tekst „Po zatwierdzeniu”.
 - Gdy pracuje, widać „Myślę…”. Gdy trwa to długo, rozmowa daje „Sprawdź odpowiedź”.
 - U kierownika Enter wysyła, a Shift+Enter dodaje wiersz. U pracownika wysyła tylko przycisk. Zamknięcie rozmowy nie kasuje
   niewysłanej wiadomości.

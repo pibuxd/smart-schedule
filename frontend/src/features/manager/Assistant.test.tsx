@@ -16,8 +16,12 @@ const command: AssistantCommandOut = {
   status: "ready",
   reply: "Proponuję osobne zmiany.",
   question: null,
-  lines: ["Ania i Kasia: osobno, nie na tej samej zmianie."],
+  changes: [{ title: "Ania i Kasia", text: "osobno, nie na tej samej zmianie.", before: "" }],
   effects: [],
+  already: [],
+  warnings: [],
+  info: [],
+  lines: [],
   notes: [],
   can_apply: true,
   to_confirm: [],
@@ -126,14 +130,14 @@ describe("Assistant chat", () => {
       ).toBeEnabled(),
     );
     fireEvent.click(screen.getByRole("button", { name: "Wyślij wiadomość" }));
-    expect(await screen.findByText(command.lines[0])).toBeInTheDocument();
+    expect(await screen.findByText(command.changes[0].text)).toBeInTheDocument();
     expect(calls.some((c) => c.url.endsWith("/apply"))).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "Zatwierdź zmiany" }));
     expect(
       await screen.findByText(/Zapisane w ustaleniach/),
     ).toBeInTheDocument();
     expect(screen.getByText(command.text)).toBeInTheDocument();
-    expect(screen.getByText(command.lines[0])).toBeInTheDocument();
+    expect(screen.getByText(command.changes[0].text)).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Zatwierdź zmiany" }),
     ).not.toBeInTheDocument();
@@ -145,7 +149,7 @@ describe("Assistant chat", () => {
         ...command,
         can_apply: false,
         informational: true,
-        lines: [],
+        changes: [],
         reply: "Odpoczynek między zmianami określa minimalną przerwę.",
       },
     ]);
@@ -221,7 +225,7 @@ describe("Assistant chat", () => {
         <AssistantPanel locationId="l1" />
       </AsManager>,
     );
-    expect(await screen.findByText(command.lines[0])).toBeInTheDocument();
+    expect(await screen.findByText(command.changes[0].text)).toBeInTheDocument();
 
     down = true;
     const asked = calls.length;
@@ -239,7 +243,7 @@ describe("Assistant chat", () => {
       {
         ...command,
         reply: "Odpoczynek między zmianami określa minimalną przerwę.",
-        lines: [],
+        changes: [],
         can_apply: false,
       },
     ]);
@@ -262,7 +266,7 @@ describe("Assistant chat", () => {
     panel();
     fireEvent.click(await screen.findByRole("button", { name: "Odrzuć" }));
     expect(await screen.findByText(/Propozycja odrzucona/)).toBeInTheDocument();
-    expect(screen.getByText(command.lines[0])).toBeInTheDocument();
+    expect(screen.getByText(command.changes[0].text)).toBeInTheDocument();
   });
 
   it("disables posting and approvals in read-only mode", async () => {
@@ -404,7 +408,7 @@ it("keeps a plan of hours open after the period is published and says where the 
     {
       ...command,
       text: "Ewa wyszła dziś o 12",
-      lines: ["Zmienię godziny: Ewa Nowak, sob. 21.11, 06:00–12:00 zamiast 06:00–14:00 (krócej o 2 h)."],
+      changes: [{ title: "Ewa Nowak", text: "sob. 21.11, 06:00–12:00 zamiast 06:00–14:00 (krócej o 2 h).", before: "" }],
       consumed_at: new Date().toISOString(),
       has_hours: true,
       hours_only: true,
@@ -428,7 +432,7 @@ it("keeps a plan about availability open after the period is published and says 
       {
         ...command,
         text: "Ewa nie może 5 i 12 stycznia",
-        lines: ["Zmienię dyspozycje: Ewa Nowak, wt. 05.01, wt. 12.01: „nie mogę”."],
+        changes: [{ title: "Ewa Nowak", text: "wt. 05.01, wt. 12.01: „nie mogę”.", before: "" }],
         consumed_at: new Date().toISOString(),
         has_availability: true,
         outside_agreements: true,
@@ -502,7 +506,7 @@ it("follows the arranging an accepted plan started, with a link to the new draft
   let row: AssistantCommandOut = {
     ...command,
     text: "Ten grafik mi nie pasuje, ułóż inny",
-    lines: ["Po zatwierdzeniu ułożę nowy grafik na okres 01.12–31.12.2026, wyraźnie inny niż obecny."],
+    changes: [{ title: "", text: "Po zatwierdzeniu ułożę nowy grafik na okres 01.12–31.12.2026, wyraźnie inny niż obecny.", before: "" }],
     changes_agreements: false,
     arranges: true,
   };
@@ -614,7 +618,7 @@ describe("a change with a button of its own", () => {
 
   it("alone in a plan it can be rejected, and shows the old and the new value", async () => {
     const asked = chat({
-      lines: [],
+      changes: [],
       can_apply: false,
       to_confirm: [{ ...jan, before: "31,00 zł", after: "34,00 zł" }],
     });
@@ -647,7 +651,7 @@ describe("a change with a button of its own", () => {
 
   it("after a day there is no button any more", async () => {
     chat({
-      lines: [],
+      changes: [],
       can_apply: false,
       expires_at: new Date(Date.now() - 1000).toISOString(),
     });
@@ -672,9 +676,9 @@ it("sends a file with a list of people and shows the invitations to accept", asy
           file_name: sent.file.name,
           text: sent.text || "Zaproś osoby z tego pliku.",
           reply: "Znalazłem 2 osoby.",
-          lines: [
-            "Zaproszę: Anna Kowalska, 512 345 678, Kasa.",
-            "Zaproszę: Jan Nowak, 600 100 200.",
+          changes: [
+            { title: "Anna Kowalska", text: "zaproszenie, 512 345 678, Kasa.", before: "" },
+            { title: "Jan Nowak", text: "zaproszenie, 600 100 200.", before: "" },
           ],
           has_invites: true,
           outside_agreements: true,
@@ -714,7 +718,7 @@ it("sends a file with a list of people and shows the invitations to accept", asy
   fireEvent.click(screen.getByRole("button", { name: "Wyślij wiadomość" }));
 
   expect(
-    await screen.findByText("Zaproszę: Anna Kowalska, 512 345 678, Kasa."),
+    await screen.findByText("zaproszenie, 512 345 678, Kasa."),
   ).toBeInTheDocument();
   const upload = calls.find((c) => c.url.endsWith("/assistant-commands/file"));
   expect((upload?.body as { file: File }).file.name).toBe("lista.csv");
@@ -739,4 +743,46 @@ it("refuses a file over 2 MB before sending", async () => {
   );
   expect(await screen.findByText(/Plik jest za duży/)).toBeInTheDocument();
   expect(calls.some((c) => c.url.endsWith("/file"))).toBe(false);
+});
+
+it("lists the changes by who they are about and keeps yellow for warnings", async () => {
+  chatApi([
+    {
+      ...command,
+      already: ["To już jest ustawione: dyspozycje osoby Tomasz Wójcik, wt. 09.02: „nie mogę”."],
+      changes: [
+        { title: "Dni pracy z rzędu", text: "liczba dni: 4.", before: "Teraz: 6" },
+        { title: "", text: "Po zatwierdzeniu ułożę grafik od nowa.", before: "" },
+      ],
+      warnings: ["Nie znalazłem osoby „Olek”."],
+      info: ["Dyspozycje zapiszę w kalendarzu od razu po zatwierdzeniu."],
+      // What an older app reads is not shown a second time.
+      lines: ["Zasada „Dni pracy z rzędu”: liczba dni: 4 (teraz 6)."],
+      notes: ["Nie znalazłem osoby „Olek”.", "Dyspozycje zapiszę w kalendarzu od razu po zatwierdzeniu."],
+    },
+  ]);
+  panel();
+  const title = await screen.findByText("Dni pracy z rzędu:");
+  expect(title.tagName).toBe("STRONG");
+  expect(title.closest("li")).toHaveTextContent("Dni pracy z rzędu: liczba dni: 4.Teraz: 6");
+  expect(screen.getByText("Po zatwierdzeniu ułożę grafik od nowa.")).toBeInTheDocument();
+  expect(screen.getByText(/^To już jest ustawione: dyspozycje/)).toBeInTheDocument();
+  const warning = screen.getByText("Nie znalazłem osoby „Olek”.");
+  expect(warning.closest(".bg-prefer-not-soft")).toContainElement(screen.getByLabelText("Uwaga"));
+  const info = screen.getByText("Dyspozycje zapiszę w kalendarzu od razu po zatwierdzeniu.");
+  expect(info.closest(".bg-prefer-not-soft")).toBeNull();
+  expect(screen.getByRole("heading", { name: "Po zatwierdzeniu" }).parentElement).toContainElement(info);
+  // The warning is read before the button.
+  const accept = screen.getByRole("button", { name: "Zatwierdź zmiany" });
+  expect(warning.compareDocumentPosition(accept) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+it("shows why a plan is blocked when it has no changes", async () => {
+  chatApi([
+    { ...command, changes: [], can_apply: false, warnings: ["Nie znalazłem osoby „Olek”."] },
+  ]);
+  panel();
+  expect(await screen.findByText("Nie znalazłem osoby „Olek”.")).toBeInTheDocument();
+  expect(screen.queryByText("Propozycja zmian")).not.toBeInTheDocument();
+  expect(screen.queryByText("Po zatwierdzeniu")).not.toBeInTheDocument();
 });

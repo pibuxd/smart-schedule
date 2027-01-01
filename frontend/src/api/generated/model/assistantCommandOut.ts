@@ -7,6 +7,7 @@
 import type { AssistantCommandOutShiftsIn } from './assistantCommandOutShiftsIn';
 import type { AssistantCommandOutStatus } from './assistantCommandOutStatus';
 import type { OtherLocationOut } from './otherLocationOut';
+import type { PlanChangeOut } from './planChangeOut';
 import type { ToConfirmOut } from './toConfirmOut';
 
 export interface AssistantCommandOut {
@@ -16,8 +17,12 @@ export interface AssistantCommandOut {
   status: AssistantCommandOutStatus;
   reply: string | null;
   question: string | null;
-  lines: string[];
+  changes: PlanChangeOut[];
   effects: string[];
+  already: string[];
+  warnings: string[];
+  info: string[];
+  lines: string[];
   notes: string[];
   can_apply: boolean;
   to_confirm: ToConfirmOut[];

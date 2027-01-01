@@ -474,3 +474,19 @@ def test_a_rule_is_not_called_strict_against_the_record_that_was_read():
         "Zasada „Odpoczynek między zmianami” jest bez wyjątków.",  # not a rule of these records
     ):
         assert tools.check_answer(loose, "change_history", fine, asked).problem == ""
+
+
+def test_the_reply_does_not_list_what_the_plan_lists():
+    """1.01.2027: three sentences about three changes stood right above the same three changes."""
+    plan = ["Zasada „Dni pracy z rzędu”: liczba dni: 4 (teraz 6).", "Nowe polecenie: Zofia: wolne w niedziele."]
+    said = "Proponuję trzy zmiany na luty: dyspozycje Tomasza, wolne niedziele Zofii i 4 dni pod rząd. Marek ma 32 h."
+    assert services._without_the_changes(said, plan) == "Proponuję trzy zmiany na luty. Marek ma 32 h."
+    listed = "Proponuję dwie zmiany:\n- Tomasz: wolne\n- Zofia: rano\nMarek ma 32 h."
+    assert services._without_the_changes(listed, plan) == "Proponuję dwie zmiany.\nMarek ma 32 h."
+    for whole in (
+        "Proponuję zamienić Tomasza i Annę: Tomasz rano, Anna po południu.",
+        "Proponuję trzy zmiany na luty.",
+    ):
+        assert services._without_the_changes(whole, plan) == whole
+    # One line in the plan may not say it all.
+    assert services._without_the_changes(said, plan[:1]) == said

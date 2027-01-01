@@ -45,6 +45,7 @@ import { errorMessage, failedToRead, NETWORK_PROBLEM } from "../../lib/api-error
 import { RunProgress } from "./ArrangeSchedule";
 import { useAssistantDrawer } from "./assistant-drawer";
 import { useManager } from "./ManagerContext";
+import { PlanChanges, PlanInfo, PlanWarnings } from "./PlanParts";
 
 // A list of people takes the model longer to write out than a rule.
 const WAIT_MS = 90_000;
@@ -618,7 +619,7 @@ function CommandReply({
     data.status === "ready" && !!data.consumed_at && !data.outside_agreements;
   const needsRefresh =
     data.status === "ready" &&
-    data.lines.length > 0 &&
+    data.changes.length > 0 &&
     expired &&
     !closedProposal;
   const busy =
@@ -634,11 +635,19 @@ function CommandReply({
   return (
     <>
       {data.reply && <AnswerText text={data.reply} />}
+      {data.already.map((sentence, i) => (
+        <p key={i} className="m-0">
+          {sentence}
+        </p>
+      ))}
       {data.question && <p className="m-0 font-semibold">{data.question}</p>}
       {data.other_location && data.other_location.id !== locationId && (
         <OtherChat place={data.other_location} text={data.text} />
       )}
-      {data.lines.length > 0 && (
+      {data.warnings.length > 0 && !data.changes.length && (
+        <PlanWarnings warnings={data.warnings} />
+      )}
+      {data.changes.length > 0 && (
         <div className="overflow-hidden rounded-md border border-grid">
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-grid bg-paper px-4 py-3">
             <span className="text-sm font-semibold">Propozycja zmian</span>
@@ -660,19 +669,12 @@ function CommandReply({
               </span>
             )}
           </div>
-          <ul className="m-0 grid list-none gap-3 p-4">
-            {data.lines.map((line, i) => (
-              <li key={`${i}:${line}`} className="flex gap-3">
-                <span
-                  aria-hidden="true"
-                  className="mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent-soft text-xs font-semibold text-accent"
-                >
-                  {i + 1}
-                </span>
-                <span>{line}</span>
-              </li>
-            ))}
-          </ul>
+          <PlanChanges changes={data.changes} />
+          {data.warnings.length > 0 && (
+            <div className="px-4 pb-4">
+              <PlanWarnings warnings={data.warnings} />
+            </div>
+          )}
           {closedProposal && (
             <p className="m-0 border-t border-grid p-4 text-sm text-ink-muted">
               Grafik tego okresu został opublikowany. Ta propozycja nie została
@@ -738,6 +740,9 @@ function CommandReply({
           }
         />
       )}
+      {data.info.length > 0 && !expired && !closedProposal && (
+        <PlanInfo info={data.info} />
+      )}
       {/* The app's own sentences about what was saved and where to find it: one for each action of the plan. */}
       {applied &&
         data.outcome.map((sentence) => (
@@ -754,13 +759,6 @@ function CommandReply({
             {sentence}
           </p>
         ))}
-      {data.notes.length > 0 && (
-        <ul className="m-0 grid list-none gap-2 rounded-md bg-prefer-not-soft p-3 text-sm text-prefer-not">
-          {data.notes.map((note, i) => (
-            <li key={i}>{note}</li>
-          ))}
-        </ul>
-      )}
       {data.effects.length > 0 && (
         <Disclosure
           helper
@@ -776,7 +774,7 @@ function CommandReply({
       )}
       {!data.reply &&
         !data.question &&
-        !data.lines.length &&
+        !data.changes.length &&
         !alone.length &&
         !applied &&
         !dismissed && (
