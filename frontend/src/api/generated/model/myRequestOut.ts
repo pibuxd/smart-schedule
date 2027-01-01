@@ -8,6 +8,7 @@ import type { AskedOut } from './askedOut';
 import type { CalendarMarksOut } from './calendarMarksOut';
 import type { CannotMarkOut } from './cannotMarkOut';
 import type { HoursProposalOut } from './hoursProposalOut';
+import type { LeaveAskOut } from './leaveAskOut';
 import type { MyRequestOutEndedBy } from './myRequestOutEndedBy';
 import type { MyRequestOutStatus } from './myRequestOutStatus';
 import type { RequestPartOut } from './requestPartOut';
@@ -29,6 +30,7 @@ export interface MyRequestOut {
   give_away?: ShiftToGiveOut[];
   take_shifts?: ShiftToTakeOut[];
   calendar_marks?: CalendarMarksOut | null;
+  leave_ask?: LeaveAskOut | null;
   question?: string | null;
   waiting?: boolean;
   can_answer?: boolean;

@@ -35,7 +35,8 @@ dart run swagger_parser                         # po zmianie API: klient z ../fr
 - Żądania aplikacji mają nagłówek `X-Grafikomat-Client` i klucz sesji w `X-Grafikomat-Session`
   (`apps/core/native.py`). Telefon nie wysyła originu, więc `NATIVE_APP_ORIGINS` dotyczy tylko podglądu w przeglądarce.
   W `X-Grafikomat-Shows` aplikacja wymienia, co umie pokazać, a czego starsza wersja nie miała (dziś `confirm`: osobny
-  przycisk ważnej zmiany w rozmowie z asystentem); serwer układa wtedy odpowiedź dla tego, co telefon ma (`plan.md` 90).
+  przycisk ważnej zmiany w rozmowie z asystentem, i `leave`: karta „Poproś o urlop” pod odpowiedzią asystenta); serwer
+  układa wtedy odpowiedź dla tego, co telefon ma (`plan.md` 90 i 103).
 - Podgląd ekranów bez telefonu: `flutter build web --profile --dart-define=API_ORIGIN=http://localhost:8000`, katalog
   `build/web` serwowany lokalnie, a serwer Django z `NATIVE_APP_ORIGINS=http://localhost:<port>`. Tego podglądu nie
   publikujemy.

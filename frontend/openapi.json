@@ -17015,6 +17015,54 @@
         "title": "HoursProposalOut",
         "type": "object"
       },
+      "LeaveAskOut": {
+        "description": "A leave I asked the assistant for. Only \"Poproś o urlop\" asks: `PUT /me/calendar` with `mark` (when there\nis anything in it), then `POST /me/leaves` with `days`, as \"Kiedy mogę\" does.",
+        "properties": {
+          "days": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "mark": {
+            "items": {
+              "$ref": "#/components/schemas/DayIn"
+            },
+            "title": "Mark",
+            "type": "array"
+          },
+          "needs_approval": {
+            "title": "Needs Approval",
+            "type": "boolean"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "done",
+                  "closed",
+                  "expired"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "required": [
+          "days",
+          "mark",
+          "needs_approval",
+          "status"
+        ],
+        "title": "LeaveAskOut",
+        "type": "object"
+      },
       "MyRequestOut": {
         "properties": {
           "id": {
@@ -17119,6 +17167,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/CalendarMarksOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "leave_ask": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LeaveAskOut"
               },
               {
                 "type": "null"

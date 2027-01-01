@@ -122,6 +122,8 @@ export * from './invitationOutRole';
 export * from './invitationOutStatus';
 export * from './invitedPeopleOut';
 export * from './jobHoursOut';
+export * from './leaveAskOut';
+export * from './leaveAskOutStatus';
 export * from './leaveIn';
 export * from './listedPersonIn';
 export * from './listedPersonOut';

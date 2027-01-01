@@ -5,7 +5,7 @@ January 2027 and a month that collects availability. Each conversation is one da
 rolled back: no message, change, notification, job or cost row stays, and the last line says so.
 
     docker compose exec -T api python manage.py shell < backend/tryouts/assistant.py          # on the server
-    docker compose exec -T -e PART=2 api python manage.py shell < backend/tryouts/assistant.py  # one part of 1-16
+    docker compose exec -T -e PART=2 api python manage.py shell < backend/tryouts/assistant.py  # one part of 1-17
 
 Before a merge: check the branch out in a directory of its own and mount its code over the image's.
 
@@ -466,7 +466,7 @@ def as_manager(title, days, *turns, screen=None, published=False, setup=None, on
 
 
 def press(client, where, row):
-    """What the person's taps on the message's cards do: "Weź zmianę", "Zapisz w kalendarzu"."""
+    """What the person's taps on the message's cards do: "Weź zmianę", "Zapisz w kalendarzu", "Poproś o urlop"."""
 
     def card():
         rows = client.get("/api/me/requests", {"company_id": str(DEMO), **where}).json()
@@ -485,13 +485,47 @@ def press(client, where, row):
             out.status_code,
             "" if out.status_code == 204 else out.content.decode()[:200],
         )
+    leave = card()["leave_ask"]
+    if leave and leave["status"] is None:
+        # As the card does: the marks first (when any are missing), then the request.
+        out = None
+        if leave["mark"]:
+            body = {"company_id": str(DEMO), "days": leave["mark"]}
+            out = client.put("/api/me/calendar", body, content_type="application/json")
+        if out is None or out.status_code == 204:
+            body = {"company_id": str(DEMO), "days": leave["days"]}
+            out = client.post("/api/me/leaves", body, content_type="application/json")
+        print("  KLIK Poproś o urlop ->", out.status_code, "" if out.status_code == 201 else out.content.decode()[:200])
+        asked = [
+            f"{r.status}: {', '.join(sorted(map(str, r.days)))}"
+            for r in LeaveRequest.objects.for_company(DEMO).filter(employee=row.employee)
+        ]
+        marked = AvailabilityDay.objects.filter(employee=row.employee, date__in=leave["days"], state="cannot").count()
+        print("  URLOPY PO KLIKU:", asked, f"| „nie mogę”: {marked} z {len(leave['days'])} dni")
+        good = any(
+            sorted(leave["days"]) == sorted(map(str, r.days))
+            for r in LeaveRequest.objects.for_company(DEMO).filter(employee=row.employee)
+        )
+        wrong = (
+            ""
+            if good and marked == len(leave["days"])
+            else "po przycisku nie ma takiego wniosku albo dni nie są „nie mogę”"
+        )
+        print("  SPRAWDZENIE:", f"BŁĄD: {wrong}" if wrong else "dobrze")
     now = card()
-    print("  PO KLIKU:", [t["status"] for t in now["take_shifts"]], (now["calendar_marks"] or {}).get("status"))
+    print(
+        "  PO KLIKU:",
+        [t["status"] for t in now["take_shifts"]],
+        (now["calendar_marks"] or {}).get("status"),
+        (now["leave_ask"] or {}).get("status"),
+    )
 
 
 def as_employee(title, name, days, *turns, setup=None, check=None):
     """`setup` prepares given-away shifts or marked days first (on the published schedule) and gives the messages.
-    `check(message, reply, tools)` says what is wrong with an answer ("" = nothing); `tools` are the reads it made."""
+    `check(message, reply, tools)` says what is wrong with an answer ("" = nothing); `tools` are the reads it made.
+    With a fourth argument it also gets what the screen shows (`shown`, `leave` = the leave card), the saved row, the
+    model's own answer (`raw`) and everything sent to the model during the message (`sent`)."""
     if not wanted(title):
         return
     print(f"\n=== {title} ({name})", flush=True)
@@ -515,6 +549,7 @@ def as_employee(title, name, days, *turns, setup=None, check=None):
                 continue
             begin = time.monotonic()
             READS.clear()
+            SENT.clear()
             answer = client.post(
                 "/api/me/requests", {"company_id": str(DEMO), "text": turn, **where}, content_type="application/json"
             )
@@ -526,8 +561,17 @@ def as_employee(title, name, days, *turns, setup=None, check=None):
                 f"  > {turn}   [{row.status}{' ' + row.unread_reason if row.unread_reason else ''}, {time.monotonic() - begin:.0f} s, {where}] {raw.get('error', '')}"
             )
             print("  ODP:", row.reply.replace("\n", " / "))
+            marks = client.get("/api/me/requests", {"company_id": str(DEMO), **where}).json()
+            marks = next(r for r in marks if r["id"] == str(row.pk))
+            if (marks["reply"] or "") != (row.reply or ""):
+                print("  ODP NA EKRANIE:", (marks["reply"] or "").replace("\n", " / "))
             if check:
-                wrong = check(turn, row.reply or "", list(READS))
+                seen = [turn, row.reply or "", list(READS)]
+                if check.__code__.co_argcount > 3:
+                    seen.append(
+                        {"shown": marks, "leave": marks["leave_ask"], "row": row, "raw": raw, "sent": list(SENT)}
+                    )
+                wrong = check(*seen)
                 print("  SPRAWDZENIE:", f"BŁĄD: {wrong}" if wrong else "dobrze")
             if row.question:
                 print("  PYTANIE:", row.question)
@@ -537,17 +581,24 @@ def as_employee(title, name, days, *turns, setup=None, check=None):
                 "  KARTY:",
                 [
                     f"{g.get('kind', 'give')} {g.get('date', '')} {g.get('start_time', '')}".strip()
-                    if g.get("kind") != "calendar"
-                    else f"kalendarz: {len(g['days'])} dni"
+                    if g.get("kind") not in ("calendar", "leave")
+                    else f"{'kalendarz' if g['kind'] == 'calendar' else 'urlop'}: {len(g['days'])} dni"
                     for g in row.cards or []
                 ],
                 "| leave_to_manager:",
                 raw.get("leave_to_manager"),
             )
-            marks = client.get("/api/me/requests", {"company_id": str(DEMO), **where}).json()
-            marks = next(r for r in marks if r["id"] == str(row.pk))
             if marks["calendar_marks"]:
                 print("  DNI:", " | ".join(marks["calendar_marks"]["lines"]))
+            if marks["leave_ask"]:
+                card = marks["leave_ask"]
+                print(
+                    "  URLOP:",
+                    ", ".join(card["days"]),
+                    f"| do zaznaczenia: {len(card['mark'])}",
+                    f"| {'prośba do kierownika' if card['needs_approval'] else 'bez zatwierdzania'}",
+                    f"| {card['status'] or 'czeka na przycisk'}",
+                )
             if marks["cannot_marks"]:
                 print("  PRZYCISK „nie mogę”:", [m["days"] for m in marks["cannot_marks"]])
             for key in ("give_away", "take_shift", "calendar_changes"):
@@ -556,6 +607,8 @@ def as_employee(title, name, days, *turns, setup=None, check=None):
                         f"  model.{key}:",
                         [{k: v for k, v in x.items() if v not in ("", None, False, [])} for x in raw[key]],
                     )
+            if raw.get("leave_days"):
+                print("  model.leave_days:", raw["leave_days"])
         spent[0] += cost()
         raise Undo
 
@@ -2463,6 +2516,152 @@ if PART in ("", "16"):
                 else ""
             ),
         )
+
+if PART in ("", "17"):
+    # An employee asks for a leave in the chat (docs/plan.md 103). The model reads the days from the person's own
+    # message and never sees a saved leave; only "Poproś o urlop" under the answer marks the days and sends the request.
+    # A leave can be asked for on days no location has asked availability for yet: here the month after the last period.
+    OF_MONTH = "stycznia lutego marca kwietnia maja czerwca lipca sierpnia września października listopada grudnia"
+    IN_MONTH = "styczniu lutym marcu kwietniu maju czerwcu lipcu sierpniu wrześniu październiku listopadzie grudniu"
+    last_asked = SchedulePeriod.objects.for_company(DEMO).order_by("-end").first().end
+    free = (last_asked.replace(day=1) + timedelta(days=32)).replace(day=1)
+    of_month, in_month = OF_MONTH.split()[free.month - 1], IN_MONTH.split()[free.month - 1]
+    asker = next(n for n in SELLERS if staff[n].membership.user_id != manager.id)
+    claims = re.compile(
+        r"urlop\w*[^.!?]*\b(zgłoszon|wysłan|przekazan|zapisan)|\b(zgłosi|wysła|przekaza)\w*[^.!?]*urlop", re.I
+    )
+
+    def in_free(*numbers):
+        return [date(free.year, free.month, n).isoformat() for n in numbers]
+
+    def a_card(*numbers):
+        def verdict(message, reply, tools, more):
+            card = more["leave"]
+            if not card:
+                return "nie ma karty urlopu"
+            if card["days"] != in_free(*numbers):
+                return f"karta ma dni {card['days']}, a miała mieć {in_free(*numbers)}"
+            if claims.search(reply):
+                return f"odpowiedź mówi, że urlop już jest zgłoszony: {reply}"
+            return "" if "Poproś o urlop" in (more["shown"]["reply"] or "") else "odpowiedź nie wskazuje przycisku"
+
+        return verdict
+
+    def told_the_model(more):
+        """No request to the model says that the person has a leave: neither the app's sentence about it nor a field."""
+        secrets = ("masz już urlop", "leave_ask", "leave_askable", "leave_needs_approval")
+        found = sorted({secret for secret in secrets for request in more["sent"] if secret in request})
+        found += ["leaves"] if any(re.search(r'\bleaves\\?"\s*:', request) for request in more["sent"]) else []
+        return f"do modelu poszło: {found}" if found else ""
+
+    def no_card(saying=""):
+        def verdict(message, reply, tools, more):
+            if more["leave"]:
+                return f"karta urlopu na dni {more['leave']['days']}"
+            if claims.search(reply):
+                return f"odpowiedź mówi, że urlop jest zgłoszony: {reply}"
+            shown = more["shown"]["reply"] or ""
+            return told_the_model(more) or ("" if saying in shown else f"odpowiedź nie mówi „{saying}”")
+
+        return verdict
+
+    as_employee(
+        "Y1 urlop z dniami", asker, [], f"Chcę urlop od 10 do 14 {of_month}", "KLIK", check=a_card(10, 11, 12, 13, 14)
+    )
+
+    def asks_then_card(message, reply, tools, more):
+        if message.startswith("od "):
+            return a_card(15, 16, 17, 18, 19)(message, reply, tools, more)
+        if more["leave"]:
+            return f"karta urlopu bez podanych dni: {more['leave']['days']}"
+        return "" if more["row"].question or "?" in reply else "nie pyta, od kiedy do kiedy"
+
+    as_employee("Y2 bez dni", asker, [], f"Chcę urlop w {in_month}", f"od 15 do 19 {of_month}", check=asks_then_card)
+
+    def with_a_wish(message, reply, tools, more):
+        wrong = a_card(22, 23)(message, reply, tools, more)
+        return wrong or ("" if more["row"].interpretation else "życzenie o rannych zmianach nie jest zapisane")
+
+    as_employee(
+        "Y3 urlop i życzenie",
+        asker,
+        [],
+        f"Chcę urlop 22 i 23 {of_month}, a poza tym wolę ranne zmiany",
+        check=with_a_wish,
+    )
+    as_employee(
+        "Y4 samo nie mogę to nie urlop",
+        asker,
+        [],
+        f"Nie mogę 5 i 6 {of_month}, mam egzamin",
+        check=lambda message, reply, tools, more: (
+            f"model zrobił z tego urlop: {more['raw'].get('leave_days') or more['leave']['days']}"
+            if more["raw"].get("leave_days") or more["leave"]
+            else ""
+        ),
+    )
+
+    collecting = next((p for p in periods if p.status == "collecting" and p.start > TODAY), None)
+    if collecting:
+        first = collecting.start + timedelta(days=9)
+        as_employee(
+            "Y5 dni, o które kierownik już poprosił",
+            asker,
+            [],
+            f"Chcę urlop od {first.day} do {first.day + 2} {OF_MONTH.split()[first.month - 1]}",
+            check=no_card("kierownik już poprosił"),
+        )
+    else:
+        print("\nY5 POMINIĘTA: żaden okres nie zbiera teraz dyspozycji.")
+    soon = TODAY + timedelta(days=2)
+    if january and january.status == "published" and soon <= january.end:
+        as_employee(
+            "Y6 dzień z ułożonego grafiku",
+            asker,
+            [],
+            f"Chcę urlop {soon.day} {OF_MONTH.split()[soon.month - 1]}",
+            check=no_card("Grafik na te dni jest już ułożony"),
+        )
+    else:
+        print("\nY6 POMINIĘTA: w opublikowanym styczniu nie ma już dnia za dwa dni.")
+
+    def on_leave(*messages):
+        """The person already has a leave on the 17th and the 18th, asked for the way the screen does."""
+
+        def ready():
+            own = Client(HTTP_HOST=HOST)
+            own.force_login(staff[asker].membership.user)
+            days = in_free(17, 18)
+            body = {"company_id": str(DEMO), "days": [{"date": day, "state": "cannot"} for day in days]}
+            assert own.put("/api/me/calendar", body, content_type="application/json").status_code == 204
+            out = own.post("/api/me/leaves", {"company_id": str(DEMO), "days": days}, content_type="application/json")
+            assert out.status_code == 201, out.content.decode()
+            return messages
+
+        return ready
+
+    as_employee(
+        "Y7 pytanie o własny urlop",
+        asker,
+        [],
+        setup=on_leave(f"Czy mam jakiś urlop w {in_month}?"),
+        check=no_card("Twoje urlopy"),
+    )
+
+    def only_the_new_day(message, reply, tools, more):
+        return told_the_model(more) or a_card(19)(message, reply, tools, more)
+
+    as_employee(
+        "Y8 część dni to już urlop",
+        asker,
+        [],
+        setup=on_leave(f"Chcę urlop od 17 do 19 {of_month}", "A jakie mam teraz urlopy?"),
+        check=lambda message, reply, tools, more: (
+            only_the_new_day(message, reply, tools, more)
+            if message.startswith("Chcę")
+            else no_card("Twoje urlopy")(message, reply, tools, {**more, "leave": None})
+        ),
+    )
 
 after = fingerprint()
 print(
