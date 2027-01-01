@@ -107,6 +107,36 @@ def test_the_spare_set_when_the_main_one_would_leave_a_hole(sets):
     assert all("#" not in key for key in keys)  # saved under the ordinary keys of places
 
 
+def test_sets_on_every_weekday_are_chosen_day_by_day(sets):
+    """Both sets on all seven days, as when the manager ticks the whole week: only the day that needs the spare set
+    gets it."""
+    location, seller, kinds = sets["location"], sets["position"], sets["kinds"]
+    for weekday in range(1, 7):
+        for name in MAIN:
+            StaffingRule.objects.create(
+                location=location, weekday=weekday, shift_type=kinds[name], position=seller, count=1
+            )
+        for name in SPARE:
+            SpareStaffingRule.objects.create(
+                staffing_set=2, location=location, weekday=weekday, shift_type=kinds[name], position=seller, count=1
+            )
+    ola, ewa, jan = sets["people"]
+    tuesday = MON + timedelta(days=1)
+    for person, start, end in ((ola, 15, 21), (ewa, 5, 16), (jan, 5, 16)):
+        AvailabilityDay.objects.create(
+            employee=person, date=tuesday, state="neutral", from_time=time(start), to_time=time(end)
+        )
+
+    version = arrange(sets)
+
+    used: dict = {}
+    for day, name in version.shifts.values_list("date", "shift_type__name"):
+        used.setdefault(day, set()).add(name)
+    assert used == {MON + timedelta(days=n): set(SPARE if n == 1 else MAIN) for n in range(7)}
+    assert version.is_complete
+    assert version.scores["notes"] == [f"Zestaw zapasowy 1 zamiast głównego: {tuesday:%d.%m}."]
+
+
 def test_a_pinned_shift_keeps_the_set_of_its_day(sets):
     evening_only(sets)
     first = arrange(sets)

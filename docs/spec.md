@@ -209,6 +209,9 @@ Dzień tygodnia może mieć kilka równoważnych zestawów zmian z obsadą, np. 
 działa bez zmian.
 
 - Generator bierze na każdą datę jeden cały zestaw i nigdy nie miesza zmian z dwóch.
+- **Każdy dzień osobno.** Dni zaznaczone w zestawie zapasowym mówią tylko, w które dni tygodnia wolno go użyć. Wybór
+  zapada dla każdej daty z osobna: zapasowy może wejść w jeden wtorek, a reszta tygodnia zostaje na głównym. „Obsada”
+  mówi to przy każdym zestawie.
 - **Główny ma pierwszeństwo.** Zapasowy wchodzi tylko wtedy, gdy przy głównym w całym grafiku zostałoby więcej zmian bez
   obsady (przez dyspozycje, doświadczenie, zasady „bez wyjątków”) albo ktoś musiałby mieć więcej zmian jednego dnia, niż
   pozwala zasada „Jedna zmiana dziennie”, albo odpoczywać krócej, niż każą zasady „Odpoczynek między zmianami” i „Wolne
