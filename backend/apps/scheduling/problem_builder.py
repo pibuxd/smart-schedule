@@ -19,7 +19,7 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from datetime import date, time, timedelta
+from datetime import date, datetime, time, timedelta
 from functools import cached_property
 from zoneinfo import ZoneInfo
 
@@ -32,7 +32,7 @@ from apps.availability.models import AvailabilityDay, TextRequest
 from apps.rules.models import RuleSetting
 from apps.rules.models import WeightProfile as WeightProfileModel
 from apps.rules.services import merge, rule_configs
-from apps.scheduling.models import Assignment, SchedulePeriod, ScheduleVersion, Shift
+from apps.scheduling.models import MOVED, Assignment, SchedulePeriod, ScheduleVersion, Shift
 from apps.staffing.day_staffing import DaySet, Need, Place, chosen_sets, closest_set, weekly_sets
 from apps.staffing.models import (
     MAIN_SET,
@@ -252,6 +252,15 @@ class BuiltProblem:
         """The same with one set of shifts for every day, as the generator chose (`Problem.with_sets`)."""
         return replace(self, problem=self.problem.with_sets(chosen))
 
+    def with_hours(self, moved: Mapping[str, tuple[datetime, datetime]]) -> BuiltProblem:
+        """The same with the hours the generator moved ("Ułóż z widełkami"): saved like hours written by hand."""
+        if not moved:
+            return self
+        sources = {
+            key: replace(source, own_hours=key in moved or source.own_hours) for key, source in self.sources.items()
+        }
+        return replace(self, problem=self.problem.with_hours(moved), sources=sources)
+
     def period_of(self, location_id: str) -> SchedulePeriod:
         return next(p for p in self.periods if str(p.location_id) == location_id)
 
@@ -399,6 +408,11 @@ class _Reader:
             return [*past, *planned]
         settings = dict(self.sources)  # reading the version below writes over them
         by_day = self._version_slots(newest)
+        # Hours the generator moved come back to the usual ones, unless the manager pinned the place since.
+        moved = set((newest.scores or {}).get(MOVED, ()))
+        if moved:
+            pins = self.qs(Assignment).filter(shift__version=newest, shift__slot_key__in=moved, pinned=True)
+            moved -= set(pins.values_list("shift__slot_key", flat=True))
         now = {slot.id: slot for day in sorted(by_day) for slot in by_day[day]}
 
         def as_now(slot: Slot) -> Slot:
@@ -408,7 +422,7 @@ class _Reader:
         past = [as_now(slot) if slot.id in now else slot for slot in past]
         for i, slot in enumerate(planned):
             # A day with hours written by hand has one set of shifts, so a slot of a choice never has any.
-            by_hand = slot.id in now and self.sources[slot.id].own_hours
+            by_hand = slot.id in now and self.sources[slot.id].own_hours and slot.id not in moved
             self.sources[slot.key] = replace(settings[slot.key], own_hours=by_hand)
             planned[i] = as_now(slot) if by_hand else slot
         here = {slot.id for slot in (*past, *planned)}

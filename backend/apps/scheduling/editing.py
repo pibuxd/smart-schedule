@@ -40,7 +40,15 @@ from django.db.models import Max
 from django.utils import timezone
 from ninja.errors import HttpError
 
-from apps.scheduling.models import Assignment, AssignmentEvent, GenerationRun, SchedulePeriod, ScheduleVersion, Shift
+from apps.scheduling.models import (
+    MOVED,
+    Assignment,
+    AssignmentEvent,
+    GenerationRun,
+    SchedulePeriod,
+    ScheduleVersion,
+    Shift,
+)
 from apps.scheduling.periods import ARRANGING
 from apps.scheduling.problem_builder import BuiltProblem, build_problem_for_version, saved_places, slot_key
 from apps.staffing import day_staffing
@@ -162,7 +170,7 @@ def stops_publishing(loaded: LoadedVersion) -> list[Violation]:
 
 def save_scores(version: ScheduleVersion, scores: Scores) -> None:
     notes = (version.scores or {}).get("notes", [])
-    version.scores = {**scores.as_dict(), "notes": notes}
+    version.scores = {**scores.as_dict(), "notes": notes, **moved_hours(version)}
     version.is_complete = scores.is_complete
     version.save(update_fields=["scores", "is_complete"])
 
@@ -882,6 +890,9 @@ def change_hours(
             location, shift.date, shift.shift_type, shift.position, used_set(version, shift.date)
         )
         shift.save(update_fields=["start_at", "end_at", "own_hours"])
+        if shift.slot_key in (version.scores or {}).get(MOVED, []):  # now the manager's own hours
+            version.scores = {**version.scores, MOVED: [key for key in version.scores[MOVED] if key != shift.slot_key]}
+            version.save(update_fields=["scores"])
         assignment = shift.assignment
         employee, pinned = assignment.employee_id, assignment.pinned
         if employee is not None:
@@ -1085,6 +1096,12 @@ def restore_refusal(version: ScheduleVersion) -> str:
     if period.generation_runs.filter(status__in=(GenerationRun.Status.QUEUED, GenerationRun.Status.RUNNING)).exists():
         return ARRANGING
     return ""
+
+
+def moved_hours(version: ScheduleVersion) -> dict[str, list[str]]:
+    """The part of a version's `scores` that says which hours the generator moved, to keep when they are rewritten."""
+    moved = (version.scores or {}).get(MOVED)
+    return {MOVED: moved} if moved else {}
 
 
 def _copy_version(version: ScheduleVersion, number: int, user, *, restored: bool = False) -> ScheduleVersion:

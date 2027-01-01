@@ -416,6 +416,13 @@ public address, never commit server addresses, passwords or keys.
   a `StaffingException` uses the main set with its changes only; the manager may choose the set of a date
   (`DaySetChoice`, written by `day_staffing.choose_day_set`, read in `problem_builder._settle_sets`). The set of a saved day is recognised, not stored
   (`closest_set`, `editing.used_set`).
+- "Ułóż z widełkami" (docs/plan.md 97) is the only thing that moves the hours of shifts, and only when the manager
+  asks with limits (`GenerateIn.flex` → `GenerationRun.flex` → `engine.flex.Flex`); plain arranging never does. Hours
+  move only on days where the usual ones leave a hole, as variants of a group of shifts (`Slot.choice`, key
+  `Slot.set_key`; in the solver ask `set_key`, never `(location, date)` alone), and never break a rule of
+  `solver.FLEX_KEEP` more than the usual hours have to. A moved shift is saved as `Shift.own_hours` with its slot key
+  in `ScheduleVersion.scores["moved"]` (`models.MOVED`): arranging again brings the usual hours back unless the place
+  is pinned, and whatever rewrites `scores` keeps that list (`editing.save_scores`). Its notes carry no names.
 - Hours written by hand in a draft (docs/plan.md 75): `Shift.own_hours`; without a `shift_type` it is a shift outside the
   location's settings ("Dodaj zmianę", any day, hours and position; `slot_key` with a uuid of its own), with one it is other
   hours of a single place ("Zmień godziny" in the shift sheet). Written only by `editing.add_shift` / `change_hours`, kept

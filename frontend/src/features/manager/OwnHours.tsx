@@ -250,7 +250,7 @@ export function PlannedHours({ versionId, shift, onDone }: { versionId: string; 
       </h3>
       <p className="m-0">
         {shift.start_time}–{shift.end_time}
-        {shift.own_hours && ', wpisane ręcznie'}
+        {shift.moved_hours ? ', przesunięte widełkami' : shift.own_hours && ', wpisane ręcznie'}
       </p>
       {open ? (
         <PlannedHoursForm versionId={versionId} shift={shift} onDone={onDone} />
