@@ -205,7 +205,7 @@ void main() {
     );
     container.read(routerProvider).go('/grafik');
     await settle(tester);
-    await tapOn(tester, find.text('Zgłoszone inne godziny: zmień albo wycofaj'));
+    await tapOn(tester, find.text('Zmień albo wycofaj zgłoszone godziny'));
     expect(find.byType(TimeField), findsNWidgets(2));
     expect(badlyBroken(tester, find.byType(TimeField)), isEmpty);
     Navigator.of(tester.element(find.byType(TimeField).first)).pop();
@@ -260,7 +260,7 @@ void main() {
       container.read(routerProvider).go('/grafik');
       await settle(tester);
       await openFolds(tester);
-      expect(find.text('Oddaj'), findsOneWidget);
+      expect(find.text('Oddaj tę zmianę'), findsNWidgets(2));
       expect(find.text('Inne godziny'), findsOneWidget);
       expect(badlyBroken(tester, find.byType(ScheduleTab)), isEmpty);
     });

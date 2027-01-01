@@ -6,6 +6,7 @@ import '../../api/generated/exports.dart';
 import '../../session/session.dart';
 import '../../shared/dates.dart';
 import '../../shared/money.dart';
+import '../../shared/words.dart';
 import '../../ui/card.dart';
 import '../../ui/heading.dart';
 import '../../ui/status.dart';

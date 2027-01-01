@@ -7,9 +7,10 @@ final _time = RegExp(r'^([01]?\d|2[0-3]):([0-5]\d)$');
 /// "06:00" / "6:00" is a time of day; "" or "25:00" is not.
 bool isTime(String value) => _time.hasMatch(value.trim());
 
-int _minutesOfDay(String value) {
-  final match = _time.firstMatch(value.trim())!;
-  return int.parse(match.group(1)!) * 60 + int.parse(match.group(2)!);
+/// "6:30" or "06:30:00" -> 390
+int minutesOfDay(String value) {
+  final parts = value.trim().split(':');
+  return int.parse(parts[0]) * 60 + int.parse(parts[1]);
 }
 
 /// "6:00" or "06:00:00" -> "06:00", the form the server takes and sends.
@@ -20,7 +21,7 @@ String normalTime(String value) {
 
 /// Minutes from `start` to `end` (wall-clock times); an end before the start is the next day, as in the shift settings.
 int minutesBetween(String start, String end) {
-  final diff = _minutesOfDay(end) - _minutesOfDay(start);
+  final diff = minutesOfDay(end) - minutesOfDay(start);
   return diff > 0 ? diff : diff + 24 * 60;
 }
 
@@ -67,7 +68,7 @@ String locationClockTime(DateTime moment, MyShiftOut shift) {
 /// How many minutes the location is ahead of UTC when its clock shows [time] ("06:00:00") at the moment [at].
 int _offsetMinutes(String time, DateTime at) {
   final utc = at.toUtc();
-  final offset = _minutesOfDay(shortTimeOf(time)) - (utc.hour * 60 + utc.minute);
+  final offset = minutesOfDay(time) - (utc.hour * 60 + utc.minute);
   if (offset > 14 * 60) return offset - 24 * 60;
   return offset < -12 * 60 ? offset + 24 * 60 : offset;
 }

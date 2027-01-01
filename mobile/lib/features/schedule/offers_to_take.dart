@@ -5,13 +5,13 @@ import '../../api/client.dart';
 import '../../api/errors.dart';
 import '../../api/generated/exports.dart';
 import '../../shared/dates.dart';
+import '../../shared/words.dart';
 import '../../ui/card.dart';
 import '../../ui/fold.dart';
 import '../../ui/sheet.dart';
 import '../../ui/slip.dart';
 import '../../ui/status.dart';
 import '../../ui/theme.dart';
-import 'rows.dart';
 import 'schedule_data.dart';
 
 /// "Zmiany do wzięcia": shifts that colleagues give away and that I can take (the server checks my calendar, my other
@@ -71,7 +71,7 @@ class _OffersToTakeState extends ConsumerState<OffersToTake> {
           status: TextSpan(
             children: [
               TextSpan(
-                text: shiftsWord(list.length),
+                text: shiftsWords(list.length),
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
               if (waiting > 0) ...[
@@ -221,7 +221,7 @@ class _OfferCardState extends ConsumerState<_OfferCard> {
           children: [
             Text(dayTitle(parseDate(shift.date)), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
             Text(
-              '${shortTime(shift.startTime)}–${shortTime(shift.endTime)}',
+              timeRange(shift.startTime, shift.endTime),
               style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
             ),
             Text('${shift.positionName}$kind', style: const TextStyle(fontWeight: FontWeight.w600)),

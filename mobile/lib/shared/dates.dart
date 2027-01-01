@@ -91,6 +91,9 @@ String shortTime(String value) {
   return '${int.parse(parts[0])}:${parts[1]}';
 }
 
+/// "6:00–14:00"
+String timeRange(String start, String end) => '${shortTime(start)}–${shortTime(end)}';
+
 /// 112 -> "112 godz.", 7.5 -> "7,5 godz."
 String hoursText(num hours) {
   final rounded = (hours * 10).round() / 10;

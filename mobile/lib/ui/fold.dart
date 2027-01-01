@@ -166,6 +166,78 @@ class _InlineFoldState extends State<InlineFold> {
   }
 }
 
+/// A row that opens, the website's `boxed` `Disclosure`: closed, a raised box with [summary]; open, one frame around
+/// the row and [child]. The chevron stands at the right edge, so those of a list are one under another.
+class RowFold extends StatefulWidget {
+  const RowFold({super.key, required this.summary, required this.child, this.initiallyOpen = false});
+
+  final Widget summary;
+  final Widget child;
+
+  /// Open at first, e.g. when a tapped notification is about this row.
+  final bool initiallyOpen;
+
+  @override
+  State<RowFold> createState() => _RowFoldState();
+}
+
+class _RowFoldState extends State<RowFold> {
+  late bool _open = widget.initiallyOpen;
+  bool _down = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.surface,
+      // Open, it lies flat: there is more to tap in it than its first line.
+      shape: RaisedBorder(
+        side: const BorderSide(color: AppColors.control, width: 2),
+        edgeColor: _open ? const Color(0x00000000) : AppColors.control,
+        sunk: _down && !_open ? 1 : 0,
+      ),
+      clipBehavior: Clip.antiAlias,
+      animationDuration: AppMotion.press,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // One sentence for a screen reader, whatever the row is drawn of.
+          MergeSemantics(
+            child: Semantics(
+              button: true,
+              expanded: _open,
+              child: InkWell(
+                onTap: () => setState(() => _open = !_open),
+                onHighlightChanged: (down) => setState(() => _down = down),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: touch),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+                    child: Row(
+                      children: [
+                        Expanded(child: widget.summary),
+                        const SizedBox(width: 4),
+                        _Chevron(open: _open, size: 24),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          AnimatedSize(
+            duration: AppMotion.quick,
+            alignment: Alignment.topCenter,
+            child: _open
+                ? Padding(padding: const EdgeInsets.fromLTRB(12, 4, 12, 12), child: widget.child)
+                : const SizedBox(width: double.infinity),
+          ),
+          const SizedBox(height: buttonEdge),
+        ],
+      ),
+    );
+  }
+}
+
 /// The arrow of a fold: down while closed, up while open, in the colour of what can be tapped.
 class _Chevron extends StatelessWidget {
   const _Chevron({required this.open, required this.size});

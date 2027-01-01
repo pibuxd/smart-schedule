@@ -77,14 +77,3 @@ String shortDay(String iso) {
   final day = parseDate(iso);
   return '${weekdayShort(day)} ${dayAndMonth(day)}';
 }
-
-/// "6:00–14:00"
-String timeRange(String start, String end) => '${shortTime(start)}–${shortTime(end)}';
-
-/// "1 zmiana", "3 zmiany", "5 zmian"
-String shiftsWords(int n) {
-  if (n == 1) return '1 zmiana';
-  final last = n % 10;
-  final teen = n % 100 >= 12 && n % 100 <= 14;
-  return '$n ${last >= 2 && last <= 4 && !teen ? 'zmiany' : 'zmian'}';
-}

@@ -1277,12 +1277,15 @@ void main() {
       final card = part('Zmiany do oddania');
       expect(within(card, find.text('piątek 20 listopada, 6:00–14:00')), findsOneWidget);
       expect(within(card, find.text('Sprzedawca, Rynek')), findsOneWidget);
-      expect(within(card, find.textContaining('Dopóki kierownik nie zdecyduje')), findsOneWidget);
+      expect(within(card, find.textContaining('Dopóki kierownik nie zdecyduje', findRichText: true)), findsOneWidget);
       expect(api.sent('POST /api/me/shifts/as1/offer'), isEmpty); // nothing goes by itself
 
       await tap(tester, within(card, find.text('Oddaj zmianę')));
       expect(api.sent('POST /api/me/shifts/as1/offer'), hasLength(1));
-      expect(within(card, find.textContaining('Daliśmy znać 2 osobom z Twojego lokalu')), findsOneWidget);
+      expect(
+        within(card, find.textContaining('Powiadomienie poszło do 2 osób z Twojego lokalu', findRichText: true)),
+        findsOneWidget,
+      );
       expect(within(card, find.text('Oddaj zmianę')), findsNothing);
     });
 

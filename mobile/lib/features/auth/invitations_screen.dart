@@ -9,6 +9,7 @@ import '../../api/errors.dart';
 import '../../api/generated/exports.dart';
 import '../../session/session.dart';
 import '../../shared/phone.dart';
+import '../../shared/words.dart';
 import '../../ui/bar_line.dart';
 import '../../ui/beside_button.dart';
 import '../../ui/card.dart';
@@ -30,11 +31,7 @@ String _roleWord(MyInvitationOutRole role) => switch (role) {
 };
 
 /// "2 zaproszenia", "5 zaproszeń"
-String invitationsCount(int n) {
-  if (n == 1) return '1 zaproszenie';
-  final few = n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14);
-  return '$n ${few ? 'zaproszenia' : 'zaproszeń'}';
-}
+String invitationsCount(int n) => countWords(n, 'zaproszenie', 'zaproszenia', 'zaproszeń');
 
 /// The button over a screen that leads somebody who already works somewhere to [n] waiting invitations.
 String newInvitationsWords(int n) =>

@@ -6,17 +6,18 @@ import '../../api/errors.dart';
 import '../../api/generated/exports.dart';
 import '../../shared/dates.dart';
 import '../../ui/sheet.dart';
+import '../../ui/slip.dart';
 import '../../ui/status.dart';
 import 'give_away_words.dart';
 import 'schedule_data.dart';
 
-/// "Oddaj zmianę": everyone who could take the shift gets a notification; the shift stays mine until the manager
+/// "Oddaj tę zmianę": everyone who could take the shift gets a notification; the shift stays mine until the manager
 /// approves someone (or, with the location's rule "bez zatwierdzania", until someone takes it). While it is being
-/// given away, "Jednak nie oddaję" takes the offer back.
+/// given away, "Jednak nie oddaję" opens it to take the offer back.
 Future<void> showGiveAwaySheet(BuildContext context, MyShiftOut shift) {
   return showAppSheet(
     context,
-    title: shift.offerStatus != null ? 'Oddajesz tę zmianę' : 'Oddać tę zmianę?',
+    title: shift.offerStatus != null ? 'Zatrzymać tę zmianę?' : 'Oddać tę zmianę?',
     description:
         '${dayTitle(parseDate(shift.date))}, ${shortTime(shift.startTime)}–${shortTime(shift.endTime)}, '
         '${shift.positionName}',
@@ -65,9 +66,13 @@ class _GiveAwayState extends ConsumerState<_GiveAway> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Semantics(liveRegion: true, child: Text(offerSentText(sent))),
-          const SizedBox(height: 12),
-          Text(stillMine(sent.atOnce), style: const TextStyle(fontWeight: FontWeight.w600)),
+          Slip(
+            word: 'Wysłane.',
+            children: [
+              Text(offerSentText(sent)),
+              Text(stillMine(sent.atOnce), style: const TextStyle(fontWeight: FontWeight.w600)),
+            ],
+          ),
           const SizedBox(height: 16),
           FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Rozumiem')),
         ],
@@ -76,33 +81,26 @@ class _GiveAwayState extends ConsumerState<_GiveAway> {
 
     final offerId = shift.offerId;
     if (offerId != null) {
-      final claimed = shift.offerStatus == MyShiftOutOfferStatus.claimed;
+      final what = shift.offerStatus == MyShiftOutOfferStatus.claimed
+          ? 'Ktoś chce ją wziąć i czeka na decyzję kierownika. Gdy ją zatrzymasz, to zgłoszenie przepadnie.'
+          : 'Gdy ją zatrzymasz, nikt jej już nie weźmie.';
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            claimed
-                ? 'Ktoś chce wziąć tę zmianę. Teraz decyduje kierownik.'
-                : shift.handoverAtOnce
-                ? 'Jeszcze nikt jej nie wziął.'
-                : 'Jeszcze nikt się nie zgłosił.',
-          ),
-          const SizedBox(height: 12),
-          Text(
-            '${stillMine(shift.handoverAtOnce && !claimed)} Jeśli nic się nie zmieni, przyjdź do pracy.',
-            style: const TextStyle(fontWeight: FontWeight.w600),
-          ),
+          Text('$what Przyjdź wtedy do pracy jak zwykle.'),
           if (error != null) ...[const SizedBox(height: 12), error],
           const SizedBox(height: 16),
-          OutlinedButton(
+          FilledButton(
             onPressed: _busy
                 ? null
                 : () => _run(() async {
                     await api.marketplace.cancelMyOffer(offerId: offerId);
                     if (context.mounted) closeSheet(context);
                   }),
-            child: const Text('Jednak nie oddaję'),
+            child: const Text('Zatrzymaj zmianę'),
           ),
+          const SizedBox(height: 8),
+          TextButton(onPressed: () => closeSheet(context), child: const Text('Oddawaj dalej')),
         ],
       );
     }
@@ -111,7 +109,7 @@ class _GiveAwayState extends ConsumerState<_GiveAway> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Damy znać osobom, które mogą wziąć tę zmianę (także z innych lokali firmy). '
+          'Powiadomienie dostaną osoby, które mogą wziąć tę zmianę (także z innych lokali firmy). '
           '${shift.handoverAtOnce ? 'Pierwsza osoba, która ją weźmie, dostaje ją od razu.' : 'Gdy ktoś się zgłosi, kierownik zdecyduje.'}',
         ),
         const SizedBox(height: 12),
