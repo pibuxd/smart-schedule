@@ -47,7 +47,7 @@ describe('dropWords', () => {
     }
     const overlap = { ok: false, problems: ['Anna Wróbel ma dwie zmiany w tym samym czasie.'], clashes: [clash] }
     expect(dropWords(anna, marek, check({ ...overlap, ok_if_removed: true }))).toMatchObject({
-      verdict: `${clash.text} Upuść, a zapytamy, czy ją stamtąd zdjąć.`,
+      verdict: `${clash.text} Upuść, a zapytam, czy ją stamtąd zdjąć.`,
       bad: false,
     })
     const forced = check({ ...overlap, ok_if_removed: false, problems_if_removed: ['Anna Wróbel nie może.'], can_force_if_removed: true })

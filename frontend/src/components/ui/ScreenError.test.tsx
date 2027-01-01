@@ -33,7 +33,7 @@ describe('ScreenError', () => {
     broken = "Cannot read properties of undefined (reading 'filter')"
     openScreen()
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Nie udało się otworzyć tego ekranu. To błąd po naszej stronie',
+      'Nie udało się otworzyć tego ekranu. To błąd po stronie Grafikomatu',
     )
     expect(screen.queryByText(/Something went wrong|Cannot read/)).not.toBeInTheDocument()
 

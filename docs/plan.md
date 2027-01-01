@@ -930,7 +930,7 @@ wspólna dyspozycyjność.
   zdjęciu zostają problemy, które kierownik może pominąć ("nie mogę", zasada "bez wyjątków"), `check` zwraca
   `can_force_if_removed`, a ekran pyta raz i wysyła razem `remove_clashes` i `force`. Odpowiedź dla całego
   przeciągania (`GET .../shifts/{id}/drops`, PR #41) czyta zmiany innych lokali raz i szuka kolizji tylko dla
-  upuszczeń, które dają komuś dwie zmiany naraz, więc podgląd od razu mówi "Upuść, a zapytamy, czy ją stamtąd zdjąć".
+  upuszczeń, które dają komuś dwie zmiany naraz, więc podgląd od razu mówi "Upuść, a zapytam, czy ją stamtąd zdjąć".
 - Usuwanie (PR #40) przy kilku lokalach: `DELETE /employees/{id}?location_id=` (domyślnie lokal główny). Gdy osoba
   pracuje też w innym lokalu, `removal.leave_location` zdejmuje tylko ten lokal, jej stanowiska tam i polecenia
   kierownika o niej w tym lokalu; usunięcie z lokalu głównego robi lokalem głównym jeden z dodatkowych (pierwszy
@@ -960,7 +960,7 @@ Prośby Piotra z 20.11.2026: "niech »Niespełnione prośby« i »Jak grafik trz
    "N złamanych" i "N spełnionych częściowo" (kolor "woli nie"; częściowo = procent poniżej 100 bez policzonego
    złamania, np. cel godzin 95 %), a gdy nic takiego nie ma: "spełnione" tylko wtedy, gdy każda zasada ma
    100 %, inaczej "żadna nie jest złamana" (zasady z "nic do oceny" nie są spełnione). Przy prośbach "N próśb" (kolor)
-   i "N do Twojej oceny" dla próśb, których nie umiemy sprawdzić (są w środku, pod "Do Twojej oceny"); "wszystkie
+   i "N do Twojej oceny" dla próśb, których nie da się sprawdzić (są w środku, pod "Do Twojej oceny"); "wszystkie
    spełnione" tylko wtedy, gdy nie ma ani jednych, ani drugich. Po uwadze Prelinta (#51) liczba niespełnionych próśb
    stoi w kolorze w statusie, nie w nawiasie w tytule. Liczba pochodzi z API (`VersionOut.unmet_request_count`, przed
    ucięciem listy do 30 próśb pracowników); polecenia kierownika są na liście zawsze w całości. Tak samo liczy zdanie

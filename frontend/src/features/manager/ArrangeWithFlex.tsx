@@ -132,8 +132,8 @@ export function FlexSheet({
     >
       <div className="grid gap-4">
         <p className="m-0">
-          Tam, gdzie przy zwykłych godzinach zostaje zmiana bez obsady, przesuniemy godziny zmian. Lokal będzie otwarty
-          tak samo. Zasad „bez wyjątków” nie złamiemy, a zwykłą zasadę tylko wtedy, gdy dzięki temu ktoś weźmie zmianę.
+          Tam, gdzie przy zwykłych godzinach zostaje zmiana bez obsady, przesunę godziny zmian. Lokal będzie otwarty
+          tak samo. Zasad „bez wyjątków” nie złamię, a zwykłą zasadę tylko wtedy, gdy dzięki temu ktoś weźmie zmianę.
         </p>
         <SelectField
           label="O ile najwyżej przesunąć godziny"

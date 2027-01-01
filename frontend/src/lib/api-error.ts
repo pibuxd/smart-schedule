@@ -69,4 +69,4 @@ const INVALID_DATA = 'Coś jest źle wypełnione. Popraw dane i spróbuj jeszcze
 
 export const NETWORK_PROBLEM = 'Nie udało się połączyć z serwerem. Sprawdź internet i spróbuj jeszcze raz.'
 
-export const SERVER_PROBLEM = 'To błąd po naszej stronie, nie Twojego internetu. Spróbuj za chwilę jeszcze raz.'
+export const SERVER_PROBLEM = 'To błąd po stronie Grafikomatu, nie Twojego internetu. Spróbuj za chwilę jeszcze raz.'

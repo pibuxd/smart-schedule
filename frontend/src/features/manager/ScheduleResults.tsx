@@ -286,8 +286,8 @@ export function UnmetRequests({ data, onShow }: { data: VersionOut; onShow: Show
       {unmet === 0 ? (
         <p className="m-0 text-ink-muted">
           {data.scores.requests_measured === false
-            ? 'Nie było próśb, które umiemy sprawdzić.'
-            : 'Wszystkie prośby, które umiemy sprawdzić, są spełnione.'}
+            ? 'Nie było próśb, które da się sprawdzić.'
+            : 'Wszystkie prośby, które da się sprawdzić, są spełnione.'}
         </p>
       ) : (
         rows(scored.slice(0, REQUESTS_SHOWN))
@@ -302,7 +302,7 @@ export function UnmetRequests({ data, onShow }: { data: VersionOut; onShow: Show
       {yours.length > 0 && (
         <>
           <CardTitle as="h3" className="mt-2">Do Twojej oceny</CardTitle>
-          <p className="m-0 text-sm text-ink-muted">Tych próśb nie umiemy sprawdzić. Zobacz sam, czy są spełnione.</p>
+          <p className="m-0 text-sm text-ink-muted">Tych próśb nie da się sprawdzić z grafiku. Zobacz, czy są spełnione.</p>
           {rows(yours)}
         </>
       )}

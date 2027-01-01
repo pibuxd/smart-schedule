@@ -168,7 +168,7 @@ describe('InvitationsScreen', () => {
       const calls = server({ i3: [500, {}] })
       renderScreen(<InvitationsScreen me={halina} />)
       fireEvent.click((await summary()).getByRole('button', { name: 'Przyjmij wszystkie' }))
-      expect(await screen.findByRole('alert')).toHaveTextContent('Kazimierz: To błąd po naszej stronie')
+      expect(await screen.findByRole('alert')).toHaveTextContent('Kazimierz: To błąd po stronie Grafikomatu')
       expect(accepted(calls)).toHaveLength(3)
       expect(screen.getByRole('heading', { name: 'Masz 2 zaproszenia' })).toBeInTheDocument()
     })

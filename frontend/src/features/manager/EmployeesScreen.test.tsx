@@ -75,7 +75,7 @@ describe('EmployeesScreen', () => {
     )
     const row = (await screen.findByText('+48 601 000 001')).closest('li')!
     fireEvent.click(within(row).getByRole('button', { name: 'Anuluj zaproszenie' }))
-    expect(await within(row).findByText(/To błąd po naszej stronie/)).toBeInTheDocument()
+    expect(await within(row).findByText(/To błąd po stronie Grafikomatu/)).toBeInTheDocument()
 
     // Accepted a moment ago: the list is read again without it.
     refusal = [409, { detail: 'To zaproszenie nie jest już aktualne.' }]

@@ -424,7 +424,7 @@ describe('ScheduleScreen', () => {
       url.endsWith('/pin') ? Promise.resolve(new Response('', { status: 500 })) : answered(url, init)))
     show()
     fireEvent.click(await screen.findByRole('button', { name: 'Przypnij poprawki (1)' }))
-    expect(await screen.findByText(/^To błąd po naszej stronie/)).toBeInTheDocument()
+    expect(await screen.findByText(/^To błąd po stronie Grafikomatu/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Przypnij poprawki (1)' })).toBeEnabled()
   })
 

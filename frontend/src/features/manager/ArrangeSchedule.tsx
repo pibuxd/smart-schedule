@@ -143,7 +143,7 @@ export function ArrangeSheet({
           <p className="m-0">
             Dyspozycji nie wysłali:{' '}
             {missing.map((t) => (one ? people(t.missing) : `${t.locationName} (${people(t.missing)})`)).join(', ')}.
-            Przyjmiemy, że mogą pracować każdego dnia.
+            Przyjmę, że mogą pracować każdego dnia.
           </p>
         )}
         {manual.length > 0 && (

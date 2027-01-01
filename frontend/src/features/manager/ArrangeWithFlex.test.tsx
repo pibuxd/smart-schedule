@@ -56,7 +56,7 @@ describe('FlexButton', () => {
     const sheet = await open()
     expect(sheet).toHaveTextContent('Ułożyć grafik z widełkami?')
     expect(sheet).toHaveTextContent('Trwa do minuty.')
-    expect(sheet).toHaveTextContent('Zasad „bez wyjątków” nie złamiemy')
+    expect(sheet).toHaveTextContent('Zasad „bez wyjątków” nie złamię')
     expect(sheet).toHaveTextContent('które godziny się przesunęły i co ten grafik łamie')
     expect(sheet).toHaveTextContent('Stracisz ręczne poprawki bez przypięcia: 2.')
     expect(await findSelect('O ile najwyżej przesunąć godziny')).toHaveTextContent('2 godziny')

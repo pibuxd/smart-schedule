@@ -116,7 +116,7 @@ describe('RunProgress', () => {
     await waitFor(() => expect(reads).toBeGreaterThan(2), { timeout: 8000 })
     expect(screen.getByText('Układam grafik…')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Anuluj' })).toBeEnabled()
-    expect(screen.queryByText(/^To błąd po naszej stronie/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/^To błąd po stronie Grafikomatu/)).not.toBeInTheDocument()
   }, 10_000)
 
   it('says so when it cannot read at all how the arranging goes', async () => {
@@ -126,7 +126,7 @@ describe('RunProgress', () => {
         <RunProgress runId="r1" />
       </AsManager>,
     )
-    expect(await screen.findByText(/^To błąd po naszej stronie/)).toBeInTheDocument()
+    expect(await screen.findByText(/^To błąd po stronie Grafikomatu/)).toBeInTheDocument()
   })
 })
 
