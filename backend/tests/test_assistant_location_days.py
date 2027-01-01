@@ -256,7 +256,12 @@ class TestStaffingOfADate:
 
         body = ask(staffing=[item])
 
-        assert body["notes"][-1] == location_days.ARRANGED_STAFFING.format(place="Bibice", days=words(day))
+        said = location_days.ARRANGED_STAFFING.format(place="Bibice", days=words(day))
+        assert body["notes"][-1] == said + location_days.ONE_MORE
+        # Fewer people: the schedule's button that takes a place away, not the one that adds it.
+        assert ask(staffing=[{**item, "people": 0}])["notes"][-1] == said + location_days.ONE_LESS
+        # Only other hours: no place to add or take away.
+        assert ask(staffing=[{**item, "people": -1, "end_time": "12:00"}])["notes"][-1] == said
 
     def test_a_closed_day_and_names_the_location_does_not_have(self, staffed, ask, day):
         LocationClosure.objects.create(location=staffed["bibice"], date=day)
