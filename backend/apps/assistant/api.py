@@ -89,6 +89,11 @@ class AssistantCommandOut(Schema):
     rule_set_id: UUID | None
     period_label: str
     consumed_at: datetime | None
+    # What to say under a plan that was accepted or dismissed: the app's sentences, worded for the screen that asks
+    # (docs/plan.md 99). Empty while the plan waits. A new action adds its sentence here, never a field of its own.
+    outcome: list[str]
+    # The fields below, up to `changes_agreements`, say the same one action at a time. Phones with an older app read
+    # them, so they stay; the website and the current app read `outcome`.
     # The plan changes hours of published shifts (saved at once on acceptance).
     has_hours: bool
     # Only hours: the plan does not depend on the period's agreements, so a published period does not close it.
@@ -263,6 +268,7 @@ def _command_out(command: AssistantCommand, request) -> AssistantCommandOut:
         rule_set_id=command.rule_set_id,
         period_label=agreements.label(command.rule_set),
         consumed_at=consumed_at,
+        outcome=actions.outcome(plan, command.status, on_phone=native.app_platform(request) is not None),
         has_hours="hours" in does,
         hours_only="hours" in does and not does & {"agreements", "arrange"},
         has_invites="invites" in does,

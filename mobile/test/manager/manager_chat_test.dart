@@ -32,6 +32,7 @@ Map<String, Object?> command([Map<String, Object?> over = const {}]) => {
   'rule_set_id': 'set1',
   'period_label': 'Grudzień 2026',
   'consumed_at': null,
+  'outcome': <String>[],
   'has_hours': false,
   'hours_only': false,
   'has_invites': false,
@@ -61,13 +62,18 @@ Map<String, Object?> instructions({bool enabled = true, bool closed = false}) =>
   'rules': [],
 };
 
+const saved = 'Zapisane w ustaleniach. Zmienisz je albo usuniesz na stronie, w „Ustaleniach”.';
+const nothingChanged = 'Propozycja odrzucona. Nic się nie zmieniło.';
+
 /// The assistant of location l1 (and of [locations]), keeping what was sent and decided like the server.
+/// [says]: the sentences the server puts under a plan after 'apply' and after 'dismiss' (`outcome`).
 FakeServer chatApi({
   List<Map<String, Object?>> history = const [],
   List<Map<String, Object?>>? locations,
   bool enabled = true,
   bool closed = false,
   bool readOnly = false,
+  Map<String, List<String>> says = const {},
 }) {
   var rows = [...history];
   final server = managerServer(readOnly: readOnly)
@@ -100,6 +106,9 @@ FakeServer chatApi({
                     ...old,
                     'status': decision == 'apply' ? 'applied' : 'dismissed',
                     'can_apply': false,
+                    'outcome':
+                        says[decision] ??
+                        [decision == 'apply' ? saved : 'Propozycja odrzucona. Ustawienia pozostały bez zmian.'],
                     if (decision == 'dismiss')
                       'to_confirm': [
                         for (final change in old['to_confirm']! as List) {...change as Map, 'state': 'closed'},
@@ -312,11 +321,14 @@ void main() {
 
     for (final (button, action, words) in [
       ('Zatwierdź zmiany', 'apply', 'Dyspozycje są zmienione. Zobaczysz je na stronie, w „Dyspozycjach”.'),
-      ('Odrzuć', 'dismiss', 'Propozycja odrzucona. Nic się nie zmieniło.'),
+      ('Odrzuć', 'dismiss', nothingChanged),
     ]) {
       testWidgets('says what "$button" did to availability, also in a closed period', (tester) async {
         final server = chatApi(
           closed: true,
+          says: {
+            action: [words],
+          },
           history: [
             command({
               'lines': ['Zmienię dyspozycje: Ewa Nowak, wt. 05.01: „nie mogę”.'],
@@ -335,30 +347,42 @@ void main() {
       });
     }
 
-    for (final (fields, words) in [
-      ({'shifts_in': 'published'}, 'Opublikowany grafik jest zmieniony. Osoby z tych zmian dostały powiadomienie.'),
-      (
-        {'shifts_in': 'draft'},
-        'Zapisane w szkicu, na stronie, w „Grafiku”. Pracownicy zobaczą zmianę, gdy naciśniesz tam „Opublikuj”.',
-      ),
-      ({'has_reminder': true}, 'Przypomnienie wysłane.'),
-      ({'asks_availability': true}, 'Prośba o dyspozycje wysłana. Odpowiedzi zobaczysz na stronie, w „Dyspozycjach”.'),
-      ({'changes_company_rules': true}, 'Zapisane w „Zasadach”. Zmienisz je na stronie.'),
-      ({'changes_days': true}, 'Zapisane w „Ustawieniach lokalu”. Zmienisz to na stronie.'),
-      ({'decides_claims': true}, 'Decyzja zapisana. Osoby z tej zmiany dostały powiadomienie.'),
-    ]) {
-      testWidgets('says what an accepted plan did: $fields', (tester) async {
-        final server = chatApi(
-          history: [
-            command({...fields, 'outside_agreements': true, 'changes_agreements': false}),
-          ],
-        );
-        await openChat(tester, server);
-        await tapOn(tester, find.text('Zatwierdź zmiany'));
-        expect(find.text(words), findsOneWidget);
-        expect(find.textContaining('Zapisane w ustaleniach'), findsNothing);
-      });
-    }
+    testWidgets('says under an accepted plan every sentence the server sends', (tester) async {
+      // Which sentence belongs to which change is the server's list (docs/plan.md 99): a new skill needs no new app.
+      const sentences = [
+        'Opublikowany grafik jest zmieniony. Osoby z tych zmian dostały powiadomienie.',
+        'Przypomnienie wysłane.',
+        'Decyzja o urlopie zapisana. Zobaczysz ją na stronie, w „Urlopach”.',
+      ];
+      final server = chatApi(
+        says: {'apply': sentences},
+        history: [
+          command({'shifts_in': 'published', 'outside_agreements': true, 'changes_agreements': false}),
+          command({
+            'id': 'cmd2',
+            'status': 'dismissed',
+            'can_apply': false,
+            'outcome': [nothingChanged],
+          }),
+        ],
+      );
+      await openChat(tester, server);
+      expect(find.text(sentences[1]), findsNothing);
+      expect(find.text(nothingChanged), findsOneWidget);
+      await tapOn(tester, find.text('Zatwierdź zmiany'));
+      for (final sentence in sentences) {
+        expect(find.text(sentence), findsOneWidget);
+      }
+      expect(find.textContaining('Zapisane w ustaleniach'), findsNothing);
+    });
+
+    testWidgets('says nothing of its own when the server says nothing', (tester) async {
+      final server = chatApi(history: [command()], says: {'apply': []});
+      await openChat(tester, server);
+      await tapOn(tester, find.text('Zatwierdź zmiany'));
+      expect(find.text('Zatwierdzona'), findsOneWidget);
+      expect(find.textContaining('Zapisane'), findsNothing);
+    });
 
     group('a change with a button of its own', () {
       const jan = {
@@ -558,6 +582,9 @@ void main() {
             'changes_agreements': false,
           }),
         ],
+        says: {
+          'apply': ['Zapisane. Godziny liczą się od razu, zobaczysz je w „Godzinach”.'],
+        },
       );
       await openChat(tester, server);
       expect(find.text('Do zatwierdzenia'), findsOneWidget);

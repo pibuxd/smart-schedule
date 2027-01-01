@@ -24,6 +24,7 @@ class AssistantCommandOut {
     required this.ruleSetId,
     required this.periodLabel,
     required this.consumedAt,
+    required this.outcome,
     required this.hasHours,
     required this.hoursOnly,
     required this.hasInvites,
@@ -84,6 +85,7 @@ class AssistantCommandOut {
       ruleSetId: json["rule_set_id"] as String?,
       periodLabel: json["period_label"] as String,
       consumedAt: json["consumed_at"] == null ? null : DateTime.parse(json["consumed_at"] as String).toUtc(),
+      outcome: (json["outcome"] as List<Object?>).map((item) => item as String).toList(),
       hasHours: json["has_hours"] as bool,
       hoursOnly: json["hours_only"] as bool,
       hasInvites: json["has_invites"] as bool,
@@ -144,6 +146,8 @@ class AssistantCommandOut {
 
   final DateTime? consumedAt;
 
+  final List<String> outcome;
+
   final bool hasHours;
 
   final bool hoursOnly;
@@ -192,6 +196,7 @@ class AssistantCommandOut {
     "rule_set_id",
     "period_label",
     "consumed_at",
+    "outcome",
     "has_hours",
     "hours_only",
     "has_invites",
@@ -231,6 +236,7 @@ class AssistantCommandOut {
     "rule_set_id": this.ruleSetId,
     "period_label": this.periodLabel,
     "consumed_at": this.consumedAt?.toUtc().toIso8601String(),
+    "outcome": this.outcome.map((item) => item).toList(),
     "has_hours": this.hasHours,
     "hours_only": this.hoursOnly,
     "has_invites": this.hasInvites,

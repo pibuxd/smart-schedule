@@ -27,6 +27,7 @@ const command: AssistantCommandOut = {
   rule_set_id: "set1",
   period_label: "Grudzień 2026",
   consumed_at: null,
+  outcome: [],
   has_hours: false,
   hours_only: false,
   has_invites: false,
@@ -64,9 +65,14 @@ const panel = (readOnly = false) =>
     </AsManager>,
   );
 
+const SAVED = "Zapisane w ustaleniach. Tam możesz je zmienić albo usunąć.";
+const NOTHING_CHANGED = "Propozycja odrzucona. Nic się nie zmieniło.";
+
+/** `says`: the sentences the server puts under a plan once it is accepted or rejected (`outcome`). */
 function chatApi(
   initial: AssistantCommandOut[] = [],
   agreements: Partial<InstructionsOut> = {},
+  says: { applied?: string[]; dismissed?: string[] } = {},
 ) {
   let rows = [...initial];
   const calls = mockApi((method, path, body) => {
@@ -90,6 +96,11 @@ function chatApi(
               ...row,
               status: path.endsWith("/apply") ? "applied" : "dismissed",
               can_apply: false,
+              outcome: path.endsWith("/apply")
+                ? (says.applied ?? [SAVED])
+                : (says.dismissed ?? [
+                    "Propozycja odrzucona. Ustawienia pozostały bez zmian.",
+                  ]),
             }
           : row,
       );
@@ -400,7 +411,7 @@ it("keeps a plan of hours open after the period is published and says where the 
       outside_agreements: true,
       changes_agreements: false,
     },
-  ]);
+  ], {}, { applied: ["Zapisane. Godziny liczą się od razu, zobaczysz je w „Godzinach”."] });
   panel();
   expect(await screen.findByText("Do zatwierdzenia")).toBeInTheDocument();
   expect(screen.queryByText("Okres zamknięty")).not.toBeInTheDocument();
@@ -425,6 +436,7 @@ it("keeps a plan about availability open after the period is published and says 
       },
     ],
     { closed: true },
+    { applied: ["Dyspozycje są zmienione. Zobaczysz je w „Dyspozycjach”."] },
   );
   panel();
   expect(await screen.findByText("Do zatwierdzenia")).toBeInTheDocument();
@@ -435,44 +447,37 @@ it("keeps a plan about availability open after the period is published and says 
 });
 
 it("says that nothing changed when a plan about availability is rejected", async () => {
-  chatApi([{ ...command, has_availability: true, outside_agreements: true, changes_agreements: false }]);
+  chatApi([{ ...command, has_availability: true, outside_agreements: true, changes_agreements: false }], {}, {
+    dismissed: [NOTHING_CHANGED],
+  });
   panel();
   fireEvent.click(await screen.findByRole("button", { name: "Odrzuć" }));
-  expect(await screen.findByText("Propozycja odrzucona. Nic się nie zmieniło.")).toBeInTheDocument();
+  expect(await screen.findByText(NOTHING_CHANGED)).toBeInTheDocument();
 });
 
-it.each([
-  ["published", "Opublikowany grafik jest zmieniony. Osoby z tych zmian dostały powiadomienie."],
-  ["draft", "Zapisane w szkicu, w „Grafiku”. Pracownicy zobaczą zmianę, gdy naciśniesz „Opublikuj”."],
-] as const)("says where a person was put on a shift: %s", async (shifts_in, words) => {
-  chatApi([{ ...command, shifts_in, outside_agreements: true, changes_agreements: false }]);
+it("says under an accepted plan every sentence the server sends, and one under a rejected plan", async () => {
+  // Which sentence belongs to which change is the server's list (docs/plan.md 99): a new skill needs no new screen.
+  const sentences = [
+    "Opublikowany grafik jest zmieniony. Osoby z tych zmian dostały powiadomienie.",
+    "Przypomnienie wysłane.",
+    "Decyzja o urlopie zapisana. Zobaczysz ją w „Urlopach”.",
+  ];
+  const plan = { ...command, shifts_in: "published" as const, outside_agreements: true, changes_agreements: false };
+  chatApi([plan, { ...plan, id: "cmd2", status: "dismissed", outcome: [NOTHING_CHANGED] }], {}, { applied: sentences });
   panel();
+  expect(screen.queryByText(sentences[1])).not.toBeInTheDocument();
   fireEvent.click(await screen.findByRole("button", { name: "Zatwierdź zmiany" }));
-  expect(await screen.findByText(words)).toBeInTheDocument();
+  for (const sentence of sentences) expect(await screen.findByText(sentence)).toBeInTheDocument();
   expect(screen.queryByText(/ustaleniach/)).not.toBeInTheDocument();
+  expect(screen.getByText(NOTHING_CHANGED)).toBeInTheDocument();
 });
 
-it("says that the reminder went out, and that a rejected one did not", async () => {
-  const plan = { ...command, has_reminder: true, outside_agreements: true, changes_agreements: false };
-  chatApi([plan, { ...plan, id: "cmd2", status: "dismissed" }]);
+it("says nothing of its own under a plan that waits or that the server says nothing about", async () => {
+  chatApi([command], {}, { applied: [] });
   panel();
   fireEvent.click(await screen.findByRole("button", { name: "Zatwierdź zmiany" }));
-  expect(await screen.findByText("Przypomnienie wysłane.")).toBeInTheDocument();
-  expect(screen.getByText("Propozycja odrzucona. Nic się nie zmieniło.")).toBeInTheDocument();
-});
-
-it.each([
-  [{ asks_availability: true }, "Prośba o dyspozycje wysłana. Odpowiedzi zobaczysz w „Dyspozycjach”."],
-  [{ changes_company_rules: true }, "Zapisane w „Zasadach”. Tam możesz je zmienić."],
-  [{ changes_days: true }, "Zapisane w „Ustawieniach lokalu”. Tam możesz to zmienić."],
-  [{ decides_claims: true }, "Decyzja zapisana. Osoby z tej zmiany dostały powiadomienie."],
-])("says what an accepted plan did, and that a rejected one did nothing: %o", async (fields, words) => {
-  const plan = { ...command, ...fields, outside_agreements: true, changes_agreements: false };
-  chatApi([plan, { ...plan, id: "cmd2", status: "dismissed" }]);
-  panel();
-  fireEvent.click(await screen.findByRole("button", { name: "Zatwierdź zmiany" }));
-  expect(await screen.findByText(words)).toBeInTheDocument();
-  expect(screen.getByText("Propozycja odrzucona. Nic się nie zmieniło.")).toBeInTheDocument();
+  expect(await screen.findByText("Zatwierdzona")).toBeInTheDocument();
+  expect(screen.queryByText(/Zapisane|odrzucona/)).not.toBeInTheDocument();
 });
 
 it("starts a message about putting somebody on a shift", async () => {
@@ -570,6 +575,11 @@ describe("a change with a button of its own", () => {
             ...row,
             status: "dismissed",
             can_apply: false,
+            outcome: [
+              row.to_confirm.some((change) => change.state === "done")
+                ? "Reszta propozycji odrzucona. To, co już potwierdzono, zostaje."
+                : "Propozycja odrzucona. Ustawienia pozostały bez zmian.",
+            ],
             to_confirm: row.to_confirm.map((change) =>
               change.state === "waiting"
                 ? { ...change, state: "closed" as const }
@@ -674,7 +684,14 @@ it("sends a file with a list of people and shows the invitations to accept", asy
       return [201, rows[0]];
     }
     if (path.endsWith("/cmd9/apply")) {
-      rows = [{ ...rows[0], status: "applied", can_apply: false }];
+      rows = [
+        {
+          ...rows[0],
+          status: "applied",
+          can_apply: false,
+          outcome: ["Zaproszone osoby są już w „Pracownicy”. SMS-a nie wysyłamy."],
+        },
+      ];
       return [200, rows[0]];
     }
     return [404, { detail: "Nie znaleziono." }];

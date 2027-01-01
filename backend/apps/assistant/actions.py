@@ -2,8 +2,8 @@
 
 An `Action` names the part of the assistant that may propose it, the fields of the model's answer that ask for it, the
 keys of the checked plan (`AssistantCommand.plan`) that hold it, and the function that saves it. Whether a plan has
-anything to accept, what the screens say and the order of saving all come from `ACTIONS`, so a new action is a row here
-and a module with its `check` and `apply`.
+anything to accept, what the screens say (`after`, `outcome`: docs/plan.md 99) and the order of saving all come from
+`ACTIONS`, so a new action is a row here and a module with its `check` and `apply`.
 
 The parts (`Part`): `everyday` answers questions and prepares changes of the schedule and of a period; `settings`
 prepares settings of the company's locations (rules for good, closed days, the staffing of a date); `people` prepares
@@ -66,12 +66,27 @@ class Saving:
 
 
 @dataclass(frozen=True)
+class After:
+    """What the chat says under an accepted plan about one action: on the website, and in the phone app when the
+    words differ, because most of the manager's screens are on the website there."""
+
+    web: str
+    phone: str = ""
+
+    def words(self, on_phone: bool) -> str:
+        return (self.phone or self.web) if on_phone else self.web
+
+
+@dataclass(frozen=True)
 class Action:
     name: str
     answers: tuple[str, ...]
     plan: tuple[str, ...]
     save: Callable[[Saving], None]
     part: Part = Part.EVERYDAY
+    # An ordinary action: the sentence under the plan once "Zatwierdź zmiany" saved it (`outcome`); a function when it
+    # depends on the plan. None only where the screen shows something of its own (the progress of arranging).
+    after: After | Callable[[dict[str, Any]], After] | None = None
     # Saved in the agreements of a period, so publishing that period closes the plan.
     in_agreements: bool = False
     # Sensitive: the words on the button that confirms one entry. Its one key of the plan is a list of `to_confirm`
@@ -106,6 +121,27 @@ def _availability(s: Saving) -> None:
 MAX_SENSITIVE = 10
 
 
+PUBLISHED_CHANGED = "Opublikowany grafik jest zmieniony. Osoby z tych zmian dostały powiadomienie."
+AGREEMENTS_AND_HOURS = After(
+    "Zapisane. Ustalenia zmienisz w „Ustaleniach”, a godziny w „Godzinach”.",
+    "Zapisane. Ustalenia zmienisz na stronie, w „Ustaleniach”, a godziny w „Godzinach”.",
+)
+DISMISSED = "Propozycja odrzucona. Nic się nie zmieniło."
+DISMISSED_SETTINGS = "Propozycja odrzucona. Ustawienia pozostały bez zmian."
+DISMISSED_REST = "Reszta propozycji odrzucona. To, co już potwierdzono, zostaje."
+# A dismissed plan of these alone says that the settings stay as they were.
+_ABOUT_SETTINGS = {"agreements", "arrange", "invites"}
+
+
+def _after_shifts(plan: dict[str, Any]) -> After:
+    if shifts.where_saved(plan) == "published":
+        return After(PUBLISHED_CHANGED)
+    return After(
+        "Zapisane w szkicu, w „Grafiku”. Pracownicy zobaczą zmianę, gdy naciśniesz „Opublikuj”.",
+        "Zapisane w szkicu, na stronie, w „Grafiku”. Pracownicy zobaczą zmianę, gdy naciśniesz tam „Opublikuj”.",
+    )
+
+
 def sensitive_entry(line: str, before: str = "", after: str = "", **data) -> dict[str, Any]:
     """One entry of a sensitive action: what happens in a sentence of the app, the old and the new value when there
     are such, and the data `save` needs. `number` names it in its plan (`numbered`); `button` in the data replaces
@@ -119,13 +155,17 @@ def button_of(action: Action, entry: dict[str, Any]) -> str:
 
 # In the order they are saved. Arranging only queues a job, which starts after everything is saved.
 ACTIONS = (
-    Action("shifts", ("shift_changes",), ("shifts",), _shifts),
+    Action("shifts", ("shift_changes",), ("shifts",), _shifts, after=_after_shifts),
     Action(
         "agreements",
         ("rule_changes", "new_instructions", "remove_instructions"),
         ("rule_changes", "new_instructions", "remove_instructions"),
         lambda s: services._apply_agreements(s.ctx, s.command, s.location, s.plan),
         in_agreements=True,
+        after=After(
+            "Zapisane w ustaleniach. Tam możesz je zmienić albo usunąć.",
+            "Zapisane w ustaleniach. Zmienisz je albo usuniesz na stronie, w „Ustaleniach”.",
+        ),
     ),
     Action(
         "company_rules",
@@ -133,6 +173,7 @@ ACTIONS = (
         ("company_rules",),
         lambda s: companywide.apply(s.ctx, s.plan),
         part=Part.SETTINGS,
+        after=After("Zapisane w „Zasadach”. Tam możesz je zmienić.", "Zapisane w „Zasadach”. Zmienisz je na stronie."),
     ),
     Action(
         "days",
@@ -140,15 +181,31 @@ ACTIONS = (
         ("closed_days", "day_staffing"),
         lambda s: location_days.apply(s.ctx, s.plan),
         part=Part.SETTINGS,
+        after=After(
+            "Zapisane w „Ustawieniach lokalu”. Tam możesz to zmienić.",
+            "Zapisane w „Ustawieniach lokalu”. Zmienisz to na stronie.",
+        ),
     ),
     Action(
         "hours",
         ("hours_changes", "hours_decisions"),
         ("hours_changes", "hours_decisions"),
         lambda s: services._apply_hours(s.ctx, s.location, s.plan),
+        after=After("Zapisane. Godziny liczą się od razu, zobaczysz je w „Godzinach”."),
     ),
     Action("arrange", ("arrange",), ("arrange",), _arrange),
-    Action("invites", ("invitations",), ("invites",), _invites),
+    Action(
+        "invites",
+        ("invitations",),
+        ("invites",),
+        _invites,
+        after=After(
+            "Zaproszone osoby są już w „Pracownicy”. SMS-a nie wysyłamy: powiedz im, żeby zalogowały się "
+            "w Grafikomacie swoim numerem.",
+            "Zaproszenia czekają na stronie, w „Pracownikach”. SMS-a nie wysyłamy: powiedz tym osobom, żeby zalogowały "
+            "się w Grafikomacie swoim numerem.",
+        ),
+    ),
     Action(
         "manager_invites",
         ("invitations",),
@@ -164,6 +221,10 @@ ACTIONS = (
         ("positions",),
         lambda s: positions.apply(s.ctx, s.location, s.plan["positions"]),
         part=Part.PEOPLE,
+        after=After(
+            "Stanowiska są zmienione. Zobaczysz je w „Ustawieniach lokalu”, w części „Stanowiska i stawki”.",
+            "Stanowiska są zmienione. Zobaczysz je na stronie, w „Ustawieniach lokalu”.",
+        ),
     ),
     Action(
         "rates",
@@ -201,13 +262,52 @@ ACTIONS = (
         button=removals.RESTORE_BUTTON,
         saved=removals.RESTORED,
     ),
-    Action("reminder", ("remind_availability",), ("reminder",), lambda s: reminders.apply(s.ctx, s.location, s.plan)),
-    Action("ask", ("ask_availability",), ("ask",), lambda s: collecting.apply(s.ctx, s.location, s.plan)),
-    Action("claims", ("claim_decisions",), ("claims",), lambda s: claims.apply(s.ctx, s.location, s.plan)),
+    Action(
+        "reminder",
+        ("remind_availability",),
+        ("reminder",),
+        lambda s: reminders.apply(s.ctx, s.location, s.plan),
+        after=After("Przypomnienie wysłane."),
+    ),
+    Action(
+        "ask",
+        ("ask_availability",),
+        ("ask",),
+        lambda s: collecting.apply(s.ctx, s.location, s.plan),
+        after=After(
+            "Prośba o dyspozycje wysłana. Odpowiedzi zobaczysz w „Dyspozycjach”.",
+            "Prośba o dyspozycje wysłana. Odpowiedzi zobaczysz na stronie, w „Dyspozycjach”.",
+        ),
+    ),
+    Action(
+        "claims",
+        ("claim_decisions",),
+        ("claims",),
+        lambda s: claims.apply(s.ctx, s.location, s.plan),
+        after=After("Decyzja zapisana. Osoby z tej zmiany dostały powiadomienie."),
+    ),
     # Each decision takes the person's lock, so with the calendars at the end.
-    Action("leaves", ("leave_decisions",), ("leaves",), lambda s: leaves.apply(s.ctx, s.location, s.plan)),
+    Action(
+        "leaves",
+        ("leave_decisions",),
+        ("leaves",),
+        lambda s: leaves.apply(s.ctx, s.location, s.plan),
+        after=After(
+            "Decyzja o urlopie zapisana. Zobaczysz ją w „Urlopach”.",
+            "Decyzja o urlopie zapisana. Zobaczysz ją na stronie, w „Urlopach”.",
+        ),
+    ),
     # Last, because it locks people.
-    Action("availability", ("availability_changes",), ("availability",), _availability),
+    Action(
+        "availability",
+        ("availability_changes",),
+        ("availability",),
+        _availability,
+        after=After(
+            "Dyspozycje są zmienione. Zobaczysz je w „Dyspozycjach”.",
+            "Dyspozycje są zmienione. Zobaczysz je na stronie, w „Dyspozycjach”.",
+        ),
+    ),
 )
 BY_NAME = {action.name: action for action in ACTIONS}
 
@@ -255,6 +355,29 @@ def outside_agreements(plan: dict[str, Any] | None) -> bool:
     found = in_plan(plan)
     again = has(plan, "arrange") and not plan["arrange"].get("first")
     return bool(found) and not again and not any(action.in_agreements for action in found)
+
+
+def outcome(plan: dict[str, Any] | None, status: str, on_phone: bool = False) -> list[str]:
+    """What the chat says under a plan that was accepted or dismissed, in the app's own sentences (docs/plan.md 99).
+    The entries with buttons of their own say theirs next to the entry (`Action.saved`)."""
+    does = ordinary(plan)
+    if status == AssistantCommand.Status.DISMISSED:
+        if any(entry["confirmed_at"] for _, entry in to_confirm(plan)):
+            return [DISMISSED_REST]
+        return [DISMISSED_SETTINGS if {action.name for action in does} <= _ABOUT_SETTINGS else DISMISSED]
+    if status != AssistantCommand.Status.APPLIED:
+        return []
+    both = has(plan, "agreements") and has(plan, "hours")
+    said = []
+    for action in does:
+        if action.after is None or (both and action.name == "hours"):
+            continue
+        if both and action.name == "agreements":
+            after = AGREEMENTS_AND_HOURS
+        else:
+            after = action.after if isinstance(action.after, After) else action.after(plan)
+        said.append(after.words(on_phone))
+    return said
 
 
 def save(saving: Saving) -> None:

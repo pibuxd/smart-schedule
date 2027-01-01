@@ -18,7 +18,7 @@ angielsku, teksty interfejsu po polsku.
 | Dyspozycje | [12](#s12), [15](#s15) i [15a](#s15a) „Kiedy mogę” · [44](#s44) i [45](#s45) „nie mogę” na cały dzień · [68](#s68) zmiany przez kierownika · [74](#s74) zmiany przez asystenta · [77](#s77) i [80](#s80) przypomnienie i prośba z rozmowy, zaznaczanie z rozmowy · [86](#s86) urlopy |
 | Silnik i układanie | [10](#s10) walidator i ocena · [11](#s11) generator · [17](#s17) zasady zamiast Kodeksu pracy · [73](#s73) jedna zmiana dziennie · [83](#s83) wybór zestawu zmian · [36](#s36) „Ułóż inaczej” · [39](#s39) bez limitu · [33](#s33) usuwanie szkicu i opublikowanego grafiku |
 | Grafik, oddawanie, godziny, pieniądze | [14](#s14) edycja i publikacja · [75](#s75) dowolne godziny · [18](#s18), [23](#s23) i [24](#s24) oddawanie i zamiany · [76](#s76), [78](#s78) i [80](#s80) to samo z rozmowy z asystentem · [31](#s31) nadgodziny · [35](#s35) wypłata · [82](#s82) suma godzin i niedobory |
-| Asystent | [20](#s20) podstawy · [20a](#s20a) rozmowa, ustalenia, odczyt danych · [30](#s30) OpenRouter · [29](#s29), [47](#s47) i [50](#s50) rodzaje próśb · [34](#s34) dopytywanie · [37](#s37) prośby na stałe · [38](#s38) koszty · [51](#s51) duże lokale · [74](#s74) zmiana dyspozycji za kierownika · [76](#s76) obsada zmian · [81](#s81) zasady wielu lokali · [77](#s77) przypomnienie o dyspozycjach · [78](#s78) oddanie zmiany · [80](#s80) cały miesiąc w rozmowie · [79](#s79) próba na prawdziwym modelu · [59](#s59), [63](#s63) i [70](#s70) przeglądy · [88](#s88) lista działań i dwie części · [89](#s89) potrzebne godziny, dni zamknięcia i obsada dnia · [90](#s90) zabezpieczenia · [92](#s92) jak długo trzymamy rozmowy · [93](#s93) stawki, dodatki i stanowiska z rozmowy · [94](#s94) mniej danych dla modelu · [95](#s95) kierownik kilku lokali · [97](#s97) urlopy bez danych w modelu · [98](#s98) usuwanie i przywracanie z rozmowy |
+| Asystent | [20](#s20) podstawy · [20a](#s20a) rozmowa, ustalenia, odczyt danych · [30](#s30) OpenRouter · [29](#s29), [47](#s47) i [50](#s50) rodzaje próśb · [34](#s34) dopytywanie · [37](#s37) prośby na stałe · [38](#s38) koszty · [51](#s51) duże lokale · [74](#s74) zmiana dyspozycji za kierownika · [76](#s76) obsada zmian · [81](#s81) zasady wielu lokali · [77](#s77) przypomnienie o dyspozycjach · [78](#s78) oddanie zmiany · [80](#s80) cały miesiąc w rozmowie · [79](#s79) próba na prawdziwym modelu · [59](#s59), [63](#s63) i [70](#s70) przeglądy · [88](#s88) lista działań i dwie części · [89](#s89) potrzebne godziny, dni zamknięcia i obsada dnia · [90](#s90) zabezpieczenia · [92](#s92) jak długo trzymamy rozmowy · [93](#s93) stawki, dodatki i stanowiska z rozmowy · [94](#s94) mniej danych dla modelu · [95](#s95) kierownik kilku lokali · [97](#s97) urlopy bez danych w modelu · [98](#s98) usuwanie i przywracanie z rozmowy · [99](#s99) zdania po zatwierdzeniu z serwera |
 | Aplikacje i sklepy | [46](#s46) sesja aplikacji i push po stronie serwera · [48](#s48) przełącznik push · [49](#s49) Flutter · [54](#s54) sklepy |
 | Strona i wygląd | [12](#s12) tokeny · [28](#s28) i [32](#s32) zwijane sekcje, mniej napisów · [64](#s64) przyciski · [65](#s65) wygląd · [55](#s55) ikony · [67](#s67) strona główna |
 | Serwer i niezawodność | [19](#s19) wdrożenie · [63a](#s63a) kopia bazy · [60](#s60) i [61](#s61) przeglądy, blokady i wyścigi |
@@ -3153,8 +3153,8 @@ Spec: „Kierownik zmienia dyspozycje pracowników” i „Asystent kierownika�
    tę samą funkcję co okno „Zmień”: te same prawa, blokada osoby, zamknięte dni, `source = "manager"` i jedno
    powiadomienie. Dzień, który zmienił się od `seen` na coś innego niż w planie, daje 409 i nie zapisuje się nic z planu.
 5. **Plan bez ustaleń.** Sama zmiana dyspozycji nie zależy od okresu ustaleń (`outside_agreements`), więc działa też po
-   publikacji. Strona i aplikacja pozwalają ją wtedy zatwierdzić (tak samo godziny i zaproszenia). `has_availability`
-   mówi ekranom, co napisać po zatwierdzeniu.
+   publikacji. Strona i aplikacja pozwalają ją wtedy zatwierdzić (tak samo godziny i zaproszenia). Co ekrany piszą po
+   zatwierdzeniu, przychodzi w `outcome` ([99](#s99)).
 6. **Odczyt.** Narzędzie `person_calendar` (`GET /periods/{id}/availability/{employee_id}` ze `start` i `end`) pokazuje
    modelowi dni jednej osoby także w miesiącu bez okresu.
 
@@ -3245,7 +3245,7 @@ Spec: „Asystent kierownika”, „Przypomnienie o dyspozycjach”. Testy: `tes
    Plan wymienia osoby. Kto już wysłał albo nie przyjął zaproszenia, jest pominięty z dopiskiem. Bez wcześniejszej prośby
    o dyspozycje (`availability_requested_at`) „przypomnij wszystkim” staje się pierwszą prośbą ([80](#s80)).
 3. **Wysłanie** (`apply`) idzie przez `scheduling.asking.ask`, tę samą funkcję co przycisk „Przypomnij”, tylko do osób z planu,
-   które nadal nie wysłały. `has_reminder` mówi ekranom, co napisać.
+   które nadal nie wysłały. Co ekrany piszą po wysłaniu, przychodzi w `outcome` ([99](#s99)).
 
 <a id="s78"></a>
 
@@ -3367,7 +3367,7 @@ Spec: „Asystent kierownika”, „Zasady wielu lokali”. Testy: `tests/test_a
    Zapis „Zasad” na ekranie w tej samej chwili czeka na plan albo plan na niego. Gdy ekran był pierwszy, plan dostaje 409.
    Kolejność blokad: firma, lokale, grupy, zasady. Firma, lokale i grupy z `no_key=True`, bo zapis zasad dodaje wiersze, które
    na nie wskazują, i przy zwykłej blokadzie oba zapisy czekałyby na siebie bez końca (`TestTwoSavesAtOnce`).
-7. **Ekrany.** `changes_company_rules` w `AssistantCommandOut` mówi stronie i aplikacji, co napisać po zatwierdzeniu.
+7. **Ekrany.** Co strona i aplikacja piszą po zatwierdzeniu, przychodzi w `AssistantCommandOut.outcome` ([99](#s99)).
 8. **Co o lokalach mówi aplikacja, a nie model** (próba z 31.12.2026: „zasada zostaje miękka, generator może zrobić wyjątek”
    o czterech lokalach, z których jeden miał ją „bez wyjątków”). Model zna zasady tylko lokalu z rozmowy, więc:
    `differences` dopisuje „zostaje bez wyjątków” przy zmienianej zasadzie, która w tym lokalu taka jest i zostaje; uwaga
@@ -3650,7 +3650,7 @@ Spec: „Asystent kierownika”. Testy: `tests/test_assistant_actions.py`. Zakre
 prawami osoby, która pisze, i po jej zatwierdzeniu.
 
 1. **Lista** (`apps/assistant/actions.py`, `ACTIONS`). Działanie ma pola odpowiedzi modelu, klucze w planie, zapis i część,
-   a ważne także własny przycisk ([90](#s90)).
+   zdanie po zatwierdzeniu ([99](#s99)), a ważne także własny przycisk ([90](#s90)).
    Z listy wynika, czy plan ma co zatwierdzać, co pokazują ekrany (`api._command_out`), czy publikacja okresu go zamyka
    (`outside_agreements`) i kolejność zapisu. Sprawdzenia zostały w `services.check_plan`, bo zależą od siebie nawzajem
    (dyspozycje i obsada, prośba i układanie).
@@ -4115,3 +4115,28 @@ a każde usunięcie ma własny przycisk ([90](#s90)). Spec: „Asystent kierowni
 Założenia: po usunięciu rozmowa nie ma przycisku „Cofnij” pod odpowiedzią, bo wymaga on zmian na stronie i w aplikacji
 na telefonie; kierownik pisze „cofnij to” i naciska „Przywróć”. Lokal, grupa lokali, rola kierownika, zaproszenie,
 stawka i dodatek usunięte całkiem oraz zestaw zapasowy zostają na ekranach. Limit to 5 usunięć w jednej wiadomości.
+
+<a id="s99"></a>
+
+## 99. Co rozmowa mówi po zatwierdzeniu: jedna lista z serwera (1.01.2027)
+
+Krok 13 planu kontekstu i dostępów. Dotąd każde działanie asystenta miało w `AssistantCommandOut` własne pole (`has_hours`,
+`has_invites`, `changes_days`…), a strona i aplikacja miały przy każdym własne zdanie. Nowa umiejętność wymagała więc
+nowego pola, zmiany strony i nowej wersji aplikacji w sklepach. Testy: `tests/test_assistant_actions.py` (`TestOutcome`),
+`Assistant.test.tsx`, `manager_chat_test.dart`.
+
+1. **`outcome`.** `AssistantCommandOut.outcome` to lista zdań aplikacji pod planem, który został zatwierdzony albo
+   odrzucony. Dla planu, który czeka, jest pusta. Strona i aplikacja tylko je pokazują: zatwierdzone zielono, odrzucone
+   szaro.
+2. **Skąd zdania.** Każde zwykłe działanie w `ACTIONS` ma `after` ([88](#s88)): zdanie dla strony i, gdy jest inne, dla
+   telefonu, gdzie większość ekranów kierownika jest „na stronie” (`actions.After`). Telefon serwer poznaje po nagłówku
+   aplikacji (`native.app_platform`). Ustalenia i godziny w jednym planie dają jedno wspólne zdanie, a zmiana grafiku
+   mówi, czy trafiła do szkicu, czy do opublikowanego grafiku (`shifts.where_saved`). Układanie grafiku nie ma zdania:
+   ekran pokazuje jego postęp po `run_id`.
+3. **Ważne zmiany** z własnym przyciskiem mają swoje zdanie przy wpisie (`ToConfirmOut.saved`, [90](#s90)) i do `outcome`
+   nie wchodzą.
+4. **Odrzucony plan** ma jedno zdanie: że nic się nie zmieniło, że ustawienia zostały bez zmian (sam plan ustaleń,
+   układania albo zaproszeń), albo że odrzucono resztę, gdy coś potwierdzono wcześniej osobnym przyciskiem.
+5. **Starsza aplikacja** na telefonie czyta dalej dawne pola, więc zostają w odpowiedzi, z tymi samymi wartościami.
+   Nowych pól tego rodzaju nie dodajemy: nowe działanie to wiersz w `ACTIONS` z `after`, a test pilnuje, żeby każde
+   zwykłe działanie je miało.

@@ -20538,6 +20538,13 @@
             ],
             "title": "Consumed At"
           },
+          "outcome": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Outcome",
+            "type": "array"
+          },
           "has_hours": {
             "title": "Has Hours",
             "type": "boolean"
@@ -20642,6 +20649,7 @@
           "rule_set_id",
           "period_label",
           "consumed_at",
+          "outcome",
           "has_hours",
           "hours_only",
           "has_invites",

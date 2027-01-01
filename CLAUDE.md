@@ -280,7 +280,10 @@ public address, never commit server addresses, passwords or keys.
   `problem_builder.requests`).
 - Everything the manager's assistant can do is a row of `ACTIONS` in `apps/assistant/actions.py` (docs/plan.md 88): the
   answer's fields, the plan's keys, the function that saves it and its part. A new skill is a module with `check` and
-  `apply` and a row there. The chat is one, the assistant has three parts: `everyday` (`llm.CommandPlan`), `settings`
+  `apply` and a row there. The row's `after` is what the chat says under the plan once it is accepted: the screens only
+  show `AssistantCommandOut.outcome`, which the server words for the website or for the phone (docs/plan.md 99), so a
+  new action never gets a `has_…` field or a sentence of its own on a screen (the old fields stay for older apps).
+  The chat is one, the assistant has three parts: `everyday` (`llm.CommandPlan`), `settings`
   (`llm.SettingsPlan`, called only when the first one passes on `settings_request`; the app then refuses what the
   person may not change: the part says that a message is about "Zasady", `about_rules`, and never who may) and `people`
   (`llm.PeoplePlan`, on `people_request`: hourly rates, supplements to them and

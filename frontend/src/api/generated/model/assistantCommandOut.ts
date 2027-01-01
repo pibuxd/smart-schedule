@@ -27,6 +27,7 @@ export interface AssistantCommandOut {
   rule_set_id: string | null;
   period_label: string;
   consumed_at: string | null;
+  outcome: string[];
   has_hours: boolean;
   hours_only: boolean;
   has_invites: boolean;

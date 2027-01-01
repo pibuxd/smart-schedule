@@ -824,72 +824,14 @@ class _CommandReplyState extends ConsumerState<CommandReply> {
           // With other lines above, "Odrzuć" is next to "Zatwierdź zmiany".
           onDismiss: waits && ready && !row.canApply ? () => _decide(apply: false) : null,
         ),
-      if (applied && (row.changesAgreements || row.hasHours))
-        Text(
-          !row.changesAgreements
-              ? 'Zapisane. Godziny liczą się od razu, zobaczysz je w „Godzinach”.'
-              : row.hasHours
-              ? 'Zapisane. Ustalenia zmienisz na stronie, w „Ustaleniach”, a godziny w „Godzinach”.'
-              : 'Zapisane w ustaleniach. Zmienisz je albo usuniesz na stronie, w „Ustaleniach”.',
-          style: const TextStyle(fontSize: 14, color: AppColors.prefer),
-        ),
-      if (applied && row.changesCompanyRules)
-        const Text(
-          'Zapisane w „Zasadach”. Zmienisz je na stronie.',
-          style: TextStyle(fontSize: 14, color: AppColors.prefer),
-        ),
-      if (applied && row.changesDays)
-        const Text(
-          'Zapisane w „Ustawieniach lokalu”. Zmienisz to na stronie.',
-          style: TextStyle(fontSize: 14, color: AppColors.prefer),
-        ),
-      if (applied && row.hasAvailability)
-        const Text(
-          'Dyspozycje są zmienione. Zobaczysz je na stronie, w „Dyspozycjach”.',
-          style: TextStyle(fontSize: 14, color: AppColors.prefer),
-        ),
-      if (applied && row.shiftsIn != null)
-        Text(
-          row.shiftsIn == AssistantCommandOutShiftsIn.published
-              ? 'Opublikowany grafik jest zmieniony. Osoby z tych zmian dostały powiadomienie.'
-              : 'Zapisane w szkicu, na stronie, w „Grafiku”. Pracownicy zobaczą zmianę, gdy naciśniesz tam „Opublikuj”.',
-          style: const TextStyle(fontSize: 14, color: AppColors.prefer),
-        ),
-      if (applied && row.decidesClaims)
-        const Text(
-          'Decyzja zapisana. Osoby z tej zmiany dostały powiadomienie.',
-          style: TextStyle(fontSize: 14, color: AppColors.prefer),
-        ),
-      if (applied && row.hasReminder)
-        const Text('Przypomnienie wysłane.', style: TextStyle(fontSize: 14, color: AppColors.prefer)),
-      if (applied && row.asksAvailability)
-        const Text(
-          'Prośba o dyspozycje wysłana. Odpowiedzi zobaczysz na stronie, w „Dyspozycjach”.',
-          style: TextStyle(fontSize: 14, color: AppColors.prefer),
-        ),
-      if (applied && row.hasInvites)
-        const Text(
-          'Zaproszenia czekają na stronie, w „Pracownikach”. SMS-a nie wysyłamy: powiedz tym osobom, żeby zalogowały się '
-          'w Grafikomacie swoim numerem.',
-          style: TextStyle(fontSize: 14, color: AppColors.prefer),
-        ),
+      // The app's own sentences about what was saved and where to find it: the server words them for the phone,
+      // one for each action of the plan.
+      if (applied)
+        for (final sentence in row.outcome)
+          Text(sentence, style: const TextStyle(fontSize: 14, color: AppColors.prefer)),
       if (applied && row.runId != null) RunProgress(runId: row.runId!, locationId: widget.locationId),
       if (dismissed)
-        Text(
-          alone.any((change) => change.state == ToConfirmOutState.done)
-              ? 'Reszta propozycji odrzucona. To, co już potwierdzono, zostaje.'
-              : row.hasHours ||
-                    row.hasAvailability ||
-                    row.shiftsIn != null ||
-                    row.decidesClaims ||
-                    row.changesCompanyRules ||
-                    row.changesDays ||
-                    row.hasReminder ||
-                    row.asksAvailability
-              ? 'Propozycja odrzucona. Nic się nie zmieniło.'
-              : 'Propozycja odrzucona. Ustawienia pozostały bez zmian.',
-          style: _muted,
-        ),
+        for (final sentence in row.outcome) Text(sentence, style: _muted),
       if (row.notes.isNotEmpty)
         Container(
           padding: const EdgeInsets.all(12),

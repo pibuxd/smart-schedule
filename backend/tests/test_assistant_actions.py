@@ -173,3 +173,88 @@ class TestARuleChangedMeanwhile:
         del command.plan["rules_before"]
         command.save()
         assert accept(api, body).status_code == 200
+
+
+class TestOutcome:
+    """What the chat says under an accepted or a dismissed plan comes from the list (docs/plan.md 99)."""
+
+    APPLIED, DISMISSED, READY = (
+        AssistantCommand.Status.APPLIED,
+        AssistantCommand.Status.DISMISSED,
+        AssistantCommand.Status.READY,
+    )
+
+    @staticmethod
+    def of(*names, **more):
+        """A plan that does the named actions."""
+        made = {actions.BY_NAME[name].plan[0]: [{"mode": "draft"}] for name in names}
+        return {**made, **more}
+
+    def test_every_ordinary_action_has_its_sentence(self):
+        silent = [action.name for action in actions.ACTIONS if not action.button and action.after is None]
+        assert silent == ["arrange"]  # its screen shows the progress of the arranging instead
+        for action in actions.ACTIONS:
+            if action.button or action.after is None:
+                continue
+            [web] = actions.outcome(self.of(action.name), self.APPLIED)
+            [phone] = actions.outcome(self.of(action.name), self.APPLIED, on_phone=True)
+            assert web.endswith(".") and phone.endswith(".") and "na stronie" not in web
+
+    def test_nothing_while_the_plan_waits(self):
+        assert actions.outcome(self.of("hours", "availability"), self.READY) == []
+        assert actions.outcome(None, self.APPLIED) == []
+
+    def test_the_phone_says_where_on_the_website(self):
+        plan_ = self.of("availability")
+        assert actions.outcome(plan_, self.APPLIED) == ["Dyspozycje są zmienione. Zobaczysz je w „Dyspozycjach”."]
+        assert actions.outcome(plan_, self.APPLIED, on_phone=True) == [
+            "Dyspozycje są zmienione. Zobaczysz je na stronie, w „Dyspozycjach”."
+        ]
+
+    def test_agreements_and_hours_share_one_sentence(self):
+        assert actions.outcome(self.of("agreements", "hours"), self.APPLIED) == [actions.AGREEMENTS_AND_HOURS.web]
+        assert actions.outcome(self.of("agreements", "hours", "reminder"), self.APPLIED, on_phone=True) == [
+            actions.AGREEMENTS_AND_HOURS.phone,
+            "Przypomnienie wysłane.",
+        ]
+        assert actions.outcome(self.of("hours"), self.APPLIED) == [
+            "Zapisane. Godziny liczą się od razu, zobaczysz je w „Godzinach”."
+        ]
+        assert actions.outcome(self.of("agreements"), self.APPLIED) == [
+            "Zapisane w ustaleniach. Tam możesz je zmienić albo usunąć."
+        ]
+
+    def test_shifts_say_whether_people_see_the_change(self):
+        assert actions.outcome({"shifts": [{"mode": "published"}]}, self.APPLIED) == [actions.PUBLISHED_CHANGED]
+        [draft] = actions.outcome({"shifts": [{"mode": "published"}, {"mode": "draft"}]}, self.APPLIED)
+        assert draft.startswith("Zapisane w szkicu, w „Grafiku”.")
+
+    def test_an_entry_with_its_own_button_says_its_own(self):
+        entry = actions.sensitive_entry("Zmienię stawkę.")
+        assert actions.outcome({"rates": [entry]}, self.APPLIED) == []
+        assert actions.outcome({"rates": [entry], "positions": [{"name": "Kasjer"}]}, self.APPLIED) == [
+            actions.BY_NAME["positions"].after.web
+        ]
+
+    def test_a_dismissed_plan(self):
+        assert actions.outcome(self.of("agreements", "arrange"), self.DISMISSED) == [actions.DISMISSED_SETTINGS]
+        assert actions.outcome(self.of("agreements", "availability"), self.DISMISSED) == [actions.DISMISSED]
+        assert actions.outcome(self.of("leaves"), self.DISMISSED, on_phone=True) == [actions.DISMISSED]
+        done = {**actions.sensitive_entry("Zmienię stawkę."), "confirmed_at": "2027-01-01T10:00:00+00:00"}
+        assert actions.outcome({"rates": [done], "positions": [{"name": "Kasjer"}]}, self.DISMISSED) == [
+            actions.DISMISSED_REST
+        ]
+
+    def test_the_api_words_it_for_the_screen_that_asks(self, api, shop, with_key, monkeypatch):
+        from tests.test_assistant_sensitive import on_a_phone
+
+        api.login(shop["manager"])
+        body = run(api, shop, monkeypatch, plan(rule_changes=[rule_change("max_consecutive_days", number=5)]))
+        assert body["outcome"] == [] and body["changes_agreements"]
+
+        body = accept(api, body).json()
+        assert body["outcome"] == ["Zapisane w ustaleniach. Tam możesz je zmienić albo usunąć."]
+
+        on_phone = on_a_phone(shop["manager"], "confirm").get(f"/api/assistant-commands/{body['id']}").json()
+        assert on_phone["outcome"] == ["Zapisane w ustaleniach. Zmienisz je albo usuniesz na stronie, w „Ustaleniach”."]
+        assert on_phone["changes_agreements"]  # an older app still reads the old fields

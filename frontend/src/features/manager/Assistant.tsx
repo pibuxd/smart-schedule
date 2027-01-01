@@ -737,77 +737,22 @@ function CommandReply({
           }
         />
       )}
-      {applied && (data.changes_agreements || data.has_hours) && (
-        <p role="status" className="m-0 text-sm text-prefer">
-          {!data.changes_agreements
-            ? "Zapisane. Godziny liczą się od razu, zobaczysz je w „Godzinach”."
-            : data.has_hours
-              ? "Zapisane. Ustalenia zmienisz w „Ustaleniach”, a godziny w „Godzinach”."
-              : "Zapisane w ustaleniach. Tam możesz je zmienić albo usunąć."}
-        </p>
-      )}
-      {applied && data.changes_company_rules && (
-        <p role="status" className="m-0 text-sm text-prefer">
-          Zapisane w „Zasadach”. Tam możesz je zmienić.
-        </p>
-      )}
-      {applied && data.changes_days && (
-        <p role="status" className="m-0 text-sm text-prefer">
-          Zapisane w „Ustawieniach lokalu”. Tam możesz to zmienić.
-        </p>
-      )}
-      {applied && data.has_availability && (
-        <p role="status" className="m-0 text-sm text-prefer">
-          Dyspozycje są zmienione. Zobaczysz je w „Dyspozycjach”.
-        </p>
-      )}
-      {applied && data.shifts_in && (
-        <p role="status" className="m-0 text-sm text-prefer">
-          {data.shifts_in === "published"
-            ? "Opublikowany grafik jest zmieniony. Osoby z tych zmian dostały powiadomienie."
-            : "Zapisane w szkicu, w „Grafiku”. Pracownicy zobaczą zmianę, gdy naciśniesz „Opublikuj”."}
-        </p>
-      )}
-      {applied && data.decides_claims && (
-        <p role="status" className="m-0 text-sm text-prefer">
-          Decyzja zapisana. Osoby z tej zmiany dostały powiadomienie.
-        </p>
-      )}
-      {applied && data.has_reminder && (
-        <p role="status" className="m-0 text-sm text-prefer">
-          Przypomnienie wysłane.
-        </p>
-      )}
-      {applied && data.asks_availability && (
-        <p role="status" className="m-0 text-sm text-prefer">
-          Prośba o dyspozycje wysłana. Odpowiedzi zobaczysz w „Dyspozycjach”.
-        </p>
-      )}
-      {applied && data.has_invites && (
-        <p role="status" className="m-0 text-sm text-prefer">
-          Zaproszone osoby są już w „Pracownicy”. SMS-a nie wysyłamy: powiedz
-          im, żeby zalogowały się w Grafikomacie swoim numerem.
-        </p>
-      )}
+      {/* The app's own sentences about what was saved and where to find it: one for each action of the plan. */}
+      {applied &&
+        data.outcome.map((sentence) => (
+          <p key={sentence} role="status" className="m-0 text-sm text-prefer">
+            {sentence}
+          </p>
+        ))}
       {applied && data.run_id && (
         <RunProgress runId={data.run_id} locationId={locationId} compact />
       )}
-      {dismissed && (
-        <p role="status" className="m-0 text-sm text-ink-muted">
-          {alone.some((change) => change.state === "done")
-            ? "Reszta propozycji odrzucona. To, co już potwierdzono, zostaje."
-            : data.has_hours ||
-                data.has_availability ||
-                data.shifts_in ||
-                data.decides_claims ||
-                data.changes_company_rules ||
-                data.changes_days ||
-                data.has_reminder ||
-                data.asks_availability
-              ? "Propozycja odrzucona. Nic się nie zmieniło."
-              : "Propozycja odrzucona. Ustawienia pozostały bez zmian."}
-        </p>
-      )}
+      {dismissed &&
+        data.outcome.map((sentence) => (
+          <p key={sentence} role="status" className="m-0 text-sm text-ink-muted">
+            {sentence}
+          </p>
+        ))}
       {data.notes.length > 0 && (
         <ul className="m-0 grid list-none gap-2 rounded-md bg-prefer-not-soft p-3 text-sm text-prefer-not">
           {data.notes.map((note, i) => (
