@@ -74,6 +74,27 @@ describe('"Cofnij" after a deletion', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 
+  it('shows how long it stays: one of six squares goes out every five seconds', async () => {
+    mockApi(() => [409, { detail: 'Nowszy zostaje.' }])
+    show()
+    const button = await screen.findByRole('button', { name: 'Usuń' })
+    vi.useFakeTimers()
+    fireEvent.click(button)
+    const filled = () => screen.getByTestId('mark-squares').querySelectorAll('[data-filled]').length
+    expect(filled()).toBe(6)
+    act(() => void vi.advanceTimersByTime(5_000))
+    expect(filled()).toBe(5)
+    act(() => void vi.advanceTimersByTime(15_000))
+    expect(filled()).toBe(2)
+    // Only for the eye: the strip is read once, when it appears.
+    expect(screen.getByTestId('mark-squares')).toHaveAttribute('aria-hidden', 'true')
+    vi.useRealTimers()
+    // A refusal stays until closed, so there is nothing to count.
+    fireEvent.click(screen.getByRole('button', { name: 'Cofnij' }))
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(screen.queryByTestId('mark-squares')).not.toBeInTheDocument()
+  })
+
   it('offers nothing when nothing was deleted, or the server is a version behind', async () => {
     mockApi(() => [404, {}])
     show({ data: { deletion_id: null } })

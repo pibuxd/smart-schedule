@@ -337,6 +337,9 @@
     border: calc(var(--square) * 0.2) solid var(--color-ink);
     border-radius: calc(var(--square) * 0.2);
   }
+  .mark-squares > i[data-filled] {
+    background: var(--color-ink);
+  }
   .mark-squares[data-working] > i {
     animation: square-fill 3s step-end infinite;
     /* Already running at the first look, so the first square never waits. */
